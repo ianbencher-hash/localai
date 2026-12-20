@@ -1,0 +1,7 @@
+{
+  "SchemaVersion": 1,
+  "ShutdownTimeoutSeconds": 30,
+  "StartupTimeoutSeconds": 1200,
+  "PollIntervalSeconds": 3,
+  "Notes": "Runtime manager only stops a KoboldCpp process when Launcher\\State contains a matching launcher-managed record and Windows process identity checks match. It never terminates unknown or manually started processes."
+}

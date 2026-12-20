@@ -1,0 +1,63 @@
+{
+  "SchemaVersion": 1,
+  "DefaultPreset": "Balanced",
+  "Notes": [
+    "These settings are sent with each generation request. They are not model-loading settings.",
+    "Values are starting points, not benchmarked per model. Tune model-specific behaviour only after testing.",
+    "KoboldCpp accepts additional sampler fields on its OpenAI-compatible chat-completions endpoint."
+  ],
+  "Presets": [
+    {
+      "Id": "Balanced",
+      "Name": "Balanced",
+      "Description": "General-purpose baseline for ordinary chat and mixed tasks.",
+      "Parameters": {
+        "temperature": 0.7,
+        "top_p": 0.92,
+        "top_k": 0,
+        "min_p": 0.05,
+        "rep_pen": 1.05,
+        "rep_pen_range": 256
+      }
+    },
+    {
+      "Id": "Analytical-Conservative",
+      "Name": "Analytical - conservative",
+      "Description": "Restrained sampling for analysis, review, extraction and consistency checks. It does not create additional reasoning ability or thinking time.",
+      "Parameters": {
+        "temperature": 0.3,
+        "top_p": 0.9,
+        "top_k": 0,
+        "min_p": 0.08,
+        "rep_pen": 1.08,
+        "rep_pen_range": 384
+      }
+    },
+    {
+      "Id": "Creative-Exploratory",
+      "Name": "Creative - exploratory",
+      "Description": "Broader variation for brainstorming, alternatives and less predictable associations.",
+      "Parameters": {
+        "temperature": 0.95,
+        "top_p": 0.98,
+        "top_k": 0,
+        "min_p": 0.02,
+        "rep_pen": 1.03,
+        "rep_pen_range": 256
+      }
+    },
+    {
+      "Id": "Roleplay-Expressive",
+      "Name": "Roleplay - expressive",
+      "Description": "More expressive dialogue and prose while retaining moderate repetition control.",
+      "Parameters": {
+        "temperature": 0.85,
+        "top_p": 0.95,
+        "top_k": 0,
+        "min_p": 0.04,
+        "rep_pen": 1.08,
+        "rep_pen_range": 256
+      }
+    }
+  ]
+}

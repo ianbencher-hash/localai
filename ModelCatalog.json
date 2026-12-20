@@ -1,0 +1,23 @@
+{
+  "UpdatedFromUserInventory": "2026-12-17",
+  "InstalledAtInventoryTime": [
+    { "Name": "DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M", "Role": "Reasoning / review", "Status": "Present in LocalAI inventory", "Path": "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf", "ApproxGB": 4.58 },
+    { "Name": "L3-8B-Stheno-v3.2 Q4_K_M", "Role": "Narrative / prose", "Status": "Present in LocalAI inventory", "Path": "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf", "ApproxGB": 4.58 },
+    { "Name": "Ornith-1.5-9B-Uncensored Q4_K_M", "Role": "General analysis / reasoning", "Status": "Present in LocalAI inventory", "Path": "Models\\GGUF\\Ornith-1 5-9B-Uncensored-Q4 K M\\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf", "ApproxGB": 5.24 },
+    { "Name": "Qwen3-VL-4B-Instruct Q4_K_M", "Role": "Vision / multimodal", "Status": "Present in LocalAI inventory", "Path": "Models\\GGUF\\Qwen3VL-4B-Instruct-Q4 K M\\Qwen3VL-4B-Instruct-Q4_K_M.gguf", "Projector": "Models\\VisionProjectors\\mmproj-Qwen3VL-4B-Instruct-Q8 0\\mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf", "ApproxGB": 2.33 }
+  ],
+  "PendingOrQueuedFromUserDownloadList": [
+    { "Name": "Gemma-4-26B-A4B-it i1-IQ4 XS", "Role": "MoE chat / reasoning candidate", "Status": "JDownloader; not yet confirmed in LocalAI inventory", "Source": "Hugging Face", "ReportedDownloadGB": 12.962 },
+    { "Name": "Phi-4-mini-instruct Q4_K_M", "Role": "Small general-purpose model candidate", "Status": "JDownloader; not yet confirmed in LocalAI inventory", "Source": "Hugging Face", "ReportedDownloadGB": 2.323 },
+    { "Name": "Qwen3-Reranker-4B Q5_K_M", "Role": "Reranker; not a normal chat profile", "Status": "JDownloader; not yet confirmed in LocalAI inventory", "Source": "Hugging Face", "ReportedDownloadGB": 2.939 },
+    { "Name": "Nemotron-3-Nano-4B-Q8_0", "Role": "Small model / coordinator candidate", "Status": "JDownloader queue; not yet confirmed in LocalAI inventory", "Source": "Hugging Face", "ReportedDownloadGB": 3.943 },
+    { "Name": "Qwen4-35B-A3B", "Role": "Larger MoE candidate", "Status": "Planned download via another Wi-Fi connection; exact file layout not yet inspected", "Source": "Hugging Face" }
+  ],
+  "Important": [
+    "The installed list is a snapshot from the 2026-12-17 inventory, not a live filesystem scan.",
+    "The launcher discovers actual GGUF files from Models\\GGUF at runtime.",
+    "Qwen3-Reranker is a specialist reranker and should not be treated as a normal chat model.",
+    "Qwen4-35B-A3B may be distributed with a companion engram file. Inspect the exact downloaded filenames and the KoboldCpp version-specific instructions before creating its launch profile.",
+    "Reported JDownloader sizes are user-supplied transfer sizes, not verified local file sizes."
+  ]
+}
