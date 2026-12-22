@@ -1,0 +1,116 @@
+LOCALAI RAG EMBEDDING AND INDEXING v0.7.1
+=========================================
+
+PURPOSE
+-------
+This update hardens the existing BGE-M3 dense indexer for the user's 16 GB RAM
+workstation. It does not replace or modify Library Preparation v0.6.1 data.
+
+BGE-M3 is loaded from the local folder with SentenceTransformers, in offline mode,
+on CPU only. No model download, package installation, GPU use or external API is
+performed by this module.
+
+MODEL VALIDATION
+----------------
+Default model directory:
+  C:\LocalAI\Models\Embeddings\bge-m3
+
+Required files:
+  model.safetensors
+  config.json
+  config_sentence_transformers.json
+  sentence_bert_config.json
+  modules.json
+  tokenizer.json
+  tokenizer_config.json
+  special_tokens_map.json
+  sentencepiece.bpe.model
+  1_Pooling\config.json
+
+The weight file is checked against the pinned SHA-256:
+  993b2248881724788dcab8c644a91dfd63584b6e5604ff2037cb5541e1e38e7e
+
+This is the file hash published for BAAI/bge-m3 model.safetensors in the pinned
+repository file metadata. The model fingerprint also covers the tokenizer and
+SentenceTransformers configuration files. If a downloaded weight file is partial
+or differs from the pinned weights, verification stops before loading the model.
+
+RESOURCE SAFETY
+---------------
+- Device is CPU only. The module refuses a non-CPU Device setting.
+- BatchSize defaults to 1.
+- TorchThreads defaults to 4 on a new configuration. An existing user's thread
+  setting is preserved by the installer.
+- The model's documented maximum sequence length is 8192. The actual input length,
+  not the configured maximum alone, determines the sequence processed per chunk.
+- Before model load, the engine checks available physical RAM. The default minimum
+  is 5 GiB. If less is available, it stops before loading BGE-M3.
+- Before indexing, it estimates SQLite storage from source chunk files plus 1024
+  float32 values per chunk, adds 30 percent overhead and a 512 MiB reserve, and
+  refuses to begin if the destination volume lacks the estimate.
+- The Python indexing process exits after each operation. Its process-owned model
+  memory is thereby released; Windows may retain file-backed pages in its standby
+  cache, which Windows counts as available memory and reclaims when applications
+  need it. Do not use cache-clearing utilities.
+
+INSTALLATION
+------------
+1. Close the LocalAI launcher.
+2. Extract the complete update ZIP directly into C:\LocalAI.
+3. Run Apply_RAGEmbeddingIndex_v0.7.1.bat.
+4. Restart Start_LocalAI.bat.
+5. Select RAG Embedding and Indexing.
+
+The installer validates exact required relative files. It ignores unrelated or old
+files in UpdatePayload. Existing ModelPath, IndexDirectory, PythonExecutable and
+other explicit user settings are preserved. New safety defaults are added only
+when absent. Replaced scripts are backed up under Backups\RAGEmbeddingIndex_v0.7.1.
+
+RECOMMENDED FIRST RUN
+---------------------
+1. Close KoboldCpp and Open WebUI. This provides RAM headroom for CPU embedding.
+2. Choose option 7 (diagnostics). This checks Python packages, model folder and
+   current available RAM without loading BGE-M3.
+3. Choose option 1 (verify). It checks required files and weight SHA-256, loads
+   BGE-M3 on CPU, and creates six tiny smoke-test embeddings in English, German,
+   Spanish, Hebrew, Chinese and Finnish. No library files are read or indexed.
+4. If verification succeeds, choose option 2 (index) to build/update the vector DB.
+5. When indexing finishes, choose option 3 and test a query.
+
+The six-language verification is a loader/embedding-shape/normalization smoke test;
+it does NOT prove semantic cross-language retrieval quality. For that, prepare and
+ingest at least one German source document, then search it with an English query
+and vice versa.
+
+INDEX BEHAVIOUR
+---------------
+- Reads Documents\documents.json and its per-document JSONL chunk files.
+- Original source files and prepared chunks remain read-only.
+- Stores normalized 1024-dimensional float32 dense vectors and source metadata in
+  SQLite under the generated RAG working directory.
+- Uses incremental text hashes and a full model fingerprint to reuse unchanged
+  vectors safely.
+- Resumes after interruption; committed batches remain valid.
+- Removes stale chunk rows only after a complete successful pass through the
+  current manifest.
+- A changed model fingerprint is never mixed with existing vectors.
+
+DEFAULT OUTPUT
+--------------
+C:\RAG\_LocalAI\LibraryPrep\Indexes\BGE-M3-Dense\dense_index.sqlite3
+
+The path follows RagRoot and WorkingFolderName. Run option 4 for index status.
+
+LIMITS
+------
+This release creates a dense-vector index and exact cosine-style dense search only.
+It does not yet include BM25/hybrid retrieval, BGE-M3 sparse lexical weights,
+ColBERT multi-vector retrieval, Qwen3-Reranker, language classification, or the
+LLM evidence-assembly pipeline. Those will be added as separate components.
+
+TESTING STATUS
+--------------
+Python syntax, local file requirements, hash guard, RAM and disk preflight logic,
+configuration merge, SQLite schema and package paths were checked in the build
+environment. The actual local BGE-M3 weights, Open WebUI Python environment and
+Windows PowerShell installer must be verified on the target workstation.

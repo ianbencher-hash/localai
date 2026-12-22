@@ -1,0 +1,14 @@
+{
+  "Id": "pipeline-runner",
+  "Name": "Model-Specific Generation Presets and Pipelines",
+  "Description": "Run serial or stage-specific multi-model pipelines with model-matched generation profiles and Runtime Manager verified switching.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 20,
+  "RequiredPaths": [
+    "Config\\GenerationProfiles\\KoboldCpp",
+    "Launcher\\Engine\\PipelineEngine.ps1",
+    "Launcher\\Modules\\RuntimeManager\\run.ps1",
+    "Launcher\\Modules\\KoboldCpp\\run.ps1"
+  ]
+}

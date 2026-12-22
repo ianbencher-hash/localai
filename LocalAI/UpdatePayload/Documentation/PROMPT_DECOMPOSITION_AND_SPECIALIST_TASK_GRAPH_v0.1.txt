@@ -1,0 +1,133 @@
+LOCALAI PROMPT DECOMPOSITION AND SPECIALIST TASK GRAPH - DESIGN NOTE v0.1
+============================================================================
+
+PURPOSE
+-------
+The Kestrel benchmark suggests that compact local models should not be assigned
+large, underspecified analysis jobs and then be expected to preserve every
+conclusion across several handoffs. They are better treated as bounded workers
+inside a validated task graph. A coordinator decomposes the user request; narrow
+specialists complete well-defined work; deterministic tools handle exact work;
+a reviewer checks only material uncertainty or conflict; and a synthesis model
+produces the requested deliverable.
+
+CORE EXECUTION SHAPE
+-------------------
+1. Preserve the exact user prompt, immutable, with a hash and run ID.
+2. Extract atomic obligations: requested deliverables, questions, constraints,
+   prohibitions, preferences, factual premises, and unresolved ambiguities.
+3. Build a task graph. Each task has one clear objective, inputs, dependencies,
+   permitted scope, output schema, evidence requirements, acceptance criteria,
+   risk/priority, token budget, model role, and generation preset.
+4. Validate coverage: every original obligation must map to at least one task.
+   Unmapped obligations, missing source inputs, circular dependencies, or unsafe
+   role assignments stop planning or are explicitly marked unresolved.
+5. Route tasks to deterministic tools or specialist model roles. Independent
+   tasks may be logically parallel but remain serialized on this laptop because
+   large-model inference shares VRAM and system memory.
+6. Validate each task result against its schema and evidence requirements.
+7. Merge compatible findings mechanically. Route only conflicting, uncertain,
+   or high-risk claims to an independent adjudicator.
+8. Give the synthesis model the original user request, a compact validated task
+   result pack, unresolved items, and final output contract.
+9. Check every original obligation against the final output. A response is not
+   complete merely because every model request returned successfully.
+
+TASK RECORD (TARGET SCHEMA)
+--------------------------
+TaskId: stable ID unique within the run.
+ParentObligationIds: one or more IDs from the original prompt obligation ledger.
+Goal: one verb-led, bounded task; avoid multiple unrelated goals per task.
+Inputs: exact source excerpts, reference IDs, verified calculations, and earlier
+        task result IDs. No invented source or implicit access to all project data.
+Dependencies: task IDs that must finish first.
+Role: deterministic_calculator | chronology_specialist | fact_extractor |
+      knowledge_boundary_specialist | evidence_auditor | retrieval_specialist |
+      writer | critic | synthesizer.
+OutputSchema: strict fields and types; unknown, not_found and disputed are valid.
+EvidencePolicy: source IDs/exact quotes required for consequential claims.
+AcceptanceCriteria: machine-checkable where possible; semantic criteria separately
+                    labeled as model-reviewed rather than proven.
+Risk: low | medium | high; higher risk receives stronger independent review.
+ModelRole / ModelProfileId / GenerationPresetId / ReasoningMode: explicit choices.
+MaxInputTokens / MinOutputTokens / MaxOutputTokens: measured using active tokenizer.
+Status: planned | ready | completed | incomplete | disputed | rejected.
+
+PROMPT DECOMPOSITION RULES
+-------------------------
+- Split by distinct deliverable or question, not merely by paragraph or sentence.
+- Separate facts, constraints, user preferences, and requests. Do not turn a
+  background remark into a task unless it implies a required response.
+- Preserve negations, exceptions, numerical limits, dates, units, names and exact
+  quoted material. Link every task to the source obligation IDs.
+- Prefer tasks that can produce a conclusive, bounded result with explicit unknowns.
+- Do not over-decompose trivial requests. A minimum-task threshold and a maximum
+  fan-out protect against creating five agents to answer one simple question.
+- Dependencies are explicit. A numerical verifier may precede an evidence audit;
+  a writer depends on validated findings; independent source extractions do not.
+- Specialist outputs state supported facts, source references, unknowns and
+  confidence/status. They do not invent a conclusion to fill a required field.
+- No recursive decomposition by default. One planner pass; one bounded repair of
+  an invalid task plan; then fail safely or mark unresolved.
+
+MODEL AND PRESET POLICY
+----------------------
+Generation presets belong to a model-role pair, not to the project as a whole.
+Candidate role families:
+- Planner / task decomposer: structured, conservative, low-variance output.
+- Extractor / classifier: narrow scope, low-variance settings and strict schema.
+- Chronology / evidence specialist: analytical setting, modest output budget.
+- Independent critic: conservative setting, receives source plus target claim, not
+  every prior chain-of-thought transcript.
+- Writer: creative or roleplay setting, enough output budget for the deliverable.
+- Final synthesizer: balanced setting, bounded revision instructions.
+
+These are benchmark hypotheses, not fixed universal sampler values. Temperature,
+top-p, top-k, repetition controls, Min-P, reasoning mode, Jinja/think mode, prompt
+shape, context size, output ceiling and model quant must be logged independently.
+Verify parameter pass-through in the actual backend request. Do not conflate
+sampler settings with reasoning effort, workflow depth, or runtime configuration.
+
+WHAT NOT TO DO
+--------------
+- Do not send the entire raw prompt and all prior reasoning to every worker.
+- Do not ask every model to independently solve the entire task.
+- Do not equate majority vote with correctness; shared model biases are common.
+- Do not treat a model's PASS, confidence or self-reported verification as a gate.
+- Do not clip the first half of a handoff and assume a useful summary remains.
+- Do not make the planner an unreviewed authority over what the user asked.
+- Do not let a specialist mutate canonical state. It proposes source-linked deltas;
+  a verifier/controller commits accepted changes.
+- Do not parallel-load large models on 8 GB VRAM / 16 GB RAM. Logical concurrency
+  does not require physical concurrent inference.
+
+BENCHMARK DESIGN
+----------------
+The existing Kestrel control is the broad-analysis Gemma variant. The v0.13.1
+specialist-decomposition variant is the first fixed-task optimization attempt:
+DeepSeek chronology only -> Phi NPC knowledge/player agency only -> Gemma verifies
+and consolidates -> Stheno writes -> Phi audits -> Stheno integrates.
+Model roles and generation presets are kept as close as practical to the control.
+
+Compare both runs on: obligation coverage, factual accuracy, unsupported additions,
+chronology, NPC knowledge violations, numerical accuracy/uncertainty, player agency,
+word-count contract, final output quality, false PASS count, task completion,
+truncation, stage latency, model switches, peak RAM/VRAM and thermal behaviour.
+
+After each benchmark, make at least one evidence-led pipeline optimization attempt.
+Change one major structural variable at a time where possible. Keep the prior run
+and pipeline definition immutable. Repeat until improvements become small,
+inconsistent, or not worth the additional latency and resource cost. The practical
+ceiling is empirical and task-specific, not a claim of theoretical maximum model
+capability.
+
+GENERAL DYNAMIC TASK GRAPH ENGINE (FUTURE IMPLEMENTATION)
+---------------------------------------------------------
+The v0.13.1 Kestrel configuration is a fixed specialist proof of concept. It does
+not dynamically create arbitrary child stages at runtime. The general engine must
+add a validated task-plan schema, obligation coverage map, bounded DAG scheduler,
+role/model/preset router, typed task result store, conflict detector, adjudication
+policy, final obligation checker and benchmark event records. It must support
+serial execution under one GPU lock, dependency-aware scheduling, retries only for
+invalid structure (not silent model retries), audit/recovery checkpoints, and
+human-readable plan previews before execution when requested.

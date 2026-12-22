@@ -1,0 +1,22 @@
+KESTREL PHI SPECIALIST OPTIMIZATION v0.15.0
+============================================
+
+PROBLEM OBSERVED
+----------------
+The v0.13.1 chronology specialist used DeepSeek-R1-Distill-Llama-8B-Uncensored in reasoning-only handoff mode. Its prompt was 1,706 tokens in a 4,096 context. It was given 950 max output tokens and consumed all 950 (finish_reason=length). The ordinary assistant content did not contain a useful report. The pipeline correctly stopped and did not hand the incomplete trace to Gemma.
+
+CHANGE
+------
+The new candidate uses Phi-4-mini-instruct for the chronology specialist, returning normal concise content rather than a model-exposed reasoning trace. It shares the Phi profile and analytical preset with the next NPC-knowledge specialist. The two reports are independently checked by Gemma against the same authoritative facts and deterministic calculation packet.
+
+Chronology output contract: 35-180 words; must include 02:17, 02:22, 18:00 and 06:00; distinguish the controller's +/-2 min accuracy from Miro's approximate watch-corrected time; explicitly prohibit synchronizing the observations. Output ceiling 420 tokens.
+
+The NPC-knowledge specialist is kept unchanged from v0.13.1: 650-token maximum, 200-token minimum, original source-bound prompt targeting no more than 250 words, and 400-token Gemma handoff.
+
+UNCHANGED DOWNSTREAM
+--------------------
+Gemma 4 26B-A4B remains the adjudicator, with its same analytical preset and 1,450 token ceiling. Stheno remains the writer and final integrator with the existing creative preset and 1,500 token ceilings. Phi remains the scene auditor with the existing pass gate. The seven deterministic calculations, the same benchmark input, five-minute scene window and scene word-count gates are retained.
+
+LIMITATIONS
+-----------
+This is one optimization attempt, not proof that Phi is more capable overall. If Phi omits or distorts the timeline, Gemma must catch it. If Phi's concise extraction is valid but Gemma loses details, that becomes the next bottleneck. No RAG, reranker or external information is added to this closed-world benchmark.

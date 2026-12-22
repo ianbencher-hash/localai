@@ -1,0 +1,156 @@
+LOCALAI EXTERNAL TASK PIPELINES v0.8.0
+====================================
+
+This update adds three reusable non-RPG pipelines to the existing Pipeline Runner.
+It also adds API-exposed reasoning-field handoff and unambiguous model-profile-ID
+resolution for model files whose exact GGUF filename was not known when the pipe
+was authored.
+
+INSTALLATION
+------------
+1. Close the LocalAI main launcher. KoboldCpp/Open WebUI can remain running.
+2. Extract the complete ZIP directly into C:\LocalAI, preserving folders.
+3. Run Apply_ExternalPipelines_v0.8.0.bat.
+4. Restart Start_LocalAI.bat.
+5. Open "Model-Specific Generation Presets and Pipelines".
+6. Choose option 2 to run a pipeline.
+
+The installer expects Pipeline Runner/Pipeline Engine v0.5.1 (including the Count
+hotfix) and Runtime Manager v0.5.3 (descendant recovery). It backs up every file
+it replaces under Backups\ExternalPipelines_v0.8.0\<timestamp>.
+
+THE THREE PIPELINES
+-------------------
+
+1. Reasoning to Literary Output and Integrity Check
+   DeepSeek R1 -> Ornith -> Stheno -> Phi-4-mini
+
+   DeepSeek performs the first critical analysis. Its ordinary assistant content
+   and any separate API-exposed reasoning field are recorded. Ornith receives both
+   and independently challenges the reasoning. Stheno receives the original input,
+   both preceding results and any exposed reasoning fields, then produces the
+   literary/prose output. Phi checks that output against the original and both
+   analytical reviews for contradictions, unsupported additions and omissions.
+   Phi audits; it does not rewrite.
+
+2. Mean Publisher: Editorial Diagnosis
+   DeepSeek R1 -> Ornith -> Phi-4-mini
+
+   DeepSeek diagnoses structure, logic and causality. Ornith independently adds a
+   blunt editorial critique and challenges DeepSeek where warranted. Phi merges
+   the reviews into a prioritized editorial report with consensus, disagreement,
+   major issues, optional stylistic choices and strengths worth preserving. It does
+   not rewrite the user's text.
+
+3. Question, Assumption and Decision Stress Test
+   Phi-4-mini -> DeepSeek R1 -> Ornith -> Gemma 4 12B
+
+   Phi decomposes the question or proposal into objectives, constraints, knowns,
+   unknowns and assumptions. DeepSeek performs the main reasoning pass. Ornith
+   red-teams the conclusions. Gemma produces a balanced synthesis, preserving
+   unresolved disagreements and stating what evidence would change the conclusion.
+   This is not an external fact-check. Until RAG retrieval is integrated, outside
+   facts and current claims are not independently verified.
+
+MODEL RESOLUTION
+----------------
+Fixed ModelFile paths are used for the currently registered DeepSeek, Ornith and
+Stheno GGUFs. Phi and Gemma use ModelProfileId values:
+  Phi-4-mini-instruct
+  Gemma-4-12B
+
+For a ModelProfileId stage, the runner reads that model's generation profile. If
+ModelFile is populated, it uses that exact path. If ModelFile is blank, it scans
+the configured GGUF ModelRoot and applies ModelFilePatterns. Exactly one matching
+GGUF must be found. Zero or multiple matches stop preflight before any model is
+stopped or started. If multiple quantizations are present, set the exact ModelFile
+in the corresponding generation profile, then rerun.
+
+The Runtime Manager also requires a matching KoboldCpp launch profile for the
+exact GGUF. If the pipeline reports that the launch profile is missing, load that
+model once through LocalAI > KoboldCpp so its launch profile is registered, then
+retry.
+
+MODEL PRESETS AND TOKEN BUDGETS
+-------------------------------
+Every stage selects the preset belonging to its own model profile. The package does
+not introduce a global sampler set.
+
+Pipeline 1:
+  DeepSeek R1     Analytical - conservative   1,900 max generation tokens
+  Ornith          Analytical - conservative   1,200
+  Stheno          Creative - exploratory      1,800
+  Phi-4-mini      Analytical - conservative   1,000
+
+Pipeline 2:
+  DeepSeek R1     Analytical - conservative   1,800 max generation tokens
+  Ornith          Analytical - conservative   1,200
+  Phi-4-mini      Analytical - conservative   1,200
+
+Pipeline 3:
+  Phi-4-mini      Analytical - conservative     850 max output tokens
+  DeepSeek R1     Analytical - conservative   2,200
+  Ornith          Analytical - conservative   1,200
+  Gemma 4 12B    Analytical - conservative   1,500
+
+These are per-stage maximum generation budgets, not promises that every model will
+produce that much. For reasoning models, generated reasoning tokens may consume
+part of this same budget before the final answer. Do not treat them as context-window
+sizes. Start with excerpts
+or moderate-length inputs. The current runner does not yet count input tokens or
+automatically summarize/trim an oversized prompt. A later context manager should
+estimate each stage's combined input, prompt overhead and output budget against
+that model's configured context size.
+
+REASONING HANDOFF
+-----------------
+The Pipeline Engine now captures the OpenAI-compatible response message's
+reasoning_content field (and supported reasoning/thinking aliases) separately
+from message.content. If a response contains a literal <think>...</think> block in
+content instead, the block is extracted and removed from the content-only output.
+
+New prompt placeholders:
+  {{stage_reasoning:stage_id}}  Separate reasoning field for a prior stage
+  {{previous_reasoning}}        Separate reasoning field from previous stage
+
+Existing placeholders remain:
+  {{input}}
+  {{previous_output}}
+  {{stage:stage_id}}
+
+A model/backend may not expose a separate reasoning field. In that case the
+reasoning placeholder is empty; the normal assistant content is still passed.
+The original raw API response remains in the run JSON log. The pipeline does not
+claim to recover hidden reasoning that the model/API did not return.
+
+PHI-4-MINI PROFILE
+------------------
+The previous Phi profile scaffold is now enabled provisionally so it can be used
+in the new pipes. Microsoft's official model card demonstrates temperature 0.0
+in an inference example, but does not establish one universal recommended sampler
+baseline. Accordingly, all four conceptual Phi presets currently retain only
+ temperature=0.0 and are marked Experimental. This is a provisional deterministic
+starting point, not a claim that it is optimal for KoboldCpp. Benchmark and revise
+it after testing locally.
+
+LOGGING AND CHECKPOINTS
+-----------------------
+Each completed stage is checkpointed under Logs\Pipelines as before. Run JSON and
+text logs now also retain the separate reasoning field and where it came from.
+The API response remains stored in full in the JSON record.
+
+TESTING
+-------
+Suggested first test:
+1. Run the main Reasoning to Literary Output and Integrity Check pipe on a short
+   paragraph or a few hundred words, not a full chapter.
+2. Inspect the run JSON/TXT and confirm DeepSeek reasoning is separate from its
+   final answer if the API exposes it.
+3. Confirm Ornith received the DeepSeek analysis/reasoning, Stheno received both
+   reviews, and Phi received the two reviews plus Stheno output.
+4. Once Gemma is downloaded and its GGUF is in Models\GGUF, test pipeline 3.
+
+Static validation was performed on JSON structure, stage IDs, profile IDs, preset
+IDs, model-path patterns and package contents. This build environment cannot run
+Windows PowerShell or the user's KoboldCpp runtime. Actual model switches and
+completion requests must be tested on the user's installation.

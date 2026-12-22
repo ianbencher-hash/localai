@@ -1,0 +1,18 @@
+LOCALAI v0.16.2 VALIDATION RECORD
+================================
+
+Installer preflight checks that will execute on the target Windows PowerShell 5.1 host:
+- Invariant sampler parsing under en-US and de-DE CurrentCulture.
+- Rejection of strings, booleans, NaN, infinity and out-of-range sampler values.
+- Existing JSON file replacement with an explicit same-directory backup path.
+- SHA-256 readback verification and backup cleanup after successful replacement.
+- Processor-ceiling journal replacement through the same shared writer.
+- Mixed-status queue selection, including a Pending value with surrounding whitespace.
+- Status summary consistency and no-pending diagnostics for non-empty queues.
+- Queue archive identity, attempt-history preservation and empty queue readback.
+- Refusal to clear a queue containing Running work.
+- Matching 1,400-token MaxTokens values in registry and BM-CHRON-001 scene.
+- Exact package inventory, hashes, accepted v0.16.1 baseline and rollback backups.
+
+This build container cannot execute Windows PowerShell 5.1 or Windows power-plan
+APIs. A source/package validation pass is not represented as a live Windows test.

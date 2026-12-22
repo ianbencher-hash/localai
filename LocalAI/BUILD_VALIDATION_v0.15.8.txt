@@ -1,0 +1,60 @@
+LOCALAI v0.15.8 - BUILD VALIDATION
+==================================
+
+PACKAGE IDENTITY
+----------------
+PackageId: LocalAI_BenchmarkReviewPacket_v0.15.8
+Version: 0.15.8
+Package-specific payload: UpdatePayload\Packages\LocalAI_BenchmarkReviewPacket_v0.15.8\
+Manifest install files: 8
+Manifest reference files: 2
+
+CORRECTIONS
+-----------
+- Removed direct PSObject.Properties.Count access: PASS
+- Added explicit Get-ReviewPropertyCount enumerator: PASS
+- Added GenerationParameterCount to stage output: PASS
+- MetadataCoverage uses explicit property enumeration: PASS
+- Option 11 wraps exporter failures with inner source location and stack: PASS
+- Test 25 records the inner exception location and stack: PASS
+- Diagnostic Test 25 covers zero, one and multiple parameters: PASS
+- BAT gates installation on successful -PreflightOnly: PASS
+- PowerShell installer repeats preflight before modification: PASS
+- v0.15.7 destination hashes added to upgrade allowlist for modified files: PASS
+
+PACKAGE VALIDATION
+------------------
+- Required install/reference file sets and counts: PASS
+- Manifest paths, lengths and SHA-256: PASS
+- Exact package-specific payload inventory: PASS
+- PowerShell scripts ASCII-only: PASS
+- Version-specific package path: PASS
+- No direct PSObject.Properties.Count expression remains: PASS
+- BAT checks preflight errorlevel before invoking install: PASS
+- Installer replacement tracking and reverse rollback checks retained: PASS
+- ZIP CRC/integrity: PASS
+
+REGRESSION DESIGN
+-----------------
+The synthetic exporter fixture includes one run with three stages:
+1. Three request-level generation parameters.
+2. An empty request with zero generation parameters.
+3. One generation parameter.
+Each exported count and MetadataCoverage flag is asserted.
+
+NOT EXECUTED IN BUILD ENVIRONMENT
+---------------------------------
+- Windows PowerShell 5.1 parser/runtime execution.
+- Actual v0.15.8 installer preflight or destination transaction on target Windows.
+- Reliability diagnostic Test 25 execution on target Windows.
+- Actual option 11 run against the user's complete LocalAI workspace.
+- Clipboard API integration.
+
+REQUIRED TARGET-PC VALIDATION
+-----------------------------
+1. Extract ZIP into C:\LocalAI, preserving folders.
+2. Run Apply_LocalAI_BenchmarkReviewPacket_v0.15.8.bat. It will preflight first.
+3. Confirm installation begins only after preflight succeeds.
+4. Restart LocalAI and run option 10; review Test 25.
+5. Run option 11 and verify both packet formats are created.
+6. Run Kestrel and export again to confirm an early failed stage is still captured.

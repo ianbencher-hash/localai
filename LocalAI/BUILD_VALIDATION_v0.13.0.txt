@@ -1,0 +1,24 @@
+BUILD VALIDATION v0.13.0
+=======================
+- Extracted known v0.12.1 ASCII-safe Pipeline Runner and v0.11.0 Pipeline Engine.
+- Added deterministic word-count, required-term and opening-pattern validator.
+- Added preflight contract validation, stage_validation prompt bindings, pass-gate
+  override preserving raw model audit output, and final stop-on-failure behaviour.
+- Added option-10 diagnostics for validator functions and wiring.
+- Added project-wide LocalAI_System_Engineering mirror for all opted-in pipeline
+  runs, including failed runs, while retaining existing dataset tracks.
+- Added new validated Gemma Kestrel pipeline; original Gemma and Ornith variants
+  were not changed.
+- Increased Gemma audit handoff limits from 500/700 to 780 tokens where needed;
+  780 exceeds the observed 689-token Gemma audit output.
+- Preserved the v0.12.1 UTF-8 hotfix source (PowerShell files remain ASCII-only).
+- Preserved dynamic calculation extraction support in the runner; no calculation
+  extraction is enabled in this closed-world Kestrel variant.
+- Installer has exact allowlist and manifest hash checks, dependency checks,
+  baseline hash guards, staging, backup verification and rollback.
+- JSON syntax, manifest payload lengths/SHA-256, exact allowlist, all PowerShell
+  ASCII-only constraints, ZIP integrity, duplicate path absence and source markers
+  were checked during packaging.
+- Deterministic test scenarios are embedded in Test-PipelineOutputContracts.ps1.
+- The build environment has no Windows PowerShell 5.1 runtime and no live KoboldCpp
+  endpoint. PowerShell parser/runtime and model behaviour are not claimed verified.

@@ -1,0 +1,24 @@
+LOCALAI v0.14.0 BUILD VALIDATION
+===============================
+
+Payload files: 9
+All manifest lengths/SHA-256 values are generated from final payload bytes.
+All PowerShell and BAT payloads are ASCII-only for Windows PowerShell 5.1 source
+compatibility. JSON files parse successfully. The corrected specialist pipeline
+has SchemaVersion 1 and six stages. The task-graph example has five tasks and five
+obligations and passes the independent Python semantic mirror; seven negative
+graph fixtures are rejected by that mirror.
+
+Calculation plan independent check: 7 verified, 0 invalid. The 27 L claim is a
+MISMATCH against 145.2 L nominal; Miro's watch correction is 142 minutes.
+
+The reliability diagnostic has 19 checks, with two informational reports and
+seventeen pass-expected reports. Active-pipeline discovery returns individual
+records rather than a nested array, for correct PowerShell pipeline enumeration. It retains the eight prior reliable checks and
+replaces obsolete fixed-pipeline assumptions with active discovery, current
+Gemma control/candidate checks and archived-definition lifecycle checks.
+
+The package ZIP is tested for CRC/integrity, duplicate entry names, manifest
+completeness and exact payload hashes. PowerShell 5.1 runtime execution is not
+available in this build environment. Installer PreflightOnly executes the
+TaskGraphValidator against the reference graph on the target Windows machine.

@@ -1,0 +1,108 @@
+LOCALAI PIPELINE RELIABILITY v0.10.0 - TECHNICAL NOTES
+=====================================================
+
+ENGINE BASE
+-----------
+PipelineEngine.ps1 and PipelineRunner run.ps1 are based on the latest library
+payload retrieved for the v0.9.3 UTF-8 tokenizer patch. The engine preserves:
+- loopback-only KoboldCpp requests;
+- active-model identity checks against launcher state;
+- exact tokenizer API preflight;
+- explicit UTF-8 byte-array JSON request bodies;
+- stage-specific generation profiles and presets;
+- hard preflight failure when minimum output cannot fit;
+- output truncation detection and stage checkpoints.
+
+TOKEN BUDGET PLANNER
+--------------------
+Get-LocalAIOutputBudgetPlan is a pure function used by production generation
+and the local unit diagnostics. It computes:
+
+  available output = context limit - exact prompt tokens - safety margin
+  applied max      = min(requested max, available output)
+
+It rejects the request when available output is lower than the stage's minimum
+required output. It records requested and applied output ceilings separately.
+The prompt token count still comes from the currently active model's exact
+KoboldCpp message tokenizer after the chain-aware system header is included.
+No approximate-token fallback is added.
+
+CHAIN CONTRACT
+--------------
+New-LocalAIPipelineStageSystemPrompt prepends a standard stage contract. The
+pipeline JSON provides PipelinePurpose, StageRole and OutputContract. The
+runner supplies stage number/count, previous stage names, next stage name, internal-vs-final
+output purpose and configured MaxTokens.
+The engine states that context preflight may lower the effective ceiling.
+Stage records save the generated system prompt, role, previous/next-stage
+metadata, output purpose, user prompt and token measurements.
+
+HANDOFF REDUCTION
+-----------------
+The three existing external pipelines no longer pass separate `reasoning`
+fields to downstream reviewers. The full API response remains in the JSON run
+archive. Downstream stages receive normal final conclusions and original source
+material. This is a context-efficiency and role-separation change, not deletion
+of the reasoning audit record.
+
+RECOVERY CASE SCHEMA
+--------------------
+Recovery case JSON schema version 1 stores:
+- unique recovery-case ID and timestamp;
+- pipeline ID/name/purpose;
+- source run ID and run JSON path;
+- failure class;
+- last completed/attempted stage;
+- stage checkpoint summaries, including model identity and token metrics;
+- exact error message;
+- full original input and SHA-256;
+- a council-ready prompt.
+
+Failure classes currently include OutputTruncated, ContextBudgetExceeded,
+TokenizerRequestFailure, BackendRequestFailure, ModelOrRuntimeFailure,
+PipelineDefinitionOrValidation and StageExecutionFailure.
+Classification is a routing hint, not an authoritative root-cause diagnosis.
+
+Inputs longer than 4,500 characters are preserved in RecoveryCase JSON but
+not duplicated into the council prompt. The prompt includes the character count and
+source run JSON reference.
+The council also receives bounded failed-stage prompt and HTTP response-body
+excerpts when available. Full request/response records remain in the source run
+JSON. No original input is overwritten.
+
+COUNCIL FLOW
+------------
+The runner creates a recovery case for errors inside the pipeline execution and
+stage/model preflight sequence after the user has supplied input. It asks whether
+to run Pipeline_Error_Review_Council immediately. The latest case can also be
+revisited through menu option 9.
+
+The council uses separate model stages with the normal Runtime Manager and exact
+context tokenizer. It is itself subject to context preflight and truncation
+checks. It never modifies a config, reruns the failed stage or terminates a
+process. If the underlying runtime is unusable, council execution can fail too;
+the stored case remains.
+
+DIAGNOSTIC COVERAGE
+-------------------
+01 engine dot-source and function presence;
+02 fitting, clamped and refused token-budget unit cases;
+03 multilingual UTF-8 byte round-trip and BOM check;
+04 pipeline JSON schema, role contracts, output budgets and forward references;
+05 Recovery Council definition and runner integration;
+06 recovery JSON/TXT storage round-trip in a disposable scratch root;
+07 presence/parse compatibility for v1.0 compute policy and calculator files;
+08 chain-aware role/next-consumer metadata and lean handoff templates;
+09 on-disk model GGUF, generation-profile and Runtime Manager preflight.
+
+Live tests intentionally excluded:
+- GET/POST to KoboldCpp tokenizer endpoints;
+- GGUF load/switching and Runtime Manager process handling;
+- actual generated output quality or model-specific tokenization at runtime;
+- CPU/GPU thermals.
+
+POWER-SHELL NOTES
+-----------------
+Target runtime: Windows PowerShell 5.1. The build host used static source and
+JSON validation; it did not provide Windows PowerShell. The diagnostic suite
+must be run on the target PC before the update is considered fully validated.

@@ -1,0 +1,108 @@
+LOCALAI TASK-GRAPH FOUNDATION AND CUMULATIVE ENGINEERING BENCHMARK v0.14.0
+==========================================================================
+
+PURPOSE
+-------
+This increment does two jobs:
+1. Replace obsolete Pipeline Reliability checks that still required the retired
+   Ornith Kestrel definition and its old five-stage layout.
+2. Establish the first reusable, deterministic task-graph contract for the
+   planned automatic prompt-decomposition architecture.
+
+The entire LocalAI testing programme is one cumulative engineering benchmark.
+Model tests, sampler tests, pipeline runs, retrieval tests, quality gates,
+resource measurements, diagnostics and failed experiments all contribute to
+one evidence base. They are not unrelated benchmark projects. Each result
+should inform future choices of topology, model role, generation preset,
+retrieval policy, verification strategy and resource allocation.
+
+WHAT THE NEW TASK-GRAPH CONTRACT REPRESENTS
+-------------------------------------------
+A graph contains:
+- the original prompt obligations that must be fulfilled;
+- source bindings, including the immutable original prompt and reference sets;
+- bounded tasks with one role and one objective each;
+- explicit dependencies and typed task-output inputs;
+- model or deterministic-tool assignments;
+- per-model-task output-token budgets;
+- declared JSON output fields and acceptance criteria;
+- a planning policy that limits planning to one plan plus at most one repair;
+- an execution policy that preserves the original prompt and limits concurrent
+  model tasks to one for the current single-runtime local setup.
+
+The validator rejects duplicate IDs, missing obligations, unassigned prompt
+obligations, unknown dependencies, dependency cycles, undeclared task-output
+inputs, unknown output fields, unsupported output types, invalid model/tool
+assignments, unsafe token budgets, and unbounded planning policy.
+
+WHY THIS IS A FOUNDATION, NOT YET A DYNAMIC PLANNER
+-------------------------------------------------
+This increment installs a declarative graph format and a deterministic
+validator. It does NOT yet ask a model to decompose live user prompts, generate
+new task graphs, schedule tasks, switch model profiles or execute task outputs.
+No existing pipeline is silently converted to the new graph format.
+
+The next implementation steps are:
+1. Prompt-obligation extraction from the exact original user prompt, including
+   questions, requests, constraints, prohibitions and requested deliverables.
+2. Bounded graph planning with an obligation-coverage check against the source.
+3. A single bounded plan-repair pass when the graph fails validation.
+4. Dependency-aware task execution through the existing shared runtime manager,
+   one model at a time, with deterministic tasks interleaved where possible.
+5. Typed handoffs, status/provenance tracking and final obligation coverage.
+6. Benchmark graph-based execution against the best fixed pipeline topology.
+
+MODEL-ROLE PRINCIPLE
+--------------------
+Small models should usually receive narrow, evidence-bounded assignments rather
+than being asked to perform an entire complex investigation. Extraction,
+chronology, attribution, knowledge-boundary checks, contradiction detection,
+calculations and final synthesis are different tasks. A model is selected and
+configured per role, not promoted or rejected solely on a general-purpose label.
+
+A task result can be Accepted, Disputed, Unverified, Rejected or Incomplete.
+Unknowns are legitimate outputs. The planner cannot invent facts or reclassify
+an unresolved item as established merely to make the graph appear complete.
+
+BENCHMARK AND OPTIMIZATION RULE
+-------------------------------
+Every implementation increment must:
+- preserve a benchmark of the current active baseline;
+- include at least one explicit optimization hypothesis and candidate;
+- vary one major factor where possible;
+- record model/profile/preset, prompt, task topology, token budgets, source
+  references, model outputs, completion/truncation, quality measures, latency,
+  memory and thermal observations;
+- compare stage-level outcomes as well as the final deliverable;
+- review every existing benchmark pipeline and declare Keep, Regression Control,
+  Archive from Menu, or Remove with approval;
+- preserve original definitions and run evidence when archiving;
+- repeat only while the measured benefit justifies added stages and complexity.
+
+CURRENT KESTREL COMPARISON
+--------------------------
+The current broad-analysis Gemma Kestrel remains the regression control. The
+six-stage Gemma specialist-decomposition Kestrel is the pending optimization
+candidate. The specialist definition is kept at SchemaVersion 1, as required by
+the currently installed Pipeline Runner. The earlier SchemaVersion 3 version
+is treated as a known pre-v0.13.2 baseline only; the installer replaces it only
+when its SHA-256 matches that known file exactly.
+
+No model, prompt, model profile, sampler preset, stage order or token budget in
+the specialist candidate is changed by this increment. That keeps the next
+control/candidate comparison interpretable. Do not create a third Kestrel
+variant before collecting the first specialist-decomposition result.
+
+RUNTIME AND SAFETY LIMITS
+-------------------------
+- Do not run multiple model pipelines concurrently on the current laptop/runtime.
+- Model tasks are serial by default; deterministic tasks may be scheduled
+  separately but must not create sustained CPU load.
+- Stop LocalAI workloads if CPU approaches 100 percent or temperatures become
+  unsafe. This diagnostic and task-graph validator do not generate model text.
+- Do not infer GPU/VRAM fit from file presence or static profile checks.
+- Never let an auditor's textual PASS override a failed deterministic gate.
+
+This document and the example graph are design/configuration artifacts. The
+live planner and executor are future increments and must be benchmarked before
+being promoted into active pipelines.

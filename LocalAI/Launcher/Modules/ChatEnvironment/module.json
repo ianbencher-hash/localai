@@ -1,0 +1,9 @@
+{
+  "Id": "chat-environment",
+  "Name": "Local Chat Environment",
+  "Description": "Start KoboldCpp and Open WebUI together, verify both services, and manage the launcher-started Open WebUI server.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 5,
+  "RequiredPaths": []
+}

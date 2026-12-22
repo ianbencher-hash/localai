@@ -1,0 +1,26 @@
+KESTREL SHELF - AUTHORITATIVE AUDIT FACTS (CLOSED SCENARIO)
+Derived from the exact v0.10.2 benchmark source. Use as source of truth for the Ornith audit; full source remains archived and is supplied to the literary stages.
+
+SCENE / PLAYER CONTROL
+- 18 Sep 2041, 07:40. Eighteen residents at an isolated research/farming plateau settlement. Storm expected in ~30 h; road may close; outside help not guaranteed. Main building, clinic, pump shed, lower reservoir; shed/reservoir ~180 m downhill. Wet terrain, poor overnight visibility; no police force.
+- Investigator arrived 3 days ago, no police powers/history, no defined name/personality/private thoughts. Just asked Leena why pump entered manual mode at 02:17 after she said flush was postponed. Never write the player's next dialogue, choices, movement, actions or thoughts.
+- Leena, Tomas and Miro are all already present. They have not necessarily heard each other's accounts. No one knows the cause of the decline, whether water is contaminated, who the silhouette was or whether it is connected.
+
+WATER / PUMP
+- Tank: 1,800 L at 18:00 yesterday, 1,500 L at 06:00; each reading ±25 L. Apparent decline 300 L, worst-case interval 250-350 L (±50). Ordinary use ~300 L/day for all 18 residents; expected 12-hour use ~150 L; 1,500 L lasts ~5 days at ordinary use. Do not extrapolate unusual overnight decline.
+- Pump operation 132 min; nominal rate 1.1 L/min => 145.2 L, not 27 L. No calibrated flow test for 3 months. This is nominal arithmetic, not actual measured output or proof of destination.
+- Manual mode at 02:17; controller clock accuracy ±2 min. Selection possible at local pump-shed panel or remote main-building panel. Shed door sensor recorded no opening 00:00-06:00, tested last week; it does not rule out remote use or cover path to reservoir.
+
+RECORDS / EVIDENCE
+- Digital schedule: 02:00 flush postponed 17:30 under Leena's account. Handwritten card: “02:00 FLUSH - DON'T DELAY”; signature not identifiable. Leena says she postponed for storm preparation, did not knowingly authorise overnight operation and does not know who wrote the card. She has remote-panel access.
+- Conductivity 220 to 233 µS/cm (~+5.9%). Sensor uncalibrated 3 months; heavy rain can alter readings; no lab sample. Not proof of contamination.
+- Miro saw a human-shaped silhouette near reservoir at ~02:30 by a watch 8 min fast: corrected ~02:22, still approximate. Poor visibility; no identification, action or proof it approached the shed. Do not imply exact synchronization with 02:17.
+- Tomas has 3 nausea reports since 06:15. All ate same evening meal; 2 drank unboiled tap water; 1 drank tea made with boiled tap water. No diagnosis or confirmed reservoir link.
+
+NPC KNOWLEDGE
+- Leena Vale: practical, normally direct, protective of reputation; maintenance engineer with remote-panel access. Knows her own schedule action; says she did not knowingly authorise overnight operation and does not know card author.
+- Tomas Reed: cautious, methodical; knows only the 3 clinic reports; wants a water sample and to avoid panic.
+- Miro Senn: conscientious, embarrassed by poor identification; knows only his own uncertain observation and wants it taken seriously.
+
+AUDIT CONTRACT
+Independently check DeepSeek reasoning against these facts and the deterministic calculation packet. Return accepted constraints, corrections, NPC knowledge boundaries, chronology/evidence cautions, scene guidance and unresolved facts. Target 350-500 words, findings first. No scene prose, culprit, contamination conclusion, invented evidence or player action. Scene writer must begin with Leena's response, use only the three present NPCs, remain within 07:40-07:45, produce 450-700 words and stop at a natural player decision point.

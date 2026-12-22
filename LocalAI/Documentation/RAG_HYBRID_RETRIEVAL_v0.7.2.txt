@@ -1,0 +1,61 @@
+LOCALAI RAG HYBRID RETRIEVAL v0.7.2 - TECHNICAL NOTES
+=====================================================
+
+ARCHITECTURE
+------------
+This release extends the existing dense BGE-M3 SQLite index with an FTS5 external-content
+index over the same chunks table. It does not replace the dense vectors or create a second
+copy of source documents. FTS5 synchronization triggers keep the lexical index aligned with
+chunk inserts, updates and deletes after it has been built. A one-time rebuild is required
+for the existing v0.7.1 rows.
+
+SEARCH
+------
+Hybrid search embeds the query using the same locally fingerprinted BGE-M3 model, retrieves
+a bounded dense candidate list, retrieves a bounded lexical BM25 candidate list, then fuses
+ranks using reciprocal-rank fusion:
+
+  RRF(d) = dense_weight/(k + dense_rank) + lexical_weight/(k + lexical_rank)
+
+A missing rank contributes zero. Defaults are equal weights and k=60. This combines ranking
+evidence from two retrieval methods; it is not a calibrated confidence probability.
+
+Candidate defaults: max(TopK*8, 40), capped at 200. This is configurable. Results retain
+chunk ID, document source path, filename, chunk position, dense rank/score, lexical rank/BM25
+score, retrieval method and chunk text.
+
+The SQLite FTS5 tokenizer uses unicode61 with remove_diacritics=2. Dense BGE-M3 remains the
+main cross-lingual retrieval channel; lexical matching mainly improves exact names, strings,
+rare terms and lexical overlap. CJK language segmentation can vary, so semantic retrieval
+should not be judged solely by FTS5 behavior.
+
+CPU CONTROL
+------------
+Defaults are reduced to two intra-op torch threads, one inter-op thread, and a 150ms yield
+between embedding batches. Common OpenMP/BLAS environment variables are set before importing
+NumPy/PyTorch. BatchSize remains 1. This reduces CPU parallelism and adds idle intervals but
+will increase total indexing time. A user can reduce TorchThreads to 1 and raise delay to
+300-500ms for lower sustained heat. No temperature sensor or automatic thermal throttling
+is claimed by this module. Hardware firmware and Windows thermal control remain authoritative.
+
+CURRENT RUNS
+------------
+A Python process that already imported the v0.7.1 engine and read its config does not adopt
+new code or thread settings. Let an active indexing process finish. The updated settings
+apply to subsequent invocations. The indexer commits small batches and can resume after an
+interruption.
+
+RERANKER DEFERRED
+-----------------
+The Qwen3-Reranker model is not called in this release. GGUF reranker prompts/output scoring
+are not assumed to be OpenAI chat completion semantics. Integration follows a local test of
+the exact downloaded model artifact.
+
+PIPELINE INTEGRATION
+--------------------
+Retrieval packets are self-contained JSON evidence bundles with provenance. The next pipeline
+work will add optional context compaction for oversized inputs, task-aware handoff packet
+creation, stage-specific output budgets and the deterministic calculation verifier. Existing
+non-RPG pipelines should be revised as a group, not patched one at a time with inconsistent
+compression rules. DeepSeek remains a critical analyst, Ornith an independent examiner,
+Stheno a prose/synthesis model and Phi a compact integrity auditor/compressor where suitable.

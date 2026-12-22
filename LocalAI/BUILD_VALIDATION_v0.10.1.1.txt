@@ -1,0 +1,20 @@
+LOCALAI v0.10.1.1 - BUILD VALIDATION
+===================================
+
+PASS: exact installer allowlist contains 8 paths, including shared helper.
+PASS: every payload file exists and its manifest length/SHA-256 matches.
+PASS: four pipeline JSON definitions parse.
+PASS: all stage role/output contracts are present.
+PASS: ReasoningRequired/ReasoningHandoffOnly missing properties are handled by shared optional-property helper.
+PASS: helper test covers missing, null, false, true, string false, string true and invalid values.
+PASS: installer validates before backup/copy, stages files, verifies hashes, creates backups first and contains rollback logic.
+PASS: no direct `$stage.ReasoningRequired` property dereference remains in installer.
+PASS: BAT invokes the exact versioned PowerShell installer.
+PASS: ZIP archive passes CRC and path-safety checks.
+
+NOT CLAIMED
+-----------
+No Windows PowerShell runtime was available in the build environment. Actual
+Windows PowerShell parsing, NTFS File.Replace behaviour and target-PC installation
+remain local validation steps. The rollback handler is statically inspected but
+is not destructively exercised against the user's workspace.

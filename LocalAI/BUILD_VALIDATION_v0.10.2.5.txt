@@ -1,0 +1,35 @@
+LOCALAI KESTREL BENCHMARK COUNCIL v0.10.2.5 - BUILD VALIDATION
+==============================================================
+
+PASS: 13 exact required payload files exist.
+PASS: all payload files have exact byte lengths and SHA-256 entries in UpdateManifest.json.
+PASS: all five pipeline JSON definitions and the Kestrel calculation plan parse.
+PASS: existing pipeline stage references and reference-file declarations remain present.
+PASS: Get-LocalAIOptionalStageValue safely handles PSCustomObject and IDictionary records.
+PASS: production failure classification no longer directly dereferences StageRecord.Truncated.
+PASS: truncation classification accepts boolean Truncated=true, Status=Truncated, FinishReason=length and the established error signature.
+PASS: diagnostic 17 includes eight optional-field cases: missing, null, false, true, status fallback, finish-reason fallback and two IDictionary cases.
+PASS: diagnostic 17 retains its recovery-case roundtrip test with Truncated intentionally absent from mockStage.
+PASS: recovery summary construction now emits safe defaults for optional checkpoint fields.
+PASS: installer preflight requires the safe accessor and regression-test source markers before backups or installation; option 10 executes the behavioural cases.
+PASS: installer retains exact allowlist, payload hash checks, installer helper tests, file-transaction tests, staged copy verification and rollback.
+PASS: no .NET File.Replace call is introduced.
+PASS: archive integrity test passed; 19 ZIP entries.
+
+PACKAGE-LEVEL REPAIR VALIDATION:
+PASS: batch launcher has no UTF-8 BOM and begins with @echo off.
+PASS: installer allowlist uses Kestrel_Shelf_Authoritative_Facts_v0.10.2.4.txt,
+      matching the pipeline ReferenceFiles declaration and manifest path.
+PASS: all 13 payload entries remain unchanged and continue to match UpdateManifest.json.
+
+ZIP SHA-256 and size are provided alongside the downloadable artifact.
+
+NOT EXECUTED ON BUILD HOST:
+- Windows PowerShell 5.1 StrictMode runtime test.
+- Target-PC installer execution and option 10 diagnostics.
+- KoboldCpp model loading, tokenizer requests or generated outputs.
+- CPU/GPU thermal behaviour.
+
+The first target-PC diagnostic run is required to confirm runtime behaviour. The
+test suite itself runs locally and does not invoke model generation, embedding,
+OCR or reranking.

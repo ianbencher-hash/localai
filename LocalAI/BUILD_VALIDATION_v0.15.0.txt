@@ -1,0 +1,18 @@
+LOCALAI v0.15.0 BUILD VALIDATION
+================================
+
+PASS: exact update payload allowlist count = 10.
+PASS: manifest lengths/SHA-256 generated from exact payload bytes.
+PASS: Documentation\Benchmarks\Kestrel_Shelf_Authoritative_Facts_Phi_Specialists_v0.15.0.txt
+PASS: Config/Pipelines/Kestrel_Shelf_Benchmark_Gemma_Phi_Specialists_v0150.json JSON parses.
+PASS: Config/Pipelines/Pipeline_Error_Review_Council.json JSON parses.
+PASS: Kestrel candidate has six stages, Phi/Phi specialist roles, normal-content handoffs and unchanged downstream scene gates.
+PASS: Recovery Council replaced with one bounded Phi normal-content diagnostic.
+PASS: new Phi/Gemma facts reference preserves all factual body lines from established Kestrel source; only outdated Ornith-specific scope sentence changed.
+PASS: reliability and output-contract diagnostics target v0.15 active definitions and new recovery council.
+INFO: Launcher/Engine/Diagnostics/Test-PipelineReliability.ps1 ASCII PowerShell source; delimiter counts braces=260/264, parens=650/650 (not a PowerShell parser run).
+INFO: Launcher/Engine/Diagnostics/Test-PipelineOutputContracts.ps1 ASCII PowerShell source; delimiter counts braces=104/104, parens=105/105 (not a PowerShell parser run).
+
+STATIC VALIDATION ONLY
+----------------------
+No Windows PowerShell 5.1 execution, KoboldCpp model loading, local generation, GPU/VRAM measurements or thermal measurements were performed in the build environment. Target-PC preflight and diagnostics are required before running the new candidate.

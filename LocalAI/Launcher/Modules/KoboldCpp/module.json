@@ -1,0 +1,12 @@
+{
+  "Id": "koboldcpp",
+  "Name": "KoboldCpp",
+  "Description": "Discover local GGUF chat models, edit per-model launch profiles, and start or stop a launcher-managed local server.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 10,
+  "RequiredPaths": [
+    "Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+    "Models\\GGUF"
+  ]
+}

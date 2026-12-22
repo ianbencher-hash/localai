@@ -1,0 +1,55 @@
+LOCALAI PROMPT OBLIGATION EXTRACTION CONTRACT v0.15.0
+======================================================
+
+PURPOSE
+-------
+This is the next task-graph foundation increment. It defines a bounded, model-agnostic
+contract for extracting the user's requests, questions, constraints, prohibitions,
+preferences, format requirements and relevant context before task delegation.
+
+MODEL ROLE
+----------
+Phi-4-mini-instruct is the first candidate extractor because the assignment is narrow,
+structured and source-bound. This is a role hypothesis, not a measured claim of model
+superiority. The provided prompt template is available as
+Documentation\PROMPT_OBLIGATION_PLANNER_PHI_TEMPLATE_v1.txt. It is not auto-executed
+by the pipeline runner in this increment.
+
+OUTPUT CONTRACT
+---------------
+Each obligation has a unique safe Id, a supported Kind, an exact contiguous SourceQuote
+from the immutable original prompt, a short actionable Instruction, a Boolean Required
+flag and an Ambiguity status. Any unclassified prompt segment must also quote the source
+exactly and provide a Reason. Plans are bounded to 64 obligations by default.
+
+DETERMINISTIC VALIDATION
+------------------------
+PromptObligationValidator.ps1 checks schema version, field types, unique IDs, supported
+categories, non-empty instructions, exact source-quote provenance and bounds. It never
+rewrites the source prompt.
+
+IMPORTANT LIMITATION
+--------------------
+Exact source quotations establish provenance, not completeness. A model can still omit
+an instruction. Completeness must be assessed separately against the original prompt,
+then the accepted obligation IDs must all be covered by tasks in TaskGraphValidator.
+No automatic model call, task dispatch, parallel model execution or runtime switching is
+introduced here. This increment only makes the planner's output independently
+checkable before execution is wired.
+
+BENCHMARK HYPOTHESIS
+--------------------
+A narrow Phi extraction stage followed by deterministic quote/schema checks and a
+separate coverage audit should reduce missed instructions and invented task scope
+compared with asking one small model to interpret and execute a compound prompt in one
+pass. The current Kestrel baseline/candidate are left unchanged so the user's live
+Gemma specialist comparison remains controlled. The same task-graph fixture is used for
+valid and adversarial contract tests. Once automatic planning is integrated, compare
+obligation recall, false additions, quote validity, unassigned obligations, task count,
+token use and final answer quality on fixed prompts.
+
+FUTURE PATCH RULE
+-----------------
+Every implementation must record the current pipeline/diagnostic baseline, attempt an
+optimization grounded in that evidence, benchmark the candidate with the same inputs,
+and review active/control/experimental/archived pipeline necessity.

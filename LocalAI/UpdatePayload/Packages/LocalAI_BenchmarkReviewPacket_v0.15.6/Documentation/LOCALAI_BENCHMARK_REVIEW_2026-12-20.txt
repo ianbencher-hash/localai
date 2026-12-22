@@ -1,0 +1,109 @@
+LOCALAI MANUAL BENCHMARK REVIEW - 2026-12-20
+============================================
+
+SOURCE AND SCOPE
+---------------
+Reviewed the user-provided benchmark json(1).zip, including manual Phi-4-mini and
+Nemotron-3-Nano specialist runs, KoboldCpp screenshots, Standalone Specialist
+Benchmark Kit v0.1, Kestrel pipeline run 20261219_091753_392, Pipeline Error Review
+Council run 20261219_091917_818, pipeline_runner_errors.log and the v0.15.2
+reliability diagnostic outputs.
+
+MANUAL SPECIALIST RESULTS
+-------------------------
+- Nemotron current/default NPC-knowledge output is the most promising result in
+  this batch. It includes all four NPCs and mostly preserves the evidence boundaries;
+  it still overstates clock synchronization and omits one explicit Ilya limit.
+- Nemotron N1 NPC output is reasonably structured, with a minor clock overclaim.
+- Nemotron N2 NPC output is mostly reasonable but misattributes the 01:51 dispatch
+  entry to the 02:30 clock comparison.
+- Nemotron N3 outputs are malformed JSON and contain substantive extraction errors.
+- Phi P3 chronology contains more required events but retroactively applies later
+  clock offsets, reverses the D-2 slow-clock correction, adjusts Mara's memory time
+  without evidence, and exceeds the v0.1 six-event cap.
+- Neither model is yet a reliable chronology specialist. No universal winner is
+  established. Nemotron is a candidate for further NPC-boundary testing only.
+- The benchmark source v0.1 itself is contradictory: seven required evidence events
+  versus a six-event cap; five rubric categories worth 0-2 each versus a stated
+  maximum of 20. Version 0.2 corrects these problems and prohibits back-correction
+  from a single later clock-offset observation.
+- Do not use v0.2 to retroactively score v0.1 outputs as though they were generated
+  under the corrected instructions.
+- The manual bundle does not contain consistent token counts, finish reasons,
+  generation durations or exact per-request API parameter records for all outputs.
+  Speed ranking and repeatability claims are therefore unsupported.
+
+KESTREL AND RECOVERY COUNCIL
+----------------------------
+- Kestrel run 20261219_091753_392 failed at the first DeepSeek chronology stage:
+  prompt 1706/4096, applied/requested output 950, completion 950, finish_reason=length.
+- This is output-budget exhaustion with context headroom, not a demonstrated
+  context-window shortage. The deterministic calculation verifier passed seven checks.
+- Recovery Council run 20261219_091917_818 failed at its first DeepSeek diagnostic
+  stage: 1100/1100 output, finish_reason=length. Ornith and Phi were never invoked.
+- The partial diagnostic recommended rerunning the failed pipeline despite the
+  instruction not to. The current council implementation is not yet a reliable
+  recovery path. Preserve the run as a failed experiment; do not treat its diagnosis
+  as authoritative.
+
+DIAGNOSTIC DEFECT
+-----------------
+- The v0.15.2 reliability diagnostic failed Test 23 because two Test-Path calls
+  were combined inside a single argument expression with a repeated -LiteralPath
+  parameter. Store each Test-Path result in a separate variable and combine booleans.
+- Both error-event writes occur before the failed assertion. The diagnostic failure
+  does not establish that the production error-event writer failed.
+- The scratch directory must be removed from a finally block even when an assertion
+  fails.
+- The report header/output folder version strings were inconsistent (individual
+  reports v0.15.1, summary v0.15.2); v0.15.5 aligns them.
+
+SCREENSHOT-DERIVED SETTINGS
+---------------------------
+The supplied standard launcher screenshots indicate a 16,384-token context,
+default generation amount 2,048, prompt limit 0, f16 KV cache, FastForwarding,
+ContextShift and Allow SWA enabled, SWA padding 0, SmartCache disabled, Jinja enabled,
+Think Effort default, MoE Experts -1, MoE CPU Layers 0, FFN CPU Layers 0, Override KV
+and Override Tensors blank, Lazy Tensors auto and MoE Cache 0. The standard Phi and
+Nemotron launcher screenshots show Jinja Thinking at `default`. A separate screenshot
+for the first Phi run shows Jinja Thinking `false` and Jinja Kwargs
+`{"enable_thinking": false}`. Preserve that first Phi run as a distinct configuration.
+
+The KoboldCpp UI sampler screenshots show these displayed values:
+
+- Phi standard screenshot: context 16,384; Max Output 2,048; temperature 1.0;
+  top-p 0.95; top-k 20; repeat penalty 1; top-a 0; typical 1; TFS 1; min-p 0;
+  presence penalty 1.5; seed -1; range 360; slope 0.7; smoothing factor 0;
+  smoothing curve 1. Sampler-order screenshot shows `6,0,1,3,4,2,5`.
+- Nemotron standard screenshot: context 16,384; Max Output 2,048; temperature 0.4;
+  top-p 0.95; top-k 20; repeat penalty 1; top-a 0; typical 1; TFS 1; min-p 0;
+  presence penalty 1.5; seed -1; range 360; slope 0.7; smoothing factor 0;
+  smoothing curve 1; sampler order `6,0,1,3,4,2,5`; TNSigma 0.
+
+These are screenshot observations, not proof of each API request's resolved settings.
+In particular, the 2,048 UI Max Output differs from the benchmark kit's recommended
+900-token per-run cap. The actual request-level `max_tokens`, plus finish reason and
+usage counters, must be captured in future automated runs. Do not infer or overwrite
+per-run values from the UI screenshots. In the manual kit, Phi P1 was planned at 0.0
+but the recorded P1 runs are labelled temperature 0.1; preserve that mismatch as an
+observed experimental condition rather than silently relabeling the run.
+
+NEXT TESTING PRIORITIES
+-----------------------
+1. Do not repeat broad model/preset matrices yet. First use the corrected v0.2
+   benchmark source and exact request-level logging.
+2. Run a repeatable Nemotron NPC-knowledge test and compare it with Phi under the
+   same scene, role, runtime settings and clearly recorded generation parameters.
+3. Revisit chronology only after the prompt conflict is removed; prioritize clock
+   uncertainty and evidence attribution over output fluency.
+4. Keep the validated Gemma Kestrel pipeline as regression control. Keep Phi/Phi
+   specialist control. Keep Nemotron/Phi and Nemotron/Nemotron variants as active
+   experiments pending full runs. Archived historical pipeline definitions and logs
+   remain preserved; do not delete them.
+5. Fix Test 23 and add a deterministic Benchmark Review Packet exporter before
+   resuming substantial pipeline experimentation.
+
+INTERPRETATION
+--------------
+These are initial screening results, not a statistical benchmark. They support
+role-specific follow-up experiments, not claims that any model is generally better.

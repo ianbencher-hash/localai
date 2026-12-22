@@ -1,0 +1,67 @@
+LOCALAI v0.16.2 - QUEUE AND CHRONOLOGY OUTPUT HOTFIX
+====================================================
+
+BASELINE
+--------
+This update targets the installed v0.16.1 Standalone Model Benchmark Workbench.
+It is a narrow reliability correction. Existing model packs, sampler presets,
+other benchmark scenes, pipeline definitions and historical logs are retained.
+
+CORRECTIONS
+-----------
+1. PowerShell 5.1-compatible atomic JSON replacement
+   The v0.16.1 writers called System.IO.File.Replace with a null backup path.
+   v0.16.2 now supplies a unique same-directory backup path, verifies the
+   replacement by SHA-256, and restores the old destination if verification
+   fails. The shared writer is used for queue state and the processor-ceiling
+   recovery journal. Queue clearing does not mutate the in-memory object until
+   the empty queue is written and read back successfully.
+
+2. Queue status consistency and diagnostics
+   Dashboard counts, queue selection, clear guards and resume checks use one
+   status-normalization helper. Status comparisons trim accidental surrounding
+   whitespace and compare ordinally without case sensitivity. Queue review shows
+   the queue file path and status counts; an empty selection against a non-empty
+   queue now prints the observed status values instead of the misleading generic
+   'No pending jobs' message. Queue clearing compares the in-memory review with
+   the on-disk queue before archiving, and refuses a stale snapshot.
+
+3. Processor journal uses the same atomic writer
+   The previous null-backup File.Replace call was also present in the power
+   journal writer. It now uses the shared, verified writer. Existing rollback,
+   readback verification, original AC/DC restoration and exclusive lock logic
+   are retained.
+
+4. Boreal chronology output budget
+   BM-CHRON-001 is raised from 900 to 1,400 generation tokens in both the scene
+   and registry. The previous run reached exactly 900/900 tokens and was cut off
+   before the JSON object closed. This was an implementation budget defect, not
+   a model-quality result. The prompt and seven-event benchmark requirements
+   are unchanged.
+
+OPERATIONAL NOTES
+-----------------
+- Queue clearing archives all non-Running jobs before replacing the active queue.
+- A Running job still blocks clearing.
+- Existing run JSON/TXT files are never deleted.
+- The CPU option remains a Windows processor-performance ceiling, not a watt/TDP
+  cap. It still uses exact original AC/DC values and a persistent recovery journal.
+- No fan, BIOS, EC or OmenMon write operation was added.
+
+VALIDATION
+----------
+The installer performs preflight twice and includes regression checks for:
+- en-US and de-DE sampler values, plus invalid sampler types/ranges;
+- replacement of an existing JSON destination using an explicit backup path;
+- successful replacement readback and backup cleanup;
+- replacement of an existing processor journal through the shared writer;
+- mixed queue states including whitespace-padded Pending status;
+- normalized pending counts and status summaries;
+- queue archive identity and attempt-history preservation;
+- Running-job clear refusal and unchanged source queue;
+- queue clear only after verified archive and empty-file readback;
+- registry/scene agreement on the 1,400-token Boreal cap.
+
+The build environment does not include Windows PowerShell 5.1, Windows power-plan
+APIs, KoboldCpp or the target OMEN laptop. The installer runs these code-level
+checks on the target machine before touching the workspace.

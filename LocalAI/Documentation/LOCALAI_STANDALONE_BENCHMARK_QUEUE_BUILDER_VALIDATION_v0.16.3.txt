@@ -1,0 +1,27 @@
+LOCALAI v0.16.3 BATCH QUEUE BUILDER VALIDATION
+=============================================
+
+Source/package validation performed in the build environment:
+- Confirmed v0.16.2 baseline hashes for the three modified installed files.
+- Confirmed exact five-file install inventory and manifest hashes.
+- The installer reads unchanged v0.16.2 processor-ceiling, registry and Boreal scene dependencies from the installed workspace (not the v0.16.3 payload) and verifies their pinned SHA-256 hashes before using them.
+- Confirmed all registry model IDs and assigned benchmark IDs resolve.
+- Confirmed planned job counts: Phi 16, Nemotron 12, Gemma 8, DeepSeek 12, Stheno 12.
+- Confirmed the multi-model batch plan for Phi + Nemotron yields 28 unique Pending jobs.
+- Confirmed selected-benchmark planning yields all presets for only that assigned benchmark.
+- Confirmed each generated job has a unique ID, zero attempts, and an empty AttemptHistory.
+- Confirmed queue merge logic preserves prior jobs and rejects a Running queue state.
+- Confirmed runner menu wiring exposes model-pack, benchmark-wide, and multi-model batch paths.
+- Confirmed scripts are ASCII-only, JSON files parse, and ZIP CRC/hash checks pass.
+
+Runtime limitation:
+Windows PowerShell 5.1 is not available in the build environment. The PowerShell preflight
+will therefore run on the target Windows machine during both installer validation passes.
+This report does not claim live Windows runtime execution or model inference testing.
+
+Recommended target-side test:
+1. Install the patch and let the full preflight complete.
+2. Open Standalone Model Benchmark Workbench, select option 8.
+3. Enter 1,2; inspect the preview (28 new jobs); type ADD.
+4. Review queue and confirm that the 28 entries are Pending and grouped by model/benchmark/preset.
+5. Do not start execution until the queue composition is correct.

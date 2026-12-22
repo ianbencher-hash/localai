@@ -1,0 +1,51 @@
+LOCALAI PIPELINE BENCHMARK REVIEW v0.14.1
+==========================================
+
+BASELINE FROM USER-RUN DIAGNOSTICS
+---------------------------------
+Pipeline Reliability v0.14.0: PASS 14, FAIL 3, INFO 2.
+Pipeline Output Contracts v0.13.2: PASS 21, FAIL 1.
+
+EVIDENCE-BASED FINDINGS
+-----------------------
+1. The Reliability diagnostic directly dereferenced optional properties on legacy
+   pipelines under StrictMode. Older supported definitions omit ModelBinding,
+   CalculationPlanPath and DefaultInputFile. This produced false failures while the
+   Runner and model preflight still accepted the definitions. The diagnostic now uses
+   a safe property helper and defaults missing ModelBinding to the runner's legacy
+   ActiveKoboldCppModel behaviour.
+2. Calculation-plan and default-input discovery now inspect only definitions that
+   actually declare those optional properties. This preserves strict validation of
+   declared paths without treating absent optional fields as fatal. Failure reports
+   identify the phase and path for any real failure.
+3. The Output Contracts diagnostic expanded $pipelineRoot while building a literal
+   source-code search string. It therefore searched for the workspace path rather
+   than the variable name. The assertion now uses a literal search string. The
+   runner's non-recursive top-level menu scan is intentional and required so archived
+   definitions under Config\Pipelines\Archive remain hidden.
+
+PIPELINE OPTIMIZATION ATTEMPT
+-----------------------------
+The baseline has not yet produced a completed v0.14 specialist Kestrel generation
+run. It would be methodologically unsound to alter its model topology or prompts
+before the control/candidate comparison. Therefore this increment preserves both
+active Kestrel definitions byte-for-byte and advances the task-decomposition path
+with an exact-source-quoted obligation extraction contract. This is a pipeline
+planning optimization, not a claimed model-quality improvement.
+
+DISPOSITION REVIEW
+------------------
+- Validated Gemma Kestrel: retain as broad-analysis regression control.
+- Six-stage Gemma specialist Kestrel: keep active as the current optimization
+  candidate; no prompt/model/preset/token budget changed.
+- Two original Ornith Kestrel definitions: archive from menu; preserve definitions
+  and historical run records.
+- Other active pipelines: remain unchanged; review them explicitly in future patches.
+
+EXPECTED DIAGNOSTICS AFTER INSTALL
+----------------------------------
+Reliability suite: 20 results total, expected 18 PASS, 0 FAIL, 2 INFO, assuming the existing
+workspace dependencies referenced by the tests are present.
+Output Contracts suite: 22 checks, expected 22 PASS, 0 FAIL.
+These are deterministic file/configuration tests only; no model is loaded or asked to
+generate a response. Windows PowerShell 5.1 execution must be confirmed locally.

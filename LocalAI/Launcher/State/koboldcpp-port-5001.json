@@ -1,0 +1,8 @@
+﻿{
+    "ProcessId":  21352,
+    "Executable":  "Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+    "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+    "Port":  5001,
+    "StartedAt":  "2026-12-21T23:00:44.4432302+01:00",
+    "ManagedByLauncher":  true
+}

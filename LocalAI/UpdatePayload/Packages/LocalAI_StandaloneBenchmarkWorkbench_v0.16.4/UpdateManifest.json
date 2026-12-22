@@ -1,0 +1,32 @@
+{
+  "SchemaVersion": 1,
+  "PackageId": "LocalAI_StandaloneBenchmarkWorkbench_v0.16.4",
+  "Baseline": "LocalAI Standalone Benchmark Workbench v0.16.3",
+  "Files": [
+    {
+      "Path": "Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1",
+      "Length": 18502,
+      "Sha256": "25825e3ed48fe17cd891a2a6a1f762db9dc6c8c4b01f7fc83ce4e82e13d1d335"
+    },
+    {
+      "Path": "Launcher/Modules/StandaloneBenchmarks/run.ps1",
+      "Length": 73128,
+      "Sha256": "75dd3925f7ea7629e9aa212b105acfe05d9a08862e2de0877f7231458a77fd2a"
+    },
+    {
+      "Path": "Launcher/Modules/StandaloneBenchmarks/module.json",
+      "Length": 826,
+      "Sha256": "34afe275648a786b3a621187dd220963e2f6d7fe086fea8f947905110f84eb01"
+    },
+    {
+      "Path": "Documentation/LOCALAI_STANDALONE_BENCHMARK_WORKBENCH_v0.16.4.txt",
+      "Length": 3561,
+      "Sha256": "e14513d7615eeeecc4fa194747b0b93fc56576a92059e015bd1637d555cb6feb"
+    },
+    {
+      "Path": "Documentation/LOCALAI_STANDALONE_BENCHMARK_IDLE_VALIDATION_v0.16.4.txt",
+      "Length": 2674,
+      "Sha256": "b383c8f74354dec9f1e13f2fe0d3eae9fb55d8882974d800bf4f3186e26955cc"
+    }
+  ]
+}

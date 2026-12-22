@@ -1,0 +1,12 @@
+{
+  "Id": "runtime-manager",
+  "Name": "Model Runtime Manager",
+  "Description": "Safely inspect, load, switch, and unload launcher-managed KoboldCpp models; also exposes the same verified operations to pipeline automation.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 15,
+  "RequiredPaths": [
+    "Config\\Launcher.json",
+    "Launcher\\Modules\\KoboldCpp\\run.ps1"
+  ]
+}

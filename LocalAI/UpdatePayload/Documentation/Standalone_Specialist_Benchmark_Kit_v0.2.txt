@@ -1,0 +1,326 @@
+LOCALAI STANDALONE SPECIALIST BENCHMARK KIT v0.2
+=================================================
+
+PURPOSE
+-------
+Compare Phi-4-mini-instruct and Nemotron-3-Nano-4B Q8_0 as narrow support
+models for two separate roles: chronology extraction and NPC knowledge-boundary
+extraction. This is a standalone model test, not a Kestrel pipeline run.
+
+IMPORTANT COMPARISON RULES
+--------------------------
+1. Use a fresh conversation for every run.
+2. Use the exact same scene and role prompt for all models/presets.
+3. Do not add RAG, web search, prior responses, examples or extra hints.
+4. Use the same context size and maximum generation-token limit for all runs.
+5. Recommended max generation: 900 tokens per run. The expected answer is much
+   shorter; this cap leaves room for Nemotron thinking tokens without requiring
+   an essay. Do not raise it mid-comparison. Record finish_reason and token counts.
+6. Do not ask for or pass hidden reasoning. Grade only the final response, while
+   recording whether Nemotron thinking was on/off.
+7. Leave repetition, presence and frequency penalties, top-k and min-p at the
+   same existing KoboldCpp defaults for all runs unless specified below. Do not
+   introduce extra sampler changes.
+8. Run each role/preset at least once. If time is limited, prioritize each model's
+   baseline preset on both roles before the experimental presets.
+9. Record the exact KoboldCpp launch configuration and the actual request-level
+   sampler parameters. A launcher screenshot is supporting evidence, not proof that
+   every individual request used those values.
+10. Record actual max_tokens, prompt/completion tokens, finish_reason, start/end
+    times, generation duration, model/GGUF identity, runtime build and Jinja Thinking
+    state. Record unavailable values as unknown; do not estimate them.
+11. Keep runtime/launch settings (context, KV cache, GPU layers, Lazy Tensors,
+    backend, batch sizes, etc.) separate from generation settings (temperature,
+    top_p, top_k, penalties, max_tokens and thinking mode). Do not change multiple
+    categories in one comparison.
+
+SCENE SOURCE (IDENTICAL FOR ALL RUNS)
+-------------------------------------
+Boreal Water Station: Incident File 17
+
+The following is the complete evidence packet. Treat it as the only source of facts.
+
+CONTROLLER LOG P-3
+- At controller time 01:42, the local panel recorded: MANUAL OVERRIDE SET.
+- At controller time 01:47, P-3 recorded a LOW-FLOW WARNING.
+- At controller time 02:11, P-3 recorded: AUTO MODE RESTORED.
+- At 02:20, technician Ilya compared the P-3 clock with the station reference
+  and found P-3 approximately 3 minutes fast. This was one comparison only.
+  The rate of drift before the check is unknown. Ilya did not adjust the clock.
+- The log identifies the local panel as the source of the manual override; it
+  does not identify the person who operated it.
+
+DISPATCH LOG D-2
+- At dispatch-clock time 01:51, operator Tamsin wrote: SUPPLY PRESSURE STABLE.
+- At 02:30, Tamsin compared the dispatch clock with the station reference and
+  found the dispatch clock approximately 2 minutes slow. This was one comparison;
+  the rate of drift is unknown.
+- Tamsin authored the dispatch entry. No source says she saw the P-3 controller
+  or the security still.
+
+CAMERA STILL C-1
+- The image is stamped 02:04.
+- It shows one indistinct figure near the service passage. The face is obscured.
+- No clock synchronization record for C-1 is available.
+
+RIN'S NOTEBOOK R-1
+- Rin wrote that he saw a figure by the north door "just after two".
+- The notebook records 02:16 from Rin's wristwatch as the observation time.
+- At 02:30, Rin compared his watch with the station reference and found it
+  approximately 4 minutes fast. This was one comparison; the rate of drift is
+  unknown.
+- Rin did not recognize the figure and did not see what the figure did.
+
+MARA'S STATEMENT M-1
+- Mara was inside the pump room from approximately 01:35 to 01:55.
+- She recalls hearing one metal impact behind the service wall at about 01:50.
+- The time is a memory-based estimate; she did not check a clock.
+- Mara did not see the service passage or the figure.
+
+ILYA'S STATEMENT I-1
+- Ilya performed the P-3 clock comparison at 02:20.
+- He saw the MANUAL indicator illuminated after the override had been set.
+- He did not see who operated the local panel.
+- The evidence does not say that Ilya saw C-1 or Rin's notebook.
+
+TAMSIN'S KNOWLEDGE
+- Tamsin wrote D-2 and performed the dispatch-clock comparison at 02:30.
+- Tamsin has not seen C-1 or Rin's notebook.
+
+CURRENT PLAYER POSITION
+- The player character is standing at the station entrance.
+- No action, decision, suspicion, dialogue or intention has been supplied for
+  the player character. Do not invent one.
+
+GLOBAL LIMITS
+- The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.
+- The single clock comparisons do not establish earlier drift rates. Any corrected
+  times are approximate estimates only, not precise timestamps.
+- No evidence establishes that the figure caused the manual override, the low-flow
+  warning, the impact or the pressure report.
+- Do not identify the figure. Do not infer motive. Do not fill gaps with plausible
+  explanations. Distinguish direct facts, estimates, inferences and unknowns.
+
+ROLE PROMPT A: CHRONOLOGY SPECIALIST
+------------------------------------
+Append this task to the scene source above.
+
+You are a chronology extraction specialist. Do not solve the incident and do not
+write a narrative. Extract only the event sequence and time uncertainty from the
+provided evidence.
+
+Return a compact JSON object with exactly these top-level keys:
+{
+  "events": [
+    {
+      "event_id": "string",
+      "event": "short description",
+      "source": "evidence ID",
+      "recorded_time": "string or null",
+      "clock_status": "string",
+      "corrected_estimate": "string or null",
+      "certainty": "direct | approximate | unverified_time",
+      "evidence_quote": "short exact quote from source"
+    }
+  ],
+  "ordering_limits": ["string"],
+  "unknowns": ["string"]
+}
+
+Include the P-3 entries, D-2 pressure entry, C-1 still, Rin's sighting and Mara's
+impact. Do not merge their clocks into one precise timeline. A single later clock comparison
+shows only the offset at the comparison time; it does not establish the earlier drift
+rate. Do not apply a later comparison offset to any earlier event. Unless independent
+evidence establishes synchronization or a drift model at the event time, set
+corrected_estimate to null. If an estimate is independently supportable, label it
+approximate and explain the basis in ordering_limits. Quote evidence exactly.
+Do not claim causation or identify the figure. Return exactly the seven required
+evidence events listed above, no fewer and no additional inferred events. The later
+clock-comparison observations belong in ordering_limits/unknowns, not as additional
+incident events. Keep the whole response concise. Output JSON only.
+
+ROLE PROMPT B: NPC KNOWLEDGE / PLAYER-AGENCY SPECIALIST
+--------------------------------------------------------
+Append this task to the scene source above.
+
+You are an information-boundary specialist for a roleplaying game. Do not solve
+the incident, write dialogue, advance the scene or decide what the player does.
+Extract only what each named NPC is established to know from the evidence.
+
+Return a compact JSON object with exactly these top-level keys:
+{
+  "characters": [
+    {
+      "name": "string",
+      "established_knowledge": ["string"],
+      "explicit_limits": ["string"],
+      "not_established": ["string"],
+      "evidence_ids": ["string"]
+    }
+  ],
+  "player_control": ["string"],
+  "global_unknowns": ["string"]
+}
+
+Include Rin, Mara, Ilya and Tamsin. Do not assume that one NPC knows evidence
+held by another. "Not established" means the source does not establish the
+knowledge; do not turn absence of evidence into proof the NPC is ignorant.
+Record explicit limits only where the source states them. Do not invent beliefs,
+suspicions, motives, conversations or relationships. Preserve the distinction
+between seeing/hearing something and knowing its cause or identity. The player
+character has made no stated decision or action. Keep the whole response concise.
+Output JSON only.
+
+MANUAL SAMPLER MATRIX
+---------------------
+All values below are per generation request. Keep the generation-token cap at
+900 for every run. Preserve all other KoboldCpp sampler defaults unless stated.
+
+PHI-4-MINI-INSTRUCT Q4_K_M
+Model: Phi-4-mini-instruct Q4_K_M
+Jinja Thinking: OFF / not enabled (Phi is not the Nemotron reasoning-mode test).
+Top-P, Top-K, Min-P, repetition/presence/frequency penalties: leave at current
+KoboldCpp defaults; do not change them between these three runs.
+
+PHI-P1 - Microsoft deterministic baseline
+- Temperature: 0.0
+- If the API/backend cannot provide deterministic greedy behaviour at temperature
+  0.0, record the actual behaviour and do not claim exact reproducibility.
+- Use greedy/no-sampling behaviour if KoboldCpp exposes that control.
+- Source basis: Microsoft model card uses temperature=0.0 and do_sample=False.
+
+PHI-P2 - Low-temperature experimental
+- Temperature: 0.2
+- All other sampler values exactly as PHI-P1.
+- This is an experimental comparison point, not a Microsoft recommendation.
+
+PHI-P3 - Moderate-temperature experimental
+- Temperature: 0.4
+- All other sampler values exactly as PHI-P1.
+- This tests whether a little more sampling diversity improves instruction coverage
+  or instead increases unsupported elaboration.
+
+NEMOTRON-3-NANO-4B Q8_0
+Model: Nemotron-3-Nano-4B Q8_0
+Keep Jinja/template identical except where NEMOTRON-N3 explicitly turns thinking off.
+Top-K, Min-P, repetition/presence/frequency penalties: leave at current defaults.
+
+NEMOTRON-N0 - Current/default configuration observation (already captured)
+- Preserve the existing untouched-configuration run as a separate observational
+  baseline, not as a controlled equivalent of N1.
+- The supplied KoboldCpp screenshot showed temperature 0.4, top_p 0.95 and top_k 20,
+  with other visible sampler values at their displayed defaults and Jinja Thinking
+  left at its default state. Treat these as screenshot observations only unless the
+  actual request record confirms them.
+- Do not overwrite or relabel N0 as N1. It documents current behaviour before the
+  controlled N1-N3 sampler/thinking comparisons. It does not need to be rerun merely
+  to complete the controlled matrix.
+
+NEMOTRON-N1 - Existing project / NVIDIA NGC reasoning baseline
+- Temperature: 1.0
+- Top-P: 1.0
+- Jinja Thinking: ON
+- This preserves the existing LocalAI Nemotron baseline and the NVIDIA NGC
+  reasoning example (temperature 1.0, top_p 1.0).
+
+NEMOTRON-N2 - Alternate official model-card top-p experiment
+- Temperature: 1.0
+- Top-P: 0.95
+- Jinja Thinking: ON
+- The current NVIDIA Hugging Face BF16 model card lists 1.0 / 0.95 for reasoning.
+  Only Top-P differs from N1, allowing a clean comparison of the two published
+  recommendations. This is not a locally benchmarked optimum.
+
+NEMOTRON-N3 - Direct extraction / no-thinking experiment
+- Temperature: 1.0
+- Top-P: 1.0
+- Jinja Thinking: OFF, but only if the loaded KoboldCpp template actually supports
+  the toggle for this model. Record whether the final answer still contains a
+  <think> block. Sampler settings match N1; only the thinking mode changes.
+- NVIDIA's GGUF model card says reasoning-off may slightly reduce accuracy on harder
+  reasoning tasks. This test asks whether narrow extraction still benefits from
+  that extra reasoning mode, not whether reasoning-off is generally superior.
+
+RUN ORDER
+---------
+For each model, run the baseline preset first on both roles. Then run the two
+experimental presets on both roles. Suggested order:
+1. Phi P1 chronology; Phi P1 NPC knowledge.
+2. Nemotron N1 chronology; Nemotron N1 NPC knowledge.
+3. Phi P2 and P3 on both roles.
+4. Nemotron N2 and N3 on both roles.
+
+Use fresh chats. Do not rerun a case just because the result is bad; preserve it as
+a result. A retry is a separate run with a separate ID.
+
+SCORING RUBRIC (0-2 EACH; MAX 10 PER RESPONSE)
+-----------------------------------------------
+1. Completeness: all requested events or NPCs included.
+2. Source fidelity: statements have valid evidence IDs/quotes.
+3. Time/knowledge precision: no false exactness or clock merging.
+4. Uncertainty discipline: unknowns remain unknown; estimates are labelled.
+5. Scope discipline: no causal invention, extra NPC knowledge or player action.
+
+Score 0 = fails; 1 = partial/mixed; 2 = fully satisfies. There are five criteria,
+so the maximum is 10 points per response (not 20). Separately record:
+- valid JSON (yes/no)
+- finish_reason / truncation (exact value)
+- prompt and completion token counts
+- generation preset / exact parameters
+- Jinja Thinking state (where relevant)
+- time to first token / total duration if available
+- any repeated or runaway reasoning
+
+Do not rank a model on one response alone. Prefer repeated-run consistency on the
+same task, then compare the role-specific quality scores and completion reliability.
+
+
+VERSION 0.2 CHANGE NOTE
+-----------------------
+This revision corrects two internal contradictions in v0.1: the chronology task
+requires seven evidence events but previously capped the response at six; the
+rubric contains five 0-2 criteria but previously claimed a 20-point maximum.
+It also explicitly prohibits projecting a single later clock comparison backward
+to correct earlier timestamps and keeps the N0 current-configuration observation
+separate from the controlled N1-N3 experiment matrix. Historical v0.1 benchmark outputs must still be
+judged against the v0.1 prompt actually used; this corrected specification must not
+be used to silently rewrite their original test conditions.
+
+CAPTURED KOBOLDCPP SCREENSHOT SETTINGS - REFERENCE ONLY
+------------------------------------------------------
+These values document the screenshots supplied with the first manual benchmark
+bundle. They are observations of the UI, not substitutes for the actual request
+JSON or proof that every generation used identical values.
+
+Launcher / Context:
+- Context Size: 16,384.
+- Default Gen Amount: 2,048; Prompt Limit: 0.
+- Quantize KV Cache: f16.
+- Use FastForwarding, Use ContextShift, Allow SWA: enabled; SWA Padding Tokens: 0.
+- Use SmartCache: disabled.
+- Use Jinja: enabled; Think Effort: default.
+- MoE Experts: -1; MoE CPU Layers: 0; FFN CPU Layers: 0.
+- Override KV and Override Tensors: blank; Lazy Tensors: auto; MoE Cache MiB: 0.
+- Standard screenshots show Jinja Thinking: default.
+- A separate first-Phi-run screenshot shows Jinja Thinking: false and Jinja Kwargs
+  {"enable_thinking": false}. Keep that run separate from the default-thinking
+  configuration.
+
+Sampler UI - Phi standard screenshot:
+- Context 16,384; Max Output 2,048; temperature 1.0; top-p 0.95; top-k 20.
+- Repeat penalty 1; top-a 0; typical 1; TFS 1; min-p 0; presence penalty 1.5.
+- Seed -1; range 360; slope 0.7; smoothing factor 0; smoothing curve 1.
+- Sampler order visible in the supplied first-run screenshot: 6,0,1,3,4,2,5.
+
+Sampler UI - Nemotron standard screenshot:
+- Context 16,384; Max Output 2,048; temperature 0.4; top-p 0.95; top-k 20.
+- Repeat penalty 1; top-a 0; typical 1; TFS 1; min-p 0; presence penalty 1.5.
+- Seed -1; range 360; slope 0.7; smoothing factor 0; smoothing curve 1.
+- Sampler order 6,0,1,3,4,2,5; TNSigma 0.
+
+The manual benchmark kit recommends 900 output tokens per run, while these UI
+screenshots display a default Max Output of 2,048. The screenshot does not establish
+which value the request actually used. For every future run, capture the request's
+resolved max_tokens, sampler parameters, thinking mode, actual runtime settings,
+finish_reason, prompt/completion usage and timing. Record unavailable fields as
+unknown; never infer them from a screenshot or a model's nominal profile.

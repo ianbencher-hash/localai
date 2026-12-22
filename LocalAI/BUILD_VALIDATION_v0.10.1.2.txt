@@ -1,0 +1,21 @@
+LOCALAI DEEPSEEK REASONING HANDOFF v0.10.1.2 - BUILD VALIDATION
+==================================================================
+
+PASS: 8 exact payload destinations listed; lengths and SHA-256 values regenerated.
+PASS: all four pipeline JSON files parse.
+PASS: every stage has a non-empty ID, StageRole, OutputContract and positive MaxTokens.
+PASS: optional ReasoningRequired/ReasoningHandoffOnly properties use safe helper access.
+PASS: seven optional-property regression cases are implemented.
+PASS: three disposable file-transaction tests are implemented (overwrite, rollback restore, new file).
+PASS: installer source contains no System.IO.File.Replace or System.IO.File.Move calls.
+PASS: install and rollback use temporary sibling files, Move-Item -Force and SHA-256 verification.
+PASS: all existing destinations are backed up and hash-verified before the first live write.
+PASS: rollback walks touched destinations in reverse order and verifies restored hashes.
+PASS: archive integrity and unique safe ZIP entry names verified.
+
+STATIC BUILD VALIDATION
+-----------------------
+The build host does not provide Windows PowerShell 5.1. The PowerShell filesystem
+transaction self-test is included and will execute during target-PC preflight.
+Do not treat the package as fully validated until that preflight and the subsequent
+Pipeline Runner diagnostics pass on the target PC.

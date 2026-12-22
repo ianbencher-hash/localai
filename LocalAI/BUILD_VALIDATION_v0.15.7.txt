@@ -1,0 +1,58 @@
+LOCALAI v0.15.7 - BUILD VALIDATION
+==================================
+
+PACKAGE IDENTITY
+----------------
+PackageId: LocalAI_BenchmarkReviewPacket_v0.15.7
+Version: 0.15.7
+Package payload: UpdatePayload\Packages\LocalAI_BenchmarkReviewPacket_v0.15.7\
+Manifest install files: 8
+Manifest reference files: 2
+
+CORRECTIONS
+-----------
+- Repaired false-negative privacy preflight check: PASS
+- Installer checks actual sanitization/output helper functions: PASS
+- Checks JSON-quoted and key/value credential patterns: PASS
+- Checks redaction happens before excerpt truncation: PASS
+- Checks tagged reasoning removal/fail-closed handling: PASS
+- Checks guarded Set-Clipboard invocation and fallback message: PASS
+- Preserves Test 25 synthetic privacy/output fixture: PASS
+- Diagnostic output path and summary labels aligned to v0.15.7: PASS
+- Package-specific staging root remains isolated: PASS
+- Known prior v0.15.5/v0.15.6 diagnostic/doc hashes accepted where changed: PASS
+
+PACKAGE VALIDATION
+------------------
+- Required install/reference file sets and counts: PASS
+- Manifest paths, lengths and SHA-256: PASS
+- Exact payload inventory: PASS
+- PowerShell scripts ASCII-only: PASS
+- Installer tracking-before-replacement and reverse rollback checks: PASS
+- No v0.15.6 payload references in v0.15.7 root installer: PASS
+- ZIP CRC/integrity: PASS
+- ZIP contains only v0.15.7 package subtree, no shared stale payload: PASS
+
+SYNTHETIC REGRESSION CASES
+-------------------------
+- Exporter redaction code accepts actual source implementation, not fixed prose: PASS
+- Credential values in unquoted and JSON-quoted fields covered by fixture: PASS
+- Long JSON credential crossing excerpt boundary covered by fixture: PASS
+- Private reasoning blocks and unmatched opening tag filtered: PASS
+- Clipboard availability guard and fallback string present: PASS
+- Package-specific staging ignores sibling stale update directories: PASS
+
+NOT EXECUTED IN BUILD ENVIRONMENT
+---------------------------------
+- Windows PowerShell 5.1 parser/runtime execution.
+- Actual installer preflight or destination transaction on target Windows.
+- Test 23/Test 25 runtime execution under Windows PowerShell 5.1.
+- Actual clipboard API interaction.
+
+REQUIRED TARGET-PC VALIDATION
+-----------------------------
+1. Extract ZIP into C:\LocalAI preserving folders.
+2. Run Apply_LocalAI_BenchmarkReviewPacket_v0.15.7.ps1 -PreflightOnly.
+3. If preflight passes, run the v0.15.7 BAT installer.
+4. Restart LocalAI; run option 10 and check Tests 23 and 25.
+5. Run option 11; confirm both packet files are generated and clipboard result is reported.

@@ -1,0 +1,71 @@
+LOCALAI BENCHMARK PIPELINE DISPOSITION AND ENGINEERING RULES v0.14.0
+======================================================================
+
+PROJECT-WIDE BENCHMARK SCOPE
+----------------------------
+All LocalAI testing is one cumulative engineering benchmark. Model tests,
+sampler tests, pipeline runs, retrieval experiments, quality-gate tests,
+resource measurements, diagnostics and failed attempts contribute evidence
+toward the final architecture. Tracks may have separate test inputs, but their
+findings must inform shared decisions about model roles, topology, prompts,
+presets, retrieval, verification, resource policy and recovery.
+
+PIPELINE DISPOSITION REVIEW - THIS PATCH
+----------------------------------------
+1. Kestrel_Shelf_Benchmark_Council (original Ornith chain)
+   ARCHIVE_FROM_MENU. Repeated tests did not produce a usable completed audit or
+   final response. Keep the definition and all runs as historical evidence; the
+   separate Ornith poem/sampler baseline remains its own experiment.
+
+2. Kestrel_Shelf_Benchmark_Council_Gemma (original broad Gemma definition)
+   ARCHIVE_FROM_MENU. Superseded by the validated Gemma control. Historical run
+   and benchmark evidence remain preserved.
+
+3. Kestrel_Shelf_Benchmark_Council_Gemma_Validated
+   RETAIN_AS_REGRESSION. It is the broad-analysis Gemma control for the current
+   topology experiment. Reassess after the specialist candidate has been scored.
+
+4. Kestrel_Shelf_Benchmark_Gemma_Specialist_Decomposition_v0131
+   KEEP_ACTIVE_AS_OPTIMIZATION_CANDIDATE. It divides chronology and NPC
+   knowledge/player-agency work into bounded specialist stages, then uses Gemma
+   adjudication before literary drafting and auditing. This patch fixes its
+   SchemaVersion to 1 but does not change its prompts, models, presets, budgets,
+   topology or output gates.
+
+All other active pipeline definitions are left unchanged in this patch. The
+updated reliability suite discovers and validates top-level active definitions
+rather than expecting a fixed historical count. A future patch must review every
+benchmark pipeline in the workspace and record one of: KEEP_ACTIVE,
+RETAIN_AS_REGRESSION, ARCHIVE_FROM_MENU, or REMOVE_WITH_EXPLICIT_APPROVAL.
+
+ARCHIVE AND EVIDENCE POLICY
+---------------------------
+The two original Kestrel definitions are stored byte-for-byte under:
+Config\Pipelines\Archive\Superseded_Kestrel_Baselines\
+They are outside the runner's top-level menu scan. Only exact hash-verified
+original active copies may be removed from the menu. Historical run logs,
+benchmark JSON/TXT, calculation reports, recovery cases, source inputs, model
+responses and prior diagnostic reports are not deleted or rewritten.
+
+IMPLEMENTATION / BENCHMARK CYCLE
+--------------------------------
+Every substantive implementation increment must:
+1. Record the current baseline and its known defects.
+2. State an optimization hypothesis grounded in measured evidence.
+3. Include at least one optimization attempt in the implementation roadmap.
+4. Compare baseline and candidate with the same inputs and scoring criteria
+   wherever practical, varying one major factor at a time.
+5. Record stage-level correctness, final quality, obligation coverage, source
+   fidelity, unsupported claims, false approvals, handoff loss, truncation,
+   output tokens, latency, model-switch time, memory and thermal observations.
+6. Review active and archived benchmark definitions and decide which remain
+   selectable, which serve as regression controls, and which are superseded.
+7. Preserve exact definitions and historical run evidence. Archiving from the
+   menu does not authorize deletion of logs.
+8. Repeat optimization attempts until the improvement is marginal, unstable,
+   outweighed by resource cost, or no longer worth added complexity.
+
+Do not combine unrelated changes to model, sampler, prompts and topology when a
+controlled comparison is practical. All model pipelines remain serial on the
+current single-runtime laptop. Deterministic tasks may overlap only when they do
+not create sustained heavy CPU or thermal load.

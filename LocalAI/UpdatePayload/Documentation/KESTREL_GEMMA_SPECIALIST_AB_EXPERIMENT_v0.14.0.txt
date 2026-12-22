@@ -1,0 +1,87 @@
+KESTREL GEMMA CONTROL VS SPECIALIST-DECOMPOSITION EXPERIMENT v0.14.0
+=====================================================================
+
+EXPERIMENT ID
+-------------
+KESTREL_GEMMA_SPECIALIST_DECOMPOSITION_AB_001
+
+QUESTION
+--------
+Does splitting broad analytical work into narrow chronology and NPC
+knowledge/player-agency tasks, followed by Gemma reconciliation, improve
+source fidelity and final scene quality compared with the existing broad Gemma
+analysis stage?
+
+CONTROL
+-------
+Pipeline ID: Kestrel_Shelf_Benchmark_Council_Gemma_Validated
+Role: existing broad-analysis Gemma Kestrel control.
+Evidence: use the already archived uploaded control run as the baseline. Do not
+rerun it merely to generate another copy unless the existing run used different
+input, sources, profiles, presets or token budgets from the candidate.
+
+OPTIMIZATION CANDIDATE
+----------------------
+Pipeline ID: Kestrel_Shelf_Benchmark_Gemma_Specialist_Decomposition_v0131
+Role sequence:
+1. DeepSeek: chronology/time uncertainty only; reasoning trace handoff only.
+2. Phi: NPC knowledge, attribution and player-agency extraction only.
+3. Gemma: adjudicate the two specialist outputs against source facts and
+   deterministic calculations; prepare a concise writer brief.
+4. Stheno: scene writing from the adjudicated brief.
+5. Phi: scene-source-fidelity audit; deterministic gate can overrule PASS.
+6. Stheno: final integration.
+
+HELD CONSTANT WHERE ROLES OVERLAP
+---------------------------------
+- Same Kestrel source input and authoritative fact reference.
+- Same deterministic calculation plan.
+- Same available model identities for the shared writer/auditor/adjudicator roles.
+- Same named generation presets for equivalent roles.
+- Same output contracts and the candidate's installed per-stage token budgets.
+- Same source facts and player-agency rules.
+
+THE INTENDED INDEPENDENT VARIABLE
+--------------------------------
+Analytical topology: one broad Gemma analysis stage versus two narrow specialist
+reports followed by Gemma adjudication. The candidate necessarily has additional
+stages and handoffs; measure their token, latency and runtime cost rather than
+assuming they are free.
+
+RUN PROCEDURE
+-------------
+1. Confirm Pipeline Reliability diagnostics report no FAIL before the run.
+2. Select the specialist candidate by pipeline ID/name, not by a remembered menu
+   number. Menu numbering can change as definitions are archived.
+3. Use the same default Kestrel input and reference files as the control.
+4. Opt into the Kestrel_Model_Comparison dataset when prompted.
+5. Run sequentially, not concurrently with another model pipeline.
+6. Preserve the complete run archive, including every stage's raw output,
+   reasoning trace, effective handoff, prompt, token counts, finish reason,
+   validation result, duration and error fields.
+
+SCORING
+-------
+Score separately:
+- source-fact fidelity and speaker attribution;
+- chronology and clock uncertainty;
+- preservation of unknowns and disputed claims;
+- unsupported claims and invented physical details;
+- coverage of explicit scene requirements;
+- player agency and NPC knowledge boundaries;
+- draft/final word-count and output-contract compliance;
+- false auditor approvals and gate overrides;
+- quality of final literary integration;
+- output tokens, total tokens, stage count, elapsed time and model-switch cost.
+
+DECISION RULE
+-------------
+Keep the specialist topology only if it produces a meaningful and repeatable
+improvement in correctness, source fidelity or final-output quality that
+justifies its extra runtime cost. If it merely moves errors between models,
+adds handoff loss, or increases latency without improving the final result,
+revise or reject it.
+
+Do not alter sampler settings in this comparison. The poem benchmark is the
+separate sampler experiment. Do not add a third Kestrel design before the
+control/candidate evidence has been reviewed.

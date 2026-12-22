@@ -1,0 +1,21 @@
+LOCALAI DEEPSEEK REASONING HANDOFF v0.10.1 - BUILD VALIDATION
+===========================================================
+
+PASS: All four pipeline JSON definitions parse successfully.
+PASS: Every stage placeholder references an existing earlier stage, including stage_reasoning placeholders.
+PASS: All four DeepSeek stages declare ReasoningRequired=true and ReasoningHandoffOnly=true.
+PASS: Each next auditor consumes the matching stage_reasoning placeholder.
+PASS: No later stage directly references the DeepSeek ordinary final answer.
+PASS: Runner source contains a hard required-reasoning guard and blanks ordinary DeepSeek output handoff variables.
+PASS: Engine source appends reasoning-only chain instructions and exposes the required-trace assertion helper.
+PASS: Diagnostics include report 10_DeepSeek_Reasoning_Only_Handoff.txt and synthetic required/optional trace checks.
+PASS: Installer uses an exact seven-file replacement allowlist and creates backups before replacement.
+PASS: ZIP archive integrity check succeeded.
+
+NOT RUN:
+- Windows PowerShell 5.1 parser/runtime execution.
+- KoboldCpp live response validation for reasoning_content or <think> extraction.
+- Live DeepSeek -> Ornith model-switch and generation test.
+- VRAM fit, generation quality or thermal load.
+
+The package is statically checked. The user's option-10 diagnostic and a short live pipeline run remain the target-PC validation.

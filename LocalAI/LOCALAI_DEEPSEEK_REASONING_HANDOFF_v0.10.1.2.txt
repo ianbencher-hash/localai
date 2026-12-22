@@ -1,0 +1,50 @@
+LOCALAI DEEPSEEK REASONING HANDOFF v0.10.1.2 - TECHNICAL NOTES
+===============================================================
+
+TRANSACTION FIX
+---------------
+The previous installer failed inside:
+  [System.IO.File]::Replace($temporaryDestination,$destination,$null)
+
+The target Windows runtime reported:
+  "The path has an invalid format."
+
+The exact offending path argument/filesystem condition was not established.
+Microsoft's .NET Framework 4.8 API documentation says null is permitted for
+destinationBackupFileName, so null is not asserted here as the proven cause.
+
+The update removes every System.IO.File.Replace and System.IO.File.Move call.
+Install and rollback now use the same operation tested by the installer preflight:
+1. Copy staged/backup data to a unique temporary file in the destination directory.
+2. Verify the temporary file SHA-256.
+3. Move-Item -LiteralPath <temp> -Destination <destination> -Force.
+4. Verify the destination SHA-256.
+The temporary sibling keeps source and destination on the same volume.
+A separate verified backup set is retained under Backups.
+
+ROLLBACK
+--------
+The installer records each destination as touched before attempting its write.
+If any write or post-write hash check fails, it walks touched destinations in
+reverse order. Existing destinations are restored from the verified backup via
+a temporary sibling and Move-Item -Force. Newly created destinations are removed.
+Restore hashes are checked. Any failed restore is reported as ROLLBACK INCOMPLETE;
+the original backup folder is retained.
+
+PREFLIGHT
+---------
+- Seven optional Boolean property cases.
+- Three isolated filesystem transaction cases: overwrite, rollback restore, new-file install.
+- Payload path allowlist, lengths and SHA-256 checks.
+- JSON pipeline and stage contract checks.
+- Engine/runner reasoning-only handoff marker checks.
+
+The filesystem test runs in a unique temporary directory under [IO.Path]::GetTempPath()
+and cleans it in finally. It tests the same PowerShell file operation used by install
+and rollback before any workspace destination is touched.
+
+No approximate token counting, model request, model loading, RAG indexing or reranking
+is added by this package.
+
+Reference:
+https://learn.microsoft.com/dotnet/api/system.io.file.replace?view=netframework-4.8

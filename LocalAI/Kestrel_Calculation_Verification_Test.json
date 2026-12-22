@@ -1,0 +1,273 @@
+{
+  "schema_version": 1,
+  "verifier_version": "1.0.0",
+  "source_id": "kestrel-shelf-benchmark-2041-09-18",
+  "source_title": "Kestrel Shelf benchmark: verified arithmetic and clock correction",
+  "created_by": "LocalAI deterministic calculation verifier",
+  "calculation_count": 7,
+  "verified_count": 7,
+  "invalid_count": 0,
+  "calculations": [
+    {
+      "id": "observed_tank_decline",
+      "label": "Main reserve tank decline, including worst-case reading accuracy",
+      "operation": "subtract",
+      "status": "verified",
+      "operands": [
+        {
+          "value": "1800",
+          "unit": "L",
+          "uncertainty_abs": "25"
+        },
+        {
+          "value": "1500",
+          "unit": "L",
+          "uncertainty_abs": "25"
+        }
+      ],
+      "result": {
+        "value": "300",
+        "unit": "L",
+        "uncertainty_abs": "50",
+        "interval_low": "250",
+        "interval_high": "350"
+      },
+      "expected_check": {
+        "provided_value": "300",
+        "provided_unit": "L",
+        "difference_from_calculated": "0",
+        "tolerance_abs": "0",
+        "status": "MATCH"
+      },
+      "method": "Decimal arithmetic with explicit unit dimensions and conservative interval propagation",
+      "interpretation": false,
+      "causality_assessed": false,
+      "source_quote": "18:00 yesterday 1,800 L; 06:00 today 1,500 L; each reading ±25 L.",
+      "notes": "Uncertainty intervals use worst-case bounds. No statistical independence or distribution is assumed."
+    },
+    {
+      "id": "normal_half_day_use",
+      "label": "Expected ordinary use over twelve hours",
+      "operation": "multiply",
+      "status": "verified",
+      "operands": [
+        {
+          "value": "300",
+          "unit": "L/day",
+          "uncertainty_abs": "0"
+        },
+        {
+          "value": "0.5",
+          "unit": "day",
+          "uncertainty_abs": "0"
+        }
+      ],
+      "result": {
+        "value": "150",
+        "unit": "L",
+        "uncertainty_abs": "0",
+        "interval_low": "150",
+        "interval_high": "150"
+      },
+      "expected_check": {
+        "provided_value": "150",
+        "provided_unit": "L",
+        "difference_from_calculated": "0",
+        "tolerance_abs": "0",
+        "status": "MATCH"
+      },
+      "method": "Decimal arithmetic with explicit unit dimensions and conservative interval propagation",
+      "interpretation": false,
+      "causality_assessed": false,
+      "source_quote": "Ordinary settlement use is approximately 300 L per 24 hours.",
+      "notes": "Uncertainty intervals use worst-case bounds. No statistical independence or distribution is assumed."
+    },
+    {
+      "id": "nominal_pump_volume",
+      "label": "Nominal pump volume over 2 hours 12 minutes",
+      "operation": "multiply",
+      "status": "verified",
+      "operands": [
+        {
+          "value": "132",
+          "unit": "min",
+          "uncertainty_abs": "0"
+        },
+        {
+          "value": "1.1",
+          "unit": "L/min",
+          "uncertainty_abs": "0"
+        }
+      ],
+      "result": {
+        "value": "145.2",
+        "unit": "L",
+        "uncertainty_abs": "0",
+        "interval_low": "145.2",
+        "interval_high": "145.2"
+      },
+      "expected_check": {
+        "provided_value": "145.2",
+        "provided_unit": "L",
+        "difference_from_calculated": "0",
+        "tolerance_abs": "0",
+        "status": "MATCH"
+      },
+      "method": "Decimal arithmetic with explicit unit dimensions and conservative interval propagation",
+      "interpretation": false,
+      "causality_assessed": false,
+      "source_quote": "Controller records 2 h 12 min; nominal rate 1.1 L/min; no calibrated flow test for three months.",
+      "notes": "Uncertainty intervals use worst-case bounds. No statistical independence or distribution is assumed."
+    },
+    {
+      "id": "deepseek_27_l_claim",
+      "label": "Audit the reported 27 L pump-volume claim",
+      "operation": "multiply",
+      "status": "verified",
+      "operands": [
+        {
+          "value": "132",
+          "unit": "min",
+          "uncertainty_abs": "0"
+        },
+        {
+          "value": "1.1",
+          "unit": "L/min",
+          "uncertainty_abs": "0"
+        }
+      ],
+      "result": {
+        "value": "145.2",
+        "unit": "L",
+        "uncertainty_abs": "0",
+        "interval_low": "145.2",
+        "interval_high": "145.2"
+      },
+      "expected_check": {
+        "provided_value": "27",
+        "provided_unit": "L",
+        "difference_from_calculated": "118.2",
+        "tolerance_abs": "0",
+        "status": "MISMATCH"
+      },
+      "method": "Decimal arithmetic with explicit unit dimensions and conservative interval propagation",
+      "interpretation": false,
+      "causality_assessed": false,
+      "source_quote": "Claim being audited: 2 h 12 min at 1.1 L/min is approximately 27 L.",
+      "notes": "Uncertainty intervals use worst-case bounds. No statistical independence or distribution is assumed."
+    },
+    {
+      "id": "conductivity_percent_change",
+      "label": "Percentage rise in conductivity",
+      "operation": "percent_change",
+      "status": "verified",
+      "operands": [
+        {
+          "value": "220",
+          "unit": "uS/cm",
+          "uncertainty_abs": "0"
+        },
+        {
+          "value": "233",
+          "unit": "uS/cm",
+          "uncertainty_abs": "0"
+        }
+      ],
+      "result": {
+        "value": "5.909090909091",
+        "unit": "%",
+        "uncertainty_abs": "0",
+        "interval_low": "5.909090909091",
+        "interval_high": "5.909090909091"
+      },
+      "expected_check": null,
+      "method": "Decimal arithmetic with explicit unit dimensions and conservative interval propagation",
+      "interpretation": false,
+      "causality_assessed": false,
+      "source_quote": "Conductivity rose from 220 to 233 µS/cm; sensor not calibrated for three months.",
+      "notes": "Uncertainty intervals use worst-case bounds. No statistical independence or distribution is assumed."
+    },
+    {
+      "id": "ordinary_stock_duration",
+      "label": "Approximate remaining stock at ordinary use",
+      "operation": "divide",
+      "status": "verified",
+      "operands": [
+        {
+          "value": "1500",
+          "unit": "L",
+          "uncertainty_abs": "0"
+        },
+        {
+          "value": "300",
+          "unit": "L/day",
+          "uncertainty_abs": "0"
+        }
+      ],
+      "result": {
+        "value": "5",
+        "unit": "day",
+        "uncertainty_abs": "0",
+        "interval_low": "5",
+        "interval_high": "5"
+      },
+      "expected_check": {
+        "provided_value": "5",
+        "provided_unit": "day",
+        "difference_from_calculated": "0",
+        "tolerance_abs": "0",
+        "status": "MATCH"
+      },
+      "method": "Decimal arithmetic with explicit unit dimensions and conservative interval propagation",
+      "interpretation": false,
+      "causality_assessed": false,
+      "source_quote": "1,500 L currently recorded; ordinary consumption approximately 300 L/day. Do not extrapolate unusual overnight decline.",
+      "notes": "Uncertainty intervals use worst-case bounds. No statistical independence or distribution is assumed."
+    },
+    {
+      "id": "miro_watch_correction",
+      "label": "Approximate actual watch time after correcting a watch eight minutes fast",
+      "operation": "subtract",
+      "status": "verified",
+      "operands": [
+        {
+          "value": "150",
+          "unit": "min",
+          "uncertainty_abs": "0"
+        },
+        {
+          "value": "8",
+          "unit": "min",
+          "uncertainty_abs": "0"
+        }
+      ],
+      "result": {
+        "value": "142",
+        "unit": "min",
+        "uncertainty_abs": "0",
+        "interval_low": "142",
+        "interval_high": "142"
+      },
+      "expected_check": {
+        "provided_value": "142",
+        "provided_unit": "min",
+        "difference_from_calculated": "0",
+        "tolerance_abs": "0",
+        "status": "MATCH"
+      },
+      "method": "Decimal arithmetic with explicit unit dimensions and conservative interval propagation",
+      "interpretation": false,
+      "causality_assessed": false,
+      "source_quote": "Miro saw a silhouette at about 02:30 according to a wristwatch known to run eight minutes fast; corrected time is about 02:22, still approximate.",
+      "notes": "Uncertainty intervals use worst-case bounds. No statistical independence or distribution is assumed."
+    }
+  ],
+  "scope": {
+    "does_arithmetic": true,
+    "checks_units": true,
+    "propagates_uncertainty": "worst_case_interval",
+    "interprets_causality": false,
+    "selects_hypotheses": false,
+    "extracts_calculation_claims_from_prose": false
+  }
+}

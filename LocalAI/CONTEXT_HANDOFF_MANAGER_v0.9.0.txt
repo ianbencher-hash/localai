@@ -1,0 +1,47 @@
+LOCALAI CONTEXT AND HANDOFF MANAGER v0.9.0 - TECHNICAL NOTES
+=============================================================
+
+Architecture additions
+----------------------
+1. Context probe: actual context via /api/extra/true_max_context_length, fallback
+   /api/v1/config/max_context_length.
+2. Token counter: /api/extra/tokencount accepts OpenAI-style messages. The runner
+   counts the final constructed role/messages after system-prompt policy has been
+   applied, so the model chat template is included by KoboldCpp.
+3. Handoff limiter: each placeholder can have a configured token cap. Truncation
+   is prefix-based and measured using the active model's tokenizer. The source
+   string is preserved unchanged in the stage outputs/run log.
+4. Output allocator: applied max_tokens = min(requested, context - prompt -
+   safety margin). If the remaining output budget is lower than MinimumOutputTokens,
+   the request is refused before generation.
+5. Attempt journal: stage record is saved with Status=Running and expanded prompt
+   before sending. Success, truncation, HTTP errors and returned response bodies
+   update the same record.
+6. Truncation handling: finish_reason=length marks a stage Truncated. An unclosed
+   <think> block is retained as reasoning, not mislabelled as ordinary final text.
+   The pipeline stops and never hands incomplete output forward.
+
+Context policy schema
+---------------------
+Pipeline-level ContextManager:
+  Mode: ExactTokenizerPreflight
+  SafetyMarginTokens: 192
+  MinimumOutputTokens: 192
+  StopOnTruncation: true
+
+Stage-level HandoffTokenLimits example:
+  stage:prior_stage_id: 450
+  stage_reasoning:prior_stage_id: 550
+  input: optional explicit cap; omitted by default (no silent source truncation)
+
+Per-stage MaxTokens remains the requested ceiling. Actual AppliedMaxTokens is
+calculated at runtime based on the exact prompt and context of the loaded model.
+
+Numerical reliability note
+--------------------------
+DeepSeek-R1's visible reasoning can contain a correct calculation that its final
+answer fails to apply. Pipeline prompts therefore require explicit operand /
+operation / result reporting and independent recalculation by Ornith/Phi. This is
+an instruction and cross-check, not a deterministic arithmetic proof. A future
+numeric-expression extractor/calculator can be added as a separate validation
+stage without mixing it into the language-model reasoning system.

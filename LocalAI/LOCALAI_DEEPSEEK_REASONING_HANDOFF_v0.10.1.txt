@@ -1,0 +1,59 @@
+LOCALAI DEEPSEEK REASONING HANDOFF - TECHNICAL NOTES v0.10.1
+============================================================
+
+DATA FLOW CONTRACT
+------------------
+For each reasoning-only DeepSeek stage:
+  - result.Text is the ordinary assistant final answer.
+  - result.ReasoningText is the model-exposed reasoning field or extracted <think> block.
+  - both are preserved in the stage checkpoint and full run archive.
+  - only stage_reasoning:<stage-id> is eligible for the downstream auditor.
+  - the runner blanks stage:<stage-id> and previous_output for ReasoningHandoffOnly stages, even if a later template mistakenly references the ordinary answer.
+  - ReasoningRequired enforces a hard stop if ReasoningText is empty.
+
+The engine's existing parser searches message.reasoning_content, message.reasoning,
+and message.thinking, then falls back to a closed <think> block in message.content.
+It does not invent a reasoning trace and does not use result.Text as a fallback.
+The parser's existing unclosed-think-at-token-limit handling remains classified as
+truncation and is stopped before handoff.
+
+PIPELINE CONTRACTS
+------------------
+Reasoning_To_Literary_Output_And_Integrity_Check:
+  DeepSeek reasoning -> Ornith audit -> Stheno literary output -> Phi integrity audit.
+Mean_Publisher_Editorial_Diagnosis:
+  DeepSeek reasoning -> Ornith independent editorial audit -> Phi synthesis.
+Question_Assumption_And_Decision_Stress_Test:
+  Phi problem map + DeepSeek reasoning -> Ornith red-team audit -> Gemma synthesis.
+Pipeline_Error_Review_Council:
+  DeepSeek failure reasoning -> Ornith technical audit -> Phi recovery plan.
+
+TOKEN LIMITS
+------------
+All reasoning trace handoffs have explicit token caps, measured using the active
+KoboldCpp tokenizer by the existing engine. Caps are deliberately bounded because
+the downstream stage also needs the complete source and its own output reservation.
+If the combined source, handoff, system instructions and minimum output do not fit,
+the existing context manager stops before generation rather than silently trimming
+the original source. Conditional source compression is a separate future feature.
+
+DIAGNOSTICS
+-----------
+The existing diagnostic suite adds report:
+10_DeepSeek_Reasoning_Only_Handoff.txt
+It validates all four chain configurations, required-trace enforcement, auditor
+placeholders, absence of direct final-answer handoff, and the engine/runner guard.
+Its small synthetic tests do not generate text or load models.
+
+GEMMA / RERANKER
+----------------
+Gemma 4 26B A4B remains the final model in the Decision Stress Test. It is not
+added to the normal Recovery Council yet. Future design: optionally escalate a
+high-impact or unresolved recovery case to a Gemma independent review. This should
+be an explicit second-tier action to avoid loading a large model for every small
+failure.
+
+Qwen3-Reranker is a reranking model, not a retriever. It ranks candidate passages
+already found by the retrieval system. Its integration requires confirming the
+local model format and compatible scoring endpoint/runtime. No such assumption is
+made by this update.

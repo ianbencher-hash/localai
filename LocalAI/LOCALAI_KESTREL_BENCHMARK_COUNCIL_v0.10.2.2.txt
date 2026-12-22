@@ -1,0 +1,79 @@
+LOCALAI KESTREL BENCHMARK COUNCIL v0.10.2.2 - TECHNICAL NOTES
+==========================================================
+
+CHANGES
+-------
+- PipelineEngine Expand-LocalAIPromptTemplate accepts VerifiedCalculations and
+  exposes {{verified_calculations}}.
+- PipelineRunner executes only a workspace-contained relative plan path under
+  Config\Calculations. Absolute paths and traversal outside the directory are refused.
+- Existing PythonExecutable from RAG config is preferred; otherwise Open WebUI's
+  embedded Python path is tried, then PATH python.exe.
+- Verifier output JSON/TXT is saved under Logs\Calculations\Pipelines and referenced
+  from the run record. A compact packet is supplied to each stage with explicit
+  handoff caps.
+- Calculation failure occurs before generation and enters the normal recovery-case
+  flow. No model stage receives an unverified/unsupported packet.
+- Kestrel scene uses five stages and Stheno as final output.
+- v0.10.1 reasoning-only code/definitions and diagnostic checks are carried forward.
+
+CALCULATION PLAN
+----------------
+Seven plan entries:
+1 observed_tank_decline: 1800 - 1500 = 300 L; independent ±25 L reading bounds
+   propagate conservatively to ±50 L.
+2 normal_half_day_use: 300 L/day × 0.5 day = 150 L.
+3 nominal_pump_volume: 132 min × 1.1 L/min = 145.2 L. This is nominal, not calibrated actual flow.
+4 deepseek_27_l_claim: 132 min × 1.1 L/min =145.2 L versus expected 27 L; mismatch
+   difference 118.2 L.
+5 conductivity_percent_change: (233 - 220) / 220 × 100 ≈ 5.909090909091%.
+6 ordinary_stock_duration: 1500 L / 300 L/day = 5 days, approximate.
+7 miro_watch_correction: 150 min - 8 min = 142 min since midnight (about 02:22),
+   still approximate because the source says the sighting was about 02:30.
+
+RETRIEVAL/RERANKER SCOPE
+------------------------
+Kestrel source says no external facts, web or RAG. Qwen reranking is not used here.
+The diagnostic only checks the local Qwen GGUF inventory and existing captured
+KoboldCpp help text. No server is started and no rerank call is made.
+The upstream TensorBlock GGUF repository states compatibility with llama.cpp from
+commit b5753. The upstream KoboldCpp command-line reference at build time did not
+list --rerank/--reranking, so this release deliberately does not assume KoboldCpp
+supports a scoring API. A separate llama.cpp server may be needed after its exact
+Windows binary and API response are tested. See linked source in the README/response.
+
+RESOURCE / SAFETY
+-----------------
+The calculator is a short local Python standard-library task and uses the already
+installed v1.0.0 verifier and resource policy. It does not load BGE-M3 or reranker.
+All model stages remain serial through Runtime Manager. No concurrent large models
+are requested. The pipeline still may be thermally demanding due to CPU-offload and
+several model switches. No thermal sensor cutoff has been implemented.
+
+KNOWN LIMITATIONS
+-----------------
+- DeepSeek reasoning trace is the API-exposed field/visible think block, not access to
+  hidden model-internal reasoning that KoboldCpp does not return.
+- The final stage relies on the initial draft plus Ornith and Phi's audited packets,
+  not a second copy of the entire original prompt. This saves context; the previous
+  stages remain fully archived.
+- This update does not yet implement automatic prose-to-calculation extraction for
+  arbitrary documents. Kestrel uses an explicit, source-specific plan.
+- Persistent incremental sessions, archival continuity packs, shared retrieval
+  orchestration and automatic text-claim extraction remain future tasks.
+
+
+INSTALLER TRANSACTION REPAIR
+----------------------------
+The previous installer failed inside .NET File.Replace with an invalid path-format
+error. The exact offending path argument/filesystem condition was not determined.
+Microsoft's .NET Framework API documentation permits null for the optional backup
+path, so null is not asserted as the root cause.
+
+v0.10.2.2 removes File.Replace and File.Move. The installer uses a verified
+temporary sibling and PowerShell Move-Item -Force, with a three-case transaction
+self-test executed in a disposable TEMP directory before workspace changes.
+Rollback restores verified backups by the same operation and verifies hashes.
+
+Reference:
+https://learn.microsoft.com/dotnet/api/system.io.file.replace?view=netframework-4.8

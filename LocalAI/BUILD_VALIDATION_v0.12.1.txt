@@ -1,0 +1,22 @@
+BUILD VALIDATION - LOCALAI PIPELINE RUNNER UTF-8 HOTFIX v0.12.1
+
+Changed payload:
+- Launcher\Modules\PipelineRunner\run.ps1 only.
+
+Static checks performed:
+- Runner SHA-256 and byte length recorded in UpdatePayload\UpdateManifest.json.
+- Runner contains zero non-ASCII source bytes.
+- Unicode diagnostic still constructs the same text using explicit UTF-16 code points:
+  U+00FC U+00DF U+00E9 U+00D7 U+05E2 U+05D1 U+05E8 U+05D9 U+05EA
+  U+4E2D U+6587 U+D55C U+AD6D U+C5B4.
+- Both plus/minus display markers are ASCII '+/-'.
+- Installer is ASCII-only, checks exact base/new SHA-256, validates manifest,
+  stages the new runner, retains a verified backup, and rolls back on failure.
+- ZIP integrity, duplicate member check, manifest path allowlist and payload
+  length/hash were checked after packaging.
+
+Not performed:
+- No Windows PowerShell 5.1 runtime is available in this build environment.
+- No local C:\LocalAI installation was accessed.
+- The user's Windows preflight and Pipeline Runner option 4 load test remain
+  the actual runtime verification.

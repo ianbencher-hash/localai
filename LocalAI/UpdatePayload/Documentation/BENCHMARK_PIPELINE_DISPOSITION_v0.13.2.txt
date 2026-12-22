@@ -1,0 +1,69 @@
+LOCALAI BENCHMARK PIPELINE DISPOSITION - v0.13.2
+=================================================
+
+PURPOSE
+-------
+This is a lifecycle review of the Kestrel-specific benchmark pipelines after the
+first Gemma quality-gated run and the specialist-decomposition experiment.
+The active Pipeline Runner menu scans only top-level JSON files in
+Config\Pipelines. Superseded definitions are therefore moved into a nested
+archive folder, where they remain recoverable but are not selectable by default.
+
+DECISIONS
+---------
+1. Kestrel_Shelf_Benchmark_Council.json (original Ornith audit chain)
+   DISPOSITION: ARCHIVE FROM ACTIVE MENU.
+   REASON: Repeatedly failed to produce a usable completed Ornith audit/final
+   response in the user's testing. The archived definition remains available for
+   inspection, but further normal runs are not justified until Ornith's separate
+   poem/sampler baseline work demonstrates a viable configuration.
+
+2. Kestrel_Shelf_Benchmark_Council_Gemma.json (original broad-analysis Gemma chain)
+   DISPOSITION: ARCHIVE FROM ACTIVE MENU.
+   REASON: Superseded by the Gemma quality-gated control introduced in v0.13.0.
+   Its prior completed run and benchmark records remain historical evidence.
+
+3. Kestrel_Shelf_Benchmark_Council_Gemma_Validated.json
+   DISPOSITION: RETAIN AS CONTROL / REGRESSION PIPELINE.
+   REASON: Provides the five-stage broad-analysis Gemma control with deterministic
+   output contracts. It is necessary to compare specialist decomposition against
+   an otherwise similar baseline. Reassess after matched runs show whether this
+   control still provides unique information.
+
+4. Kestrel_Shelf_Benchmark_Gemma_Specialist_Decomposition_v0131.json
+   DISPOSITION: RETAIN AS ACTIVE EXPERIMENT.
+   REASON: Tests the current optimization hypothesis: split chronology and
+   NPC/player-knowledge extraction into narrow tasks, reconcile them with Gemma,
+   then draft, audit and integrate. Its SchemaVersion is 1 for compatibility with
+   the installed runner. Models, prompts, sampler presets and stage budgets are
+   not changed by the v0.13.2 compatibility patch.
+
+ARCHIVE BEHAVIOUR
+-----------------
+The two superseded original JSON definitions are copied byte-for-byte into:
+Config\Pipelines\Archive\Superseded_Kestrel_Baselines\
+The active copies are removed from Config\Pipelines after the archive copies are
+hash-verified. Existing run JSON/TXT logs, benchmark datasets, calculation reports,
+recovery cases, original inputs and model outputs are not deleted or rewritten.
+
+FUTURE PATCH REVIEW REQUIREMENT
+-------------------------------
+Every LocalAI implementation patch must include a benchmark-pipeline lifecycle
+review. Each existing benchmark pipeline must receive one explicit disposition:
+KEEP_ACTIVE, RETAIN_AS_REGRESSION, ARCHIVE_FROM_MENU, or REMOVE_WITH_EXPLICIT
+APPROVAL. The review must state what unique evidence it provides and whether a
+newer pipeline supersedes it. Historical runs and raw evidence are retained by
+default; removing a selectable pipeline does not authorize deletion of logs.
+
+Every substantive implementation increment must also include:
+1. A benchmark of the current implementation or a clearly identified prior
+   baseline, using the same inputs and metrics where possible.
+2. At least one optimization attempt motivated by that benchmark.
+3. A comparable benchmark of the optimized candidate.
+4. A record of changed variables, outcomes, regressions, resource cost and
+   unresolved uncertainty.
+5. Further optimization attempts in subsequent increments until improvements
+   become marginal, unstable or not worth the added complexity and resource cost.
+
+Do not combine unrelated sampler, model, prompt and topology changes in one test
+when a controlled comparison is practical. Preserve baseline definitions and logs.

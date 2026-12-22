@@ -1,0 +1,63 @@
+LOCALAI STANDALONE MODEL BENCHMARK WORKBENCH v0.16.3
+====================================================
+
+Purpose
+-------
+This increment adds batch queue construction. It does not change benchmark prompts,
+model assignments, preset values, execution order policy, or scoring definitions.
+
+Queue-building options
+----------------------
+1. Main menu option 8: Build batch queue from selected model packs.
+   - Enter comma-separated model pack numbers, for example 1,2 or 1,2,5, or ALL.
+   - Each selected model contributes every benchmark assigned to that model and every
+     configured preset for that model/benchmark combination.
+   - The runner verifies that each selected model profile resolves to a GGUF file.
+   - It displays the exact number of planned jobs and current queue size, then requires
+     the literal confirmation ADD.
+   - Jobs append to the active queue. Existing pending, failed, interrupted and completed
+     records remain unchanged. Job order follows selected model order, registry benchmark
+     assignment order, then preset registry order.
+   - Building a queue does not load a model or start generation.
+
+2. Model selection path: after choosing a model, enter A at the benchmark selection prompt
+   to queue every assigned benchmark and every configured preset for that model.
+
+3. Benchmark selection path: after choosing a benchmark, enter A at the preset selection
+   prompt to queue every configured preset for that benchmark. The preset action menu also
+   contains option 5 for the same queue-only operation.
+
+Execution
+---------
+The existing queue runner remains serial and uses a fresh request/context for each job.
+Choose main menu option 4 to execute all Pending jobs with a temporary processor-performance
+ceiling; enter 80 when prompted to request an 80 percent Windows processor-performance cap.
+This setting is a performance ceiling, not a watt/TDP limit. Its restoration journal and
+recovery behaviour remain governed by the v0.16.2 processor-ceiling implementation.
+
+The batch queue itself does not persist a CPU cap and does not begin execution. The cap is
+selected when the user starts queue execution. Do not leave an unattended job running until
+the processor ceiling's restoration path has been validated on the machine.
+
+Safety and provenance
+---------------------
+- A batch append is refused if an existing queue job is marked Running.
+- Every new job receives a unique ID, Pending status, zero attempts, and empty attempt history.
+- The queue is saved once after the complete batch is constructed, then read back and checked.
+- Existing queue jobs and their attempt histories are preserved.
+- No previous run JSON/TXT records are modified or deleted.
+- Unknown/duplicate model selections, unassigned benchmark filters, duplicate preset IDs,
+  invalid sampler values, and missing GGUF profiles are rejected before queue append.
+- The operation is queue construction only. The user must explicitly start execution.
+
+Expected job counts with the current registry
+---------------------------------------------
+Phi-4-mini-instruct:          4 benchmarks x 4 presets = 16 jobs
+Nemotron-3-Nano-4B:            4 benchmarks x 3 presets = 12 jobs
+Gemma-4-26B-A4B:               4 benchmarks x 2 presets = 8 jobs
+DeepSeek-R1-Distill-Llama-8B:  4 benchmarks x 3 presets = 12 jobs
+L3-8B-Stheno-v3.2:              4 benchmarks x 3 presets = 12 jobs
+All five active packs: 60 jobs.
+
+Model numbering follows the current registry order. The runner prints the live order each
+time; use that display rather than relying on these numbers if the registry changes.

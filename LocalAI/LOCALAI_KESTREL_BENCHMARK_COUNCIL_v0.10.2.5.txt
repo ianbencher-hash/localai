@@ -1,0 +1,48 @@
+LOCALAI KESTREL BENCHMARK COUNCIL v0.10.2.5 - TECHNICAL NOTES
+===============================================================
+
+ROOT CAUSE
+----------
+Diagnostic 17 creates a mock failed stage with Status='Truncated' and
+FinishReason='length', intentionally omitting the optional boolean Truncated.
+Save-LocalAIRecoveryCase calls Get-LocalAIPipelineFailureClass. In v0.10.2.4,
+that function dereferenced $StageRecord.Truncated directly. Under Set-StrictMode
+-Version 2.0, an absent property throws instead of behaving as false.
+
+ENGINE FIX
+----------
+Get-LocalAIOptionalStageValue safely reads PSCustomObject and IDictionary fields.
+Get-LocalAIPipelineFailureClass now reads Truncated, Status, FinishReason and
+HttpStatus through this accessor. A truncation is classified if any supported
+signal says so: boolean Truncated=true, Status='Truncated', FinishReason='length',
+or the established error-message signature.
+Missing/null/false fields no longer cause exceptions. Recovery checkpoint
+summaries use the safe accessor for optional values and preserve the record.
+
+REGRESSION COVERAGE
+-------------------
+Diagnostic 17 still creates a recovery case with a deliberately absent Truncated
+property. It additionally tests:
+- property absent -> ordinary StageExecutionFailure for a generic failure;
+- property null -> ordinary StageExecutionFailure;
+- property false -> ordinary StageExecutionFailure;
+- property true -> OutputTruncated;
+- Status='Truncated' without a boolean property -> OutputTruncated;
+- FinishReason='length' without a boolean property -> OutputTruncated.
+It then validates full original input preservation, compact prompt size, bounded
+failed-stage excerpt and preservation of decisive token/finish evidence.
+
+SCOPE
+-----
+No pipeline prompts, model roles, generation budgets, Kestrel calculation plan,
+RAG indexes, source libraries, model files or central compute settings are changed.
+The 13-file update replaces the Pipeline Engine, Pipeline Runner, reliability
+diagnostic, five pipeline definitions, Kestrel plan/input/source/facts reference,
+and installer-validation helper with byte-identical copies where no change was
+needed. Existing backups and rollback strategy are retained.
+
+TESTING LIMITATION
+------------------
+Static package and source validation were performed. This host does not have
+Windows PowerShell 5.1 or the target KoboldCpp runtime. The first local run of
+option 10 is required to confirm the StrictMode test matrix on the user's PC.

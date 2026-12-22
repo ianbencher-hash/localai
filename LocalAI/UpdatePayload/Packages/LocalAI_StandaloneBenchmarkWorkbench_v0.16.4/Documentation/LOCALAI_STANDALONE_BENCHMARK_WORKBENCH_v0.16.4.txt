@@ -1,0 +1,65 @@
+LOCALAI STANDALONE MODEL BENCHMARK WORKBENCH v0.16.4
+====================================================
+
+Purpose
+-------
+This increment adds a per-job post-run idle phase to queued standalone benchmark
+execution. The interval is captured when jobs are added, stored in each queue job,
+and survives process interruption. This patch does not change benchmark prompts,
+model assignments, model presets, or scoring definitions.
+
+Queue construction
+------------------
+- Multi-model batch builder asks once for idle seconds after every job. Blank means
+  30 seconds; enter 0 to disable; accepted range is 0..3600 seconds.
+- Model-pack and benchmark-wide bulk queue actions use the same prompt once per batch.
+- Adding one selected preset asks for its own idle interval.
+- The chosen value is stored per job as PostRunIdleSeconds, so a queue can contain
+  jobs with different idle intervals without one setting silently overwriting another.
+- Queue Review displays each job's interval and idle state.
+- New jobs default to 30 seconds when created by the shared queue planner.
+
+Execution and recovery
+---------------------
+- Every attempted benchmark job is followed by its configured idle interval, including
+  jobs that finish with warnings, fail, or are the final job in the queue.
+- The queue runner persists PostRunIdleStatus=CoolingDown, a start timestamp, and an
+  absolute end timestamp before waiting. It marks the cooldown Completed only after
+  the wait finishes and the updated queue has been saved.
+- If LocalAI or PowerShell is interrupted during a cooldown, the next workbench start
+  completes only the remaining interval before presenting the menu. The benchmark
+  inference is not repeated merely because the idle phase was interrupted.
+- The temporary processor-performance ceiling remains active during cooldown and is
+  restored after the final job's cooldown. If the process is forcibly terminated,
+  the existing processor-ceiling recovery journal remains the authority for restoring
+  original AC/DC indexes.
+- The 0-second choice marks the idle phase Skipped and immediately proceeds.
+- Old queue entries without this field are migrated in memory to 30 seconds when read.
+
+Thermal interpretation
+----------------------
+The idle phase is a fixed no-inference wait. It does not guarantee a particular CPU/GPU
+temperature, and it does not independently command fans. Temperature sensors are not
+used to end or extend the wait in this version. The 80% processor setting remains a
+Windows processor-performance ceiling, not a watt/TDP limit.
+
+Expected all-active-pack batch
+------------------------------
+With the current registry, ALL active packs create 60 jobs:
+Phi 16, Nemotron 12, Gemma 8, DeepSeek 12, Stheno 12. At 30 seconds after every job,
+the scheduled idle total is 1,800 seconds (30 minutes), in addition to model loading
+and generation time. Quarantined/pending packs such as Ornith and Qwen are not included.
+
+Recommended use
+---------------
+1. Install v0.16.4 and complete both preflight passes.
+2. Open Standalone Model Benchmark Workbench and choose option 8.
+3. Enter ALL.
+4. Enter 30 (or press Enter for the default).
+5. Review the preview: 60 jobs and 30 seconds per job. Type ADD.
+6. Review the queue and confirm each job displays idle=30s [NotStarted].
+7. Run option 4 and enter 80 for the processor-performance ceiling.
+
+The queue builder does not start inference. The processor ceiling is applied only when
+queue execution begins. Original processor settings are restored after all jobs and
+post-run idle phases complete.

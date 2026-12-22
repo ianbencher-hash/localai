@@ -1,0 +1,29 @@
+LOCALAI KESTREL BENCHMARK COUNCIL v0.10.2.2 - BUILD VALIDATION
+===============================================================
+
+PASS: 12 exact payload paths listed; manifest lengths and SHA-256 regenerated.
+PASS: five pipeline JSON definitions parse and stage references are valid.
+PASS: Kestrel pipeline contains five stages and final Stheno literary integration.
+PASS: DeepSeek is reasoning-only; Ornith receives stage_reasoning, not ordinary answer.
+PASS: downstream stages do not reference the DeepSeek ordinary answer.
+PASS: deterministic calculation packet integrated into engine and runner.
+PASS: Kestrel plan contains seven calculations; all seven pass expected verifier checks.
+PASS: pump volume 145.2 L, tank decline interval 250..350 L, 27 L claim mismatch 118.2 L.
+PASS: optional property helper includes seven missing/null/boolean/string/invalid cases.
+PASS: file-transaction helper includes overwrite, rollback restore and new-file tests.
+PASS: installer contains no System.IO.File.Replace or System.IO.File.Move calls.
+PASS: installer stages files, verifies hashes, backs up all destinations before writes,
+      then installs and rolls back with temporary siblings and Move-Item -Force.
+PASS: diagnostic includes separate installer transaction regression report.
+PASS: Qwen model inventory readiness checks retained; no unverified reranker endpoint used.
+PASS: ZIP testzip succeeds; no duplicate or unsafe archive paths.
+
+STATIC BUILD VALIDATION
+-----------------------
+The build host does not provide Windows PowerShell 5.1 or the user's KoboldCpp
+runtime. The three-case filesystem transaction self-test executes during target-PC
+preflight in a disposable TEMP directory. The complete installer must pass that
+preflight before any workspace destination is modified.
+
+Live model switching, tokenizer requests, generation quality, VRAM fit and thermals
+remain target-PC tests.

@@ -1,0 +1,82 @@
+LOCALAI v0.15.2 - PIPELINE ERROR EVENT ARCHIVE AND PRE-FLIGHT SAFEGUARDS
+==========================================================================
+
+PURPOSE
+-------
+Preserve every future pipeline failure as a distinct, run-linked event record.
+The existing pipeline_runner_errors.log remains a chronological convenience log;
+it is no longer the only independently retained error evidence.
+
+ERROR EVENT STORAGE
+-------------------
+Each failed pipeline run, failed single request, and standalone Runner menu
+operation writes a JSON and TXT event under:
+  Logs\Pipelines\ErrorArchive\YYYY-MM-DD\
+
+Each event has a unique timestamp/GUID suffix. Repeated failures cannot overwrite
+one another. Event records include:
+- Event ID, timestamp, source and run/pipeline identity.
+- Last completed and attempted stage.
+- Failure classification and confidence, when available.
+- Stage identity, role, model/GGUF, model profile, preset and status.
+- Prompt/context/safety/output token measurements, completion tokens, finish reason.
+- HTTP status, deterministic output-validation result and concise error message.
+- Links to the immutable run JSON, RecoveryCase and benchmark copy.
+- Script location and source line for standalone Runner exceptions.
+
+The full original prompt, expanded stage prompts, model output and raw response body
+are deliberately not duplicated into the event record. They remain in the run JSON
+and RecoveryCase. This avoids creating another large copy of private source material.
+The legacy pipeline_runner_errors.log is retained and receives an event-path pointer.
+No existing logs, benchmark records or recovery cases are deleted or rotated away.
+
+LAUNCH-PROFILE PRE-FLIGHT
+-------------------------
+Every target model is still validated through Runtime Manager's Test-TargetModelFile
+before any model switch. If that check reports a missing/mismatched KoboldCpp launch
+profile, Pipeline Runner now raises an actionable preflight error explaining that
+the exact GGUF must have a registered launch profile. No generation request is sent.
+When the installed Runtime Manager supports safe profile creation, its existing
+Get-OrCreateKoboldLaunchProfile path remains responsible for creating a starter
+profile from the exact, existing GGUF. This update does not invent launch settings.
+
+INTERPRETATION OF THE PASTED ERROR HISTORY
+------------------------------------------
+The supplied legacy log contains different failure families; they must not all be
+counted as model-quality failures:
+- finish_reason=length at applied output cap: model/task output-budget exhaustion.
+- Output contract failure: final structural or word-count/required-term check failed;
+  inspect Stage.OutputValidation in the run JSON for the exact failed condition.
+- KoboldCpp launch-profile / Runtime Manager verification: model-registration or
+  runtime-resolution issue, before useful generation.
+- HTTP 500: backend request failure; keep KoboldCpp server diagnostics.
+- Tokenizer HTTP 400: tokenizer request/API compatibility issue; live endpoint test
+  remains necessary.
+- Connection refused / no /v1/models: server unavailable, not generation quality.
+- Empty input override / unsupported SchemaVersion: caller or definition defect.
+
+Do not raise every output ceiling in response to truncation. First determine whether
+the failed task needed a long answer at all, whether the prompt repeats information,
+and whether the output can be narrowed to a compact, typed handoff.
+A context-fit request can still be truncated at the output ceiling.
+
+BENCHMARK POLICY
+----------------
+The three v0.15.1 Phi/Nemotron variants remain the active comparison set. Do not add
+more model or sampler variants before reviewing the consolidated multi-benchmarks
+archive. The current evidence is sufficient to prioritize failure logging and
+preflight hygiene, but not sufficient to rank Nemotron against Phi by task quality.
+
+INSTALLATION / VALIDATION
+-------------------------
+1. Close the LocalAI launcher and stop active pipelines.
+2. Extract the update ZIP into C:\LocalAI, preserving folders.
+3. Run Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.2.ps1 -PreflightOnly.
+4. Run Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.2.bat.
+5. Restart LocalAI and run Pipeline Runner option 10.
+
+The reliability suite adds disposable tests for unique error-event files, metadata
+preservation, no source-prompt duplication, and launch-profile guard ordering.
+The update does not start models, perform generation, run RAG indexing or measure
+GPU/CPU thermals. Windows PowerShell 5.1 execution and live KoboldCpp calls must be
+validated on the target laptop.

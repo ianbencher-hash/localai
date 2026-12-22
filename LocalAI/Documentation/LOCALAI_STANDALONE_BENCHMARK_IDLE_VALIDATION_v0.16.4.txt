@@ -1,0 +1,42 @@
+LOCALAI v0.16.4 POST-RUN IDLE VALIDATION
+=======================================
+
+Source/package checks performed in the build environment:
+- Confirmed exact v0.16.3 baseline hashes for the three modified installed files.
+- Confirmed exact five-file installation inventory and manifest SHA-256 values.
+- Confirmed idle-seconds parser is culture-invariant and rejects Boolean, fractional,
+  negative and greater-than-3600 values.
+- Confirmed queue planner stamps PostRunIdleSeconds and cooldown state fields on each
+  job, including explicit zero-second jobs.
+- Confirmed single-job and bulk queue paths capture user-selected seconds; multi-model
+  builder captures one interval and applies it to every job in that batch.
+- Confirmed queue review displays the interval/state.
+- Confirmed runner persists a CoolingDown state and absolute end timestamp before sleep,
+  then marks it Completed after the wait. Startup scans and resumes pending cooldowns.
+- Confirmed the previous duration-triggered 60-second cooldown block was removed, so it
+  cannot stack with the user-selected per-job interval.
+- Confirmed every job path, including the final one and warning/failure outcomes, reaches
+  the configured idle wait after its run checkpoint.
+- Confirmed 30-second default gives 60 jobs a scheduled 1,800-second (30-minute) idle sum.
+- Confirmed all five active model packs yield 60 unique jobs; quarantined models remain
+  outside the active selection.
+- Confirmed no benchmark prompt, scene, scoring rule, model preset, processor-ceiling
+  code, or historical run record was modified.
+- Confirmed PowerShell scripts are ASCII-only; JSON parses; package inventory and ZIP
+  CRC/hash checks pass.
+
+Runtime limitation:
+Windows PowerShell 5.1 is not installed in the build environment. Target-side preflight
+executes deterministic parser/planner regression tests during both installer passes.
+This report does not claim actual target-machine sleep/recovery, inference, thermal, or
+processor-ceiling runtime tests. The user's previously observed 80% AC/DC application
+and 100%/100% restoration are separate live evidence supplied before this patch.
+
+Target-side regression checks:
+1. Install over the exact v0.16.3 baseline.
+2. Queue all active packs with 30 seconds and verify 60 jobs with PostRunIdleSeconds=30.
+3. Run one short job with a 5-second idle and confirm it marks CoolingDown then Completed.
+4. For interruption recovery, interrupt a test cooldown and relaunch; verify only the
+   remaining interval is waited and the model inference is not repeated.
+5. Run the intended 60-job queue with 80% performance ceiling only after the short
+   cooldown/resume check succeeds.

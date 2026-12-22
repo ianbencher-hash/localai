@@ -1,0 +1,84 @@
+TEMPORARY PROCESSOR-PERFORMANCE CEILING: SAFETY DESIGN
+======================================================
+
+SCOPE
+-----
+The optional LocalAI queue setting changes only the active Windows power plan's
+Processor maximum performance percentage, using Windows power-plan APIs. It does
+not call OmenMon for power writes. It is not a direct CPU package-power limit in
+watts, not an AMD STAPM/PPT adjustment and not a guaranteed thermal target.
+
+The Windows setting identifier is:
+Processor subgroup: 54533251-82be-4824-96c1-47b60b740d00
+Maximum performance: bc5038f7-23e0-4960-96da-33abaf5935ec
+
+The percentage controls the maximum processor performance state Windows requests.
+The relationship between that ceiling and electrical power depends on the CPU,
+firmware, workload, cooling, power source and platform policy. No wattage estimate
+is generated.
+
+TRANSACTION ORDER
+-----------------
+1. Acquire an exclusive per-workspace file lock (FileShare.None). Windows releases
+the open handle if the owning process exits. The lock file is retained and reused.
+2. Read the active power-scheme GUID and exact AC/DC indexes.
+3. Calculate applied AC/DC indexes independently as min(original, requested).
+   A requested cap therefore never increases a pre-existing lower limit.
+4. Write a complete recovery journal to a temporary sibling file, then rename or
+   replace it in the same directory and verify the readback before the first
+   settings write.
+5. Immediately before each individual write, re-read that AC/DC value and require
+   it still to equal the captured original. If another utility changed it, abort.
+6. Confirm the original scheme is still active before re-applying it. Re-activate
+   it only if it remains active, then read back AC/DC values.
+7. Keep the exclusive lock for the entire queued session.
+8. In the queue's finally block, restore exact original values and verify them.
+9. Remove the journal only after successful restoration verification; release the
+   exclusive lock on success or failure.
+
+RESTORE CONFLICT POLICY
+-----------------------
+For each AC/DC setting, restoration accepts only two observed states:
+- already equal to the recorded original value: no write is needed;
+- equal to the value LocalAI applied: restore the original value.
+
+Any third value indicates another actor changed the power setting. LocalAI re-reads
+the value immediately before restoration and refuses to overwrite a value that no
+longer equals the temporary value it applied. The journal is retained for review.
+This is a best-effort compare-before-write guard, not an atomic compare-and-swap:
+Windows exposes no atomic conditional write for these power-plan indexes, so a very
+small race with another utility remains possible.
+
+If the active power plan changed during the queued session, LocalAI restores the
+original plan's settings but does not reactivate that old plan. The user's selected
+active plan is left alone. A short race with an external power-plan switch cannot
+be made atomic through these user-mode APIs; the implementation checks the active
+scheme around application and avoids knowingly forcing a changed scheme active.
+
+CRASH/RESTART RECOVERY
+---------------------
+The journal is stored at:
+Launcher\State\TemporaryProcessorCeiling.json
+
+The lock file is stored at:
+Launcher\State\TemporaryProcessorCeiling.lock
+
+The recovery journal is tied to the creating workspace, Windows machine and user;
+recovery refuses a journal copied from another workspace or account. The main
+launcher checks for the journal before module discovery and attempts recovery
+before presenting the menu. If the application was terminated or Windows
+crashed, the lock handle is released by Windows, while the journal remains. If
+Windows is unable to restore the recorded values, or if a third-party change is
+detected, the journal is preserved and the user receives a visible warning.
+
+A forced termination/reboot is not equivalent to a normal session end. Until
+LocalAI is started again and recovery succeeds, the temporary ceiling may remain
+in the power plan. Do not delete the journal to silence a warning. Resolve the
+conflict or restore values manually, then use the LocalAI restore action to clear
+the journal after verification.
+
+NO AUTOMATIC POLICY
+-------------------
+The percentage is user-selected for a queued batch. There is no automatic thermal
+sensor response in v0.16.0. The queue's 60-second fallback cooldown remains
+separate from this setting. No Windows administrator elevation is requested.

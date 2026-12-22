@@ -1,0 +1,138 @@
+LOCALAI CALCULATION CLAIM EXTRACTION v1.1.0
+===========================================
+
+PURPOSE
+-------
+Adds a reusable, source-grounded calculation-extraction handoff to the shared
+Pipeline Runner. An LLM may identify arithmetic claims in arbitrary free text,
+but it cannot directly declare its own numbers verified. The deterministic
+Python verifier checks source quotations, literal operands, units and arithmetic.
+
+PIPELINE CONFIGURATION
+----------------------
+A pipeline can declare:
+
+  "CalculationExtraction": {
+    "Enabled": true,
+    "StageId": "numeric_claim_extraction"
+  }
+
+The referenced stage MUST be the first stage in the pipeline. Its model/profile
+is selectable like any other stage (Phi-4-mini is a reasonable initial candidate;
+Nemotron can be compared later). It must return the strict JSON contract below.
+The Runner verifies the result immediately after that stage and injects the
+resulting packet into later prompts through the existing {{verified_calculations}}
+placeholder.
+
+Suggested extractor-stage instruction (adapt only the task framing, not the schema):
+
+"Inspect the complete original user prompt for arithmetic claims or numerical
+relationships that can be calculated from values explicitly supplied in the text.
+Return JSON only using schema_version=1, claims and unresolved_claims. Quote exact
+contiguous source passages. Record the exact wording that supports each proposed
+operation. Never invent operands, units, baselines, conversion factors or expected
+values. Do not turn dates, timestamps, identifiers or unrelated numbers into
+calculations. If a relationship or required value is ambiguous, put it in
+unresolved_claims and explain what is missing. If there are no calculable claims,
+return empty arrays. Do not answer the user's question or interpret what any
+calculation means. The deterministic verifier, not you, performs arithmetic."
+
+A pipeline cannot enable both CalculationExtraction and a fixed CalculationPlanPath.
+Use the static plan for known, closed benchmark inputs; use dynamic extraction for
+free-text prompts. Both paths use the same deterministic arithmetic engine.
+
+EXTRACTION OUTPUT CONTRACT
+--------------------------
+Return JSON only, schema_version 1, with at most 32 claims plus unresolved_claims:
+
+{
+  "schema_version": 1,
+  "source_id": "run-input",
+  "source_title": "Numerical claims extracted from the original prompt",
+  "claims": [
+    {
+      "id": "pump_volume",
+      "label": "Check the reported pump volume",
+      "source_quote": "The pump ran for 132 minutes at 1.1 L/min and delivered 27 L.",
+      "operation_quote": "132 minutes at 1.1 L/min",
+      "operation": "multiply",
+      "operands": [
+        {"value": "132", "unit": "min"},
+        {"value": "1.1", "unit": "L/min"}
+      ],
+      "result_unit": "L",
+      "expected_value": "27",
+      "expected_unit": "L",
+      "relationship_rationale": "Duration multiplied by the stated flow rate."
+    }
+  ],
+  "unresolved_claims": [
+    {
+      "id": "uncalibrated_flow",
+      "source_quote": "The actual flow may be lower due to overdue calibration.",
+      "reason": "No calibrated flow value or explicit correction factor is supplied."
+    }
+  ]
+}
+
+SOURCE AND SAFETY RULES
+----------------------
+- source_quote must be an exact contiguous excerpt from the original user input.
+  Matching is case-insensitive and whitespace-normalised; words cannot be omitted
+  or paraphrased.
+- operation_quote must also be an exact excerpt from the original input and be
+  contained in source_quote. It records which wording the extractor used to
+  propose the mathematical relationship.
+- Every operand value and unit must be present in source_quote. Any uncertainty
+  value must also be present. A reported expected_value and expected_unit must
+  be present too.
+- result_unit must be explicitly supported by the source quote. Unknown units
+  remain unsupported; the engine does not guess conversions or dimensions.
+- The extractor may propose add, subtract, multiply, divide, percent_change or
+  convert. It must not invent operands, calibration factors, missing values or
+  choose between competing hypotheses.
+- Use unresolved_claims when the relation, units, baseline, interval or required
+  input is ambiguous. These are logged but never calculated.
+- Do not turn dates, timestamps, identifiers or unrelated quantities into
+  calculations merely because they contain digits.
+- If there are more than 32 total candidates/unresolved items, the extractor must
+  split the task before responding. The controller fails closed rather than
+  silently clipping the array.
+
+INTERPRETATION LIMIT
+--------------------
+The deterministic engine verifies the exact quoted passage, numeric literals,
+units, unit dimensions, arithmetic and conservative uncertainty intervals.
+It does NOT independently prove that the extractor chose the semantically correct
+operation. The result is labelled conditional on the model-proposed relationship.
+The engine does not evaluate causality, select hypotheses or decide what a
+calculation means in the world.
+
+Reported values are classified as MATCH or MISMATCH against arithmetic. Claims
+with missing source values/units or unsupported arithmetic are UNSUPPORTED. Items
+placed in unresolved_claims with a valid source quote are AMBIGUOUS / NOT CALCULATED.
+Raw numeric literals not assigned to a candidate are listed separately; they may
+be dates, times, IDs or irrelevant measurements and are not automatically errors.
+
+LOGGING
+-------
+Per-run files are stored under Logs\Calculations\Pipelines:
+- *_CalculationExtraction_Source.txt: exact original input supplied to the service.
+- *_CalculationExtraction_Candidates.json: raw extractor output.
+- *_CalculationExtraction_Verification.json: structured provenance and results.
+- *_CalculationExtraction_Verification.txt: readable report.
+
+The ordinary pipeline archive retains the exact model request and response too.
+Malformed JSON or I/O errors stop the pipeline and create the normal recovery case.
+Unsupported/ambiguous individual candidates are retained and disclosed; they do
+not become verified calculations and do not automatically stop unrelated analysis.
+
+DIAGNOSTICS
+-----------
+Pipeline Runner option 10 now runs three suites:
+1. Existing Pipeline Reliability diagnostics.
+2. Pipeline Research Foundation diagnostics.
+3. Calculation Claim Extraction v1.1 diagnostics, including the Python self-test.
+
+The diagnostic does not load a chat model or prove the extractor model's semantic
+judgement. That requires later benchmark comparisons using the Research pipeline.

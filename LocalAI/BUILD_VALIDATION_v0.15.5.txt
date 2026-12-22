@@ -1,0 +1,50 @@
+LOCALAI v0.15.5 - BUILD VALIDATION
+==================================
+
+PACKAGE IDENTITY
+----------------
+Package: LocalAI_BenchmarkReviewPacket_v0.15.5
+Version: 0.15.5
+Install payload entries: 8
+Reference-only pipeline entries: 2
+
+STATIC CHECKS
+-------------
+- Exact manifest inventory, lengths and SHA-256 hashes: PASS (see generated manifest).
+- JSON manifest parse: PASS.
+- Install/reference paths are unique and workspace-relative: PASS.
+- All PowerShell payload scripts ASCII-only: PASS.
+- Test 23 no longer combines multiple Test-Path -LiteralPath arguments: PASS.
+- Test 23 scratch directory cleanup is in finally: PASS.
+- Diagnostic version label/folder/summary are consistent at v0.15.5: PASS.
+- Test 25 exporter fixture regression is present: PASS.
+- Pipeline Runner option 11 calls the exporter: PASS.
+- Exporter omits prompt bodies/full outputs, strips common tagged reasoning blocks, redacts key/value and JSON-quoted credentials in bounded excerpts, captures request-level generation settings, whitelisted runtime/hardware metadata and explicit capture-coverage flags: PASS.
+- Test 25 fixture asserts JSON-quoted password/API-key values, including a long value crossing the excerpt boundary, are removed from both packet formats before truncation: PASS.
+- Exporter records benchmark scene/source fingerprints without copying source contents: PASS.
+- Exporter file enumeration errors are captured as warnings; one inaccessible scan root does not abort the complete export: PASS.
+- Duplicate RunId selection prefers most complete stage record, then newest source-file timestamp: PASS.
+- Installer checks exact manifest-to-payload inventory: PASS.
+- Installer rejects unrecognized modified destinations across all install payload files: PASS.
+- Copyable Markdown limits run details to the 12 newest while JSON retains up to 30: PASS.
+- Screenshot-derived KoboldCpp UI settings and the early Phi Jinja-thinking exception are documented separately from request-verified values: PASS.
+- Installer records each original destination hash and rolls back only destinations marked immediately before replacement; failures during staging/backup cannot restore partial backups over untouched files, and a later-corrupted backup is rejected: PASS.
+- Replacement and rollback temporary files are unique to the installer timestamp and cleaned on failure: PASS.
+- ZIP CRC/integrity and package entry allowlist: checked after package assembly.
+
+NOT EXECUTED IN BUILD ENVIRONMENT
+---------------------------------
+- Windows PowerShell 5.1 parser/runtime execution.
+- Installer -PreflightOnly or actual target-PC installation.
+- Test 23/Test 25 execution under Windows PowerShell 5.1.
+- Clipboard integration.
+- Live KoboldCpp model loading, generation, VRAM/RAM fit or thermal behaviour.
+
+REQUIRED TARGET-PC VALIDATION
+-----------------------------
+1. Run installer with -PreflightOnly. Stop if any error occurs.
+2. Run installer and restart LocalAI.
+3. Run Pipeline Runner option 10. Confirm Test 23 and Test 25 are PASS.
+4. Use option 11. Confirm Markdown/JSON files are created and clipboard receives
+   the Markdown packet where Set-Clipboard is available.
+5. Inspect packet RunIds/settings against one known raw run JSON.

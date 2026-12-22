@@ -1,0 +1,47 @@
+LOCALAI v0.3.1 - MODEL-SPECIFIC GENERATION PROFILES AND PIPELINE RESOLUTION
+
+1. CHANGE FROM v0.3.0
+Version 0.3.0 used one global GenerationPresets.json for every model. That was unsuitable for models with different sampling recommendations and narrow stability windows. Version 0.3.1 resolves the active model's own profile and obtains the selected conceptual mode from that profile. The legacy global file is not deleted, but the new runner does not read it.
+
+2. PROFILE MATCHING AND SAFETY
+The runner first queries GET /v1/models to confirm a loaded model exists. It then reads Launcher/State/koboldcpp-port-{port}.json, written by the LocalAI KoboldCpp module, and uses its ModelFile path. It resolves an exact ModelFile profile first, then a unique ModelFilePatterns match. Missing, ambiguous, stale, or not-ready profiles fail closed. There is no global fallback.
+
+The state file's process ID must still exist. Use the LocalAI KoboldCpp module to launch models so identity is recorded. Manually launched/unmanaged servers without a state record are not assumed to be a known model.
+
+3. CONCEPTUAL MODES
+Balanced; Analytical-Conservative; Creative-Exploratory; Roleplay-Expressive. These are task modes, not four universal sampler recipes. Profiles may share parameter values when official guidance standardizes sampling or when there is insufficient evidence to alter it. Prompt instructions still distinguish task intent.
+
+4. CURRENT PROFILES
+Stheno v3.2: baseline temperature 1.12, top_k 50, min_p 0.075, rep_pen 1.1. Analytical uses temperature 0.8 as an explicitly experimental point inside the 0.7-0.85 range from project notes. The source notes disagree between 1.12 and 1.15 for baseline; 1.12 is used here because it is recorded in the setup guide.
+
+DeepSeek-R1-Distill-Llama-8B-Uncensored: temperature 0.6, top_p 0.95 across all four modes. This intentionally preserves the narrow R1 guidance. System instructions are combined into the user message rather than sent as a system role, following the project's recorded R1 prompt policy.
+
+Ornith-1.5-9B-Uncensored: baseline temperature 1.0, top_p 0.95, top_k 20, presence_penalty 1.5, rep_pen 1.0. Analytical is an experimental factual-debate point: temperature 0.8, top_p 0.95, top_k 40, with other baseline parameters retained.
+
+Qwen3-VL-4B-Instruct: this pipeline runner currently sends text-only requests, so it uses the model card's text settings: temperature 1.0, top_p 1.0, top_k 40, rep_pen 1.0, presence_penalty 2.0. The model card's VL settings are separate (temperature 0.7, top_p 0.8, top_k 20, rep_pen 1.0, presence_penalty 1.5) and are not sent by this text-only pipeline runner.
+
+Gemma 4 12B and 26B A4B: separate profiles use Google's standardized Gemma 4 baseline: temperature 1.0, top_p 0.95, top_k 64 across all four modes. Thinking is controlled by documented prompt/template controls; this runner does not inject a thinking token automatically. Confirm the exact quantized GGUF variant and template before local tuning.
+
+Nemotron 3 Nano 4B: reasoning baseline temperature 1.0, top_p 1.0 across all four modes. NVIDIA distinguishes tool-calling settings (temperature 0.6, top_p 0.95); that is not substituted for ordinary reasoning/chat. A separate tool-calling task profile can be introduced when tool-routing exists.
+
+Phi-4-mini-instruct and Qwen 35B: profile scaffolds are not ready for generation. The reviewed Microsoft model card includes usage examples but no general-purpose recommended sampler baseline. The example value is deliberately not promoted to a recommendation. The Qwen 35B exact repository/variant was not present in the inspected inventory, so no neighboring Qwen model's settings are inherited.
+
+5. PARAMETERS AND DEFAULTS
+Only parameters present in the selected profile are sent. Omitted keys are not forced to a global value. Supported keys in this runner: temperature, top_p, top_k, min_p, rep_pen, rep_pen_range, presence_penalty, frequency_penalty. Values are validated before generation.
+
+6. PIPELINE BEHAVIOUR
+Existing pipeline definitions keep the same GenerationPreset IDs. At runtime those IDs are resolved against the active model's profile, so the same stage can use Creative-Exploratory for Stheno and DeepSeek's conservative author baseline for DeepSeek. The runner remains serial and uses only the currently loaded model. It does not perform model switching or multimodal inputs. Each run log records the exact model file, matched generation profile, selected mode, parameter values in the request, and preset provenance.
+
+7. PROFILE EDITING
+Edit Config/GenerationProfiles/KoboldCpp/{profile}.json. Preserve SchemaVersion=1 and the four mode IDs. Each preset includes Status, Provenance, Notes, and Parameters. Status values currently include Baseline, Experimental, and NotConfigured. NotConfigured profiles fail closed. Avoid treating a model-family reference as proof that every fine-tune or quantization behaves identically.
+
+8. SOURCES USED FOR THE CONFIGURATION
+- Project's Local_LLM_Model_Role_and_Multilingual_RAG_Guide: Stheno, DeepSeek, Gemma notes.
+- Project's Local_MLLM/RAG setup and debate notes: Ornith and conservative experimental ranges.
+- Qwen official Qwen3-VL-4B-Instruct-GGUF card: separate VL and text-generation parameter sets.
+- Google official Gemma 4 model card: standardized temperature=1.0, top_p=0.95, top_k=64.
+- NVIDIA official Nemotron 3 Nano 4B GGUF card: reasoning and tool-calling sampler recommendations.
+- Microsoft Phi-4-mini-instruct model card: inspected for recommended generation settings; no general-purpose baseline was adopted.
+- Qwen 35B: exact model repository/variant pending confirmation; profile intentionally remains disabled.
+
+This package is a configuration/runner update. It does not benchmark on the user's laptop and does not claim the settings are locally optimal.

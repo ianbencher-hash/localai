@@ -1,0 +1,9 @@
+LOCALAI v0.15.1 BUILD VALIDATION
+PASS: manifest contains 8 exact payload files; all path, length and SHA-256 values match.
+PASS: all three reported diagnostic defects corrected.
+PASS: Nemotron mixed and dual variants keep the exact source, task prompts, output contracts, Gemma/Stheno/Phi downstream stages, calculation plan and dataset; only intended specialist model assignments differ.
+PASS: deterministic failure assessment is written to RecoveryCase, persisted in run record, and bypasses automatic council call only for conclusive classes.
+PASS: uploaded benchmark and recovery-council output-cap arithmetic independently verified (1,184 and 1,097 tokens headroom).
+PASS: all JSON payload files parse.
+PASS: PowerShell and batch payloads are ASCII-only; source and embedded strings were statically inspected.
+NOT EXECUTED: Windows PowerShell 5.1 parser/runtime, LocalAI installer, KoboldCpp model preflight, Nemotron generation, GPU/VRAM and thermal behaviour.

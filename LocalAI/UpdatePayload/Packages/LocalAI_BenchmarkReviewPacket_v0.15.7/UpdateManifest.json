@@ -1,0 +1,59 @@
+{
+  "SchemaVersion": 1,
+  "PackageId": "LocalAI_BenchmarkReviewPacket_v0.15.7",
+  "Version": "0.15.7",
+  "Files": [
+    {
+      "Path": "Launcher/Engine/PipelineEngine.ps1",
+      "Length": 65445,
+      "Sha256": "73f0e7e391db59a005a2fa5a9c6f91fa7a4f6dc099dc67cc1ff609ce9b593d44"
+    },
+    {
+      "Path": "Launcher/Modules/PipelineRunner/run.ps1",
+      "Length": 91887,
+      "Sha256": "f4af4a2e388cb912f11b70de73501c7f03695b45654645f7d4b2095cc4741e92"
+    },
+    {
+      "Path": "Launcher/Engine/Diagnostics/Test-PipelineReliability.ps1",
+      "Length": 95648,
+      "Sha256": "5ef970d18d66b1551d85480c9735ef87ccc88fd97804c0d1fcedd0758d4ffbeb"
+    },
+    {
+      "Path": "Launcher/Engine/Export-BenchmarkReviewPacket.ps1",
+      "Length": 49075,
+      "Sha256": "a4d5e108824c161e4218da36f616f206d44edafa0af56b2b9af3241a405a9e42"
+    },
+    {
+      "Path": "Documentation/PIPELINE_ERROR_EVENT_ARCHIVE_v0.15.2.txt",
+      "Length": 4631,
+      "Sha256": "9e3807cccfe33c6f724ad22d5d354a80f36a4e8bfb83c5f2036019f7b3d502d3"
+    },
+    {
+      "Path": "Documentation/BENCHMARK_REVIEW_PACKET_EXPORTER_v0.15.5.txt",
+      "Length": 6379,
+      "Sha256": "0c533012116ed51a23c1f13c5b3404add69cdbb3500af08dc6d2c722583151db"
+    },
+    {
+      "Path": "Documentation/Standalone_Specialist_Benchmark_Kit_v0.2.txt",
+      "Length": 15927,
+      "Sha256": "f3700d23e5d172920c2a50f913472fc4c54839838440ffb82771b529fa230524"
+    },
+    {
+      "Path": "Documentation/LOCALAI_BENCHMARK_REVIEW_2026-12-20.txt",
+      "Length": 6633,
+      "Sha256": "ff3911700be33369790a0bd0382388517b538dd53a3c4cb184e55d6d86392fb3"
+    }
+  ],
+  "ReferenceFiles": [
+    {
+      "Path": "Config/Pipelines/Kestrel_Shelf_Benchmark_Gemma_NemotronTimeline_PhiNPC_v0151.json",
+      "Length": 16186,
+      "Sha256": "fb4fd3b2c898e9505d4fc348565798074da6ffaa01effbf2d4a36519cfe93040"
+    },
+    {
+      "Path": "Config/Pipelines/Kestrel_Shelf_Benchmark_Gemma_NemotronDualSpecialists_v0151.json",
+      "Length": 16160,
+      "Sha256": "85d9d57e8848dd81fd5cca4a567d94e1679b2d5a34acdc67581d709e460fdee0"
+    }
+  ]
+}

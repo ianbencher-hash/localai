@@ -1,0 +1,39 @@
+LOCALAI LAUNCHER 0.2.0 - CHANGELOG
+=================================
+
+ADDED
+-----
+- New discovery-based Local Chat Environment module.
+- Combined startup flow: choose/load a KoboldCpp model, wait for its OpenAI-compatible
+  API, start Open WebUI, wait for its local API, then open the browser.
+- Open WebUI starts through the user's existing Desktop-managed Python runtime using
+  the exact command already verified manually.
+- Local MiniLM embedding-model path and disabled auto-update are passed to the server
+  process, preventing a new default-model download during launcher startup.
+- Open WebUI stdout and stderr are saved under Logs\OpenWebUI.
+- Coordinator activity is saved under Logs\ChatEnvironment.
+- Service status and guarded shutdown for launcher-started Open WebUI processes.
+
+CHANGED
+-------
+- KoboldCpp module now supports coordinator mode. In that mode it returns to the
+  combined startup module after launching the selected model and suppresses the
+  KoboldCpp browser launch so the Open WebUI browser opens instead.
+- Launcher configuration gains default service host, port, timeout, Python runtime,
+  working directory and embedding-model path values.
+
+SAFETY
+------
+- The update installer backs up overwritten launcher files and Launcher.json.
+- Existing Launcher.json values are preserved. New defaults are added only when a
+  setting is absent, except LauncherVersion which is updated to 0.2.0.
+- The update does not touch Models, Applications, or C:\RAG.
+- Unknown processes on ports 5001 or 8080 are not terminated.
+- Manual or Desktop-managed Open WebUI processes are not stopped by the new module.
+
+TEST STATUS
+-----------
+- JSON configuration and module manifest validated in the build environment.
+- PowerShell scripts received structural review, but were not run on Windows here.
+- The first target-machine run must confirm the Open WebUI process identity and the
+  readiness endpoint on the installed v0.1.4 server.

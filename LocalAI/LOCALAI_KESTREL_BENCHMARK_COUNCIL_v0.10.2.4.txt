@@ -1,0 +1,102 @@
+LOCALAI KESTREL / RECOVERY PROMPT CONTEXT UPDATE v0.10.2.4 - TECHNICAL NOTES
+=============================================================================
+
+FAILED EVIDENCE
+---------------
+Main Kestrel Ornith stage: 2,439 prompt tokens / 4,096 context, 1,050 requested
+and applied output tokens, finish_reason=length. Context manager did not clamp
+because the request fit inside the configured margin. The response was cut at
+its output ceiling. The appropriate fix is both to reduce unnecessary prompt
+repetition and give the auditor an adequate output budget.
+
+Recovery council Ornith stage: 2,932 prompt tokens / 4,096, 1,300 requested,
+940 applied output tokens after context clamp, finish_reason=length. The council
+received a verbose recovery prompt containing an excerpt of the failed stage,
+full checkpoint-like information and repeated context. Its input also omitted
+the full original scenario by design. The new format prioritises decisive
+failure metadata and retains source data in the RecoveryCase JSON.
+
+REFERENCE FILE MECHANISM
+------------------------
+Pipeline definition property:
+  "ReferenceFiles": {
+    "kestrel_audit_facts": "Documentation\Benchmarks\Kestrel_Shelf_Authoritative_Facts_v0.10.2.4.txt"
+  }
+
+Prompt placeholder:
+  {{reference:kestrel_audit_facts}}
+
+The runner loads declared UTF-8 references once, before model switching. It
+rejects absolute paths, traversal outside workspace, missing files, empty files,
+and malformed reference keys. The shared Expand-LocalAIPromptTemplate function
+supports all reference keys. Reference files are passed whole by default; they are
+not clipped unless a pipeline explicitly configures a reference:<name> handoff
+limit. Loaded path and character count are saved in the run record. The exact user input remains separately preserved as OriginalInput.
+
+KESTREL STAGE CHANGES
+---------------------
+DeepSeek: still reasons from the complete scenario and calculation packet. Its
+model-exposed reasoning is required and only that reasoning goes downstream.
+The ordinary final answer remains archived and is never handed to Ornith.
+
+Ornith: sees compact authoritative facts, up to 950 tokens of DeepSeek reasoning,
+and up to 220 tokens of deterministic calculations. It no longer gets {{input}}
+with the full scenario duplicated. Requested ceiling 1,450, minimum useful 650.
+It is instructed to target 350-500 words with findings/corrections first.
+
+Stheno draft: sees full source, audited constraints, calculator packet. Budget
+1,500, minimum 800.
+
+Phi: audits actual prose against original source, accepted constraints and
+calculator. Budget 650, minimum 300.
+
+Stheno final: receives draft, audit and accepted corrections; output-only 450-700
+word scene. Budget 1,500, minimum 800.
+
+RECOVERY PROMPT CHANGES
+-----------------------
+The RecoveryCase JSON keeps the full OriginalInput and complete stageRows.
+RecoveryPrompt uses:
+- concise failure/pipeline identity and short purpose;
+- failed stage identity/role/model/status;
+- exact prompt/context/requested/applied output/safety/finish metadata;
+- request model/max_tokens and HTTP status where captured;
+- concise prior-stage checkpoint lines;
+- failed prompt excerpt capped at 700 characters and HTTP excerpt capped at 500;
+- original source only when <=1,800 characters; otherwise count and SHA-256.
+
+No original evidence is deleted or rewritten. The council cannot read local paths;
+those paths remain for the operator. The council's prompt is intentionally designed
+to diagnose the failure from the evidence in the packet, not to rerun the source task.
+
+The Council Ornith stage has 1,450 max output tokens, 650 minimum and an explicit
+300-450 word target. It receives a 650-token DeepSeek reasoning trace handoff.
+
+TOKEN POLICY
+------------
+Exact active-model token count remains mandatory. Context margin and configured
+minimum output remain enforced. No approximate token fallback, silent input
+truncation, automatic retry, or forwarding of incomplete stage output was added.
+The output ceiling is larger only where prompt reduction makes that space safely
+available.
+
+RERANKER
+--------
+Qwen3-Reranker remains excluded from this closed Kestrel benchmark. It belongs
+between retrieval candidate generation and final evidence handoff in retrieval-
+enabled pipelines, after its scoring API is validated. It is not a chat model.
+
+TESTS
+-----
+Report 16 validates Kestrel ReferenceFiles metadata, safe relative path, file
+existence/size, reference placeholder expansion, and the removal of {{input}} from
+Ornith's audit prompt.
+
+Report 17 creates a disposable recovery case from a long synthetic input. It
+confirms the original input remains exact in JSON, the model-facing recovery
+prompt is compact, the failed prompt excerpt is bounded, and decisive token and
+finish_reason evidence remains present. Scratch output is removed after the test.
+
+No Windows PowerShell 5.1 execution or KoboldCpp generation was available on the
+build host. Static checks and archive integrity are not substitutes for the
+first local run.

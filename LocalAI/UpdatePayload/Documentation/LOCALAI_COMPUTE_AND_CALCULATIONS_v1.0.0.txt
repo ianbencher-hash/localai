@@ -1,0 +1,119 @@
+LOCALAI COMPUTE POLICY AND DETERMINISTIC CALCULATION VERIFIER v1.0.0
+===================================================================
+
+PURPOSE
+-------
+This release adds a central compute policy and a deterministic arithmetic verifier.
+It does not add a new Python environment or third-party package.
+
+CENTRAL CPU POLICY
+------------------
+Configuration:
+  Config\Compute\ResourcePolicy.json
+
+The policy is applied to long-running local compute tasks. Python tasks use ResourcePolicy.py; PowerShell task modules can dot-source ResourcePolicy.ps1. Current integrations:
+- BGE-M3 embedding/indexing and BGE-M3 query embedding.
+- KoboldCpp launches through the LocalAI module and Runtime Manager selector.
+- Calculation verifier (lightweight, but uses the same process priority convention).
+
+Defaults:
+- BGE-M3: 1 Torch thread, 1 inter-op thread, batch size 1, 1000 ms yield between batches.
+- KoboldCpp: 3 CPU threads by default, maximum 3, BelowNormal process priority.
+- Python compute processes: BelowNormal process priority when supported.
+- Reranker, document extraction and OCR profiles are defined for later integrations.
+
+The central policy overrides stale BGE per-tool TorchThreads values at runtime. For example,
+a legacy EmbeddingIndex.json value of 6 is displayed as legacy configuration, but the
+central policy's effective value of 1 is used for the actual model process.
+
+Important limitations:
+- Thread caps reduce concurrency; they are not an absolute CPU-percent or temperature cap.
+- BelowNormal priority improves scheduling cooperation but does not guarantee a temperature.
+- The policy does not change the Windows power plan or CPU maximum-frequency settings.
+- Automatic sensor-driven thermal pausing is disabled because no verified CPU-die sensor
+  provider is configured. Windows ACPI thermal-zone readings are not assumed to equal CPU die temperature.
+- A future optional hardware-sensor adapter can pause work above a configured threshold,
+  then resume below a lower threshold. It must use a verified sensor source.
+
+The user can edit ResourcePolicy.json. Lower KoboldCpp MaximumThreads/DefaultThreads to 2
+if CPU-offloaded models remain too hot. For BGE-M3, keep TorchThreads=1 and increase
+InterBatchDelayMs to 1500-2000 for a cooler, slower indexing run.
+
+DETERMINISTIC CALCULATION VERIFIER
+----------------------------------
+Engine:
+  Launcher\Engine\CalculationVerifier.py
+
+Module:
+  Deterministic Calculation Verifier
+
+Input folder:
+  Config\Calculations\Inbox
+
+Output folder:
+  Logs\Calculations
+
+Input format is explicit JSON. The verifier does NOT extract equations from arbitrary prose,
+interpret a story, decide causality or select a hypothesis. A model or user must first express
+a candidate calculation as structured operands, units, operation and optional uncertainty.
+
+Supported operations:
+- add
+- subtract
+- multiply
+- divide
+- percent_change
+- convert
+
+Supported unit families in this initial version:
+- volume: L, mL, m3
+- time: seconds, minutes, hours, days
+- flow: L/min, mL/min, L/hour, L/day
+- length: mm, cm, m, km
+- mass: mg, g, kg
+- conductivity: uS/cm
+- percentages and dimensionless ratios
+- counts
+
+Unrecognized units and invalid dimensional operations are rejected. The verifier never guesses.
+Decimal arithmetic is used; Python eval is never called. It is safe to process externally
+produced JSON data.
+
+UNCERTAINTY
+-----------
+Each operand may include uncertainty_abs in the same unit as its value.
+Intervals propagate by worst-case bounds. No probability distribution or independence is
+assumed. Thus, subtracting two measurements each with ±25 L produces 300 ±50 L, with an
+interval from 250 L to 350 L. It does not use root-sum-of-squares unless a future calculation
+plan explicitly requests a documented statistical method.
+
+BUILT-IN KESTREL SHELF SELF-TEST
+--------------------------------
+The example verifies:
+- 1800 L - 1500 L = 300 L, worst-case uncertainty ±50 L.
+- 300 L/day * 0.5 day = 150 L.
+- 132 min * 1.1 L/min = 145.2 L.
+- Conductivity change from 220 to 233 uS/cm ≈ 5.909090909091%.
+- 1500 L / 300 L/day = 5 days.
+- The previously reported 27 L pump-volume claim is flagged as a mismatch against 145.2 L.
+
+This arithmetic packet does not determine whether the pump caused the tank-level change.
+The calculator supplies numerical facts and uncertainty intervals only. Models remain responsible
+for interpretation and causal reasoning, and must not override the deterministic values.
+
+PIPELINE INTEGRATION
+--------------------
+This release provides the calculator service and a standard JSON contract. It is not yet
+an automatic pipeline stage. The next pipeline-engine update should add:
+1. Structured calculation-claim extraction from source material / model analysis.
+2. Deterministic verification of the extracted claims.
+3. Injection of the verified calculation packet into the relevant analytical stages.
+4. Explicit preservation of unsupported or unparseable numerical claims for human review.
+
+The verifier must remain separate from the models' interpretation tasks.
+
+INSTALLATION
+------------
+Run Apply_LocalAIComputeAndCalculation_v1.0.0.bat from the LocalAI workspace root.
+The installer checks required files by exact relative path, backs up replaced scripts,
+and preserves an already-existing ResourcePolicy.json or Kestrel example plan.

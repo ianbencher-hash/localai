@@ -1,0 +1,15 @@
+{
+  "Id": "deterministic-calculation-verifier",
+  "Name": "Deterministic Calculation Verifier",
+  "Description": "Verify explicitly structured arithmetic, units and conservative uncertainty bounds without using an LLM or evaluating executable expressions.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 31,
+  "Version": "1.0.0",
+  "RequiredPaths": [
+    "Config\\Compute\\ResourcePolicy.json",
+    "Config\\Calculations\\Examples\\KestrelShelf_CalculationPlan.json",
+    "Launcher\\Engine\\Compute\\ResourcePolicy.py",
+    "Launcher\\Engine\\CalculationVerifier.py"
+  ]
+}

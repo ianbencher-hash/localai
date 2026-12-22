@@ -1,0 +1,17 @@
+{
+  "Id": "standalone-model-benchmarks",
+  "Name": "Standalone Model Benchmark Workbench",
+  "Description": "Run role-specific model benchmarks with controlled presets, serial queues, immutable evidence logs, deterministic structure checks and an optional temporary processor-performance ceiling.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 22,
+  "Version": "0.16.0",
+  "RequiredPaths": [
+    "Config\\Benchmarks\\Standalone\\Registry.json",
+    "Config\\Benchmarks\\Standalone\\Scenes",
+    "Launcher\\Engine\\PipelineEngine.ps1",
+    "Launcher\\Engine\\Compute\\TemporaryProcessorCeiling.ps1",
+    "Launcher\\Modules\\RuntimeManager\\run.ps1",
+    "Launcher\\Modules\\KoboldCpp\\run.ps1"
+  ]
+}

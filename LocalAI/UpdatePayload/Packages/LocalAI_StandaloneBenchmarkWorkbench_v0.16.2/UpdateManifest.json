@@ -1,0 +1,49 @@
+{
+  "SchemaVersion": 1,
+  "PackageId": "LocalAI_StandaloneBenchmarkWorkbench_v0.16.2",
+  "Version": "0.16.2",
+  "CreatedAt": "2026-12-20",
+  "BaseWorkspaceVersion": "0.16.1",
+  "Files": [
+    {
+      "Path": "Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1",
+      "Length": 11385,
+      "Sha256": "2277f4ebf598fa6e5aebfa9d81971548b999af848a88a4c9608a14e4aab08581"
+    },
+    {
+      "Path": "Launcher/Engine/Compute/TemporaryProcessorCeiling.ps1",
+      "Length": 19749,
+      "Sha256": "34a7a7d2a2fb6b3d5a754191fc9719748a808cdc37f763441d3e63bc19cbf223"
+    },
+    {
+      "Path": "Launcher/Modules/StandaloneBenchmarks/run.ps1",
+      "Length": 60877,
+      "Sha256": "efd1342da4d081a73e2d9f562178094f35929df6b5dddb21bd5002c780d46068"
+    },
+    {
+      "Path": "Launcher/Modules/StandaloneBenchmarks/module.json",
+      "Length": 814,
+      "Sha256": "1f281830437f867c99395390996f6b95991a4fdcbcf8846935f8672076f57bbe"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Registry.json",
+      "Length": 17381,
+      "Sha256": "8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-CHRON-001.json",
+      "Length": 5928,
+      "Sha256": "632a38fa83ff2927d34a27f4005162bdd2c00b26274b0a5c770eec1bafe35a4a"
+    },
+    {
+      "Path": "Documentation/LOCALAI_STANDALONE_BENCHMARK_WORKBENCH_v0.16.2.txt",
+      "Length": 3526,
+      "Sha256": "8efbaa02f8326366c61c13766ca16db533d1576b7936e5a886d4488497061de9"
+    },
+    {
+      "Path": "Documentation/LOCALAI_STANDALONE_BENCHMARK_HOTFIX_VALIDATION_v0.16.2.txt",
+      "Length": 1155,
+      "Sha256": "44b36e1ec00be52e9750f473b26558332d734de7a7fb02e2ff46693c5bf457ec"
+    }
+  ]
+}
