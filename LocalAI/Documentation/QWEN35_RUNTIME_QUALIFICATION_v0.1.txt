@@ -1,0 +1,247 @@
+LOCALAI QWEN 35B RUNTIME QUALIFICATION v0.1
+==============================================
+
+Status date: 2026-12-22
+Repository: ianbencher-hash/localai
+Purpose: record exact model identities, runtime candidates and first-stage
+qualification requirements before adding model-specific runtime profiles.
+
+IMPORTANT STATUS DISTINCTION
+----------------------------
+The user reports that both Qwen 35B model packages are now downloaded locally.
+This session has not inspected the local files, paths, sizes or hashes. The
+identities below come from the earlier download recommendations and official
+runtime/model documentation. Treat local presence and byte integrity as
+user-reported until checked on the target machine.
+
+1. EXACT MODEL IDENTITIES
+-------------------------
+
+A. Qwen3.6-35B-A3B UD-Q2_K_XL
+- Repository: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF
+- Expected file: Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf
+- Previously quoted download size: approximately 12.3 GB
+- Previously recorded SHA-256:
+  96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7
+- Intended role: first 35B runtime experiment; 3B active-parameter MoE.
+- Original kit destination:
+  C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL
+
+B. Swift Qwen4-35B-A3B GSQ-RCO IQ3_XXS
+- Repository:
+  https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Main weights file:
+  Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+- Previously quoted size: approximately 15.5 GB
+- Previously recorded SHA-256:
+  f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c
+- Separate PLE / n-gram table:
+  ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf_file
+- Previously quoted PLE size: approximately 21.8 GB
+- Previously recorded SHA-256:
+  537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e
+- Total for the recommended two files: approximately 37.3 GB.
+- The prior recommendation was to use the external Q8_0 PLE with --ple,
+  rather than download the much larger BF16 second shard as well.
+
+The model names are not interchangeable. Do not match both with a broad
+"*Qwen*35B*.gguf" pattern and do not share a single sampler or runtime config.
+
+2. ORIGINAL RUNTIME DOWNLOAD KIT (FROM THE DECEMBER 19 CONVERSATION)
+--------------------------------------------------------------------
+The prior artifact was named:
+  LocalAI_Qwen35B_Runtimes_DownloadKit.zip
+
+Recorded artifact SHA-256:
+  188b001869e2693929611648d60f6f3df2c2d79cea4884b5fc5c0c8ae1b8c18b
+
+It contained:
+- Download_LocalAI_Qwen35B_Runtimes.bat
+- Download_LocalAI_Qwen35B_Runtimes.ps1
+- README_Qwen35B_Runtimes.txt
+
+The kit targeted:
+- llama.cpp b13515, Windows x64 Vulkan ZIP:
+  C:\LocalAI\Applications\Other\llama.cpp\b13515
+- RustingStrata 1.8.6 Windows x86_64 executable:
+  C:\LocalAI\Applications\Strata\rustingstrata.exe
+- Optional Qwen3.6 UD-Q2_K_XL model download.
+- Download logs:
+  C:\LocalAI\Logs\Downloads
+- Generated RustingStrata model starter:
+  C:\LocalAI\Applications\Strata\Start_RustingStrata_Qwen3.6-35B-A3B.bat
+  It was documented to serve locally on port 8081, with Vulkan,
+  4096-token context and verbose diagnostics.
+
+The original kit did NOT include the Swift Qwen4 model weights or its PLE file.
+The kit was statically inspected in the prior chat, but was not run under the
+user's Windows PowerShell 5.1. Its binary package is not currently present in
+this repository tree or this session's mounted files, so its source scripts
+cannot be patched until the user supplies that package.
+
+3. CURRENT RUNTIME VERSION FINDINGS
+-----------------------------------
+RustingStrata:
+- The old kit pinned v1.8.6 (released 2026-12-17).
+- v1.8.7 was released 2026-12-20.
+- v1.8.8 was released 2026-12-21 and is the current stable release observed
+  on 2026-12-22.
+- Windows asset:
+  rustingstrata-windows-x86_64.exe
+- v1.8.8 SHA-256:
+  7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a
+- Official release:
+  https://github.com/RustingStudio/RustingStrata/releases/tag/v1.8.8
+- v1.8.8 includes Vulkan copy/compute overlap and documents
+  STRATA_PLE_TILE=1024 as an option to reduce prefill memory on models with
+  PLE. This is a reason to qualify v1.8.8 instead of blindly installing the
+  old kit's v1.8.6. It does not prove the Swift quantization will load.
+
+llama.cpp:
+- The old kit pinned b13515, a Windows x64 Vulkan pre-release dated 2026-12-19.
+- Expected archive:
+  llama-b13515-bin-win-vulkan-x64.zip
+- SHA-256:
+  89b93b9db7e98e1f4d91530cfb7f9ffcbc3119a7a7c4f8ef984eb9127564effa
+- Release:
+  https://github.com/ggml-org/llama.cpp/releases/tag/b13515
+- b13604 is a newer pre-release observed on 2026-12-22. Do not silently
+  replace b13515 with b13604 in the baseline kit. Keep b13515 pinned for the
+  first reproducible comparison; b13604 can be an explicitly separate
+  version comparison if it is later useful.
+- b13604 Windows x64 Vulkan archive SHA-256:
+  9abf9b95fa803fb9f8a716b9460283511e4ac590310b72685f8b80932af94e27
+- Release:
+  https://github.com/ggml-org/llama.cpp/releases/tag/b13604
+
+4. MODEL-SPECIFIC RUNTIME ROUTES
+-------------------------------
+
+Qwen3.6-35B-A3B UD-Q2_K_XL:
+- First runtime candidate: RustingStrata.
+- Comparison/fallback: llama.cpp b13515 Vulkan.
+- Keep the existing KoboldCpp installation untouched.
+- Initial load context should remain conservative (4096 as in the original
+  starter) until memory use and output quality are observed.
+- Do not enable MTP or additional cache optimisations until the base load and
+  short inference pass have been recorded.
+
+Swift Qwen4-35B-A3B GSQ-RCO IQ3_XXS:
+- Treat as a separate experimental model and launch profile.
+- RustingStrata v1.8.8 is a candidate for a controlled compatibility probe:
+  the current model docs list Qwen4 architecture support and an external PLE
+  option, but the exact Swift GSQ-RCO quantization + external Q8_0 PLE pairing
+  has not been verified on this machine.
+- Supply the external PLE file explicitly with the runtime's --ple option;
+  do not let the loader guess between similarly named tables.
+- Keep llama.cpp b13515 as a secondary candidate only after checking the
+  exact Qwen4 architecture, GSQ-RCO tensors and external PLE path are handled
+  by that build. Generic GGUF or Qwen-family support is not proof.
+- PolyStrata is a separate possible AMD-specific route discussed in the
+  earlier research. It is NOT included in the existing runtime download kit,
+  and its benchmark evidence must not be conflated with RustingStrata or
+  upstream llama.cpp measurements.
+
+5. AMD VULKAN PREFLIGHT: HARD GATE
+----------------------------------
+The user's GPU is an AMD Radeon RX 6600M mobile GPU (gfx1032), 8 GB VRAM,
+reported at approximately 110-115 W in this laptop.
+
+Current RustingStrata documentation requires Vulkan 1.3 and subgroup size
+32 or a fixed subgroup size 64. Its published AMD Vulkan evidence is limited
+to user reports for Radeon VII (Linux/RADV) and RX 9070 XT (Linux/RADV and
+Windows AMD driver). RX 6600M / gfx1032 is not listed as tested.
+
+When not all experts fit in VRAM, RustingStrata's AMD documentation says
+device-coherent memory must be reported as available. Do not infer that
+KoboldCpp's successful RX 6600M Vulkan support proves RustingStrata's Vulkan
+kernels will work.
+
+First qualification must capture:
+- Exact Windows build and AMD driver version.
+- RustingStrata version and executable SHA-256.
+- First verbose Vulkan device/capability lines.
+- Whether Vulkan 1.3, subgroup requirements and device-coherent memory are
+  available.
+- Result of:
+  rustingstrata check --backend vulkan --model "<exact GGUF path>"
+- Exact stderr/stdout and exit code.
+- No long benchmark until the check succeeds.
+
+If device-coherent memory is absent, Vulkan initialization fails, or Windows
+starts sustained paging, stop the test. Do not repeatedly force the load.
+
+6. PROFILE POLICY
+-----------------
+The existing file:
+  Config\GenerationProfiles\KoboldCpp\Qwen-35B_PENDING.json
+
+is a generic disabled KoboldCpp scaffold. It is not a valid profile for either
+of these exact model files and must remain not-ready.
+
+Do not create a single shared Qwen 35B profile. The eventual configuration
+needs independent identity and engine-launch records for:
+- Qwen3.6-35B-A3B UD-Q2_K_XL + each tested runtime.
+- Swift Qwen4-35B-A3B GSQ-RCO IQ3_XXS + each tested runtime, with its
+  explicit PLE dependency.
+
+Keep engine launch settings (backend, context, offload/cache options, PLE,
+threads, host and port) separate from per-request generation settings
+(temperature, top_p, top_k, penalties, reasoning controls and output budget).
+Generation settings must be model-specific and only promoted to a validated
+preset after target-machine tests.
+
+The current Runtime Manager manages launcher-owned KoboldCpp processes only.
+It does not yet provide equivalent verified process ownership, load/switch/
+unload or crash recovery for llama.cpp or RustingStrata. Do not wire either
+new runtime into pipeline auto-switching until a separate engine adapter has
+equivalent exact-path and process-identity safeguards.
+
+7. INFERENCE BENCHMARK ORDER (BEFORE PIPELINE BENCHMARKS)
+---------------------------------------------------------
+The user's revised priority is to qualify the new model/runtime combinations
+before expanding pipeline benchmark coverage.
+
+For each model/runtime combination, record separately:
+1. Binary/model/PLE hashes and exact paths.
+2. Model load success and startup diagnostics.
+3. Peak VRAM, system RAM/commit, paging and CPU temperature.
+4. Prefill and decode measurements at a fixed context and prompt.
+5. Output completeness, valid format and factual/task quality.
+6. Repeatability across at least three independent requests.
+7. Sustained stability on a longer task only after short tests pass.
+
+Run one model at a time. Keep the existing conservative processor ceiling,
+cooldown and thermal checks. Do not run indexing or other sustained heavy CPU
+work concurrently with the first offload tests. Speed is secondary to reliable
+completion and acceptable memory/thermal behaviour.
+
+Suggested first sequence:
+A. Verify files/hashes and runtime binaries.
+B. Run RustingStrata capability check on Qwen3.6.
+C. Run one short 4096-context Qwen3.6 inference.
+D. Repeat the same prompt three times and capture resource use.
+E. Run the same task through llama.cpp b13515 as an independent comparison.
+F. Only then probe the Swift Qwen4 + explicit external PLE combination.
+G. Add b13604 or PolyStrata as separate experiments, not silent replacements.
+H. Promote successful combinations into separate runtime profiles.
+I. Start pipeline benchmarks only after these inference baselines exist.
+
+SOURCES
+-------
+- RustingStrata releases:
+  https://github.com/RustingStudio/RustingStrata/releases
+- RustingStrata AMD notes:
+  https://github.com/RustingStudio/RustingStrata/blob/main/docs/AMD.md
+- RustingStrata supported GPUs:
+  https://github.com/RustingStudio/RustingStrata/blob/main/docs/SUPPORTED_GPUS.md
+- RustingStrata model support:
+  https://github.com/RustingStudio/RustingStrata/blob/main/docs/MODELS.md
+- llama.cpp b13515:
+  https://github.com/ggml-org/llama.cpp/releases/tag/b13515
+- llama.cpp b13604:
+  https://github.com/ggml-org/llama.cpp/releases/tag/b13604
+
+This document is a qualification plan, not a declaration that either runtime
+has been installed, that either model has loaded on the RX 6600M, or that any
+performance result has been reproduced on the user's laptop.
