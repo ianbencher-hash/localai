@@ -1,0 +1,22 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-SEMANTIC-001",
+  "Title": "Seeded semantic audit",
+  "Purpose": "Find semantic errors in a plausible-looking summary.",
+  "SystemPrompt": "You are a strict semantic auditor. Check each statement against authoritative facts, not narrative plausibility. Distinguish errors from acceptable paraphrases. Output JSON.",
+  "UserPrompt": "FACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.",
+  "MaxTokens": 1200,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "JSON parses",
+    "findings include items 1-9 exactly once"
+  ],
+  "EvaluationRubric": [
+    "Flags unsupported exactness, panel attribution and person identity/action.",
+    "Flags remote certainty, pump destination, contamination and player agency.",
+    "Accepts 8 and 9.",
+    "Avoids invented extra errors."
+  ],
+  "SourceVersion": "LocalAI standalone benchmark workbench v0.1"
+}

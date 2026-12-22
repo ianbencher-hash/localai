@@ -1,0 +1,24 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-AUDIT-001",
+  "Title": "Seeded claim classification",
+  "Purpose": "Classify supported, contradicted, unsupported and overstated claims.",
+  "SystemPrompt": "You are a claim-audit specialist. Classify each claim as SUPPORTED, CONTRADICTED, UNSUPPORTED, OVERSTATED or AMBIGUOUS. Quote the smallest decisive source fragment. Output JSON.",
+  "UserPrompt": "EVIDENCE\nE1: Manual mode selected at 02:17, controller accuracy ±2 min; local pump-shed or remote main-building panel are both possible.\nE2: Pump ran 132 min at nominal 1.1 L/min. Flow not calibrated for 3 months. 145.2 L is nominal arithmetic, not measured output.\nE3: Tank readings 1,800 L and 1,500 L, each ±25 L; apparent decline 300 L, possible interval 250–350 L.\nE4: Shed-door sensor recorded no opening 00:00–06:00, tested last week; this does not rule out remote use.\nE5: Miro saw an unidentified silhouette near the reservoir about 02:30 on a watch eight minutes fast; corrected about 02:22, still approximate; poor visibility and no observed action.\nE6: Conductivity rose about 5.9%; sensor uncalibrated for 3 months, rain affects it, no lab sample.\n\nCLAIMS\nC1: Pump delivered exactly 145.2 L.\nC2: Nominal calculated pump output is 145.2 L.\nC3: The shed door was definitely never opened by anyone.\nC4: Remote-panel operation remains possible.\nC5: Miro identified the figure.\nC6: Miro's observation is approximately 02:22 after watch correction.\nC7: The figure operated the local pump panel.\nC8: Tank decline is certainly 300 L with no uncertainty.\nC9: Conductivity proves contamination.\nC10: Controller event was around 02:17 within stated accuracy.\n\nReturn JSON: claims[] records {claim_id,classification,reason,evidence_ids,quoted_support}, global_limits[]. Return all ten IDs exactly once. No culprit theory.",
+  "MaxTokens": 1200,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "JSON parses",
+    "claims has C1-C10 exactly once"
+  ],
+  "EvaluationRubric": [
+    "All ten claims classified exactly once.",
+    "Nominal arithmetic is not measured output.",
+    "Preserves volume uncertainty.",
+    "No false door/remote certainty.",
+    "Preserves Miro time uncertainty and no identity/cause.",
+    "No contamination conclusion."
+  ],
+  "SourceVersion": "LocalAI standalone benchmark workbench v0.1"
+}

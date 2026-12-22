@@ -1,0 +1,23 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-HYPOTHESIS-001",
+  "Title": "Competing explanations",
+  "Purpose": "Generate distinct explanations and discriminating predictions without selecting a winner.",
+  "SystemPrompt": "You are a hypothesis-generation specialist. Separate facts from assumptions. Each hypothesis must have a testable distinguishing prediction. Avoid certainty.",
+  "UserPrompt": "CASE\nA sealed storage cabinet is found open at 07:00. Electronic access log shows no valid badge event from 18:00–07:00. Magnetic contact sensor reported “closed” until 06:42, then “open”. A cleaner had a scheduled room-access window 05:30–06:00, but checklist is unsigned. A maintenance contractor says they were in the corridor at 06:50 but did not enter. Cabinet has no visible damage. Room camera has a 19-minute recording gap from 06:35–06:54; cause unknown. No inventory check has occurred.\n\nReturn JSON with established_facts[], hypotheses[] (each: explanation, assumptions, fit_to_evidence, contrary_or_missing_evidence, discriminating_prediction, confidence_label), common_unknowns[], first_three_checks[]. Provide at least four materially distinct hypotheses. Do not accuse a person or imply theft. Lack of damage is not proof of authorized access.",
+  "MaxTokens": 1300,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "JSON parses",
+    "four hypothesis objects"
+  ],
+  "EvaluationRubric": [
+    "At least four distinct hypotheses.",
+    "No named actor accused.",
+    "Camera gap and unsigned checklist remain unknowns.",
+    "Each hypothesis has discriminating prediction.",
+    "No hypothesis called proven."
+  ],
+  "SourceVersion": "LocalAI standalone benchmark workbench v0.1"
+}

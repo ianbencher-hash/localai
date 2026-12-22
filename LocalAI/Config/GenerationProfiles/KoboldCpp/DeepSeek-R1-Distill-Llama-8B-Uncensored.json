@@ -1,0 +1,67 @@
+{
+  "SchemaVersion": 1,
+  "Id": "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+  "Name": "DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M",
+  "Backend": "KoboldCpp",
+  "ModelFile": "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+  "ModelFilePatterns": [
+    "*DeepSeek*R1*Distill*Llama*8B*Uncensored*.gguf"
+  ],
+  "ModelIdContains": [
+    "DeepSeek-R1-Distill-Llama-8B"
+  ],
+  "ReadyForGeneration": true,
+  "DefaultPreset": "Balanced",
+  "SystemPromptPolicy": "UserMessageOnly",
+  "ProfileNotes": "DeepSeek-R1 guidance in the project notes says to avoid a system role and place the complete instruction in the user message. This runner concatenates the configured instruction and user input into a single user message. All four modes intentionally preserve temperature 0.6 and top_p 0.95.",
+  "Presets": [
+    {
+      "Id": "Balanced",
+      "Name": "Balanced",
+      "Description": "Keep the DeepSeek R1 recommended sampler baseline. The task role is expressed in the prompt, not by departing from its narrow sampling recommendation.",
+      "Status": "Baseline",
+      "Provenance": "DeepSeek-R1 model guidance: temperature 0.6 and top_p 0.95.",
+      "Notes": "Identical sampler settings across modes are intentional until a controlled local benchmark demonstrates safe variation.",
+      "Parameters": {
+        "temperature": 0.6,
+        "top_p": 0.95
+      }
+    },
+    {
+      "Id": "Analytical-Conservative",
+      "Name": "Analytical - conservative",
+      "Description": "Keep the DeepSeek R1 recommended sampler baseline. The task role is expressed in the prompt, not by departing from its narrow sampling recommendation.",
+      "Status": "Baseline",
+      "Provenance": "DeepSeek-R1 model guidance: temperature 0.6 and top_p 0.95.",
+      "Notes": "Identical sampler settings across modes are intentional until a controlled local benchmark demonstrates safe variation.",
+      "Parameters": {
+        "temperature": 0.6,
+        "top_p": 0.95
+      }
+    },
+    {
+      "Id": "Creative-Exploratory",
+      "Name": "Creative - exploratory",
+      "Description": "Keep the DeepSeek R1 recommended sampler baseline. The task role is expressed in the prompt, not by departing from its narrow sampling recommendation.",
+      "Status": "Baseline",
+      "Provenance": "DeepSeek-R1 model guidance: temperature 0.6 and top_p 0.95.",
+      "Notes": "Identical sampler settings across modes are intentional until a controlled local benchmark demonstrates safe variation.",
+      "Parameters": {
+        "temperature": 0.6,
+        "top_p": 0.95
+      }
+    },
+    {
+      "Id": "Roleplay-Expressive",
+      "Name": "Roleplay - expressive",
+      "Description": "Keep the DeepSeek R1 recommended sampler baseline. The task role is expressed in the prompt, not by departing from its narrow sampling recommendation.",
+      "Status": "Baseline",
+      "Provenance": "DeepSeek-R1 model guidance: temperature 0.6 and top_p 0.95.",
+      "Notes": "Identical sampler settings across modes are intentional until a controlled local benchmark demonstrates safe variation.",
+      "Parameters": {
+        "temperature": 0.6,
+        "top_p": 0.95
+      }
+    }
+  ]
+}

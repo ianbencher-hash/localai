@@ -1,0 +1,19 @@
+﻿{
+    "WorkspaceName":  "LocalAI",
+    "RagRoot":  "C:\\RAG",
+    "ModelRoot":  "Models\\GGUF",
+    "VisionProjectorRoot":  "Models\\VisionProjectors",
+    "KoboldCppExecutable":  "Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+    "Notes":  "RagRoot is a configurable external path. Change it to E:\\RAG after the library is moved. Module paths are relative to the C:\\LocalAI workspace unless otherwise documented.",
+    "LauncherVersion":  "0.2.0",
+    "KoboldCppHost":  "127.0.0.1",
+    "KoboldCppPort":  5001,
+    "KoboldCppStartupTimeoutSeconds":  900,
+    "OpenWebUIPythonExecutable":  "%APPDATA%\\open-webui\\python\\python.exe",
+    "OpenWebUIWorkingDirectory":  "%USERPROFILE%",
+    "OpenWebUIHost":  "127.0.0.1",
+    "OpenWebUIPort":  8080,
+    "OpenWebUIEmbeddingModelPath":  "Models\\Embeddings\\all-MiniLM-L6-v2",
+    "OpenWebUIStartupTimeoutSeconds":  600,
+    "OpenWebUIAutoUpdateEmbeddingModel":  false
+}

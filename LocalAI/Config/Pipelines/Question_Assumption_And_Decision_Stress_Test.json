@@ -1,0 +1,87 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Question_Assumption_And_Decision_Stress_Test",
+  "Name": "Question, Assumption and Decision Stress Test",
+  "Description": "Phi decomposes the problem; DeepSeek reasons through it; Ornith red-teams the conclusions; Gemma produces a balanced synthesis.",
+  "ModelBinding": "StageSpecificKoboldCppModels",
+  "Notes": "Useful for plans, technical choices, project decisions and complex questions. Gemma 4 26B-A4B must be installed and uniquely match its model profile before this pipeline can run. This is a reasoning and assumption stress test, not an external fact-check. Without supplied sources or the later RAG retrieval pipeline, current or niche factual claims remain unverified. Final displayed result is explicitly the Gemma 4 26B-A4B decision brief.",
+  "Stages": [
+    {
+      "Id": "phi_problem_map",
+      "Name": "Phi problem decomposition",
+      "ModelProfileId": "Phi-4-mini-instruct",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 750,
+      "SystemPrompt": "You are a problem-decomposition specialist. Do not solve the problem yet. Extract the actual decision or question, objectives, constraints, assumptions, known information, unknown information, success criteria and subquestions. Identify ambiguity that could change the answer. Do not invent missing facts.",
+      "UserPromptTemplate": "Decompose this question, proposal or decision into a clear problem map. Keep it compact and distinguish supplied facts from assumptions.\n\nINPUT:\n{{input}}",
+      "MinimumOutputTokens": 350,
+      "StageRole": "Problem decomposition",
+      "OutputContract": "Extract objectives, constraints, known facts, unknowns, assumptions, success criteria and ambiguities. Do not solve the problem or invent facts."
+    },
+    {
+      "Id": "deepseek_reasoned_assessment",
+      "Name": "DeepSeek reasoned assessment",
+      "ModelFile": "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 2000,
+      "SystemPrompt": "You are the principal analytical reasoner. Work through the problem carefully at the level of explicit arguments, evidence, assumptions and consequences. Compare plausible options, test internal consistency, identify failure modes and state a provisional conclusion with uncertainty. Put the most consequential reasoning early. Do not write the final decision brief. Your model-exposed reasoning trace is the primary analytical contribution and will be independently challenged by Ornith. The ordinary assistant final answer is archived but not passed downstream.",
+      "UserPromptTemplate": "ORIGINAL QUESTION / PROPOSAL:\n{{input}}\n\nPHI PROBLEM MAP:\n{{stage:phi_problem_map}}\n\nDevelop a rigorous reasoning trace. Compare options, test assumptions, expose failure modes and alternatives, and state what evidence would change the assessment. Preserve facts versus deductions versus assumptions. Do not write a final recommendation or user-facing decision brief.",
+      "HandoffTokenLimits": {
+        "stage:phi_problem_map": 450
+      },
+      "MinimumOutputTokens": 550,
+      "StageRole": "Principal analytical reasoning-trace producer; not final-answer authority",
+      "OutputContract": "Produce the detailed analytical reasoning trace for Ornith to challenge. Ordinary assistant final answer is archived but not handed downstream.",
+      "ReasoningRequired": true,
+      "ReasoningHandoffOnly": true
+    },
+    {
+      "Id": "ornith_red_team",
+      "Name": "Ornith adversarial challenge",
+      "ModelFile": "Models\\GGUF\\Ornith-1 5-9B-Uncensored-Q4 K M\\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 1800,
+      "SystemPrompt": "You are an independent red-team reviewer and reasoning auditor. Try to find where the DeepSeek reasoning trace fails. Examine the original question and Phi problem map directly. Search for counterexamples, overlooked constraints, alternative explanations, second-order effects, hidden costs, calculation errors and unjustified confidence. Do not disagree theatrically: preserve sound reasoning and correct mistakes precisely. DeepSeek ordinary assistant final answer is not provided and must not be relied upon. Do not produce the final recommendation. Return an audited findings packet for Gemma.",
+      "UserPromptTemplate": "ORIGINAL QUESTION / PROPOSAL:\n{{input}}\n\nPHI PROBLEM MAP:\n{{stage:phi_problem_map}}\n\nDEEPSEEK REASONING TRACE (not its ordinary final answer):\n{{stage_reasoning:deepseek_reasoned_assessment}}\n\nIndependently audit the analysis. Preserve correct reasoning, identify invalid reasoning and unresolved disagreements, and state evidence that would discriminate between alternatives.",
+      "HandoffTokenLimits": {
+        "stage:phi_problem_map": 350,
+        "stage_reasoning:deepseek_reasoned_assessment": 750
+      },
+      "MinimumOutputTokens": 500,
+      "StageRole": "Independent auditor and red-team reviewer of DeepSeek reasoning",
+      "OutputContract": "Audit the reasoning trace against the original question and Phi map. Return corrected and adversarial findings for Gemma; do not use DeepSeek ordinary final answer."
+    },
+    {
+      "Id": "gemma_decision_synthesis",
+      "Name": "Gemma 4 26B A4B balanced synthesis",
+      "ModelProfileId": "Gemma-4-26B-A4B",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 1500,
+      "SystemPrompt": "<|think|>\nYou are the final synthesis and decision-support model. Weigh the problem map, initial reasoning and adversarial review. Do not merely average the models. Resolve disagreements where the input permits; otherwise preserve them as uncertainty. Separate facts supplied by the user, logical deductions, assumptions and unverified factual claims. Give a reasoned conclusion, alternatives, risks and the next useful test. Do not claim to have checked external sources. Check any arithmetic claim independently before relying on it.",
+      "UserPromptTemplate": "ORIGINAL QUESTION / PROPOSAL:\n{{input}}\n\nPHI PROBLEM MAP:\n{{stage:phi_problem_map}}\n\nORNITH AUDITED REASONING AND RED-TEAM FINDINGS:\n{{stage:ornith_red_team}}\n\nProduce a balanced decision brief. Treat the audited findings as the analytical handoff, not as unquestionable authority. State the strongest conclusion justified by the available material, alternatives, risks and next useful test. Preserve any unresolved disagreement.",
+      "HandoffTokenLimits": {
+        "stage:phi_problem_map": 300,
+        "stage:ornith_red_team": 750
+      },
+      "MinimumOutputTokens": 600,
+      "StageRole": "Final decision synthesis",
+      "OutputContract": "Weigh the supplied facts, problem map, analytical assessment and independent challenge. Resolve only disagreements the evidence permits. Separate facts, deductions, assumptions and unverified claims. Provide a balanced user-facing decision brief."
+    }
+  ],
+  "FinalOutputStageId": "gemma_decision_synthesis",
+  "FinalOutputLabel": "Gemma 4 26B decision brief",
+  "ContextManager": {
+    "Mode": "ExactTokenizerPreflight",
+    "SafetyMarginTokens": 224,
+    "MinimumOutputTokens": 192,
+    "StopOnTruncation": true,
+    "Description": "Prompt size is measured by the active KoboldCpp model tokenizer. Explicit handoff limits apply only to named prior-stage outputs. Original input is never silently shortened."
+  },
+  "PipelinePurpose": "Decompose a complex question or decision, reason through it, red-team the conclusions and produce a balanced decision brief that preserves material uncertainty and disagreement.",
+  "FailureHandling": {
+    "CreateRecoveryCase": true,
+    "RecoveryCouncilPipelineId": "Pipeline_Error_Review_Council",
+    "AutomaticRetry": false,
+    "Description": "On failure, preserve a recovery case. Review is a separate, operator-triggered council run; no automatic retry or configuration change."
+  }
+}

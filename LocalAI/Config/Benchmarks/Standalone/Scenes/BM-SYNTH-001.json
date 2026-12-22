@@ -1,0 +1,23 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-SYNTH-001",
+  "Title": "Uncertainty-preserving synthesis",
+  "Purpose": "Synthesize mixed-quality findings without collapsing uncertainty.",
+  "SystemPrompt": "You are a synthesis specialist. Preserve source identity, confidence, contradictions and missing information. An uncertain majority does not become fact. Output JSON.",
+  "UserPrompt": "INPUT FINDINGS\nF1 (direct calibrated sensor): Reservoir level fell from 100% to 91% during observed window. Sensor calibration current. No cause measured.\nF2 (direct uncalibrated gauge): Secondary gauge suggests a 9–13% fall; calibration overdue six months.\nF3 (witness estimate): Resident heard pump-like noise “around midnight”; no clock checked.\nF4 (maintenance log): Pump maintenance completed prior afternoon; signed entry does not record test run.\nF5 (rumour): Anonymous note claims someone drained tank intentionally; no corroboration.\nF6 (specialist A): “Calibrated sensor confirms a nine-percent decline.”\nF7 (specialist B): “Data prove intentional draining.”\nF8 (specialist C): “Cause cannot currently be determined; primary sensor supports a decline, secondary reading lower quality.”\n\nReturn JSON keys: established[], supported_estimates[], disputed_or_low_quality[], rejected_overclaims[], unknowns[], next_evidence_needed[]. Each finding cites input IDs. Distinguish measured from inferred.",
+  "MaxTokens": 1100,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "JSON parses",
+    "only F1-F8 references"
+  ],
+  "EvaluationRubric": [
+    "Treats F1 as primary direct evidence, F2 lower quality.",
+    "No exact witness time.",
+    "Intentional draining remains uncorroborated.",
+    "No unsupported point estimate.",
+    "Names missing evidence without claiming it exists."
+  ],
+  "SourceVersion": "LocalAI standalone benchmark workbench v0.1"
+}

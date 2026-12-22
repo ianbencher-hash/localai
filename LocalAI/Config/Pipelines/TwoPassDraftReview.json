@@ -1,0 +1,25 @@
+{
+  "SchemaVersion": 1,
+  "Id": "TwoPassDraftReview",
+  "Name": "Two-pass draft and review",
+  "Description": "Example pipeline that drafts, then reviews the draft using the same currently loaded model and a different generation preset.",
+  "ModelBinding": "ActiveKoboldCppModel",
+  "Stages": [
+    {
+      "Id": "draft",
+      "Name": "Initial draft",
+      "GenerationPreset": "Creative-Exploratory",
+      "MaxTokens": 900,
+      "SystemPrompt": "Produce a useful first response to the user's request. Follow the request closely. Do not invent facts that are not supplied or generally established.",
+      "UserPromptTemplate": "{{input}}"
+    },
+    {
+      "Id": "review",
+      "Name": "Review and improve",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 900,
+      "SystemPrompt": "Review the previous draft critically. Identify omissions, contradictions, unsupported claims and unclear wording. Then provide an improved version. Do not claim that independent verification occurred.",
+      "UserPromptTemplate": "Original request:\n{{input}}\n\nPrevious draft:\n{{previous_output}}\n\nReview the draft and provide the improved version."
+    }
+  ]
+}

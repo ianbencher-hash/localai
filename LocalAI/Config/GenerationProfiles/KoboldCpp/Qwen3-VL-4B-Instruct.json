@@ -1,0 +1,80 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Qwen3-VL-4B-Instruct",
+  "Name": "Qwen3-VL-4B-Instruct Q4_K_M",
+  "Backend": "KoboldCpp",
+  "ModelFile": "Models\\GGUF\\Qwen3VL-4B-Instruct-Q4 K M\\Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+  "ModelFilePatterns": [
+    "*Qwen3*VL*4B*Instruct*.gguf"
+  ],
+  "ModelIdContains": [
+    "Qwen3VL-4B-Instruct",
+    "Qwen3-VL-4B-Instruct"
+  ],
+  "ReadyForGeneration": true,
+  "DefaultPreset": "Balanced",
+  "SystemPromptPolicy": "Standard",
+  "ProfileNotes": "The pipeline runner in this release sends text-only messages. The Qwen3-VL model card provides different settings for VL tasks (temperature 0.7, top_p 0.8, top_k 20, repetition penalty 1.0, presence penalty 1.5); those are deliberately not used by this text-only runner. Multimodal pipeline support is a later feature.",
+  "Presets": [
+    {
+      "Id": "Balanced",
+      "Name": "Balanced",
+      "Description": "Text-only request profile based on the Qwen3-VL Instruct GGUF guidance. Image/VL requests require a separate multimodal call path and sampler profile.",
+      "Status": "Baseline",
+      "Provenance": "Official Qwen3-VL-4B-Instruct-GGUF model card: text-generation settings temperature 1.0, top_p 1.0, top_k 40, repetition penalty 1.0, presence penalty 2.0.",
+      "Notes": "All four modes retain the documented text baseline. No unvalidated variation is introduced.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "top_k": 40,
+        "rep_pen": 1.0,
+        "presence_penalty": 2.0
+      }
+    },
+    {
+      "Id": "Analytical-Conservative",
+      "Name": "Analytical - conservative",
+      "Description": "Text-only request profile based on the Qwen3-VL Instruct GGUF guidance. Image/VL requests require a separate multimodal call path and sampler profile.",
+      "Status": "Baseline",
+      "Provenance": "Official Qwen3-VL-4B-Instruct-GGUF model card: text-generation settings temperature 1.0, top_p 1.0, top_k 40, repetition penalty 1.0, presence penalty 2.0.",
+      "Notes": "All four modes retain the documented text baseline. No unvalidated variation is introduced.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "top_k": 40,
+        "rep_pen": 1.0,
+        "presence_penalty": 2.0
+      }
+    },
+    {
+      "Id": "Creative-Exploratory",
+      "Name": "Creative - exploratory",
+      "Description": "Text-only request profile based on the Qwen3-VL Instruct GGUF guidance. Image/VL requests require a separate multimodal call path and sampler profile.",
+      "Status": "Baseline",
+      "Provenance": "Official Qwen3-VL-4B-Instruct-GGUF model card: text-generation settings temperature 1.0, top_p 1.0, top_k 40, repetition penalty 1.0, presence penalty 2.0.",
+      "Notes": "All four modes retain the documented text baseline. No unvalidated variation is introduced.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "top_k": 40,
+        "rep_pen": 1.0,
+        "presence_penalty": 2.0
+      }
+    },
+    {
+      "Id": "Roleplay-Expressive",
+      "Name": "Roleplay - expressive",
+      "Description": "Text-only request profile based on the Qwen3-VL Instruct GGUF guidance. Image/VL requests require a separate multimodal call path and sampler profile.",
+      "Status": "Baseline",
+      "Provenance": "Official Qwen3-VL-4B-Instruct-GGUF model card: text-generation settings temperature 1.0, top_p 1.0, top_k 40, repetition penalty 1.0, presence penalty 2.0.",
+      "Notes": "All four modes retain the documented text baseline. No unvalidated variation is introduced.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "top_k": 40,
+        "rep_pen": 1.0,
+        "presence_penalty": 2.0
+      }
+    }
+  ]
+}

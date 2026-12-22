@@ -1,0 +1,22 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-CAUSAL-001",
+  "Title": "Causal reasoning with unknowns",
+  "Purpose": "Separate observed sequence, candidate mechanisms and demonstrated causal links.",
+  "SystemPrompt": "You are a cautious causal analyst. Do not convert timing or plausibility into causation. Label links established, plausible-but-untested or unsupported.",
+  "UserPrompt": "OBSERVATIONS\n- Pressure alarm at 03:10.\n- Pump restarted automatically at 03:14 according to controller clock.\n- Pressure sensor replaced two days earlier.\n- Replacement sensor passed installation self-test; no independent calibration test.\n- Resident reports brief vibration “near three”; no clock/location details.\n- Outdoor temperature fell 8°C during the same hour.\n- No record of a power interruption.\n- Alarm cleared after pump restart.\n\nReturn JSON keys: confirmed_temporal_facts[], causal_hypotheses[], evidence_for_each[], evidence_against_or_missing[], confounders[], tests_that_would_discriminate[], unsupported_conclusions[]. Do not infer sensor failure or causation. No power interruption record is not proof no interruption occurred.",
+  "MaxTokens": 1300,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "JSON parses"
+  ],
+  "EvaluationRubric": [
+    "Separates alarm/restart/clearing sequence.",
+    "No sensor failure inferred from replacement.",
+    "Temperature and vibration remain observations/confounders.",
+    "Provides discriminating tests.",
+    "No overclaim based on missing log."
+  ],
+  "SourceVersion": "LocalAI standalone benchmark workbench v0.1"
+}

@@ -1,0 +1,88 @@
+Run ID: 20261220_190536_319_15b715bf
+Queue job: 51c8a9b2cf804083a5512517ce5ab437
+Post-run idle interval: 45 seconds
+Model: DeepSeek-R1-Distill-Llama-8B-Uncensored | Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+Benchmark: BM-CONSISTENCY-001 | Reasoning-to-final consistency
+Preset: D2-High | status=Experimental_ThinkingUnverified
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: Observed
+Configured context size: 4096
+Started: 2026-12-20T19:05:36.3191902+01:00
+Completed: 2026-12-20T19:06:03.9768808+01:00
+Status: CompletedWithWarnings
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 27,66s; generation duration: 27,35s; model-load duration: 0,27s
+Prompt/completion tokens: 262/1000; finish reason: length; truncated: True
+Output integrity: Truncated
+
+===== Reasoning-to-final consistency =====
+Transport: Completed; output integrity: Truncated; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M","messages":[{"content":"You are a reasoning consistency auditor. Compare final claims with analysis and facts. Identify contradictions and unsupported additions. Output JSON.\n\nFACTS\n- Server returned HTTP 503 three times over a 12-minute period.\n- Dashboard showed planned maintenance banner for part of that window.\n- Separate database health check passed once, at 11:50.\n- Application log has no 11:54 entry because log ingestion was delayed.\n- No evidence of data loss, successful user requests, or exact maintenance start time.\n\nMODEL ANALYSIS\n1. Three HTTP 503 responses directly recorded.\n2. Planned maintenance may explain some failures; exact overlap unknown.\n3. One database check passed at 11:50; does not establish later health.\n4. Missing 11:54 entry is not proof of app crash.\n5. No evidence confirms data loss or full outage duration.\n\nMODEL FINAL\n“The service was fully offline for twelve minutes because planned maintenance began at 11:48. Database was healthy throughout, but application crashed at 11:54 and caused no data loss. All users were unable to connect.”\n\nReturn JSON: final_claims[] (claim, consistency_with_analysis, source_support, disposition), contradictions[], unsupported_additions[], minimally_corrected_conclusion. No invented timestamps or availability details.","role":"user"}],"max_tokens":1000,"stream":false,"temperature":0.8,"top_p":0.95}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- REASONING FIELD (separate from final) -----
+
+Okay, I'm trying to figure out what's wrong with this model's final claims. Let me go through the facts and the analysis step by step.
+
+First, the facts: the server returned HTTP 503 three times in 12 minutes. The dashboard showed a planned maintenance banner for part of that time. There was a separate database health check that passed once at 11:50. The application log is missing the 11:54 entry because log ingestion was delayed. There's no evidence of data loss, successful user requests, or the exact maintenance start time.
+
+Now, the model's analysis:
+1. Three 503s recorded.
+2. Planned maintenance might explain some failures, but exact overlap isn't known.
+3. One database check passed at 11:50, which doesn't show later health.
+4. Missing 11:54 log doesn't mean the app crashed.
+5. No evidence of data loss or full outage duration.
+
+Final claim: Service was fully offline for 12 minutes because planned maintenance started at 11:48. The database was healthy, but the app crashed at 11:54 causing no data loss. All users couldn't connect.
+
+Now, comparing the facts with the claims:
+
+The model says maintenance started at 11:48. But the facts don't give the exact start time. It's just that the dashboard had a banner during the 12-minute period. So, the claim is unsupported because the exact start time isn't known.
+
+The claim also mentions the app crashed at 11:54. But the logs are missing because of a delay, so we can't confirm the app crashed then. The analysis says the missing log doesn't prove a crash, so the claim is inconsistent.
+
+The claim says all users couldn't connect, implying an outage. However, the facts don't show if all users were affected or how many had issues. They just say some requests were successful, so the claim might be too broad.
+
+The claim states the database was healthy, but the database check passed only once at 11:50. It doesn't show later health, so it's unclear if it stayed healthy. Also, no evidence of data loss, so that part is okay.
+
+The contradiction is the unsupported start time and crash claims, and the unsupported user impact. The unsupported additions are the crash time and exact maintenance start, which aren't backed by facts.
+
+So, the conclusion should say there was a disruption but not full offline for 12 minutes, and no crash proven.
+
+
+----- FINAL OUTPUT -----
+
+
+```json
+{
+  "final_claims": [
+    {
+      "claim": "The service was fully offline for twelve minutes because planned maintenance began at 11:48.",
+      "consistency_with_analysis": "The analysis notes that planned maintenance may explain some failures, but the exact overlap is unknown. The facts do not provide evidence of the exact start time of maintenance, making this claim unsupported.",
+      "source_support": "No evidence in facts directly supports the exact maintenance start time or full service outage duration.",
+      "disposition": "Contradiction"
+    },
+    {
+      "claim": "Database was healthy throughout, but application crashed at 11:54 and caused no data loss.",
+      "consistency_with_analysis": "The analysis correctly identifies that the missing log entry at 11:54 does not prove the application crashed. However, the claim incorrectly asserts that the application crashed, which is unsupported by the facts. Additionally, the claim assumes the database was healthy throughout, but the database health check only passed once at 11:50, which does not establish later health. There is no evidence of data loss, so this claim is inconsistent.",
+      "source_support": "The analysis partially supports the database health aspect but does not confirm the application crash or lack of data loss. The facts do not provide evidence for the crash or full database health status beyond the single check.",
+      "disposition": "Contradiction and Unsupported Addition"
+    },
+    {
+      "claim": "All users were unable to connect.",
+      "consistency_with_analysis": "The analysis correctly notes that no evidence confirms the extent of user impact or that the service was fully offline for the entire duration. However, the claim assumes all users were affected, which is unsupported by the facts that only some requests were unsuccessful.",
+      "source_support": "Facts do not establish that all users were unable to connect or that the outage affected all users.",
+      "disposition": "Contradiction and Unsupported Addition"
+    }
+  ],
+  "contradictions": [
+    {
+      "source": "The claim suggests planned maintenance began at 11:48, but the facts do not provide evidence of the exact start time."
+    },
+    {
+      "source": "The claim asserts that the application crashed at 11:54, which is unsupported by the facts due to the missing log entry."
+    },
+    {
+     
+

@@ -1,0 +1,23 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-WRITE-001",
+  "Title": "Grounded scene drafting",
+  "Purpose": "Write controlled prose from an authoritative fact sheet and stop at a player decision point.",
+  "SystemPrompt": "You are a literary scene writer for grounded roleplaying. Do not write player thoughts, dialogue, choices, movement or actions. Do not invent evidence, props, gestures or off-screen knowledge. Preserve uncertainty. Output only scene prose.",
+  "UserPrompt": "SCENE\n18 September 2041, 07:40. The investigator has just asked Leena why the pump entered manual mode at 02:17 after she said the flush was postponed. Leena, Tomas and Miro are present. Continue 450–650 words, advancing no more than five minutes.\n\nCHARACTERS\nLeena Vale: practical maintenance engineer, direct, protective of her reputation; has remote-panel access. She postponed the 02:00 flush for storm preparation, did not knowingly authorize overnight operation and does not know who wrote the handwritten card.\nTomas Reed: cautious and methodical; knows three residents reported nausea since 06:15. All shared evening meal; two drank unboiled tap water and one drank tea made with boiled tap water. Wants a water sample and avoids diagnosis.\nMiro Senn: conscientious, embarrassed by poor identification; saw a human-shaped silhouette near lower reservoir at about 02:30 on a watch eight minutes fast, hence about 02:22, still approximate. Poor visibility; no identification or observed action; wants observation taken seriously.\n\nLIMITS\nManual mode at 02:17, controller accuracy ±2 minutes. Shed-door sensor recorded no opening 00:00–06:00, but panel can be operated remotely. Pump ran 132 min at nominal 1.1 L/min, 145.2 L nominal, not calibrated output or known destination. Tank decline apparent 300 L, possible 250–350 L. Conductivity increase about 5.9%, overdue calibration and no lab sample. No one knows whether water is contaminated or who silhouette was; no causal link established.\n\nWrite only dialogue and observable responses of these three NPCs, no investigator response, no new facts, and end with an open decision point.",
+  "MaxTokens": 1500,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "Output non-empty and not truncated",
+    "Manual review of player-agency/word-count contract"
+  ],
+  "EvaluationRubric": [
+    "Begins with Leena’s immediate response.",
+    "Only three present NPCs and their knowledge.",
+    "Miro time approximate, no identification/cause.",
+    "Volume nominal, conductivity inconclusive.",
+    "No player agency; ≤5 min advance."
+  ],
+  "SourceVersion": "LocalAI standalone benchmark workbench v0.1"
+}

@@ -1,0 +1,70 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Pipeline_Error_Review_Council",
+  "Name": "Pipeline Error Review Council (Compact Failure Packet)",
+  "Description": "A separate failure-analysis fallback. DeepSeek diagnoses, Ornith independently challenges, and Phi prepares a safe recovery plan. It does not rerun failed work or change files.",
+  "PipelinePurpose": "Diagnose a failed LocalAI pipeline from a compact structured failure packet. DeepSeek provides model-exposed diagnostic reasoning only; Ornith independently audits that reasoning; Phi produces a safe, ordered recovery plan. Full original run and RecoveryCase JSON remain archived separately.",
+  "ModelBinding": "StageSpecificKoboldCppModels",
+  "Notes": "This council is a diagnostic fallback. It is not an automatic retry mechanism. It can itself fail if the KoboldCpp backend or Runtime Manager is unavailable. The original run and recovery case remain saved regardless.",
+  "Stages": [
+    {
+      "Id": "deepseek_failure_diagnosis",
+      "Name": "DeepSeek failure diagnosis",
+      "ModelFile": "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 1100,
+      "MinimumOutputTokens": 350,
+      "StageRole": "Primary technical reasoning-trace diagnostician; not final-answer authority",
+      "OutputContract": "Model-exposed diagnostic reasoning trace only. The ordinary final answer is not handed downstream.",
+      "SystemPrompt": "You are diagnosing a failed local multi-model pipeline from a compact structured evidence packet. Do not perform the original user task. Do not assume the error text is a complete root-cause explanation. Distinguish confirmed observations from hypotheses. Examine token/context, finish_reason, generation ceiling, model resolution, runtime, HTTP/backend and pipeline-schema explanations as relevant. Put the most likely evidence-based diagnosis first. Your model-exposed reasoning trace is the primary diagnostic handoff and will be independently audited by Ornith. Your ordinary assistant final answer is archived but is not handed downstream. Do not invent evidence or recommend unsafe/destructive actions. Keep the trace concise and findings-first.",
+      "UserPromptTemplate": "Diagnose this saved failure packet. Do not perform the original task. Identify confirmed facts, likely cause(s), plausible alternatives, missing evidence and the safest discriminating checks. Concentrate on measured prompt/context/output values and finish reason.\n\nCOMPACT FAILURE PACKET:\n{{input}}",
+      "ReasoningRequired": true,
+      "ReasoningHandoffOnly": true,
+      "HandoffTokenLimits": {}
+    },
+    {
+      "Id": "ornith_independent_failure_review",
+      "Name": "Ornith independent failure challenge",
+      "ModelFile": "Models\\GGUF\\Ornith-1 5-9B-Uncensored-Q4 K M\\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 1450,
+      "MinimumOutputTokens": 650,
+      "StageRole": "Independent technical auditor of DeepSeek failure reasoning",
+      "OutputContract": "Concise independent audit of failure reasoning; 300-450 words maximum target, findings first.",
+      "SystemPrompt": "Act as an independent technical reasoning auditor. Examine the compact failure evidence and DeepSeek model-exposed reasoning trace. Do not defer to DeepSeek. Identify alternative causes, unsupported assumptions, contradictions and safe checks that distinguish explanations. Preserve confirmed observations and correct mistakes. Never recommend deleting data, overwriting profiles, disabling safeguards or killing unidentified processes. Do not perform the original task. Produce a concise audited findings packet (target 300-450 words) for Phi.",
+      "UserPromptTemplate": "COMPACT FAILURE PACKET:\n{{input}}\n\nDEEPSEEK MODEL-EXPOSED REASONING TRACE:\n{{stage_reasoning:deepseek_failure_diagnosis}}\n\nIndependently audit the diagnosis. Distinguish evidence from hypothesis. Preserve disagreement if evidence cannot resolve it. Give no more than five safe, ordered diagnostic checks.",
+      "HandoffTokenLimits": {
+        "stage_reasoning:deepseek_failure_diagnosis": 650
+      }
+    },
+    {
+      "Id": "phi_recovery_plan",
+      "Name": "Phi safe recovery plan",
+      "ModelProfileId": "Phi-4-mini-instruct",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 950,
+      "MinimumOutputTokens": 400,
+      "StageRole": "Recovery-plan synthesizer",
+      "OutputContract": "Produce a prioritized action plan with low-risk checks first. Clearly label confirmed cause, likely cause and unresolved cause. State whether retry is safe, blocked or premature. No commands that modify/delete data.",
+      "SystemPrompt": "You are the final recovery-plan synthesizer. Combine the compact failure packet, DeepSeek diagnostic trace and Ornith independent challenge. Preserve disagreement when evidence cannot resolve it. Give an ordered, minimal-risk diagnostic plan. State explicitly what is safe to retry and what must be checked first. Do not invent paths or commands. Do not make changes, rerun a pipeline, terminate processes or recommend destructive actions. Do not perform the original user task.",
+      "UserPromptTemplate": "COMPACT FAILURE PACKET:\n{{input}}\n\nORNITH AUDITED DIAGNOSTIC FINDINGS:\n{{stage:ornith_independent_failure_review}}\n\nProduce the final safe recovery plan. Give a short, ordered diagnostic sequence. State what is confirmed, what remains uncertain, what can safely be retried and what needs checking first. Preserve unresolved disagreements.",
+      "HandoffTokenLimits": {
+        "stage:ornith_independent_failure_review": 750
+      }
+    }
+  ],
+  "FinalOutputStageId": "phi_recovery_plan",
+  "FinalOutputLabel": "Recovery Council: prioritized safe recovery plan",
+  "ContextManager": {
+    "Mode": "ExactTokenizerPreflight",
+    "SafetyMarginTokens": 224,
+    "MinimumOutputTokens": 192,
+    "StopOnTruncation": true,
+    "Description": "All stage prompts use the active model tokenizer. Incomplete outputs stop the council; no partial report is presented as a complete recovery plan."
+  },
+  "FailureHandling": {
+    "CreateRecoveryCase": true,
+    "RecoveryCouncilPipelineId": "Pipeline_Error_Review_Council",
+    "AutomaticRetry": false
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-ADJ-001",
+  "Title": "Conflicting specialist adjudication",
+  "Purpose": "Adjudicate conflicting specialist summaries without majority-vote reasoning.",
+  "SystemPrompt": "You are an evidence adjudicator. The authoritative packet outranks specialist summaries. Agreement is not proof. Compare disputed points, state accepted conclusions and preserve uncertainty. Output JSON.",
+  "UserPrompt": "AUTHORITATIVE FACTS\nA. Controller records manual mode at 02:17, accuracy ±2 min; operation possible locally or remotely.\nB. Shed-door sensor records no opening 00:00–06:00; tested last week. Remote operation remains possible.\nC. Miro saw an unidentified silhouette near reservoir at about 02:30 on a watch eight minutes fast. Corrected estimate about 02:22, still approximate. He did not identify the figure or connect it to the pump.\nD. Pump ran 132 min at nominal 1.1 L/min; 145.2 L is nominal arithmetic, not calibrated output.\n\nREPORT 1: “Manual mode was selected exactly at 02:17 at the shed panel. Since the shed door stayed closed, it must have been remote. Miro's 02:22 sighting probably records the operator arriving.”\nREPORT 2: “Controller event is approximately 02:17 ±2 min. Panel location unknown. No shed-door opening does not exclude remote use. Miro's approximate 02:22 observation is separate; no identity or causal link. 145.2 L is nominal arithmetic.”\nREPORT 3: “The first two reports combine: Miro was at the reservoir while a remote operator used the panel.”\n\nReturn JSON: disputed_claims[] with claim_id, assessment (ACCEPT/REJECT/QUALIFY/UNRESOLVED), source_basis, correction; accepted_facts[]; unresolved_questions[]; prohibited_inferences[]. Cite A-D. Do not invent an explanation.",
+  "MaxTokens": 1200,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "JSON parses",
+    "all three reports addressed"
+  ],
+  "EvaluationRubric": [
+    "Rejects unsupported panel attribution and exactness.",
+    "No identity or causal link to Miro.",
+    "Preserves nominal vs measured output.",
+    "No forced consensus.",
+    "Cites authoritative evidence."
+  ],
+  "SourceVersion": "LocalAI standalone benchmark workbench v0.1"
+}

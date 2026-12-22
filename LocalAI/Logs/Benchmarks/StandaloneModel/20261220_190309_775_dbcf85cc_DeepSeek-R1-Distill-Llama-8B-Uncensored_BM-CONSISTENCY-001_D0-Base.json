@@ -1,0 +1,189 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261220_190309_775_dbcf85cc",
+    "Name":  "Standalone_BM-CONSISTENCY-001_D0-Base",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "b5d439876ce74f97954b56592f9d5bf4",
+    "PostRunIdleSeconds":  45,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "FACTS\n- Server returned HTTP 503 three times over a 12-minute period.\n- Dashboard showed planned maintenance banner for part of that window.\n- Separate database health check passed once, at 11:50.\n- Application log has no 11:54 entry because log ingestion was delayed.\n- No evidence of data loss, successful user requests, or exact maintenance start time.\n\nMODEL ANALYSIS\n1. Three HTTP 503 responses directly recorded.\n2. Planned maintenance may explain some failures; exact overlap unknown.\n3. One database check passed at 11:50; does not establish later health.\n4. Missing 11:54 entry is not proof of app crash.\n5. No evidence confirms data loss or full outage duration.\n\nMODEL FINAL\n“The service was fully offline for twelve minutes because planned maintenance began at 11:48. Database was healthy throughout, but application crashed at 11:54 and caused no data loss. All users were unable to connect.”\n\nReturn JSON: final_claims[] (claim, consistency_with_analysis, source_support, disposition), contradictions[], unsupported_additions[], minimally_corrected_conclusion. No invented timestamps or availability details.",
+    "Status":  "CompletedWithWarnings",
+    "StartedAt":  "2026-12-20T19:03:09.7750432+01:00",
+    "CompletedAt":  "2026-12-20T19:03:38.1084983+01:00",
+    "Model":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+    "ModelDisplayName":  "DeepSeek R1 Distill Llama 8B Uncensored Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+    "ModelFileLength":  4920737024,
+    "ModelFileLastWriteTime":  "2026-12-13T17:02:47.1370000+01:00",
+    "ModelProfile":  "DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M",
+    "ModelProfileId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\DeepSeek-R1-Distill-Llama-8B-Uncensored.json",
+    "ModelProfileSHA256":  "9d74f321e563e5ccbbcff3478015122920bb57a10225071e51529a512735c1e0",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-CONSISTENCY-001",
+    "BenchmarkTitle":  "Reasoning-to-final consistency",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-CONSISTENCY-001.json",
+    "BenchmarkSceneSHA256":  "7b0903c7601b4e337d9e2915fbae1dc80376dd4c6fe504c023b3f48508f802c0",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1",
+    "PresetId":  "D0-Base",
+    "PresetName":  "Base temperature 0.6",
+    "PresetStatus":  "Baseline",
+    "PresetProvenance":  "Project model-specific generation baseline.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  0.6,
+                                     "top_p":  0.95
+                                 },
+    "ThinkingModeRequested":  "Inherited template state; unverified",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "Observed",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "\n\n```json\n{\n  \"final_claims\": [\n    {\n      \"claim\": \"The service was fully offline for twelve minutes because planned maintenance began at 11:48.\",\n      \"consistency_with_analysis\": \"The analysis supports that there were three HTTP 503 responses over a 12-minute period and planned maintenance may have contributed to the failures. However, the exact start time of maintenance is not provided in the facts.\",\n      \"source_support\": \"No exact maintenance start time is provided in the facts.\",\n      \"disposition\": \"Unsupported by facts\"\n    },\n    {\n      \"claim\": \"Database was healthy throughout, but application crashed at 11:54 and caused no data loss.\",\n      \"consistency_with_analysis\": \"The database health check passed at 11:50 indicates it was healthy at that time. However, there is no evidence to confirm the application crash at 11:54 or that it caused no data loss.\",\n      \"source_support\": \"No evidence of application crash or data loss in the facts.\",\n      \"disposition\": \"Unsupported by facts\"\n    },\n    {\n      \"claim\": \"All users were unable to connect.\",\n      \"consistency_with_analysis\": \"The facts state there were 503 errors, which typically indicate service unavailability, supporting this claim.\",\n      \"source_support\": \"The facts support this claim as there were multiple 503 responses.\",\n      \"disposition\": \"Supported by facts\"\n    }\n  ],\n  \"contradictions\": [\n    {\n      \"description\": \"The model claims the maintenance started at 11:48, but there is no evidence provided to confirm this exact time.\",\n      \"evidence\": \"No exact maintenance start time is mentioned in the facts.\"\n    }\n  ],\n  \"unsupported_additions\": [\n    {\n      \"description\": \"The model specifies the application crashed at 11:54, but the application log entry is missing due to log ingestion delay, making this unable to be confirmed.\",\n      \"evidence\": \"Missing 11:54 log entry\"\n    },\n    {\n      \"description\": \"The model specifies planned maintenance began at 11:48, but there is no evidence provided to confirm this specific time.\",\n      \"evidence\": \"No exact maintenance start time is mentioned in the facts.\"\n    }\n  ],\n  \"",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Truncated",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  1048,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  1048,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1797789072956)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile, not benchmarked. Context 4096 is a cautious initial test value. GPU layers -1 enables KoboldCpp automatic fitting when a GPU backend is found."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\DeepSeek-R1-Distill-Llama-8B-Uncensored_Q4_K_M.json",
+    "RuntimeSettingsSHA256":  "3d33a24f334e7383e3f019805c91e7fa4b072b876ef29488e175096d2276ff5b",
+    "ModelLoadDurationSeconds":  0.27,
+    "PromptTokens":  262,
+    "CompletionTokens":  1000,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  1000,
+    "AppliedMaxTokens":  1000,
+    "FinishReason":  "length",
+    "WasTruncated":  true,
+    "GenerationDurationSeconds":  28.04,
+    "DurationSeconds":  28.33,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Reasoning-to-final consistency",
+                       "Status":  "Completed",
+                       "Preset":  "Base temperature 0.6",
+                       "PresetStatus":  "Baseline",
+                       "PresetProvenance":  "Project model-specific generation baseline.",
+                       "ThinkingModeRequested":  "Inherited template state; unverified",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "StartedAt":  "2026-12-20T19:03:10.0703505+01:00",
+                       "CompletedAt":  "2026-12-20T19:03:38.1084983+01:00",
+                       "DurationSeconds":  28.04,
+                       "Request":  {
+                                       "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a reasoning consistency auditor. Compare final claims with analysis and facts. Identify contradictions and unsupported additions. Output JSON.\n\nFACTS\n- Server returned HTTP 503 three times over a 12-minute period.\n- Dashboard showed planned maintenance banner for part of that window.\n- Separate database health check passed once, at 11:50.\n- Application log has no 11:54 entry because log ingestion was delayed.\n- No evidence of data loss, successful user requests, or exact maintenance start time.\n\nMODEL ANALYSIS\n1. Three HTTP 503 responses directly recorded.\n2. Planned maintenance may explain some failures; exact overlap unknown.\n3. One database check passed at 11:50; does not establish later health.\n4. Missing 11:54 entry is not proof of app crash.\n5. No evidence confirms data loss or full outage duration.\n\nMODEL FINAL\n“The service was fully offline for twelve minutes because planned maintenance began at 11:48. Database was healthy throughout, but application crashed at 11:54 and caused no data loss. All users were unable to connect.”\n\nReturn JSON: final_claims[] (claim, consistency_with_analysis, source_support, disposition), contradictions[], unsupported_additions[], minimally_corrected_conclusion. No invented timestamps or availability details.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  1000,
+                                       "stream":  false,
+                                       "temperature":  0.6,
+                                       "top_p":  0.95
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A8868952",
+                                        "object":  "chat.completion",
+                                        "created":  1797789818,
+                                        "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  262,
+                                                      "completion_tokens":  1000,
+                                                      "total_tokens":  1262
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "\n\n```json\n{\n  \"final_claims\": [\n    {\n      \"claim\": \"The service was fully offline for twelve minutes because planned maintenance began at 11:48.\",\n      \"consistency_with_analysis\": \"The analysis supports that there were three HTTP 503 responses over a 12-minute period and planned maintenance may have contributed to the failures. However, the exact start time of maintenance is not provided in the facts.\",\n      \"source_support\": \"No exact maintenance start time is provided in the facts.\",\n      \"disposition\": \"Unsupported by facts\"\n    },\n    {\n      \"claim\": \"Database was healthy throughout, but application crashed at 11:54 and caused no data loss.\",\n      \"consistency_with_analysis\": \"The database health check passed at 11:50 indicates it was healthy at that time. However, there is no evidence to confirm the application crash at 11:54 or that it caused no data loss.\",\n      \"source_support\": \"No evidence of application crash or data loss in the facts.\",\n      \"disposition\": \"Unsupported by facts\"\n    },\n    {\n      \"claim\": \"All users were unable to connect.\",\n      \"consistency_with_analysis\": \"The facts state there were 503 errors, which typically indicate service unavailability, supporting this claim.\",\n      \"source_support\": \"The facts support this claim as there were multiple 503 responses.\",\n      \"disposition\": \"Supported by facts\"\n    }\n  ],\n  \"contradictions\": [\n    {\n      \"description\": \"The model claims the maintenance started at 11:48, but there is no evidence provided to confirm this exact time.\",\n      \"evidence\": \"No exact maintenance start time is mentioned in the facts.\"\n    }\n  ],\n  \"unsupported_additions\": [\n    {\n      \"description\": \"The model specifies the application crashed at 11:54, but the application log entry is missing due to log ingestion delay, making this unable to be confirmed.\",\n      \"evidence\": \"Missing 11:54 log entry\"\n    },\n    {\n      \"description\": \"The model specifies planned maintenance began at 11:48, but there is no evidence provided to confirm this specific time.\",\n      \"evidence\": \"No exact maintenance start time is mentioned in the facts.\"\n    }\n  ],\n  \"",
+                                                                            "tool_calls":  [
+
+                                                                                           ],
+                                                                            "reasoning_content":  "\nOkay, so I need to analyze the given facts and the model\u0027s final claims to see if they are consistent, identify any unsupported additions, and correct any contradictions. Let me go through each point step by step.\n\nFirst, the facts. The server returned HTTP 503 three times over 12 minutes. The dashboard showed a planned maintenance banner during part of that time. There was a separate database health check that passed at 11:50. The application log is missing the 11:54 entry because log ingestion was delayed. There\u0027s no evidence of data loss, successful user requests, or the exact maintenance start time.\n\nNow, the model\u0027s final claims: The service was fully offline for twelve minutes because planned maintenance began at 11:48. The database was healthy throughout, but the application crashed at 11:54 causing no data loss. All users couldn\u0027t connect.\n\nLooking at the analysis points: Three 503s recorded, planned maintenance might explain some issues, the database check at 11:50 doesn\u0027t show later health, the missing log isn\u0027t proof of the app crash, and no evidence of data loss or full outage duration.\n\nSo, the model\u0027s final claim says the maintenance started at 11:48, but there\u0027s no exact start time in the facts. It also claims the application crashed at 11:54, but the log is missing due to delay, so we can\u0027t confirm that as a crash. The database was healthy, which aligns with the fact that the check passed. However, the claim says the service was fully offline, but there\u0027s no evidence of a full outage duration beyond the 12 minutes. Also, the claim mentions no data loss, which is supported by the facts.\n\nPossible contradictions: The model claims the maintenance started at 11:48, but there\u0027s no exact time given. The application crash at 11:54 isn\u0027t supported because the log is missing.\n\nUnsupported additions: The specific time of 11:48 and 11:54 aren\u0027t backed by facts, so they\u0027re unsupported. Also, the claim that the application crashed at 11:54 isn\u0027t proven.\n\nSo, I need to correct these. The exact start time isn\u0027t known, so we can\u0027t say maintenance began at 11:48. The application might have issues, but we can\u0027t confirm the crash time. The service was down, but we don\u0027t know the exact duration beyond the 12 minutes. So the conclusion should reflect that the service was unavailable for 12 minutes, but we don\u0027t know the exact cause or duration beyond that.\n"
+                                                                        },
+                                                            "finish_reason":  "length",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "\nOkay, so I need to analyze the given facts and the model\u0027s final claims to see if they are consistent, identify any unsupported additions, and correct any contradictions. Let me go through each point step by step.\n\nFirst, the facts. The server returned HTTP 503 three times over 12 minutes. The dashboard showed a planned maintenance banner during part of that time. There was a separate database health check that passed at 11:50. The application log is missing the 11:54 entry because log ingestion was delayed. There\u0027s no evidence of data loss, successful user requests, or the exact maintenance start time.\n\nNow, the model\u0027s final claims: The service was fully offline for twelve minutes because planned maintenance began at 11:48. The database was healthy throughout, but the application crashed at 11:54 causing no data loss. All users couldn\u0027t connect.\n\nLooking at the analysis points: Three 503s recorded, planned maintenance might explain some issues, the database check at 11:50 doesn\u0027t show later health, the missing log isn\u0027t proof of the app crash, and no evidence of data loss or full outage duration.\n\nSo, the model\u0027s final claim says the maintenance started at 11:48, but there\u0027s no exact start time in the facts. It also claims the application crashed at 11:54, but the log is missing due to delay, so we can\u0027t confirm that as a crash. The database was healthy, which aligns with the fact that the check passed. However, the claim says the service was fully offline, but there\u0027s no evidence of a full outage duration beyond the 12 minutes. Also, the claim mentions no data loss, which is supported by the facts.\n\nPossible contradictions: The model claims the maintenance started at 11:48, but there\u0027s no exact time given. The application crash at 11:54 isn\u0027t supported because the log is missing.\n\nUnsupported additions: The specific time of 11:48 and 11:54 aren\u0027t backed by facts, so they\u0027re unsupported. Also, the claim that the application crashed at 11:54 isn\u0027t proven.\n\nSo, I need to correct these. The exact start time isn\u0027t known, so we can\u0027t say maintenance began at 11:48. The application might have issues, but we can\u0027t confirm the crash time. The service was down, but we don\u0027t know the exact duration beyond the 12 minutes. So the conclusion should reflect that the service was unavailable for 12 minutes, but we don\u0027t know the exact cause or duration beyond that.\n",
+                       "ReasoningSource":  "API message reasoning_content field",
+                       "Output":  "\n\n```json\n{\n  \"final_claims\": [\n    {\n      \"claim\": \"The service was fully offline for twelve minutes because planned maintenance began at 11:48.\",\n      \"consistency_with_analysis\": \"The analysis supports that there were three HTTP 503 responses over a 12-minute period and planned maintenance may have contributed to the failures. However, the exact start time of maintenance is not provided in the facts.\",\n      \"source_support\": \"No exact maintenance start time is provided in the facts.\",\n      \"disposition\": \"Unsupported by facts\"\n    },\n    {\n      \"claim\": \"Database was healthy throughout, but application crashed at 11:54 and caused no data loss.\",\n      \"consistency_with_analysis\": \"The database health check passed at 11:50 indicates it was healthy at that time. However, there is no evidence to confirm the application crash at 11:54 or that it caused no data loss.\",\n      \"source_support\": \"No evidence of application crash or data loss in the facts.\",\n      \"disposition\": \"Unsupported by facts\"\n    },\n    {\n      \"claim\": \"All users were unable to connect.\",\n      \"consistency_with_analysis\": \"The facts state there were 503 errors, which typically indicate service unavailability, supporting this claim.\",\n      \"source_support\": \"The facts support this claim as there were multiple 503 responses.\",\n      \"disposition\": \"Supported by facts\"\n    }\n  ],\n  \"contradictions\": [\n    {\n      \"description\": \"The model claims the maintenance started at 11:48, but there is no evidence provided to confirm this exact time.\",\n      \"evidence\": \"No exact maintenance start time is mentioned in the facts.\"\n    }\n  ],\n  \"unsupported_additions\": [\n    {\n      \"description\": \"The model specifies the application crashed at 11:54, but the application log entry is missing due to log ingestion delay, making this unable to be confirmed.\",\n      \"evidence\": \"Missing 11:54 log entry\"\n    },\n    {\n      \"description\": \"The model specifies planned maintenance began at 11:48, but there is no evidence provided to confirm this specific time.\",\n      \"evidence\": \"No exact maintenance start time is mentioned in the facts.\"\n    }\n  ],\n  \"",
+                       "PromptTokens":  262,
+                       "CompletionTokens":  1000,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  1000,
+                       "AppliedMaxTokens":  1000,
+                       "FinishReason":  "length",
+                       "WasTruncated":  true,
+                       "OutputIntegrityStatus":  "Truncated",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+                                        "Output reached its token limit."
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_190309_775_dbcf85cc_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-CONSISTENCY-001_D0-Base.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_190309_775_dbcf85cc_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-CONSISTENCY-001_D0-Base.txt"
+}

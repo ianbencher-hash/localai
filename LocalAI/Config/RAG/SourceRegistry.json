@@ -1,0 +1,13 @@
+{
+  "SchemaVersion": 1,
+  "Sources": [
+    {
+      "Id": "primary-readonly-library",
+      "Name": "Primary read-only reference library",
+      "Path": "library - read only",
+      "Enabled": true,
+      "ReadOnly": true,
+      "Description": "Primary source collection under the configured RagRoot. LocalAI reads from this folder and never writes into it."
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Qwen-35B-pending",
+  "Name": "Qwen 35B (pending exact variant)",
+  "Backend": "KoboldCpp",
+  "ModelFile": "",
+  "ModelFilePatterns": [
+    "*Qwen*35B*.gguf"
+  ],
+  "ModelIdContains": [],
+  "ReadyForGeneration": false,
+  "DefaultPreset": "Balanced",
+  "SystemPromptPolicy": "Standard",
+  "ProfileNotes": "The project notes mention a Qwen 35B download but the exact repository, architecture suffix and GGUF filename were not confirmed in the inventory. This is a matching scaffold only. Confirm exact model identity and model-card settings before enabling.",
+  "Presets": [
+    {
+      "Id": "Balanced",
+      "Name": "Balanced",
+      "Description": "Not enabled: exact Qwen 35B variant and its recommended sampler profile must be identified before generation.",
+      "Status": "NotConfigured",
+      "Provenance": "Exact model repository/version not yet confirmed.",
+      "Notes": "Do not inherit Qwen3-VL or another Qwen model settings automatically.",
+      "Parameters": {}
+    },
+    {
+      "Id": "Analytical-Conservative",
+      "Name": "Analytical - conservative",
+      "Description": "Not enabled: exact Qwen 35B variant and its recommended sampler profile must be identified before generation.",
+      "Status": "NotConfigured",
+      "Provenance": "Exact model repository/version not yet confirmed.",
+      "Notes": "Do not inherit Qwen3-VL or another Qwen model settings automatically.",
+      "Parameters": {}
+    },
+    {
+      "Id": "Creative-Exploratory",
+      "Name": "Creative - exploratory",
+      "Description": "Not enabled: exact Qwen 35B variant and its recommended sampler profile must be identified before generation.",
+      "Status": "NotConfigured",
+      "Provenance": "Exact model repository/version not yet confirmed.",
+      "Notes": "Do not inherit Qwen3-VL or another Qwen model settings automatically.",
+      "Parameters": {}
+    },
+    {
+      "Id": "Roleplay-Expressive",
+      "Name": "Roleplay - expressive",
+      "Description": "Not enabled: exact Qwen 35B variant and its recommended sampler profile must be identified before generation.",
+      "Status": "NotConfigured",
+      "Provenance": "Exact model repository/version not yet confirmed.",
+      "Notes": "Do not inherit Qwen3-VL or another Qwen model settings automatically.",
+      "Parameters": {}
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Pipeline_Error_Review_Council",
+  "Name": "Pipeline Error Review (Phi compact failure diagnosis)",
+  "Description": "A compact, operator-triggered diagnostic fallback. Phi classifies the saved failure packet and returns low-risk checks. It does not retry failed work, alter settings or change files.",
+  "PipelinePurpose": "Diagnose a failed LocalAI pipeline from its exact compact failure packet. Avoid calling the same reasoning model that may have caused the failure. Use a short normal completion, classify output-cap exhaustion separately from context pressure, and recommend only safe checks.",
+  "ModelBinding": "StageSpecificKoboldCppModels",
+  "Notes": "Replaces the DeepSeek -> Ornith -> Phi recovery chain. The uploaded run showed DeepSeek truncating both the benchmark stage and the Recovery Council stage, while its partial council output made unsupported claims and proposed a rerun despite the prompt forbidding it. This version uses one bounded Phi stage. The complete run and RecoveryCase JSON remain preserved. No automatic retry or configuration mutation.",
+  "Stages": [
+    {
+      "Id": "phi_failure_diagnosis",
+      "Name": "Phi compact failure diagnosis and safe checks",
+      "ModelProfileId": "Phi-4-mini-instruct",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 560,
+      "MinimumOutputTokens": 120,
+      "StageRole": "Source-bound failure classifier and safe-check recommender; no pipeline retry or configuration authority.",
+      "OutputContract": "Return a compact normal assistant diagnostic, not a reasoning trace. State confirmed facts, most likely classification, unresolved alternatives and no more than three safe checks. Maximum 220 words.",
+      "SystemPrompt": "You diagnose only the saved pipeline failure packet. Do not perform the original user task. Treat the packet as the complete evidence available; do not claim to have opened local files or seen an earlier successful run unless the packet explicitly proves it. Distinguish output-ceiling exhaustion from context-window pressure: when finish_reason is length and completion reaches the applied max_tokens ceiling, classify as output-budget exhaustion unless the prompt/context arithmetic shows otherwise. Do not call this a context failure merely because context size is 4096. Do not guess at model instability, GPU faults or timeouts without evidence. Never recommend restarting or rerunning the pipeline unless the packet explicitly authorizes it; do not change settings, delete files or terminate processes. Return no more than 220 words.",
+      "UserPromptTemplate": "Diagnose this saved failure packet. Report: CONFIRMED; MOST LIKELY FAILURE CLASS; WHAT IS NOT ESTABLISHED; SAFE NEXT CHECKS (maximum three). Use exact prompt/context/requested/applied output and finish_reason values. If the output reached its configured cap, say so directly. Do not recommend a rerun.\n\nCOMPACT FAILURE PACKET:\n{{input}}",
+      "OutputValidation": {
+        "Enabled": true,
+        "MinWords": 45,
+        "MaxWords": 230,
+        "RequiredTerms": [
+          "CONFIRMED",
+          "SAFE NEXT CHECKS"
+        ],
+        "StartRegex": "(?is)^\\s*(?:CONFIRMED|FINDINGS)\\b",
+        "OnFailure": "Stop"
+      }
+    }
+  ],
+  "FinalOutputStageId": "phi_failure_diagnosis",
+  "FinalOutputLabel": "Recovery diagnosis and safe next checks",
+  "ContextManager": {
+    "Mode": "ExactTokenizerPreflight",
+    "SafetyMarginTokens": 224,
+    "MinimumOutputTokens": 120,
+    "StopOnTruncation": true,
+    "Description": "Exact active-model token count remains mandatory. A truncated diagnostic is retained as failed and is never presented as a completed recovery plan."
+  },
+  "FailureHandling": {
+    "CreateRecoveryCase": true,
+    "RecoveryCouncilPipelineId": "Pipeline_Error_Review_Council",
+    "AutomaticRetry": false
+  }
+}

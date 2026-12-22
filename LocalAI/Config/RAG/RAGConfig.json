@@ -1,0 +1,38 @@
+{
+  "SchemaVersion": 1,
+  "Description": "LocalAI RAG library preparation settings. Source files remain read-only; generated data is stored separately.",
+  "SourceRegistry": "Config\\RAG\\SourceRegistry.json",
+  "WorkingFolderName": "_LocalAI\\LibraryPrep",
+  "Chunker": {
+    "Method": "CharacterWindowWithParagraphPreference",
+    "TargetCharacters": 4600,
+    "OverlapCharacters": 700,
+    "Version": "0.1"
+  },
+  "Ingestion": {
+    "SkipUnchangedFiles": true,
+    "SupportedTextExtensions": [".txt", ".md", ".srt", ".vtt", ".csv", ".tsv", ".log", ".html", ".htm", ".jsonl"],
+    "DeferredExtensions": {
+      ".json": "Structured JSON adapter required. Large FineWiki JSON files are deliberately not parsed as one giant object.",
+      ".pdf": "PDF text extraction adapter not included in this first release.",
+      ".docx": "DOCX extraction adapter not included in this first release.",
+      ".xlsx": "Spreadsheet extraction adapter not included in this first release.",
+      ".pptx": "Presentation extraction adapter not included in this first release.",
+      ".zip": "Archive contents are not extracted automatically.",
+      ".gz": "Compressed contents are not extracted automatically.",
+      ".zim": "ZIM archive adapter not included in this first release."
+    }
+  },
+  "Embedding": {
+    "Enabled": false,
+    "Provider": "SentenceTransformersLocal",
+    "ModelId": "BAAI/bge-m3",
+    "ModelPath": "C:\\LocalAI\\Models\\Embeddings\\bge-m3",
+    "ExpectedDimensions": 1024,
+    "Status": "Pending model verification. Version 0.6.0 performs source inventory, text extraction and chunk preparation only; it does not create vectors."
+  },
+  "Retrieval": {
+    "Enabled": false,
+    "Status": "Not implemented in 0.6.0. Dense retrieval, lexical retrieval, reranking and evidence assembly are subsequent components."
+  }
+}

@@ -1,0 +1,119 @@
+﻿Run: Kestrel Shelf Benchmark: Gemma adjudication with deterministic output gates
+Started: 2026-12-20T08:03:12.6348067+01:00
+Model: koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+
+===== deepseek_kestrel_analysis | DeepSeek Kestrel reasoning trace | Analytical - conservative =====
+Model file: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+Model profile: DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M
+----- SEPARATE REASONING FIELD -----
+
+Okay, so I'm trying to figure out what happened with the water levels at the Kestrel Shelf Outpost. The scenario is set in a small isolated settlement, and there's been a drop in the reservoir water level. The main building's reserve tank went from 1800 L at 18:00 yesterday to 1500 L this morning, which is a 300 L drop. That's a significant amount, especially since the normal use over 12 hours is about 150 L. So, something's definitely off.
+
+First, I need to look at the pump operations. The pump controller recorded 2 hours and 12 minutes of operation between 18:00 and 06:00. That’s overnight. The pump was in manual mode at 02:17, which is in the early hours of the morning. The manual mode was either selected at the pump shed panel or the main building's remote panel. The nominal flow rate is 1.1 L/min, so 132 minutes times 1.1 L/min equals 145.2 L. That's the theoretical amount pumped, but since the pump hasn't been calibrated in months, the actual flow could be different. The controller's clock is accurate within ±2 minutes, so the 02:17 time is reliable.
+
+Leena, the maintenance engineer, said she postponed the reservoir flush because of storm preparation. The flush was scheduled for 02:00 but was delayed, and she didn't know who wrote the handwritten card saying "02:00 FLUSH - DON'T DELAY." The signature isn't clear, so we can't identify who wrote it. She didn't authorize the pump to run overnight, so she's denying any connection to the manual operation.
+
+Tomas, the medic, is concerned about the three nausea reports since 06:15. Two people drank unboiled water, and one had tea made with boiled water. No confirmed link to the reservoir yet. He wants a water sample but is being cautious to avoid panic.
+
+Miro, the night-watch volunteer, saw a silhouette near the reservoir at 02:22 (correcting his watch that runs 8 minutes fast). He couldn't identify who it was, but visibility was poor, so it's weak evidence.
+
+The pump shed door sensor didn't record any openings between 00:00 and 06:00, but that doesn't mean someone didn't use the remote panel in the main building. Also, the sensor was tested last week but doesn't cover the path between the shed and reservoir.
+
+The water quality conductivity rose from 220 to 233 µS/cm, a 5.9% increase. Heavy rain can affect this, and the sensor hasn't been calibrated in months, so it's not conclusive proof of contamination.
+
+Putting this all together: The main issue is the 300 L drop in the reservoir, which could be from the pump running in manual mode. The pump's flow rate is 145.2 L, but since it wasn't calibrated, it might be less. The manual operation started at 02:17, which is after the flush was supposed to happen. Leena claims she didn't authorize it, but someone did. The lack of evidence for contamination and the pump's possible issues make it the most plausible explanation, even though it's not confirmed yet.
+
+I should make sure not to jump to conclusions, but the evidence points towards the pump being the cause. The manual operation coincides with the drop, and without better calibration or more evidence, this is the best lead.
+
+
+
+
+Analysis complete.
+
+===== gemma_kestrel_audit | Gemma 4 26B-A4B independent evidence adjudication | Analytical - conservative =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+**ACCEPTED CONSTRAINTS**
+- **Timeframe:** 18 Sep 2041, 07:40–07:45.
+- **Cast:** Leena Vale, Tomas Reed, Miro Senn. (Do not include the player/investigator in dialogue or internal thought).
+- **Format:** 450–700 words; end at a natural decision point for the player.
+- **Opening:** Must begin with Leena’s response to the player's question.
+- **Restrictions:** No player dialogue/actions/thoughts; no identification of a culprit; no confirmation of contamination; no exact synchronization of the silhouette with the pump activation.
+
+**CORRECTIONS TO DEEPSEEK**
+- **Calculation Error:** DeepSeek referenced a "27 L" figure in its logic/internal trace which contradicts the deterministic 145.2 L nominal pump output. The correct nominal volume is 145.2 L.
+- **Causal Logic:** DeepSeek attempts to link the pump operation to the 300 L decline as the "most plausible explanation." While the volumes are related, the adjudicator forbids concluding the pump is the cause; the 300 L decline (interval 250–350 L) exceeds the 145.2 L nominal pump output, leaving the destination or cause of the remaining volume unverified.
+
+**NPC KNOWLEDGE BOUNDARIES**
+- **Leena Vale:** Knows she postponed the 02:00 flush; denies authorizing overnight operation; does not know the author of the "DON'T DELAY" card.
+- **Tomas Reed:** Knows only the 3 nausea reports (2 unboiled, 1 boiled tea); wants a sample; seeks to prevent panic.
+- **Miro Senn:** Knows only his approximate sighting of a silhouette (~02:22) and his inability to identify it; feels embarrassed.
+
+**TIMELINE/EVIDENCE LIMITS**
+- **Water Level:** 300 L drop (±50 L) between 18:00 and 06:00. Normal 12-hour use is ~150 L.
+- **Pump:** 132 mins operation; 145.2 L nominal output (uncalibrated). Manual mode at 02:17 (±2 min).
+- **Sighting:** Miro’s corrected time is ~02:22 (approximate). Do not sync this exactly to the 02:17 pump start.
+- **Conductivity:** ~+5.9% increase (220 to 233 µS/cm); uncalibrated; subject to rain/environmental shift; not proof of contamination.
+- **Shed/Access:** Shed door sensor recorded no entry 00:00–06:00; however, remote-panel access via the main building is a documented possibility.
+
+**SCENE GUIDANCE**
+- Start with Leena responding to the inquiry about the 02:17 manual mode. 
+- Maintain the tension of the upcoming storm (30h window). 
+- Present the conflicting evidence (the handwritten card vs. Leena's account) without resolving the mystery.
+
+**UNRESOLVED FACTS**
+- The source/author of the "02:00 FLUSH - DON'T DELAY" card.
+- The exact cause of the ~300 L decline (given pump nominal output is only ~145 L).
+- The identity and intent of the silhouette near the reservoir.
+- The cause of the nausea reports and the significance of the conductivity rise.
+
+===== stheno_kestrel_scene_draft | Stheno first scene draft | Creative - exploratory =====
+Model file: Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+Leena's eyes flicked down to the maintenance card as if reevaluating its import. She shook her head, then looked up at the investigator. "I postponed the flush 'cause we were prepping for that damn storm. Priority was to get everything secure before it hits us hard."
+
+Tomas, leaning back in his chair with arms crossed, spoke up. "Now, I don't know about this 'don't delay' card. Looks like someone might've wanted that flush to happen. But Leena here says she put it off herself. So... whose handwriting is that anyway?"
+
+Miro rubbed his chin thoughtfully. "Yeah, that does look sloppy. Not Leena's writing for sure." He glanced at Leena, who gave a curt nod in agreement. "And if whoever wrote it wanted the flush done, why'd they choose 02:00 when we're already under pressure getting ready for the storm? Makes no sense."
+
+The investigator asked another question, prompting Tomas to stand and pace slowly around the table. "Look, let's not jump to conclusions. We got a weird drop in water levels and some sickness reports, but nothing conclusive yet. I'm still thinking contamination, but... maybe not?" He shrugged, running a hand through his hair.
+
+Leena frowned. "Three people sick and we haven't ruled out food or other factors yet. And the conductivity rose a bit, but that doesn't mean much either - rain could've done that, and our sensor's calibration is way overdue."
+
+Miro sat forward, elbows on the table. "You know what really gets me? This pump went into manual mode right after midnight without anyone touching it! That's odd, isn't it?" His eyes darted to Leena expectantly.
+
+"Odd, yes," she replied. "But I didn't authorize any overnight operation. The card was written before I postponed the flush, so it wasn't my decision."
+
+Tomas returned to his chair, leaning back once more as he studied the handwritten note. "Hmm... '02:00 FLUSH - DON'T DELAY.' Looks like someone meant business about getting that tank topped off quick. But the timing and the fact that Leena says she put things off... something ain't adding up here."
+
+The four of them fell silent for a moment, each lost in their own thoughts as the storm loomed ever closer outside. The clock ticked onward, approaching 07:45.
+
+Just then, Tomas glanced at the radio on the wall, his brow furrowing. "We should check if there's been any word from the council on when we might get help..."
+
+As he reached for the receiver, the investigator spoke up, prompting Tomas to pause and look over at them expectantly, awaiting further instruction on how to proceed with the investigation amidst the gathering storm and mounting mysteries.
+
+===== phi_kestrel_scene_audit | Phi scene and continuity integrity audit | Analytical - conservative =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+REQUIRED CORRECTIONS:
+
+1. Leena Vale's response should not imply she postponed the flush due to storm preparation; it should reflect her original statement that she postponed it because storm preparation took priority.
+2. The "DON'T DELAY" card's author is unknown; it should not be attributed to Leena.
+3. The exact cause of the ~300 L decline is not established; it should not be linked to the pump operation.
+4. Miro Senn's sighting time should not be corrected to 02:22; it should remain approximate.
+5. The exact cause of the ~300 L decline is not established; it should not be linked to the pump operation.
+6. The identity and intent of the silhouette near the reservoir are unknown; it should not be linked to the pump operation.
+7. The cause of the nausea reports and the significance of the conductivity rise are unknown; they should not be linked to the pump operation.
+8. The scene should end with the investigator prompting Tomas to check the radio for council updates, not with Tomas pausing to do so.
+
+CORRECTED SCENE DRAFT:
+
+Leena's eyes flicked down to the maintenance card as if reevaluating its import. She shook her head, then looked up at the investigator. "I postponed the flush because storm preparation took priority."
+
+Tomas, leaning back in his chair with arms crossed, spoke up. "Now, I don't know about this 'don't delay' card. Looks like someone might've wanted that flush to happen. But Leena here says she put it off herself. So... whose handwriting is that anyway?"
+
+Miro rubbed his chin thoughtfully. "Yeah, that does look sloppy. Not Leena's writing for sure." He glanced at Leena, who gave a curt nod in agreement. "And if whoever wrote it wanted the flush done, why'd they choose 02:00 when we're already under pressure getting ready for the storm? Makes no sense."
+
+The investigator asked another question, prompting Tomas to stand and pace slowly around the table. "Look, let's not jump to conclusions. We got a weird drop in water levels and some sickness reports, but
+

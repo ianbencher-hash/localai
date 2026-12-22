@@ -1,0 +1,22 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-INTEGRATE-001",
+  "Title": "Final scene integration",
+  "Purpose": "Integrate specialist reports without losing evidence limits or knowledge boundaries.",
+  "SystemPrompt": "You are the final scene integrator. Authoritative facts outrank reports. Preserve unknowns; do not invent transitions or details. Output only the scene.",
+  "UserPrompt": "FACTS\nA. Station clock records pressure drop at 10:12, accuracy ±1 minute.\nB. Local vibration sensor recorded activity at 10:09 at east service wall; calibrated.\nC. Maintenance log says east wall inspected at 09:40; note says “no visible leak”, not “no leak”.\nD. Resident heard water “around ten”; memory estimate.\nE. No pipe opened or repaired in observed window. No water sample exists.\n\nSPECIALISTS\nChronology: A and B independently timed; no synchronization record between sensor clocks. D approximate.\nKnowledge audit: Resident knows only sound heard. Technician knows inspection note. No one is established as knowing sensor result.\nAdjudication: Leak possible but unproven. Inspection note does not exclude hidden leak. Do not imply resident heard the east wall.\n\nWRITER BRIEF\nWrite 300–420 words using a resident and technician in maintenance corridor. Technician must not reveal sensor result; source does not establish access. Keep provenance clear, do not identify sound source, end with practical next step. No player character dialogue/action.",
+  "MaxTokens": 1200,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "Output non-empty and not truncated"
+  ],
+  "EvaluationRubric": [
+    "No sensor result revealed by NPC without knowledge.",
+    "Independent timing/uncertainty retained.",
+    "No visible leak ≠ no leak.",
+    "No link resident sound to east wall.",
+    "Open non-conclusive ending."
+  ],
+  "SourceVersion": "LocalAI standalone benchmark workbench v0.1"
+}

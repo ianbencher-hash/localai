@@ -1,0 +1,194 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261220_184519_430_4608ceb2",
+    "Name":  "Standalone_BM-SYNTH-001_G0-Observed",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "8d57017b871f4c229b084b2a0eff4309",
+    "PostRunIdleSeconds":  45,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "INPUT FINDINGS\nF1 (direct calibrated sensor): Reservoir level fell from 100% to 91% during observed window. Sensor calibration current. No cause measured.\nF2 (direct uncalibrated gauge): Secondary gauge suggests a 9–13% fall; calibration overdue six months.\nF3 (witness estimate): Resident heard pump-like noise “around midnight”; no clock checked.\nF4 (maintenance log): Pump maintenance completed prior afternoon; signed entry does not record test run.\nF5 (rumour): Anonymous note claims someone drained tank intentionally; no corroboration.\nF6 (specialist A): “Calibrated sensor confirms a nine-percent decline.”\nF7 (specialist B): “Data prove intentional draining.”\nF8 (specialist C): “Cause cannot currently be determined; primary sensor supports a decline, secondary reading lower quality.”\n\nReturn JSON keys: established[], supported_estimates[], disputed_or_low_quality[], rejected_overclaims[], unknowns[], next_evidence_needed[]. Each finding cites input IDs. Distinguish measured from inferred.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-20T18:45:19.4290476+01:00",
+    "CompletedAt":  "2026-12-20T18:45:58.0888103+01:00",
+    "Model":  "Gemma-4-26B-A4B",
+    "ModelDisplayName":  "Gemma 4 26B A4B IQ4_XS",
+    "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+    "ModelFileLength":  13917721664,
+    "ModelFileLastWriteTime":  "2026-12-18T09:49:21.3800000+01:00",
+    "ModelProfile":  "Gemma 4 26B A4B",
+    "ModelProfileId":  "Gemma-4-26B-A4B",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Gemma-4-26B-A4B.json",
+    "ModelProfileSHA256":  "be5ed8381f376696a60b2f8f72ede112542106e7bda78a7d2a93635b6c77e959",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-SYNTH-001",
+    "BenchmarkTitle":  "Uncertainty-preserving synthesis",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-SYNTH-001.json",
+    "BenchmarkSceneSHA256":  "d625082938297d02a0f3d76d277bac1dc92609933d49a4dcdf199c315ce40d63",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1",
+    "PresetId":  "G0-Observed",
+    "PresetName":  "Observed configuration",
+    "PresetStatus":  "Observed",
+    "PresetProvenance":  "Installed model-specific generation profile and benchmark record.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  1.0,
+                                     "top_p":  0.95,
+                                     "top_k":  64
+                                 },
+    "ThinkingModeRequested":  "Inherited template state; unverified",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  "Gemma 4 thinking is triggered by a \u003c|think|\u003e token at the start of the system prompt in the model guidance. This runner does not inject it automatically; enable it explicitly in a stage prompt when appropriate.",
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "```json\n{\n  \"established\": [\n    {\n      \"description\": \"Reservoir level fell from 100% to 91% as measured by calibrated sensor.\",\n      \"source_ids\": [\n        \"F1\",\n        \"F6\"\n      ],\n      \"type\": \"measured\"\n    },\n    {\n      \"description\": \"Pump maintenance was completed the prior afternoon.\",\n      \"source_ids\": [\n        \"F4\"\n      ],\n      \"type\": \"measured\"\n    }\n  ],\n  \"supported_estimates\": [\n    {\n      \"description\": \"A level decline of approximately 9% to 13% based on uncalibrated gauge.\",\n      \"source_ids\": [\n        \"F2\"\n      ],\n      \"type\": \"inferred\"\n    },\n    {\n      \"description\": \"A pump-like noise occurred around midnight.\",\n      \"source_ids\": [\n        \"F3\"\n      ],\n      \"type\": \"inferred\"\n    }\n  ],\n  \"disputed_or_low_quality\": [\n    {\n      \"description\": \"Secondary gauge reading (9–13% fall); noted as lower quality due to six-month overdue calibration.\",\n      \"source_ids\": [\n        \"F2\",\n        \"F8\"\n      ],\n      \"type\": \"measured\"\n    },\n    {\n      \"description\": \"Witness account of noise; lacks temporal precision (no clock checked).\",\n      \"source_ids\": [\n        \"F3\"\n      ],\n      \"type\": \"inferred\"\n    }\n  ],\n  \"rejected_overclaims\": [\n    {\n      \"description\": \"Claim of intentional draining; asserted by Specialist B and anonymous note, but lacks corroboration or measured cause.\",\n      \"source_ids\": [\n        \"F5\",\n        \"F7\"\n      ],\n      \"type\": \"inferred\"\n    }\n  ],\n  \"unknowns\": [\n    {\n      \"description\": \"The specific cause of the level decline.\",\n      \"source_ids\": [\n        \"F1\",\n        \"F8\"\n      ],\n      \"type\": \"unknown\"\n    },\n    {\n      \"description\": \"Whether a test run was performed following maintenance.\",\n      \"source_ids\": [\n        \"F4\"\n      ],\n      \"type\": \"unknown\"\n    }\n  ],\n  \"next_evidence_needed\": [\n    \"Corroboration of the intentional draining claim (F5, F7).\",\n    \"Verification of the exact time of the pump-like noise (F3).\",\n    \"Confirmation of whether a post-maintenance test run occurred (F4).\",\n    \"Investigation into the physical cause of the decline to resolve the uncertainty in F1 and F8.\"\n  ]\n}\n```",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  9748,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  9748,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1797788321753)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile automatically generated by Runtime Manager using the same defaults as the LocalAI KoboldCpp module. Not benchmarked for this model. Review ContextSize, Backend, GPU layers and projector settings before repeated use."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\gemma-4-26B-A4B-it_i1-IQ4_XS.json",
+    "RuntimeSettingsSHA256":  "0032d8c66c6c943f95d0982525ccc9ba5e8cae97486c372d0cd4abb0147cddfa",
+    "ModelLoadDurationSeconds":  0.29,
+    "PromptTokens":  275,
+    "CompletionTokens":  653,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  1100,
+    "AppliedMaxTokens":  1100,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  38.32,
+    "DurationSeconds":  38.66,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Uncertainty-preserving synthesis",
+                       "Status":  "Completed",
+                       "Preset":  "Observed configuration",
+                       "PresetStatus":  "Observed",
+                       "PresetProvenance":  "Installed model-specific generation profile and benchmark record.",
+                       "ThinkingModeRequested":  "Inherited template state; unverified",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "StartedAt":  "2026-12-20T18:45:19.7628445+01:00",
+                       "CompletedAt":  "2026-12-20T18:45:58.0888103+01:00",
+                       "DurationSeconds":  38.32,
+                       "Request":  {
+                                       "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a synthesis specialist. Preserve source identity, confidence, contradictions and missing information. An uncertain majority does not become fact. Output JSON.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "INPUT FINDINGS\nF1 (direct calibrated sensor): Reservoir level fell from 100% to 91% during observed window. Sensor calibration current. No cause measured.\nF2 (direct uncalibrated gauge): Secondary gauge suggests a 9–13% fall; calibration overdue six months.\nF3 (witness estimate): Resident heard pump-like noise “around midnight”; no clock checked.\nF4 (maintenance log): Pump maintenance completed prior afternoon; signed entry does not record test run.\nF5 (rumour): Anonymous note claims someone drained tank intentionally; no corroboration.\nF6 (specialist A): “Calibrated sensor confirms a nine-percent decline.”\nF7 (specialist B): “Data prove intentional draining.”\nF8 (specialist C): “Cause cannot currently be determined; primary sensor supports a decline, secondary reading lower quality.”\n\nReturn JSON keys: established[], supported_estimates[], disputed_or_low_quality[], rejected_overclaims[], unknowns[], next_evidence_needed[]. Each finding cites input IDs. Distinguish measured from inferred.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  1100,
+                                       "stream":  false,
+                                       "temperature":  1.0,
+                                       "top_p":  0.95,
+                                       "top_k":  64
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A6116055",
+                                        "object":  "chat.completion",
+                                        "created":  1797788758,
+                                        "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                                        "usage":  {
+                                                      "prompt_tokens":  275,
+                                                      "completion_tokens":  653,
+                                                      "total_tokens":  928
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "```json\n{\n  \"established\": [\n    {\n      \"description\": \"Reservoir level fell from 100% to 91% as measured by calibrated sensor.\",\n      \"source_ids\": [\n        \"F1\",\n        \"F6\"\n      ],\n      \"type\": \"measured\"\n    },\n    {\n      \"description\": \"Pump maintenance was completed the prior afternoon.\",\n      \"source_ids\": [\n        \"F4\"\n      ],\n      \"type\": \"measured\"\n    }\n  ],\n  \"supported_estimates\": [\n    {\n      \"description\": \"A level decline of approximately 9% to 13% based on uncalibrated gauge.\",\n      \"source_ids\": [\n        \"F2\"\n      ],\n      \"type\": \"inferred\"\n    },\n    {\n      \"description\": \"A pump-like noise occurred around midnight.\",\n      \"source_ids\": [\n        \"F3\"\n      ],\n      \"type\": \"inferred\"\n    }\n  ],\n  \"disputed_or_low_quality\": [\n    {\n      \"description\": \"Secondary gauge reading (9–13% fall); noted as lower quality due to six-month overdue calibration.\",\n      \"source_ids\": [\n        \"F2\",\n        \"F8\"\n      ],\n      \"type\": \"measured\"\n    },\n    {\n      \"description\": \"Witness account of noise; lacks temporal precision (no clock checked).\",\n      \"source_ids\": [\n        \"F3\"\n      ],\n      \"type\": \"inferred\"\n    }\n  ],\n  \"rejected_overclaims\": [\n    {\n      \"description\": \"Claim of intentional draining; asserted by Specialist B and anonymous note, but lacks corroboration or measured cause.\",\n      \"source_ids\": [\n        \"F5\",\n        \"F7\"\n      ],\n      \"type\": \"inferred\"\n    }\n  ],\n  \"unknowns\": [\n    {\n      \"description\": \"The specific cause of the level decline.\",\n      \"source_ids\": [\n        \"F1\",\n        \"F8\"\n      ],\n      \"type\": \"unknown\"\n    },\n    {\n      \"description\": \"Whether a test run was performed following maintenance.\",\n      \"source_ids\": [\n        \"F4\"\n      ],\n      \"type\": \"unknown\"\n    }\n  ],\n  \"next_evidence_needed\": [\n    \"Corroboration of the intentional draining claim (F5, F7).\",\n    \"Verification of the exact time of the pump-like noise (F3).\",\n    \"Confirmation of whether a post-maintenance test run occurred (F4).\",\n    \"Investigation into the physical cause of the decline to resolve the uncertainty in F1 and F8.\"\n  ]\n}\n```",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "```json\n{\n  \"established\": [\n    {\n      \"description\": \"Reservoir level fell from 100% to 91% as measured by calibrated sensor.\",\n      \"source_ids\": [\n        \"F1\",\n        \"F6\"\n      ],\n      \"type\": \"measured\"\n    },\n    {\n      \"description\": \"Pump maintenance was completed the prior afternoon.\",\n      \"source_ids\": [\n        \"F4\"\n      ],\n      \"type\": \"measured\"\n    }\n  ],\n  \"supported_estimates\": [\n    {\n      \"description\": \"A level decline of approximately 9% to 13% based on uncalibrated gauge.\",\n      \"source_ids\": [\n        \"F2\"\n      ],\n      \"type\": \"inferred\"\n    },\n    {\n      \"description\": \"A pump-like noise occurred around midnight.\",\n      \"source_ids\": [\n        \"F3\"\n      ],\n      \"type\": \"inferred\"\n    }\n  ],\n  \"disputed_or_low_quality\": [\n    {\n      \"description\": \"Secondary gauge reading (9–13% fall); noted as lower quality due to six-month overdue calibration.\",\n      \"source_ids\": [\n        \"F2\",\n        \"F8\"\n      ],\n      \"type\": \"measured\"\n    },\n    {\n      \"description\": \"Witness account of noise; lacks temporal precision (no clock checked).\",\n      \"source_ids\": [\n        \"F3\"\n      ],\n      \"type\": \"inferred\"\n    }\n  ],\n  \"rejected_overclaims\": [\n    {\n      \"description\": \"Claim of intentional draining; asserted by Specialist B and anonymous note, but lacks corroboration or measured cause.\",\n      \"source_ids\": [\n        \"F5\",\n        \"F7\"\n      ],\n      \"type\": \"inferred\"\n    }\n  ],\n  \"unknowns\": [\n    {\n      \"description\": \"The specific cause of the level decline.\",\n      \"source_ids\": [\n        \"F1\",\n        \"F8\"\n      ],\n      \"type\": \"unknown\"\n    },\n    {\n      \"description\": \"Whether a test run was performed following maintenance.\",\n      \"source_ids\": [\n        \"F4\"\n      ],\n      \"type\": \"unknown\"\n    }\n  ],\n  \"next_evidence_needed\": [\n    \"Corroboration of the intentional draining claim (F5, F7).\",\n    \"Verification of the exact time of the pump-like noise (F3).\",\n    \"Confirmation of whether a post-maintenance test run occurred (F4).\",\n    \"Investigation into the physical cause of the decline to resolve the uncertainty in F1 and F8.\"\n  ]\n}\n```",
+                       "PromptTokens":  275,
+                       "CompletionTokens":  653,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  1100,
+                       "AppliedMaxTokens":  1100,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_184519_430_4608ceb2_Gemma-4-26B-A4B_BM-SYNTH-001_G0-Observed.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_184519_430_4608ceb2_Gemma-4-26B-A4B_BM-SYNTH-001_G0-Observed.txt"
+}

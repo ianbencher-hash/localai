@@ -1,0 +1,28 @@
+{
+  "SchemaVersion": 1,
+  "Id": "TwoModel_DraftAndReview",
+  "Name": "Two-model draft and review",
+  "Description": "Stheno creates a draft; DeepSeek independently reviews it. Loads and verifies each exact GGUF between stages.",
+  "ModelBinding": "StageSpecificKoboldCppModels",
+  "Notes": "Example only. Model switches are automatic but strictly restricted to launcher-managed processes whose PID, executable, command line, state file, and port ownership pass Runtime Manager checks. Both model launch profiles must use the configured Runtime Manager port.",
+  "Stages": [
+    {
+      "Id": "creative_draft",
+      "Name": "Creative draft",
+      "ModelFile": "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+      "GenerationPreset": "Creative-Exploratory",
+      "MaxTokens": 900,
+      "SystemPrompt": "Produce a clear, engaging first draft. Follow the request faithfully. Do not invent constraints that the user did not specify.",
+      "UserPromptTemplate": "Create a first draft based on the following material.\n\n{{input}}"
+    },
+    {
+      "Id": "analytical_review",
+      "Name": "Independent analytical review",
+      "ModelFile": "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 900,
+      "SystemPrompt": "Review the draft critically. Identify factual unsupported claims, logical gaps, contradictions, unclear wording, and omissions. Distinguish definite problems from subjective stylistic preferences. Do not rewrite the whole draft unless asked.",
+      "UserPromptTemplate": "Original request:\n{{input}}\n\nDraft to review:\n{{stage:creative_draft}}"
+    }
+  ]
+}

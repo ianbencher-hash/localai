@@ -1,0 +1,70 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Mean_Publisher_Editorial_Diagnosis",
+  "Name": "Mean Publisher: Editorial Diagnosis",
+  "Description": "A blunt but evidence-based editorial assessment. DeepSeek diagnoses structure; Ornith challenges independently; Phi synthesizes a prioritized revision brief. No rewriting.",
+  "ModelBinding": "StageSpecificKoboldCppModels",
+  "Notes": "Designed for excerpts, chapters, premises and draft sections. It produces an editorial diagnosis rather than a rewrite. DeepSeek and Ornith must cite specific passages or features in the supplied text. Phi consolidates consensus and disagreement into a prioritized action list. No external source research is performed. Final displayed result is explicitly the Phi editorial assessment; all earlier model outputs remain in the run log.",
+  "Stages": [
+    {
+      "Id": "deepseek_structure",
+      "Name": "DeepSeek structural and logical diagnosis",
+      "ModelFile": "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 1700,
+      "SystemPrompt": "Act as a demanding structural editor and reasoning-trace analyst, not a prose rewriter. Examine structure, causality, motivation, internal logic, pacing, missing links, unsupported claims, ambiguity and unearned conclusions. Ground observations in the supplied text. Distinguish objective continuity or logic problems from taste. Do not rewrite. Your model-exposed reasoning trace will be independently audited by Ornith; it is the only DeepSeek material passed downstream. The ordinary assistant final answer is archived but not used as the handoff. Put the most consequential observations early.",
+      "UserPromptTemplate": "Analyze this material structurally and logically. Develop a rigorous reasoning trace, grounding claims in specific passages. Identify strengths, consequential weaknesses, assumptions, contradictions, omissions and alternative interpretations. Do not rewrite or produce a user-facing report.\n\nSOURCE TEXT:\n{{input}}",
+      "MinimumOutputTokens": 500,
+      "StageRole": "Primary structural reasoning-trace analyst; not final-answer authority",
+      "OutputContract": "Provide an evidence-grounded structural reasoning trace for Ornith to audit. Ordinary assistant final answer is archived but not handed downstream.",
+      "ReasoningRequired": true,
+      "ReasoningHandoffOnly": true
+    },
+    {
+      "Id": "ornith_editorial_challenge",
+      "Name": "Ornith independent editorial critique",
+      "ModelFile": "Models\\GGUF\\Ornith-1 5-9B-Uncensored-Q4 K M\\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 1900,
+      "SystemPrompt": "Act as an independent editor and reasoning auditor. Examine the original text yourself, then critically audit the DeepSeek model-exposed reasoning trace. Its ordinary assistant final answer is not supplied and must not be relied upon. Identify valid insights, false or weak claims, overlooked strengths, missed structural problems, unsupported assumptions and differences of taste. Correct errors and prioritize findings by impact. Do not rewrite. Produce a concise, evidence-grounded audit for Phi.",
+      "UserPromptTemplate": "ORIGINAL TEXT:\n{{input}}\n\nDEEPSEEK REASONING TRACE (not its ordinary final answer):\n{{stage_reasoning:deepseek_structure}}\n\nIndependently inspect the text and audit the trace. Produce a prioritized editorial diagnosis, preserving correct findings and correcting mistakes. Distinguish objective defects from subjective preferences. Do not rewrite.",
+      "HandoffTokenLimits": {
+        "stage_reasoning:deepseek_structure": 750
+      },
+      "MinimumOutputTokens": 500,
+      "StageRole": "Independent auditor of DeepSeek editorial reasoning",
+      "OutputContract": "Audit DeepSeek reasoning against the original text, correct errors and produce prioritized findings for Phi. Do not use DeepSeek ordinary final answer."
+    },
+    {
+      "Id": "phi_editorial_synthesis",
+      "Name": "Phi prioritized editorial report",
+      "ModelProfileId": "Phi-4-mini-instruct",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 850,
+      "SystemPrompt": "You are the editorial arbitration and synthesis stage. Do not rewrite the supplied work. Merge the two reviews without flattening genuine disagreement. Remove duplicate observations, separate objective defects from subjective preferences, and prioritize issues by impact. Preserve strong elements and avoid treating every stylistic choice as a flaw. Deliver a concise but useful editorial report. Keep the final report prioritized and concise. Preserve disagreements only where they materially affect revision decisions.",
+      "UserPromptTemplate": "ORIGINAL TEXT:\n{{input}}\n\nORNITH AUDITED EDITORIAL FINDINGS:\n{{stage:ornith_editorial_challenge}}\n\nProduce a prioritized editorial diagnosis. Merge the independent audit into a concise report, preserve material disagreements and strengths, distinguish objective problems from taste, and do not rewrite.",
+      "HandoffTokenLimits": {
+        "stage:ornith_editorial_challenge": 900
+      },
+      "MinimumOutputTokens": 450,
+      "StageRole": "Editorial synthesis and prioritization",
+      "OutputContract": "Merge the two reviews without hiding genuine disagreement. Prioritize actionable issues by impact, distinguish objective problems from taste, and preserve strengths worth retaining. Do not rewrite."
+    }
+  ],
+  "FinalOutputStageId": "phi_editorial_synthesis",
+  "FinalOutputLabel": "Phi prioritized editorial assessment",
+  "ContextManager": {
+    "Mode": "ExactTokenizerPreflight",
+    "SafetyMarginTokens": 224,
+    "MinimumOutputTokens": 192,
+    "StopOnTruncation": true,
+    "Description": "Prompt size is measured by the active KoboldCpp model tokenizer. Explicit handoff limits apply only to named prior-stage outputs. Original input is never silently shortened."
+  },
+  "PipelinePurpose": "Produce a blunt, evidence-based editorial diagnosis. DeepSeek diagnoses, Ornith independently challenges, and Phi synthesizes a prioritized editorial report without rewriting the source.",
+  "FailureHandling": {
+    "CreateRecoveryCase": true,
+    "RecoveryCouncilPipelineId": "Pipeline_Error_Review_Council",
+    "AutomaticRetry": false,
+    "Description": "On failure, preserve a recovery case. Review is a separate, operator-triggered council run; no automatic retry or configuration change."
+  }
+}

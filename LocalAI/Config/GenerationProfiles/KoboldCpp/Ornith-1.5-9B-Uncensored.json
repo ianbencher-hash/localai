@@ -1,0 +1,79 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Ornith-1.5-9B-Uncensored",
+  "Name": "Ornith-1.5-9B-Uncensored Q4_K_M",
+  "Backend": "KoboldCpp",
+  "ModelFile": "Models\\GGUF\\Ornith-1 5-9B-Uncensored-Q4 K M\\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf",
+  "ModelFilePatterns": [
+    "*Ornith*1.5*9B*Uncensored*.gguf"
+  ],
+  "ModelIdContains": [
+    "Ornith-1.5-9B"
+  ],
+  "ReadyForGeneration": true,
+  "DefaultPreset": "Balanced",
+  "SystemPromptPolicy": "Standard",
+  "ProfileNotes": "Baseline sampler values are recorded in the project model setup notes. A lower-temperature factual-debate profile exists only as an experiment; benchmark before treating it as preferred.",
+  "Presets": [
+    {
+      "Id": "Balanced",
+      "Name": "Balanced",
+      "Description": "Use the recorded model-card baseline.",
+      "Status": "Baseline",
+      "Provenance": "Ornith-1.5 model notes: temperature 1.0, top_p 0.95, top_k 20, presence penalty 1.5, repetition penalty 1.0.",
+      "Notes": "Baseline retained.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "presence_penalty": 1.5,
+        "rep_pen": 1.0
+      }
+    },
+    {
+      "Id": "Analytical-Conservative",
+      "Name": "Analytical - conservative",
+      "Description": "Factual-review experiment within the ranges recorded in the orchestration notes.",
+      "Status": "Experimental",
+      "Provenance": "Project notes suggest testing temperature 0.7–0.85, top_p 0.9–0.95 and top_k 40–50 for factual debate.",
+      "Notes": "Only temperature and top_k differ from baseline. This is experimental, not an author-validated setting.",
+      "Parameters": {
+        "temperature": 0.8,
+        "top_p": 0.95,
+        "top_k": 40,
+        "presence_penalty": 1.5,
+        "rep_pen": 1.0
+      }
+    },
+    {
+      "Id": "Creative-Exploratory",
+      "Name": "Creative - exploratory",
+      "Description": "Retain the documented baseline until a local benchmark supports a different sampler.",
+      "Status": "Baseline",
+      "Provenance": "Same model-card baseline as Balanced.",
+      "Notes": "No unsupported sampler escalation.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "presence_penalty": 1.5,
+        "rep_pen": 1.0
+      }
+    },
+    {
+      "Id": "Roleplay-Expressive",
+      "Name": "Roleplay - expressive",
+      "Description": "Retain the documented baseline; roleplay direction belongs in the prompt.",
+      "Status": "Baseline",
+      "Provenance": "Same model-card baseline as Balanced.",
+      "Notes": "No verified Ornith-specific roleplay sampler deviation is recorded.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "presence_penalty": 1.5,
+        "rep_pen": 1.0
+      }
+    }
+  ]
+}

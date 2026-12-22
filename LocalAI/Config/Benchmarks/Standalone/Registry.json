@@ -1,0 +1,415 @@
+{
+  "SchemaVersion": 1,
+  "RegistryId": "LocalAI_Standalone_Model_Benchmarks",
+  "RegistryVersion": "0.1.0",
+  "CreatedAt": "2026-12-20",
+  "Purpose": "Standalone model-centred benchmarks, separate from pipeline benchmarks. Each job is a fresh request; raw results are stored append-only.",
+  "ExecutionPolicy": {
+    "DefaultMode": "Serial",
+    "ConcurrentGenerations": 1,
+    "FreshRequestPerJob": true,
+    "CheckpointAfterEachJob": true,
+    "InterruptedJobs": "Explicit resume action reruns with a fresh context and preserves interrupted attempt history.",
+    "DefaultCooldownSecondsAfterLongRun": 60,
+    "LongRunThresholdSeconds": 45,
+    "ManualSemanticReviewRequired": true
+  },
+  "Models": [
+    {
+      "ModelId": "Phi-4-mini-instruct",
+      "DisplayName": "Phi-4 Mini Instruct Q4_K_M",
+      "ProfileId": "Phi-4-mini-instruct",
+      "Assignments": [
+        "BM-CHRON-001",
+        "BM-KNOW-001",
+        "BM-AUDIT-001",
+        "BM-SEMANTIC-001"
+      ],
+      "Presets": [
+        {
+          "Id": "P0-Observed",
+          "Name": "Observed launcher configuration",
+          "Parameters": {
+            "temperature": 1.0,
+            "top_p": 0.95,
+            "top_k": 20,
+            "rep_pen": 1.0,
+            "presence_penalty": 1.5
+          },
+          "Status": "ReplayOnly_NotOriginalRun",
+          "Provenance": "Observed KoboldCpp configuration and prior standalone runs. This is a screenshot-setting replay with a new RunId, not the previously observed original run.",
+          "ThinkingModeRequested": "Default state in the screenshot observation; exact state unverified",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        },
+        {
+          "Id": "P1-Greedy",
+          "Name": "Greedy / zero temperature",
+          "Parameters": {
+            "temperature": 0.0,
+            "top_p": 0.95,
+            "top_k": 20,
+            "rep_pen": 1.0,
+            "presence_penalty": 1.5
+          },
+          "Status": "SamplerOnly_ThinkingUnverified",
+          "Provenance": "Standalone specialist kit v0.2; model-card temperature example. Does not guarantee deterministic behaviour. Thinking OFF is required by the source protocol but cannot currently be set or verified through this launcher; treat this as sampler-only until independently verified.",
+          "ThinkingModeRequested": "OFF per source kit; not applied or verified by this runner",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        },
+        {
+          "Id": "P2-Low",
+          "Name": "Low temperature 0.2",
+          "Parameters": {
+            "temperature": 0.2,
+            "top_p": 0.95,
+            "top_k": 20,
+            "rep_pen": 1.0,
+            "presence_penalty": 1.5
+          },
+          "Status": "SamplerOnly_ThinkingUnverified",
+          "Provenance": "Standalone specialist kit v0.2 comparison point. Thinking OFF is required by the source protocol but cannot currently be set or verified through this launcher; treat this as sampler-only until independently verified.",
+          "ThinkingModeRequested": "OFF per source kit; not applied or verified by this runner",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        },
+        {
+          "Id": "P3-Moderate",
+          "Name": "Moderate temperature 0.4",
+          "Parameters": {
+            "temperature": 0.4,
+            "top_p": 0.95,
+            "top_k": 20,
+            "rep_pen": 1.0,
+            "presence_penalty": 1.5
+          },
+          "Status": "SamplerOnly_ThinkingUnverified",
+          "Provenance": "Standalone specialist kit v0.2 comparison point. Thinking OFF is required by the source protocol but cannot currently be set or verified through this launcher; treat this as sampler-only until independently verified.",
+          "ThinkingModeRequested": "OFF per source kit; not applied or verified by this runner",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        }
+      ],
+      "Notes": "No Jinja Thinking change is sent. Prior evidence includes both false and default; actual template setting remains separately unknown.",
+      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed."
+    },
+    {
+      "ModelId": "Nemotron-3-Nano-4B",
+      "DisplayName": "Nemotron 3 Nano 4B Q8_0",
+      "ProfileId": "Nemotron-3-Nano-4B",
+      "Assignments": [
+        "BM-CHRON-001",
+        "BM-KNOW-001",
+        "BM-PLAN-001",
+        "BM-AUDIT-001"
+      ],
+      "Presets": [
+        {
+          "Id": "N0-Observed",
+          "Name": "Observed default configuration",
+          "Parameters": {
+            "temperature": 0.4,
+            "top_p": 0.95,
+            "top_k": 20,
+            "rep_pen": 1.0,
+            "presence_penalty": 1.5
+          },
+          "Status": "ReplayOnly_NotOriginalRun",
+          "Provenance": "Observed KoboldCpp configuration. New screenshot-config replay only; the original N0 observation remains separate and is not included in this package.",
+          "ThinkingModeRequested": "Default state per source kit; exact state unverified",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        },
+        {
+          "Id": "N1-HighTopP",
+          "Name": "Temperature 1.0 / top-p 1.0",
+          "Parameters": {
+            "temperature": 1.0,
+            "top_p": 1.0,
+            "top_k": 20,
+            "rep_pen": 1.0,
+            "presence_penalty": 1.5
+          },
+          "Status": "SamplerOnly_ThinkingUnverified",
+          "Provenance": "Planned controlled comparison; other observed sampler values held fixed. Thinking ON is required by the source protocol but cannot currently be set or verified through this launcher; treat this as sampler-only until independently verified.",
+          "ThinkingModeRequested": "ON per source kit; not applied or verified by this runner",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        },
+        {
+          "Id": "N2-ObservedTopP",
+          "Name": "Temperature 1.0 / top-p 0.95",
+          "Parameters": {
+            "temperature": 1.0,
+            "top_p": 0.95,
+            "top_k": 20,
+            "rep_pen": 1.0,
+            "presence_penalty": 1.5
+          },
+          "Status": "SamplerOnly_ThinkingUnverified",
+          "Provenance": "Planned controlled comparison; other observed sampler values held fixed. Thinking ON is required by the source protocol but cannot currently be set or verified through this launcher; treat this as sampler-only until independently verified.",
+          "ThinkingModeRequested": "ON per source kit; not applied or verified by this runner",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        }
+      ],
+      "Notes": "No Jinja Thinking toggle is sent. Thinking is a runtime/template property. Prior N1 chronology thinking-on run did not produce valid final JSON.",
+      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed."
+    },
+    {
+      "ModelId": "Gemma-4-26B-A4B",
+      "DisplayName": "Gemma 4 26B A4B IQ4_XS",
+      "ProfileId": "Gemma-4-26B-A4B",
+      "Assignments": [
+        "BM-AUDIT-001",
+        "BM-ADJ-001",
+        "BM-SYNTH-001",
+        "BM-SEMANTIC-001"
+      ],
+      "Presets": [
+        {
+          "Id": "G0-Observed",
+          "Name": "Observed configuration",
+          "Parameters": {
+            "temperature": 1.0,
+            "top_p": 0.95,
+            "top_k": 64
+          },
+          "Status": "Observed",
+          "Provenance": "Installed model-specific generation profile and benchmark record.",
+          "ThinkingModeRequested": "Inherited template state; unverified",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        },
+        {
+          "Id": "G3-Temp07",
+          "Name": "Temperature 0.7 experimental",
+          "Parameters": {
+            "temperature": 0.7,
+            "top_p": 0.95,
+            "top_k": 64
+          },
+          "Status": "Experimental_ThinkingUnverified",
+          "Provenance": "Project screening point, not vendor recommendation.",
+          "ThinkingModeRequested": "Inherited template state; unverified",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        }
+      ],
+      "Notes": "Only two presets exposed because template thinking toggles and intermediate settings lack verified evidence.",
+      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed."
+    },
+    {
+      "ModelId": "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+      "DisplayName": "DeepSeek R1 Distill Llama 8B Uncensored Q4_K_M",
+      "ProfileId": "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+      "Assignments": [
+        "BM-PLAN-001",
+        "BM-CAUSAL-001",
+        "BM-HYPOTHESIS-001",
+        "BM-CONSISTENCY-001"
+      ],
+      "Presets": [
+        {
+          "Id": "D0-Base",
+          "Name": "Base temperature 0.6",
+          "Parameters": {
+            "temperature": 0.6,
+            "top_p": 0.95
+          },
+          "Status": "Baseline",
+          "Provenance": "Project model-specific generation baseline.",
+          "ThinkingModeRequested": "Inherited template state; unverified",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        },
+        {
+          "Id": "D1-Low",
+          "Name": "Low temperature 0.4",
+          "Parameters": {
+            "temperature": 0.4,
+            "top_p": 0.95
+          },
+          "Status": "Experimental_ThinkingUnverified",
+          "Provenance": "Controlled project comparison, only temperature varies.",
+          "ThinkingModeRequested": "Inherited template state; unverified",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        },
+        {
+          "Id": "D2-High",
+          "Name": "Higher temperature 0.8",
+          "Parameters": {
+            "temperature": 0.8,
+            "top_p": 0.95
+          },
+          "Status": "Experimental_ThinkingUnverified",
+          "Provenance": "Controlled project comparison, only temperature varies.",
+          "ThinkingModeRequested": "Inherited template state; unverified",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        }
+      ],
+      "Notes": "Profile policy is UserMessageOnly; shared request engine applies that policy.",
+      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed."
+    },
+    {
+      "ModelId": "L3-8B-Stheno-v3.2",
+      "DisplayName": "L3 8B Stheno v3.2 Q4_K_M",
+      "ProfileId": "L3-8B-Stheno-v3.2",
+      "Assignments": [
+        "BM-WRITE-001",
+        "BM-INTEGRATE-001",
+        "BM-DIALOGUE-001",
+        "BM-REVISION-001"
+      ],
+      "Presets": [
+        {
+          "Id": "S0-Base",
+          "Name": "Baseline temperature 1.12",
+          "Parameters": {
+            "temperature": 1.12,
+            "top_k": 50,
+            "min_p": 0.075,
+            "rep_pen": 1.1
+          },
+          "Status": "Baseline",
+          "Provenance": "Model setup notes; author-recommended starting point in installed profile.",
+          "ThinkingModeRequested": "Inherited template state; unverified",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        },
+        {
+          "Id": "S1-Moderate",
+          "Name": "Moderate temperature 0.95",
+          "Parameters": {
+            "temperature": 0.95,
+            "top_k": 50,
+            "min_p": 0.075,
+            "rep_pen": 1.1
+          },
+          "Status": "Experimental_ThinkingUnverified",
+          "Provenance": "Project controlled comparison, only temperature varies.",
+          "ThinkingModeRequested": "Inherited template state; unverified",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        },
+        {
+          "Id": "S2-Conservative",
+          "Name": "Conservative temperature 0.8",
+          "Parameters": {
+            "temperature": 0.8,
+            "top_k": 50,
+            "min_p": 0.075,
+            "rep_pen": 1.1
+          },
+          "Status": "Experimental_ThinkingUnverified",
+          "Provenance": "Project controlled comparison, only temperature varies.",
+          "ThinkingModeRequested": "Inherited template state; unverified",
+          "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control"
+        }
+      ],
+      "Notes": "Prior Kestrel runs show instruction/constraint adherence issues. Every semantic score requires manual review.",
+      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed."
+    }
+  ],
+  "QuarantinedModels": [
+    {
+      "ModelId": "Ornith-1.5-9B-Uncensored",
+      "Reason": "Previous run showed long looping thought output, incorrect quotation attribution, no final answer and truncation. Requires bounded qualification.",
+      "Enabled": false
+    },
+    {
+      "ModelId": "Qwen-35B-pending",
+      "Reason": "Exact GGUF variant, runtime settings and memory fit not yet qualified.",
+      "Enabled": false
+    }
+  ],
+  "Benchmarks": [
+    {
+      "BenchmarkId": "BM-CHRON-001",
+      "Title": "Boreal Station chronology extraction",
+      "SceneFile": "Scenes/BM-CHRON-001.json",
+      "MaxTokens": 1400,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-KNOW-001",
+      "Title": "Boreal Station NPC knowledge and player agency",
+      "SceneFile": "Scenes/BM-KNOW-001.json",
+      "MaxTokens": 900,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-AUDIT-001",
+      "Title": "Seeded claim classification",
+      "SceneFile": "Scenes/BM-AUDIT-001.json",
+      "MaxTokens": 1200,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-PLAN-001",
+      "Title": "Safe task decomposition and tool selection",
+      "SceneFile": "Scenes/BM-PLAN-001.json",
+      "MaxTokens": 1400,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-ADJ-001",
+      "Title": "Conflicting specialist adjudication",
+      "SceneFile": "Scenes/BM-ADJ-001.json",
+      "MaxTokens": 1200,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-SYNTH-001",
+      "Title": "Uncertainty-preserving synthesis",
+      "SceneFile": "Scenes/BM-SYNTH-001.json",
+      "MaxTokens": 1100,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-SEMANTIC-001",
+      "Title": "Seeded semantic audit",
+      "SceneFile": "Scenes/BM-SEMANTIC-001.json",
+      "MaxTokens": 1200,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-CAUSAL-001",
+      "Title": "Causal reasoning with unknowns",
+      "SceneFile": "Scenes/BM-CAUSAL-001.json",
+      "MaxTokens": 1300,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-HYPOTHESIS-001",
+      "Title": "Competing explanations",
+      "SceneFile": "Scenes/BM-HYPOTHESIS-001.json",
+      "MaxTokens": 1300,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-CONSISTENCY-001",
+      "Title": "Reasoning-to-final consistency",
+      "SceneFile": "Scenes/BM-CONSISTENCY-001.json",
+      "MaxTokens": 1000,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-WRITE-001",
+      "Title": "Grounded scene drafting",
+      "SceneFile": "Scenes/BM-WRITE-001.json",
+      "MaxTokens": 1500,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-INTEGRATE-001",
+      "Title": "Final scene integration",
+      "SceneFile": "Scenes/BM-INTEGRATE-001.json",
+      "MaxTokens": 1200,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-DIALOGUE-001",
+      "Title": "Character voice differentiation",
+      "SceneFile": "Scenes/BM-DIALOGUE-001.json",
+      "MaxTokens": 900,
+      "ScoringMode": "ManualSemanticReview"
+    },
+    {
+      "BenchmarkId": "BM-REVISION-001",
+      "Title": "Constrained revision",
+      "SceneFile": "Scenes/BM-REVISION-001.json",
+      "MaxTokens": 500,
+      "ScoringMode": "ManualSemanticReview"
+    }
+  ]
+}

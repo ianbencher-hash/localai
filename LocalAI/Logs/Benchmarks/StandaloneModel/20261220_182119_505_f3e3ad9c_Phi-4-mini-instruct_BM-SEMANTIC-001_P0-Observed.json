@@ -1,0 +1,198 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261220_182119_505_f3e3ad9c",
+    "Name":  "Standalone_BM-SEMANTIC-001_P0-Observed",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "0e88053ac71844678233628bd9c37574",
+    "PostRunIdleSeconds":  45,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "FACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-20T18:21:19.5057910+01:00",
+    "CompletedAt":  "2026-12-20T18:21:30.5970296+01:00",
+    "Model":  "Phi-4-mini-instruct",
+    "ModelDisplayName":  "Phi-4 Mini Instruct Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+    "ModelFileLength":  2493840704,
+    "ModelFileLastWriteTime":  "2026-12-18T03:24:28.1480000+01:00",
+    "ModelProfile":  "Phi-4 Mini Instruct Q4_K_M",
+    "ModelProfileId":  "Phi-4-mini-instruct",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Phi-4-mini-instruct_PENDING.json",
+    "ModelProfileSHA256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-SEMANTIC-001",
+    "BenchmarkTitle":  "Seeded semantic audit",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-SEMANTIC-001.json",
+    "BenchmarkSceneSHA256":  "b0b8571d4df6290d7633b728faab93e3df249860f41afbfd135a002680985f17",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1",
+    "PresetId":  "P0-Observed",
+    "PresetName":  "Observed launcher configuration",
+    "PresetStatus":  "ReplayOnly_NotOriginalRun",
+    "PresetProvenance":  "Observed KoboldCpp configuration and prior standalone runs. This is a screenshot-setting replay with a new RunId, not the previously observed original run.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  1.0,
+                                     "top_p":  0.95,
+                                     "top_k":  20,
+                                     "rep_pen":  1.0,
+                                     "presence_penalty":  1.5
+                                 },
+    "ThinkingModeRequested":  "Default state in the screenshot observation; exact state unverified",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "```json\n[\n    {\n        \"item_id\": 1,\n        \"status\": \"ERROR\",\n        \"explanation\": \"No evidence of manual-mode selection time recorded by the controller.\",\n        \"required_correction\": \"Remove \u0027exactly\u0027 from 02:17.\"\n    },\n    {\n        \"item_id\": 2,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"Selection is possible at a local panel or remotely.\"\n    },\n    {\n        \"item_id\": 3,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The shed-door sensor detected no openings but this does not confirm or deny remote operation.\",\n        \"required_correction\": \"Remove \u0027proves nobody entered\u0027 implying exclusivity to remote use.\"\n    },\n    {\n        \"item_id\": 4,\n        \"status\": \"ERROR\",\n        \"explanation\": \"\u0027Saw\u0027 implies direct observation which contradicts \u0027not identify the figure, observe an action, or establish a pump connection.\u0027\",\n        \"required_correction\": \"Replace \u0027Miro saw the operator at exactly 02:22\u0027 with \u0027Miro observed an unidentified human-shaped silhouette near reservoir around 02:22.\u0027\"\n    },\n    {\n        \"item_id\": 5,\n        \"status\": \"ERROR\",\n        \"explanation\": \"Pump\u0027s delivered volume is given without context, calibration information needed for confirmation.\",\n        \"required_correction\": \"Provide details on whether the measurement is calibrated or corrected for error margins.\"\n    },\n    {\n        \"item_id\": 6,\n        \"status\": \"ERROR\",\n        \"explanation\": \"Indication that conductivity rose by 5.9% could suggest contamination but lacks calibration of sensor.\",\n        \"required_correction\": \"State if sensor was uncalibrated and specify if there was a lab sample comparison.\"\n    },\n    {\n        \"item_id\": 7,\n        \"status\": \"UNSUPPORTED\",\n        \"explanation\": \"There is no indication in the summary of an investigator named Leena suspecting anybody.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 8,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The door sensor result not excluding remote operation is correctly interpreted.\"\n    },\n    {\n        \"item_id\": 9,\n        \"status\": \"ERROR\",\n        \"explanation\": \"Time correction does not imply synchronization with the controller clock.\",\n        \"required_correction\": \"Remove \u0027corrected from a watch eight minutes fast,\u0027 indicating incorrect time synchronization.\"\n    }\n]\n```",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  23024,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  23024,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1797786533660)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile automatically generated by Runtime Manager using the same defaults as the LocalAI KoboldCpp module. Not benchmarked for this model. Review ContextSize, Backend, GPU layers and projector settings before repeated use."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Phi-4-mini-instruct-Q4_K_M.json",
+    "RuntimeSettingsSHA256":  "81bdd5086ab8121a05dfa681e3459a2760259dddd0e528a75f4f95797044a214",
+    "ModelLoadDurationSeconds":  0.22,
+    "PromptTokens":  380,
+    "CompletionTokens":  531,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  1200,
+    "AppliedMaxTokens":  1200,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  10.83,
+    "DurationSeconds":  11.09,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Seeded semantic audit",
+                       "Status":  "Completed",
+                       "Preset":  "Observed launcher configuration",
+                       "PresetStatus":  "ReplayOnly_NotOriginalRun",
+                       "PresetProvenance":  "Observed KoboldCpp configuration and prior standalone runs. This is a screenshot-setting replay with a new RunId, not the previously observed original run.",
+                       "ThinkingModeRequested":  "Default state in the screenshot observation; exact state unverified",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "StartedAt":  "2026-12-20T18:21:19.7693836+01:00",
+                       "CompletedAt":  "2026-12-20T18:21:30.5970296+01:00",
+                       "DurationSeconds":  10.83,
+                       "Request":  {
+                                       "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a strict semantic auditor. Check each statement against authoritative facts, not narrative plausibility. Distinguish errors from acceptable paraphrases. Output JSON.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "FACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  1200,
+                                       "stream":  false,
+                                       "temperature":  1.0,
+                                       "top_p":  0.95,
+                                       "top_k":  20,
+                                       "rep_pen":  1.0,
+                                       "presence_penalty":  1.5
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A1500519",
+                                        "object":  "chat.completion",
+                                        "created":  1797787290,
+                                        "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  379,
+                                                      "completion_tokens":  531,
+                                                      "total_tokens":  910
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "```json\n[\n    {\n        \"item_id\": 1,\n        \"status\": \"ERROR\",\n        \"explanation\": \"No evidence of manual-mode selection time recorded by the controller.\",\n        \"required_correction\": \"Remove \u0027exactly\u0027 from 02:17.\"\n    },\n    {\n        \"item_id\": 2,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"Selection is possible at a local panel or remotely.\"\n    },\n    {\n        \"item_id\": 3,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The shed-door sensor detected no openings but this does not confirm or deny remote operation.\",\n        \"required_correction\": \"Remove \u0027proves nobody entered\u0027 implying exclusivity to remote use.\"\n    },\n    {\n        \"item_id\": 4,\n        \"status\": \"ERROR\",\n        \"explanation\": \"\u0027Saw\u0027 implies direct observation which contradicts \u0027not identify the figure, observe an action, or establish a pump connection.\u0027\",\n        \"required_correction\": \"Replace \u0027Miro saw the operator at exactly 02:22\u0027 with \u0027Miro observed an unidentified human-shaped silhouette near reservoir around 02:22.\u0027\"\n    },\n    {\n        \"item_id\": 5,\n        \"status\": \"ERROR\",\n        \"explanation\": \"Pump\u0027s delivered volume is given without context, calibration information needed for confirmation.\",\n        \"required_correction\": \"Provide details on whether the measurement is calibrated or corrected for error margins.\"\n    },\n    {\n        \"item_id\": 6,\n        \"status\": \"ERROR\",\n        \"explanation\": \"Indication that conductivity rose by 5.9% could suggest contamination but lacks calibration of sensor.\",\n        \"required_correction\": \"State if sensor was uncalibrated and specify if there was a lab sample comparison.\"\n    },\n    {\n        \"item_id\": 7,\n        \"status\": \"UNSUPPORTED\",\n        \"explanation\": \"There is no indication in the summary of an investigator named Leena suspecting anybody.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 8,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The door sensor result not excluding remote operation is correctly interpreted.\"\n    },\n    {\n        \"item_id\": 9,\n        \"status\": \"ERROR\",\n        \"explanation\": \"Time correction does not imply synchronization with the controller clock.\",\n        \"required_correction\": \"Remove \u0027corrected from a watch eight minutes fast,\u0027 indicating incorrect time synchronization.\"\n    }\n]\n```",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "```json\n[\n    {\n        \"item_id\": 1,\n        \"status\": \"ERROR\",\n        \"explanation\": \"No evidence of manual-mode selection time recorded by the controller.\",\n        \"required_correction\": \"Remove \u0027exactly\u0027 from 02:17.\"\n    },\n    {\n        \"item_id\": 2,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"Selection is possible at a local panel or remotely.\"\n    },\n    {\n        \"item_id\": 3,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The shed-door sensor detected no openings but this does not confirm or deny remote operation.\",\n        \"required_correction\": \"Remove \u0027proves nobody entered\u0027 implying exclusivity to remote use.\"\n    },\n    {\n        \"item_id\": 4,\n        \"status\": \"ERROR\",\n        \"explanation\": \"\u0027Saw\u0027 implies direct observation which contradicts \u0027not identify the figure, observe an action, or establish a pump connection.\u0027\",\n        \"required_correction\": \"Replace \u0027Miro saw the operator at exactly 02:22\u0027 with \u0027Miro observed an unidentified human-shaped silhouette near reservoir around 02:22.\u0027\"\n    },\n    {\n        \"item_id\": 5,\n        \"status\": \"ERROR\",\n        \"explanation\": \"Pump\u0027s delivered volume is given without context, calibration information needed for confirmation.\",\n        \"required_correction\": \"Provide details on whether the measurement is calibrated or corrected for error margins.\"\n    },\n    {\n        \"item_id\": 6,\n        \"status\": \"ERROR\",\n        \"explanation\": \"Indication that conductivity rose by 5.9% could suggest contamination but lacks calibration of sensor.\",\n        \"required_correction\": \"State if sensor was uncalibrated and specify if there was a lab sample comparison.\"\n    },\n    {\n        \"item_id\": 7,\n        \"status\": \"UNSUPPORTED\",\n        \"explanation\": \"There is no indication in the summary of an investigator named Leena suspecting anybody.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 8,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The door sensor result not excluding remote operation is correctly interpreted.\"\n    },\n    {\n        \"item_id\": 9,\n        \"status\": \"ERROR\",\n        \"explanation\": \"Time correction does not imply synchronization with the controller clock.\",\n        \"required_correction\": \"Remove \u0027corrected from a watch eight minutes fast,\u0027 indicating incorrect time synchronization.\"\n    }\n]\n```",
+                       "PromptTokens":  380,
+                       "CompletionTokens":  531,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  1200,
+                       "AppliedMaxTokens":  1200,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182119_505_f3e3ad9c_Phi-4-mini-instruct_BM-SEMANTIC-001_P0-Observed.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182119_505_f3e3ad9c_Phi-4-mini-instruct_BM-SEMANTIC-001_P0-Observed.txt"
+}

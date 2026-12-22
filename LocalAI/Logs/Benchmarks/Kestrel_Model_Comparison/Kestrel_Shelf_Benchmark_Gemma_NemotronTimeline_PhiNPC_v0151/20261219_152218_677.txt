@@ -1,0 +1,120 @@
+﻿Run: Kestrel Shelf Benchmark: Gemma + Nemotron timeline / Phi NPC specialists
+Started: 2026-12-19T15:22:18.6775940+01:00
+Model: koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+
+===== phi_timeline_specialist | Phi chronology and temporal evidence extractor | Analytical - conservative =====
+Model file: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf
+Model profile: Nemotron 3 Nano 4B
+Recored Times: 18 Sep 2041 07:40 (scene start), 2041-09-18T02:17 (manual mode), 02:30 (silhouette observed, corrected 02:22), 2041-09-18T018:00 and 2041-09-18T006:00 (tank levels), 2041-09-18T06:15 (toma reports).  
+Clock Accuracy: Controller ±2 min at 02:17; Miro watch 8 min fast → corrected ~02:22; tank readings precise to ±25L; no calibration error noted.  
+Approximate Observations: 300 L tank decline (250-350L interval), nominal 1.1L/min pump output 145.2L, 02:22 silhouette approx, Tomas nausea 06:15 post-dinner, no conductivity spike linked.  
+Not Sync’d/Unknown: 02:17 manual entry vs ~02:22 silo; 18:00–06:00 off-hours no sensor activation; remote control plausible; card author unknown; root water cause unproven.
+
+===== phi_npc_knowledge_specialist | Phi NPC knowledge and player-agency specialist | Analytical - conservative =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+(1) Leena Vale:
+- Knows: Remote-panel access, her own schedule action, postponing flush for storm preparation.
+- Says: Did not knowingly authorise overnight operation; does not know who wrote the "02:00 FLUSH - DON'T DELAY" card.
+- Does not know: Cause of decline, water contamination, identity of silhouette, remote-panel use.
+
+(2) Tomas Reed:
+- Knows: Three clinic reports of nausea since 06:15; all ate same evening meal; two drank unboiled tap water; one drank tea made with boiled tap water.
+- Wants: A water sample, to avoid panic.
+- Does not know: Diagnosis, confirmed reservoir link, pump operation details.
+
+(3) Miro Senn:
+- Knows: His own uncertain observation of silhouette; wants it taken seriously.
+- Does not know: Exact time of observation, distance to silhouette, identity of silhouette, water contamination.
+
+(4) Player-controlled actions, thoughts and dialogue:
+- Must remain unwritten.
+
+===== gemma_specialist_adjudication | Gemma cross-checks Phi specialist handoffs | Analytical - conservative =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+**ADJUDICATION REPORT: KESTREL SHELF STAGE 3**
+
+**VERIFIED TIMELINE & CHRONOLOGY**
+*   **18 Sep 2041, 07:40:** Scene start.
+*   **02:17 (±2 min):** Pump enters manual mode. Remote panel access remains a valid possibility.
+*   **~02:22 (Approximate):** Silhouette observed by Miro (corrected from 02:30 based on 8-min fast watch). **Note:** Do not synchronize this event with the 02:17 pump activation.
+*   **06:15 onwards:** First reports of nausea recorded by Tomas.
+*   **06:00:** Tank level reading (1,500 L ±25).
+*   **18:00 (Previous day):** Tank level reading (1,800 L ±25).
+
+**NUMERICAL & EVIDENCE BOUNDS**
+*   **Tank Decline:** 300 L total decline (Interval range: 250–350 L). 
+*   **Expected Use:** ~150 L for a 12-hour period (normal usage).
+*   **Pump Output:** 145.2 L nominal (Based on 132 min @ 1.1 L/min). **Correction:** Reject any claim of 27 L; the correct nominal volume is 145.2 L. Output is uncalibrated.
+*   **Conductivity:** ~+5.9% change (220 to 233 µS/cm). Uncalibrated sensor; heavy rain is a factor.
+*   **Nausea:** 3 reports. Commonality: All ate the same evening meal; 2 drank unboiled tap water, 1 drank boiled tea.
+
+**VERIFIED CHARACTER KNOWLEDGE**
+*   **Leena Vale:** Knows she postponed the flush for storm prep; denies authorizing overnight operation; does not know the author of the "02:00 FLUSH" card; holds remote-panel access.
+*   **Tomas Reed:** Knows the 3 nausea reports; wants a water sample and to prevent panic; has no confirmed link to reservoir/pump.
+*   **Miro Senn:** Knows only his uncertain silhouette observation; wants it taken seriously.
+
+**PROHIBITED INFERENCES**
+*   **No Causal Links:** Do not conclude the silhouette caused the pump activation, or that the pump activation caused the tank decline, or that the water is contaminated.
+*   **No Identification:** The silhouette is unidentifiable; the card author is unknown.
+*   **No Player Agency:** Do not write the investigator's dialogue, thoughts, or actions.
+
+**WRITER CHECKLIST**
+*   **Start:** Must begin with Leena’s response to the investigator.
+*   **Cast:** Use only Leena, Tomas, and Miro.
+*   **Setting:** 07:40–07:45 (5-minute window).
+*   **Constraint:** 450–700 words. 
+*   **Ending:** Stop at a natural decision point for the player.
+
+===== stheno_specialist_scene_draft | Stheno scene draft from decomposed brief | Creative - exploratory =====
+Model file: Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+Leena's gaze flicked between the investigator and the maintenance card before she answered. "The pump going into manual mode was unexpected, yes. I didn't schedule anything overnight." She frowned. "But I can see here, someone wrote '02:00 FLUSH - DON'T DELAY' on this card. That's when the flush was supposed to happen."
+
+"Who signed it?" the investigator asked, pointing to the card.
+
+"I don't know," Leena replied firmly, meeting the questioner's eyes. "I'm the one who postponed the flush yesterday evening, based on our storm preparations taking priority. I remember signing a note about that with the digital scheduler, but not this handwritten card."
+
+Tomas, still standing near his clinic records, spoke up. "If the pump did run, we should get a water sample as soon as possible. But we need to be cautious in how we handle any results. Three people have reported nausea since morning –"
+
+"Two drank tap water without boiling, and one made tea from it," he added quickly when Leena opened her mouth. "So there may not even be a link to the reservoir yet, despite the unusual decline."
+
+Miro, having listened intently, now shifted uncomfortably. "About those readings... I saw something last night while watching. A dark shape, human-like, down by the lower reservoir around 02:22-ish. My watch runs fast, so really it'd've been more like..."
+
+He trailed off, looking uncertain.
+
+"But visibility was bad, right?" Tomas interjected gently. "You couldn't make out features or confirm if they approached the shed."
+
+"That's true," Miro agreed slowly. "Still, if we're trying to understand what happened, my observation might count for something, even if it's indirect."
+
+Leena considered this before responding, "If someone was near the reservoir that late, it doesn't necessarily mean they touched the pump or caused the manual mode activation. There are many ways to get down there unobserved."
+
+The investigator stood silently, processing these new inputs against the established facts. The 300-liter tank decline, the nominal 145.2 liters pumped overnight (if calibrated correctly), the three nausea reports, Miro's silhouette sighting – all these pieces of evidence, combined with the characters' knowledge limits, created a complex scenario ripe for further investigation.
+
+At 07:45, with the discussion ongoing but reaching no clear conclusions, the investigator decided their next steps would depend on obtaining a water sample and analyzing it for contaminants, as well as conducting a thorough examination of the remote panel access and any potential security breaches. The scene ended with a natural decision point, leaving the player to choose how best to proceed with the available information and tools at hand.
+
+===== phi_specialist_scene_audit | Phi source-fidelity audit with mechanical override | Analytical - conservative =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+REQUIRED CORRECTIONS:
+
+1. **Pump Operation Duration:** The scene states the pump operated for 132 minutes nominally at 1.1 L/min, resulting in 145.2 L. Correct this to reflect nominal arithmetic, not actual measured output. The scene should state: "Pump operation nominally lasted 132 minutes at a rate of 1.1 L/min, resulting in a calculated output of 145.2 liters."
+
+2. **Pump Activation Time:** The scene implies a direct correlation between the silhouette sighting and the pump's manual mode activation at 02:17. Clarify that there is no direct evidence linking the two events. The scene should reflect: "Miro observed a silhouette near the reservoir at approximately 02:22, but there is no direct evidence linking this sighting to the pump's manual mode activation at 02:17."
+
+3. **Nausea Reports:** The scene suggests a potential link between the nausea reports and the reservoir. Clarify that there is no confirmed link between the nausea and the reservoir. The scene should reflect: "Tomas reported three cases of nausea since 06:15. While two individuals consumed unboiled tap water and one made tea from it, there is no confirmed link to the reservoir."
+
+4. **Pump Decline:** The scene implies a direct correlation between the pump's manual mode activation and the 300-liter tank decline. Clarify that there is no direct evidence linking the two events. The scene should reflect: "The tank shows a decline of 300 liters, but there is no direct evidence linking this to the pump's manual mode activation."
+
+5. **Pump Decline Interval:** The scene implies a direct correlation between the pump's manual mode activation and the 250-350 L interval. Clarify that there is no direct evidence linking the two events. The scene should reflect: "The interval for the tank's decline is estimated to be between 250 and 350 liters, but there is no direct evidence linking this to the pump's manual mode activation."
+
+6. **Pump Decline vs. Expected Use:** The scene implies that the 300-liter decline is unusual compared to the expected 150 liters for a 12-hour period. Clarify that this is an estimation and not a confirmed fact. The scene should reflect: "The estimated decline of 300 liters is higher than the expected 150 liters for a 12-hour period, but this is an estimation and not a confirmed fact."
+
+7. **Pump Decline vs. Nominal Pump Output:** The scene implies that the 300-liter decline is impossible given the nominal pump output of 145.2 liters. Clarify that this is an estimation and not a confirmed fact. The scene should reflect: "The estimated decline of 300 liters is higher than the nominal pump output of 145.2 liters, but this is an estimation and not a confirmed fact."
+
+8. **Pump Decline vs. Nominal Pump Output:** The scene implies that the 300-liter decline is impossible given the nominal pump output of 145.2 liters. Clarify that this is an estimation and not a confirmed fact. The scene should reflect: "The estimated decline of 300 liters is higher than the nominal pump output of 145.2 liters, but this is an estimation and not a confirmed fact."
+
+9. **Pump Decline vs. Nominal Pump Output:** The scene implies that the 300-liter decline
+

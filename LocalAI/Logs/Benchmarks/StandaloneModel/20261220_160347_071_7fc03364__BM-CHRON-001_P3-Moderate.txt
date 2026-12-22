@@ -1,0 +1,25 @@
+Run ID: 20261220_160347_071_7fc03364
+Queue job: 8723db25a2b34288a85a9426a6a1de28
+Model: Phi-4-mini-instruct | 
+Benchmark: BM-CHRON-001 | BM-CHRON-001
+Preset: P3-Moderate | status=Unknown
+Thinking mode requested: Not recorded
+Thinking control status: Unverified
+Reasoning output observed: NotObserved
+Configured context size: 
+Started: 2026-12-20T16:03:47.0718164+01:00
+Completed: 2026-12-20T16:03:47.0934634+01:00
+Status: Failed
+Stage success: Failed; schema success: NotEvaluated; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 0,02s; generation duration: s; model-load duration: s
+Prompt/completion tokens: /; finish reason: ; truncated: 
+Output integrity: NoOutput
+
+===== Boreal Station chronology extraction =====
+Transport: Failed; output integrity: NoOutput; schema: NotEvaluated
+
+----- FINAL OUTPUT -----
+
+
+STAGE ERROR: Benchmark temperature outside 0..2.
+ERROR: Benchmark temperature outside 0..2.

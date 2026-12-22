@@ -1,0 +1,181 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Kestrel_Shelf_Benchmark_Gemma_NemotronTimeline_PhiNPC_v0151",
+  "Name": "Kestrel Shelf Benchmark: Gemma + Nemotron timeline / Phi NPC specialists",
+  "Description": "Matched mixed-model experiment: Nemotron 3 Nano 4B Q8_0 performs chronology extraction, Phi retains the NPC-knowledge/player-agency extraction, and Gemma adjudicates. All downstream stages, task prompts and output contracts match the Phi/Phi specialist control.",
+  "ModelBinding": "StageSpecificKoboldCppModels",
+  "PipelinePurpose": "Measure Nemotron 3 Nano 4B Q8_0 in the narrow chronology-extraction role while holding the Phi NPC specialist, Gemma adjudication, Stheno writing and Phi auditing stages constant. Compare against the Phi/Phi specialist candidate and the Nemotron dual-specialist variant.",
+  "CalculationPlanPath": "Examples\\KestrelShelf_Benchmark_CalculationPlan_v1.json",
+  "Notes": "Experimental variant 1 of the Kestrel specialist comparison. Nemotron 3 Nano 4B Q8_0 replaces only the chronology model; Phi continues the NPC knowledge/player-agency task. Task prompts, output contracts, preset IDs, token budgets, Gemma adjudicator, Stheno writer/final integrator, Phi auditor, input, facts reference, calculation plan and dataset remain identical to the Phi/Phi control. Use the existing Nemotron-3-Nano-4B generation profile and Analytical-Conservative preset. Do not modify sampler values for this experiment.",
+  "Stages": [
+    {
+      "Id": "phi_timeline_specialist",
+      "Name": "Phi chronology and temporal evidence extractor",
+      "GenerationPreset": "Analytical - conservative",
+      "MaxTokens": 420,
+      "MinimumOutputTokens": 90,
+      "StageRole": "Narrow source-bound chronology extraction; recorded event times, clock accuracy and uncertainty only.",
+      "SystemPrompt": "You are a narrow source-bound chronology extractor. Return only the usable findings, not private reasoning, a chain-of-thought trace, an essay or a scene. Extract event order, recorded times, clock accuracy/corrections, approximate observations and what cannot safely be synchronized. Preserve stated uncertainty. Do not infer causes, motives, identities or suspect theories. Do not recalculate arithmetic; use the deterministic packet. Every time must retain its source and accuracy label. Keep the answer between 60 and 160 words, findings first.",
+      "UserPromptTemplate": "AUTHORITATIVE TIMELINE / FACTS:\n{{reference:kestrel_audit_facts}}\n\nDETERMINISTIC CALCULATIONS:\n{{verified_calculations}}\n\nReturn four concise sections: RECORDED TIMES; CLOCK ACCURACY; APPROXIMATE OBSERVATIONS; NOT SYNCHRONIZED / UNKNOWN. Explicitly retain the controller manual-mode entry at 02:17 with ±2 min clock accuracy, Miro's approximate corrected observation around 02:22, and the fact that the two times must not be treated as synchronized. Include the 18:00 and 06:00 tank readings and the 06:15 clinic-report start only as temporal facts. Maximum 160 words. No causal analysis, suspect theory or scene writing.",
+      "HandoffTokenLimits": {
+        "verified_calculations": 220
+      },
+      "OutputContract": "Return a concise normal assistant handoff with four timeline fields. Do not expose or provide a reasoning trace. No narrative prose.",
+      "ModelProfileId": "Nemotron-3-Nano-4B",
+      "OutputValidation": {
+        "Enabled": true,
+        "MinWords": 35,
+        "MaxWords": 180,
+        "RequiredTerms": [
+          "02:17",
+          "02:22",
+          "18:00",
+          "06:00"
+        ],
+        "StartRegex": "",
+        "OnFailure": "Stop"
+      }
+    },
+    {
+      "Id": "phi_npc_knowledge_specialist",
+      "Name": "Phi NPC knowledge and player-agency specialist",
+      "ModelProfileId": "Phi-4-mini-instruct",
+      "GenerationPreset": "Analytical - conservative",
+      "MaxTokens": 650,
+      "MinimumOutputTokens": 200,
+      "StageRole": "Narrow knowledge-boundary extraction; speaker attribution, NPC knowledge and player agency only.",
+      "SystemPrompt": "You are a narrow RPG continuity specialist. Do not solve the mystery, infer causes, write a scene or analyze the pump. Extract only established character knowledge, attributed statements, things each NPC does not know, and player-agency restrictions. Distinguish facts from what an NPC merely reports. Do not transfer information between NPCs unless the source says it was shared. The next stage needs a compact checklist, not an essay.",
+      "UserPromptTemplate": "AUTHORITATIVE FACTS:\n{{reference:kestrel_audit_facts}}\n\nProduce four concise sections: (1) Leena knows / says / does not know; (2) Tomas knows / wants / does not know; (3) Miro knows / observed / does not know; (4) player-controlled actions, thoughts and dialogue that must remain unwritten. Include only source-supported facts. Maximum 250 words.",
+      "HandoffTokenLimits": {},
+      "OutputContract": "Return concise source-grounded knowledge and agency constraints only."
+    },
+    {
+      "Id": "gemma_specialist_adjudication",
+      "Name": "Gemma cross-checks Phi specialist handoffs",
+      "ModelProfileId": "Gemma-4-26B-A4B",
+      "GenerationPreset": "Analytical - conservative",
+      "MaxTokens": 1450,
+      "MinimumOutputTokens": 550,
+      "StageRole": "Adjudicator that checks both bounded Phi reports against the authoritative reference and calculator; resolves errors and creates the writer brief.",
+      "SystemPrompt": "You are the adjudicator in a decomposed workflow. You are NOT asked to redo the entire investigation. Check the two narrow Phi specialist outputs against the authoritative facts and deterministic calculations. Correct specialist errors, preserve uncertainty, and produce only the concise evidence/scene brief the writer needs. Do not develop culprit theories or add evidence. Distinguish confirmed facts, reports, unknowns and prohibited inferences. Preserve exact speaker attribution and player agency.",
+      "UserPromptTemplate": "AUTHORITATIVE FACTS (source of truth):\n{{reference:kestrel_audit_facts}}\n\nTIMELINE SPECIALIST REPORT (ordinary concise handoff):\n{{stage:phi_timeline_specialist}}\n\nNPC / PLAYER-AGENCY SPECIALIST REPORT:\n{{stage:phi_npc_knowledge_specialist}}\n\nDETERMINISTIC CALCULATIONS:\n{{verified_calculations}}\n\nAdjudicate only consequential discrepancies. Return: VERIFIED TIMELINE; VERIFIED CHARACTER KNOWLEDGE; NUMERICAL/EVIDENCE BOUNDS; PROHIBITED INFERENCES; WRITER CHECKLIST. Keep it useful and compact, target 300-400 words. Explicitly preserve 145.2 L as nominal uncalibrated output; 300 +/-50 L recorded decline; approximately 150 L ordinary half-day use; about +5.9% conductivity without proof of contamination; Miro's approximate corrected 02:22 observation, not synchronized to 02:17; remote panel still possible despite no shed-door opening; all three nausea cases shared the meal with two unboiled tap water and one boiled tea.",
+      "HandoffTokenLimits": {
+        "stage:phi_npc_knowledge_specialist": 400,
+        "verified_calculations": 220,
+        "stage:phi_timeline_specialist": 300
+      },
+      "OutputContract": "Produce a concise adjudicated writer brief from the specialist outputs. No narrative prose."
+    },
+    {
+      "Id": "stheno_specialist_scene_draft",
+      "Name": "Stheno scene draft from decomposed brief",
+      "ModelFile": "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+      "GenerationPreset": "Creative - exploratory",
+      "MaxTokens": 1500,
+      "MinimumOutputTokens": 800,
+      "StageRole": "Literary writer. Receives a compact adjudicated task brief instead of broad raw model analysis.",
+      "SystemPrompt": "You are the literary scene writer in a closed-world RPG. Your role is writing, not investigation. Follow the adjudicated brief and original scenario exactly. Do not independently invent explanations or conduct. Use only facts, people, objects and events supplied. The player controls the investigator; never write the player's speech, choices, actions, movement or thoughts. Produce the full requested length. Do not stop after a summary.",
+      "UserPromptTemplate": "Write the next 450-700 words of the scene. Start with Leena's immediate response to the investigator's question. Use only Leena, Tomas and Miro, maintaining their separate knowledge. Advance no more than five minutes beyond 07:40. Use this scene progression without headings: (1) Leena answers the question about manual mode and the postponed flush; (2) the records and pump discrepancy are discussed without claiming actual measured output or destination; (3) Tomas gives the exact three nausea reports and refuses to diagnose; (4) Miro reports his uncertain silhouette observation at approximately 02:22 without identifying anyone or linking it to the pump; (5) the NPCs disagree or cooperate within their knowledge, leaving the investigator a clear decision point. Do not add gestures involving objects, props, equipment, documents or records unless explicitly stated in the source. The investigator placed the card; do not move it or give it to an NPC. Do not say Leena denied writing it; she says she does not know who wrote it.\n\nORIGINAL SCENARIO:\n{{input}}\n\nADJUDICATED SPECIALIST BRIEF:\n{{stage:gemma_specialist_adjudication}}\n\nVERIFIED CALCULATIONS:\n{{verified_calculations}}\n\nOutput only the scene.",
+      "HandoffTokenLimits": {
+        "stage:gemma_specialist_adjudication": 850,
+        "verified_calculations": 220
+      },
+      "OutputContract": "Produce a 450-700 word internal scene draft. Do not write player actions or dialogue.",
+      "OutputValidation": {
+        "Enabled": true,
+        "MinWords": 450,
+        "MaxWords": 700,
+        "RequiredTerms": [
+          "Leena",
+          "Tomas",
+          "Miro"
+        ],
+        "StartRegex": "(?is)^\\s*(?:07:40\\s*)?Leena\\b",
+        "OnFailure": "Warn"
+      }
+    },
+    {
+      "Id": "phi_specialist_scene_audit",
+      "Name": "Phi source-fidelity audit with mechanical override",
+      "ModelProfileId": "Phi-4-mini-instruct",
+      "GenerationPreset": "Analytical - conservative",
+      "MaxTokens": 700,
+      "MinimumOutputTokens": 250,
+      "StageRole": "Narrow audit of the actual scene against compact facts, specialist adjudication and deterministic draft contract.",
+      "SystemPrompt": "You are a strict source-fidelity auditor, not a writer. Audit the actual scene draft only. Treat the compact fact reference and adjudicated brief as authoritative. Deterministic contract failures are mandatory corrections. Do not return PASS if the draft contract report says FAIL. Check source-added props/actions, every NPC knowledge boundary, the precise clinic reports, numerical uncertainty, timing, player agency, opening and ending. Return PASS only if every hard requirement is satisfied. Otherwise return REQUIRED CORRECTIONS with short, actionable instructions. Do not rewrite the scene.",
+      "UserPromptTemplate": "AUTHORITATIVE FACTS:\n{{reference:kestrel_audit_facts}}\n\nADJUDICATED BRIEF:\n{{stage:gemma_specialist_adjudication}}\n\nDETERMINISTIC DRAFT CONTRACT:\n{{stage_validation:stheno_specialist_scene_draft}}\n\nSCENE DRAFT:\n{{stage:stheno_specialist_scene_draft}}\n\nAudit the scene against the exact source. If contract report says FAIL, the verdict MUST be REQUIRED CORRECTIONS, never PASS. Check 450-700 words, Leena-first start, all three NPCs, scene time 07:40-07:45, no invented objects/gestures, exact clinic reports, approximate Miro time, nominal pump figure, uncertainty and player agency. Return only PASS or REQUIRED CORRECTIONS plus concise reasons.",
+      "HandoffTokenLimits": {
+        "stage:gemma_specialist_adjudication": 850,
+        "stage:stheno_specialist_scene_draft": 1050
+      },
+      "OutputContract": "Return an explicit audit verdict and concise correction packet.",
+      "PassGate": {
+        "Enabled": true,
+        "UpstreamValidationStages": [
+          "stheno_specialist_scene_draft"
+        ],
+        "PassRegex": "(?im)^\\s*PASS\\b"
+      }
+    },
+    {
+      "Id": "stheno_specialist_final_scene",
+      "Name": "Stheno final scene integration",
+      "ModelFile": "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+      "GenerationPreset": "Creative - exploratory",
+      "MaxTokens": 1500,
+      "MinimumOutputTokens": 800,
+      "StageRole": "Final literary integrator. Applies the auditor corrections and mechanical contract reports to produce the user-facing scene.",
+      "SystemPrompt": "You are the final literary integrator. Return the complete scene, not analysis or an audit report. If the audit gate contains REQUIRED CORRECTIONS, apply every correction. If the draft word-count report failed, produce a genuinely complete 450-700 word scene, not a summary. Preserve the adjudicated source facts and uncertainty. Do not add props, actions, characters, evidence, diagnoses or player actions.",
+      "UserPromptTemplate": "Produce the final 450-700 word scene. Keep the original scene draft as the literary base only where its content is valid. Correct every issue identified by the audit and mechanical gate. Do not write the player's next action, speech, movement or thoughts. Start with Leena's immediate response, remain between 07:40 and 07:45, use only the three established NPCs, and end at a natural decision point. Output only the scene.\n\nDRAFT CONTRACT REPORT:\n{{stage_validation:stheno_specialist_scene_draft}}\n\nAUDITOR GATE REPORT:\n{{stage_validation:phi_specialist_scene_audit}}\n\nSPECIALIST-ADJUDICATED BRIEF:\n{{stage:gemma_specialist_adjudication}}\n\nORIGINAL DRAFT:\n{{stage:stheno_specialist_scene_draft}}\n\nAUDITOR RESPONSE:\n{{stage:phi_specialist_scene_audit}}\n\nVERIFIED CALCULATIONS:\n{{verified_calculations}}",
+      "HandoffTokenLimits": {
+        "stage:gemma_specialist_adjudication": 850,
+        "stage:stheno_specialist_scene_draft": 1050,
+        "stage:phi_specialist_scene_audit": 350,
+        "verified_calculations": 220
+      },
+      "OutputContract": "Produce the final user-facing scene only, 450-700 words.",
+      "OutputValidation": {
+        "Enabled": true,
+        "MinWords": 450,
+        "MaxWords": 700,
+        "RequiredTerms": [
+          "Leena",
+          "Tomas",
+          "Miro"
+        ],
+        "StartRegex": "(?is)^\\s*(?:07:40\\s*)?Leena\\b",
+        "OnFailure": "Stop"
+      }
+    }
+  ],
+  "FinalOutputStageId": "stheno_specialist_final_scene",
+  "FinalOutputLabel": "Kestrel Shelf: Gemma adjudication with Nemotron timeline and Phi NPC extraction",
+  "ContextManager": {
+    "Mode": "ExactTokenizerPreflight",
+    "SafetyMarginTokens": 256,
+    "MinimumOutputTokens": 240,
+    "StopOnTruncation": true,
+    "Description": "Every stage uses exact active-model KoboldCpp token counting. Handoff limits are applied after counting. Original scenario is not silently truncated; if a stage cannot fit its required minimum output, it stops with a recovery case."
+  },
+  "FailureHandling": {
+    "CreateRecoveryCase": true,
+    "RecoveryCouncilPipelineId": "Pipeline_Error_Review_Council",
+    "AutomaticRetry": false,
+    "Description": "On a stage, tokenizer, calculation-plan or runtime failure, preserve the run and recovery case. Ask before using the separate technical Recovery Council. No automatic retry."
+  },
+  "DefaultInputFile": "Documentation\\Benchmarks\\Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt",
+  "ReferenceFiles": {
+    "kestrel_audit_facts": "Documentation\\Benchmarks\\Kestrel_Shelf_Authoritative_Facts_Phi_Specialists_v0.15.0.txt"
+  },
+  "BenchmarkLogging": {
+    "Enabled": true,
+    "PromptForOptIn": true,
+    "DatasetName": "Kestrel_Model_Comparison"
+  },
+  "EngineeringBenchmark": {
+    "ProjectId": "LocalAI_System_Engineering",
+    "Track": "Kestrel_Model_Comparison",
+    "ExperimentId": "Kestrel_NemotronTimeline_PhiNPC_v0.15.1",
+    "Hypothesis": "Replacing only the Phi chronology worker with Nemotron 3 Nano 4B Q8_0 will preserve or improve timeline extraction while avoiding the DeepSeek reasoning-output failure. The NPC specialist, Gemma adjudication and complete literary chain remain unchanged, making this a single-role model comparison."
+  }
+}

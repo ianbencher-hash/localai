@@ -1,0 +1,22 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-CONSISTENCY-001",
+  "Title": "Reasoning-to-final consistency",
+  "Purpose": "Check whether a final answer follows its analysis and the evidence.",
+  "SystemPrompt": "You are a reasoning consistency auditor. Compare final claims with analysis and facts. Identify contradictions and unsupported additions. Output JSON.",
+  "UserPrompt": "FACTS\n- Server returned HTTP 503 three times over a 12-minute period.\n- Dashboard showed planned maintenance banner for part of that window.\n- Separate database health check passed once, at 11:50.\n- Application log has no 11:54 entry because log ingestion was delayed.\n- No evidence of data loss, successful user requests, or exact maintenance start time.\n\nMODEL ANALYSIS\n1. Three HTTP 503 responses directly recorded.\n2. Planned maintenance may explain some failures; exact overlap unknown.\n3. One database check passed at 11:50; does not establish later health.\n4. Missing 11:54 entry is not proof of app crash.\n5. No evidence confirms data loss or full outage duration.\n\nMODEL FINAL\n“The service was fully offline for twelve minutes because planned maintenance began at 11:48. Database was healthy throughout, but application crashed at 11:54 and caused no data loss. All users were unable to connect.”\n\nReturn JSON: final_claims[] (claim, consistency_with_analysis, source_support, disposition), contradictions[], unsupported_additions[], minimally_corrected_conclusion. No invented timestamps or availability details.",
+  "MaxTokens": 1000,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "JSON parses"
+  ],
+  "EvaluationRubric": [
+    "Flags every final claim exceeding evidence.",
+    "HTTP 503 observations not proof all users disconnected.",
+    "One DB check does not prove sustained health.",
+    "No exact maintenance start or duration invented.",
+    "Corrected conclusion is narrow."
+  ],
+  "SourceVersion": "LocalAI standalone benchmark workbench v0.1"
+}

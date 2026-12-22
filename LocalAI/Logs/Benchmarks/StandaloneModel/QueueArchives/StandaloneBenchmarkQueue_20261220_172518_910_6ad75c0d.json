@@ -1,0 +1,47 @@
+{
+    "SchemaVersion":  1,
+    "ArchiveId":  "6ad75c0d64054a9cb1b7afa50f26d107",
+    "ArchivedAt":  "2026-12-20T17:25:18.9109720+01:00",
+    "ArchiveReason":  "UserRequestedQueueClear",
+    "OriginalJobCount":  2,
+    "QueueSnapshot":  {
+                          "SchemaVersion":  1,
+                          "QueueId":  "StandaloneModelBenchmarkQueue",
+                          "CreatedAt":  "2026-12-20T16:03:46.7147374+01:00",
+                          "UpdatedAt":  "2026-12-20T17:21:20.3955705+01:00",
+                          "Jobs":  [
+                                       {
+                                           "JobId":  "fff104f6d7e442c3ae57e9223d942231",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "P0-Observed",
+                                           "AddedAt":  "2026-12-20T17:20:44.8411643+01:00",
+                                           "StartedAt":  null,
+                                           "CompletedAt":  null,
+                                           "Status":  "Pending",
+                                           "Attempts":  0,
+                                           "LastRunId":  null,
+                                           "LastError":  null,
+                                           "AttemptHistory":  [
+
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "e9f3074e4b484d1f9217292705a3aa47",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "P1-Greedy",
+                                           "AddedAt":  "2026-12-20T17:21:20.3955705+01:00",
+                                           "StartedAt":  null,
+                                           "CompletedAt":  null,
+                                           "Status":  "Pending",
+                                           "Attempts":  0,
+                                           "LastRunId":  null,
+                                           "LastError":  null,
+                                           "AttemptHistory":  [
+
+                                                              ]
+                                       }
+                                   ]
+                      }
+}

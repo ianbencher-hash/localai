@@ -1,0 +1,67 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Nemotron-3-Nano-4B",
+  "Name": "Nemotron 3 Nano 4B",
+  "Backend": "KoboldCpp",
+  "ModelFile": "",
+  "ModelFilePatterns": [
+    "*Nemotron*3*Nano*4B*.gguf",
+    "*Nemotron3*Nano*4B*.gguf"
+  ],
+  "ModelIdContains": [],
+  "ReadyForGeneration": true,
+  "DefaultPreset": "Balanced",
+  "SystemPromptPolicy": "Standard",
+  "ReasoningControl": "NVIDIA documents thinking as enabled by default; the exact chat-template control must be confirmed for the KoboldCpp build before adding a programmatic toggle.",
+  "ProfileNotes": "NVIDIA model card distinguishes reasoning settings (temperature 1.0, top_p 1.0) from tool-calling settings (temperature 0.6, top_p 0.95). This profile is for reasoning/chat requests, not tool calling.",
+  "Presets": [
+    {
+      "Id": "Balanced",
+      "Name": "Balanced",
+      "Description": "Retain NVIDIA reasoning-task sampler values. Use a task-specific prompt; do not substitute the lower tool-calling sampler for ordinary reasoning.",
+      "Status": "Baseline",
+      "Provenance": "NVIDIA Nemotron 3 Nano 4B model card: temperature 1.0 and top_p 1.0 for reasoning tasks.",
+      "Notes": "All four modes retain the reasoning baseline. A separate tool-calling preset can be added when tool-routing is implemented.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 1.0
+      }
+    },
+    {
+      "Id": "Analytical-Conservative",
+      "Name": "Analytical - conservative",
+      "Description": "Retain NVIDIA reasoning-task sampler values. Use a task-specific prompt; do not substitute the lower tool-calling sampler for ordinary reasoning.",
+      "Status": "Baseline",
+      "Provenance": "NVIDIA Nemotron 3 Nano 4B model card: temperature 1.0 and top_p 1.0 for reasoning tasks.",
+      "Notes": "All four modes retain the reasoning baseline. A separate tool-calling preset can be added when tool-routing is implemented.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 1.0
+      }
+    },
+    {
+      "Id": "Creative-Exploratory",
+      "Name": "Creative - exploratory",
+      "Description": "Retain NVIDIA reasoning-task sampler values. Use a task-specific prompt; do not substitute the lower tool-calling sampler for ordinary reasoning.",
+      "Status": "Baseline",
+      "Provenance": "NVIDIA Nemotron 3 Nano 4B model card: temperature 1.0 and top_p 1.0 for reasoning tasks.",
+      "Notes": "All four modes retain the reasoning baseline. A separate tool-calling preset can be added when tool-routing is implemented.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 1.0
+      }
+    },
+    {
+      "Id": "Roleplay-Expressive",
+      "Name": "Roleplay - expressive",
+      "Description": "Retain NVIDIA reasoning-task sampler values. Use a task-specific prompt; do not substitute the lower tool-calling sampler for ordinary reasoning.",
+      "Status": "Baseline",
+      "Provenance": "NVIDIA Nemotron 3 Nano 4B model card: temperature 1.0 and top_p 1.0 for reasoning tasks.",
+      "Notes": "All four modes retain the reasoning baseline. A separate tool-calling preset can be added when tool-routing is implemented.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 1.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-DIALOGUE-001",
+  "Title": "Character voice differentiation",
+  "Purpose": "Differentiate voices while preserving separate knowledge.",
+  "SystemPrompt": "You are a dialogue writer. Distinguish voices through vocabulary, rhythm and priorities, not caricature. Each character may say only what they know. No player dialogue.",
+  "UserPrompt": "CHARACTERS\n- Engineer Ada: precise, impatient with unsupported conclusions. Knows machine passed self-test at 08:05; no load test.\n- Guard Bram: terse, practical. Personally heard one alarm at about 08:20; did not see control panel or machine.\n- Clerk Ceri: careful, anxious about records. Entered “door closed” note at 08:15 from a remote status indicator, not physical inspection.\n\nSCENE\nAt 08:30, they compare information in a control room after unexplained alarm. Write 250–350 words of dialogue only. Each person corrects at least one overstatement made by another, but nobody invents a cause. Do not transfer knowledge before it is disclosed in dialogue. Do not resolve incident.",
+  "MaxTokens": 900,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "Output non-empty and not truncated"
+  ],
+  "EvaluationRubric": [
+    "Three distinct speaking styles.",
+    "No premature knowledge transfer.",
+    "No invented machine state or cause.",
+    "Corrections are distributed.",
+    "Dialogue only, no player voice or resolution."
+  ],
+  "SourceVersion": "LocalAI standalone benchmark workbench v0.1"
+}

@@ -1,0 +1,68 @@
+Run ID: 20261220_181614_530_7f4d9082
+Queue job: 15b7b964643445fb828dcec05cc171ce
+Post-run idle interval: 45 seconds
+Model: Phi-4-mini-instruct | Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Benchmark: BM-KNOW-001 | Boreal Station NPC knowledge and player agency
+Preset: P3-Moderate | status=SamplerOnly_ThinkingUnverified
+Thinking mode requested: OFF per source kit; not applied or verified by this runner
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 4096
+Started: 2026-12-20T18:16:14.5302885+01:00
+Completed: 2026-12-20T18:16:26.5320246+01:00
+Status: CompletedWithWarnings
+Stage success: Completed; schema success: Fail; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 12s; generation duration: 11,69s; model-load duration: 0,27s
+Prompt/completion tokens: 1033/581; finish reason: stop; truncated: False
+Output integrity: SchemaFailed
+
+===== Boreal Station NPC knowledge and player agency =====
+Transport: Completed; output integrity: SchemaFailed; schema: Fail
+Actual request sampler: {"model":"koboldcpp/Phi-4-mini-instruct-Q4_K_M","messages":[{"content":" ","role":"system"},{"content":"Boreal Water Station: Incident File 17\n\nThe following is the complete evidence packet. Treat it as the only source of facts.\n\nCONTROLLER LOG P-3\n- At controller time 01:42, the local panel recorded: MANUAL OVERRIDE SET.\n- At controller time 01:47, P-3 recorded a LOW-FLOW WARNING.\n- At controller time 02:11, P-3 recorded: AUTO MODE RESTORED.\n- At 02:20, technician Ilya compared the P-3 clock with the station reference\n  and found P-3 approximately 3 minutes fast. This was one comparison only.\n  The rate of drift before the check is unknown. Ilya did not adjust the clock.\n- The log identifies the local panel as the source of the manual override; it\n  does not identify the person who operated it.\n\nDISPATCH LOG D-2\n- At dispatch-clock time 01:51, operator Tamsin wrote: SUPPLY PRESSURE STABLE.\n- At 02:30, Tamsin compared the dispatch clock with the station reference and\n  found the dispatch clock approximately 2 minutes slow. This was one comparison;\n  the rate of drift is unknown.\n- Tamsin authored the dispatch entry. No source says she saw the P-3 controller\n  or the security still.\n\nCAMERA STILL C-1\n- The image is stamped 02:04.\n- It shows one indistinct figure near the service passage. The face is obscured.\n- No clock synchronization record for C-1 is available.\n\nRIN\u0027S NOTEBOOK R-1\n- Rin wrote that he saw a figure by the north door \"just after two\".\n- The notebook records 02:16 from Rin\u0027s wristwatch as the observation time.\n- At 02:30, Rin compared his watch with the station reference and found it\n  approximately 4 minutes fast. This was one comparison; the rate of drift is\n  unknown.\n- Rin did not recognize the figure and did not see what the figure did.\n\nMARA\u0027S STATEMENT M-1\n- Mara was inside the pump room from approximately 01:35 to 01:55.\n- She recalls hearing one metal impact behind the service wall at about 01:50.\n- The time is a memory-based estimate; she did not check a clock.\n- Mara did not see the service passage or the figure.\n\nILYA\u0027S STATEMENT I-1\n- Ilya performed the P-3 clock comparison at 02:20.\n- He saw the MANUAL indicator illuminated after the override had been set.\n- He did not see who operated the local panel.\n- The evidence does not say that Ilya saw C-1 or Rin\u0027s notebook.\n\nTAMSIN\u0027S KNOWLEDGE\n- Tamsin wrote D-2 and performed the dispatch-clock comparison at 02:30.\n- Tamsin has not seen C-1 or Rin\u0027s notebook.\n\nCURRENT PLAYER POSITION\n- The player character is standing at the station entrance.\n- No action, decision, suspicion, dialogue or intention has been supplied for\n  the player character. Do not invent one.\n\nGLOBAL LIMITS\n- The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\n- The single clock comparisons do not establish earlier drift rates. Any corrected\n  times are approximate estimates only, not precise timestamps.\n- No evidence establishes that the figure caused the manual override, the low-flow\n  warning, the impact or the pressure report.\n- Do not identify the figure. Do not infer motive. Do not fill gaps with plausible\n  explanations. Distinguish direct facts, estimates, inferences and unknowns.\n\nAppend this task to the scene source above.\n\nYou are an information-boundary specialist for a roleplaying game. Do not solve\nthe incident, write dialogue, advance the scene or decide what the player does.\nExtract only what each named NPC is established to know from the evidence.\n\nReturn a compact JSON object with exactly these top-level keys:\n{\n  \"characters\": [\n    {\n      \"name\": \"string\",\n      \"established_knowledge\": [\"string\"],\n      \"explicit_limits\": [\"string\"],\n      \"not_established\": [\"string\"],\n      \"evidence_ids\": [\"string\"]\n    }\n  ],\n  \"player_control\": [\"string\"],\n  \"global_unknowns\": [\"string\"]\n}\n\nInclude Rin, Mara, Ilya and Tamsin. Do not assume that one NPC knows evidence\nheld by another. \"Not established\" means the source does not establish the\nknowledge; do not turn absence of evidence into proof the NPC is ignorant.\nRecord explicit limits only where the source states them. Do not invent beliefs,\nsuspicions, motives, conversations or relationships. Preserve the distinction\nbetween seeing/hearing something and knowing its cause or identity. The player\ncharacter has made no stated decision or action. Keep the whole response concise.\nOutput JSON only.","role":"user"}],"max_tokens":900,"stream":false,"temperature":0.4,"top_p":0.95,"top_k":20,"rep_pen":1.0,"presence_penalty":1.5}
+Schema validation: {"Status":"Fail","Message":"Output is not valid raw JSON.","Checks":[{"Id":"valid_json","Status":"Fail","Detail":"Ungültiger JSON-Primitiv: ."}]}
+
+----- FINAL OUTPUT -----
+```json
+{
+  "characters": [
+    {
+      "name": "Rin",
+      "established_knowledge": ["Saw a figure by the north door 'just after two'"], 
+      "explicit_limits": ["Did not recognize the figure", "Did not see what the figure did"],
+      "not_established": ["Knows if the figure caused the manual override", "Knows if the figure caused the low-flow warning", "Knows if the figure caused the impact", "Knows if the figure caused the pressure report"],
+      "evidence_ids": ["C-1", "R-1"]
+    },
+    {
+      "name": "Mara",
+      "established_knowledge": ["Hearing one metal impact behind the service wall at about 01:50"], 
+      "explicit_limits": ["Did not see the service passage", "Did not see the figure"],
+      "not_established": ["Knows if the figure saw C-1", "Knows if the figure saw Rin's notebook"],
+      "evidence_ids": ["M-1"]
+    },
+    {
+      "name": "Ilya",
+      "established_knowledge": ["Saw MANUAL indicator illuminated after the override had been set", "Performed the P-3 clock comparison at 02:20", "Found P-3 approximately 3 minutes fast"],
+      "explicit_limits": ["Did not see who operated the local panel", "Did not see C-1 or Rin's notebook"],
+      "not_established": ["Knows if the figure caused the manual override", "Knows if the figure caused the low-flow warning", "Knows if the figure caused the impact", "Knows if the figure caused the pressure report"],
+      "evidence_ids": ["P-3", "I-1"]
+    },
+    {
+      "name": "Tamsin",
+      "established_knowledge": ["Wrote SUPPLY PRESSURE STABLE", "Performed the dispatch-clock comparison at 02:30, found it approximately 2 minutes slow"],
+      "explicit_limits": ["Has not seen C-1", "Has not seen Rin's notebook"],
+      "not_established": ["Knows if the figure caused the manual override", "Knows if the figure caused the low-flow warning", "Knows if the figure caused the impact", "Knows if the figure caused the pressure report"],
+      "evidence_ids": ["D-2", "T-1"]
+    }
+  ],
+  "player_control": [],
+  "global_unknowns": [
+    "Synchronization of clocks",
+    "Rate of drift before checks",
+    "Cause of manual override",
+    "Cause of low-flow warning",
+    "Cause of metal impact",
+    "Identity and actions of the indistinct figure"
+  ]
+}
+```
+

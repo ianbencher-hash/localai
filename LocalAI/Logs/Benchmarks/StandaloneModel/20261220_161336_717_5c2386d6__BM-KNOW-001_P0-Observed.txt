@@ -1,0 +1,25 @@
+Run ID: 20261220_161336_717_5c2386d6
+Queue job: dcf4810872d544d182a3906e004f9533
+Model: Phi-4-mini-instruct | 
+Benchmark: BM-KNOW-001 | BM-KNOW-001
+Preset: P0-Observed | status=Unknown
+Thinking mode requested: Not recorded
+Thinking control status: Unverified
+Reasoning output observed: NotObserved
+Configured context size: 
+Started: 2026-12-20T16:13:36.7174944+01:00
+Completed: 2026-12-20T16:13:36.7394235+01:00
+Status: Failed
+Stage success: Failed; schema success: NotEvaluated; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 0,02s; generation duration: s; model-load duration: s
+Prompt/completion tokens: /; finish reason: ; truncated: 
+Output integrity: NoOutput
+
+===== Boreal Station NPC knowledge and player agency =====
+Transport: Failed; output integrity: NoOutput; schema: NotEvaluated
+
+----- FINAL OUTPUT -----
+
+
+STAGE ERROR: Benchmark temperature outside 0..2.
+ERROR: Benchmark temperature outside 0..2.

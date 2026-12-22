@@ -1,0 +1,63 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Phi-4-mini-instruct",
+  "Name": "Phi-4 Mini Instruct Q4_K_M",
+  "Backend": "KoboldCpp",
+  "ModelFile": "",
+  "ModelFilePatterns": [
+    "*Phi-4-mini-instruct-Q4_K_M.gguf"
+  ],
+  "ModelIdContains": [
+    "Phi-4-mini-instruct"
+  ],
+  "ReadyForGeneration": true,
+  "DefaultPreset": "Balanced",
+  "SystemPromptPolicy": "Standard",
+  "ProfileNotes": "Model-specific profile for the Microsoft Phi-4-mini-instruct Q4_K_M GGUF. Microsoft publishes an inference example using temperature=0.0 (and do_sample=false in Transformers), but does not publish a universal four-mode sampler table. All four conceptual presets therefore retain the same conservative documented temperature baseline; mode-specific behaviour is expressed through each pipeline stage's task prompt. This is intentionally not presented as four independently validated sampler recipes. Revisit only after controlled local comparisons.",
+  "Presets": [
+    {
+      "Id": "Balanced",
+      "Name": "Balanced",
+      "Description": "General-purpose conservative baseline.",
+      "Status": "Baseline",
+      "Provenance": "Microsoft Phi-4-mini-instruct official model-card inference example: temperature=0.0. This is a documented example, not a universal vendor sampler recommendation.",
+      "Notes": "Microsoft's official model-card inference example uses temperature=0.0. No additional sampler overrides are added.",
+      "Parameters": {
+        "temperature": 0.0
+      }
+    },
+    {
+      "Id": "Analytical-Conservative",
+      "Name": "Analytical - conservative",
+      "Description": "Deterministic analysis and checking.",
+      "Status": "Baseline",
+      "Provenance": "Microsoft Phi-4-mini-instruct official model-card inference example: temperature=0.0. This is a documented example, not a universal vendor sampler recommendation.",
+      "Notes": "Same documented temperature baseline. A separate lower value is impossible; no unsupported sampling changes are introduced.",
+      "Parameters": {
+        "temperature": 0.0
+      }
+    },
+    {
+      "Id": "Creative-Exploratory",
+      "Name": "Creative - exploratory",
+      "Description": "Creative task instructions without unvalidated sampler changes.",
+      "Status": "Baseline",
+      "Provenance": "Microsoft Phi-4-mini-instruct official model-card inference example: temperature=0.0. This is a documented example, not a universal vendor sampler recommendation.",
+      "Notes": "Retains temperature=0.0 until local tests establish a safe deviation. Creativity is guided by the stage prompt, not an invented sampling recipe.",
+      "Parameters": {
+        "temperature": 0.0
+      }
+    },
+    {
+      "Id": "Roleplay-Expressive",
+      "Name": "Roleplay - expressive",
+      "Description": "Expressive task instructions without unvalidated sampler changes.",
+      "Status": "Baseline",
+      "Provenance": "Microsoft Phi-4-mini-instruct official model-card inference example: temperature=0.0. This is a documented example, not a universal vendor sampler recommendation.",
+      "Notes": "Retains temperature=0.0 until local tests establish a safe deviation. Character and style behaviour is guided by the stage prompt.",
+      "Parameters": {
+        "temperature": 0.0
+      }
+    }
+  ]
+}

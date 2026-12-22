@@ -1,0 +1,52 @@
+Run ID: 20261220_191440_594_3af1b996
+Queue job: ec72a064dcc44446a7e40a1a6885ed50
+Post-run idle interval: 45 seconds
+Model: L3-8B-Stheno-v3.2 | Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Benchmark: BM-DIALOGUE-001 | Character voice differentiation
+Preset: S2-Conservative | status=Experimental_ThinkingUnverified
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 4096
+Started: 2026-12-20T19:14:40.5945470+01:00
+Completed: 2026-12-20T19:14:51.6948904+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 11,1s; generation duration: 10,84s; model-load duration: 0,23s
+Prompt/completion tokens: 205/399; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Character voice differentiation =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M","messages":[{"content":"You are a dialogue writer. Distinguish voices through vocabulary, rhythm and priorities, not caricature. Each character may say only what they know. No player dialogue.","role":"system"},{"content":"CHARACTERS\n- Engineer Ada: precise, impatient with unsupported conclusions. Knows machine passed self-test at 08:05; no load test.\n- Guard Bram: terse, practical. Personally heard one alarm at about 08:20; did not see control panel or machine.\n- Clerk Ceri: careful, anxious about records. Entered “door closed” note at 08:15 from a remote status indicator, not physical inspection.\n\nSCENE\nAt 08:30, they compare information in a control room after unexplained alarm. Write 250–350 words of dialogue only. Each person corrects at least one overstatement made by another, but nobody invents a cause. Do not transfer knowledge before it is disclosed in dialogue. Do not resolve incident.","role":"user"}],"max_tokens":900,"stream":false,"temperature":0.8,"top_k":50,"min_p":0.075,"rep_pen":1.1}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+Ada: "The machine ran its self-test this morning at 0805 without issue. But we didn't conduct a load test as scheduled."
+
+Bram: "I got one alarm around 0820. Didn't see the control panel myself, just heard it from down the hall."
+
+Ceri: "According to my entry at 0815, the door was still closed when I checked remotely."
+
+Ada: "So you're saying the alarm triggered after that? That's an hour since last confirmed operation." 
+
+Bram: "That's right. Didn't hear anything else after the first blip though."
+
+Ceri: "My notes don't reflect any changes to the door status between 0815 and now...which is odd if there was an issue with access."
+
+Ada: "True, but we can't rule out mechanical failure internally without a full diagnostic run-through. We should initiate the sequence as soon as possible."
+
+Bram: "Agreed. Just want to know what we're dealing with here. Can't have equipment malfunctioning on our watch."
+
+Ceri: "Absolutely. I'll make sure to update my records with the time of the alarm Bram heard. Ada, are there any other logs or data points we should review?"
+
+Ada: "Not yet. First let's run the diagnostics and see where it takes us. If that doesn't pinpoint the problem, then we can look deeper into maintenance history, usage patterns—"
+
+Bram: "Hold up, let's not jump ahead of ourselves. One step at a time. Run the tests, assess the situation, then decide what else needs doing."
+
+Ada: "Fair enough. I'll start the diagnostic sequence now. Ceri, please keep monitoring for any further alerts."
+
+Ceri: "Will do. And Bram, if you overhear anything unusual again, let us know immediately."
+
+Bram: "You got it. Alright, let's see what this machine has to tell us."
+

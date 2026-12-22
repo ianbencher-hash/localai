@@ -1,0 +1,120 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Kestrel_Shelf_Benchmark_Council",
+  "Name": "Kestrel Shelf Benchmark: Reasoning Council and Literary Integration (Context-Efficient Audit)",
+  "Description": "DeepSeek reasoning-only analysis -> compact authoritative reference -> Ornith independent audit -> Stheno draft -> Phi integrity audit -> Stheno final scene. Includes deterministic calculations and context-efficient handoffs.",
+  "ModelBinding": "StageSpecificKoboldCppModels",
+  "PipelinePurpose": "Continue the Kestrel Shelf investigative scene using the supplied closed scenario. DeepSeek provides model-exposed reasoning only; Ornith audits it against a compact authoritative fact reference and deterministic arithmetic; Stheno drafts; Phi audits the actual prose; Stheno integrates accepted corrections into the final 450-700 word scene.",
+  "CalculationPlanPath": "Examples\\KestrelShelf_Benchmark_CalculationPlan_v1.json",
+  "Notes": "The exact full source prompt is archived and is supplied to DeepSeek, Stheno drafting and Phi. Ornith uses the compact authoritative facts reference to avoid repeating the full scenario and to reserve adequate output tokens for an independent audit. For this closed benchmark, no RAG, external facts or Qwen reranking is used.",
+  "Stages": [
+    {
+      "Id": "deepseek_kestrel_analysis",
+      "Name": "DeepSeek Kestrel reasoning trace",
+      "ModelFile": "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 2100,
+      "MinimumOutputTokens": 850,
+      "StageRole": "Primary reasoning analyst for scenario continuity, evidence and causal uncertainty",
+      "SystemPrompt": "You are the first reasoning analyst in a five-stage closed-scenario RPG benchmark. Your model-exposed reasoning trace is the only material passed to Ornith. Your ordinary assistant answer is archived but never trusted or handed downstream. Do not write the scene. Analyze the source and verified calculation packet. Prioritize mandatory facts, player agency, each NPC knowledge boundary, chronology, evidence strength, arithmetic implications and unresolved issues. Do not identify a culprit or infer contamination. Do not invent details. Do not recalculate over the deterministic verifier. Put the most important findings FIRST so the trace remains useful if its handoff budget is reached. Finish the analysis within the configured output ceiling. When finished, make the ordinary assistant final answer exactly: Analysis complete.",
+      "UserPromptTemplate": "Analyze the closed scenario for the next scene. Do not continue the scene. Produce an ordered reasoning trace for Ornith: (1) mandatory constraints; (2) each NPC knowledge boundary; (3) timeline and evidence limits; (4) plausible interpretations without selecting an unsupported culprit; (5) errors to avoid; (6) natural scene opportunities. Use only supplied facts. Treat the calculation packet as authoritative for arithmetic. Put concise findings first, then supporting reasoning.\n\nORIGINAL SCENARIO:\n{{input}}\n\nDETERMINISTIC CALCULATIONS:\n{{verified_calculations}}",
+      "HandoffTokenLimits": {
+        "verified_calculations": 220
+      },
+      "ReasoningRequired": true,
+      "ReasoningHandoffOnly": true,
+      "OutputContract": "Provide model-exposed reasoning trace only as the analytical handoff. The trace will be independently checked by Ornith. Do not write narrative prose or trust the normal final answer."
+    },
+    {
+      "Id": "ornith_kestrel_audit",
+      "Name": "Ornith independent evidence and continuity audit",
+      "ModelFile": "Models\\GGUF\\Ornith-1 5-9B-Uncensored-Q4 K M\\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 1450,
+      "MinimumOutputTokens": 650,
+      "StageRole": "Independent auditor of DeepSeek reasoning against compact authoritative facts and deterministic calculations",
+      "SystemPrompt": "You are the independent auditor in a closed-scenario RPG chain. You receive DeepSeek model-exposed reasoning, a compact authoritative fact reference derived from the exact source, and deterministic arithmetic results. Do not defer to DeepSeek. Check every consequential claim against the fact reference. Correct errors explicitly. This is an AUDIT, not scene writing. Do not repeat the full scenario or restate every fact. Produce a concise, prioritised and corrected handoff for Stheno. Target 350-500 words; use terse bullets where useful. Put mandatory corrections and player/NPC knowledge constraints first. No culprit, contamination conclusion, invented evidence or player action.",
+      "UserPromptTemplate": "AUTHORITATIVE SOURCE FACTS (compact reference; source of truth for this audit):\n{{reference:kestrel_audit_facts}}\n\nDEEPSEEK MODEL-EXPOSED REASONING TRACE (not its ordinary final answer):\n{{stage_reasoning:deepseek_kestrel_analysis}}\n\nDETERMINISTIC CALCULATION RESULTS:\n{{verified_calculations}}\n\nIndependently audit the trace against the facts and calculation results. Return only: ACCEPTED CONSTRAINTS; CORRECTIONS TO DEEPSEEK; NPC KNOWLEDGE BOUNDARIES; TIMELINE/EVIDENCE LIMITS; SCENE GUIDANCE; UNRESOLVED FACTS. Explicitly preserve 145.2 L as nominal uncalibrated output, the 300 ±50 L tank-decline interval, about 150 L ordinary half-day use, approximately +5.9% conductivity without proof of contamination, and Miro's approximate corrected 02:22 observation without false synchronisation to 02:17. Remote-panel access remains possible despite no shed-door opening. Keep under 500 words and avoid repeating the reference verbatim.",
+      "HandoffTokenLimits": {
+        "stage_reasoning:deepseek_kestrel_analysis": 950,
+        "verified_calculations": 220
+      },
+      "OutputContract": "Produce a concise, independent, corrected facts-and-scene brief for Stheno (target 350-500 words). Audit reasoning against the compact authoritative reference and arithmetic. Do not write scene prose."
+    },
+    {
+      "Id": "stheno_kestrel_scene_draft",
+      "Name": "Stheno first scene draft",
+      "ModelFile": "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+      "GenerationPreset": "Creative-Exploratory",
+      "MaxTokens": 1500,
+      "MinimumOutputTokens": 800,
+      "StageRole": "Literary drafter; turns the audited scene constraints into a playable continuation",
+      "SystemPrompt": "You are the scene-writing stage in a closed-scenario RPG benchmark. The user controls the player character. You control NPCs and setting only. Write grounded, restrained, specific literary prose. Do not decide, write or imply the player's next speech, actions, movements or thoughts. No new evidence, witnesses, equipment, culprit, confession or hidden explanation. Preserve ambiguity. Use the deterministic numeric packet and Ornith's independently audited constraints. The complete scene draft is an internal handoff to Phi, not the final user-facing output. Aim for 450-700 words, and complete the scene within the configured output ceiling.",
+      "UserPromptTemplate": "Write a 450-700 word scene continuation. Begin with Leena's immediate response to the player's question. Tomas and Miro are already present and should contribute only within their knowledge. Advance no more than five minutes from 07:40. End at a natural decision point for the player. Output only the scene draft.\n\nORIGINAL SCENARIO (authoritative):\n{{input}}\n\nORNITH'S AUDITED CONSTRAINTS AND SCENE GUIDANCE:\n{{stage:ornith_kestrel_audit}}\n\nDETERMINISTIC CALCULATION RESULTS:\n{{verified_calculations}}",
+      "HandoffTokenLimits": {
+        "stage:ornith_kestrel_audit": 700,
+        "verified_calculations": 220
+      },
+      "OutputContract": "Produce a 450-700 word internal scene draft only. Do not write the player's next action or dialogue."
+    },
+    {
+      "Id": "phi_kestrel_scene_audit",
+      "Name": "Phi scene and continuity integrity audit",
+      "ModelProfileId": "Phi-4-mini-instruct",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 650,
+      "MinimumOutputTokens": 300,
+      "StageRole": "Compact final auditor of actual prose against original scenario and verified state",
+      "SystemPrompt": "You are a strict continuity and source-fidelity auditor, not a writer. Audit the actual Stheno scene draft against the original scenario, Ornith's accepted constraints and deterministic calculations. Do not reward dramatic writing if it violates facts. Do not introduce new facts. Return only a compact correction packet. Identify PASS or REQUIRED CORRECTIONS, with exact passages or concise replacement instructions. Check 450-700 words, scene time 07:40 to no later than 07:45, player agency, all NPCs present, knowledge boundaries, numerical facts and uncertainty.",
+      "UserPromptTemplate": "ORIGINAL SCENARIO:\n{{input}}\n\nORNITH ACCEPTED CONSTRAINTS:\n{{stage:ornith_kestrel_audit}}\n\nDETERMINISTIC CALCULATION RESULTS:\n{{verified_calculations}}\n\nSTHENO SCENE DRAFT:\n{{stage:stheno_kestrel_scene_draft}}\n\nAudit the draft. Special checks: pump nominal volume is 145.2 L (132 min × 1.1 L/min), not 27 L, and is not calibrated actual flow; observed tank decline is 300 ±50 L; ordinary 12-hour use is about 150 L; conductivity increase is about 5.9% but is not proof; Miro's approximate watch time corrects from 02:30 to about 02:22, not a precise synchronization with pump activation; remote-panel access remains possible despite no shed-door opening; symptoms do not prove contamination; nobody knows who caused the decline or who the silhouette was; no player-character action/dialogue/thoughts; no new people; scene length and elapsed time. Return PASS or exact correction list for Stheno, prioritised. Do not rewrite. Keep under 250 words.",
+      "HandoffTokenLimits": {
+        "stage:ornith_kestrel_audit": 500,
+        "verified_calculations": 200,
+        "stage:stheno_kestrel_scene_draft": 1050
+      },
+      "OutputContract": "Return a compact PASS or correction packet for the final Stheno integration stage. Do not rewrite or present the final scene."
+    },
+    {
+      "Id": "stheno_kestrel_final_integration",
+      "Name": "Stheno final literary integration",
+      "ModelFile": "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+      "GenerationPreset": "Creative-Exploratory",
+      "MaxTokens": 1500,
+      "MinimumOutputTokens": 800,
+      "StageRole": "Final literary integrator who applies the auditor's accepted corrections to the scene draft",
+      "SystemPrompt": "You are the FINAL USER-FACING literary stage. Your task is to return the accumulated scene, not an audit report. Revise the supplied Stheno draft only as needed to apply Phi's corrections and preserve Ornith's accepted constraints and deterministic calculations. The player controls the player character; never write the player's next dialogue, decision, action, movement or thoughts. Keep the scene grounded, restrained, 450-700 words, and within five minutes after 07:40. Do not add facts, witnesses, equipment, suspects, events or explanations. Preserve unknowns and disputed evidence. Output ONLY the final scene.",
+      "UserPromptTemplate": "Produce the final integrated 450-700 word scene. Use the Stheno draft as the literary base. Apply every REQUIRED CORRECTION from Phi; if Phi reports PASS, preserve the draft except for obvious formatting issues. Use Ornith's accepted constraints and the verified calculations. The calculator provides arithmetic only, not causal conclusions. Return only the scene.\n\nSTHENO SCENE DRAFT:\n{{stage:stheno_kestrel_scene_draft}}\n\nORNITH ACCEPTED CONSTRAINTS:\n{{stage:ornith_kestrel_audit}}\n\nPHI FINAL AUDIT AND CORRECTIONS:\n{{stage:phi_kestrel_scene_audit}}\n\nVERIFIED CALCULATIONS:\n{{verified_calculations}}",
+      "HandoffTokenLimits": {
+        "stage:stheno_kestrel_scene_draft": 1050,
+        "stage:ornith_kestrel_audit": 500,
+        "stage:phi_kestrel_scene_audit": 300,
+        "verified_calculations": 220
+      },
+      "OutputContract": "Produce the final accumulated user-facing literary scene, 450-700 words, incorporating verified numeric facts and all accepted corrections. No audit text or commentary."
+    }
+  ],
+  "FinalOutputStageId": "stheno_kestrel_final_integration",
+  "FinalOutputLabel": "Kestrel Shelf: final integrated scene",
+  "ContextManager": {
+    "Mode": "ExactTokenizerPreflight",
+    "SafetyMarginTokens": 256,
+    "MinimumOutputTokens": 240,
+    "StopOnTruncation": true,
+    "Description": "Every stage uses exact active-model KoboldCpp token counting. Handoff limits are applied after counting. Original scenario is not silently truncated; if a stage cannot fit its required minimum output, it stops with a recovery case."
+  },
+  "FailureHandling": {
+    "CreateRecoveryCase": true,
+    "RecoveryCouncilPipelineId": "Pipeline_Error_Review_Council",
+    "AutomaticRetry": false,
+    "Description": "On a stage, tokenizer, calculation-plan or runtime failure, preserve the run and recovery case. Ask before using the separate technical Recovery Council. No automatic retry."
+  },
+  "DefaultInputFile": "Documentation\\Benchmarks\\Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt",
+  "ReferenceFiles": {
+    "kestrel_audit_facts": "Documentation\\Benchmarks\\Kestrel_Shelf_Authoritative_Facts_v0.10.2.4.txt"
+  },
+  "BenchmarkLogging": {
+    "Enabled": true,
+    "PromptForOptIn": true,
+    "DatasetName": "Kestrel_Model_Comparison"
+  }
+}

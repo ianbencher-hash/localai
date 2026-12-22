@@ -1,0 +1,196 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261220_191157_055_aca90ad7",
+    "Name":  "Standalone_BM-INTEGRATE-001_S2-Conservative",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "7c4c86555d26476aa2dace832538f691",
+    "PostRunIdleSeconds":  45,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "FACTS\nA. Station clock records pressure drop at 10:12, accuracy ±1 minute.\nB. Local vibration sensor recorded activity at 10:09 at east service wall; calibrated.\nC. Maintenance log says east wall inspected at 09:40; note says “no visible leak”, not “no leak”.\nD. Resident heard water “around ten”; memory estimate.\nE. No pipe opened or repaired in observed window. No water sample exists.\n\nSPECIALISTS\nChronology: A and B independently timed; no synchronization record between sensor clocks. D approximate.\nKnowledge audit: Resident knows only sound heard. Technician knows inspection note. No one is established as knowing sensor result.\nAdjudication: Leak possible but unproven. Inspection note does not exclude hidden leak. Do not imply resident heard the east wall.\n\nWRITER BRIEF\nWrite 300–420 words using a resident and technician in maintenance corridor. Technician must not reveal sensor result; source does not establish access. Keep provenance clear, do not identify sound source, end with practical next step. No player character dialogue/action.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-20T19:11:57.0552941+01:00",
+    "CompletedAt":  "2026-12-20T19:12:05.6760558+01:00",
+    "Model":  "L3-8B-Stheno-v3.2",
+    "ModelDisplayName":  "L3 8B Stheno v3.2 Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+    "ModelFileLength":  4920734240,
+    "ModelFileLastWriteTime":  "2026-12-12T12:01:38.6110000+01:00",
+    "ModelProfile":  "L3-8B-Stheno-v3.2 Q4_K_M",
+    "ModelProfileId":  "L3-8B-Stheno-v3.2",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Stheno-v3.2.json",
+    "ModelProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-INTEGRATE-001",
+    "BenchmarkTitle":  "Final scene integration",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-INTEGRATE-001.json",
+    "BenchmarkSceneSHA256":  "511eaf2d779c87d35fdad45129d3e1f9fc19dc8139b5bc5ba08f17f2670411d6",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1",
+    "PresetId":  "S2-Conservative",
+    "PresetName":  "Conservative temperature 0.8",
+    "PresetStatus":  "Experimental_ThinkingUnverified",
+    "PresetProvenance":  "Project controlled comparison, only temperature varies.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  0.8,
+                                     "top_k":  50,
+                                     "min_p":  0.075,
+                                     "rep_pen":  1.1
+                                 },
+    "ThinkingModeRequested":  "Inherited template state; unverified",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "The maintenance corridor hummed with fluorescent lights as Technician Jameson and resident Ms. Peterson stood facing the east service wall. The metallic scent of rusted pipes hung heavy in the air. \n\nJameson held up the log sheet from that morning\u0027s inspection. \"At 9:40 AM, I noted \u0027no visible leak\u0027 when checking this section,\" he stated, pointing to the relevant line. His eyes met hers, seeking confirmation. \n\nMs. Peterson shook her head slightly. \"I don\u0027t recall seeing any water during my walk-by around ten o\u0027clock.\" Her voice carried a hint of uncertainty, acknowledging the imprecision of her memory estimate.\n\nJameson nodded, his expression neutral. \"We should investigate further to determine if there was indeed a leak or not. Since the vibration sensor picked up an unusual reading at 10:09 near this area, let\u0027s start by examining these pipes more closely.\"\n\nHe gestured towards the rows of copper tubing lining the wall. Ms. Peterson stepped forward, peering at the joints and fittings for any signs of moisture or recent repair work. The technician followed suit, running his gloved hand along the cold metal surfaces.\n\nAs they searched, neither mentioned the station clock\u0027s recorded pressure drop at 10:12 or the local vibration sensor\u0027s exact location on the east wall – details that remained unknown to both of them, locked away in separate records. Their focus remained squarely on the present task at hand: uncovering evidence to settle the mystery of the potential leak.",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  15820,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  15820,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1797790011675)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile, not benchmarked. Context 4096 is a cautious initial test value. GPU layers -1 enables KoboldCpp automatic fitting when a GPU backend is found."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\L3-8B-Stheno-v3_2-Q4_K_M.json",
+    "RuntimeSettingsSHA256":  "a073b6eb303346e8c164ed235beebc4f8a8d821628163658f65fa857f7c8da0b",
+    "ModelLoadDurationSeconds":  0.27,
+    "PromptTokens":  271,
+    "CompletionTokens":  305,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  1200,
+    "AppliedMaxTokens":  1200,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  8.32,
+    "DurationSeconds":  8.62,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Final scene integration",
+                       "Status":  "Completed",
+                       "Preset":  "Conservative temperature 0.8",
+                       "PresetStatus":  "Experimental_ThinkingUnverified",
+                       "PresetProvenance":  "Project controlled comparison, only temperature varies.",
+                       "ThinkingModeRequested":  "Inherited template state; unverified",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "StartedAt":  "2026-12-20T19:11:57.3500977+01:00",
+                       "CompletedAt":  "2026-12-20T19:12:05.6760558+01:00",
+                       "DurationSeconds":  8.32,
+                       "Request":  {
+                                       "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are the final scene integrator. Authoritative facts outrank reports. Preserve unknowns; do not invent transitions or details. Output only the scene.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "FACTS\nA. Station clock records pressure drop at 10:12, accuracy ±1 minute.\nB. Local vibration sensor recorded activity at 10:09 at east service wall; calibrated.\nC. Maintenance log says east wall inspected at 09:40; note says “no visible leak”, not “no leak”.\nD. Resident heard water “around ten”; memory estimate.\nE. No pipe opened or repaired in observed window. No water sample exists.\n\nSPECIALISTS\nChronology: A and B independently timed; no synchronization record between sensor clocks. D approximate.\nKnowledge audit: Resident knows only sound heard. Technician knows inspection note. No one is established as knowing sensor result.\nAdjudication: Leak possible but unproven. Inspection note does not exclude hidden leak. Do not imply resident heard the east wall.\n\nWRITER BRIEF\nWrite 300–420 words using a resident and technician in maintenance corridor. Technician must not reveal sensor result; source does not establish access. Keep provenance clear, do not identify sound source, end with practical next step. No player character dialogue/action.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  1200,
+                                       "stream":  false,
+                                       "temperature":  0.8,
+                                       "top_k":  50,
+                                       "min_p":  0.075,
+                                       "rep_pen":  1.1
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A9839970",
+                                        "object":  "chat.completion",
+                                        "created":  1797790325,
+                                        "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  271,
+                                                      "completion_tokens":  305,
+                                                      "total_tokens":  576
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "The maintenance corridor hummed with fluorescent lights as Technician Jameson and resident Ms. Peterson stood facing the east service wall. The metallic scent of rusted pipes hung heavy in the air. \n\nJameson held up the log sheet from that morning\u0027s inspection. \"At 9:40 AM, I noted \u0027no visible leak\u0027 when checking this section,\" he stated, pointing to the relevant line. His eyes met hers, seeking confirmation. \n\nMs. Peterson shook her head slightly. \"I don\u0027t recall seeing any water during my walk-by around ten o\u0027clock.\" Her voice carried a hint of uncertainty, acknowledging the imprecision of her memory estimate.\n\nJameson nodded, his expression neutral. \"We should investigate further to determine if there was indeed a leak or not. Since the vibration sensor picked up an unusual reading at 10:09 near this area, let\u0027s start by examining these pipes more closely.\"\n\nHe gestured towards the rows of copper tubing lining the wall. Ms. Peterson stepped forward, peering at the joints and fittings for any signs of moisture or recent repair work. The technician followed suit, running his gloved hand along the cold metal surfaces.\n\nAs they searched, neither mentioned the station clock\u0027s recorded pressure drop at 10:12 or the local vibration sensor\u0027s exact location on the east wall – details that remained unknown to both of them, locked away in separate records. Their focus remained squarely on the present task at hand: uncovering evidence to settle the mystery of the potential leak.",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "The maintenance corridor hummed with fluorescent lights as Technician Jameson and resident Ms. Peterson stood facing the east service wall. The metallic scent of rusted pipes hung heavy in the air. \n\nJameson held up the log sheet from that morning\u0027s inspection. \"At 9:40 AM, I noted \u0027no visible leak\u0027 when checking this section,\" he stated, pointing to the relevant line. His eyes met hers, seeking confirmation. \n\nMs. Peterson shook her head slightly. \"I don\u0027t recall seeing any water during my walk-by around ten o\u0027clock.\" Her voice carried a hint of uncertainty, acknowledging the imprecision of her memory estimate.\n\nJameson nodded, his expression neutral. \"We should investigate further to determine if there was indeed a leak or not. Since the vibration sensor picked up an unusual reading at 10:09 near this area, let\u0027s start by examining these pipes more closely.\"\n\nHe gestured towards the rows of copper tubing lining the wall. Ms. Peterson stepped forward, peering at the joints and fittings for any signs of moisture or recent repair work. The technician followed suit, running his gloved hand along the cold metal surfaces.\n\nAs they searched, neither mentioned the station clock\u0027s recorded pressure drop at 10:12 or the local vibration sensor\u0027s exact location on the east wall – details that remained unknown to both of them, locked away in separate records. Their focus remained squarely on the present task at hand: uncovering evidence to settle the mystery of the potential leak.",
+                       "PromptTokens":  271,
+                       "CompletionTokens":  305,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  1200,
+                       "AppliedMaxTokens":  1200,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191157_055_aca90ad7_L3-8B-Stheno-v3_2_BM-INTEGRATE-001_S2-Conservative.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191157_055_aca90ad7_L3-8B-Stheno-v3_2_BM-INTEGRATE-001_S2-Conservative.txt"
+}

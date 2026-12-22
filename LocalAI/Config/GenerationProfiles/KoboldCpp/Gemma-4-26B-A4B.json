@@ -1,0 +1,70 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Gemma-4-26B-A4B",
+  "Name": "Gemma 4 26B A4B",
+  "Backend": "KoboldCpp",
+  "ModelFile": "",
+  "ModelFilePatterns": [
+    "*gemma*4*26b*a4b*.gguf"
+  ],
+  "ModelIdContains": [],
+  "ReadyForGeneration": true,
+  "DefaultPreset": "Balanced",
+  "SystemPromptPolicy": "Standard",
+  "ReasoningControl": "Gemma 4 thinking is triggered by a <|think|> token at the start of the system prompt in the model guidance. This runner does not inject it automatically; enable it explicitly in a stage prompt when appropriate.",
+  "ProfileNotes": "Family baseline copied from Google Gemma 4 official guidance. Confirm the exact installed model variant/template and benchmark quantized GGUF behaviour before tuning.",
+  "Presets": [
+    {
+      "Id": "Balanced",
+      "Name": "Balanced",
+      "Description": "Retain the official Gemma 4 standardized sampler values. Use prompt structure and documented thinking controls to alter task behaviour.",
+      "Status": "Baseline",
+      "Provenance": "Google Gemma 4 model guidance: temperature 1.0, top_p 0.95, top_k 64, standardized across use cases.",
+      "Notes": "All four modes intentionally share these values. The mode distinction is expressed by pipeline instructions. The 12B and 26B A4B files still have separate profiles.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 64
+      }
+    },
+    {
+      "Id": "Analytical-Conservative",
+      "Name": "Analytical - conservative",
+      "Description": "Retain the official Gemma 4 standardized sampler values. Use prompt structure and documented thinking controls to alter task behaviour.",
+      "Status": "Baseline",
+      "Provenance": "Google Gemma 4 model guidance: temperature 1.0, top_p 0.95, top_k 64, standardized across use cases.",
+      "Notes": "All four modes intentionally share these values. The mode distinction is expressed by pipeline instructions. The 12B and 26B A4B files still have separate profiles.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 64
+      }
+    },
+    {
+      "Id": "Creative-Exploratory",
+      "Name": "Creative - exploratory",
+      "Description": "Retain the official Gemma 4 standardized sampler values. Use prompt structure and documented thinking controls to alter task behaviour.",
+      "Status": "Baseline",
+      "Provenance": "Google Gemma 4 model guidance: temperature 1.0, top_p 0.95, top_k 64, standardized across use cases.",
+      "Notes": "All four modes intentionally share these values. The mode distinction is expressed by pipeline instructions. The 12B and 26B A4B files still have separate profiles.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 64
+      }
+    },
+    {
+      "Id": "Roleplay-Expressive",
+      "Name": "Roleplay - expressive",
+      "Description": "Retain the official Gemma 4 standardized sampler values. Use prompt structure and documented thinking controls to alter task behaviour.",
+      "Status": "Baseline",
+      "Provenance": "Google Gemma 4 model guidance: temperature 1.0, top_p 0.95, top_k 64, standardized across use cases.",
+      "Notes": "All four modes intentionally share these values. The mode distinction is expressed by pipeline instructions. The 12B and 26B A4B files still have separate profiles.",
+      "Parameters": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 64
+      }
+    }
+  ]
+}

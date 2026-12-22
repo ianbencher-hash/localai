@@ -1,0 +1,76 @@
+{
+  "SchemaVersion": 1,
+  "Id": "L3-8B-Stheno-v3.2",
+  "Name": "L3-8B-Stheno-v3.2 Q4_K_M",
+  "Backend": "KoboldCpp",
+  "ModelFile": "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+  "ModelFilePatterns": [
+    "*Stheno*v3.2*.gguf"
+  ],
+  "ModelIdContains": [
+    "Stheno-v3.2",
+    "Stheno"
+  ],
+  "ReadyForGeneration": true,
+  "DefaultPreset": "Balanced",
+  "SystemPromptPolicy": "Standard",
+  "ProfileNotes": "The project notes contain both 1.12 and 1.15 as baseline references. This profile deliberately uses 1.12, the value recorded in the setup guide. Revisit only through an A/B benchmark.",
+  "Presets": [
+    {
+      "Id": "Balanced",
+      "Name": "Balanced",
+      "Description": "Use the model-specific baseline for general work.",
+      "Status": "Baseline",
+      "Provenance": "Model-specific setup notes; author-recommended starting point recorded as temperature 1.12, min_p 0.075, top_k 50, repetition penalty 1.1.",
+      "Notes": "Baseline retained; no unnecessary sampler changes.",
+      "Parameters": {
+        "temperature": 1.12,
+        "top_k": 50,
+        "min_p": 0.075,
+        "rep_pen": 1.1
+      }
+    },
+    {
+      "Id": "Analytical-Conservative",
+      "Name": "Analytical - conservative",
+      "Description": "A restrained factual-review experiment. Validate against the baseline before adopting it.",
+      "Status": "Experimental",
+      "Provenance": "Project orchestration notes suggest testing temperature 0.7–0.85 for factual review; 0.8 is a test point, not an author recommendation.",
+      "Notes": "Only temperature differs from baseline. Compare on identical prompts; revert if instruction-following or coherence degrades.",
+      "Parameters": {
+        "temperature": 0.8,
+        "top_k": 50,
+        "min_p": 0.075,
+        "rep_pen": 1.1
+      }
+    },
+    {
+      "Id": "Creative-Exploratory",
+      "Name": "Creative - exploratory",
+      "Description": "Use the author-recommended creative baseline; broaden creativity through the task prompt first.",
+      "Status": "Baseline",
+      "Provenance": "Same author-recommended baseline as Balanced.",
+      "Notes": "No higher temperature is assumed safe without local benchmarking.",
+      "Parameters": {
+        "temperature": 1.12,
+        "top_k": 50,
+        "min_p": 0.075,
+        "rep_pen": 1.1
+      }
+    },
+    {
+      "Id": "Roleplay-Expressive",
+      "Name": "Roleplay - expressive",
+      "Description": "Use the model-specific roleplay baseline.",
+      "Status": "Baseline",
+      "Provenance": "Same author-recommended baseline as Balanced.",
+      "Notes": "Expressiveness should primarily come from roleplay instructions, not untested sampler escalation.",
+      "Parameters": {
+        "temperature": 1.12,
+        "top_k": 50,
+        "min_p": 0.075,
+        "rep_pen": 1.1
+      }
+    }
+  ]
+}

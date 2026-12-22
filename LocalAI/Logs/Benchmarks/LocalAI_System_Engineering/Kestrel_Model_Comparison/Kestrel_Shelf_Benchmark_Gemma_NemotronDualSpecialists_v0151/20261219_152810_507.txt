@@ -1,0 +1,132 @@
+﻿Run: Kestrel Shelf Benchmark: Gemma + Nemotron dual narrow specialists
+Started: 2026-12-19T15:28:10.5075551+01:00
+Model: koboldcpp/Phi-4-mini-instruct-Q4_K_M
+Model profile: Phi-4 Mini Instruct Q4_K_M
+
+===== phi_timeline_specialist | Phi chronology and temporal evidence extractor | Analytical - conservative =====
+Model file: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf
+Model profile: Nemotron 3 Nano 4B
+**RECORDED TIMES**:  
+2041-09-18 18:00 – tank 1,800 L (recorded).  
+2041-09-18 06:00 – tank 1,500 L (±25 L).  
+2041-09-18 02:17 – manual pump mode initiated (controller clock ±2 min).  
+2041-09-18 02:22 – Miro’s walk-sight correction (~8 min fast, corrected).  
+2041-09-18 06:15 – clinic nausea reports begin.  
+
+**CLOCK ACCURACY**:  
+Controller manual entry at 02:17, ±2 min.  
+Miro’s watch correction ~142 min total, adjusted to 02:22.  
+Tank readings: 18:00 & 06:00 absolute; no clock corrections.  
+
+**APPROXIMATE OBSERVATIONS**:  
+Tank decline 300 L (250–350 L range; ±50).  
+Nominal pump volume 145.2 L (1.1 L/min × 132 min).  
+No calibrated flow verified; 27 L claim unverified.  
+Watch-corrected observation to 02:22, not 02:17.  
+
+**NOT SYNCHRONIZED / UNKNOWN**:  
+No synchronization between 02:17 manual switch and 02:22 observation.  
+Remotely operated pump possible; shed sensor silent 00:00–06:00.  
+Contamination or silhouette unproven; no data.
+
+===== phi_npc_knowledge_specialist | Phi NPC knowledge and player-agency specialist | Analytical - conservative =====
+Model file: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf
+Model profile: Nemotron 3 Nano 4B
+(1) Leena knows: system control manual; pump manual mode operation at 02:17; intends pump on until after storm; no knowledge of 177-L manual start recorded under unknown hand; does not know card author; does not know remote control access was used; believes storm delayed flush, not pump activation. (2) Tomas knows: three clinic nausea reports since 06:15; all shared a meal including unboiled tap water; suspects contamination but has no lab result; wants water sample; does not know man appeared near shed or card author; denies knowledge of condensation or remote control use. (3) Miro knows: observed human-shaped silhouette near reservoir ~02:22 (after 02:17 pump action); poor visibility; saw it shortly after; does not know if it opened shed door; does not know anyone to blame; wants it investigated; uncertain if observation linked to alert. (4) player cannot act: no police, no name, no authority. Investigation limited to confirming report sources: Leena’s manual action vs. remote trigger; Tomas pushing sample to test; Miro demanding closure without identifying any connection. No player decision. Source: audit v0.10.2, scene 18 Sep 2041 07:40, records, conditions, NPC statements.)
+
+===== gemma_specialist_adjudication | Gemma cross-checks Phi specialist handoffs | Analytical - conservative =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+**ADJUDICATED WRITER BRIEF**
+
+**VERIFIED TIMELINE**
+*   **18:00 (Yesterday):** Tank at 1,800 L.
+*   **02:17 (±2 min):** Pump entered manual mode.
+*   **~02:22 (Approximate):** Miro observes silhouette near reservoir (corrected from 02:30 via 8-min watch offset). 
+*   **06:00:** Tank at 1,500 L (±25 L).
+*   **06:15:** First nausea reports recorded.
+*   **07:40 (Current Time):** Investigation begins.
+
+**VERIFIED CHARACTER KNOWLEDGE**
+*   **Leena Vale:** Knows the 02:00 flush was postponed due to storm prep. Denies authorizing overnight pump operation. Does not know the author of the "02:00 FLUSH" handwritten card. Holds remote-panel access.
+*   **Tomas Reed:** Knows of 3 nausea reports since 06:15 (2 drank unboiled water, 1 drank boiled tea from the same meal). Wants a water sample; lacks diagnostic proof.
+*   **Miro Senn:** Knows only his uncertain observation of a human-shaped silhouette near the reservoir (~02:22). Is embarrassed by the low visibility/identification quality but wants the sighting investigated.
+
+**NUMERICAL/EVIDENCE BOUNDS**
+*   **Tank Decline:** 300 L total (Range: 250–350 L; ±50).
+*   **Ordinary Use:** ~150 L expected for a 12-hour period.
+*   **Nominal Pump Output:** 145.2 L (based on 1.1 L/min for 132 min). **Note:** Reject the 27 L figure; 145.2 L is the nominal calculation, though uncalibrated.
+*   **Conductivity:** ~+5.9% increase (220 to 233 µS/cm). Uncalibrated; rain may be a factor.
+*   **Access:** Shed door sensor recorded no openings (00:00–06:00), but remote-panel access (Main Building) remains a valid possibility.
+
+**PROHIBITED INFERENCES**
+*   **No Causal Links:** Do not state the silhouette caused the pump activation or the nausea.
+*   **No Contamination Proof:** Conductivity change is not proof of contamination.
+*   **No Synchronization:** The silhouette at ~02:22 is not strictly synchronized with the 02:17 pump start.
+*   **No Player Agency:** The investigator has no police power/identity; do not write their dialogue or internal thoughts.
+
+**WRITER CHECKLIST**
+*   [ ] Start with Leena’s response to the investigator.
+*   [ ] Include Leena, Tomas, and Miro only.
+*   [ ] Timeframe: 07:40–07:45.
+*   [ ] Maintain tension between Leena's denial, Tomas's medical concern, and Miro's sighting.
+*   [ ] End at a natural decision point for the player.
+
+===== stheno_specialist_scene_draft | Stheno scene draft from decomposed brief | Creative - exploratory =====
+Model file: Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+Leena Vale frowned slightly as she considered the question. "The manual mode was selected at 02:17, so the pump was running continuously from 18:00 until then," she replied, her voice steady despite the puzzling situation. "Normally we'd expect that to be around 4 hours, but it looks like they ran it for about 6 hours instead."
+
+She shook her head. "I don't know why they did that or who authorized it, but I can assure you it wasn't me. The scheduled flush was postponed due to the storm preparations." Leena gestured towards the handwritten card on the table. "That note suggests someone wanted the flush to go ahead, but it wasn't followed up by anyone in maintenance."
+
+Tomas Reed nodded thoughtfully. "Given the amount of water missing and the time frame, the pump could have accounted for some of it," he said slowly. "But there's no way to verify the actual measured output without calibrated flow tests or a functioning ultrasonic monitor. And even then..."
+
+He trailed off, eyeing the others with concern etched across his face. "We need to get a sample of the reservoir water taken as soon as possible to rule out any contamination issues. These nausea reports are worrying enough without introducing other factors into the mix."
+
+Miro Senn shifted uncomfortably in his seat, still grappling with the uncertain details of his sighting. "About the silhouette... I saw something near the lower reservoir at 02:22 or so, but visibility was really poor," he explained. "I couldn't make out any features or distinguish it as male or female. It might've been someone checking on things, but it could just as easily have been an animal or my imagination playing tricks."
+
+Leena sighed, her shoulders sagging slightly under the weight of their collective confusion. "So we're left with a tank that's drained faster than expected, possibly due to an unauthorized pump operation, with no clear explanation yet for where all that water went," she summarized grimly.
+
+She glanced at the investigator, her expression open and expectant. "At this point, it seems like the best course would be to double-check remote access logs and see if anyone used those panels last night. If not, we'll need to investigate every possible path to the pump shed and the reservoir itself to rule out any tampering or anomalies."
+
+===== phi_specialist_scene_audit | Phi source-fidelity audit with mechanical override | Analytical - conservative =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+REQUIRED CORRECTIONS:
+
+1. **Word Count**: The scene draft contains 391 words, falling short of the minimum 450-word requirement. Expand the dialogue and descriptions to meet the word count.
+2. **Opening Pattern**: The scene draft does not start with Leena's response. Ensure the scene begins with Leena's dialogue as per the writer checklist.
+3. **Character Presence**: Miro Senn is not present in the scene draft. Include Miro's dialogue to fulfill the requirement of having all three NPCs present.
+4. **Timeframe**: The scene draft does not explicitly mention the timeframe of 07:40-07:45. Include a time reference to align with the specified timeframe.
+5. **Uncertainty and Player Agency**: The scene draft lacks explicit mention of the uncertainty surrounding the pump's operation and the lack of player agency. Emphasize these aspects to maintain tension and align with the adjudicated brief.
+6. **Nominal Pump Figure**: The scene draft incorrectly states the pump's operation time as 6 hours instead of the nominal 4 hours. Correct this to reflect the nominal calculation of 145.2 L.
+7. **Access**: The scene draft does not mention the shed door sensor recording no openings (00:00–06:00). Include this detail to align with the authoritative facts.
+8. **Conductivity**: The scene draft does not mention the conductivity change of ~+5.9%. Include this fact to align with the authoritative facts.
+9. **No Causal Links**: The scene draft implies a causal link between the silhouette and the pump activation. Avoid implying any causal relationship.
+10. **No Contamination Proof**: The scene draft does not mention that the conductivity change is not proof of contamination. Include this fact to align with the adjudicated brief.
+11. **No Synchronization**: The scene draft implies synchronization between the silhouette sighting and the pump start. Avoid implying any synchronization.
+12. **No Player Agency**: The scene draft does not mention that the investigator has no police power/identity. Include this fact to align with the adjudicated brief.
+
+===== stheno_specialist_final_scene | Stheno final scene integration | Creative - exploratory =====
+Model file: Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+Leena Vale leaned back in her chair, scrutinizing the data before her as she processed Tomas Reed's words. "You're right," she acknowledged quietly, "the pump running for an extra hour could account for some of the missing water. But we still can't be certain about the actual measured output without our calibrated flow tests or ultrasonic monitor."
+
+She glanced at Miro Senn, noting his restlessness. "And I understand your uncertainty about the silhouette near the lower reservoir at 02:22. Visibility was poor, so it could've been anyone – or nothing at all. We need to investigate further to rule out any possible explanations."
+
+Turning back to Tomas, Leena said, "As for contamination, the conductivity increase does suggest some changes, but rain might have played a factor as well. We should consider that possibility when collecting samples." 
+
+Tomas nodded thoughtfully. "Yes, and getting those water samples taken promptly is crucial given the nausea reports. We can't afford to overlook anything that could be contributing to this situation."
+
+Leena's gaze met the investigator's, her expression open and determined. "In light of these new developments, I propose we double-check remote access logs and review shed door sensor recordings from last night. If no one used those panels, we'll need to investigate every possible path to the pump shed and the reservoir to ensure there are no anomalies or tampering."
+
+Miro spoke up hesitantly, "And maybe... maybe we should also look into whether anyone had any reason to alter the pump schedule or access the system remotely? Just in case someone had a motive for messing with things."
+
+Leena considered this for a moment before responding, "That's a good point, Miro. We should definitely explore that angle too. The more information we gather, the better equipped we'll be to unravel the mystery behind this unusual tank depletion."
+
+The group fell silent, each lost in their own thoughts as they grappled with the puzzle at hand. Time ticked by, the only sound the faint hum of machinery from the main building, until finally Leena broke the silence.
+
+"Alright then," she declared, "let's get to work. We've got a lot to cover if we're going to get to the bottom of this. Investigator, would you like us to start by reviewing the remote access logs?"
+
+She looked expectantly at the investigator, awaiting their response as the investigation continued, fueled by determination and the pursuit of answers amidst the uncertainty.
+
