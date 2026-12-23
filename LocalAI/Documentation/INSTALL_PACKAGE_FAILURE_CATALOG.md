@@ -76,3 +76,11 @@ For each new incident record: ID; date; package/tool version; exact observed err
 - **Target/path status:** No evidence that the branch or destination path caused this response. The request was rejected during authentication. User's uploader reports no automatic deletion or force-push; do not infer whether any earlier upload requests in the same batch succeeded without checking the repository.
 - **Safe recovery:** Do not paste tokens into chat, GitHub issues, logs or repository files. Check the uploader's configured credential source locally; re-authenticate or replace the stored token with a newly generated credential that has access to this repository and the required Contents write permission. Check for stale environment variables/config entries, accidental whitespace/quotes and wrong GitHub account. If a token was exposed in logs or files, revoke it and create a replacement.
 - **Recurrence status:** Credential/configuration fault distinct from IP-004. Before bulk upload, add a harmless authenticated API preflight using the same credential, then verify repository identity and target branch. Do not retry a large upload until authentication succeeds.
+
+
+### Resolution update — successful upload (2026-12-23)
+
+- User subsequently reported that an upload to `uploaderworkaround/LocalAI/Incoming/AutomatedUploads/` succeeded.
+- Operationally, the 401 is no longer blocking uploads. The user had been directed to replace or correct the uploader's GitHub credential; the successful upload followed that troubleshooting. The exact credential change was not independently observed, so record the outcome as resolved without claiming a specific token setting was conclusively identified.
+- IP-004's missing branch/path and IP-005's authentication failure are therefore both resolved operationally. Retain their preflight checks: verify branch/path first, then authenticate with the same credential the uploader uses before a bulk upload.
+- The newly uploaded files have not yet been reviewed. Upload success confirms transport, not the correctness or qualification status of the evidence.
