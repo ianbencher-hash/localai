@@ -63,3 +63,23 @@ Recommended use
 The queue builder does not start inference. The processor ceiling is applied only when
 queue execution begins. Original processor settings are restored after all jobs and
 post-run idle phases complete.
+
+
+Processor-ceiling scope and default preference
+--------------------------------------------
+
+The user's preferred ceiling for sustained benchmark batches is 80%. In this version,
+Workbench option 4 asks once for a maximum processor-performance percentage and applies
+it to the **entire selected pending queue execution**. The same ceiling stays active
+through per-job post-run idle intervals and is restored after the batch. This is not a
+per-job, per-preset, or per-level setting. Option 3 explicitly runs with normal power
+settings.
+
+For the user's usual 80% run, choose option 4 and enter 80. This changes the Windows
+processor maximum-performance index (AC/DC) temporarily through LocalAI's recovery-safe
+transaction. It is not a CPU-utilization, wattage, or TDP limit. Original settings must
+be restored; retain the recovery journal and use the restore/recovery menu if needed.
+
+This applies to the standalone queue runner only. Nightly preflight is a separate,
+non-mutating step and does not itself apply the 80% ceiling. Do not assume the distinct
+nightly queue execution path is capped until its installed source has been checked.
