@@ -31,13 +31,31 @@
         "PresetId": "P4-Speculative-A",
         "Hypothesis": "A modestly broader sampler may improve structured completion flexibility without changing the context envelope.",
         "ExpectedBenefit": "Test the model-specific exploratory sampler hypothesis under the registered controlled comparison.",
-        "FailureMode": "Increased variation, unsupported detail, or worse task/schema compliance."
+        "FailureMode": "Increased variation, unsupported detail, or worse task/schema compliance.",
+        "Name": "Phi exploratory: broader sampler",
+        "Parameters": {
+          "temperature": 1.2,
+          "top_p": 0.98,
+          "top_k": 40,
+          "rep_pen": 1,
+          "presence_penalty": 1
+        },
+        "Provenance": "Captured from the actual KoboldCpp API Request payload in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f); records applied values, not a claim of model-optimal settings."
       },
       "SpeculativeB": {
         "PresetId": "P5-Speculative-B",
         "Hypothesis": "A lower temperature and narrower nucleus may improve exact field and entity retention.",
         "ExpectedBenefit": "Test the model-specific conservative sampler hypothesis under the registered controlled comparison.",
-        "FailureMode": "Reduced coverage, over-conservatism, or loss of required task detail."
+        "FailureMode": "Reduced coverage, over-conservatism, or loss of required task detail.",
+        "Name": "Phi conservative: narrower sampler",
+        "Parameters": {
+          "temperature": 0.2,
+          "top_p": 0.9,
+          "top_k": 20,
+          "rep_pen": 1,
+          "presence_penalty": 0.5
+        },
+        "Provenance": "Captured from the actual KoboldCpp API Request payload in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f); records applied values, not a claim of model-optimal settings."
       }
     },
     {
@@ -50,13 +68,31 @@
         "PresetId": "N3-Speculative-A",
         "Hypothesis": "A modest increase in top-k and temperature may improve competing-evidence coverage while retaining the broad nucleus.",
         "ExpectedBenefit": "Test the model-specific exploratory sampler hypothesis under the registered controlled comparison.",
-        "FailureMode": "Increased variation, unsupported detail, or worse task/schema compliance."
+        "FailureMode": "Increased variation, unsupported detail, or worse task/schema compliance.",
+        "Name": "Nemotron exploratory: broader candidate set",
+        "Parameters": {
+          "temperature": 1.15,
+          "top_p": 1,
+          "top_k": 40,
+          "rep_pen": 1,
+          "presence_penalty": 0.5
+        },
+        "Provenance": "Captured from the actual KoboldCpp API Request payload in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f); records applied values, not a claim of model-optimal settings."
       },
       "SpeculativeB": {
         "PresetId": "N4-Speculative-B",
         "Hypothesis": "Lower temperature, top-p and top-k may improve compact structured outputs on the 4B model.",
         "ExpectedBenefit": "Test the model-specific conservative sampler hypothesis under the registered controlled comparison.",
-        "FailureMode": "Reduced coverage, over-conservatism, or loss of required task detail."
+        "FailureMode": "Reduced coverage, over-conservatism, or loss of required task detail.",
+        "Name": "Nemotron conservative: compact candidate set",
+        "Parameters": {
+          "temperature": 0.3,
+          "top_p": 0.9,
+          "top_k": 40,
+          "rep_pen": 1.05,
+          "presence_penalty": 0.5
+        },
+        "Provenance": "Captured from the actual KoboldCpp API Request payload in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f); records applied values, not a claim of model-optimal settings."
       }
     },
     {
@@ -69,13 +105,27 @@
         "PresetId": "G4-Speculative-A",
         "Hypothesis": "A mild temperature increase and wider top-k may increase coverage in synthesis and adjudication.",
         "ExpectedBenefit": "Test the model-specific exploratory sampler hypothesis under the registered controlled comparison.",
-        "FailureMode": "Increased variation, unsupported detail, or worse task/schema compliance."
+        "FailureMode": "Increased variation, unsupported detail, or worse task/schema compliance.",
+        "Name": "Gemma exploratory: wider sampler",
+        "Parameters": {
+          "temperature": 1.2,
+          "top_p": 0.98,
+          "top_k": 80
+        },
+        "Provenance": "Captured from the actual KoboldCpp API Request payload in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f); records applied values, not a claim of model-optimal settings."
       },
       "SpeculativeB": {
         "PresetId": "G5-Speculative-B",
         "Hypothesis": "Lower temperature and a narrower candidate set may improve evidence-audit precision.",
         "ExpectedBenefit": "Test the model-specific conservative sampler hypothesis under the registered controlled comparison.",
-        "FailureMode": "Reduced coverage, over-conservatism, or loss of required task detail."
+        "FailureMode": "Reduced coverage, over-conservatism, or loss of required task detail.",
+        "Name": "Gemma conservative: narrower sampler",
+        "Parameters": {
+          "temperature": 0.5,
+          "top_p": 0.9,
+          "top_k": 40
+        },
+        "Provenance": "Captured from the actual KoboldCpp API Request payload in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f); records applied values, not a claim of model-optimal settings."
       }
     },
     {
@@ -88,13 +138,29 @@
         "PresetId": "S3-Speculative-A",
         "Hypothesis": "A higher temperature and slightly broader top-k may improve character-voice separation and dialogue variation.",
         "ExpectedBenefit": "Test the model-specific exploratory sampler hypothesis under the registered controlled comparison.",
-        "FailureMode": "Increased variation, unsupported detail, or worse task/schema compliance."
+        "FailureMode": "Increased variation, unsupported detail, or worse task/schema compliance.",
+        "Name": "Stheno exploratory: higher temperature and broader top-k",
+        "Parameters": {
+          "temperature": 1.35,
+          "top_k": 60,
+          "min_p": 0.05,
+          "rep_pen": 1.05
+        },
+        "Provenance": "Captured from the actual KoboldCpp API Request payload in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f); records applied values, not a claim of model-optimal settings."
       },
       "SpeculativeB": {
         "PresetId": "S4-Speculative-B",
         "Hypothesis": "A lower temperature and stronger repetition penalty may improve constrained revisions and preserve specified facts.",
         "ExpectedBenefit": "Test the model-specific conservative sampler hypothesis under the registered controlled comparison.",
-        "FailureMode": "Reduced coverage, over-conservatism, or loss of required task detail."
+        "FailureMode": "Reduced coverage, over-conservatism, or loss of required task detail.",
+        "Name": "Stheno conservative: lower temperature and stronger repetition penalty",
+        "Parameters": {
+          "temperature": 0.65,
+          "top_k": 40,
+          "min_p": 0.1,
+          "rep_pen": 1.15
+        },
+        "Provenance": "Captured from the actual KoboldCpp API Request payload in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f); records applied values, not a claim of model-optimal settings."
       }
     }
   ],
