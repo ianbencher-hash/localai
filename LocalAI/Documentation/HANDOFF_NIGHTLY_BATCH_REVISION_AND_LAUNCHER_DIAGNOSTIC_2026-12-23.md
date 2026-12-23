@@ -322,3 +322,15 @@ A standalone probe, LocalAI_BAT_Bootstrap_Diagnostic_v0.1.bat, writes markers be
 Run the probe from a newly created writable folder on the Desktop. Extract, double-click the BAT, observe the on-screen log-write statuses, then press a key. Check for LocalAI_BAT_Bootstrap_Diagnostic_v0.1.log beside the BAT and under %TEMP%. PAUSE_REACHED means the batch reached its pause; PAUSE_RETURNED is written after a keypress. Absence of both log files requires checking exact file identity/path and Windows batch launch handling, not another installer revision.
 
 No repair or queue action occurred.
+
+## Generic PowerShell handoff diagnostic — user-machine result
+
+The user executed `LocalAI_PowerShell_Handoff_Diagnostic_v0.2` on 2026-12-23 at 23:38 (local machine timestamp), from an extracted folder containing spaces. Both launch forms passed under Windows PowerShell 5.1.22621.4391:
+
+- Inline `-Command`: exit code 0; `INLINE_HANDSHAKE_OK` found.
+- Companion `-File`: PS1 entry and exit markers recorded; temporary-file write/read passed; exit code 0; `PS1_HANDSHAKE_OK` output captured.
+- Parent BAT regained control after both calls and displayed `BOTH_HANDOFF_TESTS_PASSED`.
+
+This rules out a generic CMD-to-PowerShell handoff failure and confirms that a PS1 path containing spaces works in the test. It does not execute the repair engine or validate the v0.17.2 launcher's actual argument list. Root cause remains unresolved and specific to the repair launcher/repair invocation or a separate transient process/window.
+
+Keep v0.17.1 and v0.17.2 repair launchers retired. Do not select repair option 2 or run queue operations. Next engineering action: compare the exact v0.17.2 BAT and its real PowerShell command/arguments against this successful probe, then isolate the actual repair PS1 preflight read-only. No new generic wrapper should be issued.
