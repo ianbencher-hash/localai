@@ -48,7 +48,7 @@ if "%MENU_CHOICE%"=="4" goto END
 goto MENU
 
 :CHECK_COMMON
-if not exist "%WORKSPACE%\NUL" (
+if not exist "%WORKSPACE%\." (
     echo.
     echo ERROR: LocalAI workspace was not found: %WORKSPACE%
     echo This package expects LocalAI in C:\LocalAI.
@@ -173,7 +173,7 @@ echo Review the output before proceeding to queue construction and dynamic prefl
 goto PAUSE_RETURN
 
 :TEST
-if not exist "%WORKSPACE%\NUL" (
+if not exist "%WORKSPACE%\." (
     echo.
     echo ERROR: LocalAI workspace was not found: %WORKSPACE%
     set "RESULT=2"
