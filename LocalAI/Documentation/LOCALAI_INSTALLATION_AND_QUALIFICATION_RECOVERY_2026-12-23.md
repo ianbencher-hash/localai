@@ -262,3 +262,44 @@ The user's durable preference for sustained LocalAI benchmark batches, including
 4. Confirm the existing standalone option 4 remains queue-wide and recovery-safe; do not redesign it as per-level without evidence of a requirement for per-job control.
 5. Rerun preflight after the five DeepSeek blockers are resolved. Only after status becomes READY/READY_WITH_WARNINGS and the execution path is verified at 80% should the overnight queue be considered.
 6. Preserve the 100-job queue, PlanHash, model assets, prior benchmark evidence and repair backups.
+
+
+---
+
+# Chronological update — diagnostics bundle reviewed and DeepSeek truncation cause isolated (2026-12-23)
+
+## Uploaded evidence bundle contents
+
+The GitHub root file chatgptneu.zip was downloaded through the repository connector and parsed as a ZIP. It contains exactly 52 entries:
+- Five failed-smoke JSON/TXT pairs for the five DeepSeek blocker cells.
+- Nineteen successful-smoke JSON/TXT pairs.
+- Two preflight report JSON/TXT pairs (the earlier failed DurationSeconds run and the latest v0.2.1 run).
+
+All five failed-smoke JSON records were inspected.
+
+## What the five failures actually show
+
+Each failure has:
+- InferenceCompleted = true.
+- FailureStage = OutputValidation.
+- Request.max_tokens = 96.
+- Response.usage.completion_tokens = 96.
+- Response.choices[0].finish_reason = length.
+- WasTruncated = true.
+- An incomplete assistant response beginning with an unclosed <think> block; the requested JSON object is never reached.
+- InvocationElapsedSeconds approximately 2.47–2.68 seconds.
+
+This establishes that DeepSeek loaded, accepted the request and generated output, but the fixed 96-token completion budget was exhausted by its inherited thinking trace before it produced the required JSON. This is not evidence of a model-load failure, API connectivity failure, thermal problem or memory problem. The test is explicitly rejected at output validation after the inference call.
+
+The separate RawOutput field is empty in these failure records because PipelineEngine's shared helper detects an unclosed <think> block when finish_reason is length, moves that partial content into ReasoningText, sets Text to an empty string, and marks the result truncated. The nested Response object still contains the partial API response in the failure JSON. The current failure record does not separately persist the ReasoningText property, which is a useful evidence-schema improvement but does not mean the nested response was lost.
+
+Repository source confirmation: PipelineEngine.ps1 contains this handling in the completion helper (current main blob SHA 08b8c922af5af79ea42392de2ce3bff56c2eefa6, around lines 171–189). The standalone registry's DeepSeek presets state that thinking mode is inherited from the template and that Jinja-thinking control is unverified/not exposed by the current KoboldCpp launcher.
+
+## Narrow next repair
+
+- Change only the **preflight diagnostic smoke** token allowance for DeepSeek, initially testing 512 completion tokens instead of the current hard-coded 96. Keep other models at their current smoke budget unless evidence suggests otherwise.
+- Record requested/applied smoke budget and reasoning-output presence in both pass and failure records.
+- Keep the 100-run benchmark scene output budgets, model presets, launch profiles and PlanHash unchanged. This short diagnostic request is not a valid basis to tune the actual benchmark scenes.
+- Retest the same five DeepSeek cells and require a complete non-truncated JSON response. If the 512-token attempt still truncates, inspect the new completion/finish details before increasing again.
+
+The preflight remains BLOCKED until a subsequent report records all 24 smoke tests as passed (and no other blockers). This update does not authorize the 100-run execution.
