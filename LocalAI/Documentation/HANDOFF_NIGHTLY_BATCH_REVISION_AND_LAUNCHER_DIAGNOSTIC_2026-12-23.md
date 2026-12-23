@@ -291,9 +291,9 @@ The v0.17.1 BAT must no longer be used. A new package is available:
 - Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.1.ps1 (unchanged engine, required beside the BAT)
 - LocalAI_NightlyBatchSamplerRepair_LauncherReissue_v0.17.2.zip (contains both files)
 
-The launcher was rebuilt on the previously tested v0.17.0 wrapper structure. It resets menu state on every return, logs before and after each direct synchronous PowerShell call, uses unique per-run main and child logs under %TEMP%, and pauses before returning to the menu. There is no recursive CMD, ComSpec, cmd /c, start, Start-Process or window-style switch in the BAT.
+The launcher was rebuilt on the previously tested v0.17.0 wrapper structure. It resets menu state on every return, logs before and after each direct synchronous PowerShell call, uses unique per-run main and child logs under %TEMP%, and pauses before returning to the menu. Option 2 reports only that the engine returned exit code 0; it does not claim the repair was applied, because cancellation at APPLY also returns 0. There is no recursive CMD, ComSpec, cmd /c, start, Start-Process or window-style switch in the BAT.
 
-Static checks and ZIP integrity/byte-match checks passed. SHA-256: BAT a53233aa53dcc8bd55a44288bad861aa4159a9bbbe86b68c8e2e86e39c88fbe6; PS1 eb66df7a8c0b1f615bb614b034ee0f9c16470b41d589ff2af61cbb23558c29af; ZIP 9eb4e2030694b4a47ea2a6679e5297dd8be9ccb30e5340a423e0a9ba0f5f1289.
+Static checks and ZIP integrity/byte-match checks passed. SHA-256: BAT bf8c2c07483d0493a93eb32d9404a9531d6afd38ad7945f75e9799a84983efdd; PS1 eb66df7a8c0b1f615bb614b034ee0f9c16470b41d589ff2af61cbb23558c29af; ZIP 4f9c761917d9499f2baf733596ed1bb10c8e79babc1652c16461641ccf1d9dcb.
 
 **Not validated on target Windows:** no Windows CMD or Windows PowerShell 5.1 run has occurred. Do not describe the reissue as a confirmed fix. IP-010's exact root cause remains unresolved. The next test is option 1 only with the v0.17.2 BAT and its companion v0.17.1 PS1. Do not select option 2 until option 1 returns visibly to the same console and pauses. If it disappears, preserve the main LocalAI_NightlyBatchSamplerRepair_v0.17.2_*.log and matching preflight child text file from %TEMP%.
 
