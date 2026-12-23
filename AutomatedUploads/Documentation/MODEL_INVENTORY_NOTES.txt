@@ -1,0 +1,28 @@
+MODEL INVENTORY NOTES
+=====================
+
+Local filesystem snapshot: 2026-12-17 19:06 (+01:00)
+Workspace: C:\LocalAI
+
+Confirmed GGUF model files in that inventory:
+- DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+- L3-8B-Stheno-v3.2-Q4_K_M.gguf
+- Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
+- Qwen3VL-4B-Instruct-Q4_K_M.gguf
+- mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf (vision projector)
+
+User-reported JDownloader downloads / queue (not confirmed by the LocalAI inventory):
+- gemma-4-26B-A4B-it i1-IQ4 XS, approx. 12.962 GB
+- Phi-4-mini-instruct-Q4_K_M, approx. 2.323 GB
+- Qwen3-Reranker-4B Q5_K_M, approx. 2.939 GB
+- Nemotron-3-Nano-4B-Q8_0, approx. 3.943 GB
+
+Planned:
+- Qwen4-35B-A3B, to be downloaded using another Wi-Fi connection.
+
+All these download sources were reported by the user as Hugging Face.
+
+Do not assume that a download is complete until the file exists and its size can be checked locally.
+The Qwen3 reranker is a specialist ranking model, not a normal chat model. BGE-M3 is an embedding
+model and was not listed as a GGUF in the inventory. The launcher should not treat either as a
+chat model merely because it is part of the broader local AI setup.

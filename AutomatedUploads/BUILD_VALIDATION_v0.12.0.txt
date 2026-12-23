@@ -1,0 +1,37 @@
+LOCALAI v0.12.0 BUILD VALIDATION
+================================
+
+Package: LocalAI_CalculationClaimExtraction_GemmaKestrel_v0.12.0_Update.zip
+Purpose: dynamic source-grounded numerical claim extraction; Gemma Kestrel comparison pipeline.
+
+PAYLOAD
+-------
+6 exact allowlisted payload files:
+- PipelineRunner v0.11.0-derived update: source-grounded dynamic calculation extraction hook and third diagnostics suite.
+- CalculationVerifier v1.1.0: quoted-source/literal/unit/arithmetic verification, explicit operation quote, tolerance guards.
+- New calculation extraction diagnostic.
+- Existing Kestrel/Ornith pipeline with benchmark opt-in configuration.
+- New Gemma 4 26B-A4B Kestrel variant, same input/facts/calculation plan/stage output ceilings and handoff caps, replacing only the Ornith audit role.
+- Calculation extraction technical contract.
+
+STATIC TESTS
+------------
+- Calculator py_compile: PASS.
+- Calculator self-test: PASS.
+- CLI fixture: PASS; 132 min x 1.1 L/min calculated to 145.2 L; reported 27 L classified MISMATCH.
+- Invented numeric operand: rejected.
+- Invented tolerance: rejected.
+- Ambiguous claim with valid quote: retained as AMBIGUOUS / NOT CALCULATED.
+- Kestrel JSON parse and handoff reference validation: PASS.
+- Original and Gemma Kestrel definitions share input, authoritative facts, static calculation plan, stage budgets, output stage, benchmark opt-in settings: PASS.
+- Gemma role resolves through Gemma-4-26B-A4B profile; no explicit <|think|> trigger is forced, matching the user's successful standalone baseline: PASS.
+- Installer allowlist/manifest exact correspondence, payload size and SHA-256 checks: validated by build script.
+- ZIP integrity and duplicate-entry check: validated by build script.
+- Windows batch file ASCII/no BOM/CRLF: validated by build script.
+- PowerShell lexical delimiter structure: checked; this is not a PowerShell parser.
+
+INSTALLATION / RUNTIME TESTS NOT PERFORMED HERE
+------------------------------------------------
+This build environment does not have Windows PowerShell 5.1, the user's live KoboldCpp runtime, or Gemma model inference. Do not interpret static checks as a successful local installation or a completed Gemma Kestrel benchmark run.
+
+On the user's PC, install, run Pipeline Runner option 10, then run each Kestrel pipeline separately. Answer Y to both comparison opt-in prompts to store comparable run copies. Full Kestrel end-to-end success and quality remain user-side verification tasks.

@@ -1,0 +1,26 @@
+LOCALAI KESTREL INPUT-BINDING REPAIR v0.10.2.3 - BUILD VALIDATION
+=================================================================
+
+PASS: Exact payload allowlist contains 12 required files.
+PASS: UpdateManifest.json lengths and SHA-256 hashes regenerated from the exact payload bytes.
+PASS: All payload JSON files parse successfully.
+PASS: Kestrel pipeline contains five ordered stages and selects Stheno final integration as FinalOutputStageId.
+PASS: Seven deterministic calculation plan entries are present.
+PASS: Kestrel DefaultInputFile is workspace-relative and resolves to a non-empty source file inside UpdatePayload.
+PASS: Pipeline Runner detects explicitly supplied InputTextOverride via PSBoundParameters.ContainsKey.
+PASS: Defective null-value comparison is absent.
+PASS: Explicit override handling remains distinct from omitted override handling.
+PASS: DefaultInputFile resolution includes workspace path traversal protection and UTF-8 file reading.
+PASS: Diagnostic suite includes the new input-binding/default-source regression report.
+PASS: Installer checks the new input handling and default source before any destination backup/write.
+PASS: Installer uses verified Move-Item staging and rollback; no .NET File.Replace call remains.
+PASS: Installer and diagnostics reference v0.10.2.3 paths consistently.
+
+NOT EXECUTED IN THIS BUILD ENVIRONMENT:
+- Windows PowerShell 5.1 parser/runtime execution.
+- Actual installer preflight and file transaction on the target Windows filesystem.
+- Live KoboldCpp requests, model switching, generation quality, and thermal behaviour.
+
+REQUIRED TARGET-PC TEST:
+Run the installer with -PreflightOnly, install only if preflight passes, then run Pipeline Runner option 10.
+Confirm 15_Pipeline_Input_Binding_Regression_Test.txt is PASS. Then select the Kestrel pipeline; it should load its default benchmark input automatically without asking for an @path.

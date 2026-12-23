@@ -1,0 +1,80 @@
+{
+    "SchemaVersion":  1,
+    "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+    "PreflightId":  "20261223_165918_045_b7a6101f",
+    "ModelId":  "Nemotron-3-Nano-4B",
+    "ModelFile":  "Models\\GGUF\\Nemotron-3-Nano-4B-Q8 0\\Nemotron-3-Nano-4B-Q8_0.gguf",
+    "LaunchProfileId":  "NATIVE-BASELINE",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Nemotron-3-Nano-4B-Q8_0.json",
+    "LaunchProfileSHA256":  "b4d3102cf0cc4c476c32bde2bbc1a6756e07149cb08c0d406dfa1c78cab33d7b",
+    "PresetId":  "N1-HighTopP",
+    "PresetParameters":  {
+                             "temperature":  1.0,
+                             "top_p":  1.0,
+                             "top_k":  20,
+                             "rep_pen":  1.0,
+                             "presence_penalty":  1.5
+                         },
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Nemotron-3-Nano-4B.json",
+    "GenerationProfileSHA256":  "a4964aa28f0cb566a0518d12e4e2bd8efa12d77e38f8f254dfd8c93651a84aac",
+    "StartedAt":  "2026-12-23T17:10:30.8505405+01:00",
+    "GenerationCompletedAt":  "2026-12-23T17:10:31.4821417+01:00",
+    "InvocationElapsedSeconds":  0.46,
+    "DurationScope":  "Wall-clock around Invoke-LocalAIChatCompletion; includes context/token-count helper requests and the completion request.",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownSeconds":  30.05,
+    "CooldownCompletedAt":  "2026-12-23T17:11:01.6099690+01:00",
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "Request":  {
+                    "model":  "koboldcpp/Nemotron-3-Nano-4B-Q8_0",
+                    "messages":  [
+                                     {
+                                         "content":  "This is a local runtime/preset preflight, not a qualification benchmark. Follow the exact output contract.",
+                                         "role":  "system"
+                                     },
+                                     {
+                                         "content":  "Return exactly one JSON object with exactly two keys: \"ok\" (boolean true) and \"message\" (short string). Do not use Markdown fences or any text outside the JSON object.",
+                                         "role":  "user"
+                                     }
+                                 ],
+                    "max_tokens":  96,
+                    "stream":  false,
+                    "temperature":  1.0,
+                    "top_p":  1.0,
+                    "top_k":  20,
+                    "rep_pen":  1.0,
+                    "presence_penalty":  1.5
+                },
+    "Response":  {
+                     "id":  "chatcmpl-A7344107",
+                     "object":  "chat.completion",
+                     "created":  1798042231,
+                     "model":  "koboldcpp/Nemotron-3-Nano-4B-Q8_0",
+                     "usage":  {
+                                   "prompt_tokens":  77,
+                                   "completion_tokens":  14,
+                                   "total_tokens":  91
+                               },
+                     "choices":  [
+                                     {
+                                         "index":  0,
+                                         "message":  {
+                                                         "role":  "assistant",
+                                                         "content":  "{\n \"ok\": true,\n \"message\": \"success\"\n}",
+                                                         "tool_calls":  [
+
+                                                                        ]
+                                                     },
+                                         "finish_reason":  "stop",
+                                         "logprobs":  null
+                                     }
+                                 ]
+                 },
+    "RawOutput":  "{\n \"ok\": true,\n \"message\": \"success\"\n}",
+    "RawFormatStatus":  "RawJson",
+    "NormalizedOutput":  "{\n \"ok\": true,\n \"message\": \"success\"\n}",
+    "ParseStatus":  "Passed",
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "Status":  "PASS"
+}

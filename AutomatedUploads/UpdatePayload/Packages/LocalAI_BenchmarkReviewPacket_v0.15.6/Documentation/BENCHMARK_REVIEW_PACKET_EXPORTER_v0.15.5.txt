@@ -1,0 +1,93 @@
+LOCALAI BENCHMARK REVIEW PACKET EXPORTER v0.15.5
+================================================
+
+PURPOSE
+-------
+Adds a deterministic, local-only review-packet exporter to Pipeline Runner.
+It gathers benchmark/pipeline run metadata, stage request parameters, model and
+preset identifiers, failures, diagnostic report statuses, active/archived pipeline
+definitions, generation profiles, per-run error events and recent runner errors.
+
+The exporter does NOT call an LLM, contact KoboldCpp, run a benchmark, modify a
+pipeline, alter model profiles, or rewrite source logs. It does not include original,
+system, expanded or request prompt bodies, full model outputs or reasoning traces in
+the compact packet. It may include a sanitized excerpt of up to 280 characters from
+each stage output for quick review. Common tagged reasoning blocks are removed,
+unmatched reasoning openings are treated as reasoning through end-of-output, and
+key/value or JSON-quoted credential values are redacted before excerpt truncation.
+Windows user-profile paths are reduced to a placeholder. Inspect excerpts before
+sharing externally. Full evidence remains in the original run/recovery/benchmark
+records.
+
+RUNNER MENU
+-----------
+Pipeline Runner option 11: Export benchmark and pipeline review packet.
+The exporter writes:
+  Logs\ReviewPackets\<timestamp>\BenchmarkReviewPacket.md
+  Logs\ReviewPackets\<timestamp>\BenchmarkReviewPacket.json
+
+The Markdown report is copied to the Windows clipboard when Set-Clipboard is
+available in the current PowerShell session. If clipboard access is unavailable,
+the file is still written and the runner displays its path.
+
+DATA SOURCES
+------------
+- Logs\Pipelines\*.json (recursive)
+- Logs\Benchmarks\*.json (recursive)
+- Logs\Diagnostics\*.txt (recursive, most recent 80 reports scanned)
+- Config\Pipelines\*.json (recursive, Archive paths marked archived)
+- Config\GenerationProfiles\KoboldCpp\*.json
+- Logs\Pipelines\ErrorArchive\*.json
+- Logs\Pipelines\RecoveryQueue\*.json
+- Logs\Calculations\*.json
+- Launcher\State\*.json (bounded active-runtime state metadata)
+- Config\LaunchProfiles\KoboldCpp\*.json
+- Documentation\Benchmarks, Config\Benchmarks and Config\BenchmarkScenes (name, size, modification date and SHA-256 only; source contents are not copied)
+- Logs\**\pipeline_runner_errors.log (last 20 lines per matching log; up to 3 logs)
+
+The default JSON run cap is 30 unique RunIds. The copyable Markdown report summarises the 12 most recent included runs, while the JSON retains all included records. The record with the greatest number of stage records is preferred; ties use the newest source-file modification time. The packet reports the number of unique runs discovered and how many were omitted by the cap. The JSON packet includes the source path and exact RunId. Stage output is represented by a bounded 280-character excerpt; full output and reasoning traces remain in the raw source records.
+
+STAGE DATA CAPTURED
+-------------------
+- stage ID/name/role/status;
+- model and model file, generation profile and preset identity/provenance;
+- prompt/context/output token limits, completion/total usage where present;
+- finish_reason, truncation flag, HTTP status and duration where timestamps exist;
+- request-level generation parameters (temperature, top_p, top_k, min_p,
+  repetition/presence/frequency penalties, max_tokens, seed and supported extras);
+- output-validation status and error message; request/system/expanded-prompt and output SHA-256 fingerprints; original-input length/hash; a bounded 280-character output excerpt; filtered runtime settings, filtered hardware telemetry and explicit metadata-capture flags.
+
+RUN DATA CAPTURED
+-----------------
+Run/pipeline identity, purpose, status, timestamps/duration, model/profile,
+last completed/attempted stage, deterministic failure classification when present,
+output-validation status, calculation and retrieval status, benchmark dataset,
+engineering track/experiment/hypothesis, recovery/error-event paths and stage data.
+
+SAFETY AND INTERPRETATION
+------------------------
+- Prompt bodies, expanded prompts, full raw responses and reasoning traces are not copied. A sanitized, bounded 280-character stage-output excerpt may be included; common tagged reasoning blocks are removed before excerpting.
+- External absolute paths are reduced to an [outside workspace] filename marker.
+- Malformed JSON and unreadable files are skipped with warnings, not treated as
+  successful absence of evidence.
+- Pipeline definitions under an Archive directory are marked Archived; other
+  discovered definitions are marked Active. Confirm the directory convention if
+  your local workspace uses a different archive layout.
+- A completed pipeline status is not equivalent to a quality pass.
+- Failure labels inferred from finish_reason are explicitly marked inferred.
+- Exported packets are review aids, not training labels. Human/deterministic
+  adjudication must verify any data later admitted to a self-learning dataset.
+
+DIAGNOSTICS
+-----------
+Reliability diagnostic Test 23 now evaluates each Test-Path call separately and
+always removes its disposable scratch directory in a finally block.
+Test 25 runs the exporter against a synthetic fixture and checks run discovery,
+stage/preset metadata, pipeline discovery, both output formats and exclusion of
+raw prompts/outputs. It does not contact KoboldCpp or load models.
+
+
+PACKAGING NOTE (v0.15.6)
+------------------------
+The v0.15.6 installer stores this payload in a package-specific subdirectory under
+UpdatePayload\Packages to avoid stale files left by previous ZIP extractions.

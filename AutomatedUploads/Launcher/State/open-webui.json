@@ -1,0 +1,16 @@
+﻿{
+    "ManagedByLauncher":  true,
+    "StartedAt":  "2026-12-18T02:29:59.2919561+01:00",
+    "StartupProcessId":  2076,
+    "ServerProcessId":  13480,
+    "ServerExecutablePath":  "C:\\Users\\horst\\AppData\\Roaming\\open-webui\\python\\python.exe",
+    "ServerCommandLine":  "\"C:\\Users\\horst\\AppData\\Roaming\\open-webui\\python\\python.exe\" \"C:\\Users\\horst\\AppData\\Roaming\\open-webui\\python\\Scripts\\open-webui.exe\" serve --host 127.0.0.1 --port 8080",
+    "PythonExecutable":  "C:\\Users\\horst\\AppData\\Roaming\\open-webui\\python\\python.exe",
+    "PythonDirectory":  "C:\\Users\\horst\\AppData\\Roaming\\open-webui\\python",
+    "Host":  "127.0.0.1",
+    "Port":  8080,
+    "Ready":  true,
+    "SafeToStop":  true,
+    "StandardOutputLog":  "C:\\LocalAI\\Logs\\OpenWebUI\\open-webui-server.stdout.log",
+    "StandardErrorLog":  "C:\\LocalAI\\Logs\\OpenWebUI\\open-webui-server.stderr.log"
+}

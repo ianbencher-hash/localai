@@ -1,0 +1,27 @@
+LOCALAI v0.14.1 BUILD VALIDATION
+================================
+
+PASS: Reliability diagnostics updated to use safe optional-property access for legacy pipeline schemas.
+PASS: Legacy missing ModelBinding is treated as ActiveKoboldCppModel, matching backward-compatible runner behaviour.
+PASS: CalculationPlanPath and DefaultInputFile discovery no longer directly dereference absent properties under StrictMode.
+PASS: Failure reports for checks 11 and 15 include the failing phase/path.
+PASS: Output Contracts non-recursive menu assertion now searches for the literal PowerShell variable token, not an interpolated workspace path.
+PASS: Prompt obligation validator checks schema, IDs, categories, exact quotes, instructions, Boolean Required and ambiguity values.
+PASS: Valid prompt-obligation fixture passes; invented quote, duplicate ID, missing instruction and invented unclassified quote are rejected by independent Python mirror tests.
+PASS: Existing Gemma control and six-stage specialist pipeline configs are not modified.
+PASS: Original archived Kestrel pipeline files, source input, deterministic calculation plan and all benchmark logs are not modified.
+PASS: All PowerShell/BAT payload sources are ASCII-only.
+PASS: Exact payload manifest lengths and SHA-256 values generated.
+PASS: ZIP archive integrity, no duplicate entries, and allowlisted file count validated.
+
+EXPECTED TARGET-PC DIAGNOSTICS
+------------------------------
+Pipeline Reliability: 18 PASS, 0 FAIL, 2 INFO if installed dependencies and legacy definitions are present.
+Pipeline Output Contracts: 22 PASS, 0 FAIL.
+These are expected values, not claimed target-runtime test results.
+
+NOT EXECUTED HERE
+-----------------
+Windows PowerShell 5.1 parser/runtime and installer transaction.
+Live KoboldCpp tokenizer, model loading/switching, generation quality, VRAM and thermals.
+No model generation or RAG indexing was performed.

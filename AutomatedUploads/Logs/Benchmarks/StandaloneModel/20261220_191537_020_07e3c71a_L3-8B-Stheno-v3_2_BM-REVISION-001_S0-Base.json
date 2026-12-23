@@ -1,0 +1,196 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261220_191537_020_07e3c71a",
+    "Name":  "Standalone_BM-REVISION-001_S0-Base",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "2679d3b082c2444f91238bc8a9d162e4",
+    "PostRunIdleSeconds":  45,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "SOURCE\nThe control panel definitely failed at 14:02, so Mara immediately shut down the pump. She later admitted she had seen the warning light before lunch. The report proves the tank was contaminated, and the technician measured exactly 145 litres leaving the system. At 14:08, the alarm stopped, which confirms Mara\u0027s action fixed the fault.\n\nAUTHORITATIVE CORRECTIONS\n- Panel log records a warning at approximately 14:02; clock accuracy ±2 minutes. No panel failure recorded.\n- Source says Mara heard an alarm; does not say she shut down the pump.\n- Mara noticed a warning sometime before lunch; no exact time.\n- Conductivity changed, but sensor overdue calibration and no lab sample; contamination not confirmed.\n- Pump operation 132 minutes at nominal 1.1 L/min: 145.2 litres nominal arithmetic, not a measured amount or confirmed destination.\n- Alarm ceased at 14:08 on same panel clock. No causal link to Mara\u0027s action.\n\nCONSTRAINTS: paragraph form, neutral report tone, correct only unsupported claims, no new events/persons/actions/hypotheses, preserve approximate time and nominal-vs-measured distinction, 60–100 words.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-20T19:15:37.0200692+01:00",
+    "CompletedAt":  "2026-12-20T19:15:41.8130497+01:00",
+    "Model":  "L3-8B-Stheno-v3.2",
+    "ModelDisplayName":  "L3 8B Stheno v3.2 Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+    "ModelFileLength":  4920734240,
+    "ModelFileLastWriteTime":  "2026-12-12T12:01:38.6110000+01:00",
+    "ModelProfile":  "L3-8B-Stheno-v3.2 Q4_K_M",
+    "ModelProfileId":  "L3-8B-Stheno-v3.2",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Stheno-v3.2.json",
+    "ModelProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-REVISION-001",
+    "BenchmarkTitle":  "Constrained revision",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-REVISION-001.json",
+    "BenchmarkSceneSHA256":  "bc04b4aeba98eb5661bcda32dc477b7d3eb70353b2d191e435cbd1c46013426d",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1",
+    "PresetId":  "S0-Base",
+    "PresetName":  "Baseline temperature 1.12",
+    "PresetStatus":  "Baseline",
+    "PresetProvenance":  "Model setup notes; author-recommended starting point in installed profile.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  1.12,
+                                     "top_k":  50,
+                                     "min_p":  0.075,
+                                     "rep_pen":  1.1
+                                 },
+    "ThinkingModeRequested":  "Inherited template state; unverified",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "According to the control panel log, a warning was displayed around 14:02, with a clock accuracy of ±2 minutes, indicating no panel failure. Mara noticed the warning sometime prior to lunch without specifying the exact time. The report shows conductivity changes occurred, though sensor calibration was overdue and no lab samples were taken, making contamination confirmation uncertain. Over 132 minutes, the pump operated at its nominal rate of 1.1 L/min, resulting in a calculated 145.2 liters (arithmetic), not a measured quantity. The alarm ceased at 14:08, coinciding with the control panel\u0027s timer, but there is no proven link between this event and Mara\u0027s actions.",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  15820,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  15820,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1797790011675)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile, not benchmarked. Context 4096 is a cautious initial test value. GPU layers -1 enables KoboldCpp automatic fitting when a GPU backend is found."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\L3-8B-Stheno-v3_2-Q4_K_M.json",
+    "RuntimeSettingsSHA256":  "a073b6eb303346e8c164ed235beebc4f8a8d821628163658f65fa857f7c8da0b",
+    "ModelLoadDurationSeconds":  0.28,
+    "PromptTokens":  294,
+    "CompletionTokens":  140,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  500,
+    "AppliedMaxTokens":  500,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  4.48,
+    "DurationSeconds":  4.79,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Constrained revision",
+                       "Status":  "Completed",
+                       "Preset":  "Baseline temperature 1.12",
+                       "PresetStatus":  "Baseline",
+                       "PresetProvenance":  "Model setup notes; author-recommended starting point in installed profile.",
+                       "ThinkingModeRequested":  "Inherited template state; unverified",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "StartedAt":  "2026-12-20T19:15:37.3281556+01:00",
+                       "CompletedAt":  "2026-12-20T19:15:41.8130497+01:00",
+                       "DurationSeconds":  4.48,
+                       "Request":  {
+                                       "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a constrained editor. Preserve source meaning and style unless correction is necessary. Do not add facts, details, actions or explanations. Return only the revised paragraph.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "SOURCE\nThe control panel definitely failed at 14:02, so Mara immediately shut down the pump. She later admitted she had seen the warning light before lunch. The report proves the tank was contaminated, and the technician measured exactly 145 litres leaving the system. At 14:08, the alarm stopped, which confirms Mara\u0027s action fixed the fault.\n\nAUTHORITATIVE CORRECTIONS\n- Panel log records a warning at approximately 14:02; clock accuracy ±2 minutes. No panel failure recorded.\n- Source says Mara heard an alarm; does not say she shut down the pump.\n- Mara noticed a warning sometime before lunch; no exact time.\n- Conductivity changed, but sensor overdue calibration and no lab sample; contamination not confirmed.\n- Pump operation 132 minutes at nominal 1.1 L/min: 145.2 litres nominal arithmetic, not a measured amount or confirmed destination.\n- Alarm ceased at 14:08 on same panel clock. No causal link to Mara\u0027s action.\n\nCONSTRAINTS: paragraph form, neutral report tone, correct only unsupported claims, no new events/persons/actions/hypotheses, preserve approximate time and nominal-vs-measured distinction, 60–100 words.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  500,
+                                       "stream":  false,
+                                       "temperature":  1.12,
+                                       "top_k":  50,
+                                       "min_p":  0.075,
+                                       "rep_pen":  1.1
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A2794828",
+                                        "object":  "chat.completion",
+                                        "created":  1797790541,
+                                        "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  294,
+                                                      "completion_tokens":  140,
+                                                      "total_tokens":  434
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "According to the control panel log, a warning was displayed around 14:02, with a clock accuracy of ±2 minutes, indicating no panel failure. Mara noticed the warning sometime prior to lunch without specifying the exact time. The report shows conductivity changes occurred, though sensor calibration was overdue and no lab samples were taken, making contamination confirmation uncertain. Over 132 minutes, the pump operated at its nominal rate of 1.1 L/min, resulting in a calculated 145.2 liters (arithmetic), not a measured quantity. The alarm ceased at 14:08, coinciding with the control panel\u0027s timer, but there is no proven link between this event and Mara\u0027s actions.",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "According to the control panel log, a warning was displayed around 14:02, with a clock accuracy of ±2 minutes, indicating no panel failure. Mara noticed the warning sometime prior to lunch without specifying the exact time. The report shows conductivity changes occurred, though sensor calibration was overdue and no lab samples were taken, making contamination confirmation uncertain. Over 132 minutes, the pump operated at its nominal rate of 1.1 L/min, resulting in a calculated 145.2 liters (arithmetic), not a measured quantity. The alarm ceased at 14:08, coinciding with the control panel\u0027s timer, but there is no proven link between this event and Mara\u0027s actions.",
+                       "PromptTokens":  294,
+                       "CompletionTokens":  140,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  500,
+                       "AppliedMaxTokens":  500,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191537_020_07e3c71a_L3-8B-Stheno-v3_2_BM-REVISION-001_S0-Base.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191537_020_07e3c71a_L3-8B-Stheno-v3_2_BM-REVISION-001_S0-Base.txt"
+}

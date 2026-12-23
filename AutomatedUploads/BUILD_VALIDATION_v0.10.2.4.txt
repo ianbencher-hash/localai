@@ -1,0 +1,30 @@
+LOCALAI KESTREL BENCHMARK COUNCIL v0.10.2.4 - BUILD VALIDATION
+==============================================================
+
+PASS: 13 exact required payload files exist.
+PASS: all 13 payload files are listed in the update manifest with exact byte length and SHA-256.
+PASS: all JSON pipeline definitions and calculation plans parse.
+PASS: Kestrel and Recovery Council stage references resolve only to preceding stages.
+PASS: all reference placeholders declared by the Kestrel stages resolve to a declared ReferenceFiles key.
+PASS: Ornith Kestrel audit no longer includes {{input}} (the full original scenario); it uses the compact authoritative fact reference.
+PASS: Ornith Kestrel audit output ceiling is 1,450 tokens with minimum useful output 650.
+PASS: Stheno draft/final and Phi budgets include independent minimum useful-output constraints.
+PASS: DeepSeek remains ReasoningRequired=true and ReasoningHandoffOnly=true; ordinary answer stays out of downstream variables.
+PASS: generic reference file loader validates workspace-relative paths and UTF-8 file content before model switching.
+PASS: RecoveryCase storage retains full OriginalInput and complete checkpoints while RecoveryPrompt uses a compact evidence packet.
+PASS: Recovery prompt source excerpt cap is 700 characters; HTTP body excerpt cap is 500 characters; long original input is omitted from council prompt but preserved in JSON.
+PASS: Recovery Council Ornith output ceiling is 1,450 tokens with minimum 650 and bounded reasoning handoff.
+PASS: exact token preflight, safety margin, minimum-output stop and stop-on-truncation behaviour remain in place.
+PASS: existing 7-calculation Kestrel plan unchanged and valid.
+PASS: installer validates exact allowlist, hashes, seven optional-property tests, three file transaction tests and new fact reference.
+PASS: installer uses staged, hash-verified sibling temporary files and Move-Item; no .NET File.Replace is present.
+PASS: installation script renamed v0.10.2.4; backup and staging folders use versioned names.
+
+LIVE VALIDATION NOT POSSIBLE IN BUILD ENVIRONMENT:
+- Windows PowerShell 5.1 installer execution and diagnostics.
+- KoboldCpp live tokenizer calls, GGUF model switching and GPU fit.
+- Actual DeepSeek reasoning length, Ornith audit completion, Stheno prose quality and Phi audit quality.
+- CPU/GPU temperature under model switching and CPU offload.
+
+IMPORTANT:
+This package addresses the specific observed failure signature by reducing Ornith's repeated source prompt and increasing its available output ceiling. It cannot guarantee a given model will never truncate. If a stage hits finish_reason=length again, the full request and response remain checkpointed and the safe-stop behaviour remains active.

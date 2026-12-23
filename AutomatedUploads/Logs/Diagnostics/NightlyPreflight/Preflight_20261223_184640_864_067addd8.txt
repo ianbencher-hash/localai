@@ -1,0 +1,17 @@
+Status: READY_WITH_WARNINGS
+PlanHash: 50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7
+Runs: 100
+Unique model/launch/preset combinations: 24
+Smoke configurations executed this preflight: 5
+Previously passing smoke configurations carried forward: 19
+Scene output-budget checks recorded: 60 (carried forward: 60)
+Prior matching preflight: 20261223_165918_045_b7a6101f
+
+WARNING: Thermal/CPU/GPU telemetry is unavailable to this preflight. The shared timer policy is 30 seconds after ordinary completed inference and 60 seconds total for generations >=45 seconds; no fan, BIOS, GPU-power or Windows power-plan controls are touched.
+WARNING: Reused 19 previously passing smoke configurations from matching PlanHash preflight 20261223_165918_045_b7a6101f; only failed or missing configurations are re-tested.
+WARNING: Reused 60 previously passing scene output-budget checks from matching PlanHash preflight 20261223_165918_045_b7a6101f; all queue cells and input hashes were revalidated in this run.
+WARNING: Raw format warning for DeepSeek-R1-Distill-Llama-8B-Uncensored/NATIVE-BASELINE/D0-Base: MarkdownFencedJson; normalized parse passed.
+WARNING: Raw format warning for DeepSeek-R1-Distill-Llama-8B-Uncensored/NATIVE-BASELINE/D1-Low: MarkdownFencedJson; normalized parse passed.
+WARNING: Raw format warning for DeepSeek-R1-Distill-Llama-8B-Uncensored/CONTROL-CTX3072/D0-Base: MarkdownFencedJson; normalized parse passed.
+WARNING: Raw format warning for DeepSeek-R1-Distill-Llama-8B-Uncensored/CONTROL-CTX3072/D4-Speculative-B: MarkdownFencedJson; normalized parse passed.
+WARNING: Raw format warning for DeepSeek-R1-Distill-Llama-8B-Uncensored/SPEC-A-CTX6144/D3-Speculative-A: MarkdownFencedJson; normalized parse passed.

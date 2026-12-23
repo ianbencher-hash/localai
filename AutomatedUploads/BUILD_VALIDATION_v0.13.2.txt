@@ -1,0 +1,27 @@
+LOCALAI PIPELINE OUTPUT CONTRACTS AND KESTREL LIFECYCLE HOTFIX v0.13.2
+======================================================================
+
+PASS: Exact five-file payload allowlist matches the package manifest.
+PASS: Every payload length and SHA-256 matches the manifest.
+PASS: ZIP integrity test passed; no duplicate archive entries.
+PASS: All PowerShell scripts are ASCII-only and use Windows PowerShell 5.1-compatible syntax patterns.
+PASS: Specialist pipeline SchemaVersion corrected from 3 to runner-supported 1.
+PASS: Specialist pipeline retains six ordered stage IDs and valid preceding-stage references.
+PASS: Specialist pipeline retains draft, auditor-pass and final output contracts.
+PASS: No model profile, generation preset, sampler value, model ID, prompt, stage order or output budget changed from v0.13.1.
+PASS: Original Kestrel Ornith and broad Gemma definitions archived byte-for-byte with verified known SHA-256 values.
+PASS: Installer checks expected v0.13.1 baselines and refuses unexpected local modifications.
+PASS: Installer validates old pipeline IDs and hashes before removing them from the active menu.
+PASS: Original pipeline definitions are removed only after archive copies are hash-verified.
+PASS: Installer rollback restores any already-removed active definitions if a later install step fails.
+PASS: Benchmark run logs, comparison datasets, recovery cases, calculation reports and source inputs are not modified.
+PASS: Runner menu discovery is non-recursive, so nested archived JSON definitions are not selectable.
+PASS: Benchmark pipeline disposition and future benchmark/optimization review policy documented.
+PASS: Output-contract diagnostic expanded to 22 independent checks.
+
+NOT EXECUTED IN BUILD ENVIRONMENT:
+- Windows PowerShell 5.1 parser/runtime and installer execution.
+- User-workspace preflight and option-10 diagnostics.
+- Live KoboldCpp runtime/model switching or Kestrel inference.
+
+The package build does not establish runtime success. The user must run the installer preflight and diagnostics on Windows before executing the specialist pipeline.

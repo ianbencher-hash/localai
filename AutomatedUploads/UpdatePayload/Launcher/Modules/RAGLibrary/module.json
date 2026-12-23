@@ -1,0 +1,13 @@
+{
+  "Id": "rag-library-preparation",
+  "Name": "RAG Library Preparation",
+  "Description": "Scan read-only reference sources, inventory files, extract supported text formats, and create provenance-preserving document chunks without modifying originals.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 25,
+  "RequiredPaths": [
+    "Config\\RAG\\RAGConfig.json",
+    "Config\\RAG\\SourceRegistry.json",
+    "Launcher\\Engine\\RAG\\LibraryPrep.ps1"
+  ]
+}

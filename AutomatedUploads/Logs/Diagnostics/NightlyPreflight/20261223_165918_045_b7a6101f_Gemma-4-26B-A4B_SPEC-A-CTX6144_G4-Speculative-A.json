@@ -1,0 +1,76 @@
+{
+    "SchemaVersion":  1,
+    "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+    "PreflightId":  "20261223_165918_045_b7a6101f",
+    "ModelId":  "Gemma-4-26B-A4B",
+    "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+    "LaunchProfileId":  "SPEC-A-CTX6144",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\gemma-4-26B-A4B-it_i1-IQ4_XS\\SPEC-A-CTX6144.json",
+    "LaunchProfileSHA256":  "759f32352ee0e037f978dbb1f209de0e9633f147ad197046a990fd6b43e75f47",
+    "PresetId":  "G4-Speculative-A",
+    "PresetParameters":  {
+                             "temperature":  1.2,
+                             "top_p":  0.98,
+                             "top_k":  80
+                         },
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Gemma-4-26B-A4B.json",
+    "GenerationProfileSHA256":  "be5ed8381f376696a60b2f8f72ede112542106e7bda78a7d2a93635b6c77e959",
+    "StartedAt":  "2026-12-23T17:05:56.5977627+01:00",
+    "GenerationCompletedAt":  "2026-12-23T17:06:28.4510552+01:00",
+    "InvocationElapsedSeconds":  2,
+    "DurationScope":  "Wall-clock around Invoke-LocalAIChatCompletion; includes context/token-count helper requests and the completion request.",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownSeconds":  30.06,
+    "CooldownCompletedAt":  "2026-12-23T17:06:58.5947543+01:00",
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "Request":  {
+                    "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                    "messages":  [
+                                     {
+                                         "content":  "This is a local runtime/preset preflight, not a qualification benchmark. Follow the exact output contract.",
+                                         "role":  "system"
+                                     },
+                                     {
+                                         "content":  "Return exactly one JSON object with exactly two keys: \"ok\" (boolean true) and \"message\" (short string). Do not use Markdown fences or any text outside the JSON object.",
+                                         "role":  "user"
+                                     }
+                                 ],
+                    "max_tokens":  96,
+                    "stream":  false,
+                    "temperature":  1.2,
+                    "top_p":  0.98,
+                    "top_k":  80
+                },
+    "Response":  {
+                     "id":  "chatcmpl-A4172635",
+                     "object":  "chat.completion",
+                     "created":  1798041988,
+                     "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                     "usage":  {
+                                   "prompt_tokens":  77,
+                                   "completion_tokens":  12,
+                                   "total_tokens":  89
+                               },
+                     "choices":  [
+                                     {
+                                         "index":  0,
+                                         "message":  {
+                                                         "role":  "assistant",
+                                                         "content":  "{\"ok\": true, \"message\": \"success\"}",
+                                                         "tool_calls":  [
+
+                                                                        ]
+                                                     },
+                                         "finish_reason":  "stop",
+                                         "logprobs":  null
+                                     }
+                                 ]
+                 },
+    "RawOutput":  "{\"ok\": true, \"message\": \"success\"}",
+    "RawFormatStatus":  "RawJson",
+    "NormalizedOutput":  "{\"ok\": true, \"message\": \"success\"}",
+    "ParseStatus":  "Passed",
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "Status":  "PASS"
+}

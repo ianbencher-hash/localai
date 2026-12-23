@@ -1,0 +1,40 @@
+OMENMON READ-ONLY HARDWARE PROBE
+================================
+
+The Standalone Model Benchmark Workbench includes a diagnostic-only OmenMon
+probe. It does not provide a general OmenMon command interface.
+
+The user selects the OmenMon.exe path. LocalAI refuses a different executable
+filename and uses one hardcoded argument string. This filename check does not
+cryptographically authenticate the binary; obtain it from the official project
+release and verify its provenance before running it:
+
+-Bios FanCount FanLevel -Ec CPUT GPTM
+
+The arguments request retrieval of BIOS FanCount/FanLevel and the named EC values.
+No user text, model output, registry parameter, queue job or arbitrary command-line
+argument is appended. The subprocess is limited to 15 seconds; timeout status and
+any collected output are recorded, including when output collection must be skipped. The subprocess is limited to 15 seconds; timeout status and
+any collected output are recorded, including when output collection must be skipped. The subprocess is limited to 15 seconds; timeout status and
+any collected output are recorded, including when output collection must be skipped. The subprocess is limited to 15 seconds; timeout status and
+any collected output are recorded, including when output collection must be skipped. No assignment syntax is present. The probe does not expose
+OmenMon's BIOS or EC write functions, including fan-level or power-limit writes.
+
+The subprocess is limited to a 15-second execution window. It records stdout,
+stderr, exit code, timeout status and read-only WMI identification:
+- Win32_ComputerSystem manufacturer/model
+- Win32_Processor name
+- Win32_VideoController name and driver version
+
+Output files are created under:
+Logs\Diagnostics\ThermalSensors\
+
+The OmenMon output remains raw. CPUT/GPTM and other EC identifiers are specific
+to the firmware/platform and are not assumed to map to a particular CPU or GPU
+sensor on this laptop. A human must review the returned data before any future
+thermal controller can rely on a sensor mapping. The probe itself never activates
+automatic throttling or changes fan/power settings.
+
+No OmenMon binary is bundled. Download and review the official project separately.
+Do not run a binary from an untrusted source. Do not run the main LocalAI launcher
+with elevated privileges merely to obtain sensor readings.

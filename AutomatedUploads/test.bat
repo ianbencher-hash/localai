@@ -1,0 +1,1 @@
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.2.ps1 -PreflightOnly

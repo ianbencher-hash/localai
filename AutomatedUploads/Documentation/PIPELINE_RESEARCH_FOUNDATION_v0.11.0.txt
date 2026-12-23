@@ -1,0 +1,111 @@
+LOCALAI PIPELINE RESEARCH FOUNDATION v0.11.0
+===============================================
+
+PURPOSE
+-------
+This is a foundation update for the next Research Assistance workflows. It does
+not yet install the Nemotron/Phi/Ornith research chain. It adds two generic
+controller capabilities that those workflows need:
+
+1. Optional per-pipeline BGE-M3 + FTS5 hybrid retrieval through the existing
+   RAG engine, with a provenance-bearing JSON packet and a {{retrieved_evidence}}
+   prompt token.
+2. Optional per-run benchmark opt-in. The exact complete run archive is copied
+   into a separate benchmark dataset folder. The ordinary pipeline archive is
+   still saved for every run whether the user selects Yes or No.
+
+RETRIEVAL CONFIGURATION
+-----------------------
+A pipeline opts in with a JSON block:
+
+  "Retrieval": {
+    "Enabled": true,
+    "TopK": 2,
+    "MaxQueryCharacters": 12000,
+    "ReleaseManagedRuntimeForMemory": true
+  }
+
+TopK defaults to 2 (the current 4K-context local-model profile) and may be set from 1 to 10. MaxQueryCharacters defaults to 12,000; oversized original prompts fail explicitly rather than being silently truncated by the embedding tokenizer. The index status and required local BGE-M3 files are checked before a running model is unloaded.
+
+At least one stage prompt template must include {{retrieved_evidence}} or retrieval is refused before CPU/RAM work begins. Stage prompt templates may include {{retrieved_evidence}}. Add
+"retrieved_evidence": <token budget> to HandoffTokenLimits when the model's
+context window requires a smaller evidence packet. The exact tokenizer preflight
+still applies; evidence is not silently clipped unless an explicit handoff limit
+is set on that stage.
+
+The adapter uses:
+  Config\Launcher.json -> RagRoot
+  Config\RAG\RAGConfig.json -> WorkingFolderName
+  Config\RAG\EmbeddingIndex.json -> IndexDirectory, ModelPath, PythonExecutable
+  Launcher\Engine\RAG\EmbeddingIndex.py -> hybrid-search
+
+It does not embed files or reindex. It requires the existing dense BGE-M3 and FTS5
+indexes to be complete. Qwen reranking remains disabled until the exact GGUF
+scoring endpoint has been tested.
+
+Because BGE-M3 is a multi-gigabyte CPU workload, Retrieval first checks the existing dense/FTS5 index status and required local model files without loading BGE-M3. Only then does it default to releasing
+a currently loaded KoboldCpp process only when Runtime Manager can prove that it
+is a LocalAI-managed process. An unmanaged/manual server is never stopped; the
+retrieval stage fails with an instruction to close it manually. The RAG engine's
+own minimum available-RAM check remains authoritative. Open WebUI is not stopped.
+
+The current adapter uses the original user prompt as its retrieval query. Query
+expansion/decomposition is a later research-stage feature, not silently
+approximated here. TopK is limited to 1..10 for this local context profile.
+
+BENCHMARK LOGGING CONFIGURATION
+-------------------------------
+A pipeline opts in with:
+
+  "BenchmarkLogging": {
+    "Enabled": true,
+    "PromptForOptIn": true,
+    "DatasetName": "ResearchAssistance"
+  }
+
+At run start, the operator is asked whether this run should also enter the
+comparison dataset. Yes copies the complete JSON and TXT run archive to:
+
+  Logs\Benchmarks\<DatasetName>\<PipelineId>\<RunId>.json/.txt
+
+No leaves only the ordinary immutable run archive in Logs\Pipelines. A benchmark
+copy failure does not invalidate a successfully completed run or remove its
+ordinary archive. Failed runs are also copied when the operator opted in, so
+benchmark failure cases are retained.
+
+INSTALLATION
+------------
+1. Close the LocalAI main launcher and stop active pipelines.
+2. Extract the ZIP directly into C:\LocalAI, preserving directories.
+3. Run Apply_LocalAI_PipelineResearchFoundation_v0.11.0.bat.
+4. Restart Start_LocalAI.bat.
+5. In the Pipeline Runner module, choose option 10. It runs the existing Pipeline
+Reliability suite first, followed by the 12 Pipeline Research Foundation checks.
+Review both timestamped report folders and confirm there are no FAIL results.
+
+No existing pipeline definition is modified. Existing pipelines do not run RAG
+and do not prompt for benchmark opt-in unless their JSON explicitly declares
+Retrieval.Enabled or BenchmarkLogging.Enabled.
+
+LIMITS / NOT INCLUDED
+---------------------
+- This is not yet the Research Assistance S/L pipeline itself.
+- Dynamic extraction of numerical claims from arbitrary prose is not yet added.
+  Existing static CalculationPlanPath verification is preserved. Dynamic claim
+  extraction and deterministic verification must be implemented before the
+  Research Assistance chain is considered complete.
+- Qwen3 reranking is not activated.
+- No new model, package, Python environment or external dependency is installed.
+- This does not implement project-memory collection or on-demand agent retrieval
+  requests; it provides the shared retrieval interface those later services can use.
+
+VALIDATION STATUS
+-----------------
+Build-time validation checks ZIP structure, manifest file lengths and SHA-256,
+JSON payloads, required source markers, path-confinement logic and existing
+reasoning/calculation contracts. This build environment does not have Windows
+PowerShell 5.1 or access to the user's LocalAI workspace, so Windows runtime tests
+must be run locally using Pipeline Runner option 10. Option 10 runs both the
+existing reliability suite and the 12 new static foundation checks. The retrieval
+adapter has not been exercised against the user's live index from this build
+environment.

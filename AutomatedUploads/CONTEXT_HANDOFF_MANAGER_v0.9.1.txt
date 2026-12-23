@@ -1,0 +1,35 @@
+LOCALAI CONTEXT AND HANDOFF MANAGER v0.9.1
+============================================
+
+This is a corrected repackaging of the v0.9.0 context/handoff engine.
+The engine and three pipeline definitions are unchanged from v0.9.0. The
+installer is corrected to handle the optional HandoffTokenLimits property
+under PowerShell StrictMode.
+
+Root cause
+----------
+The main pipeline's first stage (DeepSeek analysis) has no HandoffTokenLimits
+property because no earlier model output exists. The v0.9.0 installer evaluated
+$stage.HandoffTokenLimits before checking the stage ID. StrictMode therefore
+raised PropertyNotFoundException and stopped installation before any files
+were copied.
+
+Correction
+----------
+Test-ObjectProperty checks PSObject.Properties before an optional field is
+read. A stage without HandoffTokenLimits is valid. If the property is present,
+its values are checked as non-negative integers. The main pipeline still
+requires explicit limits on Ornith, Stheno and Phi.
+
+Other v0.9.0 features retained
+------------------------------
+- Exact tokenizer preflight through KoboldCpp.
+- Context limit and safety-margin accounting.
+- Per-stage requested and applied output budgets.
+- Stage-specific handoff limits for previous outputs and reasoning fields.
+- Truncation detection and stop-before-handoff behaviour.
+- Attempted request and HTTP failure details in run records.
+- Context diagnostics in the Pipeline Runner.
+
+This package replaces five allowlisted files and does not modify model or RAG
+data.

@@ -1,0 +1,85 @@
+Run ID: 20261220_190148_449_e45d45c9
+Queue job: 66b39fc5020f4c2d859dadbbbc1a026f
+Post-run idle interval: 45 seconds
+Model: DeepSeek-R1-Distill-Llama-8B-Uncensored | Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+Benchmark: BM-HYPOTHESIS-001 | Competing explanations
+Preset: D2-High | status=Experimental_ThinkingUnverified
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: Observed
+Configured context size: 4096
+Started: 2026-12-20T19:01:48.4491415+01:00
+Completed: 2026-12-20T19:02:24.4932932+01:00
+Status: CompletedWithWarnings
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 36,04s; generation duration: 35,75s; model-load duration: 0,26s
+Prompt/completion tokens: 222/1300; finish reason: length; truncated: True
+Output integrity: Truncated
+
+===== Competing explanations =====
+Transport: Completed; output integrity: Truncated; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M","messages":[{"content":"You are a hypothesis-generation specialist. Separate facts from assumptions. Each hypothesis must have a testable distinguishing prediction. Avoid certainty.\n\nCASE\nA sealed storage cabinet is found open at 07:00. Electronic access log shows no valid badge event from 18:00–07:00. Magnetic contact sensor reported “closed” until 06:42, then “open”. A cleaner had a scheduled room-access window 05:30–06:00, but checklist is unsigned. A maintenance contractor says they were in the corridor at 06:50 but did not enter. Cabinet has no visible damage. Room camera has a 19-minute recording gap from 06:35–06:54; cause unknown. No inventory check has occurred.\n\nReturn JSON with established_facts[], hypotheses[] (each: explanation, assumptions, fit_to_evidence, contrary_or_missing_evidence, discriminating_prediction, confidence_label), common_unknowns[], first_three_checks[]. Provide at least four materially distinct hypotheses. Do not accuse a person or imply theft. Lack of damage is not proof of authorized access.","role":"user"}],"max_tokens":1300,"stream":false,"temperature":0.8,"top_p":0.95}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- REASONING FIELD (separate from final) -----
+Okay, so I'm trying to figure out what happened here. There's a sealed storage cabinet that was found open at 07:00. The electronic access log shows no valid badge event from 18:00 to 07:00, which means no one used their badge to enter during that time. The magnetic contact sensor reported "closed" until 06:42 and then "open." So, the sensor first indicated the door was closed until 06:42, then it opened after that. 
+
+A cleaner had a scheduled room-access window from 05:30 to 06:00. They usually check the room during that time, but their checklist isn't signed, which might mean they didn't complete their routine check or maybe they did, but it's not documented. 
+
+There's also a maintenance contractor who was in the corridor at 06:50 but didn't enter the room. So, they were there but didn't go inside, which might mean they're an alibi for when the door was opened later.
+
+The cabinet has no visible damage, so whatever happened didn't force the door open, which suggests it was either unlocked or someone had a key. The room camera has a 19-minute gap in recording from 06:35 to 06:54, and the cause is unknown, so we don't know what happened during that time.
+
+No inventory check has occurred, which might indicate that the missing items haven't been accounted for yet, but that's just a fact, not necessarily evidence of anything.
+
+So, now I need to separate the facts from assumptions. The established facts are:
+
+1. The storage cabinet was found open at 07:00.
+2. No valid badge events were recorded from 18:00 to 07:00.
+3. The magnetic contact sensor was closed until 06:42 and then opened.
+4. The cleaner had a scheduled access window from 05:30 to 06:00 but didn't sign the checklist.
+5. The maintenance contractor was in the corridor at 06:50 but didn't enter the room.
+6. No visible damage to the cabinet.
+7. The room camera has a 19-minute gap in recording between 06:35 and 06:54.
+8. No inventory check has occurred.
+
+Now, I need to generate four hypotheses that are testable, each with an explanation, assumptions, fit_to_evidence, whether there's contrary or missing evidence, a discriminating prediction, and a confidence label.
+
+Let me start by brainstorming possible scenarios. The door was closed until 06:42 and then opened. The log shows no badge events, so maybe the person didn't use a badge or had a key. The cleaner was there but didn't check the room, which might mean they didn't notice the open door or it's unrelated. The contractor was in the corridor but didn't enter, so they might be a witness or not involved.
+
+Possible hypotheses:
+
+1. The cleaner opened the door without authorization. They might have a key or knew how to bypass the system.
+2. The maintenance contractor entered the room without being detected. Maybe they had a key or knew how to bypass the access control.
+3. There was an internal issue with the access system, like a malfunction, causing the door to open on its own.
+4. A person with a key opened the door, possibly after the cleaner left or without their knowledge.
+
+Each of these needs to be broken down into explanation, assumptions, fit_to_evidence, etc.
+
+Another angle is the camera gap. From 06:35 to 06:54, the camera wasn't recording, so whatever happened might have occurred during that time.
+
+Wait, the door opened at 06:42, which is within that gap. So, if the door opened at 06:42, but the camera stopped recording at 06:35. Hmm, that's confusing. Wait, the gap is from 06:35-06:54, so the door opened at 06:42, which is within the gap, meaning the camera wasn't there to catch it. But that might mean the door was already open before the gap started, or maybe the system malfunctioned.
+
+Wait, no. The door was closed until 06:42, then opened. The camera stopped at 06:35. So, the door opened at 06:42, but the camera wasn't recording from 06:35 onwards. So, the door opening at 06:42 would have been caught by the camera, but since it wasn't recording, it's unclear. Alternatively, maybe the door was already open before 06:35, but the sensor only reported it opening at 06:42. That's a bit confusing.
+
+I need to consider that the camera gap is from 06:35 to 06:54, so the door opened at 06:42, which is within that gap. So, the camera wasn't recording at that exact moment, so it can't confirm whether someone opened it or if it opened automatically.
+
+Possible that the door was opened before 06:35, but the sensor only detected it at 06:42. Or maybe the door was already open, but the sensor only triggered at 06:42. Or perhaps the sensor malfunctioned. So, that's an area to consider in hypotheses.
+
+But I need to make sure each hypothesis is testable with available evidence.
+
+Another point is that there's no inventory check, so we don't know if anything is missing, but that's not necessarily related unless we assume items were taken.
+
+But the user instructed to not assume theft, so I shouldn't imply that.
+
+So, possible hypotheses:
+
+1. A cleaner opened the door and left it open. They might have done so without authorization, but we can't assume they did. However, their absence of signing the checklist might imply they didn't follow protocol, possibly indicating they noticed the door was open or they didn't check it properly.
+
+2. The maintenance contractor entered the room without being detected. They might have had a key or bypassed the system, but since they were in the corridor at 06:50, they might have entered later, but the door was already open at 06:42.
+
+3. A system malfunction caused the door to open on its own. The sensor reported opening,
+
+----- FINAL OUTPUT -----
+
+

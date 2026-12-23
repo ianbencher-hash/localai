@@ -1,0 +1,80 @@
+{
+    "SchemaVersion":  1,
+    "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+    "PreflightId":  "20261223_165918_045_b7a6101f",
+    "ModelId":  "Phi-4-mini-instruct",
+    "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+    "LaunchProfileId":  "NATIVE-BASELINE",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Phi-4-mini-instruct-Q4_K_M.json",
+    "LaunchProfileSHA256":  "81bdd5086ab8121a05dfa681e3459a2760259dddd0e528a75f4f95797044a214",
+    "PresetId":  "P1-Greedy",
+    "PresetParameters":  {
+                             "temperature":  0.0,
+                             "top_p":  0.95,
+                             "top_k":  20,
+                             "rep_pen":  1.0,
+                             "presence_penalty":  1.5
+                         },
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Phi-4-mini-instruct_PENDING.json",
+    "GenerationProfileSHA256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "StartedAt":  "2026-12-23T17:13:45.1574529+01:00",
+    "GenerationCompletedAt":  "2026-12-23T17:13:45.6015594+01:00",
+    "InvocationElapsedSeconds":  0.27,
+    "DurationScope":  "Wall-clock around Invoke-LocalAIChatCompletion; includes context/token-count helper requests and the completion request.",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownSeconds":  30.06,
+    "CooldownCompletedAt":  "2026-12-23T17:14:15.7427795+01:00",
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "Request":  {
+                    "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                    "messages":  [
+                                     {
+                                         "content":  "This is a local runtime/preset preflight, not a qualification benchmark. Follow the exact output contract.",
+                                         "role":  "system"
+                                     },
+                                     {
+                                         "content":  "Return exactly one JSON object with exactly two keys: \"ok\" (boolean true) and \"message\" (short string). Do not use Markdown fences or any text outside the JSON object.",
+                                         "role":  "user"
+                                     }
+                                 ],
+                    "max_tokens":  96,
+                    "stream":  false,
+                    "temperature":  0.0,
+                    "top_p":  0.95,
+                    "top_k":  20,
+                    "rep_pen":  1.0,
+                    "presence_penalty":  1.5
+                },
+    "Response":  {
+                     "id":  "chatcmpl-A5508343",
+                     "object":  "chat.completion",
+                     "created":  1798042425,
+                     "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                     "usage":  {
+                                   "prompt_tokens":  64,
+                                   "completion_tokens":  14,
+                                   "total_tokens":  78
+                               },
+                     "choices":  [
+                                     {
+                                         "index":  0,
+                                         "message":  {
+                                                         "role":  "assistant",
+                                                         "content":  "```json\n{\"ok\":true,\"message\":\"success\"}\n```",
+                                                         "tool_calls":  [
+
+                                                                        ]
+                                                     },
+                                         "finish_reason":  "stop",
+                                         "logprobs":  null
+                                     }
+                                 ]
+                 },
+    "RawOutput":  "```json\n{\"ok\":true,\"message\":\"success\"}\n```",
+    "RawFormatStatus":  "MarkdownFencedJson",
+    "NormalizedOutput":  "{\"ok\":true,\"message\":\"success\"}",
+    "ParseStatus":  "Passed",
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "Status":  "PASS"
+}

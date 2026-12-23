@@ -1,0 +1,1785 @@
+{
+    "SchemaVersion":  1,
+    "ArchiveId":  "6eee831da1b7465f8791639d4a20a6ef",
+    "ArchivedAt":  "2026-12-23T08:16:14.6924953+01:00",
+    "ArchiveReason":  "UserRequestedQueueClear",
+    "OriginalJobCount":  61,
+    "QueueSnapshot":  {
+                          "SchemaVersion":  1,
+                          "QueueId":  "StandaloneModelBenchmarkQueue",
+                          "CreatedAt":  "2026-12-20T16:03:46.7147374+01:00",
+                          "UpdatedAt":  "2026-12-23T08:13:33.9159047+01:00",
+                          "Jobs":  [
+                                       {
+                                           "JobId":  "6fc884132c874065acac2e365555e86b",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.0862323+01:00",
+                                           "StartedAt":  "2026-12-20T18:08:50.2422665+01:00",
+                                           "CompletedAt":  "2026-12-20T18:09:29.3229830+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_180850_290_a157f8b4",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_180850_290_a157f8b4",
+                                                                      "StartedAt":  "2026-12-20T18:08:50.2422665+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:09:29.3209830+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_180850_290_a157f8b4_Phi-4-mini-instruct_BM-CHRON-001_P0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:09:29.3259864+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:10:14.3259864+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:10:14.6101837+01:00"
+                                       },
+                                       {
+                                           "JobId":  "3cb4313a407b4ba3adfdcd3924384720",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P1-Greedy",
+                                           "AddedAt":  "2026-12-20T18:08:35.0902340+01:00",
+                                           "StartedAt":  "2026-12-20T18:10:14.6541947+01:00",
+                                           "CompletedAt":  "2026-12-20T18:10:31.8255191+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_181014_677_5a1cf8b0",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_181014_677_5a1cf8b0",
+                                                                      "StartedAt":  "2026-12-20T18:10:14.6541947+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:10:31.8245005+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181014_677_5a1cf8b0_Phi-4-mini-instruct_BM-CHRON-001_P1-Greedy.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:10:31.8255191+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:11:16.8255191+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:11:16.9687096+01:00"
+                                       },
+                                       {
+                                           "JobId":  "4b351f678f3e463aace6e3a55833a44b",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P2-Low",
+                                           "AddedAt":  "2026-12-20T18:08:35.0922346+01:00",
+                                           "StartedAt":  "2026-12-20T18:11:17.0103760+01:00",
+                                           "CompletedAt":  "2026-12-20T18:11:35.0335795+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_181117_038_3e7c4ac3",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_181117_038_3e7c4ac3",
+                                                                      "StartedAt":  "2026-12-20T18:11:17.0103760+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:11:35.0325793+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181117_038_3e7c4ac3_Phi-4-mini-instruct_BM-CHRON-001_P2-Low.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:11:35.0335795+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:12:20.0335795+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:12:20.1931004+01:00"
+                                       },
+                                       {
+                                           "JobId":  "adc9563d5f4749ed9978dbe940d3c148",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P3-Moderate",
+                                           "AddedAt":  "2026-12-20T18:08:35.0933150+01:00",
+                                           "StartedAt":  "2026-12-20T18:12:20.2354196+01:00",
+                                           "CompletedAt":  "2026-12-20T18:12:39.0764710+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_181220_263_288e769e",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_181220_263_288e769e",
+                                                                      "StartedAt":  "2026-12-20T18:12:20.2354196+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:12:39.0764710+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181220_263_288e769e_Phi-4-mini-instruct_BM-CHRON-001_P3-Moderate.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:12:39.0764710+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:13:24.0764710+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:13:24.2366382+01:00"
+                                       },
+                                       {
+                                           "JobId":  "1600bb43061c46b38ca1ccf21d37e145",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "P0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.0963094+01:00",
+                                           "StartedAt":  "2026-12-20T18:13:24.2798289+01:00",
+                                           "CompletedAt":  "2026-12-20T18:13:36.8280619+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_181324_302_68fe344f",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_181324_302_68fe344f",
+                                                                      "StartedAt":  "2026-12-20T18:13:24.2798289+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:13:36.8280619+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181324_302_68fe344f_Phi-4-mini-instruct_BM-KNOW-001_P0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:13:36.8290631+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:14:21.8290631+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:14:21.9893663+01:00"
+                                       },
+                                       {
+                                           "JobId":  "c46e7ac4ef084e4e9a8c190c25d10832",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "P1-Greedy",
+                                           "AddedAt":  "2026-12-20T18:08:35.0973098+01:00",
+                                           "StartedAt":  "2026-12-20T18:14:22.0317541+01:00",
+                                           "CompletedAt":  "2026-12-20T18:14:32.0350474+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_181422_054_8cca8031",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_181422_054_8cca8031",
+                                                                      "StartedAt":  "2026-12-20T18:14:22.0317541+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:14:32.0340471+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181422_054_8cca8031_Phi-4-mini-instruct_BM-KNOW-001_P1-Greedy.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:14:32.0350474+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:15:17.0350474+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:15:17.1803683+01:00"
+                                       },
+                                       {
+                                           "JobId":  "20100edfc6334c40b53f20d19667ce55",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "P2-Low",
+                                           "AddedAt":  "2026-12-20T18:08:35.0993101+01:00",
+                                           "StartedAt":  "2026-12-20T18:15:17.2229625+01:00",
+                                           "CompletedAt":  "2026-12-20T18:15:29.2880733+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_181517_251_dbb3b30a",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_181517_251_dbb3b30a",
+                                                                      "StartedAt":  "2026-12-20T18:15:17.2229625+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:15:29.2870731+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181517_251_dbb3b30a_Phi-4-mini-instruct_BM-KNOW-001_P2-Low.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:15:29.2880733+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:16:14.2880733+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:16:14.4641902+01:00"
+                                       },
+                                       {
+                                           "JobId":  "15b7b964643445fb828dcec05cc171ce",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "P3-Moderate",
+                                           "AddedAt":  "2026-12-20T18:08:35.1013103+01:00",
+                                           "StartedAt":  "2026-12-20T18:16:14.5072956+01:00",
+                                           "CompletedAt":  "2026-12-20T18:16:26.5629980+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_181614_530_7f4d9082",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_181614_530_7f4d9082",
+                                                                      "StartedAt":  "2026-12-20T18:16:14.5072956+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:16:26.5629980+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181614_530_7f4d9082_Phi-4-mini-instruct_BM-KNOW-001_P3-Moderate.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:16:26.5629980+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:17:11.5629980+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:17:11.7081110+01:00"
+                                       },
+                                       {
+                                           "JobId":  "fd28f5aaaf424e55a507de5be4826d7a",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-AUDIT-001",
+                                           "PresetId":  "P0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.1033190+01:00",
+                                           "StartedAt":  "2026-12-20T18:17:11.7501219+01:00",
+                                           "CompletedAt":  "2026-12-20T18:17:31.5865028+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_181711_772_6ae7604b",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_181711_772_6ae7604b",
+                                                                      "StartedAt":  "2026-12-20T18:17:11.7501219+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:17:31.5865028+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181711_772_6ae7604b_Phi-4-mini-instruct_BM-AUDIT-001_P0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:17:31.5875074+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:18:16.5875074+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:18:16.7394655+01:00"
+                                       },
+                                       {
+                                           "JobId":  "d417f73b87414e13ad5e003bb26998fb",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-AUDIT-001",
+                                           "PresetId":  "P1-Greedy",
+                                           "AddedAt":  "2026-12-20T18:08:35.1043110+01:00",
+                                           "StartedAt":  "2026-12-20T18:18:16.7834754+01:00",
+                                           "CompletedAt":  "2026-12-20T18:18:32.6852072+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_181816_809_f3eb3586",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_181816_809_f3eb3586",
+                                                                      "StartedAt":  "2026-12-20T18:18:16.7834754+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:18:32.6852072+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181816_809_f3eb3586_Phi-4-mini-instruct_BM-AUDIT-001_P1-Greedy.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:18:32.6852072+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:19:17.6852072+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:19:17.8627349+01:00"
+                                       },
+                                       {
+                                           "JobId":  "b5f4d4dd3c2946189b3c9fb11d44f17d",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-AUDIT-001",
+                                           "PresetId":  "P2-Low",
+                                           "AddedAt":  "2026-12-20T18:08:35.1063112+01:00",
+                                           "StartedAt":  "2026-12-20T18:19:17.9077456+01:00",
+                                           "CompletedAt":  "2026-12-20T18:19:34.7571631+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_181917_935_4f91ef47",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_181917_935_4f91ef47",
+                                                                      "StartedAt":  "2026-12-20T18:19:17.9077456+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:19:34.7571631+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181917_935_4f91ef47_Phi-4-mini-instruct_BM-AUDIT-001_P2-Low.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:19:34.7571631+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:20:19.7571631+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:20:19.9294837+01:00"
+                                       },
+                                       {
+                                           "JobId":  "506ae13dd7264b4face22ee422154798",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-AUDIT-001",
+                                           "PresetId":  "P3-Moderate",
+                                           "AddedAt":  "2026-12-20T18:08:35.1083118+01:00",
+                                           "StartedAt":  "2026-12-20T18:20:19.9744964+01:00",
+                                           "CompletedAt":  "2026-12-20T18:20:34.2667317+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_182019_996_a787f068",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_182019_996_a787f068",
+                                                                      "StartedAt":  "2026-12-20T18:20:19.9744964+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:20:34.2667317+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182019_996_a787f068_Phi-4-mini-instruct_BM-AUDIT-001_P3-Moderate.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:20:34.2667317+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:21:19.2667317+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:21:19.4407721+01:00"
+                                       },
+                                       {
+                                           "JobId":  "0e88053ac71844678233628bd9c37574",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-SEMANTIC-001",
+                                           "PresetId":  "P0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.1103121+01:00",
+                                           "StartedAt":  "2026-12-20T18:21:19.4827816+01:00",
+                                           "CompletedAt":  "2026-12-20T18:21:30.6283094+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_182119_505_f3e3ad9c",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_182119_505_f3e3ad9c",
+                                                                      "StartedAt":  "2026-12-20T18:21:19.4827816+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:21:30.6283094+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182119_505_f3e3ad9c_Phi-4-mini-instruct_BM-SEMANTIC-001_P0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:21:30.6283094+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:22:15.6283094+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:22:15.7856178+01:00"
+                                       },
+                                       {
+                                           "JobId":  "5d4ba1f7263d4c629090985f4194b9de",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-SEMANTIC-001",
+                                           "PresetId":  "P1-Greedy",
+                                           "AddedAt":  "2026-12-20T18:08:35.1133123+01:00",
+                                           "StartedAt":  "2026-12-20T18:22:15.8296325+01:00",
+                                           "CompletedAt":  "2026-12-20T18:22:27.1602946+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_182215_853_0785eed2",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_182215_853_0785eed2",
+                                                                      "StartedAt":  "2026-12-20T18:22:15.8296325+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:22:27.1592908+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182215_853_0785eed2_Phi-4-mini-instruct_BM-SEMANTIC-001_P1-Greedy.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:22:27.1602946+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:23:12.1602946+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:23:12.2993291+01:00"
+                                       },
+                                       {
+                                           "JobId":  "807058ad5771484fabef13a9789f2cf4",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-SEMANTIC-001",
+                                           "PresetId":  "P2-Low",
+                                           "AddedAt":  "2026-12-20T18:08:35.1153123+01:00",
+                                           "StartedAt":  "2026-12-20T18:23:12.3426970+01:00",
+                                           "CompletedAt":  "2026-12-20T18:23:22.8842105+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_182312_365_d27caf50",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_182312_365_d27caf50",
+                                                                      "StartedAt":  "2026-12-20T18:23:12.3426970+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:23:22.8842105+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182312_365_d27caf50_Phi-4-mini-instruct_BM-SEMANTIC-001_P2-Low.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:23:22.8842105+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:24:07.8842105+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:24:08.0422900+01:00"
+                                       },
+                                       {
+                                           "JobId":  "b86b07e66bf244ca85085941f673c2be",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-SEMANTIC-001",
+                                           "PresetId":  "P3-Moderate",
+                                           "AddedAt":  "2026-12-20T18:08:35.1173126+01:00",
+                                           "StartedAt":  "2026-12-20T18:24:08.0856852+01:00",
+                                           "CompletedAt":  "2026-12-20T18:24:20.3442973+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_182408_109_2c868ee5",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_182408_109_2c868ee5",
+                                                                      "StartedAt":  "2026-12-20T18:24:08.0856852+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:24:20.3432968+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182408_109_2c868ee5_Phi-4-mini-instruct_BM-SEMANTIC-001_P3-Moderate.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:24:20.3442973+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:25:05.3442973+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:25:05.4994799+01:00"
+                                       },
+                                       {
+                                           "JobId":  "42eb6a0a1c3d4461978d2285bf36dd7b",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "N0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.1203132+01:00",
+                                           "StartedAt":  "2026-12-20T18:25:05.5452452+01:00",
+                                           "CompletedAt":  "2026-12-20T18:25:44.7298085+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_182505_573_76c6f919",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_182505_573_76c6f919",
+                                                                      "StartedAt":  "2026-12-20T18:25:05.5452452+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:25:44.7298085+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182505_573_76c6f919_Nemotron-3-Nano-4B_BM-CHRON-001_N0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:25:44.7298085+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:26:29.7298085+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:26:29.8777585+01:00"
+                                       },
+                                       {
+                                           "JobId":  "e3111f8197a245d7be2795e0fca8ece1",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "N1-HighTopP",
+                                           "AddedAt":  "2026-12-20T18:08:35.1233139+01:00",
+                                           "StartedAt":  "2026-12-20T18:26:29.9194516+01:00",
+                                           "CompletedAt":  "2026-12-20T18:26:52.5148027+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_182629_943_069d0226",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_182629_943_069d0226",
+                                                                      "StartedAt":  "2026-12-20T18:26:29.9194516+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:26:52.5148027+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182629_943_069d0226_Nemotron-3-Nano-4B_BM-CHRON-001_N1-HighTopP.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:26:52.5158124+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:27:37.5158124+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:27:37.6465246+01:00"
+                                       },
+                                       {
+                                           "JobId":  "68d3da84d4bc42dcb467b18a66c7ac55",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "N2-ObservedTopP",
+                                           "AddedAt":  "2026-12-20T18:08:35.1253144+01:00",
+                                           "StartedAt":  "2026-12-20T18:27:37.6954405+01:00",
+                                           "CompletedAt":  "2026-12-20T18:28:01.4979666+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_182737_718_184d0930",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_182737_718_184d0930",
+                                                                      "StartedAt":  "2026-12-20T18:27:37.6954405+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:28:01.4979666+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182737_718_184d0930_Nemotron-3-Nano-4B_BM-CHRON-001_N2-ObservedTopP.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:28:01.4989667+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:28:46.4989667+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:28:46.6648930+01:00"
+                                       },
+                                       {
+                                           "JobId":  "b5c3a43b2f4a480994e68685091f10c3",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "N0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.1273147+01:00",
+                                           "StartedAt":  "2026-12-20T18:28:46.7075797+01:00",
+                                           "CompletedAt":  "2026-12-20T18:29:05.3926414+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_182846_731_2523e895",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_182846_731_2523e895",
+                                                                      "StartedAt":  "2026-12-20T18:28:46.7075797+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:29:05.3926414+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182846_731_2523e895_Nemotron-3-Nano-4B_BM-KNOW-001_N0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:29:05.3936408+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:29:50.3936408+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:29:50.5524865+01:00"
+                                       },
+                                       {
+                                           "JobId":  "287585d5f02541048770f17646b06ff8",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "N1-HighTopP",
+                                           "AddedAt":  "2026-12-20T18:08:35.1293152+01:00",
+                                           "StartedAt":  "2026-12-20T18:29:50.5968635+01:00",
+                                           "CompletedAt":  "2026-12-20T18:30:02.6082275+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_182950_625_d78dd857",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_182950_625_d78dd857",
+                                                                      "StartedAt":  "2026-12-20T18:29:50.5968635+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:30:02.6082275+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_182950_625_d78dd857_Nemotron-3-Nano-4B_BM-KNOW-001_N1-HighTopP.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:30:02.6092286+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:30:47.6092286+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:30:47.8117677+01:00"
+                                       },
+                                       {
+                                           "JobId":  "7e75ccc10d4c40c89d187d20c8298511",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "N2-ObservedTopP",
+                                           "AddedAt":  "2026-12-20T18:08:35.1323160+01:00",
+                                           "StartedAt":  "2026-12-20T18:30:47.8545988+01:00",
+                                           "CompletedAt":  "2026-12-20T18:31:09.6684560+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_183047_878_7c00dd77",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_183047_878_7c00dd77",
+                                                                      "StartedAt":  "2026-12-20T18:30:47.8545988+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:31:09.6684560+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_183047_878_7c00dd77_Nemotron-3-Nano-4B_BM-KNOW-001_N2-ObservedTopP.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:31:09.6684560+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:31:54.6684560+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:31:54.8181141+01:00"
+                                       },
+                                       {
+                                           "JobId":  "8cbaced4288f419f85f3d5847152ba52",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-PLAN-001",
+                                           "PresetId":  "N0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.1353166+01:00",
+                                           "StartedAt":  "2026-12-20T18:31:54.8611239+01:00",
+                                           "CompletedAt":  "2026-12-20T18:32:27.3148794+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_183154_884_424416d0",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_183154_884_424416d0",
+                                                                      "StartedAt":  "2026-12-20T18:31:54.8611239+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:32:27.3138768+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_183154_884_424416d0_Nemotron-3-Nano-4B_BM-PLAN-001_N0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:32:27.3148794+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:33:12.3148794+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:33:12.4753143+01:00"
+                                       },
+                                       {
+                                           "JobId":  "03b991f457b74b328fd44c973ef9096c",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-PLAN-001",
+                                           "PresetId":  "N1-HighTopP",
+                                           "AddedAt":  "2026-12-20T18:08:35.1373171+01:00",
+                                           "StartedAt":  "2026-12-20T18:33:12.5245522+01:00",
+                                           "CompletedAt":  "2026-12-20T18:33:30.8767865+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_183312_547_0bcdb561",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_183312_547_0bcdb561",
+                                                                      "StartedAt":  "2026-12-20T18:33:12.5245522+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:33:30.8767865+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_183312_547_0bcdb561_Nemotron-3-Nano-4B_BM-PLAN-001_N1-HighTopP.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:33:30.8767865+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:34:15.8767865+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:34:16.0615617+01:00"
+                                       },
+                                       {
+                                           "JobId":  "8f5105e066aa4b6eb384f41479f2f96c",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-PLAN-001",
+                                           "PresetId":  "N2-ObservedTopP",
+                                           "AddedAt":  "2026-12-20T18:08:35.1393177+01:00",
+                                           "StartedAt":  "2026-12-20T18:34:16.1070896+01:00",
+                                           "CompletedAt":  "2026-12-20T18:34:43.6881837+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_183416_130_c99e54c2",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_183416_130_c99e54c2",
+                                                                      "StartedAt":  "2026-12-20T18:34:16.1070896+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:34:43.6881837+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_183416_130_c99e54c2_Nemotron-3-Nano-4B_BM-PLAN-001_N2-ObservedTopP.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:34:43.6881837+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:35:28.6881837+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:35:28.8526711+01:00"
+                                       },
+                                       {
+                                           "JobId":  "e427c4d252db4251bd6649a080595a87",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-AUDIT-001",
+                                           "PresetId":  "N0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.1423196+01:00",
+                                           "StartedAt":  "2026-12-20T18:35:28.8986817+01:00",
+                                           "CompletedAt":  "2026-12-20T18:35:48.3747515+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_183528_921_5e4d803f",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_183528_921_5e4d803f",
+                                                                      "StartedAt":  "2026-12-20T18:35:28.8986817+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:35:48.3747515+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_183528_921_5e4d803f_Nemotron-3-Nano-4B_BM-AUDIT-001_N0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:35:48.3757566+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:36:33.3757566+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:36:33.5215378+01:00"
+                                       },
+                                       {
+                                           "JobId":  "b4d0cf7580e44b889e0d9c2f6081f0f1",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-AUDIT-001",
+                                           "PresetId":  "N1-HighTopP",
+                                           "AddedAt":  "2026-12-20T18:08:35.1453189+01:00",
+                                           "StartedAt":  "2026-12-20T18:36:33.5707122+01:00",
+                                           "CompletedAt":  "2026-12-20T18:36:51.4564112+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_183633_593_133e4389",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_183633_593_133e4389",
+                                                                      "StartedAt":  "2026-12-20T18:36:33.5707122+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:36:51.4564112+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_183633_593_133e4389_Nemotron-3-Nano-4B_BM-AUDIT-001_N1-HighTopP.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:36:51.4564112+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:37:36.4564112+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:37:36.6067534+01:00"
+                                       },
+                                       {
+                                           "JobId":  "8f4c6418f2284e1d9719fbc35bc8476b",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-AUDIT-001",
+                                           "PresetId":  "N2-ObservedTopP",
+                                           "AddedAt":  "2026-12-20T18:08:35.1503201+01:00",
+                                           "StartedAt":  "2026-12-20T18:37:36.6515467+01:00",
+                                           "CompletedAt":  "2026-12-20T18:37:54.1110148+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_183736_675_6989e411",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_183736_675_6989e411",
+                                                                      "StartedAt":  "2026-12-20T18:37:36.6515467+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:37:54.1110148+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_183736_675_6989e411_Nemotron-3-Nano-4B_BM-AUDIT-001_N2-ObservedTopP.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:37:54.1120187+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:38:39.1120187+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:38:39.2752921+01:00"
+                                       },
+                                       {
+                                           "JobId":  "19611fcc362846d4b9f60f9e1b04879d",
+                                           "ModelId":  "Gemma-4-26B-A4B",
+                                           "BenchmarkId":  "BM-AUDIT-001",
+                                           "PresetId":  "G0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.1523206+01:00",
+                                           "StartedAt":  "2026-12-20T18:38:39.3255515+01:00",
+                                           "CompletedAt":  "2026-12-20T18:40:12.7966299+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_183839_349_c38fc313",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_183839_349_c38fc313",
+                                                                      "StartedAt":  "2026-12-20T18:38:39.3255515+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:40:12.7966299+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_183839_349_c38fc313_Gemma-4-26B-A4B_BM-AUDIT-001_G0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:40:12.7966299+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:40:57.7966299+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:40:57.9621452+01:00"
+                                       },
+                                       {
+                                           "JobId":  "175b234742a943f7a2c51c52e5c88483",
+                                           "ModelId":  "Gemma-4-26B-A4B",
+                                           "BenchmarkId":  "BM-AUDIT-001",
+                                           "PresetId":  "G3-Temp07",
+                                           "AddedAt":  "2026-12-20T18:08:35.1533209+01:00",
+                                           "StartedAt":  "2026-12-20T18:40:58.0082153+01:00",
+                                           "CompletedAt":  "2026-12-20T18:41:54.3775805+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_184058_031_e7402d35",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_184058_031_e7402d35",
+                                                                      "StartedAt":  "2026-12-20T18:40:58.0082153+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:41:54.3775805+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_184058_031_e7402d35_Gemma-4-26B-A4B_BM-AUDIT-001_G3-Temp07.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:41:54.3775805+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:42:39.3775805+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:42:39.5257264+01:00"
+                                       },
+                                       {
+                                           "JobId":  "cd3669ed033d4dd2b5365ca84d656c23",
+                                           "ModelId":  "Gemma-4-26B-A4B",
+                                           "BenchmarkId":  "BM-ADJ-001",
+                                           "PresetId":  "G0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.1543211+01:00",
+                                           "StartedAt":  "2026-12-20T18:42:39.5719504+01:00",
+                                           "CompletedAt":  "2026-12-20T18:43:16.1047468+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_184239_595_edf41615",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_184239_595_edf41615",
+                                                                      "StartedAt":  "2026-12-20T18:42:39.5719504+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:43:16.1047468+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_184239_595_edf41615_Gemma-4-26B-A4B_BM-ADJ-001_G0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:43:16.1047468+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:44:01.1047468+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:44:01.2621168+01:00"
+                                       },
+                                       {
+                                           "JobId":  "e8b6a9535bec45d6ab5d3bcc8a7f89f0",
+                                           "ModelId":  "Gemma-4-26B-A4B",
+                                           "BenchmarkId":  "BM-ADJ-001",
+                                           "PresetId":  "G3-Temp07",
+                                           "AddedAt":  "2026-12-20T18:08:35.1553212+01:00",
+                                           "StartedAt":  "2026-12-20T18:44:01.3111523+01:00",
+                                           "CompletedAt":  "2026-12-20T18:44:34.1944059+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_184401_335_cd2b6c4a",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_184401_335_cd2b6c4a",
+                                                                      "StartedAt":  "2026-12-20T18:44:01.3111523+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:44:34.1944059+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_184401_335_cd2b6c4a_Gemma-4-26B-A4B_BM-ADJ-001_G3-Temp07.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:44:34.1944059+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:45:19.1944059+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:45:19.3625583+01:00"
+                                       },
+                                       {
+                                           "JobId":  "8d57017b871f4c229b084b2a0eff4309",
+                                           "ModelId":  "Gemma-4-26B-A4B",
+                                           "BenchmarkId":  "BM-SYNTH-001",
+                                           "PresetId":  "G0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.1563216+01:00",
+                                           "StartedAt":  "2026-12-20T18:45:19.4057474+01:00",
+                                           "CompletedAt":  "2026-12-20T18:45:58.1215889+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_184519_430_4608ceb2",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_184519_430_4608ceb2",
+                                                                      "StartedAt":  "2026-12-20T18:45:19.4057474+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:45:58.1215889+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_184519_430_4608ceb2_Gemma-4-26B-A4B_BM-SYNTH-001_G0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:45:58.1215889+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:46:43.1215889+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:46:43.2880804+01:00"
+                                       },
+                                       {
+                                           "JobId":  "03333f7008bc40d4b54b8ca608ff25dd",
+                                           "ModelId":  "Gemma-4-26B-A4B",
+                                           "BenchmarkId":  "BM-SYNTH-001",
+                                           "PresetId":  "G3-Temp07",
+                                           "AddedAt":  "2026-12-20T18:08:35.1573216+01:00",
+                                           "StartedAt":  "2026-12-20T18:46:43.3370916+01:00",
+                                           "CompletedAt":  "2026-12-20T18:47:19.7423635+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_184643_361_dc213835",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_184643_361_dc213835",
+                                                                      "StartedAt":  "2026-12-20T18:46:43.3370916+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:47:19.7423635+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_184643_361_dc213835_Gemma-4-26B-A4B_BM-SYNTH-001_G3-Temp07.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:47:19.7423635+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:48:04.7423635+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:48:04.9145344+01:00"
+                                       },
+                                       {
+                                           "JobId":  "61edaa5b4a05410fa523c0a3cc380c1c",
+                                           "ModelId":  "Gemma-4-26B-A4B",
+                                           "BenchmarkId":  "BM-SEMANTIC-001",
+                                           "PresetId":  "G0-Observed",
+                                           "AddedAt":  "2026-12-20T18:08:35.1583219+01:00",
+                                           "StartedAt":  "2026-12-20T18:48:04.9600525+01:00",
+                                           "CompletedAt":  "2026-12-20T18:48:53.4309366+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_184804_984_dd130225",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_184804_984_dd130225",
+                                                                      "StartedAt":  "2026-12-20T18:48:04.9600525+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:48:53.4309366+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_184804_984_dd130225_Gemma-4-26B-A4B_BM-SEMANTIC-001_G0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:48:53.4309366+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:49:38.4309366+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:49:38.6164703+01:00"
+                                       },
+                                       {
+                                           "JobId":  "04011118c988438c9c7a6045e388ccd2",
+                                           "ModelId":  "Gemma-4-26B-A4B",
+                                           "BenchmarkId":  "BM-SEMANTIC-001",
+                                           "PresetId":  "G3-Temp07",
+                                           "AddedAt":  "2026-12-20T18:08:35.1603224+01:00",
+                                           "StartedAt":  "2026-12-20T18:49:38.6635139+01:00",
+                                           "CompletedAt":  "2026-12-20T18:50:25.2312822+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_184938_686_1aae80a0",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_184938_686_1aae80a0",
+                                                                      "StartedAt":  "2026-12-20T18:49:38.6635139+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:50:25.2312822+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_184938_686_1aae80a0_Gemma-4-26B-A4B_BM-SEMANTIC-001_G3-Temp07.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:50:25.2312822+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:51:10.2312822+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:51:10.4064199+01:00"
+                                       },
+                                       {
+                                           "JobId":  "80334c10cd46458aa4f28535bdca66b0",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-PLAN-001",
+                                           "PresetId":  "D0-Base",
+                                           "AddedAt":  "2026-12-20T18:08:35.1613227+01:00",
+                                           "StartedAt":  "2026-12-20T18:51:10.5053699+01:00",
+                                           "CompletedAt":  "2026-12-20T18:51:55.5089317+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_185110_528_b56e0c80",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_185110_528_b56e0c80",
+                                                                      "StartedAt":  "2026-12-20T18:51:10.5053699+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:51:55.5089317+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_185110_528_b56e0c80_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-PLAN-001_D0-Base.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:51:55.5089317+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:52:40.5089317+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:52:40.6878711+01:00"
+                                       },
+                                       {
+                                           "JobId":  "915ce69f8d7140569d09af18b3fc2108",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-PLAN-001",
+                                           "PresetId":  "D1-Low",
+                                           "AddedAt":  "2026-12-20T18:08:35.1623259+01:00",
+                                           "StartedAt":  "2026-12-20T18:52:40.7352607+01:00",
+                                           "CompletedAt":  "2026-12-20T18:53:11.9468979+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_185240_758_f4d9407b",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_185240_758_f4d9407b",
+                                                                      "StartedAt":  "2026-12-20T18:52:40.7352607+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:53:11.9468979+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_185240_758_f4d9407b_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-PLAN-001_D1-Low.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:53:11.9468979+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:53:56.9468979+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:53:57.1108016+01:00"
+                                       },
+                                       {
+                                           "JobId":  "2af9d71e249f483288738f273ba44a78",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-PLAN-001",
+                                           "PresetId":  "D2-High",
+                                           "AddedAt":  "2026-12-20T18:08:35.1633231+01:00",
+                                           "StartedAt":  "2026-12-20T18:53:57.1599868+01:00",
+                                           "CompletedAt":  "2026-12-20T18:54:32.7558135+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_185357_184_3c981345",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_185357_184_3c981345",
+                                                                      "StartedAt":  "2026-12-20T18:53:57.1599868+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:54:32.7558135+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_185357_184_3c981345_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-PLAN-001_D2-High.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:54:32.7558135+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:55:17.7558135+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:55:17.9166894+01:00"
+                                       },
+                                       {
+                                           "JobId":  "ae96bb74800e42bfab09ef01f4ac7883",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-CAUSAL-001",
+                                           "PresetId":  "D0-Base",
+                                           "AddedAt":  "2026-12-20T18:08:35.1643234+01:00",
+                                           "StartedAt":  "2026-12-20T18:55:17.9630498+01:00",
+                                           "CompletedAt":  "2026-12-20T18:55:54.6667863+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_185517_987_8a40c6d8",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_185517_987_8a40c6d8",
+                                                                      "StartedAt":  "2026-12-20T18:55:17.9630498+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:55:54.6657864+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_185517_987_8a40c6d8_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-CAUSAL-001_D0-Base.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:55:54.6667863+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:56:39.6667863+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:56:39.8074710+01:00"
+                                       },
+                                       {
+                                           "JobId":  "6657292c04d64d1d83fb535c189beab2",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-CAUSAL-001",
+                                           "PresetId":  "D1-Low",
+                                           "AddedAt":  "2026-12-20T18:08:35.1643234+01:00",
+                                           "StartedAt":  "2026-12-20T18:56:39.8548551+01:00",
+                                           "CompletedAt":  "2026-12-20T18:57:08.3795154+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_185639_881_46c2d4be",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_185639_881_46c2d4be",
+                                                                      "StartedAt":  "2026-12-20T18:56:39.8548551+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:57:08.3795154+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_185639_881_46c2d4be_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-CAUSAL-001_D1-Low.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:57:08.3795154+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:57:53.3795154+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:57:53.5298641+01:00"
+                                       },
+                                       {
+                                           "JobId":  "77005bb8e4eb40e5a0a20ecbab466b2c",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-CAUSAL-001",
+                                           "PresetId":  "D2-High",
+                                           "AddedAt":  "2026-12-20T18:08:35.1653235+01:00",
+                                           "StartedAt":  "2026-12-20T18:57:53.5803861+01:00",
+                                           "CompletedAt":  "2026-12-20T18:58:19.4859590+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_185753_605_1a016668",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_185753_605_1a016668",
+                                                                      "StartedAt":  "2026-12-20T18:57:53.5803861+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:58:19.4859590+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_185753_605_1a016668_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-CAUSAL-001_D2-High.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:58:19.4869631+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T18:59:04.4869631+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T18:59:04.6401028+01:00"
+                                       },
+                                       {
+                                           "JobId":  "cc0dfc28e8024327bb24d6040b8b97ca",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-HYPOTHESIS-001",
+                                           "PresetId":  "D0-Base",
+                                           "AddedAt":  "2026-12-20T18:08:35.1663239+01:00",
+                                           "StartedAt":  "2026-12-20T18:59:04.6917070+01:00",
+                                           "CompletedAt":  "2026-12-20T18:59:41.6006195+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_185904_715_8eb5d0d5",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_185904_715_8eb5d0d5",
+                                                                      "StartedAt":  "2026-12-20T18:59:04.6917070+01:00",
+                                                                      "CompletedAt":  "2026-12-20T18:59:41.6006195+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_185904_715_8eb5d0d5_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-HYPOTHESIS-001_D0-Base.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T18:59:41.6006195+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:00:26.6006195+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:00:26.7688455+01:00"
+                                       },
+                                       {
+                                           "JobId":  "cf93aa6e2b174ef0b6fb1df65ff9a740",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-HYPOTHESIS-001",
+                                           "PresetId":  "D1-Low",
+                                           "AddedAt":  "2026-12-20T18:08:35.1733249+01:00",
+                                           "StartedAt":  "2026-12-20T19:00:26.8173791+01:00",
+                                           "CompletedAt":  "2026-12-20T19:01:03.2116303+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_190026_842_297c4b05",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_190026_842_297c4b05",
+                                                                      "StartedAt":  "2026-12-20T19:00:26.8173791+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:01:03.2106304+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_190026_842_297c4b05_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-HYPOTHESIS-001_D1-Low.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:01:03.2116303+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:01:48.2116303+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:01:48.3776132+01:00"
+                                       },
+                                       {
+                                           "JobId":  "66b39fc5020f4c2d859dadbbbc1a026f",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-HYPOTHESIS-001",
+                                           "PresetId":  "D2-High",
+                                           "AddedAt":  "2026-12-20T18:08:35.1743256+01:00",
+                                           "StartedAt":  "2026-12-20T19:01:48.4236264+01:00",
+                                           "CompletedAt":  "2026-12-20T19:02:24.5313018+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_190148_449_e45d45c9",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_190148_449_e45d45c9",
+                                                                      "StartedAt":  "2026-12-20T19:01:48.4236264+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:02:24.5313018+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_190148_449_e45d45c9_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-HYPOTHESIS-001_D2-High.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:02:24.5313018+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:03:09.5313018+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:03:09.7060278+01:00"
+                                       },
+                                       {
+                                           "JobId":  "b5d439876ce74f97954b56592f9d5bf4",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-CONSISTENCY-001",
+                                           "PresetId":  "D0-Base",
+                                           "AddedAt":  "2026-12-20T18:08:35.1753258+01:00",
+                                           "StartedAt":  "2026-12-20T19:03:09.7520381+01:00",
+                                           "CompletedAt":  "2026-12-20T19:03:38.1390338+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_190309_775_dbcf85cc",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_190309_775_dbcf85cc",
+                                                                      "StartedAt":  "2026-12-20T19:03:09.7520381+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:03:38.1390338+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_190309_775_dbcf85cc_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-CONSISTENCY-001_D0-Base.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:03:38.1400338+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:04:23.1400338+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:04:23.3033063+01:00"
+                                       },
+                                       {
+                                           "JobId":  "8afc8d11d0e94df680326941d151002b",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-CONSISTENCY-001",
+                                           "PresetId":  "D1-Low",
+                                           "AddedAt":  "2026-12-20T18:08:35.1753258+01:00",
+                                           "StartedAt":  "2026-12-20T19:04:23.3488262+01:00",
+                                           "CompletedAt":  "2026-12-20T19:04:51.0693395+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_190423_372_eaa47d8f",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_190423_372_eaa47d8f",
+                                                                      "StartedAt":  "2026-12-20T19:04:23.3488262+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:04:51.0693395+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_190423_372_eaa47d8f_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-CONSISTENCY-001_D1-Low.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:04:51.0693395+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:05:36.0693395+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:05:36.2476636+01:00"
+                                       },
+                                       {
+                                           "JobId":  "51c8a9b2cf804083a5512517ce5ab437",
+                                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                           "BenchmarkId":  "BM-CONSISTENCY-001",
+                                           "PresetId":  "D2-High",
+                                           "AddedAt":  "2026-12-20T18:08:35.1763263+01:00",
+                                           "StartedAt":  "2026-12-20T19:05:36.2951840+01:00",
+                                           "CompletedAt":  "2026-12-20T19:06:04.0103998+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_190536_319_15b715bf",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_190536_319_15b715bf",
+                                                                      "StartedAt":  "2026-12-20T19:05:36.2951840+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:06:04.0103998+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_190536_319_15b715bf_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-CONSISTENCY-001_D2-High.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:06:04.0103998+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:06:49.0103998+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:06:49.1910038+01:00"
+                                       },
+                                       {
+                                           "JobId":  "4bccd49559484310bdd8fee761d9efeb",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-WRITE-001",
+                                           "PresetId":  "S0-Base",
+                                           "AddedAt":  "2026-12-20T18:08:35.1783275+01:00",
+                                           "StartedAt":  "2026-12-20T19:06:49.2360492+01:00",
+                                           "CompletedAt":  "2026-12-20T19:07:21.6375762+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_190649_260_374bf5bd",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_190649_260_374bf5bd",
+                                                                      "StartedAt":  "2026-12-20T19:06:49.2360492+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:07:21.6375762+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_190649_260_374bf5bd_L3-8B-Stheno-v3_2_BM-WRITE-001_S0-Base.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:07:21.6375762+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:08:06.6375762+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:08:06.8007662+01:00"
+                                       },
+                                       {
+                                           "JobId":  "35ebbedb77f548238a5efeb6f34450bd",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-WRITE-001",
+                                           "PresetId":  "S1-Moderate",
+                                           "AddedAt":  "2026-12-20T18:08:35.1793277+01:00",
+                                           "StartedAt":  "2026-12-20T19:08:06.8466497+01:00",
+                                           "CompletedAt":  "2026-12-20T19:08:20.6561858+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_190806_871_6661866a",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_190806_871_6661866a",
+                                                                      "StartedAt":  "2026-12-20T19:08:06.8466497+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:08:20.6561858+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_190806_871_6661866a_L3-8B-Stheno-v3_2_BM-WRITE-001_S1-Moderate.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:08:20.6561858+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:09:05.6561858+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:09:05.8034292+01:00"
+                                       },
+                                       {
+                                           "JobId":  "0a4437355f03496685ef7c5f5e7ae34d",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-WRITE-001",
+                                           "PresetId":  "S2-Conservative",
+                                           "AddedAt":  "2026-12-20T18:08:35.1813283+01:00",
+                                           "StartedAt":  "2026-12-20T19:09:05.8514409+01:00",
+                                           "CompletedAt":  "2026-12-20T19:09:15.5111772+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_190905_876_aca34822",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_190905_876_aca34822",
+                                                                      "StartedAt":  "2026-12-20T19:09:05.8514409+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:09:15.5111772+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_190905_876_aca34822_L3-8B-Stheno-v3_2_BM-WRITE-001_S2-Conservative.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:09:15.5111772+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:10:00.5111772+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:10:00.6920563+01:00"
+                                       },
+                                       {
+                                           "JobId":  "1037df7f8e3b40ed80ec3fc8f64fab8f",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-INTEGRATE-001",
+                                           "PresetId":  "S0-Base",
+                                           "AddedAt":  "2026-12-20T18:08:35.1833286+01:00",
+                                           "StartedAt":  "2026-12-20T19:10:00.7366423+01:00",
+                                           "CompletedAt":  "2026-12-20T19:10:13.6163437+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_191000_761_0c9a68b6",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_191000_761_0c9a68b6",
+                                                                      "StartedAt":  "2026-12-20T19:10:00.7366423+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:10:13.6153435+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191000_761_0c9a68b6_L3-8B-Stheno-v3_2_BM-INTEGRATE-001_S0-Base.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:10:13.6163437+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:10:58.6163437+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:10:58.7874257+01:00"
+                                       },
+                                       {
+                                           "JobId":  "97b7a650243049f9aea36a1c68f97d67",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-INTEGRATE-001",
+                                           "PresetId":  "S1-Moderate",
+                                           "AddedAt":  "2026-12-20T18:08:35.1843287+01:00",
+                                           "StartedAt":  "2026-12-20T19:10:58.8359466+01:00",
+                                           "CompletedAt":  "2026-12-20T19:11:11.8347443+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_191058_859_a141bdaf",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_191058_859_a141bdaf",
+                                                                      "StartedAt":  "2026-12-20T19:10:58.8359466+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:11:11.8337448+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191058_859_a141bdaf_L3-8B-Stheno-v3_2_BM-INTEGRATE-001_S1-Moderate.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:11:11.8347443+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:11:56.8347443+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:11:56.9858722+01:00"
+                                       },
+                                       {
+                                           "JobId":  "7c4c86555d26476aa2dace832538f691",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-INTEGRATE-001",
+                                           "PresetId":  "S2-Conservative",
+                                           "AddedAt":  "2026-12-20T18:08:35.1853292+01:00",
+                                           "StartedAt":  "2026-12-20T19:11:57.0315556+01:00",
+                                           "CompletedAt":  "2026-12-20T19:12:05.7097382+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_191157_055_aca90ad7",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_191157_055_aca90ad7",
+                                                                      "StartedAt":  "2026-12-20T19:11:57.0315556+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:12:05.7087331+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191157_055_aca90ad7_L3-8B-Stheno-v3_2_BM-INTEGRATE-001_S2-Conservative.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:12:05.7097382+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:12:50.7097382+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:12:50.8707679+01:00"
+                                       },
+                                       {
+                                           "JobId":  "dd7b55cbfbd84927a70ad525618a2959",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-DIALOGUE-001",
+                                           "PresetId":  "S0-Base",
+                                           "AddedAt":  "2026-12-20T18:08:35.1873294+01:00",
+                                           "StartedAt":  "2026-12-20T19:12:50.9182873+01:00",
+                                           "CompletedAt":  "2026-12-20T19:13:01.8038055+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_191250_943_e1f4d1d6",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_191250_943_e1f4d1d6",
+                                                                      "StartedAt":  "2026-12-20T19:12:50.9182873+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:13:01.8038055+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191250_943_e1f4d1d6_L3-8B-Stheno-v3_2_BM-DIALOGUE-001_S0-Base.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:13:01.8038055+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:13:46.8038055+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:13:46.9514203+01:00"
+                                       },
+                                       {
+                                           "JobId":  "55bc572b3c124aae92019a27ffd34d95",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-DIALOGUE-001",
+                                           "PresetId":  "S1-Moderate",
+                                           "AddedAt":  "2026-12-20T18:08:35.1883297+01:00",
+                                           "StartedAt":  "2026-12-20T19:13:47.0074421+01:00",
+                                           "CompletedAt":  "2026-12-20T19:13:55.3648092+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_191347_031_87159164",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_191347_031_87159164",
+                                                                      "StartedAt":  "2026-12-20T19:13:47.0074421+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:13:55.3648092+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191347_031_87159164_L3-8B-Stheno-v3_2_BM-DIALOGUE-001_S1-Moderate.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:13:55.3658144+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:14:40.3658144+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:14:40.5222013+01:00"
+                                       },
+                                       {
+                                           "JobId":  "ec72a064dcc44446a7e40a1a6885ed50",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-DIALOGUE-001",
+                                           "PresetId":  "S2-Conservative",
+                                           "AddedAt":  "2026-12-20T18:08:35.1893299+01:00",
+                                           "StartedAt":  "2026-12-20T19:14:40.5697875+01:00",
+                                           "CompletedAt":  "2026-12-20T19:14:51.7282031+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_191440_594_3af1b996",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_191440_594_3af1b996",
+                                                                      "StartedAt":  "2026-12-20T19:14:40.5697875+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:14:51.7282031+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191440_594_3af1b996_L3-8B-Stheno-v3_2_BM-DIALOGUE-001_S2-Conservative.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:14:51.7282031+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:15:36.7282031+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:15:36.8964005+01:00"
+                                       },
+                                       {
+                                           "JobId":  "2679d3b082c2444f91238bc8a9d162e4",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-REVISION-001",
+                                           "PresetId":  "S0-Base",
+                                           "AddedAt":  "2026-12-20T18:08:35.1913304+01:00",
+                                           "StartedAt":  "2026-12-20T19:15:36.9949330+01:00",
+                                           "CompletedAt":  "2026-12-20T19:15:41.8478289+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_191537_020_07e3c71a",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_191537_020_07e3c71a",
+                                                                      "StartedAt":  "2026-12-20T19:15:36.9949330+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:15:41.8468284+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191537_020_07e3c71a_L3-8B-Stheno-v3_2_BM-REVISION-001_S0-Base.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:15:41.8478289+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:16:26.8478289+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:16:27.0148648+01:00"
+                                       },
+                                       {
+                                           "JobId":  "e7c72e5bde91421cb7f8754fa0b043a6",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-REVISION-001",
+                                           "PresetId":  "S1-Moderate",
+                                           "AddedAt":  "2026-12-20T18:08:35.1928331+01:00",
+                                           "StartedAt":  "2026-12-20T19:16:27.0613849+01:00",
+                                           "CompletedAt":  "2026-12-20T19:16:30.7491095+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_191627_085_f8661236",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_191627_085_f8661236",
+                                                                      "StartedAt":  "2026-12-20T19:16:27.0613849+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:16:30.7491095+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191627_085_f8661236_L3-8B-Stheno-v3_2_BM-REVISION-001_S1-Moderate.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:16:30.7491095+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:17:15.7491095+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:17:15.8865461+01:00"
+                                       },
+                                       {
+                                           "JobId":  "21f107ed28a34eb0b51cd70b4d795a52",
+                                           "ModelId":  "L3-8B-Stheno-v3.2",
+                                           "BenchmarkId":  "BM-REVISION-001",
+                                           "PresetId":  "S2-Conservative",
+                                           "AddedAt":  "2026-12-20T18:08:35.1938350+01:00",
+                                           "StartedAt":  "2026-12-20T19:17:15.9351313+01:00",
+                                           "CompletedAt":  "2026-12-20T19:17:20.5206090+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_191715_962_3b587e0b",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_191715_962_3b587e0b",
+                                                                      "StartedAt":  "2026-12-20T19:17:15.9351313+01:00",
+                                                                      "CompletedAt":  "2026-12-20T19:17:20.5206090+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_191715_962_3b587e0b_L3-8B-Stheno-v3_2_BM-REVISION-001_S2-Conservative.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  45,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-20T19:17:20.5206090+01:00",
+                                           "PostRunIdleUntil":  "2026-12-20T19:18:05.5206090+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-20T19:18:05.6822955+01:00"
+                                       },
+                                       {
+                                           "JobId":  "06b2909b7933454c92c0ee84a55d1119",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "P1-Greedy",
+                                           "AddedAt":  "2026-12-23T08:12:37.4280904+01:00",
+                                           "StartedAt":  "2026-12-23T08:12:37.6000502+01:00",
+                                           "CompletedAt":  "2026-12-23T08:13:03.7514648+01:00",
+                                           "Status":  "Failed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261223_081237_640_f1a59e2f",
+                                           "LastError":  "Die Benennung \"else\" wurde nicht als Name eines Cmdlet, einer Funktion, einer Skriptdatei oder eines ausführbaren Programms erkannt. Überprüfen Sie die Schreibweise des Namens, oder ob der Pfad korrekt ist (sofern enthalten), und wiederholen Sie den Vorgang.",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261223_081237_640_f1a59e2f",
+                                                                      "StartedAt":  "2026-12-23T08:12:37.6000502+01:00",
+                                                                      "CompletedAt":  "2026-12-23T08:13:03.7509620+01:00",
+                                                                      "Status":  "Failed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261223_081237_640_f1a59e2f_Phi-4-mini-instruct_BM-KNOW-001_P1-Greedy.json",
+                                                                      "ErrorMessage":  "Die Benennung \"else\" wurde nicht als Name eines Cmdlet, einer Funktion, einer Skriptdatei oder eines ausführbaren Programms erkannt. Überprüfen Sie die Schreibweise des Namens, oder ob der Pfad korrekt ist (sofern enthalten), und wiederholen Sie den Vorgang."
+                                                                  }
+                                                              ],
+                                           "PostRunIdleSeconds":  30,
+                                           "PostRunIdleStatus":  "Completed",
+                                           "PostRunIdleStartedAt":  "2026-12-23T08:13:03.7544917+01:00",
+                                           "PostRunIdleUntil":  "2026-12-23T08:13:33.7544917+01:00",
+                                           "PostRunIdleCompletedAt":  "2026-12-23T08:13:33.9149043+01:00"
+                                       }
+                                   ],
+                          "NightlyPlan":  null
+                      }
+}

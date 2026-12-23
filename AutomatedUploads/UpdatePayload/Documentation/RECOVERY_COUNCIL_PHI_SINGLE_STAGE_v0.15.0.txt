@@ -1,0 +1,8 @@
+RECOVERY COUNCIL v0.15.0 - PHI COMPACT FAILURE DIAGNOSIS
+========================================================
+
+The previous Recovery Council started with DeepSeek-R1 reasoning-only diagnosis and then used Ornith. In the uploaded run, DeepSeek had already truncated as the failed Kestrel stage, then truncated again as the first council stage at 1,100 output tokens. Its partial response included unsupported claims and recommended a restart despite the prompt prohibiting it.
+
+The replacement uses one Phi-4-mini-instruct stage with a 560 token ceiling and a 45-230 word validation range. It returns ordinary content, not an exposed reasoning trace. The prompt explicitly distinguishes output-ceiling exhaustion (finish_reason=length at applied max_tokens) from context pressure, and forbids unsupported claims of previous successful runs or recommendations to rerun/change/delete/terminate.
+
+The council remains operator-triggered. It is not an automatic retry system. It never modifies files or sampler settings. If Phi also truncates, the case remains failed and the exact evidence remains available to the operator.

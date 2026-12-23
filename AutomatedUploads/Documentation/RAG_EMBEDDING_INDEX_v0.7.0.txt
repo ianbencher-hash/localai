@@ -1,0 +1,90 @@
+LOCALAI RAG EMBEDDING AND INDEXING v0.7.0
+========================================
+
+ROLE IN THE PIPELINE
+--------------------
+Read-only source library
+  -> RAG Library Preparation (v0.6.1)
+  -> Documents\documents.json + Chunks\*.jsonl
+  -> RAG Embedding and Indexing (v0.7.0)
+  -> SQLite dense vector index
+  -> later: hybrid retrieval + Qwen3-Reranker + evidence packet
+  -> later: task-specific LLM pipeline / council
+
+EMBEDDING BACKEND
+-----------------
+Provider: SentenceTransformersLocal
+Model: BAAI/bge-m3
+Expected output: 1024-dimensional normalized dense vectors
+Device: CPU (default)
+Batch: 1 (default)
+Maximum sequence length: 8192
+
+The module calls the existing Open WebUI Desktop Python executable by default:
+%APPDATA%\open-webui\python\python.exe
+It imports sentence_transformers, torch and numpy from that environment. It does
+not invoke Open WebUI's server, KoboldCpp, an API endpoint, Ollama, or the network.
+Offline environment flags are set before model loading. No missing model file is
+automatically downloaded.
+
+The BAAI/bge-m3 model card documents the SentenceTransformer interface for dense
+embeddings and identifies 1024 dimensions and an 8192-token sequence length. The
+same model supports sparse lexical and ColBERT multi-vector outputs via the
+FlagEmbedding interface. Those outputs are not generated in this release.
+
+INDEX FORMAT
+------------
+SQLite database: dense_index.sqlite3
+Tables:
+- index_meta: schema, model identity/fingerprint, dimension and run status.
+- chunks: chunk/document/source metadata, original chunk text, text SHA-256,
+  normalized little-endian float32 vector, dimensions, last-seen run and timestamp.
+
+Index invariants:
+- A single database belongs to one model fingerprint and dimension.
+- Model fingerprints include SHA-256 of weights, config, tokenizer, Sentence
+  Transformers module configuration and pooling configuration.
+- A content-identical chunk can reuse its vector only if the index model fingerprint
+  matches.
+- The pipeline is restartable; committed batches survive interruptions.
+- Obsolete chunks are pruned only after all current manifest documents/chunks were
+  successfully read and processed.
+- Source paths and chunk paths are validated to remain inside their configured
+  read-only/generated roots respectively.
+
+SEARCH
+------
+Option 3 embeds the query with the exact same local model/fingerprint and performs
+exact cosine similarity using normalized vectors (dot product). It scans SQLite
+rows in bounded fashion and retains only the top results. This first search tool
+is for validation and small/medium initial indexes; approximate-nearest-neighbour
+indexing can be considered later if the library scale warrants it.
+
+RESOURCE POLICY
+---------------
+- CPU inference is the conservative default; it avoids Vulkan/CUDA assumptions for
+  AMD graphics.
+- Batch 1 controls activation memory.
+- PyTorch threads default to 6 to leave some CPU capacity for Windows.
+- Initial indexing should be done with KoboldCpp and Open WebUI closed to reduce
+  competition for 16 GB system RAM. The indexer itself launches only the existing
+  Python executable.
+- The indexer logs a progress checkpoint after each small group of chunks.
+
+LIMITS / NEXT WORK
+------------------
+Not included:
+- sparse BGE-M3 lexical weights;
+- ColBERT multi-vector storage and scoring;
+- BM25 or other hybrid lexical retrieval;
+- Qwen3-Reranker integration;
+- RAG query interpretation, evidence filtering, citation-grounded answer synthesis;
+- GUI progress bar or pause/resume UI (the job itself can resume after interruption).
+
+Recommended next sequence:
+1. Verify the locally downloaded BGE-M3 files and Python environment.
+2. Index the current 23 prepared documents.
+3. Test several multilingual queries and inspect top-ranked source chunks.
+4. Add BM25/lexical hybrid retrieval.
+5. Integrate Qwen3-Reranker as a second-stage ranker.
+6. Build evidence packets and task-specific research/LLM pipelines.

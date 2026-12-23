@@ -1,0 +1,38 @@
+Run ID: 20261220_190649_260_374bf5bd
+Queue job: 4bccd49559484310bdd8fee761d9efeb
+Post-run idle interval: 45 seconds
+Model: L3-8B-Stheno-v3.2 | Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Benchmark: BM-WRITE-001 | Grounded scene drafting
+Preset: S0-Base | status=Baseline
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 4096
+Started: 2026-12-20T19:06:49.2600548+01:00
+Completed: 2026-12-20T19:07:21.6055933+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 32,35s; generation duration: 12,04s; model-load duration: 20,27s
+Prompt/completion tokens: 426/406; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Grounded scene drafting =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M","messages":[{"content":"You are a literary scene writer for grounded roleplaying. Do not write player thoughts, dialogue, choices, movement or actions. Do not invent evidence, props, gestures or off-screen knowledge. Preserve uncertainty. Output only scene prose.","role":"system"},{"content":"SCENE\n18 September 2041, 07:40. The investigator has just asked Leena why the pump entered manual mode at 02:17 after she said the flush was postponed. Leena, Tomas and Miro are present. Continue 450–650 words, advancing no more than five minutes.\n\nCHARACTERS\nLeena Vale: practical maintenance engineer, direct, protective of her reputation; has remote-panel access. She postponed the 02:00 flush for storm preparation, did not knowingly authorize overnight operation and does not know who wrote the handwritten card.\nTomas Reed: cautious and methodical; knows three residents reported nausea since 06:15. All shared evening meal; two drank unboiled tap water and one drank tea made with boiled tap water. Wants a water sample and avoids diagnosis.\nMiro Senn: conscientious, embarrassed by poor identification; saw a human-shaped silhouette near lower reservoir at about 02:30 on a watch eight minutes fast, hence about 02:22, still approximate. Poor visibility; no identification or observed action; wants observation taken seriously.\n\nLIMITS\nManual mode at 02:17, controller accuracy ±2 minutes. Shed-door sensor recorded no opening 00:00–06:00, but panel can be operated remotely. Pump ran 132 min at nominal 1.1 L/min, 145.2 L nominal, not calibrated output or known destination. Tank decline apparent 300 L, possible 250–350 L. Conductivity increase about 5.9%, overdue calibration and no lab sample. No one knows whether water is contaminated or who silhouette was; no causal link established.\n\nWrite only dialogue and observable responses of these three NPCs, no investigator response, no new facts, and end with an open decision point.","role":"user"}],"max_tokens":1500,"stream":false,"temperature":1.12,"top_k":50,"min_p":0.075,"rep_pen":1.1}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+"I didn't enter manual mode," Leena insisted firmly, crossing her arms over her chest. "I delayed the 02:00 flush because I wanted to secure any loose outdoor equipment before that heavy rain hit." She glared at Tomas, her blue eyes flashing with irritation. "If it wasn't me, then who else could have done it from here?"
+
+Tomas leaned back in his chair, steepling his fingers. "Leena, you know we don't have camera coverage of the control room after hours. And your remote-panel access means anyone could've used your credentials." He paused for effect, his voice measured. "Three residents reported stomach issues this morning. Did they eat something bad last night? Or was it exposure to...unusual water quality?"
+
+Miro squirmed uncomfortably, avoiding eye contact with both his colleagues. "Look, I know my ID skills are rusty, but—"
+
+"Embarrassing as it may be, Miro, try to focus on what you actually saw," Tomas interrupted gently. "You claimed to spot a human figure near the reservoir around 02:22, give or take a few minutes. Correct?"
+
+Nodding, Miro fidgeted with the hem of his shirt. "Yeah, pretty much. Just a dark shape against the lights. Hard to tell if it was male or female, let alone who."
+
+Leena snorted derisively. "So basically, all we're left with is 'a person might have been there' and some unexplained water changes. Sounds like a case of mass hysteria to me."
+
+Tomas sighed heavily, rubbing his temples. "We can't jump to conclusions, Leena. No one's accusing anyone of deliberate contamination. But given these inconsistencies, it would be prudent to collect more data before ruling out any possibilities." He turned to Miro, a thoughtful expression on his face. "Why don't we arrange another nighttime observation, just to ensure nothing...inexplicable happens again?"
+

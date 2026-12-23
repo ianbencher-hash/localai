@@ -1,0 +1,67 @@
+{
+    "SchemaVersion":  1,
+    "QueueId":  "StandaloneModelBenchmarkQueue",
+    "CreatedAt":  "2026-12-20T16:03:46.7147374+01:00",
+    "UpdatedAt":  "2026-12-23T09:04:13.8002912+01:00",
+    "Jobs":  [
+                 {
+                     "JobId":  "a60e3b0826754fc09a83b1d08e27dcd9",
+                     "ModelId":  "Phi-4-mini-instruct",
+                     "BenchmarkId":  "BM-KNOW-001",
+                     "PresetId":  "P1-Greedy",
+                     "AddedAt":  "2026-12-23T08:27:38.5348173+01:00",
+                     "StartedAt":  "2026-12-23T08:27:38.6263301+01:00",
+                     "CompletedAt":  "2026-12-23T08:28:02.8741342+01:00",
+                     "Status":  "Failed",
+                     "Attempts":  1,
+                     "LastRunId":  "20261223_082738_663_c769a395",
+                     "LastError":  "Die Benennung \"else\" wurde nicht als Name eines Cmdlet, einer Funktion, einer Skriptdatei oder eines ausführbaren Programms erkannt. Überprüfen Sie die Schreibweise des Namens, oder ob der Pfad korrekt ist (sofern enthalten), und wiederholen Sie den Vorgang.",
+                     "AttemptHistory":  [
+                                            {
+                                                "Attempt":  1,
+                                                "RunId":  "20261223_082738_663_c769a395",
+                                                "StartedAt":  "2026-12-23T08:27:38.6263301+01:00",
+                                                "CompletedAt":  "2026-12-23T08:28:02.8731346+01:00",
+                                                "Status":  "Failed",
+                                                "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261223_082738_663_c769a395_Phi-4-mini-instruct_BM-KNOW-001_P1-Greedy.json",
+                                                "ErrorMessage":  "Die Benennung \"else\" wurde nicht als Name eines Cmdlet, einer Funktion, einer Skriptdatei oder eines ausführbaren Programms erkannt. Überprüfen Sie die Schreibweise des Namens, oder ob der Pfad korrekt ist (sofern enthalten), und wiederholen Sie den Vorgang."
+                                            }
+                                        ],
+                     "PostRunIdleSeconds":  30,
+                     "PostRunIdleStatus":  "Completed",
+                     "PostRunIdleStartedAt":  "2026-12-23T08:28:02.8766408+01:00",
+                     "PostRunIdleUntil":  "2026-12-23T08:28:32.8766408+01:00",
+                     "PostRunIdleCompletedAt":  "2026-12-23T08:28:32.9850973+01:00"
+                 },
+                 {
+                     "JobId":  "738cd70a28ef43998cacf7066442f7b4",
+                     "ModelId":  "Phi-4-mini-instruct",
+                     "BenchmarkId":  "BM-KNOW-001",
+                     "PresetId":  "P1-Greedy",
+                     "AddedAt":  "2026-12-23T09:03:19.3566287+01:00",
+                     "StartedAt":  "2026-12-23T09:03:19.4475231+01:00",
+                     "CompletedAt":  "2026-12-23T09:03:43.6785247+01:00",
+                     "Status":  "CompletedWithWarnings",
+                     "Attempts":  1,
+                     "LastRunId":  "20261223_090319_485_42beeee5",
+                     "LastError":  "",
+                     "AttemptHistory":  [
+                                            {
+                                                "Attempt":  1,
+                                                "RunId":  "20261223_090319_485_42beeee5",
+                                                "StartedAt":  "2026-12-23T09:03:19.4475231+01:00",
+                                                "CompletedAt":  "2026-12-23T09:03:43.6765253+01:00",
+                                                "Status":  "CompletedWithWarnings",
+                                                "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261223_090319_485_42beeee5_Phi-4-mini-instruct_BM-KNOW-001_P1-Greedy.json",
+                                                "ErrorMessage":  ""
+                                            }
+                                        ],
+                     "PostRunIdleSeconds":  30,
+                     "PostRunIdleStatus":  "Completed",
+                     "PostRunIdleStartedAt":  "2026-12-23T09:03:43.6805622+01:00",
+                     "PostRunIdleUntil":  "2026-12-23T09:04:13.6805622+01:00",
+                     "PostRunIdleCompletedAt":  "2026-12-23T09:04:13.7982655+01:00"
+                 }
+             ],
+    "NightlyPlan":  null
+}

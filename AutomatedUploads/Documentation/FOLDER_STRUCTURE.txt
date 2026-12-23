@@ -1,0 +1,14 @@
+LocalAI workspace - folder guide
+
+Applications: extracted/portable applications and their supporting files.
+Models: GGUF files, vision projectors, embeddings and rerankers.
+Launcher: future discovery-based launcher and per-component module folders.
+Projects: project-specific source, configuration, data and reports.
+Config: shared paths and model-specific profiles.
+Data: temporary staging, cache and export files only.
+Inventory: generated software, model and folder inventories.
+Logs: application and project logs.
+
+Keep the long-term RAG library outside this workspace. Its current path is C:\RAG; update Config\Paths\paths.ini when it moves to E:\RAG.
+
+Launcher modules will only be discoverable once their folder contains a valid module manifest. Empty folders here are placeholders.

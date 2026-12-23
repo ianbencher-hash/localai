@@ -1,0 +1,77 @@
+{
+    "SchemaVersion":  1,
+    "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+    "PreflightId":  "20261223_184640_864_067addd8",
+    "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+    "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+    "LaunchProfileId":  "SPEC-A-CTX6144",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\DeepSeek-R1-Distill-Llama-8B-Uncensored_Q4_K_M\\SPEC-A-CTX6144.json",
+    "LaunchProfileSHA256":  "f565447a4b3234d9346c098988ca7876a47e7aab8d2e4ac6cec3beedfa7e8502",
+    "PresetId":  "D3-Speculative-A",
+    "RequestedSmokeMaxTokens":  512,
+    "AppliedSmokeMaxTokens":  512,
+    "CompletionTokens":  332,
+    "ReasoningOutputPresent":  true,
+    "ReasoningSource":  "API message reasoning_content field",
+    "ReasoningText":  "\nAlright, so the user has given me a query where they\u0027re asking to respond with a JSON object containing two keys: \"ok\" as true and \"message\" with a short string. They specified not to use any Markdown or extra text, just the JSON.\n\nFirst, I need to make sure I understand the structure they want. It should be exactly one JSON object with those two keys. No markdown fences or any additional text—just the JSON output. That’s clear.\n\nNow, the user mentioned it\u0027s a local runtime/preset preflight, not a qualification benchmark. So maybe they\u0027re dealing with some preliminary checks or settings for an application or system. The term \"preflight\" suggests it\u0027s a pre-check before a main operation. I should keep that in mind, but the main task is to return the specified JSON.\n\nThey want \"ok\" as a boolean true, so I\u0027ll set that. The \"message\" needs to be a short string. It probably should be an affirmation or a success message since \"ok\" is true. Something like \"Check passed successfully\" sounds appropriate because it\u0027s confirming that the preflight check has passed.\n\nI should make sure the JSON syntax is correct—no typos, proper commas, and brackets. Also, the response should be in JSON format without any markdown or extra text. So I\u0027ll present it as is without any explanations or additional lines.\n\nI think that’s all. Just need to format the JSON correctly and ensure it meets the user\u0027s requirements exactly.\n",
+    "PresetParameters":  {
+                             "temperature":  0.9,
+                             "top_p":  0.98
+                         },
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\DeepSeek-R1-Distill-Llama-8B-Uncensored.json",
+    "GenerationProfileSHA256":  "9d74f321e563e5ccbbcff3478015122920bb57a10225071e51529a512735c1e0",
+    "StartedAt":  "2026-12-23T18:49:49.7833416+01:00",
+    "GenerationCompletedAt":  "2026-12-23T18:50:13.0668290+01:00",
+    "InvocationElapsedSeconds":  8.8,
+    "DurationScope":  "Wall-clock around Invoke-LocalAIChatCompletion; includes context/token-count helper requests and the completion request.",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownSeconds":  30.03,
+    "CooldownCompletedAt":  "2026-12-23T18:50:43.2069742+01:00",
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "Request":  {
+                    "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                    "messages":  [
+                                     {
+                                         "content":  "This is a local runtime/preset preflight, not a qualification benchmark. Follow the exact output contract.\n\nReturn exactly one JSON object with exactly two keys: \"ok\" (boolean true) and \"message\" (short string). Do not use Markdown fences or any text outside the JSON object.",
+                                         "role":  "user"
+                                     }
+                                 ],
+                    "max_tokens":  512,
+                    "stream":  false,
+                    "temperature":  0.9,
+                    "top_p":  0.98
+                },
+    "Response":  {
+                     "id":  "chatcmpl-A8456337",
+                     "object":  "chat.completion",
+                     "created":  1798048213,
+                     "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                     "usage":  {
+                                   "prompt_tokens":  62,
+                                   "completion_tokens":  332,
+                                   "total_tokens":  394
+                               },
+                     "choices":  [
+                                     {
+                                         "index":  0,
+                                         "message":  {
+                                                         "role":  "assistant",
+                                                         "content":  "\n\n```json\n{\n  \"ok\": true,\n  \"message\": \"Check passed successfully\"\n}\n```",
+                                                         "tool_calls":  [
+
+                                                                        ],
+                                                         "reasoning_content":  "\nAlright, so the user has given me a query where they\u0027re asking to respond with a JSON object containing two keys: \"ok\" as true and \"message\" with a short string. They specified not to use any Markdown or extra text, just the JSON.\n\nFirst, I need to make sure I understand the structure they want. It should be exactly one JSON object with those two keys. No markdown fences or any additional text—just the JSON output. That’s clear.\n\nNow, the user mentioned it\u0027s a local runtime/preset preflight, not a qualification benchmark. So maybe they\u0027re dealing with some preliminary checks or settings for an application or system. The term \"preflight\" suggests it\u0027s a pre-check before a main operation. I should keep that in mind, but the main task is to return the specified JSON.\n\nThey want \"ok\" as a boolean true, so I\u0027ll set that. The \"message\" needs to be a short string. It probably should be an affirmation or a success message since \"ok\" is true. Something like \"Check passed successfully\" sounds appropriate because it\u0027s confirming that the preflight check has passed.\n\nI should make sure the JSON syntax is correct—no typos, proper commas, and brackets. Also, the response should be in JSON format without any markdown or extra text. So I\u0027ll present it as is without any explanations or additional lines.\n\nI think that’s all. Just need to format the JSON correctly and ensure it meets the user\u0027s requirements exactly.\n"
+                                                     },
+                                         "finish_reason":  "stop",
+                                         "logprobs":  null
+                                     }
+                                 ]
+                 },
+    "RawOutput":  "\n\n```json\n{\n  \"ok\": true,\n  \"message\": \"Check passed successfully\"\n}\n```",
+    "RawFormatStatus":  "MarkdownFencedJson",
+    "NormalizedOutput":  "{\n  \"ok\": true,\n  \"message\": \"Check passed successfully\"\n}",
+    "ParseStatus":  "Passed",
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "Status":  "PASS"
+}

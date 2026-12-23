@@ -1,0 +1,40 @@
+LOCALAI PIPELINE INPUT-BINDING REPAIR v0.10.2.3
+================================================
+
+ROOT CAUSE
+----------
+PipelineRunner Invoke-PipelineDefinition declared:
+  [AllowNull()][string]$InputTextOverride=$null
+
+On Windows PowerShell 5.1, a typed [string] parameter with a null default may be observed
+as an empty string even when it was not supplied. The previous condition:
+  if ($null -ne $InputTextOverride)
+therefore incorrectly treated an ordinary call `Invoke-PipelineDefinition` as an explicit
+empty override and stopped before Read-UserInputText.
+
+FIX
+---
+The runner now detects whether the caller supplied the parameter:
+  $PSBoundParameters.ContainsKey('InputTextOverride')
+
+If omitted, the runner loads a pipeline-specific DefaultInputFile when declared, otherwise
+it uses Read-UserInputText. If explicitly supplied, a null/empty/whitespace override still
+throws, preserving the intended protection for recovery-council calls.
+
+KESTREL DEFAULT SOURCE
+----------------------
+Kestrel_Shelf_Benchmark_Council.json now declares:
+  Documentation\Benchmarks\Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt
+
+Before loading it, the runner rejects rooted paths, resolves the full path and verifies it
+remains under the workspace root, confirms the file exists and reads it as UTF-8. The path
+and text are also checked by installer preflight. Other pipeline definitions are unchanged.
+
+REGRESSION TESTS
+----------------
+Diagnostic 15 checks omitted, explicitly empty, explicit text and explicit null binding. It
+also checks runner source markers and the declared Kestrel default source path. The installer
+repeats static validation before backing up any existing destinations.
+
+The test runner does not start KoboldCpp or load any model. The Windows PowerShell test itself
+was not executable in the build environment and will run under option 10 on the target PC.

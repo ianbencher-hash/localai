@@ -1,0 +1,34 @@
+LOCALAI DETERMINISTIC PIPELINE FAILURE CLASSIFIER v0.15.1
+=========================================================
+
+PURPOSE
+-------
+Classify failures from exact pipeline-run metadata before considering a language-model recovery call. Preserve the full original run and RecoveryCase. The classifier does not retry work, change settings, kill processes or edit pipeline definitions.
+
+OUTPUT-BUDGET RULE
+------------------
+A failure is classified OUTPUT_BUDGET_EXHAUSTED with HIGH confidence only when all of these are true:
+- finish_reason is exactly "length";
+- response usage reports completion_tokens >= AppliedMaxTokens;
+- PromptTokens, ContextLimitTokens, SafetyMarginTokens and AppliedMaxTokens are present;
+- PromptTokens + AppliedMaxTokens + SafetyMarginTokens <= ContextLimitTokens.
+
+For the uploaded DeepSeek run: 1,706 + 950 + 256 = 2,912 of 4,096, leaving 1,184 context tokens. The response used 950/950 completion tokens. This is a confirmed output-cap hit, not context exhaustion.
+
+For the failed Recovery Council run: 1,675 + 1,100 + 224 = 2,999 of 4,096, leaving 1,097 context tokens. It used 1,100/1,100 completion tokens. This is also a confirmed output-cap hit.
+
+OTHER CLASSES
+-------------
+- OUTPUT_TRUNCATION_WITH_CONTEXT_PRESSURE: finish_reason=length, but context arithmetic does not leave the required margin. A model review may still help separate overlapping causes.
+- CONTEXT_BUDGET_REJECTED: local exact-tokenizer preflight refused the request before generation.
+- TOKENIZER_SERVICE_FAILURE: token-count/tokenizer endpoint failed.
+- BACKEND_HTTP_FAILURE: HTTP 4xx/5xx or a direct backend request failure is recorded.
+- MODEL_OR_RUNTIME_RESOLUTION_FAILURE: generation profile, GGUF or Runtime Manager identity resolution failed.
+- PIPELINE_DEFINITION_OR_VALIDATION_FAILURE: JSON/schema/placeholder/output validation failure.
+- AMBIGUOUS_STAGE_FAILURE: evidence does not identify a single cause; optional Phi review remains available.
+
+COUNCIL DISPATCH
+----------------
+HIGH-confidence deterministic failures skip automatic model-council generation to conserve laptop time and avoid asking a model to re-interpret arithmetic already present in the run record. The operator can still invoke Recovery Council option 9 manually. Ambiguous cases retain the normal operator prompt for Phi review.
+
+The classifier is deliberately conservative. If token usage or context measurements are missing, it will not claim a conclusive output-cap diagnosis. This is not an automatic repair system.

@@ -1,0 +1,33 @@
+LocalAI Calculation Verification v1.0.0
+Source: Kestrel Shelf benchmark: verified arithmetic and clock correction
+Verified: 7; invalid/unsupported: 0
+
+[VERIFIED] observed_tank_decline: Main reserve tank decline, including worst-case reading accuracy
+  Result: 300 L (interval 250 to 350 L; ±50)
+  Expected-value check: MATCH (difference 0 L)
+  Source: 18:00 yesterday 1,800 L; 06:00 today 1,500 L; each reading ±25 L.
+[VERIFIED] normal_half_day_use: Expected ordinary use over twelve hours
+  Result: 150 L (interval 150 to 150 L; ±0)
+  Expected-value check: MATCH (difference 0 L)
+  Source: Ordinary settlement use is approximately 300 L per 24 hours.
+[VERIFIED] nominal_pump_volume: Nominal pump volume over 2 hours 12 minutes
+  Result: 145.2 L (interval 145.2 to 145.2 L; ±0)
+  Expected-value check: MATCH (difference 0 L)
+  Source: Controller records 2 h 12 min; nominal rate 1.1 L/min; no calibrated flow test for three months.
+[VERIFIED] deepseek_27_l_claim: Audit the reported 27 L pump-volume claim
+  Result: 145.2 L (interval 145.2 to 145.2 L; ±0)
+  Expected-value check: MISMATCH (difference 118.2 L)
+  Source: Claim being audited: 2 h 12 min at 1.1 L/min is approximately 27 L.
+[VERIFIED] conductivity_percent_change: Percentage rise in conductivity
+  Result: 5.909090909091 % (interval 5.909090909091 to 5.909090909091 %; ±0)
+  Source: Conductivity rose from 220 to 233 µS/cm; sensor not calibrated for three months.
+[VERIFIED] ordinary_stock_duration: Approximate remaining stock at ordinary use
+  Result: 5 day (interval 5 to 5 day; ±0)
+  Expected-value check: MATCH (difference 0 day)
+  Source: 1,500 L currently recorded; ordinary consumption approximately 300 L/day. Do not extrapolate unusual overnight decline.
+[VERIFIED] miro_watch_correction: Approximate actual watch time after correcting a watch eight minutes fast
+  Result: 142 min (interval 142 to 142 min; ±0)
+  Expected-value check: MATCH (difference 0 min)
+  Source: Miro saw a silhouette at about 02:30 according to a wristwatch known to run eight minutes fast; corrected time is about 02:22, still approximate.
+
+Scope: arithmetic and unit verification only. No causal interpretation or hypothesis selection.

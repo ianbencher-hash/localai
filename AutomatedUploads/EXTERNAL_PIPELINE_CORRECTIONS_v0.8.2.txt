@@ -1,0 +1,39 @@
+LOCALAI EXTERNAL PIPELINE CORRECTIONS v0.8.2 - TECHNICAL NOTES
+===============================================================
+
+PAYLOAD ALLOWLIST
+-----------------
+Launcher\Modules\RuntimeManager\run.ps1
+Launcher\Modules\PipelineRunner\run.ps1
+Config\Pipelines\Reasoning_To_Literary_Output_And_Integrity_Check.json
+Config\Pipelines\Mean_Publisher_Editorial_Diagnosis.json
+Config\Pipelines\Question_Assumption_And_Decision_Stress_Test.json
+Config\GenerationProfiles\KoboldCpp\Phi-4-mini-instruct_PENDING.json
+
+Installer validates each path separately. It deliberately does not assert a total recursive file count, because prior archive extraction can leave stale files in UpdatePayload.
+
+MODEL PROFILE RESOLUTION
+------------------------
+PipelineEngine v0.8.0 resolves ModelProfileId through Config\GenerationProfiles\KoboldCpp, then finds exactly one GGUF using ModelFilePatterns. Runtime Manager v0.8.1 adds Get-OrCreateKoboldLaunchProfile and is installed by this correction. It scans for an exact ModelFile match first; otherwise it creates a starter JSON named after the actual GGUF stem. An existing colliding name with a different ModelFile is an error and is never overwritten.
+
+PHI-4-MINI-INSTRUCT
+-------------------
+Profile Id: Phi-4-mini-instruct
+ModelFile pattern: *Phi-4-mini-instruct-Q4_K_M.gguf
+Four preset IDs: Balanced; Analytical-Conservative; Creative-Exploratory; Roleplay-Expressive
+Parameters for each preset: temperature=0.0
+Provenance: Microsoft official model-card inference example. This is deliberately a single stable baseline exposed under all four conceptual modes; no unsupported claims of independent preset tuning.
+
+GEMMA 4 26B A4B
+---------------
+Profile Id: Gemma-4-26B-A4B
+Preset IDs: Balanced; Analytical-Conservative; Creative-Exploratory; Roleplay-Expressive
+Google-documented sampler values: temperature=1.0; top_p=0.95; top_k=64
+Thinking trigger: <|think|> placed at start of Gemma decision-stage SystemPrompt.
+
+PIPELINE FINAL OUTPUT
+---------------------
+Reasoning_To_Literary_Output_And_Integrity_Check -> phi_integrity_audit
+Mean_Publisher_Editorial_Diagnosis -> phi_editorial_synthesis
+Question_Assumption_And_Decision_Stress_Test -> gemma_decision_synthesis
+Each final stage is validated before installation and the PipelineRunner prints the configured final stage output after successful completion.

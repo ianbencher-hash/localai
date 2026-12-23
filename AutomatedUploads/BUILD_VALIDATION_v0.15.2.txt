@@ -1,0 +1,16 @@
+LOCALAI v0.15.2 BUILD VALIDATION
+================================
+
+PASS: exact four-file payload allowlist; manifest entries match byte lengths and SHA-256.
+PASS: PowerShell payload files are ASCII-only (Windows PowerShell 5.1 source-encoding safety).
+PASS: PipelineEngine includes Save-LocalAIPipelineErrorEvent after failure assessment helpers.
+PASS: pipeline and single-request failure handlers archive unique error events and attach paths to run records.
+PASS: standalone Runner menu exceptions archive event JSON/TXT and leave pipeline_runner_errors.log as a chronological index.
+PASS: error-event records keep links and stage/token/failure metadata without duplicating OriginalInput or ExpandedUserPrompt.
+PASS: Runtime Manager Test-TargetModelFile remains in all-stage preflight; missing launch-profile errors are wrapped before generation-stage model switching.
+PASS: three Kestrel specialist pipeline definitions are not modified; benchmark input, calculation plan, Gemma adjudicator and downstream roles are unchanged.
+PASS: no model profile, sampler preset, GGUF, RAG source, benchmark run JSON or recovery case is modified.
+
+STATIC VALIDATION ONLY
+Windows PowerShell 5.1 execution, live Runtime Manager switching, actual event-writer execution on Windows, KoboldCpp generation and thermal behaviour were not available in the build environment.
+Target-PC preflight and Pipeline Runner option 10 remain required.

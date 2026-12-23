@@ -1,0 +1,88 @@
+LOCALAI GENERATION PRESETS AND PIPELINE RUNNER - v0.3.0
+========================================================
+
+PURPOSE
+-------
+This update adds a first reusable generation-request layer. It does not change the
+KoboldCpp model-loading profile, Open WebUI configuration, or RAG library.
+
+IMPORTANT DISTINCTION
+--------------------
+Model profile:
+  Selects the GGUF file and runtime settings such as context, backend, GPU layers,
+  host and port. These affect loading the model.
+
+Generation preset:
+  Supplies sampler/generation values with an individual API request. KoboldCpp does
+  not switch to a generation preset merely because a model is loaded. Every request
+  must carry the selected values.
+
+Pipeline:
+  A serial sequence of model requests. Each stage may select a different generation
+  preset. This first version uses the model already loaded in KoboldCpp for every
+  stage. It does not yet unload/load models or resolve logical model roles.
+
+WHAT IS INCLUDED
+----------------
+Config\GenerationPresets.json
+  Central editable definitions for four agreed presets:
+  - Balanced
+  - Analytical - conservative
+  - Creative - exploratory
+  - Roleplay - expressive
+
+Config\Pipelines\TwoPassDraftReview.json
+  Example two-stage pipeline. Stage 1 drafts with Creative - exploratory. Stage 2
+  reviews the draft with Analytical - conservative. Both stages use the same
+  currently loaded KoboldCpp model.
+
+Launcher\Engine\PipelineEngine.ps1
+  Shared request and pipeline functions. Sends OpenAI-compatible Chat Completions
+  requests to KoboldCpp with explicit sampler parameters.
+
+Launcher\Modules\PipelineRunner
+  Discoverable launcher module with options to run a single request, execute a
+  pipeline definition, view/edit presets, and open the pipeline definitions folder.
+
+LOGGING
+-------
+Runs are saved under Logs\Pipelines as JSON and readable TXT files. The JSON log
+contains the request body, full response object, stage output, selected preset,
+model identifier, timestamps and completion status. A checkpoint is written after
+each completed pipeline stage; an interrupted run is not automatically resumed yet.
+
+CURRENT LIMITATIONS
+-------------------
+- Requires a KoboldCpp model already loaded and available at the configured local
+  endpoint (defaults to http://127.0.0.1:5001/v1).
+- Uses the first model returned by GET /v1/models as the active model identifier.
+- All stages use that same loaded model. Runtime model switching and role resolution
+  are future engine work.
+- No parallel model loading or simultaneous pipeline jobs.
+- Streaming output is disabled so complete request/response records can be logged.
+- This module's presets are applied to requests sent by this runner. They are not
+  a global override for ordinary Open WebUI chats. Open WebUI sends its own request
+  parameters; a later Open WebUI Pipe integration can expose LocalAI presets in its
+  chat interface.
+- Preset values are provisional starting points, not tuned/benchmarked per model.
+
+INSTALLATION
+------------
+1. Close the LocalAI launcher. You may leave KoboldCpp and Open WebUI running.
+2. Extract the ZIP directly into C:\LocalAI, preserving its folder structure.
+3. Run Apply_GenerationPipeline_v0.3.0.bat.
+4. Start Start_LocalAI.bat.
+5. Select Generation Presets and Pipelines.
+6. Use option 3 to inspect the four presets, option 1 to test one request, or
+   option 2 to run the included two-stage example.
+
+NO USER LIBRARY PREPARATION REQUIRED
+------------------------------------
+This update does not inspect, move, index, or modify C:\RAG. It also does not
+require BGE-M3 or any additional download.
+
+BACKUPS
+-------
+The installer places backups under Backups\GenerationPipeline_v0.3.0 with the
+original relative paths preserved. It does not replace existing KoboldCpp, Chat
+Environment, launcher core, model, or Open WebUI files.

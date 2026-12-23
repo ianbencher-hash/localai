@@ -1,0 +1,30 @@
+LOCALAI KESTREL BENCHMARK COUNCIL v0.10.2.5 - PACKAGE REPAIR NOTES
+===================================================================
+
+Input archive:
+LocalAI_KestrelBenchmarkCouncil_v0.10.2.5_RecoveryOptionalFieldFix(1).zip
+
+Verified original SHA-256:
+9a85a59e3402920333c9464dd0fadb3b8f395eb87279f2e579ce270db37a34ad
+
+Verified original size: 76,853 bytes.
+ZIP integrity test: PASS.
+
+Defects found and corrected:
+1. Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.bat had a UTF-8 BOM before
+   @echo off. The BOM was removed; the batch file now begins with ASCII bytes
+   for @echo off.
+2. Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.ps1 allowed the path
+   Documentation\Benchmarks\Kestrel_Shelf_Authoritative_Facts_v0.10.2.5.txt,
+   but the ZIP manifest and Kestrel pipeline correctly refer to the existing
+   v0.10.2.4 facts file. The installer allowlist was corrected to v0.10.2.4.
+
+The 13 UpdatePayload files and UpdateManifest.json were not changed. Their
+lengths and SHA-256 values were independently rechecked against the archive.
+All JSON pipeline and calculation files parse. Archive contains 19 entries.
+
+Limitations:
+This build environment does not have Windows PowerShell 5.1 or KoboldCpp.
+Therefore this is package/static validation, not a claim of Windows runtime
+installation or diagnostic success. After installation, run Pipeline Runner
+option 10 and verify the expected diagnostic results before launching Kestrel.

@@ -1,0 +1,51 @@
+{
+    "SchemaVersion":  1,
+    "IndexId":  "LocalAI_Nightly_Preflight_Diagnostics",
+    "Records":  [
+                    {
+                        "PreflightId":  "20261223_160754_359_1c75a452",
+                        "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+                        "Status":  "BLOCKED",
+                        "PlanHash":  "50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7",
+                        "ReportPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\Preflight_20261223_160754_359_1c75a452.json",
+                        "ModelCount":  5,
+                        "RunCount":  100,
+                        "UniqueConfigurations":  24,
+                        "SmokePassCount":  0,
+                        "SmokeFailCount":  24,
+                        "TelemetryStatus":  "UNAVAILABLE",
+                        "CreatedAt":  "2026-12-23T16:12:53.1253173+01:00"
+                    },
+                    {
+                        "PreflightId":  "20261223_165918_045_b7a6101f",
+                        "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+                        "Status":  "BLOCKED",
+                        "PlanHash":  "50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7",
+                        "ReportPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\Preflight_20261223_165918_045_b7a6101f.json",
+                        "ModelCount":  5,
+                        "RunCount":  100,
+                        "UniqueConfigurations":  24,
+                        "SmokePassCount":  19,
+                        "SmokeFailCount":  5,
+                        "TelemetryStatus":  "UNAVAILABLE",
+                        "CreatedAt":  "2026-12-23T17:16:11.3959599+01:00"
+                    },
+                    {
+                        "PreflightId":  "20261223_184640_864_067addd8",
+                        "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+                        "Status":  "READY_WITH_WARNINGS",
+                        "PlanHash":  "50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7",
+                        "ReportPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\Preflight_20261223_184640_864_067addd8.json",
+                        "ModelCount":  5,
+                        "RunCount":  100,
+                        "UniqueConfigurations":  24,
+                        "SmokeExecutedCount":  5,
+                        "SmokePassCount":  5,
+                        "SmokeFailCount":  0,
+                        "SmokeCarriedForwardCount":  19,
+                        "SceneBudgetCarriedForwardCount":  60,
+                        "TelemetryStatus":  "UNAVAILABLE",
+                        "CreatedAt":  "2026-12-23T18:50:44.3035763+01:00"
+                    }
+                ]
+}

@@ -1,0 +1,68 @@
+LOCALAI v0.16.1 - STANDALONE BENCHMARK WORKBENCH HOTFIX
+=======================================================
+
+BASELINE
+--------
+This is a targeted hotfix for an installed v0.16.0 Standalone Model Benchmark
+Workbench. It does not replace benchmark scenes, model assignments, generation
+presets, historical run logs, pipeline definitions or the main launcher.
+
+CORRECTIONS
+-----------
+1. Culture-independent sampler validation
+   Sampler values are numeric values parsed from the JSON registry. The previous
+   two-argument Double.TryParse call used the current Windows culture. The new
+   shared helper converts numeric values using invariant culture and rejects
+   strings, booleans, NaN, infinity and out-of-range values. Registry values such
+   as 0.95 and 0.2 therefore have the same meaning on comma-decimal and
+   dot-decimal Windows configurations.
+
+2. Processor-ceiling journal
+   The transaction object now declares AppliedAt as a null property before the
+   journal is written. StrictMode can therefore update it after the power-plan
+   values have been applied. The existing rollback, readback verification,
+   exclusive lock and recovery-journal safeguards remain in place.
+
+3. Clear queue from queue review
+   Queue review now offers C to archive and clear the entire active queue. The
+   operation includes Pending, Failed, Interrupted, CompletedWithWarnings,
+   Completed and other non-Running entries. It requires typing CLEAR. A queue
+   containing any Running job is not cleared. Before emptying the live queue,
+   LocalAI writes and verifies a timestamped snapshot under:
+
+   Logs\Benchmarks\StandaloneModel\QueueArchives\
+
+   The snapshot preserves job IDs, statuses, attempt counts, errors and attempt
+   histories. Individual benchmark JSON/TXT run logs are not modified or deleted.
+
+RUNNER BEHAVIOUR
+----------------
+The direct-run action, sequential all-presets action and queue execution paths
+remain unchanged. A selected “Run all configured presets” action intentionally
+creates one job per preset. A validation rejection is recorded as a failed job
+before inference; it is not a model result and must not be used to score a model.
+
+VALIDATION
+----------
+The installer performs preflight twice, as in v0.16.0. Preflight checks all
+registered numeric sampler values under en-US and de-DE cultures; exercises
+invalid numeric inputs; tests queue archive/clear behaviour with mixed job
+statuses and a Running-job refusal; verifies the AppliedAt property can be
+assigned under StrictMode; checks the new runner call paths; and verifies the
+exact package inventory and SHA-256 hashes.
+
+The build environment does not include Windows PowerShell 5.1 or the target
+laptop. The installer-side regression checks are designed to execute on the
+user's Windows PowerShell 5.1 machine. No live model inference or Windows power
+API run is claimed here.
+
+INSTALLATION
+------------
+1. Extract this ZIP into C:\LocalAI, preserving folder structure.
+2. Run Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.1.bat.
+3. Confirm the automatic preflight completes before installation.
+4. Start LocalAI and open Standalone Model Benchmark Workbench.
+
+The installer accepts only the exact v0.16.0 destination hashes or the exact
+v0.16.1 hotfix hashes. It backs up each destination before replacement and
+rolls back touched files if installation fails.

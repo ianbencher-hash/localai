@@ -1,0 +1,119 @@
+{
+  "SchemaVersion": 1,
+  "PackageId": "LocalAI_StandaloneBenchmarkWorkbench_v0.16.0",
+  "Version": "0.16.0",
+  "CreatedAt": "2026-12-20",
+  "BaseWorkspaceVersion": "0.15.8",
+  "Files": [
+    {
+      "Path": "Launcher/Core/Launcher.ps1",
+      "Length": 11123,
+      "Sha256": "1e6267700a63aa42b1fba69b25730296fc03b1ecaed568dc68f4190028218530"
+    },
+    {
+      "Path": "Launcher/Engine/Compute/TemporaryProcessorCeiling.ps1",
+      "Length": 20402,
+      "Sha256": "d6b6cd49e72d1fdd24a9c4b7ae92d317bc87a8a657714c966fc1bef078832889"
+    },
+    {
+      "Path": "Launcher/Modules/StandaloneBenchmarks/run.ps1",
+      "Length": 58977,
+      "Sha256": "29e49f24c0847c291b6bfc5f7386197a140ca77972326338e1fff04732ef84d6"
+    },
+    {
+      "Path": "Launcher/Modules/StandaloneBenchmarks/module.json",
+      "Length": 711,
+      "Sha256": "c4cf2faad4948e3ae9b086245fb8999097849d22d4153a7c1761dd7a7f45d9ef"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Registry.json",
+      "Length": 17380,
+      "Sha256": "fca02633addbd2675dde3bfb7c9cf00057a64810977a3ac73cf302121e1b0e99"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-CHRON-001.json",
+      "Length": 5859,
+      "Sha256": "bbdcb327506dcf28411d0597ce6c8c7a3eaad1fed21e92b018b7875fff928956"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-KNOW-001.json",
+      "Length": 5323,
+      "Sha256": "2c2230d07bf8be038f3269c6da3f6efb05f57c0f7fbcac018f373e60c33b4973"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-AUDIT-001.json",
+      "Length": 2415,
+      "Sha256": "792f68c6333f515eee09db6044204bb085774b84908ab441be22a08ec4635191"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-PLAN-001.json",
+      "Length": 2099,
+      "Sha256": "6d1736fd66f0342ce5ec19b4078e44de7377e9a68063c981bd9eecdee34ce913"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-ADJ-001.json",
+      "Length": 2278,
+      "Sha256": "8e35e15619840ee4f441106da47f5f9ee924276a7c7b15d13ee3a034e2b5c76d"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-SYNTH-001.json",
+      "Length": 1951,
+      "Sha256": "d625082938297d02a0f3d76d277bac1dc92609933d49a4dcdf199c315ce40d63"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-SEMANTIC-001.json",
+      "Length": 2444,
+      "Sha256": "b0b8571d4df6290d7633b728faab93e3df249860f41afbfd135a002680985f17"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-CAUSAL-001.json",
+      "Length": 1658,
+      "Sha256": "a75bd76309a4efbb1f6dc93af77e8481bf9d8edae1ac7d64086858a58bac4036"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-HYPOTHESIS-001.json",
+      "Length": 1786,
+      "Sha256": "1dc90064f8f217ad5473826755a3cc8c7e104e2f55f6e589f79e954edc50f435"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-CONSISTENCY-001.json",
+      "Length": 2044,
+      "Sha256": "7b0903c7601b4e337d9e2915fbae1dc80376dd4c6fe504c023b3f48508f802c0"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-WRITE-001.json",
+      "Length": 2731,
+      "Sha256": "84e055315d2bf7f4e89fa3b73ac0ac3c0aae0ed19bbed0df1de2f96a066d8c1f"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-INTEGRATE-001.json",
+      "Length": 1978,
+      "Sha256": "511eaf2d779c87d35fdad45129d3e1f9fc19dc8139b5bc5ba08f17f2670411d6"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-DIALOGUE-001.json",
+      "Length": 1575,
+      "Sha256": "00a4c32f455834219f3f9db16017b7097d12004f08a51dc0dcc668296aaa8d0c"
+    },
+    {
+      "Path": "Config/Benchmarks/Standalone/Scenes/BM-REVISION-001.json",
+      "Length": 2024,
+      "Sha256": "bc04b4aeba98eb5661bcda32dc477b7d3eb70353b2d191e435cbd1c46013426d"
+    },
+    {
+      "Path": "Documentation/LOCALAI_STANDALONE_BENCHMARK_WORKBENCH_v0.16.0.txt",
+      "Length": 8779,
+      "Sha256": "4ac4b1f89b862052bf2404b49d7c72d8af74a1d6882f8180590bf5249661fc6f"
+    },
+    {
+      "Path": "Documentation/TEMPORARY_PROCESSOR_PERFORMANCE_CEILING_SAFETY_v0.16.0.txt",
+      "Length": 4509,
+      "Sha256": "1e64ed1f569b66dfb7858bb4fab92bf78b38c84dead610597c3b01112ec4e0a3"
+    },
+    {
+      "Path": "Documentation/OMENMON_READONLY_PROBE_v0.16.0.txt",
+      "Length": 2370,
+      "Sha256": "764d966da65d55b186601c82296a2696e540a0d1c6584bcf7902555a69aa8f7a"
+    }
+  ]
+}

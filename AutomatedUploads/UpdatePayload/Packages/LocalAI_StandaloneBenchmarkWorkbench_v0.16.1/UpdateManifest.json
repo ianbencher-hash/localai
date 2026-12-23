@@ -1,0 +1,39 @@
+{
+  "SchemaVersion": 1,
+  "PackageId": "LocalAI_StandaloneBenchmarkWorkbench_v0.16.1",
+  "Version": "0.16.1",
+  "CreatedAt": "2026-12-20",
+  "BaseWorkspaceVersion": "0.16.0",
+  "Files": [
+    {
+      "Path": "Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1",
+      "Length": 7102,
+      "Sha256": "ae424d5bdc7fcc545a648e97931e7bfb40a8b7974a7573c1616e01ae509d9d53"
+    },
+    {
+      "Path": "Launcher/Engine/Compute/TemporaryProcessorCeiling.ps1",
+      "Length": 20418,
+      "Sha256": "5f2efbfd8c2ea6a9ca27bedff628fd77bd5065036b41c570ba9976dca652e86c"
+    },
+    {
+      "Path": "Launcher/Modules/StandaloneBenchmarks/run.ps1",
+      "Length": 59804,
+      "Sha256": "ae95f34b6a262fa651083919fc13df502039a1fcb1ac9c06fdc0075572403f14"
+    },
+    {
+      "Path": "Launcher/Modules/StandaloneBenchmarks/module.json",
+      "Length": 803,
+      "Sha256": "bc84ab42303490b494b6a40703c6928efcb97375ae003ae5143ed652b0b0d814"
+    },
+    {
+      "Path": "Documentation/LOCALAI_STANDALONE_BENCHMARK_WORKBENCH_v0.16.1.txt",
+      "Length": 3364,
+      "Sha256": "fb4ffc81de2b02b14cd34a1018a313d4fa907bbf0bba2c25f66bed76e410e91f"
+    },
+    {
+      "Path": "Documentation/LOCALAI_STANDALONE_BENCHMARK_HOTFIX_VALIDATION_v0.16.1.txt",
+      "Length": 1260,
+      "Sha256": "3bcd71f9e198240cfc04be4d409ac8d4c046add8ce86fa7931ceff146e3fc132"
+    }
+  ]
+}

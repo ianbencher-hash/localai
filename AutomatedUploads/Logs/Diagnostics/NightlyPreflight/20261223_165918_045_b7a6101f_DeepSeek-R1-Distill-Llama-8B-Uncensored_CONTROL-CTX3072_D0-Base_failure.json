@@ -1,0 +1,62 @@
+{
+    "SchemaVersion":  1,
+    "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+    "PreflightId":  "20261223_165918_045_b7a6101f",
+    "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+    "LaunchProfileId":  "CONTROL-CTX3072",
+    "PresetId":  "D0-Base",
+    "StartedAt":  "2026-12-23T17:00:42.3273822+01:00",
+    "GenerationCompletedAt":  "2026-12-23T17:00:59.5263991+01:00",
+    "InferenceCompleted":  true,
+    "InvocationElapsedSeconds":  2.64,
+    "DurationScope":  "Wall-clock around Invoke-LocalAIChatCompletion; includes context/token-count helper requests and the completion request.",
+    "FailureStage":  "OutputValidation",
+    "Status":  "FAIL",
+    "Error":  "Preflight smoke generation was truncated.",
+    "Request":  {
+                    "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                    "messages":  [
+                                     {
+                                         "content":  "This is a local runtime/preset preflight, not a qualification benchmark. Follow the exact output contract.\n\nReturn exactly one JSON object with exactly two keys: \"ok\" (boolean true) and \"message\" (short string). Do not use Markdown fences or any text outside the JSON object.",
+                                         "role":  "user"
+                                     }
+                                 ],
+                    "max_tokens":  96,
+                    "stream":  false,
+                    "temperature":  0.6,
+                    "top_p":  0.95
+                },
+    "Response":  {
+                     "id":  "chatcmpl-A5798892",
+                     "object":  "chat.completion",
+                     "created":  1798041659,
+                     "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                     "usage":  {
+                                   "prompt_tokens":  62,
+                                   "completion_tokens":  96,
+                                   "total_tokens":  158
+                               },
+                     "choices":  [
+                                     {
+                                         "index":  0,
+                                         "message":  {
+                                                         "role":  "assistant",
+                                                         "content":  "\u003cthink\u003e\nOkay, so I need to figure out how to respond to this user\u0027s request. They mentioned it\u0027s a local runtime/preset preflight, not a qualification benchmark. I remember that part about the output contract. They want exactly one JSON object with two keys: \"ok\" as a boolean true and \"message\" as a short string. No markdown fences or extra text, just the JSON.\n\nFirst, I should make sure I understand the structure. The JSON should",
+                                                         "tool_calls":  [
+
+                                                                        ]
+                                                     },
+                                         "finish_reason":  "length",
+                                         "logprobs":  null
+                                     }
+                                 ]
+                 },
+    "RawOutput":  "",
+    "RawOutputSHA256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "FinishReason":  "length",
+    "WasTruncated":  true,
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownSeconds":  30.04,
+    "ParseStatus":  "",
+    "RawFormatStatus":  ""
+}

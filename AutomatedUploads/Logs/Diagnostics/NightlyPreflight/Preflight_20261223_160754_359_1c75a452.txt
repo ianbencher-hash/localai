@@ -1,0 +1,31 @@
+Status: BLOCKED
+PlanHash: 50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7
+Runs: 100
+Unique model/launch/preset combinations: 24
+Scene output-budget checks: 60
+
+BLOCKER: Smoke DeepSeek-R1-Distill-Llama-8B-Uncensored/NATIVE-BASELINE/D0-Base: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke DeepSeek-R1-Distill-Llama-8B-Uncensored/NATIVE-BASELINE/D1-Low: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke DeepSeek-R1-Distill-Llama-8B-Uncensored/CONTROL-CTX3072/D0-Base: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke DeepSeek-R1-Distill-Llama-8B-Uncensored/CONTROL-CTX3072/D4-Speculative-B: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke DeepSeek-R1-Distill-Llama-8B-Uncensored/SPEC-A-CTX6144/D3-Speculative-A: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Gemma-4-26B-A4B/NATIVE-BASELINE/G0-Observed: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Gemma-4-26B-A4B/NATIVE-BASELINE/G3-Temp07: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Gemma-4-26B-A4B/CONTROL-CTX3072/G0-Observed: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Gemma-4-26B-A4B/CONTROL-CTX3072/G5-Speculative-B: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Gemma-4-26B-A4B/SPEC-A-CTX6144/G4-Speculative-A: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke L3-8B-Stheno-v3.2/NATIVE-BASELINE/S0-Base: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke L3-8B-Stheno-v3.2/CONTROL-CTX3072/S0-Base: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke L3-8B-Stheno-v3.2/CONTROL-CTX3072/S4-Speculative-B: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke L3-8B-Stheno-v3.2/SPEC-A-CTX6144/S3-Speculative-A: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Nemotron-3-Nano-4B/NATIVE-BASELINE/N0-Observed: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Nemotron-3-Nano-4B/NATIVE-BASELINE/N1-HighTopP: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Nemotron-3-Nano-4B/CONTROL-CTX3072/N0-Observed: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Nemotron-3-Nano-4B/CONTROL-CTX3072/N4-Speculative-B: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Nemotron-3-Nano-4B/SPEC-A-CTX6144/N3-Speculative-A: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Phi-4-mini-instruct/NATIVE-BASELINE/P0-Observed: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Phi-4-mini-instruct/NATIVE-BASELINE/P1-Greedy: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Phi-4-mini-instruct/CONTROL-CTX3072/P0-Observed: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Phi-4-mini-instruct/CONTROL-CTX3072/P5-Speculative-B: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+BLOCKER: Smoke Phi-4-mini-instruct/SPEC-A-CTX6144/P4-Speculative-A: Die Eigenschaft "DurationSeconds" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+WARNING: Thermal/CPU/GPU telemetry is unavailable to this preflight. The shared timer policy is 30 seconds after ordinary completed inference and 60 seconds total for generations >=45 seconds; no fan, BIOS, GPU-power or Windows power-plan controls are touched.

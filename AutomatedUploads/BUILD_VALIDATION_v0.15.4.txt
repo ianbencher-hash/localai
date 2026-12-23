@@ -1,0 +1,19 @@
+LOCALAI v0.15.4 - BUILD VALIDATION
+==================================
+
+PASS: Embedded manifest SchemaVersion=1 and PackageId matches v0.15.4 installer identity.
+PASS: Install Files and ReferenceFiles sections remain distinct and contain 4 and 2 entries respectively.
+PASS: All six payload/reference entries match exact byte lengths and SHA-256 hashes.
+PASS: Installer validates required fields before property access and rejects malformed manifest entries safely.
+PASS: The four installed payload files are unchanged from v0.15.3.
+PASS: Both Nemotron pipeline reference definitions are unchanged and remain non-installing references.
+PASS: Installer preflight retains candidate/control parity checks and refuses unknown modifications.
+PASS: Installer versioned staging, backup and temporary replacement identifiers consistently use v0.15.4.
+PASS: PowerShell installer is ASCII-only with CRLF line endings.
+PASS: Standalone benchmark kit contains one shared scene, two role-specific task prompts, a manual sampler matrix and an evaluation rubric.
+PASS: ZIP integrity and duplicate-entry checks.
+
+NOT EXECUTED HERE:
+- Windows PowerShell 5.1 parser/runtime execution.
+- Local installer preflight against C:\LocalAI.
+- KoboldCpp model loading, template behaviour, generation and thermal measurements.

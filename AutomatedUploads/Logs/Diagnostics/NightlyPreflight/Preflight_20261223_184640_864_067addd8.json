@@ -1,0 +1,2506 @@
+{
+    "SchemaVersion":  1,
+    "ReportType":  "LocalAI_Nightly_Qualification_Preflight",
+    "PreflightId":  "20261223_184640_864_067addd8",
+    "Status":  "READY_WITH_WARNINGS",
+    "PlanHash":  "50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7",
+    "RecomputedPlanHash":  "50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7",
+    "CreatedAt":  "2026-12-23T18:50:44.3035763+01:00",
+    "RunCount":  100,
+    "ModelCount":  5,
+    "SceneCount":  14,
+    "UniqueRuntimePresetConfigurations":  24,
+    "SmokeCoverage":  {
+                          "Scope":  "FailedOrMissingOnlyForMatchingPlanHash",
+                          "PlannedConfigurations":  24,
+                          "ExecutedThisPreflight":  5,
+                          "CarriedForwardPassingConfigurations":  19,
+                          "PriorPreflightId":  "20261223_165918_045_b7a6101f"
+                      },
+    "CarriedForwardSmokeTests":  [
+                                     {
+                                         "ModelId":  "Gemma-4-26B-A4B",
+                                         "LaunchProfileId":  "NATIVE-BASELINE",
+                                         "PresetId":  "G0-Observed",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Gemma-4-26B-A4B_NATIVE-BASELINE_G0-Observed.json"
+                                     },
+                                     {
+                                         "ModelId":  "Gemma-4-26B-A4B",
+                                         "LaunchProfileId":  "NATIVE-BASELINE",
+                                         "PresetId":  "G3-Temp07",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Gemma-4-26B-A4B_NATIVE-BASELINE_G3-Temp07.json"
+                                     },
+                                     {
+                                         "ModelId":  "Gemma-4-26B-A4B",
+                                         "LaunchProfileId":  "CONTROL-CTX3072",
+                                         "PresetId":  "G0-Observed",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Gemma-4-26B-A4B_CONTROL-CTX3072_G0-Observed.json"
+                                     },
+                                     {
+                                         "ModelId":  "Gemma-4-26B-A4B",
+                                         "LaunchProfileId":  "CONTROL-CTX3072",
+                                         "PresetId":  "G5-Speculative-B",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Gemma-4-26B-A4B_CONTROL-CTX3072_G5-Speculative-B.json"
+                                     },
+                                     {
+                                         "ModelId":  "Gemma-4-26B-A4B",
+                                         "LaunchProfileId":  "SPEC-A-CTX6144",
+                                         "PresetId":  "G4-Speculative-A",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Gemma-4-26B-A4B_SPEC-A-CTX6144_G4-Speculative-A.json"
+                                     },
+                                     {
+                                         "ModelId":  "L3-8B-Stheno-v3.2",
+                                         "LaunchProfileId":  "NATIVE-BASELINE",
+                                         "PresetId":  "S0-Base",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_L3-8B-Stheno-v3_2_NATIVE-BASELINE_S0-Base.json"
+                                     },
+                                     {
+                                         "ModelId":  "L3-8B-Stheno-v3.2",
+                                         "LaunchProfileId":  "CONTROL-CTX3072",
+                                         "PresetId":  "S0-Base",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_L3-8B-Stheno-v3_2_CONTROL-CTX3072_S0-Base.json"
+                                     },
+                                     {
+                                         "ModelId":  "L3-8B-Stheno-v3.2",
+                                         "LaunchProfileId":  "CONTROL-CTX3072",
+                                         "PresetId":  "S4-Speculative-B",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_L3-8B-Stheno-v3_2_CONTROL-CTX3072_S4-Speculative-B.json"
+                                     },
+                                     {
+                                         "ModelId":  "L3-8B-Stheno-v3.2",
+                                         "LaunchProfileId":  "SPEC-A-CTX6144",
+                                         "PresetId":  "S3-Speculative-A",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_L3-8B-Stheno-v3_2_SPEC-A-CTX6144_S3-Speculative-A.json"
+                                     },
+                                     {
+                                         "ModelId":  "Nemotron-3-Nano-4B",
+                                         "LaunchProfileId":  "NATIVE-BASELINE",
+                                         "PresetId":  "N0-Observed",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Nemotron-3-Nano-4B_NATIVE-BASELINE_N0-Observed.json"
+                                     },
+                                     {
+                                         "ModelId":  "Nemotron-3-Nano-4B",
+                                         "LaunchProfileId":  "NATIVE-BASELINE",
+                                         "PresetId":  "N1-HighTopP",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Nemotron-3-Nano-4B_NATIVE-BASELINE_N1-HighTopP.json"
+                                     },
+                                     {
+                                         "ModelId":  "Nemotron-3-Nano-4B",
+                                         "LaunchProfileId":  "CONTROL-CTX3072",
+                                         "PresetId":  "N0-Observed",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Nemotron-3-Nano-4B_CONTROL-CTX3072_N0-Observed.json"
+                                     },
+                                     {
+                                         "ModelId":  "Nemotron-3-Nano-4B",
+                                         "LaunchProfileId":  "CONTROL-CTX3072",
+                                         "PresetId":  "N4-Speculative-B",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Nemotron-3-Nano-4B_CONTROL-CTX3072_N4-Speculative-B.json"
+                                     },
+                                     {
+                                         "ModelId":  "Nemotron-3-Nano-4B",
+                                         "LaunchProfileId":  "SPEC-A-CTX6144",
+                                         "PresetId":  "N3-Speculative-A",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Nemotron-3-Nano-4B_SPEC-A-CTX6144_N3-Speculative-A.json"
+                                     },
+                                     {
+                                         "ModelId":  "Phi-4-mini-instruct",
+                                         "LaunchProfileId":  "NATIVE-BASELINE",
+                                         "PresetId":  "P0-Observed",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Phi-4-mini-instruct_NATIVE-BASELINE_P0-Observed.json"
+                                     },
+                                     {
+                                         "ModelId":  "Phi-4-mini-instruct",
+                                         "LaunchProfileId":  "NATIVE-BASELINE",
+                                         "PresetId":  "P1-Greedy",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Phi-4-mini-instruct_NATIVE-BASELINE_P1-Greedy.json"
+                                     },
+                                     {
+                                         "ModelId":  "Phi-4-mini-instruct",
+                                         "LaunchProfileId":  "CONTROL-CTX3072",
+                                         "PresetId":  "P0-Observed",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Phi-4-mini-instruct_CONTROL-CTX3072_P0-Observed.json"
+                                     },
+                                     {
+                                         "ModelId":  "Phi-4-mini-instruct",
+                                         "LaunchProfileId":  "CONTROL-CTX3072",
+                                         "PresetId":  "P5-Speculative-B",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Phi-4-mini-instruct_CONTROL-CTX3072_P5-Speculative-B.json"
+                                     },
+                                     {
+                                         "ModelId":  "Phi-4-mini-instruct",
+                                         "LaunchProfileId":  "SPEC-A-CTX6144",
+                                         "PresetId":  "P4-Speculative-A",
+                                         "Status":  "CARRIED_FORWARD",
+                                         "OriginalStatus":  "PASS",
+                                         "SourcePreflightId":  "20261223_165918_045_b7a6101f",
+                                         "SourceCreatedAt":  "2026-12-23T17:16:11.3959599+01:00",
+                                         "SourceJsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_165918_045_b7a6101f_Phi-4-mini-instruct_SPEC-A-CTX6144_P4-Speculative-A.json"
+                                     }
+                                 ],
+    "CarriedForwardSceneOutputBudgetCheckCount":  60,
+    "StaticChecks":  [
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-CAUSAL-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "D0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-CAUSAL-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "D1-Low",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-CONSISTENCY-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "D0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-CONSISTENCY-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "D1-Low",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-HYPOTHESIS-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "D0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-HYPOTHESIS-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "D1-Low",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-PLAN-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "D0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-PLAN-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "D1-Low",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-CAUSAL-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "D0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-CAUSAL-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "D4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-CONSISTENCY-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "D0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-CONSISTENCY-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "D4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-HYPOTHESIS-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "D0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-HYPOTHESIS-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "D4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-PLAN-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "D0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-PLAN-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "D4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-CAUSAL-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "D3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-CONSISTENCY-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "D3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-HYPOTHESIS-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "D3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                             "BenchmarkId":  "BM-PLAN-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "D3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-ADJ-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "G0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-ADJ-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "G3-Temp07",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "G0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "G3-Temp07",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-SEMANTIC-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "G0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-SEMANTIC-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "G3-Temp07",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-SYNTH-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "G0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-SYNTH-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "G3-Temp07",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-ADJ-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "G0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-ADJ-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "G5-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "G0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "G5-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-SEMANTIC-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "G0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-SEMANTIC-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "G5-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-SYNTH-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "G0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-SYNTH-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "G5-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-ADJ-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "G4-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "G4-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-SEMANTIC-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "G4-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Gemma-4-26B-A4B",
+                             "BenchmarkId":  "BM-SYNTH-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "G4-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-DIALOGUE-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-DIALOGUE-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-INTEGRATE-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-INTEGRATE-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-REVISION-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-REVISION-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-WRITE-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-WRITE-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-DIALOGUE-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-DIALOGUE-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "S4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-INTEGRATE-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-INTEGRATE-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "S4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-REVISION-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-REVISION-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "S4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-WRITE-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "S0-Base",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-WRITE-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "S4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-DIALOGUE-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "S3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-INTEGRATE-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "S3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-REVISION-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "S3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "L3-8B-Stheno-v3.2",
+                             "BenchmarkId":  "BM-WRITE-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "S3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "N0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "N1-HighTopP",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-CHRON-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "N0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-CHRON-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "N1-HighTopP",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-KNOW-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "N0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-KNOW-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "N1-HighTopP",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-PLAN-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "N0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-PLAN-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "N1-HighTopP",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "N0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "N4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-CHRON-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "N0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-CHRON-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "N4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-KNOW-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "N0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-KNOW-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "N4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-PLAN-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "N0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-PLAN-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "N4-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "N3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-CHRON-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "N3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-KNOW-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "N3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Nemotron-3-Nano-4B",
+                             "BenchmarkId":  "BM-PLAN-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "N3-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "P0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "P1-Greedy",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-CHRON-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "P0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-CHRON-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "P1-Greedy",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-KNOW-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "P0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-KNOW-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "P1-Greedy",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-SEMANTIC-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "P0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-SEMANTIC-001",
+                             "LaunchProfileId":  "NATIVE-BASELINE",
+                             "PresetId":  "P1-Greedy",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "P0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "P5-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-CHRON-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "P0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-CHRON-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "P5-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-KNOW-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "P0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-KNOW-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "P5-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-SEMANTIC-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "P0-Observed",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-SEMANTIC-001",
+                             "LaunchProfileId":  "CONTROL-CTX3072",
+                             "PresetId":  "P5-Speculative-B",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-AUDIT-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "P4-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-CHRON-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "P4-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-KNOW-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "P4-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "static_cell",
+                             "ModelId":  "Phi-4-mini-instruct",
+                             "BenchmarkId":  "BM-SEMANTIC-001",
+                             "LaunchProfileId":  "SPEC-A-CTX6144",
+                             "PresetId":  "P4-Speculative-A",
+                             "Status":  "PASS",
+                             "Detail":  "Exact model/fingerprint, scene/hash, launch-profile/hash and generation preset/hash resolved."
+                         },
+                         {
+                             "Id":  "checkpoint_resume_fixture",
+                             "Status":  "PASS",
+                             "Detail":  "Disposable checkpoint write/readback and no-duplicate resume simulation passed."
+                         },
+                         {
+                             "Id":  "shared_cooldown_gate",
+                             "Status":  "PASS",
+                             "Detail":  "Timer scheduler executed a 1s test cycle; policy arithmetic verified 30s ordinary / 60s total for \u003e=45s generation."
+                         }
+                     ],
+    "SceneOutputBudgetChecks":  [
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-CAUSAL-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CAUSAL-001",
+                                                       "PromptTokens":  184,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1300,
+                                                       "AppliedMaxTokens":  1300,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-CONSISTENCY-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CONSISTENCY-001",
+                                                       "PromptTokens":  262,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1000,
+                                                       "AppliedMaxTokens":  1000,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-HYPOTHESIS-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-HYPOTHESIS-001",
+                                                       "PromptTokens":  222,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1300,
+                                                       "AppliedMaxTokens":  1300,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-PLAN-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-PLAN-001",
+                                                       "PromptTokens":  259,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-CAUSAL-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CAUSAL-001",
+                                                       "PromptTokens":  184,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1300,
+                                                       "AppliedMaxTokens":  1300,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-CONSISTENCY-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CONSISTENCY-001",
+                                                       "PromptTokens":  262,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1000,
+                                                       "AppliedMaxTokens":  1000,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-HYPOTHESIS-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-HYPOTHESIS-001",
+                                                       "PromptTokens":  222,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1300,
+                                                       "AppliedMaxTokens":  1300,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-PLAN-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-PLAN-001",
+                                                       "PromptTokens":  259,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-CAUSAL-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CAUSAL-001",
+                                                       "PromptTokens":  184,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1300,
+                                                       "AppliedMaxTokens":  1300,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-CONSISTENCY-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CONSISTENCY-001",
+                                                       "PromptTokens":  262,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1000,
+                                                       "AppliedMaxTokens":  1000,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-HYPOTHESIS-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-HYPOTHESIS-001",
+                                                       "PromptTokens":  222,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1300,
+                                                       "AppliedMaxTokens":  1300,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-PLAN-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-PLAN-001",
+                                                       "PromptTokens":  259,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-ADJ-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-ADJ-001",
+                                                       "PromptTokens":  402,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-AUDIT-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-AUDIT-001",
+                                                       "PromptTokens":  486,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-SEMANTIC-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-SEMANTIC-001",
+                                                       "PromptTokens":  428,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-SYNTH-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-SYNTH-001",
+                                                       "PromptTokens":  275,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1100,
+                                                       "AppliedMaxTokens":  1100,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-ADJ-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-ADJ-001",
+                                                       "PromptTokens":  402,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-AUDIT-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-AUDIT-001",
+                                                       "PromptTokens":  486,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-SEMANTIC-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-SEMANTIC-001",
+                                                       "PromptTokens":  428,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-SYNTH-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-SYNTH-001",
+                                                       "PromptTokens":  275,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1100,
+                                                       "AppliedMaxTokens":  1100,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-ADJ-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-ADJ-001",
+                                                       "PromptTokens":  402,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-AUDIT-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-AUDIT-001",
+                                                       "PromptTokens":  486,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-SEMANTIC-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-SEMANTIC-001",
+                                                       "PromptTokens":  428,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Gemma-4-26B-A4B",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-SYNTH-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-SYNTH-001",
+                                                       "PromptTokens":  275,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1100,
+                                                       "AppliedMaxTokens":  1100,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-DIALOGUE-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-DIALOGUE-001",
+                                                       "PromptTokens":  205,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  900,
+                                                       "AppliedMaxTokens":  900,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-INTEGRATE-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-INTEGRATE-001",
+                                                       "PromptTokens":  271,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-REVISION-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-REVISION-001",
+                                                       "PromptTokens":  294,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  500,
+                                                       "AppliedMaxTokens":  500,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-WRITE-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-WRITE-001",
+                                                       "PromptTokens":  426,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1500,
+                                                       "AppliedMaxTokens":  1500,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-DIALOGUE-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-DIALOGUE-001",
+                                                       "PromptTokens":  205,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  900,
+                                                       "AppliedMaxTokens":  900,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-INTEGRATE-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-INTEGRATE-001",
+                                                       "PromptTokens":  271,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-REVISION-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-REVISION-001",
+                                                       "PromptTokens":  294,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  500,
+                                                       "AppliedMaxTokens":  500,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-WRITE-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-WRITE-001",
+                                                       "PromptTokens":  426,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1500,
+                                                       "AppliedMaxTokens":  1500,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-DIALOGUE-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-DIALOGUE-001",
+                                                       "PromptTokens":  205,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  900,
+                                                       "AppliedMaxTokens":  900,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-INTEGRATE-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-INTEGRATE-001",
+                                                       "PromptTokens":  271,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-REVISION-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-REVISION-001",
+                                                       "PromptTokens":  294,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  500,
+                                                       "AppliedMaxTokens":  500,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "L3-8B-Stheno-v3.2",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-WRITE-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-WRITE-001",
+                                                       "PromptTokens":  426,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1500,
+                                                       "AppliedMaxTokens":  1500,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-AUDIT-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-AUDIT-001",
+                                                       "PromptTokens":  480,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-CHRON-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CHRON-001",
+                                                       "PromptTokens":  1197,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-KNOW-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-KNOW-001",
+                                                       "PromptTokens":  1094,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  900,
+                                                       "AppliedMaxTokens":  900,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-PLAN-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-PLAN-001",
+                                                       "PromptTokens":  287,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-AUDIT-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-AUDIT-001",
+                                                       "PromptTokens":  480,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-CHRON-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CHRON-001",
+                                                       "PromptTokens":  1197,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-KNOW-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-KNOW-001",
+                                                       "PromptTokens":  1094,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  900,
+                                                       "AppliedMaxTokens":  900,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-PLAN-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-PLAN-001",
+                                                       "PromptTokens":  287,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-AUDIT-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-AUDIT-001",
+                                                       "PromptTokens":  480,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-CHRON-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CHRON-001",
+                                                       "PromptTokens":  1197,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-KNOW-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-KNOW-001",
+                                                       "PromptTokens":  1094,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  900,
+                                                       "AppliedMaxTokens":  900,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Nemotron-3-Nano-4B",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-PLAN-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-PLAN-001",
+                                                       "PromptTokens":  287,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-AUDIT-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-AUDIT-001",
+                                                       "PromptTokens":  420,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-CHRON-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CHRON-001",
+                                                       "PromptTokens":  1130,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-KNOW-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-KNOW-001",
+                                                       "PromptTokens":  1033,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  900,
+                                                       "AppliedMaxTokens":  900,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "NATIVE-BASELINE",
+                                        "BenchmarkId":  "BM-SEMANTIC-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-SEMANTIC-001",
+                                                       "PromptTokens":  380,
+                                                       "ContextLimitTokens":  4096,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-AUDIT-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-AUDIT-001",
+                                                       "PromptTokens":  420,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-CHRON-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CHRON-001",
+                                                       "PromptTokens":  1130,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-KNOW-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-KNOW-001",
+                                                       "PromptTokens":  1033,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  900,
+                                                       "AppliedMaxTokens":  900,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "CONTROL-CTX3072",
+                                        "BenchmarkId":  "BM-SEMANTIC-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-SEMANTIC-001",
+                                                       "PromptTokens":  380,
+                                                       "ContextLimitTokens":  3072,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-AUDIT-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-AUDIT-001",
+                                                       "PromptTokens":  420,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-CHRON-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-CHRON-001",
+                                                       "PromptTokens":  1130,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1400,
+                                                       "AppliedMaxTokens":  1400,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-KNOW-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-KNOW-001",
+                                                       "PromptTokens":  1033,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  900,
+                                                       "AppliedMaxTokens":  900,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    },
+                                    {
+                                        "ModelId":  "Phi-4-mini-instruct",
+                                        "LaunchProfileId":  "SPEC-A-CTX6144",
+                                        "BenchmarkId":  "BM-SEMANTIC-001",
+                                        "Result":  {
+                                                       "BenchmarkId":  "BM-SEMANTIC-001",
+                                                       "PromptTokens":  380,
+                                                       "ContextLimitTokens":  6144,
+                                                       "RequestedMaxTokens":  1200,
+                                                       "AppliedMaxTokens":  1200,
+                                                       "SafetyMarginTokens":  192,
+                                                       "MinimumOutputTokens":  192,
+                                                       "Reduced":  false
+                                                   },
+                                        "OriginalStatus":  "PASS",
+                                        "Status":  "CARRIED_FORWARD",
+                                        "SourcePreflightId":  "20261223_165918_045_b7a6101f"
+                                    }
+                                ],
+    "SmokeTests":  [
+                       {
+                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                           "LaunchProfileId":  "NATIVE-BASELINE",
+                           "PresetId":  "D0-Base",
+                           "Status":  "PASS",
+                           "RequestedSmokeMaxTokens":  512,
+                           "AppliedSmokeMaxTokens":  512,
+                           "CompletionTokens":  433,
+                           "ReasoningOutputPresent":  true,
+                           "ReasoningSource":  "API message reasoning_content field",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "InvocationElapsedSeconds":  11.66,
+                           "DurationScope":  "Invoke-LocalAIChatCompletion wall-clock elapsed; includes context/token-count helper requests and the completion request.",
+                           "JsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_184640_864_067addd8_DeepSeek-R1-Distill-Llama-8B-Uncensored_NATIVE-BASELINE_D0-Base.json",
+                           "TextPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_184640_864_067addd8_DeepSeek-R1-Distill-Llama-8B-Uncensored_NATIVE-BASELINE_D0-Base.txt",
+                           "EvidenceSHA256":  "c88b891a9c4ed2acd496c2a798b3eef34da154cf61a4e6c5c9159f2264d1dee6",
+                           "InferenceCompleted":  true
+                       },
+                       {
+                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                           "LaunchProfileId":  "NATIVE-BASELINE",
+                           "PresetId":  "D1-Low",
+                           "Status":  "PASS",
+                           "RequestedSmokeMaxTokens":  512,
+                           "AppliedSmokeMaxTokens":  512,
+                           "CompletionTokens":  317,
+                           "ReasoningOutputPresent":  true,
+                           "ReasoningSource":  "API message reasoning_content field",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "InvocationElapsedSeconds":  8.36,
+                           "DurationScope":  "Invoke-LocalAIChatCompletion wall-clock elapsed; includes context/token-count helper requests and the completion request.",
+                           "JsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_184640_864_067addd8_DeepSeek-R1-Distill-Llama-8B-Uncensored_NATIVE-BASELINE_D1-Low.json",
+                           "TextPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_184640_864_067addd8_DeepSeek-R1-Distill-Llama-8B-Uncensored_NATIVE-BASELINE_D1-Low.txt",
+                           "EvidenceSHA256":  "d64c4bf5c9de9ba04dc1b7af0c4a33a65f6a7d743a78715d8801d96cdefe1e9e",
+                           "InferenceCompleted":  true
+                       },
+                       {
+                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                           "LaunchProfileId":  "CONTROL-CTX3072",
+                           "PresetId":  "D0-Base",
+                           "Status":  "PASS",
+                           "RequestedSmokeMaxTokens":  512,
+                           "AppliedSmokeMaxTokens":  512,
+                           "CompletionTokens":  327,
+                           "ReasoningOutputPresent":  true,
+                           "ReasoningSource":  "API message reasoning_content field",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "InvocationElapsedSeconds":  8.79,
+                           "DurationScope":  "Invoke-LocalAIChatCompletion wall-clock elapsed; includes context/token-count helper requests and the completion request.",
+                           "JsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_184640_864_067addd8_DeepSeek-R1-Distill-Llama-8B-Uncensored_CONTROL-CTX3072_D0-Base.json",
+                           "TextPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_184640_864_067addd8_DeepSeek-R1-Distill-Llama-8B-Uncensored_CONTROL-CTX3072_D0-Base.txt",
+                           "EvidenceSHA256":  "9ff12ef9f6a0ff14eeef4ed57f73d2612bf5569ac910adc3825aca148819bc1c",
+                           "InferenceCompleted":  true
+                       },
+                       {
+                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                           "LaunchProfileId":  "CONTROL-CTX3072",
+                           "PresetId":  "D4-Speculative-B",
+                           "Status":  "PASS",
+                           "RequestedSmokeMaxTokens":  512,
+                           "AppliedSmokeMaxTokens":  512,
+                           "CompletionTokens":  223,
+                           "ReasoningOutputPresent":  true,
+                           "ReasoningSource":  "API message reasoning_content field",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "InvocationElapsedSeconds":  5.88,
+                           "DurationScope":  "Invoke-LocalAIChatCompletion wall-clock elapsed; includes context/token-count helper requests and the completion request.",
+                           "JsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_184640_864_067addd8_DeepSeek-R1-Distill-Llama-8B-Uncensored_CONTROL-CTX3072_D4-Speculative-B.json",
+                           "TextPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_184640_864_067addd8_DeepSeek-R1-Distill-Llama-8B-Uncensored_CONTROL-CTX3072_D4-Speculative-B.txt",
+                           "EvidenceSHA256":  "dddd27ae0cddd435f8732f0d85d435eba03a9f1c02313b209bc4d0f29c8211c0",
+                           "InferenceCompleted":  true
+                       },
+                       {
+                           "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                           "LaunchProfileId":  "SPEC-A-CTX6144",
+                           "PresetId":  "D3-Speculative-A",
+                           "Status":  "PASS",
+                           "RequestedSmokeMaxTokens":  512,
+                           "AppliedSmokeMaxTokens":  512,
+                           "CompletionTokens":  332,
+                           "ReasoningOutputPresent":  true,
+                           "ReasoningSource":  "API message reasoning_content field",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "InvocationElapsedSeconds":  8.8,
+                           "DurationScope":  "Invoke-LocalAIChatCompletion wall-clock elapsed; includes context/token-count helper requests and the completion request.",
+                           "JsonPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_184640_864_067addd8_DeepSeek-R1-Distill-Llama-8B-Uncensored_SPEC-A-CTX6144_D3-Speculative-A.json",
+                           "TextPath":  "C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\20261223_184640_864_067addd8_DeepSeek-R1-Distill-Llama-8B-Uncensored_SPEC-A-CTX6144_D3-Speculative-A.txt",
+                           "EvidenceSHA256":  "c2bc7f85b9679ccab62408f2887846bb3e821c0bf9f1bca36eedef45c9ef7459",
+                           "InferenceCompleted":  true
+                       }
+                   ],
+    "ResourceSnapshots":  [
+                              {
+                                  "Timestamp":  "2026-12-23T18:46:43.9566077+01:00",
+                                  "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                  "LaunchProfileId":  "NATIVE-BASELINE",
+                                  "PresetId":  "D0-Base",
+                                  "Phase":  "BeforeModelLoad",
+                                  "SystemRamStatus":  "Observed",
+                                  "SystemRamAvailableBytes":  11668934656,
+                                  "SystemRamTotalBytes":  16477032448,
+                                  "RuntimeProcessStatus":  "Unavailable",
+                                  "RuntimeProcessId":  2336,
+                                  "RuntimeWorkingSetBytes":  null,
+                                  "RuntimePrivateMemoryBytes":  null,
+                                  "RuntimeThreadCount":  null,
+                                  "Error":  "Es kann kein Prozess mit der Prozess-ID 2336 gefunden werden.",
+                                  "ThresholdApplied":  false
+                              },
+                              {
+                                  "Timestamp":  "2026-12-23T18:47:41.1563274+01:00",
+                                  "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                  "LaunchProfileId":  "NATIVE-BASELINE",
+                                  "PresetId":  "D0-Base",
+                                  "Phase":  "AfterSmokeAndCooldown",
+                                  "SystemRamStatus":  "Observed",
+                                  "SystemRamAvailableBytes":  10984984576,
+                                  "SystemRamTotalBytes":  16477032448,
+                                  "RuntimeProcessStatus":  "Observed",
+                                  "RuntimeProcessId":  18392,
+                                  "RuntimeWorkingSetBytes":  4763648,
+                                  "RuntimePrivateMemoryBytes":  1253376,
+                                  "RuntimeThreadCount":  3,
+                                  "Error":  null,
+                                  "ThresholdApplied":  false
+                              },
+                              {
+                                  "Timestamp":  "2026-12-23T18:47:41.2133415+01:00",
+                                  "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                  "LaunchProfileId":  "NATIVE-BASELINE",
+                                  "PresetId":  "D1-Low",
+                                  "Phase":  "BeforeModelLoad",
+                                  "SystemRamStatus":  "Observed",
+                                  "SystemRamAvailableBytes":  10986000384,
+                                  "SystemRamTotalBytes":  16477032448,
+                                  "RuntimeProcessStatus":  "Observed",
+                                  "RuntimeProcessId":  18392,
+                                  "RuntimeWorkingSetBytes":  4763648,
+                                  "RuntimePrivateMemoryBytes":  1253376,
+                                  "RuntimeThreadCount":  3,
+                                  "Error":  null,
+                                  "ThresholdApplied":  false
+                              },
+                              {
+                                  "Timestamp":  "2026-12-23T18:48:19.9315391+01:00",
+                                  "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                  "LaunchProfileId":  "NATIVE-BASELINE",
+                                  "PresetId":  "D1-Low",
+                                  "Phase":  "AfterSmokeAndCooldown",
+                                  "SystemRamStatus":  "Observed",
+                                  "SystemRamAvailableBytes":  10985205760,
+                                  "SystemRamTotalBytes":  16477032448,
+                                  "RuntimeProcessStatus":  "Observed",
+                                  "RuntimeProcessId":  18392,
+                                  "RuntimeWorkingSetBytes":  4763648,
+                                  "RuntimePrivateMemoryBytes":  1253376,
+                                  "RuntimeThreadCount":  3,
+                                  "Error":  null,
+                                  "ThresholdApplied":  false
+                              },
+                              {
+                                  "Timestamp":  "2026-12-23T18:48:19.9777867+01:00",
+                                  "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                  "LaunchProfileId":  "CONTROL-CTX3072",
+                                  "PresetId":  "D0-Base",
+                                  "Phase":  "BeforeModelLoad",
+                                  "SystemRamStatus":  "Observed",
+                                  "SystemRamAvailableBytes":  10985611264,
+                                  "SystemRamTotalBytes":  16477032448,
+                                  "RuntimeProcessStatus":  "Observed",
+                                  "RuntimeProcessId":  18392,
+                                  "RuntimeWorkingSetBytes":  4763648,
+                                  "RuntimePrivateMemoryBytes":  1253376,
+                                  "RuntimeThreadCount":  3,
+                                  "Error":  null,
+                                  "ThresholdApplied":  false
+                              },
+                              {
+                                  "Timestamp":  "2026-12-23T18:49:13.4279247+01:00",
+                                  "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                  "LaunchProfileId":  "CONTROL-CTX3072",
+                                  "PresetId":  "D0-Base",
+                                  "Phase":  "AfterSmokeAndCooldown",
+                                  "SystemRamStatus":  "Observed",
+                                  "SystemRamAvailableBytes":  10961162240,
+                                  "SystemRamTotalBytes":  16477032448,
+                                  "RuntimeProcessStatus":  "Observed",
+                                  "RuntimeProcessId":  17216,
+                                  "RuntimeWorkingSetBytes":  4767744,
+                                  "RuntimePrivateMemoryBytes":  1253376,
+                                  "RuntimeThreadCount":  3,
+                                  "Error":  null,
+                                  "ThresholdApplied":  false
+                              },
+                              {
+                                  "Timestamp":  "2026-12-23T18:49:13.4755158+01:00",
+                                  "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                  "LaunchProfileId":  "CONTROL-CTX3072",
+                                  "PresetId":  "D4-Speculative-B",
+                                  "Phase":  "BeforeModelLoad",
+                                  "SystemRamStatus":  "Observed",
+                                  "SystemRamAvailableBytes":  10961354752,
+                                  "SystemRamTotalBytes":  16477032448,
+                                  "RuntimeProcessStatus":  "Observed",
+                                  "RuntimeProcessId":  17216,
+                                  "RuntimeWorkingSetBytes":  4767744,
+                                  "RuntimePrivateMemoryBytes":  1253376,
+                                  "RuntimeThreadCount":  3,
+                                  "Error":  null,
+                                  "ThresholdApplied":  false
+                              },
+                              {
+                                  "Timestamp":  "2026-12-23T18:49:49.7319838+01:00",
+                                  "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                  "LaunchProfileId":  "CONTROL-CTX3072",
+                                  "PresetId":  "D4-Speculative-B",
+                                  "Phase":  "AfterSmokeAndCooldown",
+                                  "SystemRamStatus":  "Observed",
+                                  "SystemRamAvailableBytes":  10962432000,
+                                  "SystemRamTotalBytes":  16477032448,
+                                  "RuntimeProcessStatus":  "Observed",
+                                  "RuntimeProcessId":  17216,
+                                  "RuntimeWorkingSetBytes":  4767744,
+                                  "RuntimePrivateMemoryBytes":  1253376,
+                                  "RuntimeThreadCount":  3,
+                                  "Error":  null,
+                                  "ThresholdApplied":  false
+                              },
+                              {
+                                  "Timestamp":  "2026-12-23T18:49:49.7823414+01:00",
+                                  "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                  "LaunchProfileId":  "SPEC-A-CTX6144",
+                                  "PresetId":  "D3-Speculative-A",
+                                  "Phase":  "BeforeModelLoad",
+                                  "SystemRamStatus":  "Observed",
+                                  "SystemRamAvailableBytes":  10962964480,
+                                  "SystemRamTotalBytes":  16477032448,
+                                  "RuntimeProcessStatus":  "Observed",
+                                  "RuntimeProcessId":  17216,
+                                  "RuntimeWorkingSetBytes":  4767744,
+                                  "RuntimePrivateMemoryBytes":  1253376,
+                                  "RuntimeThreadCount":  3,
+                                  "Error":  null,
+                                  "ThresholdApplied":  false
+                              },
+                              {
+                                  "Timestamp":  "2026-12-23T18:50:43.2703668+01:00",
+                                  "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                                  "LaunchProfileId":  "SPEC-A-CTX6144",
+                                  "PresetId":  "D3-Speculative-A",
+                                  "Phase":  "AfterSmokeAndCooldown",
+                                  "SystemRamStatus":  "Observed",
+                                  "SystemRamAvailableBytes":  10437914624,
+                                  "SystemRamTotalBytes":  16477032448,
+                                  "RuntimeProcessStatus":  "Observed",
+                                  "RuntimeProcessId":  1568,
+                                  "RuntimeWorkingSetBytes":  4739072,
+                                  "RuntimePrivateMemoryBytes":  1265664,
+                                  "RuntimeThreadCount":  3,
+                                  "Error":  null,
+                                  "ThresholdApplied":  false
+                              }
+                          ],
+    "Warnings":  [
+                     "Thermal/CPU/GPU telemetry is unavailable to this preflight. The shared timer policy is 30 seconds after ordinary completed inference and 60 seconds total for generations \u003e=45 seconds; no fan, BIOS, GPU-power or Windows power-plan controls are touched.",
+                     "Reused 19 previously passing smoke configurations from matching PlanHash preflight 20261223_165918_045_b7a6101f; only failed or missing configurations are re-tested.",
+                     "Reused 60 previously passing scene output-budget checks from matching PlanHash preflight 20261223_165918_045_b7a6101f; all queue cells and input hashes were revalidated in this run.",
+                     "Raw format warning for DeepSeek-R1-Distill-Llama-8B-Uncensored/NATIVE-BASELINE/D0-Base: MarkdownFencedJson; normalized parse passed.",
+                     "Raw format warning for DeepSeek-R1-Distill-Llama-8B-Uncensored/NATIVE-BASELINE/D1-Low: MarkdownFencedJson; normalized parse passed.",
+                     "Raw format warning for DeepSeek-R1-Distill-Llama-8B-Uncensored/CONTROL-CTX3072/D0-Base: MarkdownFencedJson; normalized parse passed.",
+                     "Raw format warning for DeepSeek-R1-Distill-Llama-8B-Uncensored/CONTROL-CTX3072/D4-Speculative-B: MarkdownFencedJson; normalized parse passed.",
+                     "Raw format warning for DeepSeek-R1-Distill-Llama-8B-Uncensored/SPEC-A-CTX6144/D3-Speculative-A: MarkdownFencedJson; normalized parse passed."
+                 ],
+    "Blockers":  [
+
+                 ],
+    "TelemetryStatus":  "UNAVAILABLE",
+    "TemperatureC":  null,
+    "GpuUtilizationPercent":  null,
+    "VramBytes":  null,
+    "DiskFreeBytes":  32858734592,
+    "EvidenceIndexPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\QualificationIndex.json",
+    "Policy":  {
+                   "Concurrency":  1,
+                   "FreshContextPerRun":  true,
+                   "EveryInferenceIdleSeconds":  30,
+                   "LongGenerationThresholdSeconds":  45,
+                   "LongGenerationIdleSeconds":  60,
+                   "CooldownIsMinimumNotAdditive":  true,
+                   "SmokeRetryPolicy":  "Re-test failed or missing model/launch/preset configurations only when a prior report has the same PlanHash and complete smoke plus scene-budget coverage; otherwise run full matrix.",
+                   "SmokeTokenBudgetPolicy":  {
+                                                  "DefaultTokens":  96,
+                                                  "DeepSeekR1Tokens":  512,
+                                                  "Scope":  "Preflight diagnostic smoke only; benchmark scene output budgets and generation presets are unchanged."
+                                              },
+                   "NoPowerFanOrBiosChanges":  true,
+                   "DurationMeasurementScope":  "Invoke-LocalAIChatCompletion wall-clock; includes context/token-count helper requests and completion request."
+               }
+}

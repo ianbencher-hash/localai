@@ -1,0 +1,19 @@
+LOCALAI v0.15.3 BUILD VALIDATION
+================================
+
+PASS: Manifest schema remains version 1 and package identity is v0.15.3.
+PASS: Four install files are listed separately from two non-installing reference files.
+PASS: All six payload file lengths and SHA-256 hashes match their manifest entries.
+PASS: Both Nemotron reference pipeline paths are explicit and unique.
+PASS: Installer validates required Path, Length and Sha256 properties before lookup/use.
+PASS: Installer uses a hashtable keyed by normalized path; no nullable Where-Object result is dereferenced for Sha256.
+PASS: Reference pipeline copies are validated but are not installed or overwritten.
+PASS: The four v0.15.2 runtime/runner/diagnostic/documentation install payloads are unchanged.
+PASS: PowerShell installer and batch file are ASCII-only with CRLF line endings.
+PASS: All JSON payloads parse; ZIP CRC test passes.
+PASS: No model profiles, sampler presets, GGUFs, benchmark run records or recovery cases are modified.
+
+STATIC VALIDATION ONLY
+Windows PowerShell 5.1 runtime execution and target-PC installer preflight are not
+available in this build environment. Run the supplied -PreflightOnly command before
+installing. No KoboldCpp request or model generation was made.

@@ -1,0 +1,27 @@
+LOCALAI v0.10.1.1 - INSTALLER REPAIR TECHNICAL NOTES
+==================================================
+
+ROOT CAUSE
+----------
+The v0.10.1 installer used `$stage.ReasoningRequired` under StrictMode for every
+stage. The field is intentionally absent from ordinary Ornith, Stheno, Phi and
+Gemma stage objects. StrictMode raised PropertyNotFound before the copy phase.
+
+FIX
+---
+A shared helper reads optional fields through `$InputObject.PSObject.Properties[$Name]`.
+Missing/null values use a documented default. Boolean values and true/false strings
+are accepted; invalid non-Boolean text is rejected explicitly.
+
+INSTALLER HARDENING
+-------------------
+- Exact allowlist and path containment validation.
+- SHA-256 and byte-length validation for every payload file.
+- JSON parse/schema/stage validation before backups or writes.
+- Seven synthetic optional-Boolean regression cases.
+- Staging and post-copy hash checks.
+- Backups of all existing destinations before the first live replacement.
+- Same-volume temporary replacements and rollback on partial installation failure.
+- Clear error reporting; no success message on preflight or copy failure.
+
+The shared helper is also tested by Pipeline Runner option 10.

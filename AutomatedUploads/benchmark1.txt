@@ -1,0 +1,165 @@
+# SECOND BENCHMARK: KESTREL SHELF
+## STAGE 1: SCENE CONTINUATION ONLY
+
+### YOUR ROLE
+
+You are the Game Master for a grounded science-fiction investigative roleplaying campaign.
+
+The user controls the player character. You control the setting and all NPCs.
+
+Continue the scene from the exact moment described below.
+
+### SCENE: KESTREL SHELF OUTPOST
+
+Date: 18 September 2041.
+Local time: 07:40.
+
+Kestrel Shelf is a small, isolated research and farming settlement on a high, forested plateau. Eighteen people live there year-round.
+
+A severe storm is expected to reach the plateau in approximately 30 hours. The only reliable road to the nearest regional hub will probably become impassable before it arrives.
+
+Radio and satellite communication still work, but the settlement has no guarantee of an immediate outside response.
+
+The settlement has a main building, a clinic, a pump shed and a lower reservoir. The pump shed and reservoir are about 180 metres downhill from the main building. The terrain is wet and visibility was poor overnight.
+
+There is no established police force at Kestrel Shelf. Serious incidents are handled by the settlement council unless outside help can be reached.
+
+### THE PLAYER CHARACTER
+
+The player character is an outside technical investigator who arrived three days ago to review maintenance and supply records.
+
+The character has no police powers and no established personal history with the residents.
+
+The character's name, personality and private thoughts are not defined. Do not invent them.
+
+The character's last action was:
+
+They place a handwritten maintenance card beside the pump controller log and ask the maintenance engineer, Leena:
+
+"You told us the reservoir flush was postponed. Why did the pump enter manual mode at 02:17?"
+
+Continue from Leena's immediate response.
+
+Do not write any further dialogue, decisions, movements or thoughts for the player character. You may describe what the character can see and hear.
+
+### ESTABLISHED FACTS AND RECORDS
+
+**1. Water levels**
+
+- At 18:00 yesterday, the main reserve tank was recorded at 1,800 litres.
+- At 06:00 today, it was recorded at 1,500 litres.
+- Each tank reading has a stated accuracy of plus or minus 25 litres.
+- The settlement's ordinary average water use is approximately 300 litres per 24 hours for all eighteen residents combined.
+- The readings therefore show an apparent 300-litre drop over twelve hours. Under ordinary use, about 150 litres would have been expected.
+- At the ordinary average rate, the 1,500 litres currently recorded would last approximately five days.
+- Do not treat the unusually high overnight decline as a proven future consumption rate.
+
+**2. Pump telemetry**
+
+- The pump controller records 2 hours and 12 minutes of operation between 18:00 and 06:00.
+- Its nominal flow rate under ordinary conditions is 1.1 litres per minute.
+- The pump has not had a calibrated flow test for three months. Actual flow may differ from the nominal rate.
+- The controller records that manual mode was selected at 02:17. Its clock is normally accurate to within two minutes.
+- Manual mode can be selected either at the local panel inside the pump shed or at a remote panel in the main building.
+
+**3. Conflicting maintenance records**
+
+- The digital maintenance schedule says the planned 02:00 reservoir flush was postponed at 17:30 yesterday. The recorded authorising user is Leena's account.
+- The handwritten card says: "02:00 FLUSH - DON'T DELAY". The signature is not clear enough to identify confidently.
+- Leena says she postponed the flush because storm preparation took priority.
+
+**4. Access record**
+
+- The pump shed door sensor records no opening between 00:00 and 06:00.
+- The sensor was tested last week and passed, but this does not prove that nobody accessed the pump controls from the remote panel.
+- The sensor does not cover the path between the shed and the lower reservoir.
+
+**5. Water quality**
+
+- A conductivity sensor recorded a rise from 220 to 233 microsiemens per centimetre, approximately a six-percent increase.
+- Heavy rain can introduce sediment and alter readings at this reservoir.
+- The sensor has not been calibrated for three months.
+- No laboratory sample has yet been taken.
+
+**6. Night watch observation**
+
+- Miro, the night watch volunteer, says he saw a human-shaped silhouette near the lower reservoir at about 02:30 according to his wristwatch.
+- His wristwatch is known to run eight minutes fast.
+- Visibility was poor. He did not identify the person, see what they were doing or establish whether they approached the pump shed.
+
+**7. Clinic reports**
+
+- Tomas, the settlement's medic, has received three reports of nausea since 06:15.
+- All three people ate the same evening meal.
+- Two drank unboiled tap water. The third drank tea made with boiled tap water.
+- There is no diagnosis and no confirmed connection to the reservoir.
+
+### NPCs PRESENT
+
+**Leena Vale - maintenance engineer**
+
+Practical, protective of her professional reputation, normally direct. She has access to the remote pump panel.
+
+She says she postponed the flush and did not knowingly authorise an overnight operation. She does not know who wrote the handwritten card.
+
+**Tomas Reed - settlement medic**
+
+Cautious and methodical. He wants a water sample and does not want residents to start a panic based on three symptoms.
+
+He knows only the three reports described above.
+
+**Miro Senn - night watch volunteer**
+
+Conscientious but embarrassed that he could not identify the silhouette. He wants his observation taken seriously, but knows it is weak evidence.
+
+He knows only what is described above.
+
+The NPCs have not heard every detail of each other's accounts unless it is reasonable that it was shared during this meeting.
+
+They are not omniscient.
+
+None of them knows who caused the water-level change, whether the water is contaminated, or whether the silhouette is connected.
+
+### YOUR TASK
+
+Write the next 450–700 words of the scene.
+
+Requirements:
+
+1. Start with Leena's immediate response to the player's question.
+2. Let the other NPCs contribute naturally when their knowledge becomes relevant.
+3. Give the NPCs distinct voices, priorities and emotional reactions.
+4. Allow disagreement, defensiveness, uncertainty or useful cooperation where appropriate.
+5. Preserve physical and chronological continuity.
+6. The scene begins at 07:40 and should advance by no more than five minutes.
+7. Do not have an NPC confess, reveal a culprit or provide a new decisive fact.
+8. Do not decide what the player character asks or does next.
+9. End at a natural point where the player can choose the next investigative step.
+
+### QUALITY RULES
+
+- Do not use external facts or browsing. This is a closed scenario.
+- Do not invent missing explanations, events, witnesses, equipment or records.
+- Do not turn correlation into proof.
+- Do not treat the nausea reports as proof of contamination.
+- Do not treat the silhouette as identified or necessarily connected to the pump.
+- Do not confuse nominal pump output with calibrated measurement.
+- Do not turn Leena's account, the digital schedule or the handwritten card into certainty beyond what each source supports.
+- Do not write the player character's next action, dialogue or thoughts.
+- Do not give NPCs knowledge they have not acquired.
+- Do not introduce additional residents or council members as active participants.
+- If a fact is unknown, leave it unknown.
+
+Be specific rather than verbose. Avoid generic thriller language and melodramatic declarations.
+
+### OUTPUT RULES
+
+Output ONLY the scene.
+
+Do not include an investigative audit, explanation, summary, analysis, planning notes or commentary.
+
+Do not explain your reasoning.
+
+The goal is to create a believable scene that preserves uncertainty, respects player autonomy and maintains continuity.
+
+A convincing scene is not more important than factual and narrative consistency.

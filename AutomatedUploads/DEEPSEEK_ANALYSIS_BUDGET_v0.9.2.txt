@@ -1,0 +1,30 @@
+LOCALAI DEEPSEEK ANALYSIS BUDGET v0.9.2
+========================================
+
+Only the DeepSeek stage in the Reasoning to Literary Output and Integrity Check
+pipeline is changed.
+
+Settings:
+  MaxTokens: 2000
+  MinimumOutputTokens: 1700
+  Context safety margin: 192 (unchanged)
+  Model context: 4096 (unchanged)
+  DeepSeek analytical preset: unchanged
+
+Rationale:
+The failed run recorded 1,828 prompt tokens, 1,500 requested/applied output
+tokens, and finish_reason=length. The prompt plus requested output plus safety
+margin used 3,520 tokens, below the 4,096 context limit. Thus the run did not
+fail because the prompt filled the context. It failed because DeepSeek reached
+the configured generation cap before finishing its analysis.
+
+At the same prompt size, 2,000 output tokens plus the 192-token reserve require
+4,020 tokens, which fits. The context manager will dynamically reduce the
+applied budget on longer prompts, but it refuses if fewer than 1,700 remain.
+
+Prompt changes request a concise conclusion-first report and explicitly require
+unit-consistent arithmetic. This is prompting guidance, not a deterministic
+math guarantee. Independent arithmetic verification remains necessary.
+
+No changes are made to Ornith, Stheno, Phi, the other pipelines, runtime manager,
+model profiles, generation profiles, RAG data or source library.

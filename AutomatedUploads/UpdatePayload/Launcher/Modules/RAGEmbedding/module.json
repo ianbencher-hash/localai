@@ -1,0 +1,16 @@
+{
+  "Id": "rag-embedding-index",
+  "Name": "RAG Embedding and Indexing",
+  "Description": "BGE-M3 dense indexing with central CPU resource policy, SQLite FTS5 lexical search and hybrid retrieval.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 27,
+  "RequiredPaths": [
+    "Config\\RAG\\RAGConfig.json",
+    "Config\\RAG\\EmbeddingIndex.json",
+    "Launcher\\Engine\\RAG\\EmbeddingIndex.py",
+    "Config\\Compute\\ResourcePolicy.json",
+    "Launcher\\Engine\\Compute\\ResourcePolicy.py"
+  ],
+  "Version": "0.7.3"
+}

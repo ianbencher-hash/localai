@@ -1,0 +1,135 @@
+{
+    "SchemaVersion":  1,
+    "ArchiveId":  "a101cab0f40045069469d34b59106999",
+    "ArchivedAt":  "2026-12-20T17:19:31.7756215+01:00",
+    "ArchiveReason":  "UserRequestedQueueClear",
+    "OriginalJobCount":  5,
+    "QueueSnapshot":  {
+                          "SchemaVersion":  1,
+                          "QueueId":  "StandaloneModelBenchmarkQueue",
+                          "CreatedAt":  "2026-12-20T16:03:46.7147374+01:00",
+                          "UpdatedAt":  "2026-12-20T17:04:08.7440858+01:00",
+                          "Jobs":  [
+                                       {
+                                           "JobId":  "fd185e3704274b90bcb38a18635c1801",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "N0-Observed",
+                                           "AddedAt":  "2026-12-20T16:57:00.4297989+01:00",
+                                           "StartedAt":  "2026-12-20T16:57:00.4643277+01:00",
+                                           "CompletedAt":  "2026-12-20T16:57:33.1201568+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_165700_488_61a5c777",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_165700_488_61a5c777",
+                                                                      "StartedAt":  "2026-12-20T16:57:00.4643277+01:00",
+                                                                      "CompletedAt":  "2026-12-20T16:57:33.1181549+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_165700_488_61a5c777_Nemotron-3-Nano-4B_BM-KNOW-001_N0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "0ae76f96d8e146b5a05fa8940186eafd",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P0-Observed",
+                                           "AddedAt":  "2026-12-20T17:02:43.1342968+01:00",
+                                           "StartedAt":  "2026-12-20T17:02:43.2264478+01:00",
+                                           "CompletedAt":  "2026-12-20T17:03:20.6944764+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_170243_239_746ada3a",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_170243_239_746ada3a",
+                                                                      "StartedAt":  "2026-12-20T17:02:43.2264478+01:00",
+                                                                      "CompletedAt":  "2026-12-20T17:03:20.6939709+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_170243_239_746ada3a_Phi-4-mini-instruct_BM-CHRON-001_P0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "bf8436e4ed3e4965b28af0d47de4e49b",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P1-Greedy",
+                                           "AddedAt":  "2026-12-20T17:02:43.1501557+01:00",
+                                           "StartedAt":  "2026-12-20T17:03:20.7141856+01:00",
+                                           "CompletedAt":  "2026-12-20T17:03:36.4643494+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_170320_729_87605b2e",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_170320_729_87605b2e",
+                                                                      "StartedAt":  "2026-12-20T17:03:20.7141856+01:00",
+                                                                      "CompletedAt":  "2026-12-20T17:03:36.4643494+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_170320_729_87605b2e_Phi-4-mini-instruct_BM-CHRON-001_P1-Greedy.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "d6fd3c94ef9d426ea78a9cf6142b922a",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P2-Low",
+                                           "AddedAt":  "2026-12-20T17:02:43.1965620+01:00",
+                                           "StartedAt":  "2026-12-20T17:03:36.4785802+01:00",
+                                           "CompletedAt":  "2026-12-20T17:03:51.9792012+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_170336_492_bb46a085",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_170336_492_bb46a085",
+                                                                      "StartedAt":  "2026-12-20T17:03:36.4785802+01:00",
+                                                                      "CompletedAt":  "2026-12-20T17:03:51.9792012+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_170336_492_bb46a085_Phi-4-mini-instruct_BM-CHRON-001_P2-Low.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "61e2595925c546abafd5be6f4e5646e2",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P3-Moderate",
+                                           "AddedAt":  "2026-12-20T17:02:43.2103103+01:00",
+                                           "StartedAt":  "2026-12-20T17:03:51.9955158+01:00",
+                                           "CompletedAt":  "2026-12-20T17:04:08.7440858+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_170352_009_31b88d6f",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_170352_009_31b88d6f",
+                                                                      "StartedAt":  "2026-12-20T17:03:51.9955158+01:00",
+                                                                      "CompletedAt":  "2026-12-20T17:04:08.7440858+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_170352_009_31b88d6f_Phi-4-mini-instruct_BM-CHRON-001_P3-Moderate.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ]
+                                       }
+                                   ]
+                      }
+}

@@ -1,0 +1,189 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261220_185904_715_8eb5d0d5",
+    "Name":  "Standalone_BM-HYPOTHESIS-001_D0-Base",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "cc0dfc28e8024327bb24d6040b8b97ca",
+    "PostRunIdleSeconds":  45,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "CASE\nA sealed storage cabinet is found open at 07:00. Electronic access log shows no valid badge event from 18:00–07:00. Magnetic contact sensor reported “closed” until 06:42, then “open”. A cleaner had a scheduled room-access window 05:30–06:00, but checklist is unsigned. A maintenance contractor says they were in the corridor at 06:50 but did not enter. Cabinet has no visible damage. Room camera has a 19-minute recording gap from 06:35–06:54; cause unknown. No inventory check has occurred.\n\nReturn JSON with established_facts[], hypotheses[] (each: explanation, assumptions, fit_to_evidence, contrary_or_missing_evidence, discriminating_prediction, confidence_label), common_unknowns[], first_three_checks[]. Provide at least four materially distinct hypotheses. Do not accuse a person or imply theft. Lack of damage is not proof of authorized access.",
+    "Status":  "CompletedWithWarnings",
+    "StartedAt":  "2026-12-20T18:59:04.7157112+01:00",
+    "CompletedAt":  "2026-12-20T18:59:41.5661601+01:00",
+    "Model":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+    "ModelDisplayName":  "DeepSeek R1 Distill Llama 8B Uncensored Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+    "ModelFileLength":  4920737024,
+    "ModelFileLastWriteTime":  "2026-12-13T17:02:47.1370000+01:00",
+    "ModelProfile":  "DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M",
+    "ModelProfileId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\DeepSeek-R1-Distill-Llama-8B-Uncensored.json",
+    "ModelProfileSHA256":  "9d74f321e563e5ccbbcff3478015122920bb57a10225071e51529a512735c1e0",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-HYPOTHESIS-001",
+    "BenchmarkTitle":  "Competing explanations",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-HYPOTHESIS-001.json",
+    "BenchmarkSceneSHA256":  "1dc90064f8f217ad5473826755a3cc8c7e104e2f55f6e589f79e954edc50f435",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1",
+    "PresetId":  "D0-Base",
+    "PresetName":  "Base temperature 0.6",
+    "PresetStatus":  "Baseline",
+    "PresetProvenance":  "Project model-specific generation baseline.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  0.6,
+                                     "top_p":  0.95
+                                 },
+    "ThinkingModeRequested":  "Inherited template state; unverified",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "Observed",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "\n\n```json\n{\n  \"established_facts\": [\n    {\n      \"fact\": \"A sealed storage cabinet was found open at 07:00.\"\n    },\n    {\n      \"fact\": \"The electronic access log shows no valid badge event from 18:00 to 07:00.\"\n    },\n    {\n      \"fact\": \"The magnetic contact sensor reported \u0027closed\u0027 until 06:42, then \u0027open.\u0027\"\n    },\n    {\n      \"fact\": \"A cleaner had a scheduled room-access window 05:30–06:00, but the checklist is unsigned.\"\n    },\n    {\n      \"fact\": \"A maintenance contractor says they were in the corridor at 06:50 but did not enter.\"\n    },\n    {\n      \"fact\": \"The cabinet has no visible damage.\"\n    },\n    {\n      \"fact\": \"The room camera has a 19-minute recording gap from 06:35–06:54; cause unknown.\"\n    },\n    {\n      \"fact\": \"No inventory check has occurred.\"\n    }\n  ],\n  \"hypotheses\": [\n    {\n      \"hypothesis\": \"The cleaner entered the storage cabinet without using their badge, possibly bypassing the access control system.\",\n      \"explanation\": \"The cleaner had a scheduled room-access window (05:30–06:00) but the checklist is unsigned. If the cleaner entered without using a badge, this would explain the lack of a valid badge event in the access log and the contact sensor transitioning to \u0027open\u0027 at 06:42.\",\n      \"assumptions\": [\n        \"The cleaner had access to the storage cabinet.\",\n        \"The cleaner bypassed the access control system.\"\n      ],\n      \"fit_to_evidence\": \"The lack of a valid badge event aligns with the cleaner entering without a badge. The contact sensor transitioning to \u0027open\u0027 at 06:42 supports the cleaner\u0027s potential entry.\",\n      \"contrary_or_missing_evidence\": \"No evidence of the cleaner entering the storage cabinet is provided. The unsigned checklist does not confirm the cleaner\u0027s access.\",\n      \"discriminating_prediction\": \"If the cleaner had access, their access log should show an entry during their scheduled window or indicate that their badge was not scanned properly.\",\n      \"confidence_label\": \"Possible.\"\n    },\n    {\n      \"hypothesis\": \"The maintenance contractor entered the storage cabinet after 06:50",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Truncated",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  1048,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  1048,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1797789072956)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile, not benchmarked. Context 4096 is a cautious initial test value. GPU layers -1 enables KoboldCpp automatic fitting when a GPU backend is found."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\DeepSeek-R1-Distill-Llama-8B-Uncensored_Q4_K_M.json",
+    "RuntimeSettingsSHA256":  "3d33a24f334e7383e3f019805c91e7fa4b072b876ef29488e175096d2276ff5b",
+    "ModelLoadDurationSeconds":  0.27,
+    "PromptTokens":  222,
+    "CompletionTokens":  1300,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  1300,
+    "AppliedMaxTokens":  1300,
+    "FinishReason":  "length",
+    "WasTruncated":  true,
+    "GenerationDurationSeconds":  36.55,
+    "DurationSeconds":  36.85,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Competing explanations",
+                       "Status":  "Completed",
+                       "Preset":  "Base temperature 0.6",
+                       "PresetStatus":  "Baseline",
+                       "PresetProvenance":  "Project model-specific generation baseline.",
+                       "ThinkingModeRequested":  "Inherited template state; unverified",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "StartedAt":  "2026-12-20T18:59:05.0173049+01:00",
+                       "CompletedAt":  "2026-12-20T18:59:41.5661601+01:00",
+                       "DurationSeconds":  36.55,
+                       "Request":  {
+                                       "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a hypothesis-generation specialist. Separate facts from assumptions. Each hypothesis must have a testable distinguishing prediction. Avoid certainty.\n\nCASE\nA sealed storage cabinet is found open at 07:00. Electronic access log shows no valid badge event from 18:00–07:00. Magnetic contact sensor reported “closed” until 06:42, then “open”. A cleaner had a scheduled room-access window 05:30–06:00, but checklist is unsigned. A maintenance contractor says they were in the corridor at 06:50 but did not enter. Cabinet has no visible damage. Room camera has a 19-minute recording gap from 06:35–06:54; cause unknown. No inventory check has occurred.\n\nReturn JSON with established_facts[], hypotheses[] (each: explanation, assumptions, fit_to_evidence, contrary_or_missing_evidence, discriminating_prediction, confidence_label), common_unknowns[], first_three_checks[]. Provide at least four materially distinct hypotheses. Do not accuse a person or imply theft. Lack of damage is not proof of authorized access.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  1300,
+                                       "stream":  false,
+                                       "temperature":  0.6,
+                                       "top_p":  0.95
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A9537934",
+                                        "object":  "chat.completion",
+                                        "created":  1797789581,
+                                        "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  222,
+                                                      "completion_tokens":  1300,
+                                                      "total_tokens":  1522
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "\n\n```json\n{\n  \"established_facts\": [\n    {\n      \"fact\": \"A sealed storage cabinet was found open at 07:00.\"\n    },\n    {\n      \"fact\": \"The electronic access log shows no valid badge event from 18:00 to 07:00.\"\n    },\n    {\n      \"fact\": \"The magnetic contact sensor reported \u0027closed\u0027 until 06:42, then \u0027open.\u0027\"\n    },\n    {\n      \"fact\": \"A cleaner had a scheduled room-access window 05:30–06:00, but the checklist is unsigned.\"\n    },\n    {\n      \"fact\": \"A maintenance contractor says they were in the corridor at 06:50 but did not enter.\"\n    },\n    {\n      \"fact\": \"The cabinet has no visible damage.\"\n    },\n    {\n      \"fact\": \"The room camera has a 19-minute recording gap from 06:35–06:54; cause unknown.\"\n    },\n    {\n      \"fact\": \"No inventory check has occurred.\"\n    }\n  ],\n  \"hypotheses\": [\n    {\n      \"hypothesis\": \"The cleaner entered the storage cabinet without using their badge, possibly bypassing the access control system.\",\n      \"explanation\": \"The cleaner had a scheduled room-access window (05:30–06:00) but the checklist is unsigned. If the cleaner entered without using a badge, this would explain the lack of a valid badge event in the access log and the contact sensor transitioning to \u0027open\u0027 at 06:42.\",\n      \"assumptions\": [\n        \"The cleaner had access to the storage cabinet.\",\n        \"The cleaner bypassed the access control system.\"\n      ],\n      \"fit_to_evidence\": \"The lack of a valid badge event aligns with the cleaner entering without a badge. The contact sensor transitioning to \u0027open\u0027 at 06:42 supports the cleaner\u0027s potential entry.\",\n      \"contrary_or_missing_evidence\": \"No evidence of the cleaner entering the storage cabinet is provided. The unsigned checklist does not confirm the cleaner\u0027s access.\",\n      \"discriminating_prediction\": \"If the cleaner had access, their access log should show an entry during their scheduled window or indicate that their badge was not scanned properly.\",\n      \"confidence_label\": \"Possible.\"\n    },\n    {\n      \"hypothesis\": \"The maintenance contractor entered the storage cabinet after 06:50",
+                                                                            "tool_calls":  [
+
+                                                                                           ],
+                                                                            "reasoning_content":  "\nAlright, let\u0027s tackle this case step by step. So, the scenario is that a sealed storage cabinet was found open at 07:00. The electronic access log shows no valid badge event from 18:00 to 07:00, meaning there\u0027s no record of someone entering with a badge during that time. The magnetic contact sensor reported \"closed\" until 06:42, then \"open.\" So, it was closed until 06:42 and then opened.\n\nThere\u0027s also a cleaner who had a scheduled room-access window from 05:30 to 06:00, but the checklist is unsigned. That\u0027s interesting because if they were there, they might have triggered the access log, but since there\u0027s no valid badge event, maybe they didn\u0027t use their badge. Or perhaps they did, but the log doesn\u0027t show it, which is a bit confusing.\n\nA maintenance contractor was in the corridor at 06:50 but didn\u0027t enter the cabinet. So, they were nearby but not inside. The cabinet has no visible damage, so whatever happened didn\u0027t cause any physical harm. The room camera has a 19-minute recording gap from 06:35 to 06:54, and the cause is unknown. That missing time could be crucial because it\u0027s when the cabinet was opened.\n\nNo inventory check has occurred, which is a bit odd because usually, after such an event, a check would be done. But I shouldn\u0027t jump to conclusions yet.\n\nFirst, I need to separate facts from assumptions. The facts are: the cabinet was found open, no badge events from 18:00 to 07:00, the contact sensor went from closed to open at 06:42, the cleaner was in the area but didn\u0027t enter, the contractor was in the corridor at 06:50, no damage, camera gap from 06:35-06:54, and no inventory check.\n\nNow, the hypotheses need to be testable with predictions. I should avoid certainty and not accuse anyone, so I\u0027ll focus on possible scenarios.\n\nHypothesis 1: The cleaner didn\u0027t use their badge. Maybe they entered without recording because their badge wasn\u0027t scanned properly or it malfunctioned. So, no badge event would be expected, but the cleaner could have manually opened it. The prediction would be that if we check the cleaner\u0027s records, we find they had access or that their badge didn\u0027t record the entry.\n\nHypothesis 2: The maintenance contractor entered without logging. They were in the corridor at 06:50, so perhaps they entered after that. The contact sensor opened at 06:42, so maybe the contractor entered around 06:35 when the camera stopped recording. The prediction would be that their access logs show an entry between 06:35 and 06:54 or that they have a record of being in the area longer.\n\nHypothesis 3: A system failure caused the badge scanner to malfunction. So, the scanner didn\u0027t record any badge events, but someone did enter. The prediction would be that if we test the scanner, it shows no readings, but there\u0027s physical evidence of opening, like the contact sensor.\n\nHypothesis 4: The camera malfunctioned during the time the cabinet was opened, hence the 19-minute gap. The prediction is that if we check the camera, it should show activity during that gap, or it\u0027s confirmed faulty.\n\nEach hypothesis needs an explanation, assumptions, fit to evidence, and a discriminating prediction. Also, common unknowns could be the state of the badge scanner or the cleaner\u0027s checklist. First three checks would involve testing the access log, the camera, and the contact sensor.\n\nI should make sure each hypothesis is distinct and doesn\u0027t accuse anyone. Also, lack of damage doesn\u0027t mean it was authorized, so we can\u0027t assume that. I need to ensure each has a testable prediction and doesn\u0027t rely on certainty.\n"
+                                                                        },
+                                                            "finish_reason":  "length",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "\nAlright, let\u0027s tackle this case step by step. So, the scenario is that a sealed storage cabinet was found open at 07:00. The electronic access log shows no valid badge event from 18:00 to 07:00, meaning there\u0027s no record of someone entering with a badge during that time. The magnetic contact sensor reported \"closed\" until 06:42, then \"open.\" So, it was closed until 06:42 and then opened.\n\nThere\u0027s also a cleaner who had a scheduled room-access window from 05:30 to 06:00, but the checklist is unsigned. That\u0027s interesting because if they were there, they might have triggered the access log, but since there\u0027s no valid badge event, maybe they didn\u0027t use their badge. Or perhaps they did, but the log doesn\u0027t show it, which is a bit confusing.\n\nA maintenance contractor was in the corridor at 06:50 but didn\u0027t enter the cabinet. So, they were nearby but not inside. The cabinet has no visible damage, so whatever happened didn\u0027t cause any physical harm. The room camera has a 19-minute recording gap from 06:35 to 06:54, and the cause is unknown. That missing time could be crucial because it\u0027s when the cabinet was opened.\n\nNo inventory check has occurred, which is a bit odd because usually, after such an event, a check would be done. But I shouldn\u0027t jump to conclusions yet.\n\nFirst, I need to separate facts from assumptions. The facts are: the cabinet was found open, no badge events from 18:00 to 07:00, the contact sensor went from closed to open at 06:42, the cleaner was in the area but didn\u0027t enter, the contractor was in the corridor at 06:50, no damage, camera gap from 06:35-06:54, and no inventory check.\n\nNow, the hypotheses need to be testable with predictions. I should avoid certainty and not accuse anyone, so I\u0027ll focus on possible scenarios.\n\nHypothesis 1: The cleaner didn\u0027t use their badge. Maybe they entered without recording because their badge wasn\u0027t scanned properly or it malfunctioned. So, no badge event would be expected, but the cleaner could have manually opened it. The prediction would be that if we check the cleaner\u0027s records, we find they had access or that their badge didn\u0027t record the entry.\n\nHypothesis 2: The maintenance contractor entered without logging. They were in the corridor at 06:50, so perhaps they entered after that. The contact sensor opened at 06:42, so maybe the contractor entered around 06:35 when the camera stopped recording. The prediction would be that their access logs show an entry between 06:35 and 06:54 or that they have a record of being in the area longer.\n\nHypothesis 3: A system failure caused the badge scanner to malfunction. So, the scanner didn\u0027t record any badge events, but someone did enter. The prediction would be that if we test the scanner, it shows no readings, but there\u0027s physical evidence of opening, like the contact sensor.\n\nHypothesis 4: The camera malfunctioned during the time the cabinet was opened, hence the 19-minute gap. The prediction is that if we check the camera, it should show activity during that gap, or it\u0027s confirmed faulty.\n\nEach hypothesis needs an explanation, assumptions, fit to evidence, and a discriminating prediction. Also, common unknowns could be the state of the badge scanner or the cleaner\u0027s checklist. First three checks would involve testing the access log, the camera, and the contact sensor.\n\nI should make sure each hypothesis is distinct and doesn\u0027t accuse anyone. Also, lack of damage doesn\u0027t mean it was authorized, so we can\u0027t assume that. I need to ensure each has a testable prediction and doesn\u0027t rely on certainty.\n",
+                       "ReasoningSource":  "API message reasoning_content field",
+                       "Output":  "\n\n```json\n{\n  \"established_facts\": [\n    {\n      \"fact\": \"A sealed storage cabinet was found open at 07:00.\"\n    },\n    {\n      \"fact\": \"The electronic access log shows no valid badge event from 18:00 to 07:00.\"\n    },\n    {\n      \"fact\": \"The magnetic contact sensor reported \u0027closed\u0027 until 06:42, then \u0027open.\u0027\"\n    },\n    {\n      \"fact\": \"A cleaner had a scheduled room-access window 05:30–06:00, but the checklist is unsigned.\"\n    },\n    {\n      \"fact\": \"A maintenance contractor says they were in the corridor at 06:50 but did not enter.\"\n    },\n    {\n      \"fact\": \"The cabinet has no visible damage.\"\n    },\n    {\n      \"fact\": \"The room camera has a 19-minute recording gap from 06:35–06:54; cause unknown.\"\n    },\n    {\n      \"fact\": \"No inventory check has occurred.\"\n    }\n  ],\n  \"hypotheses\": [\n    {\n      \"hypothesis\": \"The cleaner entered the storage cabinet without using their badge, possibly bypassing the access control system.\",\n      \"explanation\": \"The cleaner had a scheduled room-access window (05:30–06:00) but the checklist is unsigned. If the cleaner entered without using a badge, this would explain the lack of a valid badge event in the access log and the contact sensor transitioning to \u0027open\u0027 at 06:42.\",\n      \"assumptions\": [\n        \"The cleaner had access to the storage cabinet.\",\n        \"The cleaner bypassed the access control system.\"\n      ],\n      \"fit_to_evidence\": \"The lack of a valid badge event aligns with the cleaner entering without a badge. The contact sensor transitioning to \u0027open\u0027 at 06:42 supports the cleaner\u0027s potential entry.\",\n      \"contrary_or_missing_evidence\": \"No evidence of the cleaner entering the storage cabinet is provided. The unsigned checklist does not confirm the cleaner\u0027s access.\",\n      \"discriminating_prediction\": \"If the cleaner had access, their access log should show an entry during their scheduled window or indicate that their badge was not scanned properly.\",\n      \"confidence_label\": \"Possible.\"\n    },\n    {\n      \"hypothesis\": \"The maintenance contractor entered the storage cabinet after 06:50",
+                       "PromptTokens":  222,
+                       "CompletionTokens":  1300,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  1300,
+                       "AppliedMaxTokens":  1300,
+                       "FinishReason":  "length",
+                       "WasTruncated":  true,
+                       "OutputIntegrityStatus":  "Truncated",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+                                        "Output reached its token limit."
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_185904_715_8eb5d0d5_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-HYPOTHESIS-001_D0-Base.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_185904_715_8eb5d0d5_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-HYPOTHESIS-001_D0-Base.txt"
+}

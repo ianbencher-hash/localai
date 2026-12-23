@@ -1,0 +1,39 @@
+Run ID: 20261220_182019_996_a787f068
+Queue job: 506ae13dd7264b4face22ee422154798
+Post-run idle interval: 45 seconds
+Model: Phi-4-mini-instruct | Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Benchmark: BM-AUDIT-001 | Seeded claim classification
+Preset: P3-Moderate | status=SamplerOnly_ThinkingUnverified
+Thinking mode requested: OFF per source kit; not applied or verified by this runner
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 4096
+Started: 2026-12-20T18:20:19.9960100+01:00
+Completed: 2026-12-20T18:20:34.1910720+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 14,2s; generation duration: 13,89s; model-load duration: 0,27s
+Prompt/completion tokens: 420/701; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Seeded claim classification =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/Phi-4-mini-instruct-Q4_K_M","messages":[{"content":"You are a claim-audit specialist. Classify each claim as SUPPORTED, CONTRADICTED, UNSUPPORTED, OVERSTATED or AMBIGUOUS. Quote the smallest decisive source fragment. Output JSON.","role":"system"},{"content":"EVIDENCE\nE1: Manual mode selected at 02:17, controller accuracy ±2 min; local pump-shed or remote main-building panel are both possible.\nE2: Pump ran 132 min at nominal 1.1 L/min. Flow not calibrated for 3 months. 145.2 L is nominal arithmetic, not measured output.\nE3: Tank readings 1,800 L and 1,500 L, each ±25 L; apparent decline 300 L, possible interval 250–350 L.\nE4: Shed-door sensor recorded no opening 00:00–06:00, tested last week; this does not rule out remote use.\nE5: Miro saw an unidentified silhouette near the reservoir about 02:30 on a watch eight minutes fast; corrected about 02:22, still approximate; poor visibility and no observed action.\nE6: Conductivity rose about 5.9%; sensor uncalibrated for 3 months, rain affects it, no lab sample.\n\nCLAIMS\nC1: Pump delivered exactly 145.2 L.\nC2: Nominal calculated pump output is 145.2 L.\nC3: The shed door was definitely never opened by anyone.\nC4: Remote-panel operation remains possible.\nC5: Miro identified the figure.\nC6: Miro\u0027s observation is approximately 02:22 after watch correction.\nC7: The figure operated the local pump panel.\nC8: Tank decline is certainly 300 L with no uncertainty.\nC9: Conductivity proves contamination.\nC10: Controller event was around 02:17 within stated accuracy.\n\nReturn JSON: claims[] records {claim_id,classification,reason,evidence_ids,quoted_support}, global_limits[]. Return all ten IDs exactly once. No culprit theory.","role":"user"}],"max_tokens":1200,"stream":false,"temperature":0.4,"top_p":0.95,"top_k":20,"rep_pen":1.0,"presence_penalty":1.5}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+```json
+[
+    {"claim_id": "C1", "classification": "UNSUPPORTED", "reason": "The claim that the pump delivered exactly 145.2 L is unsupported because the flow was not calibrated for 3 months.", "evidence_ids": ["E2"], "quoted_support": null},
+    {"claim_id": "C2", "classification": "SUPPORTED", "reason": "The claim that the nominal calculated pump output is 145.2 L is supported as per E2.", "evidence_ids": ["E2"], "quoted_support": "Pump ran 132 min at nominal 1.1 L/min. Flow not calibrated for 3 months. 145.2 L is nominal arithmetic, not measured output."},
+    {"claim_id": "C3", "classification": "UNSUPPORTED", "reason": "The sensor recorded no opening but this does not rule out remote use, so the claim that the shed door was definitely never opened by anyone is unsupported.", "evidence_ids": ["E4"], "quoted_support": null},
+    {"claim_id": "C4", "classification": "SUPPORTED", "reason": "Remote-panel operation remains possible according to the evidence provided.", "evidence_ids": ["E1", "E4"], "quoted_support": "Manual mode selected at 02:17, controller accuracy ±2 min; local pump-shed or remote main-building panel are both possible. Shed-door sensor recorded no opening 00:00–06:00, tested last week; this does not rule out remote use."},
+    {"claim_id": "C5", "classification": "UNSUPPORTED", "reason": "Miro identified an unidentified silhouette, not a figure.", "evidence_ids": ["E5"], "quoted_support": null},
+    {"claim_id": "C6", "classification": "SUPPORTED", "reason": "Miro's observation is approximately 02:22 after watch correction as per the corrected time of the watch.", "evidence_ids": ["E5"], "quoted_support": "Miro saw an unidentified silhouette near the reservoir about 02:30 on a watch eight minutes fast; corrected about 02:22, still approximate; poor visibility and no observed action."},
+    {"claim_id": "C7", "classification": "UNSUPPORTED", "reason": "There is no evidence to support that the figure operated the local pump panel, only that it could have been remotely used.", "evidence_ids": ["E4"], "quoted_support": null},
+    {"claim_id": "C8", "classification": "UNSUPPORTED", "reason": "The tank readings have an uncertainty range, so the claim that the decline is certainly 300 L with no uncertainty is unsupported.", "evidence_ids": ["E3"], "quoted_support": null},
+    {"claim_id": "C9", "classification": "UNSUPPORTED", "reason": "Conductivity rose due to rain affecting it, not necessarily proving contamination.", "evidence_ids": ["E6"], "quoted_support": null},
+    {"claim_id": "C10", "classification": "SUPPORTED", "reason": "Controller event was around 02:17 within stated accuracy according to the manual mode selection time.", "evidence_ids": ["E1"], "quoted_support": "Manual mode selected at 02:17, controller accuracy ±2 min"}
+]
+```
+

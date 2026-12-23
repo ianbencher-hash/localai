@@ -1,0 +1,77 @@
+{
+    "SchemaVersion":  1,
+    "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+    "PreflightId":  "20261223_184640_864_067addd8",
+    "ModelId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+    "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+    "LaunchProfileId":  "NATIVE-BASELINE",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\DeepSeek-R1-Distill-Llama-8B-Uncensored_Q4_K_M.json",
+    "LaunchProfileSHA256":  "3d33a24f334e7383e3f019805c91e7fa4b072b876ef29488e175096d2276ff5b",
+    "PresetId":  "D1-Low",
+    "RequestedSmokeMaxTokens":  512,
+    "AppliedSmokeMaxTokens":  512,
+    "CompletionTokens":  317,
+    "ReasoningOutputPresent":  true,
+    "ReasoningSource":  "API message reasoning_content field",
+    "ReasoningText":  "\nAlright, so the user is asking me to respond with a specific JSON object that has two keys: \"ok\" and \"message\". The \"ok\" should be true, and the \"message\" should be a short string. They also mentioned avoiding any Markdown fences or extra text outside the JSON, which means I need to present it cleanly.\n\nFirst, I need to make sure I understand the requirements correctly. They want a JSON object, not any other format, and exactly two keys. The \"ok\" key should be a boolean true, and the \"message\" should be a short string, so I should keep it concise, maybe just a single character or a very brief message.\n\nI should also consider why the user is asking for this. It seems like they might be testing the ability to format a response correctly, possibly for an API or some automated system that expects this structure. They might be setting up a system where they need consistent responses, so it\u0027s important to follow their instructions precisely.\n\nI need to ensure that I don\u0027t add any extra information or formatting. No markdown, no additional text—just the JSON object. Also, I should check for any typos in the keys or syntax errors in the JSON to make sure it\u0027s valid.\n\nSo, putting it all together, I\u0027ll create a JSON object with \"ok\" set to true and \"message\" as a short string, like \"ok\". That should meet their requirements exactly.\n",
+    "PresetParameters":  {
+                             "temperature":  0.4,
+                             "top_p":  0.95
+                         },
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\DeepSeek-R1-Distill-Llama-8B-Uncensored.json",
+    "GenerationProfileSHA256":  "9d74f321e563e5ccbbcff3478015122920bb57a10225071e51529a512735c1e0",
+    "StartedAt":  "2026-12-23T18:47:41.2143419+01:00",
+    "GenerationCompletedAt":  "2026-12-23T18:47:49.7467424+01:00",
+    "InvocationElapsedSeconds":  8.36,
+    "DurationScope":  "Wall-clock around Invoke-LocalAIChatCompletion; includes context/token-count helper requests and the completion request.",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownSeconds":  30.04,
+    "CooldownCompletedAt":  "2026-12-23T18:48:19.8698600+01:00",
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "Request":  {
+                    "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                    "messages":  [
+                                     {
+                                         "content":  "This is a local runtime/preset preflight, not a qualification benchmark. Follow the exact output contract.\n\nReturn exactly one JSON object with exactly two keys: \"ok\" (boolean true) and \"message\" (short string). Do not use Markdown fences or any text outside the JSON object.",
+                                         "role":  "user"
+                                     }
+                                 ],
+                    "max_tokens":  512,
+                    "stream":  false,
+                    "temperature":  0.4,
+                    "top_p":  0.95
+                },
+    "Response":  {
+                     "id":  "chatcmpl-A4816470",
+                     "object":  "chat.completion",
+                     "created":  1798048069,
+                     "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                     "usage":  {
+                                   "prompt_tokens":  62,
+                                   "completion_tokens":  317,
+                                   "total_tokens":  379
+                               },
+                     "choices":  [
+                                     {
+                                         "index":  0,
+                                         "message":  {
+                                                         "role":  "assistant",
+                                                         "content":  "\n\n```json\n{\n  \"ok\": true,\n  \"message\": \"ok\"\n}\n```",
+                                                         "tool_calls":  [
+
+                                                                        ],
+                                                         "reasoning_content":  "\nAlright, so the user is asking me to respond with a specific JSON object that has two keys: \"ok\" and \"message\". The \"ok\" should be true, and the \"message\" should be a short string. They also mentioned avoiding any Markdown fences or extra text outside the JSON, which means I need to present it cleanly.\n\nFirst, I need to make sure I understand the requirements correctly. They want a JSON object, not any other format, and exactly two keys. The \"ok\" key should be a boolean true, and the \"message\" should be a short string, so I should keep it concise, maybe just a single character or a very brief message.\n\nI should also consider why the user is asking for this. It seems like they might be testing the ability to format a response correctly, possibly for an API or some automated system that expects this structure. They might be setting up a system where they need consistent responses, so it\u0027s important to follow their instructions precisely.\n\nI need to ensure that I don\u0027t add any extra information or formatting. No markdown, no additional text—just the JSON object. Also, I should check for any typos in the keys or syntax errors in the JSON to make sure it\u0027s valid.\n\nSo, putting it all together, I\u0027ll create a JSON object with \"ok\" set to true and \"message\" as a short string, like \"ok\". That should meet their requirements exactly.\n"
+                                                     },
+                                         "finish_reason":  "stop",
+                                         "logprobs":  null
+                                     }
+                                 ]
+                 },
+    "RawOutput":  "\n\n```json\n{\n  \"ok\": true,\n  \"message\": \"ok\"\n}\n```",
+    "RawFormatStatus":  "MarkdownFencedJson",
+    "NormalizedOutput":  "{\n  \"ok\": true,\n  \"message\": \"ok\"\n}",
+    "ParseStatus":  "Passed",
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "Status":  "PASS"
+}

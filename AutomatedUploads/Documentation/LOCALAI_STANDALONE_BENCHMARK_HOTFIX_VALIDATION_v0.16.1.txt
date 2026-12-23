@@ -1,0 +1,24 @@
+LOCALAI v0.16.1 HOTFIX VALIDATION RECORD
+=======================================
+
+This record describes checks executed by the installer on the target Windows
+machine during each preflight pass. It is not a claim that those Windows checks
+were executed in the build container.
+
+Checks:
+- Every registry sampler parameter is checked using the same invariant parser
+  under both en-US and de-DE CurrentCulture settings.
+- Malformed string, boolean, NaN, infinity and out-of-range sampler values are
+  rejected.
+- Queue clear archives a mixed-status queue, verifies archived job identity and
+  attempt history, writes an empty active queue and verifies it by readback.
+- Queue clear refuses a queue containing a Running job without modifying it.
+- The processor-ceiling journal's AppliedAt property is predeclared and can be
+  assigned under StrictMode 2.0.
+- The runner loads the shared utility engine and invokes the validated numeric
+  conversion and archive/clear functions.
+- All installation paths, lengths, hashes, existing v0.16.0 target hashes and
+  rollback-safe replacement conditions are verified.
+
+Environment limitation: Windows PowerShell 5.1, Windows power-plan APIs,
+KoboldCpp and the target OMEN laptop are not available in the build container.

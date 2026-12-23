@@ -1,0 +1,24 @@
+{
+    "SchemaVersion":  1,
+    "SelectedAt":  "2026-12-23T16:00:36.4921588+01:00",
+    "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+    "ModelLength":  2493840704,
+    "ModelLastWriteTime":  "2026-12-18T03:24:28.1480000+01:00",
+    "LaunchProfileId":  "CONTROL-CTX3072",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\Phi-4-mini-instruct-Q4_K_M\\CONTROL-CTX3072.json",
+    "LaunchProfileSHA256":  "476cade862b54dc8f8c24997e0d184968fd3b5f0bd8265500b371fc61449879e",
+    "LaunchProfileStatus":  "CONTROLLED",
+    "GenerationProfileId":  "Phi-4-mini-instruct",
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Phi-4-mini-instruct_PENDING.json",
+    "GenerationProfileSHA256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "GenerationPresetId":  "Balanced",
+    "GenerationPresetName":  "Balanced",
+    "GenerationPresetStatus":  "Baseline",
+    "GenerationPresetParameters":  {
+                                       "temperature":  0.0
+                                   },
+    "GenerationPresetSidecarPath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Phi-4-mini-instruct_PENDING.json",
+    "GenerationPresetSidecarSHA256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "TaskRole":  "Structured extraction and evidence auditing",
+    "ThinkingModeStatus":  "Not controlled by this launcher; inherited template state remains unverified."
+}

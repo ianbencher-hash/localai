@@ -1,0 +1,15 @@
+﻿{
+    "ProcessId":  1568,
+    "Executable":  "Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+    "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+    "LaunchProfileId":  "SPEC-A-CTX6144",
+    "LaunchProfilePath":  "Config\\ModelProfiles\\KoboldCpp\\Variants\\DeepSeek-R1-Distill-Llama-8B-Uncensored_Q4_K_M\\SPEC-A-CTX6144.json",
+    "LaunchProfileSHA256":  "f565447a4b3234d9346c098988ca7876a47e7aab8d2e4ac6cec3beedfa7e8502",
+    "GenerationPresetId":  "",
+    "GenerationPresetParameters":  null,
+    "GenerationProfileId":  "",
+    "GenerationProfileSHA256":  "",
+    "Port":  5001,
+    "StartedAt":  "2026-12-23T18:49:51.7490892+01:00",
+    "ManagedByLauncher":  true
+}

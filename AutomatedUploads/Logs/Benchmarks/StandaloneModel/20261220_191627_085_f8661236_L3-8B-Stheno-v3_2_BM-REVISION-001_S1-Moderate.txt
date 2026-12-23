@@ -1,0 +1,26 @@
+Run ID: 20261220_191627_085_f8661236
+Queue job: e7c72e5bde91421cb7f8754fa0b043a6
+Post-run idle interval: 45 seconds
+Model: L3-8B-Stheno-v3.2 | Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Benchmark: BM-REVISION-001 | Constrained revision
+Preset: S1-Moderate | status=Experimental_ThinkingUnverified
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 4096
+Started: 2026-12-20T19:16:27.0853901+01:00
+Completed: 2026-12-20T19:16:30.7168151+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 3,63s; generation duration: 3,37s; model-load duration: 0,22s
+Prompt/completion tokens: 294/124; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Constrained revision =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M","messages":[{"content":"You are a constrained editor. Preserve source meaning and style unless correction is necessary. Do not add facts, details, actions or explanations. Return only the revised paragraph.","role":"system"},{"content":"SOURCE\nThe control panel definitely failed at 14:02, so Mara immediately shut down the pump. She later admitted she had seen the warning light before lunch. The report proves the tank was contaminated, and the technician measured exactly 145 litres leaving the system. At 14:08, the alarm stopped, which confirms Mara\u0027s action fixed the fault.\n\nAUTHORITATIVE CORRECTIONS\n- Panel log records a warning at approximately 14:02; clock accuracy ±2 minutes. No panel failure recorded.\n- Source says Mara heard an alarm; does not say she shut down the pump.\n- Mara noticed a warning sometime before lunch; no exact time.\n- Conductivity changed, but sensor overdue calibration and no lab sample; contamination not confirmed.\n- Pump operation 132 minutes at nominal 1.1 L/min: 145.2 litres nominal arithmetic, not a measured amount or confirmed destination.\n- Alarm ceased at 14:08 on same panel clock. No causal link to Mara\u0027s action.\n\nCONSTRAINTS: paragraph form, neutral report tone, correct only unsupported claims, no new events/persons/actions/hypotheses, preserve approximate time and nominal-vs-measured distinction, 60–100 words.","role":"user"}],"max_tokens":500,"stream":false,"temperature":0.95,"top_k":50,"min_p":0.075,"rep_pen":1.1}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+A panel log shows a warning appeared around 14:02, although the control panel did not fail during this time. Mara previously mentioned noticing a warning indicator before lunch but did not specify when. The contamination of the tank remains unconfirmed due to the conductivity sensor being overdue for calibration and lacking laboratory verification. Calculations based on the pump operating for 132 minutes at its normal rate indicate 145.2 litres would have been nominally discharged, rather than an actually measured quantity. The alarm ceased at 14:08 according to the panel clock, with no established direct relationship between this event and Mara's action.
+

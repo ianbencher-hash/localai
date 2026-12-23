@@ -1,0 +1,78 @@
+{
+    "SchemaVersion":  1,
+    "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+    "PreflightId":  "20261223_165918_045_b7a6101f",
+    "ModelId":  "L3-8B-Stheno-v3.2",
+    "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+    "LaunchProfileId":  "NATIVE-BASELINE",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\L3-8B-Stheno-v3_2-Q4_K_M.json",
+    "LaunchProfileSHA256":  "a073b6eb303346e8c164ed235beebc4f8a8d821628163658f65fa857f7c8da0b",
+    "PresetId":  "S0-Base",
+    "PresetParameters":  {
+                             "temperature":  1.12,
+                             "top_k":  50,
+                             "min_p":  0.075,
+                             "rep_pen":  1.1
+                         },
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Stheno-v3.2.json",
+    "GenerationProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "StartedAt":  "2026-12-23T17:06:58.7002828+01:00",
+    "GenerationCompletedAt":  "2026-12-23T17:07:13.7385624+01:00",
+    "InvocationElapsedSeconds":  0.55,
+    "DurationScope":  "Wall-clock around Invoke-LocalAIChatCompletion; includes context/token-count helper requests and the completion request.",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownSeconds":  30.04,
+    "CooldownCompletedAt":  "2026-12-23T17:07:43.8613688+01:00",
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "Request":  {
+                    "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                    "messages":  [
+                                     {
+                                         "content":  "This is a local runtime/preset preflight, not a qualification benchmark. Follow the exact output contract.",
+                                         "role":  "system"
+                                     },
+                                     {
+                                         "content":  "Return exactly one JSON object with exactly two keys: \"ok\" (boolean true) and \"message\" (short string). Do not use Markdown fences or any text outside the JSON object.",
+                                         "role":  "user"
+                                     }
+                                 ],
+                    "max_tokens":  96,
+                    "stream":  false,
+                    "temperature":  1.12,
+                    "top_k":  50,
+                    "min_p":  0.075,
+                    "rep_pen":  1.1
+                },
+    "Response":  {
+                     "id":  "chatcmpl-A5473857",
+                     "object":  "chat.completion",
+                     "created":  1798042033,
+                     "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                     "usage":  {
+                                   "prompt_tokens":  74,
+                                   "completion_tokens":  10,
+                                   "total_tokens":  84
+                               },
+                     "choices":  [
+                                     {
+                                         "index":  0,
+                                         "message":  {
+                                                         "role":  "assistant",
+                                                         "content":  "{\"ok\":true,\"message\":\"success\"}",
+                                                         "tool_calls":  [
+
+                                                                        ]
+                                                     },
+                                         "finish_reason":  "stop",
+                                         "logprobs":  null
+                                     }
+                                 ]
+                 },
+    "RawOutput":  "{\"ok\":true,\"message\":\"success\"}",
+    "RawFormatStatus":  "RawJson",
+    "NormalizedOutput":  "{\"ok\":true,\"message\":\"success\"}",
+    "ParseStatus":  "Passed",
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "Status":  "PASS"
+}

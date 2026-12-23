@@ -1,0 +1,95 @@
+LOCALAI MULTI-MODEL PIPELINE v0.5.0
+==================================
+
+THIS UPDATE CONNECTS THE PIPELINE RUNNER TO THE EXISTING MODEL RUNTIME MANAGER.
+It adds exact, stage-specific GGUF selection and automatic verified model switches.
+
+INSTALLATION
+------------
+1. Close the LocalAI main launcher. KoboldCpp and Open WebUI may remain running.
+2. Extract the complete ZIP directly into C:\LocalAI, preserving directories.
+3. Run Apply_MultiModelPipeline_v0.5.0.bat.
+4. Restart Start_LocalAI.bat.
+5. Open "Model-Specific Generation Presets and Pipelines".
+6. Choose pipeline option 2.
+7. Select "Two-model draft and review" for the first demonstration.
+
+FIRST TEST
+----------
+The included example runs two existing models in sequence:
+- L3-8B-Stheno-v3.2: Creative - exploratory draft.
+- DeepSeek-R1-Distill-Llama-8B-Uncensored: Analytical - conservative review.
+
+It uses exact GGUF paths taken from the installed model-specific generation profiles.
+Before switching or starting any process, it checks every stage's model file, the
+KoboldCpp launch profile, the model-specific generation profile, and the requested
+preset. If any check fails, it stops before altering the running model.
+
+The first stage starts Stheno if nothing is running. Before the second stage,
+the runner asks Runtime Manager to stop the verified Stheno process, wait for its
+port to release, start DeepSeek, and verify that the exact requested model is live.
+The Open WebUI server remains running; only its KoboldCpp backend is temporarily
+unavailable during a switch.
+
+SAFETY
+------
+- Only launcher-managed KoboldCpp processes with matching state record, PID,
+  executable path, command line, and port ownership can be stopped or switched.
+- Unknown/manual KoboldCpp processes are never terminated by pipeline automation.
+- Exact target GGUF paths must be workspace-relative and inside the configured
+  Models\GGUF directory.
+- The target model's launch profile must point to that exact GGUF and use the
+  Runtime Manager's configured loopback port.
+- If load verification fails or times out, the pipeline stops. It does not kill
+  the new process automatically and does not send a generation request to a
+  model whose identity was not verified.
+- Completed stages are checkpointed under Logs\Pipelines. The full request,
+  response, model file, profile, process ID and preset provenance are recorded.
+- The final model stays loaded after the pipeline finishes. Unload it through
+  Model Runtime Manager when you are done.
+
+EDITING PIPELINES
+-----------------
+Open Config\Pipelines. A multi-model pipeline uses:
+  "ModelBinding": "StageSpecificKoboldCppModels"
+
+Every stage must include a workspace-relative "ModelFile" that exactly matches
+its KoboldCpp launch profile and a generation profile. GenerationPreset is an ID
+inside that specific model's generation profile, not a global sampler preset.
+
+Available prompt substitutions:
+  {{input}}               Original user input
+  {{previous_output}}     Output from the immediately preceding stage
+  {{stage:stage_id}}      Output from a named earlier stage
+
+An older pipeline can continue using:
+  "ModelBinding": "ActiveKoboldCppModel"
+
+For that binding, stages without ModelFile inherit the currently loaded model.
+A stage with ModelFile can also request an explicit model switch.
+
+LIMITS
+-----
+- Serial execution only. No parallel models are started.
+- One KoboldCpp model is active at a time.
+- All stages use the configured Runtime Manager port; per-model ports are rejected.
+- Model launch configuration (backend, context, GPU layers, projector, threads)
+  remains in Config\ModelProfiles\KoboldCpp.
+- Generation parameters and prompt policy remain in Config\GenerationProfiles\KoboldCpp.
+- Runtime Manager and KoboldCpp model selector are updated together so the same
+  verification and process-management code is reused.
+
+ROLLBACK
+--------
+The installer backs up overwritten files to:
+  Backups\MultiModelPipeline_v0.5.0\<timestamp>
+Restore those files if needed. Do not delete these backups until the update has
+been tested.
+
+TESTING STATUS
+--------------
+The package JSON, manifests, pipeline references, archive structure and critical
+script integration markers were statically checked. PowerShell was not available
+in the build environment, so the scripts have not been executed on your Windows
+installation. Test with the included two-model example before editing more complex
+pipelines.

@@ -1,0 +1,47 @@
+{
+  "SchemaVersion": 1,
+  "PackageId": "LocalAI_TaskScaleDriftQualification_v0.1.2",
+  "Baseline": "Additive installation; requires existing LocalAI Launcher, PipelineEngine, RuntimeManager and KoboldCpp module. No existing files are overwritten.",
+  "Files": [
+    {
+      "Path": "Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json",
+      "Length": 512,
+      "Sha256": "8dac5444718bd406fca7c58ee7f44552a2d1a744cf79beb9bdf24fcf653183c3"
+    },
+    {
+      "Path": "Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json",
+      "Length": 11312,
+      "Sha256": "2f3b1a23cbb67985b8e0db4a75da1fcfb4fff50175880eaaf8982424690290ee"
+    },
+    {
+      "Path": "Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json",
+      "Length": 8482,
+      "Sha256": "b0c8da82391a4b38c4a5ba591f869224f715f840c11170e147bf38a3fef67908"
+    },
+    {
+      "Path": "Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json",
+      "Length": 29325,
+      "Sha256": "93b15c535c8fd9665a411a45da4f002bd0d420c097c2737b143b5559ea2afb22"
+    },
+    {
+      "Path": "Documentation/TASK_SCALE_DRIFT_QUALIFICATION_v0.1.2.txt",
+      "Length": 7168,
+      "Sha256": "4e844a5afb1ef6c254867e883d48360025bac2d2db89c9004f9bde139f998ddf"
+    },
+    {
+      "Path": "Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1",
+      "Length": 15159,
+      "Sha256": "2e037c0b8f7692e0d05de30006c07c2f66cda6f3f056977e37126ff8ebc58b0b"
+    },
+    {
+      "Path": "Launcher/Modules/TaskScaleDrift/module.json",
+      "Length": 858,
+      "Sha256": "a8c66d2108fb06030c4ec01543a7637ad238f3a9da36e89588e9fb8224973297"
+    },
+    {
+      "Path": "Launcher/Modules/TaskScaleDrift/run.ps1",
+      "Length": 29571,
+      "Sha256": "61232e919c2cceedc758dd2678a9e1fde335c7929cd6f7372db1558c298f2b97"
+    }
+  ]
+}

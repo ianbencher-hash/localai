@@ -1,0 +1,43 @@
+LOCALAI RAG LIBRARY PREPARATION v0.6.1
+=====================================
+
+Changes from v0.6.0
+------------------
+1. Path resolver distinguishes rooted absolute paths from source-relative
+   paths before calling System.IO.Path.GetFullPath.
+2. Pasted paths may be wrapped in single or double quotes; outer quotes are
+   stripped. Environment variables are expanded.
+3. Absolute paths are accepted only if the normalized result is the selected
+   source directory or a descendant of it.
+4. Invalid path entries are caught locally. The module asks whether another
+   path should be entered and remains in the selection operation.
+5. New Reset-LAIRagWorkingDataAndRescan function moves the existing generated
+   LibraryPrep folder to a timestamped backup, recreates a clean working area,
+   and performs a fresh inventory scan.
+6. Reset requires the exact confirmation word RESET and refuses dangerous
+   paths, including RagRoot itself, paths outside RagRoot, and drive roots.
+7. Menu option 1 is explicitly described as a non-destructive inventory refresh.
+
+Path handling design
+--------------------
+Resolve-LAIRagSelectionPath:
+- trim whitespace and matching outer quotes;
+- expand environment variables;
+- if Path.IsPathRooted is true, normalize the entered path directly;
+- otherwise join the relative path to the selected source root;
+- catch normalization exceptions and emit a useful input-specific message.
+
+The normalized candidate is then checked against the selected source root using
+case-insensitive Windows path comparison and a directory-separator boundary.
+This prevents sibling names such as "library - read only backup" from being
+mistaken for descendants of "library - read only".
+
+Reset design
+------------
+Only Context.WorkingRoot is moved. The configured source root is never passed
+to Move-Item or Remove-Item. Existing generated material is preserved at:
+<RagRoot>\_LocalAI\Backups\LibraryPrep_<timestamp>\
+A clean inventory is generated after the old working directory is moved.
+If the move or fresh scan fails, the backup remains available for recovery.
+
+No embedding, retrieval, model, or launcher settings are changed by this hotfix.

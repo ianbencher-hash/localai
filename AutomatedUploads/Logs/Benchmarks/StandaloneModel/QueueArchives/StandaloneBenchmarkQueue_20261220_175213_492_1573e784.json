@@ -1,0 +1,87 @@
+{
+    "SchemaVersion":  1,
+    "ArchiveId":  "1573e784c03e4fa7b4cb498fcd775bf2",
+    "ArchivedAt":  "2026-12-20T17:52:13.4934356+01:00",
+    "ArchiveReason":  "UserRequestedQueueClear",
+    "OriginalJobCount":  3,
+    "QueueSnapshot":  {
+                          "SchemaVersion":  1,
+                          "QueueId":  "StandaloneModelBenchmarkQueue",
+                          "CreatedAt":  "2026-12-20T16:03:46.7147374+01:00",
+                          "UpdatedAt":  "2026-12-20T17:39:55.5567852+01:00",
+                          "Jobs":  [
+                                       {
+                                           "JobId":  "f5a32e10f18a466aafb71a72ffeeee8b",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "N0-Observed",
+                                           "AddedAt":  "2026-12-20T17:38:03.0285019+01:00",
+                                           "StartedAt":  "2026-12-20T17:38:15.8928724+01:00",
+                                           "CompletedAt":  "2026-12-20T17:38:58.2172279+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_173815_939_654b63f2",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_173815_939_654b63f2",
+                                                                      "StartedAt":  "2026-12-20T17:38:15.8928724+01:00",
+                                                                      "CompletedAt":  "2026-12-20T17:38:58.2142273+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_173815_939_654b63f2_Nemotron-3-Nano-4B_BM-CHRON-001_N0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "9a46ef9f25c54f3a93eaf47de0310b60",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "N1-HighTopP",
+                                           "AddedAt":  "2026-12-20T17:38:03.0335042+01:00",
+                                           "StartedAt":  "2026-12-20T17:38:58.2429131+01:00",
+                                           "CompletedAt":  "2026-12-20T17:39:21.7923521+01:00",
+                                           "Status":  "Completed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_173858_263_81076249",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_173858_263_81076249",
+                                                                      "StartedAt":  "2026-12-20T17:38:58.2429131+01:00",
+                                                                      "CompletedAt":  "2026-12-20T17:39:21.7923521+01:00",
+                                                                      "Status":  "Completed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_173858_263_81076249_Nemotron-3-Nano-4B_BM-CHRON-001_N1-HighTopP.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "503a1fbb680844a8be7dc412e432a907",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "N2-ObservedTopP",
+                                           "AddedAt":  "2026-12-20T17:38:03.0355047+01:00",
+                                           "StartedAt":  "2026-12-20T17:39:21.8137963+01:00",
+                                           "CompletedAt":  "2026-12-20T17:39:55.5553628+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_173921_834_b59e7d7d",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_173921_834_b59e7d7d",
+                                                                      "StartedAt":  "2026-12-20T17:39:21.8137963+01:00",
+                                                                      "CompletedAt":  "2026-12-20T17:39:55.5553628+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_173921_834_b59e7d7d_Nemotron-3-Nano-4B_BM-CHRON-001_N2-ObservedTopP.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ]
+                                       }
+                                   ]
+                      }
+}

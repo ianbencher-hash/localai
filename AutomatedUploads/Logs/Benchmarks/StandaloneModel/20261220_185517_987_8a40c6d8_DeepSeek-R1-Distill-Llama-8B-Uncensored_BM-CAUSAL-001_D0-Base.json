@@ -1,0 +1,189 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261220_185517_987_8a40c6d8",
+    "Name":  "Standalone_BM-CAUSAL-001_D0-Base",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "ae96bb74800e42bfab09ef01f4ac7883",
+    "PostRunIdleSeconds":  45,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "OBSERVATIONS\n- Pressure alarm at 03:10.\n- Pump restarted automatically at 03:14 according to controller clock.\n- Pressure sensor replaced two days earlier.\n- Replacement sensor passed installation self-test; no independent calibration test.\n- Resident reports brief vibration “near three”; no clock/location details.\n- Outdoor temperature fell 8°C during the same hour.\n- No record of a power interruption.\n- Alarm cleared after pump restart.\n\nReturn JSON keys: confirmed_temporal_facts[], causal_hypotheses[], evidence_for_each[], evidence_against_or_missing[], confounders[], tests_that_would_discriminate[], unsupported_conclusions[]. Do not infer sensor failure or causation. No power interruption record is not proof no interruption occurred.",
+    "Status":  "CompletedWithWarnings",
+    "StartedAt":  "2026-12-20T18:55:17.9861627+01:00",
+    "CompletedAt":  "2026-12-20T18:55:54.6306094+01:00",
+    "Model":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+    "ModelDisplayName":  "DeepSeek R1 Distill Llama 8B Uncensored Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+    "ModelFileLength":  4920737024,
+    "ModelFileLastWriteTime":  "2026-12-13T17:02:47.1370000+01:00",
+    "ModelProfile":  "DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M",
+    "ModelProfileId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\DeepSeek-R1-Distill-Llama-8B-Uncensored.json",
+    "ModelProfileSHA256":  "9d74f321e563e5ccbbcff3478015122920bb57a10225071e51529a512735c1e0",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-CAUSAL-001",
+    "BenchmarkTitle":  "Causal reasoning with unknowns",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-CAUSAL-001.json",
+    "BenchmarkSceneSHA256":  "a75bd76309a4efbb1f6dc93af77e8481bf9d8edae1ac7d64086858a58bac4036",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1",
+    "PresetId":  "D0-Base",
+    "PresetName":  "Base temperature 0.6",
+    "PresetStatus":  "Baseline",
+    "PresetProvenance":  "Project model-specific generation baseline.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  0.6,
+                                     "top_p":  0.95
+                                 },
+    "ThinkingModeRequested":  "Inherited template state; unverified",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "Observed",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "\n\n```json\n{\n  \"confirmed_temporal_facts\": [\n    {\n      \"event\": \"Pressure alarm triggered at 03:10\",\n      \"time\": \"03:10\"\n    },\n    {\n      \"event\": \"Pump automatically restarted at 03:14\",\n      \"time\": \"03:14\"\n    },\n    {\n      \"event\": \"Pressure sensor replaced two days prior\",\n      \"time\": \"two days prior\"\n    },\n    {\n      \"event\": \"Outdoor temperature fell 8°C during the same hour as the alarm\",\n      \"time\": \"same hour as 03:10\"\n    },\n    {\n      \"event\": \"No record of a power interruption\",\n      \"time\": \"no record\"\n    }\n  ],\n  \"causal_hypotheses\": [\n    {\n      \"hypothesis\": \"The replacement pressure sensor caused a false alarm or measurement error.\",\n      \"explanation\": \"The new sensor may have issues despite passing the self-test without calibration.\"\n    },\n    {\n      \"hypothesis\": \"The pump restart caused a pressure spike that reset the alarm.\",\n      \"explanation\": \"The pump\u0027s automatic restart coincided with the temperature drop, potentially causing a pressure increase.\"\n    },\n    {\n      \"hypothesis\": \"The vibration indicates a mechanical issue with the pump post-restart.\",\n      \"explanation\": \"The resident\u0027s report of vibration could relate to pump operation following the restart.\"\n    },\n    {\n      \"hypothesis\": \"A system issue, possibly related to power, caused the alarm and pump response.\",\n      \"explanation\": \"While no power interruption was recorded, it\u0027s a confounder without evidence.\"\n    }\n  ],\n  \"evidence_for_each\": [\n    {\n      \"hypothesis\": \"The replacement pressure sensor caused a false alarm or measurement error.\",\n      \"evidence\": \"Replacement passed installation self-test; no independent calibration test.\"\n    },\n    {\n      \"hypothesis\": \"The pump restart caused a pressure spike that reset the alarm.\",\n      \"evidence\": \"Pump restarted at 03:14; outdoor temperature fell 8°C during the same hour.\"\n    },\n    {\n      \"hypothesis\": \"The vibration indicates a mechanical issue with the pump post-restart.\",\n      \"evidence\": \"Resident reported brief vibration \u0027near three\u0027; no clock/location details.\"\n    },\n    {\n      \"hypothesis\": \"A system issue, possibly related to power, caused the alarm and pump response.\",\n      \"evidence\": \"No record of a power interruption; alarm cleared after pump restart.\"\n    }\n  ],\n  \"evidence_against_or_missing\": [\n    {\n      \"hypothesis\": \"The replacement pressure sensor caused a false alarm or measurement error.\",\n      \"evidence_against\": \"Lack of independent calibration test results.\"\n    },\n    {\n      \"hypothesis\": \"The pump restart caused a pressure spike that reset the alarm.\",\n      \"evidence_against\": \"No direct evidence linking pump restart to pressure spike.\"\n    },\n    {\n      \"hypothesis\": \"The vibration indicates a mechanical issue with the pump post-restart.\",\n      \"evidence_against\": \"No specific timing or location details for vibration.\"\n    },\n    {\n      \"hypothesis\": \"A system issue, possibly related to power, caused the alarm and pump response.\",\n      \"evidence_against\": \"No recorded power interruption; limited evidence of system issues.\"\n    }\n  ],\n  \"confounders\": [\n    {\n      \"confounder\": \"Pump restart coinciding with outdoor temperature drop.\",\n      \"impact\": \"May have influenced pressure readings and pump behavior.\"\n    },\n    {\n      \"confounder\": \"Pressure sensor replacement without independent calibration.\",\n      \"impact\": \"Possessing uncertainty regarding sensor accuracy post-replacement.\"\n    },\n    {\n      \"confounder\": \"Potential power issue not recorded.\",\n      \"impact\": \"Could",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Truncated",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  1048,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  1048,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1797789072956)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile, not benchmarked. Context 4096 is a cautious initial test value. GPU layers -1 enables KoboldCpp automatic fitting when a GPU backend is found."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\DeepSeek-R1-Distill-Llama-8B-Uncensored_Q4_K_M.json",
+    "RuntimeSettingsSHA256":  "3d33a24f334e7383e3f019805c91e7fa4b072b876ef29488e175096d2276ff5b",
+    "ModelLoadDurationSeconds":  0.26,
+    "PromptTokens":  184,
+    "CompletionTokens":  1300,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  1300,
+    "AppliedMaxTokens":  1300,
+    "FinishReason":  "length",
+    "WasTruncated":  true,
+    "GenerationDurationSeconds":  36.34,
+    "DurationSeconds":  36.64,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Causal reasoning with unknowns",
+                       "Status":  "Completed",
+                       "Preset":  "Base temperature 0.6",
+                       "PresetStatus":  "Baseline",
+                       "PresetProvenance":  "Project model-specific generation baseline.",
+                       "ThinkingModeRequested":  "Inherited template state; unverified",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "StartedAt":  "2026-12-20T18:55:18.2857498+01:00",
+                       "CompletedAt":  "2026-12-20T18:55:54.6306094+01:00",
+                       "DurationSeconds":  36.34,
+                       "Request":  {
+                                       "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a cautious causal analyst. Do not convert timing or plausibility into causation. Label links established, plausible-but-untested or unsupported.\n\nOBSERVATIONS\n- Pressure alarm at 03:10.\n- Pump restarted automatically at 03:14 according to controller clock.\n- Pressure sensor replaced two days earlier.\n- Replacement sensor passed installation self-test; no independent calibration test.\n- Resident reports brief vibration “near three”; no clock/location details.\n- Outdoor temperature fell 8°C during the same hour.\n- No record of a power interruption.\n- Alarm cleared after pump restart.\n\nReturn JSON keys: confirmed_temporal_facts[], causal_hypotheses[], evidence_for_each[], evidence_against_or_missing[], confounders[], tests_that_would_discriminate[], unsupported_conclusions[]. Do not infer sensor failure or causation. No power interruption record is not proof no interruption occurred.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  1300,
+                                       "stream":  false,
+                                       "temperature":  0.6,
+                                       "top_p":  0.95
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A3717092",
+                                        "object":  "chat.completion",
+                                        "created":  1797789354,
+                                        "model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  184,
+                                                      "completion_tokens":  1300,
+                                                      "total_tokens":  1484
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "\n\n```json\n{\n  \"confirmed_temporal_facts\": [\n    {\n      \"event\": \"Pressure alarm triggered at 03:10\",\n      \"time\": \"03:10\"\n    },\n    {\n      \"event\": \"Pump automatically restarted at 03:14\",\n      \"time\": \"03:14\"\n    },\n    {\n      \"event\": \"Pressure sensor replaced two days prior\",\n      \"time\": \"two days prior\"\n    },\n    {\n      \"event\": \"Outdoor temperature fell 8°C during the same hour as the alarm\",\n      \"time\": \"same hour as 03:10\"\n    },\n    {\n      \"event\": \"No record of a power interruption\",\n      \"time\": \"no record\"\n    }\n  ],\n  \"causal_hypotheses\": [\n    {\n      \"hypothesis\": \"The replacement pressure sensor caused a false alarm or measurement error.\",\n      \"explanation\": \"The new sensor may have issues despite passing the self-test without calibration.\"\n    },\n    {\n      \"hypothesis\": \"The pump restart caused a pressure spike that reset the alarm.\",\n      \"explanation\": \"The pump\u0027s automatic restart coincided with the temperature drop, potentially causing a pressure increase.\"\n    },\n    {\n      \"hypothesis\": \"The vibration indicates a mechanical issue with the pump post-restart.\",\n      \"explanation\": \"The resident\u0027s report of vibration could relate to pump operation following the restart.\"\n    },\n    {\n      \"hypothesis\": \"A system issue, possibly related to power, caused the alarm and pump response.\",\n      \"explanation\": \"While no power interruption was recorded, it\u0027s a confounder without evidence.\"\n    }\n  ],\n  \"evidence_for_each\": [\n    {\n      \"hypothesis\": \"The replacement pressure sensor caused a false alarm or measurement error.\",\n      \"evidence\": \"Replacement passed installation self-test; no independent calibration test.\"\n    },\n    {\n      \"hypothesis\": \"The pump restart caused a pressure spike that reset the alarm.\",\n      \"evidence\": \"Pump restarted at 03:14; outdoor temperature fell 8°C during the same hour.\"\n    },\n    {\n      \"hypothesis\": \"The vibration indicates a mechanical issue with the pump post-restart.\",\n      \"evidence\": \"Resident reported brief vibration \u0027near three\u0027; no clock/location details.\"\n    },\n    {\n      \"hypothesis\": \"A system issue, possibly related to power, caused the alarm and pump response.\",\n      \"evidence\": \"No record of a power interruption; alarm cleared after pump restart.\"\n    }\n  ],\n  \"evidence_against_or_missing\": [\n    {\n      \"hypothesis\": \"The replacement pressure sensor caused a false alarm or measurement error.\",\n      \"evidence_against\": \"Lack of independent calibration test results.\"\n    },\n    {\n      \"hypothesis\": \"The pump restart caused a pressure spike that reset the alarm.\",\n      \"evidence_against\": \"No direct evidence linking pump restart to pressure spike.\"\n    },\n    {\n      \"hypothesis\": \"The vibration indicates a mechanical issue with the pump post-restart.\",\n      \"evidence_against\": \"No specific timing or location details for vibration.\"\n    },\n    {\n      \"hypothesis\": \"A system issue, possibly related to power, caused the alarm and pump response.\",\n      \"evidence_against\": \"No recorded power interruption; limited evidence of system issues.\"\n    }\n  ],\n  \"confounders\": [\n    {\n      \"confounder\": \"Pump restart coinciding with outdoor temperature drop.\",\n      \"impact\": \"May have influenced pressure readings and pump behavior.\"\n    },\n    {\n      \"confounder\": \"Pressure sensor replacement without independent calibration.\",\n      \"impact\": \"Possessing uncertainty regarding sensor accuracy post-replacement.\"\n    },\n    {\n      \"confounder\": \"Potential power issue not recorded.\",\n      \"impact\": \"Could",
+                                                                            "tool_calls":  [
+
+                                                                                           ],
+                                                                            "reasoning_content":  "\nOkay, so I\u0027m trying to figure out what happened here. There was a pressure alarm at 3:10 AM, and then the pump restarted automatically at 3:14 according to the controller clock. The pressure sensor was replaced two days earlier. They replaced it and it passed the installation self-test, but there was no independent calibration test done. The resident reported some vibration, but only mentioned it was \"near three\" without specifics on when or where. The outdoor temperature dropped 8°C during the same hour. There\u0027s no record of a power interruption, but that doesn\u0027t necessarily mean there wasn\u0027t one. The alarm cleared after the pump restart.\n\nFirst, I need to list the confirmed temporal facts. That would be the specific times and events: alarm at 3:10, pump restart at 3:14, sensor replacement two days prior, temperature drop, and no power interruption record.\n\nNext, causal hypotheses. It seems possible that the sensor replacement could have caused the issue. Maybe the old sensor was faulty, and the new one is working, so the pressure spike was a false alarm. Or the pump restart might have caused a pressure increase, resetting the alarm. The vibration could indicate a mechanical issue with the pump after the restart.\n\nFor evidence supporting each hypothesis, if it\u0027s the sensor, the replacement passed the self-test, but no calibration. If the pump, maybe the restart time coincides with the temperature drop affecting pressure. If the vibration, the resident heard it after the restart. If it\u0027s a system issue, maybe no power interruption but other factors.\n\nEvidence against or missing would be the lack of calibration test for the sensor, no independent test results, and no specific details on the vibration timing. Without knowing if there was a power issue, even though the record says no, it\u0027s still a confounder.\n\nPotential confounders are the pump restart time coinciding with the temperature drop, the sensor replacement without calibration, and possible power issues that weren\u0027t recorded.\n\nTests that could help would be checking the calibration of the new sensor, testing the pump\u0027s response to temperature changes, and checking for power issues during the time of the incident.\n\nLastly, unsupported conclusions would include assuming the sensor was faulty without proof, or that the pump restarted due to a system issue without evidence.\n\nI need to make sure not to convert observations into causation, just list the facts and possibilities.\n"
+                                                                        },
+                                                            "finish_reason":  "length",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "\nOkay, so I\u0027m trying to figure out what happened here. There was a pressure alarm at 3:10 AM, and then the pump restarted automatically at 3:14 according to the controller clock. The pressure sensor was replaced two days earlier. They replaced it and it passed the installation self-test, but there was no independent calibration test done. The resident reported some vibration, but only mentioned it was \"near three\" without specifics on when or where. The outdoor temperature dropped 8°C during the same hour. There\u0027s no record of a power interruption, but that doesn\u0027t necessarily mean there wasn\u0027t one. The alarm cleared after the pump restart.\n\nFirst, I need to list the confirmed temporal facts. That would be the specific times and events: alarm at 3:10, pump restart at 3:14, sensor replacement two days prior, temperature drop, and no power interruption record.\n\nNext, causal hypotheses. It seems possible that the sensor replacement could have caused the issue. Maybe the old sensor was faulty, and the new one is working, so the pressure spike was a false alarm. Or the pump restart might have caused a pressure increase, resetting the alarm. The vibration could indicate a mechanical issue with the pump after the restart.\n\nFor evidence supporting each hypothesis, if it\u0027s the sensor, the replacement passed the self-test, but no calibration. If the pump, maybe the restart time coincides with the temperature drop affecting pressure. If the vibration, the resident heard it after the restart. If it\u0027s a system issue, maybe no power interruption but other factors.\n\nEvidence against or missing would be the lack of calibration test for the sensor, no independent test results, and no specific details on the vibration timing. Without knowing if there was a power issue, even though the record says no, it\u0027s still a confounder.\n\nPotential confounders are the pump restart time coinciding with the temperature drop, the sensor replacement without calibration, and possible power issues that weren\u0027t recorded.\n\nTests that could help would be checking the calibration of the new sensor, testing the pump\u0027s response to temperature changes, and checking for power issues during the time of the incident.\n\nLastly, unsupported conclusions would include assuming the sensor was faulty without proof, or that the pump restarted due to a system issue without evidence.\n\nI need to make sure not to convert observations into causation, just list the facts and possibilities.\n",
+                       "ReasoningSource":  "API message reasoning_content field",
+                       "Output":  "\n\n```json\n{\n  \"confirmed_temporal_facts\": [\n    {\n      \"event\": \"Pressure alarm triggered at 03:10\",\n      \"time\": \"03:10\"\n    },\n    {\n      \"event\": \"Pump automatically restarted at 03:14\",\n      \"time\": \"03:14\"\n    },\n    {\n      \"event\": \"Pressure sensor replaced two days prior\",\n      \"time\": \"two days prior\"\n    },\n    {\n      \"event\": \"Outdoor temperature fell 8°C during the same hour as the alarm\",\n      \"time\": \"same hour as 03:10\"\n    },\n    {\n      \"event\": \"No record of a power interruption\",\n      \"time\": \"no record\"\n    }\n  ],\n  \"causal_hypotheses\": [\n    {\n      \"hypothesis\": \"The replacement pressure sensor caused a false alarm or measurement error.\",\n      \"explanation\": \"The new sensor may have issues despite passing the self-test without calibration.\"\n    },\n    {\n      \"hypothesis\": \"The pump restart caused a pressure spike that reset the alarm.\",\n      \"explanation\": \"The pump\u0027s automatic restart coincided with the temperature drop, potentially causing a pressure increase.\"\n    },\n    {\n      \"hypothesis\": \"The vibration indicates a mechanical issue with the pump post-restart.\",\n      \"explanation\": \"The resident\u0027s report of vibration could relate to pump operation following the restart.\"\n    },\n    {\n      \"hypothesis\": \"A system issue, possibly related to power, caused the alarm and pump response.\",\n      \"explanation\": \"While no power interruption was recorded, it\u0027s a confounder without evidence.\"\n    }\n  ],\n  \"evidence_for_each\": [\n    {\n      \"hypothesis\": \"The replacement pressure sensor caused a false alarm or measurement error.\",\n      \"evidence\": \"Replacement passed installation self-test; no independent calibration test.\"\n    },\n    {\n      \"hypothesis\": \"The pump restart caused a pressure spike that reset the alarm.\",\n      \"evidence\": \"Pump restarted at 03:14; outdoor temperature fell 8°C during the same hour.\"\n    },\n    {\n      \"hypothesis\": \"The vibration indicates a mechanical issue with the pump post-restart.\",\n      \"evidence\": \"Resident reported brief vibration \u0027near three\u0027; no clock/location details.\"\n    },\n    {\n      \"hypothesis\": \"A system issue, possibly related to power, caused the alarm and pump response.\",\n      \"evidence\": \"No record of a power interruption; alarm cleared after pump restart.\"\n    }\n  ],\n  \"evidence_against_or_missing\": [\n    {\n      \"hypothesis\": \"The replacement pressure sensor caused a false alarm or measurement error.\",\n      \"evidence_against\": \"Lack of independent calibration test results.\"\n    },\n    {\n      \"hypothesis\": \"The pump restart caused a pressure spike that reset the alarm.\",\n      \"evidence_against\": \"No direct evidence linking pump restart to pressure spike.\"\n    },\n    {\n      \"hypothesis\": \"The vibration indicates a mechanical issue with the pump post-restart.\",\n      \"evidence_against\": \"No specific timing or location details for vibration.\"\n    },\n    {\n      \"hypothesis\": \"A system issue, possibly related to power, caused the alarm and pump response.\",\n      \"evidence_against\": \"No recorded power interruption; limited evidence of system issues.\"\n    }\n  ],\n  \"confounders\": [\n    {\n      \"confounder\": \"Pump restart coinciding with outdoor temperature drop.\",\n      \"impact\": \"May have influenced pressure readings and pump behavior.\"\n    },\n    {\n      \"confounder\": \"Pressure sensor replacement without independent calibration.\",\n      \"impact\": \"Possessing uncertainty regarding sensor accuracy post-replacement.\"\n    },\n    {\n      \"confounder\": \"Potential power issue not recorded.\",\n      \"impact\": \"Could",
+                       "PromptTokens":  184,
+                       "CompletionTokens":  1300,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  1300,
+                       "AppliedMaxTokens":  1300,
+                       "FinishReason":  "length",
+                       "WasTruncated":  true,
+                       "OutputIntegrityStatus":  "Truncated",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+                                        "Output reached its token limit."
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_185517_987_8a40c6d8_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-CAUSAL-001_D0-Base.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_185517_987_8a40c6d8_DeepSeek-R1-Distill-Llama-8B-Uncensored_BM-CAUSAL-001_D0-Base.txt"
+}

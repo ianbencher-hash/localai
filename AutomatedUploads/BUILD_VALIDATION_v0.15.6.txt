@@ -1,0 +1,50 @@
+LOCALAI v0.15.6 - BUILD VALIDATION
+==================================
+
+PACKAGE IDENTITY
+----------------
+Package: LocalAI_BenchmarkReviewPacket_v0.15.6
+Version: 0.15.6
+Install payload entries: 8
+Reference-only pipeline entries: 2
+Package-specific payload root:
+  UpdatePayload\Packages\LocalAI_BenchmarkReviewPacket_v0.15.6\
+
+STATIC CHECKS
+-------------
+- Package-specific staging path is used by installer: PASS.
+- Shared/stale UpdatePayload files are not included in the inventory scan: PASS.
+- Manifest paths, lengths and SHA-256 hashes: PASS.
+- Exact inventory for the isolated package payload: PASS.
+- Inventory mismatch diagnostic identifies exact missing/unmanifested paths: PASS.
+- Windows Explorer metadata exceptions limited to desktop.ini, Thumbs.db and ehthumbs.db: PASS.
+- Install/reference file allowlist and required entry counts: PASS.
+- Pipeline references and Phi/Nemotron parity checks retained: PASS.
+- Installer transaction guard and reverse rollback checks retained: PASS.
+- All PowerShell payload scripts ASCII-only: PASS.
+- ZIP CRC/integrity and root/payload entry allowlist: PASS.
+
+STALE-FILE REGRESSION SCENARIO
+------------------------------
+A synthetic extraction fixture was prepared with the v0.15.6 isolated payload plus
+three stale v0.15.2 files in the sibling shared UpdatePayload directory:
+- Documentation/DETERMINISTIC_PIPELINE_FAILURE_CLASSIFIER_v0.15.1.txt
+- Documentation/KESTREL_NEMOTRON_SPECIALIST_EXPERIMENTS_v0.15.1.txt
+- Launcher/Engine/Diagnostics/Test-PipelineOutputContracts.ps1
+The new package inventory contains exactly its 10 manifest-listed payload files and
+does not enumerate the stale sibling files: PASS.
+
+NOT EXECUTED IN BUILD ENVIRONMENT
+---------------------------------
+- Windows PowerShell 5.1 parser/runtime execution.
+- Installer -PreflightOnly or actual target-PC installation.
+- Test 23/Test 25 under Windows PowerShell 5.1.
+- Clipboard integration or live KoboldCpp generation.
+
+REQUIRED TARGET-PC VALIDATION
+-----------------------------
+1. Extract ZIP directly into C:\LocalAI, preserving folders.
+2. Run Apply_LocalAI_BenchmarkReviewPacket_v0.15.6.ps1 -PreflightOnly.
+3. Install only if preflight passes.
+4. Run Pipeline Runner option 10; confirm Test 23 and Test 25 PASS.
+5. Run option 11 and inspect Markdown/JSON output against a known raw run.

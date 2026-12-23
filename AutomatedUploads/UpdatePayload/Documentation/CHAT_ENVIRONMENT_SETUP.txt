@@ -1,0 +1,111 @@
+LOCALAI CHAT ENVIRONMENT - VERSION 0.2.0
+========================================
+
+PURPOSE
+-------
+The Local Chat Environment module starts and checks the two services used by the
+local chat setup:
+
+- KoboldCpp: http://127.0.0.1:5001
+- Open WebUI: http://127.0.0.1:8080
+
+Open WebUI remains the interface. KoboldCpp remains the model server. This module
+coordinates their startup; it does not replace either application or change the
+saved Open WebUI connection.
+
+HOW TO START
+------------
+1. Extract the update package into C:\LocalAI, keeping the folder structure.
+   Allow the new and updated launcher files to overwrite their older versions.
+   Do not extract it into Models, Applications, or C:\RAG.
+2. Start C:\LocalAI\Start_LocalAI.bat.
+3. Select "Local Chat Environment".
+4. Select "Start KoboldCpp and Open WebUI".
+5. If KoboldCpp is not already responding, the existing model selector opens.
+   Select the model and confirm. The coordinator suppresses KoboldCpp's own
+   browser launch, waits for its OpenAI-compatible API, then starts Open WebUI.
+6. When Open WebUI reports ready, the browser opens at http://127.0.0.1:8080.
+
+The model selector is still the existing KoboldCpp module. The coordinator returns
+to its own menu automatically after it starts the selected model.
+
+OTHER OPTIONS
+-------------
+1. Start KoboldCpp and Open WebUI
+   Starts the model server if needed, waits for its API, starts Open WebUI if
+   needed, waits for its API, and opens the browser.
+2. Start Open WebUI only
+   Starts Open WebUI without starting or checking KoboldCpp first.
+3. Open Open WebUI in browser
+   Opens the existing local interface only if it responds.
+4. Check service status
+   Checks the KoboldCpp /v1/models endpoint and Open WebUI /api/config endpoint.
+5. Stop launcher-managed Open WebUI server
+   Stops only a server that this module started and whose current process identity
+   still matches the recorded process. Manually started and Desktop-managed servers
+   are not stopped by this option.
+
+CONFIGURATION
+-------------
+Config\Launcher.json contains the settings used by this module:
+
+- KoboldCppHost / KoboldCppPort: defaults to 127.0.0.1 / 5001.
+- KoboldCppStartupTimeoutSeconds: defaults to 900 seconds.
+- OpenWebUIPythonExecutable: defaults to %APPDATA%\open-webui\python\python.exe.
+- OpenWebUIWorkingDirectory: defaults to %USERPROFILE%. This matches the home-directory
+  context of the successful manual startup, including the existing .webui_secret_key.
+- OpenWebUIHost / OpenWebUIPort: defaults to 127.0.0.1 / 8080.
+- OpenWebUIEmbeddingModelPath: workspace-relative by default:
+  Models\Embeddings\all-MiniLM-L6-v2
+- OpenWebUIStartupTimeoutSeconds: defaults to 600 seconds.
+- OpenWebUIAutoUpdateEmbeddingModel: defaults to false.
+
+The default local embedding-model path matches the MiniLM model used during the
+successful Open WebUI startup test. If that model folder is missing, this module
+refuses to start Open WebUI rather than silently causing another model download.
+
+The KoboldCpp port remains 5001 because the saved Open WebUI connection is already
+configured as http://127.0.0.1:5001/v1. If you intentionally change the port, update
+both Config\Launcher.json and the saved Open WebUI connection.
+
+STARTUP AND LOGGING
+-------------------
+Open WebUI is started using the same verified command that worked when run manually:
+
+  python.exe -m uv run open-webui serve --host 127.0.0.1 --port 8080
+
+The launcher passes the local embedding model path and disables embedding-model
+auto-update for that process. It does not edit Open WebUI's database or Desktop
+configuration file.
+
+Open WebUI runs hidden in the background. Its output is redirected to:
+
+  Logs\OpenWebUI\open-webui-server.stdout.log
+  Logs\OpenWebUI\open-webui-server.stderr.log
+
+Previous logs are retained with a timestamp when a new launcher-managed start occurs.
+Coordinator messages are written to:
+
+  Logs\ChatEnvironment\chat-environment.log
+
+The existing KoboldCpp runtime retains its own console window and module log.
+
+SAFETY BEHAVIOUR
+----------------
+- Both services bind to 127.0.0.1 by default. They are not exposed to the local
+  network by this module.
+- The module checks API readiness instead of assuming that a process launch means
+  the server is ready.
+- It does not terminate an unknown process occupying either configured port.
+- It does not stop manually started Open WebUI or the Desktop-managed server.
+- If the Open WebUI process identity cannot be verified, automatic stop is disabled
+  for that instance rather than risking termination of an unrelated process.
+- The module does not move or index the RAG library.
+
+NOTES
+-----
+This release adds a coordinator and has not yet been executed on the user's laptop.
+The script was checked for consistent structure and valid JSON configuration in the
+build environment, but Windows PowerShell runtime behaviour and the actual Open WebUI
+process tree must be confirmed on the target machine. The existing manual startup path
+remains available if any coordinator check fails.

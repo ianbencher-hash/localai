@@ -1,0 +1,101 @@
+LOCALAI PIPELINE OUTPUT CONTRACTS v0.13.0
+==========================================
+
+PURPOSE
+-------
+This is the next shared workflow-contract step in the LocalAI engineering
+benchmark. It adds deterministic checks to pipeline stages. Models can still
+produce poor output, but the runner no longer has to mistake a non-truncated
+response for a compliant deliverable.
+
+WHAT CHANGED
+------------
+- A reusable PowerShell 5.1 output validator checks word-count bounds, required
+  literal terms and an optional opening-pattern regular expression.
+- Stage OutputValidation is optional. Existing pipeline definitions without it
+  retain their previous behaviour.
+- OnFailure=Warn records the failure and permits diagnostic downstream stages.
+  OnFailure=Stop records the non-compliant response and stops before presenting
+  it as a completed final deliverable.
+- A PassGate can compare a model auditor's PASS against deterministic upstream
+  validation results. A PASS is overruled when an upstream hard contract failed.
+  The raw auditor response remains archived; the next stage receives a separate
+  generated correction packet.
+- Validation reports are available to later stages through
+  {{stage_validation:<stage_id>}}.
+- Raw model output and effective downstream handoff are recorded separately.
+- Pipeline Runner option 10 includes the new diagnostic suite.
+- Every opted-in pipeline benchmark run, including failures, is mirrored into the
+  common Logs\Benchmarks\LocalAI_System_Engineering tree while retaining its
+  existing dataset copy and dataset-specific track folder.
+- A new experimental Kestrel Gemma pipeline uses these features. The existing
+  Gemma and Ornith Kestrel definitions are not replaced.
+
+KESTREL EXPERIMENTAL VARIANT
+---------------------------
+Pipeline ID:
+  Kestrel_Shelf_Benchmark_Council_Gemma_Validated
+
+The new variant retains the same five model roles, profiles and generation
+presets as the Gemma control. It tests contract enforcement and context handoff:
+- Stheno draft: 450-700 words, includes Leena/Tomas/Miro, expected opening.
+- Phi audit: its PASS is mechanically overruled if the draft contract failed.
+- Gemma audit handoff allowance is increased from 500 to 780 tokens in the Phi
+  and final Stheno prompts, avoiding the previously observed 500-token clipping.
+- Final Stheno response: 450-700 words or pipeline stops and archives failure.
+
+The word-count gate does not prove literary quality, factual fidelity, chronology,
+agency or absence of hallucinations. Required names/opening checks are only coarse
+structural signals. Those dimensions still require model review and richer future
+validators. Do not treat a passing contract as a quality score.
+
+EXAMPLE CONTRACT
+----------------
+"OutputValidation": {
+  "Enabled": true,
+  "MinWords": 450,
+  "MaxWords": 700,
+  "RequiredTerms": ["Leena", "Tomas", "Miro"],
+  "StartRegex": "(?is)^\\s*(?:07:40\\s*)?Leena\\b",
+  "OnFailure": "Warn"
+}
+
+OnFailure may be Warn or Stop. PassGate references only earlier stages and those
+stages must have enabled OutputValidation. Regular expressions are length-limited
+and evaluated with a short timeout. No model-authored code is executed.
+
+RUN AND TEST
+------------
+1. Install this update after stopping LocalAI and active pipelines.
+2. Run option 10. Inspect the Pipeline Output Contracts diagnostic report.
+3. Run the original Gemma Kestrel pipeline as the immutable/control comparison
+   only when needed; this update does not change its definition.
+4. Run the new 'Gemma adjudication with deterministic output gates' variant with
+   the same input. Opt into Kestrel_Model_Comparison for benchmark logging.
+5. Compare per-stage outputs, validation results, pass-gate overrides, final
+   output status, token counts, timing and model load transitions. The common
+   engineering benchmark mirror is Logs\Benchmarks\LocalAI_System_Engineering.
+
+INTERPRETATION
+--------------
+A stage can be Completed at the model/API level while OutputValidation is FAIL.
+The run archive records both. A Warn failure is diagnostic and may continue. A
+Stop failure makes the overall pipeline Failed and invokes normal recovery-case
+handling; the incomplete or non-compliant deliverable is not shown as a success.
+No automatic retry or model change is introduced.
+
+FILES / NON-CHANGES
+------------------
+This update replaces the shared PipelineEngine.ps1 and Pipeline Runner, adds the
+validator and diagnostic, adds one new pipeline definition and documentation.
+It does not change existing model profiles, generation presets, models, RAG
+indexes, the calculation verifier, fixed calculation plan, or existing Kestrel
+Gemma/Ornith pipeline definitions.
+
+VALIDATION LIMITS
+-----------------
+Build-time checks validate payload hashes, JSON syntax, required stage references,
+ASCII-safe PowerShell source, deterministic contract test cases and static source
+integration markers. This build environment does not contain the target Windows
+PowerShell 5.1 runtime or KoboldCpp endpoint. The option-10 diagnostics and one
+live Windows pipeline run are required before calling this change runtime-verified.

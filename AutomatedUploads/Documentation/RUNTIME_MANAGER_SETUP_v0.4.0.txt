@@ -1,0 +1,53 @@
+LOCALAI MODEL RUNTIME MANAGER v0.4.0
+====================================
+
+This document describes the added Model Runtime Manager module. See the ZIP
+root README for installation and menu instructions.
+
+PROCESS OWNERSHIP MODEL
+----------------------
+The runtime manager uses the existing per-port KoboldCpp state file created by
+Launcher\Modules\KoboldCpp\run.ps1:
+
+  Launcher\State\koboldcpp-port-{port}.json
+
+Before stopping or switching a model, it checks:
+1. The state record exists and says ManagedByLauncher=true.
+2. The recorded PID still exists.
+3. The executable path of that PID matches Config\Launcher.json's configured
+   KoboldCpp executable.
+4. The process command line contains the exact resolved GGUF path recorded in
+   the state file.
+5. If a process owns the configured port, its PID is either the recorded PID
+   or a verified descendant of that model process.
+
+A failed check disables stopping and switching. It does not fall back to a
+process-name match, a guessed model ID, or a broad taskkill command.
+
+MODEL IDENTITY
+--------------
+GET /v1/models is used as an API readiness check and its model ID is shown in
+status output. That ID is not treated as authoritative GGUF identity because an
+OpenAI-compatible server may use an alias. The exact GGUF path is taken from the
+launcher state file, then cross-checked against the recorded process command line.
+
+MODEL SWITCH SEQUENCE
+---------------------
+1. Verify the current runtime.
+2. Ask the user to confirm stopping it.
+3. Stop only the verified launcher-managed process.
+4. Wait for both the process and configured port to release.
+5. Remove the old state record only after successful release.
+6. Invoke the existing KoboldCpp module in CoordinatorMode.
+7. Wait for the API and verify the new process/state record.
+8. Report model path, API model ID, PID and port.
+
+A shutdown timeout prevents the next model from starting. A startup timeout does
+not automatically terminate the process, preserving the KoboldCpp console for
+inspection.
+
+CURRENT LIMITS
+--------------
+This is a single-instance runtime controller. It does not yet coordinate model
+swaps automatically inside pipeline stages. That will be introduced only after
+this manual load/switch/unload path has been tested on the target Windows system.

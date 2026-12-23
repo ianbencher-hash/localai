@@ -1,0 +1,32 @@
+KESTREL NEMOTRON 4B SPECIALIST EXPERIMENTS v0.15.1
+===================================================
+
+PURPOSE
+-------
+Extend the same ongoing LocalAI engineering benchmark with two controlled Nemotron 3 Nano 4B Q8_0 pipeline variants. These are model-role comparisons, not unrelated one-off benchmarks.
+
+COMMON CONTROL
+--------------
+Both new definitions use the exact same Kestrel source input, authoritative facts reference, deterministic seven-item calculation plan, benchmark dataset, task prompts, token budgets, output contracts, Gemma adjudicator, Stheno writer, Phi scene auditor and Stheno final integrator as Kestrel_Shelf_Benchmark_Gemma_Phi_Specialists_v0150.
+The existing Phi/Phi pipeline remains the control. No sampler values are overridden in these pipeline definitions. Nemotron uses its existing model-specific Analytical-Conservative preset/profile, documented baseline temperature=1.0 and top_p=1.0 for ordinary reasoning/chat. NVIDIA's separate tool-calling sampler settings are not used because this is not a tool-calling pipeline.
+
+VARIANT A: NEMOTRON TIMELINE / PHI NPC
+--------------------------------------
+Only the chronology specialist model changes from Phi-4-mini-instruct to Nemotron-3-Nano-4B. The second NPC-knowledge specialist remains Phi. This isolates the timeline worker model.
+
+VARIANT B: NEMOTRON DUAL SPECIALISTS
+------------------------------------
+Both separately prompted narrow specialist stages use Nemotron-3-Nano-4B. The chronology and NPC knowledge tasks remain separate. This tests whether Nemotron is a viable worker for both extraction tasks, not whether a single stage can solve the entire investigation.
+
+MODEL PROFILE / SAFETY
+----------------------
+The pipeline definitions refer to the existing profile Id Nemotron-3-Nano-4B and preset Analytical - conservative. They do not create or overwrite a model profile, GGUF, or KoboldCpp launch profile. The normal stage preflight must resolve one ready profile and exactly one GGUF. If the profile is missing, ambiguous or not ready, the pipeline must stop before changing the loaded model. Register/launch the Nemotron GGUF through LocalAI's KoboldCpp module if a launch profile is required.
+
+BENCHMARK ORDER
+---------------
+1. Existing Phi/Phi specialist candidate (the v0.15.0 control candidate; run it once if it has not yet been completed successfully).
+2. Nemotron timeline / Phi NPC.
+3. Nemotron dual specialists.
+Use the same input and opt in to Kestrel_Model_Comparison for each. Do not rerun the failed DeepSeek design or broad Gemma control for this sequence. Keep sampler values fixed. Capture model identity, applied token counts, finish reason, stage duration, quality gates and thermal/resource notes.
+
+Interpretation: if Variant A fails, Nemotron's timeline role is not established. If A succeeds and B fails, Nemotron may be suitable for timeline extraction but not both specialist tasks. If both succeed, compare source fidelity and final-scene quality before promoting either. A successful run is not proof of superiority; use the stage outputs and matched controls.

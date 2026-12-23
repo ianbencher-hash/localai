@@ -1,0 +1,44 @@
+﻿[CmdletBinding()]
+param()
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+$workspaceRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$modulePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\run.ps1'
+$manifestPath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\module.json'
+$registryPath = Join-Path $workspaceRoot 'Config\InferenceRuntimes\Qwen35RuntimeRegistry.json'
+$downloaderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'
+foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath)) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('FAIL: required file missing: ' + $path) }
+}
+
+$manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if ([string]$manifest.Id -ne 'qwen35-inference-benchmarks') { throw 'FAIL: module ID mismatch.' }
+if ([string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry' -or [int]$registry.SchemaVersion -ne 1) { throw 'FAIL: registry identity/schema mismatch.' }
+if ([int]$registry.ExecutionPolicy.ConcurrentGenerations -ne 1) { throw 'FAIL: concurrency must be exactly one.' }
+if (@($registry.Models).Count -ne 2) { throw 'FAIL: expected exactly two model entries.' }
+$qwen36 = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })
+$swift = @($registry.Models | Where-Object { $_.ModelId -eq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS' })
+if ($qwen36.Count -ne 1 -or $swift.Count -ne 1) { throw 'FAIL: model identities are not unique.' }
+if ([string]$swift[0].PleSourcePath -ne 'E:\RAG\Qwen4-35B-A3B-ngram-Q8_0.gguf_file') { throw 'FAIL: Qwen4 PLE path changed unexpectedly.' }
+if ([Int64]$swift[0].PleSizeBytes -ne 21760487616) { throw 'FAIL: Qwen4 PLE size pin mismatch.' }
+if ([string]$swift[0].PleSha256 -ne '537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e') { throw 'FAIL: Qwen4 PLE SHA-256 pin mismatch.' }
+if ([string]$swift[0].Runtime.SourceCommit -ne 'bb3381bda362cfac82dd15ae5ff791f95672f9ce') { throw 'FAIL: PolyStrata source commit pin mismatch.' }
+if ([string]$swift[0].Runtime.InitialSafeProfile.Mtp -notmatch 'upstream default on') { throw 'FAIL: initial Qwen4 MTP baseline policy changed unexpectedly.' }
+if ([int]$swift[0].Runtime.ApiPort -ne 8082) { throw 'FAIL: PolyStrata port must remain isolated on 8082.' }
+if ([int]$swift[0].Runtime.BenchmarkMaxTokens -ne 128 -or (@($swift[0].Runtime.BenchmarkPromptTokens) -join ',') -ne '1024,4096') { throw 'FAIL: Swift Qwen4 first benchmark workload changed unexpectedly.' }
+$moduleText = Get-Content -LiteralPath $modulePath -Raw -Encoding UTF8
+if ($moduleText -notmatch 'RuntimeConfigSnapshot=\$runtimeConfigSnapshot' -or $moduleText -notmatch 'Test-LocalTcpPortListening') { throw 'FAIL: PolyStrata benchmark provenance or existing-server guard is missing.' }
+
+# Parse all shipped PowerShell source using the target machine's built-in PowerShell parser.
+$parseFiles = @(
+    (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\run.ps1'),
+    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1')
+)
+foreach ($file in $parseFiles) {
+    $tokens = $null; $errors = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
+    if (@($errors).Count -gt 0) { throw ('FAIL: PowerShell parse errors in {0}: {1}' -f $file,(@($errors | ForEach-Object { $_.Message }) -join '; ')) }
+}
+Write-Host 'PASS: Qwen 35B runtime registry, exact PLE path/pins, module manifest, isolated PolyStrata port, first benchmark workload, MTP baseline policy, logging and shipped PowerShell syntax.' -ForegroundColor Green
+Write-Host 'NOTE: This is static validation only. It does not run the downloader, compile PolyStrata, load a model or benchmark the target GPU.' -ForegroundColor Yellow

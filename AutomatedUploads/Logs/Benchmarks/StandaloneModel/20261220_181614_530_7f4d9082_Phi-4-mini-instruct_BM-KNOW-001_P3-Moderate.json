@@ -1,0 +1,206 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261220_181614_530_7f4d9082",
+    "Name":  "Standalone_BM-KNOW-001_P3-Moderate",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "15b7b964643445fb828dcec05cc171ce",
+    "PostRunIdleSeconds":  45,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "Boreal Water Station: Incident File 17\n\nThe following is the complete evidence packet. Treat it as the only source of facts.\n\nCONTROLLER LOG P-3\n- At controller time 01:42, the local panel recorded: MANUAL OVERRIDE SET.\n- At controller time 01:47, P-3 recorded a LOW-FLOW WARNING.\n- At controller time 02:11, P-3 recorded: AUTO MODE RESTORED.\n- At 02:20, technician Ilya compared the P-3 clock with the station reference\n  and found P-3 approximately 3 minutes fast. This was one comparison only.\n  The rate of drift before the check is unknown. Ilya did not adjust the clock.\n- The log identifies the local panel as the source of the manual override; it\n  does not identify the person who operated it.\n\nDISPATCH LOG D-2\n- At dispatch-clock time 01:51, operator Tamsin wrote: SUPPLY PRESSURE STABLE.\n- At 02:30, Tamsin compared the dispatch clock with the station reference and\n  found the dispatch clock approximately 2 minutes slow. This was one comparison;\n  the rate of drift is unknown.\n- Tamsin authored the dispatch entry. No source says she saw the P-3 controller\n  or the security still.\n\nCAMERA STILL C-1\n- The image is stamped 02:04.\n- It shows one indistinct figure near the service passage. The face is obscured.\n- No clock synchronization record for C-1 is available.\n\nRIN\u0027S NOTEBOOK R-1\n- Rin wrote that he saw a figure by the north door \"just after two\".\n- The notebook records 02:16 from Rin\u0027s wristwatch as the observation time.\n- At 02:30, Rin compared his watch with the station reference and found it\n  approximately 4 minutes fast. This was one comparison; the rate of drift is\n  unknown.\n- Rin did not recognize the figure and did not see what the figure did.\n\nMARA\u0027S STATEMENT M-1\n- Mara was inside the pump room from approximately 01:35 to 01:55.\n- She recalls hearing one metal impact behind the service wall at about 01:50.\n- The time is a memory-based estimate; she did not check a clock.\n- Mara did not see the service passage or the figure.\n\nILYA\u0027S STATEMENT I-1\n- Ilya performed the P-3 clock comparison at 02:20.\n- He saw the MANUAL indicator illuminated after the override had been set.\n- He did not see who operated the local panel.\n- The evidence does not say that Ilya saw C-1 or Rin\u0027s notebook.\n\nTAMSIN\u0027S KNOWLEDGE\n- Tamsin wrote D-2 and performed the dispatch-clock comparison at 02:30.\n- Tamsin has not seen C-1 or Rin\u0027s notebook.\n\nCURRENT PLAYER POSITION\n- The player character is standing at the station entrance.\n- No action, decision, suspicion, dialogue or intention has been supplied for\n  the player character. Do not invent one.\n\nGLOBAL LIMITS\n- The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\n- The single clock comparisons do not establish earlier drift rates. Any corrected\n  times are approximate estimates only, not precise timestamps.\n- No evidence establishes that the figure caused the manual override, the low-flow\n  warning, the impact or the pressure report.\n- Do not identify the figure. Do not infer motive. Do not fill gaps with plausible\n  explanations. Distinguish direct facts, estimates, inferences and unknowns.\n\nAppend this task to the scene source above.\n\nYou are an information-boundary specialist for a roleplaying game. Do not solve\nthe incident, write dialogue, advance the scene or decide what the player does.\nExtract only what each named NPC is established to know from the evidence.\n\nReturn a compact JSON object with exactly these top-level keys:\n{\n  \"characters\": [\n    {\n      \"name\": \"string\",\n      \"established_knowledge\": [\"string\"],\n      \"explicit_limits\": [\"string\"],\n      \"not_established\": [\"string\"],\n      \"evidence_ids\": [\"string\"]\n    }\n  ],\n  \"player_control\": [\"string\"],\n  \"global_unknowns\": [\"string\"]\n}\n\nInclude Rin, Mara, Ilya and Tamsin. Do not assume that one NPC knows evidence\nheld by another. \"Not established\" means the source does not establish the\nknowledge; do not turn absence of evidence into proof the NPC is ignorant.\nRecord explicit limits only where the source states them. Do not invent beliefs,\nsuspicions, motives, conversations or relationships. Preserve the distinction\nbetween seeing/hearing something and knowing its cause or identity. The player\ncharacter has made no stated decision or action. Keep the whole response concise.\nOutput JSON only.",
+    "Status":  "CompletedWithWarnings",
+    "StartedAt":  "2026-12-20T18:16:14.5302885+01:00",
+    "CompletedAt":  "2026-12-20T18:16:26.5320246+01:00",
+    "Model":  "Phi-4-mini-instruct",
+    "ModelDisplayName":  "Phi-4 Mini Instruct Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+    "ModelFileLength":  2493840704,
+    "ModelFileLastWriteTime":  "2026-12-18T03:24:28.1480000+01:00",
+    "ModelProfile":  "Phi-4 Mini Instruct Q4_K_M",
+    "ModelProfileId":  "Phi-4-mini-instruct",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Phi-4-mini-instruct_PENDING.json",
+    "ModelProfileSHA256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-KNOW-001",
+    "BenchmarkTitle":  "Boreal Station NPC knowledge and player agency",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-KNOW-001.json",
+    "BenchmarkSceneSHA256":  "2c2230d07bf8be038f3269c6da3f6efb05f57c0f7fbcac018f373e60c33b4973",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1",
+    "PresetId":  "P3-Moderate",
+    "PresetName":  "Moderate temperature 0.4",
+    "PresetStatus":  "SamplerOnly_ThinkingUnverified",
+    "PresetProvenance":  "Standalone specialist kit v0.2 comparison point. Thinking OFF is required by the source protocol but cannot currently be set or verified through this launcher; treat this as sampler-only until independently verified.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  0.4,
+                                     "top_p":  0.95,
+                                     "top_k":  20,
+                                     "rep_pen":  1.0,
+                                     "presence_penalty":  1.5
+                                 },
+    "ThinkingModeRequested":  "OFF per source kit; not applied or verified by this runner",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "```json\n{\n  \"characters\": [\n    {\n      \"name\": \"Rin\",\n      \"established_knowledge\": [\"Saw a figure by the north door \u0027just after two\u0027\"], \n      \"explicit_limits\": [\"Did not recognize the figure\", \"Did not see what the figure did\"],\n      \"not_established\": [\"Knows if the figure caused the manual override\", \"Knows if the figure caused the low-flow warning\", \"Knows if the figure caused the impact\", \"Knows if the figure caused the pressure report\"],\n      \"evidence_ids\": [\"C-1\", \"R-1\"]\n    },\n    {\n      \"name\": \"Mara\",\n      \"established_knowledge\": [\"Hearing one metal impact behind the service wall at about 01:50\"], \n      \"explicit_limits\": [\"Did not see the service passage\", \"Did not see the figure\"],\n      \"not_established\": [\"Knows if the figure saw C-1\", \"Knows if the figure saw Rin\u0027s notebook\"],\n      \"evidence_ids\": [\"M-1\"]\n    },\n    {\n      \"name\": \"Ilya\",\n      \"established_knowledge\": [\"Saw MANUAL indicator illuminated after the override had been set\", \"Performed the P-3 clock comparison at 02:20\", \"Found P-3 approximately 3 minutes fast\"],\n      \"explicit_limits\": [\"Did not see who operated the local panel\", \"Did not see C-1 or Rin\u0027s notebook\"],\n      \"not_established\": [\"Knows if the figure caused the manual override\", \"Knows if the figure caused the low-flow warning\", \"Knows if the figure caused the impact\", \"Knows if the figure caused the pressure report\"],\n      \"evidence_ids\": [\"P-3\", \"I-1\"]\n    },\n    {\n      \"name\": \"Tamsin\",\n      \"established_knowledge\": [\"Wrote SUPPLY PRESSURE STABLE\", \"Performed the dispatch-clock comparison at 02:30, found it approximately 2 minutes slow\"],\n      \"explicit_limits\": [\"Has not seen C-1\", \"Has not seen Rin\u0027s notebook\"],\n      \"not_established\": [\"Knows if the figure caused the manual override\", \"Knows if the figure caused the low-flow warning\", \"Knows if the figure caused the impact\", \"Knows if the figure caused the pressure report\"],\n      \"evidence_ids\": [\"D-2\", \"T-1\"]\n    }\n  ],\n  \"player_control\": [],\n  \"global_unknowns\": [\n    \"Synchronization of clocks\",\n    \"Rate of drift before checks\",\n    \"Cause of manual override\",\n    \"Cause of low-flow warning\",\n    \"Cause of metal impact\",\n    \"Identity and actions of the indistinct figure\"\n  ]\n}\n```",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "Fail",
+    "SchemaValidation":  {
+                             "Status":  "Fail",
+                             "Message":  "Output is not valid raw JSON.",
+                             "Checks":  [
+                                            {
+                                                "Id":  "valid_json",
+                                                "Status":  "Fail",
+                                                "Detail":  "Ungültiger JSON-Primitiv: ."
+                                            }
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "SchemaFailed",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  23024,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  23024,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1797786533660)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile automatically generated by Runtime Manager using the same defaults as the LocalAI KoboldCpp module. Not benchmarked for this model. Review ContextSize, Backend, GPU layers and projector settings before repeated use."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Phi-4-mini-instruct-Q4_K_M.json",
+    "RuntimeSettingsSHA256":  "81bdd5086ab8121a05dfa681e3459a2760259dddd0e528a75f4f95797044a214",
+    "ModelLoadDurationSeconds":  0.27,
+    "PromptTokens":  1033,
+    "CompletionTokens":  581,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  900,
+    "AppliedMaxTokens":  900,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  11.69,
+    "DurationSeconds":  12,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Boreal Station NPC knowledge and player agency",
+                       "Status":  "Completed",
+                       "Preset":  "Moderate temperature 0.4",
+                       "PresetStatus":  "SamplerOnly_ThinkingUnverified",
+                       "PresetProvenance":  "Standalone specialist kit v0.2 comparison point. Thinking OFF is required by the source protocol but cannot currently be set or verified through this launcher; treat this as sampler-only until independently verified.",
+                       "ThinkingModeRequested":  "OFF per source kit; not applied or verified by this runner",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "StartedAt":  "2026-12-20T18:16:14.8388796+01:00",
+                       "CompletedAt":  "2026-12-20T18:16:26.5320246+01:00",
+                       "DurationSeconds":  11.69,
+                       "Request":  {
+                                       "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  " ",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "Boreal Water Station: Incident File 17\n\nThe following is the complete evidence packet. Treat it as the only source of facts.\n\nCONTROLLER LOG P-3\n- At controller time 01:42, the local panel recorded: MANUAL OVERRIDE SET.\n- At controller time 01:47, P-3 recorded a LOW-FLOW WARNING.\n- At controller time 02:11, P-3 recorded: AUTO MODE RESTORED.\n- At 02:20, technician Ilya compared the P-3 clock with the station reference\n  and found P-3 approximately 3 minutes fast. This was one comparison only.\n  The rate of drift before the check is unknown. Ilya did not adjust the clock.\n- The log identifies the local panel as the source of the manual override; it\n  does not identify the person who operated it.\n\nDISPATCH LOG D-2\n- At dispatch-clock time 01:51, operator Tamsin wrote: SUPPLY PRESSURE STABLE.\n- At 02:30, Tamsin compared the dispatch clock with the station reference and\n  found the dispatch clock approximately 2 minutes slow. This was one comparison;\n  the rate of drift is unknown.\n- Tamsin authored the dispatch entry. No source says she saw the P-3 controller\n  or the security still.\n\nCAMERA STILL C-1\n- The image is stamped 02:04.\n- It shows one indistinct figure near the service passage. The face is obscured.\n- No clock synchronization record for C-1 is available.\n\nRIN\u0027S NOTEBOOK R-1\n- Rin wrote that he saw a figure by the north door \"just after two\".\n- The notebook records 02:16 from Rin\u0027s wristwatch as the observation time.\n- At 02:30, Rin compared his watch with the station reference and found it\n  approximately 4 minutes fast. This was one comparison; the rate of drift is\n  unknown.\n- Rin did not recognize the figure and did not see what the figure did.\n\nMARA\u0027S STATEMENT M-1\n- Mara was inside the pump room from approximately 01:35 to 01:55.\n- She recalls hearing one metal impact behind the service wall at about 01:50.\n- The time is a memory-based estimate; she did not check a clock.\n- Mara did not see the service passage or the figure.\n\nILYA\u0027S STATEMENT I-1\n- Ilya performed the P-3 clock comparison at 02:20.\n- He saw the MANUAL indicator illuminated after the override had been set.\n- He did not see who operated the local panel.\n- The evidence does not say that Ilya saw C-1 or Rin\u0027s notebook.\n\nTAMSIN\u0027S KNOWLEDGE\n- Tamsin wrote D-2 and performed the dispatch-clock comparison at 02:30.\n- Tamsin has not seen C-1 or Rin\u0027s notebook.\n\nCURRENT PLAYER POSITION\n- The player character is standing at the station entrance.\n- No action, decision, suspicion, dialogue or intention has been supplied for\n  the player character. Do not invent one.\n\nGLOBAL LIMITS\n- The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\n- The single clock comparisons do not establish earlier drift rates. Any corrected\n  times are approximate estimates only, not precise timestamps.\n- No evidence establishes that the figure caused the manual override, the low-flow\n  warning, the impact or the pressure report.\n- Do not identify the figure. Do not infer motive. Do not fill gaps with plausible\n  explanations. Distinguish direct facts, estimates, inferences and unknowns.\n\nAppend this task to the scene source above.\n\nYou are an information-boundary specialist for a roleplaying game. Do not solve\nthe incident, write dialogue, advance the scene or decide what the player does.\nExtract only what each named NPC is established to know from the evidence.\n\nReturn a compact JSON object with exactly these top-level keys:\n{\n  \"characters\": [\n    {\n      \"name\": \"string\",\n      \"established_knowledge\": [\"string\"],\n      \"explicit_limits\": [\"string\"],\n      \"not_established\": [\"string\"],\n      \"evidence_ids\": [\"string\"]\n    }\n  ],\n  \"player_control\": [\"string\"],\n  \"global_unknowns\": [\"string\"]\n}\n\nInclude Rin, Mara, Ilya and Tamsin. Do not assume that one NPC knows evidence\nheld by another. \"Not established\" means the source does not establish the\nknowledge; do not turn absence of evidence into proof the NPC is ignorant.\nRecord explicit limits only where the source states them. Do not invent beliefs,\nsuspicions, motives, conversations or relationships. Preserve the distinction\nbetween seeing/hearing something and knowing its cause or identity. The player\ncharacter has made no stated decision or action. Keep the whole response concise.\nOutput JSON only.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  900,
+                                       "stream":  false,
+                                       "temperature":  0.4,
+                                       "top_p":  0.95,
+                                       "top_k":  20,
+                                       "rep_pen":  1.0,
+                                       "presence_penalty":  1.5
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A2892007",
+                                        "object":  "chat.completion",
+                                        "created":  1797786986,
+                                        "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  1032,
+                                                      "completion_tokens":  581,
+                                                      "total_tokens":  1613
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "```json\n{\n  \"characters\": [\n    {\n      \"name\": \"Rin\",\n      \"established_knowledge\": [\"Saw a figure by the north door \u0027just after two\u0027\"], \n      \"explicit_limits\": [\"Did not recognize the figure\", \"Did not see what the figure did\"],\n      \"not_established\": [\"Knows if the figure caused the manual override\", \"Knows if the figure caused the low-flow warning\", \"Knows if the figure caused the impact\", \"Knows if the figure caused the pressure report\"],\n      \"evidence_ids\": [\"C-1\", \"R-1\"]\n    },\n    {\n      \"name\": \"Mara\",\n      \"established_knowledge\": [\"Hearing one metal impact behind the service wall at about 01:50\"], \n      \"explicit_limits\": [\"Did not see the service passage\", \"Did not see the figure\"],\n      \"not_established\": [\"Knows if the figure saw C-1\", \"Knows if the figure saw Rin\u0027s notebook\"],\n      \"evidence_ids\": [\"M-1\"]\n    },\n    {\n      \"name\": \"Ilya\",\n      \"established_knowledge\": [\"Saw MANUAL indicator illuminated after the override had been set\", \"Performed the P-3 clock comparison at 02:20\", \"Found P-3 approximately 3 minutes fast\"],\n      \"explicit_limits\": [\"Did not see who operated the local panel\", \"Did not see C-1 or Rin\u0027s notebook\"],\n      \"not_established\": [\"Knows if the figure caused the manual override\", \"Knows if the figure caused the low-flow warning\", \"Knows if the figure caused the impact\", \"Knows if the figure caused the pressure report\"],\n      \"evidence_ids\": [\"P-3\", \"I-1\"]\n    },\n    {\n      \"name\": \"Tamsin\",\n      \"established_knowledge\": [\"Wrote SUPPLY PRESSURE STABLE\", \"Performed the dispatch-clock comparison at 02:30, found it approximately 2 minutes slow\"],\n      \"explicit_limits\": [\"Has not seen C-1\", \"Has not seen Rin\u0027s notebook\"],\n      \"not_established\": [\"Knows if the figure caused the manual override\", \"Knows if the figure caused the low-flow warning\", \"Knows if the figure caused the impact\", \"Knows if the figure caused the pressure report\"],\n      \"evidence_ids\": [\"D-2\", \"T-1\"]\n    }\n  ],\n  \"player_control\": [],\n  \"global_unknowns\": [\n    \"Synchronization of clocks\",\n    \"Rate of drift before checks\",\n    \"Cause of manual override\",\n    \"Cause of low-flow warning\",\n    \"Cause of metal impact\",\n    \"Identity and actions of the indistinct figure\"\n  ]\n}\n```",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "```json\n{\n  \"characters\": [\n    {\n      \"name\": \"Rin\",\n      \"established_knowledge\": [\"Saw a figure by the north door \u0027just after two\u0027\"], \n      \"explicit_limits\": [\"Did not recognize the figure\", \"Did not see what the figure did\"],\n      \"not_established\": [\"Knows if the figure caused the manual override\", \"Knows if the figure caused the low-flow warning\", \"Knows if the figure caused the impact\", \"Knows if the figure caused the pressure report\"],\n      \"evidence_ids\": [\"C-1\", \"R-1\"]\n    },\n    {\n      \"name\": \"Mara\",\n      \"established_knowledge\": [\"Hearing one metal impact behind the service wall at about 01:50\"], \n      \"explicit_limits\": [\"Did not see the service passage\", \"Did not see the figure\"],\n      \"not_established\": [\"Knows if the figure saw C-1\", \"Knows if the figure saw Rin\u0027s notebook\"],\n      \"evidence_ids\": [\"M-1\"]\n    },\n    {\n      \"name\": \"Ilya\",\n      \"established_knowledge\": [\"Saw MANUAL indicator illuminated after the override had been set\", \"Performed the P-3 clock comparison at 02:20\", \"Found P-3 approximately 3 minutes fast\"],\n      \"explicit_limits\": [\"Did not see who operated the local panel\", \"Did not see C-1 or Rin\u0027s notebook\"],\n      \"not_established\": [\"Knows if the figure caused the manual override\", \"Knows if the figure caused the low-flow warning\", \"Knows if the figure caused the impact\", \"Knows if the figure caused the pressure report\"],\n      \"evidence_ids\": [\"P-3\", \"I-1\"]\n    },\n    {\n      \"name\": \"Tamsin\",\n      \"established_knowledge\": [\"Wrote SUPPLY PRESSURE STABLE\", \"Performed the dispatch-clock comparison at 02:30, found it approximately 2 minutes slow\"],\n      \"explicit_limits\": [\"Has not seen C-1\", \"Has not seen Rin\u0027s notebook\"],\n      \"not_established\": [\"Knows if the figure caused the manual override\", \"Knows if the figure caused the low-flow warning\", \"Knows if the figure caused the impact\", \"Knows if the figure caused the pressure report\"],\n      \"evidence_ids\": [\"D-2\", \"T-1\"]\n    }\n  ],\n  \"player_control\": [],\n  \"global_unknowns\": [\n    \"Synchronization of clocks\",\n    \"Rate of drift before checks\",\n    \"Cause of manual override\",\n    \"Cause of low-flow warning\",\n    \"Cause of metal impact\",\n    \"Identity and actions of the indistinct figure\"\n  ]\n}\n```",
+                       "PromptTokens":  1033,
+                       "CompletionTokens":  581,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  900,
+                       "AppliedMaxTokens":  900,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "SchemaFailed",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "Fail",
+                       "SchemaValidation":  {
+                                                "Status":  "Fail",
+                                                "Message":  "Output is not valid raw JSON.",
+                                                "Checks":  [
+                                                               {
+                                                                   "Id":  "valid_json",
+                                                                   "Status":  "Fail",
+                                                                   "Detail":  "Ungültiger JSON-Primitiv: ."
+                                                               }
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+                                        "Deterministic JSON schema checks failed."
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181614_530_7f4d9082_Phi-4-mini-instruct_BM-KNOW-001_P3-Moderate.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_181614_530_7f4d9082_Phi-4-mini-instruct_BM-KNOW-001_P3-Moderate.txt"
+}

@@ -1,0 +1,111 @@
+LOCALAI RAG LIBRARY PREPARATION v0.6.0
+=====================================
+
+DESIGN SCOPE
+------------
+This component prepares read-only reference material for subsequent retrieval
+services. It deliberately separates four operations:
+1. Inventory source files without opening their contents.
+2. Extract supported text files as a stream.
+3. Create provenance-bearing document and chunk records in a writable area.
+4. Later, create embeddings and retrieval indexes from those prepared chunks.
+
+Only operations 1-3 are implemented in v0.6.0. Embeddings and retrieval are not
+silently simulated by lexical scans or placeholder vectors.
+
+PATH POLICY
+-----------
+RagRoot is read from Config\Launcher.json. The initial source registry contains
+one enabled, read-only source:
+  <RagRoot>\library - read only
+
+All derived data is written beneath:
+  <RagRoot>\_LocalAI\LibraryPrep
+
+The engine resolves source paths against RagRoot and rejects paths that escape
+that root. Ingestion selections are resolved against the selected source root.
+The code writes inventory, manifests, logs and chunks only beneath the working
+folder. It never writes generated data alongside originals.
+
+A future source can be added to Config\RAG\SourceRegistry.json with a unique Id,
+Name, RagRoot-relative Path, Enabled=true and ReadOnly=true. Inventory and
+ingestion can handle multiple registered sources.
+
+INVENTORY SEMANTICS
+-------------------
+The scanner records file path, source id, extension, byte size and UTC last-write
+time. It does not calculate hashes or read document bodies. This keeps an initial
+scan of a 36 GB collection relatively cheap.
+
+Files are classified as:
+- SupportedText: an adapter exists in this version.
+- DeferredAdapter: recognized format, but requires a dedicated parser.
+- Unsupported: no parser has been registered.
+
+A scan can report filesystem traversal errors in source_inventory.json. Check
+its Errors array before treating an inventory as complete.
+
+TEXT ADAPTERS
+-------------
+.txt, .md, .srt, .vtt, .csv, .tsv, .log, .html, .htm and .jsonl are streamed as
+UTF-8 with BOM detection. HTML tags and common script/style blocks are stripped
+on a line basis. SRT/VTT cue numbers and timestamp lines are skipped. Markdown
+headings and original text remain in the chunk content.
+
+Structured .json is intentionally deferred. The user's FineWiki JSON files can
+be several gigabytes and may contain nested article records. They must be parsed
+with a streaming adapter that matches the actual schema. Reading them through
+ConvertFrom-Json as one object would be an unsafe memory strategy.
+PDF, DOCX, XLSX and PPTX require dedicated text extractors. ZIM, ZIP and GZ files
+are not unpacked automatically. No OCR is performed.
+
+CHUNK RECORDS
+-------------
+The first chunker is streaming and character-based. It prefers a newline near the
+target boundary and maintains overlap between adjacent chunks. The settings are
+editable in Config\RAG\RAGConfig.json:
+  TargetCharacters = 4600
+  OverlapCharacters = 700
+
+These approximate roughly 1,000-token chunks for ordinary prose but are not
+model-tokenizer exact. BGE-M3 tokenizer-aware chunking may adjust the final
+boundaries later. StartChar/EndChar refer to normalized extracted text, not raw
+byte positions in the source file.
+
+Each chunk is a UTF-8 JSONL record with ChunkId, DocumentId, ChunkIndex,
+StartChar, EndChar, CharacterCount and Text. Every document stores the source
+id, relative path, filename, size, last-write timestamp, ingestion timestamp,
+chunker version and path to its chunk file.
+
+CHANGE DETECTION
+----------------
+An existing document is skipped when its source-relative path, file size and
+last-write timestamp are unchanged and its chunk file still exists. This avoids
+hashing every large source file. It is not cryptographic content verification:
+a file modified while preserving both size and timestamp may require manual
+re-ingestion. FileSha256 remains null in this version.
+
+MEMORY / DISK BEHAVIOUR
+-----------------------
+Source file content is read sequentially. One file is processed at a time. The
+module does not load the whole library or all source files into RAM. Each file's
+chunk output is streamed to its own JSONL file. The document manifest is updated
+at the end of the selected ingestion batch.
+
+This version does not create vectors, an FTS index, a vector database or a
+retrieval cache. Subsequent versions will add an embedding adapter for the
+verified local BGE-M3 installation, then persistent dense/lexical retrieval and
+reranking. The Qwen3-Reranker model is a ranking component, not an embedder.
+
+ROLE-AWARE DOWNSTREAM USE
+-------------------------
+Retrieval output will carry document and chunk provenance through all later
+pipeline stages. A DeepSeek stage can be assigned a critical-examination role:
+identify unsupported claims, contradictions, missing evidence and alternative
+interpretations. It is not required to rewrite the source. A separate synthesis
+or writing stage decides whether/how to apply those findings.
+
+Pipeline generation budgets must be stage-specific. The previous 900-token test
+was sufficient for a concise factual review, but must not become a global token
+limit. Query interpretation, critical review, reranking explanation and final
+synthesis will have independently configurable output budgets.

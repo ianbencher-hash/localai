@@ -1,0 +1,15 @@
+Status: BLOCKED
+PlanHash: 50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7
+Runs: 100
+Unique model/launch/preset combinations: 24
+Scene output-budget checks: 60
+
+BLOCKER: Smoke DeepSeek-R1-Distill-Llama-8B-Uncensored/NATIVE-BASELINE/D0-Base: Preflight smoke generation was truncated.
+BLOCKER: Smoke DeepSeek-R1-Distill-Llama-8B-Uncensored/NATIVE-BASELINE/D1-Low: Preflight smoke generation was truncated.
+BLOCKER: Smoke DeepSeek-R1-Distill-Llama-8B-Uncensored/CONTROL-CTX3072/D0-Base: Preflight smoke generation was truncated.
+BLOCKER: Smoke DeepSeek-R1-Distill-Llama-8B-Uncensored/CONTROL-CTX3072/D4-Speculative-B: Preflight smoke generation was truncated.
+BLOCKER: Smoke DeepSeek-R1-Distill-Llama-8B-Uncensored/SPEC-A-CTX6144/D3-Speculative-A: Preflight smoke generation was truncated.
+WARNING: Thermal/CPU/GPU telemetry is unavailable to this preflight. The shared timer policy is 30 seconds after ordinary completed inference and 60 seconds total for generations >=45 seconds; no fan, BIOS, GPU-power or Windows power-plan controls are touched.
+WARNING: Raw format warning for Phi-4-mini-instruct/NATIVE-BASELINE/P0-Observed: MarkdownFencedJson; normalized parse passed.
+WARNING: Raw format warning for Phi-4-mini-instruct/NATIVE-BASELINE/P1-Greedy: MarkdownFencedJson; normalized parse passed.
+WARNING: Raw format warning for Phi-4-mini-instruct/SPEC-A-CTX6144/P4-Speculative-A: MarkdownFencedJson; normalized parse passed.

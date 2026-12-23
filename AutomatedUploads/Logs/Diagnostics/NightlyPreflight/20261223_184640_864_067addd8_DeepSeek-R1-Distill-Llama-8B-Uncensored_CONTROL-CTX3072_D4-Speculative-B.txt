@@ -1,0 +1,8 @@
+
+
+```json
+{
+  "ok": true,
+  "message": "preflight check passed"
+}
+```

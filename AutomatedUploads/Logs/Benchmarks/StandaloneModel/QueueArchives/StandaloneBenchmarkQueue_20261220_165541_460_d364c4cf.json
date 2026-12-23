@@ -1,0 +1,183 @@
+{
+    "SchemaVersion":  1,
+    "ArchiveId":  "d364c4cfdb974d15b0fda29463fbf66c",
+    "ArchivedAt":  "2026-12-20T16:55:41.4625790+01:00",
+    "ArchiveReason":  "UserRequestedQueueClear",
+    "OriginalJobCount":  7,
+    "QueueSnapshot":  {
+                          "SchemaVersion":  1,
+                          "QueueId":  "StandaloneModelBenchmarkQueue",
+                          "CreatedAt":  "2026-12-20T16:03:46.7147374+01:00",
+                          "UpdatedAt":  "2026-12-20T16:35:56.4728225+01:00",
+                          "Jobs":  [
+                                       {
+                                           "JobId":  "b9fdf84b36204bfe93736d8533aafd76",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P0-Observed",
+                                           "AddedAt":  "2026-12-20T16:03:46.7177508+01:00",
+                                           "StartedAt":  "2026-12-20T16:03:46.7988440+01:00",
+                                           "CompletedAt":  "2026-12-20T16:03:46.9803068+01:00",
+                                           "Status":  "Failed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_160346_824_93d63688",
+                                           "LastError":  "Benchmark temperature outside 0..2.",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_160346_824_93d63688",
+                                                                      "StartedAt":  "2026-12-20T16:03:46.7988440+01:00",
+                                                                      "CompletedAt":  "2026-12-20T16:03:46.9793065+01:00",
+                                                                      "Status":  "Failed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_160346_824_93d63688__BM-CHRON-001_P0-Observed.json",
+                                                                      "ErrorMessage":  "Benchmark temperature outside 0..2."
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "91e6b5353b4c459292455d8acb49cd9c",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P1-Greedy",
+                                           "AddedAt":  "2026-12-20T16:03:46.7403762+01:00",
+                                           "StartedAt":  "2026-12-20T16:03:46.9908144+01:00",
+                                           "CompletedAt":  "2026-12-20T16:03:47.0202685+01:00",
+                                           "Status":  "Failed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_160346_994_308fb694",
+                                           "LastError":  "Benchmark top_p outside (0..1].",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_160346_994_308fb694",
+                                                                      "StartedAt":  "2026-12-20T16:03:46.9908144+01:00",
+                                                                      "CompletedAt":  "2026-12-20T16:03:47.0202685+01:00",
+                                                                      "Status":  "Failed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_160346_994_308fb694__BM-CHRON-001_P1-Greedy.json",
+                                                                      "ErrorMessage":  "Benchmark top_p outside (0..1]."
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "8330db622ac3407eba0473856a7492cf",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P2-Low",
+                                           "AddedAt":  "2026-12-20T16:03:46.7474682+01:00",
+                                           "StartedAt":  "2026-12-20T16:03:47.0277973+01:00",
+                                           "CompletedAt":  "2026-12-20T16:03:47.0597003+01:00",
+                                           "Status":  "Failed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_160347_032_62683d54",
+                                           "LastError":  "Benchmark top_p outside (0..1].",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_160347_032_62683d54",
+                                                                      "StartedAt":  "2026-12-20T16:03:47.0277973+01:00",
+                                                                      "CompletedAt":  "2026-12-20T16:03:47.0587001+01:00",
+                                                                      "Status":  "Failed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_160347_032_62683d54__BM-CHRON-001_P2-Low.json",
+                                                                      "ErrorMessage":  "Benchmark top_p outside (0..1]."
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "8723db25a2b34288a85a9426a6a1de28",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "P3-Moderate",
+                                           "AddedAt":  "2026-12-20T16:03:46.7534955+01:00",
+                                           "StartedAt":  "2026-12-20T16:03:47.0673113+01:00",
+                                           "CompletedAt":  "2026-12-20T16:03:47.0989824+01:00",
+                                           "Status":  "Failed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_160347_071_7fc03364",
+                                           "LastError":  "Benchmark temperature outside 0..2.",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_160347_071_7fc03364",
+                                                                      "StartedAt":  "2026-12-20T16:03:47.0673113+01:00",
+                                                                      "CompletedAt":  "2026-12-20T16:03:47.0989824+01:00",
+                                                                      "Status":  "Failed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_160347_071_7fc03364__BM-CHRON-001_P3-Moderate.json",
+                                                                      "ErrorMessage":  "Benchmark temperature outside 0..2."
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "dcf4810872d544d182a3906e004f9533",
+                                           "ModelId":  "Phi-4-mini-instruct",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "P0-Observed",
+                                           "AddedAt":  "2026-12-20T16:09:14.0688880+01:00",
+                                           "StartedAt":  "2026-12-20T16:13:36.7119534+01:00",
+                                           "CompletedAt":  "2026-12-20T16:13:36.7439370+01:00",
+                                           "Status":  "Failed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_161336_717_5c2386d6",
+                                           "LastError":  "Benchmark temperature outside 0..2.",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_161336_717_5c2386d6",
+                                                                      "StartedAt":  "2026-12-20T16:13:36.7119534+01:00",
+                                                                      "CompletedAt":  "2026-12-20T16:13:36.7439370+01:00",
+                                                                      "Status":  "Failed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_161336_717_5c2386d6__BM-KNOW-001_P0-Observed.json",
+                                                                      "ErrorMessage":  "Benchmark temperature outside 0..2."
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "2ba4a2528f524a27befeb7dfa23ce300",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-KNOW-001",
+                                           "PresetId":  "N1-HighTopP",
+                                           "AddedAt":  "2026-12-20T16:09:39.6754782+01:00",
+                                           "StartedAt":  "2026-12-20T16:13:36.7535496+01:00",
+                                           "CompletedAt":  "2026-12-20T16:13:36.7831856+01:00",
+                                           "Status":  "Failed",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_161336_757_c8701362",
+                                           "LastError":  "Benchmark temperature outside 0..2.",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_161336_757_c8701362",
+                                                                      "StartedAt":  "2026-12-20T16:13:36.7535496+01:00",
+                                                                      "CompletedAt":  "2026-12-20T16:13:36.7831856+01:00",
+                                                                      "Status":  "Failed",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_161336_757_c8701362__BM-KNOW-001_N1-HighTopP.json",
+                                                                      "ErrorMessage":  "Benchmark temperature outside 0..2."
+                                                                  }
+                                                              ]
+                                       },
+                                       {
+                                           "JobId":  "2dd7e0a701714b9bbef0fb605bb238ec",
+                                           "ModelId":  "Nemotron-3-Nano-4B",
+                                           "BenchmarkId":  "BM-CHRON-001",
+                                           "PresetId":  "N0-Observed",
+                                           "AddedAt":  "2026-12-20T16:35:12.4332342+01:00",
+                                           "StartedAt":  "2026-12-20T16:35:12.4661049+01:00",
+                                           "CompletedAt":  "2026-12-20T16:35:56.4718075+01:00",
+                                           "Status":  "CompletedWithWarnings",
+                                           "Attempts":  1,
+                                           "LastRunId":  "20261220_163512_491_bb5a85a0",
+                                           "LastError":  "",
+                                           "AttemptHistory":  [
+                                                                  {
+                                                                      "Attempt":  1,
+                                                                      "RunId":  "20261220_163512_491_bb5a85a0",
+                                                                      "StartedAt":  "2026-12-20T16:35:12.4661049+01:00",
+                                                                      "CompletedAt":  "2026-12-20T16:35:56.4692975+01:00",
+                                                                      "Status":  "CompletedWithWarnings",
+                                                                      "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261220_163512_491_bb5a85a0_Nemotron-3-Nano-4B_BM-CHRON-001_N0-Observed.json",
+                                                                      "ErrorMessage":  ""
+                                                                  }
+                                                              ]
+                                       }
+                                   ]
+                      }
+}

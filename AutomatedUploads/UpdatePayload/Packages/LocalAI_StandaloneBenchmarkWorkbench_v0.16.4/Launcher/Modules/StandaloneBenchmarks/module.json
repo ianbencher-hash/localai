@@ -1,0 +1,18 @@
+{
+  "Id": "standalone-model-benchmarks",
+  "Name": "Standalone Model Benchmark Workbench",
+  "Description": "Run role-specific model benchmarks with configurable per-job post-run idle phases, resumable cooldown checkpoints, deterministic bulk queues, culture-invariant sampler validation and optional temporary processor-performance ceiling.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 22,
+  "Version": "0.16.4",
+  "RequiredPaths": [
+    "Config\\Benchmarks\\Standalone\\Registry.json",
+    "Launcher\\Engine\\Benchmarks\\StandaloneBenchmarkUtilities.ps1",
+    "Config\\Benchmarks\\Standalone\\Scenes",
+    "Launcher\\Engine\\PipelineEngine.ps1",
+    "Launcher\\Engine\\Compute\\TemporaryProcessorCeiling.ps1",
+    "Launcher\\Modules\\RuntimeManager\\run.ps1",
+    "Launcher\\Modules\\KoboldCpp\\run.ps1"
+  ]
+}

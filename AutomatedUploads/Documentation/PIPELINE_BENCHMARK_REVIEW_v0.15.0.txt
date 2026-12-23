@@ -1,0 +1,42 @@
+LOCALAI PIPELINE BENCHMARK REVIEW v0.15.0
+=========================================
+
+SCOPE
+-----
+All local model tests, pipeline experiments, recovery runs, retrieval tests, sampler comparisons and implementation benchmarks belong to one cumulative LocalAI engineering benchmark. Each substantive patch must record a baseline, identify the demonstrated bottleneck, attempt an optimization, and preserve both versions and evidence.
+
+EVIDENCE FROM THE v0.13.1 SPECIALIST RUN
+---------------------------------------
+- Deterministic calculation verification: 7 verified, 0 invalid.
+- Main pipeline: first stage only; 1 attempted, 0 completed.
+- deepseek_timeline_specialist used prompt=1706/4096, requested/applied output=950/950, finish_reason=length.
+- DeepSeek completion usage reached 950 tokens; ordinary content contained only a short incomplete heading.
+- The model-exposed reasoning trace consumed the output allowance, wandered beyond its chronology-only role and did not provide a complete bounded handoff.
+- Phi NPC specialist, Gemma adjudication, Stheno draft, Phi audit and final Stheno integration were never run. Their quality is unmeasured in this experiment.
+- The operator-triggered Recovery Council then used DeepSeek again: prompt=1675/4096, output=1100/1100, finish_reason=length. It also failed to complete. Its partial output asserted an earlier successful matching run without evidence and suggested restarting despite the recovery prompt prohibiting a rerun.
+
+INTERPRETATION
+--------------
+This is output-budget exhaustion, not a context-window failure. The context arithmetic had ample headroom. The benchmark does not prove that the specialist decomposition hypothesis is false; it did not get past the first specialist stage. It does show that DeepSeek-R1-Distill-Llama-8B in exposed reasoning-only mode is a poor fit for a short deterministic-style chronology extraction and for diagnosing its own truncated run under the tested ceilings.
+
+PIPELINE DISPOSITION
+--------------------
+1. Kestrel validated Gemma broad-analysis control: KEEP ACTIVE as the regression control.
+2. v0.13.1 DeepSeek + Phi specialist candidate: ARCHIVE from the active menu as a failed experiment. Preserve its exact JSON definition and all run/recovery logs. Do not rerun it merely to repeat the known truncation.
+3. v0.15.0 Phi + Phi specialists with Gemma adjudication: KEEP ACTIVE as the next optimization candidate.
+4. Original Ornith Kestrel definitions: remain archived. No further Ornith Kestrel run is required.
+5. DeepSeek -> Ornith -> Phi Recovery Council: ARCHIVE. The new Phi single-stage Recovery Council replaces it for compact failure triage.
+
+NEXT EXPERIMENT
+---------------
+Use the exact same Kestrel input, calculation plan, source facts, Gemma adjudication profile/preset, Stheno writer/final profile/preset, Phi scene audit, output gates and downstream handoff limits. The principal experimental change is the first chronology specialist: replace DeepSeek exposed reasoning-only handoff with concise ordinary Phi output, and pass that bounded text to Gemma. The second Phi knowledge specialist remains unchanged: same model, prompt, preset, 650-token maximum, 200-token minimum and 400-token Gemma handoff.
+
+Compare stage completion, truncation, token use, factual coverage, clock uncertainty, knowledge-boundary fidelity, Gemma corrections, writer-brief completeness, unsupported additions, final word-count compliance, final scene quality, runtime and resource use. Do not claim improvement if the pipeline stops before Gemma.
+
+RECOVERY COUNCIL
+----------------
+The previous council reused DeepSeek as the first diagnostician even when DeepSeek was the failed model. The new single-stage Phi diagnostic is bounded and explicitly told to classify finish_reason=length at the applied completion ceiling as output-budget exhaustion, not generic context pressure. It is still a model-generated recommendation, not a deterministic root-cause oracle. It cannot rerun a pipeline or change configuration.
+
+FUTURE RULE
+-----------
+Every future patch reviews current pipeline definitions and makes an explicit keep/control/archive/remove-with-approval decision. Historical benchmark evidence is not removed when definitions leave the active menu.

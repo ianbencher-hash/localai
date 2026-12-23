@@ -1,0 +1,157 @@
+LOCALAI STANDALONE MODEL BENCHMARK WORKBENCH v0.16.0
+====================================================
+
+PURPOSE
+-------
+Adds a model-centred standalone benchmark module without changing the existing
+Pipeline Runner menu or its benchmark definitions. The module is discovered by
+the main launcher through Launcher\Modules\StandaloneBenchmarks\module.json.
+
+The module uses the existing PipelineEngine request builder and the existing
+Runtime Manager exact-model switching API. It does not start a second KoboldCpp
+process-management implementation.
+
+MODEL PACKS AND SCENES
+---------------------
+Five selectable model packs are included: Phi-4-mini-instruct, Nemotron-3-Nano-4B,
+Gemma-4-26B-A4B, DeepSeek-R1-Distill-Llama-8B-Uncensored and L3-8B-Stheno-v3.2.
+Each pack has four assigned benchmark scenes and its own evidence-based presets.
+Ornith remains quarantined. The pending Qwen 35B pack remains unavailable until
+its exact GGUF/runtime/memory configuration is qualified.
+
+The registry contains 14 scenes covering chronology, NPC knowledge boundaries,
+claim classification, planning, adjudication, uncertainty-preserving synthesis,
+semantic audit, causal reasoning, competing hypotheses, analysis/final consistency,
+grounded writing, integration, dialogue differentiation and constrained revision.
+The first two reproduce the corrected source scenes in
+Standalone_Specialist_Benchmark_Kit_v0.2.txt. Their SourceVersion metadata records
+that source revision.
+
+The first two scenes have deterministic JSON structure checks: valid raw JSON,
+exact top-level keys, exact event/NPC counts and required nested fields. Those
+checks do not judge whether the facts are correct. Semantic correctness remains
+PendingHumanReview. The other twelve scenes are also semantic-review tasks; they
+are not granted an automatic pass because transport succeeded or text was returned.
+
+
+COMPARISON FIDELITY NOTES
+------------------------
+The two source-derived scenes preserve their supplied v0.2 user prompts. Their
+system-prompt field is intentionally blank; the runner does not append a generic
+instruction layer, examples, RAG or prior responses to these source tests.
+
+The current workspace snapshot contains 4,096-token KoboldCpp launch profiles for
+the five selectable model packs. The source kit's historical screenshots show a
+16,384-token context setting. This package does not silently rewrite existing
+launch profiles or claim that the historical screenshot context was reproduced.
+Each run records the actual launch-profile contents/hash, configured context size
+and API-reported context/output budget. Compare runs only when their recorded
+runtime settings match; changing context is a separate, deliberate configuration
+step and should be validated against the model and available memory.
+
+The current KoboldCpp launcher does not expose a verified control for the Jinja
+Thinking toggle. The run record therefore distinguishes the requested state from
+the control/verification status and records whether a separate reasoning output
+field was observed. In particular, Phi's source-protocol OFF request and
+Nemotron's N1/N2 ON requests are not applied or verified by this runner. These
+entries are sampler-only comparisons until the thinking state is independently
+set and verified. The N0 entry is a new screenshot-setting replay with its own
+RunId, not the original N0 observation described as already captured in v0.2.
+
+RUN MODES
+---------
+Select a model, scene and preset. The scene submenu supports:
+1. Run selected preset now.
+2. Run all configured presets for the selected scene, sequentially.
+3. Repeat the selected preset (2 to 10 fresh requests).
+4. Add the selected preset to the persistent queue.
+
+Queued jobs execute serially, with one generation request at a time. Every job
+uses a fresh API request/context. Each started attempt is checkpointed before
+model loading/generation. Interrupted attempts are preserved in AttemptHistory;
+resuming an interrupted job creates a new attempt rather than pretending the old
+request completed. Logs are append-only and collision-protected.
+
+Generation settings are recorded from the actual request object. The run record
+also stores the model/profile identity, profile hash, model file length and write
+time, launch-profile contents/hash, process details when Windows exposes them,
+request/response, reasoning field separately, prompt/completion token counts,
+context/output budgets, finish reason, truncation state, model-load duration,
+generation duration and total job duration. Time-to-first-token is explicitly
+unavailable because this implementation uses the shared non-streaming request
+path. Unknown runtime version data is not fabricated.
+
+Runs are written to:
+Logs\Benchmarks\StandaloneModel\
+
+The existing benchmark review-packet exporter scans Logs\Benchmarks recursively,
+so these logs are available to that exporter without modifying it.
+
+COOLDOWN
+--------
+The queue is serial. After a generation taking at least 45 seconds, a 60-second
+cooldown is applied before the next queued job. Inference duration and cooldown
+are not conflated in the run record. This is a fixed fallback, not automatic
+sensor-based thermal control.
+
+TEMPORARY PROCESSOR-PERFORMANCE CEILING
+---------------------------------------
+Queue option 4 explicitly asks for a maximum processor performance percentage
+from 20 to 99. The selected value is a ceiling for the Windows active power plan's
+Processor maximum performance setting, not a CPU watt/TDP/package-power limit.
+It may or may not reduce power by a predictable amount on this specific laptop.
+
+The transaction records exact original AC and DC indexes and the original power
+scheme GUID in Launcher\State\TemporaryProcessorCeiling.json before changing any
+setting. It never raises an existing lower ceiling: each applied AC/DC value is
+the lower of the original value and the selected percentage. It reads back and
+verifies the applied setting. A separate exclusive lock file prevents a second
+LocalAI process from manipulating the same transaction concurrently.
+
+The queue uses try/finally restoration when it ends, including ordinary run
+failures. Restoration compares the current AC/DC values with both the recorded
+original and applied values. If a value has changed to something else outside
+LocalAI, it does not overwrite that change; it retains the recovery journal and
+reports that manual attention is required. It removes the journal only after the
+original values are verified.
+
+If LocalAI is forcibly terminated or Windows crashes while the temporary ceiling
+is applied, the operating-system file lock is released automatically but the
+journal remains. The main LocalAI launcher attempts exact recovery before showing
+the module menu on its next start. Until that recovery executes, the ceiling can
+remain in the Windows power plan. No application can guarantee restoration after
+an abrupt process/system failure if the OS refuses the restoration API call; this
+implementation preserves the originals and refuses to guess in that situation.
+
+The existing ResourcePolicy remains unchanged. CPU thread limits and scheduling
+priority continue to be separate from this optional Windows performance ceiling.
+
+OMENMON PROBE
+-------------
+Menu option 7 accepts a path to OmenMon.exe and executes only this hardcoded
+read-only retrieval argument string:
+-Bios FanCount FanLevel -Ec CPUT GPTM
+
+No caller-supplied arguments, model text, fan assignment, BIOS power write,
+PL1/PL4 write or EC write is accepted. The executable path is selected manually;
+the diagnostic command arguments are fixed in source.
+
+The probe captures raw output plus read-only WMI model, processor and video
+controller identification under Logs\Diagnostics\ThermalSensors. It does not
+automatically interpret temperatures or change thermal policy. Sensor IDs are
+platform-specific; CPUT/GPTM labels must be confirmed on the actual machine
+before they are used by any future temperature-aware controller. HP OMEN Gaming
+Hub is not modified, uninstalled, scraped or replaced.
+
+INSTALL/TEST LIMITATIONS
+------------------------
+The package preflight checks every payload file, length, SHA-256, exact inventory,
+module manifest, registry structure and safe replacement conditions. The root
+BAT runs preflight first; the PowerShell installer repeats preflight immediately
+before modification. Existing menu numbers are not changed.
+
+This build environment does not include Windows PowerShell 5.1 or the target
+OMEN laptop. Static source/package checks can be performed here, but actual
+PowerShell parsing, KoboldCpp inference, Windows power-plan API calls, OmenMon
+compatibility and successful on-device restoration must be verified on the
+Windows machine. No live Windows runtime test is claimed by this package.

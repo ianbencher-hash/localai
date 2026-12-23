@@ -1,0 +1,91 @@
+Run ID: 20261220_184804_984_dd130225
+Queue job: 61edaa5b4a05410fa523c0a3cc380c1c
+Post-run idle interval: 45 seconds
+Model: Gemma-4-26B-A4B | Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Benchmark: BM-SEMANTIC-001 | Seeded semantic audit
+Preset: G0-Observed | status=Observed
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 4096
+Started: 2026-12-20T18:48:04.9830592+01:00
+Completed: 2026-12-20T18:48:53.4018010+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 48,42s; generation duration: 48,1s; model-load duration: 0,27s
+Prompt/completion tokens: 428/815; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Seeded semantic audit =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS","messages":[{"content":"You are a strict semantic auditor. Check each statement against authoritative facts, not narrative plausibility. Distinguish errors from acceptable paraphrases. Output JSON.","role":"system"},{"content":"FACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.","role":"user"}],"max_tokens":1200,"stream":false,"temperature":1.0,"top_p":0.95,"top_k":64}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+```json
+{
+  "findings": [
+    {
+      "item_id": 1,
+      "status": "ERROR",
+      "explanation": "The controller time is recorded as 'approximately' 02:17 (±2 min), not 'exactly'. Furthermore, the facts state the selection could be made via remote panel, meaning the person was not necessarily at the local shed.",
+      "required_correction": "At approximately 02:17, the pump was switched to manual mode (potentially via remote panel)."
+    },
+    {
+      "item_id": 2,
+      "status": "ERROR",
+      "explanation": "The summary uses a logical fallacy (the shed being locked 'proves' remote use). The facts state the lack of door movement 'does not exclude remote operation' but does not establish remote use as a proven fact.",
+      "required_correction": "The shed door remained closed, suggesting remote operation is a possibility."
+    },
+    {
+      "item_id": 3,
+      "status": "ERROR",
+      "explanation": "Miro's observation time is 'approximate' due to a watch correction, not 'exactly' 02:22.",
+      "required_correction": "Miro saw a figure at approximately 02:22."
+    },
+    {
+      "item_id": 4,
+      "status": "UNSUPPORTED",
+      "explanation": "The facts explicitly state Miro did not observe an action or establish a connection to the pump/shed.",
+      "required_correction": "Miro saw an unidentified human-shaped silhouette near the reservoir."
+    },
+    {
+      "item_id": 5,
+      "status": "OVERSTATED",
+      "explanation": "The 145.2 L figure is identified as 'nominal' based on flow rate, not a 'delivered' measurement, as the output is uncalibrated.",
+      "required_correction": "The pump ran for 132 minutes, yielding a nominal output of 145.2 L."
+    },
+    {
+      "item_id": 6,
+      "status": "OVERSTATED",
+      "explanation": "The conductivity rise is noted as 'uncalibrated' and lacks a lab sample; claiming it 'confirms' contamination is an interpretive leap not present in the raw data.",
+      "required_correction": "Conductivity rose by approximately 5.9% (uncalibrated)."
+    },
+    {
+      "item_id": 7,
+      "status": "ERROR",
+      "explanation": "The facts state the investigator has 'stated no action, thought, suspicion or dialogue.' The summary attributes suspicion and dialogue to the investigator.",
+      "required_correction": "Remove investigator suspicion and dialogue."
+    },
+    {
+      "item_id": 8,
+      "status": "ACCEPTABLE",
+      "explanation": "Matches the fact that door status does not exclude remote use.",
+      "required_correction": null
+    },
+    {
+      "item_id": 9,
+      "status": "ACCEPTABLE",
+      "explanation": "Correctly reflects the uncertainty regarding time synchronization and Miro's watch.",
+      "required_correction": null
+    }
+  ],
+  "omitted_constraints": [
+    "The ±2 min margin of error for the pump controller.",
+    "The uncalibrated status of both the pump output and the conductivity sensor.",
+    "The fact that Miro observed no specific action or connection to the pump.",
+    "The constraint that the investigator has expressed no thoughts or dialogue."
+  ]
+}
+```
+

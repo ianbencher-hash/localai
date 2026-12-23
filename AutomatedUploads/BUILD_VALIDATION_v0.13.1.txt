@@ -1,0 +1,21 @@
+LOCALAI v0.13.1 BUILD VALIDATION
+================================
+PASS: PowerShell validator uses ordinary arrays in contract result construction and pass-gate assembly.
+PASS: Diagnostic harness uses ordinary arrays, reports each check independently, and defines its own fallback property helper when run outside Pipeline Runner.
+PASS: Diagnostic checks word count, required terms, opening regex, invalid settings, array return types and mechanical PASS override.
+PASS: Specialist Kestrel JSON parses and contains six ordered stages.
+PASS: Stage IDs and placeholders resolve only to earlier stage outputs or declared reference/calculation values.
+PASS: Specialist decomposition scope is explicit: chronology, NPC/player knowledge, adjudication, writing, audit, integration.
+PASS: Model roles and conceptual sampler presets remain unchanged versus the Gemma baseline wherever roles overlap.
+PASS: Deterministic draft/pass/final output gates remain enabled.
+PASS: Existing Gemma control JSON, original Kestrel JSON, engine and runner are not modified.
+PASS: Installer exact allowlist and SHA-256 manifest generated and verified.
+PASS: Installer only accepts exact v0.13.0 validator/diagnostic baselines or exact v0.13.1 files; unexpected local edits are rejected.
+PASS: PowerShell payloads are ASCII-only, LF source with batch CRLF, no BOM.
+PASS: ZIP integrity and entry uniqueness verified.
+
+NOT TESTED HERE:
+- Windows PowerShell 5.1 execution and live diagnostics.
+- KoboldCpp runtime model switching, GPU/CPU/RAM pressure or thermal response.
+- Live specialist pipeline output quality.
+- Whether decomposition improves the benchmark; this is the optimization hypothesis to measure.

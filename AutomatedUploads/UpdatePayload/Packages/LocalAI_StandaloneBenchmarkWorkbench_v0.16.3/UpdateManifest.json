@@ -1,0 +1,33 @@
+{
+  "SchemaVersion": 1,
+  "PackageId": "LocalAI_StandaloneBenchmarkWorkbench_v0.16.3",
+  "Version": "0.16.3",
+  "Purpose": "Add deterministic bulk queue construction for selected standalone benchmark model packs.",
+  "Files": [
+    {
+      "Path": "Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1",
+      "Length": 17201,
+      "Sha256": "f83da2d0c166aaec12fff4449cc2f3505a96be2731f37d742d434bc562d9b93f"
+    },
+    {
+      "Path": "Launcher/Modules/StandaloneBenchmarks/run.ps1",
+      "Length": 66969,
+      "Sha256": "a28118a6ecbeb84ec64ba1936e58b528b5c8b979b3bcc193f3797b52abc0082d"
+    },
+    {
+      "Path": "Launcher/Modules/StandaloneBenchmarks/module.json",
+      "Length": 817,
+      "Sha256": "e6f248a7a8d71b2621ce15f768a8038450fff58b754cd6f04cc2cf2a28bf6148"
+    },
+    {
+      "Path": "Documentation/LOCALAI_STANDALONE_BENCHMARK_WORKBENCH_v0.16.3.txt",
+      "Length": 3596,
+      "Sha256": "592b2a480f72c131c0a080e80d3295f46bd1a296bb61db1064e737e92561fd2a"
+    },
+    {
+      "Path": "Documentation/LOCALAI_STANDALONE_BENCHMARK_QUEUE_BUILDER_VALIDATION_v0.16.3.txt",
+      "Length": 1873,
+      "Sha256": "2c9c91bb5260b707e26f92c7631d562dcf49f6d3c347085782265eb7c2a467b0"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+﻿LOCALAI QWEN 35B INFERENCE RUNTIME + BENCHMARK FOUNDATION v0.1.0
+================================================================
+
+PURPOSE
+-------
+Install separate inference engines and qualify the two installed Qwen 35B model variants before expanding higher-level pipeline and semantic benchmarks. This update adds a new launcher module; it does not repurpose the KoboldCpp Runtime Manager or the existing Standalone Model Benchmark Workbench.
+
+EXACT MODEL IDENTITIES
+----------------------
+Qwen3.6:
+  Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf
+  Known upstream SHA-256 recorded in the runtime registry:
+  96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7
+
+Swift Qwen4:
+  First shard:
+  Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+  Size: 15,537,914,080 bytes
+  SHA-256: f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c
+
+  Existing Q8_0 PLE/n-gram source:
+  E:\RAG\Qwen4-35B-A3B-ngram-Q8_0.gguf_file
+  Size: 21,760,487,616 bytes
+  SHA-256: 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e
+
+  PolyStrata expects this table under the paired second-shard name:
+  Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf
+  The setup helper uses a symbolic link. It never moves or copies the source PLE. If Windows denies file symlinks, the setup stops. It does not copy 21.76 GB to work around the permission issue. Windows may require Developer Mode or an elevated shell for file symlinks.
+
+RUNTIME SELECTION
+-----------------
+Qwen3.6:
+  1. RustingStrata 1.8.8 Windows x64, Vulkan candidate.
+  2. llama.cpp b13515 Windows x64, Vulkan historical baseline (the upstream tag is marked pre-release).
+  3. llama.cpp b13604 Windows x64, Vulkan newer pre-release comparison.
+
+  The RustingStrata check is run before its benchmark. The laptop's RX 6600M/gfx1032 is not in RustingStrata's tested AMD Vulkan list. An earlier community report on an RX 6600 Vulkan path with a different Qwen4 build recorded failed RustingStrata smoke checks; this is a reason to preflight, not a conclusion about the exact Qwen3.6 model.
+
+Swift Qwen4:
+  PolyStrata v0.2.20-poly.16, `strata-poly`, AMD HIP.
+  Source is pinned to commit bb3381bda362cfac82dd15ae5ff791f95672f9ce.
+  The Windows AMD engine for PolyStrata-owned models is compiled on the target PC with `START-HERE.bat --backend hip --build`. The setup asks for consent before it downloads AMD TheRock build dependencies. It requires Visual Studio 2022 Build Tools with the Desktop development with C++ workload, Python, Git and a working AMD driver.
+
+AMD EVIDENCE / LIMITATIONS
+--------------------------
+PolyStrata's Windows AMD documentation lists gfx1032 as an unvalidated target. It does, however, contain a directly relevant community report: GitHub issue #583, desktop RX 6600 8 GB / gfx1032, 16 GB system RAM, Windows 11, Qwen4 GSQ-RCO IQ3_XXS and a PolyStrata v0.2.20-poly.12 HIP build. The faster repeat in that report showed approximately 20.5-26.4 tokens/s on short samples, but other configurations and fresh launches varied substantially. The tested model was the ISTA-DASLab GSQ-RCO build, not this Swift fine-tune; the GPU was desktop RX 6600, not the mobile RX 6600M; and the tested engine version was poly.12, not poly.16.
+
+PolyStrata's Swift IQ3_XXS documentation estimates a 24 GB host-RAM floor. The community RX 6600 report demonstrates a 16 GB configuration can run with careful memory and expert settings, but this does not guarantee that this laptop will run it reliably. First configuration deliberately starts with an 8K context, Q8_0 KV, four CPU threads, 1 GiB VRAM reserve, 4 GiB expert-memory budget, zero conversation-cache MiB, prompt cache 3, prompt batch 512, stage 128 MiB and stage-read 512 MiB. These are cautious first-run settings, not benchmark winners.
+
+RUNTIME DOWNLOADS
+-----------------
+All install destinations are under Applications\Other:
+  llama.cpp\b13515-vulkan
+  llama.cpp\b13604-vulkan
+  RustingStrata\v1.8.8
+  PolyStrata\v0.2.20-poly.16
+
+The binary packages have pinned release URLs, byte sizes and SHA-256 values in Download_Qwen35_InferenceRuntimes.ps1. PolyStrata source archive is fetched from an immutable commit URL; GitHub does not publish a source archive checksum. The downloaded archive SHA-256 and pinned commit are recorded locally.
+
+The downloader uses curl.exe with resumable `.partial` files. A completed package is not extracted until its expected size and SHA-256 pass. Existing directories or files which do not match the target version are preserved with a `.preexisting-<timestamp>` suffix.
+
+No model weights are downloaded. No file under E:\RAG is altered. No drivers, PATH, registry, OMEN Gaming Hub, Windows power plan, KoboldCpp or Open WebUI settings are changed.
+
+INITIAL BENCHMARKS
+------------------
+The module runs serially and logs raw output plus a JSON record for each invocation.
+
+1. RustingStrata:
+   `check --model <Qwen3.6 GGUF> --backend vulkan`
+   If the check fails, the full benchmark is skipped.
+   Bench: prompt 512 and 2,048; generation 128; 2 repetitions; 4 CPU threads.
+
+2. llama.cpp:
+   b13515 and b13604 are independent runs.
+   `llama-bench`: prompt 512; generation 128; 4 CPU threads; batch threads 4; GPU layers 0, 4, 8; 2 repetitions. If an offload level fails, higher levels are skipped for that version.
+
+3. PolyStrata:
+   Uses its built-in benchmark CLI against the installed Swift Qwen4 config, with a 128-token reply and 1,024/4,096-token prompt targets. The engine is configured before benchmarking with the conservative 8K first-run profile. Before starting, it refuses to run if port 8082 is already listening, because PolyStrata would otherwise reuse/switch an existing server. The built-in benchmark output is saved separately and linked by path in the JSON run record.
+
+Each job records engine version, model path and byte size, exact arguments, process priority result, timestamps, exit code, stdout/stderr, OS/CPU/GPU inventory and fixed cooldown. The harness does not compute full GGUF SHA-256 on every benchmark run because repeatedly reading 15-22 GB model files, especially the E: external SSD PLE, adds unnecessary I/O. PolyStrata setup performs the one-time pinned SHA-256 checks on the Qwen4 model and PLE. Expected Qwen3.6 SHA-256 is recorded but not recomputed automatically by every benchmark. A fixed idle interval is not thermal control; this module does not measure GPU or CPU temperature.
+
+WHAT THIS DOES NOT CLAIM
+------------------------
+- No live benchmark has been run on the user's laptop by this patch.
+- No AMD gfx1032 compatibility is promoted to validated status.
+- No model quality, reasoning quality, sampler preset or pipeline-role winner is declared.
+- No automatic multi-model pipeline switching is added for llama.cpp, RustingStrata or PolyStrata. The existing Runtime Manager remains KoboldCpp-only.
+- No Qwen4 35B generic KoboldCpp generation profile is enabled.
+
+NEXT QUALIFICATION STAGES
+-------------------------
+1. Confirm both local GGUF files and the PLE path through the module's read-only checks.
+2. Complete Qwen3.6 RustingStrata preflight; record failure as runtime compatibility if it does not pass.
+3. Run llama.cpp b13515, then b13604 as a separate comparison.
+4. Build and test PolyStrata HIP for the RX 6600M; do the 8K baseline first, then vary context, expert memory, VRAM reserve, prompt batch and MTP independently.
+5. Only after engine stability, add matched semantic/quality benchmarks and model-specific generation profiles.
+
+UPSTREAM REFERENCES
+-------------------
+RustingStrata v1.8.8:
+  https://github.com/RustingStudio/RustingStrata/releases/tag/v1.8.8
+llama.cpp b13515:
+  https://github.com/ggml-org/llama.cpp/releases/tag/b13515
+llama.cpp b13604:
+  https://github.com/ggml-org/llama.cpp/releases/tag/b13604
+PolyStrata v0.2.20-poly.16:
+  https://github.com/simplexai-labs/PolyStrata/releases/tag/v0.2.20-poly.16
+PolyStrata AMD HIP notes:
+  https://github.com/simplexai-labs/PolyStrata/blob/v0.2.20-poly.16/docs/AMD_HIP.md
+PolyStrata Swift Qwen4 notes:
+  https://github.com/simplexai-labs/PolyStrata/blob/v0.2.20-poly.16/docs/models/qwen4.md
+RX 6600 / 16 GB RAM Qwen4 community report:
+  https://github.com/simplexai-labs/PolyStrata/issues/583

@@ -1,0 +1,65 @@
+Run ID: 20261223_082738_663_c769a395
+Queue job: a60e3b0826754fc09a83b1d08e27dcd9
+Post-run idle interval: 30 seconds
+Model: Phi-4-mini-instruct | Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Benchmark: BM-KNOW-001 | Boreal Station NPC knowledge and player agency
+Preset: P1-Greedy | status=SamplerOnly_ThinkingUnverified
+Thinking mode requested: OFF per source kit; not applied or verified by this runner
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 4096
+Started: 2026-12-23T08:27:38.6603806+01:00
+Completed: 2026-12-23T08:28:02.8305926+01:00
+Status: Failed
+Stage success: Failed; schema success: NotEvaluated; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 24,17s; generation duration: 10,32s; model-load duration: 13,56s
+Prompt/completion tokens: /; finish reason: stop; truncated: False
+Output integrity: PostGenerationProcessingFailed
+
+===== Boreal Station NPC knowledge and player agency =====
+Transport: Failed; output integrity: PostGenerationProcessingFailed; schema: NotEvaluated
+
+----- FINAL OUTPUT -----
+```json
+{
+  "characters": [
+    {
+      "name": "Rin",
+      "established_knowledge": ["Saw a figure by the north door 'just after two'"], 
+      "explicit_limits": ["Did not recognize the figure", "Did not see what the figure did"],
+      "not_established": ["Knows the time on C-1 clock", "Knows who operated the local panel"],
+      "evidence_ids": ["R-1"]
+    },
+    {
+      "name": "Mara",
+      "established_knowledge": ["Hearing one metal impact behind the service wall at about 01:50"],
+      "explicit_limits": ["Did not see the service passage or the figure"],
+      "not_established": ["Knows the time on P-3 clock", "Knows who operated the local panel"],
+      "evidence_ids": ["M-1"]
+    },
+    {
+      "name": "Ilya",
+      "established_knowledge": ["Saw the MANUAL indicator illuminated after the override had been set"],
+      "explicit_limits": ["Did not see who operated the local panel", "Did not see C-1 or Rin's notebook"],
+      "not_established": ["Knows the rate of drift before the check", "Knows the time on D-2 clock"],
+      "evidence_ids": ["I-1"]
+    },
+    {
+      "name": "Tamsin",
+      "established_knowledge": ["SUPPLY PRESSURE STABLE", "Dispatch clock approximately 2 minutes slow"],
+      "explicit_limits": ["Has not seen C-1 or Rin's notebook"],
+      "not_established": ["Knows the time on P-3 clock", "Knows who operated the local panel"],
+      "evidence_ids": ["D-2"]
+    }
+  ],
+  "player_control": [],
+  "global_unknowns": [
+    "Whether the figure caused the manual override, the low-flow warning, the impact or the pressure report.",
+    "The identity of the person who operated the local panel.",
+    "The synchronization status of all clocks (P-3, D-2, C-1, wristwatch)."
+  ]
+}
+```
+
+STAGE ERROR: Die Benennung "else" wurde nicht als Name eines Cmdlet, einer Funktion, einer Skriptdatei oder eines ausführbaren Programms erkannt. Überprüfen Sie die Schreibweise des Namens, oder ob der Pfad korrekt ist (sofern enthalten), und wiederholen Sie den Vorgang.
+ERROR: Die Benennung "else" wurde nicht als Name eines Cmdlet, einer Funktion, einer Skriptdatei oder eines ausführbaren Programms erkannt. Überprüfen Sie die Schreibweise des Namens, oder ob der Pfad korrekt ist (sofern enthalten), und wiederholen Sie den Vorgang.
