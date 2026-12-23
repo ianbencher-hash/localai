@@ -196,3 +196,69 @@ Until PipelineRunner is repaired and tested, the following have not been demonst
 - The overnight 100-run benchmark has not run.
 
 Future chats must inspect the current installed files and repository branch before editing. Treat this addendum as the latest recovery status and the earlier sections above as historical evidence where superseded.
+
+
+---
+
+# Chronological update — repaired preflight and processor-ceiling policy (2026-12-23)
+
+> This addendum supersedes earlier statements above wherever later live evidence conflicts. The 100-run queue remains unexecuted and must be preserved.
+
+## PipelineRunner and preflight repair status
+
+- The user reports the PipelineRunner preset-metadata repair completed successfully. A subsequent short 12-token request succeeded. This is a narrow integration smoke, not full pipeline qualification.
+- The earlier NightlyPreflight Duration/Evidence Repair v0.2.0 passed its fixture tests but failed during final atomic replacement. The user then ran v0.2.1, whose installer preview reported the target hash 722e879a66d52e2f430a3107e499ab4de914ce2cf89495b7947fc181086eaf68 and candidate hash 7a275dfe05bfc931ffc0438ceb95d408e997eb69918855b6df1a54e301355313. User's validation output showed:
+  - PowerShell parser PASS;
+  - no response.DurationSeconds dependency;
+  - Stopwatch fixture with a response object lacking that property PASS;
+  - failure-stage/raw-evidence fixture PASS;
+  - missing NightlyPlan metadata addition and JSON roundtrip PASS;
+  - preflight queue metadata fields and compatibility guard preserved;
+  - tests did not read or modify the active queue.
+- The next live run confirms the repaired preflight proceeded beyond the former DurationSeconds exception and saved per-smoke evidence. Its report:
+  C:\LocalAI\Logs\Diagnostics\NightlyPreflight\Preflight_20261223_165918_045_b7a6101f.json
+- The user ran after reboot, with OMEN vents already set to maximum, OMEN Gaming Hub closed, and browser closed. Record this as the cleaner observed test condition. The earlier low-available-RAM snapshot may have coincided with transient OMEN Gaming Hub use; that causal link remains plausible but unproven.
+
+## Latest dynamic preflight result: BLOCKED
+
+- Dynamic smoke tests: **19/24 passed**.
+- Five DeepSeek smoke tests were blocked by output truncation:
+  1. NATIVE-BASELINE / D0-Base
+  2. NATIVE-BASELINE / D1-Low
+  3. CONTROL-CTX3072 / D0-Base
+  4. CONTROL-CTX3072 / D4-Speculative-B
+  5. SPEC-A-CTX6144 / D3-Speculative-A
+- Three Phi smoke outputs produced MarkdownFencedJson raw-format warnings, while normalized JSON parsing passed. Preserve both facts: this is not a clean raw-format pass, but the normalized schema parse succeeded.
+- Model load/identity checks in the console repeatedly reported “Model loaded and verified” for the tested profiles, including Gemma at the tested context profiles. This does not erase the five truncation blockers.
+- Telemetry was unavailable. The preflight used the shared timer fallback (30 seconds after ordinary inference, 60 seconds total for generations at/above 45 seconds) and explicitly did not touch fan, BIOS, GPU-power or Windows power-plan controls.
+- Preflight is therefore **not READY**. Do not start the 100-run nightly queue until all five truncation blockers are investigated, addressed with evidence, and a subsequent preflight passes.
+
+## Processor-performance ceiling: required policy and verified implementation scope
+
+The user's durable preference for sustained LocalAI benchmark batches, including the nightly run, is an **80% Windows processor maximum-performance ceiling**. Slower execution is acceptable.
+
+- This refers to Windows PROCTHROTTLEMAX maximum processor-performance index, not CPU utilization, wattage or TDP.
+- Use LocalAI's existing recovery-safe TemporaryProcessorCeiling.ps1 transaction only for benchmark execution. Keep its exclusive lock and recovery journal; restore the exact prior AC/DC settings after the selected run/batch. Do not persistently edit the Windows power plan or bypass recovery.
+- The preflight itself does not apply 80%. Its console showed CPU threads: 4 and Priority: BelowNormal; neither is a processor-performance ceiling. The report says Windows power settings were not touched.
+- Standalone Workbench v0.16.4 option 4 prompts for a percentage and applies it to the **entire selected pending queue invocation**. It remains active during each job's post-run idle period and is restored after the batch. This is queue-wide, not per-job, per-preset or per-level. Option 3 runs with normal power settings.
+- The current repository runner source does not contain the local nightly integration visible to the user. The exact installed runner must be inspected before hardcoding the 80% ceiling into the nightly execution branch. Do not assume that preflight option selection or the standalone menu automatically caps the distinct nightly execution path. Do not start that path uncapped.
+- OMEN fan preparation remains manual: user sets vents to maximum in OMEN Gaming Hub before sustained CPU-heavy work and closes Gaming Hub. No automatic fan/BIOS/EC changes.
+
+## GitHub evidence upload
+
+- The user uploaded chatgptneu.zip to the repository root on the current main branch (commit c7f4d3b3227ab5460440bb4100454e7a3785b5fb). The user reports that it contains 52 files from Logs\Diagnostics\NightlyPreflight. Its presence is verified in the repository tree; individual archive contents have not yet been independently reviewed here.
+
+## Current queue: preserve
+
+- 100 inference runs, five models, 14 scenes, 15 unique model/launch profiles, 19 unique model/preset combinations, 40 speculative cells.
+- PlanHash: 50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7.
+- Do not clear, rebuild, alter, or start the queue during the remaining preflight and processor-ceiling integration work.
+
+## Next actions
+
+1. Inspect the raw JSON/TXT evidence for the five DeepSeek failures. Determine whether this is output-budget exhaustion, reasoning-token consumption, context/profile interaction, or another reported finish/truncation condition before changing settings.
+2. Obtain and inspect the exact installed C:\LocalAI\Launcher\Modules\StandaloneBenchmarks\run.ps1 (and any integrated nightly execution source it calls). The GitHub main copy does not include the local nightly integration.
+3. Add an 80% temporary ceiling to the nightly execution path only, with recovery-safe apply/restore in a try/finally-equivalent lifecycle, explicit applied AC/DC telemetry in the run report, and fail-closed behavior if the ceiling cannot be applied. Preflight itself should remain non-mutating.
+4. Confirm the existing standalone option 4 remains queue-wide and recovery-safe; do not redesign it as per-level without evidence of a requirement for per-job control.
+5. Rerun preflight after the five DeepSeek blockers are resolved. Only after status becomes READY/READY_WITH_WARNINGS and the execution path is verified at 80% should the overnight queue be considered.
+6. Preserve the 100-job queue, PlanHash, model assets, prior benchmark evidence and repair backups.
