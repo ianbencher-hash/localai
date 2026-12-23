@@ -254,13 +254,13 @@ Working diagnosis: the fixed 96-token preflight smoke budget is too small for De
 - For the current known preflight: the expected delta is 5 DeepSeek failures rerun at 512 tokens, 19 previous smoke passes carried forward, and 60 previous scene output-budget checks carried forward. The expected five smoke requests cover the same DeepSeek model/launch/preset combinations that failed previously. Other model families are not reloaded or re-smoked in this delta run.
 - Carried-forward evidence is explicitly disclosed and produces `READY_WITH_WARNINGS` when all new tests pass; it is not misrepresented as a newly executed PASS.
 
-### v0.2.0 package, installation pending
+### v0.2.0.1 package-only correction, installation pending
 
-- Package: `LocalAI_NightlyPreflight_DeltaRetest_v0.2.0.zip`.
-- Expected installed source SHA-256: `7a275dfe05bfc931ffc0438ceb95d408e997eb69918855b6df1a54e301355313`.
-- Candidate payload SHA-256: `f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a`.
-- ZIP SHA-256: `47af94e8208d79c7316293c035fc58e700d8a680ba4a3a23e1f0093c38f245a9`.
-- ZIP CRC and embedded SHA-256 inventory were verified in the authoring environment. The package includes an exact-source hash guard, PowerShell parser test, AST body extraction test, 5-failed/19-passed smoke-selection fixture, complete-prior-report matching logic, target-directory atomic replacement probe, verified backup and rollback.
-- No Windows PowerShell 5.1 runtime is available in the authoring environment. The parser and regression scripts must still run on the laptop before APPLY. Do not describe v0.2.0 as installed until the user confirms the installed hash.
-- This patch only changes `NightlyQualification.ps1`. It does not modify the 100-run queue, PlanHash, model assets, launch profiles, generation presets, scene definitions or benchmark logs.
-- Preserve the installed 80% nightly processor ceiling repair in `StandaloneBenchmarks\\run.ps1`. Do not run option 11 until the new preflight completes and the full execution gate remains satisfied.
+- User reported the previous delta-retest installer stopped with `Regression test script is missing`. The v0.2.0 ZIP contained `Tests/Test-DeltaPreflight.ps1`, but `Apply-Repair.ps1` incorrectly referenced `Tests/Test-PreflightRepair.ps1`. The installer banner also incorrectly identified itself as the older duration/evidence v0.2.1 repair. This was a package defect; the regression test file itself was present in the ZIP.
+- Corrected package: `LocalAI_NightlyPreflight_DeltaRetest_v0.2.0.1.zip`.
+- ZIP SHA-256: `f980f2fe84c01b2810e0f6798fa8caa3d6a247a807adb7347ebc1fb5ef4d2e19`.
+- Expected installed source SHA-256 remains `7a275dfe05bfc931ffc0438ceb95d408e997eb69918855b6df1a54e301355313`. The user's previous error occurred before APPLY and before replacement, so no target write was attempted by that invocation. The installer still enforces the exact current hash and aborts on mismatch.
+- Candidate `NightlyQualification.ps1` SHA-256 remains `f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a`; the runtime payload has not changed from v0.2.0.
+- Installer now references the exact packaged `Tests/Test-DeltaPreflight.ps1` path, checks its SHA-256 (`3c862f474880575b1d1b264108aabd69918f4eca061e974ba3987b4ed823dc10`), and reports the correct delta-retest version. The regression test also inspects the installer source to ensure that the packaged filename is referenced and the stale filename is absent.
+- Installer SHA-256: `e7a5da8c582a1c7ebeb7a1ea5f1a08462df8731ffab4bd753b1464d1db453774`. ZIP CRC, exact archive inventory, embedded SHA-256 manifest and regression-test path assertions were verified after packaging.
+- Windows PowerShell 5.1 parser/runtime execution remains pending on the laptop. No claim of installation should be made until the installer confirms it. Run option 10 only after installation; do not run option 11 unless preflight passes.
