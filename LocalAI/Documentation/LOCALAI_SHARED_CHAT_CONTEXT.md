@@ -434,3 +434,16 @@ The final ZIP was rebuilt after a packaging check caught an omitted two-byte cen
 
 The BAT invokes only `-PreflightOnly`. Target Windows execution of v0.17.3 is still pending. Do not apply the repair or build/run the nightly queue until this new preflight passes. Following that, issue a separate BAT-first APPLY package with an explicit confirmation prompt; do not ask the user to run a raw PS1 command.
 \n
+
+## Windows BAT delivery rule and current sampler-probe status — 2026-12-24
+
+## IP-018 — v0.5 BAT used LF-only line endings; v0.6 corrected (2026-12-24)
+
+- **Observed target report:** The user double-clicked the v0.5 probe and reported the same brief CMD-sized window that immediately closed, with no visible preflight.
+- **Root cause in the package created here:** The v0.5 BAT was generated with LF-only line endings (93 LF, zero CR). It should have used Windows CRLF. This was directly confirmed by fetching the exact staged BAT blob. This is a concrete packaging defect in our artifact, not evidence of user error or hostile interference. It is a plausible explanation for CMD's failure to process the batch file as intended; Windows execution of the corrected file remains the definitive test.
+- **Correction:** v0.6 reuses the same read-only v0.17.3 preflight logic and companion engine, but the BAT is ASCII with 93 CRLF line endings and zero lone LF. The README explicitly warns not to convert line endings.
+- **Current package:** `LocalAI_SamplerRepair_PreflightProbe_v0.6.zip`, staging branch `uploaderworkaround`, branch head `e7dce6edcd7ee5e4bf38fadc076ba7a7438fcc29`, ZIP blob `260d64dec5c53f817e43153622f044edc3b0d4b3`, size 31,642 bytes. BAT blob `023be9eee28435d28740cad44d592619a58a140b`. It contains the unchanged BOM-prefixed v0.17.3 engine blob `e9875e5f00393f2f21754318315b7d6e3f21c545`.
+- **Package revalidation:** The staged BAT was fetched back and confirmed as CRLF (93 CR / 93 LF / 0 lone LF). The fetched ZIP was decoded and all three local and central records, offsets, sizes, CRCs, and EOCD were checked. The engine still has its BOM and UTF-8-with-BOM write policy. No target Windows execution has yet occurred.
+- **Superseded artifact:** Do not use v0.5. Its BAT has LF-only line endings. Use only v0.6 for the next read-only check.
+- **Safety:** v0.6 calls only `-PreflightOnly`; it does not apply changes, create backups, replace files, build/change the queue, load a model, or run inference. No LocalAI workspace files have been changed by these repeated probe launches.
+- **Next step:** Run v0.6 once, then inspect its main log and child log. If the window still disappears, stop issuing new BATs and switch to a persistent, user-opened Command Prompt diagnostic so the console cannot vanish before the error can be read. Do not APPLY or run the benchmark queue.
