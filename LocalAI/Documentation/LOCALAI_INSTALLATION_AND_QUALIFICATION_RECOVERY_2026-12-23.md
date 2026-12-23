@@ -563,3 +563,33 @@ The user requested a single model-level output allowance per model across that m
 The uploaded runner currently uses each scene's MaxTokens for inference, marks truncation as Failed, and pauses after any Failed outcome. The nightly preflight scene-budget check also uses the scene value. These are not yet patched. The inspected uploader snapshot and main branch lack `Config/Benchmarks/Standalone/NightlyExperimentPlan.json`, required by the queue builder. However, the user's Library contains `ExactRunMatrix.json`, a flattened 100-row export. Its model-to-scene assignments match the current registry, with five conditions per assigned scene. Removing the 20 DeepSeek rows yields 80 standard-nightly cells. This export can be deterministically transformed into the builder's `ModelConditions`/`LaunchConditions` schema after cross-checking preset rows; it is not yet the executable plan, and its identity with the old local plan is unproven. No valid revised queue has yet been recomputed. Do not run option 11 against the old queue.
 
 A versioned implementation draft now exists in PR #2 (`https://github.com/ianbencher-hash/localai/pull/2`), branch `codex/nightly-batch-revision-2026-12-23`. It adds the revised registry allowances, 80-cell plan, model-cap queue/preflight handling, critical-only interruption policy, DeepSeek trace-only scoring mode, and PowerShell 5.1 regression script. The source matrix was transformed from the Library 100-row `ExactRunMatrix.json` export and cross-checked against current assignments. Static JSON/matrix/source-anchor checks passed. The PowerShell script and end-to-end Windows preflight remain unexecuted here; PR is draft, unmerged, and not installed locally. The launcher module manifest is also updated to `0.17.0`, and run evidence must pass JSON readback identity checks. No repository GitHub Actions workflows exist to run these checks remotely. No revised queue, new PlanHash, or preflight has been generated. Do not invoke option 11 until the PR has been reviewed, the patch installed, regression tests pass and the new preflight is clear. The prior 100-job PlanHash `50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7` and first truncated run remain historical. The earlier isolated DeepSeek final-answer token diagnostic is superseded by the trace-only plan. The PR now permits automatic supersession only for the exact original 100-job PlanHash; it first archives and verifies the active queue by SHA-256, JSON parse, job count and plan identity before replacement. Running/Interrupted jobs, a different active plan or any archive mismatch block replacement.
+
+
+## 25. v0.17.0 installer preflight and unrecognised installed baseline — 2026-12-23
+
+### User-observed test sequence
+
+1. The first hardened BAT attempt falsely reported that C:\LocalAI did not exist. IP-007 records the cause: the quoted CMD NUL-device directory check was unreliable. Both BAT workspace checks were changed to the quoted directory form ending in \. in commit 02638124482bb6df77c4f15224b3d8275b135337.
+2. The user's next option-1 run accepted C:\LocalAI and reached the PowerShell installer. This demonstrates that the directory-check correction advanced execution beyond the BAT bootstrap.
+3. The installer validated the embedded Registry, NightlyExperimentPlan, StandaloneBenchmarks runner and NightlyQualification payload. It then refused the existing installed NightlyQualification.ps1 because its digest was not an approved baseline.
+
+### Current blocked file
+
+- Relative path: Launcher\Engine\Benchmarks\NightlyQualification.ps1
+- Installed SHA-256: f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a
+- Installed Git blob SHA-1: d21e965e906ac0c4fb877f783143cff81c8ced36
+- v0.17.0 target Git blob SHA-1: fa629f5b091eca6c8d49acb1f8affa8191d7e9e8
+- The installer has three recorded SHA-256 baselines for this destination; none matches the observed installed digest.
+
+### Interpretation and target impact
+
+This is an intentional pre-apply integrity refusal. The installed file differs from the v0.17.0 target and from all three approved historical baselines. That proves a content identity mismatch, not corruption or the exact provenance of the local file.
+
+The error was raised during the destination-validation loop, before the installation summary and APPLY prompt. No evidence indicates that target files were replaced. Earlier "Workspace destination accepted" output lines report only accepted candidates, not completed writes. The installer stages embedded payloads in TEMP and removes staging in its final cleanup. No queue, run evidence, model, runtime, power setting or fan setting is a destination in this package.
+
+### Required handling
+
+Do not add the observed digest to the allowlist just to bypass the error. Do not disable baseline validation or force replacement. Preserve the installed file byte-for-byte, export it read-only, compare it with the v0.17.0 payload and the three known baselines, and inspect whether it contains required local hotfixes or other changes. Reconcile reviewed changes or recognise a supported exact baseline only after provenance review and regression coverage. Until then, keep v0.17.0 installation blocked.
+
+The canonical procedure and detailed IP-007/IP-008 incident records are in INSTALL_PACKAGE_FAILURE_CATALOG.md. This recovery document records the live consequence and current block; it does not claim installation or qualification.
+
