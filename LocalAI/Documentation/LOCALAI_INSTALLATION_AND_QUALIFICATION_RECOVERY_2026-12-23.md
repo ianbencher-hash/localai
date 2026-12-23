@@ -388,3 +388,23 @@ The preflight remains BLOCKED until a subsequent report records all 24 smoke tes
 - Installer now references the exact packaged `Tests/Test-DeltaPreflight.ps1` path, checks its SHA-256 (`3c862f474880575b1d1b264108aabd69918f4eca061e974ba3987b4ed823dc10`), and reports the correct delta-retest version. The regression test also inspects the installer source to ensure that the packaged filename is referenced and the stale filename is absent.
 - Installer SHA-256: `e7a5da8c582a1c7ebeb7a1ea5f1a08462df8731ffab4bd753b1464d1db453774`. ZIP CRC, exact archive inventory, embedded SHA-256 manifest and regression-test path assertions were verified after packaging.
 - Windows PowerShell 5.1 parser/runtime execution remains pending on the laptop. No claim of installation should be made until the installer confirms it. Run option 10 only after installation; do not run option 11 unless preflight passes.
+
+
+## 18. Nightly preflight delta-retest package v0.2.0.2 — regression-test correction
+
+### User-reported v0.2.0.1 failure
+
+- The user ran the corrected-path package v0.2.0.1 and received a PowerShell type-conversion error: the value shown was the body of `Get-NightlyPreflightSmokeMaxTokens`, with type `System.Management.Automation.ScriptBlock`, and PowerShell could not convert it to `System.Int32`.
+- Root cause was in the regression test, not the NightlyQualification payload. The test took `FunctionDefinitionAst.Body.Extent.Text`, which is already a brace-delimited script block, passed that to `[scriptblock]::Create()`, and invoked it. That expression evaluated to a nested ScriptBlock value rather than running the function body and returning 512/96. The following Int32 conversion therefore failed.
+- The installer runs the regression suite before the APPLY prompt and before creating a backup or replacing the target. This failed attempt did not install v0.2.0.1 and did not attempt the target replacement. The next installer must recheck the live source hash rather than assuming it.
+
+### Corrected v0.2.0.2 package
+
+- Package: `LocalAI_NightlyPreflight_DeltaRetest_v0.2.0.2.zip`.
+- ZIP SHA-256: `f6fce1cb42b322611ef5ed18999a74693aad807d81528f69dbebc09fc55c1c5f`.
+- Runtime candidate is unchanged from v0.2.0.1: `NightlyQualification.ps1` SHA-256 `f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a`.
+- Expected current target SHA-256: `7a275dfe05bfc931ffc0438ceb95d408e997eb69918855b6df1a54e301355313`. The installer rechecks this exact guard and makes no change if it differs.
+- Regression test now extracts the complete `FunctionDefinitionAst.Extent.Text` function declaration, creates and dot-sources that declaration into the test scope, then invokes the named function normally. It explicitly validates Int32 type and values: DeepSeek 512, other models 96. The same fixture still checks failed-only selection (five DeepSeek failures selected; nineteen prior PASS records carried forward).
+- Regression test SHA-256: `06de35a5eefd165aed5bb0582f49456ba1ea2a80007d4a339666e91f49748e70`. The installer pins this hash and the packaged test path. Installer and rollback manifest version are both v0.2.0.2.
+- Static package verification passed: ZIP CRC, nine-file inventory, all eight embedded file hashes, exact installer test-hash pin, unchanged candidate payload hash, version consistency and expected regression-test implementation. Windows PowerShell 5.1 parsing and execution have **not** been run in the authoring environment; the laptop installer must still perform those checks before approval.
+- Status: prepared, not installed. No new preflight has been run. Continue to run option 10 only after the installer prints **REPAIR INSTALLED AND VERIFIED** and confirms the candidate hash. Keep option 11 blocked until the resulting report is READY or READY_WITH_WARNINGS and all other execution gates remain satisfied. The 100-job queue and PlanHash `50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7` remain untouched.
