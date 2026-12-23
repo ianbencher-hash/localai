@@ -240,13 +240,14 @@ function Add-NightlyPresetsToPack {
     return $Pack
 }
 function New-NightlyQueueCell {
-    param($Pack,$Binding,$Launch,$PresetId,$BenchmarkId,$ConditionId,$ConditionStatus,$Hypothesis='',$ExpectedBenefit='',$FailureMode='',$RepeatIndex=1,$ExecutionOrder=0,$TaskRole='')
+    param($Pack,$Binding,$Launch,$PresetId,$BenchmarkId,$ConditionId,$ConditionStatus,$Hypothesis='',$ExpectedBenefit='',$FailureMode='',$RepeatIndex=1,$ExecutionOrder=0,$TaskRole='',$OutputTokenAllowance=0)
     $scene = Get-StandaloneBenchmark -BenchmarkId $BenchmarkId
     $preset = Get-StandalonePreset -Pack $Pack -PresetId $PresetId
     return [pscustomobject]@{
         JobId=[Guid]::NewGuid().ToString('N')
         RunId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
         ModelId=[string]$Pack.ModelId
+        OutputTokenAllowance=[int]$OutputTokenAllowance
         BenchmarkId=[string]$BenchmarkId
         PresetId=[string]$PresetId
         TaskRole=[string]$TaskRole
@@ -306,10 +307,12 @@ function New-LocalAINightlyQueuePlan {
             $specA = Get-NightlyLaunchVariant -Binding $binding -VariantId 'SPEC-A-CTX6144' -ContextSize 6144 -Status 'SPECULATIVE' -CreateIfMissing:$CreateLaunchProfiles
             $scenes = @($pack.Assignments | ForEach-Object { [string]$_ })
             if ($scenes.Count -ne 4) { throw ('Expected exactly four assigned scenes; found {0}.' -f $scenes.Count) }
-            $modelIncluded = [pscustomobject]@{ModelId=[string]$pack.ModelId;ModelFile=[string]$binding.ModelFile;GenerationProfile=[string]$binding.Profile.Id;LaunchProfiles=3;SceneIds=$scenes}
+            $allowanceProperty=$pack.PSObject.Properties['OutputTokenAllowance']; $modelOutputTokenAllowance=0
+            if ($null -eq $allowanceProperty -or -not [int]::TryParse([string]$allowanceProperty.Value,[ref]$modelOutputTokenAllowance) -or $modelOutputTokenAllowance -lt 128 -or $modelOutputTokenAllowance -gt 4096) { throw ('Model pack has an invalid OutputTokenAllowance: '+[string]$pack.ModelId) }
+            $modelIncluded = [pscustomobject]@{ModelId=[string]$pack.ModelId;ModelFile=[string]$binding.ModelFile;GenerationProfile=[string]$binding.Profile.Id;LaunchProfiles=3;SceneIds=$scenes;OutputTokenAllowance=$modelOutputTokenAllowance}
             foreach ($sceneId in $scenes) {
                 $order++
-                [void]$modelCells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $base -PresetId ([string]$definition.BaselinePresetId) -BenchmarkId $sceneId -ConditionId 'BASELINE' -ConditionStatus 'BASELINE' -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole)))
+                [void]$modelCells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $base -PresetId ([string]$definition.BaselinePresetId) -BenchmarkId $sceneId -ConditionId 'BASELINE' -ConditionStatus 'BASELINE' -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole) -OutputTokenAllowance $modelOutputTokenAllowance))
                 $order++
                 $candidateId=[string]$definition.CandidatePresetId
                 $candidateStatus='PROVISIONAL';$candidateHypothesis='Replay the strongest currently supported task-role sampler candidate; it remains provisional pending repeats and human review.'
@@ -317,13 +320,13 @@ function New-LocalAINightlyQueuePlan {
                 if ($candidateIsRepeatValue -isnot [bool]) { throw ('CandidateIsRepeat must be a JSON boolean when supplied for model: ' + [string]$definition.ModelId) }
                 $candidateIsRepeat = [bool]$candidateIsRepeatValue
                 if ($candidateIsRepeat -or $candidateId -eq [string]$definition.BaselinePresetId) { $candidateStatus='REPEAT';$candidateHypothesis='No distinct candidate is supported strongly enough to justify promotion; repeat the stable baseline.' }
-                [void]$modelCells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $base -PresetId $candidateId -BenchmarkId $sceneId -ConditionId 'CANDIDATE' -ConditionStatus $candidateStatus -Hypothesis $candidateHypothesis -ExpectedBenefit 'Test reproducibility of the role-specific candidate or stable control.' -FailureMode 'A single repeated success is insufficient for qualification.' -RepeatIndex 2 -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole)))
+                [void]$modelCells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $base -PresetId $candidateId -BenchmarkId $sceneId -ConditionId 'CANDIDATE' -ConditionStatus $candidateStatus -Hypothesis $candidateHypothesis -ExpectedBenefit 'Test reproducibility of the role-specific candidate or stable control.' -FailureMode 'A single repeated success is insufficient for qualification.' -RepeatIndex 2 -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole) -OutputTokenAllowance $modelOutputTokenAllowance))
                 $order++
-                [void]$modelCells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $control -PresetId ([string]$definition.BaselinePresetId) -BenchmarkId $sceneId -ConditionId 'CONTROLLED-CTX3072' -ConditionStatus 'CONTROLLED' -Hypothesis 'Measure context-size effect only; preserve the baseline generation preset and all other launch values.' -ExpectedBenefit 'Reduce KV-cache/context resource demand with a measured effect on task quality.' -FailureMode 'Prompt/output budget may become constrained or long-context evidence may be lost.' -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole)))
+                [void]$modelCells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $control -PresetId ([string]$definition.BaselinePresetId) -BenchmarkId $sceneId -ConditionId 'CONTROLLED-CTX3072' -ConditionStatus 'CONTROLLED' -Hypothesis 'Measure context-size effect only; preserve the baseline generation preset and all other launch values.' -ExpectedBenefit 'Reduce KV-cache/context resource demand with a measured effect on task quality.' -FailureMode 'Prompt/output budget may become constrained or long-context evidence may be lost.' -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole) -OutputTokenAllowance $modelOutputTokenAllowance))
                 $order++
-                [void]$modelCells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $specA -PresetId ([string]$definition.SpeculativeA.PresetId) -BenchmarkId $sceneId -ConditionId 'SPECULATIVE-A' -ConditionStatus 'SPECULATIVE' -Hypothesis ([string]$definition.SpeculativeA.Hypothesis) -ExpectedBenefit ([string]$definition.SpeculativeA.ExpectedBenefit) -FailureMode ([string]$definition.SpeculativeA.FailureMode) -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole)))
+                [void]$modelCells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $specA -PresetId ([string]$definition.SpeculativeA.PresetId) -BenchmarkId $sceneId -ConditionId 'SPECULATIVE-A' -ConditionStatus 'SPECULATIVE' -Hypothesis ([string]$definition.SpeculativeA.Hypothesis) -ExpectedBenefit ([string]$definition.SpeculativeA.ExpectedBenefit) -FailureMode ([string]$definition.SpeculativeA.FailureMode) -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole) -OutputTokenAllowance $modelOutputTokenAllowance))
                 $order++
-                [void]$modelCells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $control -PresetId ([string]$definition.SpeculativeB.PresetId) -BenchmarkId $sceneId -ConditionId 'SPECULATIVE-B' -ConditionStatus 'SPECULATIVE' -Hypothesis ([string]$definition.SpeculativeB.Hypothesis) -ExpectedBenefit ([string]$definition.SpeculativeB.ExpectedBenefit) -FailureMode ([string]$definition.SpeculativeB.FailureMode) -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole)))
+                [void]$modelCells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $control -PresetId ([string]$definition.SpeculativeB.PresetId) -BenchmarkId $sceneId -ConditionId 'SPECULATIVE-B' -ConditionStatus 'SPECULATIVE' -Hypothesis ([string]$definition.SpeculativeB.Hypothesis) -ExpectedBenefit ([string]$definition.SpeculativeB.ExpectedBenefit) -FailureMode ([string]$definition.SpeculativeB.FailureMode) -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole) -OutputTokenAllowance $modelOutputTokenAllowance))
             }
             foreach ($modelCell in $modelCells) { [void]$cells.Add($modelCell) }
             [void]$included.Add($modelIncluded)
@@ -352,13 +355,20 @@ function New-LocalAINightlyQueuePlan {
         }
     }
     if ($included.Count -eq 0) { throw 'No registered model pack has a valid exact GGUF and four valid assigned scenes. The nightly queue was not built.' }
+    $requiredModelIds=@($matrix.RequiredModelIds | ForEach-Object { [string]$_ })
+    if ($requiredModelIds.Count -ne 4 -or (@($requiredModelIds | Select-Object -Unique)).Count -ne 4) { throw 'The revised nightly plan must declare exactly four unique RequiredModelIds.' }
+    foreach ($requiredId in $requiredModelIds) { if ($includedIds -notcontains $requiredId) { throw ('Required model was not included; queue build is blocked: '+$requiredId) } }
+    foreach ($includedId in $includedIds) { if ($requiredModelIds -notcontains $includedId) { throw ('Unexpected model included in ordinary nightly matrix: '+$includedId) } }
+    $target=[int]$matrix.TargetRunCount
+    if ($target -ne 80) { throw ('Ordinary four-model nightly target must be exactly 80; found '+$target) }
+    $allowFallbackPadding=[bool](Get-NightlyObjectValue -Object $matrix -Name 'AllowFallbackPadding' -Default $false)
+    if (-not $allowFallbackPadding -and $cells.Count -ne $target) { throw ('Exact nightly matrix mismatch: expected '+$target+' cells, found '+$cells.Count) }
     # If some registered packs are absent, fill the target with additional
     # control/candidate repeats across the remaining eligible models. Repeats
     # are explicit, separately identified attempts and never masquerade as new
     # configurations. With all five eligible packs the target is exactly 100.
-    $target = [int]$matrix.TargetRunCount
     $extra = 0
-    if ($cells.Count -lt [Math]::Max(90,$target)) {
+    if ($allowFallbackPadding -and $cells.Count -lt [Math]::Max(90,$target)) {
         # Spread fallback controls round-robin across all eligible models before
         # moving to the next assigned scene. This avoids giving the first model
         # every extra repeat merely because it appears first in registry order.
@@ -376,7 +386,7 @@ function New-LocalAINightlyQueuePlan {
                     Add-NightlyPresetsToPack -Pack $pack -Condition $definition | Out-Null
                     $base = Get-NightlyLaunchVariant -Binding $binding -VariantId 'NATIVE-BASELINE' -ContextSize 4096
                     $extra++;$order++
-                    [void]$cells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $base -PresetId ([string]$definition.BaselinePresetId) -BenchmarkId ([string]$sceneIds[$sceneIndex]) -ConditionId ('REPEAT-CONTROL-R{0}' -f $round) -ConditionStatus 'REPEAT' -Hypothesis 'Additional control repeat added transparently because fewer than five active model packs passed exact-file discovery.' -ExpectedBenefit 'Increase evidence count for consistency without inventing model eligibility.' -FailureMode 'Repeat variability may remain high; no qualification from one added repeat.' -RepeatIndex $round -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole)))
+                    [void]$cells.Add((New-NightlyQueueCell -Pack $pack -Binding $binding -Launch $base -PresetId ([string]$definition.BaselinePresetId) -BenchmarkId ([string]$sceneIds[$sceneIndex]) -ConditionId ('REPEAT-CONTROL-R{0}' -f $round) -ConditionStatus 'REPEAT' -Hypothesis 'Additional control repeat added transparently because fewer than five active model packs passed exact-file discovery.' -ExpectedBenefit 'Increase evidence count for consistency without inventing model eligibility.' -FailureMode 'Repeat variability may remain high; no qualification from one added repeat.' -RepeatIndex $round -ExecutionOrder $order -TaskRole ([string]$definition.TaskRole) -OutputTokenAllowance ([int]$entry.OutputTokenAllowance)))
                 }
                 if ($cells.Count -ge [Math]::Max(90,$target)) { break }
             }
@@ -392,11 +402,11 @@ function New-LocalAINightlyQueuePlan {
     $modelInventory = @($included.ToArray())
     $excludedInventory = @($excluded.ToArray())
     $descriptor = [ordered]@{
-        SchemaVersion=1;PlanId=[string]$matrix.PlanId;MatrixSHA256=(Get-FileHash -LiteralPath $script:NightlyPlanPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        SchemaVersion=1;PlanId=[string]$matrix.PlanId;TargetRunCount=$target;RequiredModelIds=$requiredModelIds;AllowFallbackPadding=$allowFallbackPadding;ContinueAfterNotReachedClassification=[bool](Get-NightlyObjectValue -Object $matrix -Name 'ContinueAfterNotReachedClassification' -Default $true);SupersedesPlanHash=[string](Get-NightlyObjectValue -Object $matrix -Name 'SupersedesPlanHash' -Default '');ArchiveSupersededPlanAfterVerification=[bool](Get-NightlyObjectValue -Object $matrix -Name 'ArchiveSupersededPlanAfterVerification' -Default $false);DeepSeekPolicy=$matrix.DeepSeekPolicy;MatrixSHA256=(Get-FileHash -LiteralPath $script:NightlyPlanPath -Algorithm SHA256).Hash.ToLowerInvariant()
         RegistrySHA256=(Get-FileHash -LiteralPath $registryPath -Algorithm SHA256).Hash.ToLowerInvariant()
         RuntimeExecutable=$exePath;RuntimeExecutableVersion=$null;RuntimeExecutableSHA256=$null;ApiEndpoint=$baseUrl
         ModelInventory=$modelInventory;Exclusions=$excludedInventory
-        Cells=@($cellArray | ForEach-Object { [ordered]@{ModelId=$_.ModelId;ModelFile=$_.ModelFile;ModelFingerprint=$_.ModelFingerprint;LaunchProfileId=$_.LaunchProfileId;LaunchProfilePath=$_.LaunchProfilePath;LaunchProfileSHA256=$_.LaunchProfileSHA256;GenerationPresetId=$_.PresetId;GenerationProfilePath=$_.GenerationProfilePath;GenerationProfileSHA256=$_.GenerationProfileSHA256;BenchmarkId=$_.BenchmarkId;SceneSHA256=$_.SceneSHA256;ConditionId=$_.ExperimentConditionId;ConditionStatus=$_.ExperimentStatus;Hypothesis=$_.ExperimentHypothesis;ExpectedBenefit=$_.ExpectedBenefit;AnticipatedFailureMode=$_.AnticipatedFailureMode;IsSpeculative=$_.IsSpeculative;TaskRole=$_.TaskRole;RepeatIndex=$_.RepeatIndex;ExecutionOrder=$_.ExecutionOrder} })
+        Cells=@($cellArray | ForEach-Object { [ordered]@{ModelId=$_.ModelId;OutputTokenAllowance=$_.OutputTokenAllowance;ModelFile=$_.ModelFile;ModelFingerprint=$_.ModelFingerprint;LaunchProfileId=$_.LaunchProfileId;LaunchProfilePath=$_.LaunchProfilePath;LaunchProfileSHA256=$_.LaunchProfileSHA256;GenerationPresetId=$_.PresetId;GenerationProfilePath=$_.GenerationProfilePath;GenerationProfileSHA256=$_.GenerationProfileSHA256;BenchmarkId=$_.BenchmarkId;SceneSHA256=$_.SceneSHA256;ConditionId=$_.ExperimentConditionId;ConditionStatus=$_.ExperimentStatus;Hypothesis=$_.ExperimentHypothesis;ExpectedBenefit=$_.ExpectedBenefit;AnticipatedFailureMode=$_.AnticipatedFailureMode;IsSpeculative=$_.IsSpeculative;TaskRole=$_.TaskRole;RepeatIndex=$_.RepeatIndex;ExecutionOrder=$_.ExecutionOrder} })
     }
     if (Test-Path -LiteralPath $exePath -PathType Leaf) { $descriptor.RuntimeExecutableSHA256=(Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash.ToLowerInvariant(); try{$descriptor.RuntimeExecutableVersion=[System.Diagnostics.FileVersionInfo]::GetVersionInfo($exePath).FileVersion}catch{} }
     $hash = Get-NightlyJsonHash -Value $descriptor
@@ -405,15 +415,33 @@ function New-LocalAINightlyQueuePlan {
 }
 function Build-NightlyQualificationQueue {
     $plan = New-LocalAINightlyQueuePlan -CreateLaunchProfiles
-    if ($plan.RunCount -lt 90 -or $plan.RunCount -gt 110) { throw ('Nightly target is outside 90..110 after transparent repeat adjustment: ' + $plan.RunCount) }
+    if ($plan.RunCount -ne 80) { throw ('Revised ordinary nightly target must be exactly 80 jobs: '+$plan.RunCount) }
     $queue = Get-StandaloneQueue
-    $unfinished = @($queue.Jobs | Where-Object { [string]$_.Status -in @('Pending','Running','Interrupted') })
-    if ($unfinished.Count -gt 0) { throw ('The active queue still contains {0} unfinished jobs. Finish, archive or explicitly resume them before replacing its plan.' -f $unfinished.Count) }
+    $activeExecutions = @($queue.Jobs | Where-Object { [string]$_.Status -in @('Running','Interrupted') })
+    if ($activeExecutions.Count -gt 0) { throw ('The active queue contains {0} Running/Interrupted jobs. Resolve these explicitly before building a replacement plan.' -f $activeExecutions.Count) }
+    $unfinished = @($queue.Jobs | Where-Object { [string]$_.Status -eq 'Pending' })
+    if ($unfinished.Count -gt 0) {
+        $supersedesHash = [string](Get-NightlyObjectValue -Object $plan.Matrix -Name 'SupersedesPlanHash' -Default '')
+        $archiveApproved = [bool](Get-NightlyObjectValue -Object $plan.Matrix -Name 'ArchiveSupersededPlanAfterVerification' -Default $false)
+        $activePlanHash = [string](Get-NightlyObjectValue -Object $queue.NightlyPlan -Name 'PlanHash' -Default '')
+        if (-not $archiveApproved -or [string]::IsNullOrWhiteSpace($supersedesHash) -or $activePlanHash -ne $supersedesHash) {
+            throw ('The active queue still has {0} Pending jobs and is not the explicitly superseded plan. No queue was replaced.' -f $unfinished.Count)
+        }
+    }
     if (@($queue.Jobs).Count -gt 0 -and (Test-Path -LiteralPath $queuePath -PathType Leaf)) {
         $archiveRoot = Join-Path $WorkspaceRoot 'Logs\Benchmarks\StandaloneModel\QueueArchive'
         if (-not (Test-Path -LiteralPath $archiveRoot -PathType Container)) { New-Item -ItemType Directory -Path $archiveRoot -Force | Out-Null }
         $archive = Join-Path $archiveRoot ('Queue_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.json')
+        $sourceHash = (Get-FileHash -LiteralPath $queuePath -Algorithm SHA256).Hash.ToLowerInvariant()
         Copy-Item -LiteralPath $queuePath -Destination $archive
+        $archiveHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($sourceHash -ne $archiveHash) { throw 'Superseded queue archive SHA-256 does not match the active queue. The active queue was not replaced.' }
+        $archiveQueue = Get-Content -LiteralPath $archive -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        if (@($archiveQueue.Jobs).Count -ne @($queue.Jobs).Count) { throw 'Superseded queue archive job count differs from the active queue. The active queue was not replaced.' }
+        if ($unfinished.Count -gt 0 -and [string]$archiveQueue.NightlyPlan.PlanHash -ne [string]$plan.Matrix.SupersedesPlanHash) {
+            throw 'Verified archive contains a different plan identity than the declared superseded plan. The active queue was not replaced.'
+        }
+        Write-Host ('Superseded queue archived and verified: {0} | SHA256={1}' -f $archive,$archiveHash) -ForegroundColor Yellow
     }
     $queue.Jobs = @($plan.Cells)
     $queue.NightlyPlan = [pscustomobject]@{PlanId=[string]$plan.Matrix.PlanId;DisplayName=[string]$plan.Matrix.DisplayName;PlanHash=[string]$plan.PlanHash;QueueIdsHash=(Get-NightlyJsonHash -Value @($plan.Cells | Sort-Object ExecutionOrder | ForEach-Object {[ordered]@{JobId=$_.JobId;RunId=$_.RunId}}));BuiltAt=(Get-Date).ToString('o');RunCount=[int]$plan.RunCount;ModelCount=@($plan.Included).Count;SceneCount=@($plan.Cells | ForEach-Object { $_.BenchmarkId } | Select-Object -Unique).Count;UniqueLaunchConfigurations=[int]$plan.UniqueLaunchProfiles;UniqueGenerationPresets=[int]$plan.UniqueGenerationPresets;SpeculativeCells=[int]$plan.SpeculativeCount;Exclusions=@($plan.Excluded);Descriptor=$plan.Descriptor;PreflightStatus='NotRun';PreflightPlanHash='';PreflightReportPath='';PreflightAt=''}
@@ -461,11 +489,11 @@ function Get-LocalAINormalizedJsonOutput {
 function Get-NightlyQueueCellDescriptor {
     param([Parameter(Mandatory=$true)][object[]]$Jobs)
     return @($Jobs | Sort-Object ModelId,LaunchProfilePath,BenchmarkId,ExecutionOrder | ForEach-Object {
-        [ordered]@{ModelId=$_.ModelId;ModelFile=$_.ModelFile;ModelFingerprint=$_.ModelFingerprint;LaunchProfileId=$_.LaunchProfileId;LaunchProfilePath=$_.LaunchProfilePath;LaunchProfileSHA256=$_.LaunchProfileSHA256;GenerationPresetId=$_.PresetId;GenerationProfilePath=$_.GenerationProfilePath;GenerationProfileSHA256=$_.GenerationProfileSHA256;BenchmarkId=$_.BenchmarkId;SceneSHA256=$_.SceneSHA256;ConditionId=$_.ExperimentConditionId;ConditionStatus=$_.ExperimentStatus;Hypothesis=$_.ExperimentHypothesis;ExpectedBenefit=$_.ExpectedBenefit;AnticipatedFailureMode=$_.AnticipatedFailureMode;IsSpeculative=$_.IsSpeculative;TaskRole=$_.TaskRole;RepeatIndex=$_.RepeatIndex;ExecutionOrder=$_.ExecutionOrder}
+        [ordered]@{ModelId=$_.ModelId;OutputTokenAllowance=$_.OutputTokenAllowance;ModelFile=$_.ModelFile;ModelFingerprint=$_.ModelFingerprint;LaunchProfileId=$_.LaunchProfileId;LaunchProfilePath=$_.LaunchProfilePath;LaunchProfileSHA256=$_.LaunchProfileSHA256;GenerationPresetId=$_.PresetId;GenerationProfilePath=$_.GenerationProfilePath;GenerationProfileSHA256=$_.GenerationProfileSHA256;BenchmarkId=$_.BenchmarkId;SceneSHA256=$_.SceneSHA256;ConditionId=$_.ExperimentConditionId;ConditionStatus=$_.ExperimentStatus;Hypothesis=$_.ExperimentHypothesis;ExpectedBenefit=$_.ExpectedBenefit;AnticipatedFailureMode=$_.AnticipatedFailureMode;IsSpeculative=$_.IsSpeculative;TaskRole=$_.TaskRole;RepeatIndex=$_.RepeatIndex;ExecutionOrder=$_.ExecutionOrder}
     })
 }
 function Test-NightlySceneOutputBudget {
-    param([Parameter(Mandatory=$true)]$Scene,[Parameter(Mandatory=$true)]$ModelProfile)
+    param([Parameter(Mandatory=$true)]$Scene,[Parameter(Mandatory=$true)]$ModelProfile,[Parameter(Mandatory=$true)][int]$RequestedMaxTokens)
     $messages=@()
     if([string]$ModelProfile.SystemPromptPolicy -eq 'UserMessageOnly'){
         $combined=([string]$Scene.Scene.SystemPrompt+"`n`n"+[string]$Scene.Scene.UserPrompt).Trim()
@@ -475,8 +503,8 @@ function Test-NightlySceneOutputBudget {
     }
     $contextLimit=Get-LocalAIKoboldContextLimit -BaseUrl $baseUrl
     $promptTokens=Get-LocalAIKoboldMessageTokenCount -BaseUrl $baseUrl -Messages $messages
-    $budget=Get-LocalAIOutputBudgetPlan -ContextLimitTokens $contextLimit -PromptTokens $promptTokens -SafetyMarginTokens 192 -RequestedMaxTokens ([int]$Scene.Scene.MaxTokens) -MinimumOutputTokens 192
-    return [pscustomobject]@{BenchmarkId=[string]$Scene.Scene.BenchmarkId;PromptTokens=[int]$promptTokens;ContextLimitTokens=[int]$contextLimit;RequestedMaxTokens=[int]$Scene.Scene.MaxTokens;AppliedMaxTokens=[int]$budget.AppliedMaxTokens;SafetyMarginTokens=192;MinimumOutputTokens=192;Reduced=([int]$budget.AppliedMaxTokens -lt [int]$Scene.Scene.MaxTokens)}
+    $budget=Get-LocalAIOutputBudgetPlan -ContextLimitTokens $contextLimit -PromptTokens $promptTokens -SafetyMarginTokens 192 -RequestedMaxTokens $RequestedMaxTokens -MinimumOutputTokens 192
+    return [pscustomobject]@{BenchmarkId=[string]$Scene.Scene.BenchmarkId;PromptTokens=[int]$promptTokens;ContextLimitTokens=[int]$contextLimit;RequestedMaxTokens=$RequestedMaxTokens;AppliedMaxTokens=[int]$budget.AppliedMaxTokens;SafetyMarginTokens=192;MinimumOutputTokens=192;Reduced=([int]$budget.AppliedMaxTokens -lt $RequestedMaxTokens)}
 }
 function Invoke-NightlyPreflight {
     param([switch]$Force)
@@ -586,7 +614,8 @@ function Invoke-NightlyPreflight {
             $sceneIds=@($queue.Jobs | Where-Object {[string]$_.ModelId -eq [string]$job.ModelId -and [string]$_.LaunchProfileId -eq [string]$job.LaunchProfileId} | ForEach-Object {[string]$_.BenchmarkId} | Select-Object -Unique)
             foreach($sceneId in $sceneIds){
                 $budgetScene=Get-StandaloneBenchmark -BenchmarkId $sceneId
-                $budgetResult=Test-NightlySceneOutputBudget -Scene $budgetScene -ModelProfile $genProfile.Profile
+                if ([int]$job.OutputTokenAllowance -ne [int]$pack.OutputTokenAllowance) { throw ('Queued output-token allowance differs from model pack: '+[string]$job.ModelId) }
+                $budgetResult=Test-NightlySceneOutputBudget -Scene $budgetScene -ModelProfile $genProfile.Profile -RequestedMaxTokens ([int]$pack.OutputTokenAllowance)
                 [void]$budgetChecks.Add([pscustomobject]@{ModelId=$job.ModelId;LaunchProfileId=$job.LaunchProfileId;BenchmarkId=$sceneId;Status='PASS';Result=$budgetResult})
                 if($budgetResult.Reduced){[void]$warnings.Add(('Output budget reduced for {0}/{1}/{2}: requested {3}, available {4}; actual generation must still satisfy the task.' -f $job.ModelId,$job.LaunchProfileId,$sceneId,$budgetResult.RequestedMaxTokens,$budgetResult.AppliedMaxTokens))}
             }
@@ -705,7 +734,7 @@ function Invoke-NightlyPreflight {
     # 60 seconds when triggered by an inference or a >=45s generation.
     try{$normalDecision=Get-LocalAIThermalCooldownDecision -GenerationSeconds 10 -ComputeHeavy $false -RequestedIdleSeconds 30 -FallbackSeconds 60 -LongGenerationThresholdSeconds 45;$longDecision=Get-LocalAIThermalCooldownDecision -GenerationSeconds 45 -ComputeHeavy $false -RequestedIdleSeconds 30 -FallbackSeconds 60 -LongGenerationThresholdSeconds 45;if([int]$normalDecision.EffectiveCooldownSeconds -ne 30 -or [int]$longDecision.EffectiveCooldownSeconds -ne 60){throw 'Cooldown policy must resolve to 30s ordinary / 60s long, not additive.'};$cool=Wait-LocalAIThermalCooldown -Decision $longDecision -Label 'Preflight scheduler test' -TestOnlySeconds 1;[void]$checks.Add([pscustomobject]@{Id='shared_cooldown_gate';Status='PASS';Detail='Timer scheduler executed a 1s test cycle; policy arithmetic verified 30s ordinary / 60s total for >=45s generation.'})}catch{[void]$blockers.Add(('Shared cooldown gate: '+$_.Exception.Message))}
     if($blockers.Count -gt 0){$status='BLOCKED'}elseif($warnings.Count -gt 0){$status='READY_WITH_WARNINGS'}else{$status='READY'}
-    $report=[pscustomobject]@{SchemaVersion=1;ReportType='LocalAI_Nightly_Qualification_Preflight';PreflightId=$reportId;Status=$status;PlanHash=$storedHash;RecomputedPlanHash=$plan.PlanHash;CreatedAt=(Get-Date).ToString('o');RunCount=$queue.NightlyPlan.RunCount;ModelCount=$queue.NightlyPlan.ModelCount;SceneCount=$queue.NightlyPlan.SceneCount;UniqueRuntimePresetConfigurations=$unique.Count;SmokeCoverage=[pscustomobject]@{Scope=$(if($null -ne $priorPreflight){'FailedOrMissingOnlyForMatchingPlanHash'}else{'FullMatrix_NoCompatiblePriorReport'});PlannedConfigurations=$unique.Count;ExecutedThisPreflight=$smokes.Count;CarriedForwardPassingConfigurations=$carriedForwardSmokeTests.Count;PriorPreflightId=$(if($null -ne $priorPreflight){[string]$priorPreflight.PreflightId}else{''})};CarriedForwardSmokeTests=@($carriedForwardSmokeTests.ToArray());CarriedForwardSceneOutputBudgetCheckCount=$carriedForwardBudgetCount;StaticChecks=@($checks.ToArray());SceneOutputBudgetChecks=@($budgetChecks.ToArray());SmokeTests=@($smokes.ToArray());ResourceSnapshots=@($resourceSnapshots.ToArray());Warnings=@($warnings.ToArray());Blockers=@($blockers.ToArray());TelemetryStatus='UNAVAILABLE';TemperatureC=$null;GpuUtilizationPercent=$null;VramBytes=$null;DiskFreeBytes=$(if($disk){[long]$disk.Free}else{$null});EvidenceIndexPath=$script:NightlyEvidenceIndexPath;Policy=[pscustomobject]@{Concurrency=1;FreshContextPerRun=$true;EveryInferenceIdleSeconds=30;LongGenerationThresholdSeconds=45;LongGenerationIdleSeconds=60;CooldownIsMinimumNotAdditive=$true;SmokeRetryPolicy='Re-test failed or missing model/launch/preset configurations only when a prior report has the same PlanHash and complete smoke plus scene-budget coverage; otherwise run full matrix.';SmokeTokenBudgetPolicy=[pscustomobject]@{DefaultTokens=96;DeepSeekR1Tokens=512;Scope='Preflight diagnostic smoke only; benchmark scene output budgets and generation presets are unchanged.'};NoPowerFanOrBiosChanges=$true;DurationMeasurementScope='Invoke-LocalAIChatCompletion wall-clock; includes context/token-count helper requests and completion request.'}}
+    $report=[pscustomobject]@{SchemaVersion=1;ReportType='LocalAI_Nightly_Qualification_Preflight';PreflightId=$reportId;Status=$status;PlanHash=$storedHash;RecomputedPlanHash=$plan.PlanHash;CreatedAt=(Get-Date).ToString('o');RunCount=$queue.NightlyPlan.RunCount;ModelCount=$queue.NightlyPlan.ModelCount;SceneCount=$queue.NightlyPlan.SceneCount;UniqueRuntimePresetConfigurations=$unique.Count;SmokeCoverage=[pscustomobject]@{Scope=$(if($null -ne $priorPreflight){'FailedOrMissingOnlyForMatchingPlanHash'}else{'FullMatrix_NoCompatiblePriorReport'});PlannedConfigurations=$unique.Count;ExecutedThisPreflight=$smokes.Count;CarriedForwardPassingConfigurations=$carriedForwardSmokeTests.Count;PriorPreflightId=$(if($null -ne $priorPreflight){[string]$priorPreflight.PreflightId}else{''})};CarriedForwardSmokeTests=@($carriedForwardSmokeTests.ToArray());CarriedForwardSceneOutputBudgetCheckCount=$carriedForwardBudgetCount;StaticChecks=@($checks.ToArray());SceneOutputBudgetChecks=@($budgetChecks.ToArray());SmokeTests=@($smokes.ToArray());ResourceSnapshots=@($resourceSnapshots.ToArray());Warnings=@($warnings.ToArray());Blockers=@($blockers.ToArray());TelemetryStatus='UNAVAILABLE';TemperatureC=$null;GpuUtilizationPercent=$null;VramBytes=$null;DiskFreeBytes=$(if($disk){[long]$disk.Free}else{$null});EvidenceIndexPath=$script:NightlyEvidenceIndexPath;Policy=[pscustomobject]@{OutputTokenAllowancePolicy='One fixed requested completion-token allowance per model across every assigned scene and launch condition; preflight records context-limited applied caps.';Concurrency=1;FreshContextPerRun=$true;EveryInferenceIdleSeconds=30;LongGenerationThresholdSeconds=45;LongGenerationIdleSeconds=60;CooldownIsMinimumNotAdditive=$true;SmokeRetryPolicy='Re-test failed or missing model/launch/preset configurations only when a prior report has the same PlanHash and complete smoke plus scene-budget coverage; otherwise run full matrix.';SmokeTokenBudgetPolicy=[pscustomobject]@{DefaultTokens=96;DeepSeekR1Tokens=512;Scope='Preflight diagnostic smoke only; benchmark scene output budgets and generation presets are unchanged.'};NoPowerFanOrBiosChanges=$true;DurationMeasurementScope='Invoke-LocalAIChatCompletion wall-clock; includes context/token-count helper requests and completion request.'}}
     if(-not(Test-Path -LiteralPath $script:NightlyPreflightRoot -PathType Container)){New-Item -ItemType Directory -Path $script:NightlyPreflightRoot -Force|Out-Null}
     $reportPath=Join-Path $script:NightlyPreflightRoot ('Preflight_'+$reportId+'.json')
     $expectedReportHash=Get-NightlyJsonHash -Value $report
