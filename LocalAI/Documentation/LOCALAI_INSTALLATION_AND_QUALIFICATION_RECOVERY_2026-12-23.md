@@ -631,3 +631,24 @@ Static review: the v0.17.1 BAT launches the explicit Windows PowerShell 5.1 exec
 The current BAT log is written to `%TEMP%\LocalAI_NightlyBatchSamplerRepair_v0.17.1_*.log`. It records that option 1 was selected and that read-only preflight started. It records the PowerShell exit code only after the child returns. No log or exit code from this attempt has been provided, so the exact process boundary failure is unresolved. The symptom is recurring but not proven to share the earlier root cause.
 
 **Stop condition:** Do not retry the current v0.17.1 BAT, do not select option 2, and do not build/run the queue. The next reissue must use the previously tested v0.17.0 BAT structure with full stage checkpoints, per-menu result reset, direct synchronous PowerShell invocation only, retained logs and pause-on-error. This corrected launcher must be tested on Windows PowerShell 5.1 before installation is resumed. The reported option 1 is read-only; there is no evidence it modified the plan, builder, test, queue, model/runtime or hardware settings.
+
+
+## 29. v0.17.2 sampler-repair launcher reissue
+
+The v0.17.1 BAT is superseded. Do not run it again.
+
+A new launcher reissue has been created:
+- Apply_LocalAI_NightlyBatchSamplerRepair_Launcher_v0.17.2.bat — the new user-facing entry point.
+- Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.1.ps1 — the unchanged repair engine; keep it in the same folder as the BAT.
+- LocalAI_NightlyBatchSamplerRepair_LauncherReissue_v0.17.2.zip — contains exactly those two files.
+
+The BAT was rebuilt from the earlier v0.17.0 wrapper structure. It resets menu/result state on each return to the menu, keeps a direct synchronous call to the explicit Windows PowerShell 5.1 executable, adds distinct pre-call and post-return checkpoints for each operation, writes a unique run log and child-output files under %TEMP%, and pauses before returning to the menu. It contains no recursive CMD/ComSpec wrapper, start command, cmd /c, Start-Process, or PowerShell window-style switch.
+
+Static validation passed for the BAT structure, ASCII/CRLF format, ZIP CRC, exact archive contents, and byte-for-byte archive/source matching. SHA-256 values:
+- BAT: a53233aa53dcc8bd55a44288bad861aa4159a9bbbe86b68c8e2e86e39c88fbe6
+- PS1: eb66df7a8c0b1f615bb614b034ee0f9c16470b41d589ff2af61cbb23558c29af
+- ZIP: 9eb4e2030694b4a47ea2a6679e5297dd8be9ccb30e5340a423e0a9ba0f5f1289
+
+**Validation boundary:** Windows CMD and Windows PowerShell 5.1 execution were not available here. This is a static package validation, not a confirmed runtime fix. IP-010's exact window/process-handoff cause remains unknown.
+
+**Next safe step:** Place the v0.17.2 BAT and the v0.17.1 PS1 together and run option 1 only. Do not run option 2 until option 1 visibly returns to the same console, displays the preflight result, and pauses. If the console disappears, preserve the newest %TEMP%\LocalAI_NightlyBatchSamplerRepair_v0.17.2_*.log and corresponding preflight child-output file. Do not build or run the 80-job queue during this launcher test. Package creation did not alter the live C:\LocalAI workspace.
