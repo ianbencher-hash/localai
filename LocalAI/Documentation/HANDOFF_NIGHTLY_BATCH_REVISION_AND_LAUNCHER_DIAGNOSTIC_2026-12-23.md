@@ -309,3 +309,16 @@ Source inspection of v0.17.2 shows a direct synchronous PowerShell invocation in
 Obtain the newest LocalAI_NightlyBatchSamplerRepair_v0.17.2_*.log and matching *_preflight_*.txt from %TEMP% (File Explorer address bar: %TEMP%, sort by Date modified). The last main-log checkpoint determines whether the BAT reached menu display, attempted PowerShell, or regained control after PowerShell. Do not create another launcher with the same process-launch design until this evidence is examined. A persistent Command Prompt opened in the extracted folder is the next diagnostic path if required; do not add a nested cmd /k wrapper.
 
 The attempted option 1 was read-only. No repair was installed, and no new queue was built or run.
+
+
+## No fresh v0.17.2 log — bootstrap diagnostic next
+
+The user reports no new v0.17.2 main log; the newest matching file is hours old. The exact BAT writes its main log before menu display or any PowerShell invocation. Do not classify this as a preflight failure. The failure may be before BAT execution reaches its first write, may involve a different launched file, or may be a logging-destination problem.
+
+Do not use v0.17.1 or v0.17.2 again. Do not issue another repair wrapper using the same direct-launch structure before isolating bootstrap.
+
+A standalone probe, LocalAI_BAT_Bootstrap_Diagnostic_v0.1.bat, writes markers beside itself and under %TEMP%, then pauses. It uses no PowerShell, no nested CMD, and does not touch C:\LocalAI. It is packaged alone in LocalAI_BAT_Bootstrap_Diagnostic_v0.1.zip. Static checks passed; Windows execution remains untested.
+
+Run the probe from a newly created writable folder on the Desktop. Extract, double-click the BAT, observe the on-screen log-write statuses, then press a key. Check for LocalAI_BAT_Bootstrap_Diagnostic_v0.1.log beside the BAT and under %TEMP%. PAUSE_REACHED means the batch reached its pause; PAUSE_RETURNED is written after a keypress. Absence of both log files requires checking exact file identity/path and Windows batch launch handling, not another installer revision.
+
+No repair or queue action occurred.
