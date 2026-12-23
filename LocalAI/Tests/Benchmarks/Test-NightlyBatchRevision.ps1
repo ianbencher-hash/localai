@@ -123,6 +123,21 @@ foreach ($definition in $plan.ModelConditions) {
     foreach ($sceneId in $assignments) {
         $totalJobs += @($plan.LaunchConditions).Count
     }
+    foreach ($specKey in @('SpeculativeA','SpeculativeB')) {
+        $spec = $definition.$specKey
+        $parameterNames = @()
+        if ($null -ne $spec -and $null -ne $spec.Parameters) { $parameterNames = @($spec.Parameters.PSObject.Properties | ForEach-Object { [string]$_.Name }) }
+        $allowedParameters = @('temperature','top_p','top_k','min_p','rep_pen','rep_pen_range','presence_penalty','frequency_penalty')
+        $validParameters = ($parameterNames.Count -gt 0) -and (@($parameterNames | Where-Object { $allowedParameters -notcontains $_ }).Count -eq 0)
+        Assert-True $validParameters ('Explicit supported sampler parameters exist: {0}/{1}' -f [string]$definition.ModelId,[string]$spec.PresetId)
+        Assert-True (-not [string]::IsNullOrWhiteSpace([string]$spec.Name)) ('Speculative preset has a display name: ' + [string]$spec.PresetId)
+        Assert-True (-not [string]::IsNullOrWhiteSpace([string]$spec.Provenance)) ('Speculative preset provenance is recorded: ' + [string]$spec.PresetId)
+        foreach ($parameter in @($spec.Parameters.PSObject.Properties)) {
+            $numeric = 0.0
+            $isNumeric = $null -ne $parameter.Value -and [double]::TryParse([string]$parameter.Value,[ref]$numeric) -and -not [double]::IsNaN($numeric) -and -not [double]::IsInfinity($numeric)
+            Assert-True $isNumeric ('Numeric sampler value: {0}/{1}/{2}' -f [string]$definition.ModelId,[string]$spec.PresetId,[string]$parameter.Name)
+        }
+    }
 }
 Assert-True ($totalJobs -eq 80) 'Four models × four scenes × five conditions equals 80 jobs'
 
@@ -138,6 +153,8 @@ Assert-True ($runnerText.Contains('Queue result checkpoint failed')) 'Queue chec
 Assert-True ($nightlyText.Contains('OutputTokenAllowance=$_.OutputTokenAllowance')) 'Model allowance is included in the PlanHash cell descriptor'
 Assert-True ($nightlyText.Contains('-RequestedMaxTokens ([int]$pack.OutputTokenAllowance)')) 'Preflight checks the model-level allowance'
 Assert-True ($nightlyText.Contains('if ($plan.RunCount -ne 80)')) 'Queue builder enforces exact 80-job target'
+Assert-True ($nightlyText.Contains('missing its explicit Parameters object')) 'Missing speculative sampler data fails with model/preset identity'
+Assert-True ($nightlyText.Contains('Per-model diagnostics:')) 'Queue builder reports every model exclusion reason'
 Assert-True ($nightlyText.Contains('Superseded queue archive SHA-256 does not match')) 'Queue replacement verifies the archived source hash'
 Assert-True ($nightlyText.Contains('$allowFallbackPadding -and')) 'Queue builder only pads when explicitly allowed'
 
