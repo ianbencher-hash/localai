@@ -146,6 +146,7 @@ echo.
 echo ============================================================
 echo   OPERATION DID NOT COMPLETE SUCCESSFULLY
 echo ============================================================
+if not defined RESULT set "RESULT=1"
 echo Exit code: %RESULT%
 echo Read the error above. Do not start or resume the nightly batch.
 echo Keep the complete console output for diagnosis.
