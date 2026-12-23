@@ -1,80 +1,28 @@
 MODEL INVENTORY NOTES
 =====================
 
-Inventory snapshot / reconciliation: 2026-12-22
+Local filesystem snapshot: 2026-12-17 19:06 (+01:00)
 Workspace: C:\LocalAI
 
-CONFIRMED IN THE EARLIER LOCAL FILE INVENTORY (2026-12-17)
----------------------------------------------------------
+Confirmed GGUF model files in that inventory:
 - DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
 - L3-8B-Stheno-v3.2-Q4_K_M.gguf
 - Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
 - Qwen3VL-4B-Instruct-Q4_K_M.gguf
-- mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf
+- mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf (vision projector)
 
-The old inventory snapshot predates later downloads.
+User-reported JDownloader downloads / queue (not confirmed by the LocalAI inventory):
+- gemma-4-26B-A4B-it i1-IQ4 XS, approx. 12.962 GB
+- Phi-4-mini-instruct-Q4_K_M, approx. 2.323 GB
+- Qwen3-Reranker-4B Q5_K_M, approx. 2.939 GB
+- Nemotron-3-Nano-4B-Q8_0, approx. 3.943 GB
 
-USER-REPORTED DOWNLOADED / INSTALLED AFTER THAT SNAPSHOT
--------------------------------------------------------
-- Gemma 4 26B-A4B, recorded variant:
-  gemma-4-26B-A4B-it.i1-IQ4_XS
-- Qwen3.6-35B-A3B UD-Q2_K_XL
-  Expected file: Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf
-  Earlier recommended SHA-256:
-  96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7
-- Swift Qwen4-35B-A3B GSQ-RCO IQ3_XXS
-  Expected main file:
-  Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
-  Earlier recommended SHA-256:
-  f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c
-  Separate external Q8_0 PLE file:
-  Qwen4-35B-A3B-ngram-Q8_0.gguf_file
-  Earlier recommended SHA-256:
-  537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e
-- Gemma 4 MTP drafter (Unsloth QAT family; exact compatibility with the
-  user's i1-IQ4_XS main GGUF is unverified).
-- Gemma 4 multimodal projector mmproj-F16.gguf (exact main-GGUF pairing
-  remains to be verified).
-- Phi-4-mini-instruct-Q4_K_M.gguf
-- Qwen3-Reranker-4B Q5_K_M.gguf
-- Nemotron-3-Nano-4B-Q8_0.gguf
+Planned:
+- Qwen4-35B-A3B, to be downloaded using another Wi-Fi connection.
 
-The user reports the Qwen 35B models as successfully installed locally.
-This repository/session has not inspected the local files, exact paths, sizes
-or hashes. Treat the names and hashes above as expected identity data until
-verified on the target machine.
+All these download sources were reported by the user as Hugging Face.
 
-QWEN RUNTIME QUALIFICATION
---------------------------
-See:
-  Documentation\QWEN35_RUNTIME_QUALIFICATION_v0.1.txt
-
-Do not treat the generic disabled
-  Config\GenerationProfiles\KoboldCpp\Qwen-35B_PENDING.json
-as a valid profile for either exact Qwen model. Separate model identities,
-runtime launch configurations and generation presets are required.
-
-The previous Qwen runtime download kit targeted llama.cpp b13515 Windows x64
-Vulkan and RustingStrata 1.8.6; it optionally downloaded Qwen3.6 UD-Q2_K_XL.
-It did not include the Swift Qwen4 model or its PLE file. RustingStrata 1.8.8
-is now the current stable release observed on 2026-12-22; see the qualification
-document before using the older kit.
-
-OTHER USER-REPORTED DOWNLOADS / QUEUE
--------------------------------------
-- BGE-M3 embedding model (not a GGUF chat model).
-- Additional Wikipedia plaintext archives downloaded separately.
-
-PLANNED OR UNCONFIRMED
----------------------
-- Any model not listed above remains unconfirmed unless a later local inventory
-  verifies that its file exists.
-- Qwen3-Reranker is a specialist ranking model, not a normal chat model.
-- Do not treat a model as installed merely because it appears in a download
-  queue, prior recommendation or generation-profile scaffold.
-
-INVENTORY POLICY
-----------------
-Do not assume a download is complete until the file exists and its size and
-SHA-256 can be checked locally. Keep model weights, projectors, PLE tables,
-embedding models and other large runtime assets outside Git.
+Do not assume that a download is complete until the file exists and its size can be checked locally.
+The Qwen3 reranker is a specialist ranking model, not a normal chat model. BGE-M3 is an embedding
+model and was not listed as a GGUF in the inventory. The launcher should not treat either as a
+chat model merely because it is part of the broader local AI setup.
