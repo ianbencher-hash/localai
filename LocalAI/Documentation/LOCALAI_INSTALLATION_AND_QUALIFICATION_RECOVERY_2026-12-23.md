@@ -358,3 +358,33 @@ The preflight remains BLOCKED until a subsequent report records all 24 smoke tes
 - Package prepared: `LocalAI_NightlyPreflight_DeepSeekSmokeBudget_v0.1.0.zip`. ZIP SHA-256: `765357746a733187935a852ad9b3f9e26990395fc7da277d7cee30b46f88a538`. Candidate target SHA-256: `d9e28921f1c2b765a8d0431bec7a439a0c7da0d5c6fb5128ff62c2dbb5138462`.
 - Package ZIP CRC and source-patch anchor checks passed in the authoring environment. Windows PowerShell 5.1 parser execution and installer regression tests remain pending on the laptop; the installer performs those checks before asking for `APPLY`. Do not describe this repair as installed until user output confirms the final hash.
 - Next steps: install only if the live target matches expected source hash; run preflight option 10 only; inspect new DeepSeek evidence (especially CompletionTokens, AppliedSmokeMaxTokens, ReasoningText and finish reason). If 512 still truncates, diagnose the new evidence before any further increase. Do not run option 11 until the full preflight is READY/READY_WITH_WARNINGS and the other gates remain satisfied.
+
+
+## 17. Nightly preflight failed-only delta retest package prepared — 2026-12-23
+
+### Failure of the previous installer attempt
+
+- User reported the v0.1.0 DeepSeek smoke-budget installer stopped with: `FunctionDefinitionAst` has no method named `GetScriptBlock`.
+- This occurred in the pre-install test script, before the APPLY prompt and before target replacement. The failed invocation therefore did not install v0.1.0. The v0.2.0 installer hash guard expects the previous v0.1.0 candidate as the currently installed source; it must abort if the live target differs.
+- The corrected test obtains the function body from `FunctionDefinitionAst.Body.Extent.Text` and creates a script block with `[scriptblock]::Create()`. It includes a regression fixture for this AST extraction path.
+
+### New preflight execution policy
+
+- Rather than permanently excluding other model families, the preflight now uses **failed-or-missing-only retesting when a complete prior report with the exact same PlanHash is available**.
+- It verifies that the prior report contains exactly the expected model/launch/preset smoke identities and every expected model/launch/scene output-budget identity, with all budget checks previously passing.
+- Passing smoke cells are carried forward separately with `Status=CARRIED_FORWARD`, `OriginalStatus=PASS`, source PreflightId and source evidence path. Failed/missing smoke cells are rerun.
+- Prior passing scene output-budget records are also carried forward with provenance. The current run still rechecks all static queue cells and their exact GGUF fingerprints, scene hashes, launch-profile hashes and generation-profile hashes.
+- If no complete matching prior report exists, or the PlanHash differs, the preflight safely runs the full dynamic smoke matrix rather than using incomplete/stale evidence.
+- For the current known preflight: the expected delta is 5 DeepSeek failures rerun at 512 tokens, 19 previous smoke passes carried forward, and 60 previous scene output-budget checks carried forward. The expected five smoke requests cover the same DeepSeek model/launch/preset combinations that failed previously. Other model families are not reloaded or re-smoked in this delta run.
+- Carried-forward evidence is explicitly disclosed and produces `READY_WITH_WARNINGS` when all new tests pass; it is not misrepresented as a newly executed PASS.
+
+### v0.2.0 package, installation pending
+
+- Package: `LocalAI_NightlyPreflight_DeltaRetest_v0.2.0.zip`.
+- Expected installed source SHA-256: `d9e28921f1c2b765a8d0431bec7a439a0c7da0d5c6fb5128ff62c2dbb5138462`.
+- Candidate payload SHA-256: `f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a`.
+- ZIP SHA-256: `0e5491e3329ebaf4829741191d60116d8a9c045863e400a4e71f3803aaac8e75`.
+- ZIP CRC and embedded SHA-256 inventory were verified in the authoring environment. The package includes an exact-source hash guard, PowerShell parser test, AST body extraction test, 5-failed/19-passed smoke-selection fixture, complete-prior-report matching logic, target-directory atomic replacement probe, verified backup and rollback.
+- No Windows PowerShell 5.1 runtime is available in the authoring environment. The parser and regression scripts must still run on the laptop before APPLY. Do not describe v0.2.0 as installed until the user confirms the installed hash.
+- This patch only changes `NightlyQualification.ps1`. It does not modify the 100-run queue, PlanHash, model assets, launch profiles, generation presets, scene definitions or benchmark logs.
+- Preserve the installed 80% nightly processor ceiling repair in `StandaloneBenchmarks\\run.ps1`. Do not run option 11 until the new preflight completes and the full execution gate remains satisfied.
