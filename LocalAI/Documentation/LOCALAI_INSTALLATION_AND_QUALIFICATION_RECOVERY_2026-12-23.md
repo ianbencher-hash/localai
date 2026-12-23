@@ -544,3 +544,22 @@ The recommended run is a controlled baseline, not a claim that every result will
 ### Current decision
 
 **Halt the original 100-job run at the first failure. Do not resume it unchanged.** The launch/80% transaction worked; the benchmark's DeepSeek causal completion allowance did not. Keep the original queue and evidence intact, run an isolated larger-budget diagnostic, then create and preflight a new plan if the measured scene budgets need revision.
+
+
+## 24. Revised nightly batch decision — 2026-12-23
+
+The user requested a single model-level output allowance per model across that model's assigned scenes and launch conditions; continuation after non-critical result/classification failures (including `Not Reached`); and interruption only for more critical execution/evidence/integrity failures. The full specification is maintained at `LocalAI/Documentation/NIGHTLY_BATCH_REVISION_SPEC_2026-12-23.md`.
+
+### Approved design
+
+- One model-level requested completion cap: Phi-4-mini-instruct 2048; Nemotron-3-Nano-4B 2048; Gemma-4-26B-A4B 2048; L3-8B-Stheno-v3.2 2048; DeepSeek-R1-Distill-Llama-8B-Uncensored 3072 (reserved for the separate trace task). Keep scene files shared; scene MaxTokens must not override the model-level cap. Preflight records requested and applied values, including any context-driven reduction.
+- Exclude DeepSeek from the ordinary 20-cell comparison sweep and final-answer scoring. Ordinary night plan becomes exactly 80 jobs from the four other model families, four scenes each and five conditions per scene. No filler repeats to hide an excluded/unavailable model; block if a required model is missing.
+- The next results-batch/analysis-enabled batch receives one sophisticated, single-run DeepSeek reasoning-trace-only job. Preserve the raw final answer as diagnostic evidence only; score the extracted model-emitted ReasoningText/ReasoningSource for evidence coverage, hypothesis competition, causal/counterfactual reasoning and explicit uncertainty. One run is diagnostic, not repeatability qualification.
+- Continue after output truncation, format/schema failures, completed-but-empty or malformed content, semantic/task failure, loop heuristic, and classifier Not Reached. Preserve each failure without converting it to pass.
+- Interrupt after runtime/API/process/model-identity/load failure; changed plan/scene/profile/GGUF identity; queue checkpoint or evidence write/readback failure; qualification-index persistence failure; processor ceiling/restoration or recovery journal failure; or any unknown exception where valid inference and evidence persistence are uncertain. Preflight blockers stop execution. Do not auto-retry interrupted jobs.
+
+### Implementation status and safety
+
+The uploaded runner currently uses each scene's MaxTokens for inference, marks truncation as Failed, and pauses after any Failed outcome. The nightly preflight scene-budget check also uses the scene value. These are not yet patched. The uploaded snapshot and main branch both lack `Config/Benchmarks/Standalone/NightlyExperimentPlan.json`, required by the queue builder; therefore no valid revised matrix can currently be recomputed from the repository snapshot. Do not invent this file, rebuild the queue, or run option 11 against the old queue.
+
+No new PlanHash, revised queue, preflight, source patch, installer, or local installation has been produced in this step. The prior 100-job PlanHash `50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7` and first truncated run remain historical evidence. Recover the exact live NightlyExperimentPlan.json and reconcile live source before building a tested versioned patch. The earlier proposal for an isolated DeepSeek final-answer token diagnostic is superseded by the trace-only plan.
