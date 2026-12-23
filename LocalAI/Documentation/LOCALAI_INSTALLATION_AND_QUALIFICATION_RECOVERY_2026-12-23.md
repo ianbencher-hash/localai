@@ -717,3 +717,21 @@ A minimal, read-only diagnostic is supplied:
 - Static BAT/ZIP checks passed. Windows execution remains pending.
 
 **Next:** Run the v0.3 probe once and upload the newest matching main `.log` and `_child.txt` files from `%TEMP%`. The before/after checkpoints will establish whether the actual repair script returns to its parent BAT. Do not use v0.17.1/v0.17.2 repair menu options 2 or 3, and do not build or run the queue. No repair is installed; no queue action occurred.
+
+## 34. v0.3 preflight failure diagnosed; ASCII-safe repair engine issued — IP-016
+
+The user's v0.3 isolated probe successfully invoked the actual v0.17.1 repair PS1 and regained control. It returned exit code 1 with: `Patch anchor count for sampler regression coverage was 0; expected exactly one. No files have been written.` The plan and NightlyQualification candidates had been prepared in memory; failure occurred while preparing the regression-test candidate. The main log confirms both before and after call markers. This proves the real script executed and returned normally. The original transient-window symptom was not a generic CMD-to-PowerShell handoff failure.
+
+**Root cause identified:** the v0.17.1 PS1 is UTF-8 without a BOM but uses the non-ASCII multiplication character `×` within the multiline expected-source anchor and replacement. Windows PowerShell 5.1 may decode a no-BOM script using the active ANSI code page, while the target regression script is read separately through .NET `ReadAllText` as UTF-8. The two strings then differ, so the exact patch anchor count is zero. The new-code block also used that character, so simply bypassing the comparison would risk writing mojibake into the regression test.
+
+A corrected engine and read-only probe are now committed to the upload staging branch `uploaderworkaround`:
+- `AutomatedUploads/Data/upload/LocalAI_SamplerRepair_PreflightProbe_v0.4.zip`
+- ZIP contains `Apply_LocalAI_NightlyBatchSamplerRepair_PreflightProbe_v0.4.bat`, `Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.2.ps1`, and `README.txt`.
+- Commit: `cf673b87271c4847d16ca55da8fb66d7feb48066`.
+- Corrected PS1 is ASCII-only and uses unique ASCII-only insertion anchors. It preserves the original 80-job assertion line and adds the sampler regression checks separately.
+- Existing three target Git-blob baselines and the guarded installation, backup verification, atomic replacement, regression and rollback logic remain.
+- The BAT runs only `-PreflightOnly`; no APPLY, test-only or queue action is exposed in the probe.
+
+Static source checks confirm both anchors are unique; the BAT's direct invocation, read-only argument, output logs and before/after checkpoints are correct; and ZIP headers, entry CRCs, sizes and central directory records validate. Windows execution remains untested.
+
+**Next:** Use only the v0.4 package, keeping its BAT and PS1 together. Run once, then upload the newest main `.log` and `_child.txt` from `%TEMP%`. Continue to prohibit v0.17.1/v0.17.2 old launchers, APPLY, queue construction and inference until the corrected preflight passes. No files were written by v0.3 and no queue action occurred.
