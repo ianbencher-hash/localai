@@ -351,3 +351,18 @@ A repair-specific, read-only isolated probe has been built:
 - Static format, safety-path and ZIP integrity checks passed. Windows execution remains pending.
 
 Next: run the v0.3 BAT once beside the exact v0.17.1 PS1, then upload the newest matching main `.log` and `_child.txt` from `%TEMP%`. Do not use the v0.17.1/v0.17.2 installer options 2 or 3. Queue operations remain blocked.
+
+## IP-016 — v0.3 actual preflight result and corrected engine
+
+The v0.3 probe reached and executed the real v0.17.1 PS1, then regained control with exit code 1. It prepared the first two candidates, then failed while patching the regression-test source: `Patch anchor count for sampler regression coverage was 0; expected exactly one. No files have been written.` This rules out a generic handoff failure for this invocation.
+
+**Root cause:** the v0.17.1 PS1 is UTF-8 without BOM and includes `×` in its exact multiline patch anchor and replacement. Windows PowerShell 5.1 may decode a no-BOM script using the ANSI code page, while the target test is read separately as UTF-8. Exact string matching therefore fails; bypassing it would also risk corrupting the replacement text.
+
+Corrected package committed to upload staging branch `uploaderworkaround`:
+- `AutomatedUploads/Data/upload/LocalAI_SamplerRepair_PreflightProbe_v0.4.zip`
+- Commit `cf673b87271c4847d16ca55da8fb66d7feb48066`.
+- ZIP contains v0.4 read-only BAT, v0.17.2 ASCII-only PS1, and README.
+- Source anchors are ASCII-only and statically verified unique against the baseline regression file. The original 80-job assertion line is preserved.
+- ZIP local headers, CRCs, sizes, central directory and EOCD have been checked.
+
+Run only the v0.4 probe and provide the newest main `.log` and `_child.txt`. The PS1's guarded APPLY path remains unavailable through this probe. Windows target validation remains pending. No destination writes, queue operation or inference occurred in v0.3.
