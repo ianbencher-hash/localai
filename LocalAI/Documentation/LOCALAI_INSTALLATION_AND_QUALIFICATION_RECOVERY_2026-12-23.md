@@ -669,3 +669,23 @@ Interpret the main log:
 - CHECKPOINT PREFLIGHT 3: PowerShell returned to the BAT; investigate a separate transient window/process rather than changing the parent wrapper again.
 
 Package attempt was option 1, intended read-only. There is no evidence the repair was installed, the live C:\LocalAI workspace was modified, or the queue was built/run. If another controlled diagnostic is needed, invoke the existing BAT from a Command Prompt opened in the extracted package folder so that the parent console remains available. Do not add another nested cmd /k launcher.
+
+
+## 31. No fresh v0.17.2 log — bootstrap isolation
+
+The user reports that the latest v0.17.2 attempt created no new diagnostic log; the previous matching log is hours old. In the exact v0.17.2 BAT, the main log is created before menu display, user input, workspace checks, or PowerShell invocation. This makes a PowerShell preflight failure an inadequate explanation. The likely failure boundary is earlier: the BAT may not have executed through its first file-write commands, the launched file may not have been the exact v0.17.2 file, or the expected logging destination may not have been writable/inspected.
+
+Do not use v0.17.1 or v0.17.2 again. Do not produce another repair wrapper with the same process handoff until bootstrap is isolated.
+
+A minimal probe is supplied as LocalAI_BAT_Bootstrap_Diagnostic_v0.1.bat. It uses only CMD built-ins; attempts a log beside the BAT and another in %TEMP%; writes PAUSE_REACHED before waiting for a key and PAUSE_RETURNED after the keypress. It does not invoke PowerShell, launch CMD recursively, access LocalAI, or write to C:\LocalAI. Package ZIP: LocalAI_BAT_Bootstrap_Diagnostic_v0.1.zip. Static format and ZIP checks passed, but no Windows execution has occurred.
+
+Run the probe from a normal writable folder, preferably a newly created folder on the Desktop:
+1. Extract the ZIP.
+2. Double-click LocalAI_BAT_Bootstrap_Diagnostic_v0.1.bat.
+3. Observe whether the console remains open and which log-write statuses it displays.
+4. Do not press a key until the status is read; then press a key to close.
+5. Check for LocalAI_BAT_Bootstrap_Diagnostic_v0.1.log both beside the BAT and in %TEMP%.
+
+Interpretation: both logs with PAUSE_REACHED prove the BAT reached its pause; PAUSE_RETURNED is written only after the keypress. A single log identifies which destination was writable. No logs means verify exact file/path and launch handling before another LocalAI installer is attempted.
+
+No repair was installed and no queue was built or run. The probe is only a diagnostic isolation step.
