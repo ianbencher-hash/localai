@@ -735,3 +735,35 @@ A corrected engine and read-only probe are now committed to the upload staging b
 Static source checks confirm both anchors are unique; the BAT's direct invocation, read-only argument, output logs and before/after checkpoints are correct; and ZIP headers, entry CRCs, sizes and central directory records validate. Windows execution remains untested.
 
 **Next:** Use only the v0.4 package, keeping its BAT and PS1 together. Run once, then upload the newest main `.log` and `_child.txt` from `%TEMP%`. Continue to prohibit v0.17.1/v0.17.2 old launchers, APPLY, queue construction and inference until the corrected preflight passes. No files were written by v0.3 and no queue action occurred.
+\n\n## 35. v0.4 preflight passed; UTF-8 BOM enforcement added before APPLY\n\n### Confirmed target-machine result: v0.4 read-only preflight (2026-12-24)
+
+The user ran the v0.4 probe on the target Windows installation at 2026-12-24 00:00. Windows PowerShell 5.1 returned normally with exit code 0. All three exact v0.17.0 baselines were recognised, all three candidates were prepared, all eight model-specific speculative sampler definitions had explicit numeric parameters, and both candidate PowerShell scripts parsed. The report ended with `PREFLIGHT ONLY: no files were changed.` The three target Git-blob identities remained: plan `9803c807a182d77cf1e24a2cdcc18f51ee77f19d`, engine `fa629f5b091eca6c8d49acb1f8affa8191d7e9e8`, and regression test `6653ee4644160261d025be3fbc1171b8bdf71464`.
+
+This is a successful read-only preflight only. It did not test the APPLY/write path, install any files, create backups, build or alter the queue, load a model, or run inference.
+
+### Second encoding safeguard caught before APPLY
+
+Reviewing the v0.17.2 write path after the successful preflight exposed a related but distinct Windows PowerShell 5.1 risk: it wrote all candidate files with `UTF8Encoding(false)`. The candidate `Test-NightlyBatchRevision.ps1` retains two multiplication signs (`×`) in an assertion message. Its candidate parses in memory, but if written UTF-8 without a BOM, Windows PowerShell 5.1 may later read that script through the active ANSI code page when invoked with `-File`. The visible assertion text could then be corrupted. `NightlyQualification.ps1` is ASCII-only, but it is still a PowerShell script and should follow one consistent encoding rule.
+
+The new v0.17.3 engine therefore:
+- writes both modified `.ps1` files as UTF-8 with BOM;
+- reads back the temporary files and verifies the BOM bytes before atomic replacement;
+- leaves the JSON plan as UTF-8 without BOM, since JSON consumers explicitly read UTF-8;
+- adds regression assertions that the installed `NightlyQualification.ps1` and the running regression-test script both carry the UTF-8 BOM;
+- retains the existing exact-baseline checks, backup verification, atomic replacement, regression execution, and verified rollback.
+
+The v0.17.3 repair source itself is BOM-prefixed and otherwise ASCII-only. The regression test, not the read-only preflight, verifies the installed-file BOMs after APPLY. This distinction must remain explicit.
+
+### v0.5 read-only package
+
+The v0.5 probe package is staged on `uploaderworkaround`:
+- ZIP: `LocalAI_SamplerRepair_PreflightProbe_v0.5.zip`
+- ZIP blob: `5e471da11441a74d6ac114418dd6f8b6012561f2`
+- Companion engine: `Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.3.ps1`, blob `e9875e5f00393f2f21754318315b7d6e3f21c545`
+- BAT: `Apply_LocalAI_NightlyBatchSamplerRepair_PreflightProbe_v0.5.bat`, blob `c1ec3bc340623d16257d9e00a6f19cf1d8c72aa2`
+- Staging branch head: `db2ec2cfe93c57b24030c19ae313b83164c7c5d0`.
+
+The final ZIP was rebuilt after a packaging check caught an omitted two-byte central-directory field in the first draft. The released archive now has three entries and has been checked for local headers, central-directory records, all local offsets, sizes, CRCs, central-directory boundaries, and EOCD. ZIP size is 31,498 bytes. Do not use any earlier v0.5 ZIP object from the preceding staging commit; the current branch path is the corrected archive.
+
+The BAT invokes only `-PreflightOnly`. Target Windows execution of v0.17.3 is still pending. Do not apply the repair or build/run the nightly queue until this new preflight passes. Following that, issue a separate BAT-first APPLY package with an explicit confirmation prompt; do not ask the user to run a raw PS1 command.
+\n
