@@ -331,3 +331,39 @@ For the currently uploaded snapshot, inspect raw diagnostic and benchmark eviden
 Do not search only the nested README folder and conclude that no upload occurred. Do not move or delete the uploaded root snapshot as a cleanup step. The root `AutomatedUploads/` tree is the observed working intake location for this upload; correct the uploader's destination setting separately before assuming future uploads will use another path. Preserve the branch isolation and never merge the full intake snapshot into `main`.
 
 The branch also contains an older `LocalAI/Launcher/State/StandaloneBenchmarkQueue.json` snapshot (60 completed jobs) and an older archived 100-job queue. These are not the current active 100-job queue. The active queue for the latest preflight is `AutomatedUploads/Launcher/State/StandaloneBenchmarkQueue.json`; check its PlanHash against the latest preflight report every time.
+
+
+## Nightly run stop after first DeepSeek truncation — 2026-12-23
+
+### User-reported first execution
+
+- User started option 11 after the post-reboot preflight. The console confirmed a NightlyPlan and applied AC=80%, DC=80%.
+- Job 1/100: DeepSeek-R1-Distill-Llama-8B-Uncensored, BM-CAUSAL-001, D0-Base.
+- KoboldCpp loaded the model successfully on Vulkan/RX 6600M. It offloaded 33/33 layers to GPU; model buffer 4403.49 MiB, KV buffer 544 MiB; detected available GPU memory 7856 MB and RAM 10717 MB. No load/OOM failure was shown.
+- Runtime AutoFit reported `-c 4224 -ngl -1`; actual context log showed `n_ctx=4352`, while the launch profile/configuration requested 4096. Record this discrepancy for later profile/runtime normalization review; it did not cause this first job's failure.
+- The actual completion request used max_tokens=1300 and generated 1300/1300 tokens, ending at the token limit. Generation took approximately 35.67 seconds at 36.45 tokens/second. The captured answer began with `<think>` reasoning and only then started the requested JSON; the final structure was incomplete.
+- This is an output-budget truncation, not a runtime load error, GPU memory failure or demonstrated thermal failure. Existing scene BM-CAUSAL-001 specifies MaxTokens=1300.
+- Source runner explicitly converts `WasTruncated=true` to `Status='Failed'`, emits the warning that the nightly queue will pause, saves the evidence, and returns the failed outcome. The blank `Job failed:` line is consistent with a policy-classified truncation that has no exception ErrorMessage; the following "Post-run idle phase: 30s" text is the separate cooldown display, not the cause of failure.
+- Queue execution paused as designed. Based on the console, job 1 is the failed job and the remaining 99 were left pending. The latest GitHub upload snapshot still predates this execution and therefore still displays 100 Pending; do not cite that stale snapshot as current post-run status until a new upload arrives.
+- The temporary processor ceiling restored successfully and verified original AC=100%, DC=100%. No recovery issue was reported.
+
+### Action on the preserved queue
+
+- Do not resume option 11 on the existing plan unchanged. The first causal baseline is truncated and will not qualify as a complete output; other DeepSeek analytical cells with 1,000–1,400 token caps may have the same issue.
+- Do not edit the failed job, raise its token budget in-place, mark it complete, clear the queue, or rebuild this plan silently. Preserve the failed run JSON/TXT and the original PlanHash as evidence.
+- Next experiment should be an isolated DeepSeek BM-CAUSAL-001 D0-Base run with an increased completion allowance (2,048 tokens is a reasonable first diagnostic step, not yet a validated final budget). Keep the same model file, launch profile, sampler and prompt; vary only the output-token allowance. Confirm the final JSON completes, inspect the separately saved reasoning text, finish_reason, applied tokens and WasTruncated flag.
+- Then measure the other DeepSeek scenes individually before designing a new revised matrix. Do not assume the same allowance will suit every scene. Any scene input/budget change changes its content hash and therefore requires a new NightlyPlan/PlanHash and a new preflight; retain the old 100-job plan and run as historical evidence.
+- Other four model families have not been reached in the current execution. Do not treat them as tested by this run.
+
+### OMEN fan-control incident and interpretation of preflight telemetry
+
+- User reported that, during the latest preflight preparation, they killed all OMEN processes in the background. Fans continued for roughly a minute, then went silent; sensor readings were unavailable for minutes, and the user later observed 55°C without fan airflow. User recognizes this as an unnecessary experiment and intends to return to the established practice: set OMEN fans to maximum in Gaming Hub, then close the Gaming Hub interface normally. Do not kill all OMEN processes/services as a substitute.
+- The behaviour is consistent with terminating the software component maintaining the fan curve or sensor service, but exact process causality is not proven. Do not label this a fan hardware failure.
+- The latest preflight JSON `Preflight_20261223_184640_864_067addd8.json` records `TelemetryStatus=UNAVAILABLE`, null temperature/GPU telemetry, and a warning that thermal/CPU/GPU telemetry was unavailable. It did **not** log fan RPM or an OMEN-specific sensor read.
+- One resource snapshot error says in German that process ID 2336 could not be found. This is a runtime process lookup/sampling error, not an OMEN fan/sensor error. Other runtime process samples succeeded, though they were not useful model-memory readings.
+- Therefore the preflight log cannot confirm that killing OMEN processes caused the unavailable telemetry, nor can it provide a temperature history. Keep the sensor gap and the fan incident as distinct observations.
+- User-observed 55°C alone is not evidence of thermal damage; nevertheless, do not intentionally run sustained GPU/CPU inference without the established fan-control procedure and unobstructed vents.
+
+### Current decision
+
+**Halt the original 100-job run at the first failure. Do not resume it unchanged.** The launch/80% transaction worked; the benchmark's DeepSeek causal completion allowance did not. Keep the original queue and evidence intact, run an isolated larger-budget diagnostic, then create and preflight a new plan if the measured scene budgets need revision.
