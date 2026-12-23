@@ -461,3 +461,50 @@ User supplied the console output for report ID 20261223_184640_864_067addd8:
 - Treat uploaded files as raw, unreviewed evidence. Inspect provenance, report IDs, PlanHash, model/runtime/profile identity, input hashes and fresh-vs-carried-forward status. Do not infer live installation state from a configuration snapshot or repository branch.
 - Keep raw bundles in the intake branch. Promote only concise reconciled findings to documentation on `main`; make specific code/config changes through reviewed patches. Do not merge the entire intake branch merely to inspect uploaded files. Do not automatically delete/overwrite previous uploads.
 - The branch README at `LocalAI/Incoming/AutomatedUploads/README.md` documents purpose, destination and handling rules. See the shared chat context and INSTALL_PACKAGE_FAILURE_CATALOG.md for the recurring upload-bootstrap/authentication checks.
+
+
+## 22. Current 100-job NightlyPlan assessment — 2026-12-23
+
+### Active queue identity and state
+
+- Inspected the uploaded live workspace snapshot at `AutomatedUploads/Launcher/State/StandaloneBenchmarkQueue.json` (Git blob SHA `c1549366abd9eea32780c4bc7ac683d039bc1ff2`; 701,710 bytes).
+- Queue updated at `2026-12-23T18:50:44.3961006+01:00`, immediately after the latest preflight report.
+- Exactly 100 jobs; all 100 are `Pending`, attempts 0, no StartedAt/CompletedAt values, 100 unique JobIds, no duplicate IDs.
+- Model distribution: 20 each for DeepSeek-R1-Distill-Llama-8B-Uncensored, Gemma-4-26B-A4B, L3-8B-Stheno-v3.2, Nemotron-3-Nano-4B and Phi-4-mini-instruct.
+- The plan describes 14 scenes, 15 unique launch configurations, 19 unique generation presets and 40 speculative cells. Queue statuses and plan descriptor were not rewritten during this review.
+- Current PlanHash and PreflightPlanHash both equal `50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7`. Plan's PreflightStatus is `READY_WITH_WARNINGS`, and report path is `C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\Preflight_20261223_184640_864_067addd8.json`.
+- The latest report has 102/102 static checks PASS, no blockers, five freshly executed DeepSeek smoke passes, 19 carried-forward smoke passes, and 60 carried-forward scene output-budget PASS checks. All five fresh DeepSeek smoke results record ReasoningOutputPresent=true from the API `reasoning_content` field. All five have a `MarkdownFencedJson` raw-format warning while normalized JSON parsing passed.
+- Available system RAM in the preflight snapshots ranged from approximately 9.72 to 10.87 GB of 15.35 GB. Process-specific memory samples were not reliable (one PID was not found and later samples were zero); do not present them as accurate per-process memory. Disk free space at report time was about 30.6 GB.
+- Thermal/CPU/GPU telemetry was unavailable. Cooldown therefore used the configured timer fallback: 30 seconds per ordinary completed inference, 60 seconds total for generations at/above the configured 45-second threshold. This is not sensor-driven thermal control.
+
+### Queue file selection: beware older snapshots
+
+- The separate `LocalAI/Launcher/State/StandaloneBenchmarkQueue.json` in the same uploaded Git branch contains an older 60-job queue with 37 Completed and 23 CompletedWithWarnings; it has no NightlyPlan. Do not mistake it for the current nightly queue.
+- An archived 100-job queue `AutomatedUploads/Logs/Benchmarks/StandaloneModel/QueueArchives/StandaloneBenchmarkQueue_20261223_150715_318_5dd005e2.json` was archived at 15:07:15 with an older PlanHash `fe762d...`. The current queue was built at 15:07:36 with the different current PlanHash above and was updated after the 18:50 preflight. The older archive is historical, not the active queue.
+- Current pending queue copy is `AutomatedUploads/Launcher/State/StandaloneBenchmarkQueue.json`. Preserve it exactly. Do not rebuild, clear, re-hash, reorder or mutate the 100 jobs.
+
+### 80% processor ceiling and recovery state
+
+- Uploaded `AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/run.ps1` has Git blob SHA `c2715d8dde1a27a1796b62586edf0af5cb352723`, matching the identifier previously confirmed for the installed 80%-ceiling repair.
+- In `Invoke-StandaloneJobs`, any non-null NightlyPlan is forced to `ProcessorMaximumPercent=80`, calls the existing temporary processor-ceiling transaction before the job loop, then restores in `finally` after all jobs/cooldowns. Option 11 also gates the current preflight and enters that shared runner. This is Windows processor maximum-performance percentage, not a watt/TDP limit or CPU-utilization cap.
+- `TemporaryProcessorCeiling.lock` is present in the uploaded state snapshot with old PID/timestamp metadata from 2026-12-20. This is not by itself evidence of an active lock: the helper explicitly retains the small lock file and Windows releases the exclusive file handle when its owning process exits. **Do not delete it.** The uploaded state directory does not contain the separate `TemporaryProcessorCeiling.json` recovery journal; the runner checks for that journal and prints a stop warning if one exists before starting another cap session. Verify the live menu after reboot rather than deleting state files.
+- Option 10 preflight is deliberately uncapped. Nightly option 11 must print that it is enforcing 80%, then report the requested and applied AC/DC performance indices. If the expected message/indices do not appear, do not allow inference to begin.
+
+### DeepSeek interpretation and output-budget caveat
+
+- Existing standalone benchmark run JSON stores reasoning and final output separately: `Stages[].Reasoning` and `Stages[].ReasoningSource` alongside the final output and its completion/truncation fields. The uploaded 2026-12-20 DeepSeek samples explicitly recorded `ReasoningOutputObserved=Observed` and `ReasoningSource=API message reasoning_content field`.
+- This means the current benchmark can preserve the reasoning trace for later analysis, but it does **not** make reasoning the primary scored output or score reasoning quality separately. The 100-run plan is not a dedicated thinking-only experiment. The prior design note remains deferred to the next benchmark patch; do not change this preserved queue to retrofit it.
+- Known output-completion weakness: earlier DeepSeek `BM-CAUSAL-001` and `BM-HYPOTHESIS-001` D0 runs each consumed the full 1,300 completion-token allowance and ended with `finish_reason=length` / `WasTruncated=true`. The current scene files still specify `MaxTokens=1300` for those scenes. The preflight budget check only established that the requested output allowance fits the context window; it does not demonstrate semantic completion within that allowance. Expect possible repeated truncation in some DeepSeek cells. This is a benchmark-quality risk, not a queue-integrity or launch blocker; truncation is saved as evidence and the queue runner treats CompletedWithWarnings separately from Failed.
+- The plan can still serve as a valuable controlled baseline for all five model families, launch contexts and preset conditions. Interpret DeepSeek's reasoning and final output as separate evidence during post-run review; do not call this a thinking-only qualification result.
+
+### Recommendation and reboot sequence
+
+**Recommendation: proceed with the existing 100-job run after a clean reboot, but perform the post-reboot preflight gate first.** The current snapshot shows a coherent 100-job pending queue, matching PlanHash/preflight, 102 static PASS checks, no blockers, and the exact previously confirmed 80%-ceiling runner. The warnings are understood and do not require changing this preserved plan.
+
+1. Reboot Windows. After login, allow startup activity to settle; connect AC power, set OMEN fans to maximum in OMEN Gaming Hub, then close Gaming Hub. Keep vents unobstructed and do not run RAG indexing or other heavy jobs alongside the batch.
+2. Open the Standalone Model Benchmark Workbench. Review the active queue (option 2) and confirm 100 Pending jobs and the same NightlyPlan. Do not select option 9 or rebuild the queue.
+3. Run option 10 only. Require `READY` or `READY_WITH_WARNINGS`, verify the displayed report references the same PlanHash, and inspect any new blocker. Do not assume carried-forward checks were freshly executed.
+4. Only after that gate clears, run option 11. Confirm the console explicitly says a NightlyPlan is forcing 80% and shows the applied AC/DC performance indices before inference starts.
+5. Watch the first few jobs for abnormal heat, fan behaviour, runtime load failures or repeated process restarts. Telemetry is unavailable, so the fixed cooldown cannot guarantee safe temperatures. If there are thermal warnings/shutdown behaviour, repeated load failures, a failed job that pauses the queue, or a processor-ceiling restoration error, stop and preserve logs; do not manually delete the lock or recovery journal. If the first jobs remain stable, the existing serial queue/cooldown design is reasonable for the full run.
+
+The recommended run is a controlled baseline, not a claim that every result will pass or that the hardware is automatically temperature-monitored. Preserve all raw run evidence and the final queue status for review.
