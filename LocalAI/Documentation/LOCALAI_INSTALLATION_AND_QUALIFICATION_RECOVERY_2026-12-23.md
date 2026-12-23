@@ -689,3 +689,13 @@ Run the probe from a normal writable folder, preferably a newly created folder o
 Interpretation: both logs with PAUSE_REACHED prove the BAT reached its pause; PAUSE_RETURNED is written only after the keypress. A single log identifies which destination was writable. No logs means verify exact file/path and launch handling before another LocalAI installer is attempted.
 
 No repair was installed and no queue was built or run. The probe is only a diagnostic isolation step.
+
+## 32. Generic PowerShell handoff confirmed — repair-specific path remains unresolved
+
+The user ran `LocalAI_PowerShell_Handoff_Diagnostic_v0.2` from `C:\\Users\\horst\\Downloads\\Neuer Ordner (4)`. Both tests passed on Windows PowerShell 5.1.22621.4391: inline `-Command` returned exit code 0 and its output marker was found; companion `-File` execution logged PS1 entry and exit, passed a temporary-file write/read check, and returned exit code 0 to the BAT. The parent BAT displayed its final report.
+
+This is positive target-machine runtime evidence that CMD can synchronously launch the configured Windows PowerShell 5.1 executable, invoke a companion PS1 from a path containing spaces, and regain control after both invocation forms. It narrows the issue to the actual repair launcher, its real PS1 arguments/execution path, or a separate window/process. It does not prove the repair PS1 preflight works or explain the previous disappearance. Do not generalise this result into a repair-package pass.
+
+Continue to prohibit v0.17.1 and v0.17.2 repair-launcher use. No repair install, queue build or inference has been reported. The isolated v0.2 diagnostic does not access or modify C:\\LocalAI.
+
+Next: compare the exact v0.17.2 BAT the user ran with the successful v0.2 BAT, paying particular attention to the menu's branch labels/control flow and the exact PowerShell command/arguments. Then build a repair-specific, read-only invocation probe if source inspection does not already reveal a defect. Do not issue another generic wrapper or enable APPLY.
