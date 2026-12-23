@@ -207,3 +207,14 @@ The branch's BAT was revised after this handoff's initial snapshot. The previous
 The new launcher passed static assertions for its menu branches, logging, child-output capture, pause path, companion-file resolution and absence of the failed recursive wrapper. Its byte-level Git blob SHA-1 was checked against the branch file. This is not a Windows CMD execution test. The root cause of the original window closure remains unknown until the user tests this exact new BAT on the target machine.
 
 The exact BAT must remain beside Apply_LocalAI_NightlyBatchRevision_v0.17.0.ps1. Download both from the same branch/commit. Start with option 1 only. Do not install or build/start the queue until the Windows menu and read-only preflight have been reviewed.
+
+
+## Workspace directory-check correction — 2026-12-23
+
+The user's first test of the hardened BAT still stopped before PowerShell invocation. Explorer showed the workspace path as C:\LocalAI, but CMD displayed "workspace not found." The BAT's directory test used the quoted form "%WORKSPACE%\NUL". Research found this quoted NUL-device check is unreliable in CMD and can return false for a real directory. Both workspace checks were corrected to use "%WORKSPACE%\.", which is the quoted directory-path form recommended by tested CMD examples. This is a launcher-only correction; no workspace files were touched.
+
+- Commit: 02638124482bb6df77c4f15224b3d8275b135337
+- Exact changed checks: 2 (common preflight/install path and regression-test path)
+- Next test: download this exact BAT and its matching companion PS1; double-click and select option 1 only.
+- Expected next stage: the BAT should accept C:\LocalAI and begin the self-contained installer's read-only package/workspace preflight. Do not choose option 2 yet.
+- This path correction is supported by CMD directory-check behaviour documented in external examples; the exact target Windows run remains pending.
