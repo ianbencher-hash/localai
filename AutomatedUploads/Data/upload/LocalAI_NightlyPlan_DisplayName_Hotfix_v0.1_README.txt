@@ -1,0 +1,26 @@
+LOCALAI NIGHTLY PLAN DISPLAYNAME HOTFIX v0.1
+=============================================
+
+Fixes the missing DisplayName field in NightlyExperimentPlan.json that caused
+Workbench option 9 to throw a strict-mode property-not-found exception.
+
+Extract both files to one folder and double-click the BAT. The script checks
+the expected 80-job PlanId and superseded PlanHash, verifies unique edit
+anchors, parses both candidates, and asks for the exact word APPLY.
+
+It changes only:
+- Config\Benchmarks\Standalone\NightlyExperimentPlan.json
+- Tests\Benchmarks\Test-NightlyBatchRevision.ps1
+
+The plan JSON remains UTF-8 without BOM. The regression PowerShell script is
+written as UTF-8 with BOM. SHA-256-verified backups are created under:
+C:\LocalAI\Backups\NightlyPlanDisplayNameHotfix_v0.1\<timestamp>\
+
+It runs the Windows PowerShell 5.1 regression test after replacement. If any
+verification or regression check fails, changed files are restored from
+verified backups.
+
+The active queue, launch profiles, model files, runtime, results, and other
+settings are not changed. After success, close and reopen the Standalone
+Model Benchmark Workbench, then retry option 9. Existing matching launch
+variants are expected to be reused and validated.
