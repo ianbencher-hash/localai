@@ -642,12 +642,12 @@ A new launcher reissue has been created:
 - Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.1.ps1 — the unchanged repair engine; keep it in the same folder as the BAT.
 - LocalAI_NightlyBatchSamplerRepair_LauncherReissue_v0.17.2.zip — contains exactly those two files.
 
-The BAT was rebuilt from the earlier v0.17.0 wrapper structure. It resets menu/result state on each return to the menu, keeps a direct synchronous call to the explicit Windows PowerShell 5.1 executable, adds distinct pre-call and post-return checkpoints for each operation, writes a unique run log and child-output files under %TEMP%, and pauses before returning to the menu. It contains no recursive CMD/ComSpec wrapper, start command, cmd /c, Start-Process, or PowerShell window-style switch.
+The BAT was rebuilt from the earlier v0.17.0 wrapper structure. It resets menu/result state on each return to the menu, keeps a direct synchronous call to the explicit Windows PowerShell 5.1 executable, adds distinct pre-call and post-return checkpoints for each operation, writes a unique run log and child-output files under %TEMP%, and pauses before returning to the menu. The wrapper does not label an exit-code-0 repair-engine return as success: cancelling at APPLY can also return 0, so the engine's own report remains authoritative. It contains no recursive CMD/ComSpec wrapper, start command, cmd /c, Start-Process, or PowerShell window-style switch.
 
 Static validation passed for the BAT structure, ASCII/CRLF format, ZIP CRC, exact archive contents, and byte-for-byte archive/source matching. SHA-256 values:
-- BAT: a53233aa53dcc8bd55a44288bad861aa4159a9bbbe86b68c8e2e86e39c88fbe6
+- BAT: bf8c2c07483d0493a93eb32d9404a9531d6afd38ad7945f75e9799a84983efdd
 - PS1: eb66df7a8c0b1f615bb614b034ee0f9c16470b41d589ff2af61cbb23558c29af
-- ZIP: 9eb4e2030694b4a47ea2a6679e5297dd8be9ccb30e5340a423e0a9ba0f5f1289
+- ZIP: 4f9c761917d9499f2baf733596ed1bb10c8e79babc1652c16461641ccf1d9dcb
 
 **Validation boundary:** Windows CMD and Windows PowerShell 5.1 execution were not available here. This is a static package validation, not a confirmed runtime fix. IP-010's exact window/process-handoff cause remains unknown.
 
