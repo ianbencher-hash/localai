@@ -1,5 +1,4 @@
-# LocalAI SingleModelLaunchQualification integration v0.1.0
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$WorkspaceRoot,
     [Parameter(Mandatory = $true)][string]$ModuleRoot,
@@ -515,7 +514,7 @@ function Get-OrCreateKoboldLaunchProfile {
 }
 
 function Test-TargetModelFile {
-    param([Parameter(Mandatory=$true)][string]$ModelFile,[string]$LaunchProfilePath='')
+    param([Parameter(Mandatory=$true)][string]$ModelFile)
     if ([string]::IsNullOrWhiteSpace($ModelFile) -or [System.IO.Path]::IsPathRooted($ModelFile)) { throw 'A non-empty workspace-relative ModelFile is required.' }
     $modelRootRelative = [string](Get-OptionalValue -Object $launcherConfig -Name 'ModelRoot' -Default 'Models\GGUF')
     $modelRootPath = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $modelRootRelative))
@@ -523,39 +522,21 @@ function Test-TargetModelFile {
     $rootPrefix = $modelRootPath.TrimEnd('\') + '\'
     if (-not $targetPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Target model must be inside the configured GGUF model directory.' }
     if (-not (Test-Path -LiteralPath $targetPath -PathType Leaf)) { throw ('Target GGUF not found: {0}' -f $targetPath) }
-    if ([string]::IsNullOrWhiteSpace($LaunchProfilePath)) {
-        $launchProfilePath = Get-OrCreateKoboldLaunchProfile -ModelFile $ModelFile -FullModelPath $targetPath
-    } else {
-        if ([System.IO.Path]::IsPathRooted($LaunchProfilePath)) { $launchProfilePath = [System.IO.Path]::GetFullPath($LaunchProfilePath) }
-        else { $launchProfilePath = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $LaunchProfilePath)) }
-        $profileRoot = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot 'Config\ModelProfiles\KoboldCpp')).TrimEnd('\') + '\'
-        if (-not $launchProfilePath.StartsWith($profileRoot,[System.StringComparison]::OrdinalIgnoreCase)) { throw 'Selected launch profile must be inside Config\ModelProfiles\KoboldCpp.' }
-        if (-not (Test-Path -LiteralPath $launchProfilePath -PathType Leaf)) { throw ('Selected launch profile not found: ' + $launchProfilePath) }
-    }
+    $launchProfilePath = Get-OrCreateKoboldLaunchProfile -ModelFile $ModelFile -FullModelPath $targetPath
     $launchProfile = Get-JsonConfig -Path $launchProfilePath -Label 'KoboldCpp model launch profile'
     if (-not [string]::Equals([string]$launchProfile.ModelFile, $ModelFile, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'KoboldCpp launch profile ModelFile does not exactly match the requested pipeline model.' }
-    if ([string]$launchProfile.Backend -notin @('Vulkan','CPU')) { throw 'Launch profile Backend must be Vulkan or CPU.' }
-    if ([int]$launchProfile.ContextSize -lt 256 -or [int]$launchProfile.ContextSize -gt 524288) { throw 'Launch profile ContextSize is outside 256..524288.' }
-    if ([int]$launchProfile.GpuLayers -lt -1 -or [int]$launchProfile.GpuLayers -gt 999) { throw 'Launch profile GpuLayers is outside -1..999.' }
     if ([int]$launchProfile.Port -ne $port) { throw ('Target model profile uses port {0}, but Runtime Manager is configured for port {1}. No process was changed.' -f [int]$launchProfile.Port, $port) }
     if ([string]$launchProfile.Host -notin @('127.0.0.1','localhost')) { throw 'Target model launch profile must use a loopback host.' }
-    return [pscustomobject]@{ ModelFile=$ModelFile; FullPath=$targetPath; ProfilePath=$launchProfilePath; LaunchProfile=$launchProfile; LaunchProfileSHA256=(Get-FileHash -LiteralPath $launchProfilePath -Algorithm SHA256).Hash.ToLowerInvariant() }
+    return [pscustomobject]@{ ModelFile=$ModelFile; FullPath=$targetPath; ProfilePath=$launchProfilePath; LaunchProfile=$launchProfile }
 }
 
 function Start-OrSwitchModel {
-    param([string]$TargetModelFile = '', [string]$LaunchProfilePath = '', [switch]$Quiet)
+    param([string]$TargetModelFile = '', [switch]$Quiet)
     $targetInfo = $null
-    if (-not [string]::IsNullOrWhiteSpace($TargetModelFile)) { $targetInfo = Test-TargetModelFile -ModelFile $TargetModelFile -LaunchProfilePath $LaunchProfilePath }
+    if (-not [string]::IsNullOrWhiteSpace($TargetModelFile)) { $targetInfo = Test-TargetModelFile -ModelFile $TargetModelFile }
 
     $runtime = Get-CurrentRuntime
-    $stateLaunchPath = ''
-    $stateLaunchHash = ''
-    if ($runtime.State -and $runtime.State.PSObject.Properties.Name -contains 'LaunchProfilePath' -and $runtime.State.LaunchProfilePath) {
-        if ([System.IO.Path]::IsPathRooted([string]$runtime.State.LaunchProfilePath)) { $stateLaunchPath=[System.IO.Path]::GetFullPath([string]$runtime.State.LaunchProfilePath) }
-        else { $stateLaunchPath=[System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot ([string]$runtime.State.LaunchProfilePath))) }
-    }
-    if ($runtime.State -and $runtime.State.PSObject.Properties.Name -contains 'LaunchProfileSHA256') { $stateLaunchHash=[string]$runtime.State.LaunchProfileSHA256 }
-    $sameTarget = ($targetInfo -and $runtime.State -and [string]::Equals([string]$runtime.State.ModelFile, $TargetModelFile, [System.StringComparison]::OrdinalIgnoreCase) -and [string]::Equals($stateLaunchPath,[string]$targetInfo.ProfilePath,[System.StringComparison]::OrdinalIgnoreCase) -and [string]::Equals($stateLaunchHash,[string]$targetInfo.LaunchProfileSHA256,[System.StringComparison]::OrdinalIgnoreCase))
+    $sameTarget = ($targetInfo -and $runtime.State -and [string]::Equals([string]$runtime.State.ModelFile, $TargetModelFile, [System.StringComparison]::OrdinalIgnoreCase))
     if ($sameTarget -and $runtime.ApiReady -and $runtime.SafeToManage) {
         Write-RuntimeLog ('Requested model already loaded and verified: {0}' -f $TargetModelFile)
         return $true
@@ -599,8 +580,7 @@ function Start-OrSwitchModel {
         else { Write-Host 'Opening the existing KoboldCpp model selector.' -ForegroundColor Cyan; Write-Host 'Select the GGUF to load.' -ForegroundColor DarkGray }
         Write-RuntimeLog ('Invoking KoboldCpp selector; target={0}' -f $TargetModelFile)
         if ($targetInfo) {
-            $relativeLaunchProfilePath = $targetInfo.ProfilePath.Substring($WorkspaceRoot.TrimEnd('\').Length).TrimStart('\')
-            & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode -TargetModelFile $TargetModelFile -TargetLaunchProfilePath $relativeLaunchProfilePath
+            & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode -TargetModelFile $TargetModelFile
         } else {
             & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode
         }
@@ -614,15 +594,6 @@ function Start-OrSwitchModel {
             if ($targetInfo -and -not [string]::Equals([string]$current.State.ModelFile, $TargetModelFile, [System.StringComparison]::OrdinalIgnoreCase)) {
                 Write-RuntimeLog ('Target verification mismatch. Requested={0}; actual={1}' -f $TargetModelFile, [string]$current.State.ModelFile)
                 Write-Host 'The model that became ready does not match the exact model requested by this pipeline. The pipeline will stop.' -ForegroundColor Red
-                return $false
-            }
-            $verifiedStateLaunchPath = ''
-            $verifiedStateLaunchHash = ''
-            if ($current.State.PSObject.Properties.Name -contains 'LaunchProfilePath') { $verifiedStateLaunchPath=[string]$current.State.LaunchProfilePath }
-            if ($current.State.PSObject.Properties.Name -contains 'LaunchProfileSHA256') { $verifiedStateLaunchHash=[string]$current.State.LaunchProfileSHA256 }
-            if ($targetInfo -and (-not [string]::Equals($verifiedStateLaunchPath,($targetInfo.ProfilePath.Substring($WorkspaceRoot.TrimEnd('\').Length).TrimStart('\')),[System.StringComparison]::OrdinalIgnoreCase) -or -not [string]::Equals($verifiedStateLaunchHash,[string]$targetInfo.LaunchProfileSHA256,[System.StringComparison]::OrdinalIgnoreCase))) {
-                Write-RuntimeLog 'Selected runtime launch profile identity/hash did not match the active process state.'
-                Write-Host 'The runtime became ready, but its recorded launch profile does not match the requested profile. The model switch is not accepted.' -ForegroundColor Red
                 return $false
             }
             Write-Host ''

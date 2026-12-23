@@ -1,11 +1,9 @@
-# LocalAI SingleModelLaunchQualification integration v0.1.0
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$WorkspaceRoot,
     [Parameter(Mandatory = $true)][string]$ModuleRoot,
     [switch]$CoordinatorMode,
-    [string]$TargetModelFile = '',
-    [string]$TargetLaunchProfilePath = ''
+    [string]$TargetModelFile = ''
 )
 
 Set-StrictMode -Version 2.0
@@ -342,8 +340,6 @@ function Show-KoboldStatus {
     [void](Read-Host 'Press Enter to return')
 }
 
-. (Join-Path $ModuleRoot 'ProfileSelection.ps1')
-
 function Start-SelectedModel {
     param([string]$RequestedModelFile = '')
     if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
@@ -380,28 +376,7 @@ function Start-SelectedModel {
         if ($index -lt 0 -or $index -ge $models.Count) { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700; return }
         $modelEntry = $models[$index]
     }
-    $baselineProfile = Get-Profile -ModelEntry $modelEntry
-    $launchSelection = $null
-    $generationSelection = $null
-    if ($CoordinatorMode) {
-        if (-not [string]::IsNullOrWhiteSpace($TargetLaunchProfilePath)) {
-            $launchSelection = Select-LocalAIRuntimeLaunchProfile -ModelEntry $modelEntry -BaselineProfile $baselineProfile -RequestedPath $TargetLaunchProfilePath
-        } else {
-            $availableProfiles = @(Get-LocalAISelectableLaunchProfiles -ModelEntry $modelEntry -BaselineProfile $baselineProfile)
-            $launchSelection = @($availableProfiles | Where-Object { [string]$_.Id -eq 'NATIVE-BASELINE' } | Select-Object -First 1)[0]
-        }
-        if ($null -eq $launchSelection) { throw 'No unambiguous native/selected launch profile exists for the requested model.' }
-        $profile = $launchSelection.Profile
-    } else {
-        $selection = Invoke-LocalAISingleModelSelectionFlow -ModelEntry $modelEntry -BaselineProfile $baselineProfile
-        if ($null -eq $selection) { return }
-        $launchSelection = $selection.Launch
-        $generationSelection = $selection.Generation
-        $profile = $launchSelection.Profile
-    }
-    Test-LocalAIKoboldLaunchProfile -Profile $profile -ModelEntry $modelEntry | Out-Null
-    $launchProfilePath = [System.IO.Path]::GetFullPath([string]$launchSelection.Path)
-    if (-not $CoordinatorMode) { Show-LocalAIResolvedConfigurationSummary -ModelEntry $modelEntry -LaunchItem $launchSelection -GenerationItem $generationSelection -RuntimeExecutablePath $exePath -TaskRole ([string]$selection.TaskRole); [void](Save-LocalAISelectedModelConfiguration -ModelEntry $modelEntry -LaunchItem $launchSelection -GenerationItem $generationSelection) }
+    $profile = Get-Profile -ModelEntry $modelEntry
     $modelFullPath = Resolve-WorkspacePath -RelativePath ([string]$profile.ModelFile)
     if (-not (Test-Path -LiteralPath $modelFullPath -PathType Leaf)) { throw ('Model file in profile not found: {0}' -f $profile.ModelFile) }
     $projectorFullPath = $null
@@ -509,13 +484,6 @@ function Start-SelectedModel {
             ProcessId = [int]$process.Id
             Executable = Get-RelativeWorkspacePath -FullPath $exePath
             ModelFile = [string]$profile.ModelFile
-            LaunchProfileId = [string]$launchSelection.Id
-            LaunchProfilePath = (Get-RelativeWorkspacePath -FullPath $launchProfilePath)
-            LaunchProfileSHA256 = (Get-LocalAIProfileFileHash -Path $launchProfilePath)
-            GenerationPresetId = $(if ($generationSelection) { [string]$generationSelection.Id } else { '' })
-            GenerationPresetParameters = $(if ($generationSelection) { $generationSelection.Preset.Parameters } else { $null })
-            GenerationProfileId = $(if ($generationSelection) { [string]$generationSelection.ProfileId } else { '' })
-            GenerationProfileSHA256 = $(if ($generationSelection) { [string]$generationSelection.ProfileSHA256 } else { '' })
             Port = $port
             StartedAt = (Get-Date).ToString('o')
             ManagedByLauncher = $true

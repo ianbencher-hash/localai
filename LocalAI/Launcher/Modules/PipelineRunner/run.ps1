@@ -1,4 +1,3 @@
-# LocalAI SingleModelLaunchQualification integration v0.1.0
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot)
 Set-StrictMode -Version 2.0
@@ -25,48 +24,7 @@ foreach ($p in @($profileRoot,$pipelineRoot,$logRoot)) { if (-not (Test-Path -Li
 function Get-ActiveContextAndProfile {
     $context=Get-LocalAIActiveModelContext -WorkspaceRoot $WorkspaceRoot -BaseUrl $baseUrl -Port $apiPort
     $resolved=Get-LocalAIModelGenerationProfile -WorkspaceRoot $WorkspaceRoot -ModelContext $context
-    $profile=$resolved.Profile
-    $selectedPath=Join-Path $WorkspaceRoot 'Launcher\State\SelectedModelConfiguration.json'
-    $selectedPresetId=''
-    $selectedTaskRole=''
-    if(Test-Path -LiteralPath $selectedPath -PathType Leaf){
-        try{
-            $selection=Get-LocalAIJsonFile -Path $selectedPath
-            $modelFile=Join-Path $WorkspaceRoot ([string]$context.ModelFile)
-            $modelInfo=Get-Item -LiteralPath $modelFile -ErrorAction Stop
-            $modelIdentityMatches=([long]$selection.ModelLength -eq [long]$modelInfo.Length -and [string]$selection.ModelLastWriteTime -eq $modelInfo.LastWriteTime.ToString('o'))
-            $state=Get-LocalAIJsonFile -Path $context.StatePath
-            $activeLaunchHash='';if($state.PSObject.Properties.Name -contains 'LaunchProfileSHA256'){$activeLaunchHash=[string]$state.LaunchProfileSHA256}
-            $launchIdentityMatches=(-not [string]::IsNullOrWhiteSpace($activeLaunchHash) -and [string]$selection.LaunchProfileSHA256 -eq $activeLaunchHash)
-            if([string]::Equals([string]$selection.ModelFile,[string]$context.ModelFile,[System.StringComparison]::OrdinalIgnoreCase) -and $modelIdentityMatches -and $launchIdentityMatches -and [string]::Equals([string]$selection.GenerationProfilePath,[string]$resolved.Path,[System.StringComparison]::OrdinalIgnoreCase)){
-                $currentHash=(Get-FileHash -LiteralPath $resolved.Path -Algorithm SHA256).Hash.ToLowerInvariant()
-                if([string]$selection.GenerationProfileSHA256 -eq $currentHash -and -not [string]::IsNullOrWhiteSpace([string]$selection.GenerationPresetId)){
-                    $presetParameters=$null
-                    if([string]::Equals([string]$selection.GenerationPresetSidecarPath,[string]$resolved.Path,[System.StringComparison]::OrdinalIgnoreCase)){
-                        $basePreset=@($resolved.Profile.Presets|Where-Object{[string]$_.Id -eq [string]$selection.GenerationPresetId})
-                        if($basePreset.Count -ne 1){throw 'Selected model generation preset is no longer uniquely present in its base profile.'}
-                        $presetParameters=$basePreset[0].Parameters
-                    }else{
-                        $sidecarPath=[string]$selection.GenerationPresetSidecarPath
-                        if([string]::IsNullOrWhiteSpace($sidecarPath) -or -not(Test-Path -LiteralPath $sidecarPath -PathType Leaf)){throw 'Selected manual generation preset sidecar is missing.'}
-                        $sidecarHash=(Get-FileHash -LiteralPath $sidecarPath -Algorithm SHA256).Hash.ToLowerInvariant()
-                        if($sidecarHash -ne [string]$selection.GenerationPresetSidecarSHA256){throw 'Selected manual generation preset sidecar hash changed.'}
-                        $sidecar=Get-LocalAIJsonFile -Path $sidecarPath
-                        if(-not [string]::Equals([string]$sidecar.ModelFile,[string]$context.ModelFile,[System.StringComparison]::OrdinalIgnoreCase) -or -not [string]::Equals([string]$sidecar.ParentProfileSHA256,$currentHash,[System.StringComparison]::OrdinalIgnoreCase) -or [string]$sidecar.Id -ne [string]$selection.GenerationPresetId){throw 'Selected manual generation sidecar does not match the exact model/profile/preset identity.'}
-                        $presetParameters=$sidecar.Preset.Parameters
-                    }
-                    $profile=$resolved.Profile | ConvertTo-Json -Depth 30 | ConvertFrom-Json
-                    $kept=@($profile.Presets | Where-Object {[string]$_.Id -ne [string]$selection.GenerationPresetId})
-                    $chosen=[pscustomobject]@{Id=[string]$selection.GenerationPresetId;Name=[string]$selection.GenerationPresetName;Status=[string]$selection.GenerationPresetStatus;Provenance='Explicitly selected in LocalAI > KoboldCpp; exact profile and sidecar hashes validated.';Parameters=$presetParameters}
-                    $profile.Presets=@($kept)+@($chosen)
-                    $profile.DefaultPreset=[string]$selection.GenerationPresetId
-                    $selectedPresetId=[string]$selection.GenerationPresetId
-                    $selectedTaskRole=[string]$selection.TaskRole
-                }
-            }
-        }catch{Write-PipelineLog ('Ignored stale or invalid SelectedModelConfiguration.json: '+$_.Exception.Message)}
-    }
-    return [pscustomobject]@{Context=$context;Resolved=$resolved;Profile=$profile;ProfilePath=$resolved.Path;SelectedPresetId=$selectedPresetId;SelectedTaskRole=$selectedTaskRole}
+    return [pscustomobject]@{Context=$context;Resolved=$resolved;Profile=$resolved.Profile;ProfilePath=$resolved.Path}
 }
 function Read-UserInputText {
     Write-Host 'Enter text, or enter @ followed by a text-file path to load its contents.' -ForegroundColor DarkGray
