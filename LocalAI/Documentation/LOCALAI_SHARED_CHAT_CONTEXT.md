@@ -386,3 +386,12 @@ The user is not comfortable executing PowerShell scripts directly or writing/mai
 **Packaging requirement:** Every LocalAI update, diagnostic, repair or test intended for the user's execution must provide a double-clickable Windows `.bat` entry point whenever the underlying operation requires PowerShell or another script/runtime. The BAT should set paths/defaults, offer clear numbered actions where multiple operations exist, display errors, preserve the console output, and pause rather than silently close. Avoid giving raw PowerShell commands as the normal user instructions. PowerShell can remain the implementation language underneath the BAT wrapper; the user-facing workflow must not require them to type or edit PowerShell.
 
 For the 2026-12-23 nightly revision, the matching entry point is `Apply_LocalAI_NightlyBatchRevision_v0.17.0.bat`, which launches the self-contained `.ps1` installer, runs the read-only preflight before installation, and offers the regression test. Keep the BAT and PS1 together in the same extracted/download folder. Future packages should include an equivalent BAT launcher by default, not treat it as an optional convenience.
+
+
+## Installer error protocol and v0.17.0 blocked preflight — 2026-12-23
+
+- The canonical installer-management error protocol is maintained in LocalAI/Documentation/INSTALL_PACKAGE_FAILURE_CATALOG.md. It requires preserving output and hashes, classifying the earliest failing stage, establishing whether the target actually changed, and never weakening baseline checks to force an install.
+- IP-007: revised BAT initially rejected the existing C:\LocalAI directory because of a quoted CMD NUL-device test; corrected both checks to a quoted directory-path form. User's later run confirms this check now passes and PowerShell preflight starts.
+- IP-008: option-1 PowerShell preflight safely refuses the installed NightlyQualification.ps1 because SHA-256 f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a / Git blob d21e965e906ac0c4fb877f783143cff81c8ced36 is not an approved prior baseline or the v0.17.0 target.
+- No evidence shows APPLY was reached or any destination changed. Preserve the unrecognised local file and compare its exact contents before any allowlist change or retry. Do not install or start the nightly queue until resolved.
+- Keep all installer/repair/test workflows BAT-first; users should not be asked to execute or edit raw PowerShell.
