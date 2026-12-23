@@ -462,7 +462,10 @@ function Invoke-StandaloneQueueJob {
         if (-not [string]::Equals([string]$launchProfile.ModelFile,[string]$binding.ModelFile,[System.StringComparison]::OrdinalIgnoreCase)) { throw 'Effective launch profile GGUF identity does not match selected model.' }
         $run.RuntimeSettings = $launchProfile; $run.RuntimeSettingsPath = $launchProfilePath
         $run.LaunchProfilePath=$launchProfilePath;$run.LaunchProfileSHA256=(Get-FileHash -LiteralPath $launchProfilePath -Algorithm SHA256).Hash.ToLowerInvariant()
-        $run.LaunchSettingsEffective=[pscustomobject]@{Backend=[string]$launchProfile.Backend;ContextSize=[int]$launchProfile.ContextSize;GpuLayers=[int]$launchProfile.GpuLayers;Threads=$launchProfile.Threads;Port=[int]$launchProfile.Port;Host=[string]$launchProfile.Host}
+        $threadDefault=3;$threadMaximum=3;$threadPolicyPath=Join-Path $WorkspaceRoot 'Config\Compute\ResourcePolicy.json'
+                if(Test-Path -LiteralPath $threadPolicyPath -PathType Leaf){$threadPolicy=Get-LocalAIJsonFile -Path $threadPolicyPath;if($threadPolicy.Tasks -and $threadPolicy.Tasks.KoboldCpp){if($threadPolicy.Tasks.KoboldCpp.DefaultThreads){$threadDefault=[int]$threadPolicy.Tasks.KoboldCpp.DefaultThreads};if($threadPolicy.Tasks.KoboldCpp.MaximumThreads){$threadMaximum=[int]$threadPolicy.Tasks.KoboldCpp.MaximumThreads}}}
+                $threadsRequested=$launchProfile.Threads;$threadsEffective=$threadDefault;if($null -ne $threadsRequested -and [int]$threadsRequested -gt 0){$threadsEffective=[Math]::Min([int]$threadsRequested,$threadMaximum)}
+                $run.LaunchSettingsEffective=[pscustomobject]@{Backend=[string]$launchProfile.Backend;ContextSize=[int]$launchProfile.ContextSize;GpuLayers=[int]$launchProfile.GpuLayers;ThreadsRequested=$threadsRequested;ThreadsEffective=$threadsEffective;ThreadsMaximum=$threadMaximum;Port=[int]$launchProfile.Port;Host=[string]$launchProfile.Host}
         $presetJson=ConvertTo-Json -InputObject $preset.Parameters -Depth 12 -Compress
         $presetBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($presetJson);$presetHasher=[System.Security.Cryptography.SHA256]::Create()
         try{$run.GenerationPresetFingerprint=([System.BitConverter]::ToString($presetHasher.ComputeHash($presetBytes))).Replace('-','').ToLowerInvariant()}finally{$presetHasher.Dispose()}
