@@ -395,3 +395,10 @@ For the 2026-12-23 nightly revision, the matching entry point is `Apply_LocalAI_
 - IP-008: option-1 PowerShell preflight safely refuses the installed NightlyQualification.ps1 because SHA-256 f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a / Git blob d21e965e906ac0c4fb877f783143cff81c8ced36 is not an approved prior baseline or the v0.17.0 target.
 - No evidence shows APPLY was reached or any destination changed. Preserve the unrecognised local file and compare its exact contents before any allowlist change or retry. Do not install or start the nightly queue until resolved.
 - Keep all installer/repair/test workflows BAT-first; users should not be asked to execute or edit raw PowerShell.
+
+## IP-008 reviewed baseline reconciliation — 2026-12-23
+
+- The exact local NightlyQualification.ps1 blob from the user's preflight was recovered and compared against the v0.17.0 target. The source differences are all part of the intended 80-job/model-cap/verified-archive revision; no unrelated changes were found.
+- The earlier PlanHash Add-Member and Int64 fingerprint-offset repairs present in the installed version are also present in the target payload.
+- Only the exact reported SHA-256 and Git blob identities have been added to the installer baseline allowlist. The target file still follows verified backup and atomic replacement; other unknown versions remain blocked.
+- The IP-008 source-review blocker is resolved, but installation, backup, Windows PowerShell 5.1 regression and dynamic preflight are still pending.
