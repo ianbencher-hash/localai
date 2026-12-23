@@ -315,3 +315,19 @@ Working diagnosis: the fixed 96-token preflight smoke budget is too small for De
 - After review, write concise reconciled findings to the maintained documentation on `main`. Promote a specific code/config change only through a deliberate reviewed patch. **Do not merge the entire intake branch into `main` merely to make uploaded files visible.**
 - The uploader's first missing-branch 404 was resolved by creating the branch and committing this directory's README placeholder. A later 401 credential failure was followed by a user-reported successful upload to the new directory on 2026-12-23. The actual newly uploaded bundle contents still require inspection before their findings can be treated as reviewed evidence.
 - Directory README: `LocalAI/Incoming/AutomatedUploads/README.md` on branch `uploaderworkaround`.
+
+
+## Observed bulk-upload path correction — 2026-12-23
+
+The first successful full-scan upload did **not** place its bundle under the intended nested folder `LocalAI/Incoming/AutomatedUploads/`. Inspection of branch `uploaderworkaround` shows the uploaded workspace snapshot under the repository-root paths `AutomatedUploads/` and `LocalAI/`. The nested `LocalAI/Incoming/AutomatedUploads/` folder still contains only its README placeholder.
+
+For the currently uploaded snapshot, inspect raw diagnostic and benchmark evidence under:
+
+- `AutomatedUploads/Logs/Diagnostics/`
+- `AutomatedUploads/Logs/Benchmarks/`
+- current uploaded queue: `AutomatedUploads/Launcher/State/StandaloneBenchmarkQueue.json`
+- uploaded launcher/runtime snapshot: `AutomatedUploads/Launcher/`
+
+Do not search only the nested README folder and conclude that no upload occurred. Do not move or delete the uploaded root snapshot as a cleanup step. The root `AutomatedUploads/` tree is the observed working intake location for this upload; correct the uploader's destination setting separately before assuming future uploads will use another path. Preserve the branch isolation and never merge the full intake snapshot into `main`.
+
+The branch also contains an older `LocalAI/Launcher/State/StandaloneBenchmarkQueue.json` snapshot (60 completed jobs) and an older archived 100-job queue. These are not the current active 100-job queue. The active queue for the latest preflight is `AutomatedUploads/Launcher/State/StandaloneBenchmarkQueue.json`; check its PlanHash against the latest preflight report every time.
