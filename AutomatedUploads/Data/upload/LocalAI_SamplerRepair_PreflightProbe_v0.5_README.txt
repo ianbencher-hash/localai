@@ -1,0 +1,33 @@
+LOCALAI SAMPLER REPAIR PREFLIGHT PROBE v0.5
+=============================================
+
+CONTENTS
+- Apply_LocalAI_NightlyBatchSamplerRepair_PreflightProbe_v0.5.bat
+- Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.3.ps1
+
+PURPOSE
+This is a read-only preflight using the v0.17.3 repair engine. It includes
+an additional Windows PowerShell 5.1 encoding safeguard before installation:
+the two updated PowerShell files will be written as UTF-8 with BOM, and the
+regression test will verify that both installed script files contain the BOM.
+
+RUN
+1. Extract both files into the same folder.
+2. Double-click Apply_LocalAI_NightlyBatchSamplerRepair_PreflightProbe_v0.5.bat.
+3. Read the checks and press a key to start the preflight.
+4. Let the report finish and pause.
+5. Upload the newest matching main .log and _child.txt files from %TEMP%.
+
+SAFETY
+The BAT calls the repair engine only with -PreflightOnly.
+It does not apply changes, create backups, replace files, build or change the
+benchmark queue, launch a model, or run inference.
+Do not invoke the PS1 directly and do not modify the command line.
+
+EXPECTED RESULT
+A successful preflight prepares all three candidates in memory and ends with:
+PREFLIGHT ONLY: no files were changed.
+The child log and main log record exit code 0.
+
+A nonzero exit code must be investigated before any installation attempt.
+This package has not been executed on the target machine.
