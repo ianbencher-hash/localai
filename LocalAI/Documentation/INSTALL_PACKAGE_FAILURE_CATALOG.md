@@ -8,6 +8,62 @@ Three consecutive failed NightlyPreflight repair-package attempts exposed three 
 
 Do not collapse the individual causes into one generic error. Track them separately because each requires a different guard.
 
+
+## Mandatory installer-management error protocol
+
+Use this protocol whenever an installer, BAT wrapper, package preflight, repair, regression test, backup, replacement or rollback reports an error. This is an operational procedure, not just a list of old incidents.
+
+### 1. Freeze and preserve
+
+- Stop at the first unexpected error. Do not retry installation, rerun a repair, approve APPLY, delete a lock/journal, or continue to a benchmark queue until the failure stage is understood.
+- Preserve the complete visible console output, the BAT diagnostic log, any captured PowerShell child output, package filename/version, branch and commit, and the exact affected file path.
+- Record the exact SHA-256 and (where applicable) Git blob SHA-1 for the installed file and the intended payload. Do not infer installed-file identity from a filename or version label.
+- Do not modify or clean the user's workspace merely to make a preflight pass. Keep a distinction between files created in temporary staging, files accepted as replacement candidates, verified backups, and destinations actually written.
+
+### 2. Classify the failure stage
+
+Record the earliest stage at which the operation stopped:
+
+1. **Launcher/bootstrap:** BAT did not start, menu/input failed, path resolution failed, or PowerShell was not invoked.
+2. **Package/staging validation:** embedded payload, package identity, required-path, parser, JSON or cross-file check failed.
+3. **Workspace/baseline preflight:** dependency missing, target file absent, or installed content did not match an explicitly approved baseline.
+4. **User approval:** APPLY was not entered or the operation was cancelled.
+5. **Backup/write/verification:** backup creation/hash verification, atomic replacement, installed hash verification or manifest write failed.
+6. **Rollback:** restoration was attempted and either verified or incomplete.
+7. **Post-install/regression:** files were installed but regression or integration checks failed.
+8. **Runtime/qualification:** installed code was executed and failed during model loading, preflight, inference, evidence persistence or queue operation.
+
+Never describe a preflight refusal as a failed installation if APPLY was never accepted and no destination write occurred.
+
+### 3. Determine whether target state changed
+
+Use the installer output and its own operation order to establish this. For example, the v0.17.0 guarded installer stages payloads in a temporary directory and validates existing destinations before asking for APPLY. A baseline refusal in that loop is a **pre-apply no-write stop**: earlier "Workspace destination accepted" messages mean only that the path passed validation, not that it was installed. The staging directory is removed in the script's final cleanup.
+
+If the failure occurred after APPLY, inspect the backup manifest, destination hashes, adjacent temporary backups and rollback report before stating that the workspace is unchanged. If rollback is incomplete, preserve the backup and stop using the affected installation until reconciled.
+
+### 4. Handle an unrecognised installed baseline safely
+
+An "unrecognised installed file" refusal is a deliberate integrity guard, not proof that the file is corrupt and not permission to weaken the installer.
+
+- Preserve the installed file byte-for-byte and record its SHA-256 and Git blob SHA-1.
+- Compare its full content against the exact package target and every known historical baseline. Determine whether it contains local hotfixes, user changes, an older package, a partial repair, or unexplained drift.
+- Do **not** add the observed hash to the allowlist solely because the installer refused it. Do not use a wildcard/accept-any policy, disable the hash gate, or force replacement.
+- If the file is a known, reviewed supported version, record its provenance and exact digest, add it to the accepted baseline list only after source comparison and regression coverage, then rebuild and re-audit the package.
+- If it contains required local fixes, reconcile those changes into the intended new source or create a narrowly scoped migration that preserves them. Back up and hash-verify the original before any replacement.
+- If its origin or contents remain uncertain, leave it untouched and report the blocked state. A read-only export/comparison must precede any install retry.
+
+### 5. Close the incident and add a recurrence guard
+
+Every incident must record: ID/date; package/version/branch/commit; exact error text; affected relative path; expected and observed hashes; stage; whether APPLY was reached; whether any destination changed; root cause or explicitly unresolved cause; correction; evidence/backup location; regression guard; target Windows PowerShell 5.1 execution status; and recurrence status.
+
+A correction is not qualified merely because the BAT or source passes static inspection. Test the exact delivered file on the target Windows CMD/PowerShell 5.1 path when the defect is environment-specific. Keep source static checks, authoring-environment execution, and user-machine execution separately labelled.
+
+### 6. BAT-first user operation
+
+All user-facing install, repair and diagnostic workflows remain double-clickable BAT-first. The BAT must preserve visible output and pause after errors, record stage/exit-code diagnostics, and call the intended Windows PowerShell 5.1 executable. Do not ask the user to type or edit PowerShell commands. Never use a recursive CMD/ComSpec self-launch as a generic window-retention workaround.
+
+
+
 ## Incident log
 
 ### IP-001 — unsupported FunctionDefinitionAst method
@@ -129,3 +185,27 @@ For each new incident record: ID; date; package/tool version; exact observed err
 - Cause identified in the BAT: the quoted CMD check "%WORKSPACE%\NUL" is unreliable. Quoting the NUL device can make CMD report a real directory as absent. See the documented CMD test comparison: https://devio.wordpress.com/2012/02/16/test-if-directory-exists-in-batch-file-cmd/ and https://superuser.com/questions/1858400/windows-command-line-checking-existence-of-folder-directory-using-nul-device-d/1858411
 - Correction committed as 02638124482bb6df77c4f15224b3d8275b135337: both workspace checks now use "%WORKSPACE%\.".
 - This is a BAT-only change. No LocalAI workspace files were changed. Download and retest the exact revised BAT using option 1 only; the PowerShell preflight has not yet run.
+
+
+### IP-007 follow-up — workspace check passed; PowerShell preflight reached (2026-12-23)
+
+- The user tested the revised launcher after the quoted NUL-device check was replaced with the quoted directory form %WORKSPACE%\. in both menu paths.
+- The next run accepted C:\LocalAI and launched the PowerShell installer. It displayed embedded-payload/parser/JSON checks and accepted the first three existing destinations before reaching the NightlyQualification.ps1 destination.
+- This confirms the directory-detection correction advanced execution to the PowerShell workspace-baseline validation. It does not establish that the installer passed or that any target file was written. The run stopped before APPLY because of the separate IP-008 baseline mismatch below.
+
+
+### IP-008 — installed NightlyQualification.ps1 does not match an approved installer baseline
+
+- **Date:** 2026-12-23.
+- **Package:** LocalAI Nightly Batch Revision v0.17.0; guarded installer Apply_LocalAI_NightlyBatchRevision_v0.17.0.ps1, invoked through the revised BAT option 1.
+- **Observed error:**
+  Refusing to overwrite an unrecognised installed file: Launcher/Engine/Benchmarks/NightlyQualification.ps1 | SHA256=f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a | GitBlob=d21e965e906ac0c4fb877f783143cff81c8ced36
+- **Installer target identity:** The v0.17.0 payload's Git blob is fa629f5b091eca6c8d49acb1f8affa8191d7e9e8. The installer currently recognises three prior SHA-256 baselines for this destination: 66cdfcb3c8d9805bea0a72a0d31ff90f8f053bbd705ac2ccafe6ffcab1c4d816, c1c49d709a7e794cf1e039ef37144ffe3920a60aeedcbec60c2136a46d50bf8e, and e9b387262e151c4a1065c9257e42b9035f78e31a8d04ec51c1349c7d4d739fd7. The observed installed SHA-256 matches none of them; the installed Git blob also differs from the target payload.
+- **Stage:** Workspace/baseline preflight, before the APPLY confirmation prompt.
+- **Other checks observed before stop:** Embedded registry, nightly plan, and standalone benchmark runner payloads passed integrity/source validation; their corresponding workspace destinations were accepted. The NightlyQualification payload itself passed embedded integrity and parser validation. The destination check then rejected the installed file.
+- **Target impact:** No evidence of APPLY being reached or any destination file being replaced. The installer checks all destinations before printing the installation summary and before the APPLY prompt; this exception therefore aborts the pre-apply loop. Previously printed "Workspace destination accepted" messages indicate validation only, not writes. Temporary staging is cleaned in the installer's finally block. Queue, run evidence, models, runtime, power settings and fan configuration were not package destinations.
+- **Cause classification:** **Unrecognised local baseline / source drift; exact provenance not yet established.** The observed digest proves the installed file is different from the payload and all three approved baselines. It does not prove corruption, identify which local changes are present, or establish whether the file contains useful fixes from earlier local repair work.
+- **Correction status:** No allowlist was widened and no forced overwrite was attempted. The existing refusal is the correct safe behaviour until the installed source is inspected.
+- **Required next action:** Obtain a read-only byte-for-byte copy/export of the installed NightlyQualification.ps1, preserve its original hash, and compare its content with the v0.17.0 payload plus the three known baselines. Identify and reconcile any local PlanHash, fingerprint/Int64 or other repairs before deciding whether the file is an approved baseline, needs a migration, or should remain untouched. Only add a new accepted digest after exact source review and regression coverage. Keep the user-facing workflow BAT-first.
+- **Regression guard:** Test at least four cases: exact target payload already installed; each explicitly approved baseline; a known but unapproved local variant (must refuse without target writes); and an unknown altered file (must refuse without target writes). Verify the refusal occurs before APPLY and that every other destination remains unchanged. Add the actual user-observed digest as a negative fixture, not as an accepted baseline, until provenance is resolved.
+- **Recurrence status:** Safely blocked; not a completed installation. The hash gate prevented an unreviewed local file from being overwritten. Root cause/provenance and the safe reconciliation decision remain open.
