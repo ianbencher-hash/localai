@@ -286,12 +286,12 @@ Each failure has:
 - Response.usage.completion_tokens = 96.
 - Response.choices[0].finish_reason = length.
 - WasTruncated = true.
-- An incomplete assistant response beginning with an unclosed <think> block; the requested JSON object is never reached.
+- An incomplete assistant response beginning with an unclosed `<think>` block; the requested JSON object is never reached.
 - InvocationElapsedSeconds approximately 2.47–2.68 seconds.
 
 This establishes that DeepSeek loaded, accepted the request and generated output, but the fixed 96-token completion budget was exhausted by its inherited thinking trace before it produced the required JSON. This is not evidence of a model-load failure, API connectivity failure, thermal problem or memory problem. The test is explicitly rejected at output validation after the inference call.
 
-The separate RawOutput field is empty in these failure records because PipelineEngine's shared helper detects an unclosed <think> block when finish_reason is length, moves that partial content into ReasoningText, sets Text to an empty string, and marks the result truncated. The nested Response object still contains the partial API response in the failure JSON. The current failure record does not separately persist the ReasoningText property, which is a useful evidence-schema improvement but does not mean the nested response was lost.
+The separate RawOutput field is empty in these failure records because PipelineEngine's shared helper detects an unclosed `<think>` block when finish_reason is length, moves that partial content into ReasoningText, sets Text to an empty string, and marks the result truncated. The nested Response object still contains the partial API response in the failure JSON. The current failure record does not separately persist the ReasoningText property, which is a useful evidence-schema improvement but does not mean the nested response was lost.
 
 Repository source confirmation: PipelineEngine.ps1 contains this handling in the completion helper (current main blob SHA 08b8c922af5af79ea42392de2ce3bff56c2eefa6, around lines 171–189). The standalone registry's DeepSeek presets state that thinking mode is inherited from the template and that Jinja-thinking control is unverified/not exposed by the current KoboldCpp launcher.
 
