@@ -269,3 +269,16 @@ All eight sampler maps have now been recovered from actual successful KoboldCpp 
 The accompanying BAT-first v0.17.1 repair script updates only the plan, nightly builder and regression test. It recognises exact v0.17.0 Git blob baselines, makes verified backups, writes atomically, runs the regression test and restores originals on failure. No Windows PowerShell 5.1 execution has yet been observed.
 
 The failed option 9 did not save a new 80-job queue or start inference. It may have created launch-profile variant JSON files before the later model validation failed; leave them in place unless a subsequent diagnostic identifies a specific conflict. Next: run repair BAT option 1, then option 2 if exact baselines pass; after successful regression, inspect queue with option 2, build with option 9, verify with option 2, and run option 10. Do not start option 11 until the dynamic preflight report is reviewed.
+
+
+## IP-010 — repair BAT console/window handoff failure (2026-12-23)
+
+The user reports that selecting option 1 in `Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.1.bat` causes an apparently blank/invisible CMD-sized window to open and immediately disappear. The symptom resembles an earlier launcher/window failure. The original menu-window state and any child log/exit code are not yet known.
+
+Static comparison found no recursive CMD wrapper in v0.17.1: its BAT invokes the explicit Windows PowerShell 5.1 executable directly and contains no `start`, `cmd /c`, `ComSpec`, recursive relaunch or window-style switch. The repair PS1 preflight path contains no `Start-Process` or secondary CMD launch. This is materially different from the older recursive ComSpec wrapper that had been removed. The v0.17.1 BAT does use the same direct synchronous PowerShell-launch pattern as the earlier v0.17.0 launcher, but it lost some of that wrapper's detailed phase logging and menu-state reset.
+
+The v0.17.1 BAT's existing log is under `%TEMP%\LocalAI_NightlyBatchSamplerRepair_v0.17.1_*.log`. It records selection and a preflight-start marker; a later `Preflight exit code` marker is written only if PowerShell returns. No log from the failed attempt has yet been read, so the exact cause cannot be assigned. Do not claim this is the same cause as the earlier ComSpec issue.
+
+**Current action:** Do not retry the v0.17.1 BAT or proceed to option 2. The next repair reissue must restore the previously tested v0.17.0 BAT structure with detailed before/after process markers, per-loop state reset, persistent logs, direct synchronous PowerShell only, and pause-on-error. The reissued BAT requires target Windows PowerShell 5.1 validation before guarded installation.
+
+No evidence currently indicates that option 1 changed workspace files; it is a read-only preflight. No queue build, inference, model/runtime, processor ceiling or fan operation occurred as part of this reported attempt.
