@@ -440,3 +440,13 @@ User supplied the console output for report ID 20261223_184640_864_067addd8:
 - Catalog covers the unsupported FunctionDefinitionAst.GetScriptBlock assumption (v0.1.0), installer/test filename mismatch plus stale banner (v0.2.0), nested ScriptBlock-to-Int32 test failure (v0.2.0.1), and the separate uploader missing-branch 404.
 - Created branch uploaderworkaround from main. Added LocalAI/Incoming/AutomatedUploads/README.md on that branch so the directory exists in Git.
 - Uploader destination: repository ianbencher-hash/localai; branch uploaderworkaround; path LocalAI/Incoming/AutomatedUploads/. This was a branch/folder bootstrap fix only. No force-push or automatic deletion occurred. The branch starts from main and retains the current source/docs snapshot.
+
+
+## 20. Automated uploader authentication failure — GitHub 401
+
+- User reported: `GitHub API 401 for POST /repos/ianbencher-hash/localai/git/blobs: Bad credentials`.
+- This occurred after the `uploaderworkaround` branch and `LocalAI/Incoming/AutomatedUploads/README.md` had been created and verified. Therefore the earlier missing-ref/directory bootstrap issue (IP-004) is resolved and is not the cause of this 401.
+- The uploader's own authentication credential is the likely failure point: invalid, expired, revoked, malformed or not correctly loaded. A permission-only issue more commonly produces 403, so do not overstate scope as the cause until authentication is verified.
+- No token was requested or exposed. User says no automatic deletion or force-push. Partial success of earlier requests in the same upload batch is unknown and must be checked before retrying.
+- Recovery: inspect the uploader's local configured credential source and GitHub account; remove stale/bad configuration; re-authenticate or replace with a fresh repository-authorized token that has Contents write access; then run a lightweight authenticated repository/branch check before bulk retry.
+- See INSTALL_PACKAGE_FAILURE_CATALOG.md, IP-005. 
