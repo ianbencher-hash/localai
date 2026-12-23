@@ -1,0 +1,30 @@
+LOCALAI NIGHTLY BATCH SAMPLER REPAIR INSTALLER v0.8
+=================================================
+Contents: BAT launcher, v0.17.4 repair PS1, and this README.
+
+Extract both executable files into the same folder. Double-click the BAT.
+Option 1 is read-only preflight and must pass. Option 2 is the guarded apply.
+
+Apply reruns exact baseline checks, creates SHA-256-verified backups, and
+requires the exact word APPLY. It writes the PowerShell scripts as UTF-8
+with BOM (byte-verified), keeps the JSON plan UTF-8 without BOM, verifies
+each installed file SHA-256 against its prepared candidate, and runs the
+Windows PowerShell 5.1 regression test. A failure triggers restoration
+from verified backups and checks the restored SHA-256 values.
+
+Backup folder:
+C:\LocalAI\Backups\NightlyBatchSamplerRepair_v0.17.4\<timestamp>\
+Contains originals and RegressionTest.log. Launcher logs are under %TEMP%.
+
+Only these three files are changed:
+Config\Benchmarks\Standalone\NightlyExperimentPlan.json
+Launcher\Engine\Benchmarks\NightlyQualification.ps1
+Tests\Benchmarks\Test-NightlyBatchRevision.ps1
+
+No queue, queue archive, results, models, menus or runtime settings are
+changed. No model is loaded, no inference is run, and no queue is built,
+cleared, archived or executed. Do not run alongside LocalAI, KoboldCpp or
+other benchmark/install processes.
+
+Installation is not permission to start the nightly queue. Queue archive/
+identity verification and the 80-job preflight remain separate gates.
