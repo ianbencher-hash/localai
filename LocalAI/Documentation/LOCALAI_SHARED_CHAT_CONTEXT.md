@@ -209,3 +209,16 @@ Working diagnosis: the fixed 96-token preflight smoke budget is too small for De
 - Active NightlyPlan: 100 runs, PlanHash `50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7`. Preserve without rebuilding, clearing, or editing.
 - Latest preflight: 19/24 smoke tests passed; five DeepSeek cells failed because each request had `max_tokens=96`, consumed 96 completion tokens, ended with `finish_reason=length`, and returned an incomplete thinking trace before the requested JSON. This is an output-budget/template behaviour failure, not evidence of model-load failure, a thermal fault, or memory pressure.
 - The nightly queue must not be executed until the DeepSeek preflight blockers are resolved, the preflight is READY/READY_WITH_WARNINGS, and the 80% execution repair is installed and verified. Preflight remains uncapped as a separate diagnostic stage.
+
+
+## 15. Nightly 80% processor ceiling installed — 2026-12-23
+
+- User confirmed **REPAIR APPLIED AND VERIFIED** on the live Windows workspace.
+- Live target: `C:\\LocalAI\\Launcher\\Modules\\StandaloneBenchmarks\\run.ps1`.
+- Installed target SHA-256: `c2715d8dde1a27a1796b62586edf0af5cb352723`.
+- Verified pre-repair backup: `C:\\LocalAI\\Logs\\Repairs\\NightlyProcessor80_20261223_180412_518\\run.ps1.before-repair.bak`.
+- Installer manifest: `C:\\LocalAI\\Logs\\Repairs\\NightlyProcessor80_20261223_180412_518\\RepairManifest.json`.
+- The installed behaviour enforces a temporary 80% Windows maximum processor-performance ceiling for any queue execution where the active queue has a NightlyPlan. The existing transaction/finally lifecycle restores the exact original AC/DC values after the complete NightlyPlan batch and its post-run cooldowns. This covers the shared runner, not merely the option 11 menu branch.
+- Ordinary standalone queues retain their manual ceiling selection. Nightly preflight remains a separate uncapped diagnostic step and does not change the Windows power settings.
+- This is installation confirmation, not a benchmark result. The 100-job NightlyPlan remains preserved and has **not** been authorized to start. Its current PlanHash is still `50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7` as last user-confirmed; verify against the active queue before execution.
+- Remaining gate: repair/retest the five DeepSeek preflight smoke failures (96-token completion exhaustion while emitting an incomplete thinking trace), obtain READY/READY_WITH_WARNINGS, then verify the preflight report and installed NightlyPlan state before starting the batch.
