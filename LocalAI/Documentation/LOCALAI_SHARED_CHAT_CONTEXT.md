@@ -179,3 +179,33 @@ The 52-entry chatgptneu.zip evidence bundle was parsed. All five DeepSeek failur
 The shared PipelineEngine helper explicitly extracts an unclosed `<think>` block into ReasoningText when finish_reason is length, sets Text to an empty string, and marks the result truncated. The nested API Response object remains in each failure JSON; the separate RawOutput field is empty because Text is empty. This is not a model-load or API-connectivity failure.
 
 Working diagnosis: the fixed 96-token preflight smoke budget is too small for DeepSeek's inherited, currently unverified thinking-template behaviour. The current DeepSeek registry presets state that Jinja-thinking control is unverified/not exposed by the launcher. Do not try to disable thinking using an unverified parameter. Preferred narrow test: increase the **preflight smoke-only** token budget for DeepSeek (initial target 512) and retest the same five profile/preset combinations. Do not modify the 100-run benchmark scene output budgets or preset definitions on this evidence alone.
+
+
+## 14. Nightly CPU-ceiling source audit and repair handoff — 2026-12-23
+
+### User execution policy
+
+- The user's durable preference is a temporary **80% Windows maximum processor-performance ceiling** for sustained benchmark batches, including the full nightly queue. This is not an 80% CPU-utilisation cap, a watt/TDP limit, or a permanent power-plan change.
+- Apply it only during benchmark execution through `TemporaryProcessorCeiling.ps1`. The existing transaction journals exact original AC/DC indexes, applies the lower of each original value and 80, verifies the readback, and restores the exact original values afterward. Preserve its recovery journal/rollback behaviour; do not bypass it.
+
+### Exact runner source audit
+
+- The integrated runner was recovered from commit `0036a15ac84cb02ec71261150a6548421e504109`, path `LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1`, Git blob `8f08044c47d4c03b810bbfdb22b660f8999829b8`.
+- Important repository distinction: commit `2f4f38ff15d44b7de747605d215033ce885d2df5` reverted the accidental workspace upload on the default branch. Current `main` has the older standalone runner (blob `de97a141df3a5f1001ee9658352bc8d0591360b7`) without the nightly integration. The integrated commit remains readable by exact commit ref and reflects the nightly runner snapshot reviewed here.
+- In the integrated runner, option 10 calls `Invoke-NightlyPreflight` without a processor ceiling. Option 11 called `Invoke-StandaloneJobs` without `-UseProcessorCeiling`, whose default is uncapped. More importantly, option 3 could run the same pending NightlyPlan queue without a ceiling as well. Therefore changing option 11 alone would leave an uncapped bypass.
+- The ordinary standalone option 4 accepts one percentage for the entire selected pending queue. It is not a per-job/per-preset/per-level setting. Option 3 uses normal power settings for ordinary queues.
+- The preflight is a separate diagnostic stage and remains uncapped/non-mutating in this repair. Its prior report policy says it does not change Windows power settings.
+
+### Repair package prepared, installation pending
+
+- Package: `LocalAI_NightlyBatch_ProcessorCeiling80_v0.1.0.zip` (SHA256 `541f4ffa345ea97136f75fad9cac54ee6ab16a8fe809bb04998120598e487151`).
+- Its proposed patch centralizes enforcement inside `Invoke-StandaloneJobs`: whenever the active queue has a non-null `NightlyPlan`, it forces the existing transaction to 80%, regardless of whether the queue was entered through option 3, option 4, option 11, or another caller. Option 11 also requests 80% explicitly, and menu text explains the rule.
+- Ordinary queues without a NightlyPlan retain prior behaviour. Preflight option 10, queue contents, PlanHash, job order, models, launch profiles, generation presets, scenes, logs, and evidence are untouched.
+- Installer uses a Git-blob hash guard against the integrated source snapshot, tests the Windows PowerShell parser on the candidate, runs a replacement probe in the target directory, creates/verifies a backup, verifies the installed hash, and includes rollback. The package ZIP integrity and patch-anchor assertions were checked in the authoring environment; Windows PowerShell 5.1 execution is still pending on the laptop. Do not describe the patch as installed until the user's installer output confirms it.
+- If the local target hash differs, the installer must abort. Obtain the exact current installed runner before preparing a new hash-guarded patch; never bypass the guard.
+
+### Queue and preflight remain blocked/preserved
+
+- Active NightlyPlan: 100 runs, PlanHash `50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7`. Preserve without rebuilding, clearing, or editing.
+- Latest preflight: 19/24 smoke tests passed; five DeepSeek cells failed because each request had `max_tokens=96`, consumed 96 completion tokens, ended with `finish_reason=length`, and returned an incomplete thinking trace before the requested JSON. This is an output-budget/template behaviour failure, not evidence of model-load failure, a thermal fault, or memory pressure.
+- The nightly queue must not be executed until the DeepSeek preflight blockers are resolved, the preflight is READY/READY_WITH_WARNINGS, and the 80% execution repair is installed and verified. Preflight remains uncapped as a separate diagnostic stage.
