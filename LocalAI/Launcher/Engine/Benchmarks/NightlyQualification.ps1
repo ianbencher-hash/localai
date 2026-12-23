@@ -230,10 +230,43 @@ function Get-NightlyLaunchVariant {
 function Add-NightlyPresetsToPack {
     param([Parameter(Mandatory=$true)]$Pack,[Parameter(Mandatory=$true)]$Condition)
     foreach ($spec in @($Condition.SpeculativeA,$Condition.SpeculativeB)) {
+        if ($null -eq $spec -or [string]::IsNullOrWhiteSpace([string]$spec.PresetId)) {
+            throw ('Nightly plan has a missing speculative preset definition for model: ' + [string]$Pack.ModelId)
+        }
+        if ([string]::IsNullOrWhiteSpace([string]$spec.Name)) {
+            throw ('Nightly plan speculative preset has no Name: model {0}, preset {1}.' -f [string]$Pack.ModelId,[string]$spec.PresetId)
+        }
+        if ($null -eq $spec.Parameters -or @($spec.Parameters.PSObject.Properties).Count -eq 0) {
+            throw ('Nightly plan speculative preset is missing its explicit Parameters object: model {0}, preset {1}.' -f [string]$Pack.ModelId,[string]$spec.PresetId)
+        }
+        $allowedParameters = @('temperature','top_p','top_k','min_p','rep_pen','rep_pen_range','presence_penalty','frequency_penalty')
+        foreach ($parameter in @($spec.Parameters.PSObject.Properties)) {
+            if ($allowedParameters -notcontains [string]$parameter.Name) {
+                throw ('Unsupported speculative sampler field "{0}": model {1}, preset {2}.' -f [string]$parameter.Name,[string]$Pack.ModelId,[string]$spec.PresetId)
+            }
+            $numericValue = 0.0
+            if ($null -eq $parameter.Value -or -not [double]::TryParse([string]$parameter.Value,[ref]$numericValue) -or [double]::IsNaN($numericValue) -or [double]::IsInfinity($numericValue)) {
+                throw ('Non-numeric speculative sampler value "{0}": model {1}, preset {2}.' -f [string]$parameter.Name,[string]$Pack.ModelId,[string]$spec.PresetId)
+            }
+        }
         $existing = @($Pack.Presets | Where-Object { [string]$_.Id -eq [string]$spec.PresetId })
         if ($existing.Count -gt 1) { throw ('Duplicate speculative preset ID: ' + $spec.PresetId) }
-        if ($existing.Count -eq 0) {
-            $preset = [pscustomobject]@{Id=[string]$spec.PresetId;Name=[string]$spec.Name;Parameters=$spec.Parameters;Status='SPECULATIVE';Provenance=('Nightly experiment hypothesis: '+[string]$spec.Hypothesis);Hypothesis=[string]$spec.Hypothesis;ExpectedBenefit=[string]$spec.ExpectedBenefit;AnticipatedFailureMode=[string]$spec.FailureMode}
+        if ($existing.Count -eq 1) {
+            $existingParameters = Get-NightlyObjectValue -Object $existing[0] -Name 'Parameters' -Default $null
+            if ($null -eq $existingParameters -or (Get-NightlyJsonHash -Value $existingParameters) -ne (Get-NightlyJsonHash -Value $spec.Parameters)) {
+                throw ('Existing model-pack preset parameters differ from the explicit nightly plan: model {0}, preset {1}.' -f [string]$Pack.ModelId,[string]$spec.PresetId)
+            }
+        } else {
+            $preset = [pscustomobject]@{
+                Id=[string]$spec.PresetId
+                Name=[string]$spec.Name
+                Parameters=$spec.Parameters
+                Status='SPECULATIVE'
+                Provenance=[string](Get-NightlyObjectValue -Object $spec -Name 'Provenance' -Default ('Nightly experiment hypothesis: '+[string]$spec.Hypothesis))
+                Hypothesis=[string]$spec.Hypothesis
+                ExpectedBenefit=[string]$spec.ExpectedBenefit
+                AnticipatedFailureMode=[string]$spec.FailureMode
+            }
             $Pack.Presets = @($Pack.Presets) + @($preset)
         }
     }
@@ -354,10 +387,14 @@ function New-LocalAINightlyQueuePlan {
             }
         }
     }
-    if ($included.Count -eq 0) { throw 'No registered model pack has a valid exact GGUF and four valid assigned scenes. The nightly queue was not built.' }
     $requiredModelIds=@($matrix.RequiredModelIds | ForEach-Object { [string]$_ })
     if ($requiredModelIds.Count -ne 4 -or (@($requiredModelIds | Select-Object -Unique)).Count -ne 4) { throw 'The revised nightly plan must declare exactly four unique RequiredModelIds.' }
-    foreach ($requiredId in $requiredModelIds) { if ($includedIds -notcontains $requiredId) { throw ('Required model was not included; queue build is blocked: '+$requiredId) } }
+    $missingRequired = @($requiredModelIds | Where-Object { $includedIds -notcontains $_ })
+    if ($included.Count -eq 0 -or $missingRequired.Count -gt 0) {
+        $exclusionDetails = @($excluded | ForEach-Object { '{0}: {1}' -f [string]$_.ModelId,[string]$_.Reason })
+        $detailText = if ($exclusionDetails.Count -gt 0) { $exclusionDetails -join ' | ' } else { 'No per-model exclusion reason was recorded.' }
+        throw ("Nightly queue build blocked. No partial queue was saved. Required model(s) not eligible: {0}. Per-model diagnostics: {1}" -f ($missingRequired -join ', '),$detailText)
+    }
     foreach ($includedId in $includedIds) { if ($requiredModelIds -notcontains $includedId) { throw ('Unexpected model included in ordinary nightly matrix: '+$includedId) } }
     $target=[int]$matrix.TargetRunCount
     if ($target -ne 80) { throw ('Ordinary four-model nightly target must be exactly 80; found '+$target) }
