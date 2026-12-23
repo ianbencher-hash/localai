@@ -4,6 +4,18 @@
 
 > Read this before project work. It is a compact continuity layer, not a substitute for inspecting current source, configuration, run logs or the live Windows installation. Always distinguish repository state from the user's laptop state.
 
+## High-priority compute policy: 80% processor-performance ceiling
+
+The user's default preference for **sustained LocalAI benchmark batches, including the nightly run, is an 80% Windows processor maximum-performance ceiling** rather than uncapped/100% processor performance. Slower execution is acceptable; completion and recovery reliability matter more than speed.
+
+- This is the Windows PROCTHROTTLEMAX maximum processor-performance index, not a CPU-utilization cap, watt limit, or TDP limit.
+- Apply only for the benchmark execution window through LocalAI's existing recovery-safe TemporaryProcessorCeiling.ps1 transaction. Preserve its exclusive lock and recovery journal; restore the exact original AC/DC values after execution. Do not make a persistent/global power-plan change or bypass the journal.
+- The current Standalone Workbench v0.16.4 source supports a queue-wide cap through **option 4**. It prompts once, applies the chosen percentage to the entire selected pending batch, keeps it active during per-job idle periods, then restores the original settings. **It is not configurable separately per job, sampler preset, or level.** Option 3 explicitly runs with normal power settings.
+- The NightlyQualification preflight does **not** apply the ceiling. Its recent launch previews showing 4 CPU threads and BelowNormal process priority are separate controls and are not equivalent to 80%. The report states Windows power settings are not touched.
+- Do not claim the full nightly execution is capped until the exact installed nightly execution path has been inspected and verified to invoke the same recovery-safe ceiling transaction at 80%, with a guaranteed restore path. Until then, do not start the nightly queue through an uncapped path.
+
+The user must manually set OMEN vents to maximum in OMEN Gaming Hub before sustained CPU-heavy work, then close Gaming Hub. Do not automate fan/BIOS/EC writes or change the fan configuration.
+
 ## 1. Mission
 
 Build a capable, modular, local-first Windows AI environment for one user. Main workloads: grounded RPG/game-master play; research and source analysis; writing/editing; prompt engineering; local document/archive search; model and pipeline benchmarking. Later possibilities include browser, vision, voice and controlled tool integrations.
@@ -121,7 +133,8 @@ A batch reviewed 2026-12-20 contained 75 run packets (69 generations, 6 pre-gene
 - Never pass model-generated text directly as arbitrary shell/PowerShell, paths or hardware-control commands. Fixed tool registry, validated args, permission scopes and audit logs only.
 - Git is public: commit source/docs/public-safe tests only. Exclude weights/sidecars/PLE, binaries, private corpora, RAG DB/index, ChatGPT exports, user logs and secrets. No destructive cleanup/migration without tested backup and explicit plan.
 
-- **Latest installation/qualification recovery status (2026-12-23):** `LOCALAI_INSTALLATION_AND_QUALIFICATION_RECOVERY_2026-12-23.md`. Read its final chronological addendum first. It supersedes earlier status where later live tests proved fixes: RuntimeManager BOM repaired; standalone benchmark evidence path works with a retained Markdown-fenced-JSON warning; PlanHash, Int64 fingerprint and CandidateIsRepeat/transactional queue fixes are functioning; the 100-job/five-model queue is verified and must be preserved. Current blocker is the still-unrepaired PipelineRunner selected-preset metadata reconstruction: its attempted repair rolled back cleanly after the repair script's invalid three-argument Replace call. Dynamic preflight and the overnight run remain outstanding.
+- **Latest qualification recovery status (2026-12-23):** Read LOCALAI_INSTALLATION_AND_QUALIFICATION_RECOVERY_2026-12-23.md to the end. It is chronological; the newest addendum supersedes older blocker/status statements. As of the latest live run, PipelineRunner had been repaired and a short request succeeded; NightlyPreflight v0.2.1 passed parser/fixture checks and ran 24 dynamic smoke tests, with 19 passing and five DeepSeek truncation blockers. The 100-run queue remains preserved and unexecuted. Do not promote the preflight to READY or start the overnight queue until the five blockers are resolved and a subsequent preflight clears.
+
 
 **Key repo references:**
 - Launcher: `LocalAI/Documentation/LAUNCHER_README.txt`, `LocalAI/Launcher/Core/Launcher.ps1`, `LocalAI/Launcher/Modules/`.
@@ -145,3 +158,15 @@ A batch reviewed 2026-12-20 contained 75 run packets (69 generations, 6 pre-gene
 ---
 
 **Source coverage:** 17 unique conversation exports in the supplied ZIP (paired Markdown/text representations deduplicated), spanning 2026-12-12 to 2026-12-20, plus connected repository source/docs and model inventory/runtime notes through 2026-12-22. Unrelated RPG transcript content and private archives are intentionally excluded.
+
+## 12. Latest qualification and resource-policy update — 2026-12-23
+
+- The user reports that the PipelineRunner preset-metadata repair completed, followed by a successful short 12-token request. Treat that as a focused live smoke only, not broad pipeline qualification.
+- NightlyPreflight Duration/Evidence Repair v0.2.1 was installed after v0.2.0's file-replacement stage failed. The v0.2.1 validation output passed the PowerShell parser, duration fixture without a DurationSeconds response property, failure-evidence/stage markers, metadata JSON roundtrip, preservation checks, and confirmed that its tests did not read or modify the active queue.
+- The subsequent rebooted preflight ran with OMEN vents manually set to maximum and Gaming Hub closed; the browser was closed. This is a clearer baseline than the earlier run. It reached **19/24 dynamic smoke passes** and remained **BLOCKED** because five DeepSeek smoke generations were truncated. Three Phi outputs were Markdown-fenced JSON; normalized parsing passed, but the raw-format warning remains. Other model/profile loads shown in the console reached “Model loaded and verified.”
+- The preflight used four CPU threads and BelowNormal process priority. It did **not** apply an 80% processor-performance ceiling and did not change Windows power settings. Telemetry remained unavailable; cooldown therefore used the configured timer fallback.
+- The user uploaded chatgptneu.zip to the GitHub repository root. The user reports it contains the 52 files from the NightlyPreflight diagnostics folder. Treat it as an evidence bundle, not as proof that each individual file has been reviewed.
+- Current live queue reference remains 100 jobs, PlanHash 50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7. **Preserve it.** The nightly queue has not yet been executed.
+- Standalone source facts: option 4 applies one temporary processor-performance percentage to the whole selected pending queue and restores original AC/DC settings afterward; it is not a per-preset/per-level control. Option 3 is uncapped normal-power execution.
+- The NightlyQualification preflight is a separate stage and remains uncapped by design. The exact installed nightly queue execution path still needs source inspection before a hardcoded 80% cap can be safely added. Do not let that execution path run uncapped. Request/inspect the exact installed C:\LocalAI\Launcher\Modules\StandaloneBenchmarks\run.ps1 before patching if the repository copy does not include the nightly integration.
+- Latest preflight blockers to retain verbatim: DeepSeek NATIVE-BASELINE/D0-Base, NATIVE-BASELINE/D1-Low, CONTROL-CTX3072/D0-Base, CONTROL-CTX3072/D4-Speculative-B, and SPEC-A-CTX6144/D3-Speculative-A all reported truncated generation. Do not reduce or conceal these failures by normalizing the output. Review their raw evidence before changing model output budgets or presets.
