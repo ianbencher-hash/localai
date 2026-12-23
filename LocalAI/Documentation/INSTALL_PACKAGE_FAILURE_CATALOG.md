@@ -121,3 +121,11 @@ For each new incident record: ID; date; package/tool version; exact observed err
 - Static verification: Menu branch, same-folder PS1 resolution, child output capture, exit-code logging, pause/return flow and removal of the recursive shell wrapper were checked. The downloadable BAT's Git blob identity matches the branch file.
 - Important boundary: No Windows CMD/PowerShell 5.1 execution has been performed by the authoring environment. The new BAT still requires target-machine testing. The original closure's root cause remains unresolved; this change improves diagnosability and avoids the previous unhelpful wrapper.
 - Next action: Download the BAT and its matching PS1 from the same commit into one folder. Test option 1 first and retain the displayed %TEMP% log path. Do not run option 2 or start the nightly queue until option 1 is reviewed and the main menu is confirmed stable.
+
+
+### IP-007 update — quoted directory check corrected (2026-12-23)
+
+- User tested the hardened BAT and received exit code 2, "LocalAI workspace was not found: C:\LocalAI", while reporting that Explorer showed the workspace at that exact path.
+- Cause identified in the BAT: the quoted CMD check "%WORKSPACE%\NUL" is unreliable. Quoting the NUL device can make CMD report a real directory as absent. See the documented CMD test comparison: https://devio.wordpress.com/2012/02/16/test-if-directory-exists-in-batch-file-cmd/ and https://superuser.com/questions/1858400/windows-command-line-checking-existence-of-folder-directory-using-nul-device-d/1858411
+- Correction committed as 02638124482bb6df77c4f15224b3d8275b135337: both workspace checks now use "%WORKSPACE%\.".
+- This is a BAT-only change. No LocalAI workspace files were changed. Download and retest the exact revised BAT using option 1 only; the PowerShell preflight has not yet run.
