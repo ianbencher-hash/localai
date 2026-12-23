@@ -190,3 +190,20 @@ Use this as the first message in the new chat:
 >
 > Do not install or merge yet. The PR is draft, Windows PowerShell 5.1 regression and target preflight remain unexecuted, and the old queue must not be resumed unchanged. Keep every user-facing workflow BAT-first; I do not execute raw PowerShell scripts.
 
+
+
+## Launcher hardening update — 2026-12-23 (commit b7ed35b)
+
+The branch's BAT was revised after this handoff's initial snapshot. The previous set /p menu has been replaced with the built-in choice menu. The new BAT:
+- uses the normal console without a recursive CMD/ComSpec relaunch;
+- resolves the companion installer from the BAT's own directory;
+- calls the explicit Windows PowerShell 5.1 executable under %SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe;
+- checks the workspace, companion installer and PowerShell executable before running;
+- records menu selection, execution stage and PowerShell exit codes in a log under %TEMP%;
+- captures read-only preflight and regression-test output to temporary text files, then displays and appends that output to the log;
+- leaves the guarded install invocation attached to the interactive console so the installer's APPLY prompt continues to work;
+- pauses after results/errors and returns to the menu.
+
+The new launcher passed static assertions for its menu branches, logging, child-output capture, pause path, companion-file resolution and absence of the failed recursive wrapper. Its byte-level Git blob SHA-1 was checked against the branch file. This is not a Windows CMD execution test. The root cause of the original window closure remains unknown until the user tests this exact new BAT on the target machine.
+
+The exact BAT must remain beside Apply_LocalAI_NightlyBatchRevision_v0.17.0.ps1. Download both from the same branch/commit. Start with option 1 only. Do not install or build/start the queue until the Windows menu and read-only preflight have been reviewed.
