@@ -295,3 +295,12 @@ Working diagnosis: the fixed 96-token preflight smoke budget is too small for De
 - Design requirement for the **next benchmark patch, not this preserved batch**: add an explicit DeepSeek reasoning-only experiment path. Preserve the model's reasoning channel as the primary evidence artifact, evaluate it independently against the scene's reasoning criteria, and do not let a weak or incorrect final answer overwrite a useful trace. Keep final-answer generation as a separate control/condition. Where appropriate, pass reasoning-derived claims to deterministic calculation and an independent auditor, then use a separate writer/synthesizer for user-facing prose. Track separately: reasoning capture/completeness, reasoning validity, evidence/operand selection, final-answer correctness, and downstream task success.
 - Before modifying that design, inspect the active 100-job queue's exact scene prompts, profiles and task-role handoffs. Current information is insufficient to assert that any of its cells already implements a true thinking-only path. Preserve the existing PlanHash and do not retrofit the current batch.
 - See INSTALL_PACKAGE_FAILURE_CATALOG.md for the cumulative install-package and upload-bootstrap incident log and mandatory pre-delivery checklist.
+
+
+## Upload intake authentication failure — IP-005 (2026-12-23)
+
+- After branch `uploaderworkaround` and path `LocalAI/Incoming/AutomatedUploads/` were created and verified, the user's uploader returned `401 Bad credentials` on `POST /repos/ianbencher-hash/localai/git/blobs`.
+- This is separate from IP-004's missing-branch 404. The destination exists. A 401 indicates the uploader's supplied credential is invalid, expired, revoked, malformed or not being loaded correctly. Missing repository write permission more commonly returns 403; verify permission after authentication is repaired rather than assuming it caused this 401.
+- Do not ask the user to share a token. Check the uploader's local credential source/account, stale environment/config values, accidental whitespace/quotes, then re-authenticate or replace the token with a credential that has access to this repository and Contents: write. Run a small authenticated preflight before retrying bulk upload.
+- Do not infer that the entire upload failed or that no files were written; check the repository before retrying. User reports no automatic deletion or force-push.
+- The incident is recorded as IP-005 in INSTALL_PACKAGE_FAILURE_CATALOG.md.
