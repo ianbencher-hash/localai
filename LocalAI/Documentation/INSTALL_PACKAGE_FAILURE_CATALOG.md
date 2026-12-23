@@ -84,3 +84,13 @@ For each new incident record: ID; date; package/tool version; exact observed err
 - Operationally, the 401 is no longer blocking uploads. The user had been directed to replace or correct the uploader's GitHub credential; the successful upload followed that troubleshooting. The exact credential change was not independently observed, so record the outcome as resolved without claiming a specific token setting was conclusively identified.
 - IP-004's missing branch/path and IP-005's authentication failure are therefore both resolved operationally. Retain their preflight checks: verify branch/path first, then authenticate with the same credential the uploader uses before a bulk upload.
 - The newly uploaded files have not yet been reviewed. Upload success confirms transport, not the correctness or qualification status of the evidence.
+
+
+### IP-006 — uploader writes the bulk scan outside the intended nested intake directory
+
+- **Observed state (2026-12-23):** The user reported a successful upload to the newly created intake path, but inspection of the resulting `uploaderworkaround` branch found the bulk workspace scan under repository-root `AutomatedUploads/` and `LocalAI/`. The intended `LocalAI/Incoming/AutomatedUploads/` directory contained only the README placeholder.
+- **Stage:** Upload destination/routing configuration. Transport succeeded; destination selection did not match the intended nested folder.
+- **Impact:** A future chat looking only under `LocalAI/Incoming/AutomatedUploads/` would miss the uploaded diagnostic and benchmark files. The full upload remains isolated on `uploaderworkaround`; no files were moved or deleted.
+- **Correction for current snapshot:** Treat branch-root `AutomatedUploads/` as the actual intake location. See `AutomatedUploads/UPLOAD_INTAKE_README.md`. The active preflight and queue files are under `AutomatedUploads/Logs/Diagnostics/` and `AutomatedUploads/Launcher/State/`.
+- **Recurrence guard:** After every bulk upload, inspect the branch root and verify the expected file paths before recording the destination as successful. Do not infer success at the configured path from a successful commit alone.
+- **Recurrence status:** Operational upload works, but nested-path targeting is not verified. Correct uploader destination settings separately; do not relocate the existing full scan automatically.
