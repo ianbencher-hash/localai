@@ -603,3 +603,20 @@ The exact Git blob was retrieved and compared against the v0.17.0 payload. The i
 The blob has no established original tracked-commit provenance in the current repository tree, so it is recorded as a reviewed exact live-install baseline rather than being given a release/version label. The companion installer now accepts only its exact SHA-256 and Git blob identities in addition to the three existing approved historical SHA-256 values. The installer continues to verify the backup before replacement and verify installed payload hashes afterward; unmatched files remain blocked.
 
 **Current status:** the specific IP-008 preflight blocker has been resolved in the installer source. The target installation has not yet occurred. Do not assume APPLY, backup creation, destination replacement, regression tests or nightly preflight have passed; those require the next user-run BAT result. Full incident procedure remains in INSTALL_PACKAGE_FAILURE_CATALOG.md.
+
+
+## 27. v0.17.0 queue-build failure: missing speculative sampler parameters — 2026-12-23
+
+The user cleared/reviewed the active queue and ran Workbench option 9. The builder reported:
+
+`No registered model pack has a valid exact GGUF and four valid assigned scenes. The nightly queue was not built.`
+
+Source review found a defect in the v0.17.0 NightlyExperimentPlan: all four required model definitions supplied two speculative preset IDs and hypotheses but omitted the corresponding Name and Parameters objects. Add-NightlyPresetsToPack copied the absent Parameters property into each temporary model pack; Get-StandalonePreset then rejected those presets. Each model was caught/excluded, and the terminal generic error discarded the specific reasons. This is not evidence of missing GGUF files or invalid assigned scenes.
+
+The eight actual sampler request payloads were recovered from the successful earlier preflight evidence, PreflightId `20261223_165918_045_b7a6101f`, and restored to the plan as observed applied values. The updated source now validates the explicit sampler maps and reports each model's exclusion reason. Regression tests now require all eight definitions to contain supported numeric values, names and provenance.
+
+**Queue / runtime impact:** option 9 failed before saving the revised queue and did not start inference. The builder may have created native/3072/6144 launch-profile JSON files earlier in candidate construction because it requests profile creation before it reaches preset validation. Do not delete such files blindly. No runtime process, model, processor setting or fan setting was changed by this failure.
+
+**Repair package:** `Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.1.bat` plus its same-folder PS1 companion. It targets only NightlyExperimentPlan.json, NightlyQualification.ps1 and Test-NightlyBatchRevision.ps1, with exact-source baseline checks, verified backups, atomic replacement, regression execution and rollback. The package has not yet been run on the laptop. Its Windows PowerShell 5.1 validation is pending.
+
+After the patch: read-only repair preflight; guarded install and regression; Workbench option 2; option 9; option 2 to verify 80 unique Pending jobs; option 10 dynamic preflight. Option 11 remains blocked until the fresh preflight report is reviewed.
