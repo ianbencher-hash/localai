@@ -256,3 +256,16 @@ The regular verified backup and atomic replacement sequence is unchanged. The th
 ### Historical identity clarification
 
 The installed file's SHA-256 f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a was already documented in recovery sections 17–18 as the NightlyQualification candidate runtime payload for the v0.2.0.1/v0.2.0.2 delta-retest work. Those earlier snapshots recorded installation as pending at the time, so this confirms the exact candidate identity was previously known but does not prove which action placed it in the current workspace. The source content has now been recovered and compared with the v0.17.0 target as described above.
+
+
+## IP-009 — queue builder failed before producing the revised 80-job plan (2026-12-23)
+
+The user cleared/reviewed the queue and ran Workbench option 9. It returned the generic error that no registered model pack had a valid exact GGUF and four valid assigned scenes. The error occurred during in-memory plan construction, before the queue save step.
+
+The v0.17.0 plan omitted the explicit `Name` and `Parameters` values for all eight speculative sampler definitions. The builder copied null parameters into temporary presets, the preset validator rejected them, and the per-model exception handler silently excluded each model. The final exception failed to print the exclusion list, making a preset-data defect look like GGUF/scene discovery failure.
+
+All eight sampler maps have now been recovered from actual successful KoboldCpp preflight API requests recorded under PreflightId `20261223_165918_045_b7a6101f`. The draft PR source contains the complete plan values, strict preset validation and per-model exclusion diagnostics, plus regression checks. This source edit is committed but is not installed on the laptop.
+
+The accompanying BAT-first v0.17.1 repair script updates only the plan, nightly builder and regression test. It recognises exact v0.17.0 Git blob baselines, makes verified backups, writes atomically, runs the regression test and restores originals on failure. No Windows PowerShell 5.1 execution has yet been observed.
+
+The failed option 9 did not save a new 80-job queue or start inference. It may have created launch-profile variant JSON files before the later model validation failed; leave them in place unless a subsequent diagnostic identifies a specific conflict. Next: run repair BAT option 1, then option 2 if exact baselines pass; after successful regression, inspect queue with option 2, build with option 9, verify with option 2, and run option 10. Do not start option 11 until the dynamic preflight report is reviewed.
