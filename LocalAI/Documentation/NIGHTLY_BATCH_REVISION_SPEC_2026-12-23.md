@@ -87,6 +87,7 @@ The branch contains:
 - an explicit batch disposition helper and interruption path for critical errors;
 - preflight changes to check the same model-level cap and include it in queue/plan identity hashes;
 - a Windows PowerShell 5.1 regression script at `LocalAI/Tests/Benchmarks/Test-NightlyBatchRevision.ps1`.
+- a `module.json` bump to `0.17.0`, with the new nightly plan, qualification engine and batch-disposition helper declared as required paths.
 
 The plan transformation was cross-checked against all 100 rows in the Library `ExactRunMatrix.json` export and the current registry: the four ordinary models each retain their four assigned scenes and all five conditions, giving exactly 80 cells. Existing registry assignments and preset definitions were preserved.
 
