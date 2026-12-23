@@ -289,3 +289,15 @@ For each new incident record: ID; date; package/tool version; exact observed err
 - **Interpretation:** If both logs appear and contain PAUSE_REACHED, batch execution and pause were reached; PAUSE_RETURNED appears only after a keypress. If only the beside-BAT log appears, TEMP logging failed. If only the TEMP log appears, writing beside the BAT failed. If neither appears, verify that the exact diagnostic BAT was launched and that the folder/TEMP destinations are accessible; a fresh wrapper is not the next step.
 - **Target impact:** The isolated probe does not touch the live workspace. No repair or queue action occurred.
 - **Validation boundary:** Static format and ZIP checks passed. It has not been executed on Windows. The test is diagnostic, not a fix for the original launcher.
+
+## IP-014 — generic Windows PowerShell handoff is confirmed working (2026-12-23)
+
+- **Diagnostic:** `LocalAI_PowerShell_Handoff_Diagnostic_v0.2`, run from an extracted folder named `Neuer Ordner (4)`.
+- **Observed timestamp:** 2026-12-23 23:38:23 (as recorded by the user's machine).
+- **Results:** The BAT reached its bootstrap and menu; inline PowerShell `-Command` returned to the BAT with exit code 0 and its marker was found; the companion `-File` call returned with exit code 0; the companion script logged entry and exit; a temporary file write/read check passed; and the result screen was displayed.
+- **Runtime identity:** Windows PowerShell 5.1.22621.4391 at `C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`. The companion PS1 path contained spaces and was invoked successfully.
+- **Interpretation:** This rules out a general inability of CMD to launch the configured Windows PowerShell executable, execute a companion PS1, write/read a temporary file, or regain control after these two synchronous calls. It does **not** prove that the v0.17.2 launcher itself executes correctly, that the v0.17.1 repair engine accepts its actual arguments, or that the repair preflight completes. The remaining fault is specific to the repair launcher's control flow, the actual repair-script invocation/arguments or execution path, or another window/process outside this generic test. The root cause remains unresolved.
+- **Target impact:** The diagnostic does not access or modify `C:\\LocalAI`, the queue, model files, runtime, processor settings or fan settings. No repair was installed and no queue was built or run.
+- **Stop condition:** Continue to treat the v0.17.1 and v0.17.2 repair launchers as superseded. Do not select repair option 2 or start queue work.
+- **Next action:** Inspect the exact v0.17.2 BAT file that the user ran, then compare its menu/label flow and exact PowerShell argument line against the successful v0.2 diagnostic. Only after that source review should a targeted repair-script invocation probe be built. Do not issue another generic BAT/PowerShell wrapper.
+- **Validation boundary:** This is user-machine runtime evidence for the isolated v0.2 diagnostic only. It is not validation of the repair BAT, repair PS1 or installation package.
