@@ -110,3 +110,14 @@ For each new incident record: ID; date; package/tool version; exact observed err
 - **Next diagnostic action:** Test the exact current non-recursive BAT from the PR branch, not an older downloaded copy. If it still exits, add file-based stage logging around startup, menu input, preflight/test invocation, returned exit code and pause handling. Capture the log even if the console closes. Check exact downloaded file identity and encoding/line endings. Do not attempt another shell-wrapper workaround before locating the exit path.
 - **Regression guard:** Test menu options 1, 3 and 4 by double-click on Windows PowerShell 5.1/Windows CMD; verify that success, missing-file, PowerShell-not-found and non-zero child-process paths all leave readable output and pause. Verify option 1 performs no writes and option 3 does not start model inference. Keep the diagnostic BAT as a distinct control test.
 - **Recurrence status:** Basic BAT window and `pause` behaviour confirmed. v0.17.0 menu-launcher exit unresolved and latest reverted launcher not yet retested. No Windows PowerShell 5.1 or full installer regression has been executed in the authoring environment.
+
+
+### IP-007 update — diagnostic launcher revision committed (2026-12-23)
+
+- Commit: b7ed35b89d45ec0f50892c7925a88abaaa4d0841.
+- Changed file: LocalAI/Apply_LocalAI_NightlyBatchRevision_v0.17.0.bat.
+- Correction: Replaced set /p menu selection with the built-in choice command, retained a single non-recursive console, resolved Windows PowerShell 5.1 explicitly from %SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe, and added persistent stage/exit-code logging under %TEMP%.
+- Output capture: Read-only preflight and regression-test output is written to temporary text files, displayed after completion, and appended to the diagnostic log. The guarded installer remains attached to the interactive console so its APPLY confirmation prompt remains usable.
+- Static verification: Menu branch, same-folder PS1 resolution, child output capture, exit-code logging, pause/return flow and removal of the recursive shell wrapper were checked. The downloadable BAT's Git blob identity matches the branch file.
+- Important boundary: No Windows CMD/PowerShell 5.1 execution has been performed by the authoring environment. The new BAT still requires target-machine testing. The original closure's root cause remains unresolved; this change improves diagnosability and avoids the previous unhelpful wrapper.
+- Next action: Download the BAT and its matching PS1 from the same commit into one folder. Test option 1 first and retain the displayed %TEMP% log path. Do not run option 2 or start the nightly queue until option 1 is reviewed and the main menu is confirmed stable.
