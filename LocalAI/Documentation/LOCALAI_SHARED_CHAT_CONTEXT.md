@@ -304,3 +304,14 @@ Working diagnosis: the fixed 96-token preflight smoke budget is too small for De
 - Do not ask the user to share a token. Check the uploader's local credential source/account, stale environment/config values, accidental whitespace/quotes, then re-authenticate or replace the token with a credential that has access to this repository and Contents: write. Run a small authenticated preflight before retrying bulk upload.
 - Do not infer that the entire upload failed or that no files were written; check the repository before retrying. User reports no automatic deletion or force-push.
 - The incident is recorded as IP-005 in INSTALL_PACKAGE_FAILURE_CATALOG.md.
+
+
+## GitHub automated-upload intake branch — purpose and handling
+
+- `uploaderworkaround` is a **separate branch in this same repository**, created from `main`; it is not a second repository and does not represent the installed `C:\\LocalAI` workspace.
+- It exists because the automated uploader performs a broad standard scan/upload and does not reliably allow individual file-path selection. Sending that scan to `main` would mix raw benchmark/configuration snapshots into the maintained source and documentation tree.
+- Direct bulk uploads to `uploaderworkaround/LocalAI/Incoming/AutomatedUploads/`. This is an isolated intake/staging area for newly generated benchmark result files, JSON reports, configuration snapshots and related diagnostic evidence. Its purpose is to let a future chat inspect and compare those files while leaving the authoritative `main` branch intact.
+- Treat uploaded files as **unreviewed incoming evidence**, not approved source, current configuration, or proof of live installation. Preserve originals; inspect reports and provenance; distinguish fresh execution from carried-forward results; never overwrite/delete previous uploads automatically.
+- After review, write concise reconciled findings to the maintained documentation on `main`. Promote a specific code/config change only through a deliberate reviewed patch. **Do not merge the entire intake branch into `main` merely to make uploaded files visible.**
+- The uploader's first missing-branch 404 was resolved by creating the branch and committing this directory's README placeholder. A later 401 credential failure was followed by a user-reported successful upload to the new directory on 2026-12-23. The actual newly uploaded bundle contents still require inspection before their findings can be treated as reviewed evidence.
+- Directory README: `LocalAI/Incoming/AutomatedUploads/README.md` on branch `uploaderworkaround`.
