@@ -218,3 +218,22 @@ The user's first test of the hardened BAT still stopped before PowerShell invoca
 - Next test: download this exact BAT and its matching companion PS1; double-click and select option 1 only.
 - Expected next stage: the BAT should accept C:\LocalAI and begin the self-contained installer's read-only package/workspace preflight. Do not choose option 2 yet.
 - This path correction is supported by CMD directory-check behaviour documented in external examples; the exact target Windows run remains pending.
+
+
+## Latest installer state — IP-007 resolved to next stage; IP-008 blocking (2026-12-23)
+
+The revised BAT directory check now accepts C:\LocalAI. The user's latest option-1 run entered the PowerShell installer and passed embedded payload/source checks for the Registry, NightlyExperimentPlan, StandaloneBenchmarks runner and NightlyQualification payload parser. The workspace destination checks for the first three files were accepted.
+
+The preflight then refused the currently installed Launcher/Engine/Benchmarks/NightlyQualification.ps1:
+- Installed SHA-256: f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a
+- Installed Git blob SHA-1: d21e965e906ac0c4fb877f783143cff81c8ced36
+- v0.17.0 target Git blob SHA-1: fa629f5b091eca6c8d49acb1f8affa8191d7e9e8
+- Existing installer accepts only three recorded historical SHA-256 baselines for this destination; none matches the observed installed hash.
+
+This is IP-008: a deliberately blocked unrecognised baseline, not evidence of corruption. The error occurred before APPLY; the installer did not replace destination files. "Workspace destination accepted" messages for earlier files mean only that preflight validation passed. No package files, queue, run records, models, runtime process or power settings are known to have changed.
+
+**Do not add the reported hash to the installer allowlist and do not force installation.** The installed file's provenance is unknown. It may contain local repair work or other changes; the hash alone cannot determine that. Obtain a read-only byte-for-byte copy, compare its full content against the v0.17.0 payload and the known historical baselines, then decide whether to preserve/reconcile a local fix, recognise an exact supported baseline, or leave it untouched.
+
+The cumulative error protocol and IP-007/IP-008 records are in LocalAI/Documentation/INSTALL_PACKAGE_FAILURE_CATALOG.md. Follow its mandatory protocol for all installer/repair errors.
+
+**Current status:** no installation; no Windows PowerShell 5.1 regression test; no queue replacement/build/run. PR #2 remains draft and unmerged. BAT-first only; user must not be asked to run or edit PS1 manually.
