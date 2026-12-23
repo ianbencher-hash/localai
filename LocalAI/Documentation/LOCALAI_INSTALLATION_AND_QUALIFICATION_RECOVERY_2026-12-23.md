@@ -593,3 +593,13 @@ Do not add the observed digest to the allowlist just to bypass the error. Do not
 
 The canonical procedure and detailed IP-007/IP-008 incident records are in INSTALL_PACKAGE_FAILURE_CATALOG.md. This recovery document records the live consequence and current block; it does not claim installation or qualification.
 
+
+## 26. IP-008 baseline comparison and installer correction — 2026-12-23
+
+The user's option-1 preflight stopped because the installed NightlyQualification.ps1 had SHA-256 f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a and Git blob d21e965e906ac0c4fb877f783143cff81c8ced36, which were not in the installer allowlist.
+
+The exact Git blob was retrieved and compared against the v0.17.0 payload. The installed file is 757 lines; the target is 786 lines; 736 lines match. The differences are entirely accounted for by the intended new nightly policy: fixed model-level token allowances, exact four-model/80-job target and required-model gates, no fallback filler repeats, verified old-queue archive/supersession, and model-level preflight budget/hash/report fields. The installed file's earlier PlanHash property creation and Int64 model-fingerprint seek-offset fixes are both present in the replacement.
+
+The blob has no established original tracked-commit provenance in the current repository tree, so it is recorded as a reviewed exact live-install baseline rather than being given a release/version label. The companion installer now accepts only its exact SHA-256 and Git blob identities in addition to the three existing approved historical SHA-256 values. The installer continues to verify the backup before replacement and verify installed payload hashes afterward; unmatched files remain blocked.
+
+**Current status:** the specific IP-008 preflight blocker has been resolved in the installer source. The target installation has not yet occurred. Do not assume APPLY, backup creation, destination replacement, regression tests or nightly preflight have passed; those require the next user-run BAT result. Full incident procedure remains in INSTALL_PACKAGE_FAILURE_CATALOG.md.
