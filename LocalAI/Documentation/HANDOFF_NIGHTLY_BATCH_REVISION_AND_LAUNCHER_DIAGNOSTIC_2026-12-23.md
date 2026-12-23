@@ -282,3 +282,19 @@ The v0.17.1 BAT's existing log is under `%TEMP%\LocalAI_NightlyBatchSamplerRepai
 **Current action:** Do not retry the v0.17.1 BAT or proceed to option 2. The next repair reissue must restore the previously tested v0.17.0 BAT structure with detailed before/after process markers, per-loop state reset, persistent logs, direct synchronous PowerShell only, and pause-on-error. The reissued BAT requires target Windows PowerShell 5.1 validation before guarded installation.
 
 No evidence currently indicates that option 1 changed workspace files; it is a read-only preflight. No queue build, inference, model/runtime, processor ceiling or fan operation occurred as part of this reported attempt.
+
+
+## Launcher reissue update — v0.17.2 (2026-12-23)
+
+The v0.17.1 BAT must no longer be used. A new package is available:
+- Apply_LocalAI_NightlyBatchSamplerRepair_Launcher_v0.17.2.bat
+- Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.1.ps1 (unchanged engine, required beside the BAT)
+- LocalAI_NightlyBatchSamplerRepair_LauncherReissue_v0.17.2.zip (contains both files)
+
+The launcher was rebuilt on the previously tested v0.17.0 wrapper structure. It resets menu state on every return, logs before and after each direct synchronous PowerShell call, uses unique per-run main and child logs under %TEMP%, and pauses before returning to the menu. There is no recursive CMD, ComSpec, cmd /c, start, Start-Process or window-style switch in the BAT.
+
+Static checks and ZIP integrity/byte-match checks passed. SHA-256: BAT a53233aa53dcc8bd55a44288bad861aa4159a9bbbe86b68c8e2e86e39c88fbe6; PS1 eb66df7a8c0b1f615bb614b034ee0f9c16470b41d589ff2af61cbb23558c29af; ZIP 9eb4e2030694b4a47ea2a6679e5297dd8be9ccb30e5340a423e0a9ba0f5f1289.
+
+**Not validated on target Windows:** no Windows CMD or Windows PowerShell 5.1 run has occurred. Do not describe the reissue as a confirmed fix. IP-010's exact root cause remains unresolved. The next test is option 1 only with the v0.17.2 BAT and its companion v0.17.1 PS1. Do not select option 2 until option 1 returns visibly to the same console and pauses. If it disappears, preserve the main LocalAI_NightlyBatchSamplerRepair_v0.17.2_*.log and matching preflight child text file from %TEMP%.
+
+Package creation made no changes to C:\LocalAI; no repair was installed and no queue was built or run.
