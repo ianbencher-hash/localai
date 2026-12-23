@@ -334,3 +334,20 @@ The user executed `LocalAI_PowerShell_Handoff_Diagnostic_v0.2` on 2026-12-23 at 
 This rules out a generic CMD-to-PowerShell handoff failure and confirms that a PS1 path containing spaces works in the test. It does not execute the repair engine or validate the v0.17.2 launcher's actual argument list. Root cause remains unresolved and specific to the repair launcher/repair invocation or a separate transient process/window.
 
 Keep v0.17.1 and v0.17.2 repair launchers retired. Do not select repair option 2 or run queue operations. Next engineering action: compare the exact v0.17.2 BAT and its real PowerShell command/arguments against this successful probe, then isolate the actual repair PS1 preflight read-only. No new generic wrapper should be issued.
+
+## Repair-specific preflight probe — exact uploaded sources inspected
+
+The user supplied the staged GitHub paths and file sizes. Exact files were located on branch `uploaderworkaround` under `AutomatedUploads/Data/upload/`:
+- v0.17.2 BAT — 9,339 bytes; Git blob `8380242130a9b4304b3ed75adba32f5e2c88ebe3`.
+- v0.17.1 PS1 — 25,086 bytes; Git blob `d691584705b9333b3cecb3c972cdf8b0f73b7b93`.
+
+The generic PowerShell handoff diagnostic v0.2 passed on the user's Windows PowerShell 5.1.22621.4391. The actual repair source was inspected. Its option-1 command is a direct synchronous `powershell.exe -File <repair.ps1> -WorkspaceRoot C:\\LocalAI -PreflightOnly` call. The preflight branch itself does not launch another process, invoke CMD/ComSpec, or manipulate windows. The only nested PowerShell invocation is for the post-install regression test and is unreachable in `-PreflightOnly` mode. Successful preflight prints `PREFLIGHT ONLY: no files were changed.` and exits 0; caught errors print `REPAIR BLOCKED: ...` and exit 1. No source-level smoking gun for the disappearing window was found.
+
+A repair-specific, read-only isolated probe has been built:
+- [Download LocalAI_SamplerRepair_PreflightProbe_v0.3.zip](sandbox:/mnt/data/LocalAI_SamplerRepair_PreflightProbe_v0.3.zip)
+- ZIP contains a single BAT plus README; keep the unchanged v0.17.1 PS1 beside the BAT.
+- It checks paths, pauses, executes the exact real preflight call once, captures the child output and exit code, writes before/after markers, then pauses.
+- It has no installer menu, subroutine, APPLY path, regression path, queue action or inference operation.
+- Static format, safety-path and ZIP integrity checks passed. Windows execution remains pending.
+
+Next: run the v0.3 BAT once beside the exact v0.17.1 PS1, then upload the newest matching main `.log` and `_child.txt` from `%TEMP%`. Do not use the v0.17.1/v0.17.2 installer options 2 or 3. Queue operations remain blocked.
