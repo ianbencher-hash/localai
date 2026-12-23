@@ -65,3 +65,14 @@ If the Windows PowerShell 5.1 runtime is unavailable to the authoring process, m
 ## Tracking fields for future incidents
 
 For each new incident record: ID; date; package/tool version; exact observed error; affected file and line/function when known; stage (package build, extraction, pre-apply test, APPLY, post-install, runtime, upload); whether target state changed; root cause; correction; regression guard added; whether the guard was run under Windows PowerShell 5.1; recurrence count/status.
+
+
+### IP-005 — uploader GitHub credential rejected (401)
+
+- **Observed error:** `GitHub API 401 for POST /repos/ianbencher-hash/localai/git/blobs: Bad credentials`.
+- **Stage:** Automated upload, Git Data API blob creation. This is after the uploader has attempted to make a GitHub API request; it is not the earlier missing-branch 404.
+- **Current repository state:** Branch `uploaderworkaround` and placeholder `LocalAI/Incoming/AutomatedUploads/README.md` were created and independently verified through the connected GitHub integration. That confirms the destination exists, but it does not validate the separate uploader's credential.
+- **Likely cause:** The uploader is sending an invalid, expired, revoked, malformed, or incorrectly loaded token/credential. A missing repository permission more commonly produces a 403, so do not treat scope as the primary explanation for this exact 401 without further evidence.
+- **Target/path status:** No evidence that the branch or destination path caused this response. The request was rejected during authentication. User's uploader reports no automatic deletion or force-push; do not infer whether any earlier upload requests in the same batch succeeded without checking the repository.
+- **Safe recovery:** Do not paste tokens into chat, GitHub issues, logs or repository files. Check the uploader's configured credential source locally; re-authenticate or replace the stored token with a newly generated credential that has access to this repository and the required Contents write permission. Check for stale environment variables/config entries, accidental whitespace/quotes and wrong GitHub account. If a token was exposed in logs or files, revoke it and create a replacement.
+- **Recurrence status:** Credential/configuration fault distinct from IP-004. Before bulk upload, add a harmless authenticated API preflight using the same credential, then verify repository identity and target branch. Do not retry a large upload until authentication succeeds.
