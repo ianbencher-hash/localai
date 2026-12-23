@@ -1,10 +1,4 @@
 @echo off
-rem Keep the console open even if the launcher or a child command exits early.
-if /i not "%~1"=="__LOCALAI_KEEP_OPEN" (
-    "%ComSpec%" /d /k ""%~f0" __LOCALAI_KEEP_OPEN"
-    exit /b
-)
-shift
 setlocal
 title LocalAI Nightly Batch Revision v0.17.0
 color 0B
@@ -165,4 +159,4 @@ goto MENU
 echo.
 echo Exiting LocalAI revision installer.
 endlocal
-exit
+exit /b 0
