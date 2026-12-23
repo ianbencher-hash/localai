@@ -699,3 +699,21 @@ This is positive target-machine runtime evidence that CMD can synchronously laun
 Continue to prohibit v0.17.1 and v0.17.2 repair-launcher use. No repair install, queue build or inference has been reported. The isolated v0.2 diagnostic does not access or modify C:\\LocalAI.
 
 Next: compare the exact v0.17.2 BAT the user ran with the successful v0.2 BAT, paying particular attention to the menu's branch labels/control flow and the exact PowerShell command/arguments. Then build a repair-specific, read-only invocation probe if source inspection does not already reveal a defect. Do not issue another generic wrapper or enable APPLY.
+
+## 33. Repair-specific preflight probe after generic PowerShell handoff passed — IP-015
+
+The exact v0.17.2 BAT and v0.17.1 PS1 were recovered from the user's GitHub upload staging branch `uploaderworkaround`, under `AutomatedUploads/Data/upload/`. Their sizes match the user's upload listing: 9,339 and 25,086 bytes. Exact Git blob SHAs are `8380242130a9b4304b3ed75adba32f5e2c88ebe3` (BAT) and `d691584705b9333b3cecb3c972cdf8b0f73b7b93` (PS1).
+
+The user's isolated v0.2 generic PowerShell handoff test passed on Windows PowerShell 5.1.22621.4391. Static inspection of the actual repair PS1 then confirmed that its `-PreflightOnly` path does not launch another process or manipulate console windows. It validates three target files and candidate content in memory, then exits 0; errors are caught and printed as `REPAIR BLOCKED: ...`, followed by exit 1. The later nested PowerShell process used for regression testing belongs only to the guarded APPLY path and is not reached by option 1.
+
+No source-level defect explaining the reported window disappearance has been identified. The actual preflight command still needs to be run separately from the original menu/subroutine control flow.
+
+A minimal, read-only diagnostic is supplied:
+- `LocalAI_SamplerRepair_PreflightProbe_v0.3.zip`
+- Contains `Apply_LocalAI_NightlyBatchSamplerRepair_PreflightProbe_v0.3.bat` and its README.
+- Requires the unchanged `Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.1.ps1` beside the BAT.
+- Executes only the exact PowerShell 5.1 `-File ... -WorkspaceRoot C:\\LocalAI -PreflightOnly` invocation used by v0.17.2 option 1.
+- No menu, nested shell, regression test, APPLY branch, backup, replacement, queue build or inference.
+- Static BAT/ZIP checks passed. Windows execution remains pending.
+
+**Next:** Run the v0.3 probe once and upload the newest matching main `.log` and `_child.txt` files from `%TEMP%`. The before/after checkpoints will establish whether the actual repair script returns to its parent BAT. Do not use v0.17.1/v0.17.2 repair menu options 2 or 3, and do not build or run the queue. No repair is installed; no queue action occurred.
