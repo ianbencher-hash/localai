@@ -1,0 +1,15 @@
+{
+  "Id": "launch-qualification",
+  "Name": "Single-Model Launch & Qualification",
+  "Description": "Manage exact-GGUF launch variants, build the serial 90-110 run matrix, preflight the plan and search qualification evidence.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 12,
+  "RequiredPaths": [
+    "Launcher\\Engine\\PipelineEngine.ps1",
+    "Launcher\\Engine\\Benchmarks\\StandaloneBenchmarkUtilities.ps1",
+    "Launcher\\Modules\\RuntimeManager\\run.ps1",
+    "Launcher\\Modules\\StandaloneBenchmarks\\run.ps1",
+    "Config\\Benchmarks\\Standalone\\Registry.json"
+  ]
+}
