@@ -1,0 +1,32 @@
+LOCALAI SAMPLER REPAIR PREFLIGHT PROBE v0.4
+=============================================
+
+CONTENTS
+- Apply_LocalAI_NightlyBatchSamplerRepair_PreflightProbe_v0.4.bat
+- Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.2.ps1
+
+PURPOSE
+This package re-tests the actual read-only sampler-repair preflight with the
+corrected v0.17.2 repair engine. It isolates the invocation from the older
+launcher menu and subroutine flow.
+
+RUN
+1. Extract both files into the same folder.
+2. Double-click Apply_LocalAI_NightlyBatchSamplerRepair_PreflightProbe_v0.4.bat.
+3. Read the checks and press a key to start the preflight.
+4. Let the report finish and pause.
+5. Upload the newest matching main .log and _child.txt files from %TEMP%.
+
+SAFETY
+The BAT calls the repair engine only with -PreflightOnly.
+It does not apply changes, create backups, replace files, build or change the
+benchmark queue, launch a model, or run inference.
+Do not invoke the PS1 directly and do not modify the command line.
+
+EXPECTED RESULT
+A successful preflight prepares all three candidates in memory and ends with:
+PREFLIGHT ONLY: no files were changed.
+The child log and main log record exit code 0.
+
+A nonzero exit code must be investigated before any installation attempt.
+This package has not been executed on the target machine.
