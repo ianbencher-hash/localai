@@ -241,7 +241,7 @@ Working diagnosis: the fixed 96-token preflight smoke budget is too small for De
 ### Failure of the previous installer attempt
 
 - User reported the v0.1.0 DeepSeek smoke-budget installer stopped with: `FunctionDefinitionAst` has no method named `GetScriptBlock`.
-- This occurred in the pre-install test script, before the APPLY prompt and before target replacement. The failed invocation therefore did not install v0.1.0. The v0.2.0 installer hash guard expects the previous v0.1.0 candidate as the currently installed source; it must abort if the live target differs.
+- This occurred in the pre-install test script, before the APPLY prompt and before target replacement. The failed invocation therefore did not install v0.1.0. The failed v0.1.0 candidate was never installed. The v0.2.0 package is built directly on the installed v0.2.1 duration/evidence source and expects that exact live source hash; it aborts if the live target differs.
 - The corrected test obtains the function body from `FunctionDefinitionAst.Body.Extent.Text` and creates a script block with `[scriptblock]::Create()`. It includes a regression fixture for this AST extraction path.
 
 ### New preflight execution policy
@@ -257,9 +257,9 @@ Working diagnosis: the fixed 96-token preflight smoke budget is too small for De
 ### v0.2.0 package, installation pending
 
 - Package: `LocalAI_NightlyPreflight_DeltaRetest_v0.2.0.zip`.
-- Expected installed source SHA-256: `d9e28921f1c2b765a8d0431bec7a439a0c7da0d5c6fb5128ff62c2dbb5138462`.
+- Expected installed source SHA-256: `7a275dfe05bfc931ffc0438ceb95d408e997eb69918855b6df1a54e301355313`.
 - Candidate payload SHA-256: `f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a`.
-- ZIP SHA-256: `0e5491e3329ebaf4829741191d60116d8a9c045863e400a4e71f3803aaac8e75`.
+- ZIP SHA-256: `47af94e8208d79c7316293c035fc58e700d8a680ba4a3a23e1f0093c38f245a9`.
 - ZIP CRC and embedded SHA-256 inventory were verified in the authoring environment. The package includes an exact-source hash guard, PowerShell parser test, AST body extraction test, 5-failed/19-passed smoke-selection fixture, complete-prior-report matching logic, target-directory atomic replacement probe, verified backup and rollback.
 - No Windows PowerShell 5.1 runtime is available in the authoring environment. The parser and regression scripts must still run on the laptop before APPLY. Do not describe v0.2.0 as installed until the user confirms the installed hash.
 - This patch only changes `NightlyQualification.ps1`. It does not modify the 100-run queue, PlanHash, model assets, launch profiles, generation presets, scene definitions or benchmark logs.
