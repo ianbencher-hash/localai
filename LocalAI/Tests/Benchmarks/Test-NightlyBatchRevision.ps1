@@ -104,6 +104,7 @@ Assert-True ([string]$module.Version -eq '0.17.0') 'Workbench module version is 
 Assert-True (@($module.RequiredPaths | Where-Object { $_ -match 'NightlyExperimentPlan.json|NightlyQualification.ps1|StandaloneBatchDisposition.ps1' }).Count -eq 3) 'Module manifest registers all new nightly dependencies'
 $plan = Get-Content -LiteralPath $planPath -Raw -Encoding UTF8 | ConvertFrom-Json
 Assert-True ([int]$plan.TargetRunCount -eq 80) 'Ordinary nightly target is exactly 80 jobs'
+Assert-True (-not [string]::IsNullOrWhiteSpace([string]$plan.DisplayName)) 'Nightly plan declares its queue display name'
 Assert-True (@($plan.ModelConditions).Count -eq 4) 'Ordinary nightly contains four model-condition definitions'
 Assert-True (@($plan.RequiredModelIds).Count -eq 4) 'Four standard models are required'
 Assert-True (@($plan.LaunchConditions).Count -eq 5) 'Five launch conditions are retained'

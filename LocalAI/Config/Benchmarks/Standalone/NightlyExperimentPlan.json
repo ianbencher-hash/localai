@@ -1,6 +1,7 @@
 {
   "SchemaVersion": 1,
   "PlanId": "Nightly_SingleModel_Launch_Qualification_v2_80_TraceSeparated",
+  "DisplayName": "LocalAI Nightly Qualification (80 Jobs)",
   "TargetRunCount": 80,
   "ConditionsPerScene": 5,
   "RequiredModelIds": [
