@@ -72,3 +72,127 @@ The v0.1.0 package also includes TaskScale Drift v0.1.2 assets/module, v0.1.3 qu
 ## Working rule for future chats
 
 Treat this document as the dated recovery snapshot. Before changing code, inspect the current GitHub branch and exact live files. Preserve the distinction between static integrity, successful inference, successful benchmark evidence, semantic correctness, runtime qualification and completion of the full nightly queue. Do not claim a fix or test passed unless its actual output demonstrates that.
+
+
+---
+
+# Chronological update — later qualification work (2026-12-23)
+
+> This addendum supersedes earlier status statements above wherever later observed results conflict with them. It records the user's subsequent live-workspace results. It does not claim that the full dynamic preflight or overnight benchmark has passed.
+
+## Confirmed repairs and observed outcomes
+
+### RuntimeManager BOM / integration repair
+
+- The installed Launcher/Modules/RuntimeManager/run.ps1 had an integration comment inserted before its original UTF-8 BOM, moving U+FEFF to line 2 immediately before [CmdletBinding()].
+- The user ran the targeted current-install repair successfully. It preserved a verified backup and removed the misplaced BOM.
+- A subsequent diagnostic reported zero PowerShell parser errors and zero detached else/elseif commands in RuntimeManager.
+- Leave RuntimeManager untouched unless a new diagnostic demonstrates a regression.
+
+### Standalone benchmark control-flow / evidence path
+
+- Earlier benchmark attempts loaded Phi-4-mini and completed inference, but post-generation handling failed with PowerShell treating else as an external command.
+- A later targeted repair cycle was followed by a successful saved benchmark run. The former post-generation else command failure did not recur in that run.
+- Exact current source hashes for the repaired StandaloneBenchmarks validator were not captured in the latest handoff. Treat the functional path as demonstrated by the saved run, but inspect the exact installed source before any further edits.
+- The saved run was:
+  C:\LocalAI\Logs\Benchmarks\StandaloneModel\20261223_090319_485_42beeee5_Phi-4-mini-instruct_BM-KNOW-001_P1-Greedy.json
+- Model: Phi-4-mini-instruct Q4_K_M; API ID koboldcpp/Phi-4-mini-instruct-Q4_K_M; benchmark BM-KNOW-001; preset P1-Greedy.
+- Result: inference completed and the run was saved with an integrity/schema warning. Raw format was MarkdownFencedJson; normalized JSON was used for schema validation while the raw-format defect remained recorded. This is not a clean benchmark pass. Semantic review is separate; the visible answer may omit clock-comparison details required by the fixture.
+
+### NightlyQualification PlanHash and model fingerprint path
+
+- The original PlanHash runtime error came from assigning a property that did not exist on queue-cell PSCustomObjects. A later repair added the property before assignment.
+- The earlier Int32/Int64 fingerprint overflow (value 2492792128) was also addressed. A prior source comparison found the installed NightlyQualification.ps1 matched the package version containing the Int64 seek correction.
+- Subsequent successful queue construction confirms that the builder passed these earlier failure points in the user's live installation. Do not reapply either correction without checking the current file first.
+
+### CandidateIsRepeat and transactional candidate construction
+
+- The queue builder previously accessed CandidateIsRepeat directly on model definitions where the property was absent. Under StrictMode this excluded four model packs and left the plan incorrectly filled with fallback baseline repeats.
+- The targeted correction treats an omitted repeat flag as Boolean false, preserves explicit true, and prevents partially constructed model candidates from remaining in the included set after an error.
+- Following this correction, option 9 built the intended 100-run queue with all five model packs and no exclusion report.
+- The previous invalid queue was cleared/archived before rebuilding. The new option-2 listing was subsequently checked: all 100 JobIDs were unique and different from the prior queue; all 100 were Pending; no attempts had run.
+
+## Current queue — preserve it
+
+Latest successful builder summary:
+
+- Inference runs: **100**
+- Models: **5**
+- Scenes: **14**
+- Unique model/launch profiles: **15**
+- Unique model/generation-preset combinations: **19**
+- Speculative cells: **40**
+- PlanHash: 50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7
+
+Verified model distribution from the subsequent option-2 queue listing:
+
+| Model | Runs | Baseline | Candidate | Speculative |
+|---|---:|---:|---:|---:|
+| Phi-4-mini-instruct | 20 | 8 | 4 | 8 |
+| Nemotron-3-Nano-4B | 20 | 8 | 4 | 8 |
+| Gemma-4-26B-A4B | 20 | 8 | 4 | 8 |
+| DeepSeek-R1-Distill-Llama-8B-Uncensored | 20 | 8 | 4 | 8 |
+| L3-8B-Stheno-v3.2 | 20 | 12 | 0 | 8 |
+| **Total** | **100** | **44** | **16** | **40** |
+
+Stheno's candidate is configured as a repeat of its baseline; its 12 baseline assignments are intentional. The queue listing showed 100 unique JobIDs, 100 Pending, and zero attempts.
+
+**Do not clear, rebuild, or execute this queue while repairing PipelineRunner.** It is the first queue whose count, model balance and condition distribution have been verified.
+
+## Current blocker — PipelineRunner preset reconstruction
+
+The end-to-end launcher test reached the generation preset menu but failed at:
+
+C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:97
+
+The call site is:
+
+$ preset=Select-Preset -ModelProfile $ctx.Profile
+
+Source inspection of the selected-preset reconstruction found that the newly created $chosen PSCustomObject included Id, Name, Status, Provenance and Parameters, but omitted Description. The menu then directly accessed $p.Description under StrictMode. The Phi generation profile itself contains descriptions; the metadata was lost during reconstruction. Preserve the original Description, Notes and Provenance metadata and the already validated sampler parameters. Both preset-description display locations should also tolerate an absent optional description.
+
+A PipelineRunner metadata-preservation repair was previewed successfully and the user explicitly confirmed APPLY. During the write phase, the repair script failed with:
+
+Exception calling "Replace" with "3" argument(s): "The path has an invalid format."
+
+The repair's error handler restored the original PipelineRunner and verified its original hash. Backup:
+
+C:\LocalAI\Backups\PipelineRunnerPresetMetadataFix_v0.1.0\20261223_154728_025\PipelineRunner_run.ps1.original
+
+**Current state: PipelineRunner is not repaired.** No successful file replacement occurred. Do not rerun that repair blindly. Inspect the repair script's failing three-argument Replace call and its path/argument construction; distinguish .NET File.Replace(source,destination,backup) from String.Replace overloads and ensure all arguments are valid filesystem paths. First verify the installed PipelineRunner hash against the backup/current file, then prepare a corrected, narrowly scoped patch with backup, atomic write and post-write parser/hash verification.
+
+Until PipelineRunner is repaired and tested, the following have not been demonstrated:
+- Cancellation at the final LOAD prompt without starting/switching runtime.
+- Loading Phi using CONTROL-CTX3072.
+- Model-specific generation module option 8 context/tokenizer diagnostics.
+- Option 1 single request using the selected Balanced preset and a 32-token cap.
+- Correct active runtime profile identity and generation-parameter logging.
+
+## GitHub repository incident and restoration
+
+- An automatic uploader unexpectedly committed a broad preview despite the user's intention to upload only two requested files. Commit: 0036a15ac84cb02ec71261150a6548421e504109.
+- A forward restoration commit was created: 2f4f38ff15d44b7de747605d215033ce885d2df5.
+- The restored main tree was reported to match the pre-incident tree. The accidental commit remains in public Git history; the restoration changed the current tree, not the historical record.
+- No local workspace files were changed by the GitHub restoration.
+- The accidental commit contained PipelineRunner source used to diagnose the missing preset metadata. The Phi generation profile was unchanged in that upload and was read from the restored repository.
+
+## Next steps — exact order
+
+1. **Repair the repair tool first:** inspect the failed PipelineRunner patch script and correct its invalid three-argument Replace invocation/path handling. Do not touch the 100-job queue.
+2. Verify the current PipelineRunner file has the original hash (the previous repair reported successful rollback) and preserve a fresh backup before applying the corrected patch.
+3. Verify parser success, metadata preservation, both safe description-rendering locations, and a focused StrictMode regression test.
+4. Repeat the launcher cancellation test, then LOAD Phi with CONTROL-CTX3072.
+5. Run model-specific generation option 8, then option 1 with exact input Reply with exactly the single word READY., maximum response tokens 32, selected Balanced preset as the default. Inspect the active runtime identity and parameter log.
+6. Only after Phase 3 succeeds, run the previously agreed dynamic nightly preflight (Workbench option 10). Review its complete report before authorizing option 11.
+7. Do not start the overnight 100-run queue yet. The user reports that the overnight run has not happened.
+
+## Qualification terminology — do not conflate
+
+- The package/static integrity check passed after the BOM repair.
+- Phi inference and benchmark evidence persistence have worked, but that sample retains a raw-format/integrity warning and is not a clean task-quality pass.
+- Queue construction and its 100-job distribution are now verified.
+- The end-to-end runtime/generation-preset launcher test remains blocked by PipelineRunner.
+- Full dynamic preflight has not been completed.
+- The overnight 100-run benchmark has not run.
+
+Future chats must inspect the current installed files and repository branch before editing. Treat this addendum as the latest recovery status and the earlier sections above as historical evidence where superseded.
