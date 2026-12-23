@@ -252,3 +252,7 @@ The installer companion now accepts this exact file identity and no broader wild
 The regular verified backup and atomic replacement sequence is unchanged. The three previous approved SHA-256 baselines remain. This should remove the specific IP-008 preflight blocker while retaining refusal for any other unknown file.
 
 **Not yet installed:** target Windows PowerShell 5.1 preflight, APPLY, verified backup, post-install file hashes and the regression suite still need to run. Do not claim the installation has succeeded until the user's next BAT-driven run proves it.
+
+### Historical identity clarification
+
+The installed file's SHA-256 f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a was already documented in recovery sections 17–18 as the NightlyQualification candidate runtime payload for the v0.2.0.1/v0.2.0.2 delta-retest work. Those earlier snapshots recorded installation as pending at the time, so this confirms the exact candidate identity was previously known but does not prove which action placed it in the current workspace. The source content has now been recovered and compared with the v0.17.0 target as described above.
