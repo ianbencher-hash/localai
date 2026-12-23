@@ -74,7 +74,7 @@ No install or regression execution has been demonstrated. No known target files,
 - Repository: `ianbencher-hash/localai`
 - PR: [#2](https://github.com/ianbencher-hash/localai/pull/2)
 - Branch: `codex/nightly-batch-revision-2026-12-23`
-- At handoff creation, latest branch HEAD is expected to be the handoff commit immediately following the failure-catalog update (`7e1a8789b8c3f1e7d00622bf4ccc214f4b590001)); verify branch HEAD before making changes.
+- The handoff and failure-catalog updates are committed on this branch. Query the branch endpoint for the exact current HEAD before making changes; do not rely on a commit hash copied from this handoff, because this document itself may be updated.
 - The PR is open and draft, targeting `main`; it is unmerged.
 - The PR and all v0.17.0 content remain a proposal. Do not merge or install until target Windows tests and preflight pass.
 
