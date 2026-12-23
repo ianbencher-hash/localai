@@ -450,3 +450,14 @@ User supplied the console output for report ID 20261223_184640_864_067addd8:
 - No token was requested or exposed. User says no automatic deletion or force-push. Partial success of earlier requests in the same upload batch is unknown and must be checked before retrying.
 - Recovery: inspect the uploader's local configured credential source and GitHub account; remove stale/bad configuration; re-authenticate or replace with a fresh repository-authorized token that has Contents write access; then run a lightweight authenticated repository/branch check before bulk retry.
 - See INSTALL_PACKAGE_FAILURE_CATALOG.md, IP-005. 
+
+
+## 21. Isolated GitHub upload-intake branch and successful upload — 2026-12-23
+
+- The `uploaderworkaround` branch is a separate branch in the same `ianbencher-hash/localai` repository, created from `main`. It is not a separate repository or a copy of the live `C:\\LocalAI` installation.
+- Purpose: the automated uploader performs its standard broad scan and does not reliably support selecting individual file paths. Directing that scan to `main` would mix unreviewed benchmark outputs and configuration snapshots into the maintained source/documentation branch.
+- Uploader target: branch `uploaderworkaround`; path `LocalAI/Incoming/AutomatedUploads/`. This intake area is specifically for new benchmark files, JSON/TXT reports, configuration snapshots and related diagnostic evidence so future chats can inspect them without changing `main`.
+- User reported a successful upload to this directory on 2026-12-23, after the earlier missing-branch 404 and credential 401 incidents. The operational upload path is now working. The specific credential change was not independently verified.
+- Treat uploaded files as raw, unreviewed evidence. Inspect provenance, report IDs, PlanHash, model/runtime/profile identity, input hashes and fresh-vs-carried-forward status. Do not infer live installation state from a configuration snapshot or repository branch.
+- Keep raw bundles in the intake branch. Promote only concise reconciled findings to documentation on `main`; make specific code/config changes through reviewed patches. Do not merge the entire intake branch merely to inspect uploaded files. Do not automatically delete/overwrite previous uploads.
+- The branch README at `LocalAI/Incoming/AutomatedUploads/README.md` documents purpose, destination and handling rules. See the shared chat context and INSTALL_PACKAGE_FAILURE_CATALOG.md for the recurring upload-bootstrap/authentication checks.
