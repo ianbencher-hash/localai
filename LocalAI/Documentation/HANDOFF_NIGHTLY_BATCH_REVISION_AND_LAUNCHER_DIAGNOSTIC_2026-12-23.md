@@ -1,0 +1,192 @@
+# Handoff — Nightly Batch Revision v0.17.0 and BAT Launcher Diagnosis
+
+**Snapshot:** 2026-12-23  
+**Repository:** [ianbencher-hash/localai](https://github.com/ianbencher-hash/localai)  
+**Active branch:** `codex/nightly-batch-revision-2026-12-23`  
+**Pull request:** [PR #2 — Revise nightly batch: model-level token caps and critical-only interruption](https://github.com/ianbencher-hash/localai/pull/2)  
+**Current user workspace:** `C:\LocalAI`  
+**Status:** Draft PR only. Not merged. Not installed. Regression tests not executed on the user's Windows machine.
+
+## 1. Instructions for the next chat
+
+Continue the existing LocalAI engineering task; do not restart the project design or ask the user to repeat information contained here or in the linked repository documents.
+
+Read these authoritative documents first:
+
+1. [Shared Chat Context](../Documentation/LOCALAI_SHARED_CHAT_CONTEXT.md) — project mission, fixed constraints, compute/thermal policy, architecture, user workflow requirements and current project-wide state.
+2. [Installation and Qualification Recovery, 2026-12-23](../Documentation/LOCALAI_INSTALLATION_AND_QUALIFICATION_RECOVERY_2026-12-23.md) — detailed source history, repair context, recovery precautions and current qualification boundary.
+3. [Nightly Batch Revision Specification, 2026-12-23](../Documentation/NIGHTLY_BATCH_REVISION_SPEC_2026-12-23.md) — approved v0.17.0 design and rationale.
+4. [Installer and Evidence-Upload Failure Catalog](INSTALL_PACKAGE_FAILURE_CATALOG.md) — incident history. IP-007 records the current BAT launcher investigation.
+5. Review the current source files on the active branch, not only the prose documents. Repository state and the user's installed `C:\LocalAI` state are different things.
+
+This handoff is a navigation and state document. If a discrepancy appears, inspect the latest source/commit and report the conflict; do not silently assume either the prose or installed workspace is current.
+
+## 2. User interaction requirements
+
+The user is technically experienced in specialised areas and has some HTML, PHP and general computer knowledge, but is not comfortable executing or editing PowerShell scripts or coding. This is a narrow coding-capability boundary, not general computer illiteracy.
+
+**Every LocalAI workflow intended for the user must be BAT-first.** Provide a double-clickable `.bat` launcher for installers, repairs, diagnostics and tests that call PowerShell or another runtime. It should provide paths/defaults, numbered choices where appropriate, visible errors, and pause-on-exit behaviour. Do not give raw PowerShell commands as the normal user execution instructions. Keep implementation scripts editable and documented internally, but do not make the user operate them directly.
+
+The user values exact distinctions between:
+- static inspection versus execution;
+- repository/PR state versus the live Windows installation;
+- a successful generation versus schema validity, semantic quality and task success;
+- confirmed facts versus claims and unverified assumptions.
+
+Avoid claims of successful Windows validation unless the user supplies evidence from the target device. Do not ask them to re-provide known hardware, workspace or UX constraints.
+
+## 3. Immediate active task: diagnose the v0.17.0 BAT menu exit
+
+### User-reported sequence
+
+- The user double-clicked `Apply_LocalAI_NightlyBatchRevision_v0.17.0.bat` and selected option **1** (read-only preflight), then separately option **3** (regression test only).
+- Both attempts appeared as a brief console/window and closed before useful output could be captured.
+- The original BAT statically inspected in the PR includes pause/error paths after those operations. Static inspection did not establish the cause.
+- A recursive `%ComSpec% /d /k` self-launch wrapper was added in commit `d5546857b3449c59eb2145f19d39decbb134a389`. It did not solve the reported closure; the user observed a full-screen flash instead of a small window. This was an incorrect workaround and has been removed. **Do not reintroduce it.**
+- Commit `1f63d795222bff61a13a2a8bca310218308a2f75` reverted the BAT to the ordinary, non-recursive launcher.
+- Commit `1dd123b5f498b3eff213fc8af34e33ee49d52ac4` added a minimal diagnostic BAT.
+
+### Diagnostic result confirmed by the user
+
+The user ran `Test_LocalAI_BAT_Window.bat`. It printed its banner and messages, displayed the normal Windows German pause prompt:
+
+`Drücken Sie eine beliebige Taste . . .`
+
+After the first keypress it continued and reached the second pause. After the second keypress it closed. That close is intentional: the diagnostic ends immediately after the second pause.
+
+This establishes that a basic double-clicked BAT can open a console, display output, pause, continue after a keypress and pause again. It does **not** explain why the main menu launcher appeared to close, does not prove that its PowerShell child process ran, and does not validate PowerShell 5.1.
+
+**Important current gap:** After the non-recursive BAT was restored in commit `1f63d795...`, the user has not yet reported retesting that exact reverted version. The original menu-launcher issue is unresolved. Do not say the main launcher is fixed.
+
+### Next action
+
+1. Ask the user to test the exact latest non-recursive BAT in the active branch, with a fresh download. Do not let them use the old copy containing the recursive wrapper.
+2. Run only option 1 initially. Do not start installation or the nightly queue.
+3. If the window still vanishes, do not guess. Add deterministic file-based diagnostic logging to a new BAT revision. Log launcher startup, resolved paths, menu input, each preflight/test command before and after invocation, returned exit code, and the pause/return path. The log must be written even when the console closes.
+4. Inspect file encoding/line endings and CMD control flow. Confirm whether PowerShell is reached. Retain the minimal BAT test as a separate control.
+5. Validate menu options 1, 3 and 4 plus missing-file, missing-PowerShell and non-zero child-exit paths on a real Windows/PowerShell 5.1 system. There is no PowerShell runtime in the authoring environment and no GitHub Actions workflow in this repository, so static review alone is not qualification.
+6. Only once the BAT menu is reliable, run read-only preflight. Do not proceed to option 2/install until the preflight and package checks are understood.
+
+No install or regression execution has been demonstrated. No known target files, queue records, model files, power settings or fan settings were modified by these launcher attempts.
+
+## 4. GitHub state
+
+- Repository: `ianbencher-hash/localai`
+- PR: [#2](https://github.com/ianbencher-hash/localai/pull/2)
+- Branch: `codex/nightly-batch-revision-2026-12-23`
+- At handoff creation, latest branch HEAD is expected to be the handoff commit immediately following the failure-catalog update (`7e1a8789b8c3f1e7d00622bf4ccc214f4b590001)); verify branch HEAD before making changes.
+- The PR is open and draft, targeting `main`; it is unmerged.
+- The PR and all v0.17.0 content remain a proposal. Do not merge or install until target Windows tests and preflight pass.
+
+Relevant branch files:
+
+- `LocalAI/Apply_LocalAI_NightlyBatchRevision_v0.17.0.bat` — user-facing menu, ordinary non-recursive version after commit `1f63d795...`.
+- `LocalAI/Apply_LocalAI_NightlyBatchRevision_v0.17.0.ps1` — self-contained guarded installer; do not instruct the user to invoke it directly.
+- `LocalAI/Tests/Benchmarks/Test-NightlyBatchRevision.ps1` — PowerShell 5.1 regression suite; the BAT should call it.
+- `LocalAI/Tests/Diagnostics/Test_LocalAI_BAT_Window.bat` — basic console/pause control test.
+- `LocalAI/Documentation/INSTALL_PACKAGE_FAILURE_CATALOG.md` — incident catalog, including IP-007.
+- `LocalAI/Documentation/HANDOFF_NIGHTLY_BATCH_REVISION_AND_LAUNCHER_DIAGNOSTIC_2026-12-23.md` — this handoff.
+
+The seven implementation payloads embedded in the installer are:
+- `LocalAI/Config/Benchmarks/Standalone/Registry.json`
+- `LocalAI/Config/Benchmarks/Standalone/NightlyExperimentPlan.json`
+- `LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1`
+- `LocalAI/Launcher/Engine/Benchmarks/NightlyQualification.ps1`
+- `LocalAI/Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1`
+- `LocalAI/Launcher/Modules/StandaloneBenchmarks/module.json`
+- `LocalAI/Tests/Benchmarks/Test-NightlyBatchRevision.ps1`
+
+## 5. Approved v0.17.0 nightly-batch design
+
+The user-approved design is documented in the revision specification. Do not casually alter these decisions while debugging the BAT.
+
+### Fixed model-level requested completion allowances
+
+| Model | Requested cap |
+|---|---:|
+| Phi-4-mini-instruct | 2048 |
+| Nemotron-3-Nano-4B | 2048 |
+| Gemma-4-26B-A4B | 2048 |
+| L3-8B-Stheno-v3.2 | 2048 |
+| DeepSeek-R1-Distill-Llama-8B-Uncensored | 3072, dedicated trace task only |
+
+These are initial controlled requested caps, not empirically qualified optimal values. Context-limited applied tokens must be recorded separately.
+
+### Ordinary nightly matrix
+
+Exactly four ordinary models × four assigned scenes per model × five launch conditions = **80 jobs**. DeepSeek is excluded from the ordinary sampler sweep. Fallback filler repeats are disabled. Missing a required standard model blocks queue creation.
+
+### DeepSeek policy
+
+Do not score DeepSeek's ordinary final answer. Retain raw response/token/finish/truncation provenance, extract `ReasoningText` and `ReasoningSource`, and reserve a dedicated sophisticated single-run `BM-DEEPSEEK-TRACE-001` for the next results-batch/analysis phase. Evaluate only observable trace quality: evidence coverage, competing hypotheses, causal links, disconfirmation tests, counterfactual reasoning, confidence boundaries and unresolved questions. Presence or length of a trace is not a pass.
+
+### Continue versus interrupt
+
+Continue after completed inference even when the result is truncated, empty/malformed, schema-invalid, loop-warning, semantic/task failure, classification mismatch or Not Reached. Record the defect; do not turn it into a pass.
+
+Interrupt only for critical infrastructure/integrity problems: model/API load failure, runtime/process/model identity instability, changed fingerprints/plan, evidence or qualification-index persistence failure, queue checkpoint failure, processor-ceiling transaction/journal/restore failure, or an unknown exception where inference/evidence integrity cannot be established. Unknown classifications fail closed. Remaining jobs stay pending on interruption.
+
+### Old queue protection
+
+The old 100-job PlanHash is:
+`50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7`.
+
+It is the sole plan hash the new queue builder may supersede, and only if there are no Running/Interrupted jobs and the old queue is archived and verified by SHA-256, JSON parsing, job count and plan identity before replacement. Do not resume the old queue unchanged or start option 11. No new PlanHash has been calculated; no v0.17.0 queue has been built.
+
+## 6. Installer and qualification sequence (after the BAT problem is fixed)
+
+The BAT menu is intended to offer:
+1. Read-only preflight.
+2. Guarded install: runs preflight, then requires the user to type `APPLY`; on success automatically runs the regression test.
+3. Regression test only.
+4. Exit.
+
+The single-file PowerShell installer embeds all seven payload files, checks identities/parser/JSON and known baselines, creates verified backups under:
+`C:\LocalAI\Backups\LocalAI_NightlyBatchRevision_v0.17.0\<timestamp>\`,
+installs atomically and attempts rollback with hash verification on failure. It does not intentionally modify the queue, run evidence/index, model files, runtime process, power plan or fan configuration.
+
+Required sequence:
+- Fix and retest BAT menu.
+- Run option 1; inspect the full output.
+- Only if preflight is clean, option 2; review changes and type APPLY only when expected.
+- Confirm the automatic regression test passes under Windows PowerShell 5.1.
+- Then inspect the actual queue state/hash and let the revised workbench archive/verify the exact superseded queue before building the new 80-job queue.
+- Run full dynamic preflight.
+- Do not execute the nightly run until all qualification and the 80% processor-ceiling execution/restore path have been verified.
+
+## 7. Hardware, thermal and compute constraints
+
+Target machine: HP OMEN 16-n0033dx, Ryzen 7 5800H, 16 GB RAM, AMD RX 6600M mobile GPU with 8 GB VRAM; user reports the laptop GPU operates around 110–115 W.
+
+- Windows-first, portable/local where practical. Main LocalAI workspace is `C:\LocalAI`.
+- Windows PowerShell 5.1 compatibility is mandatory.
+- For sustained benchmark batches, the user prefers a temporary **80% Windows processor maximum-performance ceiling**, not a CPU utilization limit or TDP cap. Apply only through the existing recovery-safe TemporaryProcessorCeiling transaction; preserve lock/journal and restore exact original AC/DC values. Do not change the persistent/global power plan.
+- User generally manages OMEN fans manually: set maximum vents in OMEN Gaming Hub before a sustained CPU-heavy workload, then close Gaming Hub. Do not automate fan/BIOS/EC writes. Do not uninstall/reinstall OMEN Gaming Hub.
+- Slow overnight operation is acceptable; safe completion, recovery and evidence integrity matter more than speed.
+- Do not start unbounded/high-CPU work during diagnosis. BAT debugging should not start model inference.
+
+## 8. Validation boundary and do-not-do list
+
+- Static checks were performed on source, JSON, 80-job cardinality, key source anchors and installer embedded payloads.
+- The Windows PowerShell 5.1 regression test has not been run on target.
+- The new installer has not been executed on target.
+- The main BAT menu issue is not yet diagnosed or retested after the recursive wrapper was removed.
+- No queue replacement, new PlanHash, or preflight has occurred.
+- No CI workflow is configured in this repository.
+- Do not merge, install, start option 11, resume the old 100-job queue, or imply the code is runtime-qualified.
+- Do not ask the user to type PowerShell commands or edit scripts.
+- Do not reintroduce the recursive `ComSpec /k` wrapper.
+- Do not assume the contents of `C:\LocalAI` match the latest branch. Obtain evidence from a read-only preflight when the BAT works.
+
+## 9. Opening prompt for the next chat
+
+Use this as the first message in the new chat:
+
+> Continue the LocalAI nightly batch revision v0.17.0 from the handoff in GitHub: `LocalAI/Documentation/HANDOFF_NIGHTLY_BATCH_REVISION_AND_LAUNCHER_DIAGNOSTIC_2026-12-23.md` on branch `codex/nightly-batch-revision-2026-12-23`.
+>
+> First read `LOCALAI_SHARED_CHAT_CONTEXT.md`, `LOCALAI_INSTALLATION_AND_QUALIFICATION_RECOVERY_2026-12-23.md`, `NIGHTLY_BATCH_REVISION_SPEC_2026-12-23.md`, and `INSTALL_PACKAGE_FAILURE_CATALOG.md`. Then inspect the current PR #2 branch source.
+>
+> Immediate task: diagnose why the main v0.17.0 BAT menu options 1 and 3 appeared to close immediately. The basic two-pause diagnostic BAT worked; closing after its second keypress was expected. The recursive ComSpec wrapper was a failed workaround and has been removed. The exact reverted non-recursive launcher has not yet been retested. Continue from that state, don't assume a root cause, and record all confirmed launcher defects in the GitHub failure catalog.
+>
+> Do not install or merge yet. The PR is draft, Windows PowerShell 5.1 regression and target preflight remain unexecuted, and the old queue must not be resumed unchanged. Keep every user-facing workflow BAT-first; I do not execute raw PowerShell scripts.
+
