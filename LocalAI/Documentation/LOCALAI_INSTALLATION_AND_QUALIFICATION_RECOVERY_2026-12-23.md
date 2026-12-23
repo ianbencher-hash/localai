@@ -408,3 +408,35 @@ The preflight remains BLOCKED until a subsequent report records all 24 smoke tes
 - Regression test SHA-256: `06de35a5eefd165aed5bb0582f49456ba1ea2a80007d4a339666e91f49748e70`. The installer pins this hash and the packaged test path. Installer and rollback manifest version are both v0.2.0.2.
 - Static package verification passed: ZIP CRC, nine-file inventory, all eight embedded file hashes, exact installer test-hash pin, unchanged candidate payload hash, version consistency and expected regression-test implementation. Windows PowerShell 5.1 parsing and execution have **not** been run in the authoring environment; the laptop installer must still perform those checks before approval.
 - Status: prepared, not installed. No new preflight has been run. Continue to run option 10 only after the installer prints **REPAIR INSTALLED AND VERIFIED** and confirms the candidate hash. Keep option 11 blocked until the resulting report is READY or READY_WITH_WARNINGS and all other execution gates remain satisfied. The 100-job queue and PlanHash `50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7` remain untouched.
+
+
+## 19. Nightly preflight READY_WITH_WARNINGS — DeepSeek delta retest and next-patch design note
+
+### Completed failed-only delta retest
+
+User supplied the console output for report ID 20261223_184640_864_067addd8:
+- Report path: C:\\LocalAI\\Logs\\Diagnostics\\NightlyPreflight\\Preflight_20261223_184640_864_067addd8.json.
+- Status: READY_WITH_WARNINGS.
+- Five freshly executed DeepSeek smoke configurations passed: NATIVE-BASELINE/D0-Base; NATIVE-BASELINE/D1-Low; CONTROL-CTX3072/D0-Base; CONTROL-CTX3072/D4-Speculative-B; SPEC-A-CTX6144/D3-Speculative-A.
+- Nineteen previously passing smoke configurations were carried forward from matching-PlanHash preflight 20261223_165918_045_b7a6101f.
+- Sixty previously passing scene output-budget checks were carried forward. All queue cells and input hashes were revalidated in this preflight.
+- All five new DeepSeek responses emitted MarkdownFencedJson rather than bare JSON. The normalizer parsed them successfully, so these are warnings only. The model did not follow the raw no-Markdown format instruction exactly.
+- Model loading and active API identity were verified. Cooldown used the 30-second timer fallback because thermal/CPU/GPU telemetry was unavailable. No fan/BIOS/GPU-power/Windows power-plan controls were touched.
+- The report's JSON has not yet been supplied for independent inspection in this chat. The console is the evidence currently available. In particular, the console does not expose each run's ReasoningOutputPresent/ReasoningSource fields.
+- The run is not a fresh 24/24 dynamic smoke execution. Correct reporting remains 5 fresh PASS + 19 carried-forward PASS + 60 carried-forward scene-budget checks.
+
+### DeepSeek reasoning-only design requirement, deferred to next benchmark patch
+
+- The v0.2.0.2 NightlyQualification payload captures ReasoningText, ReasoningSource and ReasoningOutputPresent in both success and failure evidence records.
+- The same preflight still asks the model to produce a final JSON object with exactly two keys (ok and message); it validates the returned Text for truncation and normalized JSON schema. It does not treat the reasoning trace as the primary answer, evaluate trace quality, or prove a reasoning-only handoff exists in the actual 100-run NightlyPlan.
+- The 512-token DeepSeek allowance changes only preflight smoke. It does not touch scene output budgets, sampler presets or PlanHash. It was added because 96 tokens were consumed by an incomplete thinking trace before the smoke JSON was reached.
+- All five successful responses in this run triggered a MarkdownFencedJson warning, but normalized parsing passed. This is a raw-format deviation, not a schema failure. Inspect the per-cell JSON evidence before claiming whether reasoning text was captured in these particular runs.
+- Next benchmark patch should add a distinct DeepSeek reasoning-only condition: capture and score ReasoningText as the primary model artifact; keep final answer as a separate control; assess reasoning validity, evidence/operand selection, and final-answer correctness separately; route useful claims through deterministic calculation and independent audit before a separate writer/synthesizer. Do not alter the existing 100-run queue for this purpose.
+- Before patching, inspect the exact active queue scenes, prompts, profiles and handoff mappings. The present evidence is not sufficient to say the current plan already contains the reasoning-only condition.
+
+### Install-package failure tracking and upload intake
+
+- Added LocalAI/Documentation/INSTALL_PACKAGE_FAILURE_CATALOG.md with incidents IP-001 through IP-004 and a mandatory package pre-delivery checklist. Three NightlyPreflight package failures were distinct defects in newly authored repair/test packages, each occurring before target replacement. They share a process gap: end-to-end Windows PowerShell 5.1 testing was not performed in the authoring environment. Do not imply the errors were caused by the user's existing LocalAI runtime.
+- Catalog covers the unsupported FunctionDefinitionAst.GetScriptBlock assumption (v0.1.0), installer/test filename mismatch plus stale banner (v0.2.0), nested ScriptBlock-to-Int32 test failure (v0.2.0.1), and the separate uploader missing-branch 404.
+- Created branch uploaderworkaround from main. Added LocalAI/Incoming/AutomatedUploads/README.md on that branch so the directory exists in Git.
+- Uploader destination: repository ianbencher-hash/localai; branch uploaderworkaround; path LocalAI/Incoming/AutomatedUploads/. This was a branch/folder bootstrap fix only. No force-push or automatic deletion occurred. The branch starts from main and retains the current source/docs snapshot.
