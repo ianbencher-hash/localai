@@ -121,6 +121,8 @@ A batch reviewed 2026-12-20 contained 75 run packets (69 generations, 6 pre-gene
 - Never pass model-generated text directly as arbitrary shell/PowerShell, paths or hardware-control commands. Fixed tool registry, validated args, permission scopes and audit logs only.
 - Git is public: commit source/docs/public-safe tests only. Exclude weights/sidecars/PLE, binaries, private corpora, RAG DB/index, ChatGPT exports, user logs and secrets. No destructive cleanup/migration without tested backup and explicit plan.
 
+- Current installation/qualification recovery snapshot (2026-12-23): `LOCALAI_INSTALLATION_AND_QUALIFICATION_RECOVERY_2026-12-23.md`. Read before resuming the Single-Model Launch Qualification tests; it records the live-workspace diagnostic, unresolved validator/PlanHash defects, queue preservation requirements and next test order.
+
 **Key repo references:**
 - Launcher: `LocalAI/Documentation/LAUNCHER_README.txt`, `LocalAI/Launcher/Core/Launcher.ps1`, `LocalAI/Launcher/Modules/`.
 - Pipelines/task graph: `MULTI_MODEL_PIPELINES_v0.5.0.txt`, `EXTERNAL_TASK_PIPELINES_v0.8.0.txt`, `PROMPT_DECOMPOSITION_AND_SPECIALIST_TASK_GRAPH_v0.1.txt`, `PROMPT_OBLIGATION_EXTRACTION_CONTRACT_v0.15.0.txt`, `TASK_GRAPH_FOUNDATION_AND_ENGINEERING_BENCHMARK_v0.14.0.txt`, `PIPELINE_OUTPUT_CONTRACTS_v0.13.0.txt`.
