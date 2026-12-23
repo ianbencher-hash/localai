@@ -620,3 +620,14 @@ The eight actual sampler request payloads were recovered from the successful ear
 **Repair package:** `Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.1.bat` plus its same-folder PS1 companion. It targets only NightlyExperimentPlan.json, NightlyQualification.ps1 and Test-NightlyBatchRevision.ps1, with exact-source baseline checks, verified backups, atomic replacement, regression execution and rollback. The package has not yet been run on the laptop. Its Windows PowerShell 5.1 validation is pending.
 
 After the patch: read-only repair preflight; guarded install and regression; Workbench option 2; option 9; option 2 to verify 80 unique Pending jobs; option 10 dynamic preflight. Option 11 remains blocked until the fresh preflight report is reviewed.
+
+
+## 28. Repeated transient CMD-sized window during repair BAT option 1 — IP-010
+
+The user reports that selecting option 1 in the v0.17.1 sampler-repair BAT causes an apparently blank/invisible CMD-sized window to appear and immediately disappear. This resembles an earlier launcher/window-handoff symptom. The user has not yet established whether the original menu console remains open or whether the transient window is a child process.
+
+Static review: the v0.17.1 BAT launches the explicit Windows PowerShell 5.1 executable directly and synchronously. It contains no `start`, `cmd /c`, `ComSpec`, recursive CMD wrapper or window-style switch. The repair PS1 preflight contains no `Start-Process` or secondary CMD launch. This is not the old recursive ComSpec path. The direct synchronous PowerShell invocation otherwise resembles the v0.17.0 BAT, which previously advanced to PowerShell preflight. The newer BAT has less detailed phase logging and omits the previous per-menu reset of `RESULT`.
+
+The current BAT log is written to `%TEMP%\LocalAI_NightlyBatchSamplerRepair_v0.17.1_*.log`. It records that option 1 was selected and that read-only preflight started. It records the PowerShell exit code only after the child returns. No log or exit code from this attempt has been provided, so the exact process boundary failure is unresolved. The symptom is recurring but not proven to share the earlier root cause.
+
+**Stop condition:** Do not retry the current v0.17.1 BAT, do not select option 2, and do not build/run the queue. The next reissue must use the previously tested v0.17.0 BAT structure with full stage checkpoints, per-menu result reset, direct synchronous PowerShell invocation only, retained logs and pause-on-error. This corrected launcher must be tested on Windows PowerShell 5.1 before installation is resumed. The reported option 1 is read-only; there is no evidence it modified the plan, builder, test, queue, model/runtime or hardware settings.
