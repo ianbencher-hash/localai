@@ -237,3 +237,18 @@ This is IP-008: a deliberately blocked unrecognised baseline, not evidence of co
 The cumulative error protocol and IP-007/IP-008 records are in LocalAI/Documentation/INSTALL_PACKAGE_FAILURE_CATALOG.md. Follow its mandatory protocol for all installer/repair errors.
 
 **Current status:** no installation; no Windows PowerShell 5.1 regression test; no queue replacement/build/run. PR #2 remains draft and unmerged. BAT-first only; user must not be asked to run or edit PS1 manually.
+
+## IP-008 source comparison complete — updated installer baseline (2026-12-23)
+
+The exact NightlyQualification.ps1 Git blob reported by the user's preflight was recovered from the repository Git object store and compared with the v0.17.0 target. The installed 757-line source shares 736 lines with the 786-line target. Its 21 removed / 50 added lines all map to the intended nightly revision: model-level token caps, exact four-model/80-job validation, no filler padding, verified superseded-queue archival, and token-budget/descriptor/report updates. No unrelated source changes were identified.
+
+The installed file contains the earlier explicit PlanHash Add-Member correction and Int64 fingerprint seek-offset correction; both are present unchanged in the v0.17.0 target. The original blob was not found in a current tracked tree, so its original commit provenance remains unknown. It is accepted only as an exact reviewed live-install baseline, not identified as a released package version.
+
+The installer companion now accepts this exact file identity and no broader wildcard:
+- SHA-256: f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a
+- Git blob: d21e965e906ac0c4fb877f783143cff81c8ced36
+- Target v0.17.0 Git blob remains: fa629f5b091eca6c8d49acb1f8affa8191d7e9e8.
+
+The regular verified backup and atomic replacement sequence is unchanged. The three previous approved SHA-256 baselines remain. This should remove the specific IP-008 preflight blocker while retaining refusal for any other unknown file.
+
+**Not yet installed:** target Windows PowerShell 5.1 preflight, APPLY, verified backup, post-install file hashes and the regression suite still need to run. Do not claim the installation has succeeded until the user's next BAT-driven run proves it.
