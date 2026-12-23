@@ -1,4 +1,4 @@
-ï»¿# LocalAI Nightly Plan DisplayName Hotfix v0.1
+﻿# LocalAI Nightly Plan DisplayName Hotfix v0.1
 [CmdletBinding()]
 param([string]$WorkspaceRoot='C:\LocalAI')
 Set-StrictMode -Version 2.0
@@ -30,9 +30,11 @@ try {
     try {
         $planObject=$planOriginal|ConvertFrom-Json -ErrorAction Stop
         if([int]$planObject.TargetRunCount -ne 80 -or [string]$planObject.SupersedesPlanHash -ne '50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7'){throw 'Nightly plan identity/target does not match the approved 80-job revision.'}
-        if([string]$planObject.DisplayName -eq 'LocalAI Nightly Qualification (80 Jobs)'){Write-Host 'PASS  Plan display name is already present.' -ForegroundColor Green}
-        else {
-            if($planOriginal.Contains('"DisplayName"')){throw 'Nightly plan already has a different DisplayName; refusing to overwrite it.'}
+        $displayProperty=$planObject.PSObject.Properties['DisplayName']
+        if($null -ne $displayProperty) {
+            if([string]$displayProperty.Value -eq 'LocalAI Nightly Qualification (80 Jobs)'){Write-Host 'PASS  Plan display name is already present.' -ForegroundColor Green}
+            else {throw 'Nightly plan already has a different DisplayName; refusing to overwrite it.'}
+        } else {
             $count=[regex]::Matches($planOriginal,[regex]::Escape($planMarker)).Count
             if($count -ne 1){throw ('Plan identity anchor count was '+$count+'; expected exactly one.')}
             $lineEnding=if($planOriginal.Contains("`r`n")){"`r`n"}else{"`n"}
@@ -44,8 +46,8 @@ try {
         }
     } catch { throw ('Nightly plan validation failed: '+$_.Exception.Message) }
 
-    $testMarker="Assert-True ([int]$plan.TargetRunCount -eq 80) 'Ordinary nightly target is exactly 80 jobs'"
-    $testAssert="Assert-True (-not [string]::IsNullOrWhiteSpace([string]$plan.DisplayName)) 'Nightly plan declares its queue display name'"
+    $testMarker='Assert-True ([int]$plan.TargetRunCount -eq 80) ''Ordinary nightly target is exactly 80 jobs'''
+    $testAssert='Assert-True (-not [string]::IsNullOrWhiteSpace([string]$plan.DisplayName)) ''Nightly plan declares its queue display name'''
     $testCandidate=$testOriginal
     $testChanged=$false
     if($testOriginal.Contains($testAssert)){Write-Host 'PASS  Regression assertion is already present.' -ForegroundColor Green}
@@ -53,7 +55,8 @@ try {
         if(-not $testOriginal.Contains('$plan.SupersedesPlanHash')){throw 'Regression-test source identity marker is missing.'}
         $count=[regex]::Matches($testOriginal,[regex]::Escape($testMarker)).Count
         if($count -ne 1){throw ('Regression-test insertion anchor count was '+$count+'; expected exactly one.')}
-        $testCandidate=$testOriginal.Replace($testMarker,$testMarker+$testAssert)
+        $testLineEnding=if($testOriginal.Contains("`r`n")){"`r`n"}else{"`n"}
+        $testCandidate=$testOriginal.Replace($testMarker,$testMarker+$testLineEnding+$testAssert)
         Assert-Parse -Text $testCandidate -Label 'Test-NightlyBatchRevision.ps1'
         $testChanged=$true
         Write-Host 'PASS  Prepared regression assertion candidate.' -ForegroundColor Green
@@ -104,7 +107,7 @@ try {
             if([System.IO.File]::ReadAllText($temp) -cne [string]$item.Candidate){throw ('Temporary readback mismatch: '+$item.Label)}
             $candidateHash=Get-Sha256 $temp
             [System.IO.File]::Replace($temp,$item.Path,$rollback)
-            [void]$changed.Add([pscustomobject]@{Path=$item.Path;Backup=$backup;Label=$item.Label;OriginalSha256=$originalHash;CandidateSha256=$candidateHash})
+            [void]$changed.Add([pscustomobject]@{Path=$item.Path;Backup=$backup;Rollback=$rollback;Label=$item.Label;OriginalSha256=$originalHash;CandidateSha256=$candidateHash})
             if((Get-Sha256 $item.Path) -ne $candidateHash){throw ('Installed candidate hash mismatch: '+$item.Label)}
             Write-Host ('REPLACED AND VERIFIED  '+$item.Label) -ForegroundColor Green
         }
@@ -117,6 +120,7 @@ try {
         $testExit=$LASTEXITCODE
         if($testExit -ne 0){throw ('Regression test failed with exit code '+$testExit)}
         foreach($item in $changed){if((Get-Sha256 $item.Path) -ne $item.CandidateSha256){throw ('Final candidate hash mismatch: '+$item.Label)}}
+        foreach($item in $changed){if(Test-Path -LiteralPath $item.Rollback){Remove-Item -LiteralPath $item.Rollback -Force}}
         Write-Host ''
         Write-Host 'NIGHTLY PLAN DISPLAY NAME HOTFIX AND REGRESSION TEST PASSED.' -ForegroundColor Green
         Write-Host ('Verified backups: '+$backupRoot)
