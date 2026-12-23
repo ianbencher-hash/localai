@@ -298,3 +298,14 @@ Static checks and ZIP integrity/byte-match checks passed. SHA-256: BAT bf8c2c074
 **Not validated on target Windows:** no Windows CMD or Windows PowerShell 5.1 run has occurred. Do not describe the reissue as a confirmed fix. IP-010's exact root cause remains unresolved. The next test is option 1 only with the v0.17.2 BAT and its companion v0.17.1 PS1. Do not select option 2 until option 1 returns visibly to the same console and pauses. If it disappears, preserve the main LocalAI_NightlyBatchSamplerRepair_v0.17.2_*.log and matching preflight child text file from %TEMP%.
 
 Package creation made no changes to C:\LocalAI; no repair was installed and no queue was built or run.
+
+
+## v0.17.2 recurrence — diagnostic stop condition
+
+The user reports the same disappearance/blank CMD-sized-window symptom after trying the v0.17.2 launcher. The reissue did not solve it. Do not run v0.17.1 or v0.17.2 again; do not select repair option 2 or attempt queue construction.
+
+Source inspection of v0.17.2 shows a direct synchronous PowerShell invocation in the current console, a main log under %TEMP%, explicit before/after handoff checkpoints, and a pause after PowerShell returns. No recursive CMD/ComSpec, cmd /c, start, Start-Process, or window-style switch is present in the BAT/PS1 preflight path. The symptom's root cause remains unknown.
+
+Obtain the newest LocalAI_NightlyBatchSamplerRepair_v0.17.2_*.log and matching *_preflight_*.txt from %TEMP% (File Explorer address bar: %TEMP%, sort by Date modified). The last main-log checkpoint determines whether the BAT reached menu display, attempted PowerShell, or regained control after PowerShell. Do not create another launcher with the same process-launch design until this evidence is examined. A persistent Command Prompt opened in the extracted folder is the next diagnostic path if required; do not add a nested cmd /k wrapper.
+
+The attempted option 1 was read-only. No repair was installed, and no new queue was built or run.
