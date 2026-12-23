@@ -278,3 +278,14 @@ For each new incident record: ID; date; package/tool version; exact observed err
 - **Target impact:** The reported option 1 is read-only. Package creation and the failed launcher attempt do not establish any change to C:\LocalAI. No repair was installed and no queue was built or run.
 - **Next diagnostic:** Do not create another wrapper based on the same direct-launch pattern until the log identifies where execution stopped. If needed, run the existing BAT from a Command Prompt opened in its extracted folder so the parent console remains available, rather than adding another nested cmd /k wrapper.
 - **Status:** Recurrence confirmed at the symptom level; technical root cause unresolved.
+
+
+## IP-013 — No fresh v0.17.2 log; isolate BAT bootstrap (2026-12-23)
+
+- **New evidence:** After the v0.17.2 attempt, the user checked the expected location and reports no newly created log; the newest matching log is from hours earlier. No preflight child-output file from the latest attempt was found or supplied.
+- **Meaning:** In the exact v0.17.2 BAT source, the main log is the first file write after simple environment assignments and before the menu, menu input, path checks, or any PowerShell invocation. Absence of a fresh log therefore means either that this BAT did not execute through its initial logging commands, the user did not launch this exact revision, or the configured temp/log location was not writable or inspected. It is not evidence of a PowerShell preflight failure.
+- **Stop condition:** Do not use v0.17.1 or v0.17.2 again. Do not create another repair wrapper using the same handoff path. Do not run repair/install or queue options.
+- **New isolated probe:** LocalAI_BAT_Bootstrap_Diagnostic_v0.1.bat. It performs only simple CMD built-ins, attempts a log beside the BAT and a second log under TEMP, displays the write results, writes a PAUSE_REACHED marker, waits for a keypress, and then writes PAUSE_RETURNED. It does not call PowerShell, spawn another CMD, launch LocalAI, or modify C:\LocalAI. ZIP contains exactly this BAT. BAT SHA-256 cb824670d44455c0235c1276fe39dd73a3f410b3751b379e083c72e519b5ab80; ZIP SHA-256 b823775464404900ad846e67d45e2ea31dac0b9c0aa39f2369373e8768abae41.
+- **Interpretation:** If both logs appear and contain PAUSE_REACHED, batch execution and pause were reached; PAUSE_RETURNED appears only after a keypress. If only the beside-BAT log appears, TEMP logging failed. If only the TEMP log appears, writing beside the BAT failed. If neither appears, verify that the exact diagnostic BAT was launched and that the folder/TEMP destinations are accessible; a fresh wrapper is not the next step.
+- **Target impact:** The isolated probe does not touch the live workspace. No repair or queue action occurred.
+- **Validation boundary:** Static format and ZIP checks passed. It has not been executed on Windows. The test is diagnostic, not a fix for the original launcher.
