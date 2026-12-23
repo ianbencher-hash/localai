@@ -1,0 +1,40 @@
+LOCALAI NIGHTLY PLAN DISPLAYNAME HOTFIX v0.2
+=============================================
+
+The v0.1 hotfix stopped before writing files because its literal PlanId text
+anchor did not match the installed, PowerShell-reserialized JSON. v0.2 fixes
+that design flaw by editing the already-parsed JSON object and serializing it
+back. No exact PlanId line formatting is assumed.
+
+CONTENTS
+- Fix_LocalAI_NightlyPlan_DisplayName_v0.2.bat
+- Fix_LocalAI_NightlyPlan_DisplayName_v0.2.ps1
+- This README
+
+SCOPE
+Only these two files are changed:
+- Config\Benchmarks\Standalone\NightlyExperimentPlan.json
+- Tests\Benchmarks\Test-NightlyBatchRevision.ps1
+
+The active queue and the context-variant launch profiles are not changed.
+
+SAFETY
+The script verifies the approved 80-job target and exact SupersedesPlanHash,
+a non-empty PlanId, four model definitions and five launch conditions. It
+adds DisplayName to the parsed JSON object only if the property is absent;
+a conflicting existing DisplayName blocks the operation.
+
+The regression assertion is inserted using a unique semantic 80-job assertion
+line, not exact whole-line whitespace. Both candidates are parsed/validated
+before APPLY is requested. Backups are SHA-256 verified. The plan JSON is
+written UTF-8 without BOM; the PowerShell regression script is written UTF-8
+with BOM. Installed candidate hashes are verified. The Windows PowerShell
+5.1 regression test runs after replacement. On failure, changed files are
+restored from SHA-256-verified backups.
+
+Backups:
+C:\LocalAI\Backups\NightlyPlanDisplayNameHotfix_v0.2\<timestamp>\
+
+No benchmark queue is built, cleared, archived or run. No model is loaded.
+After a successful hotfix and regression test, close and reopen the Workbench
+and retry option 9.
