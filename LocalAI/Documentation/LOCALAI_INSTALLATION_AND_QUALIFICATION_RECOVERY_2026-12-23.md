@@ -652,3 +652,20 @@ Static validation passed for the BAT structure, ASCII/CRLF format, ZIP CRC, exac
 **Validation boundary:** Windows CMD and Windows PowerShell 5.1 execution were not available here. This is a static package validation, not a confirmed runtime fix. IP-010's exact window/process-handoff cause remains unknown.
 
 **Next safe step:** Place the v0.17.2 BAT and the v0.17.1 PS1 together and run option 1 only. Do not run option 2 until option 1 visibly returns to the same console, displays the preflight result, and pauses. If the console disappears, preserve the newest %TEMP%\LocalAI_NightlyBatchSamplerRepair_v0.17.2_*.log and corresponding preflight child-output file. Do not build or run the 80-job queue during this launcher test. Package creation did not alter the live C:\LocalAI workspace.
+
+
+## 30. v0.17.2 launcher recurrence — STOP
+
+The user reports that v0.17.2 produces the same disappearance/blank CMD-sized-window behaviour as v0.17.1. The reissue did not resolve the symptom. Do not use v0.17.1 or v0.17.2 again; do not select option 2 or proceed with the queue.
+
+Static inspection of the exact v0.17.2 BAT confirms it writes a main log under %TEMP%, records menu and process-handoff checkpoints, and calls the explicit Windows PowerShell 5.1 executable directly and synchronously. It contains no start, cmd /c, ComSpec, recursive CMD wrapper or window-style switch. The unchanged v0.17.1 repair PS1 contains no Start-Process, secondary CMD launch or process-window manipulation. On a normal return from the read-only PowerShell preflight, the BAT should write CHECKPOINT PREFLIGHT 3, display the child-output file, and pause. Thus the reported symptom is not explained by the expected source path.
+
+**No root cause is established.** The next step is evidence collection, not another wrapper rewrite. In File Explorer, enter %TEMP% in the address bar and sort by Date modified. Preserve the newest LocalAI_NightlyBatchSamplerRepair_v0.17.2_*.log and the matching *_preflight_*.txt if present. Do not delete them.
+
+Interpret the main log:
+- No main log: BAT did not reach successful log creation, or the temp path is not the location being inspected.
+- CHECKPOINT MENU without a menu-return record: BAT reached menu display but the selection stage did not return normally.
+- CHECKPOINT PREFLIGHT 2 without CHECKPOINT PREFLIGHT 3: launcher logged the direct PowerShell handoff but did not record control returning.
+- CHECKPOINT PREFLIGHT 3: PowerShell returned to the BAT; investigate a separate transient window/process rather than changing the parent wrapper again.
+
+Package attempt was option 1, intended read-only. There is no evidence the repair was installed, the live C:\LocalAI workspace was modified, or the queue was built/run. If another controlled diagnostic is needed, invoke the existing BAT from a Command Prompt opened in the extracted package folder so that the parent console remains available. Do not add another nested cmd /k launcher.
