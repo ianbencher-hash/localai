@@ -1,0 +1,67 @@
+# LocalAI installer and evidence-upload failure catalog
+
+**Purpose:** Record concrete packaging, installer, PowerShell-test and upload-bootstrap failures so future patches can check for known failure modes before a package reaches the user. This is a living log. Add new cases with the exact error, affected package/version, failure stage, root cause, correction and recurrence status.
+
+## Current assessment
+
+Three consecutive failed NightlyPreflight repair-package attempts exposed three different defects in the newly authored repair/test packages. They share a broader process weakness: package-level regression tests were not executed end-to-end in the target Windows PowerShell 5.1 environment before delivery. They were not evidence of corruption or damage in the user's pre-existing LocalAI installation. Each reported installer failure occurred during pre-apply validation, before target replacement.
+
+Do not collapse the individual causes into one generic error. Track them separately because each requires a different guard.
+
+## Incident log
+
+### IP-001 — unsupported FunctionDefinitionAst method
+
+- **Package:** Nightly preflight DeepSeek smoke-budget repair v0.1.0.
+- **Observed error:** FunctionDefinitionAst has no method named GetScriptBlock.
+- **Stage:** Regression test, before APPLY/target mutation.
+- **Cause:** Test code assumed an AST helper method that was not available on the PowerShell AST object.
+- **Correction:** Extract function source from AST extent text and compile it explicitly. The first correction used the function body's extent, which led to IP-003 below.
+- **Recurrence status:** Distinct API-assumption defect; guard against unsupported PowerShell AST methods in future tests.
+
+### IP-002 — installer references a test file that is not in the package
+
+- **Package:** Nightly preflight failed-only delta retest v0.2.0.
+- **Observed error:** Regression test script is missing. The ZIP contained Tests/Test-DeltaPreflight.ps1, while the installer looked for Tests/Test-PreflightRepair.ps1. Its console banner also retained the older v0.2.1 product name.
+- **Stage:** Installer package validation, before APPLY/target mutation.
+- **Cause:** Installer path, ZIP inventory and displayed package identity were not kept in sync.
+- **Correction:** v0.2.0.1 changed the installer reference to the exact packaged test filename, pinned that test's SHA-256 and corrected the banner.
+- **Recurrence status:** Packaging-coherence defect. Always compare every installer-referenced relative path with the final ZIP inventory and assert the package/version/banner/manifest identities agree.
+
+### IP-003 — AST body evaluated as a nested ScriptBlock instead of the function
+
+- **Package:** Nightly preflight failed-only delta retest v0.2.0.1.
+- **Observed error:** PowerShell could not convert a System.Management.Automation.ScriptBlock containing Get-NightlyPreflightSmokeMaxTokens to System.Int32.
+- **Stage:** Regression test, before APPLY/target mutation.
+- **Cause:** The test extracted FunctionDefinitionAst.Body.Extent.Text. That text already represents a brace-delimited script block. Creating and invoking it returned a nested ScriptBlock value rather than defining and executing the named function, so the following integer assertion received the wrong type.
+- **Correction:** v0.2.0.2 extracts the complete FunctionDefinitionAst.Extent.Text declaration, dot-sources the declaration into test scope, then calls the named function. It explicitly asserts Int32 return values of 512 for DeepSeek (case-insensitive) and 96 for another model.
+- **Recurrence status:** AST-extraction/test-harness defect. Regression tests must invoke the actual named function and validate both value and CLR type, not merely compile or invoke a detached body fragment.
+
+### IP-004 — uploader requests a branch ref that does not exist
+
+- **Observed error:** GitHub API 404 for GET /repos/ianbencher-hash/localai/git/ref/heads/uploaderworkaround.
+- **Stage:** Automated GitHub upload bootstrap, before file upload.
+- **Cause:** The uploader was configured for branch uploaderworkaround, but that branch did not exist. A Git directory also cannot be created as an empty directory through the Git data model; at least one file must establish it.
+- **Correction:** Created branch uploaderworkaround from main, then committed LocalAI/Incoming/AutomatedUploads/README.md as the directory placeholder.
+- **Current target:** Branch uploaderworkaround; repository path LocalAI/Incoming/AutomatedUploads/.
+- **Recurrence status:** Configuration/bootstrap issue, separate from installer defects. Before upload, verify the configured branch ref exists and the destination path has a committed file. Do not force-push or automatically delete previous evidence.
+
+## Mandatory pre-delivery package checklist
+
+Use this checklist for every repair ZIP, not just NightlyPreflight:
+
+1. **Clean staging:** Build from a clean versioned staging directory. Inventory the final ZIP after it is closed; do not rely on the source folder inventory alone.
+2. **Path closure:** Extract every file path referenced by installer, rollback script, manifest and regression runner. Assert each required path exists in the ZIP with exact case/spelling. Assert obsolete paths are absent.
+3. **Identity closure:** Assert package version, console banner, README, manifest, backup/rollback naming and package filename all identify the same version.
+4. **Hash closure:** Generate hashes from final staged files; pin the exact packaged regression test and payload hashes in the installer; verify all manifest entries against extracted bytes after ZIP creation.
+5. **PowerShell target compatibility:** Parse and run under Windows PowerShell 5.1 (powershell.exe -NoProfile), not only PowerShell 7 or static text inspection. Treat AST APIs and .NET overload behaviour as version-sensitive.
+6. **Test actual behavior:** Execute the exact packaged regression script through the same path the installer uses. For extracted functions, test the real function declaration, representative inputs, exact output values and CLR types. Include case-insensitive IDs and non-target models.
+7. **Installer lifecycle:** Exercise source hash mismatch, missing test, test failure, user decline, APPLY success, backup verification, installed hash verification and rollback. Confirm every failed pre-apply test leaves the target unchanged.
+8. **Extraction-path test:** Run from a fresh extraction folder whose path includes spaces. Resolve all child paths relative to $PSScriptRoot; do not depend on the developer's current working directory.
+9. **Final package audit:** Reopen the exact ZIP to verify CRC/integrity, inventory, hashes, versions, required scripts and no stale references. The hash reported to the user must be computed from that exact final ZIP.
+
+If the Windows PowerShell 5.1 runtime is unavailable to the authoring process, mark it as **not executed** and do not imply full regression validation. Prefer a reproducible Windows PowerShell 5.1 CI/self-test runner before another package is issued.
+
+## Tracking fields for future incidents
+
+For each new incident record: ID; date; package/tool version; exact observed error; affected file and line/function when known; stage (package build, extraction, pre-apply test, APPLY, post-install, runtime, upload); whether target state changed; root cause; correction; regression guard added; whether the guard was run under Windows PowerShell 5.1; recurrence count/status.
