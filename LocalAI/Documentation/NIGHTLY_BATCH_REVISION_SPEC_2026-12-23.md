@@ -76,8 +76,20 @@ The implementation must:
 6. Add tests proving: a truncated output continues; schema failure continues; a Not Reached classifier result continues; a critical runtime identity change interrupts; an evidence-write failure interrupts; processor restoration failure interrupts; and a subsequent job remains Pending after an interruption.
 7. Run at least one benchmark/control optimization attempt in the revision workbench before calling the new implementation qualified.
 
-## 6. Current implementation gap
+## 6. Implementation draft and validation boundary — 2026-12-23
 
-The uploaded runner currently sets `RequestedMaxTokens` from the shared scene's `MaxTokens`, marks truncation as `Failed`, and breaks the queue after any `Failed` result. The nightly preflight output-budget function also uses the scene value. These are the source changes required to implement the above policy; this document is not proof those changes have been installed.
+A draft implementation is available in [PR #2](https://github.com/ianbencher-hash/localai/pull/2), branch `codex/nightly-batch-revision-2026-12-23`. It is deliberately unmerged and not installed locally.
 
-The exact executable plan file is absent from the inspected `main` and `uploaderworkaround` trees, but the flattened Library export described in the source-matrix correction gives enough data to create a new `NightlyExperimentPlan.json` deterministically after cross-checking all row/preset mappings. No revised queue has been created, no new PlanHash has been computed, and no new preflight has been run. Do not select option 11 on the old queue. Before implementation, reconcile the exact live source against the uploaded snapshot, transform the Library matrix into the expected schema, build a versioned patch, and test it against disposable queue fixtures before touching the live queue.
+The branch contains:
+- one `OutputTokenAllowance`, `EvaluationMode`, and nightly participation designation per registered model;
+- the transformed 80-job `NightlyExperimentPlan.json`;
+- runner changes to use the model cap for planned inference, store reasoning extraction separately, exclude the DeepSeek final answer from scoring, and continue after result-level failures;
+- an explicit batch disposition helper and interruption path for critical errors;
+- preflight changes to check the same model-level cap and include it in queue/plan identity hashes;
+- a Windows PowerShell 5.1 regression script at `LocalAI/Tests/Benchmarks/Test-NightlyBatchRevision.ps1`.
+
+The plan transformation was cross-checked against all 100 rows in the Library `ExactRunMatrix.json` export and the current registry: the four ordinary models each retain their four assigned scenes and all five conditions, giving exactly 80 cells. Existing registry assignments and preset definitions were preserved.
+
+**Validation boundary:** JSON parsing, matrix cardinality, registry preservation, and key source-anchor assertions passed in this review. The PowerShell 5.1 regression script has not been run because no PowerShell runtime/parser is available in this environment. Consequently the implementation is not runtime-qualified. The dedicated DeepSeek trace scene/run is a reserved next-results-batch item and is not part of this ordinary 80-job plan.
+
+No revised queue has been generated, no new PlanHash has been calculated, and no preflight has run. Do not merge/install this draft or invoke option 11 until Windows PowerShell 5.1 regression tests and the complete LocalAI preflight pass. Preserve the original 100-job queue and its PlanHash `50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7` as historical evidence; do not resume it unchanged.
