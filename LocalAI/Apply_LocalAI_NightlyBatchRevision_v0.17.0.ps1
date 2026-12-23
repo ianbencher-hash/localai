@@ -73,7 +73,7 @@ foreach ($relative in $requiredWorkspace) {
 }
 
 $payloads = New-Object System.Collections.ArrayList
-[void]$payloads.Add([pscustomobject]@{RelativePath='Config/Benchmarks/Standalone/Registry.json';TargetGitBlob='bfe437f9a577c8a896d86ee6bdfbe335b12a4d55';Policy='ExactBaseline';BaselineSha256=@('8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1');PayloadBase64=@'
+[void]$payloads.Add([pscustomobject]@{RelativePath='Config/Benchmarks/Standalone/Registry.json';TargetGitBlob='bfe437f9a577c8a896d86ee6bdfbe335b12a4d55';Policy='ExactBaseline';BaselineSha256=@('8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1');BaselineGitBlobSha1=@();PayloadBase64=@'
 ewogICJTY2hlbWFWZXJzaW9uIjogMSwKICAiUmVnaXN0cnlJZCI6ICJMb2NhbEFJX1N0YW5kYWxvbmVfTW9kZWxfQmVuY2htYXJr
 cyIsCiAgIlJlZ2lzdHJ5VmVyc2lvbiI6ICIwLjEuMCIsCiAgIkNyZWF0ZWRBdCI6ICIyMDI2LTEyLTIwIiwKICAiUHVycG9zZSI6
 ICJTdGFuZGFsb25lIG1vZGVsLWNlbnRyZWQgYmVuY2htYXJrcywgc2VwYXJhdGUgZnJvbSBwaXBlbGluZSBiZW5jaG1hcmtzLiBF
@@ -315,7 +315,7 @@ LAogICAgewogICAgICAiQmVuY2htYXJrSWQiOiAiQk0tUkVWSVNJT04tMDAxIiwKICAgICAgIlRpdGxl
 IHJldmlzaW9uIiwKICAgICAgIlNjZW5lRmlsZSI6ICJTY2VuZXMvQk0tUkVWSVNJT04tMDAxLmpzb24iLAogICAgICAiTWF4VG9r
 ZW5zIjogNTAwLAogICAgICAiU2NvcmluZ01vZGUiOiAiTWFudWFsU2VtYW50aWNSZXZpZXciCiAgICB9CiAgXQp9Cg==
 '@})
-[void]$payloads.Add([pscustomobject]@{RelativePath='Config/Benchmarks/Standalone/NightlyExperimentPlan.json';TargetGitBlob='9803c807a182d77cf1e24a2cdcc18f51ee77f19d';Policy='ReplaceValidJsonWithBackup';BaselineSha256=@();PayloadBase64=@'
+[void]$payloads.Add([pscustomobject]@{RelativePath='Config/Benchmarks/Standalone/NightlyExperimentPlan.json';TargetGitBlob='9803c807a182d77cf1e24a2cdcc18f51ee77f19d';Policy='ReplaceValidJsonWithBackup';BaselineSha256=@();BaselineGitBlobSha1=@();PayloadBase64=@'
 ewogICJTY2hlbWFWZXJzaW9uIjogMSwKICAiUGxhbklkIjogIk5pZ2h0bHlfU2luZ2xlTW9kZWxfTGF1bmNoX1F1YWxpZmljYXRp
 b25fdjJfODBfVHJhY2VTZXBhcmF0ZWQiLAogICJUYXJnZXRSdW5Db3VudCI6IDgwLAogICJDb25kaXRpb25zUGVyU2NlbmUiOiA1
 LAogICJSZXF1aXJlZE1vZGVsSWRzIjogWwogICAgIlBoaS00LW1pbmktaW5zdHJ1Y3QiLAogICAgIk5lbW90cm9uLTMtTmFuby00
@@ -405,7 +405,7 @@ bnRyYXN0IHRvIFNQRUNVTEFUSVZFLUEuIgogICAgfQogIF0sCiAgIlN1cGVyc2VkZXNQbGFuSGFzaCI6
 ZjJkNGM5MjY5NTA5MjFhN2VjOWQzNzA4YjI4NmYzNDI4NmRhNmQ3YzI2MDhiOTA2NmQ3IiwKICAiQXJjaGl2ZVN1cGVyc2VkZWRQ
 bGFuQWZ0ZXJWZXJpZmljYXRpb24iOiB0cnVlCn0K
 '@})
-[void]$payloads.Add([pscustomobject]@{RelativePath='Launcher/Modules/StandaloneBenchmarks/run.ps1';TargetGitBlob='6c53b0f7f0954b721a4c3ce9dece2c401f7f7e4b';Policy='ExactBaseline';BaselineSha256=@('c2715d8dde1a27a1796b62586edf0af5cb352723','a28118a6ecbeb84ec64ba1936e58b528b5c8b979b3bcc193f3797b52abc0082d','75dd3925f7ea7629e9aa212b105acfe05d9a08862e2de0877f7231458a77fd2a');PayloadBase64=@'
+[void]$payloads.Add([pscustomobject]@{RelativePath='Launcher/Modules/StandaloneBenchmarks/run.ps1';TargetGitBlob='6c53b0f7f0954b721a4c3ce9dece2c401f7f7e4b';Policy='ExactBaseline';BaselineSha256=@('a28118a6ecbeb84ec64ba1936e58b528b5c8b979b3bcc193f3797b52abc0082d','75dd3925f7ea7629e9aa212b105acfe05d9a08862e2de0877f7231458a77fd2a');BaselineGitBlobSha1=@('c2715d8dde1a27a1796b62586edf0af5cb352723');PayloadBase64=@'
 IyBMb2NhbEFJIFNpbmdsZU1vZGVsTGF1bmNoUXVhbGlmaWNhdGlvbiBpbnRlZ3JhdGlvbiB2MC4xLjAKW0NtZGxldEJpbmRpbmco
 KV0KcGFyYW0oCiAgICBbUGFyYW1ldGVyKE1hbmRhdG9yeT0kdHJ1ZSldW3N0cmluZ10kV29ya3NwYWNlUm9vdCwKICAgIFtQYXJh
 bWV0ZXIoTWFuZGF0b3J5PSR0cnVlKV1bc3RyaW5nXSRNb2R1bGVSb290CikKU2V0LVN0cmljdE1vZGUgLVZlcnNpb24gMi4wCiRF
@@ -1668,7 +1668,7 @@ bFBhdGggJGVycm9yTG9nIC1FbmNvZGluZyBVVEY4IC1WYWx1ZSAoJ3swfSB8IHsxfScgLWYgKEdldC1E
 eXktTU0tZGQgSEg6bW06c3MnKSwkXy5FeGNlcHRpb24uTWVzc2FnZSkKICAgICAgICBbdm9pZF0oUmVhZC1Ib3N0ICdQcmVzcyBF
 bnRlciB0byByZXR1cm4gdG8gdGhlIHdvcmtiZW5jaCcpCiAgICB9Cn0K
 '@})
-[void]$payloads.Add([pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/NightlyQualification.ps1';TargetGitBlob='fa629f5b091eca6c8d49acb1f8affa8191d7e9e8';Policy='ExactBaseline';BaselineSha256=@('66cdfcb3c8d9805bea0a72a0d31ff90f8f053bbd705ac2ccafe6ffcab1c4d816','c1c49d709a7e794cf1e039ef37144ffe3920a60aeedcbec60c2136a46d50bf8e','e9b387262e151c4a1065c9257e42b9035f78e31a8d04ec51c1349c7d4d739fd7','7a275dfe05bfc931ffc0438ceb95d408e997eb69918855b6df1a54e301355313','f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a');PayloadBase64=@'
+[void]$payloads.Add([pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/NightlyQualification.ps1';TargetGitBlob='fa629f5b091eca6c8d49acb1f8affa8191d7e9e8';Policy='ExactBaseline';BaselineSha256=@('66cdfcb3c8d9805bea0a72a0d31ff90f8f053bbd705ac2ccafe6ffcab1c4d816','c1c49d709a7e794cf1e039ef37144ffe3920a60aeedcbec60c2136a46d50bf8e','e9b387262e151c4a1065c9257e42b9035f78e31a8d04ec51c1349c7d4d739fd7');BaselineGitBlobSha1=@();PayloadBase64=@'
 IyBOaWdodGx5IHNpbmdsZS1tb2RlbCBsYXVuY2gvcHJlc2V0IHF1YWxpZmljYXRpb24uIEludGVncmF0ZXMgd2l0aCB0aGUgZXhp
 c3RpbmcKIyBTdGFuZGFsb25lIE1vZGVsIEJlbmNobWFyayBXb3JrYmVuY2ggcXVldWUgYW5kIFJ1bnRpbWUgTWFuYWdlci4gUFMg
 NS4xLgokc2NyaXB0Ok5pZ2h0bHlQbGFuUGF0aCA9IEpvaW4tUGF0aCAkV29ya3NwYWNlUm9vdCAnQ29uZmlnXEJlbmNobWFya3Nc
@@ -2779,7 +2779,7 @@ b25PcmRlciB8IEZvckVhY2gtT2JqZWN0IHtbb3JkZXJlZF1Ae0pvYklkPSRfLkpvYklkO1J1bklkPSRf
 ZigkcXVldWVJZHNIYXNoIC1uZSBbc3RyaW5nXSRRdWV1ZS5OaWdodGx5UGxhbi5RdWV1ZUlkc0hhc2gpe3Rocm93ICdOaWdodGx5
 IHF1ZXVlIEpvYklkL1J1bklkIG1hcHBpbmcgY2hhbmdlZCBhZnRlciBwcmVmbGlnaHQuJ30KICAgIHJldHVybiAkdHJ1ZQp9Cg==
 '@})
-[void]$payloads.Add([pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1';TargetGitBlob='9491591d1813b31ea12ee0157febaec3ac7ff5cf';Policy='NewFileOnly';BaselineSha256=@();PayloadBase64=@'
+[void]$payloads.Add([pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1';TargetGitBlob='9491591d1813b31ea12ee0157febaec3ac7ff5cf';Policy='NewFileOnly';BaselineSha256=@();BaselineGitBlobSha1=@();PayloadBase64=@'
 IyBMb2NhbEFJIHN0YW5kYWxvbmUgYmVuY2htYXJrIGJhdGNoIGRpc3Bvc2l0aW9uIHBvbGljeQojIFdpbmRvd3MgUG93ZXJTaGVs
 bCA1LjEgY29tcGF0aWJsZS4gS25vd24gcmVzdWx0LXF1YWxpdHkgZmFpbHVyZXMgYXJlIG5vbi1mYXRhbDsKIyB1bmtub3duIGNs
 YXNzaWZpY2F0aW9ucyBhbmQgZXhlY3V0aW9uL2V2aWRlbmNlLWludGVncml0eSBmYWlsdXJlcyBmYWlsIGNsb3NlZC4KU2V0LVN0
@@ -2812,7 +2812,7 @@ JFJlc3VsdENsYXNzaWZpY2F0aW9uKyciLicpfQogICAgfQogICAgcmV0dXJuIFtwc2N1c3RvbW9iamVj
 PSdDb250aW51ZSc7UmVhc29uPSgnSW5mZXJlbmNlLCBydW50aW1lIGFuZCBldmlkZW5jZSBpbnRlZ3JpdHkgcGFzc2VkOyBrbm93
 biByZXN1bHQgY2xhc3NpZmljYXRpb24gIicrJFJlc3VsdENsYXNzaWZpY2F0aW9uKyciIGlzIG5vbi1jcml0aWNhbC4nKX0KfQo=
 '@})
-[void]$payloads.Add([pscustomobject]@{RelativePath='Launcher/Modules/StandaloneBenchmarks/module.json';TargetGitBlob='c6a30cc7a43d9c602811b26ff336d4ed86aa3a4b';Policy='ExactBaseline';BaselineSha256=@('e6f248a7a8d71b2621ce15f768a8038450fff58b754cd6f04cc2cf2a28bf6148','34afe275648a786b3a621187dd220963e2f6d7fe086fea8f947905110f84eb01');PayloadBase64=@'
+[void]$payloads.Add([pscustomobject]@{RelativePath='Launcher/Modules/StandaloneBenchmarks/module.json';TargetGitBlob='c6a30cc7a43d9c602811b26ff336d4ed86aa3a4b';Policy='ExactBaseline';BaselineSha256=@('e6f248a7a8d71b2621ce15f768a8038450fff58b754cd6f04cc2cf2a28bf6148','34afe275648a786b3a621187dd220963e2f6d7fe086fea8f947905110f84eb01');BaselineGitBlobSha1=@();PayloadBase64=@'
 ewogICJJZCI6ICJzdGFuZGFsb25lLW1vZGVsLWJlbmNobWFya3MiLAogICJOYW1lIjogIlN0YW5kYWxvbmUgTW9kZWwgQmVuY2ht
 YXJrIFdvcmtiZW5jaCIsCiAgIkRlc2NyaXB0aW9uIjogIlJ1biBmaXhlZC1idWRnZXQsIG1vZGVsLWNlbnRyZWQgYmVuY2htYXJr
 IHF1YWxpZmljYXRpb24gd2l0aCBjcml0aWNhbC1vbmx5IGludGVycnVwdGlvbiwgcmVzdW1hYmxlIGNoZWNrcG9pbnRzLCB0cmFj
@@ -2827,7 +2827,7 @@ Ym9sZENwcFxccnVuLnBzMSIsCiAgICAiQ29uZmlnXFxCZW5jaG1hcmtzXFxTdGFuZGFsb25lXFxOaWdo
 YW4uanNvbiIsCiAgICAiTGF1bmNoZXJcXEVuZ2luZVxcQmVuY2htYXJrc1xcTmlnaHRseVF1YWxpZmljYXRpb24ucHMxIiwKICAg
 ICJMYXVuY2hlclxcRW5naW5lXFxCZW5jaG1hcmtzXFxTdGFuZGFsb25lQmF0Y2hEaXNwb3NpdGlvbi5wczEiCiAgXQp9Cg==
 '@})
-[void]$payloads.Add([pscustomobject]@{RelativePath='Tests/Benchmarks/Test-NightlyBatchRevision.ps1';TargetGitBlob='6653ee4644160261d025be3fbc1171b8bdf71464';Policy='BackupAnyExisting';BaselineSha256=@();PayloadBase64=@'
+[void]$payloads.Add([pscustomobject]@{RelativePath='Tests/Benchmarks/Test-NightlyBatchRevision.ps1';TargetGitBlob='6653ee4644160261d025be3fbc1171b8bdf71464';Policy='BackupAnyExisting';BaselineSha256=@();BaselineGitBlobSha1=@();PayloadBase64=@'
 IyBOaWdodGx5IGJhdGNoIHJldmlzaW9uIHJlZ3Jlc3Npb24gY2hlY2tzIChXaW5kb3dzIFBvd2VyU2hlbGwgNS4xKQojIFJ1bjoK
 IyBwb3dlcnNoZWxsLmV4ZSAtTm9Qcm9maWxlIC1FeGVjdXRpb25Qb2xpY3kgQnlwYXNzIC1GaWxlIC5cVGVzdC1OaWdodGx5QmF0
 Y2hSZXZpc2lvbi5wczEgLVdvcmtzcGFjZVJvb3QgQzpcTG9jYWxBSQpbQ21kbGV0QmluZGluZygpXQpwYXJhbShbc3RyaW5nXSRX
@@ -3011,7 +3011,9 @@ try {
             }
             switch ([string]$entry.Policy) {
                 'ExactBaseline' {
-                    if (@($entry.BaselineSha256) -notcontains $currentSha) {
+                    $knownSha256 = @($entry.BaselineSha256) -contains $currentSha
+                    $knownGitBlob = @($entry.BaselineGitBlobSha1) -contains $currentBlob
+                    if (-not ($knownSha256 -or $knownGitBlob)) {
                         throw ('Refusing to overwrite an unrecognised installed file: {0} | SHA256={1} | GitBlob={2}' -f $relative,$currentSha,$currentBlob)
                     }
                 }
@@ -3045,12 +3047,13 @@ try {
     # Cross-file integrity checks use only staged package files.
     $stagedByPath = @{}
     foreach ($entry in $payloads) {
-        $stagedByPath[[string]$entry.RelativePath] = Join-Path $script:StagingRoot ([string]$entry.RelativePath).Replace('/','\')
+        $stageRelative = ([string]$entry.RelativePath).Replace('/','\')
+        $stagedByPath[[string]$entry.RelativePath] = Join-Path $script:StagingRoot $stageRelative
     }
     $registry = Read-JsonFile $stagedByPath['Config/Benchmarks/Standalone/Registry.json']
     $plan = Read-JsonFile $stagedByPath['Config/Benchmarks/Standalone/NightlyExperimentPlan.json']
     $module = Read-JsonFile $stagedByPath['Launcher/Modules/StandaloneBenchmarks/module.json']
-    if ([int]$module.Version -ne 0 -or [string]$module.Version -ne '0.17.0') {
+    if ([string]$module.Version -ne '0.17.0') {
         throw 'Workbench module version is not 0.17.0.'
     }
     if ([int]$plan.TargetRunCount -ne 80 -or @($plan.ModelConditions).Count -ne 4 -or @($plan.LaunchConditions).Count -ne 5) {
