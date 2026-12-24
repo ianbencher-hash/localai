@@ -2,6 +2,7 @@
 param(
     [string]$WorkspaceRoot = '',
     [switch]$Qwen36Only,
+    [switch]$LlamaCppB13689Only,
     [switch]$SkipLlamaCppNext,
     [switch]$SkipPolyStrataSource
 )
@@ -292,6 +293,21 @@ try { Start-Transcript -Path ($script:LogFile + '.transcript.txt') -Force | Out-
 
 $downloadManifest = New-Object System.Collections.ArrayList
 try {
+    if ($LlamaCppB13689Only -and $Qwen36Only) { throw 'Choose either LlamaCppB13689Only or Qwen36Only, not both.' }
+    if ($LlamaCppB13689Only) {
+        Write-Host 'Optional llama.cpp b13689 Vulkan pre-release comparison only.' -ForegroundColor Cyan
+        Write-Host 'This release is not being selected as an AMD/Qwen-specific improvement.' -ForegroundColor Yellow
+        $llama13689 = [pscustomobject]@{Version='b13689';Url='https://github.com/ggml-org/llama.cpp/releases/download/b13689/llama-b13689-bin-win-vulkan-x64.zip';Bytes=31168276;Sha256='3511cbf8e60bcaa85bc11d5ad52ac5f1524992f76ff96f260975c1d8215c00f5';Destination=(Join-Path $downloadRoot 'llama-b13689-win-vulkan-x64.zip');Install=(Join-Path $runtimeRoot 'llama.cpp\\b13689-vulkan')}
+        $file = Download-FileResumable -Url $llama13689.Url -Destination $llama13689.Destination -ExpectedSha256 $llama13689.Sha256 -ExpectedBytes $llama13689.Bytes -Label 'llama.cpp b13689 Windows x64 Vulkan (optional pre-release comparison)'
+        Install-ZipRuntime -Archive $file -Destination $llama13689.Install -Version 'b13689' -Label 'llama.cpp Vulkan x64' -RequiredFiles @('llama-bench.exe')
+        [void]$downloadManifest.Add([pscustomobject]@{Product='llama.cpp';Version='b13689';Backend='Vulkan';Path=$llama13689.Install;Sha256=$llama13689.Sha256;Role='Optional latest b-series pre-release comparison; no AMD/Qwen-specific improvement claimed'})
+        $manifestPath = Join-Path $runtimeRoot 'Qwen35RuntimeDownloads.json'
+        $result = [pscustomobject]@{SchemaVersion=1;CreatedAt=(Get-Date).ToString('o');WorkspaceRoot=$WorkspaceRoot;Runtimes=@($downloadManifest.ToArray());ModelWeightsDownloaded=$false;RagFilesModified=$false;Notes=@('b13689 is an optional b-series pre-release published 2026-12-24. Its listed release change is not a Qwen/AMD-specific optimization.','This mode downloads only llama.cpp b13689 Windows Vulkan x64. No RustingStrata, older llama.cpp releases, PolyStrata, model weights or E:\\RAG files are changed.')}
+        $result | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+        Write-LogLine ('llama.cpp b13689 installed and SHA-256 verified: ' + $llama13689.Install)
+        Write-LogLine ('Manifest: ' + $manifestPath)
+        return
+    }
     Write-Host 'Qwen 35B inference runtime downloader v0.1.4' -ForegroundColor Cyan
     Write-Host ('LocalAI workspace: {0}' -f $WorkspaceRoot)
     Write-Host 'No model weights are downloaded. No files in E:\RAG are moved or modified.' -ForegroundColor DarkGray
