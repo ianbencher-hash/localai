@@ -71,7 +71,7 @@ These are two distinct model/runtime tracks. Their benchmarks must never be merg
 
 Use the existing runtime qualification and inference benchmark specifications for exact installer paths, hashes, CLI checks, resource logging and process-isolation requirements:
 - [Qwen runtime benchmark foundation v0.1.0](../Documentation/QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt)
-- [Qwen runtime qualification v0.1](../../../LocalAI/Documentation/QWEN35_RUNTIME_QUALIFICATION_v0.1.txt)
+- [Qwen runtime qualification v0.1](../../LocalAI/Documentation/QWEN35_RUNTIME_QUALIFICATION_v0.1.txt)
 
 The current Runtime Manager is KoboldCpp-only. Do not connect RustingStrata, llama.cpp or PolyStrata to automatic multi-model switching until each has an independent adapter with exact executable/model identity, owned process identity, health checks, stop/unload, crash handling and recovery.
 
@@ -294,9 +294,9 @@ No speculative preset becomes the new default merely because it was included in 
 - [December 24 executor delta handoff](EXECUTOR_DELTA_HANDOFF_2026-12-24.md)
 - [Orchestrator reconciliation notes](../Documentation/ORCHESTRATOR_RECONCILIATION_NOTES_2026-12-24.md)
 - [Qwen inference-runtime benchmark foundation](../Documentation/QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt)
-- [Qwen runtime qualification](../../../LocalAI/Documentation/QWEN35_RUNTIME_QUALIFICATION_v0.1.txt)
-- [Existing DeepSeek trace-handoff pipeline design](../../../LocalAI/Config/Pipelines/Reasoning_To_Literary_Output_And_Integrity_Check.json)
-- [DeepSeek analysis budget v0.9.2](../../../LocalAI/DEEPSEEK_ANALYSIS_BUDGET_v0.9.2.txt)
+- [Qwen runtime qualification](../../LocalAI/Documentation/QWEN35_RUNTIME_QUALIFICATION_v0.1.txt)
+- [Existing DeepSeek trace-handoff pipeline design](../../LocalAI/Config/Pipelines/Reasoning_To_Literary_Output_And_Integrity_Check.json)
+- [DeepSeek analysis budget v0.9.2](../../LocalAI/DEEPSEEK_ANALYSIS_BUDGET_v0.9.2.txt)
 - [Qwen3.6-35B-A3B official model card](https://huggingface.co/Qwen/Qwen3.6-35B-A3B)
 - [Qwen4-35B-A3B official model card](https://huggingface.co/Qwen/Qwen4-35B-A3B)
 - [Swift Qwen4 GGUF model card](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF)
