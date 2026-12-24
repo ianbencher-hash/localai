@@ -16,10 +16,10 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ([string]$manifest.Id -ne 'qwen35-inference-benchmarks') { throw 'FAIL: module ID mismatch.' }
 if ([string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry' -or [int]$registry.SchemaVersion -ne 1) { throw 'FAIL: registry identity/schema mismatch.' }
-if ([string]$manifest.VersionMinor -lt 2) { throw 'FAIL: Qwen module version was not advanced for the lifecycle implementation.' }
-$qwen36Pinned = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })[0]
+if ([int]$manifest.VersionMinor -lt 2) { throw 'FAIL: Qwen module version was not advanced for the lifecycle implementation.' }
+$qwen36Pinned = $registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' } | Select-Object -First 1
 if ([string]$qwen36Pinned.KnownSha256 -ne '96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7') { throw 'FAIL: Qwen3.6 model SHA-256 pin mismatch.' }
-$qwen36Runtime = @($qwen36Pinned.RuntimeCandidates | Where-Object { $_.RuntimeId -eq 'RustingStrata-1.8.8-Vulkan' })[0]
+$qwen36Runtime = $qwen36Pinned.RuntimeCandidates | Where-Object { $_.RuntimeId -eq 'RustingStrata-1.8.8-Vulkan' } | Select-Object -First 1
 if ([string]$qwen36Runtime.ExpectedSha256 -ne '7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a') { throw 'FAIL: RustingStrata v1.8.8 executable SHA-256 pin mismatch.' }
 if ([string]$qwen36Runtime.ExecutableRelativePath -ne 'Applications\Other\RustingStrata\v1.8.8\rustingstrata.exe') { throw 'FAIL: RustingStrata install path changed unexpectedly.' }
 if ($moduleText -notmatch 'RustingStrataLifecycle.ps1' -or $moduleText -notmatch 'Start-Qwen36Server' -or $moduleText -notmatch 'Stop-Qwen36Server') { throw 'FAIL: Qwen3.6 lifecycle adapter is not integrated into the module.' }
