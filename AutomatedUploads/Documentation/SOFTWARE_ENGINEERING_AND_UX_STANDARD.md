@@ -91,7 +91,30 @@ Progress reporting must not create a new performance or stability problem. Avoid
 
 For file scans and hashing, make the scope visible: name the selected root or file, and report the actual items/bytes being processed. Do not imply that a whole-drive scan is underway when only one configured model directory or one file is being examined.
 
-## 8. Acceptance checklist
+
+## 8. Scoped resource recovery and failure isolation
+
+Errors must release resources owned by the failing operation without disrupting unrelated work that is still healthy.
+
+- Prefer a short-lived worker process for operations with large, uncertain, or failure-prone memory use when isolation materially improves recovery. Examples include large-file hashing, archive inspection/extraction, format conversion, indexing batches, and build stages.
+- The controller should supervise the exact worker it launched, collect its exit code and diagnostics, and remain usable when the worker fails. A worker failure must not automatically close the launcher or stop unrelated services.
+- On worker completion or failure, dispose owned streams, cryptographic objects, buffers, handles, temporary files and other resources. A short-lived worker's process exit provides a clear boundary that releases its managed heap, native allocations, and process handles.
+- Do not perform broad process termination by executable name, and do not terminate a healthy inference server because a separate hash, installer, browser, or diagnostic worker failed.
+- Before stopping a process, verify ownership using its recorded PID plus executable path and other available identity evidence such as command line and start time. Stop only the exact process owned by the failing operation and only when its failure state requires termination.
+- Classify failures by boundary: controller/launcher, helper worker, inference runtime/server, device/backend, external service, or user cancellation. Record the failing phase and process identity. Recovery scope must match the failure scope.
+- Do not routinely purge the Windows file cache, standby list, or other system-wide caches after errors. These are OS-managed and normally reclaimable; global cache purges can disrupt unrelated applications and obscure the real cause. Prefer releasing the failing process's own memory and recording before/after resource snapshots.
+- Preserve the original error and diagnostic record even when cleanup succeeds. Cleanup must not overwrite the cause of failure or silently convert failure into success.
+
+## 9. Acceptance checklist for recovery
+
+Before a software change is considered complete, verify that:
+- a helper-worker failure leaves the parent controller usable where technically possible;
+- only resources and processes owned by the failed operation are released or stopped;
+- a healthy unrelated inference server is not stopped by a failure elsewhere in the workflow;
+- large-operation workers record enough before/after resource evidence to diagnose memory/handle pressure;
+- global OS caches and unrelated processes are not cleared as a generic recovery action.
+
+## 10. Progress and resource recovery acceptance checklist
 
 Before a software change is considered complete, verify that:
 - every non-trivial long-running phase has a visible determinate or indeterminate indicator;
