@@ -159,5 +159,36 @@ foreach ($file in $parseFiles) {
     [void][System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
     if (@($errors).Count -gt 0) { throw ('FAIL: PowerShell parse errors in {0}: {1}' -f $file,(@($errors | ForEach-Object { $_.Message }) -join '; ')) }
 }
-Write-Host 'PASS: Qwen3.6/stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
+
+# Functional Windows PowerShell test of the isolated worker and its supervisor.
+$workerTestRoot = Join-Path $env:TEMP ('LocalAI_QwenHashWorkerTest_' + [Guid]::NewGuid().ToString('N'))
+$workerTestLogs = Join-Path $workerTestRoot 'Logs'
+try {
+    New-Item -ItemType Directory -Path $workerTestRoot -Force | Out-Null
+    $samplePath = Join-Path $workerTestRoot 'known-sample.bin'
+    $sampleBytes = New-Object byte[] (4MB)
+    for ($i=0; $i -lt $sampleBytes.Length; $i++) { $sampleBytes[$i] = [byte](($i*31)%251) }
+    [System.IO.File]::WriteAllBytes($samplePath,$sampleBytes)
+    $expectedSampleHash = (Get-FileHash -LiteralPath $samplePath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+    . $lifecyclePath
+    $workerTest = Invoke-Qwen36HashWorker -Path $samplePath -WorkerScriptPath $hashWorkerPath -RunRoot $workerTestLogs -Label 'CI isolated hash worker self-test'
+    if ([string]$workerTest.ActualSha256 -ne $expectedSampleHash) { throw 'FAIL: isolated worker SHA-256 differs from the known sample hash.' }
+    if (-not (Test-Path -LiteralPath $workerTest.WorkerResultPath -PathType Leaf)) { throw 'FAIL: isolated worker result JSON was not created.' }
+    if (-not (Test-Path -LiteralPath $workerTest.SupervisorRecordPath -PathType Leaf)) { throw 'FAIL: controller supervisor record was not created.' }
+
+    $workerResult = Get-Content -LiteralPath $workerTest.WorkerResultPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $supervisorRecord = Get-Content -LiteralPath $workerTest.SupervisorRecordPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $progressRecord = Get-Content -LiteralPath ([string]$supervisorRecord.ProgressPath) -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ([string]$workerResult.Status -ne 'Completed' -or [string]$supervisorRecord.Status -ne 'Completed') { throw 'FAIL: worker/supervisor completion state was not recorded as Completed.' }
+    if ([string]$progressRecord.Status -ne 'Completed' -or [int]$progressRecord.PercentComplete -ne 100) { throw 'FAIL: final hash progress record is missing or incomplete.' }
+    if ([int]$workerResult.WorkerProcessId -eq [int]$PID) { throw 'FAIL: hash worker was not isolated from the controller process.' }
+    if (Get-Process -Id ([int]$workerResult.WorkerProcessId) -ErrorAction SilentlyContinue) { throw 'FAIL: hash worker process remained alive after successful completion.' }
+} finally {
+    if (Test-Path -LiteralPath $workerTestRoot -PathType Container) {
+        Remove-Item -LiteralPath $workerTestRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+Write-Host 'PASS: functional isolated worker hash test,  Qwen3.6/stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
 Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata, download a llama runtime, load a model or qualify the target GPU.' -ForegroundColor Yellow
