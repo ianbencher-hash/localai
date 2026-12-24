@@ -221,7 +221,7 @@ function Build-ExperimentalRustingStrata {
     Write-Host 'This downloads the pinned RustingStrata source and Cargo dependencies, then builds with four jobs.' -ForegroundColor Yellow
     Write-Host 'Git, Rust 1.95+, and Visual Studio 2022 C++ x64 tools must already be installed. The script installs none of them.' -ForegroundColor DarkGray
     & $experimentalBuildScript -WorkspaceRoot $WorkspaceRoot
-    if ($LASTEXITCODE -ne 0) { throw 'Experimental RustingStrata builder returned a non-zero exit code.' }
+    if (-not $?) { throw 'Experimental RustingStrata builder returned an unsuccessful status.' }
 }
 function Qualify-ExperimentalRustingStrataQwen36 {
     if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Experimental qualification cancelled.' -ForegroundColor Yellow; return }
