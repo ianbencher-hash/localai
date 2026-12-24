@@ -479,7 +479,7 @@ Interpretation:
 - This independently reconfirms that the CLI technical benchmark works on the target
   RX 6600M/Vulkan path. Prefill and the 2048-token decode are effectively unchanged.
 - The shorter-prompt decode result is higher on this repeat, but the reported range
-  overlaps much of the first run's range. Two runs do not establish a stable improvement.
+  touches the first run's range only at the 38.3 tok/s boundary (first: 38.1-38.3; second: 38.3-46.4). This is not substantial overlap; with only two runs, a stable improvement is still unproven.
 - Cache hit/miss/swap counts changed, but the cause is not established.
 - The 115.8-second total includes setup and repetitions; it is not a pure startup time.
 - Neither run scores semantic quality or establishes API-server lifecycle reliability.

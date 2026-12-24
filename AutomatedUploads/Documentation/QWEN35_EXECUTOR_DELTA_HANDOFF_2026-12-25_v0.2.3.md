@@ -59,8 +59,7 @@ Both used:
 
 Comparison:
 - Prefill and 2048-token decode are effectively unchanged.
-- The 512-token decode result was higher on run two, but the repeat range overlaps
-  substantially with run one; do not promote it as a stable gain.
+- The 512-token decode result was higher on run two, but the second range (38.3-46.4) touches run one's range (38.1-38.3) only at the 38.3 tok/s boundary. Do not promote this two-run difference as a stable gain.
 - The hit rate increased one point and misses/cache swaps decreased, but cause unknown.
 - Run two post-run free physical memory 11,277,369,344 bytes, free virtual memory
   20,228,128,768 bytes, pagefile current use 31,457,280 bytes. Not peak telemetry.
