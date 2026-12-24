@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param()
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
@@ -7,41 +7,86 @@ $modulePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\run.ps1
 $manifestPath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\module.json'
 $registryPath = Join-Path $workspaceRoot 'Config\InferenceRuntimes\Qwen35RuntimeRegistry.json'
 $downloaderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'
+$builderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 $lifecyclePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
-foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$lifecyclePath)) {
+$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.1.ps1'
+foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$builderPath,$lifecyclePath,$installerPath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('FAIL: required file missing: ' + $path) }
 }
 $moduleText = Get-Content -LiteralPath $modulePath -Raw -Encoding UTF8
-
+$lifecycleText = Get-Content -LiteralPath $lifecyclePath -Raw -Encoding UTF8
+$downloaderText = Get-Content -LiteralPath $downloaderPath -Raw -Encoding UTF8
+$builderText = Get-Content -LiteralPath $builderPath -Raw -Encoding UTF8
 $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ([string]$manifest.Id -ne 'qwen35-inference-benchmarks') { throw 'FAIL: module ID mismatch.' }
 if ([string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry' -or [int]$registry.SchemaVersion -ne 1) { throw 'FAIL: registry identity/schema mismatch.' }
-if ([int]$manifest.VersionMinor -lt 2) { throw 'FAIL: Qwen module version was not advanced for the lifecycle implementation.' }
-$qwen36Pinned = $registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' } | Select-Object -First 1
-if ([string]$qwen36Pinned.KnownSha256 -ne '96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7') { throw 'FAIL: Qwen3.6 model SHA-256 pin mismatch.' }
-$qwen36Runtime = $qwen36Pinned.RuntimeCandidates | Where-Object { $_.RuntimeId -eq 'RustingStrata-1.8.8-Vulkan' } | Select-Object -First 1
-if ([string]$qwen36Runtime.ExpectedSha256 -ne '7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a') { throw 'FAIL: RustingStrata v1.8.8 executable SHA-256 pin mismatch.' }
-if ([string]$qwen36Runtime.ExecutableRelativePath -ne 'Applications\Other\RustingStrata\v1.8.8\rustingstrata.exe') { throw 'FAIL: RustingStrata install path changed unexpectedly.' }
-if ($moduleText -notmatch 'RustingStrataLifecycle.ps1' -or $moduleText -notmatch 'Start-Qwen36Server' -or $moduleText -notmatch 'Stop-Qwen36Server') { throw 'FAIL: Qwen3.6 lifecycle adapter is not integrated into the module.' }
-if (@($manifest.RequiredPaths) -notcontains 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1') { throw 'FAIL: module manifest does not require the lifecycle adapter.' }
-if ($moduleText -notmatch 'Qwen3.6 first' -or $moduleText -match 'Configure/build Swift Qwen4 PolyStrata HIP runtime') { throw 'FAIL: Qwen3.6-first gated menu policy is missing or Swift Qwen4 was exposed prematurely.' }
-$lifecycleText = Get-Content -LiteralPath $lifecyclePath -Raw -Encoding UTF8
-foreach ($required in @('QWEN36_RUNTIME_OK','/health','/v1/models','/v1/chat/completions','/api/unload','Get-Qwen36Ownership','device-coherent memory','RX\s*6600M','SmokeRepetitions=3','StoppedAfterFailedLoad','ExitedOrCrashed')) {
+if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 1) { throw 'FAIL: module manifest must be version 0.2.1.' }
+if (@($manifest.RequiredPaths) -notcontains 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1') { throw 'FAIL: module manifest does not require the experimental build script.' }
+
+$qwen36 = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })
+$swift = @($registry.Models | Where-Object { $_.ModelId -eq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS' })
+if (@($registry.Models).Count -ne 2 -or $qwen36.Count -ne 1 -or $swift.Count -ne 1) { throw 'FAIL: registry must retain exactly the Qwen3.6 and staged Swift Qwen4 model entries.' }
+if ([string]$qwen36[0].KnownSha256 -ne '96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7') { throw 'FAIL: Qwen3.6 model SHA-256 pin mismatch.' }
+if ([int]$registry.ExecutionPolicy.ConcurrentGenerations -ne 1 -or -not [bool]$registry.ExecutionPolicy.RuntimeManagerIsolation) { throw 'FAIL: serial execution/runtime-manager isolation policy was weakened.' }
+
+$stable = @($qwen36[0].RuntimeCandidates | Where-Object { $_.RuntimeId -eq 'RustingStrata-1.8.8-Vulkan' })
+if ($stable.Count -ne 1 -or [string]$stable[0].ExpectedSha256 -ne '7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a') { throw 'FAIL: stable RustingStrata v1.8.8 hash pin changed.' }
+if ([string]$stable[0].ExecutableRelativePath -ne 'Applications\Other\RustingStrata\v1.8.8\rustingstrata.exe') { throw 'FAIL: stable RustingStrata installation path changed.' }
+
+$experimental = @($qwen36[0].RuntimeCandidates | Where-Object { $_.RuntimeId -eq 'RustingStrata-main-1b0149cd6fa2-Vulkan-RDNA2-Experimental' })
+if ($experimental.Count -ne 1) { throw 'FAIL: experimental RustingStrata runtime candidate missing or ambiguous.' }
+if ([string]$experimental[0].SourceCommit -ne '1b0149cd6fa264df2d0ae3a5901c792becca262a') { throw 'FAIL: experimental RustingStrata source commit pin mismatch.' }
+if ([string]$experimental[0].BuildManifestRelativePath -ne 'Applications\Other\RustingStrata\Experimental\main-1b0149cd\localai-build-manifest.json') { throw 'FAIL: experimental build manifest path changed.' }
+if ([string]$experimental[0].ExecutableRelativePath -ne 'Applications\Other\RustingStrata\Experimental\main-1b0149cd\rustingstrata.exe') { throw 'FAIL: experimental executable path changed.' }
+if ([string]$experimental[0].RequiredEnvironment[0].Name -ne 'STRATA_VK_GEMMI_SINGLE' -or [string]$experimental[0].RequiredEnvironment[0].Value -ne '1') { throw 'FAIL: experimental Vulkan GEMMI opt-in must be explicit and value 1.' }
+if ([string]$experimental[0].QualificationStatus -ne 'UnqualifiedOnTarget') { throw 'FAIL: experimental runtime must remain unqualified until target gates pass.' }
+
+$llamaLatest = @($qwen36[0].RuntimeCandidates | Where-Object { $_.RuntimeId -eq 'llama.cpp-b13689-Vulkan' })
+if ($llamaLatest.Count -ne 1 -or [Int64]$llamaLatest[0].PackageBytes -ne 31168276) { throw 'FAIL: llama.cpp b13689 package size/entry mismatch.' }
+if ([string]$llamaLatest[0].ExpectedSha256 -ne '3511cbf8e60bcaa85bc11d5ad52ac5f1524992f76ff96f260975c1d8215c00f5') { throw 'FAIL: llama.cpp b13689 package SHA-256 pin mismatch.' }
+if ([string]$llamaLatest[0].QualificationStatus -ne 'UnqualifiedOnTarget') { throw 'FAIL: llama.cpp b13689 must remain unqualified on target.' }
+
+if ($moduleText -notmatch 'RustingStrataLifecycle.ps1' -or $moduleText -notmatch 'Start-Qwen36Server' -or $moduleText -notmatch 'Stop-Qwen36Server') { throw 'FAIL: Qwen3.6 lifecycle adapter is not integrated.' }
+if ($moduleText -notmatch 'Qwen36RustingStrataExperimentalGate.json' -or $moduleText -notmatch 'Qwen36RustingStrataExperimentalServer.json') { throw 'FAIL: experimental gate and server evidence must use separate state files.' }
+foreach ($menuChoice in @('10','11','12','13','14','15','16')) {
+    if ($moduleText -notmatch ("(?m)^\s*'"+$menuChoice+"'\s*\{")) { throw ('FAIL: menu action missing: ' + $menuChoice) }
+}
+foreach ($functionName in @('Build-ExperimentalRustingStrata','Qualify-ExperimentalRustingStrataQwen36','Start-ExperimentalRustingStrataQwen36','Stop-ExperimentalRustingStrataQwen36','Run-ExperimentalRustingStrataTechnicalBenchmark')) {
+    if ([regex]::Matches($moduleText,'(?im)^\s*function\s+'+[regex]::Escape($functionName)+'\s*\{').Count -ne 1) { throw ('FAIL: experimental lifecycle function must exist exactly once: '+$functionName) }
+}
+
+foreach ($required in @(
+    'QWEN36_RUNTIME_OK','/health','/v1/models','/v1/chat/completions','/api/unload','Get-Qwen36Ownership',
+    'device-coherent memory','RX\s*6600M','SmokeRepetitions=3','StoppedAfterFailedLoad','ExitedOrCrashed',
+    'STRATA_VK_GEMMI_SINGLE','EnvironmentTarget]::Process','BuildManifestPath','SourceCommit'
+)) {
     if ($lifecycleText -notmatch $required) { throw ('FAIL: lifecycle requirement missing: ' + $required) }
 }
 foreach ($functionName in @('Get-Qwen36Runtime','Invoke-Qwen36Preflight','Get-Qwen36Status','Start-Qwen36Server','Stop-Qwen36Server','Invoke-Qwen36Benchmark')) {
     $functionPattern = '(?im)^\s*function\s+' + [regex]::Escape($functionName) + '\s*\{'
     if ([regex]::Matches($lifecycleText,$functionPattern).Count -ne 1) { throw ('FAIL: lifecycle function must be defined exactly once: ' + $functionName) }
 }
-$downloaderText = Get-Content -LiteralPath $downloaderPath -Raw -Encoding UTF8
-if ($downloaderText -notmatch '\[switch\]\$Qwen36Only' -or $downloaderText -notmatch 'Qwen36Only mode') { throw 'FAIL: RustingStrata-only download mode is missing.' }
-if ([int]$registry.ExecutionPolicy.ConcurrentGenerations -ne 1) { throw 'FAIL: concurrency must be exactly one.' }
-if (@($registry.Models).Count -ne 2) { throw 'FAIL: expected exactly two model entries.' }
-$qwen36 = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })
-$swift = @($registry.Models | Where-Object { $_.ModelId -eq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS' })
-if ($qwen36.Count -ne 1 -or $swift.Count -ne 1) { throw 'FAIL: model identities are not unique.' }
-if ([string]$swift[0].PleSourcePath -ne 'E:\RAG\Qwen4-35B-A3B-ngram-Q8_0.gguf_file') { throw 'FAIL: Qwen4 PLE path changed unexpectedly.' }
+if ($lifecycleText -notmatch 'oldEnvironment' -or $lifecycleText -notmatch 'RequiredEnvironment' -or $lifecycleText -notmatch 'RuntimeEnvironment=\$gate.RuntimeEnvironment') { throw 'FAIL: process-local experimental environment snapshot/restore and provenance are missing.' }
+if ($lifecycleText -notmatch 'BuildManifestRelativePath' -or $lifecycleText -notmatch 'ExecutableSha256') { throw 'FAIL: experimental executable hash is not anchored to the build manifest.' }
+if ($lifecycleText -notmatch 'device-coherent memory\s+yes' -or $lifecycleText -notmatch 'RX\s*6600M') { throw 'FAIL: exact RX 6600M and device-coherent-memory requirements are missing.' }
+
+if ($downloaderText -notmatch '\[switch\]\$Qwen36Only' -or $downloaderText -notmatch '\[switch\]\$LlamaCppB13689Only') { throw 'FAIL: explicit Qwen36-only and llama.cpp b13689-only downloader modes are required.' }
+if ($downloaderText -notmatch 'b13689-bin-win-vulkan-x64\.zip' -or $downloaderText -notmatch '3511cbf8e60bcaa85bc11d5ad52ac5f1524992f76ff96f260975c1d8215c00f5' -or $downloaderText -notmatch '31168276') { throw 'FAIL: b13689 release asset/hash/size pin missing.' }
+if ($downloaderText -notmatch 'if \(\$LlamaCppB13689Only\)' -or $downloaderText -notmatch 'return') { throw 'FAIL: b13689 isolated downloader mode missing.' }
+
+foreach ($required in @(
+    '1b0149cd6fa264df2d0ae3a5901c792becca262a','RustingStudio/RustingStrata.git',
+    'rust-version','1\.95\.0','cargo build --release --locked','CARGO_BUILD_JOBS=4',
+    'VsDevCmd.bat','vswhere.exe','STRATA_VK_GEMMI_SINGLE','ExecutableSha256',
+    'BelowNormal','FreePhysicalMemory','NoInferenceStarted'
+)) {
+    if ($builderText -notmatch $required) { throw ('FAIL: experimental builder requirement missing: '+$required) }
+}
+if ($builderText -match '(?i)(winget|choco)\s+install|rustup\s+toolchain\s+install') { throw 'FAIL: builder must not silently install Rust/MSVC toolchains.' }
+if ($builderText -notmatch 'git -C|Invoke-GitChecked' -or $builderText -notmatch 'checkout.*FETCH_HEAD') { throw 'FAIL: builder must fetch and checkout a detached pinned source commit.' }
+
+if ([string]$swift[0].PleSourcePath -ne 'E:\RAG\Qwen4-35B-A3B-ngram-Q8_0.gguf_file') { throw 'FAIL: Qwen4 PLE path changed.' }
 if ([Int64]$swift[0].PleSizeBytes -ne 21760487616) { throw 'FAIL: Qwen4 PLE size pin mismatch.' }
 if ([string]$swift[0].PleSha256 -ne '537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e') { throw 'FAIL: Qwen4 PLE SHA-256 pin mismatch.' }
 if ([string]$swift[0].Runtime.SourceCommit -ne 'bb3381bda362cfac82dd15ae5ff791f95672f9ce') { throw 'FAIL: PolyStrata source commit pin mismatch.' }
@@ -50,12 +95,13 @@ if ([int]$swift[0].Runtime.ApiPort -ne 8082) { throw 'FAIL: PolyStrata port must
 if ([int]$swift[0].Runtime.BenchmarkMaxTokens -ne 128 -or (@($swift[0].Runtime.BenchmarkPromptTokens) -join ',') -ne '1024,4096') { throw 'FAIL: Swift Qwen4 first benchmark workload changed unexpectedly.' }
 if ($moduleText -notmatch 'RuntimeConfigSnapshot=\$runtimeConfigSnapshot' -or $moduleText -notmatch 'Test-LocalTcpPortListening') { throw 'FAIL: PolyStrata benchmark provenance or existing-server guard is missing.' }
 
-# Parse all shipped PowerShell source using the target machine's built-in PowerShell parser.
+# Parse all shipped PowerShell source using the target Windows PowerShell parser.
 $parseFiles = @(
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\run.ps1'),
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'),
-    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.0.ps1'),
+    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'),
+    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.1.ps1'),
     $PSCommandPath
 )
 foreach ($file in $parseFiles) {
@@ -63,5 +109,5 @@ foreach ($file in $parseFiles) {
     [void][System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
     if (@($errors).Count -gt 0) { throw ('FAIL: PowerShell parse errors in {0}: {1}' -f $file,(@($errors | ForEach-Object { $_.Message }) -join '; ')) }
 }
-Write-Host 'PASS: Qwen3.6 model/runtime hash pins, serial registry, Qwen3.6 lifecycle integration, RX 6600M/coherent-memory gate, three smoke repetitions, safe unload ownership checks, RustingStrata-only download mode, Qwen4 PLE pins, staged PolyStrata configuration and shipped PowerShell syntax.' -ForegroundColor Green
-Write-Host 'NOTE: This is static validation only. It does not run the downloader, compile PolyStrata, load a model or benchmark the target GPU.' -ForegroundColor Yellow
+Write-Host 'PASS: Qwen3.6/stable runtime pins, isolated experimental source commit/build manifest, scoped Vulkan kernel flag, optional llama.cpp b13689 pins, serial execution, exact RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins, staged PolyStrata configuration and shipped PowerShell syntax.' -ForegroundColor Green
+Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata, download a llama runtime, load a model or qualify the target GPU.' -ForegroundColor Yellow
