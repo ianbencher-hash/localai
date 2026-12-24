@@ -357,3 +357,81 @@ Target-side recommendation:
 - Capture the v0.2.3 process/host memory and pagefile evidence. Compare the parent controller's after snapshot to the worker's before/after snapshots.
 - Do not clear Windows standby/file cache manually. If the worker fails, the controller should remain open and preserve the worker/supervisor JSON.
 - A completed worker hash is not yet a Vulkan pass; continue only if the later RustingStrata check also passes the existing RX 6600M and device-coherent-memory requirements.
+
+
+## Target-side v0.2.3 result and controller defect (2026-12-24 evening)
+
+The user rebooted Windows after an earlier attempt in which the installer CMD window and Task Manager were inaccessible in the foreground. After reboot, Windows behaved normally. The first installer attempt had left no trace of an installed v0.2.3 module. The user then successfully installed v0.2.3 from an extracted directory named `neuer ordner (2)`. The successful retry from that same parent path demonstrates that the parentheses/spaces in that directory name were not, by themselves, a blocker for this installer.
+
+Before the controlled option 3 run, the user fully closed Firefox and shut down FxSound. They reported that Firefox browser processes across several products appear memory-heavy, often exceeding 1 GiB for a single tab/instance with many helper processes. This is the user's observed experience and should not be generalized into a measured benchmark across browsers. FxSound was also found to have stopped silently; restarting it immediately restored YouTube audio. The cause of FxSound's exit is unknown.
+
+### v0.2.3 option 3 output
+
+The target reported:
+- 64-bit PowerShell on 64-bit Windows.
+- Free physical memory before hash: 10.59 GiB / 15.35 GiB total.
+- OS-reported free virtual memory: 18.91 GiB.
+- PowerShell private memory: 89.74 MiB.
+- One-file scan scope: the 11.45 GiB Qwen3.6 GGUF at `C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf`.
+- Isolated worker completed the full hash in approximately 15 seconds and exited.
+- Worker evidence: `C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-24\20261224_204041_974_7a41fcf7.hash-worker.json`.
+- Supervisor evidence: `C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-24\20261224_204041_974_7a41fcf7.hash-supervisor.json`.
+
+The hash completion is a successful target-side full-file SHA-256 worker run. It is not a Vulkan check or runtime qualification.
+
+### Confirmed v0.2.3 controller bug
+
+Source inspection established the cause of the subsequent PowerShell property error:
+- `Invoke-Qwen36Preflight` created a `[pscustomobject]` preflight record without declaring fields that later code assigns.
+- Immediately after the isolated worker returned successfully, the first assignment to `$preflightRecord.HashWorkerProcessId` attempted to write a property that did not exist.
+- That exception entered the hash failure handler. The handler then attempted to assign another undeclared property, `FailureType`, which caused the visible German error and masked the original missing-property failure.
+- Therefore the hash worker itself succeeded; the controller failed while recording the worker result. The RustingStrata executable hash and Vulkan no-weight-upload check were not reached. No Vulkan/GPU compatibility result exists, no weights were uploaded, no model was loaded, and no inference was run.
+
+The old v0.2.3 package should not be used for another option 3 attempt.
+
+## Qwen module v0.2.4 repair and package validation
+
+Source commit: `f599b1560f1d1622f16473a14acd68fb411428ab`
+Final package workflow correction commit / branch head: `ba9283a97353ac2ec39df961b133ae7c9c62b097`
+Branch: `uploaderworkaround`
+Workflow: `Package Qwen Inference v0.2.4`
+Successful workflow run #2: `51656351385`
+Actions artifact ID: `17796871996`
+Outer Actions artifact size: 56,252 bytes
+Outer artifact digest: `sha256:c237604abec5a6d950105d5389aa809423ccf32063d405db2141ebd0d7c4b0a8`
+Inner installer ZIP: `LocalAI_Qwen35Inference_v0.2.4.zip`
+Inner ZIP size: 57,487 bytes
+Inner ZIP SHA-256: `f6bbe7f895f873c9e5badc453c9056365d9ca022c270ef8463ac29845f945d8a`
+
+v0.2.4 repairs the controller record schema:
+- All mutable preflight fields are declared at record creation, including worker result references, before/after snapshots, actual model/runtime hashes, gate result fields, failure fields and completion timestamps.
+- A `Set-Qwen36RecordProperty` helper safely adds or updates a diagnostic property.
+- Regression checks assert that required fields are predeclared and test the helper's add/update behaviour.
+- The v0.2.4 manifest, installer PowerShell/BAT, README and dedicated workflow are versioned separately. v0.2.3 remains historically intact.
+
+The first v0.2.4 workflow attempt passed PowerShell parser/regression tests but failed ZIP validation because I had accidentally duplicated the two new installer entries in the package manifest. That packaging-only defect was corrected in commit `ba9283a...`; workflow run #2 passed all steps.
+
+Validation evidence:
+- Windows PowerShell parser and regression suite passed on a Windows Server 2025 GitHub Actions runner.
+- Functional isolated-worker CI test passed using a 4 MiB sample, with the worker in a separate process, correct SHA-256, completed 100% progress record, worker/supervisor completion records, and worker process exit while the controller remained available.
+- The corrected workflow assembled 13 non-directory payload files, validated expected paths, decompressed entries and checked expanded lengths.
+- The downloaded Actions artifact was independently checked in the executor container. The outer artifact digest matched GitHub's reported SHA-256. The inner 57,487-byte installer ZIP hash matched the workflow log, and `unzip -t` passed every entry.
+
+This is package/CI validation only. v0.2.4 has not yet been installed or run on the target laptop. The CI worker test is still only a 4 MiB fixture; the user's v0.2.3 run is the actual target-side full-model hash evidence.
+
+### Target next step
+
+Install v0.2.4, not v0.2.3:
+1. Extract `LocalAI_Qwen35Inference_v0.2.4.zip`.
+2. Run `Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.bat` from the extracted package root.
+3. Confirm workspace `C:\LocalAI` and type `INSTALL`.
+4. Restart LocalAI.
+5. Run option 3 only after unloading the other model/runtime as before.
+
+The v0.2.4 installer is transactional, backs up replaced files under `C:\LocalAI\Backups\Qwen35Inference_v0.2.4\`, runs the Windows PowerShell static regression checks and writes an install report under `C:\LocalAI\Logs\Installers\`. It does not download runtime binaries or model weights, load the model, or start inference.
+
+A successful v0.2.4 option 3 must still complete the separate RustingStrata executable SHA-256 and Vulkan/model check. The target gate still requires the exact RX 6600M device evidence and device-coherent-memory requirement. Do not equate the model hash alone with a passed GPU gate.
+
+## Thermal management design note (received 2026-12-24)
+
+The user added a general requirement for future benchmarking and pipeline implementation: thermal pacing must consider repeated heating/cooling cycles as well as peak temperature. Workloads on the target can move the CPU from the 40s °C into the 80s °C and back. Long fixed idle cooldowns are not automatically beneficial; many tested tasks do not justify them. Future schedulers should compare workload duration, heat/load profile, thermal trends, fan response and transition behaviour, and choose measured/justified pacing rather than inserting long waits by default. Do not assume that extra idle time is always safer. This does not alter the current v0.2.4 option 3 flow.
