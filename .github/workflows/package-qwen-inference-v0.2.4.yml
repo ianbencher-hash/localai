@@ -1,0 +1,106 @@
+name: Package Qwen Inference v0.2.4
+run-name: Validate and package Qwen inference v0.2.4
+
+on:
+  push:
+    branches:
+      - uploaderworkaround
+    paths:
+      - "AutomatedUploads/Launcher/Modules/Qwen35Inference/**"
+      - "AutomatedUploads/Config/InferenceRuntimes/Qwen35RuntimeRegistry.json"
+      - "AutomatedUploads/Tools/Qwen35RuntimeKit/**"
+      - "AutomatedUploads/Tests/Test_Qwen35InferencePatch.ps1"
+      - ".github/workflows/package-qwen-inference-v0.2.4.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-package:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout staging branch
+        uses: actions/checkout@v4
+
+      - name: Run Windows PowerShell parser and regression suite
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\AutomatedUploads\Tests\Test_Qwen35InferencePatch.ps1
+
+      - name: Assemble exact v0.2.4 package payload
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $env:RUNNER_TEMP 'LocalAI_Qwen35Inference_v0.2.4'
+          if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+
+          $files = @(
+            @{Source='AutomatedUploads\Launcher\Modules\Qwen35Inference\module.json';Destination='Launcher\Modules\Qwen35Inference\module.json'},
+            @{Source='AutomatedUploads\Launcher\Modules\Qwen35Inference\run.ps1';Destination='Launcher\Modules\Qwen35Inference\run.ps1'},
+            @{Source='AutomatedUploads\Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1';Destination='Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'},
+            @{Source='AutomatedUploads\Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1';Destination='Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'},
+            @{Source='AutomatedUploads\Config\InferenceRuntimes\Qwen35RuntimeRegistry.json';Destination='Config\InferenceRuntimes\Qwen35RuntimeRegistry.json'},
+            @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1';Destination='Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'},
+            @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.bat';Destination='Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.bat'},
+            @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1';Destination='Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'},
+            @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.bat';Destination='Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.bat'},
+            @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1';Destination='Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1'},
+            @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.bat';Destination='Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.bat'},
+            @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1';Destination='Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1'},
+            @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.bat';Destination='Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.bat'},
+            @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\README_Qwen35_RuntimeKit.txt';Destination='Tools\Qwen35RuntimeKit\README_Qwen35_RuntimeKit.txt'},
+            @{Source='AutomatedUploads\Tests\Test_Qwen35InferencePatch.ps1';Destination='Tests\Test_Qwen35InferencePatch.ps1'}
+          )
+
+          foreach ($item in $files) {
+            if (-not (Test-Path -LiteralPath $item.Source -PathType Leaf)) { throw "Missing package source: $($item.Source)" }
+            $destination = Join-Path $stage $item.Destination
+            $directory = Split-Path -Parent $destination
+            New-Item -ItemType Directory -Path $directory -Force | Out-Null
+            Copy-Item -LiteralPath $item.Source -Destination $destination -Force
+            $sourceHash = (Get-FileHash -LiteralPath $item.Source -Algorithm SHA256).Hash
+            $copyHash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash
+            if ($sourceHash -ne $copyHash) { throw "Package copy SHA-256 mismatch: $($item.Destination)" }
+          }
+
+          $package = Join-Path $env:RUNNER_TEMP 'LocalAI_Qwen35Inference_v0.2.4.zip'
+          if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Force }
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $package -CompressionLevel Optimal
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($package)
+          try {
+            Write-Host 'ZIP entry listing:'
+            foreach ($entry in $zip.Entries) { Write-Host ("  {0} | {1} bytes | name='{2}'" -f $entry.FullName,$entry.Length,$entry.Name) }
+            $fileEntries = @($zip.Entries | Where-Object { [Int64]$_.Length -gt 0 })
+            $names = @($fileEntries | ForEach-Object { $_.FullName.Replace('/','\') })
+            if ($fileEntries.Count -ne $files.Count) { throw "Expected $($files.Count) ZIP file entries, found $($fileEntries.Count)." }
+            foreach ($item in $files) {
+              if ($names -notcontains $item.Destination) { throw "ZIP entry missing: $($item.Destination)" }
+            }
+            foreach ($entry in $fileEntries) {
+              $stream = $entry.Open()
+              try {
+                $buffer = New-Object byte[] 65536
+                [Int64]$expanded = 0
+                while (($read = $stream.Read($buffer,0,$buffer.Length)) -gt 0) { $expanded += $read }
+                if ($expanded -ne [Int64]$entry.Length) { throw "ZIP entry expanded length mismatch: $($entry.FullName)" }
+              } finally { $stream.Dispose() }
+            }
+          } finally { $zip.Dispose() }
+
+          $hash = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Package: $package"
+          Write-Host "Entries: $($files.Count)"
+          Write-Host "ZIP SHA-256: $hash"
+          "SHA256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
+
+      - name: Upload v0.2.4 package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalAI_Qwen35Inference_v0.2.4
+          path: ${{ runner.temp }}/LocalAI_Qwen35Inference_v0.2.4.zip
+          if-no-files-found: error
+          retention-days: 14

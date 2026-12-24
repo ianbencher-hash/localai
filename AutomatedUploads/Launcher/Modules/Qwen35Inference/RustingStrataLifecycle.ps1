@@ -118,6 +118,20 @@ function Get-Qwen36Sha256 {
         $buffer = $null
     }
 }
+function Set-Qwen36RecordProperty {
+    param(
+        [Parameter(Mandatory=$true)]$Record,
+        [Parameter(Mandatory=$true)][string]$Name,
+        $Value
+    )
+    $property = $Record.PSObject.Properties[$Name]
+    if ($null -eq $property) {
+        $Record | Add-Member -MemberType NoteProperty -Name $Name -Value $Value -Force
+    } else {
+        $property.Value = $Value
+    }
+}
+
 function Write-Qwen36Json {
     param($Record,[string]$Path)
     $parent = Split-Path -Parent $Path
@@ -460,6 +474,19 @@ function Invoke-Qwen36Preflight {
         StartedAt=(Get-Date).ToString('o')
         HashMethod='SHA256 over asynchronous sequential FileStream reads; fixed 1 MiB buffer'
         Scope='Integrity verification only; no model weights uploaded and no inference started'
+        HashWorkerProcessId=$null
+        HashWorkerResultPath=''
+        HashSupervisorRecordPath=''
+        SystemAfterHashWorker=$null
+        ActualModelSha256=''
+        ModelHashCompletedAt=''
+        ActualRuntimeSha256=''
+        GateStatus=''
+        GateReason=''
+        FailureType=''
+        Failure=''
+        SystemAfterFailure=$null
+        CompletedAt=''
     }
     Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath
 
@@ -483,7 +510,7 @@ function Invoke-Qwen36Preflight {
         $preflightRecord.Status='Blocked'
         $preflightRecord.Phase='ProcessArchitecture'
         $preflightRecord.Failure='A 32-bit PowerShell process was detected on a 64-bit OS.'
-        $preflightRecord.CompletedAt=(Get-Date).ToString('o')
+        Set-Qwen36RecordProperty -Record $preflightRecord -Name 'CompletedAt' -Value (Get-Date).ToString('o')
         Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath
         throw ('Preflight stopped before hashing: LocalAI is running under 32-bit PowerShell on a 64-bit OS. Restart the launcher using 64-bit Windows PowerShell. Diagnostic: '+$diagnosticPath)
     }
@@ -492,10 +519,10 @@ function Invoke-Qwen36Preflight {
     try {
         $hashWorkerExecution = Invoke-Qwen36HashWorker -Path $ModelPath -WorkerScriptPath $HashWorkerScriptPath -RunRoot $RunRoot -Label 'Qwen3.6 isolated model SHA-256'
         $actualModel = [string]$hashWorkerExecution.ActualSha256
-        $preflightRecord.HashWorkerProcessId = $hashWorkerExecution.WorkerProcessId
-        $preflightRecord.HashWorkerResultPath = $hashWorkerExecution.WorkerResultPath
-        $preflightRecord.HashSupervisorRecordPath = $hashWorkerExecution.SupervisorRecordPath
-        $preflightRecord.SystemAfterHashWorker = $hashWorkerExecution.SystemAfter
+        Set-Qwen36RecordProperty -Record $preflightRecord -Name 'HashWorkerProcessId' -Value $hashWorkerExecution.WorkerProcessId
+        Set-Qwen36RecordProperty -Record $preflightRecord -Name 'HashWorkerResultPath' -Value $hashWorkerExecution.WorkerResultPath
+        Set-Qwen36RecordProperty -Record $preflightRecord -Name 'HashSupervisorRecordPath' -Value $hashWorkerExecution.SupervisorRecordPath
+        Set-Qwen36RecordProperty -Record $preflightRecord -Name 'SystemAfterHashWorker' -Value $hashWorkerExecution.SystemAfter
     } catch {
         $failureMessage = $_.Exception.Message
         $failureType = $_.Exception.GetType().FullName
@@ -503,9 +530,9 @@ function Invoke-Qwen36Preflight {
         try { $systemAfter = Get-Qwen36SystemSnapshot } catch { }
         $preflightRecord.Status='Failed'
         $preflightRecord.Phase='ModelSha256'
-        $preflightRecord.FailureType=$failureType
-        $preflightRecord.Failure=$failureMessage
-        $preflightRecord.SystemAfterFailure=$systemAfter
+        Set-Qwen36RecordProperty -Record $preflightRecord -Name 'FailureType' -Value $failureType
+        Set-Qwen36RecordProperty -Record $preflightRecord -Name 'Failure' -Value $failureMessage
+        Set-Qwen36RecordProperty -Record $preflightRecord -Name 'SystemAfterFailure' -Value $systemAfter
         $preflightRecord.CompletedAt=(Get-Date).ToString('o')
         try { Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath } catch { }
         Write-Host ''
@@ -515,8 +542,8 @@ function Invoke-Qwen36Preflight {
     }
     $preflightRecord.Status='ModelHashVerified'
     $preflightRecord.Phase='RuntimeSha256'
-    $preflightRecord.ActualModelSha256=$actualModel
-    $preflightRecord.ModelHashCompletedAt=(Get-Date).ToString('o')
+    Set-Qwen36RecordProperty -Record $preflightRecord -Name 'ActualModelSha256' -Value $actualModel
+    Set-Qwen36RecordProperty -Record $preflightRecord -Name 'ModelHashCompletedAt' -Value (Get-Date).ToString('o')
     Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath
 
     if ($actualModel -ne $expectedModel) {
@@ -534,7 +561,7 @@ function Invoke-Qwen36Preflight {
     }
     $preflightRecord.Status='StartingVulkanCheck'
     $preflightRecord.Phase='VulkanModelCheck'
-    $preflightRecord.ActualRuntimeSha256=$actualRuntime
+    Set-Qwen36RecordProperty -Record $preflightRecord -Name 'ActualRuntimeSha256' -Value $actualRuntime
     Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath
 
     # check initializes Vulkan and checks model SPIR-V/shared-memory needs. It does not upload weights or infer.
@@ -569,8 +596,8 @@ function Invoke-Qwen36Preflight {
     }
     $preflightRecord.Status='Completed'
     $preflightRecord.Phase='Complete'
-    $preflightRecord.GateStatus=$status
-    $preflightRecord.GateReason=$reason
+    Set-Qwen36RecordProperty -Record $preflightRecord -Name 'GateStatus' -Value $status
+    Set-Qwen36RecordProperty -Record $preflightRecord -Name 'GateReason' -Value $reason
     $preflightRecord.CompletedAt=(Get-Date).ToString('o')
     Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath
     $gate | Add-Member -NotePropertyName PreflightDiagnosticPath -NotePropertyValue $diagnosticPath

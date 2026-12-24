@@ -10,7 +10,7 @@ $downloaderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen
 $builderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 $lifecyclePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
 $hashWorkerPath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'
-$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.3.ps1'
+$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1'
 foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$builderPath,$lifecyclePath,$hashWorkerPath,$installerPath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('FAIL: required file missing: ' + $path) }
 }
@@ -23,7 +23,7 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ([string]$manifest.Id -ne 'qwen35-inference-benchmarks') { throw 'FAIL: module ID mismatch.' }
 if ([string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry' -or [int]$registry.SchemaVersion -ne 1) { throw 'FAIL: registry identity/schema mismatch.' }
-if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 3) { throw 'FAIL: module manifest must be version 0.2.1.' }
+if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 4) { throw 'FAIL: module manifest must be version 0.2.4.' }
 if (@($manifest.RequiredPaths) -notcontains 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1') { throw 'FAIL: module manifest does not require the experimental build script.' }
 
 $qwen36 = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })
@@ -116,6 +116,20 @@ foreach ($required in @(
 )) {
     if ($lifecycleText -notmatch [regex]::Escape($required)) { throw ('FAIL: preflight memory/architecture diagnostics missing: '+$required) }
 }
+$preflightRecordMatch = [regex]::Match($lifecycleText,'(?s)\$preflightRecord\s*=\s*\[pscustomobject\]@\{(.*?)\r?\n\s{4}\}')
+if (-not $preflightRecordMatch.Success) { throw 'FAIL: preflight diagnostic record schema could not be located.' }
+foreach ($field in @(
+    'HashWorkerProcessId','HashWorkerResultPath','HashSupervisorRecordPath','SystemAfterHashWorker',
+    'ActualModelSha256','ModelHashCompletedAt','ActualRuntimeSha256','GateStatus','GateReason',
+    'FailureType','Failure','SystemAfterFailure','CompletedAt'
+)) {
+    if ($preflightRecordMatch.Groups[1].Value -notmatch ('(?m)^\s*'+[regex]::Escape($field)+'\s*=')) {
+        throw ('FAIL: preflight diagnostic record does not predeclare mutable property: '+$field)
+    }
+}
+if ($lifecycleText -notmatch 'function Set-Qwen36RecordProperty') {
+    throw 'FAIL: preflight diagnostic updates need a safe add-or-update property helper.'
+}
 if ($lifecycleText -notmatch 'WaitForExit\(1000\)' -or $lifecycleText -notmatch 'waiting for child process' -or $lifecycleText -notmatch 'ExternalPhaseElapsedSeconds') {
     throw 'FAIL: external runtime waits must display an indeterminate heartbeat and record elapsed time.'
 }
@@ -151,7 +165,7 @@ $parseFiles = @(
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'),
-    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.1.ps1'),
+    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1'),
     $PSCommandPath
 )
 foreach ($file in $parseFiles) {
@@ -172,6 +186,12 @@ try {
     $expectedSampleHash = (Get-FileHash -LiteralPath $samplePath -Algorithm SHA256).Hash.ToLowerInvariant()
 
     . $lifecyclePath
+    $recordProbe = [pscustomobject]@{SchemaVersion=1}
+    Set-Qwen36RecordProperty -Record $recordProbe -Name 'FailureType' -Value 'SyntheticFailure'
+    Set-Qwen36RecordProperty -Record $recordProbe -Name 'SchemaVersion' -Value 2
+    if ([string]$recordProbe.FailureType -ne 'SyntheticFailure' -or [int]$recordProbe.SchemaVersion -ne 2) {
+        throw 'FAIL: safe diagnostic record property add/update helper did not preserve values.'
+    }
     $workerTest = Invoke-Qwen36HashWorker -Path $samplePath -WorkerScriptPath $hashWorkerPath -RunRoot $workerTestLogs -Label 'CI isolated hash worker self-test'
     if ([string]$workerTest.ActualSha256 -ne $expectedSampleHash) { throw 'FAIL: isolated worker SHA-256 differs from the known sample hash.' }
     if (-not (Test-Path -LiteralPath $workerTest.WorkerResultPath -PathType Leaf)) { throw 'FAIL: isolated worker result JSON was not created.' }

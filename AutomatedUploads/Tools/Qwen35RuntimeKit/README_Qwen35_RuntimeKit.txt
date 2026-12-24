@@ -1,4 +1,4 @@
-LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.3
+LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.4
 ======================================
 
 SCOPE
@@ -9,8 +9,8 @@ Swift Qwen4 / PolyStrata remains a separate staged track and is not exposed by t
 
 INSTALL THE MODULE
 ------------------
-1. Extract the complete LocalAI_Qwen35Inference_v0.2.3.zip package.
-2. Run Install_Qwen35Inference_v0.2.3.bat from the extracted package root.
+1. Extract the complete LocalAI_Qwen35Inference_v0.2.4.zip package.
+2. Run Install_Qwen35Inference_v0.2.4.bat from the extracted package root.
 3. Confirm the displayed workspace is C:\LocalAI and type INSTALL when prompted.
 4. The installer backs up files it replaces, verifies copied SHA-256 values, then runs the Windows PowerShell parser and static regression tests. It rolls back changed files if installation or those tests fail.
 5. Restart Start_LocalAI.bat. Open Qwen 35B Inference and Runtime Benchmarks.
@@ -154,7 +154,7 @@ Logs\Builds\
 Applications\Other\RustingStrata\Experimental\main-1b0149cd\localai-build-manifest.json
 
 Installer backups:
-Backups\Qwen35Inference_v0.2.3\
+Backups\Qwen35Inference_v0.2.4\
 Static installer reports:
 Logs\Installers\
 
