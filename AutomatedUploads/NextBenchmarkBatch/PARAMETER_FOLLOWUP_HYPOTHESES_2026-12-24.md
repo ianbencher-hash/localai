@@ -1,5 +1,8 @@
 # LocalAI Parameter Follow-up Hypotheses — 2026-12-24
 
+> **Final execution decision:** The role matrix and next-wave parameter plan are now fixed in [EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2.md](EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2.md). Use that document as the authority for queue scope and exact presets. In particular, DeepSeek is a **reasoning-trace-only** candidate: evaluate the API message `reasoning_content` field, exclude ordinary assistant `content` from scoring, and never pass that ordinary final answer downstream. Missing extracted reasoning is TRACE_UNAVAILABLE, not a reason to substitute another field.
+
+
 **Status:** Evidence-based follow-up design. These are test hypotheses, not promoted presets.  
 **Repository:** `ianbencher-hash/localai`  
 **Branch:** `uploaderworkaround`  
@@ -123,7 +126,7 @@ December 24 A and B did not solve Stheno's grounding or task-contract problems. 
 
 Not in the December 24 four-model batch. Keep the older BM-PLAN/BM-CAUSAL/BM-HYPOTHESIS/BM-CONSISTENCY records separate. The current model profile intentionally keeps all named modes at temperature 0.6 and top_p 0.95. Older standalone records use D0/D1/D2 labels; inspect the actual request payload for each run rather than infer exact settings from the preset name.
 
-The Kestrel chronology specialist and recovery-council failures hit their applied completion caps with `finish_reason=length` while context headroom remained. The reasoning trace consumed the output budget and drifted beyond the bounded role. If DeepSeek is tested again, use a compact analysis contract, an explicit output budget with room for the required final artifact, and a role where reasoning adds value. Do not repeat the known truncated configuration without a material change. Do not treat a low-temperature tweak as the fix for output-budget exhaustion.
+The Kestrel chronology specialist and recovery-council failures hit their applied completion caps with `finish_reason=length` while context headroom remained. This is an output-budget/role-fit warning, not a reason to tune temperature or judge the ordinary final answer. The final v0.2 decision is to test DeepSeek's extracted API message `reasoning_content` field as the sole work product, using BM-TRACE-001, the unchanged .6/.95 sampler baseline, 4096 context and a 2000-token output allowance with exact-tokenizer preflight. Score the trace itself for evidence fidelity, uncertainty, useful alternatives, discriminating checks and completeness. Archive assistant `content` for diagnosis only; never score or pass it downstream. If `reasoning_content` is absent, mark TRACE_UNAVAILABLE. Do not replace it with assistant content or regex-extracted `<think>`.
 
 ## 5. Pipeline benchmark implications
 
