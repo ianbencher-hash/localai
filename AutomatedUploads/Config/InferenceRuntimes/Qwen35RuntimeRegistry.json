@@ -34,6 +34,37 @@
           "ExpectedSha256": "89b93b9db7e98e1f4d91530cfb7f9ffcbc3119a7a7c4f8ef984eb9127564effa",
           "QualificationStatus": "UnqualifiedOnTarget",
           "CandidateRole": "Pinned historical Vulkan comparison/fallback; package ZIP SHA-256"
+        },
+        {
+          "RuntimeId": "RustingStrata-main-1b0149cd6fa2-Vulkan-RDNA2-Experimental",
+          "RuntimeVersion": "main-1b0149cd",
+          "Backend": "Vulkan",
+          "ExecutableRelativePath": "Applications\\Other\\RustingStrata\\Experimental\\main-1b0149cd\\rustingstrata.exe",
+          "ExpectedSha256": "",
+          "BuildManifestRelativePath": "Applications\\Other\\RustingStrata\\Experimental\\main-1b0149cd\\localai-build-manifest.json",
+          "SourceRepository": "https://github.com/RustingStudio/RustingStrata",
+          "SourceCommit": "1b0149cd6fa264df2d0ae3a5901c792becca262a",
+          "RequiredEnvironment": [
+            {
+              "Name": "STRATA_VK_GEMMI_SINGLE",
+              "Value": "1"
+            }
+          ],
+          "QualificationStatus": "UnqualifiedOnTarget",
+          "TargetGpu": "AMD Radeon RX 6600M / gfx1032",
+          "CandidateRole": "Experimental Windows source build pinned to a RustingStrata commit containing the opt-in RDNA2 single-buffered Vulkan GEMMI path; not hardware-qualified."
+        },
+        {
+          "RuntimeId": "llama.cpp-b13689-Vulkan",
+          "RuntimeVersion": "b13689",
+          "Backend": "Vulkan",
+          "PackageUrl": "https://github.com/ggml-org/llama.cpp/releases/download/b13689/llama-b13689-bin-win-vulkan-x64.zip",
+          "PackageBytes": 31168276,
+          "ExecutableRelativePath": "Applications\\Other\\llama.cpp\\b13689-vulkan",
+          "ExpectedSha256": "3511cbf8e60bcaa85bc11d5ad52ac5f1524992f76ff96f260975c1d8215c00f5",
+          "QualificationStatus": "UnqualifiedOnTarget",
+          "TargetGpu": "AMD Radeon RX 6600M / gfx1032",
+          "CandidateRole": "Latest b-series pre-release optional Vulkan comparison as of 2026-12-24; release change is not Qwen/AMD-specific and no performance improvement is claimed."
         }
       ],
       "TechnicalEntryProfile": {
@@ -47,12 +78,12 @@
       },
       "SemanticEntryProfile": {
         "PresetId": "QWEN36-THINK-BASE",
-        "Temperature": 1.0,
+        "Temperature": 1,
         "TopP": 0.95,
         "TopK": 20,
-        "MinP": 0.0,
+        "MinP": 0,
         "PresencePenalty": 1.5,
-        "RepetitionPenalty": 1.0,
+        "RepetitionPenalty": 1,
         "Thinking": "On/default",
         "ContextTokens": 4096,
         "Status": "Staged; semantic wave gated on technical qualification"
@@ -77,7 +108,10 @@
         "ModelName": "qwen4-gsq-swift-iq3_xxs",
         "ApiPort": 8082,
         "BenchmarkMaxTokens": 128,
-        "BenchmarkPromptTokens": [1024, 4096],
+        "BenchmarkPromptTokens": [
+          1024,
+          4096
+        ],
         "InitialSafeProfile": {
           "ContextTokens": 8192,
           "KvCache": "q8_0",
@@ -91,12 +125,12 @@
       },
       "SemanticEntryProfile": {
         "PresetId": "SWIFTQWEN4-THINK-BASE",
-        "Temperature": 1.0,
+        "Temperature": 1,
         "TopP": 0.95,
         "TopK": 20,
-        "MinP": 0.0,
-        "PresencePenalty": 0.0,
-        "RepetitionPenalty": 1.0,
+        "MinP": 0,
+        "PresencePenalty": 0,
+        "RepetitionPenalty": 1,
         "ReasoningEffort": "high",
         "Thinking": "On",
         "ContextTokens": 8192,
