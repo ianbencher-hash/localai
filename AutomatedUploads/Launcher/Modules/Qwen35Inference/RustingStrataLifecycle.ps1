@@ -118,6 +118,7 @@ function Invoke-Qwen36Preflight {
         if (-not (Test-Path -LiteralPath $buildManifestPath -PathType Leaf)) { throw ('Experimental runtime build manifest is missing: ' + $buildManifestPath) }
         $buildManifest = Get-Content -LiteralPath $buildManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
         if ([string]$buildManifest.SourceCommit -ne [string]$Runtime.SourceCommit) { throw 'Experimental runtime source commit does not match the registry pin.' }
+        if ([string]$buildManifest.RequiredEnvironment.STRATA_VK_GEMMI_SINGLE -ne [string]$runtimeEnvironment.STRATA_VK_GEMMI_SINGLE) { throw 'Experimental runtime build manifest and registry disagree about the required Vulkan kernel environment.' }
         $expectedRuntime = ([string]$buildManifest.ExecutableSha256).ToLowerInvariant()
     }
     if ($expectedModel -notmatch '^[0-9a-f]{64}$' -or $expectedRuntime -notmatch '^[0-9a-f]{64}$') { throw 'Model/runtime SHA-256 pin or build-manifest hash missing or invalid.' }
@@ -180,7 +181,12 @@ function Test-Qwen36Gate {
     if (-not (Test-Path -LiteralPath ([string]$gate.Executable) -PathType Leaf)) { throw 'Qualified executable is missing.' }
     $file = Get-Item -LiteralPath ([string]$gate.ModelPath)
     if ([Int64]$file.Length -ne [Int64]$gate.ModelBytes -or $file.LastWriteTimeUtc.ToString('o') -ne [string]$gate.ModelLastWriteTimeUtc) { throw 'Model file changed after qualification. Re-run option 3.' }
-    if ((Get-Qwen36Sha256 -Path ([string]$gate.Executable)) -ne [string]$gate.RuntimeSha256) { throw 'Runtime file changed after qualification. Re-run option 3.' }
+    if ((Get-Qwen36Sha256 -Path ([string]$gate.Executable)) -ne [string]$gate.RuntimeSha256) { throw 'Runtime file changed after qualification. Re-run the matching runtime qualification.' }
+    if ($gate.PSObject.Properties.Name -contains 'BuildManifestPath' -and -not [string]::IsNullOrWhiteSpace([string]$gate.BuildManifestPath)) {
+        if (-not (Test-Path -LiteralPath ([string]$gate.BuildManifestPath) -PathType Leaf)) { throw 'Experimental build manifest disappeared after qualification.' }
+        $manifest = Get-Content -LiteralPath ([string]$gate.BuildManifestPath) -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ([string]$manifest.SourceCommit -ne [string]$gate.SourceCommit -or [string]$manifest.ExecutableSha256 -ne [string]$gate.RuntimeSha256) { throw 'Experimental source/build identity changed after qualification. Re-run option 11.' }
+    }
     return $gate
 }
 function Get-Qwen36Ownership {
