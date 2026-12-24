@@ -59,7 +59,7 @@ foreach ($functionName in @('Build-ExperimentalRustingStrata','Qualify-Experimen
 foreach ($required in @(
     'QWEN36_RUNTIME_OK','/health','/v1/models','/v1/chat/completions','/api/unload','Get-Qwen36Ownership',
     'device-coherent memory','RX\s*6600M','SmokeRepetitions=3','StoppedAfterFailedLoad','ExitedOrCrashed',
-    'STRATA_VK_GEMMI_SINGLE','EnvironmentTarget]::Process','BuildManifestPath','SourceCommit'
+    'STRATA_VK_GEMMI_SINGLE','EnvironmentVariableTarget]::Process','BuildManifestPath','SourceCommit'
 )) {
     if ($lifecycleText -notmatch $required) { throw ('FAIL: lifecycle requirement missing: ' + $required) }
 }
