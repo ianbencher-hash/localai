@@ -1,0 +1,52 @@
+name: Qwen35 Windows PowerShell validation
+
+on:
+  push:
+    branches:
+      - uploaderworkaround
+    paths:
+      - "AutomatedUploads/Launcher/Modules/Qwen35Inference/**"
+      - "AutomatedUploads/Config/InferenceRuntimes/Qwen35RuntimeRegistry.json"
+      - "AutomatedUploads/Tools/Qwen35RuntimeKit/**"
+      - "AutomatedUploads/Tests/Test_Qwen35InferencePatch.ps1"
+      - ".github/workflows/qwen35-windows-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-validation:
+    runs-on: windows-latest
+    steps:
+      - name: Check out staging branch
+        uses: actions/checkout@v4
+
+      - name: Assemble validation workspace
+        shell: powershell
+        run: |
+          $workspace = Join-Path $env:RUNNER_TEMP 'LocalAI-Qwen35-Validation'
+          $directories = @(
+            'Launcher\Modules\Qwen35Inference',
+            'Config\InferenceRuntimes',
+            'Tools\Qwen35RuntimeKit',
+            'Tests'
+          )
+          New-Item -ItemType Directory -Path $workspace -Force | Out-Null
+          foreach ($directory in $directories) {
+            New-Item -ItemType Directory -Path (Join-Path $workspace $directory) -Force | Out-Null
+          }
+          $copyMap = @(
+            @{ Source='AutomatedUploads/Launcher/Modules/Qwen35Inference/module.json'; Target='Launcher\Modules\Qwen35Inference\module.json' },
+            @{ Source='AutomatedUploads/Launcher/Modules/Qwen35Inference/run.ps1'; Target='Launcher\Modules\Qwen35Inference\run.ps1' },
+            @{ Source='AutomatedUploads/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1'; Target='Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1' },
+            @{ Source='AutomatedUploads/Config/InferenceRuntimes/Qwen35RuntimeRegistry.json'; Target='Config\InferenceRuntimes\Qwen35RuntimeRegistry.json' },
+            @{ Source='AutomatedUploads/Tools/Qwen35RuntimeKit/Download_Qwen35_InferenceRuntimes.ps1'; Target='Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1' },
+            @{ Source='AutomatedUploads/Tools/Qwen35RuntimeKit/Install_Qwen35Inference_v0.2.0.ps1'; Target='Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.0.ps1' },
+            @{ Source='AutomatedUploads/Tests/Test_Qwen35InferencePatch.ps1'; Target='Tests\Test_Qwen35InferencePatch.ps1' }
+          )
+          foreach ($item in $copyMap) {
+            Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $item.Source) -Destination (Join-Path $workspace $item.Target) -Force
+          }
+          Write-Host "Validation workspace: $workspace"
+          & (Join-Path $workspace 'Tests\Test_Qwen35InferencePatch.ps1')
