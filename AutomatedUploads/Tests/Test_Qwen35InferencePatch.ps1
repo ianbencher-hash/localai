@@ -7,7 +7,8 @@ $modulePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\run.ps1
 $manifestPath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\module.json'
 $registryPath = Join-Path $workspaceRoot 'Config\InferenceRuntimes\Qwen35RuntimeRegistry.json'
 $downloaderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'
-foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath)) {
+$lifecyclePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
+foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$lifecyclePath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('FAIL: required file missing: ' + $path) }
 }
 
@@ -15,6 +16,20 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ([string]$manifest.Id -ne 'qwen35-inference-benchmarks') { throw 'FAIL: module ID mismatch.' }
 if ([string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry' -or [int]$registry.SchemaVersion -ne 1) { throw 'FAIL: registry identity/schema mismatch.' }
+if ([string]$manifest.VersionMinor -lt 2) { throw 'FAIL: Qwen module version was not advanced for the lifecycle implementation.' }
+$qwen36Pinned = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })[0]
+if ([string]$qwen36Pinned.KnownSha256 -ne '96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7') { throw 'FAIL: Qwen3.6 model SHA-256 pin mismatch.' }
+$qwen36Runtime = @($qwen36Pinned.RuntimeCandidates | Where-Object { $_.RuntimeId -eq 'RustingStrata-1.8.8-Vulkan' })[0]
+if ([string]$qwen36Runtime.ExpectedSha256 -ne '7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a') { throw 'FAIL: RustingStrata v1.8.8 executable SHA-256 pin mismatch.' }
+if ([string]$qwen36Runtime.ExecutableRelativePath -ne 'Applications\Other\RustingStrata\v1.8.8\rustingstrata.exe') { throw 'FAIL: RustingStrata install path changed unexpectedly.' }
+if ($moduleText -notmatch 'RustingStrataLifecycle.ps1' -or $moduleText -notmatch 'Start-Qwen36Server' -or $moduleText -notmatch 'Stop-Qwen36Server') { throw 'FAIL: Qwen3.6 lifecycle adapter is not integrated into the module.' }
+if ($moduleText -notmatch 'Qwen3.6 first' -or $moduleText -match 'Configure/build Swift Qwen4 PolyStrata HIP runtime') { throw 'FAIL: Qwen3.6-first gated menu policy is missing or Swift Qwen4 was exposed prematurely.' }
+$lifecycleText = Get-Content -LiteralPath $lifecyclePath -Raw -Encoding UTF8
+foreach ($required in @('QWEN36_RUNTIME_OK','/health','/v1/models','/v1/chat/completions','/api/unload','Get-Qwen36Ownership','device-coherent memory','RX\s*6600M','SmokeRepetitions=3')) {
+    if ($lifecycleText -notmatch $required) { throw ('FAIL: lifecycle requirement missing: ' + $required) }
+}
+$downloaderText = Get-Content -LiteralPath $downloaderPath -Raw -Encoding UTF8
+if ($downloaderText -notmatch '\[switch\]\$Qwen36Only' -or $downloaderText -notmatch 'Qwen36Only mode') { throw 'FAIL: RustingStrata-only download mode is missing.' }
 if ([int]$registry.ExecutionPolicy.ConcurrentGenerations -ne 1) { throw 'FAIL: concurrency must be exactly one.' }
 if (@($registry.Models).Count -ne 2) { throw 'FAIL: expected exactly two model entries.' }
 $qwen36 = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })
@@ -33,6 +48,7 @@ if ($moduleText -notmatch 'RuntimeConfigSnapshot=\$runtimeConfigSnapshot' -or $m
 # Parse all shipped PowerShell source using the target machine's built-in PowerShell parser.
 $parseFiles = @(
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\run.ps1'),
+    (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1')
 )
 foreach ($file in $parseFiles) {
@@ -40,5 +56,5 @@ foreach ($file in $parseFiles) {
     [void][System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
     if (@($errors).Count -gt 0) { throw ('FAIL: PowerShell parse errors in {0}: {1}' -f $file,(@($errors | ForEach-Object { $_.Message }) -join '; ')) }
 }
-Write-Host 'PASS: Qwen 35B runtime registry, exact PLE path/pins, module manifest, isolated PolyStrata port, first benchmark workload, MTP baseline policy, logging and shipped PowerShell syntax.' -ForegroundColor Green
+Write-Host 'PASS: Qwen3.6 model/runtime hash pins, serial registry, Qwen3.6 lifecycle integration, RX 6600M/coherent-memory gate, three smoke repetitions, safe unload ownership checks, RustingStrata-only download mode, Qwen4 PLE pins, staged PolyStrata configuration and shipped PowerShell syntax.' -ForegroundColor Green
 Write-Host 'NOTE: This is static validation only. It does not run the downloader, compile PolyStrata, load a model or benchmark the target GPU.' -ForegroundColor Yellow
