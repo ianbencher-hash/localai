@@ -69,10 +69,20 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zip = [System.IO.Compression.ZipFile]::OpenRead($package)
           try {
-            $names = @($zip.Entries | ForEach-Object { $_.FullName.Replace('/','\') })
-            if ($names.Count -ne $files.Count) { throw "Expected $($files.Count) ZIP entries, found $($names.Count)." }
+            $fileEntries = @($zip.Entries | Where-Object { -not $_.FullName.EndsWith('/') })
+            $names = @($fileEntries | ForEach-Object { $_.FullName.Replace('/','\') })
+            if ($fileEntries.Count -ne $files.Count) { throw "Expected $($files.Count) ZIP file entries, found $($fileEntries.Count)." }
             foreach ($item in $files) {
               if ($names -notcontains $item.Destination) { throw "ZIP entry missing: $($item.Destination)" }
+            }
+            foreach ($entry in $fileEntries) {
+              $stream = $entry.Open()
+              try {
+                $buffer = New-Object byte[] 65536
+                [Int64]$expanded = 0
+                while (($read = $stream.Read($buffer,0,$buffer.Length)) -gt 0) { $expanded += $read }
+                if ($expanded -ne [Int64]$entry.Length) { throw "ZIP entry expanded length mismatch: $($entry.FullName)" }
+              } finally { $stream.Dispose() }
             }
           } finally { $zip.Dispose() }
 
