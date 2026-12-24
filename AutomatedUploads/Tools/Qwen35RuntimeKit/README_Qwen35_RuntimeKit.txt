@@ -1,4 +1,4 @@
-LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.2
+LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.3
 ======================================
 
 SCOPE
@@ -9,8 +9,8 @@ Swift Qwen4 / PolyStrata remains a separate staged track and is not exposed by t
 
 INSTALL THE MODULE
 ------------------
-1. Extract the complete LocalAI_Qwen35Inference_v0.2.2.zip package.
-2. Run Install_Qwen35Inference_v0.2.2.bat from the extracted package root.
+1. Extract the complete LocalAI_Qwen35Inference_v0.2.3.zip package.
+2. Run Install_Qwen35Inference_v0.2.3.bat from the extracted package root.
 3. Confirm the displayed workspace is C:\LocalAI and type INSTALL when prompted.
 4. The installer backs up files it replaces, verifies copied SHA-256 values, then runs the Windows PowerShell parser and static regression tests. It rolls back changed files if installation or those tests fail.
 5. Restart Start_LocalAI.bat. Open Qwen 35B Inference and Runtime Benchmarks.
@@ -71,7 +71,7 @@ b13689 was the latest b-series pre-release checked on 2026-12-24. Its release ch
 
 PROGRESS AND MEMORY DIAGNOSTICS
 -------------------------------
-The Qwen3.6 model hash check uses asynchronous sequential reads with a fixed 1 MiB
+The Qwen3.6 model hash worker uses asynchronous sequential reads with a fixed 1 MiB
 buffer. It displays a real percentage and processed/total byte count, plus read rate,
 elapsed time and an ETA only after a usable rate has been measured. A changing activity
 indicator remains visible while a storage read is pending.
@@ -82,7 +82,8 @@ pagefile usage where Windows exposes those counters. A 32-bit PowerShell process
 64-bit Windows is rejected before the large model hash starts.
 
 The hash remains a full SHA-256 integrity check; this update does not skip, sample, or
-weaken it. The model is streamed through a fixed-size buffer and is not loaded in full
+weaken it. The hash runs in an isolated worker so a worker-level allocation failure does not
+have to terminate the LocalAI controller. The model is streamed through a fixed-size buffer and is not loaded in full
 into system RAM. A per-attempt diagnostic record is written under:
 Logs\Benchmarks\InferenceRuntimes\YYYY-MM-DD\
 
@@ -93,6 +94,30 @@ completion count. It records the final stdout/stderr and exit code when the proc
 
 These UI changes do not alter the model/runtime hash pins, RX 6600M device gate,
 device-coherent-memory requirement, process ownership policy, or no-weight-upload scope.
+
+
+ISOLATED HASH WORKER AND SCOPED RECOVERY
+----------------------------------------
+The large Qwen3.6 model SHA-256 scan runs in a separate hidden 64-bit Windows PowerShell
+worker process. The LocalAI module remains the controller and supervises that exact worker.
+The worker reports progress through a small atomic JSON status file; the controller displays
+the real byte/percentage progress and a heartbeat while waiting.
+
+The worker records its own before/after memory snapshot, process bitness, process memory,
+pagefile data where available, hash result, and failure details. The controller independently
+records its before/after memory snapshot, worker PID, exit code, worker result path, and
+supervisor record. These records are saved under:
+Logs\Benchmarks\InferenceRuntimes\YYYY-MM-DD\
+
+When the hash worker exits, its process-local managed heap, native allocations, streams,
+hash object and handles are released by Windows. A worker failure is reported to the
+controller; it does not close the LocalAI launcher or stop a healthy/unrelated inference
+server. The Vulkan check runs only after the model hash passes and remains a separate
+phase with its own process and diagnostics.
+
+The module does not purge the Windows file cache or standby list. These are OS-managed,
+normally reclaimable caches. Recovery is scoped to the failing worker and its owned
+resources; no global cache purge or broad process-name termination is used.
 
 TARGET HARDWARE AND MEMORY LIMITS
 ---------------------------------
@@ -129,7 +154,7 @@ Logs\Builds\
 Applications\Other\RustingStrata\Experimental\main-1b0149cd\localai-build-manifest.json
 
 Installer backups:
-Backups\Qwen35Inference_v0.2.2\
+Backups\Qwen35Inference_v0.2.3\
 Static installer reports:
 Logs\Installers\
 

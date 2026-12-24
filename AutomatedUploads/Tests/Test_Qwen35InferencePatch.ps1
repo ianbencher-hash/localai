@@ -9,19 +9,21 @@ $registryPath = Join-Path $workspaceRoot 'Config\InferenceRuntimes\Qwen35Runtime
 $downloaderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'
 $builderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 $lifecyclePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
-$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.2.ps1'
-foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$builderPath,$lifecyclePath,$installerPath)) {
+$hashWorkerPath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'
+$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.3.ps1'
+foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$builderPath,$lifecyclePath,$hashWorkerPath,$installerPath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('FAIL: required file missing: ' + $path) }
 }
 $moduleText = Get-Content -LiteralPath $modulePath -Raw -Encoding UTF8
 $lifecycleText = Get-Content -LiteralPath $lifecyclePath -Raw -Encoding UTF8
+$hashWorkerText = Get-Content -LiteralPath $hashWorkerPath -Raw -Encoding UTF8
 $downloaderText = Get-Content -LiteralPath $downloaderPath -Raw -Encoding UTF8
 $builderText = Get-Content -LiteralPath $builderPath -Raw -Encoding UTF8
 $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ([string]$manifest.Id -ne 'qwen35-inference-benchmarks') { throw 'FAIL: module ID mismatch.' }
 if ([string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry' -or [int]$registry.SchemaVersion -ne 1) { throw 'FAIL: registry identity/schema mismatch.' }
-if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 2) { throw 'FAIL: module manifest must be version 0.2.1.' }
+if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 3) { throw 'FAIL: module manifest must be version 0.2.1.' }
 if (@($manifest.RequiredPaths) -notcontains 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1') { throw 'FAIL: module manifest does not require the experimental build script.' }
 
 $qwen36 = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })
@@ -117,6 +119,27 @@ foreach ($required in @(
 if ($lifecycleText -notmatch 'WaitForExit\(1000\)' -or $lifecycleText -notmatch 'waiting for child process' -or $lifecycleText -notmatch 'ExternalPhaseElapsedSeconds') {
     throw 'FAIL: external runtime waits must display an indeterminate heartbeat and record elapsed time.'
 }
+if ($moduleText -notmatch 'Hash_Qwen36Model.ps1' -or $moduleText -notmatch 'HashWorkerScriptPath') {
+    throw 'FAIL: Qwen preflight must receive the separately packaged hash worker path.'
+}
+foreach ($required in @(
+    'function Invoke-Qwen36HashWorker','Start-Process','WaitForExit\(1000\)',
+    'hash-progress\.json','hash-worker\.json','hash-supervisor\.json',
+    'ControllerSystemBefore','ControllerSystemAfter','WorkerResultPath',
+    'No inference process or system-wide cache was terminated'
+)) {
+    if ($lifecycleText -notmatch $required) { throw ('FAIL: isolated hash-worker supervision requirement missing: '+$required) }
+}
+foreach ($required in @(
+    'Get-Qwen36Sha256','ProgressPath','SystemBefore','SystemAfter','WorkerProcessId',
+    'SystemAfterFailure','exit 2'
+)) {
+    if ($hashWorkerText -notmatch [regex]::Escape($required)) { throw ('FAIL: hash-worker result/diagnostic contract missing: '+$required) }
+}
+if ($hashWorkerText -match 'Stop-Process|Clear-StandbyList|EmptyStandbyList') {
+    throw 'FAIL: hash worker must not stop inference processes or purge system-wide caches.'
+}
+
 if ($lifecycleText -notmatch '32-bit PowerShell process was detected' -or $lifecycleText -notmatch 'running under 32-bit PowerShell') {
     throw 'FAIL: 32-bit PowerShell must be rejected on a 64-bit OS before large-file hashing.'
 }
@@ -125,6 +148,7 @@ if ($lifecycleText -notmatch '32-bit PowerShell process was detected' -or $lifec
 $parseFiles = @(
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\run.ps1'),
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'),
+    (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.1.ps1'),
@@ -135,5 +159,5 @@ foreach ($file in $parseFiles) {
     [void][System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
     if (@($errors).Count -gt 0) { throw ('FAIL: PowerShell parse errors in {0}: {1}' -f $file,(@($errors | ForEach-Object { $_.Message }) -join '; ')) }
 }
-Write-Host 'PASS: Qwen3.6/stable runtime pins, explicit bounded-memory streaming SHA-256 with determinate progress and slow-read heartbeat, process architecture/memory diagnostics, isolated experimental source commit/build manifest, scoped Vulkan kernel flag, optional llama.cpp b13689 pins, serial execution, exact RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins, staged PolyStrata configuration and shipped PowerShell syntax.' -ForegroundColor Green
+Write-Host 'PASS: Qwen3.6/stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
 Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata, download a llama runtime, load a model or qualify the target GPU.' -ForegroundColor Yellow
