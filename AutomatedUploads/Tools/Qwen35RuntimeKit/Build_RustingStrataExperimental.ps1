@@ -90,7 +90,7 @@ try {
     $drive = Get-PSDrive -Name $rootDrive -ErrorAction Stop
     if ([Int64]$drive.Free -lt 12GB) { throw ('The {0}: drive has only {1:N2} GiB free. Allow at least 12 GiB for source, Cargo cache and build output.' -f $rootDrive,($drive.Free/1GB)) }
 
-    $busy = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^(koboldcpp|llama-server|llama-cli|rustingstrata|llama-bench|main)$' })
+    $busy = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^(koboldcpp|llama-server|llama-cli|rustingstrata|llama-bench)$' })
     if ($busy.Count -gt 0) {
         throw ('A potentially active inference/benchmark process was detected: ' + (($busy | ForEach-Object { $_.ProcessName + ' PID ' + $_.Id }) -join ', ') + '. Stop it through its owning runtime manager; this build script will not terminate processes.')
     }
@@ -142,6 +142,21 @@ try {
     $psi.CreateNoWindow = $false
     $process = [System.Diagnostics.Process]::Start($psi)
     try { $process.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { }
+    $lastShown = ''
+    while (-not $process.HasExited) {
+        Start-Sleep -Seconds 20
+        if (Test-Path -LiteralPath $buildLog -PathType Leaf) {
+            $tail = @(Get-Content -LiteralPath $buildLog -Tail 4 -ErrorAction SilentlyContinue)
+            $tailText = $tail -join [Environment]::NewLine
+            if (-not [string]::IsNullOrWhiteSpace($tailText) -and $tailText -ne $lastShown) {
+                Write-Host ''
+                Write-Host 'Build output (latest lines):' -ForegroundColor DarkGray
+                $tail | ForEach-Object { Write-Host $_ }
+                $lastShown = $tailText
+            }
+        }
+        $process.Refresh()
+    }
     $process.WaitForExit()
     if ($process.ExitCode -ne 0) {
         if (Test-Path -LiteralPath $buildLog -PathType Leaf) { Get-Content -LiteralPath $buildLog -Tail 60 | ForEach-Object { Write-Host $_ } }
