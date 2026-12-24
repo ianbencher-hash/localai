@@ -151,7 +151,7 @@ Other Nemotron specialist records show similar bottlenecks: some stop at the Phi
 
 ### Important missing evidence
 
-A distinct one-shot, single-model output/run record for the exact 5,682-character Kestrel input was **not found in the staged GitHub tree** during this review. This does not prove that no such output exists in an older ChatGPT conversation or elsewhere; it means the upload branch does not currently provide it as a traceable artifact.
+A distinct one-shot, single-model output/run record for the exact 5,682-character Kestrel input was **not found in either the `uploaderworkaround` staging tree or the current `main` tree** during this review. The `main` tree contains the council pipeline definitions and council run archives, but no separate one-shot run artifact for this exact prompt. This does not prove that no such output exists in an older ChatGPT conversation or elsewhere; it means neither inspected GitHub branch currently provides it as a traceable artifact.
 
 Before claiming a measured single-model-versus-council improvement, recover that exact single-model result from its original conversation/file if available. If it cannot be recovered, record that gap and create a clearly labelled new one-shot baseline with the exact same immutable Kestrel input, authoritative facts and scoring rubric. Do not compare against a different scene revision and call it matched.
 
