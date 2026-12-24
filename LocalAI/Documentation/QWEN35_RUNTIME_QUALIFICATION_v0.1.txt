@@ -242,6 +242,190 @@ SOURCES
 - llama.cpp b13604:
   https://github.com/ggml-org/llama.cpp/releases/tag/b13604
 
-This document is a qualification plan, not a declaration that either runtime
-has been installed, that either model has loaded on the RX 6600M, or that any
-performance result has been reproduced on the user's laptop.
+This document remains a qualification plan for the full runtime/model programme. A target-side RustingStrata v1.8.8 Qwen3.6 CLI benchmark has now passed on the RX 6600M, as recorded in the target-side update above. The API-server lifecycle, clean unload and semantic/model-role qualification remain outstanding.
+
+
+TARGET-SIDE QUALIFICATION UPDATE (2026-12-24)
+=============================================
+
+The following target-side results supersede the old blanket statement that no runtime
+has loaded or benchmarked on the HP OMEN. They do not yet complete the server/API
+qualification sequence.
+
+1. MODEL AND RUNTIME PREFLIGHT: PASS
+
+Target:
+  HP OMEN 16-n0033dx
+  Ryzen 7 5800H; 16 GB RAM
+  Mobile AMD Radeon RX 6600M 8 GB / gfx1032
+  Windows 11 Home; 64-bit PowerShell 5.1
+
+Qwen3.6 model:
+  Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf
+  11.45 GiB
+  SHA-256 matches registry pin:
+  96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7
+
+Stable RustingStrata:
+  v1.8.8
+  SHA-256 matches registry pin:
+  7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a
+
+The full model hash completed in approximately 15 seconds using the isolated fixed-buffer
+worker. The runtime executable hash completed in approximately 0.557 seconds. The
+no-weight-upload Vulkan/model preflight returned exit code 0, selected AMD Radeon RX
+6600M, and reported device-coherent memory yes.
+
+Preflight evidence:
+  C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-24\20261224_224724_078_058f3dfb.json
+Hash worker:
+  C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-24\20261224_224708_339_68c548ae.hash-worker.json
+Hash supervisor:
+  C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-24\20261224_224708_339_68c548ae.hash-supervisor.json
+
+This established the exact model/runtime pins, Vulkan initialization on the mobile RX
+6600M, and the coherent-memory gate. It did not upload weights or load the server model.
+
+2. OPTION 4 SERVER START: CONTROLLER FAILURE, MODEL RESULT UNKNOWN
+
+The first option 4 attempt launched the selected stable RustingStrata runtime, then the
+controller threw:
+  SetValueInvocationException
+  Property "LastHealthStatus" was not found on this object.
+
+The server-state PSCustomObject initializer omitted LastHealthStatus and several other
+optional fields later assigned by startup, health polling, model identity, API smoke and
+stop/recovery paths. The exception occurred in the health-poll catch handler itself.
+Therefore this attempt does not establish whether model loading completed, failed, or
+remained in progress. The process was deliberately not auto-terminated on timeout/error.
+
+3. v0.2.6 LIFECYCLE STATE HOTFIX
+
+Source commit:
+  a31e864410849776d0a9a955a2574d062f032f5a
+Branch:
+  uploaderworkaround
+
+Changes:
+- Predeclare ApiModelId, SmokeStatus, SmokeRepetitions, SmokeRecordPath,
+  LastHealthStatus and StoppedAt in the initial server-state record.
+- Add Initialize-Qwen36ServerState to normalize older records before option 5
+  reads optional fields. Existing recorded values are retained; only missing
+  properties receive defaults.
+- Add static assertions for the initial schema and the stop/recovery normalization.
+- Add a functional synthetic regression that loads a v0.2.5-shaped legacy state,
+  normalizes it, and exercises the writes that previously failed.
+
+Windows CI:
+  Workflow run: 51675895471
+  Workflow conclusion: success
+  Parser/regression: passed
+  Exact package assembly: passed
+  Artifact upload: passed
+  Artifact ID: 17804038905
+  Artifact outer digest:
+  8f6a8e06c31f54fdeda7c5258310a24b2705697ab250596f8b5a610cf6021148
+
+Installer ZIP:
+  LocalAI_Qwen35Inference_v0.2.6.zip
+  60,904 bytes
+  SHA-256:
+  b9b8466ffa5a2529c6e49019439ddad1c89cbbf0914cf05a90375f22d48b7938
+  Independent ZIP integrity check: all entries passed.
+
+CI is synthetic Windows PowerShell validation. It does not prove a live server load on
+the laptop. The supplied option 6 evidence does not embed the module package version,
+so do not infer target installation version from that benchmark JSON alone.
+
+4. OPTION 6 TECHNICAL BENCHMARK: PASS
+
+Run ID:
+  20261224_231620_675_82a31372
+Evidence JSON:
+  C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-24\20261224_231620_675_82a31372.json
+stdout:
+  C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-24\20261224_231620_675_82a31372.stdout.log
+stderr:
+  C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-24\20261224_231620_675_82a31372.stderr.log
+
+  Runtime: RustingStrata v1.8.8 / Vulkan
+  Model: Qwen3.6-35B-A3B-UD-Q2_K_XL
+  Process ID: 9392
+  Exit code: 0
+  EvidenceStatus: Complete
+  External phase: 111.825 seconds (00:01:51)
+  Cooldown: 60 seconds
+
+Recorded tok/s:
+  Prompt 512:  prefill 44.3; decode 38.2
+  Prompt 2048: prefill 70.9; decode 46.3
+
+Runtime diagnostics:
+  AMD Radeon RX 6600M; device-coherent memory yes
+  Weights/state 2,057 MB; 4,760 of 10,240 experts on GPU (4,667 MB)
+  91.8% expert hit rate; 13,387 misses; 3,081 cache swaps
+  Expert traffic 313.8 MB/token; worker stalls 0
+  Runtime defaults used; not calibrated on this machine
+
+Post-run OS snapshot:
+  Free physical memory 11,516,977,152 bytes
+  Free virtual memory 20,464,394,240 bytes
+  Pagefile current usage 53,477,376 bytes; peak 54,525,952 bytes
+  CPU temperature and dedicated GPU memory: not measured
+
+This is a genuine CLI model/runtime benchmark, not merely the no-weight-upload
+preflight. It proves that this runtime/model/GPU configuration executed the recorded
+benchmark with partial GPU expert residency. It is not a semantic answer-quality score
+and does not prove the long-running API server lifecycle works. The total 111.8 seconds
+covers the complete benchmark phase and repetitions, not an isolated startup measurement.
+
+CURRENT QUALIFICATION MATRIX
+
+- Model file identity/full SHA-256: PASS.
+- Stable runtime binary identity/full SHA-256: PASS.
+- RX 6600M Vulkan initialization: PASS.
+- Device-coherent memory requirement: PASS.
+- RustingStrata CLI benchmark with partial expert offload: PASS.
+- RustingStrata API server health/model identity/three API smoke repetitions: NOT YET
+  CONFIRMED by supplied evidence.
+- Clean server unload through option 5: NOT YET CONFIRMED by supplied evidence.
+- Semantic correctness, instruction following, completeness and model-role suitability:
+  NOT TESTED.
+- CPU/GPU temperature, sustained thermal response and peak dedicated VRAM: NOT MEASURED.
+
+NEXT EXECUTION SEQUENCE
+
+A. Confirm v0.2.6 is installed and restart the LocalAI launcher.
+B. Run option 5 first. It must either unload/stop the exact owned server, archive an
+   already-exited process record, or refuse termination because ownership is ambiguous.
+   Do not bypass an ownership refusal.
+C. Once option 5 confirms the earlier server is stopped/already exited, run option 4
+   again. Record server PID, /health, /v1/models and all three API smoke outcomes.
+D. Run option 5 after a successful server start and confirm health unloaded=true plus
+   exact owned-process termination.
+E. Only after the server lifecycle is stable should matched semantic/task benchmarks
+   begin. Keep the existing one-runtime-at-a-time rule.
+
+OPEN UX / RESOURCE ISSUES
+
+1. RustingStrata child output is not streamed live. Invoke-Qwen36Cli redirects stdout
+   and stderr to permanent log files, waits with a controller-side heartbeat, and only
+   reads the streams after process exit. The child CMD window is consequently blank.
+   Later improvement: hide the redundant child console and stream useful child lines
+   into the LocalAI controller while retaining complete raw stdout/stderr logs.
+
+2. The user reports 11-13% idle CPU use attributed to LocalAI with no inference or other
+   workload running. This is not yet attributed to a particular process or measured over
+   a controlled interval. Record a stable process-level idle baseline before changing
+   poll rates, loops or runtime selection. Do not assume a runtime migration will fix
+   CPU consumed by the launcher/controller or resident helpers.
+
+3. Runtime calibration has not been performed. RustingStrata reported that defaults were
+   used. Treat calibration as a separate candidate optimization and compare before/after
+   using identical settings, thermal conditions and prompts.
+
+4. The current Qwen lifecycle resource samples record host/process memory during server
+   startup, but the CLI benchmark evidence does not measure CPU temperature or dedicated
+   VRAM peaks. Future instrumentation should be workload-aware and should evaluate
+   thermal cycling as well as peak temperature; fixed idle waits are not a substitute for
+   measurement.

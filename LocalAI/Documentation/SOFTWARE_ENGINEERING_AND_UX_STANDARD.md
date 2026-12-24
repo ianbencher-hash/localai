@@ -65,7 +65,8 @@ Do not let a silent wait in one stage make the entire application appear frozen.
 
 - Interactive progress should refresh often enough to look alive, normally several times per second for a spinner or when meaningful progress changes for a determinate bar.
 - Persistent logs should record phase transitions, important checkpoints, failures, and final outcomes. Do not write a log entry for every animation tick.
-- For long waits on child processes or external services, emit periodic heartbeat/status updates and elapsed time. Where available, surface the child's latest meaningful output.
+- For long waits on child processes or external services, emit periodic heartbeat/status updates and elapsed time. Surface the child's latest meaningful output where available.
+- When stdout/stderr are redirected to preserve logs, do not leave a visible child CMD window blank. Mirror meaningful output into the parent UI as it arrives, or hide the redundant child window and stream output into the parent. Keep complete raw stdout/stderr logs independently of the live display. If the child emits no new text, retain a changing heartbeat rather than implying output is flowing.
 - Keep output readable in Windows PowerShell 5.1, CMD/BAT launchers, and supported terminals. Provide a plain-text fallback when Unicode progress symbols are unreliable.
 - Do not erase the last useful status when returning to a menu or clearing a screen; preserve the final result and the path to detailed logs.
 
@@ -91,7 +92,30 @@ Progress reporting must not create a new performance or stability problem. Avoid
 
 For file scans and hashing, make the scope visible: name the selected root or file, and report the actual items/bytes being processed. Do not imply that a whole-drive scan is underway when only one configured model directory or one file is being examined.
 
-## 8. Acceptance checklist
+
+## 8. Scoped resource recovery and failure isolation
+
+Errors must release resources owned by the failing operation without disrupting unrelated work that is still healthy.
+
+- Prefer a short-lived worker process for operations with large, uncertain, or failure-prone memory use when isolation materially improves recovery. Examples include large-file hashing, archive inspection/extraction, format conversion, indexing batches, and build stages.
+- The controller should supervise the exact worker it launched, collect its exit code and diagnostics, and remain usable when the worker fails. A worker failure must not automatically close the launcher or stop unrelated services.
+- On worker completion or failure, dispose owned streams, cryptographic objects, buffers, handles, temporary files and other resources. A short-lived worker's process exit provides a clear boundary that releases its managed heap, native allocations, and process handles.
+- Do not perform broad process termination by executable name, and do not terminate a healthy inference server because a separate hash, installer, browser, or diagnostic worker failed.
+- Before stopping a process, verify ownership using its recorded PID plus executable path and other available identity evidence such as command line and start time. Stop only the exact process owned by the failing operation and only when its failure state requires termination.
+- Classify failures by boundary: controller/launcher, helper worker, inference runtime/server, device/backend, external service, or user cancellation. Record the failing phase and process identity. Recovery scope must match the failure scope.
+- Do not routinely purge the Windows file cache, standby list, or other system-wide caches after errors. These are OS-managed and normally reclaimable; global cache purges can disrupt unrelated applications and obscure the real cause. Prefer releasing the failing process's own memory and recording before/after resource snapshots.
+- Preserve the original error and diagnostic record even when cleanup succeeds. Cleanup must not overwrite the cause of failure or silently convert failure into success.
+
+## 9. Acceptance checklist for recovery
+
+Before a software change is considered complete, verify that:
+- a helper-worker failure leaves the parent controller usable where technically possible;
+- only resources and processes owned by the failed operation are released or stopped;
+- a healthy unrelated inference server is not stopped by a failure elsewhere in the workflow;
+- large-operation workers record enough before/after resource evidence to diagnose memory/handle pressure;
+- global OS caches and unrelated processes are not cleared as a generic recovery action.
+
+## 10. Progress and resource recovery acceptance checklist
 
 Before a software change is considered complete, verify that:
 - every non-trivial long-running phase has a visible determinate or indeterminate indicator;
@@ -100,6 +124,23 @@ Before a software change is considered complete, verify that:
 - user-input waits are visibly distinct from active work;
 - success, failure, cancellation, and recovery have clear final states;
 - useful diagnostics are retained without flooding the log with animation updates;
-- progress reporting does not alter the operation's safety checks, integrity checks, or resource limits.
+- progress reporting does not alter the operation's safety checks, integrity checks, or resource limits;
+- redirected child-process output is visible in the parent UI without losing complete raw logs or exposing an empty child console;
+- reported idle CPU overhead is measured and attributed to processes before runtime migration or polling changes are selected.
 
 This standard is project-wide. It should be applied to existing tools when they are next materially revised, and to all new collaborative software from the outset.
+
+
+## 11. Idle-state CPU baselines and attribution
+
+A report of persistent CPU use while an application is otherwise idle must be treated as a measurable baseline, not immediately attributed to a particular runtime or fixed by reducing arbitrary timers.
+
+Before changing poll intervals, loops, resident helpers, services or inference runtimes:
+- define the idle state (launcher open/closed, model loaded/unloaded, server running/stopped, other applications and background workloads);
+- capture Windows total CPU and per-process CPU for the launcher/controller, helper processes, monitoring components, runtime/server processes and other significant consumers;
+- sample over a stable interval long enough to separate persistent activity from startup, short polling bursts and unrelated background work;
+- record the measurement method, duration and process identities;
+- change one suspected source at a time and repeat the same baseline.
+
+A runtime migration can reduce the idle overhead of the runtime component, but cannot be assumed to remove CPU work performed by the application launcher, controller, monitoring loops or resident helpers. Attribute the load before selecting the remedy.
+

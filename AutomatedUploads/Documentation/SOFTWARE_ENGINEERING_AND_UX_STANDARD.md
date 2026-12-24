@@ -65,7 +65,8 @@ Do not let a silent wait in one stage make the entire application appear frozen.
 
 - Interactive progress should refresh often enough to look alive, normally several times per second for a spinner or when meaningful progress changes for a determinate bar.
 - Persistent logs should record phase transitions, important checkpoints, failures, and final outcomes. Do not write a log entry for every animation tick.
-- For long waits on child processes or external services, emit periodic heartbeat/status updates and elapsed time. Where available, surface the child's latest meaningful output.
+- For long waits on child processes or external services, emit periodic heartbeat/status updates and elapsed time. Surface the child's latest meaningful output where available.
+- When stdout/stderr are redirected to preserve logs, do not leave a visible child CMD window blank. Mirror meaningful output into the parent UI as it arrives, or hide the redundant child window and stream output into the parent. Keep complete raw stdout/stderr logs independently of the live display. If the child emits no new text, retain a changing heartbeat rather than implying output is flowing.
 - Keep output readable in Windows PowerShell 5.1, CMD/BAT launchers, and supported terminals. Provide a plain-text fallback when Unicode progress symbols are unreliable.
 - Do not erase the last useful status when returning to a menu or clearing a screen; preserve the final result and the path to detailed logs.
 
@@ -123,6 +124,23 @@ Before a software change is considered complete, verify that:
 - user-input waits are visibly distinct from active work;
 - success, failure, cancellation, and recovery have clear final states;
 - useful diagnostics are retained without flooding the log with animation updates;
-- progress reporting does not alter the operation's safety checks, integrity checks, or resource limits.
+- progress reporting does not alter the operation's safety checks, integrity checks, or resource limits;
+- redirected child-process output is visible in the parent UI without losing complete raw logs or exposing an empty child console;
+- reported idle CPU overhead is measured and attributed to processes before runtime migration or polling changes are selected.
 
 This standard is project-wide. It should be applied to existing tools when they are next materially revised, and to all new collaborative software from the outset.
+
+
+## 11. Idle-state CPU baselines and attribution
+
+A report of persistent CPU use while an application is otherwise idle must be treated as a measurable baseline, not immediately attributed to a particular runtime or fixed by reducing arbitrary timers.
+
+Before changing poll intervals, loops, resident helpers, services or inference runtimes:
+- define the idle state (launcher open/closed, model loaded/unloaded, server running/stopped, other applications and background workloads);
+- capture Windows total CPU and per-process CPU for the launcher/controller, helper processes, monitoring components, runtime/server processes and other significant consumers;
+- sample over a stable interval long enough to separate persistent activity from startup, short polling bursts and unrelated background work;
+- record the measurement method, duration and process identities;
+- change one suspected source at a time and repeat the same baseline.
+
+A runtime migration can reduce the idle overhead of the runtime component, but cannot be assumed to remove CPU work performed by the application launcher, controller, monitoring loops or resident helpers. Attribute the load before selecting the remedy.
+

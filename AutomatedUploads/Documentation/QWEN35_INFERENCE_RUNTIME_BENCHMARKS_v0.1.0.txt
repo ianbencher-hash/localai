@@ -111,3 +111,94 @@ PolyStrata Swift Qwen4 notes:
   https://github.com/simplexai-labs/PolyStrata/blob/v0.2.20-poly.16/docs/models/qwen4.md
 RX 6600 / 16 GB RAM Qwen4 community report:
   https://github.com/simplexai-labs/PolyStrata/issues/583
+
+
+TARGET-SIDE RESULT: RUSTINGSTRATA v1.8.8 / QWEN3.6 (2026-12-24)
+================================================================
+
+This is the first recorded target-side Qwen3.6 technical benchmark on the HP OMEN
+16-n0033dx. It supersedes the earlier statement that no live runtime benchmark had
+been run. It does not yet qualify the API server lifecycle or semantic task quality.
+
+Exact run:
+  Run ID: 20261224_231620_675_82a31372
+  Evidence: C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-24\20261224_231620_675_82a31372.json
+  stdout:  C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-24\20261224_231620_675_82a31372.stdout.log
+  stderr:  C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-24\20261224_231620_675_82a31372.stderr.log
+  Process ID: 9392
+  Exit code: 0
+  EvidenceStatus: Complete
+  External phase elapsed: 111.825 seconds (00:01:51)
+  Fixed post-run idle interval: 60 seconds
+  TemperatureMeasured: false
+
+Identity:
+  Model: Qwen3.6-35B-A3B-UD-Q2_K_XL
+  Model SHA-256: 96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7
+  Runtime: RustingStrata v1.8.8, Vulkan
+  Runtime SHA-256: 7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a
+  Device reported by RustingStrata: AMD Radeon RX 6600M
+  Device-coherent memory: yes
+  Cooperative matrix: f16 no; int8 no
+  Int8 dot product: yes
+  Shared-memory preflight: 81 kernel/specialization pairs checked; largest 49,152 of 49,152 bytes allowed
+  Prefill attention: tiled (no cooperative matrices)
+  Calibration: not performed; runtime defaults used
+
+Exact command parameters:
+  bench --model <exact Qwen3.6 GGUF> --gpu --backend vulkan
+  --ctx 4096 --pp 512,2048 --tg 128 --reps 2 --threads 4
+
+Recorded output:
+  Prompt 512:  prefill 44.3 tok/s (44.2-44.4); decode 38.2 tok/s (38.1-38.3)
+  Prompt 2048: prefill 70.9 tok/s (70.9-71.0); decode 46.3 tok/s (44.0-48.6)
+
+Runtime memory/offload diagnostics:
+  Weights and state: 2,057 MB (including 80 MB KV at 4,096 context and 512 MB prefill allocation)
+  Experts resident on GPU: 4,760 of 10,240 (approximately 46.5%), reported as 4,667 MB
+  Expert traffic: 313.8 MB per token across 40 MoE layers
+  Expert cache hit rate: 91.8%; 13,387 misses; 3,081 cache swaps
+  Worker stalls: 0
+  Worker busy: 9,520.8 microseconds/token
+  Fast path: off
+  Runtime reported 12.6 GB/s expert traffic at 38.3 tok/s and 16.0 GB/s at 48.6 tok/s
+
+Host snapshot recorded after the child process completed:
+  Total physical memory: 16,477,032,448 bytes
+  Free physical memory: 11,516,977,152 bytes
+  Free virtual memory: 20,464,394,240 bytes
+  Pagefile current usage: 53,477,376 bytes; peak: 54,525,952 bytes
+  CPU temperature: not measured
+  Dedicated GPU memory telemetry: not measured
+
+Interpretation:
+- This is a successful real RustingStrata CLI model benchmark on the target RX 6600M. The process initialized the Vulkan backend and performed the benchmark workload with partial expert offload.
+- The 111.8-second duration is the complete external benchmark phase, including device/kernel setup and all benchmark repetitions. It must not be described as an isolated model-startup duration.
+- The run demonstrates that this Qwen3.6 Q2 model/runtime/GPU combination can execute this technical benchmark with the recorded partial offload. It does not establish that every expert fits in VRAM; most experts were not resident.
+- The post-run free-memory and pagefile snapshot is not peak telemetry. No conclusion about transient peak RAM, VRAM, temperature or thermal cycling should be inferred from it.
+- RustingStrata noted that the runtime had not been calibrated on this machine. Calibration is a separate candidate optimisation and must be benchmarked as a controlled change, not assumed to improve performance.
+- This is speed/runtime evidence only. It does not score answer correctness, instruction following, output completeness, role suitability or long-context reliability.
+- The server option 4 API lifecycle, its three API smoke repetitions, and a clean option 5 unload remain separate qualification steps.
+
+OUTPUT VISIBILITY ISSUE
+-----------------------
+The user reports that the external RustingStrata process opens a CMD window but no child output is visible there. Source inspection confirms that Invoke-Qwen36Cli redirects stdout and stderr to permanent .stdout.log and .stderr.log files, waits for the child with a one-second heartbeat, and only reads/displays the captured streams after the process exits. The heartbeat is visible in the LocalAI controller; the child output is not streamed live. Because the child process is launched without hiding its window while both output streams are redirected, the separate console can appear blank.
+
+This is an observability/UX defect, not evidence of a stalled or failed benchmark. Preserve the complete raw logs. A later revision should either:
+1. hide the child console and stream meaningful stdout/stderr lines into the LocalAI controller as they arrive; or
+2. provide a useful live child console while still retaining full raw logs.
+
+Do not solve this by dropping output capture or losing the saved evidence paths. Keep a changing activity heartbeat when the child emits no new output.
+
+LOCALAI IDLE CPU OBSERVATION (USER-REPORTED, 2026-12-24)
+------------------------------------------------------
+The user reports approximately 11-13% CPU use attributed to LocalAI while no inference or other workload is running. This is a reported observation, not yet a process-level measurement. The exact process or collection of processes responsible, measurement duration, and whether the percentage represents total system CPU or a particular process group have not yet been captured.
+
+Treat this as a separate idle-resource investigation:
+- Capture a stable idle baseline after launcher startup with no model loaded and no benchmark/indexing/download running.
+- Record Windows total CPU and per-process CPU for LocalAI launcher/controller, resident helper processes, monitoring loops and any idle runtime/server processes.
+- Observe long enough to distinguish a persistent baseline from short startup or polling bursts.
+- Identify which process is actually consuming CPU before changing timers, polling intervals, services or process lifetimes.
+- Compare alternative inference runtimes under the same idle conditions only after measuring the controller/launcher baseline.
+
+A runtime migration may lower the idle cost of the runtime component, but it will not inherently remove CPU work performed by the LocalAI launcher, its monitoring loops or unrelated resident helpers. Do not assume a runtime swap will resolve the full 11-13% observation without attribution.
