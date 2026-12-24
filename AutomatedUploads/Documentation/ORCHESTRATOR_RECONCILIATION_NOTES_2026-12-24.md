@@ -268,7 +268,32 @@ Avoid simultaneous edits to the same files. If the same failure recurs without n
 
 Chats cannot autonomously contact one another. Until LocalAI implements real agent messaging/delegation, GitHub documents and explicit handoff packets are the bridge between executor chats. A future agent-coordination subsystem should add a persistent project ledger, versioned evidence index, bounded task messages, context-aware retrieval and provenance-preserving result returns. It should not treat a model's memory summary as authoritative project state.
 
-## 9. Suggested next order
+## 9. Repository branch roles and source reconciliation
+
+The GitHub branches have distinct purposes and must not be treated as interchangeable:
+
+- **`main`** currently points to `e17161946bf8b4ae919cbc5fccf30a19c63e0939`. Its tree contains the older launcher/queue state and does not contain the newer `NightlyQualification.ps1`, `NightlyExperimentPlan.json`, dedicated nightly regression test or BAT-window diagnostic.
+- **`codex/nightly-batch-revision-2026-12-23`** points to `75af86f968112e4c3b3a7151c7afde81e3eb1351`, is 90 commits ahead of `main` and zero behind, and is the forward-only source branch for the nightly revision. It contains the 80-job plan builder, `NightlyQualification.ps1`, the updated benchmark runner, `Test-NightlyBatchRevision.ps1`, the BAT-window diagnostic, and substantially expanded installation/recovery documentation. PR #2 (`Revise nightly batch: model-level token caps and critical-only interruption`) remains **open, draft and unmerged**. Its branch contents are not proof that those exact files were installed on the user's laptop.
+- **`uploaderworkaround`** is the evidence/patch staging branch. It contains the current 80-job queue and qualification evidence, raw output logs, diagnostic reports, uploaded patch packages and this reconciliation note. Do not merge the entire `AutomatedUploads/` tree wholesale into `main`.
+- **`feature/single-model-launch-qualification-v0.17.0`** is diverged from current `main` (5 commits ahead, 58 behind); its changes affect the KoboldCpp and RuntimeManager launch paths plus StandaloneBenchmarks. It is a prototype to inspect and selectively port, not a safe wholesale merge.
+- **`codex/single-model-launch-qualification-v0.1.0`** is also diverged (4 ahead, 58 behind) and includes duplicate/add-remove attempts around the launch qualification workbench. Do not use it as the current base.
+
+### Exact source-copy comparison
+
+The uploaded snapshots were compared against the nightly PR branch:
+
+- `AutomatedUploads/Launcher/Engine/Benchmarks/NightlyQualification.ps1` is text-identical to `LocalAI/Launcher/Engine/Benchmarks/NightlyQualification.ps1` on the nightly PR branch after removing the UTF-8 BOM and normalizing CRLF/LF line endings.
+- `AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/run.ps1` is byte-identical to the nightly PR branch version.
+- `AutomatedUploads/Tests/Benchmarks/Test-NightlyBatchRevision.ps1` is **not** identical to the PR-branch regression test. The uploaded version adds a UTF-8 BOM assertion for the nightly engine script and the test script itself (the new check reads the first three bytes and requires EF BB BF). The PR branch version lacks this check. This is a legitimate regression-test improvement to reconcile, not evidence that it is already in the PR branch or installed locally.
+- The staging branch's uploaded source copy of `NightlyQualification.ps1` has a BOM; after removing it, its text matches the PR branch's no-BOM content. Keep the BOM distinction explicit because Windows PowerShell 5.1 has already had an observed no-BOM/ANSI-decoding failure on non-ASCII patch anchors.
+
+### Current source-of-truth rule
+
+Use the nightly PR branch as the current source-development line for the 80-job revision, the upload branch as the evidence intake/patch snapshot, and `main` as the current merge base. Before promotion, reconcile the uploaded BOM regression-test addition and the current target-machine installed hashes. The fact that the 80-job run succeeded establishes that the user's actual installed/runtime path got through the run; it does not, by itself, establish that every current PR-branch file or staging snapshot is installed.
+
+The nightly handoff and incident catalog are chronological. Newest addenda supersede old “blocked” statuses. The relevant progression includes the disappearing BAT launcher, CMD path-with-parentheses parsing, missing `DisplayName`, missing `QueueWaitSeconds` in the evidence index, recovery of the first completed inference, and a later recovery atomic-replacement defect. Preserve each incident and regression guard; do not collapse them into a vague “installer problems fixed” note.
+
+## 10. Suggested next order
 
 1. Complete a structured human review of the 80-run result set, prioritizing the warning clusters and the role-specific scenes. Do not promote presets before that review.
 2. Recover the historical one-shot Kestrel result or mark it missing. Keep the December 19 Gemma council record as an operational historical control, not a passing quality baseline.
