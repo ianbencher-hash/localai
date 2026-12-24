@@ -136,8 +136,8 @@ if ($lifecycleText -notmatch 'WaitForExit\(1000\)' -or $lifecycleText -notmatch 
 if ($lifecycleText -notmatch 'RuntimeHashElapsedSeconds' -or $lifecycleText -notmatch 'RuntimeHashMiBPerSecond' -or $lifecycleText -notmatch 'RuntimeBytes') {
     throw 'FAIL: runtime executable hash must record size, elapsed time and throughput.'
 }
-if ($lifecycleText -notmatch 'stdout\.log' -or $lifecycleText -notmatch 'stderr\.log' -or $lifecycleText -notmatch 'evidence-failure\.txt' -or $lifecycleText -notmatch 'EvidenceStatus') {
-    throw 'FAIL: raw child output and post-process evidence failure diagnostics must be retained.'
+if ($lifecycleText -notmatch 'stdout\.log' -or $lifecycleText -notmatch 'stderr\.log' -or $lifecycleText -notmatch 'EvidenceStatus' -or $lifecycleText -notmatch 'ProcessId') {
+    throw 'FAIL: raw child output, process identity and successful evidence status must be retained.'
 }
 if ($lifecycleText -notmatch 'PreflightInProgress' -or $lifecycleText -notmatch 'PreflightFailed') {
     throw 'FAIL: each new qualification must invalidate a stale gate and persist failure state.'
