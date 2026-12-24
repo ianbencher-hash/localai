@@ -7,7 +7,8 @@ $ErrorActionPreference = 'Stop'
 function Get-Qwen36Sha256 {
     param(
         [Parameter(Mandatory=$true)][string]$Path,
-        [string]$ProgressActivity = 'Verifying SHA-256'
+        [string]$ProgressActivity = 'Verifying SHA-256',
+        [string]$ProgressPath = ''
     )
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw ('File missing: ' + $Path) }
 
@@ -25,6 +26,7 @@ function Get-Qwen36Sha256 {
     $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
     $lastUiSeconds = -1.0
     $lastPercent = -1
+    $lastProgressFileSeconds = -1.0
     $spinner = @('|','/','-','\')
     try {
         $options = [System.IO.FileOptions]::SequentialScan -bor [System.IO.FileOptions]::Asynchronous
@@ -55,6 +57,10 @@ function Get-Qwen36Sha256 {
                         }
                     }
                     Write-Progress -Activity ($ProgressActivity + ': ' + [System.IO.Path]::GetFileName($Path)) -Status $status -PercentComplete ([Math]::Min(99,[Math]::Max(0,$percent)))
+                    if (-not [string]::IsNullOrWhiteSpace($ProgressPath) -and (($stopwatch.Elapsed.TotalSeconds - $lastProgressFileSeconds) -ge 1.0)) {
+                        Publish-Qwen36HashProgress -Path $ProgressPath -Status 'Running' -Phase 'WaitingForRead' -BytesRead $processed -TotalBytes $expectedBytes -RateMiB $rateMiB -ElapsedSeconds $stopwatch.Elapsed.TotalSeconds
+                        $lastProgressFileSeconds = $stopwatch.Elapsed.TotalSeconds
+                    }
                 }
                 $read = $stream.EndRead($pendingRead)
             } finally {
@@ -79,6 +85,10 @@ function Get-Qwen36Sha256 {
                 Write-Progress -Activity ($ProgressActivity + ': ' + [System.IO.Path]::GetFileName($Path)) -Status $status -PercentComplete ([Math]::Min(99,[Math]::Max(0,$percent)))
                 $lastUiSeconds = $stopwatch.Elapsed.TotalSeconds
                 $lastPercent = $percent
+                if (-not [string]::IsNullOrWhiteSpace($ProgressPath) -and (($stopwatch.Elapsed.TotalSeconds - $lastProgressFileSeconds) -ge 1.0 -or $processed -ge $expectedBytes)) {
+                    Publish-Qwen36HashProgress -Path $ProgressPath -Status 'Running' -Phase 'Hashing' -BytesRead $processed -TotalBytes $expectedBytes -RateMiB $rateMiB -ElapsedSeconds $stopwatch.Elapsed.TotalSeconds
+                    $lastProgressFileSeconds = $stopwatch.Elapsed.TotalSeconds
+                }
             }
         }
 
@@ -95,6 +105,7 @@ function Get-Qwen36Sha256 {
         $stopwatch.Stop()
         Write-Progress -Activity ($ProgressActivity + ': ' + [System.IO.Path]::GetFileName($Path)) -Status ('100% | {0:N2} GiB verified | elapsed {1}' -f ($processed/1GB),$stopwatch.Elapsed.ToString('hh\:mm\:ss')) -PercentComplete 100
         Write-Progress -Activity ($ProgressActivity + ': ' + [System.IO.Path]::GetFileName($Path)) -Completed
+        if (-not [string]::IsNullOrWhiteSpace($ProgressPath)) { Publish-Qwen36HashProgress -Path $ProgressPath -Status 'Completed' -Phase 'Complete' -BytesRead $processed -TotalBytes $expectedBytes -RateMiB (($processed/1MB)/[Math]::Max(0.001,$stopwatch.Elapsed.TotalSeconds)) -ElapsedSeconds $stopwatch.Elapsed.TotalSeconds }
         return $hash
     } catch {
         try {
@@ -119,6 +130,25 @@ function Write-Qwen36Json {
         if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue }
     }
 }
+
+function Publish-Qwen36HashProgress {
+    param([string]$Path,[string]$Status,[string]$Phase,[Int64]$BytesRead,[Int64]$TotalBytes,[double]$RateMiB,[double]$ElapsedSeconds)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return }
+    $percent = 0
+    if ($TotalBytes -gt 0) { $percent = [int][Math]::Min(100,[Math]::Floor(($BytesRead*100.0)/$TotalBytes)) }
+    $etaSeconds = $null
+    if ($RateMiB -gt 0 -and $TotalBytes -gt $BytesRead) {
+        $candidate = (($TotalBytes-$BytesRead)/1MB)/$RateMiB
+        if ($candidate -ge 0 -and $candidate -lt 86400) { $etaSeconds = [double]$candidate }
+    }
+    $record = [pscustomobject]@{
+        SchemaVersion=1;Status=$Status;Phase=$Phase;BytesRead=$BytesRead;TotalBytes=$TotalBytes
+        PercentComplete=$percent;RateMiBPerSecond=$RateMiB;ElapsedSeconds=$ElapsedSeconds;EtaSeconds=$etaSeconds
+        UpdatedAt=(Get-Date).ToString('o');WorkerProcessId=$PID
+    }
+    Write-Qwen36Json -Record $record -Path $Path
+}
+
 function ConvertTo-Qwen36Argument {
     param([string]$Value)
     if ($Value -match '[\s"]') { return '"' + $Value.Replace('"','\"') + '"' }
@@ -176,6 +206,142 @@ function Get-Qwen36SystemSnapshot {
         DedicatedGpuMemory='Not measured'
     }
 }
+function Invoke-Qwen36HashWorker {
+    param([string]$Path,[string]$WorkerScriptPath,[string]$RunRoot,[string]$Label = 'Qwen3.6 model SHA-256')
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw ('Hash worker input file missing: '+$Path) }
+    if (-not (Test-Path -LiteralPath $WorkerScriptPath -PathType Leaf)) { throw ('Isolated hash worker script missing: '+$WorkerScriptPath) }
+
+    $systemBefore = Get-Qwen36SystemSnapshot
+    if ($systemBefore.Is64BitOperatingSystem -and -not $systemBefore.Is64BitPowerShellProcess) {
+        throw 'Isolated hash worker refused: parent LocalAI controller is 32-bit PowerShell on a 64-bit OS. Restart through 64-bit Windows PowerShell.'
+    }
+
+    $folder = Join-Path $RunRoot (Get-Date -Format 'yyyy-MM-dd')
+    if (-not (Test-Path -LiteralPath $folder -PathType Container)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
+    $id = (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '_' + [Guid]::NewGuid().ToString('N').Substring(0,8)
+    $progressPath = Join-Path $folder ($id+'.hash-progress.json')
+    $resultPath = Join-Path $folder ($id+'.hash-worker.json')
+    $parentRecordPath = Join-Path $folder ($id+'.hash-supervisor.json')
+    $stdoutPath = Join-Path $folder ($id+'.hash-worker.stdout.tmp')
+    $stderrPath = Join-Path $folder ($id+'.hash-worker.stderr.tmp')
+    $powerShellExe = Join-Path $PSHOME 'powershell.exe'
+    if (-not (Test-Path -LiteralPath $powerShellExe -PathType Leaf)) { throw ('PowerShell host executable not found: '+$powerShellExe) }
+
+    $arguments = @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$WorkerScriptPath,'-Path',$Path,'-ProgressPath',$progressPath,'-ResultPath',$resultPath)
+    $line = (@($arguments | ForEach-Object { ConvertTo-Qwen36Argument ([string]$_) }) -join ' ')
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $process = $null
+    $processExit = -999
+    $launchFailure = ''
+    $lastProgress = $null
+    $lastProgressAt = $null
+    $spinner = @('|','/','-','\')
+    $tick = 0
+
+    Write-Host ''
+    Write-Host ('Starting isolated hash worker: {0}' -f $Label) -ForegroundColor Cyan
+    Write-Host 'Only the worker owns the large-file stream and hash buffer. LocalAI remains the supervising controller.' -ForegroundColor DarkGray
+    try {
+        $process = Start-Process -FilePath $powerShellExe -ArgumentList $line -WorkingDirectory (Split-Path -Parent $WorkerScriptPath) -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+        try { $process.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { }
+        while (-not $process.WaitForExit(1000)) {
+            $tick++
+            if (Test-Path -LiteralPath $progressPath -PathType Leaf) {
+                try {
+                    $candidate = Get-Content -LiteralPath $progressPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                    if ($null -ne $candidate -and [string]$candidate.Status -eq 'Running') {
+                        $lastProgress = $candidate
+                        $lastProgressAt = Get-Date
+                    }
+                } catch { }
+            }
+            $frame = $spinner[$tick % $spinner.Count]
+            if ($null -ne $lastProgress) {
+                $age = 999
+                if ($null -ne $lastProgressAt) { $age = [Math]::Max(0,((Get-Date)-$lastProgressAt).TotalSeconds) }
+                $percent = [int]$lastProgress.PercentComplete
+                $status = ('{0}% | {1:N2}/{2:N2} GiB | {3:N1} MiB/s | elapsed {4}' -f $percent,([Int64]$lastProgress.BytesRead/1GB),([Int64]$lastProgress.TotalBytes/1GB),[double]$lastProgress.RateMiBPerSecond,$watch.Elapsed.ToString('hh\:mm\:ss'))
+                if ($null -ne $lastProgress.EtaSeconds) { $status += (' | ETA {0}' -f ([TimeSpan]::FromSeconds([double]$lastProgress.EtaSeconds).ToString('hh\:mm\:ss'))) }
+                if ($age -gt 4) { $status += (' | worker heartbeat delayed {0:N0}s {1}' -f $age,$frame) }
+                Write-Progress -Activity $Label -Status $status -PercentComplete ([Math]::Min(99,[Math]::Max(0,$percent)))
+            } else {
+                Write-Progress -Activity $Label -Status ('Waiting for isolated worker {0} | elapsed {1}' -f $frame,$watch.Elapsed.ToString('hh\:mm\:ss'))
+            }
+        }
+        $process.WaitForExit()
+        $processExit = [int]$process.ExitCode
+        $watch.Stop()
+        Write-Progress -Activity $Label -Completed
+    } catch {
+        $launchFailure = $_.Exception.Message
+        $watch.Stop()
+        try { Write-Progress -Activity $Label -Completed } catch { }
+    }
+
+    $stdout = ''; $stderr = ''
+    if (Test-Path -LiteralPath $stdoutPath -PathType Leaf) {
+        try { $stdout = Get-Content -LiteralPath $stdoutPath -Raw -Encoding UTF8 } catch { }
+        Remove-Item -LiteralPath $stdoutPath -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $stderrPath -PathType Leaf) {
+        try { $stderr = Get-Content -LiteralPath $stderrPath -Raw -Encoding UTF8 } catch { }
+        Remove-Item -LiteralPath $stderrPath -Force -ErrorAction SilentlyContinue
+    }
+
+    $workerResult = $null
+    if (Test-Path -LiteralPath $resultPath -PathType Leaf) {
+        try { $workerResult = Get-Content -LiteralPath $resultPath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
+    }
+    $systemAfter = $null
+    try { $systemAfter = Get-Qwen36SystemSnapshot } catch { }
+    $inputInfo = Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+    $parentRecord = [pscustomobject]@{
+        SchemaVersion=1
+        RunId=$id
+        Status=$(if($processExit -eq 0 -and $null -ne $workerResult -and [string]$workerResult.Status -eq 'Completed'){'Completed'}else{'Failed'})
+        Label=$Label
+        InputPath=$Path
+        InputBytes=$(if($inputInfo){[Int64]$inputInfo.Length}else{$null})
+        WorkerScript=$WorkerScriptPath
+        WorkerExecutable=$powerShellExe
+        WorkerProcessId=$(if($process){[int]$process.Id}else{$null})
+        WorkerExitCode=$processExit
+        LaunchFailure=$launchFailure
+        ElapsedSeconds=$watch.Elapsed.TotalSeconds
+        ProgressPath=$progressPath
+        WorkerResultPath=$resultPath
+        WorkerStdOut=$stdout
+        WorkerStdErr=$stderr
+        WorkerResult=$workerResult
+        ControllerSystemBefore=$systemBefore
+        ControllerSystemAfter=$systemAfter
+        RecordedAt=(Get-Date).ToString('o')
+        CleanupScope='Only the isolated hash worker is owned by this operation. No inference server or system-wide cache is stopped or purged.'
+    }
+    Write-Qwen36Json -Record $parentRecord -Path $parentRecordPath
+
+    if ([string]$parentRecord.Status -ne 'Completed') {
+        Write-Host ('Isolated hash worker failed with exit code {0}. LocalAI controller remains active.' -f $processExit) -ForegroundColor Red
+        Write-Host ('Worker result: {0}' -f $resultPath) -ForegroundColor Yellow
+        Write-Host ('Supervisor record: {0}' -f $parentRecordPath) -ForegroundColor Yellow
+        if (-not [string]::IsNullOrWhiteSpace($launchFailure)) { throw ('Could not run isolated hash worker: '+$launchFailure+'; supervisor record: '+$parentRecordPath) }
+        throw ('Isolated hash worker failed (exit '+$processExit+'). No inference process or system-wide cache was terminated. Supervisor record: '+$parentRecordPath)
+    }
+
+    Write-Host ('Isolated model hash completed in {0}; worker process exited and released its process-local memory.' -f $watch.Elapsed.ToString('hh\:mm\:ss')) -ForegroundColor Green
+    Write-Host ('Hash worker evidence: {0}' -f $resultPath) -ForegroundColor DarkGray
+    Write-Host ('Hash supervisor evidence: {0}' -f $parentRecordPath) -ForegroundColor DarkGray
+    return [pscustomobject]@{
+        ActualSha256=[string]$workerResult.ActualSha256
+        WorkerProcessId=[int]$process.Id
+        WorkerResultPath=$resultPath
+        SupervisorRecordPath=$parentRecordPath
+        SystemBefore=$systemBefore
+        SystemAfter=$systemAfter
+    }
+}
+
 function Test-Qwen36PortListening {
     param([int]$Port = 8081)
     try { return (@(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop).Count -gt 0) }
@@ -249,7 +415,7 @@ function Invoke-Qwen36Cli {
 }
 
 function Invoke-Qwen36Preflight {
-    param([string]$WorkspaceRoot,$Model,[string]$ModelPath,$Runtime,[string]$RunRoot,[string]$GatePath)
+    param([string]$WorkspaceRoot,$Model,[string]$ModelPath,$Runtime,[string]$RunRoot,[string]$GatePath,[string]$HashWorkerScriptPath)
     $exe = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot ([string]$Runtime.ExecutableRelativePath)))
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw ('Selected RustingStrata runtime executable is missing. Install/build the selected candidate first: '+$exe) }
     $runtimeId = [string]$Runtime.RuntimeId
@@ -324,7 +490,12 @@ function Invoke-Qwen36Preflight {
 
     Write-Host 'Verifying the pinned Qwen3.6 GGUF SHA-256...' -ForegroundColor Yellow
     try {
-        $actualModel = Get-Qwen36Sha256 -Path $ModelPath -ProgressActivity 'Qwen3.6 model SHA-256'
+        $hashWorkerExecution = Invoke-Qwen36HashWorker -Path $ModelPath -WorkerScriptPath $HashWorkerScriptPath -RunRoot $RunRoot -Label 'Qwen3.6 isolated model SHA-256'
+        $actualModel = [string]$hashWorkerExecution.ActualSha256
+        $preflightRecord.HashWorkerProcessId = $hashWorkerExecution.WorkerProcessId
+        $preflightRecord.HashWorkerResultPath = $hashWorkerExecution.WorkerResultPath
+        $preflightRecord.HashSupervisorRecordPath = $hashWorkerExecution.SupervisorRecordPath
+        $preflightRecord.SystemAfterHashWorker = $hashWorkerExecution.SystemAfter
     } catch {
         $failureMessage = $_.Exception.Message
         $failureType = $_.Exception.GetType().FullName
