@@ -1,4 +1,4 @@
-LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.4
+LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.5
 ======================================
 
 SCOPE
@@ -9,8 +9,8 @@ Swift Qwen4 / PolyStrata remains a separate staged track and is not exposed by t
 
 INSTALL THE MODULE
 ------------------
-1. Extract the complete LocalAI_Qwen35Inference_v0.2.4.zip package.
-2. Run Install_Qwen35Inference_v0.2.4.bat from the extracted package root.
+1. Extract the complete LocalAI_Qwen35Inference_v0.2.5.zip package.
+2. Run Install_Qwen35Inference_v0.2.5.bat from the extracted package root.
 3. Confirm the displayed workspace is C:\LocalAI and type INSTALL when prompted.
 4. The installer backs up files it replaces, verifies copied SHA-256 values, then runs the Windows PowerShell parser and static regression tests. It rolls back changed files if installation or those tests fail.
 5. Restart Start_LocalAI.bat. Open Qwen 35B Inference and Runtime Benchmarks.
@@ -154,8 +154,27 @@ Logs\Builds\
 Applications\Other\RustingStrata\Experimental\main-1b0149cd\localai-build-manifest.json
 
 Installer backups:
-Backups\Qwen35Inference_v0.2.4\
+Backups\Qwen35Inference_v0.2.5\
 Static installer reports:
 Logs\Installers\
 
 Static tests do not prove runtime compatibility. No local model load, inference, unload, speed result or semantic score is claimed until it has actually been run and recorded on the target laptop.
+
+
+v0.2.5 POST-PROCESS DIAGNOSTICS
+-------------------------------
+The RustingStrata executable SHA-256 phase records executable size, start/end timestamps,
+elapsed time and measured average throughput. This separates executable hashing from
+the external RustingStrata check duration.
+
+Raw external-process stdout/stderr files are retained if controller evidence finalization
+fails. The failure record identifies the exact stage and PowerShell exception details.
+An external process exit code of 0 alone does not qualify the GPU; device identity and
+device-coherent-memory evidence must still be parsed and recorded.
+
+Each new option 3 attempt invalidates any older Passed gate before starting. The preflight
+record stores child PID, exit code, evidence status and retained output paths. Failed
+phases persist PreflightFailed state and PowerShell diagnostics.
+
+CI includes a harmless cmd.exe child-process test of launch, stdout capture and evidence
+writing. It performs no model load or Vulkan initialization.

@@ -435,3 +435,45 @@ A successful v0.2.4 option 3 must still complete the separate RustingStrata exec
 ## Thermal management design note (received 2026-12-24)
 
 The user added a general requirement for future benchmarking and pipeline implementation: thermal pacing must consider repeated heating/cooling cycles as well as peak temperature. Workloads on the target can move the CPU from the 40s °C into the 80s °C and back. Long fixed idle cooldowns are not automatically beneficial; many tested tasks do not justify them. Future schedulers should compare workload duration, heat/load profile, thermal trends, fan response and transition behaviour, and choose measured/justified pacing rather than inserting long waits by default. Do not assume that extra idle time is always safer. This does not alter the current v0.2.4 option 3 flow.
+
+
+## v0.2.4 target-side option 3 result (2026-12-24 late evening)
+
+The user installed v0.2.4 successfully. Before the controlled option 3 attempt, the user
+closed Firefox completely and shut FxSound down normally.
+
+Observed target output:
+- 64-bit PowerShell on 64-bit Windows.
+- Model hash worker completed the 11.45 GiB Qwen3.6 GGUF in 00:00:16.
+- RustingStrata executable SHA-256 phase was reached.
+- External RustingStrata no-weight-upload Vulkan/model check returned exit code 0.
+- The external process timer printed 00:00:00.
+- The controller then failed with the German PowerShell error:
+  "Der Wert kann nicht in den Typ System.String konvertiert werden."
+
+Interpretation:
+- The model hash worker succeeded on the target.
+- RustingStrata's child process returned zero, but the controller failed before
+  confirming RX 6600M identity, device-coherent-memory evidence and the gate record.
+- No weight upload, model load or inference occurred. The target GPU remains unqualified.
+- The user reports the executable-related stage appeared to take about an hour. v0.2.4
+  did not separately report executable-hash duration, whereas the external child timer
+  printed zero seconds. The exact location of the reported delay remains unconfirmed.
+
+## Qwen module v0.2.5 implementation changes
+
+- Retain raw child stdout/stderr in permanent log files if JSON/TXT finalization fails.
+- Isolate post-process evidence finalization and report exact failing stage, exception,
+  type and stack. A zero child exit code is no longer confused with completed evidence.
+- Record runtime executable byte size, hash start/end, elapsed seconds and average MiB/s.
+- Record child PID, exit code, evidence status and raw stdout/stderr paths in preflight.
+- Invalidate any prior Passed gate at the start of a new attempt. A failure writes a
+  PreflightFailed gate so an older pass cannot be accidentally reused.
+- Show exception type, source location and PowerShell stack trace in the module menu.
+- Add a CI synthetic cmd.exe child-process test for launch, stdout capture, evidence
+  serialization and raw-output retention, without Vulkan or model inference.
+- Remove the fixed 30-second idle delay from the no-weight-upload option 3 preflight.
+  Existing cooldowns for real model/runtime benchmark loads remain separate and intact.
+
+Target v0.2.5 test is pending. CI results, package SHA-256 and artifact details must be
+appended only after successful workflow completion and independent ZIP verification.

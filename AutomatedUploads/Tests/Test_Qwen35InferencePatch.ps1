@@ -10,7 +10,7 @@ $downloaderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen
 $builderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 $lifecyclePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
 $hashWorkerPath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'
-$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1'
+$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.5.ps1'
 foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$builderPath,$lifecyclePath,$hashWorkerPath,$installerPath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('FAIL: required file missing: ' + $path) }
 }
@@ -23,7 +23,7 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ([string]$manifest.Id -ne 'qwen35-inference-benchmarks') { throw 'FAIL: module ID mismatch.' }
 if ([string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry' -or [int]$registry.SchemaVersion -ne 1) { throw 'FAIL: registry identity/schema mismatch.' }
-if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 4) { throw 'FAIL: module manifest must be version 0.2.4.' }
+if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 5) { throw 'FAIL: module manifest must be version 0.2.5.' }
 if (@($manifest.RequiredPaths) -notcontains 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1') { throw 'FAIL: module manifest does not require the experimental build script.' }
 
 $qwen36 = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })
@@ -133,6 +133,15 @@ if ($lifecycleText -notmatch 'function Set-Qwen36RecordProperty') {
 if ($lifecycleText -notmatch 'WaitForExit\(1000\)' -or $lifecycleText -notmatch 'waiting for child process' -or $lifecycleText -notmatch 'ExternalPhaseElapsedSeconds') {
     throw 'FAIL: external runtime waits must display an indeterminate heartbeat and record elapsed time.'
 }
+if ($lifecycleText -notmatch 'RuntimeHashElapsedSeconds' -or $lifecycleText -notmatch 'RuntimeHashMiBPerSecond' -or $lifecycleText -notmatch 'RuntimeBytes') {
+    throw 'FAIL: runtime executable hash must record size, elapsed time and throughput.'
+}
+if ($lifecycleText -notmatch 'stdout\.log' -or $lifecycleText -notmatch 'stderr\.log' -or $lifecycleText -notmatch 'evidence-failure\.txt' -or $lifecycleText -notmatch 'EvidenceStatus') {
+    throw 'FAIL: raw child output and post-process evidence failure diagnostics must be retained.'
+}
+if ($lifecycleText -notmatch 'PreflightInProgress' -or $lifecycleText -notmatch 'PreflightFailed') {
+    throw 'FAIL: each new qualification must invalidate a stale gate and persist failure state.'
+}
 if ($moduleText -notmatch 'Hash_Qwen36Model.ps1' -or $moduleText -notmatch 'HashWorkerScriptPath') {
     throw 'FAIL: Qwen preflight must receive the separately packaged hash worker path.'
 }
@@ -165,7 +174,7 @@ $parseFiles = @(
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'),
-    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1'),
+    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.5.ps1'),
     $PSCommandPath
 )
 foreach ($file in $parseFiles) {
@@ -204,11 +213,23 @@ try {
     if ([string]$progressRecord.Status -ne 'Completed' -or [int]$progressRecord.PercentComplete -ne 100) { throw 'FAIL: final hash progress record is missing or incomplete.' }
     if ([int]$workerResult.WorkerProcessId -eq [int]$PID) { throw 'FAIL: hash worker was not isolated from the controller process.' }
     if (Get-Process -Id ([int]$workerResult.WorkerProcessId) -ErrorAction SilentlyContinue) { throw 'FAIL: hash worker process remained alive after successful completion.' }
+
+    # Exercise external-process launch, stdout capture and evidence writing without GPU/model load.
+    $cmdPath = Join-Path $env:WINDIR 'System32\cmd.exe'
+    if (-not (Test-Path -LiteralPath $cmdPath -PathType Leaf)) { throw 'FAIL: cmd.exe unavailable for synthetic CLI evidence test.' }
+    $cliTest = Invoke-Qwen36Cli -Executable $cmdPath -Arguments @('/c','echo','QWEN_CLI_RECORD_TEST') -ModelId 'SyntheticTestModel' -ModelPath $samplePath -ModelHash 'synthetic-model-hash' -RuntimeHash 'synthetic-runtime-hash' -Label 'CI synthetic external-process record test' -RunRoot $workerTestLogs -CooldownSeconds 0 -RuntimeId 'SyntheticTestRuntime' -EnvironmentVariables @{}
+    if ([int]$cliTest.ExitCode -ne 0) { throw ('FAIL: synthetic CLI child exit code was ' + $cliTest.ExitCode) }
+    if ([string]$cliTest.EvidenceStatus -ne 'Complete') { throw ('FAIL: synthetic CLI evidence finalization failed: ' + [string]$cliTest.EvidenceError) }
+    if (-not (Test-Path -LiteralPath ([string]$cliTest.JsonPath) -PathType Leaf)) { throw 'FAIL: synthetic CLI JSON evidence missing.' }
+    if (-not (Test-Path -LiteralPath ([string]$cliTest.StdOutPath) -PathType Leaf)) { throw 'FAIL: synthetic CLI raw stdout log missing.' }
+    $cliRecord = Get-Content -LiteralPath ([string]$cliTest.JsonPath) -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ([int]$cliRecord.ExitCode -ne 0 -or [string]$cliRecord.EvidenceStatus -ne 'Complete') { throw 'FAIL: synthetic CLI JSON record has invalid exit/evidence status.' }
+    if ([string]$cliRecord.StdOut -notmatch 'QWEN_CLI_RECORD_TEST') { throw 'FAIL: synthetic CLI stdout marker was not captured.' }
 } finally {
     if (Test-Path -LiteralPath $workerTestRoot -PathType Container) {
         Remove-Item -LiteralPath $workerTestRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
-Write-Host 'PASS: functional isolated worker hash test,  Qwen3.6/stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
+Write-Host 'PASS: functional isolated worker hash test, synthetic external CLI process/evidence test,  Qwen3.6/stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
 Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata, download a llama runtime, load a model or qualify the target GPU.' -ForegroundColor Yellow

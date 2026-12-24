@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$WorkspaceRoot,
     [Parameter(Mandatory=$true)][string]$ModuleRoot
@@ -584,8 +584,15 @@ while ($true) {
             default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 }
         }
     } catch {
+        $moduleError = $_
         Write-Host ''
-        Write-Host ('Qwen 35B module error: {0}' -f $_.Exception.Message) -ForegroundColor Red
+        Write-Host ('Qwen 35B module error: {0}' -f $moduleError.Exception.Message) -ForegroundColor Red
+        Write-Host ('Exception type: {0}' -f $moduleError.Exception.GetType().FullName) -ForegroundColor DarkGray
+        if ($moduleError.InvocationInfo) { Write-Host ('Location: {0}' -f $moduleError.InvocationInfo.PositionMessage) -ForegroundColor Yellow }
+        if (-not [string]::IsNullOrWhiteSpace([string]$moduleError.ScriptStackTrace)) {
+            Write-Host 'PowerShell stack trace:' -ForegroundColor DarkGray
+            Write-Host $moduleError.ScriptStackTrace -ForegroundColor DarkGray
+        }
         Write-Host 'No automatic retry or model-switch action was performed.' -ForegroundColor DarkGray
         [void](Read-Host 'Press Enter to return')
     }
