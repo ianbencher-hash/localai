@@ -10,7 +10,7 @@ $downloaderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen
 $builderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 $lifecyclePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
 $hashWorkerPath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'
-$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.5.ps1'
+$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.6.ps1'
 foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$builderPath,$lifecyclePath,$hashWorkerPath,$installerPath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('FAIL: required file missing: ' + $path) }
 }
@@ -23,7 +23,7 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ([string]$manifest.Id -ne 'qwen35-inference-benchmarks') { throw 'FAIL: module ID mismatch.' }
 if ([string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry' -or [int]$registry.SchemaVersion -ne 1) { throw 'FAIL: registry identity/schema mismatch.' }
-if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 5) { throw 'FAIL: module manifest must be version 0.2.5.' }
+if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 6) { throw 'FAIL: module manifest must be version 0.2.5.' }
 if (@($manifest.RequiredPaths) -notcontains 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1') { throw 'FAIL: module manifest does not require the experimental build script.' }
 
 $qwen36 = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })
@@ -65,6 +65,32 @@ foreach ($required in @(
 )) {
     if ($lifecycleText -notmatch $required) { throw ('FAIL: lifecycle requirement missing: ' + $required) }
 }
+# Server state schema regression: all lifecycle-mutated fields must exist at launch.
+$serverStateInitializer = [regex]::Match($lifecycleText,'(?m)^\s*\$state\s*=\s*\[pscustomobject\]@\{([^\r\n]+)\}')
+if (-not $serverStateInitializer.Success) { throw 'FAIL: Qwen server-state initializer could not be located.' }
+foreach ($fieldPattern in @(
+    "ApiModelId=''",
+    "SmokeStatus='NotRun'",
+    'SmokeRepetitions=0',
+    "SmokeRecordPath=''",
+    "LastHealthStatus='NotChecked'",
+    "StoppedAt=''"
+)) {
+    if ($serverStateInitializer.Groups[1].Value -notmatch [regex]::Escape($fieldPattern)) {
+        throw ('FAIL: server state does not predeclare mutable lifecycle field: '+$fieldPattern)
+    }
+}
+$stopStart = $lifecycleText.IndexOf('function Stop-Qwen36Server {')
+$benchmarkStart = $lifecycleText.IndexOf('function Invoke-Qwen36Benchmark {',$stopStart)
+if ($stopStart -lt 0 -or $benchmarkStart -le $stopStart) { throw 'FAIL: stop/recovery function boundaries are missing.' }
+$stopFunctionText = $lifecycleText.Substring($stopStart,$benchmarkStart-$stopStart)
+if ($stopFunctionText -notmatch '\$state\s*=\s*Initialize-Qwen36ServerState\s+-State\s+\$state') {
+    throw 'FAIL: stop/recovery must normalize older state records before reading optional fields.'
+}
+if ([regex]::Matches($lifecycleText,'(?im)^\s*function\s+Initialize-Qwen36ServerState\s*\{').Count -ne 1) {
+    throw 'FAIL: server-state compatibility initializer must exist exactly once.'
+}
+
 foreach ($functionName in @('Get-Qwen36Runtime','Invoke-Qwen36Preflight','Get-Qwen36Status','Start-Qwen36Server','Stop-Qwen36Server','Invoke-Qwen36Benchmark')) {
     $functionPattern = '(?im)^\s*function\s+' + [regex]::Escape($functionName) + '\s*\{'
     if ([regex]::Matches($lifecycleText,$functionPattern).Count -ne 1) { throw ('FAIL: lifecycle function must be defined exactly once: ' + $functionName) }
@@ -174,7 +200,7 @@ $parseFiles = @(
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'),
-    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.5.ps1'),
+    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.6.ps1'),
     $PSCommandPath
 )
 foreach ($file in $parseFiles) {
@@ -201,6 +227,31 @@ try {
     if ([string]$recordProbe.FailureType -ne 'SyntheticFailure' -or [int]$recordProbe.SchemaVersion -ne 2) {
         throw 'FAIL: safe diagnostic record property add/update helper did not preserve values.'
     }
+    # A v0.2.5 saved state lacks newer optional members; recovery must normalize it safely.
+    $legacyServerState = [pscustomobject]@{SchemaVersion=1;RunId='legacy-test';Status='Loading';ProcessId=123}
+    $legacyServerState = Initialize-Qwen36ServerState -State $legacyServerState
+    $legacyDefaults = @(
+        @{Name='LastHealthStatus';Value='NotChecked'},
+        @{Name='ApiModelId';Value=''},
+        @{Name='SmokeStatus';Value='NotRun'},
+        @{Name='SmokeRepetitions';Value=0},
+        @{Name='SmokeRecordPath';Value=''},
+        @{Name='StoppedAt';Value=''}
+    )
+    foreach ($field in $legacyDefaults) {
+        $property = $legacyServerState.PSObject.Properties[[string]$field.Name]
+        if ($null -eq $property -or [string]$property.Value -ne [string]$field.Value) {
+            throw ('FAIL: legacy server state normalization failed for '+$field.Name)
+        }
+    }
+    # Exercise the exact member writes that previously failed under StrictMode.
+    $legacyServerState.LastHealthStatus='LoadingOrUnavailable'
+    $legacyServerState.ApiModelId='SyntheticModel'
+    $legacyServerState.SmokeStatus='Passed'
+    $legacyServerState.SmokeRepetitions=3
+    $legacyServerState.SmokeRecordPath='synthetic-smoke.json'
+    $legacyServerState.StoppedAt=(Get-Date).ToString('o')
+
     $workerTest = Invoke-Qwen36HashWorker -Path $samplePath -WorkerScriptPath $hashWorkerPath -RunRoot $workerTestLogs -Label 'CI isolated hash worker self-test'
     if ([string]$workerTest.ActualSha256 -ne $expectedSampleHash) { throw 'FAIL: isolated worker SHA-256 differs from the known sample hash.' }
     if (-not (Test-Path -LiteralPath $workerTest.WorkerResultPath -PathType Leaf)) { throw 'FAIL: isolated worker result JSON was not created.' }
@@ -231,5 +282,5 @@ try {
     }
 }
 
-Write-Host 'PASS: functional isolated worker hash test, synthetic external CLI process/evidence test,  Qwen3.6/stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
+Write-Host 'PASS: functional isolated worker hash test, synthetic external CLI process/evidence test,  Qwen3.6 lifecycle state-schema and legacy-recovery checks, stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
 Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata, download a llama runtime, load a model or qualify the target GPU.' -ForegroundColor Yellow

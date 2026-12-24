@@ -1,5 +1,35 @@
-LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.5
+LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.6
 ======================================
+
+LIFECYCLE STATE RECOVERY HOTFIX v0.2.6
+---------------------------------------
+This release fixes the v0.2.5 server-state schema defect. The v0.2.5 startup record
+did not predeclare LastHealthStatus and other optional lifecycle fields later assigned
+during health polling, model identity checks, API smoke recording and unload/stop.
+Windows PowerShell 5.1 correctly rejected assignment to those absent PSCustomObject
+properties.
+
+v0.2.6 predeclares the complete mutable server-state fields and normalizes older saved
+state records before the stop/recovery path reads them. This specifically permits a
+v0.2.5 Loading record to be handled by the repaired option 5 recovery flow.
+
+RECOVERY OF THE CURRENT ATTEMPT
+-------------------------------
+After installing v0.2.6 and restarting the LocalAI launcher, select Qwen module option 5
+first. It checks the recorded PID, executable, model path, port and process start time.
+If the owned API is healthy, it uses the unload route and verifies unload before stopping
+the owned server. If the failed-load API is not healthy, it stops only the exact process
+whose ownership checks match. It preserves an evidence record either way.
+
+Do not choose option 4 again until option 5 reports that the server was unloaded/stopped
+or that the recorded process had already exited. If ownership validation refuses to stop,
+leave the PID untouched and preserve the state/logs for diagnosis.
+
+This fix does not alter the model or runtime hashes, Vulkan/device gate, runtime executable,
+inference settings, model weights, or another inference engine. CI exercises the new schema
+and legacy-state normalization synthetically; it does not load Qwen weights or prove model
+fit/performance on the target laptop.
+
 
 SCOPE
 -----
@@ -9,8 +39,8 @@ Swift Qwen4 / PolyStrata remains a separate staged track and is not exposed by t
 
 INSTALL THE MODULE
 ------------------
-1. Extract the complete LocalAI_Qwen35Inference_v0.2.5.zip package.
-2. Run Install_Qwen35Inference_v0.2.5.bat from the extracted package root.
+1. Extract the complete LocalAI_Qwen35Inference_v0.2.6.zip package.
+2. Run Install_Qwen35Inference_v0.2.6.bat from the extracted package root.
 3. Confirm the displayed workspace is C:\LocalAI and type INSTALL when prompted.
 4. The installer backs up files it replaces, verifies copied SHA-256 values, then runs the Windows PowerShell parser and static regression tests. It rolls back changed files if installation or those tests fail.
 5. Restart Start_LocalAI.bat. Open Qwen 35B Inference and Runtime Benchmarks.
@@ -154,14 +184,14 @@ Logs\Builds\
 Applications\Other\RustingStrata\Experimental\main-1b0149cd\localai-build-manifest.json
 
 Installer backups:
-Backups\Qwen35Inference_v0.2.5\
+Backups\Qwen35Inference_v0.2.6\
 Static installer reports:
 Logs\Installers\
 
 Static tests do not prove runtime compatibility. No local model load, inference, unload, speed result or semantic score is claimed until it has actually been run and recorded on the target laptop.
 
 
-v0.2.5 POST-PROCESS DIAGNOSTICS
+v0.2.6 POST-PROCESS DIAGNOSTICS
 -------------------------------
 The RustingStrata executable SHA-256 phase records executable size, start/end timestamps,
 elapsed time and measured average throughput. This separates executable hashing from

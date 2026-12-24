@@ -132,6 +132,27 @@ function Set-Qwen36RecordProperty {
     }
 }
 
+function Initialize-Qwen36ServerState {
+    param([Parameter(Mandatory=$true)]$State)
+    if ($null -eq $State) { throw 'Cannot initialize a null Qwen3.6 server-state record.' }
+    # v0.2.6: older v0.2.5 records predate these optional members. Add defaults
+    # before recovery reads or writes them; preserve every value already recorded.
+    $defaults = [ordered]@{
+        ApiModelId=''
+        SmokeStatus='NotRun'
+        SmokeRepetitions=0
+        SmokeRecordPath=''
+        LastHealthStatus='NotChecked'
+        StoppedAt=''
+    }
+    foreach ($name in $defaults.Keys) {
+        if ($null -eq $State.PSObject.Properties[[string]$name]) {
+            Set-Qwen36RecordProperty -Record $State -Name ([string]$name) -Value $defaults[$name]
+        }
+    }
+    return $State
+}
+
 function Write-Qwen36Json {
     param($Record,[string]$Path)
     $parent = Split-Path -Parent $Path
@@ -756,7 +777,7 @@ function Start-Qwen36Server {
     $stderr = Join-Path $folder ($id+'.server.stderr.log')
     $serverArgs = @('serve','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
     $line = (@($serverArgs | ForEach-Object { ConvertTo-Qwen36Argument ([string]$_) }) -join ' ')
-    $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure=''}
+    $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure='';ApiModelId='';SmokeStatus='NotRun';SmokeRepetitions=0;SmokeRecordPath='';LastHealthStatus='NotChecked';StoppedAt=''}
     Write-Qwen36Json -Record $state -Path $StatePath
     $runtimeEnvironment = @{}
     if ($gate.PSObject.Properties.Name -contains 'RuntimeEnvironment' -and $null -ne $gate.RuntimeEnvironment) {
@@ -842,6 +863,7 @@ function Stop-Qwen36Server {
     param([string]$StatePath)
     if (-not (Test-Path -LiteralPath $StatePath -PathType Leaf)) { Write-Host 'No Qwen3.6 server state found.';return }
     $state=Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8|ConvertFrom-Json
+    $state=Initialize-Qwen36ServerState -State $state
     $owner=Get-Qwen36Ownership -State $state
     if (-not $owner.Exists) {
         $state.Status='ExitedOrCrashed'
