@@ -307,7 +307,7 @@ A further scan of the staging branch identified 75 older machine-readable standa
 - DeepSeek-R1-Distill-Llama-8B-Uncensored: 12
 - Stheno v3.2: 12
 - Gemma 4 26B A4B: 8
-- Six early records have no model identity in the filename and must be resolved from their JSON metadata before comparison.
+- Six early records omit the model name in the filename, but their JSON metadata has now identified them: four Phi chronology records (run IDs `20261220_160346_824_93d63688`, `20261220_160346_994_308fb694`, `20261220_160347_032_62683d54`, `20261220_160347_071_7fc03364`), one Phi NPC-knowledge record (`20261220_161336_717_5c2386d6`), and one Nemotron NPC-knowledge record (`20261220_161336_757_c8701362`). These are already included in the counts above.
 
 These records include earlier chronology, NPC-knowledge, audit, planning, semantic, causal, hypothesis, consistency, adjudication, synthesis, writing, integration, dialogue and revision tests. Reuse them where source version, model identity, runtime and request settings match. They are not automatic quality passes. The December 20 manual review remains a separate source of evidence and should be reconciled with raw JSON outputs rather than replaced by a single summary.
 
