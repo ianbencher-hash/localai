@@ -564,7 +564,7 @@ function Invoke-NightlyPreflight {
         $runnerSourceText = [System.IO.File]::ReadAllText($runnerSourcePath)
         $qualificationSourceText = [System.IO.File]::ReadAllText($qualificationSourcePath)
         if (-not $runnerSourceText.Contains('QueueWaitSeconds=$queueWaitSeconds')) { throw 'Run-record schema does not declare QueueWaitSeconds.' }
-        if (-not $qualificationSourceText.Contains("QueueWaitSeconds=(Get-NightlyObjectValue -Object `$RunRecord -Name 'QueueWaitSeconds' -Default `$null)")) { throw 'Qualification index does not use a safe optional QueueWaitSeconds read.' }
+        if (-not $qualificationSourceText.Contains('QueueWaitSeconds=(Get-NightlyObjectValue -Object `$RunRecord -Name ''QueueWaitSeconds'' -Default `$null)')) { throw 'Qualification index does not use a safe optional QueueWaitSeconds read.' }
         [void]$checks.Add([pscustomobject]@{Id='qualification_index_contract';Status='PASS';Detail='Run-record queue-wait field and optional-safe qualification-index read are present.'})
     } catch {
         [void]$blockers.Add(('Qualification evidence-index source contract: '+$_.Exception.Message))
