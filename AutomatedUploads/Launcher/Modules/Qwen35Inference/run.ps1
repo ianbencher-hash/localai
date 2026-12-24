@@ -30,6 +30,9 @@ $stateRoot = Join-Path $WorkspaceRoot 'Launcher\State'
 if (-not (Test-Path -LiteralPath $stateRoot -PathType Container)) { New-Item -ItemType Directory -Path $stateRoot -Force | Out-Null }
 $gatePath = Join-Path $stateRoot 'Qwen36RustingStrataGate.json'
 $statePath = Join-Path $stateRoot 'Qwen36RustingStrataServer.json'
+$experimentalGatePath = Join-Path $stateRoot 'Qwen36RustingStrataExperimentalGate.json'
+$experimentalStatePath = Join-Path $stateRoot 'Qwen36RustingStrataExperimentalServer.json'
+$experimentalBuildScript = Join-Path $WorkspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 
 function Get-ModelRootPath {
     $relative = 'Models\GGUF'
@@ -208,6 +211,36 @@ function Stop-RustingStrataQwen36 {
 function Run-RustingStrataTechnicalBenchmark {
     if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Benchmark cancelled.' -ForegroundColor Yellow; return }
     [void](Invoke-Qwen36Benchmark -GatePath $gatePath -RunRoot $runRoot)
+}
+function Get-ExperimentalRustingStrataRuntime {
+    $model = Get-RegistryModel -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+    return Get-Qwen36Runtime -Model $model -RuntimeId 'RustingStrata-main-1b0149cd6fa2-Vulkan-RDNA2-Experimental'
+}
+function Build-ExperimentalRustingStrata {
+    if (-not (Test-Path -LiteralPath $experimentalBuildScript -PathType Leaf)) { throw ('Experimental RustingStrata build script is missing: ' + $experimentalBuildScript) }
+    Write-Host 'This downloads the pinned RustingStrata source and Cargo dependencies, then builds with four jobs.' -ForegroundColor Yellow
+    Write-Host 'Git, Rust 1.95+, and Visual Studio 2022 C++ x64 tools must already be installed. The script installs none of them.' -ForegroundColor DarkGray
+    & $experimentalBuildScript -WorkspaceRoot $WorkspaceRoot
+    if ($LASTEXITCODE -ne 0) { throw 'Experimental RustingStrata builder returned a non-zero exit code.' }
+}
+function Qualify-ExperimentalRustingStrataQwen36 {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Experimental qualification cancelled.' -ForegroundColor Yellow; return }
+    $resolved = Resolve-Qwen36Model
+    $runtime = Get-ExperimentalRustingStrataRuntime
+    Write-Host 'Experimental preflight: exact model/runtime hashes, pinned source-build manifest, Vulkan RX 6600M identity and device-coherent-memory gate.' -ForegroundColor Cyan
+    Write-Host 'The process receives STRATA_VK_GEMMI_SINGLE=1 only for this experimental executable. It is never set for stable v1.8.8 or globally.' -ForegroundColor Yellow
+    [void](Invoke-Qwen36Preflight -WorkspaceRoot $WorkspaceRoot -Model $resolved.Definition -ModelPath $resolved.Path -Runtime $runtime -RunRoot $runRoot -GatePath $experimentalGatePath)
+}
+function Start-ExperimentalRustingStrataQwen36 {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Experimental server start cancelled.' -ForegroundColor Yellow; return }
+    [void](Start-Qwen36Server -GatePath $experimentalGatePath -StatePath $experimentalStatePath -RunRoot $runRoot)
+}
+function Stop-ExperimentalRustingStrataQwen36 {
+    Stop-Qwen36Server -StatePath $experimentalStatePath
+}
+function Run-ExperimentalRustingStrataTechnicalBenchmark {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Experimental benchmark cancelled.' -ForegroundColor Yellow; return }
+    [void](Invoke-Qwen36Benchmark -GatePath $experimentalGatePath -RunRoot $runRoot)
 }
 function Find-LlamaBenchExecutable {
     param([string]$RelativeDirectory)
@@ -443,7 +476,9 @@ function Show-RuntimeStatus {
     $items = @(
         @{Name='llama.cpp b13515';Path=(Join-Path $runtimeRoot 'llama.cpp\b13515-vulkan')},
         @{Name='llama.cpp b13604';Path=(Join-Path $runtimeRoot 'llama.cpp\b13604-vulkan')},
-        @{Name='RustingStrata 1.8.8';Path=(Join-Path $runtimeRoot 'RustingStrata\v1.8.8\rustingstrata.exe')},
+        @{Name='RustingStrata 1.8.8 stable';Path=(Join-Path $runtimeRoot 'RustingStrata\v1.8.8\rustingstrata.exe')},
+        @{Name='RustingStrata experimental build';Path=(Join-Path $runtimeRoot 'RustingStrata\Experimental\main-1b0149cd\rustingstrata.exe')},
+        @{Name='llama.cpp b13689 optional';Path=(Join-Path $runtimeRoot 'llama.cpp\b13689-vulkan\llama-bench.exe')},
         @{Name='PolyStrata v0.2.20-poly.16';Path=(Join-Path $runtimeRoot 'PolyStrata\v0.2.20-poly.16\START-HERE.bat')}
     )
     foreach ($item in $items) {
@@ -480,9 +515,20 @@ function Show-RuntimeStatus {
         try { $gateRecord = Get-Content -LiteralPath $gatePath -Raw -Encoding UTF8 | ConvertFrom-Json; $gateStatus = [string]$gateRecord.Status }
         catch { $gateStatus = 'UnreadableGateRecord' }
     }
-    Write-Host ('  Qwen3.6 RustingStrata target gate: {0}' -f $gateStatus)
+    Write-Host ('  Qwen3.6 stable RustingStrata gate: {0}' -f $gateStatus)
     $lifecycleStatus = Get-Qwen36Status -StatePath $statePath
-    Write-Host ('  Qwen3.6 server lifecycle: {0} - {1}' -f $lifecycleStatus.Status,$lifecycleStatus.Message)
+    Write-Host ('  Qwen3.6 stable server lifecycle: {0} - {1}' -f $lifecycleStatus.Status,$lifecycleStatus.Message)
+    $experimentalGateStatus='NotQualified'
+    if (Test-Path -LiteralPath $experimentalGatePath -PathType Leaf) {
+        try { $experimentalGate = Get-Content -LiteralPath $experimentalGatePath -Raw -Encoding UTF8 | ConvertFrom-Json; $experimentalGateStatus=[string]$experimentalGate.Status } catch { $experimentalGateStatus='UnreadableGateRecord' }
+    }
+    Write-Host ('  Qwen3.6 experimental RDNA2 gate: {0}' -f $experimentalGateStatus)
+    $experimentalLifecycleStatus = Get-Qwen36Status -StatePath $experimentalStatePath
+    Write-Host ('  Qwen3.6 experimental lifecycle: {0} - {1}' -f $experimentalLifecycleStatus.Status,$experimentalLifecycleStatus.Message)
+    $experimentalManifest = Join-Path $runtimeRoot 'RustingStrata\Experimental\main-1b0149cd\localai-build-manifest.json'
+    if (Test-Path -LiteralPath $experimentalManifest -PathType Leaf) {
+        try { $buildInfo=Get-Content -LiteralPath $experimentalManifest -Raw -Encoding UTF8|ConvertFrom-Json; Write-Host ('  Experimental source: {0}; exe SHA-256: {1}' -f $buildInfo.SourceCommit,$buildInfo.ExecutableSha256) } catch { Write-Host '  Experimental build manifest could not be read.' -ForegroundColor Yellow }
+    } else { Write-Host '  Experimental source build: not built yet.' -ForegroundColor Yellow }
 }
 function Open-InferenceLogs {
     if (-not (Test-Path -LiteralPath $runRoot -PathType Container)) { New-Item -ItemType Directory -Path $runRoot -Force | Out-Null }
@@ -505,6 +551,13 @@ while ($true) {
     Write-Host '  7. Download llama.cpp b13515 fallback only (separate runtime)'
     Write-Host '  8. Run llama.cpp b13515 fallback benchmark'
     Write-Host '  9. Open inference runtime logs'
+    Write-Host ' 10. Build pinned experimental RustingStrata source (no inference)'
+    Write-Host ' 11. Qualify experimental RustingStrata + RX 6600M Vulkan device'
+    Write-Host ' 12. Start experimental Qwen3.6 server and run three API smoke repetitions'
+    Write-Host ' 13. Unload experimental Qwen3.6 and stop its exact owned process'
+    Write-Host ' 14. Download llama.cpp b13689 optional pre-release only'
+    Write-Host ' 15. Run llama.cpp b13689 technical benchmark'
+    Write-Host ' 16. Run short experimental RustingStrata technical speed benchmark'
     Write-Host '  0. Return to main launcher'
     Write-Host ''
     $choice = Read-Host 'Select an option'
@@ -519,6 +572,13 @@ while ($true) {
             '7' { & $downloadScript -WorkspaceRoot $WorkspaceRoot -SkipLlamaCppNext -SkipPolyStrataSource; [void](Read-Host 'Press Enter to return') }
             '8' { Run-LlamaCppBenchmark -Version 'b13515'; [void](Read-Host 'Press Enter to return') }
             '9' { Open-InferenceLogs }
+            '10' { Build-ExperimentalRustingStrata; [void](Read-Host 'Press Enter to return') }
+            '11' { Qualify-ExperimentalRustingStrataQwen36; [void](Read-Host 'Press Enter to return') }
+            '12' { Start-ExperimentalRustingStrataQwen36; [void](Read-Host 'Press Enter to return') }
+            '13' { Stop-ExperimentalRustingStrataQwen36; [void](Read-Host 'Press Enter to return') }
+            '14' { & $downloadScript -WorkspaceRoot $WorkspaceRoot -LlamaCppB13689Only; [void](Read-Host 'Press Enter to return') }
+            '15' { Run-LlamaCppBenchmark -Version 'b13689'; [void](Read-Host 'Press Enter to return') }
+            '16' { Run-ExperimentalRustingStrataTechnicalBenchmark; [void](Read-Host 'Press Enter to return') }
             '0' { return }
             default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 }
         }
