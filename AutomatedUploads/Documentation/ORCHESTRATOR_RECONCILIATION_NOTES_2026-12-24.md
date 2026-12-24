@@ -298,6 +298,31 @@ Use the nightly PR branch as the current source-development line for the 80-job 
 
 The nightly handoff and incident catalog are chronological. Newest addenda supersede old “blocked” statuses. The relevant progression includes the disappearing BAT launcher, CMD path-with-parentheses parsing, missing `DisplayName`, missing `QueueWaitSeconds` in the evidence index, recovery of the first completed inference, and a later recovery atomic-replacement defect. Preserve each incident and regression guard; do not collapse them into a vague “installer problems fixed” note.
 
+## 11. Additional benchmark inventory and next-campaign preparation
+
+A further scan of the staging branch identified 75 older machine-readable standalone JSON run records dated 2026-12-20 under `AutomatedUploads/Logs/Benchmarks/StandaloneModel/`:
+
+- Phi-4-mini-instruct: 20
+- Nemotron-3-Nano-4B: 17
+- DeepSeek-R1-Distill-Llama-8B-Uncensored: 12
+- Stheno v3.2: 12
+- Gemma 4 26B A4B: 8
+- Six early records have no model identity in the filename and must be resolved from their JSON metadata before comparison.
+
+These records include earlier chronology, NPC-knowledge, audit, planning, semantic, causal, hypothesis, consistency, adjudication, synthesis, writing, integration, dialogue and revision tests. Reuse them where source version, model identity, runtime and request settings match. They are not automatic quality passes. The December 20 manual review remains a separate source of evidence and should be reconciled with raw JSON outputs rather than replaced by a single summary.
+
+The full original Kestrel scene prompt is also present as `AutomatedUploads/benchmark1.txt` and `LocalAI/benchmark1.txt`; these are identical (Git blob `eb6e98a96c4675ebbe92c0b49474748fa524893c`, normalized content length 7,923 characters). The archived `Kestrel_Shelf_Benchmark_Original_Source_v0.10.2.txt` differs only by a trailing newline. These are prompt/source files, not the corresponding model output. The shortened 5,682-character council input remains a separate, matched input used by the historical pipeline runs.
+
+Three new candidate scene definitions have been staged under `AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/Scenes/`:
+
+- `BM-TRACK-001`: narrow exact-entity tracking, with ambiguous custody, unverified movement and same-prefix decoy records.
+- `BM-DISTILL-001`: compact handoff retaining provenance, hard constraints, uncertainty and next permitted action.
+- `BM-ROUTE-001`: synthetic capability registry and context-budget route selection, including a required distiller route, a direct route, an untested wide model and a retired model.
+
+The staged campaign design is `AutomatedUploads/NextBenchmarkBatch/CAMPAIGN_DESIGN_2026-12-24.md`; its README is `AutomatedUploads/NextBenchmarkBatch/README.md`. These are design assets only. The new scenes are not active registry entries, there is no runnable queue, and no inference/runtime/installation was performed as part of this preparation.
+
+The design explicitly separates the full Kestrel scene task from the matched 5,682-character council input, and treats Qwen3.6 and Swift Qwen4 as separate runtime/model tracks. Qwen runtime qualification must precede Qwen semantic and pipeline benchmarking. The campaign also treats context-distillation utility as a paired downstream experiment: a compact packet must be tested by the same specialist against the full-source control, not scored only for brevity.
+
 ## 10. Suggested next order
 
 1. Complete a structured human review of the 80-run result set, prioritizing the warning clusters and the role-specific scenes. Do not promote presets before that review.
