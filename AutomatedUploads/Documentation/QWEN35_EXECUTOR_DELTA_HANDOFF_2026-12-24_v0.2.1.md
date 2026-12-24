@@ -477,3 +477,40 @@ Interpretation:
 
 Target v0.2.5 test is pending. CI results, package SHA-256 and artifact details must be
 appended only after successful workflow completion and independent ZIP verification.
+
+
+## v0.2.5 CI and package verification (2026-12-24)
+
+Final v0.2.5 source commit on `uploaderworkaround`:
+`52821ac360509cac33bd53d7839e5ce73c176d0e`
+
+GitHub Actions workflow:
+- Run ID: `51669428063`
+- Workflow: `Package Qwen Inference v0.2.5`
+- Conclusion: `success`
+- Completed: `2026-12-24T21:23:56Z`
+- Windows Server 2025 runner, Windows PowerShell 5.1.
+- Parser/regression suite: PASS.
+- Functional 4 MiB isolated hash-worker sample: PASS, independent hash matched, worker exit/release evidence verified.
+- Synthetic external child-process test using `cmd.exe`: PASS. It verified exit code 0, captured stdout marker, persistent raw stdout log, JSON record parsing, and matching `EvidenceStatus=Complete`.
+- Exact package payload assembled: PASS.
+- GitHub Actions artifact upload: PASS.
+
+Artifact:
+- GitHub artifact ID: `17802556619`
+- Artifact name: `LocalAI_Qwen35Inference_v0.2.5`
+- Outer Actions artifact: 57,980 bytes.
+- Inner installer ZIP: 59,219 bytes.
+- Inner package SHA-256:
+  `9c51f76f3860efe92361a30b0a58d0f951ea0cc24c0dd7e7356bec4209eb80dc`
+- Independent `unzip -t`: PASS, all 14 entries validated.
+- Package contains module, lifecycle, hash worker, registry, test suite, v0.2.5 installer BAT/PS1, runtime download/build helpers and README.
+
+The two earlier v0.2.5 CI revisions failed due to defects in the patch itself (duplicated function tail, then a missing EvidenceStatus field in the serialized record). Both defects were corrected. The final CI result above is for the final source commit and final package artifact.
+
+Important qualification boundary:
+- CI did not run on the user's HP OMEN and did not initialize AMD Vulkan, upload model weights, load Qwen3.6 or generate inference.
+- User must install v0.2.5 and run option 3 on target hardware. Only a recorded RX 6600M match plus device-coherent-memory evidence can set the technical gate to Passed.
+- The exact v0.2.4 PowerShell statement that raised the System.String conversion exception has not been proven. v0.2.5 removes the environment-summary enumerator/string-concatenation path and adds exception type/source/stack diagnostics, so any remaining failure can be localized instead of guessed.
+
+Thermal-cycle requirement remains active for later benchmark work. Option 3's no-weight-upload check now has no fixed 30-second post-process cooldown. Actual workload cooldown policy for benchmarks remains to be reviewed separately.
