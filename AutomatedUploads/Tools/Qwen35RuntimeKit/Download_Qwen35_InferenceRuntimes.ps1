@@ -1,6 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [string]$WorkspaceRoot = '',
+    [switch]$Qwen36Only,
     [switch]$SkipLlamaCppNext,
     [switch]$SkipPolyStrataSource
 )
@@ -296,13 +297,14 @@ try {
     Write-Host 'No model weights are downloaded. No files in E:\RAG are moved or modified.' -ForegroundColor DarkGray
     Write-Host 'Each package is checked against the official release SHA-256 before extraction.' -ForegroundColor DarkGray
 
-    # llama.cpp b13515 is retained as the historical Vulkan baseline from the earlier kit.
-    $llama13515 = [pscustomobject]@{Version='b13515';Url='https://github.com/ggml-org/llama.cpp/releases/download/b13515/llama-b13515-bin-win-vulkan-x64.zip';Bytes=31044975;Sha256='89b93b9db7e98e1f4d91530cfb7f9ffcbc3119a7a7c4f8ef984eb9127564effa';Destination=(Join-Path $downloadRoot 'llama-b13515-win-vulkan-x64.zip');Install=(Join-Path $runtimeRoot 'llama.cpp\b13515-vulkan')}
-    $file = Download-FileResumable -Url $llama13515.Url -Destination $llama13515.Destination -ExpectedSha256 $llama13515.Sha256 -ExpectedBytes $llama13515.Bytes -Label 'llama.cpp b13515 Windows x64 Vulkan'
-    Install-ZipRuntime -Archive $file -Destination $llama13515.Install -Version 'b13515' -Label 'llama.cpp Vulkan x64' -RequiredFiles @('llama-bench.exe')
-    [void]$downloadManifest.Add([pscustomobject]@{Product='llama.cpp';Version='b13515';Backend='Vulkan';Path=$llama13515.Install;Sha256=$llama13515.Sha256;Role='Pinned historical baseline'})
+    if (-not $Qwen36Only) {
+        # llama.cpp b13515 is retained as the historical Vulkan baseline from the earlier kit.
+        $llama13515 = [pscustomobject]@{Version='b13515';Url='https://github.com/ggml-org/llama.cpp/releases/download/b13515/llama-b13515-bin-win-vulkan-x64.zip';Bytes=31044975;Sha256='89b93b9db7e98e1f4d91530cfb7f9ffcbc3119a7a7c4f8ef984eb9127564effa';Destination=(Join-Path $downloadRoot 'llama-b13515-win-vulkan-x64.zip');Install=(Join-Path $runtimeRoot 'llama.cpp\b13515-vulkan')}
+        $file = Download-FileResumable -Url $llama13515.Url -Destination $llama13515.Destination -ExpectedSha256 $llama13515.Sha256 -ExpectedBytes $llama13515.Bytes -Label 'llama.cpp b13515 Windows x64 Vulkan'
+        Install-ZipRuntime -Archive $file -Destination $llama13515.Install -Version 'b13515' -Label 'llama.cpp Vulkan x64' -RequiredFiles @('llama-bench.exe')
+        [void]$downloadManifest.Add([pscustomobject]@{Product='llama.cpp';Version='b13515';Backend='Vulkan';Path=$llama13515.Install;Sha256=$llama13515.Sha256;Role='Pinned historical baseline'})
 
-    if (-not $SkipLlamaCppNext) {
+        if (-not $SkipLlamaCppNext) {
         $llama13604 = [pscustomobject]@{Version='b13604';Url='https://github.com/ggml-org/llama.cpp/releases/download/b13604/llama-b13604-bin-win-vulkan-x64.zip';Bytes=31132407;Sha256='9abf9b95fa803fb9f8a716b9460283511e4ac590310b72685f8b80932af94e27';Destination=(Join-Path $downloadRoot 'llama-b13604-win-vulkan-x64.zip');Install=(Join-Path $runtimeRoot 'llama.cpp\b13604-vulkan')}
         $file = Download-FileResumable -Url $llama13604.Url -Destination $llama13604.Destination -ExpectedSha256 $llama13604.Sha256 -ExpectedBytes $llama13604.Bytes -Label 'llama.cpp b13604 Windows x64 Vulkan (newer pre-release comparison)'
         Install-ZipRuntime -Archive $file -Destination $llama13604.Install -Version 'b13604' -Label 'llama.cpp Vulkan x64' -RequiredFiles @('llama-bench.exe')
@@ -313,7 +315,7 @@ try {
     $null = Download-FileResumable -Url $rusting.Url -Destination $rusting.Destination -ExpectedSha256 $rusting.Sha256 -ExpectedBytes $rusting.Bytes -Label 'RustingStrata v1.8.8 Windows x64'
     [void]$downloadManifest.Add([pscustomobject]@{Product='RustingStrata';Version='1.8.8';Backend='Vulkan (AMD unvalidated on gfx1032)';Path=(Split-Path -Parent $rusting.Destination);Sha256=$rusting.Sha256;Role='Qwen3.6 candidate; run hardware preflight before inference'})
 
-    if (-not $SkipPolyStrataSource) {
+    if (-not $Qwen36Only -and -not $SkipPolyStrataSource) {
         # Pin the source snapshot to the peeled immutable commit behind v0.2.20-poly.16.
         # GitHub does not publish a SHA-256 for source archives; we verify the commit-specific contents and record the ZIP hash.
         $polyTag = 'v0.2.20-poly.16'
@@ -414,6 +416,8 @@ try {
         $sourceMarker | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $polyDestination 'localai-polystrata-source.json') -Encoding UTF8
         [void]$downloadManifest.Add([pscustomobject]@{Product='PolyStrata';Version=$polyTag;Commit=$polyCommit;Backend='Windows AMD HIP source build required for strata-poly; gfx1032 is an unvalidated target';Path=$polyDestination;Sha256=$sourceMarker.ArchiveSha256;Role='Swift Qwen4 runtime source and model installer'})
     }
+
+    if ($Qwen36Only) { Write-LogLine 'Qwen36Only mode: llama.cpp baselines and PolyStrata source were intentionally not downloaded.' }
 
     $manifestPath = Join-Path $runtimeRoot 'Qwen35RuntimeDownloads.json'
     $result = [pscustomobject]@{SchemaVersion=1;CreatedAt=(Get-Date).ToString('o');WorkspaceRoot=$WorkspaceRoot;Runtimes=@($downloadManifest.ToArray());ModelWeightsDownloaded=$false;RagFilesModified=$false;Notes=@('llama.cpp b13515 is pinned as the historical Vulkan baseline. b13604 is a separate newer pre-release comparison.','RustingStrata 1.8.8 is installed as an experimental AMD Vulkan candidate; gfx1032 is not listed as a validated GPU.','PolyStrata source is pinned to an immutable commit. Windows strata-poly for AMD is compiled locally by PolyStrata setup; that separate setup may download AMD TheRock wheels and requires VS2022 C++ Build Tools.','No model weights, PLE files, KoboldCpp files, Open WebUI files, OMEN Gaming Hub settings or E:\RAG files are changed by this downloader.')}
