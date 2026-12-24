@@ -62,17 +62,20 @@ The sampler repair source records these actual request values captured during su
 
 These are not proven optimal. Spec A combines context 6144 with exploratory sampling; Spec B combines context 3072 with conservative sampling. A-versus-baseline is confounded by context. B-versus-the 3072 baseline-sampler control is the cleaner sampler comparison if all other fields match. Stheno's candidate condition repeats baseline and is not a sampling comparison.
 
-No one should claim A beat B, or that high temperature caused warnings, until the detailed per-condition run records are reconciled. See the dedicated parameter note for per-model follow-up hypotheses and exact prior settings.
+The 32 A/B outputs have now been directly compared. There are task-specific differences, not a global winner: Nemotron B is the strongest chronology sample; Gemma B is better on primary-versus-secondary evidence hierarchy in synthesis and nominal-versus-measured output in semantic audit; Phi's A/B conditions both fail chronology/knowledge boundaries; Stheno's changes mostly affect length without fixing provenance/task-contract errors. See the dedicated parameter note for run IDs, per-model interpretation and one-factor follow-up recommendations. The A/B comparison remains confounded by both sampler and context changes.
 
 ## 4. Existing benchmark assets that the next executor should not overlook
 
 ### Older single-model runs and interpretations
 
-- 75 machine-readable JSON records (dated 2026-12-20): `AutomatedUploads/Logs/Benchmarks/StandaloneModel/`
-- Human interpretation: `AutomatedUploads/Documentation/LOCALAI_BENCHMARK_REVIEW_2026-12-20.txt`
-- Corrected task/rubric/source: `AutomatedUploads/Documentation/Standalone_Specialist_Benchmark_Kit_v0.2.txt`
+- [75 machine-readable JSON records dated 2026-12-20](https://github.com/ianbencher-hash/localai/tree/uploaderworkaround/AutomatedUploads/Logs/Benchmarks/StandaloneModel)
+- [Human interpretation, December 20](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/LOCALAI_BENCHMARK_REVIEW_2026-12-20.txt)
+- [Corrected task/rubric/source kit v0.2](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/Standalone_Specialist_Benchmark_Kit_v0.2.txt)
+- [Full December 24 80-run archive](https://github.com/ianbencher-hash/localai/tree/uploaderworkaround/AutomatedUploads/Logs/Benchmarks/StandaloneModel)
+- [December 24 condition-level reconciliation and pipeline analysis](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/ORCHESTRATOR_RECONCILIATION_NOTES_2026-12-24.md)
+- [December 24 per-model sampler hypotheses and A/B review](PARAMETER_FOLLOWUP_HYPOTHESES_2026-12-24.md)
 
-Filename counts: Phi 20, Nemotron 17, DeepSeek 12, Stheno 12, Gemma 8; six early records need model identity recovered from JSON metadata. Scenes represented: chronology, NPC knowledge, audit, semantic audit, planning, causal reasoning, hypotheses, consistency, adjudication, synthesis, writing, integration, dialogue and revision.
+Filename counts: Phi 20, Nemotron 17, DeepSeek 12, Stheno 12, Gemma 8 (75 total). The six records whose filenames omit the model name have now been identified from their JSON metadata: four Phi chronology presets (run IDs `20261220_160346_824_93d63688`, `20261220_160346_994_308fb694`, `20261220_160347_032_62683d54`, `20261220_160347_071_7fc03364`), one Phi knowledge run (`20261220_161336_717_5c2386d6`), and one Nemotron knowledge run (`20261220_161336_757_c8701362`). They are already included in the model totals above. Scenes represented: chronology, NPC knowledge, audit, semantic audit, planning, causal reasoning, hypotheses, consistency, adjudication, synthesis, writing, integration, dialogue and revision.
 
 Older manual findings:
 - Nemotron's earlier/default NPC knowledge result was the most promising in that specific batch, but it overstated clock synchronization and omitted one Ilya boundary. N1 had a minor clock overclaim; N2 misattributed an event's clock comparison; N3 malformed JSON and had extraction errors.
@@ -84,8 +87,9 @@ Older manual findings:
 ### Pipeline evidence is real, but does not establish a quality-passing pipeline
 
 Review documents:
-- `AutomatedUploads/Documentation/PIPELINE_BENCHMARK_REVIEW_v0.14.1.txt`
-- `AutomatedUploads/Documentation/PIPELINE_BENCHMARK_REVIEW_v0.15.0.txt`
+- [Pipeline review v0.14.1](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/PIPELINE_BENCHMARK_REVIEW_v0.14.1.txt)
+- [Pipeline review v0.15.0](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/PIPELINE_BENCHMARK_REVIEW_v0.15.0.txt)
+- [Kestrel authoritative facts v0.10.2.4](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/Benchmarks/Kestrel_Shelf_Authoritative_Facts_v0.10.2.4.txt)
 
 Kestrel council runs using the same 5,682-character input:
 - `20261219_073427_572`: five stages completed, but final output 262 words vs 450–700; Phi auditor returned only “PASS”.
@@ -108,8 +112,8 @@ See the campaign design and individual JSONs for exact rubrics. None is activate
 ## 6. Qwen runtime/model track: recommended sequencing
 
 Qwen runtime specs and restrictions are documented in:
-- `AutomatedUploads/Documentation/QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt`
-- `LocalAI/Documentation/QWEN35_RUNTIME_QUALIFICATION_v0.1.txt`
+- [Inference runtime benchmarks v0.1.0](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt)
+- [Runtime qualification v0.1](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/LocalAI/Documentation/QWEN35_RUNTIME_QUALIFICATION_v0.1.txt)
 
 Keep these as two separate model/runtime families:
 - Qwen3.6-35B-A3B-UD-Q2_K_XL: RustingStrata 1.8.8 Vulkan first candidate; llama.cpp b13515 pinned comparison; b13604 a separate newer comparison.
