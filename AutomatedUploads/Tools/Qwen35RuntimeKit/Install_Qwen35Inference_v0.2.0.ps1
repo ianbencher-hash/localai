@@ -44,6 +44,7 @@ $files = @(
     @{Source='Config\InferenceRuntimes\Qwen35RuntimeRegistry.json';Destination='Config\InferenceRuntimes\Qwen35RuntimeRegistry.json'},
     @{Source='Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1';Destination='Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'},
     @{Source='Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.bat';Destination='Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.bat'},
+    @{Source='Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.0.ps1';Destination='Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.0.ps1'},
     @{Source='Tools\Qwen35RuntimeKit\README_Qwen35_RuntimeKit.txt';Destination='Tools\Qwen35RuntimeKit\README_Qwen35_RuntimeKit.txt'},
     @{Source='Tests\Test_Qwen35InferencePatch.ps1';Destination='Tests\Test_Qwen35InferencePatch.ps1'}
 )
