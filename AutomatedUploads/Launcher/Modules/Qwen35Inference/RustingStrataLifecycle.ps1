@@ -100,7 +100,7 @@ function Invoke-Qwen36Cli {
 function Invoke-Qwen36Preflight {
     param([string]$WorkspaceRoot,$Model,[string]$ModelPath,$Runtime,[string]$RunRoot,[string]$GatePath)
     $exe = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot ([string]$Runtime.ExecutableRelativePath)))
-    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw ('RustingStrata v1.8.8 missing. Run download option 2: '+$exe) }
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw ('Selected RustingStrata runtime executable is missing. Install/build the selected candidate first: '+$exe) }
     $runtimeId = [string]$Runtime.RuntimeId
     $runtimeVersion = [string]$Runtime.RuntimeVersion
     $runtimeEnvironment = @{}
@@ -118,7 +118,7 @@ function Invoke-Qwen36Preflight {
         if (-not (Test-Path -LiteralPath $buildManifestPath -PathType Leaf)) { throw ('Experimental runtime build manifest is missing: ' + $buildManifestPath) }
         $buildManifest = Get-Content -LiteralPath $buildManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
         if ([string]$buildManifest.SourceCommit -ne [string]$Runtime.SourceCommit) { throw 'Experimental runtime source commit does not match the registry pin.' }
-        if ([string]$buildManifest.RequiredEnvironment.STRATA_VK_GEMMI_SINGLE -ne [string]$runtimeEnvironment.STRATA_VK_GEMMI_SINGLE) { throw 'Experimental runtime build manifest and registry disagree about the required Vulkan kernel environment.' }
+        if (-not $runtimeEnvironment.ContainsKey('STRATA_VK_GEMMI_SINGLE') -or [string]$buildManifest.RequiredEnvironment.STRATA_VK_GEMMI_SINGLE -ne [string]$runtimeEnvironment['STRATA_VK_GEMMI_SINGLE']) { throw 'Experimental runtime build manifest and registry disagree about the required Vulkan kernel environment.' }
         $expectedRuntime = ([string]$buildManifest.ExecutableSha256).ToLowerInvariant()
     }
     if ($expectedModel -notmatch '^[0-9a-f]{64}$' -or $expectedRuntime -notmatch '^[0-9a-f]{64}$') { throw 'Model/runtime SHA-256 pin or build-manifest hash missing or invalid.' }
