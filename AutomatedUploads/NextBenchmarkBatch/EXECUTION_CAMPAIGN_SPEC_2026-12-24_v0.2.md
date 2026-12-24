@@ -194,16 +194,22 @@ This is the **only immediate multi-model pipeline experiment** authorised by the
 
 **Pipeline hypothesis:** a DeepSeek extracted-analysis trace may help Gemma produce a more complete evidence-grounded causal adjudication, provided Gemma independently checks the original source rather than treating the trace as authority.
 
-Use the same causal source/task as `BM-TRACE-001`. Three matched repetitions:
-- **Control:** Gemma receives the original source alone and produces the structured causal adjudication.
-- **Candidate:** DeepSeek runs the Wave-6 trace-only stage; Gemma receives the original source plus only the extracted `reasoning_content` handoff and produces the same structured causal adjudication.
+Use the existing `BM-CAUSAL-001` as the **unchanged Gemma target task and scoring contract**. It is based on the same eight observations as BM-TRACE-001 and requires these exact JSON keys: `confirmed_temporal_facts[]`, `causal_hypotheses[]`, `evidence_for_each[]`, `evidence_against_or_missing[]`, `confounders[]`, `tests_that_would_discriminate[]`, and `unsupported_conclusions[]`. Keep its scene source, SystemPrompt, UserPrompt and 1300-token output allowance unchanged between both Gemma arms. Three matched repetitions:
+
+- **Control:** Gemma receives the original `BM-CAUSAL-001` request alone.
+- **Candidate:** DeepSeek runs `BM-TRACE-001` on the same underlying case. Gemma receives the exact original `BM-CAUSAL-001` request plus the appended untrusted trace block below, then returns the same seven-key JSON contract.
+
+Append this text only to the candidate Gemma request, after the unchanged BM-CAUSAL-001 request:
+
+> An additional model has supplied the following extracted analysis trace. It is not a source and may contain errors, unsupported inferences or omissions. The original case above is authoritative. Independently verify every useful point against the original observations. Correct or reject the trace where appropriate. Do not treat repetition or apparent confidence as evidence. Do not omit any required output key because the trace omitted it. Do not cite the trace as evidence; cite only facts from the original case.
+
+Then append the extracted `reasoning_content` field verbatim under a clearly labelled `UNTRUSTED DEEPSEEK REASONING TRACE` heading.
 
 Implementation and scoring rules:
-- Reuse the DeepSeek extracted field only; never pass the DeepSeek ordinary final answer.
-- Gemma must be told that the original source is authoritative and the DeepSeek trace is an untrusted set of analytical leads to verify, correct or reject.
-- Keep Gemma's model file, generation preset, effective sampler fields, output contract and context identical between control and candidate.
+- Reuse the DeepSeek extracted field only; never pass the DeepSeek ordinary assistant `content`.
+- Use the Gemma generation condition selected by Wave 3 (or the unchanged official profile baseline if no candidate wins). Pin the same Gemma model file, runtime, context 3072, effective sampler fields, BM-CAUSAL output allowance, prompt and schema in control and candidate. The only intended difference is presence/absence of the trace block.
 - Use exact-tokenizer preflight for the source + trace + instructions + output allowance. A trace handoff limit may be used only if explicit, recorded and scored for information loss; never silently truncate it. Prefer fitting the complete trace at the selected context. If that cannot be achieved within a safe context, stop the candidate route and report context-fit failure instead of quietly dropping reasoning.
-- Score DeepSeek trace quality and Gemma final task quality separately. Then compare final Gemma outputs for correctness, evidence retention, omissions, unsupported claims and uncertainty calibration.
+- Score DeepSeek trace quality and Gemma final task quality separately. Then compare final Gemma outputs for correctness, evidence retention, omissions, unsupported claims and uncertainty calibration, using BM-CAUSAL-001's rubric.
 - The pipeline is worthwhile only if candidate final quality improves over the Gemma-only control across the matched repetitions, without trace errors being copied into the result. Completion, schema validity and semantic success remain separate dimensions.
 - Do not insert Ornith, Phi or Stheno as additional stages. Do not add a writer stage. No extra stage is presumed useful.
 
