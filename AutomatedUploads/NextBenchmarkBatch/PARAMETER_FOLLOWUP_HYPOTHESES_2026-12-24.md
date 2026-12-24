@@ -99,7 +99,7 @@ The raw December 24 comparison gives B a modest edge on source hierarchy: B hand
 
 The December 24 chronology comparison is the clearest result in the batch: A (1.15 / 1.0 / top_k 40 / rep 1.0 / presence 0.5) failed the certainty enum and misused clock-comparison evidence; B (0.3 / 0.9 / top_k 40 / rep 1.05 / presence 0.5) passed schema and produced the intended seven-event set with corrected estimates null. B is the same conservative sampler bundle described as N4 in the corrected kit; reuse this result rather than scheduling a duplicate. It is only one plausible sample, so repeat the exact B/N4 bundle at fixed context 3072 before qualification. Then isolate temperature (0.3 vs 1.0 with remaining values fixed) and top_p (0.9 vs 1.0) separately. Both speculative knowledge variants failed the access-boundary contract, both planning variants had major issues, and both audit variants repeated claim-classification errors. Treat chronology as the only current specific success signal.
 
-Prioritize BM-CHRON-001 and BM-PLAN-001, then repeat the corrected v0.2 BM-KNOW-style knowledge boundary test if retaining NPC knowledge is still useful. BM-TRACK-001 is a plausible narrow follow-up, but should be treated as untested. Do not restore broad NPC/audit qualification from one promising historical sample.
+Prioritize BM-CHRON-001. BM-TRACK-001 is a useful new narrow tracking hypothesis, but remains untested. Keep BM-PLAN-001 as a separate low-priority screen only if tool-plan quality is still strategically important: the observed plan had duplicate keys and inappropriate tool selection, while both speculative plans contained malformed JSON or ungrounded path assumptions. Do not treat planning as a qualified role. Revisit BM-KNOW-001 only after fixing the output-type contract and designing a clean access-boundary rubric; historical NPC knowledge is a narrow, imperfect signal, not a qualification. Do not restore broad NPC/audit qualification from one promising historical sample.
 
 ### Phi-4-mini-instruct
 
@@ -150,10 +150,11 @@ The full 7,923-character original Kestrel scene prompt is a separate end-to-end 
 
 ## 7. Source locations
 
-- Older standalone records: `AutomatedUploads/Logs/Benchmarks/StandaloneModel/`
-- Older human review: `AutomatedUploads/Documentation/LOCALAI_BENCHMARK_REVIEW_2026-12-20.txt`
-- Corrected standalone specialist kit: `AutomatedUploads/Documentation/Standalone_Specialist_Benchmark_Kit_v0.2.txt`
-- Pipeline review: `AutomatedUploads/Documentation/PIPELINE_BENCHMARK_REVIEW_v0.15.0.txt`
-- Full Kestrel prompt: `AutomatedUploads/benchmark1.txt` and `LocalAI/benchmark1.txt`
-- Shortened council input: `AutomatedUploads/Documentation/Benchmarks/Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt`
-- Qwen runtime plan: `AutomatedUploads/Documentation/QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt`
+- [Older standalone JSON/text records](https://github.com/ianbencher-hash/localai/tree/uploaderworkaround/AutomatedUploads/Logs/Benchmarks/StandaloneModel/)
+- [December 20 human review](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/LOCALAI_BENCHMARK_REVIEW_2026-12-20.txt)
+- [Corrected standalone specialist kit v0.2](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/Standalone_Specialist_Benchmark_Kit_v0.2.txt)
+- [Pipeline review v0.15.0](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/PIPELINE_BENCHMARK_REVIEW_v0.15.0.txt)
+- [Full Kestrel prompt](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/benchmark1.txt) and [identical LocalAI copy](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/LocalAI/benchmark1.txt)
+- [Shortened council input](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/Benchmarks/Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt)
+- [Qwen runtime plan](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt)
+- [Executor delta handoff](EXECUTOR_DELTA_HANDOFF_2026-12-24.md)
