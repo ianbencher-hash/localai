@@ -3,6 +3,7 @@ param(
     [string]$WorkspaceRoot = '',
     [switch]$Qwen36Only,
     [switch]$LlamaCppB13689Only,
+    [switch]$LlamaCppB13515Only,
     [switch]$SkipLlamaCppNext,
     [switch]$SkipPolyStrataSource
 )
@@ -293,7 +294,20 @@ try { Start-Transcript -Path ($script:LogFile + '.transcript.txt') -Force | Out-
 
 $downloadManifest = New-Object System.Collections.ArrayList
 try {
-    if ($LlamaCppB13689Only -and $Qwen36Only) { throw 'Choose either LlamaCppB13689Only or Qwen36Only, not both.' }
+    if (($LlamaCppB13689Only -and $Qwen36Only) -or ($LlamaCppB13515Only -and ($Qwen36Only -or $LlamaCppB13689Only))) { throw 'Choose one isolated downloader mode only.' }
+    if ($LlamaCppB13515Only) {
+        Write-Host 'Pinned llama.cpp b13515 historical Vulkan baseline only.' -ForegroundColor Cyan
+        $llama13515 = [pscustomobject]@{Version='b13515';Url='https://github.com/ggml-org/llama.cpp/releases/download/b13515/llama-b13515-bin-win-vulkan-x64.zip';Bytes=31044975;Sha256='89b93b9db7e98e1f4d91530cfb7f9ffcbc3119a7a7c4f8ef984eb9127564effa';Destination=(Join-Path $downloadRoot 'llama-b13515-win-vulkan-x64.zip');Install=(Join-Path $runtimeRoot 'llama.cpp\b13515-vulkan')}
+        $file = Download-FileResumable -Url $llama13515.Url -Destination $llama13515.Destination -ExpectedSha256 $llama13515.Sha256 -ExpectedBytes $llama13515.Bytes -Label 'llama.cpp b13515 Windows x64 Vulkan'
+        Install-ZipRuntime -Archive $file -Destination $llama13515.Install -Version 'b13515' -Label 'llama.cpp Vulkan x64' -RequiredFiles @('llama-bench.exe')
+        [void]$downloadManifest.Add([pscustomobject]@{Product='llama.cpp';Version='b13515';Backend='Vulkan';Path=$llama13515.Install;Sha256=$llama13515.Sha256;Role='Pinned historical baseline'})
+        $manifestPath = Join-Path $runtimeRoot 'Qwen35RuntimeDownloads.json'
+        $result = [pscustomobject]@{SchemaVersion=1;CreatedAt=(Get-Date).ToString('o');WorkspaceRoot=$WorkspaceRoot;Runtimes=@($downloadManifest.ToArray());ModelWeightsDownloaded=$false;RagFilesModified=$false;Notes=@('This mode downloads only llama.cpp b13515 Windows Vulkan x64. No RustingStrata, later llama.cpp releases, PolyStrata, model weights or E:\RAG files are changed.')}
+        $result | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+        Write-LogLine ('llama.cpp b13515 installed and SHA-256 verified: ' + $llama13515.Install)
+        Write-LogLine ('Manifest: ' + $manifestPath)
+        return
+    }
     if ($LlamaCppB13689Only) {
         Write-Host 'Optional llama.cpp b13689 Vulkan pre-release comparison only.' -ForegroundColor Cyan
         Write-Host 'This release is not being selected as an AMD/Qwen-specific improvement.' -ForegroundColor Yellow
