@@ -11,6 +11,7 @@ $lifecyclePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Rust
 foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$lifecyclePath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('FAIL: required file missing: ' + $path) }
 }
+$moduleText = Get-Content -LiteralPath $modulePath -Raw -Encoding UTF8
 
 $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
