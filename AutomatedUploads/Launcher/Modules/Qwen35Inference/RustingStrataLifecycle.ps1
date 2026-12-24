@@ -5,9 +5,107 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 function Get-Qwen36Sha256 {
-    param([string]$Path)
+    param(
+        [Parameter(Mandatory=$true)][string]$Path,
+        [string]$ProgressActivity = 'Verifying SHA-256'
+    )
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw ('File missing: ' + $Path) }
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+
+    $initialInfo = Get-Item -LiteralPath $Path -ErrorAction Stop
+    [Int64]$expectedBytes = $initialInfo.Length
+    if ($expectedBytes -le 0) { throw ('Cannot hash an empty file: ' + $Path) }
+
+    # Explicit bounded-memory sequential hashing. The model is never read into one large byte array.
+    # Asynchronous reads let the console keep displaying a heartbeat even when storage is slow.
+    [int]$bufferSize = 1048576
+    $buffer = New-Object byte[] $bufferSize
+    $stream = $null
+    $sha = $null
+    $processed = [Int64]0
+    $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+    $lastUiSeconds = -1.0
+    $lastPercent = -1
+    $spinner = @('|','/','-','\')
+    try {
+        $options = [System.IO.FileOptions]::SequentialScan -bor [System.IO.FileOptions]::Asynchronous
+        $stream = [System.IO.FileStream]::new(
+            $Path,
+            [System.IO.FileMode]::Open,
+            [System.IO.FileAccess]::Read,
+            [System.IO.FileShare]::Read,
+            $bufferSize,
+            $options
+        )
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+
+        while ($true) {
+            $pendingRead = $stream.BeginRead($buffer,0,$buffer.Length,$null,$null)
+            $waitHandle = $pendingRead.AsyncWaitHandle
+            try {
+                while (-not $waitHandle.WaitOne(250)) {
+                    $elapsed = [Math]::Max(0.001,$stopwatch.Elapsed.TotalSeconds)
+                    $percent = [int][Math]::Floor(($processed * 100.0) / $expectedBytes)
+                    $rateMiB = ($processed / 1MB) / $elapsed
+                    $spin = $spinner[[int]([Math]::Floor($elapsed * 4) % $spinner.Count)]
+                    $status = ('{0}% | {1:N2}/{2:N2} GiB | {3:N1} MiB/s | elapsed {4} | reading {5}' -f $percent,($processed/1GB),($expectedBytes/1GB),$rateMiB,$stopwatch.Elapsed.ToString('hh\:mm\:ss'),$spin)
+                    if ($elapsed -ge 2 -and $rateMiB -gt 0) {
+                        $remainingSeconds = (($expectedBytes - $processed) / 1MB) / $rateMiB
+                        if ($remainingSeconds -ge 0 -and $remainingSeconds -lt 86400) {
+                            $status += (' | ETA {0}' -f ([TimeSpan]::FromSeconds($remainingSeconds).ToString('hh\:mm\:ss')))
+                        }
+                    }
+                    Write-Progress -Activity ($ProgressActivity + ': ' + [System.IO.Path]::GetFileName($Path)) -Status $status -PercentComplete ([Math]::Min(99,[Math]::Max(0,$percent)))
+                }
+                $read = $stream.EndRead($pendingRead)
+            } finally {
+                if ($null -ne $waitHandle) { $waitHandle.Dispose() }
+            }
+
+            if ($read -le 0) { break }
+            [void]$sha.TransformBlock($buffer,0,$read,$buffer,0)
+            $processed += $read
+
+            $elapsed = [Math]::Max(0.001,$stopwatch.Elapsed.TotalSeconds)
+            $percent = [int][Math]::Floor(($processed * 100.0) / $expectedBytes)
+            if (($stopwatch.Elapsed.TotalSeconds - $lastUiSeconds) -ge 0.25 -or $percent -gt $lastPercent -or $processed -ge $expectedBytes) {
+                $rateMiB = ($processed / 1MB) / $elapsed
+                $status = ('{0}% | {1:N2}/{2:N2} GiB | {3:N1} MiB/s | elapsed {4}' -f $percent,($processed/1GB),($expectedBytes/1GB),$rateMiB,$stopwatch.Elapsed.ToString('hh\:mm\:ss'))
+                if ($elapsed -ge 2 -and $rateMiB -gt 0) {
+                    $remainingSeconds = (($expectedBytes - $processed) / 1MB) / $rateMiB
+                    if ($remainingSeconds -ge 0 -and $remainingSeconds -lt 86400) {
+                        $status += (' | ETA {0}' -f ([TimeSpan]::FromSeconds($remainingSeconds).ToString('hh\:mm\:ss')))
+                    }
+                }
+                Write-Progress -Activity ($ProgressActivity + ': ' + [System.IO.Path]::GetFileName($Path)) -Status $status -PercentComplete ([Math]::Min(99,[Math]::Max(0,$percent)))
+                $lastUiSeconds = $stopwatch.Elapsed.TotalSeconds
+                $lastPercent = $percent
+            }
+        }
+
+        $empty = New-Object byte[] 0
+        [void]$sha.TransformFinalBlock($empty,0,0)
+        if ($processed -ne $expectedBytes) {
+            throw ('File length changed or an incomplete read occurred while hashing. Expected {0} bytes; read {1}.' -f $expectedBytes,$processed)
+        }
+        $finalInfo = Get-Item -LiteralPath $Path -ErrorAction Stop
+        if ([Int64]$finalInfo.Length -ne $expectedBytes -or $finalInfo.LastWriteTimeUtc -ne $initialInfo.LastWriteTimeUtc) {
+            throw ('File metadata changed during SHA-256 verification: ' + $Path)
+        }
+        $hash = [BitConverter]::ToString($sha.Hash).Replace('-','').ToLowerInvariant()
+        $stopwatch.Stop()
+        Write-Progress -Activity ($ProgressActivity + ': ' + [System.IO.Path]::GetFileName($Path)) -Status ('100% | {0:N2} GiB verified | elapsed {1}' -f ($processed/1GB),$stopwatch.Elapsed.ToString('hh\:mm\:ss')) -PercentComplete 100
+        Write-Progress -Activity ($ProgressActivity + ': ' + [System.IO.Path]::GetFileName($Path)) -Completed
+        return $hash
+    } catch {
+        try {
+            Write-Progress -Activity ($ProgressActivity + ': ' + [System.IO.Path]::GetFileName($Path)) -Status 'Hash verification failed; diagnostics are being recorded.' -Completed
+        } catch { }
+        throw
+    } finally {
+        if ($null -ne $stream) { $stream.Dispose() }
+        if ($null -ne $sha) { $sha.Dispose() }
+        $buffer = $null
+    }
 }
 function Write-Qwen36Json {
     param($Record,[string]$Path)
@@ -27,7 +125,7 @@ function ConvertTo-Qwen36Argument {
     return $Value
 }
 function Get-Qwen36SystemSnapshot {
-    $os = $null; $gpu = @(); $drivers = @()
+    $os = $null; $gpu = @(); $drivers = @(); $process = $null; $pageFiles = @()
     try { $os = Get-CimInstance Win32_OperatingSystem } catch { }
     try {
         foreach ($item in @(Get-CimInstance Win32_VideoController)) {
@@ -35,14 +133,48 @@ function Get-Qwen36SystemSnapshot {
             $drivers += [string]$item.DriverVersion
         }
     } catch { }
-    $total = $null; $free = $null; $caption = ''; $version = ''
+    try { $process = Get-Process -Id $PID -ErrorAction Stop; $process.Refresh() } catch { }
+    try {
+        $pageFiles = @(Get-CimInstance Win32_PageFileUsage | ForEach-Object {
+            [pscustomobject]@{
+                Name=[string]$_.Name
+                AllocatedBaseSizeBytes=([Int64]$_.AllocatedBaseSize * 1MB)
+                CurrentUsageBytes=([Int64]$_.CurrentUsage * 1MB)
+                PeakUsageBytes=([Int64]$_.PeakUsage * 1MB)
+            }
+        })
+    } catch { }
+    $total = $null; $free = $null; $totalVirtual = $null; $freeVirtual = $null; $caption = ''; $version = ''
     if ($null -ne $os) {
         $total = [Int64]$os.TotalVisibleMemorySize * 1KB
         $free = [Int64]$os.FreePhysicalMemory * 1KB
+        $totalVirtual = [Int64]$os.TotalVirtualMemorySize * 1KB
+        $freeVirtual = [Int64]$os.FreeVirtualMemory * 1KB
         $caption = [string]$os.Caption
         $version = [string]$os.Version
     }
-    return [pscustomobject]@{ComputerName=$env:COMPUTERNAME;OsCaption=$caption;OsVersion=$version;GpuNames=@($gpu);GpuDriverVersions=@($drivers);TotalPhysicalMemoryBytes=$total;FreePhysicalMemoryBytes=$free;LogicalProcessors=[Environment]::ProcessorCount;CpuTemperature='Not measured';DedicatedGpuMemory='Not measured'}
+    return [pscustomobject]@{
+        ComputerName=$env:COMPUTERNAME
+        OsCaption=$caption
+        OsVersion=$version
+        GpuNames=@($gpu)
+        GpuDriverVersions=@($drivers)
+        Is64BitOperatingSystem=[Environment]::Is64BitOperatingSystem
+        Is64BitPowerShellProcess=[Environment]::Is64BitProcess
+        PowerShellVersion=$PSVersionTable.PSVersion.ToString()
+        PowerShellProcessId=$PID
+        TotalPhysicalMemoryBytes=$total
+        FreePhysicalMemoryBytes=$free
+        TotalVirtualMemoryBytes=$totalVirtual
+        FreeVirtualMemoryBytes=$freeVirtual
+        PowerShellWorkingSetBytes=$(if($process){[Int64]$process.WorkingSet64}else{$null})
+        PowerShellPrivateBytes=$(if($process){[Int64]$process.PrivateMemorySize64}else{$null})
+        PowerShellVirtualBytes=$(if($process){[Int64]$process.VirtualMemorySize64}else{$null})
+        PageFileUsage=@($pageFiles)
+        LogicalProcessors=[Environment]::ProcessorCount
+        CpuTemperature='Not measured'
+        DedicatedGpuMemory='Not measured'
+    }
 }
 function Test-Qwen36PortListening {
     param([int]$Port = 8081)
@@ -122,20 +254,99 @@ function Invoke-Qwen36Preflight {
         $expectedRuntime = ([string]$buildManifest.ExecutableSha256).ToLowerInvariant()
     }
     if ($expectedModel -notmatch '^[0-9a-f]{64}$' -or $expectedRuntime -notmatch '^[0-9a-f]{64}$') { throw 'Model/runtime SHA-256 pin or build-manifest hash missing or invalid.' }
-    Write-Host 'Verifying the full Qwen3.6 GGUF SHA-256. Avoid another large disk scan now.' -ForegroundColor Yellow
-    $modelInfo = Get-Item -LiteralPath $ModelPath
-    $actualModel = Get-Qwen36Sha256 -Path $ModelPath
+
+    $modelInfo = Get-Item -LiteralPath $ModelPath -ErrorAction Stop
+    $systemBefore = Get-Qwen36SystemSnapshot
+    $dateFolder = Join-Path $RunRoot (Get-Date -Format 'yyyy-MM-dd')
+    if (-not (Test-Path -LiteralPath $dateFolder -PathType Container)) { New-Item -ItemType Directory -Path $dateFolder -Force | Out-Null }
+    $preflightId = (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '_' + [Guid]::NewGuid().ToString('N').Substring(0,8)
+    $diagnosticPath = Join-Path $dateFolder ($preflightId + '.preflight.json')
+    $preflightRecord = [pscustomobject]@{
+        SchemaVersion=1
+        RunId=$preflightId
+        Status='HashingModel'
+        Phase='ModelSha256'
+        ModelPath=$ModelPath
+        ModelBytes=[Int64]$modelInfo.Length
+        ExpectedModelSha256=$expectedModel
+        RuntimeId=$runtimeId
+        RuntimeExecutable=$exe
+        SystemBeforeHash=$systemBefore
+        StartedAt=(Get-Date).ToString('o')
+        HashMethod='SHA256 over asynchronous sequential FileStream reads; fixed 1 MiB buffer'
+        Scope='Integrity verification only; no model weights uploaded and no inference started'
+    }
+    Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath
+
+    Write-Host ''
+    Write-Host ('PowerShell process: {0}-bit; OS: {1}-bit' -f $(if($systemBefore.Is64BitPowerShellProcess){64}else{32}),$(if($systemBefore.Is64BitOperatingSystem){64}else{32})) -ForegroundColor DarkGray
+    if ($null -ne $systemBefore.FreePhysicalMemoryBytes) {
+        Write-Host ('Memory before hash: {0:N2} GiB free physical / {1:N2} GiB total' -f ($systemBefore.FreePhysicalMemoryBytes/1GB),($systemBefore.TotalPhysicalMemoryBytes/1GB)) -ForegroundColor DarkGray
+    } else {
+        Write-Host 'Memory before hash: OS memory counters unavailable.' -ForegroundColor Yellow
+    }
+    if ($null -ne $systemBefore.FreeVirtualMemoryBytes) {
+        Write-Host ('OS-reported free virtual memory: {0:N2} GiB' -f ($systemBefore.FreeVirtualMemoryBytes/1GB)) -ForegroundColor DarkGray
+    }
+    if ($null -ne $systemBefore.PowerShellPrivateBytes) {
+        Write-Host ('PowerShell private memory: {0:N2} MiB' -f ($systemBefore.PowerShellPrivateBytes/1MB)) -ForegroundColor DarkGray
+    }
+    Write-Host ('Model integrity scan scope: {0:N2} GiB, one file only: {1}' -f ($modelInfo.Length/1GB),$ModelPath) -ForegroundColor Cyan
+    Write-Host 'Hashing uses a fixed 1 MiB buffer and a live progress bar; it does not load the GGUF into RAM.' -ForegroundColor DarkGray
+
+    if ($systemBefore.Is64BitOperatingSystem -and -not $systemBefore.Is64BitPowerShellProcess) {
+        $preflightRecord.Status='Blocked'
+        $preflightRecord.Phase='ProcessArchitecture'
+        $preflightRecord.Failure='A 32-bit PowerShell process was detected on a 64-bit OS.'
+        $preflightRecord.CompletedAt=(Get-Date).ToString('o')
+        Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath
+        throw ('Preflight stopped before hashing: LocalAI is running under 32-bit PowerShell on a 64-bit OS. Restart the launcher using 64-bit Windows PowerShell. Diagnostic: '+$diagnosticPath)
+    }
+
+    Write-Host 'Verifying the pinned Qwen3.6 GGUF SHA-256...' -ForegroundColor Yellow
+    try {
+        $actualModel = Get-Qwen36Sha256 -Path $ModelPath -ProgressActivity 'Qwen3.6 model SHA-256'
+    } catch {
+        $failureMessage = $_.Exception.Message
+        $failureType = $_.Exception.GetType().FullName
+        $systemAfter = $null
+        try { $systemAfter = Get-Qwen36SystemSnapshot } catch { }
+        $preflightRecord.Status='Failed'
+        $preflightRecord.Phase='ModelSha256'
+        $preflightRecord.FailureType=$failureType
+        $preflightRecord.Failure=$failureMessage
+        $preflightRecord.SystemAfterFailure=$systemAfter
+        $preflightRecord.CompletedAt=(Get-Date).ToString('o')
+        try { Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath } catch { }
+        Write-Host ''
+        Write-Host ('Model SHA-256 verification failed before Vulkan initialization: {0}' -f $failureMessage) -ForegroundColor Red
+        Write-Host ('Diagnostic record: {0}' -f $diagnosticPath) -ForegroundColor Yellow
+        throw
+    }
+    $preflightRecord.Status='ModelHashVerified'
+    $preflightRecord.Phase='RuntimeSha256'
+    $preflightRecord.ActualModelSha256=$actualModel
+    $preflightRecord.ModelHashCompletedAt=(Get-Date).ToString('o')
+    Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath
+
     if ($actualModel -ne $expectedModel) {
         $bad = [pscustomobject]@{SchemaVersion=1;Status='ModelHashMismatch';ModelPath=$ModelPath;ExpectedSha256=$expectedModel;ActualSha256=$actualModel;CheckedAt=(Get-Date).ToString('o')}
         Write-Qwen36Json -Record $bad -Path $GatePath
         throw 'Qwen3.6 model SHA-256 mismatch. No runtime check or load was started.'
     }
-    $actualRuntime = Get-Qwen36Sha256 -Path $exe
+
+    Write-Host 'Verifying the pinned RustingStrata executable SHA-256...' -ForegroundColor Yellow
+    $actualRuntime = Get-Qwen36Sha256 -Path $exe -ProgressActivity 'RustingStrata executable SHA-256'
     if ($actualRuntime -ne $expectedRuntime) {
         $bad = [pscustomobject]@{SchemaVersion=1;Status='RuntimeHashMismatch';Executable=$exe;ExpectedSha256=$expectedRuntime;ActualSha256=$actualRuntime;CheckedAt=(Get-Date).ToString('o')}
         Write-Qwen36Json -Record $bad -Path $GatePath
         throw 'RustingStrata SHA-256 mismatch. No runtime check was started.'
     }
+    $preflightRecord.Status='StartingVulkanCheck'
+    $preflightRecord.Phase='VulkanModelCheck'
+    $preflightRecord.ActualRuntimeSha256=$actualRuntime
+    Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath
+
     # check initializes Vulkan and checks model SPIR-V/shared-memory needs. It does not upload weights or infer.
     # Backend initialization enforces Vulkan 1.3, subgroup size and required compute features.
     $run = Invoke-Qwen36Cli -Executable $exe -Arguments @('check','--model',$ModelPath,'--backend','vulkan') -ModelId ([string]$Model.ModelId) -ModelPath $ModelPath -ModelHash $actualModel -RuntimeHash $actualRuntime -Label ('RustingStrata Vulkan and no-weight-upload model preflight: '+$runtimeId) -RunRoot $RunRoot -CooldownSeconds 30 -RuntimeId $runtimeId -EnvironmentVariables $runtimeEnvironment
@@ -166,10 +377,18 @@ function Invoke-Qwen36Preflight {
         CheckScope='No weight upload or inference. Vulkan backend and model shared-memory preflight only.'
         Note='Technical compatibility gate only; not semantic/model-role qualification.'
     }
+    $preflightRecord.Status='Completed'
+    $preflightRecord.Phase='Complete'
+    $preflightRecord.GateStatus=$status
+    $preflightRecord.GateReason=$reason
+    $preflightRecord.CompletedAt=(Get-Date).ToString('o')
+    Write-Qwen36Json -Record $preflightRecord -Path $diagnosticPath
+    $gate | Add-Member -NotePropertyName PreflightDiagnosticPath -NotePropertyValue $diagnosticPath
     Write-Qwen36Json -Record $gate -Path $GatePath
     Write-Host ('Qwen3.6 runtime gate: '+$status) -ForegroundColor Yellow
     Write-Host $reason
     Write-Host ('Gate record: '+$GatePath) -ForegroundColor DarkGray
+    Write-Host ('Preflight phase record: '+$diagnosticPath) -ForegroundColor DarkGray
     return $gate
 }
 function Test-Qwen36Gate {
