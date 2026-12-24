@@ -1,0 +1,4 @@
+{
+  "ok": true,
+  "message": "Preflight completed successfully."
+}

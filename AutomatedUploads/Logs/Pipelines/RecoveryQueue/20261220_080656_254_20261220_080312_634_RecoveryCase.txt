@@ -1,0 +1,67 @@
+﻿LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261220_080656_254_20261220_080312_634
+Pipeline: Kestrel Shelf Benchmark: Gemma adjudication with deterministic output gates
+Failure class: OutputTruncated
+Deterministic assessment: OUTPUT_BUDGET_EXHAUSTED (HIGH; model council required=False)
+finish_reason=length and completion_tokens reached applied_max_tokens (441/441); prompt + output + safety margin used 4096/4096 context tokens, leaving 0 tokens of headroom. This is an output-ceiling hit, not context-window exhaustion.
+Source run: C:\LocalAI\Logs\Pipelines\20261220_080312_634_Kestrel_Shelf_Benchmark__Gemma_adjudication_with_deterministic_output_gates.json
+
+FAILED STAGE
+Stage phi_kestrel_scene_audit (Phi scene and continuity integrity audit), role=Compact final auditor of actual prose against original scenario and verified state, model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf, status=Truncated, prompt=3399/4096, requested_output=650, applied_output=441, finish_reason=length, truncated=True, HTTP=. Error: Stage phi_kestrel_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3399/4096; requested output=650; applied output=441). Pipeline stopped; incomplete output was not handed to the next model.
+
+RUN-LEVEL ERROR
+Stage phi_kestrel_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3399/4096; requested output=650; applied output=441). Pipeline stopped; incomplete output was not handed to the next model.
+
+Original input SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+LOCALAI PIPELINE FAILURE REVIEW
+Case: 20261220_080656_254_20261220_080312_634
+Pipeline: Kestrel Shelf Benchmark: Gemma adjudication with deterministic output gates [Kestrel_Shelf_Benchmark_Council_Gemma_Validated]
+Purpose: Run the same closed Kestrel Shelf scenario using DeepSeek exposed reasoning -> Gemma independent adjudication -> Stheno draft -> Phi audit -> Stheno final integration. This experimental variant adds deterministic word-count/opening/participant checks, a mechanically enforced auditor PASS gate, complete Gemma handoffs and final-output rejection when the scene does not meet contract. It is part of the shared LocalAI engineering benchmark.
+Source run ID: 20261220_080312_634 (local run JSON path is retained for the operator, not accessible to the model)
+Failure class: OutputTruncated
+Last completed stage: stheno_kestrel_scene_draft
+Last attempted stage: phi_kestrel_scene_audit
+
+CONFIRMED FAILED-STAGE METADATA:
+Stage phi_kestrel_scene_audit (Phi scene and continuity integrity audit), role=Compact final auditor of actual prose against original scenario and verified state, model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf, status=Truncated, prompt=3399/4096, requested_output=650, applied_output=441, finish_reason=length, truncated=True, HTTP=. Error: Stage phi_kestrel_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3399/4096; requested output=650; applied output=441). Pipeline stopped; incomplete output was not handed to the next model.
+Request: model=koboldcpp/Phi-4-mini-instruct-Q4_K_M; max_tokens=441; stream=False; prompt_tokens=3399; context=4096; safety_margin=256
+Run-level error: Stage phi_kestrel_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3399/4096; requested output=650; applied output=441). Pipeline stopped; incomplete output was not handed to the next model.
+
+DETERMINISTIC FAILURE ASSESSMENT:
+Classification: OUTPUT_BUDGET_EXHAUSTED
+Confidence: HIGH
+Deterministic: True
+Model council required: False
+Explanation: finish_reason=length and completion_tokens reached applied_max_tokens (441/441); prompt + output + safety margin used 4096/4096 context tokens, leaving 0 tokens of headroom. This is an output-ceiling hit, not context-window exhaustion.
+Measurements: finish=length; prompt=3399/4096; requested/applied=650/441; completion=441; headroom=0
+
+PRIOR / ATTEMPTED STAGE CHECKPOINTS:
+deepseek_kestrel_analysis: status=Completed; model=Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf; prompt=2203/4096; requested/applied=2100/1637; finish=stop; truncated=False
+gemma_kestrel_audit: status=Completed; model=Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf; prompt=2738/4096; requested/applied=1450/1102; finish=stop; truncated=False
+stheno_kestrel_scene_draft: status=Completed; model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf; prompt=3007/4096; requested/applied=1500/833; finish=stop; truncated=False
+phi_kestrel_scene_audit: status=Truncated; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=3399/4096; requested/applied=650/441; finish=length; truncated=True
+
+FAILED PROMPT EXCERPT (at most 700 characters; exact prompt remains archived):
+ORIGINAL SCENARIO:
+KESTREL SHELF OUTPOST - COUNCIL BENCHMARK INPUT
+
+ROLE AND CONTROL
+You are the GM for a grounded science-fiction investigative RPG. The user controls the outside technical investigator; you control the setting and NPCs. Continue from the exact moment below. The investigator arrived three days ago to review maintenance and supply records, has no police powers or known personal history, and has no defined name, personality or private thoughts. Do not invent any of these. The investigator has just placed a handwritten maintenance card beside the pump controller log and asked Leena: “You told us the reservoir flush was postponed. Why did the pump enter manual mode at 02:17?” Be
+[EXCERPT CLIPPED; exact request remains in the run archive.]
+
+HTTP RESPONSE EXCERPT:
+[No HTTP response body was captured.]
+
+ORIGINAL INPUT STATUS:
+Included in this diagnostic prompt: False
+Original character count: 5682
+SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+[Long original input omitted from the model prompt to preserve diagnostic capacity. Exact input is preserved in the RecoveryCase JSON and source run. Character count: 5682; SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a]
+
+TASK:
+Diagnose this pipeline failure, not the original user task. Use only the evidence above. Do not claim to have opened local files. Separate confirmed facts, likely explanations, alternatives and missing evidence. Pay particular attention to the failed stage's actual prompt/context/output measurements and finish reason. Recommend a short, ordered set of safe checks. Do not rerun the failed stage, modify configuration, delete files, terminate unidentified processes or weaken token safeguards. Be concise: findings first, then no more than five diagnostic actions.

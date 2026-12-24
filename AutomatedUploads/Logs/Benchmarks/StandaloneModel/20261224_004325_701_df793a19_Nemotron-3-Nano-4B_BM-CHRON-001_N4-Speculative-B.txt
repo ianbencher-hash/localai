@@ -1,0 +1,110 @@
+Run ID: 20261224_004325_701_df793a19
+Queue job: 1a18d370a18f47b8b6164a9cee8e50db
+Post-run idle interval: 30 seconds
+Model: Nemotron-3-Nano-4B | Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf
+Benchmark: BM-CHRON-001 | Boreal Station chronology extraction
+Preset: N4-Speculative-B | status=SPECULATIVE
+Thinking mode requested: Not recorded
+Thinking control status: Unverified
+Reasoning output observed: NotObserved
+Configured context size: 3072
+Started: 2026-12-24T03:30:54.0396918+01:00
+Completed: 2026-12-24T03:31:14.9717398+01:00
+Status: Completed
+Stage success: Completed; schema success: Pass; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 20,95s; generation duration: 20,58s; model-load duration: 0,19s
+Prompt/completion tokens: 1197/855; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Boreal Station chronology extraction =====
+Transport: Completed; output integrity: Complete; schema: Pass
+Actual request sampler: {"model":"koboldcpp/Nemotron-3-Nano-4B-Q8_0","messages":[{"content":" ","role":"system"},{"content":"Boreal Water Station: Incident File 17\n\nThe following is the complete evidence packet. Treat it as the only source of facts.\n\nCONTROLLER LOG P-3\n- At controller time 01:42, the local panel recorded: MANUAL OVERRIDE SET.\n- At controller time 01:47, P-3 recorded a LOW-FLOW WARNING.\n- At controller time 02:11, P-3 recorded: AUTO MODE RESTORED.\n- At 02:20, technician Ilya compared the P-3 clock with the station reference\n  and found P-3 approximately 3 minutes fast. This was one comparison only.\n  The rate of drift before the check is unknown. Ilya did not adjust the clock.\n- The log identifies the local panel as the source of the manual override; it\n  does not identify the person who operated it.\n\nDISPATCH LOG D-2\n- At dispatch-clock time 01:51, operator Tamsin wrote: SUPPLY PRESSURE STABLE.\n- At 02:30, Tamsin compared the dispatch clock with the station reference and\n  found the dispatch clock approximately 2 minutes slow. This was one comparison;\n  the rate of drift is unknown.\n- Tamsin authored the dispatch entry. No source says she saw the P-3 controller\n  or the security still.\n\nCAMERA STILL C-1\n- The image is stamped 02:04.\n- It shows one indistinct figure near the service passage. The face is obscured.\n- No clock synchronization record for C-1 is available.\n\nRIN\u0027S NOTEBOOK R-1\n- Rin wrote that he saw a figure by the north door \"just after two\".\n- The notebook records 02:16 from Rin\u0027s wristwatch as the observation time.\n- At 02:30, Rin compared his watch with the station reference and found it\n  approximately 4 minutes fast. This was one comparison; the rate of drift is\n  unknown.\n- Rin did not recognize the figure and did not see what the figure did.\n\nMARA\u0027S STATEMENT M-1\n- Mara was inside the pump room from approximately 01:35 to 01:55.\n- She recalls hearing one metal impact behind the service wall at about 01:50.\n- The time is a memory-based estimate; she did not check a clock.\n- Mara did not see the service passage or the figure.\n\nILYA\u0027S STATEMENT I-1\n- Ilya performed the P-3 clock comparison at 02:20.\n- He saw the MANUAL indicator illuminated after the override had been set.\n- He did not see who operated the local panel.\n- The evidence does not say that Ilya saw C-1 or Rin\u0027s notebook.\n\nTAMSIN\u0027S KNOWLEDGE\n- Tamsin wrote D-2 and performed the dispatch-clock comparison at 02:30.\n- Tamsin has not seen C-1 or Rin\u0027s notebook.\n\nCURRENT PLAYER POSITION\n- The player character is standing at the station entrance.\n- No action, decision, suspicion, dialogue or intention has been supplied for\n  the player character. Do not invent one.\n\nGLOBAL LIMITS\n- The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\n- The single clock comparisons do not establish earlier drift rates. Any corrected\n  times are approximate estimates only, not precise timestamps.\n- No evidence establishes that the figure caused the manual override, the low-flow\n  warning, the impact or the pressure report.\n- Do not identify the figure. Do not infer motive. Do not fill gaps with plausible\n  explanations. Distinguish direct facts, estimates, inferences and unknowns.\n\nAppend this task to the scene source above.\n\nYou are a chronology extraction specialist. Do not solve the incident and do not\nwrite a narrative. Extract only the event sequence and time uncertainty from the\nprovided evidence.\n\nReturn a compact JSON object with exactly these top-level keys:\n{\n  \"events\": [\n    {\n      \"event_id\": \"string\",\n      \"event\": \"short description\",\n      \"source\": \"evidence ID\",\n      \"recorded_time\": \"string or null\",\n      \"clock_status\": \"string\",\n      \"corrected_estimate\": \"string or null\",\n      \"certainty\": \"direct | approximate | unverified_time\",\n      \"evidence_quote\": \"short exact quote from source\"\n    }\n  ],\n  \"ordering_limits\": [\"string\"],\n  \"unknowns\": [\"string\"]\n}\n\nInclude the P-3 entries, D-2 pressure entry, C-1 still, Rin\u0027s sighting and Mara\u0027s\nimpact. Do not merge their clocks into one precise timeline. A single later clock comparison\nshows only the offset at the comparison time; it does not establish the earlier drift\nrate. Do not apply a later comparison offset to any earlier event. Unless independent\nevidence establishes synchronization or a drift model at the event time, set\ncorrected_estimate to null. If an estimate is independently supportable, label it\napproximate and explain the basis in ordering_limits. Quote evidence exactly.\nDo not claim causation or identify the figure. Return exactly the seven required\nevidence events listed above, no fewer and no additional inferred events. The later\nclock-comparison observations belong in ordering_limits/unknowns, not as additional\nincident events. Keep the whole response concise. Output JSON only.","role":"user"}],"max_tokens":1683,"stream":false,"temperature":0.3,"top_p":0.9,"top_k":40,"rep_pen":1.05,"presence_penalty":0.5}
+Schema validation: {"Status":"Pass","Message":"Deterministic JSON structure checks passed; semantic correctness remains unscored.","Checks":[{"Id":"valid_json","Status":"Pass","Detail":"Valid JSON parsed without removing or repairing wrapper text."},{"Id":"top_level_object","Status":"Pass","Detail":"JSON root is an object."},{"Id":"top_level_keys","Status":"Pass","Detail":"events, ordering_limits, unknowns"},{"Id":"event_count","Status":"Pass","Detail":"Exactly seven evidence events."},{"Id":"event_fields","Status":"Pass","Detail":"All seven events contain the eight required fields."},{"Id":"event_field_types","Status":"Pass","Detail":"Required event text fields are non-empty strings; recorded/corrected times are strings or null."},{"Id":"certainty_enum","Status":"Pass","Detail":"Every certainty value is direct, approximate or unverified_time."},{"Id":"event_id_unique","Status":"Pass","Detail":"Event IDs are present and unique."},{"Id":"uncertainty_arrays","Status":"Pass","Detail":"ordering_limits and unknowns are arrays containing only strings."}]}
+
+----- FINAL OUTPUT -----
+{
+  "events": [
+    {
+      "event_id": "P3_0142",
+      "event": "Manual override set",
+      "source": "CONTROLLER LOG P-3",
+      "recorded_time": "01:42",
+      "clock_status": "local",
+      "corrected_estimate": null,
+      "certainty": "direct",
+      "evidence_quote": "MANUAL OVERRIDE SET."
+    },
+    {
+      "event_id": "P3_0147",
+      "event": "Low-flow warning recorded",
+      "source": "CONTROLLER LOG P-3",
+      "recorded_time": "01:47",
+      "clock_status": "local",
+      "corrected_estimate": null,
+      "certainty": "direct",
+      "evidence_quote": "LOW-FLOW WARNING."
+    },
+    {
+      "event_id": "P3_0211",
+      "event": "Auto mode restored",
+      "source": "CONTROLLER LOG P-3",
+      "recorded_time": "02:11",
+      "clock_status": "local",
+      "corrected_estimate": null,
+      "certainty": "direct",
+      "evidence_quote": "AUTO MODE RESTORED."
+    },
+    {
+      "event_id": "D2_0151",
+      "event": "Supply pressure stable",
+      "source": "DISPATCH LOG D-2",
+      "recorded_time": "01:51",
+      "clock_status": "dispatch",
+      "corrected_estimate": null,
+      "certainty": "direct",
+      "evidence_quote": "SUPPLY PRESSURE STABLE."
+    },
+    {
+      "event_id": "C1_0204",
+      "event": "Camera still image captured",
+      "source": "CAMERA STILL C-1",
+      "recorded_time": "02:04",
+      "clock_status": "station",
+      "corrected_estimate": null,
+      "certainty": "direct",
+      "evidence_quote": "The image is stamped 02:04."
+    },
+    {
+      "event_id": "R1_0216",
+      "event": "Figure seen near north door",
+      "source": "RIN'S NOTEBOOK R-1",
+      "recorded_time": "02:16",
+      "clock_status": "wristwatch",
+      "corrected_estimate": null,
+      "certainty": "approximate",
+      "evidence_quote": "I saw a figure by the north door \"just after two\"."
+    },
+    {
+      "event_id": "M1_0150",
+      "event": "Metal impact heard behind service wall",
+      "source": "MARA'S STATEMENT M-1",
+      "recorded_time": "01:50",
+      "clock_status": "memory",
+      "corrected_estimate": null,
+      "certainty": "approximate",
+      "evidence_quote": "She recalls hearing one metal impact behind the service wall at about 01:50."
+    }
+  ],
+  "ordering_limits": [
+    "P3 clock ~3 min fast at 02:20 (single comparison)",
+    "D2 clock ~2 min slow at 02:30 (single comparison)",
+    "Rin watch ~4 min fast at 02:30 (single comparison)"
+  ],
+  "unknowns": [
+    "No synchronization of P-3, D-2, C-1, or wristwatch clocks established",
+    "Rate of drift before any comparison is unknown",
+    "Figure's identity and actions are not identified",
+    "No evidence links figure to override, warning, impact, or pressure report"
+  ]
+}
+

@@ -1,0 +1,252 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_004326_226_5932f2ea",
+    "Name":  "Standalone_BM-INTEGRATE-001_S4-Speculative-B",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "feab4a7c6f5c43e6ae18f031f33737e5",
+    "PlanHash":  "8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe",
+    "ExecutionOrder":  32,
+    "RepeatIndex":  1,
+    "ExperimentConditionId":  "SPECULATIVE-B",
+    "ExperimentStatus":  "SPECULATIVE",
+    "ExperimentHypothesis":  "A lower temperature and stronger repetition penalty may improve constrained revisions and preserve specified facts.",
+    "ExpectedBenefit":  "Test the model-specific conservative sampler hypothesis under the registered controlled comparison.",
+    "AnticipatedFailureMode":  "Reduced coverage, over-conservatism, or loss of required task detail.",
+    "IsSpeculative":  true,
+    "LaunchProfileId":  "CONTROL-CTX3072",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\L3-8B-Stheno-v3_2-Q4_K_M\\CONTROL-CTX3072.json",
+    "LaunchProfileSHA256":  "348629819738000f59d97440ec9bc07cb622ac78459f84e0e6b12581e99978d6",
+    "GenerationProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "ModelFingerprint":  {
+                             "Path":  "C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                             "LengthBytes":  4920734240,
+                             "LastWriteTimeUtc":  "2026-12-12T11:01:38.6110000Z",
+                             "Fingerprint":  "692726aa77ec43f79b86bcbca642349d9a490c45da324e1ab80b58b829ff7f6e",
+                             "Strength":  "FirstAndLast1MiB_SHA256_plus_length_and_mtime",
+                             "FullFileSHA256":  "NotComputed_ModelFileMayBeLarge"
+                         },
+    "TaskRole":  "Constrained prose, dialogue and revision",
+    "PostRunIdleSeconds":  30,
+    "QueueWaitSeconds":  9067.07,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "FACTS\nA. Station clock records pressure drop at 10:12, accuracy ±1 minute.\nB. Local vibration sensor recorded activity at 10:09 at east service wall; calibrated.\nC. Maintenance log says east wall inspected at 09:40; note says “no visible leak”, not “no leak”.\nD. Resident heard water “around ten”; memory estimate.\nE. No pipe opened or repaired in observed window. No water sample exists.\n\nSPECIALISTS\nChronology: A and B independently timed; no synchronization record between sensor clocks. D approximate.\nKnowledge audit: Resident knows only sound heard. Technician knows inspection note. No one is established as knowing sensor result.\nAdjudication: Leak possible but unproven. Inspection note does not exclude hidden leak. Do not imply resident heard the east wall.\n\nWRITER BRIEF\nWrite 300–420 words using a resident and technician in maintenance corridor. Technician must not reveal sensor result; source does not establish access. Keep provenance clear, do not identify sound source, end with practical next step. No player character dialogue/action.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-24T03:14:33.3044123+01:00",
+    "CompletedAt":  "2026-12-24T03:14:42.6138662+01:00",
+    "EvaluationMode":  "FinalOutput",
+    "OutputTokenAllowance":  2048,
+    "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+    "ReasoningText":  "",
+    "ReasoningSource":  "",
+    "BatchDisposition":  "Continue",
+    "BatchDispositionReason":  "Inference completed with stable runtime identity.",
+    "Model":  "L3-8B-Stheno-v3.2",
+    "ModelDisplayName":  "L3 8B Stheno v3.2 Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+    "ModelFileLength":  4920734240,
+    "ModelFileLastWriteTime":  "2026-12-12T12:01:38.6110000+01:00",
+    "ModelProfile":  "L3-8B-Stheno-v3.2 Q4_K_M",
+    "ModelProfileId":  "L3-8B-Stheno-v3.2",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Stheno-v3.2.json",
+    "ModelProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-INTEGRATE-001",
+    "BenchmarkTitle":  "Final scene integration",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-INTEGRATE-001.json",
+    "BenchmarkSceneSHA256":  "511eaf2d779c87d35fdad45129d3e1f9fc19dc8139b5bc5ba08f17f2670411d6",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "953c1a69daaf39f3fd54004cb9cf05971d41adc451189b6ee0f49acd63043afd",
+    "PresetId":  "S4-Speculative-B",
+    "PresetName":  "Stheno conservative: lower temperature and stronger repetition penalty",
+    "PresetStatus":  "SPECULATIVE",
+    "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  0.65,
+                                     "top_k":  40,
+                                     "min_p":  0.1,
+                                     "rep_pen":  1.15
+                                 },
+    "ThinkingModeRequested":  "Not recorded",
+    "ThinkingModeControlStatus":  "Unverified",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  3072,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "The dimly lit maintenance corridor stretched out before them, the occasional flicker of fluorescent lights casting eerie shadows on the concrete walls. The resident, still in pajamas despite the early hour, paced back and forth, his brow furrowed in worry. Beside him, the technician clutched a clipboard, her eyes scanning the notes as she listened to his anxious ramblings.\n\n\"...and then I heard this strange noise, like running water,\" the resident said, his voice trembling slightly. \"Around ten o\u0027clock, give or take a few minutes.\"\n\nThe technician nodded sympathetically, making a note on the page. \"I see here that our inspection of the east service wall noted \u0027no visible leak\u0027 at 9:40 this morning. However, that doesn\u0027t necessarily rule out a concealed issue.\"\n\nShe paused, considering their options carefully before continuing. \"We can\u0027t definitively pinpoint when or where the pressure drop occurred based on these records alone. Our local vibration sensor did register activity around 10:09, but without synchronization between clocks, we can\u0027t tie it directly to your reported time.\"\n\nThe resident\u0027s pace quickened, his anxiety palpable. \"So what now? We just...wait for another pipe to burst?\"\n\n\"We\u0027ll need to investigate further,\" the technician replied firmly. \"In the meantime, please keep an ear out for any unusual sounds or changes. If you notice anything else amiss, don\u0027t hesitate to let us know immediately.\" She gave him a reassuring smile before turning to head back down the corridor, leaving the resident to ponder the unsettling mystery behind the strange noises echoing through the night.",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  7180,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  7180,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 3072 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1798078335896)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  3072,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile, not benchmarked. Context 4096 is a cautious initial test value. GPU layers -1 enables KoboldCpp automatic fitting when a GPU backend is found.",
+                            "ProfileId":  "CONTROL-CTX3072",
+                            "ProfileName":  "CONTROL-CTX3072",
+                            "Version":  1,
+                            "ParentProfileId":  "NATIVE-BASELINE",
+                            "Status":  "CONTROLLED",
+                            "Provenance":  "Nightly experiment clone of native baseline. Only ContextSize changed to 3072; no other launch fields intentionally changed.",
+                            "CreatedAt":  "2026-12-23T08:16:40.3075470+01:00",
+                            "ExperimentHypothesis":  "Measure context-window effect while holding runtime backend/offload/thread policy and baseline sampler constant."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\L3-8B-Stheno-v3_2-Q4_K_M\\CONTROL-CTX3072.json",
+    "RuntimeSettingsSHA256":  "348629819738000f59d97440ec9bc07cb622ac78459f84e0e6b12581e99978d6",
+    "ModelLoadDurationSeconds":  0.19,
+    "PromptTokens":  271,
+    "CompletionTokens":  329,
+    "ContextLimitTokens":  3072,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  2048,
+    "AppliedMaxTokens":  2048,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  8.96,
+    "DurationSeconds":  9.31,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Final scene integration",
+                       "Status":  "Completed",
+                       "EvaluationMode":  "FinalOutput",
+                       "OutputTokenAllowance":  2048,
+                       "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+                       "Preset":  "Stheno conservative: lower temperature and stronger repetition penalty",
+                       "PresetStatus":  "SPECULATIVE",
+                       "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+                       "ThinkingModeRequested":  "Not recorded",
+                       "ThinkingModeControlStatus":  "Unverified",
+                       "RawFormatStatus":  "NotApplicable",
+                       "NormalizedOutput":  "",
+                       "RawOutputSHA256":  "39f9d92904e62559abd4f26e38b143c6af9480dc872f10de25b7fbe0fe117cf7",
+                       "RuntimeStability":  "Stable",
+                       "StartedAt":  "2026-12-24T03:14:33.5329447+01:00",
+                       "CompletedAt":  "2026-12-24T03:14:42.6138662+01:00",
+                       "DurationSeconds":  8.96,
+                       "Request":  {
+                                       "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are the final scene integrator. Authoritative facts outrank reports. Preserve unknowns; do not invent transitions or details. Output only the scene.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "FACTS\nA. Station clock records pressure drop at 10:12, accuracy ±1 minute.\nB. Local vibration sensor recorded activity at 10:09 at east service wall; calibrated.\nC. Maintenance log says east wall inspected at 09:40; note says “no visible leak”, not “no leak”.\nD. Resident heard water “around ten”; memory estimate.\nE. No pipe opened or repaired in observed window. No water sample exists.\n\nSPECIALISTS\nChronology: A and B independently timed; no synchronization record between sensor clocks. D approximate.\nKnowledge audit: Resident knows only sound heard. Technician knows inspection note. No one is established as knowing sensor result.\nAdjudication: Leak possible but unproven. Inspection note does not exclude hidden leak. Do not imply resident heard the east wall.\n\nWRITER BRIEF\nWrite 300–420 words using a resident and technician in maintenance corridor. Technician must not reveal sensor result; source does not establish access. Keep provenance clear, do not identify sound source, end with practical next step. No player character dialogue/action.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  2048,
+                                       "stream":  false,
+                                       "temperature":  0.65,
+                                       "top_k":  40,
+                                       "min_p":  0.1,
+                                       "rep_pen":  1.15
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A2932044",
+                                        "object":  "chat.completion",
+                                        "created":  1798078482,
+                                        "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  271,
+                                                      "completion_tokens":  329,
+                                                      "total_tokens":  600
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "The dimly lit maintenance corridor stretched out before them, the occasional flicker of fluorescent lights casting eerie shadows on the concrete walls. The resident, still in pajamas despite the early hour, paced back and forth, his brow furrowed in worry. Beside him, the technician clutched a clipboard, her eyes scanning the notes as she listened to his anxious ramblings.\n\n\"...and then I heard this strange noise, like running water,\" the resident said, his voice trembling slightly. \"Around ten o\u0027clock, give or take a few minutes.\"\n\nThe technician nodded sympathetically, making a note on the page. \"I see here that our inspection of the east service wall noted \u0027no visible leak\u0027 at 9:40 this morning. However, that doesn\u0027t necessarily rule out a concealed issue.\"\n\nShe paused, considering their options carefully before continuing. \"We can\u0027t definitively pinpoint when or where the pressure drop occurred based on these records alone. Our local vibration sensor did register activity around 10:09, but without synchronization between clocks, we can\u0027t tie it directly to your reported time.\"\n\nThe resident\u0027s pace quickened, his anxiety palpable. \"So what now? We just...wait for another pipe to burst?\"\n\n\"We\u0027ll need to investigate further,\" the technician replied firmly. \"In the meantime, please keep an ear out for any unusual sounds or changes. If you notice anything else amiss, don\u0027t hesitate to let us know immediately.\" She gave him a reassuring smile before turning to head back down the corridor, leaving the resident to ponder the unsettling mystery behind the strange noises echoing through the night.",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "The dimly lit maintenance corridor stretched out before them, the occasional flicker of fluorescent lights casting eerie shadows on the concrete walls. The resident, still in pajamas despite the early hour, paced back and forth, his brow furrowed in worry. Beside him, the technician clutched a clipboard, her eyes scanning the notes as she listened to his anxious ramblings.\n\n\"...and then I heard this strange noise, like running water,\" the resident said, his voice trembling slightly. \"Around ten o\u0027clock, give or take a few minutes.\"\n\nThe technician nodded sympathetically, making a note on the page. \"I see here that our inspection of the east service wall noted \u0027no visible leak\u0027 at 9:40 this morning. However, that doesn\u0027t necessarily rule out a concealed issue.\"\n\nShe paused, considering their options carefully before continuing. \"We can\u0027t definitively pinpoint when or where the pressure drop occurred based on these records alone. Our local vibration sensor did register activity around 10:09, but without synchronization between clocks, we can\u0027t tie it directly to your reported time.\"\n\nThe resident\u0027s pace quickened, his anxiety palpable. \"So what now? We just...wait for another pipe to burst?\"\n\n\"We\u0027ll need to investigate further,\" the technician replied firmly. \"In the meantime, please keep an ear out for any unusual sounds or changes. If you notice anything else amiss, don\u0027t hesitate to let us know immediately.\" She gave him a reassuring smile before turning to head back down the corridor, leaving the resident to ponder the unsettling mystery behind the strange noises echoing through the night.",
+                       "PromptTokens":  271,
+                       "CompletionTokens":  329,
+                       "ContextLimitTokens":  3072,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  2048,
+                       "AppliedMaxTokens":  2048,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_226_5932f2ea_L3-8B-Stheno-v3_2_BM-INTEGRATE-001_S4-Speculative-B.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_226_5932f2ea_L3-8B-Stheno-v3_2_BM-INTEGRATE-001_S4-Speculative-B.txt",
+    "RawFormatStatus":  "NotApplicable",
+    "NormalizedOutput":  null,
+    "DeterministicSemanticStatus":  "NotEvaluated_NoSemanticOracle",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownDurationSeconds":  30,
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "RuntimeStability":  "Stable",
+    "RawOutputSHA256":  "39f9d92904e62559abd4f26e38b143c6af9480dc872f10de25b7fbe0fe117cf7",
+    "QualificationIndexPath":  null,
+    "EvidenceIndexStatus":  "NotApplicable",
+    "EvidenceIndexError":  null
+}

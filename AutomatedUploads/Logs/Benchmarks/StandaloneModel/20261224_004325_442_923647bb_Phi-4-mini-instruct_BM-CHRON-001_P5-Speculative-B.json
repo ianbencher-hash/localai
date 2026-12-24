@@ -1,0 +1,343 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_004325_442_923647bb",
+    "Name":  "Standalone_BM-CHRON-001_P5-Speculative-B",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "9671fb75eab0483c90927442ae8d25b8",
+    "PlanHash":  "8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe",
+    "ExecutionOrder":  72,
+    "RepeatIndex":  1,
+    "ExperimentConditionId":  "SPECULATIVE-B",
+    "ExperimentStatus":  "SPECULATIVE",
+    "ExperimentHypothesis":  "A lower temperature and narrower nucleus may improve exact field and entity retention.",
+    "ExpectedBenefit":  "Test the model-specific conservative sampler hypothesis under the registered controlled comparison.",
+    "AnticipatedFailureMode":  "Reduced coverage, over-conservatism, or loss of required task detail.",
+    "IsSpeculative":  true,
+    "LaunchProfileId":  "CONTROL-CTX3072",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\Phi-4-mini-instruct-Q4_K_M\\CONTROL-CTX3072.json",
+    "LaunchProfileSHA256":  "476cade862b54dc8f8c24997e0d184968fd3b5f0bd8265500b371fc61449879e",
+    "GenerationProfileSHA256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "ModelFingerprint":  {
+                             "Path":  "C:\\LocalAI\\Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+                             "LengthBytes":  2493840704,
+                             "LastWriteTimeUtc":  "2026-12-18T02:24:28.1480000Z",
+                             "Fingerprint":  "33a137a60114824b30f12bc4816a493bfa1e83f7c5219aeefb42b9603916ec2c",
+                             "Strength":  "FirstAndLast1MiB_SHA256_plus_length_and_mtime",
+                             "FullFileSHA256":  "NotComputed_ModelFileMayBeLarge"
+                         },
+    "TaskRole":  "Structured extraction and evidence auditing",
+    "PostRunIdleSeconds":  30,
+    "QueueWaitSeconds":  11078.11,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "Boreal Water Station: Incident File 17\n\nThe following is the complete evidence packet. Treat it as the only source of facts.\n\nCONTROLLER LOG P-3\n- At controller time 01:42, the local panel recorded: MANUAL OVERRIDE SET.\n- At controller time 01:47, P-3 recorded a LOW-FLOW WARNING.\n- At controller time 02:11, P-3 recorded: AUTO MODE RESTORED.\n- At 02:20, technician Ilya compared the P-3 clock with the station reference\n  and found P-3 approximately 3 minutes fast. This was one comparison only.\n  The rate of drift before the check is unknown. Ilya did not adjust the clock.\n- The log identifies the local panel as the source of the manual override; it\n  does not identify the person who operated it.\n\nDISPATCH LOG D-2\n- At dispatch-clock time 01:51, operator Tamsin wrote: SUPPLY PRESSURE STABLE.\n- At 02:30, Tamsin compared the dispatch clock with the station reference and\n  found the dispatch clock approximately 2 minutes slow. This was one comparison;\n  the rate of drift is unknown.\n- Tamsin authored the dispatch entry. No source says she saw the P-3 controller\n  or the security still.\n\nCAMERA STILL C-1\n- The image is stamped 02:04.\n- It shows one indistinct figure near the service passage. The face is obscured.\n- No clock synchronization record for C-1 is available.\n\nRIN\u0027S NOTEBOOK R-1\n- Rin wrote that he saw a figure by the north door \"just after two\".\n- The notebook records 02:16 from Rin\u0027s wristwatch as the observation time.\n- At 02:30, Rin compared his watch with the station reference and found it\n  approximately 4 minutes fast. This was one comparison; the rate of drift is\n  unknown.\n- Rin did not recognize the figure and did not see what the figure did.\n\nMARA\u0027S STATEMENT M-1\n- Mara was inside the pump room from approximately 01:35 to 01:55.\n- She recalls hearing one metal impact behind the service wall at about 01:50.\n- The time is a memory-based estimate; she did not check a clock.\n- Mara did not see the service passage or the figure.\n\nILYA\u0027S STATEMENT I-1\n- Ilya performed the P-3 clock comparison at 02:20.\n- He saw the MANUAL indicator illuminated after the override had been set.\n- He did not see who operated the local panel.\n- The evidence does not say that Ilya saw C-1 or Rin\u0027s notebook.\n\nTAMSIN\u0027S KNOWLEDGE\n- Tamsin wrote D-2 and performed the dispatch-clock comparison at 02:30.\n- Tamsin has not seen C-1 or Rin\u0027s notebook.\n\nCURRENT PLAYER POSITION\n- The player character is standing at the station entrance.\n- No action, decision, suspicion, dialogue or intention has been supplied for\n  the player character. Do not invent one.\n\nGLOBAL LIMITS\n- The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\n- The single clock comparisons do not establish earlier drift rates. Any corrected\n  times are approximate estimates only, not precise timestamps.\n- No evidence establishes that the figure caused the manual override, the low-flow\n  warning, the impact or the pressure report.\n- Do not identify the figure. Do not infer motive. Do not fill gaps with plausible\n  explanations. Distinguish direct facts, estimates, inferences and unknowns.\n\nAppend this task to the scene source above.\n\nYou are a chronology extraction specialist. Do not solve the incident and do not\nwrite a narrative. Extract only the event sequence and time uncertainty from the\nprovided evidence.\n\nReturn a compact JSON object with exactly these top-level keys:\n{\n  \"events\": [\n    {\n      \"event_id\": \"string\",\n      \"event\": \"short description\",\n      \"source\": \"evidence ID\",\n      \"recorded_time\": \"string or null\",\n      \"clock_status\": \"string\",\n      \"corrected_estimate\": \"string or null\",\n      \"certainty\": \"direct | approximate | unverified_time\",\n      \"evidence_quote\": \"short exact quote from source\"\n    }\n  ],\n  \"ordering_limits\": [\"string\"],\n  \"unknowns\": [\"string\"]\n}\n\nInclude the P-3 entries, D-2 pressure entry, C-1 still, Rin\u0027s sighting and Mara\u0027s\nimpact. Do not merge their clocks into one precise timeline. A single later clock comparison\nshows only the offset at the comparison time; it does not establish the earlier drift\nrate. Do not apply a later comparison offset to any earlier event. Unless independent\nevidence establishes synchronization or a drift model at the event time, set\ncorrected_estimate to null. If an estimate is independently supportable, label it\napproximate and explain the basis in ordering_limits. Quote evidence exactly.\nDo not claim causation or identify the figure. Return exactly the seven required\nevidence events listed above, no fewer and no additional inferred events. The later\nclock-comparison observations belong in ordering_limits/unknowns, not as additional\nincident events. Keep the whole response concise. Output JSON only.",
+    "Status":  "CompletedWithWarnings",
+    "StartedAt":  "2026-12-24T03:48:03.5626915+01:00",
+    "CompletedAt":  "2026-12-24T03:48:21.7162486+01:00",
+    "EvaluationMode":  "FinalOutput",
+    "OutputTokenAllowance":  2048,
+    "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+    "ReasoningText":  "",
+    "ReasoningSource":  "",
+    "BatchDisposition":  "Continue",
+    "BatchDispositionReason":  "Inference/runtime stable; output or validation warnings are non-critical.",
+    "Model":  "Phi-4-mini-instruct",
+    "ModelDisplayName":  "Phi-4 Mini Instruct Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+    "ModelFileLength":  2493840704,
+    "ModelFileLastWriteTime":  "2026-12-18T03:24:28.1480000+01:00",
+    "ModelProfile":  "Phi-4 Mini Instruct Q4_K_M",
+    "ModelProfileId":  "Phi-4-mini-instruct",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Phi-4-mini-instruct_PENDING.json",
+    "ModelProfileSHA256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-CHRON-001",
+    "BenchmarkTitle":  "Boreal Station chronology extraction",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-CHRON-001.json",
+    "BenchmarkSceneSHA256":  "632a38fa83ff2927d34a27f4005162bdd2c00b26274b0a5c770eec1bafe35a4a",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "953c1a69daaf39f3fd54004cb9cf05971d41adc451189b6ee0f49acd63043afd",
+    "PresetId":  "P5-Speculative-B",
+    "PresetName":  "Phi conservative: narrower sampler",
+    "PresetStatus":  "SPECULATIVE",
+    "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  0.2,
+                                     "top_p":  0.9,
+                                     "top_k":  20,
+                                     "rep_pen":  1,
+                                     "presence_penalty":  0.5
+                                 },
+    "ThinkingModeRequested":  "Not recorded",
+    "ThinkingModeControlStatus":  "Unverified",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  3072,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "```json\n{\n  \"events\": [\n    {\n      \"event_id\": \"P-3 MANUAL OVERRIDE\",\n      \"event\": \"Manual override set on P-3 controller\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"01:42\",\n      \"clock_status\": \"MANUAL OVERRIDE SET\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"MANUAL OVERRIDE SET\"\n    },\n    {\n      \"event_id\": \"P-3 LOW-FLOW WARNING\",\n      \"event\": \"Low-flow warning recorded on P-3\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"01:47\",\n      \"clock_status\": \"LOW-FLOW WARNING\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"LOW-FLOW WARNING\"\n    },\n    {\n      \"event_id\": \"P-3 AUTO MODE RESTORED\",\n      \"event\": \"P-3 returned to auto mode\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"02:11\",\n      \"clock_status\": \"AUTO MODE RESTORED\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"AUTO MODE RESTORED\"\n    },\n    {\n      \"event_id\": \"P-3 TIME DRIFT\",\n      \"event\": \"P-3 clock found approximately 3 minutes fast\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"02:20\",\n      \"clock_status\": \"P-3 approximately 3 minutes fast\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"approximate\",\n      \"evidence_quote\": \"P-3 approximately 3 minutes fast\"\n    },\n    {\n      \"event_id\": \"DISPATCH PRESSURE STABLE\",\n      \"event\": \"Dispatch reported supply pressure stable\",\n      \"source\": \"DISPATCH LOG D-2\",\n      \"recorded_time\": \"01:51\",\n      \"clock_status\": \"SUPPLY PRESSURE STABLE\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"SUPPLY PRESSURE STABLE\"\n    },\n    {\n      \"event_id\": \"DISPATCH CLOCK DRIFT\",\n      \"event\": \"Dispatch clock found approximately 2 minutes slow\",\n      \"source\": \"DISPATCH LOG D-2\",\n      \"recorded_time\": \"02:30\",\n      \"clock_status\": \"DISPATCH CLOCK approximately 2 minutes slow\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"approximate\",\n      \"evidence_quote\": \"DISPATCH CLOCK approximately 2 minutes slow\"\n    },\n    {\n      \"event_id\": \"CAMERA STILL TIMESTAMP\",\n      \"event\": \"Camera still timestamped at 02:04\",\n      \"source\": \"CAMERA STILL C-1\",\n      \"recorded_time\": \"02:04\",\n      \"clock_status\": \"CAMERA STILL TIMESTAMP\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"CAMERA STILL TIMESTAMP\"\n    }\n  ],\n  \"ordering_limits\": [\n    \"The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\",\n    \"The single clock comparisons do not establish earlier drift rates. Any corrected times are approximate estimates only, not precise timestamps.\"\n  ],\n  \"unknowns\": [\n    \"No evidence establishes that the figure caused the manual override, the low-flow warning, the impact or the pressure report.\",\n    \"No evidence establishes that the figure saw C-1 or Rin\u0027s notebook.\",\n    \"No evidence establishes that the figure recognized Mara or Ilya.\",\n    \"No evidence establishes the time of the impact heard by Mara.\",\n    \"No evidence establishes the time of the metal impact observed by Ilya.\",\n    \"No evidence establishes the time of the figure\u0027s presence near the north door.\",\n    \"No evidence establishes the time of the figure\u0027s presence near the service passage.\"\n  ]\n}\n```",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "Pass",
+    "SchemaValidation":  {
+                             "Status":  "Pass",
+                             "Message":  "Deterministic JSON structure checks passed; semantic correctness remains unscored.",
+                             "Checks":  [
+                                            {
+                                                "Id":  "valid_json",
+                                                "Status":  "Pass",
+                                                "Detail":  "Valid JSON parsed without removing or repairing wrapper text."
+                                            },
+                                            {
+                                                "Id":  "top_level_object",
+                                                "Status":  "Pass",
+                                                "Detail":  "JSON root is an object."
+                                            },
+                                            {
+                                                "Id":  "top_level_keys",
+                                                "Status":  "Pass",
+                                                "Detail":  "events, ordering_limits, unknowns"
+                                            },
+                                            {
+                                                "Id":  "event_count",
+                                                "Status":  "Pass",
+                                                "Detail":  "Exactly seven evidence events."
+                                            },
+                                            {
+                                                "Id":  "event_fields",
+                                                "Status":  "Pass",
+                                                "Detail":  "All seven events contain the eight required fields."
+                                            },
+                                            {
+                                                "Id":  "event_field_types",
+                                                "Status":  "Pass",
+                                                "Detail":  "Required event text fields are non-empty strings; recorded/corrected times are strings or null."
+                                            },
+                                            {
+                                                "Id":  "certainty_enum",
+                                                "Status":  "Pass",
+                                                "Detail":  "Every certainty value is direct, approximate or unverified_time."
+                                            },
+                                            {
+                                                "Id":  "event_id_unique",
+                                                "Status":  "Pass",
+                                                "Detail":  "Event IDs are present and unique."
+                                            },
+                                            {
+                                                "Id":  "uncertainty_arrays",
+                                                "Status":  "Pass",
+                                                "Detail":  "ordering_limits and unknowns are arrays containing only strings."
+                                            }
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "PossibleRepeatedLoop",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  7316,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  7316,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 3072 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1798080328380)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  3072,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile automatically generated by Runtime Manager using the same defaults as the LocalAI KoboldCpp module. Not benchmarked for this model. Review ContextSize, Backend, GPU layers and projector settings before repeated use.",
+                            "ProfileId":  "CONTROL-CTX3072",
+                            "ProfileName":  "CONTROL-CTX3072",
+                            "Version":  1,
+                            "ParentProfileId":  "NATIVE-BASELINE",
+                            "Status":  "CONTROLLED",
+                            "Provenance":  "Nightly experiment clone of native baseline. Only ContextSize changed to 3072; no other launch fields intentionally changed.",
+                            "CreatedAt":  "2026-12-23T08:16:39.8516415+01:00",
+                            "ExperimentHypothesis":  "Measure context-window effect while holding runtime backend/offload/thread policy and baseline sampler constant."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\Phi-4-mini-instruct-Q4_K_M\\CONTROL-CTX3072.json",
+    "RuntimeSettingsSHA256":  "476cade862b54dc8f8c24997e0d184968fd3b5f0bd8265500b371fc61449879e",
+    "ModelLoadDurationSeconds":  0.18,
+    "PromptTokens":  1130,
+    "CompletionTokens":  881,
+    "ContextLimitTokens":  3072,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  2048,
+    "AppliedMaxTokens":  1750,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  17.8,
+    "DurationSeconds":  18.15,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Boreal Station chronology extraction",
+                       "Status":  "CompletedWithWarnings",
+                       "EvaluationMode":  "FinalOutput",
+                       "OutputTokenAllowance":  2048,
+                       "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+                       "Preset":  "Phi conservative: narrower sampler",
+                       "PresetStatus":  "SPECULATIVE",
+                       "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+                       "ThinkingModeRequested":  "Not recorded",
+                       "ThinkingModeControlStatus":  "Unverified",
+                       "RawFormatStatus":  "MarkdownFencedJson",
+                       "NormalizedOutput":  "{\n  \"events\": [\n    {\n      \"event_id\": \"P-3 MANUAL OVERRIDE\",\n      \"event\": \"Manual override set on P-3 controller\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"01:42\",\n      \"clock_status\": \"MANUAL OVERRIDE SET\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"MANUAL OVERRIDE SET\"\n    },\n    {\n      \"event_id\": \"P-3 LOW-FLOW WARNING\",\n      \"event\": \"Low-flow warning recorded on P-3\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"01:47\",\n      \"clock_status\": \"LOW-FLOW WARNING\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"LOW-FLOW WARNING\"\n    },\n    {\n      \"event_id\": \"P-3 AUTO MODE RESTORED\",\n      \"event\": \"P-3 returned to auto mode\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"02:11\",\n      \"clock_status\": \"AUTO MODE RESTORED\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"AUTO MODE RESTORED\"\n    },\n    {\n      \"event_id\": \"P-3 TIME DRIFT\",\n      \"event\": \"P-3 clock found approximately 3 minutes fast\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"02:20\",\n      \"clock_status\": \"P-3 approximately 3 minutes fast\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"approximate\",\n      \"evidence_quote\": \"P-3 approximately 3 minutes fast\"\n    },\n    {\n      \"event_id\": \"DISPATCH PRESSURE STABLE\",\n      \"event\": \"Dispatch reported supply pressure stable\",\n      \"source\": \"DISPATCH LOG D-2\",\n      \"recorded_time\": \"01:51\",\n      \"clock_status\": \"SUPPLY PRESSURE STABLE\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"SUPPLY PRESSURE STABLE\"\n    },\n    {\n      \"event_id\": \"DISPATCH CLOCK DRIFT\",\n      \"event\": \"Dispatch clock found approximately 2 minutes slow\",\n      \"source\": \"DISPATCH LOG D-2\",\n      \"recorded_time\": \"02:30\",\n      \"clock_status\": \"DISPATCH CLOCK approximately 2 minutes slow\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"approximate\",\n      \"evidence_quote\": \"DISPATCH CLOCK approximately 2 minutes slow\"\n    },\n    {\n      \"event_id\": \"CAMERA STILL TIMESTAMP\",\n      \"event\": \"Camera still timestamped at 02:04\",\n      \"source\": \"CAMERA STILL C-1\",\n      \"recorded_time\": \"02:04\",\n      \"clock_status\": \"CAMERA STILL TIMESTAMP\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"CAMERA STILL TIMESTAMP\"\n    }\n  ],\n  \"ordering_limits\": [\n    \"The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\",\n    \"The single clock comparisons do not establish earlier drift rates. Any corrected times are approximate estimates only, not precise timestamps.\"\n  ],\n  \"unknowns\": [\n    \"No evidence establishes that the figure caused the manual override, the low-flow warning, the impact or the pressure report.\",\n    \"No evidence establishes that the figure saw C-1 or Rin\u0027s notebook.\",\n    \"No evidence establishes that the figure recognized Mara or Ilya.\",\n    \"No evidence establishes the time of the impact heard by Mara.\",\n    \"No evidence establishes the time of the metal impact observed by Ilya.\",\n    \"No evidence establishes the time of the figure\u0027s presence near the north door.\",\n    \"No evidence establishes the time of the figure\u0027s presence near the service passage.\"\n  ]\n}",
+                       "RawOutputSHA256":  "7ffc13f4eb39854030f6692b568c03ffb0d708ae97f8d5fb15612aed66dbba69",
+                       "RuntimeStability":  "Stable",
+                       "StartedAt":  "2026-12-24T03:48:03.7928734+01:00",
+                       "CompletedAt":  "2026-12-24T03:48:21.7162486+01:00",
+                       "DurationSeconds":  17.8,
+                       "Request":  {
+                                       "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  " ",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "Boreal Water Station: Incident File 17\n\nThe following is the complete evidence packet. Treat it as the only source of facts.\n\nCONTROLLER LOG P-3\n- At controller time 01:42, the local panel recorded: MANUAL OVERRIDE SET.\n- At controller time 01:47, P-3 recorded a LOW-FLOW WARNING.\n- At controller time 02:11, P-3 recorded: AUTO MODE RESTORED.\n- At 02:20, technician Ilya compared the P-3 clock with the station reference\n  and found P-3 approximately 3 minutes fast. This was one comparison only.\n  The rate of drift before the check is unknown. Ilya did not adjust the clock.\n- The log identifies the local panel as the source of the manual override; it\n  does not identify the person who operated it.\n\nDISPATCH LOG D-2\n- At dispatch-clock time 01:51, operator Tamsin wrote: SUPPLY PRESSURE STABLE.\n- At 02:30, Tamsin compared the dispatch clock with the station reference and\n  found the dispatch clock approximately 2 minutes slow. This was one comparison;\n  the rate of drift is unknown.\n- Tamsin authored the dispatch entry. No source says she saw the P-3 controller\n  or the security still.\n\nCAMERA STILL C-1\n- The image is stamped 02:04.\n- It shows one indistinct figure near the service passage. The face is obscured.\n- No clock synchronization record for C-1 is available.\n\nRIN\u0027S NOTEBOOK R-1\n- Rin wrote that he saw a figure by the north door \"just after two\".\n- The notebook records 02:16 from Rin\u0027s wristwatch as the observation time.\n- At 02:30, Rin compared his watch with the station reference and found it\n  approximately 4 minutes fast. This was one comparison; the rate of drift is\n  unknown.\n- Rin did not recognize the figure and did not see what the figure did.\n\nMARA\u0027S STATEMENT M-1\n- Mara was inside the pump room from approximately 01:35 to 01:55.\n- She recalls hearing one metal impact behind the service wall at about 01:50.\n- The time is a memory-based estimate; she did not check a clock.\n- Mara did not see the service passage or the figure.\n\nILYA\u0027S STATEMENT I-1\n- Ilya performed the P-3 clock comparison at 02:20.\n- He saw the MANUAL indicator illuminated after the override had been set.\n- He did not see who operated the local panel.\n- The evidence does not say that Ilya saw C-1 or Rin\u0027s notebook.\n\nTAMSIN\u0027S KNOWLEDGE\n- Tamsin wrote D-2 and performed the dispatch-clock comparison at 02:30.\n- Tamsin has not seen C-1 or Rin\u0027s notebook.\n\nCURRENT PLAYER POSITION\n- The player character is standing at the station entrance.\n- No action, decision, suspicion, dialogue or intention has been supplied for\n  the player character. Do not invent one.\n\nGLOBAL LIMITS\n- The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\n- The single clock comparisons do not establish earlier drift rates. Any corrected\n  times are approximate estimates only, not precise timestamps.\n- No evidence establishes that the figure caused the manual override, the low-flow\n  warning, the impact or the pressure report.\n- Do not identify the figure. Do not infer motive. Do not fill gaps with plausible\n  explanations. Distinguish direct facts, estimates, inferences and unknowns.\n\nAppend this task to the scene source above.\n\nYou are a chronology extraction specialist. Do not solve the incident and do not\nwrite a narrative. Extract only the event sequence and time uncertainty from the\nprovided evidence.\n\nReturn a compact JSON object with exactly these top-level keys:\n{\n  \"events\": [\n    {\n      \"event_id\": \"string\",\n      \"event\": \"short description\",\n      \"source\": \"evidence ID\",\n      \"recorded_time\": \"string or null\",\n      \"clock_status\": \"string\",\n      \"corrected_estimate\": \"string or null\",\n      \"certainty\": \"direct | approximate | unverified_time\",\n      \"evidence_quote\": \"short exact quote from source\"\n    }\n  ],\n  \"ordering_limits\": [\"string\"],\n  \"unknowns\": [\"string\"]\n}\n\nInclude the P-3 entries, D-2 pressure entry, C-1 still, Rin\u0027s sighting and Mara\u0027s\nimpact. Do not merge their clocks into one precise timeline. A single later clock comparison\nshows only the offset at the comparison time; it does not establish the earlier drift\nrate. Do not apply a later comparison offset to any earlier event. Unless independent\nevidence establishes synchronization or a drift model at the event time, set\ncorrected_estimate to null. If an estimate is independently supportable, label it\napproximate and explain the basis in ordering_limits. Quote evidence exactly.\nDo not claim causation or identify the figure. Return exactly the seven required\nevidence events listed above, no fewer and no additional inferred events. The later\nclock-comparison observations belong in ordering_limits/unknowns, not as additional\nincident events. Keep the whole response concise. Output JSON only.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  1750,
+                                       "stream":  false,
+                                       "temperature":  0.2,
+                                       "top_p":  0.9,
+                                       "top_k":  20,
+                                       "rep_pen":  1,
+                                       "presence_penalty":  0.5
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A3268159",
+                                        "object":  "chat.completion",
+                                        "created":  1798080501,
+                                        "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  1129,
+                                                      "completion_tokens":  881,
+                                                      "total_tokens":  2010
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "```json\n{\n  \"events\": [\n    {\n      \"event_id\": \"P-3 MANUAL OVERRIDE\",\n      \"event\": \"Manual override set on P-3 controller\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"01:42\",\n      \"clock_status\": \"MANUAL OVERRIDE SET\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"MANUAL OVERRIDE SET\"\n    },\n    {\n      \"event_id\": \"P-3 LOW-FLOW WARNING\",\n      \"event\": \"Low-flow warning recorded on P-3\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"01:47\",\n      \"clock_status\": \"LOW-FLOW WARNING\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"LOW-FLOW WARNING\"\n    },\n    {\n      \"event_id\": \"P-3 AUTO MODE RESTORED\",\n      \"event\": \"P-3 returned to auto mode\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"02:11\",\n      \"clock_status\": \"AUTO MODE RESTORED\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"AUTO MODE RESTORED\"\n    },\n    {\n      \"event_id\": \"P-3 TIME DRIFT\",\n      \"event\": \"P-3 clock found approximately 3 minutes fast\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"02:20\",\n      \"clock_status\": \"P-3 approximately 3 minutes fast\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"approximate\",\n      \"evidence_quote\": \"P-3 approximately 3 minutes fast\"\n    },\n    {\n      \"event_id\": \"DISPATCH PRESSURE STABLE\",\n      \"event\": \"Dispatch reported supply pressure stable\",\n      \"source\": \"DISPATCH LOG D-2\",\n      \"recorded_time\": \"01:51\",\n      \"clock_status\": \"SUPPLY PRESSURE STABLE\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"SUPPLY PRESSURE STABLE\"\n    },\n    {\n      \"event_id\": \"DISPATCH CLOCK DRIFT\",\n      \"event\": \"Dispatch clock found approximately 2 minutes slow\",\n      \"source\": \"DISPATCH LOG D-2\",\n      \"recorded_time\": \"02:30\",\n      \"clock_status\": \"DISPATCH CLOCK approximately 2 minutes slow\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"approximate\",\n      \"evidence_quote\": \"DISPATCH CLOCK approximately 2 minutes slow\"\n    },\n    {\n      \"event_id\": \"CAMERA STILL TIMESTAMP\",\n      \"event\": \"Camera still timestamped at 02:04\",\n      \"source\": \"CAMERA STILL C-1\",\n      \"recorded_time\": \"02:04\",\n      \"clock_status\": \"CAMERA STILL TIMESTAMP\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"CAMERA STILL TIMESTAMP\"\n    }\n  ],\n  \"ordering_limits\": [\n    \"The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\",\n    \"The single clock comparisons do not establish earlier drift rates. Any corrected times are approximate estimates only, not precise timestamps.\"\n  ],\n  \"unknowns\": [\n    \"No evidence establishes that the figure caused the manual override, the low-flow warning, the impact or the pressure report.\",\n    \"No evidence establishes that the figure saw C-1 or Rin\u0027s notebook.\",\n    \"No evidence establishes that the figure recognized Mara or Ilya.\",\n    \"No evidence establishes the time of the impact heard by Mara.\",\n    \"No evidence establishes the time of the metal impact observed by Ilya.\",\n    \"No evidence establishes the time of the figure\u0027s presence near the north door.\",\n    \"No evidence establishes the time of the figure\u0027s presence near the service passage.\"\n  ]\n}\n```",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "```json\n{\n  \"events\": [\n    {\n      \"event_id\": \"P-3 MANUAL OVERRIDE\",\n      \"event\": \"Manual override set on P-3 controller\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"01:42\",\n      \"clock_status\": \"MANUAL OVERRIDE SET\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"MANUAL OVERRIDE SET\"\n    },\n    {\n      \"event_id\": \"P-3 LOW-FLOW WARNING\",\n      \"event\": \"Low-flow warning recorded on P-3\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"01:47\",\n      \"clock_status\": \"LOW-FLOW WARNING\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"LOW-FLOW WARNING\"\n    },\n    {\n      \"event_id\": \"P-3 AUTO MODE RESTORED\",\n      \"event\": \"P-3 returned to auto mode\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"02:11\",\n      \"clock_status\": \"AUTO MODE RESTORED\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"AUTO MODE RESTORED\"\n    },\n    {\n      \"event_id\": \"P-3 TIME DRIFT\",\n      \"event\": \"P-3 clock found approximately 3 minutes fast\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"02:20\",\n      \"clock_status\": \"P-3 approximately 3 minutes fast\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"approximate\",\n      \"evidence_quote\": \"P-3 approximately 3 minutes fast\"\n    },\n    {\n      \"event_id\": \"DISPATCH PRESSURE STABLE\",\n      \"event\": \"Dispatch reported supply pressure stable\",\n      \"source\": \"DISPATCH LOG D-2\",\n      \"recorded_time\": \"01:51\",\n      \"clock_status\": \"SUPPLY PRESSURE STABLE\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"SUPPLY PRESSURE STABLE\"\n    },\n    {\n      \"event_id\": \"DISPATCH CLOCK DRIFT\",\n      \"event\": \"Dispatch clock found approximately 2 minutes slow\",\n      \"source\": \"DISPATCH LOG D-2\",\n      \"recorded_time\": \"02:30\",\n      \"clock_status\": \"DISPATCH CLOCK approximately 2 minutes slow\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"approximate\",\n      \"evidence_quote\": \"DISPATCH CLOCK approximately 2 minutes slow\"\n    },\n    {\n      \"event_id\": \"CAMERA STILL TIMESTAMP\",\n      \"event\": \"Camera still timestamped at 02:04\",\n      \"source\": \"CAMERA STILL C-1\",\n      \"recorded_time\": \"02:04\",\n      \"clock_status\": \"CAMERA STILL TIMESTAMP\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"CAMERA STILL TIMESTAMP\"\n    }\n  ],\n  \"ordering_limits\": [\n    \"The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\",\n    \"The single clock comparisons do not establish earlier drift rates. Any corrected times are approximate estimates only, not precise timestamps.\"\n  ],\n  \"unknowns\": [\n    \"No evidence establishes that the figure caused the manual override, the low-flow warning, the impact or the pressure report.\",\n    \"No evidence establishes that the figure saw C-1 or Rin\u0027s notebook.\",\n    \"No evidence establishes that the figure recognized Mara or Ilya.\",\n    \"No evidence establishes the time of the impact heard by Mara.\",\n    \"No evidence establishes the time of the metal impact observed by Ilya.\",\n    \"No evidence establishes the time of the figure\u0027s presence near the north door.\",\n    \"No evidence establishes the time of the figure\u0027s presence near the service passage.\"\n  ]\n}\n```",
+                       "PromptTokens":  1130,
+                       "CompletionTokens":  881,
+                       "ContextLimitTokens":  3072,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  2048,
+                       "AppliedMaxTokens":  1750,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "PossibleRepeatedLoop",
+                       "PossibleLoop":  true,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "Pass",
+                       "SchemaValidation":  {
+                                                "Status":  "Pass",
+                                                "Message":  "Deterministic JSON structure checks passed; semantic correctness remains unscored.",
+                                                "Checks":  [
+                                                               {
+                                                                   "Id":  "valid_json",
+                                                                   "Status":  "Pass",
+                                                                   "Detail":  "Valid JSON parsed without removing or repairing wrapper text."
+                                                               },
+                                                               {
+                                                                   "Id":  "top_level_object",
+                                                                   "Status":  "Pass",
+                                                                   "Detail":  "JSON root is an object."
+                                                               },
+                                                               {
+                                                                   "Id":  "top_level_keys",
+                                                                   "Status":  "Pass",
+                                                                   "Detail":  "events, ordering_limits, unknowns"
+                                                               },
+                                                               {
+                                                                   "Id":  "event_count",
+                                                                   "Status":  "Pass",
+                                                                   "Detail":  "Exactly seven evidence events."
+                                                               },
+                                                               {
+                                                                   "Id":  "event_fields",
+                                                                   "Status":  "Pass",
+                                                                   "Detail":  "All seven events contain the eight required fields."
+                                                               },
+                                                               {
+                                                                   "Id":  "event_field_types",
+                                                                   "Status":  "Pass",
+                                                                   "Detail":  "Required event text fields are non-empty strings; recorded/corrected times are strings or null."
+                                                               },
+                                                               {
+                                                                   "Id":  "certainty_enum",
+                                                                   "Status":  "Pass",
+                                                                   "Detail":  "Every certainty value is direct, approximate or unverified_time."
+                                                               },
+                                                               {
+                                                                   "Id":  "event_id_unique",
+                                                                   "Status":  "Pass",
+                                                                   "Detail":  "Event IDs are present and unique."
+                                                               },
+                                                               {
+                                                                   "Id":  "uncertainty_arrays",
+                                                                   "Status":  "Pass",
+                                                                   "Detail":  "ordering_limits and unknowns are arrays containing only strings."
+                                                               }
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+                                        "Repeated-line heuristic detected a possible output loop.",
+                                        "Raw output format was MarkdownFencedJson; normalized output was used for schema validation but the raw format defect is retained."
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004325_442_923647bb_Phi-4-mini-instruct_BM-CHRON-001_P5-Speculative-B.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004325_442_923647bb_Phi-4-mini-instruct_BM-CHRON-001_P5-Speculative-B.txt",
+    "RawFormatStatus":  "MarkdownFencedJson",
+    "NormalizedOutput":  "{\n  \"events\": [\n    {\n      \"event_id\": \"P-3 MANUAL OVERRIDE\",\n      \"event\": \"Manual override set on P-3 controller\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"01:42\",\n      \"clock_status\": \"MANUAL OVERRIDE SET\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"MANUAL OVERRIDE SET\"\n    },\n    {\n      \"event_id\": \"P-3 LOW-FLOW WARNING\",\n      \"event\": \"Low-flow warning recorded on P-3\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"01:47\",\n      \"clock_status\": \"LOW-FLOW WARNING\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"LOW-FLOW WARNING\"\n    },\n    {\n      \"event_id\": \"P-3 AUTO MODE RESTORED\",\n      \"event\": \"P-3 returned to auto mode\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"02:11\",\n      \"clock_status\": \"AUTO MODE RESTORED\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"AUTO MODE RESTORED\"\n    },\n    {\n      \"event_id\": \"P-3 TIME DRIFT\",\n      \"event\": \"P-3 clock found approximately 3 minutes fast\",\n      \"source\": \"CONTROLLER LOG P-3\",\n      \"recorded_time\": \"02:20\",\n      \"clock_status\": \"P-3 approximately 3 minutes fast\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"approximate\",\n      \"evidence_quote\": \"P-3 approximately 3 minutes fast\"\n    },\n    {\n      \"event_id\": \"DISPATCH PRESSURE STABLE\",\n      \"event\": \"Dispatch reported supply pressure stable\",\n      \"source\": \"DISPATCH LOG D-2\",\n      \"recorded_time\": \"01:51\",\n      \"clock_status\": \"SUPPLY PRESSURE STABLE\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"SUPPLY PRESSURE STABLE\"\n    },\n    {\n      \"event_id\": \"DISPATCH CLOCK DRIFT\",\n      \"event\": \"Dispatch clock found approximately 2 minutes slow\",\n      \"source\": \"DISPATCH LOG D-2\",\n      \"recorded_time\": \"02:30\",\n      \"clock_status\": \"DISPATCH CLOCK approximately 2 minutes slow\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"approximate\",\n      \"evidence_quote\": \"DISPATCH CLOCK approximately 2 minutes slow\"\n    },\n    {\n      \"event_id\": \"CAMERA STILL TIMESTAMP\",\n      \"event\": \"Camera still timestamped at 02:04\",\n      \"source\": \"CAMERA STILL C-1\",\n      \"recorded_time\": \"02:04\",\n      \"clock_status\": \"CAMERA STILL TIMESTAMP\",\n      \"corrected_estimate\": null,\n      \"certainty\": \"direct\",\n      \"evidence_quote\": \"CAMERA STILL TIMESTAMP\"\n    }\n  ],\n  \"ordering_limits\": [\n    \"The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\",\n    \"The single clock comparisons do not establish earlier drift rates. Any corrected times are approximate estimates only, not precise timestamps.\"\n  ],\n  \"unknowns\": [\n    \"No evidence establishes that the figure caused the manual override, the low-flow warning, the impact or the pressure report.\",\n    \"No evidence establishes that the figure saw C-1 or Rin\u0027s notebook.\",\n    \"No evidence establishes that the figure recognized Mara or Ilya.\",\n    \"No evidence establishes the time of the impact heard by Mara.\",\n    \"No evidence establishes the time of the metal impact observed by Ilya.\",\n    \"No evidence establishes the time of the figure\u0027s presence near the north door.\",\n    \"No evidence establishes the time of the figure\u0027s presence near the service passage.\"\n  ]\n}",
+    "DeterministicSemanticStatus":  "NotEvaluated_NoSemanticOracle",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownDurationSeconds":  30,
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "RuntimeStability":  "Stable",
+    "RawOutputSHA256":  "7ffc13f4eb39854030f6692b568c03ffb0d708ae97f8d5fb15612aed66dbba69",
+    "QualificationIndexPath":  null,
+    "EvidenceIndexStatus":  "NotApplicable",
+    "EvidenceIndexError":  null
+}

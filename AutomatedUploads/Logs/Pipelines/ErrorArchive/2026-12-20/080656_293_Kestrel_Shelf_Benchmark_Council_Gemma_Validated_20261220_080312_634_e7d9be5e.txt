@@ -1,0 +1,16 @@
+LOCALAI PIPELINE ERROR EVENT
+Event ID: 20261220_080656_293_e7d9be5e
+Occurred: 2026-12-20T08:06:56.2935791+01:00
+Source: PipelineExecution
+Pipeline: Kestrel Shelf Benchmark: Gemma adjudication with deterministic output gates [Kestrel_Shelf_Benchmark_Council_Gemma_Validated]
+Run ID: 20261220_080312_634
+Last completed stage: stheno_kestrel_scene_draft
+Last attempted stage: phi_kestrel_scene_audit
+Classification: OUTPUT_BUDGET_EXHAUSTED (HIGH; deterministic=True)
+Error: Stage phi_kestrel_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3399/4096; requested output=650; applied output=441). Pipeline stopped; incomplete output was not handed to the next model.
+Run archive: C:\LocalAI\Logs\Pipelines\20261220_080312_634_Kestrel_Shelf_Benchmark__Gemma_adjudication_with_deterministic_output_gates.json
+Recovery case: C:\LocalAI\Logs\Pipelines\RecoveryQueue\20261220_080656_254_20261220_080312_634_RecoveryCase.json
+Benchmark archive: C:\LocalAI\Logs\Benchmarks\Kestrel_Model_Comparison\Kestrel_Shelf_Benchmark_Council_Gemma_Validated\20261220_080312_634.json
+Stage evidence: {"Id":"phi_kestrel_scene_audit","Name":"Phi scene and continuity integrity audit","StageRole":"Compact final auditor of actual prose against original scenario and verified state","Status":"Truncated","Model":"koboldcpp/Phi-4-mini-instruct-Q4_K_M","ModelFile":"Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf","ModelProfileId":"Phi-4-mini-instruct","PresetId":"Analytical-Conservative","PromptTokens":3399,"ContextLimitTokens":4096,"SafetyMarginTokens":256,"RequestedMaxTokens":650,"AppliedMaxTokens":441,"CompletionTokens":441,"FinishReason":"length","Truncated":true,"HttpStatus":"","ErrorMessage":"Stage phi_kestrel_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3399/4096; requested output=650; applied output=441). Pipeline stopped; incomplete output was not handed to the next model.","OutputValidation":null}
+Invocation: :0 | 
+Full source prompt, expanded prompts, model outputs and raw response bodies are not duplicated here; follow RunJsonPath and RecoveryCaseJsonPath.

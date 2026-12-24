@@ -1,0 +1,86 @@
+{
+    "SchemaVersion":  1,
+    "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+    "PreflightId":  "20261224_004937_734_d9ca2122",
+    "ModelId":  "Phi-4-mini-instruct",
+    "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+    "LaunchProfileId":  "CONTROL-CTX3072",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\Phi-4-mini-instruct-Q4_K_M\\CONTROL-CTX3072.json",
+    "LaunchProfileSHA256":  "476cade862b54dc8f8c24997e0d184968fd3b5f0bd8265500b371fc61449879e",
+    "PresetId":  "P5-Speculative-B",
+    "RequestedSmokeMaxTokens":  96,
+    "AppliedSmokeMaxTokens":  96,
+    "CompletionTokens":  16,
+    "ReasoningOutputPresent":  false,
+    "ReasoningSource":  "",
+    "ReasoningText":  "",
+    "PresetParameters":  {
+                             "temperature":  0.2,
+                             "top_p":  0.9,
+                             "top_k":  20,
+                             "rep_pen":  1,
+                             "presence_penalty":  0.5
+                         },
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Phi-4-mini-instruct_PENDING.json",
+    "GenerationProfileSHA256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "StartedAt":  "2026-12-24T01:02:06.2350327+01:00",
+    "GenerationCompletedAt":  "2026-12-24T01:02:06.6868614+01:00",
+    "InvocationElapsedSeconds":  0.3,
+    "DurationScope":  "Wall-clock around Invoke-LocalAIChatCompletion; includes context/token-count helper requests and the completion request.",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownSeconds":  30.05,
+    "CooldownCompletedAt":  "2026-12-24T01:02:36.8058631+01:00",
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "Request":  {
+                    "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                    "messages":  [
+                                     {
+                                         "content":  "This is a local runtime/preset preflight, not a qualification benchmark. Follow the exact output contract.",
+                                         "role":  "system"
+                                     },
+                                     {
+                                         "content":  "Return exactly one JSON object with exactly two keys: \"ok\" (boolean true) and \"message\" (short string). Do not use Markdown fences or any text outside the JSON object.",
+                                         "role":  "user"
+                                     }
+                                 ],
+                    "max_tokens":  96,
+                    "stream":  false,
+                    "temperature":  0.2,
+                    "top_p":  0.9,
+                    "top_k":  20,
+                    "rep_pen":  1,
+                    "presence_penalty":  0.5
+                },
+    "Response":  {
+                     "id":  "chatcmpl-A4967358",
+                     "object":  "chat.completion",
+                     "created":  1798070526,
+                     "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                     "usage":  {
+                                   "prompt_tokens":  64,
+                                   "completion_tokens":  16,
+                                   "total_tokens":  80
+                               },
+                     "choices":  [
+                                     {
+                                         "index":  0,
+                                         "message":  {
+                                                         "role":  "assistant",
+                                                         "content":  "{\n  \"ok\": true,\n  \"message\": \"success\"\n}",
+                                                         "tool_calls":  [
+
+                                                                        ]
+                                                     },
+                                         "finish_reason":  "stop",
+                                         "logprobs":  null
+                                     }
+                                 ]
+                 },
+    "RawOutput":  "{\n  \"ok\": true,\n  \"message\": \"success\"\n}",
+    "RawFormatStatus":  "RawJson",
+    "NormalizedOutput":  "{\n  \"ok\": true,\n  \"message\": \"success\"\n}",
+    "ParseStatus":  "Passed",
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "Status":  "PASS"
+}

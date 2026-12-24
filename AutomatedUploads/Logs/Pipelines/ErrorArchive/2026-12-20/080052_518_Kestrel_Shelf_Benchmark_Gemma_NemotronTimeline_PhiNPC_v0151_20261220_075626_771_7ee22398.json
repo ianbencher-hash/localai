@@ -1,0 +1,119 @@
+{
+    "SchemaVersion":  1,
+    "EventId":  "20261220_080052_518_7ee22398",
+    "OccurredAt":  "2026-12-20T08:00:52.5189412+01:00",
+    "Source":  "PipelineExecution",
+    "RunId":  "20261220_075626_771",
+    "PipelineId":  "Kestrel_Shelf_Benchmark_Gemma_NemotronTimeline_PhiNPC_v0151",
+    "PipelineName":  "Kestrel Shelf Benchmark: Gemma + Nemotron timeline / Phi NPC specialists",
+    "RunStatus":  "Failed",
+    "LastCompletedStage":  "stheno_specialist_final_scene",
+    "LastAttemptedStage":  "stheno_specialist_final_scene",
+    "Classification":  "PIPELINE_DEFINITION_OR_VALIDATION_FAILURE",
+    "Confidence":  "HIGH",
+    "Deterministic":  true,
+    "ErrorMessage":  "Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.",
+    "StageEvidence":  {
+                          "Id":  "stheno_specialist_final_scene",
+                          "Name":  "Stheno final scene integration",
+                          "StageRole":  "Final literary integrator. Applies the auditor corrections and mechanical contract reports to produce the user-facing scene.",
+                          "Status":  "Completed",
+                          "Model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                          "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                          "ModelProfileId":  "L3-8B-Stheno-v3.2",
+                          "PresetId":  "Creative-Exploratory",
+                          "PromptTokens":  2533,
+                          "ContextLimitTokens":  4096,
+                          "SafetyMarginTokens":  256,
+                          "RequestedMaxTokens":  1500,
+                          "AppliedMaxTokens":  1307,
+                          "CompletionTokens":  976,
+                          "FinishReason":  "stop",
+                          "Truncated":  false,
+                          "HttpStatus":  "",
+                          "ErrorMessage":  "Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.",
+                          "OutputValidation":  {
+                                                   "StageId":  "stheno_specialist_final_scene",
+                                                   "Status":  "FAIL",
+                                                   "WordCount":  759,
+                                                   "MinWords":  450,
+                                                   "MaxWords":  700,
+                                                   "OnFailure":  "Stop",
+                                                   "Checks":  [
+                                                                  {
+                                                                      "Name":  "Minimum word count",
+                                                                      "Passed":  true,
+                                                                      "Detail":  "Observed 759; minimum 450."
+                                                                  },
+                                                                  {
+                                                                      "Name":  "Maximum word count",
+                                                                      "Passed":  false,
+                                                                      "Detail":  "Observed 759; maximum 700."
+                                                                  },
+                                                                  {
+                                                                      "Name":  "Required term: Leena",
+                                                                      "Passed":  true,
+                                                                      "Detail":  "Present."
+                                                                  },
+                                                                  {
+                                                                      "Name":  "Required term: Tomas",
+                                                                      "Passed":  true,
+                                                                      "Detail":  "Present."
+                                                                  },
+                                                                  {
+                                                                      "Name":  "Required term: Miro",
+                                                                      "Passed":  true,
+                                                                      "Detail":  "Present."
+                                                                  },
+                                                                  {
+                                                                      "Name":  "Opening pattern",
+                                                                      "Passed":  true,
+                                                                      "Detail":  "Opening pattern matched."
+                                                                  }
+                                                              ],
+                                                   "FailedChecks":  [
+                                                                        {
+                                                                            "Name":  "Maximum word count",
+                                                                            "Passed":  false,
+                                                                            "Detail":  "Observed 759; maximum 700."
+                                                                        }
+                                                                    ],
+                                                   "Report":  "OUTPUT CONTRACT FAIL: stage=stheno_specialist_final_scene; words=759; required=450-700.\n- PASS: Minimum word count Observed 759; minimum 450.\n- FAIL: Maximum word count Observed 759; maximum 700.\n- PASS: Required term: Leena Present.\n- PASS: Required term: Tomas Present.\n- PASS: Required term: Miro Present.\n- PASS: Opening pattern Opening pattern matched."
+                                               }
+                      },
+    "FailureAssessment":  {
+                              "SchemaVersion":  1,
+                              "Classification":  "PIPELINE_DEFINITION_OR_VALIDATION_FAILURE",
+                              "LegacyFailureClass":  "PipelineDefinitionOrValidation",
+                              "Confidence":  "HIGH",
+                              "Deterministic":  true,
+                              "RequiresModelCouncil":  false,
+                              "Explanation":  "The error identifies a definition, schema, placeholder or deterministic validation failure.",
+                              "Evidence":  {
+                                               "FinishReason":  "stop",
+                                               "StageStatus":  "Completed",
+                                               "PromptTokens":  2533,
+                                               "ContextLimitTokens":  4096,
+                                               "SafetyMarginTokens":  256,
+                                               "RequestedMaxTokens":  1500,
+                                               "AppliedMaxTokens":  1307,
+                                               "CompletionTokens":  976,
+                                               "ContextHeadroomTokens":  0,
+                                               "HttpStatus":  null
+                                           },
+                              "SafeNextChecks":  [
+                                                     "Inspect the named definition and its exact schema version.",
+                                                     "Run the relevant static diagnostic.",
+                                                     "Do not load a model until preflight passes."
+                                                 ]
+                          },
+    "Invocation":  {
+                       "ScriptName":  "",
+                       "LineNumber":  0,
+                       "SourceLine":  ""
+                   },
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Pipelines\\20261220_075626_771_Kestrel_Shelf_Benchmark__Gemma___Nemotron_timeline___Phi_NPC_specialists.json",
+    "RecoveryCaseJsonPath":  "C:\\LocalAI\\Logs\\Pipelines\\RecoveryQueue\\20261220_080052_473_20261220_075626_771_RecoveryCase.json",
+    "BenchmarkJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\Kestrel_Model_Comparison\\Kestrel_Shelf_Benchmark_Gemma_NemotronTimeline_PhiNPC_v0151\\20261220_075626_771.json",
+    "PrivacyNote":  "Full source prompt, expanded prompts, model outputs and raw response bodies are not duplicated here; follow RunJsonPath and RecoveryCaseJsonPath."
+}

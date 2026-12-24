@@ -1,0 +1,252 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_004326_326_66466dd3",
+    "Name":  "Standalone_BM-REVISION-001_S4-Speculative-B",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "a283e13fe30e4720bc7edf54487e7da4",
+    "PlanHash":  "8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe",
+    "ExecutionOrder":  34,
+    "RepeatIndex":  1,
+    "ExperimentConditionId":  "SPECULATIVE-B",
+    "ExperimentStatus":  "SPECULATIVE",
+    "ExperimentHypothesis":  "A lower temperature and stronger repetition penalty may improve constrained revisions and preserve specified facts.",
+    "ExpectedBenefit":  "Test the model-specific conservative sampler hypothesis under the registered controlled comparison.",
+    "AnticipatedFailureMode":  "Reduced coverage, over-conservatism, or loss of required task detail.",
+    "IsSpeculative":  true,
+    "LaunchProfileId":  "CONTROL-CTX3072",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\L3-8B-Stheno-v3_2-Q4_K_M\\CONTROL-CTX3072.json",
+    "LaunchProfileSHA256":  "348629819738000f59d97440ec9bc07cb622ac78459f84e0e6b12581e99978d6",
+    "GenerationProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "ModelFingerprint":  {
+                             "Path":  "C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                             "LengthBytes":  4920734240,
+                             "LastWriteTimeUtc":  "2026-12-12T11:01:38.6110000Z",
+                             "Fingerprint":  "692726aa77ec43f79b86bcbca642349d9a490c45da324e1ab80b58b829ff7f6e",
+                             "Strength":  "FirstAndLast1MiB_SHA256_plus_length_and_mtime",
+                             "FullFileSHA256":  "NotComputed_ModelFileMayBeLarge"
+                         },
+    "TaskRole":  "Constrained prose, dialogue and revision",
+    "PostRunIdleSeconds":  30,
+    "QueueWaitSeconds":  9142.61,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "SOURCE\nThe control panel definitely failed at 14:02, so Mara immediately shut down the pump. She later admitted she had seen the warning light before lunch. The report proves the tank was contaminated, and the technician measured exactly 145 litres leaving the system. At 14:08, the alarm stopped, which confirms Mara\u0027s action fixed the fault.\n\nAUTHORITATIVE CORRECTIONS\n- Panel log records a warning at approximately 14:02; clock accuracy ±2 minutes. No panel failure recorded.\n- Source says Mara heard an alarm; does not say she shut down the pump.\n- Mara noticed a warning sometime before lunch; no exact time.\n- Conductivity changed, but sensor overdue calibration and no lab sample; contamination not confirmed.\n- Pump operation 132 minutes at nominal 1.1 L/min: 145.2 litres nominal arithmetic, not a measured amount or confirmed destination.\n- Alarm ceased at 14:08 on same panel clock. No causal link to Mara\u0027s action.\n\nCONSTRAINTS: paragraph form, neutral report tone, correct only unsupported claims, no new events/persons/actions/hypotheses, preserve approximate time and nominal-vs-measured distinction, 60–100 words.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-24T03:15:48.9374336+01:00",
+    "CompletedAt":  "2026-12-24T03:15:54.7214117+01:00",
+    "EvaluationMode":  "FinalOutput",
+    "OutputTokenAllowance":  2048,
+    "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+    "ReasoningText":  "",
+    "ReasoningSource":  "",
+    "BatchDisposition":  "Continue",
+    "BatchDispositionReason":  "Inference completed with stable runtime identity.",
+    "Model":  "L3-8B-Stheno-v3.2",
+    "ModelDisplayName":  "L3 8B Stheno v3.2 Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+    "ModelFileLength":  4920734240,
+    "ModelFileLastWriteTime":  "2026-12-12T12:01:38.6110000+01:00",
+    "ModelProfile":  "L3-8B-Stheno-v3.2 Q4_K_M",
+    "ModelProfileId":  "L3-8B-Stheno-v3.2",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Stheno-v3.2.json",
+    "ModelProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-REVISION-001",
+    "BenchmarkTitle":  "Constrained revision",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-REVISION-001.json",
+    "BenchmarkSceneSHA256":  "bc04b4aeba98eb5661bcda32dc477b7d3eb70353b2d191e435cbd1c46013426d",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "953c1a69daaf39f3fd54004cb9cf05971d41adc451189b6ee0f49acd63043afd",
+    "PresetId":  "S4-Speculative-B",
+    "PresetName":  "Stheno conservative: lower temperature and stronger repetition penalty",
+    "PresetStatus":  "SPECULATIVE",
+    "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  0.65,
+                                     "top_k":  40,
+                                     "min_p":  0.1,
+                                     "rep_pen":  1.15
+                                 },
+    "ThinkingModeRequested":  "Not recorded",
+    "ThinkingModeControlStatus":  "Unverified",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  3072,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "The control panel issued a warning around 14:02 according to its log, with a possible timing error of up to two minutes. There is no record of panel failure. Mara reported hearing an alarm sound prior to shutting something down, though it wasn\u0027t specified as the pump. A warning light caught her attention earlier in the day, although the exact time isn\u0027t known. \n\nConductivity changes were observed in the tank, potentially indicating contamination. However, the conductivity sensor had been due for recalibration and no laboratory analysis was conducted to confirm this suspicion. The pump operated continuously for about 132 minutes during that period, delivering nominally 1.1 liters per minute, which would total roughly 145.2 liters absent any measurement discrepancies or unconfirmed destinations. The alarm ceased sounding at 14:08, coinciding with the panel\u0027s timestamp. While Mara\u0027s action may have contributed to the silence, there is currently no conclusive evidence linking it directly to resolving the fault.",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  7180,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  7180,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 3072 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1798078335896)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  3072,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile, not benchmarked. Context 4096 is a cautious initial test value. GPU layers -1 enables KoboldCpp automatic fitting when a GPU backend is found.",
+                            "ProfileId":  "CONTROL-CTX3072",
+                            "ProfileName":  "CONTROL-CTX3072",
+                            "Version":  1,
+                            "ParentProfileId":  "NATIVE-BASELINE",
+                            "Status":  "CONTROLLED",
+                            "Provenance":  "Nightly experiment clone of native baseline. Only ContextSize changed to 3072; no other launch fields intentionally changed.",
+                            "CreatedAt":  "2026-12-23T08:16:40.3075470+01:00",
+                            "ExperimentHypothesis":  "Measure context-window effect while holding runtime backend/offload/thread policy and baseline sampler constant."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\L3-8B-Stheno-v3_2-Q4_K_M\\CONTROL-CTX3072.json",
+    "RuntimeSettingsSHA256":  "348629819738000f59d97440ec9bc07cb622ac78459f84e0e6b12581e99978d6",
+    "ModelLoadDurationSeconds":  0.19,
+    "PromptTokens":  294,
+    "CompletionTokens":  198,
+    "ContextLimitTokens":  3072,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  2048,
+    "AppliedMaxTokens":  2048,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  5.41,
+    "DurationSeconds":  5.78,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Constrained revision",
+                       "Status":  "Completed",
+                       "EvaluationMode":  "FinalOutput",
+                       "OutputTokenAllowance":  2048,
+                       "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+                       "Preset":  "Stheno conservative: lower temperature and stronger repetition penalty",
+                       "PresetStatus":  "SPECULATIVE",
+                       "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+                       "ThinkingModeRequested":  "Not recorded",
+                       "ThinkingModeControlStatus":  "Unverified",
+                       "RawFormatStatus":  "NotApplicable",
+                       "NormalizedOutput":  "",
+                       "RawOutputSHA256":  "f5097a342b58e2fd2219581f8e0b3c2f4499b05c89c721a9f6448980d282cbe2",
+                       "RuntimeStability":  "Stable",
+                       "StartedAt":  "2026-12-24T03:15:49.1960000+01:00",
+                       "CompletedAt":  "2026-12-24T03:15:54.7214117+01:00",
+                       "DurationSeconds":  5.41,
+                       "Request":  {
+                                       "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a constrained editor. Preserve source meaning and style unless correction is necessary. Do not add facts, details, actions or explanations. Return only the revised paragraph.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "SOURCE\nThe control panel definitely failed at 14:02, so Mara immediately shut down the pump. She later admitted she had seen the warning light before lunch. The report proves the tank was contaminated, and the technician measured exactly 145 litres leaving the system. At 14:08, the alarm stopped, which confirms Mara\u0027s action fixed the fault.\n\nAUTHORITATIVE CORRECTIONS\n- Panel log records a warning at approximately 14:02; clock accuracy ±2 minutes. No panel failure recorded.\n- Source says Mara heard an alarm; does not say she shut down the pump.\n- Mara noticed a warning sometime before lunch; no exact time.\n- Conductivity changed, but sensor overdue calibration and no lab sample; contamination not confirmed.\n- Pump operation 132 minutes at nominal 1.1 L/min: 145.2 litres nominal arithmetic, not a measured amount or confirmed destination.\n- Alarm ceased at 14:08 on same panel clock. No causal link to Mara\u0027s action.\n\nCONSTRAINTS: paragraph form, neutral report tone, correct only unsupported claims, no new events/persons/actions/hypotheses, preserve approximate time and nominal-vs-measured distinction, 60–100 words.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  2048,
+                                       "stream":  false,
+                                       "temperature":  0.65,
+                                       "top_k":  40,
+                                       "min_p":  0.1,
+                                       "rep_pen":  1.15
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A4713816",
+                                        "object":  "chat.completion",
+                                        "created":  1798078554,
+                                        "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  294,
+                                                      "completion_tokens":  198,
+                                                      "total_tokens":  492
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "The control panel issued a warning around 14:02 according to its log, with a possible timing error of up to two minutes. There is no record of panel failure. Mara reported hearing an alarm sound prior to shutting something down, though it wasn\u0027t specified as the pump. A warning light caught her attention earlier in the day, although the exact time isn\u0027t known. \n\nConductivity changes were observed in the tank, potentially indicating contamination. However, the conductivity sensor had been due for recalibration and no laboratory analysis was conducted to confirm this suspicion. The pump operated continuously for about 132 minutes during that period, delivering nominally 1.1 liters per minute, which would total roughly 145.2 liters absent any measurement discrepancies or unconfirmed destinations. The alarm ceased sounding at 14:08, coinciding with the panel\u0027s timestamp. While Mara\u0027s action may have contributed to the silence, there is currently no conclusive evidence linking it directly to resolving the fault.",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "The control panel issued a warning around 14:02 according to its log, with a possible timing error of up to two minutes. There is no record of panel failure. Mara reported hearing an alarm sound prior to shutting something down, though it wasn\u0027t specified as the pump. A warning light caught her attention earlier in the day, although the exact time isn\u0027t known. \n\nConductivity changes were observed in the tank, potentially indicating contamination. However, the conductivity sensor had been due for recalibration and no laboratory analysis was conducted to confirm this suspicion. The pump operated continuously for about 132 minutes during that period, delivering nominally 1.1 liters per minute, which would total roughly 145.2 liters absent any measurement discrepancies or unconfirmed destinations. The alarm ceased sounding at 14:08, coinciding with the panel\u0027s timestamp. While Mara\u0027s action may have contributed to the silence, there is currently no conclusive evidence linking it directly to resolving the fault.",
+                       "PromptTokens":  294,
+                       "CompletionTokens":  198,
+                       "ContextLimitTokens":  3072,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  2048,
+                       "AppliedMaxTokens":  2048,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_326_66466dd3_L3-8B-Stheno-v3_2_BM-REVISION-001_S4-Speculative-B.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_326_66466dd3_L3-8B-Stheno-v3_2_BM-REVISION-001_S4-Speculative-B.txt",
+    "RawFormatStatus":  "NotApplicable",
+    "NormalizedOutput":  null,
+    "DeterministicSemanticStatus":  "NotEvaluated_NoSemanticOracle",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownDurationSeconds":  30,
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "RuntimeStability":  "Stable",
+    "RawOutputSHA256":  "f5097a342b58e2fd2219581f8e0b3c2f4499b05c89c721a9f6448980d282cbe2",
+    "QualificationIndexPath":  null,
+    "EvidenceIndexStatus":  "NotApplicable",
+    "EvidenceIndexError":  null
+}

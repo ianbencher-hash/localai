@@ -1,0 +1,244 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_004326_286_f2fd1139",
+    "Name":  "Standalone_BM-REVISION-001_S0-Base",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "1892623ba4d7450c8b93f2eb75806e5a",
+    "PlanHash":  "8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe",
+    "ExecutionOrder":  25,
+    "RepeatIndex":  1,
+    "ExperimentConditionId":  "BASELINE",
+    "ExperimentStatus":  "BASELINE",
+    "ExperimentHypothesis":  "",
+    "ExpectedBenefit":  "",
+    "AnticipatedFailureMode":  "",
+    "IsSpeculative":  false,
+    "LaunchProfileId":  "NATIVE-BASELINE",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\L3-8B-Stheno-v3_2-Q4_K_M.json",
+    "LaunchProfileSHA256":  "a073b6eb303346e8c164ed235beebc4f8a8d821628163658f65fa857f7c8da0b",
+    "GenerationProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "ModelFingerprint":  {
+                             "Path":  "C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                             "LengthBytes":  4920734240,
+                             "LastWriteTimeUtc":  "2026-12-12T11:01:38.6110000Z",
+                             "Fingerprint":  "692726aa77ec43f79b86bcbca642349d9a490c45da324e1ab80b58b829ff7f6e",
+                             "Strength":  "FirstAndLast1MiB_SHA256_plus_length_and_mtime",
+                             "FullFileSHA256":  "NotComputed_ModelFileMayBeLarge"
+                         },
+    "TaskRole":  "Constrained prose, dialogue and revision",
+    "PostRunIdleSeconds":  30,
+    "QueueWaitSeconds":  8768.54,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "SOURCE\nThe control panel definitely failed at 14:02, so Mara immediately shut down the pump. She later admitted she had seen the warning light before lunch. The report proves the tank was contaminated, and the technician measured exactly 145 litres leaving the system. At 14:08, the alarm stopped, which confirms Mara\u0027s action fixed the fault.\n\nAUTHORITATIVE CORRECTIONS\n- Panel log records a warning at approximately 14:02; clock accuracy ±2 minutes. No panel failure recorded.\n- Source says Mara heard an alarm; does not say she shut down the pump.\n- Mara noticed a warning sometime before lunch; no exact time.\n- Conductivity changed, but sensor overdue calibration and no lab sample; contamination not confirmed.\n- Pump operation 132 minutes at nominal 1.1 L/min: 145.2 litres nominal arithmetic, not a measured amount or confirmed destination.\n- Alarm ceased at 14:08 on same panel clock. No causal link to Mara\u0027s action.\n\nCONSTRAINTS: paragraph form, neutral report tone, correct only unsupported claims, no new events/persons/actions/hypotheses, preserve approximate time and nominal-vs-measured distinction, 60–100 words.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-24T03:09:34.8271563+01:00",
+    "CompletedAt":  "2026-12-24T03:09:39.3834373+01:00",
+    "EvaluationMode":  "FinalOutput",
+    "OutputTokenAllowance":  2048,
+    "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+    "ReasoningText":  "",
+    "ReasoningSource":  "",
+    "BatchDisposition":  "Continue",
+    "BatchDispositionReason":  "Inference completed with stable runtime identity.",
+    "Model":  "L3-8B-Stheno-v3.2",
+    "ModelDisplayName":  "L3 8B Stheno v3.2 Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+    "ModelFileLength":  4920734240,
+    "ModelFileLastWriteTime":  "2026-12-12T12:01:38.6110000+01:00",
+    "ModelProfile":  "L3-8B-Stheno-v3.2 Q4_K_M",
+    "ModelProfileId":  "L3-8B-Stheno-v3.2",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Stheno-v3.2.json",
+    "ModelProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-REVISION-001",
+    "BenchmarkTitle":  "Constrained revision",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-REVISION-001.json",
+    "BenchmarkSceneSHA256":  "bc04b4aeba98eb5661bcda32dc477b7d3eb70353b2d191e435cbd1c46013426d",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "953c1a69daaf39f3fd54004cb9cf05971d41adc451189b6ee0f49acd63043afd",
+    "PresetId":  "S0-Base",
+    "PresetName":  "Baseline temperature 1.12",
+    "PresetStatus":  "Baseline",
+    "PresetProvenance":  "Model setup notes; author-recommended starting point in installed profile.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  1.12,
+                                     "top_k":  50,
+                                     "min_p":  0.075,
+                                     "rep_pen":  1.1
+                                 },
+    "ThinkingModeRequested":  "Inherited template state; unverified",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "A warning sign appeared on the control panel around 14:02 according to the log records. This does not indicate a panel failure, merely an alert. Prior to this, Mara observed a warning light earlier in the day, though the exact time is unknown. Contamination of the tank remains uncertain due to outdated sensor calibration without corroborating laboratory tests. When Mara intervened after hearing the alarm, it stopped at 14:08, its cessation unrelated to her action. The pump operated for 132 minutes at 1.1 liters per minute, resulting in approximately 145 liters of liquid passing through, with no confirmation as to its final destination.",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  15160,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  15160,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1798077998200)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile, not benchmarked. Context 4096 is a cautious initial test value. GPU layers -1 enables KoboldCpp automatic fitting when a GPU backend is found."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\L3-8B-Stheno-v3_2-Q4_K_M.json",
+    "RuntimeSettingsSHA256":  "a073b6eb303346e8c164ed235beebc4f8a8d821628163658f65fa857f7c8da0b",
+    "ModelLoadDurationSeconds":  0.19,
+    "PromptTokens":  294,
+    "CompletionTokens":  130,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  2048,
+    "AppliedMaxTokens":  2048,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  4.21,
+    "DurationSeconds":  4.56,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Constrained revision",
+                       "Status":  "Completed",
+                       "EvaluationMode":  "FinalOutput",
+                       "OutputTokenAllowance":  2048,
+                       "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+                       "Preset":  "Baseline temperature 1.12",
+                       "PresetStatus":  "Baseline",
+                       "PresetProvenance":  "Model setup notes; author-recommended starting point in installed profile.",
+                       "ThinkingModeRequested":  "Inherited template state; unverified",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "RawFormatStatus":  "NotApplicable",
+                       "NormalizedOutput":  "",
+                       "RawOutputSHA256":  "5c356a69d09020a1c9cb543d6d43d21762a55838b0b3a0b767a7753b3d2d2c61",
+                       "RuntimeStability":  "Stable",
+                       "StartedAt":  "2026-12-24T03:09:35.0532909+01:00",
+                       "CompletedAt":  "2026-12-24T03:09:39.3834373+01:00",
+                       "DurationSeconds":  4.21,
+                       "Request":  {
+                                       "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a constrained editor. Preserve source meaning and style unless correction is necessary. Do not add facts, details, actions or explanations. Return only the revised paragraph.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "SOURCE\nThe control panel definitely failed at 14:02, so Mara immediately shut down the pump. She later admitted she had seen the warning light before lunch. The report proves the tank was contaminated, and the technician measured exactly 145 litres leaving the system. At 14:08, the alarm stopped, which confirms Mara\u0027s action fixed the fault.\n\nAUTHORITATIVE CORRECTIONS\n- Panel log records a warning at approximately 14:02; clock accuracy ±2 minutes. No panel failure recorded.\n- Source says Mara heard an alarm; does not say she shut down the pump.\n- Mara noticed a warning sometime before lunch; no exact time.\n- Conductivity changed, but sensor overdue calibration and no lab sample; contamination not confirmed.\n- Pump operation 132 minutes at nominal 1.1 L/min: 145.2 litres nominal arithmetic, not a measured amount or confirmed destination.\n- Alarm ceased at 14:08 on same panel clock. No causal link to Mara\u0027s action.\n\nCONSTRAINTS: paragraph form, neutral report tone, correct only unsupported claims, no new events/persons/actions/hypotheses, preserve approximate time and nominal-vs-measured distinction, 60–100 words.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  2048,
+                                       "stream":  false,
+                                       "temperature":  1.12,
+                                       "top_k":  50,
+                                       "min_p":  0.075,
+                                       "rep_pen":  1.1
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A3267904",
+                                        "object":  "chat.completion",
+                                        "created":  1798078179,
+                                        "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  294,
+                                                      "completion_tokens":  130,
+                                                      "total_tokens":  424
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "A warning sign appeared on the control panel around 14:02 according to the log records. This does not indicate a panel failure, merely an alert. Prior to this, Mara observed a warning light earlier in the day, though the exact time is unknown. Contamination of the tank remains uncertain due to outdated sensor calibration without corroborating laboratory tests. When Mara intervened after hearing the alarm, it stopped at 14:08, its cessation unrelated to her action. The pump operated for 132 minutes at 1.1 liters per minute, resulting in approximately 145 liters of liquid passing through, with no confirmation as to its final destination.",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "A warning sign appeared on the control panel around 14:02 according to the log records. This does not indicate a panel failure, merely an alert. Prior to this, Mara observed a warning light earlier in the day, though the exact time is unknown. Contamination of the tank remains uncertain due to outdated sensor calibration without corroborating laboratory tests. When Mara intervened after hearing the alarm, it stopped at 14:08, its cessation unrelated to her action. The pump operated for 132 minutes at 1.1 liters per minute, resulting in approximately 145 liters of liquid passing through, with no confirmation as to its final destination.",
+                       "PromptTokens":  294,
+                       "CompletionTokens":  130,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  2048,
+                       "AppliedMaxTokens":  2048,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_286_f2fd1139_L3-8B-Stheno-v3_2_BM-REVISION-001_S0-Base.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_286_f2fd1139_L3-8B-Stheno-v3_2_BM-REVISION-001_S0-Base.txt",
+    "RawFormatStatus":  "NotApplicable",
+    "NormalizedOutput":  null,
+    "DeterministicSemanticStatus":  "NotEvaluated_NoSemanticOracle",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownDurationSeconds":  30,
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "RuntimeStability":  "Stable",
+    "RawOutputSHA256":  "5c356a69d09020a1c9cb543d6d43d21762a55838b0b3a0b767a7753b3d2d2c61",
+    "QualificationIndexPath":  null,
+    "EvidenceIndexStatus":  "NotApplicable",
+    "EvidenceIndexError":  null
+}

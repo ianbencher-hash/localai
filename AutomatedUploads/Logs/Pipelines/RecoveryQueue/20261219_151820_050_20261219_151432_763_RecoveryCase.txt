@@ -1,0 +1,70 @@
+﻿LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261219_151820_050_20261219_151432_763
+Pipeline: Kestrel Shelf Benchmark: Gemma + Nemotron dual narrow specialists
+Failure class: OutputTruncated
+Deterministic assessment: OUTPUT_BUDGET_EXHAUSTED (HIGH; model council required=False)
+finish_reason=length and completion_tokens reached applied_max_tokens (700/700); prompt + output + safety margin used 4082/4096 context tokens, leaving 14 tokens of headroom. This is an output-ceiling hit, not context-window exhaustion.
+Source run: C:\LocalAI\Logs\Pipelines\20261219_151432_763_Kestrel_Shelf_Benchmark__Gemma___Nemotron_dual_narrow_specialists.json
+
+FAILED STAGE
+Stage phi_specialist_scene_audit (Phi source-fidelity audit with mechanical override), role=Narrow audit of the actual scene against compact facts, specialist adjudication and deterministic draft contract., model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf, status=Truncated, prompt=3126/4096, requested_output=700, applied_output=700, finish_reason=length, truncated=True, HTTP=. Error: Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3126/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model.
+
+RUN-LEVEL ERROR
+Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3126/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model.
+
+Original input SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+LOCALAI PIPELINE FAILURE REVIEW
+Case: 20261219_151820_050_20261219_151432_763
+Pipeline: Kestrel Shelf Benchmark: Gemma + Nemotron dual narrow specialists [Kestrel_Shelf_Benchmark_Gemma_NemotronDualSpecialists_v0151]
+Purpose: Measure whether Nemotron 3 Nano 4B Q8_0 can reliably complete two separate source-bound extraction tasks (timeline and NPC knowledge/player agency) before the same Gemma adjudication and unchanged Stheno/Phi literary chain. Compare directly with Phi/Phi and mixed Nemotron/Phi variants.
+Source run ID: 20261219_151432_763 (local run JSON path is retained for the operator, not accessible to the model)
+Failure class: OutputTruncated
+Last completed stage: stheno_specialist_scene_draft
+Last attempted stage: phi_specialist_scene_audit
+
+CONFIRMED FAILED-STAGE METADATA:
+Stage phi_specialist_scene_audit (Phi source-fidelity audit with mechanical override), role=Narrow audit of the actual scene against compact facts, specialist adjudication and deterministic draft contract., model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf, status=Truncated, prompt=3126/4096, requested_output=700, applied_output=700, finish_reason=length, truncated=True, HTTP=. Error: Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3126/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model.
+Request: model=koboldcpp/Phi-4-mini-instruct-Q4_K_M; max_tokens=700; stream=False; prompt_tokens=3126; context=4096; safety_margin=256
+Run-level error: Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3126/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model.
+
+DETERMINISTIC FAILURE ASSESSMENT:
+Classification: OUTPUT_BUDGET_EXHAUSTED
+Confidence: HIGH
+Deterministic: True
+Model council required: False
+Explanation: finish_reason=length and completion_tokens reached applied_max_tokens (700/700); prompt + output + safety margin used 4082/4096 context tokens, leaving 14 tokens of headroom. This is an output-ceiling hit, not context-window exhaustion.
+Measurements: finish=length; prompt=3126/4096; requested/applied=700/700; completion=700; headroom=14
+
+PRIOR / ATTEMPTED STAGE CHECKPOINTS:
+phi_timeline_specialist: status=Completed; model=Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf; prompt=1834/4096; requested/applied=420/420; finish=stop; truncated=False
+phi_npc_knowledge_specialist: status=Completed; model=Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf; prompt=1532/4096; requested/applied=650/650; finish=stop; truncated=False
+gemma_specialist_adjudication: status=Completed; model=Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf; prompt=2312/4096; requested/applied=1450/1450; finish=stop; truncated=False
+stheno_specialist_scene_draft: status=Completed; model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf; prompt=2757/4096; requested/applied=1500/1083; finish=stop; truncated=False
+phi_specialist_scene_audit: status=Truncated; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=3126/4096; requested/applied=700/700; finish=length; truncated=True
+
+FAILED PROMPT EXCERPT (at most 700 characters; exact prompt remains archived):
+AUTHORITATIVE FACTS:
+KESTREL SHELF - AUTHORITATIVE AUDIT FACTS (CLOSED SCENARIO)
+Derived from the exact v0.10.2 benchmark source. Use as the authoritative evidence reference for the Phi/Gemma specialist and literary stages; the full source remains archived and is supplied to the literary stages.
+
+SCENE / PLAYER CONTROL
+- 18 Sep 2041, 07:40. Eighteen residents at an isolated research/farming plateau settlement. Storm expected in ~30 h; road may close; outside help not guaranteed. Main building, clinic, pump shed, lower reservoir; shed/reservoir ~180 m downhill. Wet terrain, poor overnight visibility; no police force.
+- Investigator arrived 3 days ago, no police powers/history, no defined name
+[EXCERPT CLIPPED; exact request remains in the run archive.]
+
+HTTP RESPONSE EXCERPT:
+[No HTTP response body was captured.]
+
+ORIGINAL INPUT STATUS:
+Included in this diagnostic prompt: False
+Original character count: 5682
+SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+[Long original input omitted from the model prompt to preserve diagnostic capacity. Exact input is preserved in the RecoveryCase JSON and source run. Character count: 5682; SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a]
+
+TASK:
+Diagnose this pipeline failure, not the original user task. Use only the evidence above. Do not claim to have opened local files. Separate confirmed facts, likely explanations, alternatives and missing evidence. Pay particular attention to the failed stage's actual prompt/context/output measurements and finish reason. Recommend a short, ordered set of safe checks. Do not rerun the failed stage, modify configuration, delete files, terminate unidentified processes or weaken token safeguards. Be concise: findings first, then no more than five diagnostic actions.

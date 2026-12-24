@@ -1,0 +1,16 @@
+LOCALAI PIPELINE ERROR EVENT
+Event ID: 20261220_080052_518_7ee22398
+Occurred: 2026-12-20T08:00:52.5189412+01:00
+Source: PipelineExecution
+Pipeline: Kestrel Shelf Benchmark: Gemma + Nemotron timeline / Phi NPC specialists [Kestrel_Shelf_Benchmark_Gemma_NemotronTimeline_PhiNPC_v0151]
+Run ID: 20261220_075626_771
+Last completed stage: stheno_specialist_final_scene
+Last attempted stage: stheno_specialist_final_scene
+Classification: PIPELINE_DEFINITION_OR_VALIDATION_FAILURE (HIGH; deterministic=True)
+Error: Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.
+Run archive: C:\LocalAI\Logs\Pipelines\20261220_075626_771_Kestrel_Shelf_Benchmark__Gemma___Nemotron_timeline___Phi_NPC_specialists.json
+Recovery case: C:\LocalAI\Logs\Pipelines\RecoveryQueue\20261220_080052_473_20261220_075626_771_RecoveryCase.json
+Benchmark archive: C:\LocalAI\Logs\Benchmarks\Kestrel_Model_Comparison\Kestrel_Shelf_Benchmark_Gemma_NemotronTimeline_PhiNPC_v0151\20261220_075626_771.json
+Stage evidence: {"Id":"stheno_specialist_final_scene","Name":"Stheno final scene integration","StageRole":"Final literary integrator. Applies the auditor corrections and mechanical contract reports to produce the user-facing scene.","Status":"Completed","Model":"koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M","ModelFile":"Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf","ModelProfileId":"L3-8B-Stheno-v3.2","PresetId":"Creative-Exploratory","PromptTokens":2533,"ContextLimitTokens":4096,"SafetyMarginTokens":256,"RequestedMaxTokens":1500,"AppliedMaxTokens":1307,"CompletionTokens":976,"FinishReason":"stop","Truncated":false,"HttpStatus":"","ErrorMessage":"Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.","OutputValidation":{"StageId":"stheno_specialist_final_scene","Status":"FAIL","WordCount":759,"MinWords":450,"MaxWords":700,"OnFailure":"Stop","Checks":[{"Name":"Minimum word count","Passed":true,"Detail":"Observed 759; minimum 450."},{"Name":"Maximum word count","Passed":false,"Detail":"Observed 759; maximum 700."},{"Name":"Required term: Leena","Passed":true,"Detail":"Present."},{"Name":"Required term: Tomas","Passed":true,"Detail":"Present."},{"Name":"Required term: Miro","Passed":true,"Detail":"Present."},{"Name":"Opening pattern","Passed":true,"Detail":"Opening pattern matched."}],"FailedChecks":[{"Name":"Maximum word count","Passed":false,"Detail":"Observed 759; maximum 700."}],"Report":"OUTPUT CONTRACT FAIL: stage=stheno_specialist_final_scene; words=759; required=450-700.\n- PASS: Minimum word count Observed 759; minimum 450.\n- FAIL: Maximum word count Observed 759; maximum 700.\n- PASS: Required term: Leena Present.\n- PASS: Required term: Tomas Present.\n- PASS: Required term: Miro Present.\n- PASS: Opening pattern Opening pattern matched."}}
+Invocation: :0 | 
+Full source prompt, expanded prompts, model outputs and raw response bodies are not duplicated here; follow RunJsonPath and RecoveryCaseJsonPath.

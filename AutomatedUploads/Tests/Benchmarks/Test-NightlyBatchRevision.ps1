@@ -1,4 +1,4 @@
-# Nightly batch revision regression checks (Windows PowerShell 5.1)
+﻿# Nightly batch revision regression checks (Windows PowerShell 5.1)
 # Run:
 # powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Test-NightlyBatchRevision.ps1 -WorkspaceRoot C:\LocalAI
 [CmdletBinding()]
@@ -104,6 +104,7 @@ Assert-True ([string]$module.Version -eq '0.17.0') 'Workbench module version is 
 Assert-True (@($module.RequiredPaths | Where-Object { $_ -match 'NightlyExperimentPlan.json|NightlyQualification.ps1|StandaloneBatchDisposition.ps1' }).Count -eq 3) 'Module manifest registers all new nightly dependencies'
 $plan = Get-Content -LiteralPath $planPath -Raw -Encoding UTF8 | ConvertFrom-Json
 Assert-True ([int]$plan.TargetRunCount -eq 80) 'Ordinary nightly target is exactly 80 jobs'
+Assert-True (-not [string]::IsNullOrWhiteSpace([string]$plan.DisplayName)) 'Nightly plan declares its queue display name'
 Assert-True (@($plan.ModelConditions).Count -eq 4) 'Ordinary nightly contains four model-condition definitions'
 Assert-True (@($plan.RequiredModelIds).Count -eq 4) 'Four standard models are required'
 Assert-True (@($plan.LaunchConditions).Count -eq 5) 'Five launch conditions are retained'
@@ -124,10 +125,41 @@ foreach ($definition in $plan.ModelConditions) {
         $totalJobs += @($plan.LaunchConditions).Count
     }
 }
+# Windows PowerShell 5.1 reads no-BOM scripts through the active ANSI code page.
+# The repaired .ps1 outputs must carry a UTF-8 BOM, and this test enforces it.
+foreach ($scriptPath in @($nightPath,[string]$PSCommandPath)) {
+    $scriptBytes = [System.IO.File]::ReadAllBytes($scriptPath)
+    $hasUtf8Bom = $scriptBytes.Length -ge 3 -and $scriptBytes[0] -eq 0xEF -and $scriptBytes[1] -eq 0xBB -and $scriptBytes[2] -eq 0xBF
+    Assert-True $hasUtf8Bom ('PowerShell 5.1 script is UTF-8 with BOM: ' + (Split-Path -Leaf $scriptPath))
+}
+
+# Validate both explicit sampler definitions for every ordinary nightly model.
+foreach ($definition in $plan.ModelConditions) {
+    foreach ($specKey in @('SpeculativeA','SpeculativeB')) {
+        $spec = $definition.$specKey
+        $parameterNames = @()
+        if ($null -ne $spec -and $null -ne $spec.Parameters) {
+            $parameterNames = @($spec.Parameters.PSObject.Properties | ForEach-Object { [string]$_.Name })
+        }
+        $allowedParameters = @('temperature','top_p','top_k','min_p','rep_pen','rep_pen_range','presence_penalty','frequency_penalty')
+        $validParameters = ($parameterNames.Count -gt 0) -and (@($parameterNames | Where-Object { $allowedParameters -notcontains $_ }).Count -eq 0)
+        Assert-True $validParameters ('Explicit supported sampler parameters exist: {0}/{1}' -f [string]$definition.ModelId,[string]$spec.PresetId)
+        Assert-True (-not [string]::IsNullOrWhiteSpace([string]$spec.Name)) ('Speculative preset has a display name: ' + [string]$spec.PresetId)
+        Assert-True (-not [string]::IsNullOrWhiteSpace([string]$spec.Provenance)) ('Speculative preset provenance is recorded: ' + [string]$spec.PresetId)
+        foreach ($parameter in @($spec.Parameters.PSObject.Properties)) {
+            $numeric = 0.0
+            $isNumeric = $null -ne $parameter.Value -and [double]::TryParse([string]$parameter.Value,[ref]$numeric) -and -not [double]::IsNaN($numeric) -and -not [double]::IsInfinity($numeric)
+            Assert-True $isNumeric ('Numeric sampler value: {0}/{1}/{2}' -f [string]$definition.ModelId,[string]$spec.PresetId,[string]$parameter.Name)
+        }
+    }
+}
 Assert-True ($totalJobs -eq 80) 'Four models × four scenes × five conditions equals 80 jobs'
 
 $runnerText = Get-Content -LiteralPath $runPath -Raw -Encoding UTF8
 $nightlyText = Get-Content -LiteralPath $nightPath -Raw -Encoding UTF8
+Assert-True ($runnerText.Contains('QueueWaitSeconds=$queueWaitSeconds')) 'Run records declare and capture queue-wait seconds'
+Assert-True ($nightlyText.Contains("QueueWaitSeconds=(Get-NightlyObjectValue -Object `$RunRecord -Name 'QueueWaitSeconds' -Default `$null)")) 'Qualification index tolerates legacy run records without queue-wait metadata'
+Assert-True ($nightlyText.Contains("Id='qualification_index_contract'")) 'Nightly preflight checks the post-run qualification-index source contract'
 Assert-True ($runnerText.Contains('-MaxTokens $requestedMaxTokens')) 'Inference uses the resolved model-level cap'
 Assert-True ($runnerText.Contains('if ($outcome.InterruptBatch)')) 'Queue stops only for explicit critical disposition'
 Assert-True ($runnerText.Contains('Result failed but batch continues')) 'Ordinary failed results are explicitly logged as continuing'
@@ -138,6 +170,8 @@ Assert-True ($runnerText.Contains('Queue result checkpoint failed')) 'Queue chec
 Assert-True ($nightlyText.Contains('OutputTokenAllowance=$_.OutputTokenAllowance')) 'Model allowance is included in the PlanHash cell descriptor'
 Assert-True ($nightlyText.Contains('-RequestedMaxTokens ([int]$pack.OutputTokenAllowance)')) 'Preflight checks the model-level allowance'
 Assert-True ($nightlyText.Contains('if ($plan.RunCount -ne 80)')) 'Queue builder enforces exact 80-job target'
+Assert-True ($nightlyText.Contains('missing its explicit Parameters object')) 'Missing speculative sampler data fails with model/preset identity'
+Assert-True ($nightlyText.Contains('Per-model diagnostics:')) 'Queue builder reports every model exclusion reason'
 Assert-True ($nightlyText.Contains('Superseded queue archive SHA-256 does not match')) 'Queue replacement verifies the archived source hash'
 Assert-True ($nightlyText.Contains('$allowFallbackPadding -and')) 'Queue builder only pads when explicitly allowed'
 

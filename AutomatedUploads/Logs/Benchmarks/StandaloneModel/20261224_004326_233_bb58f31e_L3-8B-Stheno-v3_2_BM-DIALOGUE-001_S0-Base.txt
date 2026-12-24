@@ -1,0 +1,46 @@
+Run ID: 20261224_004326_233_bb58f31e
+Queue job: 90d41f46488543d9871a674cdba8e658
+Post-run idle interval: 30 seconds
+Model: L3-8B-Stheno-v3.2 | Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Benchmark: BM-DIALOGUE-001 | Character voice differentiation
+Preset: S0-Base | status=Baseline
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 4096
+Started: 2026-12-24T03:06:35.8897340+01:00
+Completed: 2026-12-24T03:07:04.4963545+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 28,61s; generation duration: 11,5s; model-load duration: 16,93s
+Prompt/completion tokens: 205/400; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Character voice differentiation =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M","messages":[{"content":"You are a dialogue writer. Distinguish voices through vocabulary, rhythm and priorities, not caricature. Each character may say only what they know. No player dialogue.","role":"system"},{"content":"CHARACTERS\n- Engineer Ada: precise, impatient with unsupported conclusions. Knows machine passed self-test at 08:05; no load test.\n- Guard Bram: terse, practical. Personally heard one alarm at about 08:20; did not see control panel or machine.\n- Clerk Ceri: careful, anxious about records. Entered “door closed” note at 08:15 from a remote status indicator, not physical inspection.\n\nSCENE\nAt 08:30, they compare information in a control room after unexplained alarm. Write 250–350 words of dialogue only. Each person corrects at least one overstatement made by another, but nobody invents a cause. Do not transfer knowledge before it is disclosed in dialogue. Do not resolve incident.","role":"user"}],"max_tokens":2048,"stream":false,"temperature":1.12,"top_k":50,"min_p":0.075,"rep_pen":1.1}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+Ada: "We just got an unexpected system alarm at 08:20. According to the self-test record here, our main processing unit cleared itself at 08:05 without any issues. I'm stumped as to why we'd get an alert now."
+
+Bram: "Yeah, I heard it too. Never seen the control panel myself though since I was on patrol at the time. Everything looked fine when I passed by the door."
+
+Ceri: "My notes show the 'door closed' status indicator lit up remotely at 08:15, but I didn't personally verify it open or shut." 
+
+Ada: "Alright, so we have the alarm, a clear self-test just 75 minutes prior, and a door indicator showing closed at 8:15 - but that's all observational data lacking physical verification."
+
+Bram: "Right, no concrete evidence what triggered the alarm, or even if the machine was running during that window."
+
+Ceri: "I entered 'no change in access controls' alongside my 08:15 entry, since the alarm seems unrelated to doors or locks."
+
+Ada: "True, let's keep it specific to avoid assumptions. We've got the timing mismatch between self-test and alarm, plus Ceri's confirmation of the remote door status update at 8:15."
+
+Bram: "So we're looking for some kind of internal malfunction or glitch, not necessarily tied to the door being closed or open specifically."
+
+Ceri: "If we don't find any new anomalies or fault codes in the system logs leading up to the alert... maybe we should run a manual stress test on the processor next opportunity?"
+
+Ada: "That's not ideal with live traffic passing through right now, but I agree it could help narrow things down once it's safe. For now, we'll review the event chronology one more time, then report back to ops with our findings."
+
+(They begin combing through their records, still puzzled.)
+

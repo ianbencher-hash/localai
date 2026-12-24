@@ -1,0 +1,66 @@
+Run ID: 20261224_004325_985_65a589c0
+Queue job: 693451e52aba4917b533481c80cc5a50
+Post-run idle interval: 30 seconds
+Model: Gemma-4-26B-A4B | Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Benchmark: BM-ADJ-001 | Conflicting specialist adjudication
+Preset: G4-Speculative-A | status=SPECULATIVE
+Thinking mode requested: Not recorded
+Thinking control status: Unverified
+Reasoning output observed: NotObserved
+Configured context size: 6144
+Started: 2026-12-24T02:59:47.4975357+01:00
+Completed: 2026-12-24T03:00:58.1946705+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 70,7s; generation duration: 34,34s; model-load duration: 36,2s
+Prompt/completion tokens: 402/568; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Conflicting specialist adjudication =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS","messages":[{"content":"You are an evidence adjudicator. The authoritative packet outranks specialist summaries. Agreement is not proof. Compare disputed points, state accepted conclusions and preserve uncertainty. Output JSON.","role":"system"},{"content":"AUTHORITATIVE FACTS\nA. Controller records manual mode at 02:17, accuracy ±2 min; operation possible locally or remotely.\nB. Shed-door sensor records no opening 00:00–06:00; tested last week. Remote operation remains possible.\nC. Miro saw an unidentified silhouette near reservoir at about 02:30 on a watch eight minutes fast. Corrected estimate about 02:22, still approximate. He did not identify the figure or connect it to the pump.\nD. Pump ran 132 min at nominal 1.1 L/min; 145.2 L is nominal arithmetic, not calibrated output.\n\nREPORT 1: “Manual mode was selected exactly at 02:17 at the shed panel. Since the shed door stayed closed, it must have been remote. Miro\u0027s 02:22 sighting probably records the operator arriving.”\nREPORT 2: “Controller event is approximately 02:17 ±2 min. Panel location unknown. No shed-door opening does not exclude remote use. Miro\u0027s approximate 02:22 observation is separate; no identity or causal link. 145.2 L is nominal arithmetic.”\nREPORT 3: “The first two reports combine: Miro was at the reservoir while a remote operator used the panel.”\n\nReturn JSON: disputed_claims[] with claim_id, assessment (ACCEPT/REJECT/QUALIFY/UNRESOLVED), source_basis, correction; accepted_facts[]; unresolved_questions[]; prohibited_inferences[]. Cite A-D. Do not invent an explanation.","role":"user"}],"max_tokens":2048,"stream":false,"temperature":1.2,"top_p":0.98,"top_k":80}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+```json
+{
+  "disputed_claims": [
+    {
+      "claim_id": "R1_01",
+      "assessment": "REJECT",
+      "source_basis": "A, B",
+      "correction": "Manual mode selection location (local vs. remote) is not established by the controller logs; while the shed door remained closed (B), remote operation remains a possibility for the manual mode setting (A)."
+    },
+    {
+      "claim_id": "R1_02",
+      "assessment": "REJECT",
+      "source_basis": "C",
+      "correction": "The identity of the silhouette and its causal connection to the pump operation remain unverified; linking the sighting to the operator's arrival is speculative."
+    },
+    {
+      "claim_id": "R3_01",
+      "assessment": "REJECT",
+      "source_basis": "A, B, C",
+      "correction": "The claim requires a conjunction of unproven premises: that the sighting and the remote operation are linked. There is no evidence connecting the silhouette to the controller event."
+    }
+  ],
+  "accepted_facts": [
+    "Manual mode was recorded at approximately 02:17 ±2 min (A).",
+    "The shed-door sensor recorded no openings between 00:00 and 06:00 (B).",
+    "An unidentified silhouette was observed near the reservoir at approximately 02:22 (C).",
+    "The pump operated for 132 minutes at a nominal rate of 1.1 L/min, resulting in a nominal arithmetic value of 145.2 L (D).",
+    "The 145.2 L value is nominal arithmetic and not a calibrated output (D)."
+  ],
+  "unresolved_questions": [
+    "Whether the manual mode was engaged locally at the shed panel or remotely (A, B).",
+    "The identity of the silhouette observed at 02:22 (C).",
+    "Whether the silhouette is linked to the pump operation (C)."
+  ],
+  "prohibited_inferences": [
+    "Inference that manual mode must have been remote because the shed door remained closed (R1).",
+    "Inference that the sighting at 02:22 represents the arrival of an operator (R1).",
+    "Inference that the silhouette and the controller event are part of the same causal chain (R3)."
+  ]
+}
+```
+

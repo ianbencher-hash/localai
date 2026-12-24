@@ -1,0 +1,78 @@
+﻿{
+    "SchemaVersion":  2,
+    "RunId":  "20261218_034548_907",
+    "Name":  "Two-model draft and review",
+    "Status":  "Failed",
+    "StartedAt":  "2026-12-18T03:45:48.9076607+01:00",
+    "CompletedAt":  "2026-12-18T03:46:47.8965394+01:00",
+    "Model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+    "ModelProfile":  "L3-8B-Stheno-v3.2 Q4_K_M",
+    "ModelProfileId":  "L3-8B-Stheno-v3.2",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "LastCompletedStage":  "creative_draft",
+    "ErrorMessage":  "Runtime Manager could not safely load/verify target model for stage analytical_review: Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+    "Stages":  [
+                   {
+                       "Id":  "creative_draft",
+                       "Name":  "Creative draft",
+                       "Model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                       "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                       "ModelProfile":  "L3-8B-Stheno-v3.2 Q4_K_M",
+                       "ModelProfileId":  "L3-8B-Stheno-v3.2",
+                       "ProcessId":  19244,
+                       "Preset":  "Creative - exploratory",
+                       "PresetId":  "Creative-Exploratory",
+                       "PresetStatus":  "Baseline",
+                       "PresetProvenance":  "Same author-recommended baseline as Balanced.",
+                       "Status":  "Completed",
+                       "StartedAt":  "2026-12-18T03:46:04.0763045+01:00",
+                       "CompletedAt":  "2026-12-18T03:46:16.9318983+01:00",
+                       "Request":  {
+                                       "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "Produce a clear, engaging first draft. Follow the request faithfully. Do not invent constraints that the user did not specify.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "Create a first draft based on the following material.\n\nplease give me a text that shows the perspective, impressions and emotions felt by someone leaving their enclosed indoor-habitat for the first time in a year. They presume it\u0027s another Planet. Mountainous djungle plateau. Add details, but no contradictions. The text should hightlight the emotions of the character. There are no other humans present. ",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  900,
+                                       "stream":  false,
+                                       "temperature":  1.12,
+                                       "top_k":  50,
+                                       "min_p":  0.075,
+                                       "rep_pen":  1.1
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A9111158",
+                                        "object":  "chat.completion",
+                                        "created":  1797561976,
+                                        "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  121,
+                                                      "completion_tokens":  461,
+                                                      "total_tokens":  582
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "As I stepped out of our sealed habitat and into the alien air, my senses reeled from the onslaught of novelty. A year confined to sterile steel walls had conditioned my mind to expect only the familiar rhythms of life support systems and artificial daylight. But this...this was something else entirely.\n\nThe sky above was an unfamiliar shade of emerald green, as if the very heavens themselves were alive with vegetation. Towering trees, their trunks thick as castles, stretched up to meet the canopy far overhead, a dense tapestry of leaves that blocked all sunlight. Yet despite the absence of direct illumination, the jungle radiated a vibrant energy, a palpable pulse of growth and decay.\n\nI breathed deeply, feeling the moist warmth of the atmosphere fill my lungs, heavy with the scent of damp earth and decaying plant matter. My heart raced in both fear and exhilaration at the sheer scale and mystery of it all. This was no mere planet – it had to be a unique world altogether, its geology and biology shaped by forces beyond human comprehension.\n\nEvery step I took sank into soft loam or squelched through clinging moss, each footprint disturbing the intricate web of life around me. Insects buzzed and fluttered, unseen predators stalked through the underbrush, and the distant calls of unknown creatures echoed across the mist-shrouded landscape. I felt tiny and insignificant against such a backdrop of primal power.\n\nAnd yet, as I stood there, awash in sensory stimuli and teetering on the brink of panic, a strange sense of peace began to settle over me. The crushing weight of confinement, the loneliness of being cut off from all humankind, started to lift. Here, surrounded by the raw beauty and untamed wildness of an alien world, I felt truly alive for the first time in years.\n\nWith a deep, shuddering breath, I began to explore this strange new realm, each tentative step a journey of discovery not just about the planet itself, but about myself as well. And though the path ahead was fraught with uncertainty, I knew that I would never be content again to live within the sterile confines of our habitat. This mountainous djungle plateau had claimed a part of me, and I was eager to see where it would lead.",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Output":  "As I stepped out of our sealed habitat and into the alien air, my senses reeled from the onslaught of novelty. A year confined to sterile steel walls had conditioned my mind to expect only the familiar rhythms of life support systems and artificial daylight. But this...this was something else entirely.\n\nThe sky above was an unfamiliar shade of emerald green, as if the very heavens themselves were alive with vegetation. Towering trees, their trunks thick as castles, stretched up to meet the canopy far overhead, a dense tapestry of leaves that blocked all sunlight. Yet despite the absence of direct illumination, the jungle radiated a vibrant energy, a palpable pulse of growth and decay.\n\nI breathed deeply, feeling the moist warmth of the atmosphere fill my lungs, heavy with the scent of damp earth and decaying plant matter. My heart raced in both fear and exhilaration at the sheer scale and mystery of it all. This was no mere planet – it had to be a unique world altogether, its geology and biology shaped by forces beyond human comprehension.\n\nEvery step I took sank into soft loam or squelched through clinging moss, each footprint disturbing the intricate web of life around me. Insects buzzed and fluttered, unseen predators stalked through the underbrush, and the distant calls of unknown creatures echoed across the mist-shrouded landscape. I felt tiny and insignificant against such a backdrop of primal power.\n\nAnd yet, as I stood there, awash in sensory stimuli and teetering on the brink of panic, a strange sense of peace began to settle over me. The crushing weight of confinement, the loneliness of being cut off from all humankind, started to lift. Here, surrounded by the raw beauty and untamed wildness of an alien world, I felt truly alive for the first time in years.\n\nWith a deep, shuddering breath, I began to explore this strange new realm, each tentative step a journey of discovery not just about the planet itself, but about myself as well. And though the path ahead was fraught with uncertainty, I knew that I would never be content again to live within the sterile confines of our habitat. This mountainous djungle plateau had claimed a part of me, and I was eager to see where it would lead."
+                   }
+               ]
+}

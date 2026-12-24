@@ -1,0 +1,27 @@
+{
+    "SchemaVersion":  1,
+    "EventId":  "20261223_151853_723_cad59b63",
+    "OccurredAt":  "2026-12-23T15:18:53.7230314+01:00",
+    "Source":  "RunnerMenuOperation",
+    "RunId":  "",
+    "PipelineId":  "",
+    "PipelineName":  "",
+    "RunStatus":  "RunnerError",
+    "LastCompletedStage":  "",
+    "LastAttemptedStage":  "",
+    "Classification":  "RUNNER_EXCEPTION",
+    "Confidence":  "NOT_ASSESSED",
+    "Deterministic":  true,
+    "ErrorMessage":  "Die Eigenschaft \"Description\" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.",
+    "StageEvidence":  null,
+    "FailureAssessment":  null,
+    "Invocation":  {
+                       "ScriptName":  "C:\\LocalAI\\Launcher\\Modules\\PipelineRunner\\run.ps1",
+                       "LineNumber":  97,
+                       "SourceLine":  "$preset=Select-Preset -ModelProfile $ctx.Profile; if ($null -eq $preset) { return }"
+                   },
+    "RunJsonPath":  "",
+    "RecoveryCaseJsonPath":  "",
+    "BenchmarkJsonPath":  "",
+    "PrivacyNote":  "Full source prompt, expanded prompts, model outputs and raw response bodies are not duplicated here; follow RunJsonPath and RecoveryCaseJsonPath."
+}

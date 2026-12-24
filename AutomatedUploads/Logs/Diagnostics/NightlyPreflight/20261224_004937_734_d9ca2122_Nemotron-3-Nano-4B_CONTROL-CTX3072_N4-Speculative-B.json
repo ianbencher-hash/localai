@@ -1,0 +1,86 @@
+{
+    "SchemaVersion":  1,
+    "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+    "PreflightId":  "20261224_004937_734_d9ca2122",
+    "ModelId":  "Nemotron-3-Nano-4B",
+    "ModelFile":  "Models\\GGUF\\Nemotron-3-Nano-4B-Q8 0\\Nemotron-3-Nano-4B-Q8_0.gguf",
+    "LaunchProfileId":  "CONTROL-CTX3072",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\Nemotron-3-Nano-4B-Q8_0\\CONTROL-CTX3072.json",
+    "LaunchProfileSHA256":  "be8bdf0daa2ac94f7b28c970b1e8ee97fb068e98f4e36be5ad9ecb6b1a1c49b1",
+    "PresetId":  "N4-Speculative-B",
+    "RequestedSmokeMaxTokens":  96,
+    "AppliedSmokeMaxTokens":  96,
+    "CompletionTokens":  16,
+    "ReasoningOutputPresent":  false,
+    "ReasoningSource":  "",
+    "ReasoningText":  "",
+    "PresetParameters":  {
+                             "temperature":  0.3,
+                             "top_p":  0.9,
+                             "top_k":  40,
+                             "rep_pen":  1.05,
+                             "presence_penalty":  0.5
+                         },
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Nemotron-3-Nano-4B.json",
+    "GenerationProfileSHA256":  "a4964aa28f0cb566a0518d12e4e2bd8efa12d77e38f8f254dfd8c93651a84aac",
+    "StartedAt":  "2026-12-24T00:58:52.6884214+01:00",
+    "GenerationCompletedAt":  "2026-12-24T00:58:53.3266368+01:00",
+    "InvocationElapsedSeconds":  0.48,
+    "DurationScope":  "Wall-clock around Invoke-LocalAIChatCompletion; includes context/token-count helper requests and the completion request.",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownSeconds":  30.05,
+    "CooldownCompletedAt":  "2026-12-24T00:59:23.4538150+01:00",
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "Request":  {
+                    "model":  "koboldcpp/Nemotron-3-Nano-4B-Q8_0",
+                    "messages":  [
+                                     {
+                                         "content":  "This is a local runtime/preset preflight, not a qualification benchmark. Follow the exact output contract.",
+                                         "role":  "system"
+                                     },
+                                     {
+                                         "content":  "Return exactly one JSON object with exactly two keys: \"ok\" (boolean true) and \"message\" (short string). Do not use Markdown fences or any text outside the JSON object.",
+                                         "role":  "user"
+                                     }
+                                 ],
+                    "max_tokens":  96,
+                    "stream":  false,
+                    "temperature":  0.3,
+                    "top_p":  0.9,
+                    "top_k":  40,
+                    "rep_pen":  1.05,
+                    "presence_penalty":  0.5
+                },
+    "Response":  {
+                     "id":  "chatcmpl-A8134569",
+                     "object":  "chat.completion",
+                     "created":  1798070333,
+                     "model":  "koboldcpp/Nemotron-3-Nano-4B-Q8_0",
+                     "usage":  {
+                                   "prompt_tokens":  77,
+                                   "completion_tokens":  16,
+                                   "total_tokens":  93
+                               },
+                     "choices":  [
+                                     {
+                                         "index":  0,
+                                         "message":  {
+                                                         "role":  "assistant",
+                                                         "content":  "{\n  \"ok\": true,\n  \"message\": \"OK\"\n}",
+                                                         "tool_calls":  [
+
+                                                                        ]
+                                                     },
+                                         "finish_reason":  "stop",
+                                         "logprobs":  null
+                                     }
+                                 ]
+                 },
+    "RawOutput":  "{\n  \"ok\": true,\n  \"message\": \"OK\"\n}",
+    "RawFormatStatus":  "RawJson",
+    "NormalizedOutput":  "{\n  \"ok\": true,\n  \"message\": \"OK\"\n}",
+    "ParseStatus":  "Passed",
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "Status":  "PASS"
+}

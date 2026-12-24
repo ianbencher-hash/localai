@@ -1,0 +1,26 @@
+Run ID: 20261224_004326_313_de7fa4f0
+Queue job: 71a87feff1154d92a57eb429a4bc75cb
+Post-run idle interval: 30 seconds
+Model: L3-8B-Stheno-v3.2 | Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Benchmark: BM-REVISION-001 | Constrained revision
+Preset: S0-Base | status=Baseline
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 3072
+Started: 2026-12-24T03:15:13.1078704+01:00
+Completed: 2026-12-24T03:15:18.3681530+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 5,26s; generation duration: 4,89s; model-load duration: 0,19s
+Prompt/completion tokens: 294/155; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Constrained revision =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M","messages":[{"content":"You are a constrained editor. Preserve source meaning and style unless correction is necessary. Do not add facts, details, actions or explanations. Return only the revised paragraph.","role":"system"},{"content":"SOURCE\nThe control panel definitely failed at 14:02, so Mara immediately shut down the pump. She later admitted she had seen the warning light before lunch. The report proves the tank was contaminated, and the technician measured exactly 145 litres leaving the system. At 14:08, the alarm stopped, which confirms Mara\u0027s action fixed the fault.\n\nAUTHORITATIVE CORRECTIONS\n- Panel log records a warning at approximately 14:02; clock accuracy ±2 minutes. No panel failure recorded.\n- Source says Mara heard an alarm; does not say she shut down the pump.\n- Mara noticed a warning sometime before lunch; no exact time.\n- Conductivity changed, but sensor overdue calibration and no lab sample; contamination not confirmed.\n- Pump operation 132 minutes at nominal 1.1 L/min: 145.2 litres nominal arithmetic, not a measured amount or confirmed destination.\n- Alarm ceased at 14:08 on same panel clock. No causal link to Mara\u0027s action.\n\nCONSTRAINTS: paragraph form, neutral report tone, correct only unsupported claims, no new events/persons/actions/hypotheses, preserve approximate time and nominal-vs-measured distinction, 60–100 words.","role":"user"}],"max_tokens":2048,"stream":false,"temperature":1.12,"top_k":50,"min_p":0.075,"rep_pen":1.1}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+At approximately 14:02, the control panel logged a warning indicating potential system malfunction. Mara reported noticing this warning earlier that day, around lunchtime. Records do not support a definitive "failure" of the control panel at this time. Upon hearing the alarm, Mara likely responded by stopping the pump operation. Laboratory testing confirmed changes in the system's conductivity, although without recent sensor calibration and a physical sample, contamination could not be conclusively established. The pump operated for 132 minutes prior, consistent with its typical rate, producing around 145.2 litres (nominal) rather than a directly measured quantity. The alarm ceased at 14:08, coinciding with the panel clock, though there is no clear evidence linking Mara's actions to this event resolution.
+

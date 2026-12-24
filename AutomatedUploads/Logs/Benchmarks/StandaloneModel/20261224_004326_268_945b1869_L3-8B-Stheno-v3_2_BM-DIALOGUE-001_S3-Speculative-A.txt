@@ -1,0 +1,40 @@
+Run ID: 20261224_004326_268_945b1869
+Queue job: ad790b3edb7d44f29d6b8dba82e9b7d0
+Post-run idle interval: 30 seconds
+Model: L3-8B-Stheno-v3.2 | Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Benchmark: BM-DIALOGUE-001 | Character voice differentiation
+Preset: S3-Speculative-A | status=SPECULATIVE
+Thinking mode requested: Not recorded
+Thinking control status: Unverified
+Reasoning output observed: NotObserved
+Configured context size: 6144
+Started: 2026-12-24T03:17:53.4355870+01:00
+Completed: 2026-12-24T03:18:17.4935967+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 24,06s; generation duration: 7,98s; model-load duration: 15,92s
+Prompt/completion tokens: 205/272; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Character voice differentiation =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M","messages":[{"content":"You are a dialogue writer. Distinguish voices through vocabulary, rhythm and priorities, not caricature. Each character may say only what they know. No player dialogue.","role":"system"},{"content":"CHARACTERS\n- Engineer Ada: precise, impatient with unsupported conclusions. Knows machine passed self-test at 08:05; no load test.\n- Guard Bram: terse, practical. Personally heard one alarm at about 08:20; did not see control panel or machine.\n- Clerk Ceri: careful, anxious about records. Entered “door closed” note at 08:15 from a remote status indicator, not physical inspection.\n\nSCENE\nAt 08:30, they compare information in a control room after unexplained alarm. Write 250–350 words of dialogue only. Each person corrects at least one overstatement made by another, but nobody invents a cause. Do not transfer knowledge before it is disclosed in dialogue. Do not resolve incident.","role":"user"}],"max_tokens":2048,"stream":false,"temperature":1.35,"top_k":60,"min_p":0.05,"rep_pen":1.05}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+Ada: "We had an alarm at 08:05 during the machine's self-test, and I haven't run a load test yet. There should be no anomalies."
+
+Bram: "I heard a siren around 08:20. It lasted a minute. But I didn't check the control panel or machine directly. Could've been false."
+
+Ceri: "According to my logs, 'door closed' was marked at 08:15. I entered that from a remote screen. Didn't physically inspect the area myself."
+
+Ada: "False alarm? No way to determine without a manual inspection. And the door log doesn't guarantee it's actually shut."
+
+Bram: "Door's probably fine if it was closed and logged at 08:15. Alarm's odd though, 'specially since it sounded a while after your test ran."
+
+Ceri: "So if the door was closed at 08:15 and no issues noted in the test... then what caused this alert at 08:20?"
+
+Ada: "Not possible to say for sure without running diagnostics. We should also check maintenance records for any recent work on sensors or wiring. Until then, assume it's a malfunction."
+
+Bram: "Yeah, play it safe. I'll inform command about the incident and we can await Ada's findings here."
+

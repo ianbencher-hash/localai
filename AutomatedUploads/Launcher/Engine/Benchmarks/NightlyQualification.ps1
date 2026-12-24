@@ -1,4 +1,4 @@
-# Nightly single-model launch/preset qualification. Integrates with the existing
+﻿# Nightly single-model launch/preset qualification. Integrates with the existing
 # Standalone Model Benchmark Workbench queue and Runtime Manager. PS 5.1.
 $script:NightlyPlanPath = Join-Path $WorkspaceRoot 'Config\Benchmarks\Standalone\NightlyExperimentPlan.json'
 $script:NightlyPreflightRoot = Join-Path $WorkspaceRoot 'Logs\Diagnostics\NightlyPreflight'
@@ -230,10 +230,43 @@ function Get-NightlyLaunchVariant {
 function Add-NightlyPresetsToPack {
     param([Parameter(Mandatory=$true)]$Pack,[Parameter(Mandatory=$true)]$Condition)
     foreach ($spec in @($Condition.SpeculativeA,$Condition.SpeculativeB)) {
+        if ($null -eq $spec -or [string]::IsNullOrWhiteSpace([string]$spec.PresetId)) {
+            throw ('Nightly plan has a missing speculative preset definition for model: ' + [string]$Pack.ModelId)
+        }
+        if ([string]::IsNullOrWhiteSpace([string]$spec.Name)) {
+            throw ('Nightly plan speculative preset has no Name: model {0}, preset {1}.' -f [string]$Pack.ModelId,[string]$spec.PresetId)
+        }
+        if ($null -eq $spec.Parameters -or @($spec.Parameters.PSObject.Properties).Count -eq 0) {
+            throw ('Nightly plan speculative preset is missing its explicit Parameters object: model {0}, preset {1}.' -f [string]$Pack.ModelId,[string]$spec.PresetId)
+        }
+        $allowedParameters = @('temperature','top_p','top_k','min_p','rep_pen','rep_pen_range','presence_penalty','frequency_penalty')
+        foreach ($parameter in @($spec.Parameters.PSObject.Properties)) {
+            if ($allowedParameters -notcontains [string]$parameter.Name) {
+                throw ('Unsupported speculative sampler field "{0}": model {1}, preset {2}.' -f [string]$parameter.Name,[string]$Pack.ModelId,[string]$spec.PresetId)
+            }
+            $numericValue = 0.0
+            if ($null -eq $parameter.Value -or -not [double]::TryParse([string]$parameter.Value,[ref]$numericValue) -or [double]::IsNaN($numericValue) -or [double]::IsInfinity($numericValue)) {
+                throw ('Non-numeric speculative sampler value "{0}": model {1}, preset {2}.' -f [string]$parameter.Name,[string]$Pack.ModelId,[string]$spec.PresetId)
+            }
+        }
         $existing = @($Pack.Presets | Where-Object { [string]$_.Id -eq [string]$spec.PresetId })
         if ($existing.Count -gt 1) { throw ('Duplicate speculative preset ID: ' + $spec.PresetId) }
-        if ($existing.Count -eq 0) {
-            $preset = [pscustomobject]@{Id=[string]$spec.PresetId;Name=[string]$spec.Name;Parameters=$spec.Parameters;Status='SPECULATIVE';Provenance=('Nightly experiment hypothesis: '+[string]$spec.Hypothesis);Hypothesis=[string]$spec.Hypothesis;ExpectedBenefit=[string]$spec.ExpectedBenefit;AnticipatedFailureMode=[string]$spec.FailureMode}
+        if ($existing.Count -eq 1) {
+            $existingParameters = Get-NightlyObjectValue -Object $existing[0] -Name 'Parameters' -Default $null
+            if ($null -eq $existingParameters -or (Get-NightlyJsonHash -Value $existingParameters) -ne (Get-NightlyJsonHash -Value $spec.Parameters)) {
+                throw ('Existing model-pack preset parameters differ from the explicit nightly plan: model {0}, preset {1}.' -f [string]$Pack.ModelId,[string]$spec.PresetId)
+            }
+        } else {
+            $preset = [pscustomobject]@{
+                Id=[string]$spec.PresetId
+                Name=[string]$spec.Name
+                Parameters=$spec.Parameters
+                Status='SPECULATIVE'
+                Provenance=[string](Get-NightlyObjectValue -Object $spec -Name 'Provenance' -Default ('Nightly experiment hypothesis: '+[string]$spec.Hypothesis))
+                Hypothesis=[string]$spec.Hypothesis
+                ExpectedBenefit=[string]$spec.ExpectedBenefit
+                AnticipatedFailureMode=[string]$spec.FailureMode
+            }
             $Pack.Presets = @($Pack.Presets) + @($preset)
         }
     }
@@ -354,10 +387,14 @@ function New-LocalAINightlyQueuePlan {
             }
         }
     }
-    if ($included.Count -eq 0) { throw 'No registered model pack has a valid exact GGUF and four valid assigned scenes. The nightly queue was not built.' }
     $requiredModelIds=@($matrix.RequiredModelIds | ForEach-Object { [string]$_ })
     if ($requiredModelIds.Count -ne 4 -or (@($requiredModelIds | Select-Object -Unique)).Count -ne 4) { throw 'The revised nightly plan must declare exactly four unique RequiredModelIds.' }
-    foreach ($requiredId in $requiredModelIds) { if ($includedIds -notcontains $requiredId) { throw ('Required model was not included; queue build is blocked: '+$requiredId) } }
+    $missingRequired = @($requiredModelIds | Where-Object { $includedIds -notcontains $_ })
+    if ($included.Count -eq 0 -or $missingRequired.Count -gt 0) {
+        $exclusionDetails = @($excluded | ForEach-Object { '{0}: {1}' -f [string]$_.ModelId,[string]$_.Reason })
+        $detailText = if ($exclusionDetails.Count -gt 0) { $exclusionDetails -join ' | ' } else { 'No per-model exclusion reason was recorded.' }
+        throw ("Nightly queue build blocked. No partial queue was saved. Required model(s) not eligible: {0}. Per-model diagnostics: {1}" -f ($missingRequired -join ', '),$detailText)
+    }
     foreach ($includedId in $includedIds) { if ($requiredModelIds -notcontains $includedId) { throw ('Unexpected model included in ordinary nightly matrix: '+$includedId) } }
     $target=[int]$matrix.TargetRunCount
     if ($target -ne 80) { throw ('Ordinary four-model nightly target must be exactly 80; found '+$target) }
@@ -466,7 +503,7 @@ function Add-StandaloneQualificationIndexRecord {
       GenerationPresetId=[string]$RunRecord.PresetId;GenerationPresetParameters=$RunRecord.PlannedSamplerParameters;GenerationProfileSHA256=[string]$RunRecord.GenerationProfileSHA256
       BenchmarkId=[string]$RunRecord.BenchmarkId;BenchmarkSceneSHA256=[string]$RunRecord.BenchmarkSceneSHA256;TaskRole=[string]$RunRecord.TaskRole;ExperimentConditionId=[string]$RunRecord.ExperimentConditionId;ExperimentStatus=[string]$RunRecord.ExperimentStatus;Speculative=[bool]$RunRecord.IsSpeculative;WasTruncated=[bool]$RunRecord.WasTruncated;FinishReason=[string]$RunRecord.FinishReason;Hypothesis=[string]$RunRecord.ExperimentHypothesis;ExpectedBenefit=[string]$RunRecord.ExpectedBenefit;AnticipatedFailureMode=[string]$RunRecord.AnticipatedFailureMode
       RuntimeVersion=[string]$RunRecord.RuntimeVersion;RuntimeBackend=[string]$RunRecord.RuntimeBackend;RuntimePort=$RunRecord.RuntimePort;RuntimeProcessId=$RunRecord.RuntimeProcessId
-      StartedAt=[string]$RunRecord.StartedAt;CompletedAt=[string]$RunRecord.CompletedAt;GenerationDurationSeconds=$RunRecord.GenerationDurationSeconds;CooldownReason=[string]$RunRecord.CooldownReason;CooldownDurationSeconds=$RunRecord.CooldownDurationSeconds;QueueWaitSeconds=$RunRecord.QueueWaitSeconds;WallDurationSeconds=$RunRecord.DurationSeconds
+      StartedAt=[string]$RunRecord.StartedAt;CompletedAt=[string]$RunRecord.CompletedAt;GenerationDurationSeconds=$RunRecord.GenerationDurationSeconds;CooldownReason=[string]$RunRecord.CooldownReason;CooldownDurationSeconds=$RunRecord.CooldownDurationSeconds;QueueWaitSeconds=(Get-NightlyObjectValue -Object $RunRecord -Name 'QueueWaitSeconds' -Default $null);WallDurationSeconds=$RunRecord.DurationSeconds
       GenerationStatus=[string]$RunRecord.StageSuccess;RawFormatStatus=[string]$RunRecord.RawFormatStatus;SchemaStatus=[string]$RunRecord.SchemaSuccess;DeterministicSemanticStatus=[string]$RunRecord.DeterministicSemanticStatus;HumanSemanticReview='Pending';RoleQuality='PendingHumanReview';RuntimeStability=[string]$RunRecord.RuntimeStability;TaskSuccess=[string]$RunRecord.TaskSuccess;QualificationStatus='UNQUALIFIED';EvidenceCount=1;Confidence='INSUFFICIENT_SINGLE_RUN'
       OutputPath=[string]$RunRecord.RunTextPath;RunJsonPath=[string]$RunRecord.RunJsonPath;RawOutputSHA256=$RunRecord.RawOutputSHA256
       TelemetryStatus='Unavailable_TimerFallback';TemperatureC=$null;CpuUtilizationPercent=$null;GpuUtilizationPercent=$null;VramBytes=$null;SystemRamBytes=$null
@@ -518,6 +555,21 @@ function Invoke-NightlyPreflight {
     $budgetChecks=New-Object System.Collections.ArrayList
     $resourceSnapshots=New-Object System.Collections.ArrayList
     $budgetChecked=@{}
+    # Preflight must verify the same runner/index source contract used after each real benchmark.
+    try {
+        $runnerSourcePath = Join-Path $WorkspaceRoot 'Launcher\Modules\StandaloneBenchmarks\run.ps1'
+        $qualificationSourcePath = Join-Path $WorkspaceRoot 'Launcher\Engine\Benchmarks\NightlyQualification.ps1'
+        if (-not (Test-Path -LiteralPath $runnerSourcePath -PathType Leaf)) { throw 'Standalone benchmark runner source is missing.' }
+        if (-not (Test-Path -LiteralPath $qualificationSourcePath -PathType Leaf)) { throw 'Nightly qualification source is missing.' }
+        $runnerSourceText = [System.IO.File]::ReadAllText($runnerSourcePath)
+        $qualificationSourceText = [System.IO.File]::ReadAllText($qualificationSourcePath)
+        if (-not $runnerSourceText.Contains('QueueWaitSeconds=$queueWaitSeconds')) { throw 'Run-record schema does not declare QueueWaitSeconds.' }
+        if (-not $qualificationSourceText.Contains("QueueWaitSeconds=(Get-NightlyObjectValue -Object `$RunRecord -Name 'QueueWaitSeconds' -Default `$null)")) { throw 'Qualification index does not use a safe optional QueueWaitSeconds read.' }
+        [void]$checks.Add([pscustomobject]@{Id='qualification_index_contract';Status='PASS';Detail='Run-record queue-wait field and optional-safe qualification-index read are present.'})
+    } catch {
+        [void]$blockers.Add(('Qualification evidence-index source contract: '+$_.Exception.Message))
+        [void]$checks.Add([pscustomobject]@{Id='qualification_index_contract';Status='FAIL';Detail=$_.Exception.Message})
+    }
     if($plan.PlanHash -ne $storedHash){[void]$blockers.Add('Plan/configuration hash changed since queue build. Rebuild the queue before preflight.')}
     if($plan.RunCount -ne [int]$queue.NightlyPlan.RunCount){[void]$blockers.Add('Queue run count differs from the recomputed plan.')}
     foreach($job in @($queue.Jobs)){

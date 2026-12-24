@@ -1,0 +1,33 @@
+﻿LocalAI Pipeline Output Contracts v0.15.1 diagnostics
+Timestamp: 2026-12-20T07:15:42.6253151+01:00
+PASS: 27 | FAIL: 0
+
+PASS: Unicode-aware word counter - Counts Unicode letters and numbers, including apostrophe-connected terms.
+PASS: Valid word-count contract passes - Status=PASS; words=540.
+PASS: Short output fails minimum - Status=FAIL; words=3.
+PASS: Overlong output fails maximum - Status=FAIL; words=540.
+PASS: Required terms checked - Missing required NPC name is a deterministic failure.
+PASS: Opening pattern checked - Expected Leena-first opening is checked deterministically.
+PASS: Invalid contract rejected - Min/max inversion is rejected during preflight.
+PASS: Validator returns ordinary arrays - Checks=System.Object[]; FailedChecks=System.Object[].
+PASS: Auditor PASS overruled after hard failure - Downstream handoff becomes an explicit mechanical correction packet.
+PASS: Template supports validation report bindings - Validation reports can be injected into later stages.
+PASS: Runner records raw and effective handoffs - Raw model output remains in Output; an overridden handoff is separately recorded.
+PASS: Runner can stop on final contract failure - Final non-compliant output is archived as failed, not presented as completed.
+PASS: Validated Kestrel variant has draft and final gates - Original Gemma control pipeline is left untouched.
+PASS: Gemma handoff expanded - Configured allowance=780.
+PASS: Project-wide benchmark mirror - Opted-in runs retain their dataset copy and are mirrored into the shared engineering benchmark.
+PASS: Phi specialist decomposition pipeline structure - Stages=6; Phi timeline and NPC knowledge specialists, Gemma adjudication, writer, auditor and final integrator.
+PASS: Specialist pipeline uses runner-supported schema - Pipeline SchemaVersion=1; runner explicitly requires version 1.
+PASS: Runner discovers active pipelines non-recursively - Only top-level pipeline JSON files appear in the selectable menu; archived nested definitions stay hidden.
+PASS: Superseded original Kestrel definitions removed from active menu - Superseded active definitions absent: 2/2.
+PASS: Superseded Kestrel definitions preserved in archive - Archived definitions present: 2/2; benchmark run records are not modified.
+PASS: Benchmark pipeline disposition policy installed - Pipeline retention decisions and future review criteria are documented.
+PASS: Nemotron timeline variant uses narrow specialist role - Nemotron replaces only the chronology specialist; Phi NPC extraction and downstream stages are retained.
+PASS: Nemotron dual-specialist variant uses same task contracts - Nemotron handles both separate narrow extraction tasks; same adjudication and literary chain follows.
+PASS: Nemotron variants share the exact benchmark workload - Input, calculation plan and Kestrel_Model_Comparison dataset are held constant.
+PASS: Recovery Council avoids same-model DeepSeek self-diagnosis - Recovery uses one bounded Phi diagnostic, not the DeepSeek model that may have caused the failure.
+PASS: Failed DeepSeek specialist baseline archived - Failed baseline definition preserved outside the active menu; historical run JSON remains untouched.
+PASS: Specialist pipeline retains output gates - Draft validation, mechanical auditor gate and final validation are enabled.
+
+These checks exercise deterministic validation functions and static integration contracts. They do not generate text, load a model, verify Windows PowerShell parser/runtime compatibility, or prove that a model will follow its prompt.

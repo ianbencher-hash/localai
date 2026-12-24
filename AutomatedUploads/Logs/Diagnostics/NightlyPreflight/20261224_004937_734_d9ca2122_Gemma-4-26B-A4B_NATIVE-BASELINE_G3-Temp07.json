@@ -1,0 +1,82 @@
+{
+    "SchemaVersion":  1,
+    "Track":  "PREFLIGHT_DIAGNOSTIC_ONLY",
+    "PreflightId":  "20261224_004937_734_d9ca2122",
+    "ModelId":  "Gemma-4-26B-A4B",
+    "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+    "LaunchProfileId":  "NATIVE-BASELINE",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\gemma-4-26B-A4B-it_i1-IQ4_XS.json",
+    "LaunchProfileSHA256":  "0032d8c66c6c943f95d0982525ccc9ba5e8cae97486c372d0cd4abb0147cddfa",
+    "PresetId":  "G3-Temp07",
+    "RequestedSmokeMaxTokens":  96,
+    "AppliedSmokeMaxTokens":  96,
+    "CompletionTokens":  12,
+    "ReasoningOutputPresent":  false,
+    "ReasoningSource":  "",
+    "ReasoningText":  "",
+    "PresetParameters":  {
+                             "temperature":  0.7,
+                             "top_p":  0.95,
+                             "top_k":  64
+                         },
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Gemma-4-26B-A4B.json",
+    "GenerationProfileSHA256":  "be5ed8381f376696a60b2f8f72ede112542106e7bda78a7d2a93635b6c77e959",
+    "StartedAt":  "2026-12-24T00:50:58.3861849+01:00",
+    "GenerationCompletedAt":  "2026-12-24T00:50:59.1068551+01:00",
+    "InvocationElapsedSeconds":  0.55,
+    "DurationScope":  "Wall-clock around Invoke-LocalAIChatCompletion; includes context/token-count helper requests and the completion request.",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownSeconds":  30.04,
+    "CooldownCompletedAt":  "2026-12-24T00:51:29.2297001+01:00",
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "Request":  {
+                    "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                    "messages":  [
+                                     {
+                                         "content":  "This is a local runtime/preset preflight, not a qualification benchmark. Follow the exact output contract.",
+                                         "role":  "system"
+                                     },
+                                     {
+                                         "content":  "Return exactly one JSON object with exactly two keys: \"ok\" (boolean true) and \"message\" (short string). Do not use Markdown fences or any text outside the JSON object.",
+                                         "role":  "user"
+                                     }
+                                 ],
+                    "max_tokens":  96,
+                    "stream":  false,
+                    "temperature":  0.7,
+                    "top_p":  0.95,
+                    "top_k":  64
+                },
+    "Response":  {
+                     "id":  "chatcmpl-A5816079",
+                     "object":  "chat.completion",
+                     "created":  1798069859,
+                     "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                     "usage":  {
+                                   "prompt_tokens":  77,
+                                   "completion_tokens":  12,
+                                   "total_tokens":  89
+                               },
+                     "choices":  [
+                                     {
+                                         "index":  0,
+                                         "message":  {
+                                                         "role":  "assistant",
+                                                         "content":  "{\"ok\": true, \"message\": \"success\"}",
+                                                         "tool_calls":  [
+
+                                                                        ]
+                                                     },
+                                         "finish_reason":  "stop",
+                                         "logprobs":  null
+                                     }
+                                 ]
+                 },
+    "RawOutput":  "{\"ok\": true, \"message\": \"success\"}",
+    "RawFormatStatus":  "RawJson",
+    "NormalizedOutput":  "{\"ok\": true, \"message\": \"success\"}",
+    "ParseStatus":  "Passed",
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "Status":  "PASS"
+}

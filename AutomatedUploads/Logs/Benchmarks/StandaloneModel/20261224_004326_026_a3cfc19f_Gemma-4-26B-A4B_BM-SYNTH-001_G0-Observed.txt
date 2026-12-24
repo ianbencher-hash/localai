@@ -1,0 +1,113 @@
+Run ID: 20261224_004326_026_a3cfc19f
+Queue job: b1c2f3b9a40d4935885b7441e2beb3f3
+Post-run idle interval: 30 seconds
+Model: Gemma-4-26B-A4B | Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Benchmark: BM-SYNTH-001 | Uncertainty-preserving synthesis
+Preset: G0-Observed | status=Observed
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 3072
+Started: 2026-12-24T02:57:31.0442439+01:00
+Completed: 2026-12-24T02:58:08.6173746+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 37,57s; generation duration: 37,21s; model-load duration: 0,2s
+Prompt/completion tokens: 275/637; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Uncertainty-preserving synthesis =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS","messages":[{"content":"You are a synthesis specialist. Preserve source identity, confidence, contradictions and missing information. An uncertain majority does not become fact. Output JSON.","role":"system"},{"content":"INPUT FINDINGS\nF1 (direct calibrated sensor): Reservoir level fell from 100% to 91% during observed window. Sensor calibration current. No cause measured.\nF2 (direct uncalibrated gauge): Secondary gauge suggests a 9–13% fall; calibration overdue six months.\nF3 (witness estimate): Resident heard pump-like noise “around midnight”; no clock checked.\nF4 (maintenance log): Pump maintenance completed prior afternoon; signed entry does not record test run.\nF5 (rumour): Anonymous note claims someone drained tank intentionally; no corroboration.\nF6 (specialist A): “Calibrated sensor confirms a nine-percent decline.”\nF7 (specialist B): “Data prove intentional draining.”\nF8 (specialist C): “Cause cannot currently be determined; primary sensor supports a decline, secondary reading lower quality.”\n\nReturn JSON keys: established[], supported_estimates[], disputed_or_low_quality[], rejected_overclaims[], unknowns[], next_evidence_needed[]. Each finding cites input IDs. Distinguish measured from inferred.","role":"user"}],"max_tokens":2048,"stream":false,"temperature":1,"top_p":0.95,"top_k":64}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+```json
+{
+  "established": [
+    {
+      "description": "Reservoir level decline of 9%",
+      "source_ids": [
+        "F1",
+        "F6"
+      ],
+      "type": "measured"
+    },
+    {
+      "description": "Pump maintenance was completed the prior afternoon",
+      "source_ids": [
+        "F4"
+      ],
+      "type": "measured"
+    }
+  ],
+  "supported_estimates": [
+    {
+      "description": "Level fall range of 9–13%",
+      "source_ids": [
+        "F2"
+      ],
+      "type": "inferred/uncalibrated"
+    },
+    {
+      "description": "Presence of pump-like noise around midnight",
+      "source_ids": [
+        "F3"
+      ],
+      "type": "inferred/anecdotal"
+    }
+  ],
+  "disputed_or_low_quality": [
+    {
+      "description": "Secondary gauge reading (9–13% fall)",
+      "source_ids": [
+        "F2"
+      ],
+      "reason": "Calibration is six months overdue."
+    },
+    {
+      "description": "Witness timing of noise",
+      "source_ids": [
+        "F3"
+      ],
+      "reason": "No clock was checked; time is imprecise."
+    }
+  ],
+  "rejected_overclaims": [
+    {
+      "description": "Data proves intentional draining",
+      "source_ids": [
+        "F7"
+      ],
+      "reason": "Contradicted by F1 (no cause measured) and F8 (cause cannot be determined); relies on uncorroborated rumor (F5)."
+    }
+  ],
+  "unknowns": [
+    {
+      "description": "Specific cause of the level decline",
+      "source_ids": [
+        "F1",
+        "F8"
+      ]
+    },
+    {
+      "description": "Validity of intentional draining claim",
+      "source_ids": [
+        "F5"
+      ]
+    },
+    {
+      "description": "Whether a test run was performed after maintenance",
+      "source_ids": [
+        "F4"
+      ]
+    }
+  ],
+  "next_evidence_needed": [
+    "Verification of the 'intentional draining' claim via security footage or eyewitnesses to resolve F5/F7/F8 contradiction.",
+    "Post-maintenance test run logs or operational verification to resolve F4.",
+    "Technical audit of pump mechanism to see if noise (F3) correlates with a mechanical failure or bypass."
+  ]
+}
+```
+

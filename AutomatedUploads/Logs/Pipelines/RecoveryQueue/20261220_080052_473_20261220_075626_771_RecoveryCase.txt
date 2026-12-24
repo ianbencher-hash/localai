@@ -1,0 +1,72 @@
+﻿LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261220_080052_473_20261220_075626_771
+Pipeline: Kestrel Shelf Benchmark: Gemma + Nemotron timeline / Phi NPC specialists
+Failure class: PipelineDefinitionOrValidation
+Deterministic assessment: PIPELINE_DEFINITION_OR_VALIDATION_FAILURE (HIGH; model council required=False)
+The error identifies a definition, schema, placeholder or deterministic validation failure.
+Source run: C:\LocalAI\Logs\Pipelines\20261220_075626_771_Kestrel_Shelf_Benchmark__Gemma___Nemotron_timeline___Phi_NPC_specialists.json
+
+FAILED STAGE
+Stage stheno_specialist_final_scene (Stheno final scene integration), role=Final literary integrator. Applies the auditor corrections and mechanical contract reports to produce the user-facing scene., model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf, status=Completed, prompt=2533/4096, requested_output=1500, applied_output=1307, finish_reason=stop, truncated=False, HTTP=. Error: Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.
+
+RUN-LEVEL ERROR
+Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.
+
+Original input SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+LOCALAI PIPELINE FAILURE REVIEW
+Case: 20261220_080052_473_20261220_075626_771
+Pipeline: Kestrel Shelf Benchmark: Gemma + Nemotron timeline / Phi NPC specialists [Kestrel_Shelf_Benchmark_Gemma_NemotronTimeline_PhiNPC_v0151]
+Purpose: Measure Nemotron 3 Nano 4B Q8_0 in the narrow chronology-extraction role while holding the Phi NPC specialist, Gemma adjudication, Stheno writing and Phi auditing stages constant. Compare against the Phi/Phi specialist candidate and the Nemotron dual-specialist variant.
+Source run ID: 20261220_075626_771 (local run JSON path is retained for the operator, not accessible to the model)
+Failure class: PipelineDefinitionOrValidation
+Last completed stage: stheno_specialist_final_scene
+Last attempted stage: stheno_specialist_final_scene
+
+CONFIRMED FAILED-STAGE METADATA:
+Stage stheno_specialist_final_scene (Stheno final scene integration), role=Final literary integrator. Applies the auditor corrections and mechanical contract reports to produce the user-facing scene., model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf, status=Completed, prompt=2533/4096, requested_output=1500, applied_output=1307, finish_reason=stop, truncated=False, HTTP=. Error: Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.
+Request: model=koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M; max_tokens=1307; stream=False; prompt_tokens=2533; context=4096; safety_margin=256
+Run-level error: Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.
+
+DETERMINISTIC FAILURE ASSESSMENT:
+Classification: PIPELINE_DEFINITION_OR_VALIDATION_FAILURE
+Confidence: HIGH
+Deterministic: True
+Model council required: False
+Explanation: The error identifies a definition, schema, placeholder or deterministic validation failure.
+Measurements: finish=stop; prompt=2533/4096; requested/applied=1500/1307; completion=976; headroom=0
+
+PRIOR / ATTEMPTED STAGE CHECKPOINTS:
+phi_timeline_specialist: status=Completed; model=Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf; prompt=1834/4096; requested/applied=420/420; finish=stop; truncated=False
+phi_npc_knowledge_specialist: status=Completed; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=1394/4096; requested/applied=650/650; finish=stop; truncated=False
+gemma_specialist_adjudication: status=Completed; model=Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf; prompt=2281/4096; requested/applied=1450/1450; finish=stop; truncated=False
+stheno_specialist_scene_draft: status=Completed; model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf; prompt=2746/4096; requested/applied=1500/1094; finish=stop; truncated=False
+phi_specialist_scene_audit: status=Completed; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=2867/4096; requested/applied=700/700; finish=stop; truncated=False
+stheno_specialist_final_scene: status=Completed; model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf; prompt=2533/4096; requested/applied=1500/1307; finish=stop; truncated=False
+
+FAILED PROMPT EXCERPT (at most 700 characters; exact prompt remains archived):
+Produce the final 450-700 word scene. Keep the original scene draft as the literary base only where its content is valid. Correct every issue identified by the audit and mechanical gate. Do not write the player's next action, speech, movement or thoughts. Start with Leena's immediate response, remain between 07:40 and 07:45, use only the three established NPCs, and end at a natural decision point. Output only the scene.
+
+DRAFT CONTRACT REPORT:
+OUTPUT CONTRACT PASS: stage=stheno_specialist_scene_draft; words=495; required=450-700.
+- PASS: Minimum word count Observed 495; minimum 450.
+- PASS: Maximum word count Observed 495; maximum 700.
+- PASS: Required term: Leena Present.
+- PASS: Required t
+[EXCERPT CLIPPED; exact request remains in the run archive.]
+
+HTTP RESPONSE EXCERPT:
+[No HTTP response body was captured.]
+
+ORIGINAL INPUT STATUS:
+Included in this diagnostic prompt: False
+Original character count: 5682
+SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+[Long original input omitted from the model prompt to preserve diagnostic capacity. Exact input is preserved in the RecoveryCase JSON and source run. Character count: 5682; SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a]
+
+TASK:
+Diagnose this pipeline failure, not the original user task. Use only the evidence above. Do not claim to have opened local files. Separate confirmed facts, likely explanations, alternatives and missing evidence. Pay particular attention to the failed stage's actual prompt/context/output measurements and finish reason. Recommend a short, ordered set of safe checks. Do not rerun the failed stage, modify configuration, delete files, terminate unidentified processes or weaken token safeguards. Be concise: findings first, then no more than five diagnostic actions.

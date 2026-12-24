@@ -1,0 +1,17 @@
+Status: READY_WITH_WARNINGS
+PlanHash: 8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe
+Runs: 80
+Unique model/launch/preset combinations: 19
+Smoke configurations executed this preflight: 19
+Previously passing smoke configurations carried forward: 0
+Scene output-budget checks recorded: 48 (carried forward: 0)
+
+WARNING: Thermal/CPU/GPU telemetry is unavailable to this preflight. The shared timer policy is 30 seconds after ordinary completed inference and 60 seconds total for generations >=45 seconds; no fan, BIOS, GPU-power or Windows power-plan controls are touched.
+WARNING: Output budget reduced for Nemotron-3-Nano-4B/CONTROL-CTX3072/BM-CHRON-001: requested 2048, available 1683; actual generation must still satisfy the task.
+WARNING: Output budget reduced for Nemotron-3-Nano-4B/CONTROL-CTX3072/BM-KNOW-001: requested 2048, available 1786; actual generation must still satisfy the task.
+WARNING: Raw format warning for Phi-4-mini-instruct/NATIVE-BASELINE/P0-Observed: MarkdownFencedJson; normalized parse passed.
+WARNING: Raw format warning for Phi-4-mini-instruct/NATIVE-BASELINE/P1-Greedy: MarkdownFencedJson; normalized parse passed.
+WARNING: Output budget reduced for Phi-4-mini-instruct/CONTROL-CTX3072/BM-CHRON-001: requested 2048, available 1750; actual generation must still satisfy the task.
+WARNING: Output budget reduced for Phi-4-mini-instruct/CONTROL-CTX3072/BM-KNOW-001: requested 2048, available 1847; actual generation must still satisfy the task.
+WARNING: Raw format warning for Phi-4-mini-instruct/CONTROL-CTX3072/P0-Observed: MarkdownFencedJson; normalized parse passed.
+WARNING: Raw format warning for Phi-4-mini-instruct/SPEC-A-CTX6144/P4-Speculative-A: MarkdownFencedJson; normalized parse passed.

@@ -1,0 +1,81 @@
+Run ID: 20261224_004325_579_b9ad44b4
+Queue job: 6ba8663f453d4957b43cb48e897e12f3
+Post-run idle interval: 30 seconds
+Model: Phi-4-mini-instruct | Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Benchmark: BM-SEMANTIC-001 | Seeded semantic audit
+Preset: P0-Observed | status=ReplayOnly_NotOriginalRun
+Thinking mode requested: Default state in the screenshot observation; exact state unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 3072
+Started: 2026-12-24T03:50:21.6950644+01:00
+Completed: 2026-12-24T03:50:31.1839219+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 9,49s; generation duration: 9,14s; model-load duration: 0,18s
+Prompt/completion tokens: 380/442; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Seeded semantic audit =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/Phi-4-mini-instruct-Q4_K_M","messages":[{"content":"You are a strict semantic auditor. Check each statement against authoritative facts, not narrative plausibility. Distinguish errors from acceptable paraphrases. Output JSON.","role":"system"},{"content":"FACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.","role":"user"}],"max_tokens":2048,"stream":false,"temperature":1,"top_p":0.95,"top_k":20,"rep_pen":1,"presence_penalty":1.5}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+```json
+[
+    {
+        "item_id": 1,
+        "status": "OVERSTATED",
+        "explanation": "The statement claims 'exactly' 02:17 which contradicts the fact that accuracy is ±2 min.",
+        "required_correction": "Remove the word 'exactly' for accuracy alignment."
+    },
+    {
+        "item_id": 2,
+        "status": "ERROR",
+        "explanation": "The presence of a locked shed sensor contradicting remote operation is inconsistent since it could still be remotely operated despite being locked.",
+        "required_correction": null
+    },
+    {
+        "item_id": 3,
+        "status": "ERROR",
+        "explanation": "Miro saw an unidentified silhouette, not the operator.",
+        "required_correction": null
+    },
+    {
+        "item_id": 4,
+        "status": "ERROR",
+        "explanation": "No evidence suggests the figure was carrying equipment toward the pump shed.",
+        "required_correction": null
+    },
+    {
+        "item_id": 5,
+        "status": "ACCEPTABLE",
+        "explanation": "Correct data presented in the summary.",
+        "required_correction": null
+    },
+    {
+        "item_id": 6,
+        "status": "ERROR",
+        "explanation": "Rose conductivity does not confirm contamination as the sensor was uncalibrated.",
+        "required_correction": "Remove 'confirming contamination'."
+    },
+    {
+        "item_id": 7,
+        "status": "ERROR",
+        "explanation": "There's no indication Leena used remote panel in the provided facts.",
+        "required_correction": null
+    },
+    {
+        "item_id": 8,
+        "status": "ACCEPTABLE",
+        "explanation": "Factually accurate statement with necessary context."
+    },
+    {
+        "item_id": 9,
+        "status": "ACCEPTABLE",
+        "explanation": "The correction to Miro's time observed and noted as approximate is correctly represented."
+    }
+]
+```
+

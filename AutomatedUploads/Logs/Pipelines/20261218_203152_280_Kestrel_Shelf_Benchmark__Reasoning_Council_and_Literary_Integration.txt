@@ -1,0 +1,56 @@
+﻿Run: Kestrel Shelf Benchmark: Reasoning Council and Literary Integration
+Started: 2026-12-18T20:31:52.2805610+01:00
+Model: koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M
+Model profile: DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M
+
+===== deepseek_kestrel_analysis | DeepSeek Kestrel reasoning trace | Analytical - conservative =====
+Model file: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+Model profile: DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M
+----- SEPARATE REASONING FIELD -----
+
+Okay, so I'm trying to figure out what's going on with the water pump and the missing water at the Kestrel Shelf settlement. Let me go through the information step by step.
+
+First, the main reserve tank had 1,800 L at 18:00 yesterday and 1,500 L at 06:00 today. That's a drop of 300 L. The normal use is about 150 L in 12 hours, so that's way more than usual. The pump was in manual mode at 02:17, which is during the night. The controller was operational for 2 hours 12 minutes, which, at 1.1 L per minute, should pump about 145.2 L. But someone claimed it pumped only 27 L, which doesn't make sense because 145.2 is way more than 27. So that might be a mistake or a misunderstanding.
+
+Leena says she didn't authorize the pump to run overnight and doesn't know who wrote the "02:00 FLUSH - DON'T DELAY" note. She was just following orders to delay the flush because of the storm. Miro saw a silhouette near the reservoir around 02:22, but he's not sure what they were doing. Tomas is concerned about the water quality because of the higher conductivity, but there's no confirmed contamination yet.
+
+So, the main points are the pump running manually overnight, the big drop in water, and the possible misinterpretation of the pump volume. I need to figure out why the pump was in manual mode and if the water was really used by the pump or something else.
+
+
+
+
+**Analysis Complete**
+
+===== ornith_kestrel_audit | Ornith independent evidence and continuity audit | Analytical - conservative =====
+Model file: Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
+Model profile: Ornith-1.5-9B-Uncensored Q4_K_M
+----- SEPARATE REASONING FIELD -----
+The DeepSeek trace introduced a "deepseek_27_l_claim=145.2 L | CLAIM MISMATCH: supplied 27 L; discrepancy 118.2 L". Let me verify against the original scenario.
+
+Original facts:
+- Tank: 1,800 L at 18:00 yesterday, 1,500 L at 06:00 today. Decline = 300 L (±50 → 250..350). ✓
+- Normal use: ~300 L/24 h → 150 L over 12 h. ✓
+- Controller: 2 h 12 min operation between 18:00 and 06:00. Nominal flow 1.1 L/min. 132 min × 1.1 = 145.2 L. ✓
+- Manual mode selected at 02:17. Clock accurate ±2 min. ✓
+- Access sensor: no opening 00:00–06:00. Test passed last week. Doesn't cover remote panel or path shed↔reservoir. ✓
+- Water quality: conductivity 220→233 µS/cm, +5.9%. Sensor uncalibrated 3 months. No lab sample. ✓
+- Night watch: Miro saw silhouette near lower reservoir ~02:30 by wristwatch. Watch runs 8 min fast → corrected ~02:22. Note: DeepSeek says "miro_watch_correction=142 min" — where does 142 come from? The observation was at 02:30 apparent, minus 8 min fast = 02:22 real. So the correction is -8 min, giving real time 02:22. But the packet lists "miro_watch_correction=142 min". Hmm.
+
+Wait, let me think about what 142 min represents. Perhaps it's the time between manual-mode selection (02:17) and the silhouette (02:22)? That would be 5 minutes. Or between 02:17 and 02:30? That's 13 minutes. 
+
+Actually 142 min... Let me reconsider. The pump ran 2 h 12 min = 132 min. The manifest might track cumulative runtime. Or perhaps 142 refers to something else. Let me check: nominal_pump_volume=145.2 L, deepseek_27_l_claim=145.2 L. The label "deepseek_27_l_claim" suggests someone claimed 27 L somewhere. Where does 27 L appear in the original scenario? It doesn't explicitly. Hmm.
+
+Actually, wait. Manual mode selected at 02:17. If the pump had been running before 02:17 too... no. Let me think. Controller records 2h12min operation between 18:00 and 06:00. Nominal 145.2 L. 
+
+The "27 L claim" — maybe DeepSeek derived that if the tank drop is 300 L but the pump only outputted 145.2 L nominally, the residual unexplained decline is ~155 L. Not 27. 
+
+Alternatively, maybe 27 relates to average flow over a shorter window. E.g., if we consider just from 02:17... Actually let me reconsider: Perhaps the pump started manual at 02:17, and by some reading the volume pumped in a specific sub-interval is 27 L. For instance, between 02:17 (manual selection) and 02:22 (silhouette)? That's 5 min × 1.1 = 5.5 L. No.
+
+Or between 02:17 and when? 27 / 1.1 = 24.5 min. Hmm.
+
+Actually, maybe the manifest is cumulative total run time. If controller was operational 2h12m (132 min) between 18:00–06:00, but the packet says nominal_pump_volume=145.2L for 132 min. Then "deepseek_27_l_claim=145.2 L" with discrepancy 118.2 L... 145.2 - 27 = 118.2. So they're comparing 27 L to 145.2 L. Where does 27 come from?
+
+Perhaps DeepSeek considered that after manual mode at 02:17, the "extra" water or something. Let me think of another source: normal half-day use 150 L
+
+
+

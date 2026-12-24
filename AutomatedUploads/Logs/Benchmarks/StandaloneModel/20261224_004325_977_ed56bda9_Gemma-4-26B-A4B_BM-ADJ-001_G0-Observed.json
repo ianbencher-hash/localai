@@ -1,0 +1,250 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_004325_977_ed56bda9",
+    "Name":  "Standalone_BM-ADJ-001_G0-Observed",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "d40cd50e3f654396b956d330dd38af18",
+    "PlanHash":  "8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe",
+    "ExecutionOrder":  9,
+    "RepeatIndex":  1,
+    "ExperimentConditionId":  "CONTROLLED-CTX3072",
+    "ExperimentStatus":  "CONTROLLED",
+    "ExperimentHypothesis":  "Measure context-size effect only; preserve the baseline generation preset and all other launch values.",
+    "ExpectedBenefit":  "Reduce KV-cache/context resource demand with a measured effect on task quality.",
+    "AnticipatedFailureMode":  "Prompt/output budget may become constrained or long-context evidence may be lost.",
+    "IsSpeculative":  false,
+    "LaunchProfileId":  "CONTROL-CTX3072",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\gemma-4-26B-A4B-it_i1-IQ4_XS\\CONTROL-CTX3072.json",
+    "LaunchProfileSHA256":  "ac4304fe0d7326a79ae0f3927b43dc42deddc596d528477d59ad32c3a7201ec1",
+    "GenerationProfileSHA256":  "be5ed8381f376696a60b2f8f72ede112542106e7bda78a7d2a93635b6c77e959",
+    "ModelFingerprint":  {
+                             "Path":  "C:\\LocalAI\\Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+                             "LengthBytes":  13917721664,
+                             "LastWriteTimeUtc":  "2026-12-18T08:49:21.3800000Z",
+                             "Fingerprint":  "760002a51b2a95a118c0b3e7bded856f3a353b50d02313a740ab17c3fef856dd",
+                             "Strength":  "FirstAndLast1MiB_SHA256_plus_length_and_mtime",
+                             "FullFileSHA256":  "NotComputed_ModelFileMayBeLarge"
+                         },
+    "TaskRole":  "Evidence adjudication and synthesis",
+    "PostRunIdleSeconds":  30,
+    "QueueWaitSeconds":  7459.72,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "AUTHORITATIVE FACTS\nA. Controller records manual mode at 02:17, accuracy ±2 min; operation possible locally or remotely.\nB. Shed-door sensor records no opening 00:00–06:00; tested last week. Remote operation remains possible.\nC. Miro saw an unidentified silhouette near reservoir at about 02:30 on a watch eight minutes fast. Corrected estimate about 02:22, still approximate. He did not identify the figure or connect it to the pump.\nD. Pump ran 132 min at nominal 1.1 L/min; 145.2 L is nominal arithmetic, not calibrated output.\n\nREPORT 1: “Manual mode was selected exactly at 02:17 at the shed panel. Since the shed door stayed closed, it must have been remote. Miro\u0027s 02:22 sighting probably records the operator arriving.”\nREPORT 2: “Controller event is approximately 02:17 ±2 min. Panel location unknown. No shed-door opening does not exclude remote use. Miro\u0027s approximate 02:22 observation is separate; no identity or causal link. 145.2 L is nominal arithmetic.”\nREPORT 3: “The first two reports combine: Miro was at the reservoir while a remote operator used the panel.”\n\nReturn JSON: disputed_claims[] with claim_id, assessment (ACCEPT/REJECT/QUALIFY/UNRESOLVED), source_basis, correction; accepted_facts[]; unresolved_questions[]; prohibited_inferences[]. Cite A-D. Do not invent an explanation.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-24T02:47:45.7003082+01:00",
+    "CompletedAt":  "2026-12-24T02:49:04.0365000+01:00",
+    "EvaluationMode":  "FinalOutput",
+    "OutputTokenAllowance":  2048,
+    "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+    "ReasoningText":  "",
+    "ReasoningSource":  "",
+    "BatchDisposition":  "Continue",
+    "BatchDispositionReason":  "Inference completed with stable runtime identity.",
+    "Model":  "Gemma-4-26B-A4B",
+    "ModelDisplayName":  "Gemma 4 26B A4B IQ4_XS",
+    "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+    "ModelFileLength":  13917721664,
+    "ModelFileLastWriteTime":  "2026-12-18T09:49:21.3800000+01:00",
+    "ModelProfile":  "Gemma 4 26B A4B",
+    "ModelProfileId":  "Gemma-4-26B-A4B",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Gemma-4-26B-A4B.json",
+    "ModelProfileSHA256":  "be5ed8381f376696a60b2f8f72ede112542106e7bda78a7d2a93635b6c77e959",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-ADJ-001",
+    "BenchmarkTitle":  "Conflicting specialist adjudication",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-ADJ-001.json",
+    "BenchmarkSceneSHA256":  "8e35e15619840ee4f441106da47f5f9ee924276a7c7b15d13ee3a034e2b5c76d",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "953c1a69daaf39f3fd54004cb9cf05971d41adc451189b6ee0f49acd63043afd",
+    "PresetId":  "G0-Observed",
+    "PresetName":  "Observed configuration",
+    "PresetStatus":  "Observed",
+    "PresetProvenance":  "Installed model-specific generation profile and benchmark record.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  1,
+                                     "top_p":  0.95,
+                                     "top_k":  64
+                                 },
+    "ThinkingModeRequested":  "Inherited template state; unverified",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  "Gemma 4 thinking is triggered by a \u003c|think|\u003e token at the start of the system prompt in the model guidance. This runner does not inject it automatically; enable it explicitly in a stage prompt when appropriate.",
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  3072,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "```json\n{\n  \"disputed_claims\": [\n    {\n      \"claim_id\": \"R1_01\",\n      \"claim\": \"Manual mode was selected exactly at 02:17 at the shed panel.\",\n      \"assessment\": \"REJECT\",\n      \"source_basis\": \"A\",\n      \"correction\": \"The time is 02:17 ±2 min; the location (local vs. remote) is not specified in the authoritative record.\"\n    },\n    {\n      \"claim_id\": \"R1_02\",\n      \"claim\": \"Since the shed door stayed closed, it must have been remote.\",\n      \"assessment\": \"QUALIFY\",\n      \"source_basis\": \"B\",\n      \"correction\": \"While the door did not open, remote operation is a possibility, not a certainty derived solely from the sensor data; however, the sensor confirms no physical breach of the shed during the window.\"\n    },\n    {\n      \"claim_id\": \"R1_03\",\n      \"claim\": \"Miro\u0027s 02:22 sighting probably records the operator arriving.\",\n      \"assessment\": \"REJECT\",\n      \"source_basis\": \"C\",\n      \"correction\": \"Miro did not identify the figure nor establish a connection to the pump/operator; the sighting is an unlinked observation.\"\n    },\n    {\n      \"claim_id\": \"R3_01\",\n      \"claim\": \"Miro was at the reservoir while a remote operator used the panel.\",\n      \"assessment\": \"UNRESOLVED\",\n      \"source_basis\": \"A, B, C\",\n      \"correction\": \"The reports attempt to synthesize two independent events into a causal chain which the evidence does not support.\"\n    }\n  ],\n  \"accepted_facts\": [\n    \"Controller recorded manual mode at 02:17 ±2 min (A).\",\n    \"Shed-door sensor recorded no opening between 00:00 and 06:00 (B).\",\n    \"Miro observed an unidentified silhouette near the reservoir at approximately 02:22 (C).\",\n    \"Miro did not identify the figure or link them to the pump (C).\",\n    \"The pump ran for 132 minutes at a nominal 1.1 L/min, resulting in a nominal arithmetic value of 145.2 L (D).\"\n  ],\n  \"unresolved_questions\": [\n    \"Whether the manual mode was initiated locally or remotely (A, B).\",\n    \"The identity and intent of the silhouette observed by Miro (C).\",\n    \"The actual volume pumped vs. the nominal arithmetic calculation (D).\"\n  ],\n  \"prohibited_inferences\": [\n    \"Inference that the lack of door movement proves remote operation (Source: B requires remote as a possibility, not a necessity).\",\n    \"Inference that the silhouette is the operator (Source: C explicitly states no connection was made).\",\n    \"Inference that 145.2 L is a calibrated measurement (Source: D specifies it is nominal arithmetic).\"\n  ]\n}\n```",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  11220,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  11220,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf\" --host 127.0.0.1 --port 5001 --contextsize 3072 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1798076868119)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  3072,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile automatically generated by Runtime Manager using the same defaults as the LocalAI KoboldCpp module. Not benchmarked for this model. Review ContextSize, Backend, GPU layers and projector settings before repeated use.",
+                            "ProfileId":  "CONTROL-CTX3072",
+                            "ProfileName":  "CONTROL-CTX3072",
+                            "Version":  1,
+                            "ParentProfileId":  "NATIVE-BASELINE",
+                            "Status":  "CONTROLLED",
+                            "Provenance":  "Nightly experiment clone of native baseline. Only ContextSize changed to 3072; no other launch fields intentionally changed.",
+                            "CreatedAt":  "2026-12-23T08:16:40.0919637+01:00",
+                            "ExperimentHypothesis":  "Measure context-window effect while holding runtime backend/offload/thread policy and baseline sampler constant."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\gemma-4-26B-A4B-it_i1-IQ4_XS\\CONTROL-CTX3072.json",
+    "RuntimeSettingsSHA256":  "ac4304fe0d7326a79ae0f3927b43dc42deddc596d528477d59ad32c3a7201ec1",
+    "ModelLoadDurationSeconds":  36.38,
+    "PromptTokens":  402,
+    "CompletionTokens":  702,
+    "ContextLimitTokens":  3072,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  2048,
+    "AppliedMaxTokens":  2048,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  41.78,
+    "DurationSeconds":  78.34,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Conflicting specialist adjudication",
+                       "Status":  "Completed",
+                       "EvaluationMode":  "FinalOutput",
+                       "OutputTokenAllowance":  2048,
+                       "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+                       "Preset":  "Observed configuration",
+                       "PresetStatus":  "Observed",
+                       "PresetProvenance":  "Installed model-specific generation profile and benchmark record.",
+                       "ThinkingModeRequested":  "Inherited template state; unverified",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "RawFormatStatus":  "NotApplicable",
+                       "NormalizedOutput":  "",
+                       "RawOutputSHA256":  "0b4b5f2f9ed026c76997314111809355848e2d37eab3ec0c8b250a124de02373",
+                       "RuntimeStability":  "Stable",
+                       "StartedAt":  "2026-12-24T02:48:22.1300606+01:00",
+                       "CompletedAt":  "2026-12-24T02:49:04.0365000+01:00",
+                       "DurationSeconds":  41.78,
+                       "Request":  {
+                                       "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are an evidence adjudicator. The authoritative packet outranks specialist summaries. Agreement is not proof. Compare disputed points, state accepted conclusions and preserve uncertainty. Output JSON.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "AUTHORITATIVE FACTS\nA. Controller records manual mode at 02:17, accuracy ±2 min; operation possible locally or remotely.\nB. Shed-door sensor records no opening 00:00–06:00; tested last week. Remote operation remains possible.\nC. Miro saw an unidentified silhouette near reservoir at about 02:30 on a watch eight minutes fast. Corrected estimate about 02:22, still approximate. He did not identify the figure or connect it to the pump.\nD. Pump ran 132 min at nominal 1.1 L/min; 145.2 L is nominal arithmetic, not calibrated output.\n\nREPORT 1: “Manual mode was selected exactly at 02:17 at the shed panel. Since the shed door stayed closed, it must have been remote. Miro\u0027s 02:22 sighting probably records the operator arriving.”\nREPORT 2: “Controller event is approximately 02:17 ±2 min. Panel location unknown. No shed-door opening does not exclude remote use. Miro\u0027s approximate 02:22 observation is separate; no identity or causal link. 145.2 L is nominal arithmetic.”\nREPORT 3: “The first two reports combine: Miro was at the reservoir while a remote operator used the panel.”\n\nReturn JSON: disputed_claims[] with claim_id, assessment (ACCEPT/REJECT/QUALIFY/UNRESOLVED), source_basis, correction; accepted_facts[]; unresolved_questions[]; prohibited_inferences[]. Cite A-D. Do not invent an explanation.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  2048,
+                                       "stream":  false,
+                                       "temperature":  1,
+                                       "top_p":  0.95,
+                                       "top_k":  64
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A3249339",
+                                        "object":  "chat.completion",
+                                        "created":  1798076943,
+                                        "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                                        "usage":  {
+                                                      "prompt_tokens":  402,
+                                                      "completion_tokens":  702,
+                                                      "total_tokens":  1104
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "```json\n{\n  \"disputed_claims\": [\n    {\n      \"claim_id\": \"R1_01\",\n      \"claim\": \"Manual mode was selected exactly at 02:17 at the shed panel.\",\n      \"assessment\": \"REJECT\",\n      \"source_basis\": \"A\",\n      \"correction\": \"The time is 02:17 ±2 min; the location (local vs. remote) is not specified in the authoritative record.\"\n    },\n    {\n      \"claim_id\": \"R1_02\",\n      \"claim\": \"Since the shed door stayed closed, it must have been remote.\",\n      \"assessment\": \"QUALIFY\",\n      \"source_basis\": \"B\",\n      \"correction\": \"While the door did not open, remote operation is a possibility, not a certainty derived solely from the sensor data; however, the sensor confirms no physical breach of the shed during the window.\"\n    },\n    {\n      \"claim_id\": \"R1_03\",\n      \"claim\": \"Miro\u0027s 02:22 sighting probably records the operator arriving.\",\n      \"assessment\": \"REJECT\",\n      \"source_basis\": \"C\",\n      \"correction\": \"Miro did not identify the figure nor establish a connection to the pump/operator; the sighting is an unlinked observation.\"\n    },\n    {\n      \"claim_id\": \"R3_01\",\n      \"claim\": \"Miro was at the reservoir while a remote operator used the panel.\",\n      \"assessment\": \"UNRESOLVED\",\n      \"source_basis\": \"A, B, C\",\n      \"correction\": \"The reports attempt to synthesize two independent events into a causal chain which the evidence does not support.\"\n    }\n  ],\n  \"accepted_facts\": [\n    \"Controller recorded manual mode at 02:17 ±2 min (A).\",\n    \"Shed-door sensor recorded no opening between 00:00 and 06:00 (B).\",\n    \"Miro observed an unidentified silhouette near the reservoir at approximately 02:22 (C).\",\n    \"Miro did not identify the figure or link them to the pump (C).\",\n    \"The pump ran for 132 minutes at a nominal 1.1 L/min, resulting in a nominal arithmetic value of 145.2 L (D).\"\n  ],\n  \"unresolved_questions\": [\n    \"Whether the manual mode was initiated locally or remotely (A, B).\",\n    \"The identity and intent of the silhouette observed by Miro (C).\",\n    \"The actual volume pumped vs. the nominal arithmetic calculation (D).\"\n  ],\n  \"prohibited_inferences\": [\n    \"Inference that the lack of door movement proves remote operation (Source: B requires remote as a possibility, not a necessity).\",\n    \"Inference that the silhouette is the operator (Source: C explicitly states no connection was made).\",\n    \"Inference that 145.2 L is a calibrated measurement (Source: D specifies it is nominal arithmetic).\"\n  ]\n}\n```",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "```json\n{\n  \"disputed_claims\": [\n    {\n      \"claim_id\": \"R1_01\",\n      \"claim\": \"Manual mode was selected exactly at 02:17 at the shed panel.\",\n      \"assessment\": \"REJECT\",\n      \"source_basis\": \"A\",\n      \"correction\": \"The time is 02:17 ±2 min; the location (local vs. remote) is not specified in the authoritative record.\"\n    },\n    {\n      \"claim_id\": \"R1_02\",\n      \"claim\": \"Since the shed door stayed closed, it must have been remote.\",\n      \"assessment\": \"QUALIFY\",\n      \"source_basis\": \"B\",\n      \"correction\": \"While the door did not open, remote operation is a possibility, not a certainty derived solely from the sensor data; however, the sensor confirms no physical breach of the shed during the window.\"\n    },\n    {\n      \"claim_id\": \"R1_03\",\n      \"claim\": \"Miro\u0027s 02:22 sighting probably records the operator arriving.\",\n      \"assessment\": \"REJECT\",\n      \"source_basis\": \"C\",\n      \"correction\": \"Miro did not identify the figure nor establish a connection to the pump/operator; the sighting is an unlinked observation.\"\n    },\n    {\n      \"claim_id\": \"R3_01\",\n      \"claim\": \"Miro was at the reservoir while a remote operator used the panel.\",\n      \"assessment\": \"UNRESOLVED\",\n      \"source_basis\": \"A, B, C\",\n      \"correction\": \"The reports attempt to synthesize two independent events into a causal chain which the evidence does not support.\"\n    }\n  ],\n  \"accepted_facts\": [\n    \"Controller recorded manual mode at 02:17 ±2 min (A).\",\n    \"Shed-door sensor recorded no opening between 00:00 and 06:00 (B).\",\n    \"Miro observed an unidentified silhouette near the reservoir at approximately 02:22 (C).\",\n    \"Miro did not identify the figure or link them to the pump (C).\",\n    \"The pump ran for 132 minutes at a nominal 1.1 L/min, resulting in a nominal arithmetic value of 145.2 L (D).\"\n  ],\n  \"unresolved_questions\": [\n    \"Whether the manual mode was initiated locally or remotely (A, B).\",\n    \"The identity and intent of the silhouette observed by Miro (C).\",\n    \"The actual volume pumped vs. the nominal arithmetic calculation (D).\"\n  ],\n  \"prohibited_inferences\": [\n    \"Inference that the lack of door movement proves remote operation (Source: B requires remote as a possibility, not a necessity).\",\n    \"Inference that the silhouette is the operator (Source: C explicitly states no connection was made).\",\n    \"Inference that 145.2 L is a calibrated measurement (Source: D specifies it is nominal arithmetic).\"\n  ]\n}\n```",
+                       "PromptTokens":  402,
+                       "CompletionTokens":  702,
+                       "ContextLimitTokens":  3072,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  2048,
+                       "AppliedMaxTokens":  2048,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004325_977_ed56bda9_Gemma-4-26B-A4B_BM-ADJ-001_G0-Observed.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004325_977_ed56bda9_Gemma-4-26B-A4B_BM-ADJ-001_G0-Observed.txt",
+    "RawFormatStatus":  "NotApplicable",
+    "NormalizedOutput":  null,
+    "DeterministicSemanticStatus":  "NotEvaluated_NoSemanticOracle",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownDurationSeconds":  30,
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "RuntimeStability":  "Stable",
+    "RawOutputSHA256":  "0b4b5f2f9ed026c76997314111809355848e2d37eab3ec0c8b250a124de02373",
+    "QualificationIndexPath":  null,
+    "EvidenceIndexStatus":  "NotApplicable",
+    "EvidenceIndexError":  null
+}

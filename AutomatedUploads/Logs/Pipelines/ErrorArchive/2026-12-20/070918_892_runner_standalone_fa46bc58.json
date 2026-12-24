@@ -1,0 +1,27 @@
+{
+    "SchemaVersion":  1,
+    "EventId":  "20261220_070918_892_fa46bc58",
+    "OccurredAt":  "2026-12-20T07:09:18.8921852+01:00",
+    "Source":  "RunnerMenuOperation",
+    "RunId":  "",
+    "PipelineId":  "",
+    "PipelineName":  "",
+    "RunStatus":  "RunnerError",
+    "LastCompletedStage":  "",
+    "LastAttemptedStage":  "",
+    "Classification":  "RUNNER_EXCEPTION",
+    "Confidence":  "NOT_ASSESSED",
+    "Deterministic":  true,
+    "ErrorMessage":  "Die Eigenschaft \"Count\" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.",
+    "StageEvidence":  null,
+    "FailureAssessment":  null,
+    "Invocation":  {
+                       "ScriptName":  "C:\\LocalAI\\Launcher\\Modules\\PipelineRunner\\run.ps1",
+                       "LineNumber":  841,
+                       "SourceLine":  "\u0026 $exporterPath -WorkspaceRoot $WorkspaceRoot -MaxRuns 30 -CopyToClipboard | Out-Null"
+                   },
+    "RunJsonPath":  "",
+    "RecoveryCaseJsonPath":  "",
+    "BenchmarkJsonPath":  "",
+    "PrivacyNote":  "Full source prompt, expanded prompts, model outputs and raw response bodies are not duplicated here; follow RunJsonPath and RecoveryCaseJsonPath."
+}

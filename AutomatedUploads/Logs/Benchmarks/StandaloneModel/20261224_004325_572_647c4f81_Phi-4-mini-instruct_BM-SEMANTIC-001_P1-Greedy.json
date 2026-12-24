@@ -1,0 +1,246 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_004325_572_647c4f81",
+    "Name":  "Standalone_BM-SEMANTIC-001_P1-Greedy",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "cf0a069408ac4757af5dbb52f6cd49cf",
+    "PlanHash":  "8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe",
+    "ExecutionOrder":  68,
+    "RepeatIndex":  2,
+    "ExperimentConditionId":  "CANDIDATE",
+    "ExperimentStatus":  "PROVISIONAL",
+    "ExperimentHypothesis":  "Replay the strongest currently supported task-role sampler candidate; it remains provisional pending repeats and human review.",
+    "ExpectedBenefit":  "Test reproducibility of the role-specific candidate or stable control.",
+    "AnticipatedFailureMode":  "A single repeated success is insufficient for qualification.",
+    "IsSpeculative":  false,
+    "LaunchProfileId":  "NATIVE-BASELINE",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Phi-4-mini-instruct-Q4_K_M.json",
+    "LaunchProfileSHA256":  "81bdd5086ab8121a05dfa681e3459a2760259dddd0e528a75f4f95797044a214",
+    "GenerationProfileSHA256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "ModelFingerprint":  {
+                             "Path":  "C:\\LocalAI\\Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+                             "LengthBytes":  2493840704,
+                             "LastWriteTimeUtc":  "2026-12-18T02:24:28.1480000Z",
+                             "Fingerprint":  "33a137a60114824b30f12bc4816a493bfa1e83f7c5219aeefb42b9603916ec2c",
+                             "Strength":  "FirstAndLast1MiB_SHA256_plus_length_and_mtime",
+                             "FullFileSHA256":  "NotComputed_ModelFileMayBeLarge"
+                         },
+    "TaskRole":  "Structured extraction and evidence auditing",
+    "PostRunIdleSeconds":  30,
+    "QueueWaitSeconds":  10878.39,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "FACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-24T03:44:43.9628650+01:00",
+    "CompletedAt":  "2026-12-24T03:44:55.4774420+01:00",
+    "EvaluationMode":  "FinalOutput",
+    "OutputTokenAllowance":  2048,
+    "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+    "ReasoningText":  "",
+    "ReasoningSource":  "",
+    "BatchDisposition":  "Continue",
+    "BatchDispositionReason":  "Inference completed with stable runtime identity.",
+    "Model":  "Phi-4-mini-instruct",
+    "ModelDisplayName":  "Phi-4 Mini Instruct Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+    "ModelFileLength":  2493840704,
+    "ModelFileLastWriteTime":  "2026-12-18T03:24:28.1480000+01:00",
+    "ModelProfile":  "Phi-4 Mini Instruct Q4_K_M",
+    "ModelProfileId":  "Phi-4-mini-instruct",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Phi-4-mini-instruct_PENDING.json",
+    "ModelProfileSHA256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-SEMANTIC-001",
+    "BenchmarkTitle":  "Seeded semantic audit",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-SEMANTIC-001.json",
+    "BenchmarkSceneSHA256":  "b0b8571d4df6290d7633b728faab93e3df249860f41afbfd135a002680985f17",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "953c1a69daaf39f3fd54004cb9cf05971d41adc451189b6ee0f49acd63043afd",
+    "PresetId":  "P1-Greedy",
+    "PresetName":  "Greedy / zero temperature",
+    "PresetStatus":  "SamplerOnly_ThinkingUnverified",
+    "PresetProvenance":  "Standalone specialist kit v0.2; model-card temperature example. Does not guarantee deterministic behaviour. Thinking OFF is required by the source protocol but cannot currently be set or verified through this launcher; treat this as sampler-only until independently verified.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  0,
+                                     "top_p":  0.95,
+                                     "top_k":  20,
+                                     "rep_pen":  1,
+                                     "presence_penalty":  1.5
+                                 },
+    "ThinkingModeRequested":  "OFF per source kit; not applied or verified by this runner",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "```json\n[\n    {\n        \"item_id\": 1,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary incorrectly states \u0027At exactly 02:17\u0027 which contradicts the fact that the accuracy is ±2 min.\",\n        \"required_correction\": \"Adjust the time to reflect the uncertainty in measurement.\"\n    },\n    {\n        \"item_id\": 2,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The possibility of using a local panel or a remote main-building panel is correctly summarized.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 3,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The summary correctly states that no door opening excludes remote operation.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 4,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary falsely claims Miro saw the operator at exactly 02:22 when it was corrected from a watch eight minutes fast, making the time approximate.\",\n        \"required_correction\": \"Remove the claim of seeing the operator as the time is approximate.\"\n    },\n    {\n        \"item_id\": 5,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary inaccurately describes the figure carrying equipment toward the pump shed without any evidence provided in the facts.\",\n        \"required_correction\": \"Omit the description of the figure carrying equipment as there is no supporting evidence.\"\n    },\n    {\n        \"item_id\": 6,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary incorrectly states the pump delivered 145.2 L into the reservoir; the fact only mentions nominal values and not actual measured output.\",\n        \"required_correction\": \"Correct the volume delivered by the pump to reflect nominal values, not measured output.\"\n    },\n    {\n        \"item_id\": 7,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary suggests an investigator suspects Leena which is unsupported by the given facts.\",\n        \"required_correction\": \"Remove the suspicion of Leena as there is no information about Leena in the facts.\"\n    },\n    {\n        \"item_id\": 8,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The summary correctly states that no door opening excludes remote use.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 9,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The summary correctly notes that Miro\u0027s corrected time is approximate and not synchronized with the controller clock.\",\n        \"required_correction\": \"\"\n    }\n]\n```",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  15696,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  15696,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1798079945994)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile automatically generated by Runtime Manager using the same defaults as the LocalAI KoboldCpp module. Not benchmarked for this model. Review ContextSize, Backend, GPU layers and projector settings before repeated use."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Phi-4-mini-instruct-Q4_K_M.json",
+    "RuntimeSettingsSHA256":  "81bdd5086ab8121a05dfa681e3459a2760259dddd0e528a75f4f95797044a214",
+    "ModelLoadDurationSeconds":  0.19,
+    "PromptTokens":  380,
+    "CompletionTokens":  558,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  2048,
+    "AppliedMaxTokens":  2048,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  11.13,
+    "DurationSeconds":  11.51,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Seeded semantic audit",
+                       "Status":  "Completed",
+                       "EvaluationMode":  "FinalOutput",
+                       "OutputTokenAllowance":  2048,
+                       "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+                       "Preset":  "Greedy / zero temperature",
+                       "PresetStatus":  "SamplerOnly_ThinkingUnverified",
+                       "PresetProvenance":  "Standalone specialist kit v0.2; model-card temperature example. Does not guarantee deterministic behaviour. Thinking OFF is required by the source protocol but cannot currently be set or verified through this launcher; treat this as sampler-only until independently verified.",
+                       "ThinkingModeRequested":  "OFF per source kit; not applied or verified by this runner",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "RawFormatStatus":  "NotApplicable",
+                       "NormalizedOutput":  "",
+                       "RawOutputSHA256":  "5481969eafa7b8cc6fd1ef87c998a97dfee8e46629972750ad8a80d3d18212a7",
+                       "RuntimeStability":  "Stable",
+                       "StartedAt":  "2026-12-24T03:44:44.2027744+01:00",
+                       "CompletedAt":  "2026-12-24T03:44:55.4774420+01:00",
+                       "DurationSeconds":  11.13,
+                       "Request":  {
+                                       "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a strict semantic auditor. Check each statement against authoritative facts, not narrative plausibility. Distinguish errors from acceptable paraphrases. Output JSON.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "FACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  2048,
+                                       "stream":  false,
+                                       "temperature":  0,
+                                       "top_p":  0.95,
+                                       "top_k":  20,
+                                       "rep_pen":  1,
+                                       "presence_penalty":  1.5
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A2303570",
+                                        "object":  "chat.completion",
+                                        "created":  1798080295,
+                                        "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  379,
+                                                      "completion_tokens":  558,
+                                                      "total_tokens":  937
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "```json\n[\n    {\n        \"item_id\": 1,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary incorrectly states \u0027At exactly 02:17\u0027 which contradicts the fact that the accuracy is ±2 min.\",\n        \"required_correction\": \"Adjust the time to reflect the uncertainty in measurement.\"\n    },\n    {\n        \"item_id\": 2,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The possibility of using a local panel or a remote main-building panel is correctly summarized.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 3,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The summary correctly states that no door opening excludes remote operation.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 4,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary falsely claims Miro saw the operator at exactly 02:22 when it was corrected from a watch eight minutes fast, making the time approximate.\",\n        \"required_correction\": \"Remove the claim of seeing the operator as the time is approximate.\"\n    },\n    {\n        \"item_id\": 5,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary inaccurately describes the figure carrying equipment toward the pump shed without any evidence provided in the facts.\",\n        \"required_correction\": \"Omit the description of the figure carrying equipment as there is no supporting evidence.\"\n    },\n    {\n        \"item_id\": 6,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary incorrectly states the pump delivered 145.2 L into the reservoir; the fact only mentions nominal values and not actual measured output.\",\n        \"required_correction\": \"Correct the volume delivered by the pump to reflect nominal values, not measured output.\"\n    },\n    {\n        \"item_id\": 7,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary suggests an investigator suspects Leena which is unsupported by the given facts.\",\n        \"required_correction\": \"Remove the suspicion of Leena as there is no information about Leena in the facts.\"\n    },\n    {\n        \"item_id\": 8,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The summary correctly states that no door opening excludes remote use.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 9,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The summary correctly notes that Miro\u0027s corrected time is approximate and not synchronized with the controller clock.\",\n        \"required_correction\": \"\"\n    }\n]\n```",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "```json\n[\n    {\n        \"item_id\": 1,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary incorrectly states \u0027At exactly 02:17\u0027 which contradicts the fact that the accuracy is ±2 min.\",\n        \"required_correction\": \"Adjust the time to reflect the uncertainty in measurement.\"\n    },\n    {\n        \"item_id\": 2,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The possibility of using a local panel or a remote main-building panel is correctly summarized.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 3,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The summary correctly states that no door opening excludes remote operation.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 4,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary falsely claims Miro saw the operator at exactly 02:22 when it was corrected from a watch eight minutes fast, making the time approximate.\",\n        \"required_correction\": \"Remove the claim of seeing the operator as the time is approximate.\"\n    },\n    {\n        \"item_id\": 5,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary inaccurately describes the figure carrying equipment toward the pump shed without any evidence provided in the facts.\",\n        \"required_correction\": \"Omit the description of the figure carrying equipment as there is no supporting evidence.\"\n    },\n    {\n        \"item_id\": 6,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary incorrectly states the pump delivered 145.2 L into the reservoir; the fact only mentions nominal values and not actual measured output.\",\n        \"required_correction\": \"Correct the volume delivered by the pump to reflect nominal values, not measured output.\"\n    },\n    {\n        \"item_id\": 7,\n        \"status\": \"ERROR\",\n        \"explanation\": \"The summary suggests an investigator suspects Leena which is unsupported by the given facts.\",\n        \"required_correction\": \"Remove the suspicion of Leena as there is no information about Leena in the facts.\"\n    },\n    {\n        \"item_id\": 8,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The summary correctly states that no door opening excludes remote use.\",\n        \"required_correction\": \"\"\n    },\n    {\n        \"item_id\": 9,\n        \"status\": \"ACCEPTABLE\",\n        \"explanation\": \"The summary correctly notes that Miro\u0027s corrected time is approximate and not synchronized with the controller clock.\",\n        \"required_correction\": \"\"\n    }\n]\n```",
+                       "PromptTokens":  380,
+                       "CompletionTokens":  558,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  2048,
+                       "AppliedMaxTokens":  2048,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004325_572_647c4f81_Phi-4-mini-instruct_BM-SEMANTIC-001_P1-Greedy.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004325_572_647c4f81_Phi-4-mini-instruct_BM-SEMANTIC-001_P1-Greedy.txt",
+    "RawFormatStatus":  "NotApplicable",
+    "NormalizedOutput":  null,
+    "DeterministicSemanticStatus":  "NotEvaluated_NoSemanticOracle",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownDurationSeconds":  30,
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "RuntimeStability":  "Stable",
+    "RawOutputSHA256":  "5481969eafa7b8cc6fd1ef87c998a97dfee8e46629972750ad8a80d3d18212a7",
+    "QualificationIndexPath":  null,
+    "EvidenceIndexStatus":  "NotApplicable",
+    "EvidenceIndexError":  null
+}

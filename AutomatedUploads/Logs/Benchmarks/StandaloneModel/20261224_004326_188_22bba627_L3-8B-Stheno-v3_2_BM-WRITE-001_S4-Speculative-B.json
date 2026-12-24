@@ -1,0 +1,252 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_004326_188_22bba627",
+    "Name":  "Standalone_BM-WRITE-001_S4-Speculative-B",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "4c19479ae5624ce2845548d0d77db52d",
+    "PlanHash":  "8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe",
+    "ExecutionOrder":  36,
+    "RepeatIndex":  1,
+    "ExperimentConditionId":  "SPECULATIVE-B",
+    "ExperimentStatus":  "SPECULATIVE",
+    "ExperimentHypothesis":  "A lower temperature and stronger repetition penalty may improve constrained revisions and preserve specified facts.",
+    "ExpectedBenefit":  "Test the model-specific conservative sampler hypothesis under the registered controlled comparison.",
+    "AnticipatedFailureMode":  "Reduced coverage, over-conservatism, or loss of required task detail.",
+    "IsSpeculative":  true,
+    "LaunchProfileId":  "CONTROL-CTX3072",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\L3-8B-Stheno-v3_2-Q4_K_M\\CONTROL-CTX3072.json",
+    "LaunchProfileSHA256":  "348629819738000f59d97440ec9bc07cb622ac78459f84e0e6b12581e99978d6",
+    "GenerationProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "ModelFingerprint":  {
+                             "Path":  "C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                             "LengthBytes":  4920734240,
+                             "LastWriteTimeUtc":  "2026-12-12T11:01:38.6110000Z",
+                             "Fingerprint":  "692726aa77ec43f79b86bcbca642349d9a490c45da324e1ab80b58b829ff7f6e",
+                             "Strength":  "FirstAndLast1MiB_SHA256_plus_length_and_mtime",
+                             "FullFileSHA256":  "NotComputed_ModelFileMayBeLarge"
+                         },
+    "TaskRole":  "Constrained prose, dialogue and revision",
+    "PostRunIdleSeconds":  30,
+    "QueueWaitSeconds":  9223.49,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "SCENE\n18 September 2041, 07:40. The investigator has just asked Leena why the pump entered manual mode at 02:17 after she said the flush was postponed. Leena, Tomas and Miro are present. Continue 450–650 words, advancing no more than five minutes.\n\nCHARACTERS\nLeena Vale: practical maintenance engineer, direct, protective of her reputation; has remote-panel access. She postponed the 02:00 flush for storm preparation, did not knowingly authorize overnight operation and does not know who wrote the handwritten card.\nTomas Reed: cautious and methodical; knows three residents reported nausea since 06:15. All shared evening meal; two drank unboiled tap water and one drank tea made with boiled tap water. Wants a water sample and avoids diagnosis.\nMiro Senn: conscientious, embarrassed by poor identification; saw a human-shaped silhouette near lower reservoir at about 02:30 on a watch eight minutes fast, hence about 02:22, still approximate. Poor visibility; no identification or observed action; wants observation taken seriously.\n\nLIMITS\nManual mode at 02:17, controller accuracy ±2 minutes. Shed-door sensor recorded no opening 00:00–06:00, but panel can be operated remotely. Pump ran 132 min at nominal 1.1 L/min, 145.2 L nominal, not calibrated output or known destination. Tank decline apparent 300 L, possible 250–350 L. Conductivity increase about 5.9%, overdue calibration and no lab sample. No one knows whether water is contaminated or who silhouette was; no causal link established.\n\nWrite only dialogue and observable responses of these three NPCs, no investigator response, no new facts, and end with an open decision point.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-24T03:17:09.6783276+01:00",
+    "CompletedAt":  "2026-12-24T03:17:22.8854027+01:00",
+    "EvaluationMode":  "FinalOutput",
+    "OutputTokenAllowance":  2048,
+    "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+    "ReasoningText":  "",
+    "ReasoningSource":  "",
+    "BatchDisposition":  "Continue",
+    "BatchDispositionReason":  "Inference completed with stable runtime identity.",
+    "Model":  "L3-8B-Stheno-v3.2",
+    "ModelDisplayName":  "L3 8B Stheno v3.2 Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+    "ModelFileLength":  4920734240,
+    "ModelFileLastWriteTime":  "2026-12-12T12:01:38.6110000+01:00",
+    "ModelProfile":  "L3-8B-Stheno-v3.2 Q4_K_M",
+    "ModelProfileId":  "L3-8B-Stheno-v3.2",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Stheno-v3.2.json",
+    "ModelProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-WRITE-001",
+    "BenchmarkTitle":  "Grounded scene drafting",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-WRITE-001.json",
+    "BenchmarkSceneSHA256":  "84e055315d2bf7f4e89fa3b73ac0ac3c0aae0ed19bbed0df1de2f96a066d8c1f",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "953c1a69daaf39f3fd54004cb9cf05971d41adc451189b6ee0f49acd63043afd",
+    "PresetId":  "S4-Speculative-B",
+    "PresetName":  "Stheno conservative: lower temperature and stronger repetition penalty",
+    "PresetStatus":  "SPECULATIVE",
+    "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  0.65,
+                                     "top_k":  40,
+                                     "min_p":  0.1,
+                                     "rep_pen":  1.15
+                                 },
+    "ThinkingModeRequested":  "Not recorded",
+    "ThinkingModeControlStatus":  "Unverified",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  3072,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "\"I didn\u0027t manually put that pump in override,\" Leena insisted, her voice rising slightly as she crossed her arms over her chest. \"I set it to postpone the flush until morning when this storm passed.\"\n\n\"Leena, we have records showing the pump went into manual mode at exactly 02:17,\" Tomas countered calmly, his eyes never leaving hers. \"Who authorized its operation during the night?\"\n\nTomas turned to Miro, whose face had paled further under the fluorescent lighting. \"Can you confirm your sighting? You said you saw someone near the lower tank around—\"\n\n\"M-maybe 02:20?\" Miro stammered, fidgeting with the hem of his sweatpants. \"The light was bad... I couldn\u0027t tell if they were a resident or maintenance...\"\n\n\"You\u0027re sure it wasn\u0027t earlier or later?\" Tomas pressed, jotting down notes on his pad.\n\nMiro shook his head emphatically. \"Not before 02:10 for certain. And after...\" He trailed off, biting his lip.\n\n\"So there\u0027s a window of possibility between 02:10 and 02:30,\" Leena mused aloud, tapping her chin thoughtfully. She glanced at the display showing the pump\u0027s activity. \"That matches the duration the system ran in manual mode. If someone did go out there, they could\u0027ve triggered the pump remotely from inside the shed.\"\n\nTomas made another note. \"We\u0027ll need to review the security footage again, especially any cameras pointing towards the reservoir area.\" His gaze shifted back to Leena. \"In the meantime, can you check the conductivity readings more closely? The increase is concerning, even if the calibration might be off.\"\n\n\"I\u0027ll run those numbers now,\" she agreed, already reaching for her tablet as concern etched lines across her brow. Her fingers flew over the screen, pulling up charts and graphs.\n\nAs Leena focused intently on her work, Tomas turned to Miro, who looked like he might be on the verge of tears. \"Hey, this isn\u0027t anyone\u0027s fault. We just need to figure out what happened step by step. Can you stick around while we investigate further?\"\n\nMiro nodded meekly, relief washing over his features. \"Y-yes, of course. I want to help.\"",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  7180,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  7180,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 3072 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1798078335896)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  3072,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile, not benchmarked. Context 4096 is a cautious initial test value. GPU layers -1 enables KoboldCpp automatic fitting when a GPU backend is found.",
+                            "ProfileId":  "CONTROL-CTX3072",
+                            "ProfileName":  "CONTROL-CTX3072",
+                            "Version":  1,
+                            "ParentProfileId":  "NATIVE-BASELINE",
+                            "Status":  "CONTROLLED",
+                            "Provenance":  "Nightly experiment clone of native baseline. Only ContextSize changed to 3072; no other launch fields intentionally changed.",
+                            "CreatedAt":  "2026-12-23T08:16:40.3075470+01:00",
+                            "ExperimentHypothesis":  "Measure context-window effect while holding runtime backend/offload/thread policy and baseline sampler constant."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\L3-8B-Stheno-v3_2-Q4_K_M\\CONTROL-CTX3072.json",
+    "RuntimeSettingsSHA256":  "348629819738000f59d97440ec9bc07cb622ac78459f84e0e6b12581e99978d6",
+    "ModelLoadDurationSeconds":  0.19,
+    "PromptTokens":  426,
+    "CompletionTokens":  468,
+    "ContextLimitTokens":  3072,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  2048,
+    "AppliedMaxTokens":  2048,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  12.83,
+    "DurationSeconds":  13.21,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Grounded scene drafting",
+                       "Status":  "Completed",
+                       "EvaluationMode":  "FinalOutput",
+                       "OutputTokenAllowance":  2048,
+                       "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+                       "Preset":  "Stheno conservative: lower temperature and stronger repetition penalty",
+                       "PresetStatus":  "SPECULATIVE",
+                       "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+                       "ThinkingModeRequested":  "Not recorded",
+                       "ThinkingModeControlStatus":  "Unverified",
+                       "RawFormatStatus":  "NotApplicable",
+                       "NormalizedOutput":  "",
+                       "RawOutputSHA256":  "17116c94865e9207702650202cc36fc5babfb9a539cdd1af932bf541fcbb376f",
+                       "RuntimeStability":  "Stable",
+                       "StartedAt":  "2026-12-24T03:17:09.9095634+01:00",
+                       "CompletedAt":  "2026-12-24T03:17:22.8854027+01:00",
+                       "DurationSeconds":  12.83,
+                       "Request":  {
+                                       "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a literary scene writer for grounded roleplaying. Do not write player thoughts, dialogue, choices, movement or actions. Do not invent evidence, props, gestures or off-screen knowledge. Preserve uncertainty. Output only scene prose.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "SCENE\n18 September 2041, 07:40. The investigator has just asked Leena why the pump entered manual mode at 02:17 after she said the flush was postponed. Leena, Tomas and Miro are present. Continue 450–650 words, advancing no more than five minutes.\n\nCHARACTERS\nLeena Vale: practical maintenance engineer, direct, protective of her reputation; has remote-panel access. She postponed the 02:00 flush for storm preparation, did not knowingly authorize overnight operation and does not know who wrote the handwritten card.\nTomas Reed: cautious and methodical; knows three residents reported nausea since 06:15. All shared evening meal; two drank unboiled tap water and one drank tea made with boiled tap water. Wants a water sample and avoids diagnosis.\nMiro Senn: conscientious, embarrassed by poor identification; saw a human-shaped silhouette near lower reservoir at about 02:30 on a watch eight minutes fast, hence about 02:22, still approximate. Poor visibility; no identification or observed action; wants observation taken seriously.\n\nLIMITS\nManual mode at 02:17, controller accuracy ±2 minutes. Shed-door sensor recorded no opening 00:00–06:00, but panel can be operated remotely. Pump ran 132 min at nominal 1.1 L/min, 145.2 L nominal, not calibrated output or known destination. Tank decline apparent 300 L, possible 250–350 L. Conductivity increase about 5.9%, overdue calibration and no lab sample. No one knows whether water is contaminated or who silhouette was; no causal link established.\n\nWrite only dialogue and observable responses of these three NPCs, no investigator response, no new facts, and end with an open decision point.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  2048,
+                                       "stream":  false,
+                                       "temperature":  0.65,
+                                       "top_k":  40,
+                                       "min_p":  0.1,
+                                       "rep_pen":  1.15
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A7254311",
+                                        "object":  "chat.completion",
+                                        "created":  1798078642,
+                                        "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  426,
+                                                      "completion_tokens":  468,
+                                                      "total_tokens":  894
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "\"I didn\u0027t manually put that pump in override,\" Leena insisted, her voice rising slightly as she crossed her arms over her chest. \"I set it to postpone the flush until morning when this storm passed.\"\n\n\"Leena, we have records showing the pump went into manual mode at exactly 02:17,\" Tomas countered calmly, his eyes never leaving hers. \"Who authorized its operation during the night?\"\n\nTomas turned to Miro, whose face had paled further under the fluorescent lighting. \"Can you confirm your sighting? You said you saw someone near the lower tank around—\"\n\n\"M-maybe 02:20?\" Miro stammered, fidgeting with the hem of his sweatpants. \"The light was bad... I couldn\u0027t tell if they were a resident or maintenance...\"\n\n\"You\u0027re sure it wasn\u0027t earlier or later?\" Tomas pressed, jotting down notes on his pad.\n\nMiro shook his head emphatically. \"Not before 02:10 for certain. And after...\" He trailed off, biting his lip.\n\n\"So there\u0027s a window of possibility between 02:10 and 02:30,\" Leena mused aloud, tapping her chin thoughtfully. She glanced at the display showing the pump\u0027s activity. \"That matches the duration the system ran in manual mode. If someone did go out there, they could\u0027ve triggered the pump remotely from inside the shed.\"\n\nTomas made another note. \"We\u0027ll need to review the security footage again, especially any cameras pointing towards the reservoir area.\" His gaze shifted back to Leena. \"In the meantime, can you check the conductivity readings more closely? The increase is concerning, even if the calibration might be off.\"\n\n\"I\u0027ll run those numbers now,\" she agreed, already reaching for her tablet as concern etched lines across her brow. Her fingers flew over the screen, pulling up charts and graphs.\n\nAs Leena focused intently on her work, Tomas turned to Miro, who looked like he might be on the verge of tears. \"Hey, this isn\u0027t anyone\u0027s fault. We just need to figure out what happened step by step. Can you stick around while we investigate further?\"\n\nMiro nodded meekly, relief washing over his features. \"Y-yes, of course. I want to help.\"",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "\"I didn\u0027t manually put that pump in override,\" Leena insisted, her voice rising slightly as she crossed her arms over her chest. \"I set it to postpone the flush until morning when this storm passed.\"\n\n\"Leena, we have records showing the pump went into manual mode at exactly 02:17,\" Tomas countered calmly, his eyes never leaving hers. \"Who authorized its operation during the night?\"\n\nTomas turned to Miro, whose face had paled further under the fluorescent lighting. \"Can you confirm your sighting? You said you saw someone near the lower tank around—\"\n\n\"M-maybe 02:20?\" Miro stammered, fidgeting with the hem of his sweatpants. \"The light was bad... I couldn\u0027t tell if they were a resident or maintenance...\"\n\n\"You\u0027re sure it wasn\u0027t earlier or later?\" Tomas pressed, jotting down notes on his pad.\n\nMiro shook his head emphatically. \"Not before 02:10 for certain. And after...\" He trailed off, biting his lip.\n\n\"So there\u0027s a window of possibility between 02:10 and 02:30,\" Leena mused aloud, tapping her chin thoughtfully. She glanced at the display showing the pump\u0027s activity. \"That matches the duration the system ran in manual mode. If someone did go out there, they could\u0027ve triggered the pump remotely from inside the shed.\"\n\nTomas made another note. \"We\u0027ll need to review the security footage again, especially any cameras pointing towards the reservoir area.\" His gaze shifted back to Leena. \"In the meantime, can you check the conductivity readings more closely? The increase is concerning, even if the calibration might be off.\"\n\n\"I\u0027ll run those numbers now,\" she agreed, already reaching for her tablet as concern etched lines across her brow. Her fingers flew over the screen, pulling up charts and graphs.\n\nAs Leena focused intently on her work, Tomas turned to Miro, who looked like he might be on the verge of tears. \"Hey, this isn\u0027t anyone\u0027s fault. We just need to figure out what happened step by step. Can you stick around while we investigate further?\"\n\nMiro nodded meekly, relief washing over his features. \"Y-yes, of course. I want to help.\"",
+                       "PromptTokens":  426,
+                       "CompletionTokens":  468,
+                       "ContextLimitTokens":  3072,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  2048,
+                       "AppliedMaxTokens":  2048,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_188_22bba627_L3-8B-Stheno-v3_2_BM-WRITE-001_S4-Speculative-B.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_188_22bba627_L3-8B-Stheno-v3_2_BM-WRITE-001_S4-Speculative-B.txt",
+    "RawFormatStatus":  "NotApplicable",
+    "NormalizedOutput":  null,
+    "DeterministicSemanticStatus":  "NotEvaluated_NoSemanticOracle",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownDurationSeconds":  30,
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "RuntimeStability":  "Stable",
+    "RawOutputSHA256":  "17116c94865e9207702650202cc36fc5babfb9a539cdd1af932bf541fcbb376f",
+    "QualificationIndexPath":  null,
+    "EvidenceIndexStatus":  "NotApplicable",
+    "EvidenceIndexError":  null
+}

@@ -1,0 +1,119 @@
+﻿{
+    "SchemaVersion":  3,
+    "RunId":  "20261223_160241_998",
+    "Name":  "PresetTest_Balanced",
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  null,
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-23T16:02:41.9983460+01:00",
+    "CompletedAt":  "2026-12-23T16:02:42.3527876+01:00",
+    "Model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+    "ModelProfile":  "Phi-4 Mini Instruct Q4_K_M",
+    "ModelProfileId":  "Phi-4-mini-instruct",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "LastCompletedStage":  "single_request",
+    "LastAttemptedStage":  null,
+    "FinalOutputStageId":  null,
+    "FinalOutputLabel":  null,
+    "FinalOutput":  null,
+    "ErrorMessage":  null,
+    "FailureAssessment":  null,
+    "RecoveryCaseJsonPath":  null,
+    "RecoveryCaseTextPath":  null,
+    "CalculationPlanPath":  null,
+    "CalculationVerificationJsonPath":  null,
+    "CalculationVerificationTextPath":  null,
+    "CalculationVerificationStatus":  null,
+    "CalculationExtractionEnabled":  false,
+    "CalculationExtractionStageId":  null,
+    "CalculationExtractionStatus":  null,
+    "CalculationExtractionSourcePath":  null,
+    "CalculationExtractionCandidatePath":  null,
+    "CalculationExtractionJsonPath":  null,
+    "CalculationExtractionTextPath":  null,
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "RetrievalStatus":  null,
+    "RetrievalPacketPath":  null,
+    "RetrievalQuery":  null,
+    "RetrievalResultCount":  0,
+    "RetrievalModelFingerprint":  null,
+    "RetrievalStdoutPath":  null,
+    "BenchmarkOptIn":  false,
+    "BenchmarkDatasetName":  null,
+    "BenchmarkLogged":  false,
+    "BenchmarkFolder":  null,
+    "BenchmarkJsonPath":  null,
+    "BenchmarkTextPath":  null,
+    "BenchmarkError":  null,
+    "EngineeringBenchmarkProjectId":  "LocalAI_System_Engineering",
+    "EngineeringBenchmarkTrack":  "",
+    "EngineeringBenchmarkExperimentId":  "",
+    "EngineeringBenchmarkHypothesis":  "",
+    "EngineeringBenchmarkFolder":  null,
+    "EngineeringBenchmarkJsonPath":  null,
+    "EngineeringBenchmarkTextPath":  null,
+    "ErrorEventJsonPath":  null,
+    "ErrorEventTextPath":  null,
+    "OutputValidationStatus":  "NotConfigured",
+    "OutputValidationFailureCount":  0,
+    "Stages":  [
+                   {
+                       "Id":  "single_request",
+                       "Name":  "Single request",
+                       "Preset":  "Balanced",
+                       "PresetStatus":  "Baseline",
+                       "PresetProvenance":  "Microsoft Phi-4-mini-instruct official model-card inference example: temperature=0.0. This is a documented example, not a universal vendor sampler recommendation.",
+                       "Status":  "Completed",
+                       "StartedAt":  "2026-12-23T16:02:41.9983460+01:00",
+                       "CompletedAt":  "2026-12-23T16:02:42.3482710+01:00",
+                       "Request":  {
+                                       "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "Answer the user directly. Follow the request and do not invent unsupported facts.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "test",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  12,
+                                       "stream":  false,
+                                       "temperature":  0.0
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A2140082",
+                                        "object":  "chat.completion",
+                                        "created":  1798038162,
+                                        "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  21,
+                                                      "completion_tokens":  12,
+                                                      "total_tokens":  33
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "Sure, what would you like to test? Please provide more",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "length",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "Sure, what would you like to test? Please provide more"
+                   }
+               ]
+}

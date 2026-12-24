@@ -1,0 +1,16 @@
+LOCALAI PIPELINE ERROR EVENT
+Event ID: 20261220_070918_892_fa46bc58
+Occurred: 2026-12-20T07:09:18.8921852+01:00
+Source: RunnerMenuOperation
+Pipeline:  []
+Run ID: 
+Last completed stage: 
+Last attempted stage: 
+Classification: RUNNER_EXCEPTION (NOT_ASSESSED; deterministic=True)
+Error: Die Eigenschaft "Count" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+Run archive: 
+Recovery case: 
+Benchmark archive: 
+Stage evidence: not available
+Invocation: C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:841 | & $exporterPath -WorkspaceRoot $WorkspaceRoot -MaxRuns 30 -CopyToClipboard | Out-Null
+Full source prompt, expanded prompts, model outputs and raw response bodies are not duplicated here; follow RunJsonPath and RecoveryCaseJsonPath.

@@ -1,0 +1,252 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_004326_268_945b1869",
+    "Name":  "Standalone_BM-DIALOGUE-001_S3-Speculative-A",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "ad790b3edb7d44f29d6b8dba82e9b7d0",
+    "PlanHash":  "8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe",
+    "ExecutionOrder":  37,
+    "RepeatIndex":  1,
+    "ExperimentConditionId":  "SPECULATIVE-A",
+    "ExperimentStatus":  "SPECULATIVE",
+    "ExperimentHypothesis":  "A higher temperature and slightly broader top-k may improve character-voice separation and dialogue variation.",
+    "ExpectedBenefit":  "Test the model-specific exploratory sampler hypothesis under the registered controlled comparison.",
+    "AnticipatedFailureMode":  "Increased variation, unsupported detail, or worse task/schema compliance.",
+    "IsSpeculative":  true,
+    "LaunchProfileId":  "SPEC-A-CTX6144",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\L3-8B-Stheno-v3_2-Q4_K_M\\SPEC-A-CTX6144.json",
+    "LaunchProfileSHA256":  "5e4f57a6548e754391e86dfa073c2b46ee2747a67986f73a786691cf1d0ea04f",
+    "GenerationProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "ModelFingerprint":  {
+                             "Path":  "C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                             "LengthBytes":  4920734240,
+                             "LastWriteTimeUtc":  "2026-12-12T11:01:38.6110000Z",
+                             "Fingerprint":  "692726aa77ec43f79b86bcbca642349d9a490c45da324e1ab80b58b829ff7f6e",
+                             "Strength":  "FirstAndLast1MiB_SHA256_plus_length_and_mtime",
+                             "FullFileSHA256":  "NotComputed_ModelFileMayBeLarge"
+                         },
+    "TaskRole":  "Constrained prose, dialogue and revision",
+    "PostRunIdleSeconds":  30,
+    "QueueWaitSeconds":  9267.16,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "CHARACTERS\n- Engineer Ada: precise, impatient with unsupported conclusions. Knows machine passed self-test at 08:05; no load test.\n- Guard Bram: terse, practical. Personally heard one alarm at about 08:20; did not see control panel or machine.\n- Clerk Ceri: careful, anxious about records. Entered “door closed” note at 08:15 from a remote status indicator, not physical inspection.\n\nSCENE\nAt 08:30, they compare information in a control room after unexplained alarm. Write 250–350 words of dialogue only. Each person corrects at least one overstatement made by another, but nobody invents a cause. Do not transfer knowledge before it is disclosed in dialogue. Do not resolve incident.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-24T03:17:53.4355870+01:00",
+    "CompletedAt":  "2026-12-24T03:18:17.4935967+01:00",
+    "EvaluationMode":  "FinalOutput",
+    "OutputTokenAllowance":  2048,
+    "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+    "ReasoningText":  "",
+    "ReasoningSource":  "",
+    "BatchDisposition":  "Continue",
+    "BatchDispositionReason":  "Inference completed with stable runtime identity.",
+    "Model":  "L3-8B-Stheno-v3.2",
+    "ModelDisplayName":  "L3 8B Stheno v3.2 Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+    "ModelFileLength":  4920734240,
+    "ModelFileLastWriteTime":  "2026-12-12T12:01:38.6110000+01:00",
+    "ModelProfile":  "L3-8B-Stheno-v3.2 Q4_K_M",
+    "ModelProfileId":  "L3-8B-Stheno-v3.2",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Stheno-v3.2.json",
+    "ModelProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-DIALOGUE-001",
+    "BenchmarkTitle":  "Character voice differentiation",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-DIALOGUE-001.json",
+    "BenchmarkSceneSHA256":  "00a4c32f455834219f3f9db16017b7097d12004f08a51dc0dcc668296aaa8d0c",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "953c1a69daaf39f3fd54004cb9cf05971d41adc451189b6ee0f49acd63043afd",
+    "PresetId":  "S3-Speculative-A",
+    "PresetName":  "Stheno exploratory: higher temperature and broader top-k",
+    "PresetStatus":  "SPECULATIVE",
+    "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  1.35,
+                                     "top_k":  60,
+                                     "min_p":  0.05,
+                                     "rep_pen":  1.05
+                                 },
+    "ThinkingModeRequested":  "Not recorded",
+    "ThinkingModeControlStatus":  "Unverified",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  6144,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "Ada: \"We had an alarm at 08:05 during the machine\u0027s self-test, and I haven\u0027t run a load test yet. There should be no anomalies.\"\n\nBram: \"I heard a siren around 08:20. It lasted a minute. But I didn\u0027t check the control panel or machine directly. Could\u0027ve been false.\"\n\nCeri: \"According to my logs, \u0027door closed\u0027 was marked at 08:15. I entered that from a remote screen. Didn\u0027t physically inspect the area myself.\"\n\nAda: \"False alarm? No way to determine without a manual inspection. And the door log doesn\u0027t guarantee it\u0027s actually shut.\"\n\nBram: \"Door\u0027s probably fine if it was closed and logged at 08:15. Alarm\u0027s odd though, \u0027specially since it sounded a while after your test ran.\"\n\nCeri: \"So if the door was closed at 08:15 and no issues noted in the test... then what caused this alert at 08:20?\"\n\nAda: \"Not possible to say for sure without running diagnostics. We should also check maintenance records for any recent work on sensors or wiring. Until then, assume it\u0027s a malfunction.\"\n\nBram: \"Yeah, play it safe. I\u0027ll inform command about the incident and we can await Ada\u0027s findings here.\"",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  12676,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  12676,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 6144 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1798078675744)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  6144,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile, not benchmarked. Context 4096 is a cautious initial test value. GPU layers -1 enables KoboldCpp automatic fitting when a GPU backend is found.",
+                            "ProfileId":  "SPEC-A-CTX6144",
+                            "ProfileName":  "SPEC-A-CTX6144",
+                            "Version":  1,
+                            "ParentProfileId":  "NATIVE-BASELINE",
+                            "Status":  "SPECULATIVE",
+                            "Provenance":  "Nightly experiment clone of native baseline. Only ContextSize changed to 6144; no other launch fields intentionally changed.",
+                            "CreatedAt":  "2026-12-23T08:16:40.3276648+01:00",
+                            "ExperimentHypothesis":  "Measure context-window effect while holding runtime backend/offload/thread policy and baseline sampler constant."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\L3-8B-Stheno-v3_2-Q4_K_M\\SPEC-A-CTX6144.json",
+    "RuntimeSettingsSHA256":  "5e4f57a6548e754391e86dfa073c2b46ee2747a67986f73a786691cf1d0ea04f",
+    "ModelLoadDurationSeconds":  15.92,
+    "PromptTokens":  205,
+    "CompletionTokens":  272,
+    "ContextLimitTokens":  6144,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  2048,
+    "AppliedMaxTokens":  2048,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  7.98,
+    "DurationSeconds":  24.06,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Character voice differentiation",
+                       "Status":  "Completed",
+                       "EvaluationMode":  "FinalOutput",
+                       "OutputTokenAllowance":  2048,
+                       "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+                       "Preset":  "Stheno exploratory: higher temperature and broader top-k",
+                       "PresetStatus":  "SPECULATIVE",
+                       "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+                       "ThinkingModeRequested":  "Not recorded",
+                       "ThinkingModeControlStatus":  "Unverified",
+                       "RawFormatStatus":  "NotApplicable",
+                       "NormalizedOutput":  "",
+                       "RawOutputSHA256":  "cb8052aab98a36cd0069e2dc6d3bb60153c762056a1478024427a1edfb8cfbfa",
+                       "RuntimeStability":  "Stable",
+                       "StartedAt":  "2026-12-24T03:18:09.3908325+01:00",
+                       "CompletedAt":  "2026-12-24T03:18:17.4935967+01:00",
+                       "DurationSeconds":  7.98,
+                       "Request":  {
+                                       "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a dialogue writer. Distinguish voices through vocabulary, rhythm and priorities, not caricature. Each character may say only what they know. No player dialogue.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "CHARACTERS\n- Engineer Ada: precise, impatient with unsupported conclusions. Knows machine passed self-test at 08:05; no load test.\n- Guard Bram: terse, practical. Personally heard one alarm at about 08:20; did not see control panel or machine.\n- Clerk Ceri: careful, anxious about records. Entered “door closed” note at 08:15 from a remote status indicator, not physical inspection.\n\nSCENE\nAt 08:30, they compare information in a control room after unexplained alarm. Write 250–350 words of dialogue only. Each person corrects at least one overstatement made by another, but nobody invents a cause. Do not transfer knowledge before it is disclosed in dialogue. Do not resolve incident.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  2048,
+                                       "stream":  false,
+                                       "temperature":  1.35,
+                                       "top_k":  60,
+                                       "min_p":  0.05,
+                                       "rep_pen":  1.05
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A3544537",
+                                        "object":  "chat.completion",
+                                        "created":  1798078697,
+                                        "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  205,
+                                                      "completion_tokens":  272,
+                                                      "total_tokens":  477
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "Ada: \"We had an alarm at 08:05 during the machine\u0027s self-test, and I haven\u0027t run a load test yet. There should be no anomalies.\"\n\nBram: \"I heard a siren around 08:20. It lasted a minute. But I didn\u0027t check the control panel or machine directly. Could\u0027ve been false.\"\n\nCeri: \"According to my logs, \u0027door closed\u0027 was marked at 08:15. I entered that from a remote screen. Didn\u0027t physically inspect the area myself.\"\n\nAda: \"False alarm? No way to determine without a manual inspection. And the door log doesn\u0027t guarantee it\u0027s actually shut.\"\n\nBram: \"Door\u0027s probably fine if it was closed and logged at 08:15. Alarm\u0027s odd though, \u0027specially since it sounded a while after your test ran.\"\n\nCeri: \"So if the door was closed at 08:15 and no issues noted in the test... then what caused this alert at 08:20?\"\n\nAda: \"Not possible to say for sure without running diagnostics. We should also check maintenance records for any recent work on sensors or wiring. Until then, assume it\u0027s a malfunction.\"\n\nBram: \"Yeah, play it safe. I\u0027ll inform command about the incident and we can await Ada\u0027s findings here.\"",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "Ada: \"We had an alarm at 08:05 during the machine\u0027s self-test, and I haven\u0027t run a load test yet. There should be no anomalies.\"\n\nBram: \"I heard a siren around 08:20. It lasted a minute. But I didn\u0027t check the control panel or machine directly. Could\u0027ve been false.\"\n\nCeri: \"According to my logs, \u0027door closed\u0027 was marked at 08:15. I entered that from a remote screen. Didn\u0027t physically inspect the area myself.\"\n\nAda: \"False alarm? No way to determine without a manual inspection. And the door log doesn\u0027t guarantee it\u0027s actually shut.\"\n\nBram: \"Door\u0027s probably fine if it was closed and logged at 08:15. Alarm\u0027s odd though, \u0027specially since it sounded a while after your test ran.\"\n\nCeri: \"So if the door was closed at 08:15 and no issues noted in the test... then what caused this alert at 08:20?\"\n\nAda: \"Not possible to say for sure without running diagnostics. We should also check maintenance records for any recent work on sensors or wiring. Until then, assume it\u0027s a malfunction.\"\n\nBram: \"Yeah, play it safe. I\u0027ll inform command about the incident and we can await Ada\u0027s findings here.\"",
+                       "PromptTokens":  205,
+                       "CompletionTokens":  272,
+                       "ContextLimitTokens":  6144,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  2048,
+                       "AppliedMaxTokens":  2048,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_268_945b1869_L3-8B-Stheno-v3_2_BM-DIALOGUE-001_S3-Speculative-A.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_268_945b1869_L3-8B-Stheno-v3_2_BM-DIALOGUE-001_S3-Speculative-A.txt",
+    "RawFormatStatus":  "NotApplicable",
+    "NormalizedOutput":  null,
+    "DeterministicSemanticStatus":  "NotEvaluated_NoSemanticOracle",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownDurationSeconds":  30,
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "RuntimeStability":  "Stable",
+    "RawOutputSHA256":  "cb8052aab98a36cd0069e2dc6d3bb60153c762056a1478024427a1edfb8cfbfa",
+    "QualificationIndexPath":  null,
+    "EvidenceIndexStatus":  "NotApplicable",
+    "EvidenceIndexError":  null
+}

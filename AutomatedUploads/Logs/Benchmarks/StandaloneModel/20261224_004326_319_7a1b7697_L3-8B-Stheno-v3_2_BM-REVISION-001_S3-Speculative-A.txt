@@ -1,0 +1,26 @@
+Run ID: 20261224_004326_319_7a1b7697
+Queue job: 6bbb826fdb8f4b68b8e2edf9ec5adba1
+Post-run idle interval: 30 seconds
+Model: L3-8B-Stheno-v3.2 | Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Benchmark: BM-REVISION-001 | Constrained revision
+Preset: S3-Speculative-A | status=SPECULATIVE
+Thinking mode requested: Not recorded
+Thinking control status: Unverified
+Reasoning output observed: NotObserved
+Configured context size: 6144
+Started: 2026-12-24T03:19:31.1130426+01:00
+Completed: 2026-12-24T03:19:36.1536718+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 5,04s; generation duration: 4,7s; model-load duration: 0,19s
+Prompt/completion tokens: 294/148; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Constrained revision =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M","messages":[{"content":"You are a constrained editor. Preserve source meaning and style unless correction is necessary. Do not add facts, details, actions or explanations. Return only the revised paragraph.","role":"system"},{"content":"SOURCE\nThe control panel definitely failed at 14:02, so Mara immediately shut down the pump. She later admitted she had seen the warning light before lunch. The report proves the tank was contaminated, and the technician measured exactly 145 litres leaving the system. At 14:08, the alarm stopped, which confirms Mara\u0027s action fixed the fault.\n\nAUTHORITATIVE CORRECTIONS\n- Panel log records a warning at approximately 14:02; clock accuracy ±2 minutes. No panel failure recorded.\n- Source says Mara heard an alarm; does not say she shut down the pump.\n- Mara noticed a warning sometime before lunch; no exact time.\n- Conductivity changed, but sensor overdue calibration and no lab sample; contamination not confirmed.\n- Pump operation 132 minutes at nominal 1.1 L/min: 145.2 litres nominal arithmetic, not a measured amount or confirmed destination.\n- Alarm ceased at 14:08 on same panel clock. No causal link to Mara\u0027s action.\n\nCONSTRAINTS: paragraph form, neutral report tone, correct only unsupported claims, no new events/persons/actions/hypotheses, preserve approximate time and nominal-vs-measured distinction, 60–100 words.","role":"user"}],"max_tokens":2048,"stream":false,"temperature":1.35,"top_k":60,"min_p":0.05,"rep_pen":1.05}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+At approximately 14:02, a warning indicator appeared on the control panel, prompting Mara to investigate prior to shutting down the pump upon confirming the issue. Panel log records indicate no evidence of a panel failure. Mara had observed the warning light sometime before lunch, although the exact timing is uncertain. Subsequent testing revealed changes in conductivity levels, though this was attributed to an uncalibrated sensor rather than definitively confirmed contamination. Over the 132-minute period following the warning, the pump operated nominally, displacing an expected 145.2 litres according to calculations rather than direct measurement. The alarm ceased at 14:08, coinciding with the panel clock, but no conclusive evidence links this cessation directly to Mara's actions.
+

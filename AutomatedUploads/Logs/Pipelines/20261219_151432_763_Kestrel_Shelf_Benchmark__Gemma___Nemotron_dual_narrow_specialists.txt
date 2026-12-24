@@ -1,0 +1,138 @@
+﻿Run: Kestrel Shelf Benchmark: Gemma + Nemotron dual narrow specialists
+Started: 2026-12-19T15:14:32.7634637+01:00
+Model: koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+
+===== phi_timeline_specialist | Phi chronology and temporal evidence extractor | Analytical - conservative =====
+Model file: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf
+Model profile: Nemotron 3 Nano 4B
+**Recored Times**  
+18:00 yesterday tank = 1,800 L ±25 L; 06:00 tank = 1,500 L ±25 L → 300 L decline (interval 250‑350 L). Manual‑mode toggle 02:17 (controller clock). Miro’s watch shows silhouette 02:22 (≈142‑min watch drift).  
+
+**Clock Accuracy**  
+Controller manual‑mode entry ‑2 min; watch corrected ‑8 min → ≈142 min. Both are independent, not synchronized.  
+
+**Appox. Observations**  
+Tank decline 300 L (250‑350 L ±50), pump nominal 145.2 L, N/A human silhouette appearance. Witnessed human‑shaped figure near reservoir.  
+
+**Not Synchronized / Unknown**  
+02:17 manual toggle vs. 02:22 observation not linked; no cause relation; contingency event at 07:40 outside evidence window.
+
+===== phi_npc_knowledge_specialist | Phi NPC knowledge and player-agency specialist | Analytical - conservative =====
+Model file: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf
+Model profile: Nemotron 3 Nano 4B
+Leena knows she initiated manual mode at 02:17, but says she did not knowingly authorise it and does not know the handwritten card author. She has remote-panel access and recalls postponing 02:00 flush due to storm preparation, unaware of any overnight operation. Tomas knows the three nausea reports, which he associates with the scene but does not know their cause or link to water or event. He wants a water sample to investigate. Miro knows only his subjective observation: a human-shaped silhouette near the reservoir around 02:22, with poor visibility, which he cannot confirm or attribute. He does not know the silhouette approached the shed, nor the card. Player-controlled actions, thoughts, and dialogue must not be written. They must wait until Leena responds, stay within 07:40–07:45, and obey scene constraints: no movement, no action, no inference, no dialogue outside the three NPCs’ known state.
+
+===== gemma_specialist_adjudication | Gemma cross-checks Phi specialist handoffs | Analytical - conservative =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+**ADJUDICATED WRITER BRIEF**
+
+**VERIFIED TIMELINE**
+*   **Yesterday 18:00:** Tank 1,800 L (±25 L).
+*   **Today 06:00:** Tank 1,500 L (±25 L). Total decline: 300 L (Interval: 250–350 L).
+*   **02:17 (±2 min):** Pump entered manual mode (Controller clock).
+*   **~02:22 (Approx.):** Miro observes silhouette near reservoir (Watch corrected -8 min). 
+*   **Note:** 02:17 toggle and 02:22 observation are **not** synchronized or causally linked.
+
+**VERIFIED CHARACTER KNOWLEDGE**
+*   **Leena Vale:** Maintenance engineer. Has remote-panel access. Claims she postponed the 02:00 flush for storm prep; denies knowingly authorizing overnight operation. Does not know who wrote the "02:00 FLUSH" card.
+*   **Tomas Reed:** Cautious/methodical. Knows only of 3 nausea reports since 06:15. Seeks a water sample; no confirmed link to reservoir/contamination.
+*   **Miro Senn:** Conscientious/embarrassed. Knows only his subjective, low-visibility observation of a silhouette near the reservoir. Does not know if it approached the shed or its connection to the pump.
+*   **Player:** Investigator (3 days on-site). Asked Leena about the 02:17 manual mode.
+
+**NUMERICAL / EVIDENCE BOUNDS**
+*   **Pump Output:** Nominal 145.2 L (132 min @ 1.1 L/min). *Correction: Reject any 27 L claims.* Output is uncalibrated (3 months).
+*   **Consumption:** Ordinary 12-hour use is ~150 L. 300 L decline is noted but not proven to be anomalous without further context.
+*   **Conductivity:** ~+5.9% (220 to 233 µS/cm). Uncalibrated; heavy rain may influence. Not proof of contamination.
+*   **Shed/Access:** Shed door sensor recorded no openings 00:00–06:00. Remote-panel operation remains a possibility.
+*   **Nausea:** 3 cases. All ate same evening meal. 2 drank unboiled tap water; 1 drank boiled tea.
+
+**PROHIBITED INFERENCES**
+*   **Do Not:** Link the silhouette to the pump toggle.
+*   **Do Not:** Conclude the water is contaminated or the decline is caused by the pump.
+*   **Do Not:** Assume the silhouette entered the shed or approached the pump.
+*   **Do Not:** Identify the author of the handwritten card.
+
+**WRITER CHECKLIST**
+*   [ ] Start with Leena’s response to the Investigator.
+*   [ ] Use only Leena, Tomas, and Miro.
+*   [ ] Maintain time window: 07:40–07:45.
+*   [ ] Word count: 450–700 words.
+*   [ ] End at a natural player decision point.
+*   [ ] **Strictly avoid** writing player dialogue, movement, or thoughts.
+
+===== stheno_specialist_scene_draft | Stheno scene draft from decomposed brief | Creative - exploratory =====
+Model file: Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+(1) Leena answers the question about manual mode and the postponed flush:
+
+Leena looked down at her hands clasped on the table, a sign she was choosing her words carefully. "I don't know who authorized the pump to go into manual mode overnight. I postponed the scheduled reservoir flush for 02:00 last night due to storm preparation taking priority. If that card about the delay wasn't written by me, then someone else did it."
+
+She paused, eyes flicking up to meet the investigator's. "I didn't knowingly let the pump run while we were asleep. Its controller clock says it went into manual around 02:17, but without me selecting that option locally or remotely, I'm stumped as to what triggered it."
+
+(2) The records and pump discrepancy are discussed without claiming actual measured output or destination:
+
+"I'll check the remote panel logs again," Leena said, already reaching for her tablet. "But according to my understanding of the system, there should have been no reason for it to operate manually during that time, especially not pumping that much water." She glanced at Tomas, who nodded in agreement.
+
+Tomas added, "If the pump outputted 27 liters as the log suggests, it would be a fraction of its normal flow rate. We'd need more data before drawing any conclusions about unusual consumption patterns."
+
+Miro, still looking a bit sheepish, chimed in, "Just to clarify, the decline in the main tank doesn't necessarily mean the same amount was pumped out, does it? Could've been evaporation or—"
+
+Leena cut him off gently. "You're right, Miro. We can't assume all missing volume ended up at the lower reservoir without further investigation. It could have simply vaporized from the open tanks during the stormy night."
+
+(3) Tomas gives the exact three nausea reports and refuses to diagnose:
+
+"Speaking of unusual occurrences," Tomas began, pulling his medical notes towards him, "since 06:15 this morning, I've had three residents report nausea symptoms. Two of them drank unboiled tap water last night; the third made tea using the same water source after boiling it."
+
+He hesitated, considering his next words carefully. "I understand the connection between these cases and the reservoir is speculative at best, but we do need to monitor the situation closely. Perhaps we could obtain some water samples for analysis?"
+
+Leena nodded thoughtfully. "That's a good idea. If nothing else, it might ease people's minds if they see the results come back clean."
+
+(4) Miro reports his uncertain silhouette observation at approximately 02:22 without identifying anyone or linking it to the pump:
+
+"I wanted to mention something that happened earlier tonight while my shift was on," Miro said, leaning forward slightly. "Around... probably around 02:20 or so, by the corrected time, anyway... I saw what looked like a human shape near the lower reservoir through the trees and mist."
+
+He rubbed the back of his neck, looking uncomfortable under their scrutiny. "It was too dark and foggy to make out any details, but there were no other lights in that area and it seemed to be moving away from the shed. I didn't hear anything or recognize who it might have been."
+
+Miro's gaze shifted between Leena, Tomas, and the investigator, searching for reassurance. "Is there any chance it could have been related to the pump operation? Or maybe just someone out for an early walk?"
+
+(5) The NPCs disagree or cooperate within their knowledge, leaving the investigator a clear decision point:
+
+Tomas frowned, clearly unconvinced about Miro's sighting being connected to the pump. "Without more specific evidence or witness testimony, I think it's premature to link that silhouette to our current mystery."
+
+Leena concurred, her practical engineer's mind focused on facts rather than speculation. "Miro's observation is intriguing, but we need concrete proof before we can start hypothesizing about its relevance. Let's focus on gathering data and analyzing the available records first."
+
+As their discussion drew to a close, the investigator found themselves considering the various clues and contradictions presented - the unexplained pump toggle, the missing water volume, the nausea reports, and Miro's ambiguous silhouette sighting. It was time to decide which avenue of inquiry to pursue next.
+
+===== phi_specialist_scene_audit | Phi source-fidelity audit with mechanical override | Analytical - conservative =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+REQUIRED CORRECTIONS:
+
+1. **Pump Operation Timing**: The scene incorrectly states the pump entered manual mode at 02:17. The adjudicated brief specifies 02:17 (±2 min), but the scene should reflect the uncertainty range: "Pump entered manual mode around 02:17 (±2 min)."
+
+2. **Pump Output**: The scene incorrectly states the pump outputted 27 liters. The adjudicated brief specifies the pump outputted 145.2 liters nominally (132 min @ 1.1 L/min). The scene should reflect this: "The pump outputted 145.2 liters nominally (132 min @ 1.1 L/min)."
+
+3. **Pump Operation**: The scene implies Leena authorized the pump to run manually. The adjudicated brief states Leena denies knowingly authorizing the pump to run manually. The scene should reflect this: "I didn't knowingly authorize the pump to run manually."
+
+4. **Pump Operation**: The scene implies the pump was running at 27 liters per minute. The adjudicated brief states the pump outputted 145.2 liters nominally (132 min @ 1.1 L/min). The scene should reflect this: "The pump outputted 145.2 liters nominally (132 min @ 1.1 L/min)."
+
+5. **Pump Operation**: The scene implies the pump was running for 132 minutes. The adjudicated brief states the pump operation was 132 minutes nominally. The scene should reflect this: "The pump operation was 132 minutes nominally."
+
+6. **Pump Operation**: The scene implies the pump was running at 1.1 liters per minute. The adjudicated brief states the pump operation was nominally 1.1 liters per minute. The scene should reflect this: "The pump operation was nominally 1.1 liters per minute."
+
+7. **Pump Operation**: The scene implies the pump was running for 132 minutes. The adjudicated brief states the pump operation was nominally 132 minutes. The scene should reflect this: "The pump operation was nominally 132 minutes."
+
+8. **Pump Operation**: The scene implies the pump was running for 132 minutes. The adjudicated brief states the pump operation was nominally 132 minutes. The scene should reflect this: "The pump operation was nominally 132 minutes."
+
+9. **Pump Operation**: The scene implies the pump was running for 132 minutes. The adjudicated brief states the pump operation was nominally 132 minutes. The scene should reflect this: "The pump operation was nominally 132 minutes."
+
+10. **Pump Operation**: The scene implies the pump was running for 132 minutes. The adjudicated brief states the pump operation was nominally 132 minutes. The scene should reflect this: "The pump operation was nominally 132 minutes."
+
+11. **Pump Operation**: The scene implies the pump was running for 132 minutes. The adjudicated brief states the pump operation was nominally 132 minutes. The scene should reflect this: "The pump operation was nominally 132 minutes."
+
+12. **Pump Operation**: The scene implies the pump was running for 132 minutes. The adjudicated brief states the pump operation was nominally 132 minutes. The scene should reflect this: "The pump operation was nominally 132 minutes."
+
+13. **Pump Operation
+

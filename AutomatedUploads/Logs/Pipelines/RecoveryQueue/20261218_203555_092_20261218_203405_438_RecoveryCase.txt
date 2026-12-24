@@ -1,0 +1,104 @@
+﻿LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261218_203555_092_20261218_203405_438
+Pipeline: Pipeline Error Review Council
+Failure class: OutputTruncated
+Source run: C:\LocalAI\Logs\Pipelines\20261218_203405_438_Pipeline_Error_Review_Council.json
+
+FAILED STAGE
+Stage ornith_independent_failure_review (Ornith independent failure challenge), role=Independent technical auditor of DeepSeek failure reasoning, model=Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf, status=Truncated, prompt=2932/4096, requested_output=1300, applied_output=940, finish_reason=length, HTTP=. Error: Stage ornith_independent_failure_review was truncated by KoboldCpp (finish_reason=length; prompt=2932/4096; requested output=1300; applied output=940). Pipeline stopped; incomplete output was not handed to the next model.
+
+RUN-LEVEL ERROR
+Stage ornith_independent_failure_review was truncated by KoboldCpp (finish_reason=length; prompt=2932/4096; requested output=1300; applied output=940). Pipeline stopped; incomplete output was not handed to the next model.
+
+Original input SHA-256: fa8b8a84a670dc15a187c5b85925a10139dbb68a525b0ee6aa66b046ce643a90
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+PIPELINE FAILURE REVIEW CASE
+Case ID: 20261218_203555_092_20261218_203405_438
+Pipeline: Pipeline Error Review Council [Pipeline_Error_Review_Council]
+Pipeline purpose: Diagnose why a LocalAI pipeline failed, separate confirmed evidence from hypotheses, and recommend safe, ordered recovery steps without performing them.
+Source run ID: 20261218_203405_438
+Source run JSON (operator reference; not directly accessible to the council model): C:\LocalAI\Logs\Pipelines\20261218_203405_438_Pipeline_Error_Review_Council.json
+Failure class: OutputTruncated
+Last completed stage: deepseek_failure_diagnosis
+Last attempted stage: ornith_independent_failure_review
+
+FAILED STAGE DETAILS:
+Stage ornith_independent_failure_review (Ornith independent failure challenge), role=Independent technical auditor of DeepSeek failure reasoning, model=Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf, status=Truncated, prompt=2932/4096, requested_output=1300, applied_output=940, finish_reason=length, HTTP=. Error: Stage ornith_independent_failure_review was truncated by KoboldCpp (finish_reason=length; prompt=2932/4096; requested output=1300; applied output=940). Pipeline stopped; incomplete output was not handed to the next model.
+
+FAILED REQUEST METADATA:
+model=koboldcpp/Ornith-1.5-9B-Uncensored-Q4_K_M; max_tokens=940; stream=False; prompt_tokens=2932; context=4096; safety_margin=224
+
+FAILED STAGE PROMPT EXCERPT:
+SAVED FAILURE CASE:
+PIPELINE FAILURE REVIEW CASE
+Case ID: 20261218_203331_802_20261218_203152_280
+Pipeline: Kestrel Shelf Benchmark: Reasoning Council and Literary Integration [Kestrel_Shelf_Benchmark_Council]
+Pipeline purpose: Continue the Kestrel Shelf investigative scene using the supplied closed scenario. DeepSeek provides model-exposed reasoning only; Ornith independently audits it against source and deterministic calculations; Stheno drafts; Phi audits the actual draft; Stheno integrates accepted corrections into the final 450-700 word scene.
+Source run ID: 20261218_203152_280
+Source run JSON (operator reference; not directly accessible to the council model): C:\LocalAI\Logs\Pipelines\20261218_203152_280_Kestrel_Shelf_Benchmark__Reasoning_Council_and_Literary_Integration.json
+Failure class: OutputTruncated
+Last completed stage: deepseek_kestrel_analysis
+Last attempted stage: ornith_kestrel_audit
+
+FAILED STAGE DETAILS:
+Stage ornith_kestrel_audit (Ornith independent evidence and continuity audit), role=Independent auditor who turns DeepSeek reasoning into verified scene constraints, model=Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf, status=Truncated, prompt=2439/4096, requested_output=1050, applied_output=1050, finish_reason=length, HTTP=. Error: Stage ornith_kestrel_audit was truncated by KoboldCpp (finish_reason=length; prompt=2439/4096; requested output=1050; applied output=1050). Pipeline stopped; incomplete output was not handed to the next model.
+
+FAILED REQUEST METADATA:
+model=koboldcpp/Ornith-1.5-9B-Uncensored-Q4_K_M; max_tokens=1050; stream=False; prompt_tokens=2439; context=4096; safety_margin=256
+
+FAILED STAGE PROMPT EXCERPT:
+ORIGINAL SCENARIO:
+KESTREL SHELF OUTPOST - COUNCIL BENCHMARK INPUT
+
+ROLE AND CONTROL
+You are the GM for a grounded science-fiction investigative RPG. The user controls the outside technical investigator; you control the setting and NPCs. Continue from the exact moment below. The investigator arrived three days ago to review maintenance and supply records, has no police powers or known personal history, and has no defined name, personality or private thoughts. Do not invent any of these. The investigator has just placed a handwritten maintenance card beside the pump controller log and asked Leena: “You told us the reservoir flush was postponed. Why did the pump enter manual mode at 02:1
+[FAILED-STAGE PROMPT EXCERPT CLIPPED; the full prompt is in source run JSON for the operator. The council cannot open local files.]
+
+FAILED HTTP RESPONSE BODY EXCERPT:
+[No HTTP response body was captured.]
+
+RUN-LEVEL ERROR:
+Stage ornith_independent_failure_review was truncated by KoboldCpp (finish_reason=length; prompt=2932/4096; requested output=1300; applied output=940). Pipeline stopped; incomplete output was not handed to the next model.
+
+STAGE CHECKPOINTS:
+[
+    {
+        "Id":  "deepseek_failure_diagnosis",
+        "Name":  "DeepSeek failure diagnosis",
+        "Role":  "Primary technical reasoning-trace diagnostician; not final-answer authority",
+        "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+        "Status":  "Completed",
+        "PromptTokens":  2390,
+        "ContextLimitTokens":  4096,
+        "RequestedMaxTokens":  1100,
+        "AppliedMaxTokens":  1100,
+        "FinishReason":  "stop",
+        "ErrorMessage":  null
+    },
+    {
+        "Id":  "ornith_independent_failure_review",
+        "Name":  "Ornith independent failure challenge",
+        "Role":  "Independent technical auditor of DeepSeek failure reasoning",
+        "ModelFile":  "Models\\GGUF\\Ornith-1 5-9B-Uncensored-Q4 K M\\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf",
+        "Status":  "Truncated",
+        "PromptTokens":  2932,
+        "ContextLimitTokens":  4096,
+        "RequestedMaxTokens":  1300,
+        "AppliedMaxTokens":  940,
+        "FinishReason":  "length",
+        "ErrorMessage":  "Stage ornith_independent_failure_review was truncated by KoboldCpp (finish_reason=length; prompt=2932/4096; requested output=1300; applied output=940). Pipeline stopped; incomplete output was not handed to the next model."
+    }
+]
+
+ORIGINAL INPUT SHA-256: fa8b8a84a670dc15a187c5b85925a10139dbb68a525b0ee6aa66b046ce643a90
+ORIGINAL INPUT INCLUDED IN THIS COUNCIL PROMPT: False
+
+ORIGINAL INPUT:
+[Original input is longer than 4,500 characters and is intentionally not duplicated into the council prompt to protect its context budget. The complete, exact input remains preserved in this RecoveryCase JSON and the source run JSON for the operator to inspect. The council model cannot open local files. Character count: 7198]
+
+COUNCIL TASK:
+Diagnose the failure, not the user's original task. You cannot open local file paths; use only the contents included in this case and never claim to have inspected the referenced source run JSON. Separate confirmed facts from hypotheses. Identify whether this appears to be a token/context issue, incomplete generation, model/profile resolution issue, runtime/backend issue, pipeline definition issue, or another cause. Do not assume an error message proves its own suspected cause. Propose safe, ordered diagnostic and recovery actions. Do not recommend killing unidentified processes, deleting data, overwriting model profiles, or weakening hard token safeguards. State when the available evidence is insufficient. Do not automatically rerun the failed stage.

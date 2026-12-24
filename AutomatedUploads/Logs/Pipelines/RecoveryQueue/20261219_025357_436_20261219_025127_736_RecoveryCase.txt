@@ -1,0 +1,67 @@
+﻿LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261219_025357_436_20261219_025127_736
+Pipeline: Question, Assumption and Decision Stress Test
+Failure class: OutputTruncated
+Source run: C:\LocalAI\Logs\Pipelines\20261219_025127_736_Question__Assumption_and_Decision_Stress_Test.json
+
+FAILED STAGE
+Stage ornith_red_team (Ornith adversarial challenge), role=Independent auditor and red-team reviewer of DeepSeek reasoning, model=Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf, status=Truncated, prompt=1699/4096, requested_output=1800, applied_output=1800, finish_reason=length, HTTP=. Error: Stage ornith_red_team was truncated by KoboldCpp (finish_reason=length; prompt=1699/4096; requested output=1800; applied output=1800). Pipeline stopped; incomplete output was not handed to the next model.
+
+RUN-LEVEL ERROR
+Stage ornith_red_team was truncated by KoboldCpp (finish_reason=length; prompt=1699/4096; requested output=1800; applied output=1800). Pipeline stopped; incomplete output was not handed to the next model.
+
+Original input SHA-256: e70ea4ebce63d79c8e36d2bbe44ffc6ae0ff213a8831da9bbfb52497d2da68d1
+Original input included in council prompt: True
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+LOCALAI PIPELINE FAILURE REVIEW
+Case: 20261219_025357_436_20261219_025127_736
+Pipeline: Question, Assumption and Decision Stress Test [Question_Assumption_And_Decision_Stress_Test]
+Purpose: Decompose a complex question or decision, reason through it, red-team the conclusions and produce a balanced decision brief that preserves material uncertainty and disagreement.
+Source run ID: 20261219_025127_736 (local run JSON path is retained for the operator, not accessible to the model)
+Failure class: OutputTruncated
+Last completed stage: deepseek_reasoned_assessment
+Last attempted stage: ornith_red_team
+
+CONFIRMED FAILED-STAGE METADATA:
+Stage ornith_red_team (Ornith adversarial challenge), role=Independent auditor and red-team reviewer of DeepSeek reasoning, model=Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf, status=Truncated, prompt=1699/4096, requested_output=1800, applied_output=1800, finish_reason=length, HTTP=. Error: Stage ornith_red_team was truncated by KoboldCpp (finish_reason=length; prompt=1699/4096; requested output=1800; applied output=1800). Pipeline stopped; incomplete output was not handed to the next model.
+Request: model=koboldcpp/Ornith-1.5-9B-Uncensored-Q4_K_M; max_tokens=1800; stream=False; prompt_tokens=1699; context=4096; safety_margin=224
+Run-level error: Stage ornith_red_team was truncated by KoboldCpp (finish_reason=length; prompt=1699/4096; requested output=1800; applied output=1800). Pipeline stopped; incomplete output was not handed to the next model.
+
+PRIOR / ATTEMPTED STAGE CHECKPOINTS:
+phi_problem_map: status=Completed; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=402/4096; requested/applied=750/750; finish=stop
+deepseek_reasoned_assessment: status=Completed; model=Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf; prompt=1030/4096; requested/applied=2000/2000; finish=stop
+ornith_red_team: status=Truncated; model=Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf; prompt=1699/4096; requested/applied=1800/1800; finish=length
+
+FAILED PROMPT EXCERPT (at most 700 characters; exact prompt remains archived):
+ORIGINAL QUESTION / PROPOSAL:
+What's the first thing to do, immediately after a car crash?
+
+PHI PROBLEM MAP:
+,Problem/Decision: Determine the immediate first action following a car crash.
+
+Objectives:
+1. Identify the initial steps to take after a car crash to ensure safety and legal compliance.
+2. Prioritize actions based on urgency and importance.
+
+Constraints:
+1. Actions must prioritize the safety of all individuals involved, including passengers, pedestrians, and other drivers.
+2. Considerations must include potential injuries, property damage, and legal obligations.
+3. Actions should be applicable in various crash scenarios (e.g., minor fender bender, major collision).
+
+Known Information
+[EXCERPT CLIPPED; exact request remains in the run archive.]
+
+HTTP RESPONSE EXCERPT:
+[No HTTP response body was captured.]
+
+ORIGINAL INPUT STATUS:
+Included in this diagnostic prompt: True
+Original character count: 60
+SHA-256: e70ea4ebce63d79c8e36d2bbe44ffc6ae0ff213a8831da9bbfb52497d2da68d1
+What's the first thing to do, immediately after a car crash?
+
+TASK:
+Diagnose this pipeline failure, not the original user task. Use only the evidence above. Do not claim to have opened local files. Separate confirmed facts, likely explanations, alternatives and missing evidence. Pay particular attention to the failed stage's actual prompt/context/output measurements and finish reason. Recommend a short, ordered set of safe checks. Do not rerun the failed stage, modify configuration, delete files, terminate unidentified processes or weaken token safeguards. Be concise: findings first, then no more than five diagnostic actions.

@@ -1,0 +1,244 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_004326_233_bb58f31e",
+    "Name":  "Standalone_BM-DIALOGUE-001_S0-Base",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "90d41f46488543d9871a674cdba8e658",
+    "PlanHash":  "8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe",
+    "ExecutionOrder":  21,
+    "RepeatIndex":  1,
+    "ExperimentConditionId":  "BASELINE",
+    "ExperimentStatus":  "BASELINE",
+    "ExperimentHypothesis":  "",
+    "ExpectedBenefit":  "",
+    "AnticipatedFailureMode":  "",
+    "IsSpeculative":  false,
+    "LaunchProfileId":  "NATIVE-BASELINE",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\L3-8B-Stheno-v3_2-Q4_K_M.json",
+    "LaunchProfileSHA256":  "a073b6eb303346e8c164ed235beebc4f8a8d821628163658f65fa857f7c8da0b",
+    "GenerationProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "ModelFingerprint":  {
+                             "Path":  "C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                             "LengthBytes":  4920734240,
+                             "LastWriteTimeUtc":  "2026-12-12T11:01:38.6110000Z",
+                             "Fingerprint":  "692726aa77ec43f79b86bcbca642349d9a490c45da324e1ab80b58b829ff7f6e",
+                             "Strength":  "FirstAndLast1MiB_SHA256_plus_length_and_mtime",
+                             "FullFileSHA256":  "NotComputed_ModelFileMayBeLarge"
+                         },
+    "TaskRole":  "Constrained prose, dialogue and revision",
+    "PostRunIdleSeconds":  30,
+    "QueueWaitSeconds":  8589.64,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "CHARACTERS\n- Engineer Ada: precise, impatient with unsupported conclusions. Knows machine passed self-test at 08:05; no load test.\n- Guard Bram: terse, practical. Personally heard one alarm at about 08:20; did not see control panel or machine.\n- Clerk Ceri: careful, anxious about records. Entered “door closed” note at 08:15 from a remote status indicator, not physical inspection.\n\nSCENE\nAt 08:30, they compare information in a control room after unexplained alarm. Write 250–350 words of dialogue only. Each person corrects at least one overstatement made by another, but nobody invents a cause. Do not transfer knowledge before it is disclosed in dialogue. Do not resolve incident.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-24T03:06:35.8897340+01:00",
+    "CompletedAt":  "2026-12-24T03:07:04.4963545+01:00",
+    "EvaluationMode":  "FinalOutput",
+    "OutputTokenAllowance":  2048,
+    "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+    "ReasoningText":  "",
+    "ReasoningSource":  "",
+    "BatchDisposition":  "Continue",
+    "BatchDispositionReason":  "Inference completed with stable runtime identity.",
+    "Model":  "L3-8B-Stheno-v3.2",
+    "ModelDisplayName":  "L3 8B Stheno v3.2 Q4_K_M",
+    "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+    "ModelFileLength":  4920734240,
+    "ModelFileLastWriteTime":  "2026-12-12T12:01:38.6110000+01:00",
+    "ModelProfile":  "L3-8B-Stheno-v3.2 Q4_K_M",
+    "ModelProfileId":  "L3-8B-Stheno-v3.2",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Stheno-v3.2.json",
+    "ModelProfileSHA256":  "1c76b993077c41caaf3be395eba89e425c3b632f016f76d4073ae1b4492a66dd",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-DIALOGUE-001",
+    "BenchmarkTitle":  "Character voice differentiation",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-DIALOGUE-001.json",
+    "BenchmarkSceneSHA256":  "00a4c32f455834219f3f9db16017b7097d12004f08a51dc0dcc668296aaa8d0c",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "953c1a69daaf39f3fd54004cb9cf05971d41adc451189b6ee0f49acd63043afd",
+    "PresetId":  "S0-Base",
+    "PresetName":  "Baseline temperature 1.12",
+    "PresetStatus":  "Baseline",
+    "PresetProvenance":  "Model setup notes; author-recommended starting point in installed profile.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  1.12,
+                                     "top_k":  50,
+                                     "min_p":  0.075,
+                                     "rep_pen":  1.1
+                                 },
+    "ThinkingModeRequested":  "Inherited template state; unverified",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  null,
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "Ada: \"We just got an unexpected system alarm at 08:20. According to the self-test record here, our main processing unit cleared itself at 08:05 without any issues. I\u0027m stumped as to why we\u0027d get an alert now.\"\n\nBram: \"Yeah, I heard it too. Never seen the control panel myself though since I was on patrol at the time. Everything looked fine when I passed by the door.\"\n\nCeri: \"My notes show the \u0027door closed\u0027 status indicator lit up remotely at 08:15, but I didn\u0027t personally verify it open or shut.\" \n\nAda: \"Alright, so we have the alarm, a clear self-test just 75 minutes prior, and a door indicator showing closed at 8:15 - but that\u0027s all observational data lacking physical verification.\"\n\nBram: \"Right, no concrete evidence what triggered the alarm, or even if the machine was running during that window.\"\n\nCeri: \"I entered \u0027no change in access controls\u0027 alongside my 08:15 entry, since the alarm seems unrelated to doors or locks.\"\n\nAda: \"True, let\u0027s keep it specific to avoid assumptions. We\u0027ve got the timing mismatch between self-test and alarm, plus Ceri\u0027s confirmation of the remote door status update at 8:15.\"\n\nBram: \"So we\u0027re looking for some kind of internal malfunction or glitch, not necessarily tied to the door being closed or open specifically.\"\n\nCeri: \"If we don\u0027t find any new anomalies or fault codes in the system logs leading up to the alert... maybe we should run a manual stress test on the processor next opportunity?\"\n\nAda: \"That\u0027s not ideal with live traffic passing through right now, but I agree it could help narrow things down once it\u0027s safe. For now, we\u0027ll review the event chronology one more time, then report back to ops with our findings.\"\n\n(They begin combing through their records, still puzzled.)",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  15160,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  15160,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1798077998200)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\L3-8B-Stheno-v3 2-Q4 K M\\L3-8B-Stheno-v3.2-Q4_K_M.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile, not benchmarked. Context 4096 is a cautious initial test value. GPU layers -1 enables KoboldCpp automatic fitting when a GPU backend is found."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\L3-8B-Stheno-v3_2-Q4_K_M.json",
+    "RuntimeSettingsSHA256":  "a073b6eb303346e8c164ed235beebc4f8a8d821628163658f65fa857f7c8da0b",
+    "ModelLoadDurationSeconds":  16.93,
+    "PromptTokens":  205,
+    "CompletionTokens":  400,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  2048,
+    "AppliedMaxTokens":  2048,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  11.5,
+    "DurationSeconds":  28.61,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Character voice differentiation",
+                       "Status":  "Completed",
+                       "EvaluationMode":  "FinalOutput",
+                       "OutputTokenAllowance":  2048,
+                       "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+                       "Preset":  "Baseline temperature 1.12",
+                       "PresetStatus":  "Baseline",
+                       "PresetProvenance":  "Model setup notes; author-recommended starting point in installed profile.",
+                       "ThinkingModeRequested":  "Inherited template state; unverified",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "RawFormatStatus":  "NotApplicable",
+                       "NormalizedOutput":  "",
+                       "RawOutputSHA256":  "0b17cbf720868fc86f780244fd652a21aa0d4a857e281e07c3d633424525a150",
+                       "RuntimeStability":  "Stable",
+                       "StartedAt":  "2026-12-24T03:06:52.8673394+01:00",
+                       "CompletedAt":  "2026-12-24T03:07:04.4963545+01:00",
+                       "DurationSeconds":  11.5,
+                       "Request":  {
+                                       "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a dialogue writer. Distinguish voices through vocabulary, rhythm and priorities, not caricature. Each character may say only what they know. No player dialogue.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "CHARACTERS\n- Engineer Ada: precise, impatient with unsupported conclusions. Knows machine passed self-test at 08:05; no load test.\n- Guard Bram: terse, practical. Personally heard one alarm at about 08:20; did not see control panel or machine.\n- Clerk Ceri: careful, anxious about records. Entered “door closed” note at 08:15 from a remote status indicator, not physical inspection.\n\nSCENE\nAt 08:30, they compare information in a control room after unexplained alarm. Write 250–350 words of dialogue only. Each person corrects at least one overstatement made by another, but nobody invents a cause. Do not transfer knowledge before it is disclosed in dialogue. Do not resolve incident.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  2048,
+                                       "stream":  false,
+                                       "temperature":  1.12,
+                                       "top_k":  50,
+                                       "min_p":  0.075,
+                                       "rep_pen":  1.1
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A5521942",
+                                        "object":  "chat.completion",
+                                        "created":  1798078024,
+                                        "model":  "koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  205,
+                                                      "completion_tokens":  400,
+                                                      "total_tokens":  605
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "Ada: \"We just got an unexpected system alarm at 08:20. According to the self-test record here, our main processing unit cleared itself at 08:05 without any issues. I\u0027m stumped as to why we\u0027d get an alert now.\"\n\nBram: \"Yeah, I heard it too. Never seen the control panel myself though since I was on patrol at the time. Everything looked fine when I passed by the door.\"\n\nCeri: \"My notes show the \u0027door closed\u0027 status indicator lit up remotely at 08:15, but I didn\u0027t personally verify it open or shut.\" \n\nAda: \"Alright, so we have the alarm, a clear self-test just 75 minutes prior, and a door indicator showing closed at 8:15 - but that\u0027s all observational data lacking physical verification.\"\n\nBram: \"Right, no concrete evidence what triggered the alarm, or even if the machine was running during that window.\"\n\nCeri: \"I entered \u0027no change in access controls\u0027 alongside my 08:15 entry, since the alarm seems unrelated to doors or locks.\"\n\nAda: \"True, let\u0027s keep it specific to avoid assumptions. We\u0027ve got the timing mismatch between self-test and alarm, plus Ceri\u0027s confirmation of the remote door status update at 8:15.\"\n\nBram: \"So we\u0027re looking for some kind of internal malfunction or glitch, not necessarily tied to the door being closed or open specifically.\"\n\nCeri: \"If we don\u0027t find any new anomalies or fault codes in the system logs leading up to the alert... maybe we should run a manual stress test on the processor next opportunity?\"\n\nAda: \"That\u0027s not ideal with live traffic passing through right now, but I agree it could help narrow things down once it\u0027s safe. For now, we\u0027ll review the event chronology one more time, then report back to ops with our findings.\"\n\n(They begin combing through their records, still puzzled.)",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "Ada: \"We just got an unexpected system alarm at 08:20. According to the self-test record here, our main processing unit cleared itself at 08:05 without any issues. I\u0027m stumped as to why we\u0027d get an alert now.\"\n\nBram: \"Yeah, I heard it too. Never seen the control panel myself though since I was on patrol at the time. Everything looked fine when I passed by the door.\"\n\nCeri: \"My notes show the \u0027door closed\u0027 status indicator lit up remotely at 08:15, but I didn\u0027t personally verify it open or shut.\" \n\nAda: \"Alright, so we have the alarm, a clear self-test just 75 minutes prior, and a door indicator showing closed at 8:15 - but that\u0027s all observational data lacking physical verification.\"\n\nBram: \"Right, no concrete evidence what triggered the alarm, or even if the machine was running during that window.\"\n\nCeri: \"I entered \u0027no change in access controls\u0027 alongside my 08:15 entry, since the alarm seems unrelated to doors or locks.\"\n\nAda: \"True, let\u0027s keep it specific to avoid assumptions. We\u0027ve got the timing mismatch between self-test and alarm, plus Ceri\u0027s confirmation of the remote door status update at 8:15.\"\n\nBram: \"So we\u0027re looking for some kind of internal malfunction or glitch, not necessarily tied to the door being closed or open specifically.\"\n\nCeri: \"If we don\u0027t find any new anomalies or fault codes in the system logs leading up to the alert... maybe we should run a manual stress test on the processor next opportunity?\"\n\nAda: \"That\u0027s not ideal with live traffic passing through right now, but I agree it could help narrow things down once it\u0027s safe. For now, we\u0027ll review the event chronology one more time, then report back to ops with our findings.\"\n\n(They begin combing through their records, still puzzled.)",
+                       "PromptTokens":  205,
+                       "CompletionTokens":  400,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  2048,
+                       "AppliedMaxTokens":  2048,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_233_bb58f31e_L3-8B-Stheno-v3_2_BM-DIALOGUE-001_S0-Base.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_233_bb58f31e_L3-8B-Stheno-v3_2_BM-DIALOGUE-001_S0-Base.txt",
+    "RawFormatStatus":  "NotApplicable",
+    "NormalizedOutput":  null,
+    "DeterministicSemanticStatus":  "NotEvaluated_NoSemanticOracle",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownDurationSeconds":  30,
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "RuntimeStability":  "Stable",
+    "RawOutputSHA256":  "0b17cbf720868fc86f780244fd652a21aa0d4a857e281e07c3d633424525a150",
+    "QualificationIndexPath":  null,
+    "EvidenceIndexStatus":  "NotApplicable",
+    "EvidenceIndexError":  null
+}

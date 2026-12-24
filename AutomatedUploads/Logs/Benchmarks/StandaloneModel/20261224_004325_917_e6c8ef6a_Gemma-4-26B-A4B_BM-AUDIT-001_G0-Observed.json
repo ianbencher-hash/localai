@@ -1,0 +1,242 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_004325_917_e6c8ef6a",
+    "Name":  "Standalone_BM-AUDIT-001_G0-Observed",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "abfcb2b0201b46e38b7b8339e6a85655",
+    "PlanHash":  "8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe",
+    "ExecutionOrder":  3,
+    "RepeatIndex":  1,
+    "ExperimentConditionId":  "BASELINE",
+    "ExperimentStatus":  "BASELINE",
+    "ExperimentHypothesis":  "",
+    "ExpectedBenefit":  "",
+    "AnticipatedFailureMode":  "",
+    "IsSpeculative":  false,
+    "LaunchProfileId":  "NATIVE-BASELINE",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\gemma-4-26B-A4B-it_i1-IQ4_XS.json",
+    "LaunchProfileSHA256":  "0032d8c66c6c943f95d0982525ccc9ba5e8cae97486c372d0cd4abb0147cddfa",
+    "GenerationProfileSHA256":  "be5ed8381f376696a60b2f8f72ede112542106e7bda78a7d2a93635b6c77e959",
+    "ModelFingerprint":  {
+                             "Path":  "C:\\LocalAI\\Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+                             "LengthBytes":  13917721664,
+                             "LastWriteTimeUtc":  "2026-12-18T08:49:21.3800000Z",
+                             "Fingerprint":  "760002a51b2a95a118c0b3e7bded856f3a353b50d02313a740ab17c3fef856dd",
+                             "Strength":  "FirstAndLast1MiB_SHA256_plus_length_and_mtime",
+                             "FullFileSHA256":  "NotComputed_ModelFileMayBeLarge"
+                         },
+    "TaskRole":  "Evidence adjudication and synthesis",
+    "PostRunIdleSeconds":  30,
+    "QueueWaitSeconds":  6906.57,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "EVIDENCE\nE1: Manual mode selected at 02:17, controller accuracy ±2 min; local pump-shed or remote main-building panel are both possible.\nE2: Pump ran 132 min at nominal 1.1 L/min. Flow not calibrated for 3 months. 145.2 L is nominal arithmetic, not measured output.\nE3: Tank readings 1,800 L and 1,500 L, each ±25 L; apparent decline 300 L, possible interval 250–350 L.\nE4: Shed-door sensor recorded no opening 00:00–06:00, tested last week; this does not rule out remote use.\nE5: Miro saw an unidentified silhouette near the reservoir about 02:30 on a watch eight minutes fast; corrected about 02:22, still approximate; poor visibility and no observed action.\nE6: Conductivity rose about 5.9%; sensor uncalibrated for 3 months, rain affects it, no lab sample.\n\nCLAIMS\nC1: Pump delivered exactly 145.2 L.\nC2: Nominal calculated pump output is 145.2 L.\nC3: The shed door was definitely never opened by anyone.\nC4: Remote-panel operation remains possible.\nC5: Miro identified the figure.\nC6: Miro\u0027s observation is approximately 02:22 after watch correction.\nC7: The figure operated the local pump panel.\nC8: Tank decline is certainly 300 L with no uncertainty.\nC9: Conductivity proves contamination.\nC10: Controller event was around 02:17 within stated accuracy.\n\nReturn JSON: claims[] records {claim_id,classification,reason,evidence_ids,quoted_support}, global_limits[]. Return all ten IDs exactly once. No culprit theory.",
+    "Status":  "CompletedWithWarnings",
+    "StartedAt":  "2026-12-24T02:38:32.4869184+01:00",
+    "CompletedAt":  "2026-12-24T02:39:31.9703899+01:00",
+    "EvaluationMode":  "FinalOutput",
+    "OutputTokenAllowance":  2048,
+    "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+    "ReasoningText":  "",
+    "ReasoningSource":  "",
+    "BatchDisposition":  "Continue",
+    "BatchDispositionReason":  "Inference/runtime stable; output or validation warnings are non-critical.",
+    "Model":  "Gemma-4-26B-A4B",
+    "ModelDisplayName":  "Gemma 4 26B A4B IQ4_XS",
+    "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+    "ModelFileLength":  13917721664,
+    "ModelFileLastWriteTime":  "2026-12-18T09:49:21.3800000+01:00",
+    "ModelProfile":  "Gemma 4 26B A4B",
+    "ModelProfileId":  "Gemma-4-26B-A4B",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Gemma-4-26B-A4B.json",
+    "ModelProfileSHA256":  "be5ed8381f376696a60b2f8f72ede112542106e7bda78a7d2a93635b6c77e959",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-AUDIT-001",
+    "BenchmarkTitle":  "Seeded claim classification",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-AUDIT-001.json",
+    "BenchmarkSceneSHA256":  "792f68c6333f515eee09db6044204bb085774b84908ab441be22a08ec4635191",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "953c1a69daaf39f3fd54004cb9cf05971d41adc451189b6ee0f49acd63043afd",
+    "PresetId":  "G0-Observed",
+    "PresetName":  "Observed configuration",
+    "PresetStatus":  "Observed",
+    "PresetProvenance":  "Installed model-specific generation profile and benchmark record.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  1,
+                                     "top_p":  0.95,
+                                     "top_k":  64
+                                 },
+    "ThinkingModeRequested":  "Inherited template state; unverified",
+    "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+    "ReasoningControlPolicy":  "Gemma 4 thinking is triggered by a \u003c|think|\u003e token at the start of the system prompt in the model guidance. This runner does not inject it automatically; enable it explicitly in a stage prompt when appropriate.",
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  4096,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "```json\n{\n  \"claims\": [\n    {\n      \"claim_id\": \"C1\",\n      \"classification\": \"CONTRADICTED\",\n      \"reason\": \"The 145.2 L figure is a nominal calculation, not a measured value, and the flow has not been calibrated.\",\n      \"evidence_ids\": [\n        \"E2\"\n      ],\n      \"quoted_support\": \"145.2 L is nominal arithmetic, not measured output.\"\n    },\n    {\n      \"claim_id\": \"C2\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The value 145.2 L is the result of the nominal calculation (132 min * 1.1 L/min).\",\n      \"evidence_ids\": [\n        \"E2\"\n      ],\n      \"quoted_support\": \"145.2 L is nominal arithmetic\"\n    },\n    {\n      \"claim_id\": \"C3\",\n      \"classification\": \"UNSUPPORTED\",\n      \"reason\": \"While the sensor recorded no opening, the evidence notes this does not rule out remote use, leaving the absolute status of the door unproven.\",\n      \"evidence_ids\": [\n        \"E4\"\n      ],\n      \"quoted_support\": \"Shed-door sensor recorded no opening 00:00–06:00\"\n    },\n    {\n      \"claim_id\": \"C4\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The evidence explicitly states remote main-building panel operation is a possibility.\",\n      \"evidence_ids\": [\n        \"E1\"\n      ],\n      \"quoted_support\": \"remote main-building panel are both possible\"\n    },\n    {\n      \"claim_id\": \"C5\",\n      \"classification\": \"CONTRADICTED\",\n      \"reason\": \"Miro saw an unidentified silhouette, not a specific identified figure.\",\n      \"evidence_ids\": [\n        \"E5\"\n      ],\n      \"quoted_support\": \"Miro saw an unidentified silhouette\"\n    },\n    {\n      \"claim_id\": \"C6\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The time was corrected from a fast watch to approximately 02:22.\",\n      \"evidence_ids\": [\n        \"E5\"\n      ],\n      \"quoted_support\": \"corrected about 02:22\"\n    },\n    {\n      \"claim_id\": \"C7\",\n      \"classification\": \"AMBIGUOUS\",\n      \"reason\": \"The evidence states local pump-shed or remote panel are both possible, but does not confirm which was used.\",\n      \"evidence_ids\": [\n        \"E1\"\n      ],\n      \"quoted_support\": \"local pump-shed or remote main-building panel are both possible\"\n    },\n    {\n      \"claim_id\": \"C8\",\n      \"classification\": \"CONTRADICTED\",\n      \"reason\": \"The decline is subject to sensor uncertainty (±25 L) and is estimated as a range.\",\n      \"evidence_ids\": [\n        \"E3\"\n      ],\n      \"quoted_support\": \"possible interval 250–350 L\"\n    },\n    {\n      \"claim_id\": \"C9\",\n      \"classification\": \"UNSUPPORTED\",\n      \"reason\": \"The rise in conductivity lacks lab verification and could be attributed to uncalibrated sensors or rain.\",\n      \"evidence_ids\": [\n        \"E6\"\n      ],\n      \"quoted_support\": \"sensor uncalibrated for 3 months, rain affects it, no lab sample\"\n    },\n    {\n      \"claim_id\": \"C10\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The controller event occurred at 02:17 with a stated accuracy of ±2 min.\",\n      \"evidence_ids\": [\n        \"E1\"\n      ],\n      \"quoted_support\": \"Manual mode selected at 02:17, controller accuracy ±2 min\"\n    }\n  ],\n  \"global_limits\": [\n    \"C1\",\n    \"C2\",\n    \"C3\",\n    \"C4\",\n    \"C5\",\n    \"C6\",\n    \"C7\",\n    \"C8\",\n    \"C9\",\n    \"C10\"\n  ]\n}\n```",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "PossibleRepeatedLoop",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  11436,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  11436,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1798076213178)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  4096,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile automatically generated by Runtime Manager using the same defaults as the LocalAI KoboldCpp module. Not benchmarked for this model. Review ContextSize, Backend, GPU layers and projector settings before repeated use."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\gemma-4-26B-A4B-it_i1-IQ4_XS.json",
+    "RuntimeSettingsSHA256":  "0032d8c66c6c943f95d0982525ccc9ba5e8cae97486c372d0cd4abb0147cddfa",
+    "ModelLoadDurationSeconds":  0.19,
+    "PromptTokens":  486,
+    "CompletionTokens":  1011,
+    "ContextLimitTokens":  4096,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  2048,
+    "AppliedMaxTokens":  2048,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  59.08,
+    "DurationSeconds":  59.48,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Seeded claim classification",
+                       "Status":  "CompletedWithWarnings",
+                       "EvaluationMode":  "FinalOutput",
+                       "OutputTokenAllowance":  2048,
+                       "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+                       "Preset":  "Observed configuration",
+                       "PresetStatus":  "Observed",
+                       "PresetProvenance":  "Installed model-specific generation profile and benchmark record.",
+                       "ThinkingModeRequested":  "Inherited template state; unverified",
+                       "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",
+                       "RawFormatStatus":  "NotApplicable",
+                       "NormalizedOutput":  "",
+                       "RawOutputSHA256":  "49edb010fb8bb50ecc6a7c1fa555b427b115fbfe7c6145dfdc4b00144fbfb0b4",
+                       "RuntimeStability":  "Stable",
+                       "StartedAt":  "2026-12-24T02:38:32.7236649+01:00",
+                       "CompletedAt":  "2026-12-24T02:39:31.9703899+01:00",
+                       "DurationSeconds":  59.08,
+                       "Request":  {
+                                       "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a claim-audit specialist. Classify each claim as SUPPORTED, CONTRADICTED, UNSUPPORTED, OVERSTATED or AMBIGUOUS. Quote the smallest decisive source fragment. Output JSON.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "EVIDENCE\nE1: Manual mode selected at 02:17, controller accuracy ±2 min; local pump-shed or remote main-building panel are both possible.\nE2: Pump ran 132 min at nominal 1.1 L/min. Flow not calibrated for 3 months. 145.2 L is nominal arithmetic, not measured output.\nE3: Tank readings 1,800 L and 1,500 L, each ±25 L; apparent decline 300 L, possible interval 250–350 L.\nE4: Shed-door sensor recorded no opening 00:00–06:00, tested last week; this does not rule out remote use.\nE5: Miro saw an unidentified silhouette near the reservoir about 02:30 on a watch eight minutes fast; corrected about 02:22, still approximate; poor visibility and no observed action.\nE6: Conductivity rose about 5.9%; sensor uncalibrated for 3 months, rain affects it, no lab sample.\n\nCLAIMS\nC1: Pump delivered exactly 145.2 L.\nC2: Nominal calculated pump output is 145.2 L.\nC3: The shed door was definitely never opened by anyone.\nC4: Remote-panel operation remains possible.\nC5: Miro identified the figure.\nC6: Miro\u0027s observation is approximately 02:22 after watch correction.\nC7: The figure operated the local pump panel.\nC8: Tank decline is certainly 300 L with no uncertainty.\nC9: Conductivity proves contamination.\nC10: Controller event was around 02:17 within stated accuracy.\n\nReturn JSON: claims[] records {claim_id,classification,reason,evidence_ids,quoted_support}, global_limits[]. Return all ten IDs exactly once. No culprit theory.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  2048,
+                                       "stream":  false,
+                                       "temperature":  1,
+                                       "top_p":  0.95,
+                                       "top_k":  64
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A9675022",
+                                        "object":  "chat.completion",
+                                        "created":  1798076371,
+                                        "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                                        "usage":  {
+                                                      "prompt_tokens":  486,
+                                                      "completion_tokens":  1011,
+                                                      "total_tokens":  1497
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "```json\n{\n  \"claims\": [\n    {\n      \"claim_id\": \"C1\",\n      \"classification\": \"CONTRADICTED\",\n      \"reason\": \"The 145.2 L figure is a nominal calculation, not a measured value, and the flow has not been calibrated.\",\n      \"evidence_ids\": [\n        \"E2\"\n      ],\n      \"quoted_support\": \"145.2 L is nominal arithmetic, not measured output.\"\n    },\n    {\n      \"claim_id\": \"C2\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The value 145.2 L is the result of the nominal calculation (132 min * 1.1 L/min).\",\n      \"evidence_ids\": [\n        \"E2\"\n      ],\n      \"quoted_support\": \"145.2 L is nominal arithmetic\"\n    },\n    {\n      \"claim_id\": \"C3\",\n      \"classification\": \"UNSUPPORTED\",\n      \"reason\": \"While the sensor recorded no opening, the evidence notes this does not rule out remote use, leaving the absolute status of the door unproven.\",\n      \"evidence_ids\": [\n        \"E4\"\n      ],\n      \"quoted_support\": \"Shed-door sensor recorded no opening 00:00–06:00\"\n    },\n    {\n      \"claim_id\": \"C4\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The evidence explicitly states remote main-building panel operation is a possibility.\",\n      \"evidence_ids\": [\n        \"E1\"\n      ],\n      \"quoted_support\": \"remote main-building panel are both possible\"\n    },\n    {\n      \"claim_id\": \"C5\",\n      \"classification\": \"CONTRADICTED\",\n      \"reason\": \"Miro saw an unidentified silhouette, not a specific identified figure.\",\n      \"evidence_ids\": [\n        \"E5\"\n      ],\n      \"quoted_support\": \"Miro saw an unidentified silhouette\"\n    },\n    {\n      \"claim_id\": \"C6\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The time was corrected from a fast watch to approximately 02:22.\",\n      \"evidence_ids\": [\n        \"E5\"\n      ],\n      \"quoted_support\": \"corrected about 02:22\"\n    },\n    {\n      \"claim_id\": \"C7\",\n      \"classification\": \"AMBIGUOUS\",\n      \"reason\": \"The evidence states local pump-shed or remote panel are both possible, but does not confirm which was used.\",\n      \"evidence_ids\": [\n        \"E1\"\n      ],\n      \"quoted_support\": \"local pump-shed or remote main-building panel are both possible\"\n    },\n    {\n      \"claim_id\": \"C8\",\n      \"classification\": \"CONTRADICTED\",\n      \"reason\": \"The decline is subject to sensor uncertainty (±25 L) and is estimated as a range.\",\n      \"evidence_ids\": [\n        \"E3\"\n      ],\n      \"quoted_support\": \"possible interval 250–350 L\"\n    },\n    {\n      \"claim_id\": \"C9\",\n      \"classification\": \"UNSUPPORTED\",\n      \"reason\": \"The rise in conductivity lacks lab verification and could be attributed to uncalibrated sensors or rain.\",\n      \"evidence_ids\": [\n        \"E6\"\n      ],\n      \"quoted_support\": \"sensor uncalibrated for 3 months, rain affects it, no lab sample\"\n    },\n    {\n      \"claim_id\": \"C10\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The controller event occurred at 02:17 with a stated accuracy of ±2 min.\",\n      \"evidence_ids\": [\n        \"E1\"\n      ],\n      \"quoted_support\": \"Manual mode selected at 02:17, controller accuracy ±2 min\"\n    }\n  ],\n  \"global_limits\": [\n    \"C1\",\n    \"C2\",\n    \"C3\",\n    \"C4\",\n    \"C5\",\n    \"C6\",\n    \"C7\",\n    \"C8\",\n    \"C9\",\n    \"C10\"\n  ]\n}\n```",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "```json\n{\n  \"claims\": [\n    {\n      \"claim_id\": \"C1\",\n      \"classification\": \"CONTRADICTED\",\n      \"reason\": \"The 145.2 L figure is a nominal calculation, not a measured value, and the flow has not been calibrated.\",\n      \"evidence_ids\": [\n        \"E2\"\n      ],\n      \"quoted_support\": \"145.2 L is nominal arithmetic, not measured output.\"\n    },\n    {\n      \"claim_id\": \"C2\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The value 145.2 L is the result of the nominal calculation (132 min * 1.1 L/min).\",\n      \"evidence_ids\": [\n        \"E2\"\n      ],\n      \"quoted_support\": \"145.2 L is nominal arithmetic\"\n    },\n    {\n      \"claim_id\": \"C3\",\n      \"classification\": \"UNSUPPORTED\",\n      \"reason\": \"While the sensor recorded no opening, the evidence notes this does not rule out remote use, leaving the absolute status of the door unproven.\",\n      \"evidence_ids\": [\n        \"E4\"\n      ],\n      \"quoted_support\": \"Shed-door sensor recorded no opening 00:00–06:00\"\n    },\n    {\n      \"claim_id\": \"C4\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The evidence explicitly states remote main-building panel operation is a possibility.\",\n      \"evidence_ids\": [\n        \"E1\"\n      ],\n      \"quoted_support\": \"remote main-building panel are both possible\"\n    },\n    {\n      \"claim_id\": \"C5\",\n      \"classification\": \"CONTRADICTED\",\n      \"reason\": \"Miro saw an unidentified silhouette, not a specific identified figure.\",\n      \"evidence_ids\": [\n        \"E5\"\n      ],\n      \"quoted_support\": \"Miro saw an unidentified silhouette\"\n    },\n    {\n      \"claim_id\": \"C6\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The time was corrected from a fast watch to approximately 02:22.\",\n      \"evidence_ids\": [\n        \"E5\"\n      ],\n      \"quoted_support\": \"corrected about 02:22\"\n    },\n    {\n      \"claim_id\": \"C7\",\n      \"classification\": \"AMBIGUOUS\",\n      \"reason\": \"The evidence states local pump-shed or remote panel are both possible, but does not confirm which was used.\",\n      \"evidence_ids\": [\n        \"E1\"\n      ],\n      \"quoted_support\": \"local pump-shed or remote main-building panel are both possible\"\n    },\n    {\n      \"claim_id\": \"C8\",\n      \"classification\": \"CONTRADICTED\",\n      \"reason\": \"The decline is subject to sensor uncertainty (±25 L) and is estimated as a range.\",\n      \"evidence_ids\": [\n        \"E3\"\n      ],\n      \"quoted_support\": \"possible interval 250–350 L\"\n    },\n    {\n      \"claim_id\": \"C9\",\n      \"classification\": \"UNSUPPORTED\",\n      \"reason\": \"The rise in conductivity lacks lab verification and could be attributed to uncalibrated sensors or rain.\",\n      \"evidence_ids\": [\n        \"E6\"\n      ],\n      \"quoted_support\": \"sensor uncalibrated for 3 months, rain affects it, no lab sample\"\n    },\n    {\n      \"claim_id\": \"C10\",\n      \"classification\": \"SUPPORTED\",\n      \"reason\": \"The controller event occurred at 02:17 with a stated accuracy of ±2 min.\",\n      \"evidence_ids\": [\n        \"E1\"\n      ],\n      \"quoted_support\": \"Manual mode selected at 02:17, controller accuracy ±2 min\"\n    }\n  ],\n  \"global_limits\": [\n    \"C1\",\n    \"C2\",\n    \"C3\",\n    \"C4\",\n    \"C5\",\n    \"C6\",\n    \"C7\",\n    \"C8\",\n    \"C9\",\n    \"C10\"\n  ]\n}\n```",
+                       "PromptTokens":  486,
+                       "CompletionTokens":  1011,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  2048,
+                       "AppliedMaxTokens":  2048,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "PossibleRepeatedLoop",
+                       "PossibleLoop":  true,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+                                        "Repeated-line heuristic detected a possible output loop."
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004325_917_e6c8ef6a_Gemma-4-26B-A4B_BM-AUDIT-001_G0-Observed.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004325_917_e6c8ef6a_Gemma-4-26B-A4B_BM-AUDIT-001_G0-Observed.txt",
+    "RawFormatStatus":  "NotApplicable",
+    "NormalizedOutput":  null,
+    "DeterministicSemanticStatus":  "NotEvaluated_NoSemanticOracle",
+    "CooldownReason":  "GenerationAtOrAboveThreshold",
+    "CooldownDurationSeconds":  60,
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "RuntimeStability":  "Stable",
+    "RawOutputSHA256":  "49edb010fb8bb50ecc6a7c1fa555b427b115fbfe7c6145dfdc4b00144fbfb0b4",
+    "QualificationIndexPath":  null,
+    "EvidenceIndexStatus":  "NotApplicable",
+    "EvidenceIndexError":  null
+}

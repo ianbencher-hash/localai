@@ -1,0 +1,72 @@
+{
+    "SchemaVersion":  1,
+    "EventId":  "20261220_075238_006_2ba8667b",
+    "OccurredAt":  "2026-12-20T07:52:38.0061910+01:00",
+    "Source":  "PipelineExecution",
+    "RunId":  "20261220_074851_254",
+    "PipelineId":  "Kestrel_Shelf_Benchmark_Gemma_NemotronDualSpecialists_v0151",
+    "PipelineName":  "Kestrel Shelf Benchmark: Gemma + Nemotron dual narrow specialists",
+    "RunStatus":  "Failed",
+    "LastCompletedStage":  "stheno_specialist_scene_draft",
+    "LastAttemptedStage":  "phi_specialist_scene_audit",
+    "Classification":  "OUTPUT_BUDGET_EXHAUSTED",
+    "Confidence":  "HIGH",
+    "Deterministic":  true,
+    "ErrorMessage":  "Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=2864/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model.",
+    "StageEvidence":  {
+                          "Id":  "phi_specialist_scene_audit",
+                          "Name":  "Phi source-fidelity audit with mechanical override",
+                          "StageRole":  "Narrow audit of the actual scene against compact facts, specialist adjudication and deterministic draft contract.",
+                          "Status":  "Truncated",
+                          "Model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                          "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+                          "ModelProfileId":  "Phi-4-mini-instruct",
+                          "PresetId":  "Analytical-Conservative",
+                          "PromptTokens":  2864,
+                          "ContextLimitTokens":  4096,
+                          "SafetyMarginTokens":  256,
+                          "RequestedMaxTokens":  700,
+                          "AppliedMaxTokens":  700,
+                          "CompletionTokens":  700,
+                          "FinishReason":  "length",
+                          "Truncated":  true,
+                          "HttpStatus":  "",
+                          "ErrorMessage":  "Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=2864/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model.",
+                          "OutputValidation":  null
+                      },
+    "FailureAssessment":  {
+                              "SchemaVersion":  1,
+                              "Classification":  "OUTPUT_BUDGET_EXHAUSTED",
+                              "LegacyFailureClass":  "OutputTruncated",
+                              "Confidence":  "HIGH",
+                              "Deterministic":  true,
+                              "RequiresModelCouncil":  false,
+                              "Explanation":  "finish_reason=length and completion_tokens reached applied_max_tokens (700/700); prompt + output + safety margin used 3820/4096 context tokens, leaving 276 tokens of headroom. This is an output-ceiling hit, not context-window exhaustion.",
+                              "Evidence":  {
+                                               "FinishReason":  "length",
+                                               "StageStatus":  "Truncated",
+                                               "PromptTokens":  2864,
+                                               "ContextLimitTokens":  4096,
+                                               "SafetyMarginTokens":  256,
+                                               "RequestedMaxTokens":  700,
+                                               "AppliedMaxTokens":  700,
+                                               "CompletionTokens":  700,
+                                               "ContextHeadroomTokens":  276,
+                                               "HttpStatus":  null
+                                           },
+                              "SafeNextChecks":  [
+                                                     "Preserve the failed run and its exact prompt/response as benchmark evidence.",
+                                                     "For a new experiment, reduce or partition the assigned task before increasing the output cap.",
+                                                     "Do not rerun the same configuration merely to obtain a different truncation point."
+                                                 ]
+                          },
+    "Invocation":  {
+                       "ScriptName":  "",
+                       "LineNumber":  0,
+                       "SourceLine":  ""
+                   },
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Pipelines\\20261220_074851_254_Kestrel_Shelf_Benchmark__Gemma___Nemotron_dual_narrow_specialists.json",
+    "RecoveryCaseJsonPath":  "C:\\LocalAI\\Logs\\Pipelines\\RecoveryQueue\\20261220_075237_959_20261220_074851_254_RecoveryCase.json",
+    "BenchmarkJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\Kestrel_Model_Comparison\\Kestrel_Shelf_Benchmark_Gemma_NemotronDualSpecialists_v0151\\20261220_074851_254.json",
+    "PrivacyNote":  "Full source prompt, expanded prompts, model outputs and raw response bodies are not duplicated here; follow RunJsonPath and RecoveryCaseJsonPath."
+}

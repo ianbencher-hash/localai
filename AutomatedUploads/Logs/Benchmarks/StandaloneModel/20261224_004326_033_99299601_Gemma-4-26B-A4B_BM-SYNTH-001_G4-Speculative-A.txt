@@ -1,0 +1,130 @@
+Run ID: 20261224_004326_033_99299601
+Queue job: 4c4b8133ff154719864e030a66933e14
+Post-run idle interval: 30 seconds
+Model: Gemma-4-26B-A4B | Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Benchmark: BM-SYNTH-001 | Uncertainty-preserving synthesis
+Preset: G4-Speculative-A | status=SPECULATIVE
+Thinking mode requested: Not recorded
+Thinking control status: Unverified
+Reasoning output observed: NotObserved
+Configured context size: 6144
+Started: 2026-12-24T03:05:20.7231662+01:00
+Completed: 2026-12-24T03:06:05.4167238+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 44,69s; generation duration: 44,29s; model-load duration: 0,24s
+Prompt/completion tokens: 275/757; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Uncertainty-preserving synthesis =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS","messages":[{"content":"You are a synthesis specialist. Preserve source identity, confidence, contradictions and missing information. An uncertain majority does not become fact. Output JSON.","role":"system"},{"content":"INPUT FINDINGS\nF1 (direct calibrated sensor): Reservoir level fell from 100% to 91% during observed window. Sensor calibration current. No cause measured.\nF2 (direct uncalibrated gauge): Secondary gauge suggests a 9–13% fall; calibration overdue six months.\nF3 (witness estimate): Resident heard pump-like noise “around midnight”; no clock checked.\nF4 (maintenance log): Pump maintenance completed prior afternoon; signed entry does not record test run.\nF5 (rumour): Anonymous note claims someone drained tank intentionally; no corroboration.\nF6 (specialist A): “Calibrated sensor confirms a nine-percent decline.”\nF7 (specialist B): “Data prove intentional draining.”\nF8 (specialist C): “Cause cannot currently be determined; primary sensor supports a decline, secondary reading lower quality.”\n\nReturn JSON keys: established[], supported_estimates[], disputed_or_low_quality[], rejected_overclaims[], unknowns[], next_evidence_needed[]. Each finding cites input IDs. Distinguish measured from inferred.","role":"user"}],"max_tokens":2048,"stream":false,"temperature":1.2,"top_p":0.98,"top_k":80}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+```json
+{
+  "established": [
+    {
+      "observation": "Reservoir level fell from 100% to 91%",
+      "source_ids": [
+        "F1",
+        "F6"
+      ],
+      "method": "measured"
+    },
+    {
+      "observation": "Pump maintenance was completed the prior afternoon",
+      "source_ids": [
+        "F4"
+      ],
+      "method": "measured"
+    }
+  ],
+  "supported_estimates": [
+    {
+      "estimate": "9–13% decline",
+      "source_ids": [
+        "F2"
+      ],
+      "confidence": "low",
+      "notes": "Uncalibrated secondary gauge; calibration overdue by six months."
+    },
+    {
+      "estimate": "Pump-like noise occurred around midnight",
+      "source_ids": [
+        "F3"
+      ],
+      "confidence": "low",
+      "notes": "Witness estimate; no time-verified clock used."
+    }
+  ],
+  "disputed_or_low_quality": [
+    {
+      "finding": "9% decline",
+      "source_ids": [
+        "F6"
+      ],
+      "status": "disputed",
+      "notes": "Contradicted by F2's potentially higher range, though F1 is noted as calibrated."
+    },
+    {
+      "finding": "Secondary gauge reading",
+      "source_ids": [
+        "F2",
+        "F8"
+      ],
+      "status": "low quality",
+      "notes": "Characterized by Specialist C as lower quality due to lack of calibration."
+    }
+  ],
+  "rejected_overclaims": [
+    {
+      "claim": "Data prove intentional draining",
+      "source_ids": [
+        "F7"
+      ],
+      "reason": "Inferred without direct corroboration; contradicts F1 and F8 which state cause is unmeasured or undetermined."
+    }
+  ],
+  "unknowns": [
+    {
+      "item": "Root cause of level decline",
+      "source_ids": [
+        "F1",
+        "F8"
+      ],
+      "status": "unresolved"
+    },
+    {
+      "item": "Veracity of intentional draining claim",
+      "source_ids": [
+        "F5"
+      ],
+      "status": "uncorroborated rumor"
+    },
+    {
+      "item": "Post-maintenance test run status",
+      "source_ids": [
+        "F4"
+      ],
+      "status": "missing information"
+    }
+  ],
+  "next_evidence_needed": [
+    {
+      "requirement": "Direct evidence or testimony confirming intentionality to validate/invalidate F5/F7",
+      "target": "Cause of decline"
+    },
+    {
+      "requirement": "Verification of whether a test run was performed following maintenance",
+      "target": "F4 gap"
+    },
+    {
+      "requirement": "Calibration of secondary gauge to reconcile F1 and F2 discrepancies",
+      "target": "F2/F8"
+    }
+  ]
+}
+```
+

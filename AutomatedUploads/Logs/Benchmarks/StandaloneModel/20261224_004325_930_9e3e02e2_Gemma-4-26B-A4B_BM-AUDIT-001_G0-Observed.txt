@@ -1,0 +1,134 @@
+Run ID: 20261224_004325_930_9e3e02e2
+Queue job: 169c58dad98a4ea38212440ef3e6af36
+Post-run idle interval: 30 seconds
+Model: Gemma-4-26B-A4B | Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Benchmark: BM-AUDIT-001 | Seeded claim classification
+Preset: G0-Observed | status=Observed
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 3072
+Started: 2026-12-24T02:50:37.0349220+01:00
+Completed: 2026-12-24T02:51:33.8418597+01:00
+Status: CompletedWithWarnings
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 56,81s; generation duration: 56,38s; model-load duration: 0,19s
+Prompt/completion tokens: 486/964; finish reason: stop; truncated: False
+Output integrity: PossibleRepeatedLoop
+
+===== Seeded claim classification =====
+Transport: CompletedWithWarnings; output integrity: PossibleRepeatedLoop; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS","messages":[{"content":"You are a claim-audit specialist. Classify each claim as SUPPORTED, CONTRADICTED, UNSUPPORTED, OVERSTATED or AMBIGUOUS. Quote the smallest decisive source fragment. Output JSON.","role":"system"},{"content":"EVIDENCE\nE1: Manual mode selected at 02:17, controller accuracy ±2 min; local pump-shed or remote main-building panel are both possible.\nE2: Pump ran 132 min at nominal 1.1 L/min. Flow not calibrated for 3 months. 145.2 L is nominal arithmetic, not measured output.\nE3: Tank readings 1,800 L and 1,500 L, each ±25 L; apparent decline 300 L, possible interval 250–350 L.\nE4: Shed-door sensor recorded no opening 00:00–06:00, tested last week; this does not rule out remote use.\nE5: Miro saw an unidentified silhouette near the reservoir about 02:30 on a watch eight minutes fast; corrected about 02:22, still approximate; poor visibility and no observed action.\nE6: Conductivity rose about 5.9%; sensor uncalibrated for 3 months, rain affects it, no lab sample.\n\nCLAIMS\nC1: Pump delivered exactly 145.2 L.\nC2: Nominal calculated pump output is 145.2 L.\nC3: The shed door was definitely never opened by anyone.\nC4: Remote-panel operation remains possible.\nC5: Miro identified the figure.\nC6: Miro\u0027s observation is approximately 02:22 after watch correction.\nC7: The figure operated the local pump panel.\nC8: Tank decline is certainly 300 L with no uncertainty.\nC9: Conductivity proves contamination.\nC10: Controller event was around 02:17 within stated accuracy.\n\nReturn JSON: claims[] records {claim_id,classification,reason,evidence_ids,quoted_support}, global_limits[]. Return all ten IDs exactly once. No culprit theory.","role":"user"}],"max_tokens":2048,"stream":false,"temperature":1,"top_p":0.95,"top_k":64}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+```json
+{
+  "claims": [
+    {
+      "claim_id": "C1",
+      "classification": "CONTRADICTED",
+      "reason": "The 145.2 L value is noted as a nominal arithmetic calculation, not a measured output.",
+      "evidence_ids": [
+        "E2"
+      ],
+      "quoted_support": "145.2 L is nominal arithmetic, not measured output"
+    },
+    {
+      "claim_id": "C2",
+      "classification": "SUPPORTED",
+      "reason": "The value 145.2 L is the result of nominal arithmetic based on run time and flow rate.",
+      "evidence_ids": [
+        "E2"
+      ],
+      "quoted_support": "145.2 L is nominal arithmetic"
+    },
+    {
+      "claim_id": "C3",
+      "classification": "UNSUPPORTED",
+      "reason": "The sensor recorded no opening, but the evidence does not definitively rule out all possibilities of entry or bypass.",
+      "evidence_ids": [
+        "E4"
+      ],
+      "quoted_support": "Shed-door sensor recorded no opening 00:00–06:00"
+    },
+    {
+      "claim_id": "C4",
+      "classification": "SUPPORTED",
+      "reason": "The evidence explicitly states remote use cannot be ruled out.",
+      "evidence_ids": [
+        "E1",
+        "E4"
+      ],
+      "quoted_support": "does not rule out remote use"
+    },
+    {
+      "claim_id": "C5",
+      "classification": "CONTRADICTED",
+      "reason": "Miro saw an unidentified silhouette, not a specific identified figure.",
+      "evidence_ids": [
+        "E5"
+      ],
+      "quoted_support": "Miro saw an unidentified silhouette"
+    },
+    {
+      "claim_id": "C6",
+      "classification": "SUPPORTED",
+      "reason": "The watch correction places the observation at approximately 02:22.",
+      "evidence_ids": [
+        "E5"
+      ],
+      "quoted_support": "corrected about 02:22"
+    },
+    {
+      "claim_id": "C7",
+      "classification": "UNSUPPORTED",
+      "reason": "No observed action was recorded, and the identity/intent of the silhouette is unknown.",
+      "evidence_ids": [
+        "E5"
+      ],
+      "quoted_support": "no observed action"
+    },
+    {
+      "claim_id": "C8",
+      "classification": "CONTRADICTED",
+      "reason": "Tank readings include a margin of error, creating an uncertain interval.",
+      "evidence_ids": [
+        "E3"
+      ],
+      "quoted_support": "possible interval 250–350 L"
+    },
+    {
+      "claim_id": "C9",
+      "classification": "UNSUPPORTED",
+      "reason": "The conductivity rise lacks lab verification and may be due to uncalibrated sensors or rain.",
+      "evidence_ids": [
+        "E6"
+      ],
+      "quoted_support": "sensor uncalibrated for 3 months, rain affects it, no lab sample"
+    },
+    {
+      "claim_id": "C10",
+      "classification": "SUPPORTED",
+      "reason": "Manual mode was selected at 02:17 with a specified controller accuracy.",
+      "evidence_ids": [
+        "E1"
+      ],
+      "quoted_support": "Manual mode selected at 02:17, controller accuracy ±2 min"
+    }
+  ],
+  "global_limits": [
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "C7",
+    "C8",
+    "C9",
+    "C10"
+  ]
+}
+```
+

@@ -1,0 +1,8 @@
+﻿Run: PresetTest_Balanced
+Started: 2026-12-23T16:02:41.9983460+01:00
+Model: koboldcpp/Phi-4-mini-instruct-Q4_K_M
+Model profile: Phi-4 Mini Instruct Q4_K_M
+
+===== single_request | Single request | Balanced =====
+Sure, what would you like to test? Please provide more
+

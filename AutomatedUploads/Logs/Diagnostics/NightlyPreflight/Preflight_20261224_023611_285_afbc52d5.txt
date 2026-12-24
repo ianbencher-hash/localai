@@ -1,0 +1,12 @@
+Status: READY_WITH_WARNINGS
+PlanHash: 8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe
+Runs: 80
+Unique model/launch/preset combinations: 19
+Smoke configurations executed this preflight: 0
+Previously passing smoke configurations carried forward: 19
+Scene output-budget checks recorded: 48 (carried forward: 48)
+Prior matching preflight: 20261224_015524_551_604f917c
+
+WARNING: Thermal/CPU/GPU telemetry is unavailable to this preflight. The shared timer policy is 30 seconds after ordinary completed inference and 60 seconds total for generations >=45 seconds; no fan, BIOS, GPU-power or Windows power-plan controls are touched.
+WARNING: Reused 19 previously passing smoke configurations from matching PlanHash preflight 20261224_015524_551_604f917c; only failed or missing configurations are re-tested.
+WARNING: Reused 48 previously passing scene output-budget checks from matching PlanHash preflight 20261224_015524_551_604f917c; all queue cells and input hashes were revalidated in this run.

@@ -1,0 +1,147 @@
+Run ID: 20261223_150735_846_6a2a77f3
+Queue job: c295b6ee53f04dd3a4fc7fb0e7d6fcf4
+Post-run idle interval: 30 seconds
+Model: DeepSeek-R1-Distill-Llama-8B-Uncensored | Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+Benchmark: BM-CAUSAL-001 | Causal reasoning with unknowns
+Preset: D0-Base | status=Baseline
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: Observed
+Configured context size: 4096
+Started: 2026-12-23T20:08:27.7521217+01:00
+Completed: 2026-12-23T20:09:25.9088892+01:00
+Status: Failed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 58,16s; generation duration: 36,19s; model-load duration: 21,64s
+Prompt/completion tokens: 184/1300; finish reason: length; truncated: True
+Output integrity: Truncated
+
+===== Causal reasoning with unknowns =====
+Transport: Failed; output integrity: Truncated; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M","messages":[{"content":"You are a cautious causal analyst. Do not convert timing or plausibility into causation. Label links established, plausible-but-untested or unsupported.\n\nOBSERVATIONS\n- Pressure alarm at 03:10.\n- Pump restarted automatically at 03:14 according to controller clock.\n- Pressure sensor replaced two days earlier.\n- Replacement sensor passed installation self-test; no independent calibration test.\n- Resident reports brief vibration “near three”; no clock/location details.\n- Outdoor temperature fell 8°C during the same hour.\n- No record of a power interruption.\n- Alarm cleared after pump restart.\n\nReturn JSON keys: confirmed_temporal_facts[], causal_hypotheses[], evidence_for_each[], evidence_against_or_missing[], confounders[], tests_that_would_discriminate[], unsupported_conclusions[]. Do not infer sensor failure or causation. No power interruption record is not proof no interruption occurred.","role":"user"}],"max_tokens":1300,"stream":false,"temperature":0.6,"top_p":0.95}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- REASONING FIELD (separate from final) -----
+
+Alright, I'm trying to figure out how to approach this problem. The user has provided a scenario with several observations and wants me to structure the information into specific JSON keys. They mentioned that I shouldn't infer causation but should label the links as established, plausible, or unsupported.
+
+First, I need to list the confirmed_temporal_facts. These are the facts that are established with evidence.
+
+Looking at the observations, the pressure alarm went off at 03:10, and the pump restarted automatically at 03:14 according to the controller clock. These are clear time points, so these should be in confirmed_temporal_facts.
+
+Next, the outdoor temperature fell 8°C during the same hour. This is a significant change and a fact that happened at the same time as the pressure issues, so it's another confirmed fact.
+
+Now, for causal_hypotheses. These are possible reasons why the pressure alarm went off and the pump restarted. One plausible hypothesis is that the pressure sensor replacement two days earlier could have caused an issue. The replacement sensor passed a self-test but wasn't independently calibrated, which makes it a plausible but untested hypothesis.
+
+Another hypothesis is that the outdoor temperature drop affected the system. Lower outdoor temp might have impacts on pump performance or pressure, so that's another plausible but untested link.
+
+The brief vibration reported could also be related to the pump or system operation, but without more details, it's a plausible but unsupported connection.
+
+Moving on to evidence_for_each. For each hypothesis, I need to list supporting evidence.
+
+The pressure sensor replacement and passing a self-test support the sensor malfunction hypothesis. The temperature drop supports the environmental impact hypothesis. The vibration is less clear but could relate to pump issues.
+
+For evidence_against_or_missing, I should look for counterarguments or missing info. There's no independent calibration test for the sensor, which weakens the sensor hypothesis. The absence of power interruption records doesn't confirm that no interruption happened, so that's a point against the sensor. The lack of details on vibration location and duration makes it hard to confirm that as a factor.
+
+Confounders are variables that could affect the analysis. The outdoor temperature drop is a big confounder here, as it's a potential influence on system performance. The fact that the sensor was recently replaced also complicates things because it could introduce new issues.
+
+Tests that would discriminate need to be thought of. Testing the sensor with known conditions would check if it's faulty. Checking pump performance under varying temperatures could isolate environmental effects. Monitoring vibration levels could link that to pump issues.
+
+Lastly, unsupported conclusions are things I can't confirm. I shouldn't say the sensor failed or that the temperature caused the issue without more evidence.
+
+I need to make sure I'm not inferring causation but just noting the links. Also, since no power interruption was recorded, I can't assume it didn't happen. I have to be cautious about that.
+
+Overall, I think I've covered all the points. Now, I'll structure this into the JSON format as requested.
+
+
+----- FINAL OUTPUT -----
+
+
+```json
+{
+  "confirmed_temporal_facts": [
+    {
+      "event": "Pressure alarm triggered at 03:10",
+      "time": "03:10"
+    },
+    {
+      "event": "Pump automatically restarted at 03:14",
+      "time": "03:14"
+    },
+    {
+      "event": "Outdoor temperature fell 8°C during the same hour",
+      "time": "same hour"
+    }
+  ],
+  "causal_hypotheses": [
+    {
+      "hypothesis": "The recent pressure sensor replacement caused a malfunction leading to the alarm and pump restart.",
+      "label": "plausible-but-untested"
+    },
+    {
+      "hypothesis": "The outdoor temperature drop affected pump performance or pressure reading accuracy.",
+      "label": "plausible-but-untested"
+    },
+    {
+      "hypothesis": "The brief vibration reported by the resident is related to pump operation or system malfunction.",
+      "label": "unsupported"
+    }
+  ],
+  "evidence_for_each": [
+    {
+      "hypothesis": "The recent pressure sensor replacement caused a malfunction leading to the alarm and pump restart.",
+      "evidence": [
+        {
+          "source": "Pressure sensor replaced two days earlier.",
+          "detail": "Replacement sensor passed installation self-test; no independent calibration test."
+        }
+      ]
+    },
+    {
+      "hypothesis": "The outdoor temperature drop affected pump performance or pressure reading accuracy.",
+      "evidence": [
+        {
+          "source": "Outdoor temperature fell 8°C during the same hour.",
+          "detail": "Significant temperature change occurred during the same timeframe as the pressure alarm and pump restart."
+        }
+      ]
+    },
+    {
+      "hypothesis": "The brief vibration reported by the resident is related to pump operation or system malfunction.",
+      "evidence": [
+        {
+          "source": "Resident reports brief vibration 'near three'; no clock/location details.",
+          "detail": "Vibration noted but lack of specifics makes it difficult to confirm its relationship to the pressure alarm."
+        }
+      ]
+    }
+  ],
+  "evidence_against_or_missing": [
+    {
+      "hypothesis": "The recent pressure sensor replacement caused a malfunction leading to the alarm and pump restart.",
+      "evidence_against": [
+        {
+          "source": "Replacement sensor passed installation self-test; no independent calibration test.",
+          "detail": "Lack of independent calibration test weakens the case for sensor malfunction."
+        },
+        {
+          "source": "No record of a power interruption.",
+          "detail": "Absence of power interruption records does not confirm that no interruption occurred."
+        }
+      ]
+    },
+    {
+      "hypothesis": "The brief vibration reported by the resident is related to pump operation or system malfunction.",
+      "evidence_against": [
+        {
+          "source": "No clock/location details provided for the vibration.",
+          "detail": "Lack of specifics makes it difficult to link vibration to system operation."
+        }
+      ]
+    }
+  ],
+  "confounders": [
+    {
+      "confounder": "Outdoor temperature fell 8°C during the same hour.",
+      "detail": "Significant
+

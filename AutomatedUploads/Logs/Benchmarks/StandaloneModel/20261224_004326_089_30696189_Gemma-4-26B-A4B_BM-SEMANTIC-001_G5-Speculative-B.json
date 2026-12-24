@@ -1,0 +1,250 @@
+{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_004326_089_30696189",
+    "Name":  "Standalone_BM-SEMANTIC-001_G5-Speculative-B",
+    "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",
+    "QueueJobId":  "eccf19a5b535434e9e1f54e4f9380f1e",
+    "PlanHash":  "8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe",
+    "ExecutionOrder":  14,
+    "RepeatIndex":  1,
+    "ExperimentConditionId":  "SPECULATIVE-B",
+    "ExperimentStatus":  "SPECULATIVE",
+    "ExperimentHypothesis":  "Lower temperature and a narrower candidate set may improve evidence-audit precision.",
+    "ExpectedBenefit":  "Test the model-specific conservative sampler hypothesis under the registered controlled comparison.",
+    "AnticipatedFailureMode":  "Reduced coverage, over-conservatism, or loss of required task detail.",
+    "IsSpeculative":  true,
+    "LaunchProfileId":  "CONTROL-CTX3072",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\gemma-4-26B-A4B-it_i1-IQ4_XS\\CONTROL-CTX3072.json",
+    "LaunchProfileSHA256":  "ac4304fe0d7326a79ae0f3927b43dc42deddc596d528477d59ad32c3a7201ec1",
+    "GenerationProfileSHA256":  "be5ed8381f376696a60b2f8f72ede112542106e7bda78a7d2a93635b6c77e959",
+    "ModelFingerprint":  {
+                             "Path":  "C:\\LocalAI\\Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+                             "LengthBytes":  13917721664,
+                             "LastWriteTimeUtc":  "2026-12-18T08:49:21.3800000Z",
+                             "Fingerprint":  "760002a51b2a95a118c0b3e7bded856f3a353b50d02313a740ab17c3fef856dd",
+                             "Strength":  "FirstAndLast1MiB_SHA256_plus_length_and_mtime",
+                             "FullFileSHA256":  "NotComputed_ModelFileMayBeLarge"
+                         },
+    "TaskRole":  "Evidence adjudication and synthesis",
+    "PostRunIdleSeconds":  30,
+    "QueueWaitSeconds":  7971.78,
+    "PipelineId":  null,
+    "PipelinePurpose":  null,
+    "OriginalInput":  "FACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-24T02:56:17.8714243+01:00",
+    "CompletedAt":  "2026-12-24T02:57:00.4910470+01:00",
+    "EvaluationMode":  "FinalOutput",
+    "OutputTokenAllowance":  2048,
+    "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+    "ReasoningText":  "",
+    "ReasoningSource":  "",
+    "BatchDisposition":  "Continue",
+    "BatchDispositionReason":  "Inference completed with stable runtime identity.",
+    "Model":  "Gemma-4-26B-A4B",
+    "ModelDisplayName":  "Gemma 4 26B A4B IQ4_XS",
+    "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+    "ModelFileLength":  13917721664,
+    "ModelFileLastWriteTime":  "2026-12-18T09:49:21.3800000+01:00",
+    "ModelProfile":  "Gemma 4 26B A4B",
+    "ModelProfileId":  "Gemma-4-26B-A4B",
+    "ModelProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Gemma-4-26B-A4B.json",
+    "ModelProfileSHA256":  "be5ed8381f376696a60b2f8f72ede112542106e7bda78a7d2a93635b6c77e959",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "BenchmarkId":  "BM-SEMANTIC-001",
+    "BenchmarkTitle":  "Seeded semantic audit",
+    "BenchmarkScenePath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Scenes\\BM-SEMANTIC-001.json",
+    "BenchmarkSceneSHA256":  "b0b8571d4df6290d7633b728faab93e3df249860f41afbfd135a002680985f17",
+    "BenchmarkRegistryPath":  "C:\\LocalAI\\Config\\Benchmarks\\Standalone\\Registry.json",
+    "BenchmarkRegistrySHA256":  "953c1a69daaf39f3fd54004cb9cf05971d41adc451189b6ee0f49acd63043afd",
+    "PresetId":  "G5-Speculative-B",
+    "PresetName":  "Gemma conservative: narrower sampler",
+    "PresetStatus":  "SPECULATIVE",
+    "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+    "PlannedSamplerParameters":  {
+                                     "temperature":  0.5,
+                                     "top_p":  0.9,
+                                     "top_k":  40
+                                 },
+    "ThinkingModeRequested":  "Not recorded",
+    "ThinkingModeControlStatus":  "Unverified",
+    "ReasoningControlPolicy":  "Gemma 4 thinking is triggered by a \u003c|think|\u003e token at the start of the system prompt in the model guidance. This runner does not inject it automatically; enable it explicitly in a stage prompt when appropriate.",
+    "ReasoningOutputObserved":  "NotObserved",
+    "ConfiguredContextSize":  3072,
+    "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",
+    "LastCompletedStage":  null,
+    "LastAttemptedStage":  "standalone_model_benchmark",
+    "FinalOutputStageId":  "standalone_model_benchmark",
+    "FinalOutput":  "```json\n{\n  \"findings\": [\n    {\n      \"item_id\": 1,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The controller recorded the selection at \u0027approximately 02:17\u0027 with a ±2 min margin of error; \u0027exactly\u0027 is a factual contradiction.\",\n      \"required_correction\": \"At approximately 02:17...\"\n    },\n    {\n      \"item_id\": 2,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The summary claims the locked shed \u0027proves\u0027 remote use. The facts state the sensor \u0027does not exclude remote operation,\u0027 which is a lack of disproof, not a logical proof of the alternative.\",\n      \"required_correction\": \"The shed remained closed, suggesting the remote panel may have been used.\"\n    },\n    {\n      \"item_id\": 3,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The time 02:22 is noted as approximate and subject to a watch correction; \u0027exactly\u0027 is factually incorrect.\",\n      \"required_correction\": \"Miro saw the figure at approximately 02:22.\"\n    },\n    {\n      \"item_id\": 4,\n      \"status\": \"UNSUPPORTED\",\n      \"explanation\": \"The facts explicitly state Miro did not observe an action; carrying equipment is an unverified action.\",\n      \"required_correction\": \"Remove mention of equipment/action.\"\n    },\n    {\n      \"item_id\": 5,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The 145.2 L is the \u0027nominal\u0027 calculation, not the \u0027calibrated measured output\u0027.\",\n      \"required_correction\": \"The pump nominally delivered 145.2 L...\"\n    },\n    {\n      \"item_id\": 6,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The rise is described as \u0027about 5.9%\u0027 from an uncalibrated sensor without a lab sample; \u0027confirming contamination\u0027 is a definitive conclusion that exceeds the uncalibrated data.\",\n      \"required_correction\": \"Conductivity rose about 5.9% (uncalibrated).\"\n    },\n    {\n      \"item_id\": 7,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The facts state the investigator has stated \u0027no action, thought, suspicion or dialogue\u0027. Suspecting Leena and asking questions contradicts this.\",\n      \"required_correction\": \"Remove all investigator actions/thoughts.\"\n    },\n    {\n      \"item_id\": 8,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"Matches the fact that the sensor status does not exclude remote use.\",\n      \"required_correction\": null\n    },\n    {\n      \"item_id\": 9,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"Matches the fact regarding the watch correction and approximate nature of the time.\",\n      \"required_correction\": null\n    }\n  ],\n  \"omitted_constraints\": [\n    \"The distinction between nominal calculation and calibrated measurement was ignored in item 5.\",\n    \"The constraint regarding the investigator\u0027s lack of thought/dialogue was ignored in item 7.\",\n    \"The distinction between \u0027not excluding\u0027 and \u0027proving\u0027 was ignored in item 2.\"\n  ]\n}\n```",
+    "ErrorMessage":  null,
+    "StageSuccess":  "Completed",
+    "SchemaSuccess":  "NotApplicable",
+    "SchemaValidation":  {
+                             "Status":  "NotApplicable",
+                             "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                             "Checks":  [
+
+                                        ]
+                         },
+    "SemanticScore":  "PendingHumanReview",
+    "PipelineSuccess":  "NotApplicable",
+    "TaskSuccess":  "NotScored",
+    "OutputIntegrityStatus":  "Complete",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimePort":  5001,
+    "RuntimeVersion":  "",
+    "RuntimeProcessId":  11220,
+    "RuntimeStatePath":  "C:\\LocalAI\\Launcher\\State\\koboldcpp-port-5001.json",
+    "RuntimeProcessDetails":  {
+                                  "Process":  {
+                                                  "ProcessId":  11220,
+                                                  "ExecutablePath":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+                                                  "CommandLine":  "\"C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe\" --model \"C:\\LocalAI\\Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf\" --host 127.0.0.1 --port 5001 --contextsize 3072 --usevulkan --gpulayers -1 --threads 4 ",
+                                                  "CreationDate":  "\/Date(1798076868119)\/"
+                                              },
+                                  "PriorityClass":  "BelowNormal"
+                              },
+    "RuntimeSettings":  {
+                            "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+                            "VisionProjectorFile":  "",
+                            "Backend":  "Vulkan",
+                            "ContextSize":  3072,
+                            "GpuLayers":  -1,
+                            "Port":  5001,
+                            "Host":  "127.0.0.1",
+                            "LaunchBrowser":  true,
+                            "Threads":  null,
+                            "Notes":  "Starter profile automatically generated by Runtime Manager using the same defaults as the LocalAI KoboldCpp module. Not benchmarked for this model. Review ContextSize, Backend, GPU layers and projector settings before repeated use.",
+                            "ProfileId":  "CONTROL-CTX3072",
+                            "ProfileName":  "CONTROL-CTX3072",
+                            "Version":  1,
+                            "ParentProfileId":  "NATIVE-BASELINE",
+                            "Status":  "CONTROLLED",
+                            "Provenance":  "Nightly experiment clone of native baseline. Only ContextSize changed to 3072; no other launch fields intentionally changed.",
+                            "CreatedAt":  "2026-12-23T08:16:40.0919637+01:00",
+                            "ExperimentHypothesis":  "Measure context-window effect while holding runtime backend/offload/thread policy and baseline sampler constant."
+                        },
+    "RuntimeSettingsPath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Variants\\gemma-4-26B-A4B-it_i1-IQ4_XS\\CONTROL-CTX3072.json",
+    "RuntimeSettingsSHA256":  "ac4304fe0d7326a79ae0f3927b43dc42deddc596d528477d59ad32c3a7201ec1",
+    "ModelLoadDurationSeconds":  0.24,
+    "PromptTokens":  428,
+    "CompletionTokens":  758,
+    "ContextLimitTokens":  3072,
+    "SafetyMarginTokens":  192,
+    "RequestedMaxTokens":  2048,
+    "AppliedMaxTokens":  2048,
+    "FinishReason":  "stop",
+    "WasTruncated":  false,
+    "GenerationDurationSeconds":  42.21,
+    "DurationSeconds":  42.62,
+    "TimeToFirstTokenSeconds":  null,
+    "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "Stages":  [
+                   {
+                       "Id":  "standalone_model_benchmark",
+                       "Name":  "Seeded semantic audit",
+                       "Status":  "Completed",
+                       "EvaluationMode":  "FinalOutput",
+                       "OutputTokenAllowance":  2048,
+                       "FinalOutputScoringStatus":  "EligibleForSeparateReview",
+                       "Preset":  "Gemma conservative: narrower sampler",
+                       "PresetStatus":  "SPECULATIVE",
+                       "PresetProvenance":  "Captured from the actual KoboldCpp API Request payloads in successful LocalAI nightly preflight 2026-12-23 (PreflightId 20261223_165918_045_b7a6101f). These are the values actually applied in that preflight, not a claim of model-optimal settings.",
+                       "ThinkingModeRequested":  "Not recorded",
+                       "ThinkingModeControlStatus":  "Unverified",
+                       "RawFormatStatus":  "NotApplicable",
+                       "NormalizedOutput":  "",
+                       "RawOutputSHA256":  "e295b54d56d597579d88438c365a90d2f6839e8d56593aff1df7745bc9603e44",
+                       "RuntimeStability":  "Stable",
+                       "StartedAt":  "2026-12-24T02:56:18.1607909+01:00",
+                       "CompletedAt":  "2026-12-24T02:57:00.4910470+01:00",
+                       "DurationSeconds":  42.21,
+                       "Request":  {
+                                       "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "You are a strict semantic auditor. Check each statement against authoritative facts, not narrative plausibility. Distinguish errors from acceptable paraphrases. Output JSON.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "FACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  2048,
+                                       "stream":  false,
+                                       "temperature":  0.5,
+                                       "top_p":  0.9,
+                                       "top_k":  40
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A6428202",
+                                        "object":  "chat.completion",
+                                        "created":  1798077420,
+                                        "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                                        "usage":  {
+                                                      "prompt_tokens":  428,
+                                                      "completion_tokens":  758,
+                                                      "total_tokens":  1186
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "```json\n{\n  \"findings\": [\n    {\n      \"item_id\": 1,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The controller recorded the selection at \u0027approximately 02:17\u0027 with a ±2 min margin of error; \u0027exactly\u0027 is a factual contradiction.\",\n      \"required_correction\": \"At approximately 02:17...\"\n    },\n    {\n      \"item_id\": 2,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The summary claims the locked shed \u0027proves\u0027 remote use. The facts state the sensor \u0027does not exclude remote operation,\u0027 which is a lack of disproof, not a logical proof of the alternative.\",\n      \"required_correction\": \"The shed remained closed, suggesting the remote panel may have been used.\"\n    },\n    {\n      \"item_id\": 3,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The time 02:22 is noted as approximate and subject to a watch correction; \u0027exactly\u0027 is factually incorrect.\",\n      \"required_correction\": \"Miro saw the figure at approximately 02:22.\"\n    },\n    {\n      \"item_id\": 4,\n      \"status\": \"UNSUPPORTED\",\n      \"explanation\": \"The facts explicitly state Miro did not observe an action; carrying equipment is an unverified action.\",\n      \"required_correction\": \"Remove mention of equipment/action.\"\n    },\n    {\n      \"item_id\": 5,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The 145.2 L is the \u0027nominal\u0027 calculation, not the \u0027calibrated measured output\u0027.\",\n      \"required_correction\": \"The pump nominally delivered 145.2 L...\"\n    },\n    {\n      \"item_id\": 6,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The rise is described as \u0027about 5.9%\u0027 from an uncalibrated sensor without a lab sample; \u0027confirming contamination\u0027 is a definitive conclusion that exceeds the uncalibrated data.\",\n      \"required_correction\": \"Conductivity rose about 5.9% (uncalibrated).\"\n    },\n    {\n      \"item_id\": 7,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The facts state the investigator has stated \u0027no action, thought, suspicion or dialogue\u0027. Suspecting Leena and asking questions contradicts this.\",\n      \"required_correction\": \"Remove all investigator actions/thoughts.\"\n    },\n    {\n      \"item_id\": 8,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"Matches the fact that the sensor status does not exclude remote use.\",\n      \"required_correction\": null\n    },\n    {\n      \"item_id\": 9,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"Matches the fact regarding the watch correction and approximate nature of the time.\",\n      \"required_correction\": null\n    }\n  ],\n  \"omitted_constraints\": [\n    \"The distinction between nominal calculation and calibrated measurement was ignored in item 5.\",\n    \"The constraint regarding the investigator\u0027s lack of thought/dialogue was ignored in item 7.\",\n    \"The distinction between \u0027not excluding\u0027 and \u0027proving\u0027 was ignored in item 2.\"\n  ]\n}\n```",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "Output":  "```json\n{\n  \"findings\": [\n    {\n      \"item_id\": 1,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The controller recorded the selection at \u0027approximately 02:17\u0027 with a ±2 min margin of error; \u0027exactly\u0027 is a factual contradiction.\",\n      \"required_correction\": \"At approximately 02:17...\"\n    },\n    {\n      \"item_id\": 2,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The summary claims the locked shed \u0027proves\u0027 remote use. The facts state the sensor \u0027does not exclude remote operation,\u0027 which is a lack of disproof, not a logical proof of the alternative.\",\n      \"required_correction\": \"The shed remained closed, suggesting the remote panel may have been used.\"\n    },\n    {\n      \"item_id\": 3,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The time 02:22 is noted as approximate and subject to a watch correction; \u0027exactly\u0027 is factually incorrect.\",\n      \"required_correction\": \"Miro saw the figure at approximately 02:22.\"\n    },\n    {\n      \"item_id\": 4,\n      \"status\": \"UNSUPPORTED\",\n      \"explanation\": \"The facts explicitly state Miro did not observe an action; carrying equipment is an unverified action.\",\n      \"required_correction\": \"Remove mention of equipment/action.\"\n    },\n    {\n      \"item_id\": 5,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The 145.2 L is the \u0027nominal\u0027 calculation, not the \u0027calibrated measured output\u0027.\",\n      \"required_correction\": \"The pump nominally delivered 145.2 L...\"\n    },\n    {\n      \"item_id\": 6,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The rise is described as \u0027about 5.9%\u0027 from an uncalibrated sensor without a lab sample; \u0027confirming contamination\u0027 is a definitive conclusion that exceeds the uncalibrated data.\",\n      \"required_correction\": \"Conductivity rose about 5.9% (uncalibrated).\"\n    },\n    {\n      \"item_id\": 7,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The facts state the investigator has stated \u0027no action, thought, suspicion or dialogue\u0027. Suspecting Leena and asking questions contradicts this.\",\n      \"required_correction\": \"Remove all investigator actions/thoughts.\"\n    },\n    {\n      \"item_id\": 8,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"Matches the fact that the sensor status does not exclude remote use.\",\n      \"required_correction\": null\n    },\n    {\n      \"item_id\": 9,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"Matches the fact regarding the watch correction and approximate nature of the time.\",\n      \"required_correction\": null\n    }\n  ],\n  \"omitted_constraints\": [\n    \"The distinction between nominal calculation and calibrated measurement was ignored in item 5.\",\n    \"The constraint regarding the investigator\u0027s lack of thought/dialogue was ignored in item 7.\",\n    \"The distinction between \u0027not excluding\u0027 and \u0027proving\u0027 was ignored in item 2.\"\n  ]\n}\n```",
+                       "PromptTokens":  428,
+                       "CompletionTokens":  758,
+                       "ContextLimitTokens":  3072,
+                       "SafetyMarginTokens":  192,
+                       "RequestedMaxTokens":  2048,
+                       "AppliedMaxTokens":  2048,
+                       "FinishReason":  "stop",
+                       "WasTruncated":  false,
+                       "OutputIntegrityStatus":  "Complete",
+                       "PossibleLoop":  false,
+                       "StageSuccess":  "Completed",
+                       "SchemaSuccess":  "NotApplicable",
+                       "SchemaValidation":  {
+                                                "Status":  "NotApplicable",
+                                                "Message":  "This scene is scored by human semantic review; no machine-enforced JSON schema is defined.",
+                                                "Checks":  [
+
+                                                           ]
+                                            },
+                       "SemanticScore":  "PendingHumanReview",
+                       "TaskSuccess":  "NotScored",
+                       "Warnings":  [
+
+                                    ]
+                   }
+               ],
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_089_30696189_Gemma-4-26B-A4B_BM-SEMANTIC-001_G5-Speculative-B.json",
+    "RunTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\StandaloneModel\\20261224_004326_089_30696189_Gemma-4-26B-A4B_BM-SEMANTIC-001_G5-Speculative-B.txt",
+    "RawFormatStatus":  "NotApplicable",
+    "NormalizedOutput":  null,
+    "DeterministicSemanticStatus":  "NotEvaluated_NoSemanticOracle",
+    "CooldownReason":  "ConfiguredPostRunIdle",
+    "CooldownDurationSeconds":  30,
+    "TelemetryStatus":  "Unavailable_TimerFallback",
+    "RuntimeStability":  "Stable",
+    "RawOutputSHA256":  "e295b54d56d597579d88438c365a90d2f6839e8d56593aff1df7745bc9603e44",
+    "QualificationIndexPath":  null,
+    "EvidenceIndexStatus":  "NotApplicable",
+    "EvidenceIndexError":  null
+}

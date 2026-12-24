@@ -1,0 +1,56 @@
+﻿LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261219_091844_075_20261219_091753_392
+Pipeline: Kestrel Shelf Benchmark: Gemma + narrow specialist decomposition
+Failure class: OutputTruncated
+Source run: C:\LocalAI\Logs\Pipelines\20261219_091753_392_Kestrel_Shelf_Benchmark__Gemma___narrow_specialist_decomposition.json
+
+FAILED STAGE
+Stage deepseek_timeline_specialist (DeepSeek chronology and temporal evidence specialist), role=Narrow chronology specialist; only event ordering, clock accuracy and temporal uncertainty., model=Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf, status=Truncated, prompt=1706/4096, requested_output=950, applied_output=950, finish_reason=length, truncated=True, HTTP=. Error: Stage deepseek_timeline_specialist was truncated by KoboldCpp (finish_reason=length; prompt=1706/4096; requested output=950; applied output=950). Pipeline stopped; incomplete output was not handed to the next model.
+
+RUN-LEVEL ERROR
+Stage deepseek_timeline_specialist was truncated by KoboldCpp (finish_reason=length; prompt=1706/4096; requested output=950; applied output=950). Pipeline stopped; incomplete output was not handed to the next model.
+
+Original input SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+LOCALAI PIPELINE FAILURE REVIEW
+Case: 20261219_091844_075_20261219_091753_392
+Pipeline: Kestrel Shelf Benchmark: Gemma + narrow specialist decomposition [Kestrel_Shelf_Benchmark_Gemma_Specialist_Decomposition_v0131]
+Purpose: Test whether dividing broad analysis into narrow, source-bounded specialist tasks improves accuracy and final scene quality on small local models, with the same generation presets and deterministic checks as the v0.13.0 Gemma control.
+Source run ID: 20261219_091753_392 (local run JSON path is retained for the operator, not accessible to the model)
+Failure class: OutputTruncated
+Last completed stage: 
+Last attempted stage: deepseek_timeline_specialist
+
+CONFIRMED FAILED-STAGE METADATA:
+Stage deepseek_timeline_specialist (DeepSeek chronology and temporal evidence specialist), role=Narrow chronology specialist; only event ordering, clock accuracy and temporal uncertainty., model=Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf, status=Truncated, prompt=1706/4096, requested_output=950, applied_output=950, finish_reason=length, truncated=True, HTTP=. Error: Stage deepseek_timeline_specialist was truncated by KoboldCpp (finish_reason=length; prompt=1706/4096; requested output=950; applied output=950). Pipeline stopped; incomplete output was not handed to the next model.
+Request: model=koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M; max_tokens=950; stream=False; prompt_tokens=1706; context=4096; safety_margin=256
+Run-level error: Stage deepseek_timeline_specialist was truncated by KoboldCpp (finish_reason=length; prompt=1706/4096; requested output=950; applied output=950). Pipeline stopped; incomplete output was not handed to the next model.
+
+PRIOR / ATTEMPTED STAGE CHECKPOINTS:
+deepseek_timeline_specialist: status=Truncated; model=Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf; prompt=1706/4096; requested/applied=950/950; finish=length; truncated=True
+
+FAILED PROMPT EXCERPT (at most 700 characters; exact prompt remains archived):
+AUTHORITATIVE TIMELINE / FACTS:
+KESTREL SHELF - AUTHORITATIVE AUDIT FACTS (CLOSED SCENARIO)
+Derived from the exact v0.10.2 benchmark source. Use as source of truth for the Ornith audit; full source remains archived and is supplied to the literary stages.
+
+SCENE / PLAYER CONTROL
+- 18 Sep 2041, 07:40. Eighteen residents at an isolated research/farming plateau settlement. Storm expected in ~30 h; road may close; outside help not guaranteed. Main building, clinic, pump shed, lower reservoir; shed/reservoir ~180 m downhill. Wet terrain, poor overnight visibility; no police force.
+- Investigator arrived 3 days ago, no police powers/history, no defined name/personality/private thoughts. Just asked 
+[EXCERPT CLIPPED; exact request remains in the run archive.]
+
+HTTP RESPONSE EXCERPT:
+[No HTTP response body was captured.]
+
+ORIGINAL INPUT STATUS:
+Included in this diagnostic prompt: False
+Original character count: 5682
+SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+[Long original input omitted from the model prompt to preserve diagnostic capacity. Exact input is preserved in the RecoveryCase JSON and source run. Character count: 5682; SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a]
+
+TASK:
+Diagnose this pipeline failure, not the original user task. Use only the evidence above. Do not claim to have opened local files. Separate confirmed facts, likely explanations, alternatives and missing evidence. Pay particular attention to the failed stage's actual prompt/context/output measurements and finish reason. Recommend a short, ordered set of safe checks. Do not rerun the failed stage, modify configuration, delete files, terminate unidentified processes or weaken token safeguards. Be concise: findings first, then no more than five diagnostic actions.

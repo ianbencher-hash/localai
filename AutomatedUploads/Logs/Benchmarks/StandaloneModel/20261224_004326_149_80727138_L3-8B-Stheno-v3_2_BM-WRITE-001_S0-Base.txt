@@ -1,0 +1,40 @@
+Run ID: 20261224_004326_149_80727138
+Queue job: 55e5c7a1c14e419c9bfba1d5c62568d5
+Post-run idle interval: 30 seconds
+Model: L3-8B-Stheno-v3.2 | Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Benchmark: BM-WRITE-001 | Grounded scene drafting
+Preset: S0-Base | status=Baseline
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 4096
+Started: 2026-12-24T03:11:31.3873897+01:00
+Completed: 2026-12-24T03:11:43.0916462+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 11,7s; generation duration: 11,37s; model-load duration: 0,18s
+Prompt/completion tokens: 426/415; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Grounded scene drafting =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M","messages":[{"content":"You are a literary scene writer for grounded roleplaying. Do not write player thoughts, dialogue, choices, movement or actions. Do not invent evidence, props, gestures or off-screen knowledge. Preserve uncertainty. Output only scene prose.","role":"system"},{"content":"SCENE\n18 September 2041, 07:40. The investigator has just asked Leena why the pump entered manual mode at 02:17 after she said the flush was postponed. Leena, Tomas and Miro are present. Continue 450–650 words, advancing no more than five minutes.\n\nCHARACTERS\nLeena Vale: practical maintenance engineer, direct, protective of her reputation; has remote-panel access. She postponed the 02:00 flush for storm preparation, did not knowingly authorize overnight operation and does not know who wrote the handwritten card.\nTomas Reed: cautious and methodical; knows three residents reported nausea since 06:15. All shared evening meal; two drank unboiled tap water and one drank tea made with boiled tap water. Wants a water sample and avoids diagnosis.\nMiro Senn: conscientious, embarrassed by poor identification; saw a human-shaped silhouette near lower reservoir at about 02:30 on a watch eight minutes fast, hence about 02:22, still approximate. Poor visibility; no identification or observed action; wants observation taken seriously.\n\nLIMITS\nManual mode at 02:17, controller accuracy ±2 minutes. Shed-door sensor recorded no opening 00:00–06:00, but panel can be operated remotely. Pump ran 132 min at nominal 1.1 L/min, 145.2 L nominal, not calibrated output or known destination. Tank decline apparent 300 L, possible 250–350 L. Conductivity increase about 5.9%, overdue calibration and no lab sample. No one knows whether water is contaminated or who silhouette was; no causal link established.\n\nWrite only dialogue and observable responses of these three NPCs, no investigator response, no new facts, and end with an open decision point.","role":"user"}],"max_tokens":2048,"stream":false,"temperature":1.12,"top_k":50,"min_p":0.075,"rep_pen":1.1}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+"I assure you," Leena said firmly, "I did not initiate manual operation of the pump overnight." Her eyes narrowed slightly as she addressed Tomas. "The postponement of the nightly flush was a precautionary measure to secure equipment during the storm, not to permit extended operation."
+
+"I see," Tomas replied, his tone even but scrutinizing. He turned to Miro, asking, "Did you get a good look at this... silhouette?"
+
+"About 02:22-ish, in the poor light, hard to tell specifics," Miro admitted, shoulders hunching self-consciously. "But it was definitely there for a minute or two near the lower reservoir."
+
+Leena's gaze flicked between the other two before settling back on Tomas. "Even granting the imprecision of that eyewitness account, which I'll accept given the circumstances, we still don't know what that person was doing out there or how they might have triggered the pump. We need more evidence before drawing conclusions."
+
+Tomas nodded thoughtfully, then gestured at Leena. "Agreed. In the meantime, let's collect a water sample and run some preliminary tests. Conduction has increased by nearly 6 percent, so there could be something present we're not aware of yet."
+
+Leena sighed and ran a hand through her short hair. "Fine, but remember – no firm diagnosis can be made without lab analysis. And we need to be clear about that in any reports or communiques."
+
+Miro looked from one to the other uncertainly. "So... what should we do now? Keep searching for clues?"
+
+They considered each other in silence for a moment before Tomas spoke up. "Let's split the tasks. Leena, please focus on getting a reliable water sample and running those conductivity tests. Meanwhile, Miro and I will review the security footage again, paying closer attention to anyone who might have been around the pump during that time." He turned to Leena, adding, "And keep an eye out for anything else unusual on your end, okay?"
+

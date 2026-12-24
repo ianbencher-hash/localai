@@ -1,0 +1,46 @@
+Run ID: 20261224_004326_261_bc55bfc6
+Queue job: 3160d6cdb66847309500319b169cedb6
+Post-run idle interval: 30 seconds
+Model: L3-8B-Stheno-v3.2 | Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Benchmark: BM-DIALOGUE-001 | Character voice differentiation
+Preset: S0-Base | status=Baseline
+Thinking mode requested: Inherited template state; unverified
+Thinking control status: Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control
+Reasoning output observed: NotObserved
+Configured context size: 3072
+Started: 2026-12-24T03:12:13.6405895+01:00
+Completed: 2026-12-24T03:12:39.4352804+01:00
+Status: Completed
+Stage success: Completed; schema success: NotApplicable; semantic score: PendingHumanReview; task success: NotScored
+Total duration: 25,79s; generation duration: 9,28s; model-load duration: 16,36s
+Prompt/completion tokens: 205/321; finish reason: stop; truncated: False
+Output integrity: Complete
+
+===== Character voice differentiation =====
+Transport: Completed; output integrity: Complete; schema: NotApplicable
+Actual request sampler: {"model":"koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M","messages":[{"content":"You are a dialogue writer. Distinguish voices through vocabulary, rhythm and priorities, not caricature. Each character may say only what they know. No player dialogue.","role":"system"},{"content":"CHARACTERS\n- Engineer Ada: precise, impatient with unsupported conclusions. Knows machine passed self-test at 08:05; no load test.\n- Guard Bram: terse, practical. Personally heard one alarm at about 08:20; did not see control panel or machine.\n- Clerk Ceri: careful, anxious about records. Entered “door closed” note at 08:15 from a remote status indicator, not physical inspection.\n\nSCENE\nAt 08:30, they compare information in a control room after unexplained alarm. Write 250–350 words of dialogue only. Each person corrects at least one overstatement made by another, but nobody invents a cause. Do not transfer knowledge before it is disclosed in dialogue. Do not resolve incident.","role":"user"}],"max_tokens":2048,"stream":false,"temperature":1.12,"top_k":50,"min_p":0.075,"rep_pen":1.1}
+Schema validation: {"Status":"NotApplicable","Message":"This scene is scored by human semantic review; no machine-enforced JSON schema is defined.","Checks":[]}
+
+----- FINAL OUTPUT -----
+"Alarm sounded at approximately 08:20," Bram stated flatly. "I was nearby when it went off."
+
+"I ran the diagnostic at 08:05 this morning," Ada countered. "It found no faults. We didn't run a load test."
+
+Ceri hesitated before speaking. "According to my notes, the door indicator showed 'closed' at 08:15 from a remote monitor."
+
+Ada frowned. "That's an indirect report, Ceri. I need hard data on the machinery itself."
+
+Bram shrugged. "All I can tell you is there was a single alert. I wasn't near enough to inspect anything."
+
+"We're all working with limited info here," Ceri said anxiously. "Perhaps we should re-check the machine?"
+
+"No point yet," Ada replied firmly. "If a fault existed, the initial diagnostic would've caught it. And the door was reportedly shut." She turned to Bram. "Can you confirm the exact time and duration of that one alarm?"
+
+"I think around eight-twenty? It only lasted a minute or two."
+
+"That still doesn't explain why nothing tripped during my diagnostic scan," Ada said, clearly frustrated. "We'll keep monitoring, but without concrete evidence, we're just speculating."
+
+"I agree," Ceri chimed in. "For now, let's focus on recording every detail as we learn more."
+
+Bram simply nodded, his expression unchanging. The trio continued their discussion, each person presenting facts while correcting any overstatements made by others, yet the cause of the mysterious alarm remained undiscovered.
+
