@@ -1,4 +1,4 @@
-LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.1
+LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.2
 ======================================
 
 SCOPE
@@ -9,8 +9,8 @@ Swift Qwen4 / PolyStrata remains a separate staged track and is not exposed by t
 
 INSTALL THE MODULE
 ------------------
-1. Extract the complete LocalAI_Qwen35Inference_v0.2.1.zip package.
-2. Run Install_Qwen35Inference_v0.2.1.bat from the extracted package root.
+1. Extract the complete LocalAI_Qwen35Inference_v0.2.2.zip package.
+2. Run Install_Qwen35Inference_v0.2.2.bat from the extracted package root.
 3. Confirm the displayed workspace is C:\LocalAI and type INSTALL when prompted.
 4. The installer backs up files it replaces, verifies copied SHA-256 values, then runs the Windows PowerShell parser and static regression tests. It rolls back changed files if installation or those tests fail.
 5. Restart Start_LocalAI.bat. Open Qwen 35B Inference and Runtime Benchmarks.
@@ -68,6 +68,32 @@ LLAMA.CPP COMPARISONS
 
 b13689 was the latest b-series pre-release checked on 2026-12-24. Its release change was not a Qwen- or AMD-specific performance improvement. This is an optional comparison candidate, not a presumed upgrade. The module does not automatically replace b13515 or select a winner.
 
+
+PROGRESS AND MEMORY DIAGNOSTICS
+-------------------------------
+The Qwen3.6 model hash check uses asynchronous sequential reads with a fixed 1 MiB
+buffer. It displays a real percentage and processed/total byte count, plus read rate,
+elapsed time and an ETA only after a usable rate has been measured. A changing activity
+indicator remains visible while a storage read is pending.
+
+Before hashing, the preflight records Windows PowerShell process bitness, OS bitness,
+free physical memory, OS-reported free virtual memory, PowerShell process memory, and
+pagefile usage where Windows exposes those counters. A 32-bit PowerShell process on
+64-bit Windows is rejected before the large model hash starts.
+
+The hash remains a full SHA-256 integrity check; this update does not skip, sample, or
+weaken it. The model is streamed through a fixed-size buffer and is not loaded in full
+into system RAM. A per-attempt diagnostic record is written under:
+Logs\Benchmarks\InferenceRuntimes\YYYY-MM-DD\
+
+The RustingStrata Vulkan/model check also displays a phase-labelled heartbeat and
+elapsed time while the external process is running. This is an indeterminate wait:
+the module does not invent a percentage for a child process that exposes no reliable
+completion count. It records the final stdout/stderr and exit code when the process ends.
+
+These UI changes do not alter the model/runtime hash pins, RX 6600M device gate,
+device-coherent-memory requirement, process ownership policy, or no-weight-upload scope.
+
 TARGET HARDWARE AND MEMORY LIMITS
 ---------------------------------
 Target: HP OMEN 16-n0033dx, Ryzen 7 5800H, 16 GB system RAM and mobile AMD Radeon RX 6600M 8 GB (gfx1032). A desktop RX 6600 result is not proof for the laptop GPU.
@@ -103,7 +129,7 @@ Logs\Builds\
 Applications\Other\RustingStrata\Experimental\main-1b0149cd\localai-build-manifest.json
 
 Installer backups:
-Backups\Qwen35Inference_v0.2.1\
+Backups\Qwen35Inference_v0.2.2\
 Static installer reports:
 Logs\Installers\
 

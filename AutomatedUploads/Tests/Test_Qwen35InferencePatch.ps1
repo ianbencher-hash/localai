@@ -9,7 +9,7 @@ $registryPath = Join-Path $workspaceRoot 'Config\InferenceRuntimes\Qwen35Runtime
 $downloaderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'
 $builderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 $lifecyclePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
-$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.1.ps1'
+$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.2.ps1'
 foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$builderPath,$lifecyclePath,$installerPath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('FAIL: required file missing: ' + $path) }
 }
@@ -21,7 +21,7 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ([string]$manifest.Id -ne 'qwen35-inference-benchmarks') { throw 'FAIL: module ID mismatch.' }
 if ([string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry' -or [int]$registry.SchemaVersion -ne 1) { throw 'FAIL: registry identity/schema mismatch.' }
-if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 1) { throw 'FAIL: module manifest must be version 0.2.1.' }
+if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 2) { throw 'FAIL: module manifest must be version 0.2.1.' }
 if (@($manifest.RequiredPaths) -notcontains 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1') { throw 'FAIL: module manifest does not require the experimental build script.' }
 
 $qwen36 = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })
@@ -95,6 +95,29 @@ if ([int]$swift[0].Runtime.ApiPort -ne 8082) { throw 'FAIL: PolyStrata port must
 if ([int]$swift[0].Runtime.BenchmarkMaxTokens -ne 128 -or (@($swift[0].Runtime.BenchmarkPromptTokens) -join ',') -ne '1024,4096') { throw 'FAIL: Swift Qwen4 first benchmark workload changed unexpectedly.' }
 if ($moduleText -notmatch 'RuntimeConfigSnapshot=\$runtimeConfigSnapshot' -or $moduleText -notmatch 'Test-LocalTcpPortListening') { throw 'FAIL: PolyStrata benchmark provenance or existing-server guard is missing.' }
 
+
+$hashFunctionStart = $lifecycleText.IndexOf('function Get-Qwen36Sha256 {')
+$hashFunctionEnd = $lifecycleText.IndexOf('function Write-Qwen36Json {',$hashFunctionStart)
+if ($hashFunctionStart -lt 0 -or $hashFunctionEnd -le $hashFunctionStart) { throw 'FAIL: bounded streaming hash function boundaries missing.' }
+$hashFunctionText = $lifecycleText.Substring($hashFunctionStart,$hashFunctionEnd-$hashFunctionStart)
+if ($hashFunctionText -match 'Get-FileHash') { throw 'FAIL: model hash function must use explicit bounded streaming, not an opaque full-operation cmdlet.' }
+foreach ($required in @(
+    'FileOptions]::SequentialScan','FileOptions]::Asynchronous','BeginRead','EndRead','WaitOne(250)',
+    'TransformBlock','Write-Progress','1 MiB buffer','ETA','File length changed'
+)) {
+    if ($hashFunctionText -notmatch [regex]::Escape($required)) { throw ('FAIL: streaming hash/progress requirement missing: '+$required) }
+}
+foreach ($required in @(
+    'Is64BitPowerShellProcess','Is64BitOperatingSystem','FreePhysicalMemoryBytes',
+    'FreeVirtualMemoryBytes','PowerShellPrivateBytes','Win32_PageFileUsage',
+    '.preflight.json','SystemAfterFailure','ModelSha256'
+)) {
+    if ($lifecycleText -notmatch [regex]::Escape($required)) { throw ('FAIL: preflight memory/architecture diagnostics missing: '+$required) }
+}
+if ($lifecycleText -notmatch '32-bit PowerShell process was detected' -or $lifecycleText -notmatch 'running under 32-bit PowerShell') {
+    throw 'FAIL: 32-bit PowerShell must be rejected on a 64-bit OS before large-file hashing.'
+}
+
 # Parse all shipped PowerShell source using the target Windows PowerShell parser.
 $parseFiles = @(
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\run.ps1'),
@@ -109,5 +132,5 @@ foreach ($file in $parseFiles) {
     [void][System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
     if (@($errors).Count -gt 0) { throw ('FAIL: PowerShell parse errors in {0}: {1}' -f $file,(@($errors | ForEach-Object { $_.Message }) -join '; ')) }
 }
-Write-Host 'PASS: Qwen3.6/stable runtime pins, isolated experimental source commit/build manifest, scoped Vulkan kernel flag, optional llama.cpp b13689 pins, serial execution, exact RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins, staged PolyStrata configuration and shipped PowerShell syntax.' -ForegroundColor Green
+Write-Host 'PASS: Qwen3.6/stable runtime pins, explicit bounded-memory streaming SHA-256 with determinate progress and slow-read heartbeat, process architecture/memory diagnostics, isolated experimental source commit/build manifest, scoped Vulkan kernel flag, optional llama.cpp b13689 pins, serial execution, exact RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins, staged PolyStrata configuration and shipped PowerShell syntax.' -ForegroundColor Green
 Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata, download a llama runtime, load a model or qualify the target GPU.' -ForegroundColor Yellow

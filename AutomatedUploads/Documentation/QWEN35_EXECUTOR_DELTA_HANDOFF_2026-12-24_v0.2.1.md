@@ -231,3 +231,28 @@ The Qwen workflow ran 14 v0.2.1 package attempts on `uploaderworkaround` on 2026
 
 The subsequent run #14 completed successfully and produced the v0.2.1 artifact. These failures were workflow/test/package defects corrected on the branch. They did not pause for user approval, request a response, or indicate missing account access.
 
+## Target-side failure observed after v0.2.1 install (2026-12-24)
+
+User ran stable qualification, menu option 3, confirmed READY, and received:
+\`System.OutOfMemoryException\` immediately after the message announcing full Qwen3.6 GGUF SHA-256 verification. A background YouTube tab in Firefox also crashed shortly before the user noticed the LocalAI result. The browser crash is temporally associated but does not establish causation.
+
+Code-path diagnosis:
+- The exception occurred before \`Get-Qwen36Sha256\` returned and before \`Invoke-Qwen36Cli\` started RustingStrata's Vulkan \`check\` command.
+- Therefore no Vulkan compatibility result exists. No inference/model load occurred.
+- v0.2.1 uses PowerShell \`Get-FileHash\` for the model. This cmdlet hashes a stream; the source does not explicitly read the whole GGUF into one byte array. The exception alone does not prove the hash implementation allocated the entire model in RAM.
+- v0.2.1 did not record PowerShell process bitness, free physical/virtual memory, pagefile usage, or PowerShell process memory before hashing. The exact source of the allocation failure is therefore unconfirmed. Host memory/commit pressure and 32-bit process address-space limits are hypotheses, not established facts.
+
+## v0.2.2 progress/memory-diagnostic update
+
+The v0.2.2 successor replaces the opaque hash call with explicit asynchronous sequential SHA-256 reads using a fixed 1 MiB buffer. The user sees a real percentage and processed/total size, with throughput, elapsed time and an ETA only after a measured rate exists. A changing activity indicator remains visible while a storage read is pending.
+
+Before the hash, v0.2.2 records:
+- Windows and PowerShell process bitness;
+- free/total physical memory;
+- OS-reported free/total virtual memory;
+- PowerShell working set, private bytes and virtual memory;
+- pagefile usage where available.
+
+It refuses to begin the large-file hash if a 32-bit PowerShell process is detected on 64-bit Windows. It writes a per-attempt diagnostic record under \`Logs\\Benchmarks\\InferenceRuntimes\\YYYY-MM-DD\\\`, including failure type and post-failure memory snapshot where possible.
+
+This remains a full SHA-256 verification and does not read the complete file into RAM. It does not change the model/runtime pins, Vulkan requirements, exact RX 6600M/coherent-memory gate, process ownership, or no-weight-upload scope. Windows CI/static tests must pass before issuing the v0.2.2 package; no target laptop hash or Vulkan result is claimed yet.
