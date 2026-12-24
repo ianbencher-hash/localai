@@ -4,6 +4,9 @@
 
 Start with:
 - [Campaign design](CAMPAIGN_DESIGN_2026-12-24.md)
+- [Model-specific parameter follow-up and Speculative A/B review](PARAMETER_FOLLOWUP_HYPOTHESES_2026-12-24.md)
+- [Delta handoff for the previously successful executor](EXECUTOR_DELTA_HANDOFF_2026-12-24.md)
+- [Archived December 24 standalone run records](https://github.com/ianbencher-hash/localai/tree/uploaderworkaround/AutomatedUploads/Logs/Benchmarks/StandaloneModel)
 - [BM-TRACK-001](LocalAI/Config/Benchmarks/Standalone/Scenes/BM-TRACK-001.json)
 - [BM-DISTILL-001](LocalAI/Config/Benchmarks/Standalone/Scenes/BM-DISTILL-001.json)
 - [BM-ROUTE-001](LocalAI/Config/Benchmarks/Standalone/Scenes/BM-ROUTE-001.json)
