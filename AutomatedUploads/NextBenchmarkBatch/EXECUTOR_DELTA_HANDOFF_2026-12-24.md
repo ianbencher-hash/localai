@@ -1,0 +1,147 @@
+# Delta Handoff to Existing LocalAI Executor — 2026-12-24
+
+**Purpose:** Give the already-contextualized, previously successful executor only the material established after the December 24 benchmark results and this crossread. This is a delta handoff, not a replacement for the executor's existing project context.
+
+**Repository:** `ianbencher-hash/localai`  
+**Evidence/design branch:** `uploaderworkaround`  
+**Important:** Do not assume this staging branch is the user's installed workspace or merge the whole `AutomatedUploads/` tree into `main`.
+
+## 1. What changed since the earlier executor handoff
+
+The orchestration/design review has now reconciled the completed December 24 80-slot run at aggregate level, identified its actual model-specific speculative sampler payloads, cross-read the older December 20 standalone corpus, re-read the corrected specialist kit and pipeline reviews, and staged three new benchmark scenes plus a campaign design.
+
+New design assets:
+
+- `AutomatedUploads/NextBenchmarkBatch/CAMPAIGN_DESIGN_2026-12-24.md`
+- `AutomatedUploads/NextBenchmarkBatch/README.md`
+- `AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/Scenes/BM-TRACK-001.json`
+- `AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/Scenes/BM-DISTILL-001.json`
+- `AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/Scenes/BM-ROUTE-001.json`
+- `AutomatedUploads/NextBenchmarkBatch/PARAMETER_FOLLOWUP_HYPOTHESES_2026-12-24.md`
+
+These three scenes are design candidates only. They are not active registry entries and have not been run.
+
+## 2. Completed December 24 standalone benchmark: what is known
+
+The queue had 80 slots: four models × four assigned scenes × five conditions. Aggregate status was 54 Completed and 26 CompletedWithWarnings; no failed/interrupted jobs. One completed inference was recovered from previously saved output, so do not describe all 80 as guaranteed fresh inferences.
+
+| Model | Clean completion | Completed with warning |
+|---|---:|---:|
+| Gemma 4 26B A4B | 15 | 5 |
+| Stheno v3.2 | 20 | 0 |
+| Nemotron 3 Nano 4B | 10 | 10 |
+| Phi-4-mini-instruct | 9 | 11 |
+
+Warnings: 11 PossibleRepeatedLoop, 8 SchemaFailed, 7 RawFormatNoncompliant.
+
+The high-level semantic review supports these role hypotheses:
+- Gemma: strongest current evidence-adjudication/synthesis candidate.
+- Nemotron: narrow chronology/planning candidate; do not generalize to NPC knowledge or audit.
+- Phi: bounded structured audit candidate; weaker chronology/knowledge evidence.
+- Stheno: clean operationally, but semantic weaknesses appeared in all four tested scene families.
+- DeepSeek R1 8B was not part of this four-model 80-slot batch.
+
+**Important evidence gap:** the repository tree inspected on `uploaderworkaround` contained the December 20 standalone run JSONs, but not the complete per-run output JSON set from this December 24 80-slot run. Aggregate counts and the semantic-review summary are available in the conversation/project context; per-condition A/B scores are not currently traceable from the staged repository. The detailed result bundle should be recovered/archived before rebuilding or drawing finer condition-specific conclusions. Do not rerun the full 80 simply to fill an evidence-export gap.
+
+The user observed broadly stable temperatures and a cool GPU during this run. Do not turn that into unmeasured numeric telemetry. The 80% Windows processor maximum-performance ceiling appeared active at startup per user observation, but a complete apply/restore journal was not proven in the reviewed evidence.
+
+## 3. The speculative settings are now known exactly
+
+The sampler repair source records these actual request values captured during successful preflight (PreflightId `20261223_165918_045_b7a6101f`):
+
+| Model | Speculative A | Speculative B |
+|---|---|---|
+| Phi | 1.2 / top_p .98 / top_k 40 / rep 1.0 / presence 1.0 | .2 / .9 / 20 / 1.0 / .5 |
+| Nemotron | 1.15 / 1.0 / 40 / 1.0 / .5 | .3 / .9 / 40 / 1.05 / .5 |
+| Gemma | 1.2 / .98 / 80 | .5 / .9 / 40 |
+| Stheno | 1.35 / top_k 60 / min_p .05 / rep 1.05 | .65 / top_k 40 / min_p .1 / rep 1.15 |
+
+These are not proven optimal. Spec A combines context 6144 with exploratory sampling; Spec B combines context 3072 with conservative sampling. A-versus-baseline is confounded by context. B-versus-the 3072 baseline-sampler control is the cleaner sampler comparison if all other fields match. Stheno's candidate condition repeats baseline and is not a sampling comparison.
+
+No one should claim A beat B, or that high temperature caused warnings, until the detailed per-condition run records are reconciled. See the dedicated parameter note for per-model follow-up hypotheses and exact prior settings.
+
+## 4. Existing benchmark assets that the next executor should not overlook
+
+### Older single-model runs and interpretations
+
+- 75 machine-readable JSON records (dated 2026-12-20): `AutomatedUploads/Logs/Benchmarks/StandaloneModel/`
+- Human interpretation: `AutomatedUploads/Documentation/LOCALAI_BENCHMARK_REVIEW_2026-12-20.txt`
+- Corrected task/rubric/source: `AutomatedUploads/Documentation/Standalone_Specialist_Benchmark_Kit_v0.2.txt`
+
+Filename counts: Phi 20, Nemotron 17, DeepSeek 12, Stheno 12, Gemma 8; six early records need model identity recovered from JSON metadata. Scenes represented: chronology, NPC knowledge, audit, semantic audit, planning, causal reasoning, hypotheses, consistency, adjudication, synthesis, writing, integration, dialogue and revision.
+
+Older manual findings:
+- Nemotron's earlier/default NPC knowledge result was the most promising in that specific batch, but it overstated clock synchronization and omitted one Ilya boundary. N1 had a minor clock overclaim; N2 misattributed an event's clock comparison; N3 malformed JSON and had extraction errors.
+- Phi P3 chronology made clock correction errors, including applying later offsets backwards, and exceeded the original event cap.
+- No reliable universal chronology model was established.
+- v0.1 source contradictions (7 required events vs 6-event cap; 10-point rubric vs claimed 20 max) were corrected in v0.2. Do not retroactively grade v0.1 outputs under v0.2.
+- Manual runs/screenshots do not contain consistent request-level token counts, finish reasons, timing and sampler payloads. Keep those metadata unknown.
+
+### Pipeline evidence is real, but does not establish a quality-passing pipeline
+
+Review documents:
+- `AutomatedUploads/Documentation/PIPELINE_BENCHMARK_REVIEW_v0.14.1.txt`
+- `AutomatedUploads/Documentation/PIPELINE_BENCHMARK_REVIEW_v0.15.0.txt`
+
+Kestrel council runs using the same 5,682-character input:
+- `20261219_073427_572`: five stages completed, but final output 262 words vs 450–700; Phi auditor returned only “PASS”.
+- `20261220_075626_771`: six stages completed, but final output 759 words vs 450–700 and failed deterministic output gate; Miro watch correction was wrong (the fast watch should put the estimated time earlier, about 02:22, not 02:14).
+- `20261220_080312_634`: stopped at truncated Phi audit; only 441 output tokens could be applied from the requested 650.
+- Other DeepSeek-first specialist/Kestrel and recovery-council attempts exhausted output caps with `finish_reason=length` while context headroom remained. This is output-budget/role-fit evidence, not demonstrated context-window failure.
+
+The full original Kestrel task is 7,923 normalized characters and asks for a 450–700 word scene continuation. It is not the same input as the shortened 5,682-character council source. The repository did not contain a distinct one-shot result for the exact 5,682-character council input in the inspected branches. Recover it, or create a clearly labelled new one-shot baseline before matched pipeline claims.
+
+The next pipeline research should start small: one-shot full-source control vs a provenance-preserving distiller → specialist route, and only add a writer if the final task needs prose. Score distiller loss and downstream output independently.
+
+## 5. Three new benchmark capabilities staged
+
+- **BM-TRACK-001:** track one exact entity through ambiguous custody, unverified claims and same-prefix decoys. Last confirmed state is deliberately limited; later location remains unknown. This is one-shot only; multi-turn tracking should be a later extension.
+- **BM-DISTILL-001:** compress context while preserving hard constraints, source IDs, uncertainty and allowed next action. Pair its output with a downstream full-source control using the same specialist.
+- **BM-ROUTE-001:** deterministic/capability-aware route decision test using synthetic fixtures. Must not be mistaken for proof of actual model qualifications.
+
+See the campaign design and individual JSONs for exact rubrics. None is activated or executed.
+
+## 6. Qwen runtime/model track: recommended sequencing
+
+Qwen runtime specs and restrictions are documented in:
+- `AutomatedUploads/Documentation/QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt`
+- `LocalAI/Documentation/QWEN35_RUNTIME_QUALIFICATION_v0.1.txt`
+
+Keep these as two separate model/runtime families:
+- Qwen3.6-35B-A3B-UD-Q2_K_XL: RustingStrata 1.8.8 Vulkan first candidate; llama.cpp b13515 pinned comparison; b13604 a separate newer comparison.
+- Swift Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS: split GGUF plus explicit external Q8_0 PLE, PolyStrata v0.2.20-poly.16 AMD HIP first qualification candidate. Treat any RustingStrata compatibility probe as a separate experiment.
+
+User hardware is RX 6600M/gfx1032. Compatibility is not established merely because a desktop RX 6600 report exists. The runtime documents are plans, not proof of target-machine installation or successful load. No live Qwen inference on the laptop has been demonstrated by those documents.
+
+**Recommended sequence:**
+1. Keep the successful executor's current context and reconcile only the exact new evidence above. Do not restart unrelated earlier implementation.
+2. When assigned, implement/verify the Qwen runtime installers and independent engine lifecycle adapters without altering KoboldCpp. The existing Runtime Manager is KoboldCpp-only; do not allow pipeline auto-switching into llama.cpp/RustingStrata/PolyStrata until process identity, health checks, exact model path, stop/unload, crash handling and recovery are equally guarded.
+3. Qualify each runtime/model independently: exact files/hash/path, binary hash/version, device capability check, load, short smoke, repeat same prompt three times, capture CPU/RAM/VRAM/paging/temperature where validated, prefill/decode and stability. Failure of a runtime check blocks that model/runtime's semantic queue only.
+4. Build Qwen's technical and semantic benchmark packs after the runtime passes. First test short role scenes and structured output; then the full 7,923-char Kestrel task; separately test the exact 5,682-char matched council input.
+5. Design one umbrella campaign plan and consolidate queue orchestration only after the runtime adapters and evidence schema are ready. Do not dump unqualified Qwen launches into a monolithic KoboldCpp-only 80/100-slot queue. Keep runtime qualification, standalone role tests, context/output ladders and pipeline comparison as ordered gated waves. This lets the overall campaign be batched without letting one unsupported backend compromise everything else.
+6. Return the new source hashes, installed-target validation, runtime evidence and benchmark artifacts to the orchestrator for reconciliation before assigning pipeline qualification.
+
+Do not promote Qwen generation presets based on vendor examples or performance claims. Establish a reproducible local baseline first; tune model-specific samplers only after exact runtime/model/tokenizer identity is established.
+
+## 7. Current scope and safety of this handoff
+
+- This handoff and parameter note add documentation only on `uploaderworkaround`.
+- No active LocalAI registry or queue was modified.
+- No model, runtime or inference process was started.
+- No Qwen model/runtime was installed or qualified in this turn.
+- `main` was not changed.
+- Existing failed experiments should remain archived; do not delete or rewrite them.
+- Keep the user's established operating constraints: Windows-native BAT wrapper for execution, serial long-running work, recovery-safe 80% processor ceiling transaction for substantial benchmark batches, exact prior AC/DC settings restored, and clear separation of facts, tests, claims and unknowns.
+
+## 8. Expected executor return
+
+Return only a bounded handoff update with:
+- exact branch/starting commit and modified paths;
+- exact file hashes and model/runtime identities;
+- tests performed and whether they were static, Windows PowerShell, live inference or human semantic review;
+- results and unresolved risks;
+- what was not tested;
+- rollback/recovery details;
+- a concise next-step recommendation.
+
+Do not claim the documentation design itself qualifies a model, runtime, setting or pipeline.
