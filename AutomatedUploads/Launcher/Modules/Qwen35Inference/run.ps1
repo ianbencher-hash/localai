@@ -569,7 +569,7 @@ while ($true) {
             '4' { Start-RustingStrataQwen36; [void](Read-Host 'Press Enter to return') }
             '5' { Stop-RustingStrataQwen36; [void](Read-Host 'Press Enter to return') }
             '6' { Run-RustingStrataTechnicalBenchmark; [void](Read-Host 'Press Enter to return') }
-            '7' { & $downloadScript -WorkspaceRoot $WorkspaceRoot -SkipLlamaCppNext -SkipPolyStrataSource; [void](Read-Host 'Press Enter to return') }
+            '7' { & $downloadScript -WorkspaceRoot $WorkspaceRoot -LlamaCppB13515Only; [void](Read-Host 'Press Enter to return') }
             '8' { Run-LlamaCppBenchmark -Version 'b13515'; [void](Read-Host 'Press Enter to return') }
             '9' { Open-InferenceLogs }
             '10' { Build-ExperimentalRustingStrata; [void](Read-Host 'Press Enter to return') }
