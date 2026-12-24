@@ -3,7 +3,6 @@
 Date: 2026-12-24
 Repository: `ianbencher-hash/localai`
 Branch: `uploaderworkaround`
-Latest documentation source commit: pending this commit
 Qwen v0.2.6 source commit: `a31e864410849776d0a9a955a2574d062f032f5a`
 Qwen v0.2.6 Windows CI run: `51675895471` (success)
 Qwen v0.2.6 artifact ID: `17804038905`
