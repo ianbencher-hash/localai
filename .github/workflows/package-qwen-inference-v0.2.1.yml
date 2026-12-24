@@ -69,7 +69,9 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zip = [System.IO.Compression.ZipFile]::OpenRead($package)
           try {
-            $fileEntries = @($zip.Entries | Where-Object { -not $_.FullName.EndsWith('/') })
+            Write-Host 'ZIP entry listing:'
+            foreach ($entry in $zip.Entries) { Write-Host ("  {0} | {1} bytes | name='{2}'" -f $entry.FullName,$entry.Length,$entry.Name) }
+            $fileEntries = @($zip.Entries | Where-Object { [Int64]$_.Length -gt 0 })
             $names = @($fileEntries | ForEach-Object { $_.FullName.Replace('/','\') })
             if ($fileEntries.Count -ne $files.Count) { throw "Expected $($files.Count) ZIP file entries, found $($fileEntries.Count)." }
             foreach ($item in $files) {
