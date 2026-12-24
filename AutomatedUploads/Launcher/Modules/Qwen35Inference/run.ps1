@@ -24,6 +24,7 @@ $launcherConfig = Get-Content -LiteralPath $launcherConfigPath -Raw -Encoding UT
 if ([int]$registry.SchemaVersion -ne 1 -or [string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry') { throw 'Qwen 35B runtime registry identity/schema mismatch.' }
 if ([int]$registry.ExecutionPolicy.ConcurrentGenerations -ne 1) { throw 'Qwen 35B inference benchmark policy must remain serial.' }
 $lifecyclePath = Join-Path $ModuleRoot 'RustingStrataLifecycle.ps1'
+$hashWorkerScript = Join-Path $ModuleRoot 'Hash_Qwen36Model.ps1'
 if (-not (Test-Path -LiteralPath $lifecyclePath -PathType Leaf)) { throw ('Required Qwen3.6 lifecycle adapter is missing: ' + $lifecyclePath) }
 . $lifecyclePath
 $stateRoot = Join-Path $WorkspaceRoot 'Launcher\State'
@@ -199,7 +200,7 @@ function Qualify-RustingStrataQwen36 {
     $runtime = Get-Qwen36Runtime -Model $resolved.Definition
     Write-Host 'This is a no-weight-upload Vulkan capability/model preflight. It does not load Qwen3.6 or generate text.' -ForegroundColor Cyan
     Write-Host 'The exact model and RustingStrata executable are SHA-256 checked before the Vulkan device check.' -ForegroundColor DarkGray
-    [void](Invoke-Qwen36Preflight -WorkspaceRoot $WorkspaceRoot -Model $resolved.Definition -ModelPath $resolved.Path -Runtime $runtime -RunRoot $runRoot -GatePath $gatePath)
+    [void](Invoke-Qwen36Preflight -WorkspaceRoot $WorkspaceRoot -Model $resolved.Definition -ModelPath $resolved.Path -Runtime $runtime -RunRoot $runRoot -GatePath $gatePath -HashWorkerScriptPath $hashWorkerScript)
 }
 function Start-RustingStrataQwen36 {
     if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Server start cancelled.' -ForegroundColor Yellow; return }
@@ -229,7 +230,7 @@ function Qualify-ExperimentalRustingStrataQwen36 {
     $runtime = Get-ExperimentalRustingStrataRuntime
     Write-Host 'Experimental preflight: exact model/runtime hashes, pinned source-build manifest, Vulkan RX 6600M identity and device-coherent-memory gate.' -ForegroundColor Cyan
     Write-Host 'The process receives STRATA_VK_GEMMI_SINGLE=1 only for this experimental executable. It is never set for stable v1.8.8 or globally.' -ForegroundColor Yellow
-    [void](Invoke-Qwen36Preflight -WorkspaceRoot $WorkspaceRoot -Model $resolved.Definition -ModelPath $resolved.Path -Runtime $runtime -RunRoot $runRoot -GatePath $experimentalGatePath)
+    [void](Invoke-Qwen36Preflight -WorkspaceRoot $WorkspaceRoot -Model $resolved.Definition -ModelPath $resolved.Path -Runtime $runtime -RunRoot $runRoot -GatePath $experimentalGatePath -HashWorkerScriptPath $hashWorkerScript)
 }
 function Start-ExperimentalRustingStrataQwen36 {
     if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Experimental server start cancelled.' -ForegroundColor Yellow; return }

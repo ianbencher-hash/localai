@@ -114,7 +114,7 @@ function Write-Qwen36Json {
     $temp = $Path + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
     try {
         $Record | ConvertTo-Json -Depth 24 | Set-Content -LiteralPath $temp -Encoding UTF8
-        Move-Item -LiteralPath $temp -Destination $Path -Force
+        Move-Item -LiteralPath $temp -Destination $Path -Force | Out-Null
     } finally {
         if (Test-Path -LiteralPath $temp -PathType Leaf) { Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue }
     }
