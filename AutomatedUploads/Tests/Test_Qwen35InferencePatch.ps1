@@ -27,7 +27,7 @@ if ($moduleText -notmatch 'RustingStrataLifecycle.ps1' -or $moduleText -notmatch
 if (@($manifest.RequiredPaths) -notcontains 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1') { throw 'FAIL: module manifest does not require the lifecycle adapter.' }
 if ($moduleText -notmatch 'Qwen3.6 first' -or $moduleText -match 'Configure/build Swift Qwen4 PolyStrata HIP runtime') { throw 'FAIL: Qwen3.6-first gated menu policy is missing or Swift Qwen4 was exposed prematurely.' }
 $lifecycleText = Get-Content -LiteralPath $lifecyclePath -Raw -Encoding UTF8
-foreach ($required in @('QWEN36_RUNTIME_OK','/health','/v1/models','/v1/chat/completions','/api/unload','Get-Qwen36Ownership','device-coherent memory','RX\s*6600M','SmokeRepetitions=3')) {
+foreach ($required in @('QWEN36_RUNTIME_OK','/health','/v1/models','/v1/chat/completions','/api/unload','Get-Qwen36Ownership','device-coherent memory','RX\s*6600M','SmokeRepetitions=3','StoppedAfterFailedLoad','ExitedOrCrashed')) {
     if ($lifecycleText -notmatch $required) { throw ('FAIL: lifecycle requirement missing: ' + $required) }
 }
 foreach ($functionName in @('Get-Qwen36Runtime','Invoke-Qwen36Preflight','Get-Qwen36Status','Start-Qwen36Server','Stop-Qwen36Server','Invoke-Qwen36Benchmark')) {
