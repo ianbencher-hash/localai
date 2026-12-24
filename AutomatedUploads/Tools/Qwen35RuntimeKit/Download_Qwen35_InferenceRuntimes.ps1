@@ -309,6 +309,7 @@ try {
         $file = Download-FileResumable -Url $llama13604.Url -Destination $llama13604.Destination -ExpectedSha256 $llama13604.Sha256 -ExpectedBytes $llama13604.Bytes -Label 'llama.cpp b13604 Windows x64 Vulkan (newer pre-release comparison)'
         Install-ZipRuntime -Archive $file -Destination $llama13604.Install -Version 'b13604' -Label 'llama.cpp Vulkan x64' -RequiredFiles @('llama-bench.exe')
         [void]$downloadManifest.Add([pscustomobject]@{Product='llama.cpp';Version='b13604';Backend='Vulkan';Path=$llama13604.Install;Sha256=$llama13604.Sha256;Role='Newer pre-release comparison; not a replacement for b13515'})
+        }
     }
 
     $rusting = [pscustomobject]@{Version='1.8.8';Url='https://github.com/RustingStudio/RustingStrata/releases/download/v1.8.8/rustingstrata-windows-x86_64.exe';Bytes=38588928;Sha256='7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a';Destination=(Join-Path $runtimeRoot 'RustingStrata\v1.8.8\rustingstrata.exe')}
