@@ -62,7 +62,7 @@ Menu option 16 runs the short experimental technical speed benchmark only after 
 
 LLAMA.CPP COMPARISONS
 ---------------------
-- Menu options 7 and 8 retain the pinned b13515 historical baseline.
+- Menu option 7 downloads only the pinned b13515 historical baseline. Option 8 runs its benchmark.
 - Menu option 14 downloads only llama.cpp b13689 Windows Vulkan x64. Package size: 31,168,276 bytes. Package SHA-256: 3511cbf8e60bcaa85bc11d5ad52ac5f1524992f76ff96f260975c1d8215c00f5.
 - Menu option 15 benchmarks the b13689 candidate.
 
