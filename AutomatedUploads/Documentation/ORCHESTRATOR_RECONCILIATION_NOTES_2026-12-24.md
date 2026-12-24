@@ -60,6 +60,11 @@ Queue facts:
 - 11 scenes and 19 unique runtime/preset configurations.
 - Five experimental conditions, 16 jobs each: `BASELINE`, `CANDIDATE`, `CONTROLLED-CTX3072`, `SPECULATIVE-A`, and `SPECULATIVE-B`.
 - Three launch-profile families: `NATIVE-BASELINE`, `CONTROL-CTX3072`, and `SPEC-A-CTX6144`.
+- The model-specific experimental sampler values are registered in `LocalAI/Config/Benchmarks/Standalone/NightlyExperimentPlan.json` on the nightly PR branch. Their provenance is the actual KoboldCpp API Request payload captured during successful preflight `20261223_165918_045_b7a6101f`; the plan records them as observed hypotheses, not optimized or proven-best settings:
+  - **Phi:** candidate `P1-Greedy`; exploratory Spec A `temperature=1.2, top_p=0.98, top_k=40, rep_pen=1, presence_penalty=1`; conservative Spec B `temperature=0.2, top_p=0.9, top_k=20, rep_pen=1, presence_penalty=0.5`.
+  - **Nemotron:** candidate `N1-HighTopP`; exploratory Spec A `temperature=1.15, top_p=1, top_k=40, rep_pen=1, presence_penalty=0.5`; conservative Spec B `temperature=0.3, top_p=0.9, top_k=40, rep_pen=1.05, presence_penalty=0.5`.
+  - **Gemma:** candidate `G3-Temp07`; exploratory Spec A `temperature=1.2, top_p=0.98, top_k=80`; conservative Spec B `temperature=0.5, top_p=0.9, top_k=40`.
+  - **Stheno:** no distinct candidate sampler was registered. The CANDIDATE condition intentionally repeats `S0-Base` (`CandidateIsRepeat=true`). Spec A `temperature=1.35, top_k=60, min_p=0.05, rep_pen=1.05`; Spec B `temperature=0.65, top_k=40, min_p=0.1, rep_pen=1.15`. Do not interpret Stheno's baseline/candidate pair as a sampler comparison.
 - Job statuses: 54 `Completed`, 26 `CompletedWithWarnings`; no failed or interrupted queue jobs.
 - All 80 post-run idle phases completed. 72 jobs used 30 seconds and 8 used 60 seconds, for 2,640 seconds (44 minutes) of scheduled idle time.
 - One job explicitly records recovery of an already-saved completed inference and verification of its qualification evidence index. The other 79 records carry the normal inference/runtime/evidence-integrity disposition. Therefore, 80 queue slots completed; the evidence does **not** justify calling all 80 fresh generations.
