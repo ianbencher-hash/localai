@@ -304,15 +304,65 @@ function Stop-Qwen36Server {
     if (-not (Test-Path -LiteralPath $StatePath -PathType Leaf)) { Write-Host 'No Qwen3.6 server state found.';return }
     $state=Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8|ConvertFrom-Json
     $owner=Get-Qwen36Ownership -State $state
-    if (-not $owner.Exists) { $state.Status='ExitedOrCrashed';$state.Failure='PID absent when stop requested';Write-Qwen36Json -Record $state -Path $StatePath;throw 'Recorded process is absent. State/logs preserved.' }
+    if (-not $owner.Exists) {
+        $state.Status='ExitedOrCrashed'
+        $state.Failure='Recorded process is absent when stop/recovery was requested.'
+        $archive=$StatePath+'.exited-'+(Get-Date -Format 'yyyyMMdd_HHmmss')+'.json'
+        Write-Qwen36Json -Record $state -Path $archive
+        Remove-Item -LiteralPath $StatePath -Force
+        Write-Host ('No running process remained. Crash/exit record preserved: '+$archive) -ForegroundColor Yellow
+        return
+    }
     if (-not $owner.Owned) { throw ('Refusing to stop PID: '+$owner.Reason) }
+
+    # During a failed model load, no API generation has been issued yet. The user explicitly
+    # selected Stop, so terminate only the exact owned PID and preserve the load-failure record.
+    if ([string]$state.Status -in @('Loading','HealthTimeout','ExitedDuringLoad') -and [string]$state.SmokeStatus -ne 'Passed') {
+        $healthReady=$false
+        try {
+            $probe=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/health') -Method Get -TimeoutSec 4
+            if ([string]$probe.status -eq 'ok') { $healthReady=$true }
+        } catch { }
+        if (-not $healthReady) {
+            $owner=Get-Qwen36Ownership -State $state
+            if (-not $owner.Exists) {
+                $state.Status='ExitedOrCrashed'
+                $state.Failure='Process exited during failed-load recovery.'
+                $archive=$StatePath+'.exited-'+(Get-Date -Format 'yyyyMMdd_HHmmss')+'.json'
+                Write-Qwen36Json -Record $state -Path $archive
+                Remove-Item -LiteralPath $StatePath -Force
+                Write-Host ('Process already exited; record preserved: '+$archive) -ForegroundColor Yellow
+                return
+            }
+            if (-not $owner.Owned) { throw ('PID identity changed. Termination refused: '+$owner.Reason) }
+            Stop-Process -Id ([int]$state.ProcessId) -Force -ErrorAction Stop
+            $stopped=$false
+            for ($i=0;$i -lt 20;$i++) {
+                if (-not (Get-Process -Id ([int]$state.ProcessId) -ErrorAction SilentlyContinue)) { $stopped=$true;break }
+                Start-Sleep -Milliseconds 500
+            }
+            if (-not $stopped) { throw 'Owned failed-load process did not exit; lifecycle state preserved.' }
+            $state.Status='StoppedAfterFailedLoad'
+            $state.StoppedAt=(Get-Date).ToString('o')
+            $state.Failure='User requested stop while the API was not healthy; no generation was issued before the health gate.'
+            $archive=$StatePath+'.failed-load-stopped-'+(Get-Date -Format 'yyyyMMdd_HHmmss')+'.json'
+            Write-Qwen36Json -Record $state -Path $archive
+            Remove-Item -LiteralPath $StatePath -Force
+            Write-Host ('Failed-load process stopped safely; record: '+$archive) -ForegroundColor Yellow
+            return
+        }
+    }
+
     $health=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/health') -Method Get -TimeoutSec 5
     if ($null -eq $health.waiting -or [int]$health.waiting -ne 0) { throw 'Health did not confirm waiting=0. Server remains running.' }
     $unload=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/api/unload') -Method Post -ContentType 'application/json' -Body '{}' -TimeoutSec 60
     if ($null -ne $unload.unloaded -and -not [bool]$unload.unloaded) { throw 'RustingStrata did not confirm unload. Server remains running.' }
     $unloaded=$false
     for ($i=0;$i -lt 30;$i++) {
-        try { $h=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/health') -Method Get -TimeoutSec 4;if ($h.PSObject.Properties.Name -contains 'unloaded' -and [bool]$h.unloaded) { $unloaded=$true;break } } catch { }
+        try {
+            $h=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/health') -Method Get -TimeoutSec 4
+            if ($h.PSObject.Properties.Name -contains 'unloaded' -and [bool]$h.unloaded) { $unloaded=$true;break }
+        } catch { }
         Start-Sleep -Seconds 2
     }
     if (-not $unloaded) { throw 'health unloaded=true was not observed; server left running.' }
@@ -321,7 +371,10 @@ function Stop-Qwen36Server {
     if ($owner.Exists) {
         Stop-Process -Id ([int]$state.ProcessId) -Force -ErrorAction Stop
         $stopped=$false
-        for ($i=0;$i -lt 20;$i++) { if (-not (Get-Process -Id ([int]$state.ProcessId) -ErrorAction SilentlyContinue)) { $stopped=$true;break };Start-Sleep -Milliseconds 500 }
+        for ($i=0;$i -lt 20;$i++) {
+            if (-not (Get-Process -Id ([int]$state.ProcessId) -ErrorAction SilentlyContinue)) { $stopped=$true;break }
+            Start-Sleep -Milliseconds 500
+        }
         if (-not $stopped) { throw 'Owned process did not exit; state preserved.' }
     }
     $state.Status='Stopped';$state.StoppedAt=(Get-Date).ToString('o');$state.LastHealthStatus='unloaded'
@@ -330,6 +383,7 @@ function Stop-Qwen36Server {
     Remove-Item -LiteralPath $StatePath -Force
     Write-Host ('Qwen3.6 unloaded; owned process stopped. Record: '+$archive) -ForegroundColor Green
 }
+
 function Invoke-Qwen36Benchmark {
     param([string]$GatePath,[string]$RunRoot)
     $gate=Test-Qwen36Gate -GatePath $GatePath
