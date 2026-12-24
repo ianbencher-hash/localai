@@ -417,8 +417,8 @@ function Invoke-Qwen36Cli {
         foreach ($name in @($oldEnvironment.Keys)) { [Environment]::SetEnvironmentVariable([string]$name,$oldEnvironment[$name],[EnvironmentVariableTarget]::Process) }
     }
     $stdout = ''; $stderr = ''
-    if (Test-Path -LiteralPath $out -PathType Leaf) { $stdout = Get-Content -LiteralPath $out -Raw -Encoding UTF8; Remove-Item -LiteralPath $out -Force }
-    if (Test-Path -LiteralPath $err -PathType Leaf) { $stderr = Get-Content -LiteralPath $err -Raw -Encoding UTF8; Remove-Item -LiteralPath $err -Force }
+    if (Test-Path -LiteralPath $out -PathType Leaf) { $stdout = [System.IO.File]::ReadAllText($out,[System.Text.Encoding]::UTF8) }
+    if (Test-Path -LiteralPath $err -PathType Leaf) { $stderr = [System.IO.File]::ReadAllText($err,[System.Text.Encoding]::UTF8) }
     $record = [pscustomobject]@{SchemaVersion=1;RunId=$id;Label=$Label;ModelId=$ModelId;RuntimeId=$RuntimeId;RuntimeEnvironment=$EnvironmentVariables;ModelPath=$ModelPath;ModelSha256=$ModelHash;Executable=$Executable;RuntimeSha256=$RuntimeHash;Arguments=@($Arguments);CommandLine=($Executable+' '+$line);StartedAt=$started;EndedAt=(Get-Date).ToString('o');ExitCode=$exit;ProcessId=$(if($process){[Int64]$process.Id}else{$null});ProcessError=$failure;StdOut=$stdout;StdErr=$stderr;StdOutPath=$out;StdErrPath=$err;System=(Get-Qwen36SystemSnapshot);CooldownSeconds=$CooldownSeconds;TemperatureMeasured=$false;ExternalPhaseElapsedSeconds=$waitWatch.Elapsed.TotalSeconds;Note='Technical runtime evidence only; no semantic/model-role score.'}
     $json = Join-Path $folder ($id + '.json')
     Write-Qwen36Json -Record $record -Path $json
@@ -481,7 +481,7 @@ function Invoke-Qwen36Preflight {
         ActualModelSha256=''
         ModelHashCompletedAt=''
         ActualRuntimeSha256=''
-        RuntimeBytes=[Int64](Get-Item -LiteralPath $exe).Length
+        RuntimeBytes=[Int64]((Get-Item -LiteralPath $exe).Length)
         RuntimeHashStartedAt=''
         RuntimeHashCompletedAt=''
         RuntimeHashElapsedSeconds=$null
@@ -651,6 +651,11 @@ function Invoke-Qwen36Preflight {
         $failureMessage=$_.Exception.Message
         $failureType=$_.Exception.GetType().FullName
         $failureStack=$_.ScriptStackTrace
+        if ($null -ne $runtimeHashWatch) {
+            if ($runtimeHashWatch.IsRunning) { $runtimeHashWatch.Stop() }
+            $preflightRecord.RuntimeHashElapsedSeconds=$runtimeHashWatch.Elapsed.TotalSeconds
+            $preflightRecord.RuntimeHashCompletedAt=(Get-Date).ToString('o')
+        }
         $preflightRecord.Status='Failed'
         Set-Qwen36RecordProperty -Record $preflightRecord -Name 'FailureType' -Value $failureType
         Set-Qwen36RecordProperty -Record $preflightRecord -Name 'Failure' -Value $failureMessage

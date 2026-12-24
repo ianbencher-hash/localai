@@ -168,7 +168,7 @@ elapsed time and measured average throughput. This separates executable hashing 
 the external RustingStrata check duration.
 
 Raw external-process stdout/stderr files are retained if controller evidence finalization
-fails. The failure record identifies the exact stage and PowerShell exception details.
+fails. The failure record identifies the failed qualification phase and includes PowerShell exception details and stack trace.
 An external process exit code of 0 alone does not qualify the GPU; device identity and
 device-coherent-memory evidence must still be parsed and recorded.
 
