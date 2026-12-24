@@ -1,0 +1,107 @@
+{
+  "RegistryId": "Qwen35_Inference_Runtime_Registry",
+  "SchemaVersion": 1,
+  "CreatedAt": "2026-12-24",
+  "ExecutionPolicy": {
+    "ConcurrentGenerations": 1,
+    "RuntimeManagerIsolation": true,
+    "DoNotMoveModelFiles": true,
+    "DoNotCopyExternalPle": true
+  },
+  "Models": [
+    {
+      "ModelId": "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+      "ExpectedFileName": "Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+      "KnownSha256": "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+      "ModelFormat": "GGUF",
+      "Quantization": "UD-Q2_K_XL",
+      "RuntimeCandidates": [
+        {
+          "RuntimeId": "RustingStrata-1.8.8-Vulkan",
+          "RuntimeVersion": "1.8.8",
+          "Backend": "Vulkan",
+          "ExecutableRelativePath": "Applications\\Other\\RustingStrata\\v1.8.8\\rustingstrata.exe",
+          "ExpectedSha256": "7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a",
+          "QualificationStatus": "UnqualifiedOnTarget",
+          "TargetGpu": "AMD Radeon RX 6600M / gfx1032",
+          "CandidateRole": "Primary Qwen3.6 runtime candidate; no local compatibility or performance claim"
+        },
+        {
+          "RuntimeId": "llama.cpp-b13515-Vulkan",
+          "RuntimeVersion": "b13515",
+          "Backend": "Vulkan",
+          "ExecutableRelativePath": "Applications\\Other\\llama.cpp\\b13515-vulkan",
+          "ExpectedSha256": "89b93b9db7e98e1f4d91530cfb7f9ffcbc3119a7a7c4f8ef984eb9127564effa",
+          "QualificationStatus": "UnqualifiedOnTarget",
+          "CandidateRole": "Pinned historical Vulkan comparison/fallback; package ZIP SHA-256"
+        }
+      ],
+      "TechnicalEntryProfile": {
+        "ContextTokens": 4096,
+        "CpuThreads": 4,
+        "ApiPort": 8081,
+        "ApiBind": "127.0.0.1",
+        "Thinking": "Default/on",
+        "SmokeRepetitions": 3,
+        "SmokeMaxTokens": 48
+      },
+      "SemanticEntryProfile": {
+        "PresetId": "QWEN36-THINK-BASE",
+        "Temperature": 1.0,
+        "TopP": 0.95,
+        "TopK": 20,
+        "MinP": 0.0,
+        "PresencePenalty": 1.5,
+        "RepetitionPenalty": 1.0,
+        "Thinking": "On/default",
+        "ContextTokens": 4096,
+        "Status": "Staged; semantic wave gated on technical qualification"
+      }
+    },
+    {
+      "ModelId": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
+      "ExpectedFirstShard": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "ExpectedSecondShardLink": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+      "KnownFirstShardSizeBytes": 15537914080,
+      "KnownFirstShardSha256": "f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c",
+      "PleSourcePath": "E:\\RAG\\Qwen4-35B-A3B-ngram-Q8_0.gguf_file",
+      "PleSizeBytes": 21760487616,
+      "PleSha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+      "ModelFormat": "Split GGUF plus external Q8_0 PLE",
+      "Runtime": {
+        "RuntimeId": "PolyStrata-v0.2.20-poly.16-AMD-HIP",
+        "SourceVersion": "v0.2.20-poly.16",
+        "SourceCommit": "bb3381bda362cfac82dd15ae5ff791f95672f9ce",
+        "SourceRelativePath": "Applications\\Other\\PolyStrata\\v0.2.20-poly.16",
+        "ModelConfigFile": "strata-qwen4-gsq-swift-iq3_xxs.json",
+        "ModelName": "qwen4-gsq-swift-iq3_xxs",
+        "ApiPort": 8082,
+        "BenchmarkMaxTokens": 128,
+        "BenchmarkPromptTokens": [1024, 4096],
+        "InitialSafeProfile": {
+          "ContextTokens": 8192,
+          "KvCache": "q8_0",
+          "CpuThreads": 4,
+          "VramReserveGiB": 1,
+          "HostExpertCacheGiB": 4,
+          "ConversationCache": "off",
+          "Mtp": "upstream default on",
+          "QualificationStatus": "UnqualifiedOnTarget"
+        }
+      },
+      "SemanticEntryProfile": {
+        "PresetId": "SWIFTQWEN4-THINK-BASE",
+        "Temperature": 1.0,
+        "TopP": 0.95,
+        "TopK": 20,
+        "MinP": 0.0,
+        "PresencePenalty": 0.0,
+        "RepetitionPenalty": 1.0,
+        "ReasoningEffort": "high",
+        "Thinking": "On",
+        "ContextTokens": 8192,
+        "Status": "Staged; separate PolyStrata HIP lifecycle required"
+      }
+    }
+  ]
+}
