@@ -1,6 +1,9 @@
 # LocalAI Next Benchmark Campaign — Design v0.1.0
 
-**Status:** Draft design and staged benchmark assets. Not a runnable queue.  
+> **Execution decision supersedes open planning:** This document remains the conceptual campaign framework. Exact model-role assignments, exclusions, presets, run counts, Qwen base battery and the first pipeline are now finalized in [EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2.md](EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2.md). Do not follow the earlier statements below that defer the matrix or execution order; v0.2 is authoritative.
+
+
+**Status:** Supporting conceptual framework and staged benchmark assets. The exact execution matrix is finalized in v0.2; this document is not a runnable queue.  
 **Repository:** ianbencher-hash/localai  
 **Branch:** uploaderworkaround  
 **Purpose:** Design the next capability/role, context-budget, parameter, routing and matched Kestrel/Qwen benchmark campaign using existing evidence rather than repeating tests blindly.
@@ -27,7 +30,7 @@ The campaign therefore separates:
 
 The objective is good output quality, not minimum runtime. Long serial pipelines are acceptable when each additional stage demonstrably improves the deliverable. Extra stages must earn their place; no model is entitled to a role.
 
-This document deliberately does **not** settle exact batch size, final matrix or executor assignments. Those belong in the next planning step after the design and existing evidence have been reconciled.
+The exact batch size, model-role matrix, presets and executor scope are now settled in the linked execution specification v0.2. This document remains a supporting framework for capability, provenance, context and scoring design.
 
 ## 2. Existing benchmark evidence to reuse
 
