@@ -333,3 +333,84 @@ The design explicitly separates the full Kestrel scene task from the matched 5,6
 6. Update the authoritative project status on the maintained branch only after the relevant evidence and acceptance criteria are complete.
 
 **Do not start another long benchmark batch merely because the first one completed.** The immediate value is in extracting reliable conclusions from the evidence already collected and using those conclusions to choose a small, controlled next experiment.
+
+
+---
+
+## 12. Cross-read addendum — role parameters, speculative A/B outputs, executor delta (2026-12-24)
+
+This addendum follows a closer cross-read of the last benchmark/design cycles. It supersedes the earlier temporary assumption that the December 24 raw run records were absent from the staging branch.
+
+### 12.1 Exact archive location and review scope
+
+The full December 24 archive is present at [`AutomatedUploads/Logs/Benchmarks/StandaloneModel/`](https://github.com/ianbencher-hash/localai/tree/uploaderworkaround/AutomatedUploads/Logs/Benchmarks/StandaloneModel). It contains 80 timestamped JSON records with matching text outputs for PlanHash `8d344dc924e290ae82be59c327d37cd5989d3b5e7c21d573f95a619e4f41bcbe`.
+
+The first cross-read missed these files because it filtered the tree using an incorrect path/date pattern. That earlier claim of a missing archive is withdrawn. The 80 files were not missing and the user should not rerun the 80-slot campaign merely to recreate evidence that is already stored.
+
+The current human review is not a formal scored review of every one of the 80 outputs. It includes all 20 Stheno outputs, the 16 model/scene baseline examples, warning-cluster metadata across conditions, and direct comparison of all 32 Speculative-A/Speculative-B outputs in the four assigned scenes for each of the four models. Keep those evidence scopes distinct.
+
+### 12.2 What the 32 speculative outputs show
+
+The exact sampler payloads remain those listed in Section 3 above. The conditions are compound:
+- Speculative A: exploratory sampler plus context 6144.
+- Speculative B: conservative sampler plus context 3072.
+- The prompts generally fit within 3072 tokens, but context still differs, so A/B is not a pure sampler-only comparison. Model-specific samplers also changed several dimensions at once (temperature, top_p, top_k, min_p, repetition and/or presence penalty).
+- All compared speculative generations finished with `finish_reason=stop`; the meaningful differences were output content, schema/format compliance and task fit, not runtime crashes or output truncation.
+
+Condition-specific highlights:
+
+**Nemotron chronology — strongest single A/B distinction**
+
+- Spec A run `20261224_004325_694_6a0324d1`: emitted seven records but used invalid certainty `estimate`, mislabeled the P-3 clock status, and allowed a one-time clock-comparison observation to contaminate the chronology. Deterministic schema failed.
+- Spec B run `20261224_004325_701_df793a19`: emitted the intended seven evidence events, left corrected times null, and placed P-3/D-2/wristwatch one-time clock comparisons in ordering limits. Deterministic schema passed. It is one of the two plausible Nemotron chronology samples in the five-condition review (the other is baseline).
+- This is a legitimate narrow follow-up candidate, not a repeatability or qualification pass. Re-test with context fixed at 3072 and separate temperature/top_p changes.
+
+**Nemotron knowledge, planning and audit**
+
+- Both speculative knowledge variants remain unqualified. Spec A is malformed JSON; Spec B fails the `player_control` type contract and still assigns cross-source knowledge to characters who did not have access.
+- Spec A planning output is malformed JSON (including comments and a missing separator). Spec B is parseable but makes ungrounded filesystem/path/output-folder assumptions. Neither is a verified executable plan.
+- Both speculative audit outputs misclassify the lack of door-sensor evidence and the figure's unobserved actions as contradictions rather than unsupported/overstated claims; both leave requested `global_limits` empty. Their claim-level analysis catches some seeded errors, but neither qualifies the role.
+
+**Gemma adjudication and audit**
+
+- Spec A and B both reject the unsupported local/remote panel attribution and the proposed causal link between the silhouette and pump operation. Spec B is more cautious in marking the silhouette/operator relationship unresolved rather than categorically rejecting it.
+- Both speculative audit outputs are broadly sensible on most claims. Both misuse `global_limits` by filling it with claim IDs rather than actual limitations. The difference between them is not sufficient to establish a sampler winner.
+
+**Gemma synthesis and semantic audit**
+
+- Spec A synthesis run `20261224_004326_033_99299601` treats the 9% primary calibrated reading and the 9–13% lower-quality secondary gauge range as a substantive conflict.
+- Spec B synthesis run `20261224_004326_039_4285db40` preserves the calibrated-primary versus lower-quality-secondary distinction more accurately, although its source list relies too heavily on specialist restatements instead of the primary F1 record.
+- On BM-SEMANTIC-001, Spec A accepts the claim that 145.2 L was delivered into the reservoir, despite the source supporting nominal arithmetic rather than measured destination/output. Spec B correctly marks that claim as overstated. Both catch most of the other seeded problems, but both state too strongly that absence of door activity suggests remote-panel use instead of saying remote operation remains merely possible.
+- These runs suggest B is the better source-hierarchy/measurement-control candidate in these tasks, not a general Gemma sampler recommendation.
+
+**Phi chronology and NPC knowledge**
+
+- Both speculative chronology variants produce seven records but fail the required event identity set: they introduce clock-comparison observations as incident events and omit required witness events (Rin and/or Mara). Both are Markdown-fenced despite JSON-only instructions; shape/schema success must not be mistaken for task success.
+- Both knowledge variants cross-contaminate character knowledge. Spec A assigns C-1 to Rin and C-1/R-1 to Tamsin despite explicit access restrictions. Spec B transfers Mara's impact to Rin and spreads evidence references across characters without access. Neither is qualified.
+- On BM-AUDIT-001, Spec A is somewhat more complete in evidence citation; Spec B leaves C7 without an evidence ID or quotation. Both still contain classification defects.
+- On BM-SEMANTIC-001, Spec B corrects the player-agency/suspicion item that Spec A contradictorily labels supported despite explaining it as unsupported. Both miss the nominal-arithmetic versus measured-delivery distinction. Neither should be treated as a reliable final auditor.
+
+**Stheno writing, dialogue, integration and revision**
+
+- BM-WRITE-001: Spec A produced 406 words; Spec B 346. Both missed the 450-word minimum. A was closer on length but still invented or overstated scene facts.
+- BM-INTEGRATE-001: A produced 323 words and B 256. A met the 300-word minimum; B did not. Both exposed east-wall vibration-sensor information to a character whose access was not established.
+- BM-DIALOGUE-001: A produced 194 words and B 273. B met the 250-word minimum, A did not; output length alone does not establish dialogue/knowledge-contract success.
+- BM-REVISION-001: A produced 117 words and B 159, both exceeding the 100-word maximum. Neither reliably obeyed the concise revision contract.
+- The aggressive A setting did not create a repeatable quality improvement. Keep Stheno's existing role candidacy separate from sampler success; do not widen it based on clean queue status.
+
+### 12.3 What to test next from these findings
+
+- **Gemma:** preserve G0 baseline and G3-Temp07 as role-specific candidates. The B profile is worth a matched, context-fixed follow-up on BM-SYNTH-001 and BM-SEMANTIC-001 because it handled source-quality distinctions better in these samples. Isolate temperature first; then independently test top_p/top_k. Do not carry all three A/B changes forward as one “better” preset.
+- **Nemotron:** retain the narrow chronology candidate. Compare the Spec B outcome with the official reasoning baseline by changing only temperature first at context 3072; then separately test top_p. Repeat at least three times. Preserve the corrected uncertainty rule and event set. Do not yet rerun knowledge until the JSON field/type/access-boundary issue is addressed in the prompt/validator design.
+- **Phi:** keep a bounded audit hypothesis only. Compare P1 greedy, Spec A-like and Spec B-like temperatures at fixed context and fixed other samplers, using BM-AUDIT-001 and one strict semantic-audit case. Evaluate evidence citation and claim classification, not just output JSON shape. Do not continue chronology/knowledge qualification without a meaningful task/prompt/role change.
+- **Stheno:** do not launch another broad sampler sweep. Its A/B profiles did not repair source leakage, unsupported detail or word-limit failures. First determine whether a rewritten task contract or a different role is worthwhile; test the existing one-factor temperature 0.8 analytical candidate only if there is a specific factual-review use case.
+- **DeepSeek:** it was not included in this 80-run batch. Its known pipeline issue is reasoning/output-budget exhaustion; tune output budget/role fit, not temperature as a proxy fix.
+- **Qwen:** no generation tuning until each runtime/model passes independent technical qualification on the user's RX 6600M/gfx1032 machine.
+
+These are hypotheses for controlled follow-up, not promotions. Because the 2026-12-24 A/B comparison changed context and multiple sampler variables, the next tests should pin context to 3072 (where prompt+output budgets fit), then vary one sampler dimension at a time. Use at least three independent generations per condition, retain exact request payloads and compare against existing runs before adding queue cells.
+
+### 12.4 Executor delta and source map
+
+The focused post-benchmark handoff is [`EXECUTOR_DELTA_HANDOFF_2026-12-24.md`](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/NextBenchmarkBatch/EXECUTOR_DELTA_HANDOFF_2026-12-24.md). Model-specific parameters and A/B interpretation are in [`PARAMETER_FOLLOWUP_HYPOTHESES_2026-12-24.md`](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/NextBenchmarkBatch/PARAMETER_FOLLOWUP_HYPOTHESES_2026-12-24.md). The complete campaign design and the three new candidate scenes remain under `AutomatedUploads/NextBenchmarkBatch/`.
+
+The existing pipeline work is already recorded in Section 4 and the v0.14.1/v0.15.0 review documents. It is evidence of operationally completed and failed-quality pipelines, not a qualified end-to-end pipeline winner. The next executor should not spend its next task re-running old pipeline topology. Implement and qualify Qwen runtimes/model lifecycle as a distinct gated engine track first; then build the corresponding short role/technical benchmarks. Keep the broader campaign orchestrator separate until engine adapters and their stop/recovery behavior are proven. Reconcile the runtime/benchmark evidence with the orchestrator before any Qwen pipeline qualification.
