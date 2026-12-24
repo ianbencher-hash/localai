@@ -57,38 +57,41 @@ function Test-Qwen36PortListening {
     }
 }
 function Get-Qwen36Runtime {
-    param($Model)
-    $matches = @($Model.RuntimeCandidates | Where-Object { [string]$_.RuntimeId -eq 'RustingStrata-1.8.8-Vulkan' })
-    if ($matches.Count -ne 1) { throw 'Registry must contain exactly one RustingStrata v1.8.8 Vulkan candidate.' }
+    param($Model,[string]$RuntimeId = 'RustingStrata-1.8.8-Vulkan')
+    $matches = @($Model.RuntimeCandidates | Where-Object { [string]$_.RuntimeId -eq $RuntimeId })
+    if ($matches.Count -ne 1) { throw ('Registry must contain exactly one runtime candidate: ' + $RuntimeId) }
     return $matches[0]
 }
 function Invoke-Qwen36Cli {
-    param([string]$Executable,[string[]]$Arguments,[string]$ModelId,[string]$ModelPath,[string]$ModelHash,[string]$RuntimeHash,[string]$Label,[string]$RunRoot,[int]$CooldownSeconds = 30)
+    param([string]$Executable,[string[]]$Arguments,[string]$ModelId,[string]$ModelPath,[string]$ModelHash,[string]$RuntimeHash,[string]$Label,[string]$RunRoot,[int]$CooldownSeconds = 30,[string]$RuntimeId = 'RustingStrata-1.8.8-Vulkan',[hashtable]$EnvironmentVariables = @{})
     $folder = Join-Path $RunRoot (Get-Date -Format 'yyyy-MM-dd')
     if (-not (Test-Path -LiteralPath $folder -PathType Container)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
     $id = (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '_' + [Guid]::NewGuid().ToString('N').Substring(0,8)
     $out = Join-Path $folder ($id + '.stdout.tmp'); $err = Join-Path $folder ($id + '.stderr.tmp')
     $line = (@($Arguments | ForEach-Object { ConvertTo-Qwen36Argument ([string]$_) }) -join ' ')
-    $oldVerbose = $env:STRATA_VERBOSE; $oldUpdate = $env:STRATA_NO_UPDATE_CHECK
+    $environmentNames = @('STRATA_VERBOSE','STRATA_NO_UPDATE_CHECK') + @($EnvironmentVariables.Keys)
+    $oldEnvironment = @{}
+    foreach ($name in @($environmentNames | Select-Object -Unique)) { $oldEnvironment[$name] = [Environment]::GetEnvironmentVariable([string]$name,[EnvironmentVariableTarget]::Process) }
     $exit = -999; $failure = ''; $started = (Get-Date).ToString('o')
     try {
-        $env:STRATA_VERBOSE = '1'; $env:STRATA_NO_UPDATE_CHECK = '1'
+        [Environment]::SetEnvironmentVariable('STRATA_VERBOSE','1',[EnvironmentVariableTarget]::Process)
+        [Environment]::SetEnvironmentVariable('STRATA_NO_UPDATE_CHECK','1',[EnvironmentVariableTarget]::Process)
+        foreach ($key in $EnvironmentVariables.Keys) { [Environment]::SetEnvironmentVariable([string]$key,[string]$EnvironmentVariables[$key],[EnvironmentVariableTarget]::Process) }
         $process = Start-Process -FilePath $Executable -ArgumentList $line -WorkingDirectory (Split-Path -Parent $Executable) -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
         try { $process.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { }
         $process.WaitForExit()
         $exit = [int]$process.ExitCode
     } catch { $failure = $_.Exception.Message }
     finally {
-        if ($null -eq $oldVerbose) { Remove-Item Env:\STRATA_VERBOSE -ErrorAction SilentlyContinue } else { $env:STRATA_VERBOSE = $oldVerbose }
-        if ($null -eq $oldUpdate) { Remove-Item Env:\STRATA_NO_UPDATE_CHECK -ErrorAction SilentlyContinue } else { $env:STRATA_NO_UPDATE_CHECK = $oldUpdate }
+        foreach ($name in @($oldEnvironment.Keys)) { [Environment]::SetEnvironmentVariable([string]$name,$oldEnvironment[$name],[EnvironmentVariableTarget]::Process) }
     }
     $stdout = ''; $stderr = ''
     if (Test-Path -LiteralPath $out -PathType Leaf) { $stdout = Get-Content -LiteralPath $out -Raw -Encoding UTF8; Remove-Item -LiteralPath $out -Force }
     if (Test-Path -LiteralPath $err -PathType Leaf) { $stderr = Get-Content -LiteralPath $err -Raw -Encoding UTF8; Remove-Item -LiteralPath $err -Force }
-    $record = [pscustomobject]@{SchemaVersion=1;RunId=$id;Label=$Label;ModelId=$ModelId;RuntimeId='RustingStrata-1.8.8-Vulkan';ModelPath=$ModelPath;ModelSha256=$ModelHash;Executable=$Executable;RuntimeSha256=$RuntimeHash;Arguments=@($Arguments);CommandLine=($Executable+' '+$line);StartedAt=$started;EndedAt=(Get-Date).ToString('o');ExitCode=$exit;ProcessError=$failure;StdOut=$stdout;StdErr=$stderr;System=(Get-Qwen36SystemSnapshot);CooldownSeconds=$CooldownSeconds;TemperatureMeasured=$false;Note='Technical runtime evidence only; no semantic/model-role score.'}
+    $record = [pscustomobject]@{SchemaVersion=1;RunId=$id;Label=$Label;ModelId=$ModelId;RuntimeId=$RuntimeId;RuntimeEnvironment=$EnvironmentVariables;ModelPath=$ModelPath;ModelSha256=$ModelHash;Executable=$Executable;RuntimeSha256=$RuntimeHash;Arguments=@($Arguments);CommandLine=($Executable+' '+$line);StartedAt=$started;EndedAt=(Get-Date).ToString('o');ExitCode=$exit;ProcessError=$failure;StdOut=$stdout;StdErr=$stderr;System=(Get-Qwen36SystemSnapshot);CooldownSeconds=$CooldownSeconds;TemperatureMeasured=$false;Note='Technical runtime evidence only; no semantic/model-role score.'}
     $json = Join-Path $folder ($id + '.json')
     Write-Qwen36Json -Record $record -Path $json
-    @('RunId: '+$id,'Label: '+$Label,'Model: '+$ModelId,'ModelSHA256: '+$ModelHash,'RuntimeSHA256: '+$RuntimeHash,'ExitCode: '+$exit,'Command: '+$record.CommandLine,'','--- STDOUT ---',$stdout,'','--- STDERR ---',$stderr,'JSON: '+$json) | Set-Content -LiteralPath (Join-Path $folder ($id+'.txt')) -Encoding UTF8
+    @('RunId: '+$id,'Label: '+$Label,'Runtime: '+$RuntimeId,'Model: '+$ModelId,'ModelSHA256: '+$ModelHash,'RuntimeSHA256: '+$RuntimeHash,'RuntimeEnvironment: '+(($EnvironmentVariables.GetEnumerator() | ForEach-Object { $_.Key+'='+$_.Value }) -join ';'),'ExitCode: '+$exit,'Command: '+$record.CommandLine,'','--- STDOUT ---',$stdout,'','--- STDERR ---',$stderr,'JSON: '+$json) | Set-Content -LiteralPath (Join-Path $folder ($id+'.txt')) -Encoding UTF8
     Write-Host ('Evidence JSON: '+$json) -ForegroundColor DarkGray
     if ($CooldownSeconds -gt 0) { Start-Sleep -Seconds $CooldownSeconds }
     return [pscustomobject]@{Record=$record;ExitCode=$exit;JsonPath=$json}
@@ -98,9 +101,26 @@ function Invoke-Qwen36Preflight {
     param([string]$WorkspaceRoot,$Model,[string]$ModelPath,$Runtime,[string]$RunRoot,[string]$GatePath)
     $exe = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot ([string]$Runtime.ExecutableRelativePath)))
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw ('RustingStrata v1.8.8 missing. Run download option 2: '+$exe) }
+    $runtimeId = [string]$Runtime.RuntimeId
+    $runtimeVersion = [string]$Runtime.RuntimeVersion
+    $runtimeEnvironment = @{}
+    if ($Runtime.PSObject.Properties.Name -contains 'RequiredEnvironment') {
+        foreach ($entry in @($Runtime.RequiredEnvironment)) {
+            if (-not [string]::IsNullOrWhiteSpace([string]$entry.Name)) { $runtimeEnvironment[[string]$entry.Name] = [string]$entry.Value }
+        }
+    }
     $expectedModel = ([string]$Model.KnownSha256).ToLowerInvariant()
     $expectedRuntime = ([string]$Runtime.ExpectedSha256).ToLowerInvariant()
-    if ($expectedModel -notmatch '^[0-9a-f]{64}$' -or $expectedRuntime -notmatch '^[0-9a-f]{64}$') { throw 'Registry SHA-256 pin missing or invalid.' }
+    $buildManifest = $null
+    $buildManifestPath = ''
+    if ($Runtime.PSObject.Properties.Name -contains 'BuildManifestRelativePath' -and -not [string]::IsNullOrWhiteSpace([string]$Runtime.BuildManifestRelativePath)) {
+        $buildManifestPath = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot ([string]$Runtime.BuildManifestRelativePath)))
+        if (-not (Test-Path -LiteralPath $buildManifestPath -PathType Leaf)) { throw ('Experimental runtime build manifest is missing: ' + $buildManifestPath) }
+        $buildManifest = Get-Content -LiteralPath $buildManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ([string]$buildManifest.SourceCommit -ne [string]$Runtime.SourceCommit) { throw 'Experimental runtime source commit does not match the registry pin.' }
+        $expectedRuntime = ([string]$buildManifest.ExecutableSha256).ToLowerInvariant()
+    }
+    if ($expectedModel -notmatch '^[0-9a-f]{64}$' -or $expectedRuntime -notmatch '^[0-9a-f]{64}$') { throw 'Model/runtime SHA-256 pin or build-manifest hash missing or invalid.' }
     Write-Host 'Verifying the full Qwen3.6 GGUF SHA-256. Avoid another large disk scan now.' -ForegroundColor Yellow
     $modelInfo = Get-Item -LiteralPath $ModelPath
     $actualModel = Get-Qwen36Sha256 -Path $ModelPath
@@ -117,7 +137,7 @@ function Invoke-Qwen36Preflight {
     }
     # check initializes Vulkan and checks model SPIR-V/shared-memory needs. It does not upload weights or infer.
     # Backend initialization enforces Vulkan 1.3, subgroup size and required compute features.
-    $run = Invoke-Qwen36Cli -Executable $exe -Arguments @('check','--model',$ModelPath,'--backend','vulkan') -ModelId ([string]$Model.ModelId) -ModelPath $ModelPath -ModelHash $actualModel -RuntimeHash $actualRuntime -Label 'RustingStrata Vulkan and no-weight-upload model preflight' -RunRoot $RunRoot -CooldownSeconds 30
+    $run = Invoke-Qwen36Cli -Executable $exe -Arguments @('check','--model',$ModelPath,'--backend','vulkan') -ModelId ([string]$Model.ModelId) -ModelPath $ModelPath -ModelHash $actualModel -RuntimeHash $actualRuntime -Label ('RustingStrata Vulkan and no-weight-upload model preflight: '+$runtimeId) -RunRoot $RunRoot -CooldownSeconds 30 -RuntimeId $runtimeId -EnvironmentVariables $runtimeEnvironment
     $diagnostic = [string]$run.Record.StdOut + [Environment]::NewLine + [string]$run.Record.StdErr
     $selected = ''; $detail = ''
     foreach ($line in [regex]::Split($diagnostic,'\r?\n')) {
@@ -136,7 +156,7 @@ function Invoke-Qwen36Preflight {
     $gate = [pscustomobject]@{
         SchemaVersion=1;QualificationId=$run.Record.RunId;Status=$status;Reason=$reason
         ModelId=[string]$Model.ModelId;ModelPath=$ModelPath;ModelBytes=[Int64]$modelInfo.Length;ModelLastWriteTimeUtc=$modelInfo.LastWriteTimeUtc.ToString('o');ModelSha256=$actualModel
-        RuntimeId='RustingStrata-1.8.8-Vulkan';RuntimeVersion='1.8.8';Executable=$exe;RuntimeSha256=$actualRuntime
+        RuntimeId=$runtimeId;RuntimeVersion=$runtimeVersion;Executable=$exe;RuntimeSha256=$actualRuntime;BuildManifestPath=$buildManifestPath;SourceCommit=$(if($buildManifest){[string]$buildManifest.SourceCommit}else{''});RuntimeEnvironment=$runtimeEnvironment
         Backend='Vulkan';SelectedDeviceLine=$selected;BackendDetailLine=$detail;TargetGpuMatched=$target;DeviceCoherentMemory=$coherent
         VulkanRequirement='Backend enforces Vulkan 1.3; check does not print actual version.'
         SubgroupRequirement='Backend enforces subgroup 32 or fixed64 and required compute features.'
@@ -224,17 +244,24 @@ function Start-Qwen36Server {
     $stderr = Join-Path $folder ($id+'.server.stderr.log')
     $serverArgs = @('serve','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
     $line = (@($serverArgs | ForEach-Object { ConvertTo-Qwen36Argument ([string]$_) }) -join ' ')
-    $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure=''}
+    $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure=''}
     Write-Qwen36Json -Record $state -Path $StatePath
-    $oldVerbose=$env:STRATA_VERBOSE; $oldUpdate=$env:STRATA_NO_UPDATE_CHECK
+    $runtimeEnvironment = @{}
+    if ($gate.PSObject.Properties.Name -contains 'RuntimeEnvironment' -and $null -ne $gate.RuntimeEnvironment) {
+        foreach ($property in $gate.RuntimeEnvironment.PSObject.Properties) { $runtimeEnvironment[$property.Name] = [string]$property.Value }
+    }
+    $environmentNames = @('STRATA_VERBOSE','STRATA_NO_UPDATE_CHECK') + @($runtimeEnvironment.Keys)
+    $oldEnvironment = @{}
+    foreach ($name in @($environmentNames | Select-Object -Unique)) { $oldEnvironment[$name] = [Environment]::GetEnvironmentVariable([string]$name,[EnvironmentVariableTarget]::Process) }
     try {
-        $env:STRATA_VERBOSE='1'; $env:STRATA_NO_UPDATE_CHECK='1'
+        [Environment]::SetEnvironmentVariable('STRATA_VERBOSE','1',[EnvironmentVariableTarget]::Process)
+        [Environment]::SetEnvironmentVariable('STRATA_NO_UPDATE_CHECK','1',[EnvironmentVariableTarget]::Process)
+        foreach ($key in $runtimeEnvironment.Keys) { [Environment]::SetEnvironmentVariable([string]$key,[string]$runtimeEnvironment[$key],[EnvironmentVariableTarget]::Process) }
         $process = Start-Process -FilePath ([string]$gate.Executable) -ArgumentList $line -WorkingDirectory (Split-Path -Parent ([string]$gate.Executable)) -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
     } catch {
         $state.Status='LaunchFailed';$state.Failure=$_.Exception.Message;Write-Qwen36Json -Record $state -Path $StatePath;throw
     } finally {
-        if ($null -eq $oldVerbose) { Remove-Item Env:\STRATA_VERBOSE -ErrorAction SilentlyContinue } else { $env:STRATA_VERBOSE=$oldVerbose }
-        if ($null -eq $oldUpdate) { Remove-Item Env:\STRATA_NO_UPDATE_CHECK -ErrorAction SilentlyContinue } else { $env:STRATA_NO_UPDATE_CHECK=$oldUpdate }
+        foreach ($name in @($oldEnvironment.Keys)) { [Environment]::SetEnvironmentVariable([string]$name,$oldEnvironment[$name],[EnvironmentVariableTarget]::Process) }
     }
     try { $process.PriorityClass=[System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { Write-Host 'Could not lower process priority; CPU threads remain capped at four.' -ForegroundColor Yellow }
     Start-Sleep -Seconds 2
@@ -290,7 +317,7 @@ function Start-Qwen36Server {
         [void]$smokes.Add([pscustomobject]@{Repetition=$i;Response=$response;FinishReason=[string]$choices[0].finish_reason;RecordedAt=(Get-Date).ToString('o')})
         Write-Host ('Qwen3.6 API smoke '+$i+'/3 passed.') -ForegroundColor Green
     }
-    $smokeRecord=[pscustomobject]@{SchemaVersion=1;RunId=$id;ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId='RustingStrata-1.8.8-Vulkan';RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';ApiModelId=$apiModel;Request=$request;Repetitions=@($smokes.ToArray());RepetitionCount=$smokes.Count;SemanticScore='NotScored';System=(Get-Qwen36SystemSnapshot);Note='Technical smoke only, no semantic/model-role qualification.'}
+    $smokeRecord=[pscustomobject]@{SchemaVersion=1;RunId=$id;ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';ApiModelId=$apiModel;Request=$request;Repetitions=@($smokes.ToArray());RepetitionCount=$smokes.Count;SemanticScore='NotScored';System=(Get-Qwen36SystemSnapshot);Note='Technical smoke only, no semantic/model-role qualification.'}
     $smokePath=Join-Path $folder ($id+'.api-smoke.json')
     Write-Qwen36Json -Record $smokeRecord -Path $smokePath
     $state.Status='Running';$state.ApiModelId=$apiModel;$state.SmokeStatus='Passed';$state.SmokeRepetitions=3;$state.SmokeRecordPath=$smokePath;$state.LastHealthStatus='ok'
@@ -389,6 +416,8 @@ function Invoke-Qwen36Benchmark {
     $gate=Test-Qwen36Gate -GatePath $GatePath
     if (Test-Qwen36PortListening -Port 8081) { throw 'Port 8081 is occupied. Stop Qwen3.6 first.' }
     $benchArgs=@('bench','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--pp','512,2048','--tg','128','--reps','2','--threads','4')
-    $run=Invoke-Qwen36Cli -Executable ([string]$gate.Executable) -Arguments $benchArgs -ModelId ([string]$gate.ModelId) -ModelPath ([string]$gate.ModelPath) -ModelHash ([string]$gate.ModelSha256) -RuntimeHash ([string]$gate.RuntimeSha256) -Label 'RustingStrata Qwen3.6 technical benchmark' -RunRoot $RunRoot -CooldownSeconds 60
+    $runtimeEnvironment = @{}
+    if ($gate.PSObject.Properties.Name -contains 'RuntimeEnvironment' -and $null -ne $gate.RuntimeEnvironment) { foreach ($property in $gate.RuntimeEnvironment.PSObject.Properties) { $runtimeEnvironment[$property.Name] = [string]$property.Value } }
+    $run=Invoke-Qwen36Cli -Executable ([string]$gate.Executable) -Arguments $benchArgs -ModelId ([string]$gate.ModelId) -ModelPath ([string]$gate.ModelPath) -ModelHash ([string]$gate.ModelSha256) -RuntimeHash ([string]$gate.RuntimeSha256) -Label ('RustingStrata Qwen3.6 technical benchmark: '+[string]$gate.RuntimeId) -RunRoot $RunRoot -CooldownSeconds 60 -RuntimeId ([string]$gate.RuntimeId) -EnvironmentVariables $runtimeEnvironment
     if ($run.ExitCode -ne 0) { Write-Host ('Technical benchmark failed with exit code '+$run.ExitCode+'. No retry.') -ForegroundColor Red }
 }
