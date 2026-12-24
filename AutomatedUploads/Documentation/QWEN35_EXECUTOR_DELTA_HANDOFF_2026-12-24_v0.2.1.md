@@ -296,3 +296,64 @@ After install and launcher restart, option 3 should display:
 The attempt writes a \`.preflight.json\` record under \`Logs\\Benchmarks\\InferenceRuntimes\\YYYY-MM-DD\\\`, including before/after memory snapshots on a failed model hash where possible.
 
 Do not interpret a v0.2.2 hash completion as a Vulkan pass. The preflight still needs to complete its separate runtime hash and RustingStrata check, and the RX 6600M plus device-coherent-memory gate remains unchanged. Root cause of the v0.2.1 OutOfMemoryException is not established until the new target-side diagnostics are available.
+
+## Additional browser failures reported after v0.2.1 OutOfMemoryException (2026-12-24)
+
+The user added the following timeline:
+- During option 3, the original v0.2.1 LocalAI PowerShell process reported \`System.OutOfMemoryException\` during the full model SHA-256 step.
+- A background YouTube tab in Firefox crashed shortly before the user noticed the LocalAI error.
+- The ChatGPT browser tab in the same Firefox session also crashed some minutes after the LocalAI error was displayed.
+- The user closed LocalAI only after the later browser crash.
+- At most two tabs were open at once. The session had included YouTube, ChatGPT, and animated weather/radar maps. Firefox was configured to use RAM rather than SSD for browser caching.
+
+Interpretation:
+- Multiple renderer/tab failures plus the PowerShell OOM increase the plausibility of broader physical-memory/commit pressure, but do not prove it. A browser content-process crash can also have an independent browser/GPU-driver cause.
+- Tab count alone is not a reliable memory budget: Firefox can have multiple content/GPU/network processes, video decode surfaces, animated map textures and in-memory cache allocations.
+- The prior v0.2.1 hash used PowerShell Get-FileHash, which streams the file. It did not prove an 11.45 GiB RAM allocation. The exact cause remains unconfirmed because v0.2.1 had no process/memory/commit telemetry.
+- The user downloaded v0.2.2 but explicitly had not installed it, preserving this additional crash datapoint. Do not instruct them to install v0.2.2; the v0.2.3 successor supersedes it.
+
+## Project-wide scoped resource-recovery policy
+
+The project-wide \`SOFTWARE_ENGINEERING_AND_UX_STANDARD.md\` now states:
+- Use short-lived workers for large/uncertain/failure-prone operations when isolation improves recovery.
+- Keep the controller usable when its owned worker fails.
+- Dispose the failing operation's own streams, hash objects, buffers, handles and temporary resources.
+- Never stop unrelated healthy inference processes or purge system-wide Windows standby/file caches as generic cleanup.
+- Distinguish failure origin (controller, helper worker, inference runtime/server, device/backend, external service or cancellation) and match recovery scope to the origin.
+- Verify process ownership before any termination.
+
+## Qwen v0.2.3 isolated hash-worker successor
+
+Package:
+- \`LocalAI_Qwen35Inference_v0.2.3_PACKAGE.zip\`
+- Inner package size: 56,877 bytes
+- Inner package SHA-256: \`6f39b6c07b67f561ba0af94ac006d03517b76695f066e27e0d029fea1b3b1ac1\`
+- Source commit: \`415a48eee02fb658d7044c3af7c15c96896acf83\`
+- Branch: \`uploaderworkaround\`
+- Successful Windows CI workflow run #3: \`51648123082\`
+- Actions artifact ID: \`17793258821\`
+- Outer Actions artifact archive size: 55,642 bytes; inner installer ZIP size: 56,877 bytes.
+
+New design:
+- New helper: \`Launcher\\Modules\\Qwen35Inference\\Hash_Qwen36Model.ps1\`.
+- The Qwen3.6 full model SHA-256 runs in a separate hidden 64-bit Windows PowerShell process. The LocalAI module stays in the parent controller process and supervises the child.
+- The worker uses the explicit asynchronous sequential SHA-256 implementation and a fixed 1 MiB buffer. It publishes a small atomic JSON progress record once per second and at completion.
+- The parent shows actual bytes/percentage, rate, elapsed time, ETA when measured, and a heartbeat while waiting. It records its own before/after memory snapshots, worker PID and exit code, plus paths to worker and supervisor records.
+- The worker separately records process bitness, process memory, system memory and pagefile snapshots, hash result, and failure details where the process can still write the result.
+- On hash success or failure, the worker exits; Windows releases that worker's process-local managed heap, native allocations, streams, crypto object and handles. The parent stays available.
+- Hash-worker failure does not terminate a RustingStrata inference process, an unrelated process, or the LocalAI controller. No system-wide standby/file cache purge is performed.
+- The separate Vulkan/model preflight still happens only after the full model hash and runtime executable hash pass. The existing RX 6600M/coherent-memory gate and no-weight-upload scope remain unchanged.
+
+CI validation:
+- Windows PowerShell 5.1 parsing and regression suite passed.
+- CI launched the real hash worker in a separate Windows process against a 4 MiB temporary fixture, checked that the resulting SHA-256 matched Get-FileHash, verified worker and supervisor completion JSON, confirmed final 100% progress, and confirmed the worker PID had exited while the controller remained running.
+- The exact 13-file installer payload was assembled and validated; the ZIP entries decompressed correctly.
+- Artifact was downloaded and the inner installer ZIP SHA-256 independently matched the CI-reported hash; \`unzip -t\` passed all entries.
+- This is Windows CI evidence only. No target-laptop hash, Vulkan qualification, model load or inference has been performed.
+
+Target-side recommendation:
+- Install v0.2.3, not v0.2.2, before another option 3 attempt.
+- For the first controlled target run, exit Firefox completely (not merely close one tab) and close other memory-heavy applications. This is a diagnostic control, not a permanent requirement. Confirm no background \`firefox.exe\` remains before launching the preflight.
+- Capture the v0.2.3 process/host memory and pagefile evidence. Compare the parent controller's after snapshot to the worker's before/after snapshots.
+- Do not clear Windows standby/file cache manually. If the worker fails, the controller should remain open and preserve the worker/supervisor JSON.
+- A completed worker hash is not yet a Vulkan pass; continue only if the later RustingStrata check also passes the existing RX 6600M and device-coherent-memory requirements.
