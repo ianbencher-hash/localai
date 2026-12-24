@@ -256,3 +256,43 @@ Before the hash, v0.2.2 records:
 It refuses to begin the large-file hash if a 32-bit PowerShell process is detected on 64-bit Windows. It writes a per-attempt diagnostic record under \`Logs\\Benchmarks\\InferenceRuntimes\\YYYY-MM-DD\\\`, including failure type and post-failure memory snapshot where possible.
 
 This remains a full SHA-256 verification and does not read the complete file into RAM. It does not change the model/runtime pins, Vulkan requirements, exact RX 6600M/coherent-memory gate, process ownership, or no-weight-upload scope. Windows CI/static tests must pass before issuing the v0.2.2 package; no target laptop hash or Vulkan result is claimed yet.
+
+## v0.2.2 package build and validation (2026-12-24)
+
+Successor package:
+- File: \`LocalAI_Qwen35Inference_v0.2.2.zip\`
+- Package payload size: 52,230 bytes
+- Package SHA-256: \`3919775dec32639ac36cf308b4ff7d60f6a8fa6921853f30ff58ac839e262e79\`
+- Repository branch: \`uploaderworkaround\`
+- Source commit: \`67f9a9c2aafc067536fac8323292aa6b3bc5570a\`
+- Workflow run #4: \`51645911582\` (completed successfully)
+- Actions artifact ID: \`17792068064\`
+- Actions artifact outer ZIP size: 51,096 bytes; inner payload ZIP size: 52,230 bytes.
+
+Validation:
+- Windows PowerShell 5.1 parser and regression suite passed.
+- Exact 12-file payload list checked.
+- All ZIP file entries decompressed and expanded byte lengths verified by CI.
+- Downloaded the Actions artifact and extracted the inner installer ZIP in the executor container.
+- Local SHA-256 matched the workflow's package hash exactly.
+- \`unzip -t\` passed for all package entries.
+- This is package validation only. No target hash, Vulkan check, runtime load, API smoke, or inference has run on the HP OMEN.
+
+The first three v0.2.2 workflow attempts did not produce artifacts: two caught validation issues in the new regression assertions/code sequencing, and one caught a malformed artifact upload path. These were repaired on the branch. Run #4 passed. None required user input.
+
+## Target-side next step
+
+The user has v0.2.1 installed and must install the v0.2.2 package before retrying option 3. The v0.2.2 BAT installer is transactional and backs up replaced Qwen module files. It does not download runtimes, compile RustingStrata, move model files, touch \`E:\\RAG\`, or start inference.
+
+After install and launcher restart, option 3 should display:
+- PowerShell process and OS bitness;
+- free/total physical memory;
+- OS-reported free/total virtual memory;
+- PowerShell process working set/private/virtual memory;
+- pagefile usage, if Windows exposes it;
+- one-file model SHA-256 progress with a fixed 1 MiB buffer, byte/percentage progress, rate, elapsed time, conditional ETA, and a heartbeat while a read is pending;
+- a phase-labelled indeterminate heartbeat and elapsed time while waiting for RustingStrata's external Vulkan/model check.
+
+The attempt writes a \`.preflight.json\` record under \`Logs\\Benchmarks\\InferenceRuntimes\\YYYY-MM-DD\\\`, including before/after memory snapshots on a failed model hash where possible.
+
+Do not interpret a v0.2.2 hash completion as a Vulkan pass. The preflight still needs to complete its separate runtime hash and RustingStrata check, and the RX 6600M plus device-coherent-memory gate remains unchanged. Root cause of the v0.2.1 OutOfMemoryException is not established until the new target-side diagnostics are available.
