@@ -71,9 +71,9 @@ if ($lifecycleText -notmatch 'oldEnvironment' -or $lifecycleText -notmatch 'Requ
 if ($lifecycleText -notmatch 'BuildManifestRelativePath' -or $lifecycleText -notmatch 'ExecutableSha256') { throw 'FAIL: experimental executable hash is not anchored to the build manifest.' }
 if (-not $lifecycleText.Contains('device-coherent memory\s+yes') -or -not $lifecycleText.Contains('RX\s*6600M')) { throw 'FAIL: exact RX 6600M and device-coherent-memory requirements are missing.' }
 
-if ($downloaderText -notmatch '\[switch\]\$Qwen36Only' -or $downloaderText -notmatch '\[switch\]\$LlamaCppB13689Only' -or $downloaderText -notmatch '\[switch\]\$LlamaCppB13515Only') { throw 'FAIL: explicit Qwen36-only and llama.cpp b13689-only downloader modes are required.' }
+if ($downloaderText -notmatch '\[switch\]\$Qwen36Only' -or $downloaderText -notmatch '\[switch\]\$LlamaCppB13689Only' -or $downloaderText -notmatch '\[switch\]\$LlamaCppB13515Only') { throw 'FAIL: explicit Qwen36-only, llama.cpp b13515-only and b13689-only downloader modes are required.' }
 if ($downloaderText -notmatch 'b13689-bin-win-vulkan-x64\.zip' -or $downloaderText -notmatch '3511cbf8e60bcaa85bc11d5ad52ac5f1524992f76ff96f260975c1d8215c00f5' -or $downloaderText -notmatch '31168276') { throw 'FAIL: b13689 release asset/hash/size pin missing.' }
-if ($downloaderText -notmatch 'if \(\$LlamaCppB13689Only\)' -or $downloaderText -notmatch 'if \(\$LlamaCppB13515Only\)' -or $downloaderText -notmatch 'return') { throw 'FAIL: isolated b13515/b13689 downloader modes missing.' }
+if (-not $downloaderText.Contains('if ($LlamaCppB13689Only)') -or -not $downloaderText.Contains('if (($LlamaCppB13515Only') -or $downloaderText -notmatch 'return') { throw 'FAIL: isolated b13515/b13689 downloader modes missing.' }
 
 foreach ($required in @(
     '1b0149cd6fa264df2d0ae3a5901c792becca262a','RustingStudio/RustingStrata.git',
