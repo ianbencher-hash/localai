@@ -1,65 +1,110 @@
-LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.0
+LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.1
 ======================================
 
 SCOPE
 -----
-This update makes Qwen3.6 the first runtime track. Swift Qwen4 / PolyStrata remains a separate staged track and is not exposed by this module menu. Runtime compatibility is a technical gate; it does not qualify a model for any semantic role.
+This update keeps Qwen3.6 as the first runtime track and adds a separately built experimental RustingStrata candidate for the RDNA2 Vulkan path. Stable RustingStrata v1.8.8 remains intact as a baseline. The experimental candidate, stable release, and llama.cpp candidates are separate executables with separate qualification records. Only one model server may use port 8081 at a time.
+
+Swift Qwen4 / PolyStrata remains a separate staged track and is not exposed by this module menu. Runtime compatibility is a technical gate; it does not qualify a model for any semantic role.
 
 INSTALL THE MODULE
 ------------------
-1. Extract the complete package ZIP.
-2. Run Install_Qwen35Inference_v0.2.0.bat from the extracted package root.
+1. Extract the complete LocalAI_Qwen35Inference_v0.2.1.zip package.
+2. Run Install_Qwen35Inference_v0.2.1.bat from the extracted package root.
 3. Confirm the displayed workspace is C:\LocalAI and type INSTALL when prompted.
-4. The installer backs up files it replaces, verifies copied SHA-256 values, then runs the Windows PowerShell parser and static regression tests. It rolls back the changed files if installation or those tests fail.
-5. Restart Start_LocalAI.bat. Open the Qwen 35B Inference and Runtime Benchmarks module.
+4. The installer backs up files it replaces, verifies copied SHA-256 values, then runs the Windows PowerShell parser and static regression tests. It rolls back changed files if installation or those tests fail.
+5. Restart Start_LocalAI.bat. Open Qwen 35B Inference and Runtime Benchmarks.
 
-The installer does NOT download any runtime or model weights, edit Config\Launcher.json, move/copy/rename/hash-scan files under E:\RAG, start inference, change power plans, modify OMEN Gaming Hub, or stop/switch KoboldCpp.
+The installer does NOT download model weights, compile RustingStrata, download runtime binaries, edit Config\Launcher.json, move/copy/rename/hash-scan files under E:\RAG, start inference, change power plans, modify OMEN Gaming Hub, or stop/switch KoboldCpp.
 
-FIRST TRACK: QWEN3.6 + RUSTINGSTRATA
-------------------------------------
+FIRST MODEL
+-----------
 Model: Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf
 Pinned model SHA-256: 96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7
+
+STABLE RUSTINGSTRATA BASELINE
+-----------------------------
 Runtime: RustingStrata v1.8.8 Windows x64
 Pinned executable SHA-256: 7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a
+Path: Applications\Other\RustingStrata\v1.8.8\rustingstrata.exe
 
-Use the module menu in this order:
-1. Status: shows whether the gate passed and whether an owned server is active.
-2. Download RustingStrata v1.8.8 only. This downloads approximately 38.6 MB, verifies the official executable SHA-256, and installs under Applications\Other\RustingStrata\v1.8.8. It does not download llama.cpp or PolyStrata in this mode.
-3. Qualify Qwen3.6 + RX 6600M. This reads the full GGUF once for SHA-256, verifies the runtime executable hash, then runs RustingStrata's no-weight-upload Vulkan/model preflight. The preflight initializes the Vulkan backend and checks model shared-memory requirements, but does NOT load weights or run inference. A pass requires the selected device line to identify RX 6600M and the diagnostic line to report device-coherent memory yes. The backend enforces its Vulkan 1.3 and subgroup/compute-feature requirements; the check does not report the actual API/subgroup values as separate measurements.
-4. Start Qwen3.6. This is the first actual model load. The server binds only to 127.0.0.1:8081, uses Vulkan, context 4096 and four CPU threads, and runs below normal priority where possible. The launcher waits up to ten minutes for /health, records process/host-memory samples, checks /v1/models against the expected GGUF filename, then performs three small /v1/chat/completions smoke requests. Those three requests verify that the model responds; they are NOT semantic quality tests.
-5. Stop Qwen3.6. The module verifies process PID, executable path, command line, model path, loopback port and process start time. It requires zero waiting requests, calls /api/unload, waits for health unloaded=true, then stops only the exact owned process. If identity or health checks fail, it refuses to terminate anything. A process that crashed is recorded; it is not automatically restarted.
-6. Run the short RustingStrata technical benchmark after the server is stopped. It uses context 4096, prompt lengths 512/2048, 128 generated tokens, two repetitions, four CPU threads and a 60-second fixed cooldown. Cooldown is not temperature control.
+Menu options 2, 3, 4, 5 and 6 download, qualify, start, stop and benchmark this released baseline. It does not contain the new opt-in RDNA2 GEMMI code discussed for the source build. Do not set STRATA_VK_GEMMI_SINGLE for the stable release.
 
-IMPORTANT TARGET LIMITS
------------------------
-The test machine is an HP OMEN 16-n0033dx with Ryzen 7 5800H, 16 GB RAM and mobile Radeon RX 6600M 8 GB (gfx1032). Desktop RX 6600 compatibility is not proof for this mobile GPU. RustingStrata's AMD Vulkan support for gfx1032 is not assumed. Do not bypass the exact-GPU/device-coherent-memory gate.
+EXPERIMENTAL RUSTINGSTRATA SOURCE BUILD
+---------------------------------------
+Pinned repository: https://github.com/RustingStudio/RustingStrata
+Pinned commit: 1b0149cd6fa264df2d0ae3a5901c792becca262a
+Expected source tree path:
+Downloads\Qwen35InferenceRuntimes\RustingStrata-main-1b0149cd-source
+Separate executable:
+Applications\Other\RustingStrata\Experimental\main-1b0149cd\rustingstrata.exe
+Build manifest:
+Applications\Other\RustingStrata\Experimental\main-1b0149cd\localai-build-manifest.json
 
-The Qwen3.6 GGUF is about 12 GB. The machine has only 16 GB system RAM and an 8 GB GPU. A successful preflight does not guarantee the full model can load without memory pressure. Close other model servers and memory-heavy work before option 4. The launcher records host memory and RustingStrata process memory during startup, but does not measure GPU temperature or dedicated VRAM usage. Do not start an index/build job concurrently. On a failed load, preserve the state and logs and inspect them before any retry.
+This pinned source contains the opt-in STRATA_VK_GEMMI_SINGLE=1 single-buffered Vulkan GEMMI DP path. It is a candidate for the RX 6600M RDNA2 family, not proof that this exact gfx1032 laptop GPU/driver is supported or will be fast.
 
-FALLBACK: LLAMA.CPP B13515
---------------------------
-Menu option 7 downloads the pinned llama.cpp b13515 Vulkan Windows x64 package as a separate runtime. Option 8 runs its benchmark. It does not replace the RustingStrata gate or prove compatibility in advance. The module never runs two engines concurrently.
+Menu option 10 builds this candidate only after explicit BUILD approval. It fetches the pinned source and Cargo dependencies, then runs cargo build --release --locked with four Cargo jobs and best-effort below-normal process priority. It can use a non-trivial amount of network data and disk space; exact dependency download size is not known in advance. No download/build happens during installation or module startup.
 
-SECOND TRACK: SWIFT QWEN4 / POLYSTRATA
--------------------------------------
-Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS is separate and remains staged pending a distinct HIP runtime lifecycle, exact process/health/stop/recovery checks and target hardware qualification. Its external PLE dependency remains:
+Prerequisites must already be installed:
+- Git for Windows.
+- Rust 1.95 or later (rustc and cargo).
+- Visual Studio 2022 C++ Build Tools with x64/x86 C++ tools and VsDevCmd.bat.
+
+The builder checks these prerequisites, available memory/disk and competing inference processes. It does not install Rust, Visual Studio, C++ Build Tools, Windows SDKs, or edit global PATH. If a prerequisite is missing, it stops and leaves the system unchanged. It does not modify the stable v1.8.8 directory.
+
+The executable hash, exact source commit, tool versions and build settings are written to the build manifest. The STRATA_VK_GEMMI_SINGLE=1 flag is applied only to the experimental runtime's preflight/server child process. The previous PowerShell process environment is restored immediately after child-process creation. The flag is never set globally and is never applied to v1.8.8.
+
+Menu option 11 qualifies the experimental build. It rechecks the Qwen GGUF SHA-256, exact executable hash, build-manifest/source-commit identity, selected Vulkan device and device-coherent-memory diagnostic. A pass still requires the actual RX 6600M device line and device-coherent memory yes. Do not bypass this gate. A failed or incomplete gate means no server start.
+
+Menu options 12 and 13 start and stop the experimental server with the same API health, model identity, three smoke repetitions, exact PID/executable/command-line/model/port/start-time ownership checks, unload route and failed-load recovery as the stable candidate. Both stable and experimental runtimes use 127.0.0.1:8081; the module refuses to start a second server while that port is occupied. Each candidate has its own gate and server state files.
+
+Menu option 16 runs the short experimental technical speed benchmark only after that candidate's gate has passed and the server is stopped. It is technical runtime evidence, not a semantic quality test.
+
+LLAMA.CPP COMPARISONS
+---------------------
+- Menu options 7 and 8 retain the pinned b13515 historical baseline.
+- Menu option 14 downloads only llama.cpp b13689 Windows Vulkan x64. Package size: 31,168,276 bytes. Package SHA-256: 3511cbf8e60bcaa85bc11d5ad52ac5f1524992f76ff96f260975c1d8215c00f5.
+- Menu option 15 benchmarks the b13689 candidate.
+
+b13689 was the latest b-series pre-release checked on 2026-12-24. Its release change was not a Qwen- or AMD-specific performance improvement. This is an optional comparison candidate, not a presumed upgrade. The module does not automatically replace b13515 or select a winner.
+
+TARGET HARDWARE AND MEMORY LIMITS
+---------------------------------
+Target: HP OMEN 16-n0033dx, Ryzen 7 5800H, 16 GB system RAM and mobile AMD Radeon RX 6600M 8 GB (gfx1032). A desktop RX 6600 result is not proof for the laptop GPU.
+
+The Qwen3.6 GGUF is approximately 12 GB. The machine has only 16 GB system RAM and an 8 GB GPU. A no-weight-upload preflight pass does not guarantee the full model can load without memory pressure. Close other model servers and memory-heavy work before starting either RustingStrata server. Do not run indexing/build tasks concurrently with model load. Monitor free RAM and paging. The current lifecycle records host/process memory samples but does not read CPU temperature or dedicated VRAM telemetry.
+
+The preflight checks Vulkan backend/model requirements and parses the selected device and device-coherent-memory evidence. Backend requirements include Vulkan 1.3 and the configured subgroup/compute features; the diagnostic does not separately print the API/subgroup measurements in the existing check output. A successful smoke test confirms API response only, not answer quality or model-role suitability.
+
+SWIFT QWEN4 / POLYSTRATA REMAINS SEPARATE
+----------------------------------------
+Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS is not exposed by this Qwen3.6 module path. Its external PLE dependency remains at:
 E:\RAG\Qwen4-35B-A3B-ngram-Q8_0.gguf_file
 Expected size: 21,760,487,616 bytes
 Expected SHA-256: 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e
 
-The PLE must not be moved or copied. No Qwen4/PolyStrata build or model load occurs through this Qwen3.6-first menu. Existing Qwen4 configuration/pins remain in the registry for the separate later track.
+The PLE must not be moved or copied. No Qwen4/PolyStrata build or model load occurs through this Qwen3.6-first menu.
 
-EVIDENCE
---------
-Runtime check, server stdout/stderr, API smoke and benchmark JSON/TXT files are written under:
+EVIDENCE AND STATE
+------------------
+Runtime check, server stdout/stderr, API smoke and benchmark JSON/TXT files:
 Logs\Benchmarks\InferenceRuntimes\YYYY-MM-DD\
 
-Lifecycle qualification and active server state are under:
+Stable lifecycle:
 Launcher\State\Qwen36RustingStrataGate.json
 Launcher\State\Qwen36RustingStrataServer.json
 
-Installer backups and static-test report are under:
-Backups\Qwen35Inference_v0.2.0\
+Experimental lifecycle:
+Launcher\State\Qwen36RustingStrataExperimentalGate.json
+Launcher\State\Qwen36RustingStrataExperimentalServer.json
+
+Build evidence:
+Logs\Builds\
+Applications\Other\RustingStrata\Experimental\main-1b0149cd\localai-build-manifest.json
+
+Installer backups:
+Backups\Qwen35Inference_v0.2.1\
+Static installer reports:
 Logs\Installers\
 
-The static test executed during installation parses the shipped PowerShell sources using the target machine's built-in Windows PowerShell parser. Static tests are not evidence that the runtime or model has run successfully. The target laptop's live Vulkan driver, memory behavior, model load, generation and unload still require actual execution.
+Static tests do not prove runtime compatibility. No local model load, inference, unload, speed result or semantic score is claimed until it has actually been run and recorded on the target laptop.
