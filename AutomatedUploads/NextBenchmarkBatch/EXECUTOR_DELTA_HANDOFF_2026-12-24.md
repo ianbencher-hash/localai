@@ -153,3 +153,37 @@ Return only a bounded handoff update with:
 - a concise next-step recommendation.
 
 Do not claim the documentation design itself qualifies a model, runtime, setting or pipeline.
+
+
+---
+
+## 9. FINAL ORCHESTRATOR EXECUTION DESIGN — v0.2
+
+The open-ended campaign planning in the earlier handoff is now resolved. The authoritative implementation target is [EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2.md](EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2.md). The executor should implement that specification as written rather than reopen the model/role matrix or ask the user to design presets.
+
+New staged asset:
+- [BM-TRACE-001 — extracted reasoning trace](LocalAI/Config/Benchmarks/Standalone/Scenes/BM-TRACE-001.json)
+
+### Role disposition
+
+- **Gemma 4 26B A4B:** primary evidence-adjudication/synthesis candidate. Controlled temperature ladder on BM-SYNTH, then baseline-vs-selected cross-check on BM-SEMANTIC.
+- **Nemotron 3 Nano 4B:** chronology only. Repeat exact observed December 24 Spec-B/N4 against its baseline on BM-CHRON. Do not repeat NPC knowledge, audit or planning in this wave.
+- **Phi-4-mini-instruct:** bounded structured claim audit only. Temperature-only 0.0/0.2/0.4 ladder on BM-AUDIT, then BM-SEMANTIC cross-check. Do not repeat chronology or NPC knowledge.
+- **Stheno v3.2:** no next-wave strict prose/integration queue. Existing results justify withholding qualification for contract-driven writing. Keep as unqualified style use, not global retirement.
+- **Ornith:** do not add as the DeepSeek auditor until its independent-audit role earns fresh qualification.
+- **DeepSeek R1 8B:** evaluate only the extracted API message `reasoning_content` field. Its ordinary assistant `content` is archived for diagnosis only, excluded from scoring, and prohibited from downstream handoff. Missing `reasoning_content` means TRACE_UNAVAILABLE; do not substitute or regex-extract `<think>`.
+- Do not build all-model × all-purpose coverage. Use prior failures to exclude those role combinations.
+
+### Qwen base battery
+
+The Qwen tracks remain separate from KoboldCpp and separate from each other. Complete each exact runtime/model technical gate first. Only a passed pair receives the 3-scene × 3-repetition semantic entry battery: BM-CHRON, BM-SYNTH and BM-WRITE. The specification defines distinct starting request presets for Qwen3.6 and Swift Qwen4, preserves thinking, and identifies unsupported request fields as unapplied rather than silently emulated. No Qwen semantic work before runtime qualification.
+
+### First pipeline hypothesis
+
+Only one small multi-model pipeline is authorized now: **DeepSeek extracted reasoning trace → Gemma independent evidence adjudication**, compared against Gemma receiving the source alone. Use three matched repetitions. Gemma must treat the trace as untrusted leads and verify every point against the original. Do not pass DeepSeek ordinary assistant content. Do not add Ornith, Phi, Stheno or a writer stage. Do not run the candidate pipeline unless Gemma's standalone adjudication role and DeepSeek's extracted trace both pass their gates.
+
+### Execution scope and gates
+
+The v0.2 spec gives exact sampler values, contexts, repetitions, order, runtime gates, score dimensions and conditional follow-ups. Execute as ordered waves, not a single mixed-engine queue. Qwen inference is an independent runtime workstream. The expected maximum is 69 semantic/pipeline slots before a conditional Nemotron one-factor follow-up; actual Qwen slots are conditional on the runtime checks.
+
+This update is a design handoff only. It has not changed the active registry, installed workspace, current queue or `main`; no inference or runtime installation was performed.
