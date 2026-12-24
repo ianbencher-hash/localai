@@ -1,0 +1,145 @@
+# LocalAI Parameter Follow-up Hypotheses — 2026-12-24
+
+**Status:** Evidence-based follow-up design. These are test hypotheses, not promoted presets.  
+**Repository:** `ianbencher-hash/localai`  
+**Branch:** `uploaderworkaround`  
+**Parent design:** [CAMPAIGN_DESIGN_2026-12-24.md](CAMPAIGN_DESIGN_2026-12-24.md)
+
+## 1. What the December 24 batch actually tested
+
+The completed queue had 80 slots across four models, four role-focused scenes per model and five conditions per scene. Aggregate status was 54 Completed and 26 CompletedWithWarnings, with no failed or interrupted jobs. One completed inference was recovered from a previously saved output; the other 79 were normal. Treat this as 80 completed queue slots, not as proof of 80 fresh successful generations.
+
+Aggregate result by model:
+
+| Model | Completed without warning | Completed with warning |
+|---|---:|---:|
+| Gemma 4 26B A4B | 15 | 5 |
+| Stheno v3.2 | 20 | 0 |
+| Nemotron 3 Nano 4B | 10 | 10 |
+| Phi-4-mini-instruct | 9 | 11 |
+| **Total** | **54** | **26** |
+
+Warning categories: 11 PossibleRepeatedLoop, 8 SchemaFailed, 7 RawFormatNoncompliant.
+
+These are operational/format signals. They are not a semantic score and must not be used as a proxy for correctness. The current evidence summary does not provide a per-model × per-scene × per-condition semantic score table for Speculative A versus Speculative B. The December 24 per-run output bundle was not present in the inspected `uploaderworkaround` repository tree during this reconciliation. Therefore:
+
+- We can report aggregate model-level completion/warning status.
+- We can report the exact sampler values captured in the successful preflight request payloads.
+- We cannot honestly say that Speculative A beat Speculative B, or vice versa.
+- We cannot assign a specific warning category to a speculative preset without the matching run record.
+- Do not infer that a model's warning rate was caused by the speculative presets. Its aggregate includes all five conditions.
+
+The user's observation was that temperatures remained broadly stable and the GPU stayed cool during the batch. The repository did not contain validated per-job temperature/VRAM telemetry. The 80% Windows processor maximum-performance ceiling was reportedly visible at startup, but exact transaction application/restoration across the whole run remains unverified. Preserve these as operator observations, not instrumented measurements.
+
+## 2. Exact December 24 Speculative A/B values
+
+The repair source records that the values below were captured from the actual KoboldCpp API Request payloads during successful preflight on 2026-12-23, PreflightId `20261223_165918_045_b7a6101f`. This proves the values prepared/applied by that preflight, not that they are optimal.
+
+| Model | Speculative A: exploratory | Speculative B: conservative |
+|---|---|---|
+| Phi-4-mini-instruct | temp 1.2, top_p 0.98, top_k 40, rep_pen 1.0, presence 1.0 | temp 0.2, top_p 0.9, top_k 20, rep_pen 1.0, presence 0.5 |
+| Nemotron-3-Nano-4B | temp 1.15, top_p 1.0, top_k 40, rep_pen 1.0, presence 0.5 | temp 0.3, top_p 0.9, top_k 40, rep_pen 1.05, presence 0.5 |
+| Gemma-4-26B-A4B | temp 1.2, top_p 0.98, top_k 80 | temp 0.5, top_p 0.9, top_k 40 |
+| Stheno v3.2 | temp 1.35, top_k 60, min_p 0.05, rep_pen 1.05 | temp 0.65, top_k 40, min_p 0.1, rep_pen 1.15 |
+
+### Crucial design confound
+
+The five conditions were not a pure sampler experiment:
+
+- BASELINE: native launch profile and inherited context.
+- CANDIDATE: prior best-supported candidate, or an explicit repeat where no distinct candidate existed.
+- CONTROLLED-CTX3072: baseline sampler at context 3072.
+- SPECULATIVE-A: context 6144 plus the model-specific exploratory sampler.
+- SPECULATIVE-B: context 3072 plus the model-specific conservative sampler.
+
+A-versus-baseline changes both context and sampler. B-versus-controlled-context is the cleaner comparison for the sampler at context 3072, provided the actual run records confirm all other launch/request fields stayed fixed. A-versus-B still changes both sampler and context. Do not attribute a difference to temperature alone.
+
+Stheno's CANDIDATE explicitly repeats its baseline. It is not another sampler setting.
+
+## 3. Interpretation of what is interesting so far
+
+- **Gemma:** best current semantic evidence for adjudication/synthesis, with 15/20 aggregate clean completions. Five warnings remain important, but it is the strongest candidate for further structured review. Its official profile baseline is temperature 1.0, top_p 0.95, top_k 64. The registered G3-Temp07 candidate should be compared with that baseline on adjudication, synthesis and audit tasks. Retrieve the exact G3 preset JSON/hash before using it; do not infer all fields from its name.
+- **Stheno:** 20/20 aggregate clean completions, but semantic review found material issues in all four tested scene families. This is the clearest example of operational cleanliness not equalling task quality. Its configured author-recommended baseline is temperature 1.12, top_k 50, min_p 0.075, repetition penalty 1.1. An existing analytical-conservative preset at temperature 0.8 changes only temperature and is a more interpretable follow-up than the compound A/B profiles.
+- **Nemotron:** 10/20 clean and 10/20 warnings. It remains a narrow chronology/planning candidate, not a general knowledge/audit winner. Earlier manual NPC-knowledge results were promising but imperfect; the later queue's knowledge/audit problems do not retroactively erase the earlier result. A corrected, repeated knowledge-boundary test remains reasonable if it is still a desired role.
+- **Phi:** 9/20 clean and 11/20 warnings. Retain only a bounded structured audit/extraction hypothesis, not a general chronology or knowledge role. Its conservative condition is worth a controlled follow-up, but the high exploratory condition has no demonstrated advantage.
+- **DeepSeek R1 Distill 8B:** not included in the December 24 four-model batch. Keep its December 20 standalone and earlier pipeline evidence separate. Its most consequential pipeline failures were output-budget exhaustion while exposed reasoning was generated, not proven context-window failures. Do not use sampler changes to paper over a max-output/role-fit problem.
+
+## 4. Role-specific follow-up by model
+
+### Gemma 4 26B A4B
+
+**Retain as the leading evidence-adjudication/synthesis candidate**, subject to further semantic review.
+
+First compare exact baseline `Balanced` (1.0 / 0.95 / 64) with the registered `G3-Temp07` candidate on BM-ADJ-001, BM-SYNTH-001 and BM-AUDIT-001. Confirm the candidate's exact profile values and hashes from the installed/staged preset before queue construction.
+
+Then, if the raw December 24 outputs show a potentially useful A/B difference, rerun a small matched matrix on one adjudication and one synthesis scene. Keep context fixed at 3072 and vary only one generation parameter at a time. An exploratory bracket could test temperature 0.7, 1.0 and 1.2 while keeping top_p/top_k at the same chosen control values. Do not promote the compound A profile solely because one run is fluent.
+
+### Nemotron 3 Nano 4B
+
+**Keep the narrow chronology/planning candidate alive.** The official reasoning profile is temperature 1.0, top_p 1.0. The older corrected specialist kit defines useful controlled comparisons:
+
+- N1: temperature 1.0, top_p 1.0, thinking ON.
+- N2: temperature 1.0, top_p 0.95, thinking ON. This isolates top_p against N1.
+- N3: same sampler as N1, thinking OFF, only if the loaded KoboldCpp template genuinely supports and records the toggle.
+- N4: conservative sampler 0.3 / 0.9 / top_k 40 / rep_pen 1.05 / presence 0.5.
+
+The December 24 A setting (1.15 / 1.0 / top_k 40 / rep_pen 1.0 / presence 0.5) is a reasonable exploratory comparison, but it is not established as better. The December 24 B setting is close to the older N4 condition; do not create duplicate runs if raw evidence and exact hashes show they are the same condition.
+
+Prioritize BM-CHRON-001 and BM-PLAN-001, then repeat the corrected v0.2 BM-KNOW-style knowledge boundary test if retaining NPC knowledge is still useful. BM-TRACK-001 is a plausible narrow follow-up, but should be treated as untested. Do not restore broad NPC/audit qualification from one promising historical sample.
+
+### Phi-4-mini-instruct
+
+**Keep only as a bounded structured audit/extraction candidate.**
+
+The profile's documented starting value is temperature 0.0. The corrected v0.2 specialist kit compares P2 at 0.2 and P3 at 0.4 while holding other samplers fixed. Historical records include a mismatch where P1 was planned at 0.0 but recorded P1 runs were labelled/observed at 0.1; preserve that distinction.
+
+December 24 B (0.2 / 0.9 / top_k 20 / rep_pen 1.0 / presence 0.5) merits a clean matched audit test against the 0.0 baseline and the earlier 0.2 condition only after confirming whether the remaining parameters really match. December 24 A (1.2 / 0.98 / 40 / presence 1.0) is a broad exploratory departure; no evidence currently justifies promoting it for extraction.
+
+Use BM-AUDIT-001 first. BM-DISTILL-001 is a useful new hypothesis because a bounded, provenance-preserving compression task is materially different from chronology/knowledge extraction. Score the downstream specialist result too; a short handoff that loses source IDs or constraints is a failure. Keep Jinja/thinking state explicitly unknown unless the actual request/template proves it.
+
+### Stheno v3.2
+
+**Do not equate clean execution with writing qualification.** Keep it in the prose candidate pool but retain human scoring against BM-WRITE-001, BM-INTEGRATE-001, BM-DIALOGUE-001 and BM-REVISION-001.
+
+The profile baseline is 1.12 / top_k 50 / min_p 0.075 / rep_pen 1.1. The existing Analytical-Conservative profile at temperature 0.8 changes only temperature and is the best immediate controlled experiment. Test it against the baseline on the same scene and output contract.
+
+December 24 A and B are compound sampler changes. A uses 1.35 / top_k 60 / min_p .05 / rep_pen 1.05. B uses .65 / top_k 40 / min_p .1 / rep_pen 1.15. Neither has a demonstrated semantic advantage from the current aggregate evidence. Should either look promising in the raw run outputs, reconstruct it as one-factor follow-ups before adoption.
+
+### DeepSeek R1 Distill Llama 8B Uncensored
+
+Not in the December 24 four-model batch. Keep the older BM-PLAN/BM-CAUSAL/BM-HYPOTHESIS/BM-CONSISTENCY records separate. The current model profile intentionally keeps all named modes at temperature 0.6 and top_p 0.95. Older standalone records use D0/D1/D2 labels; inspect the actual request payload for each run rather than infer exact settings from the preset name.
+
+The Kestrel chronology specialist and recovery-council failures hit their applied completion caps with `finish_reason=length` while context headroom remained. The reasoning trace consumed the output budget and drifted beyond the bounded role. If DeepSeek is tested again, use a compact analysis contract, an explicit output budget with room for the required final artifact, and a role where reasoning adds value. Do not repeat the known truncated configuration without a material change. Do not treat a low-temperature tweak as the fix for output-budget exhaustion.
+
+## 5. Pipeline benchmark implications
+
+Pipeline tests have already been run. They have produced valuable operational evidence, but no current evidence establishes a fully quality-passing pipeline winner. See the December 19–20 Kestrel runs in the executor handoff and `PIPELINE_BENCHMARK_REVIEW_v0.15.0.txt`.
+
+Next pipeline work should be a matched, short experiment:
+1. One-shot control on the exact 5,682-character council input (recover the historical one-shot artifact, or create a clearly labelled new control).
+2. A short distiller → specialist pipeline using the same source and final task/rubric.
+3. Score the distiller packet and final specialist result independently.
+4. Add a writer only if the required final task is prose and the two-stage path has earned it.
+
+The full 7,923-character original Kestrel scene prompt is a separate end-to-end benchmark, not the same input as the shortened council prompt.
+
+## 6. Queue design rules
+
+- Reconcile the detailed raw 80-run output JSON before rebuilding any part of that matrix. The current repository staging tree did not contain those Dec 24 per-run outputs at the time of this note.
+- Reuse matching prior runs; do not duplicate them under a new scene or preset ID.
+- Separate runtime/launch changes from sampler changes.
+- Keep all factors fixed except the one being tested.
+- Capture actual request payload, model/GGUF fingerprint, runtime build, prompt tokens, requested/applied output budget, completion tokens, finish reason, Jinja/thinking state, scene/input/preset hashes and raw output.
+- Score runtime success, completion, JSON/raw-format validity and semantic correctness independently.
+- Use at least three fresh repetitions for a configuration before claiming repeatability; increase repetitions if results disagree.
+- Maintain unknown values as unknown. Do not fill gaps from screenshots or preset names.
+
+## 7. Source locations
+
+- Older standalone records: `AutomatedUploads/Logs/Benchmarks/StandaloneModel/`
+- Older human review: `AutomatedUploads/Documentation/LOCALAI_BENCHMARK_REVIEW_2026-12-20.txt`
+- Corrected standalone specialist kit: `AutomatedUploads/Documentation/Standalone_Specialist_Benchmark_Kit_v0.2.txt`
+- Pipeline review: `AutomatedUploads/Documentation/PIPELINE_BENCHMARK_REVIEW_v0.15.0.txt`
+- Full Kestrel prompt: `AutomatedUploads/benchmark1.txt` and `LocalAI/benchmark1.txt`
+- Shortened council input: `AutomatedUploads/Documentation/Benchmarks/Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt`
+- Qwen runtime plan: `AutomatedUploads/Documentation/QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt`
