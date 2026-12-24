@@ -144,3 +144,26 @@ Before changing poll intervals, loops, resident helpers, services or inference r
 
 A runtime migration can reduce the idle overhead of the runtime component, but cannot be assumed to remove CPU work performed by the application launcher, controller, monitoring loops or resident helpers. Attribute the load before selecting the remedy.
 
+## 12. Server unload and process shutdown are separate lifecycle stages
+
+A server lifecycle must not conflate releasing a model from memory with stopping the
+server process that hosts the API.
+
+- Expose separate phases for process ownership, API health, active-request drain,
+  model-unload request, unloaded confirmation, server-exit request, process-exit
+  verification and final state archival.
+- Require positive evidence that the model is unloaded before using a process-stop
+  fallback on a healthy server.
+- Prefer a supported graceful process-exit mechanism where one exists. If the only
+  available method is forced termination, identify it explicitly and constrain it to
+  the exact process whose PID, executable and other identity fields were verified.
+- Do not describe a forced process termination as a graceful shutdown.
+- A port collision check should identify the listening process and ownership when
+  practical. An unknown or unrelated listener must be left untouched; do not present
+  it as a known Qwen process.
+- Distinguish "process exited; cause unknown" from a confirmed crash. A missing PID
+  alone does not prove a runtime fault; manual Ctrl+C and normal process exit also
+  remove the PID.
+- Preserve separate evidence for model-unload success/failure and server-process
+  shutdown success/failure.
+
