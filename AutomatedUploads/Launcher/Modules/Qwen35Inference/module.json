@@ -7,11 +7,12 @@
   "Order": 23,
   "VersionMajor": 0,
   "VersionMinor": 2,
-  "VersionPatch": 0,
+  "VersionPatch": 1,
   "RequiredPaths": [
     "Config\\InferenceRuntimes\\Qwen35RuntimeRegistry.json",
     "Config\\Launcher.json",
     "Tools\\Qwen35RuntimeKit\\Download_Qwen35_InferenceRuntimes.ps1",
-    "Launcher\\Modules\\Qwen35Inference\\RustingStrataLifecycle.ps1"
+    "Launcher\\Modules\\Qwen35Inference\\RustingStrataLifecycle.ps1",
+    "Tools\\Qwen35RuntimeKit\\Build_RustingStrataExperimental.ps1"
   ]
 }
