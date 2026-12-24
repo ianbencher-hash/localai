@@ -86,18 +86,18 @@ Stheno's CANDIDATE explicitly repeats its baseline. It is not another sampler se
 
 First compare exact baseline `Balanced` (1.0 / 0.95 / 64) with the registered `G3-Temp07` candidate on BM-ADJ-001, BM-SYNTH-001 and BM-AUDIT-001. Confirm the candidate's exact profile values and hashes from the installed/staged preset before queue construction.
 
-Then, if the raw December 24 outputs show a potentially useful A/B difference, rerun a small matched matrix on one adjudication and one synthesis scene. Keep context fixed at 3072 and vary only one generation parameter at a time. An exploratory bracket could test temperature 0.7, 1.0 and 1.2 while keeping top_p/top_k at the same chosen control values. Do not promote the compound A profile solely because one run is fluent.
+The raw December 24 comparison gives B a modest edge on source hierarchy: B handled the calibrated-primary versus lower-quality-secondary distinction better on BM-SYNTH-001 and correctly treated nominal 145.2 L as not equivalent to measured delivery on BM-SEMANTIC-001. A and B were otherwise broadly similar on adjudication/audit, and both retained an inference-control weakness about remote operation. Next run a matched context-3072 series on BM-SYNTH-001 and BM-SEMANTIC-001, with all non-temperature fields pinned, comparing the official temperature 1.0 baseline with 0.5 and 1.2. Only then isolate top_p/top_k. Keep G3-Temp07 as a separate existing candidate after verifying its exact payload. The compound B result is worth retesting, but it does not establish that low temperature caused the improvement.
 
 ### Nemotron 3 Nano 4B
 
-**Keep the narrow chronology/planning candidate alive.** The official reasoning profile is temperature 1.0, top_p 1.0. The older corrected specialist kit defines useful controlled comparisons:
+**Keep the narrow chronology candidate alive; do not treat planning as qualified.** The official reasoning profile is temperature 1.0, top_p 1.0. The older corrected specialist kit defines useful controlled comparisons:
 
 - N1: temperature 1.0, top_p 1.0, thinking ON.
 - N2: temperature 1.0, top_p 0.95, thinking ON. This isolates top_p against N1.
 - N3: same sampler as N1, thinking OFF, only if the loaded KoboldCpp template genuinely supports and records the toggle.
 - N4: conservative sampler 0.3 / 0.9 / top_k 40 / rep_pen 1.05 / presence 0.5.
 
-The December 24 A setting (1.15 / 1.0 / top_k 40 / rep_pen 1.0 / presence 0.5) is a reasonable exploratory comparison, but it is not established as better. The December 24 B setting is close to the older N4 condition; do not create duplicate runs if raw evidence and exact hashes show they are the same condition.
+The December 24 chronology comparison is the clearest result in the batch: A (1.15 / 1.0 / top_k 40 / rep 1.0 / presence 0.5) failed the certainty enum and misused clock-comparison evidence; B (0.3 / 0.9 / top_k 40 / rep 1.05 / presence 0.5) passed schema and produced the intended seven-event set with corrected estimates null. B is the same conservative sampler bundle described as N4 in the corrected kit; reuse this result rather than scheduling a duplicate. It is only one plausible sample, so repeat the exact B/N4 bundle at fixed context 3072 before qualification. Then isolate temperature (0.3 vs 1.0 with remaining values fixed) and top_p (0.9 vs 1.0) separately. Both speculative knowledge variants failed the access-boundary contract, both planning variants had major issues, and both audit variants repeated claim-classification errors. Treat chronology as the only current specific success signal.
 
 Prioritize BM-CHRON-001 and BM-PLAN-001, then repeat the corrected v0.2 BM-KNOW-style knowledge boundary test if retaining NPC knowledge is still useful. BM-TRACK-001 is a plausible narrow follow-up, but should be treated as untested. Do not restore broad NPC/audit qualification from one promising historical sample.
 
@@ -107,7 +107,7 @@ Prioritize BM-CHRON-001 and BM-PLAN-001, then repeat the corrected v0.2 BM-KNOW-
 
 The profile's documented starting value is temperature 0.0. The corrected v0.2 specialist kit compares P2 at 0.2 and P3 at 0.4 while holding other samplers fixed. Historical records include a mismatch where P1 was planned at 0.0 but recorded P1 runs were labelled/observed at 0.1; preserve that distinction.
 
-December 24 B (0.2 / 0.9 / top_k 20 / rep_pen 1.0 / presence 0.5) merits a clean matched audit test against the 0.0 baseline and the earlier 0.2 condition only after confirming whether the remaining parameters really match. December 24 A (1.2 / 0.98 / 40 / presence 1.0) is a broad exploratory departure; no evidence currently justifies promoting it for extraction.
+The raw A/B outputs do not show one universally stronger profile. On BM-AUDIT-001, A is more complete in evidence citation, while B leaves C7 without a source ID/quote; both still misclassify some claims. On BM-SEMANTIC-001, B catches the player-agency error that A self-contradictorily labels supported, but both miss the distinction between nominal arithmetic and measured delivery. Both chronology conditions fail the required event identity set, and both knowledge conditions leak evidence across character boundaries. Keep Phi as a bounded audit candidate only. Re-test BM-AUDIT-001 and BM-SEMANTIC-001 at fixed context 3072 using the existing P1 greedy, P2 0.2 and P3 0.4 ladder, then add one high-temperature 1.2 point only if the task gains are repeatable. Pin top_p/top_k/repetition/presence penalties while varying temperature; do not repeat the full compound A/B bundle as if it isolated temperature.
 
 Use BM-AUDIT-001 first. BM-DISTILL-001 is a useful new hypothesis because a bounded, provenance-preserving compression task is materially different from chronology/knowledge extraction. Score the downstream specialist result too; a short handoff that loses source IDs or constraints is a failure. Keep Jinja/thinking state explicitly unknown unless the actual request/template proves it.
 
@@ -117,7 +117,7 @@ Use BM-AUDIT-001 first. BM-DISTILL-001 is a useful new hypothesis because a boun
 
 The profile baseline is 1.12 / top_k 50 / min_p 0.075 / rep_pen 1.1. The existing Analytical-Conservative profile at temperature 0.8 changes only temperature and is the best immediate controlled experiment. Test it against the baseline on the same scene and output contract.
 
-December 24 A and B are compound sampler changes. A uses 1.35 / top_k 60 / min_p .05 / rep_pen 1.05. B uses .65 / top_k 40 / min_p .1 / rep_pen 1.15. Neither has a demonstrated semantic advantage from the current aggregate evidence. Should either look promising in the raw run outputs, reconstruct it as one-factor follow-ups before adoption.
+December 24 A and B did not solve Stheno's grounding or task-contract problems. A was closer to the word minimum on BM-WRITE (406 vs B's 346 against a 450 minimum) and passed the BM-INTEGRATE 300-word floor (323 vs B's 256), but it still leaked unproven sensor information. B met BM-DIALOGUE's 250-word floor (273 vs A's 194), while both failed BM-REVISION's 100-word maximum (117 and 159). These length differences are task-specific and not a general quality gain. Do not run another broad speculative sampler sweep. The one-factor Analytical-Conservative temperature-0.8 profile remains the more interpretable optional test, but only if a concrete bounded prose-review role is still desired.
 
 ### DeepSeek R1 Distill Llama 8B Uncensored
 
