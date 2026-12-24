@@ -24,10 +24,15 @@ $qwen36Runtime = $qwen36Pinned.RuntimeCandidates | Where-Object { $_.RuntimeId -
 if ([string]$qwen36Runtime.ExpectedSha256 -ne '7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a') { throw 'FAIL: RustingStrata v1.8.8 executable SHA-256 pin mismatch.' }
 if ([string]$qwen36Runtime.ExecutableRelativePath -ne 'Applications\Other\RustingStrata\v1.8.8\rustingstrata.exe') { throw 'FAIL: RustingStrata install path changed unexpectedly.' }
 if ($moduleText -notmatch 'RustingStrataLifecycle.ps1' -or $moduleText -notmatch 'Start-Qwen36Server' -or $moduleText -notmatch 'Stop-Qwen36Server') { throw 'FAIL: Qwen3.6 lifecycle adapter is not integrated into the module.' }
+if (@($manifest.RequiredPaths) -notcontains 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1') { throw 'FAIL: module manifest does not require the lifecycle adapter.' }
 if ($moduleText -notmatch 'Qwen3.6 first' -or $moduleText -match 'Configure/build Swift Qwen4 PolyStrata HIP runtime') { throw 'FAIL: Qwen3.6-first gated menu policy is missing or Swift Qwen4 was exposed prematurely.' }
 $lifecycleText = Get-Content -LiteralPath $lifecyclePath -Raw -Encoding UTF8
 foreach ($required in @('QWEN36_RUNTIME_OK','/health','/v1/models','/v1/chat/completions','/api/unload','Get-Qwen36Ownership','device-coherent memory','RX\s*6600M','SmokeRepetitions=3')) {
     if ($lifecycleText -notmatch $required) { throw ('FAIL: lifecycle requirement missing: ' + $required) }
+}
+foreach ($functionName in @('Get-Qwen36Runtime','Invoke-Qwen36Preflight','Get-Qwen36Status','Start-Qwen36Server','Stop-Qwen36Server','Invoke-Qwen36Benchmark')) {
+    $functionPattern = '(?im)^\s*function\s+' + [regex]::Escape($functionName) + '\s*\{'
+    if ([regex]::Matches($lifecycleText,$functionPattern).Count -ne 1) { throw ('FAIL: lifecycle function must be defined exactly once: ' + $functionName) }
 }
 $downloaderText = Get-Content -LiteralPath $downloaderPath -Raw -Encoding UTF8
 if ($downloaderText -notmatch '\[switch\]\$Qwen36Only' -or $downloaderText -notmatch 'Qwen36Only mode') { throw 'FAIL: RustingStrata-only download mode is missing.' }
@@ -43,14 +48,15 @@ if ([string]$swift[0].Runtime.SourceCommit -ne 'bb3381bda362cfac82dd15ae5ff791f9
 if ([string]$swift[0].Runtime.InitialSafeProfile.Mtp -notmatch 'upstream default on') { throw 'FAIL: initial Qwen4 MTP baseline policy changed unexpectedly.' }
 if ([int]$swift[0].Runtime.ApiPort -ne 8082) { throw 'FAIL: PolyStrata port must remain isolated on 8082.' }
 if ([int]$swift[0].Runtime.BenchmarkMaxTokens -ne 128 -or (@($swift[0].Runtime.BenchmarkPromptTokens) -join ',') -ne '1024,4096') { throw 'FAIL: Swift Qwen4 first benchmark workload changed unexpectedly.' }
-$moduleText = Get-Content -LiteralPath $modulePath -Raw -Encoding UTF8
 if ($moduleText -notmatch 'RuntimeConfigSnapshot=\$runtimeConfigSnapshot' -or $moduleText -notmatch 'Test-LocalTcpPortListening') { throw 'FAIL: PolyStrata benchmark provenance or existing-server guard is missing.' }
 
 # Parse all shipped PowerShell source using the target machine's built-in PowerShell parser.
 $parseFiles = @(
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\run.ps1'),
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'),
-    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1')
+    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'),
+    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.0.ps1'),
+    $PSCommandPath
 )
 foreach ($file in $parseFiles) {
     $tokens = $null; $errors = $null
