@@ -145,7 +145,7 @@ Assert-True ($totalJobs -eq 80) 'Four models × four scenes × five conditions e
 $runnerText = Get-Content -LiteralPath $runPath -Raw -Encoding UTF8
 $nightlyText = Get-Content -LiteralPath $nightPath -Raw -Encoding UTF8
 Assert-True ($runnerText.Contains('QueueWaitSeconds=$queueWaitSeconds')) 'Run records declare and capture queue-wait seconds'
-Assert-True ($nightlyText.Contains('QueueWaitSeconds=(Get-NightlyObjectValue -Object `$RunRecord -Name ''QueueWaitSeconds'' -Default `$null)')) 'Qualification index tolerates legacy run records without queue-wait metadata'
+Assert-True ($nightlyText.Contains("QueueWaitSeconds=(Get-NightlyObjectValue -Object `$RunRecord -Name 'QueueWaitSeconds' -Default `$null)")) 'Qualification index tolerates legacy run records without queue-wait metadata'
 Assert-True ($nightlyText.Contains("Id='qualification_index_contract'")) 'Nightly preflight checks the post-run qualification-index source contract'
 Assert-True ($runnerText.Contains('-MaxTokens $requestedMaxTokens')) 'Inference uses the resolved model-level cap'
 Assert-True ($runnerText.Contains('if ($outcome.InterruptBatch)')) 'Queue stops only for explicit critical disposition'
