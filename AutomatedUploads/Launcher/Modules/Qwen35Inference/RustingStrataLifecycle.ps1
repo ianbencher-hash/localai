@@ -222,8 +222,8 @@ function Start-Qwen36Server {
     $id = (Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
     $stdout = Join-Path $folder ($id+'.server.stdout.log')
     $stderr = Join-Path $folder ($id+'.server.stderr.log')
-    $args = @('serve','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
-    $line = (@($args | ForEach-Object { ConvertTo-Qwen36Argument ([string]$_) }) -join ' ')
+    $serverArgs = @('serve','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
+    $line = (@($serverArgs | ForEach-Object { ConvertTo-Qwen36Argument ([string]$_) }) -join ' ')
     $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure=''}
     Write-Qwen36Json -Record $state -Path $StatePath
     $oldVerbose=$env:STRATA_VERBOSE; $oldUpdate=$env:STRATA_NO_UPDATE_CHECK
@@ -334,7 +334,7 @@ function Invoke-Qwen36Benchmark {
     param([string]$GatePath,[string]$RunRoot)
     $gate=Test-Qwen36Gate -GatePath $GatePath
     if (Test-Qwen36PortListening -Port 8081) { throw 'Port 8081 is occupied. Stop Qwen3.6 first.' }
-    $args=@('bench','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--pp','512,2048','--tg','128','--reps','2','--threads','4')
-    $run=Invoke-Qwen36Cli -Executable ([string]$gate.Executable) -Arguments $args -ModelId ([string]$gate.ModelId) -ModelPath ([string]$gate.ModelPath) -ModelHash ([string]$gate.ModelSha256) -RuntimeHash ([string]$gate.RuntimeSha256) -Label 'RustingStrata Qwen3.6 technical benchmark' -RunRoot $RunRoot -CooldownSeconds 60
+    $benchArgs=@('bench','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--pp','512,2048','--tg','128','--reps','2','--threads','4')
+    $run=Invoke-Qwen36Cli -Executable ([string]$gate.Executable) -Arguments $benchArgs -ModelId ([string]$gate.ModelId) -ModelPath ([string]$gate.ModelPath) -ModelHash ([string]$gate.ModelSha256) -RuntimeHash ([string]$gate.RuntimeSha256) -Label 'RustingStrata Qwen3.6 technical benchmark' -RunRoot $RunRoot -CooldownSeconds 60
     if ($run.ExitCode -ne 0) { Write-Host ('Technical benchmark failed with exit code '+$run.ExitCode+'. No retry.') -ForegroundColor Red }
 }
