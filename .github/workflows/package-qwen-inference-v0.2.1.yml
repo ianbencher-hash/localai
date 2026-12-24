@@ -1,4 +1,5 @@
 name: Package Qwen Inference v0.2.1
+run-name: Validate and package Qwen inference v0.2.1
 
 on:
   push:
