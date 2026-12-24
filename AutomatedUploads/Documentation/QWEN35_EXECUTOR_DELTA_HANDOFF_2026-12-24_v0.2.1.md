@@ -198,3 +198,36 @@ The new experimental RustingStrata source build at `Applications\Other\RustingSt
 Do not run broad runtime downloads yet. The b13515 archive is already reported at the older staging path; current v0.2.1's isolated b13515 downloader expects the canonical archive under `Downloads\Qwen35InferenceRuntimes\` and does not yet automatically adopt the older `Data\Staging\Downloads\` copy. Check that existing archive's size/hash before deciding whether to reuse it. The reported b13604 and PolyStrata archives are already in the current download root; the 2026-12-22 downloader already expected those exact names.
 
 The module's runtime benchmarks look for extracted executables under `Applications\Other\llama.cpp\b13515-vulkan` and `Applications\Other\llama.cpp\b13604-vulkan`, not in the download/staging folders. An archive being present is not the same thing as the runtime being extracted and ready to execute.
+
+## Project-wide progress feedback standard (2026-12-24)
+
+The project-wide standard is recorded in:
+- `AutomatedUploads/Documentation/SOFTWARE_ENGINEERING_AND_UX_STANDARD.md`
+- mirrored at `LocalAI/Documentation/SOFTWARE_ENGINEERING_AND_UX_STANDARD.md`
+
+It requires visible progress for non-trivial work: a determinate bar/percentage only where a real total is known; otherwise a changing spinner/dots with a phase label and elapsed time where practical. It also requires visible distinction between active work, external waits, user-input waits, completion, failure and cancellation.
+
+### Known progress-visibility gap in Qwen v0.2.1
+
+The current v0.2.1 implementation does not yet fully meet this standard:
+- `Invoke-Qwen36Preflight` calls `Get-FileHash` for the complete Qwen3.6 GGUF. It prints a message before hashing but does not show bytes read or a changing heartbeat while the hash is running.
+- `Invoke-Qwen36Cli` redirects the preflight process output to temporary files and calls `WaitForExit()`. The user does not see live subprocess output or periodic status while Vulkan/model preflight is running.
+
+Consequently, option 3 can appear idle while reading the full approximately 11.45 GiB model file and while waiting for the Vulkan check. This is not a whole-drive content scan. Option 1 separately performs recursive filename discovery for the two expected model filenames under the configured model root; it does not hash every discovered file.
+
+The next material Qwen module revision should add:
+1. Streaming/progress-capable SHA-256 calculation that reports bytes processed and percentage against the actual file length, without changing the pinned hash or weakening verification.
+2. A phase-labelled heartbeat and elapsed-time display while waiting for the RustingStrata `check` process. Surface live output when it can be captured safely.
+3. Clear final reporting of the current phase, success/failure reason and evidence-log path.
+
+Do not change the model/runtime qualification gate, device-coherent-memory requirement, process ownership rules, or no-weight-upload scope as part of this UX improvement.
+
+## GitHub Actions validation history for v0.2.1
+
+The Qwen workflow ran 14 v0.2.1 package attempts on `uploaderworkaround` on 2026-12-24, plus one earlier successful lifecycle-validation run. Eight of the 14 package attempts failed:
+- Five failed in the Windows PowerShell parser/regression step.
+- Two passed that step but failed during ZIP payload assembly/validation.
+- One failed a regression assertion after the isolated b13515 downloader change.
+
+The subsequent run #14 completed successfully and produced the v0.2.1 artifact. These failures were workflow/test/package defects corrected on the branch. They did not pause for user approval, request a response, or indicate missing account access.
+
