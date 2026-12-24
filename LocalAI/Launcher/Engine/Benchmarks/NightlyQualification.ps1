@@ -503,7 +503,7 @@ function Add-StandaloneQualificationIndexRecord {
       GenerationPresetId=[string]$RunRecord.PresetId;GenerationPresetParameters=$RunRecord.PlannedSamplerParameters;GenerationProfileSHA256=[string]$RunRecord.GenerationProfileSHA256
       BenchmarkId=[string]$RunRecord.BenchmarkId;BenchmarkSceneSHA256=[string]$RunRecord.BenchmarkSceneSHA256;TaskRole=[string]$RunRecord.TaskRole;ExperimentConditionId=[string]$RunRecord.ExperimentConditionId;ExperimentStatus=[string]$RunRecord.ExperimentStatus;Speculative=[bool]$RunRecord.IsSpeculative;WasTruncated=[bool]$RunRecord.WasTruncated;FinishReason=[string]$RunRecord.FinishReason;Hypothesis=[string]$RunRecord.ExperimentHypothesis;ExpectedBenefit=[string]$RunRecord.ExpectedBenefit;AnticipatedFailureMode=[string]$RunRecord.AnticipatedFailureMode
       RuntimeVersion=[string]$RunRecord.RuntimeVersion;RuntimeBackend=[string]$RunRecord.RuntimeBackend;RuntimePort=$RunRecord.RuntimePort;RuntimeProcessId=$RunRecord.RuntimeProcessId
-      StartedAt=[string]$RunRecord.StartedAt;CompletedAt=[string]$RunRecord.CompletedAt;GenerationDurationSeconds=$RunRecord.GenerationDurationSeconds;CooldownReason=[string]$RunRecord.CooldownReason;CooldownDurationSeconds=$RunRecord.CooldownDurationSeconds;QueueWaitSeconds=$RunRecord.QueueWaitSeconds;WallDurationSeconds=$RunRecord.DurationSeconds
+      StartedAt=[string]$RunRecord.StartedAt;CompletedAt=[string]$RunRecord.CompletedAt;GenerationDurationSeconds=$RunRecord.GenerationDurationSeconds;CooldownReason=[string]$RunRecord.CooldownReason;CooldownDurationSeconds=$RunRecord.CooldownDurationSeconds;QueueWaitSeconds=(Get-NightlyObjectValue -Object $RunRecord -Name 'QueueWaitSeconds' -Default $null);WallDurationSeconds=$RunRecord.DurationSeconds
       GenerationStatus=[string]$RunRecord.StageSuccess;RawFormatStatus=[string]$RunRecord.RawFormatStatus;SchemaStatus=[string]$RunRecord.SchemaSuccess;DeterministicSemanticStatus=[string]$RunRecord.DeterministicSemanticStatus;HumanSemanticReview='Pending';RoleQuality='PendingHumanReview';RuntimeStability=[string]$RunRecord.RuntimeStability;TaskSuccess=[string]$RunRecord.TaskSuccess;QualificationStatus='UNQUALIFIED';EvidenceCount=1;Confidence='INSUFFICIENT_SINGLE_RUN'
       OutputPath=[string]$RunRecord.RunTextPath;RunJsonPath=[string]$RunRecord.RunJsonPath;RawOutputSHA256=$RunRecord.RawOutputSHA256
       TelemetryStatus='Unavailable_TimerFallback';TemperatureC=$null;CpuUtilizationPercent=$null;GpuUtilizationPercent=$null;VramBytes=$null;SystemRamBytes=$null
@@ -555,6 +555,21 @@ function Invoke-NightlyPreflight {
     $budgetChecks=New-Object System.Collections.ArrayList
     $resourceSnapshots=New-Object System.Collections.ArrayList
     $budgetChecked=@{}
+    # Preflight must verify the same runner/index source contract used after each real benchmark.
+    try {
+        $runnerSourcePath = Join-Path $WorkspaceRoot 'Launcher\Modules\StandaloneBenchmarks\run.ps1'
+        $qualificationSourcePath = Join-Path $WorkspaceRoot 'Launcher\Engine\Benchmarks\NightlyQualification.ps1'
+        if (-not (Test-Path -LiteralPath $runnerSourcePath -PathType Leaf)) { throw 'Standalone benchmark runner source is missing.' }
+        if (-not (Test-Path -LiteralPath $qualificationSourcePath -PathType Leaf)) { throw 'Nightly qualification source is missing.' }
+        $runnerSourceText = [System.IO.File]::ReadAllText($runnerSourcePath)
+        $qualificationSourceText = [System.IO.File]::ReadAllText($qualificationSourcePath)
+        if (-not $runnerSourceText.Contains('QueueWaitSeconds=$queueWaitSeconds')) { throw 'Run-record schema does not declare QueueWaitSeconds.' }
+        if (-not $qualificationSourceText.Contains("QueueWaitSeconds=(Get-NightlyObjectValue -Object `$RunRecord -Name 'QueueWaitSeconds' -Default `$null)")) { throw 'Qualification index does not use a safe optional QueueWaitSeconds read.' }
+        [void]$checks.Add([pscustomobject]@{Id='qualification_index_contract';Status='PASS';Detail='Run-record queue-wait field and optional-safe qualification-index read are present.'})
+    } catch {
+        [void]$blockers.Add(('Qualification evidence-index source contract: '+$_.Exception.Message))
+        [void]$checks.Add([pscustomobject]@{Id='qualification_index_contract';Status='FAIL';Detail=$_.Exception.Message})
+    }
     if($plan.PlanHash -ne $storedHash){[void]$blockers.Add('Plan/configuration hash changed since queue build. Rebuild the queue before preflight.')}
     if($plan.RunCount -ne [int]$queue.NightlyPlan.RunCount){[void]$blockers.Add('Queue run count differs from the recomputed plan.')}
     foreach($job in @($queue.Jobs)){
