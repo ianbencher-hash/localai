@@ -2,7 +2,7 @@
 
 **Status:** Working project note, based on the `uploaderworkaround` staging branch and the current orchestration chat.  
 **Repository:** `ianbencher-hash/localai`  
-**Reviewed branch snapshot:** `uploaderworkaround`, tree SHA `3672051b4af9ceb519ef69c252976cc4f91d3fc4`  
+**Reviewed branch snapshot:** `uploaderworkaround`, as of note commit `69a204c692390a55f47bb87fe323509fdd5daf28`  
 **Scope:** Reconcile the completed standalone benchmark milestone, clarify the intended preflight reuse, record what the Kestrel pipeline evidence actually shows, and preserve implementation/collaboration context for the next chat.
 
 This note is a synthesis, not an approval to merge the staging branch into `main`. Files under `AutomatedUploads/` remain uploaded evidence and snapshots. Preserve them. Promote only reviewed, reconciled changes to maintained project documentation.
