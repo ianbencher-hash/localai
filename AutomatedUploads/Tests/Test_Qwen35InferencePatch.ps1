@@ -69,7 +69,7 @@ foreach ($functionName in @('Get-Qwen36Runtime','Invoke-Qwen36Preflight','Get-Qw
 }
 if ($lifecycleText -notmatch 'oldEnvironment' -or $lifecycleText -notmatch 'RequiredEnvironment' -or $lifecycleText -notmatch 'RuntimeEnvironment=\$gate.RuntimeEnvironment') { throw 'FAIL: process-local experimental environment snapshot/restore and provenance are missing.' }
 if ($lifecycleText -notmatch 'BuildManifestRelativePath' -or $lifecycleText -notmatch 'ExecutableSha256') { throw 'FAIL: experimental executable hash is not anchored to the build manifest.' }
-if ($lifecycleText -notmatch 'device-coherent memory\s+yes' -or $lifecycleText -notmatch 'RX\s*6600M') { throw 'FAIL: exact RX 6600M and device-coherent-memory requirements are missing.' }
+if (-not $lifecycleText.Contains('device-coherent memory\s+yes') -or -not $lifecycleText.Contains('RX\s*6600M')) { throw 'FAIL: exact RX 6600M and device-coherent-memory requirements are missing.' }
 
 if ($downloaderText -notmatch '\[switch\]\$Qwen36Only' -or $downloaderText -notmatch '\[switch\]\$LlamaCppB13689Only') { throw 'FAIL: explicit Qwen36-only and llama.cpp b13689-only downloader modes are required.' }
 if ($downloaderText -notmatch 'b13689-bin-win-vulkan-x64\.zip' -or $downloaderText -notmatch '3511cbf8e60bcaa85bc11d5ad52ac5f1524992f76ff96f260975c1d8215c00f5' -or $downloaderText -notmatch '31168276') { throw 'FAIL: b13689 release asset/hash/size pin missing.' }
