@@ -100,11 +100,19 @@ Distribution by model/scene:
 
 A limited spot-check of representative raw outputs confirms why semantic review is still needed:
 
-- Nemotron `BM-CHRON-001` `N0-Observed` produced a structurally valid seven-event response in the inspected example. That is a promising chronology signal, not yet a human-scored win.
-- Nemotron `BM-KNOW-001` was schema-failed across all five conditions. Its inspected output mixed sources and attributed knowledge across characters, so it is not currently qualified for NPC-knowledge boundaries.
-- Phi chronology and knowledge outputs varied by context/preset. A schema pass did not guarantee all required events or correct source attribution; some raw outputs were fenced or used invalid certainty labels.
-- Gemma's inspected adjudication output handled competing claims plausibly, but the synthesis spot-check included unsupported factual assertions. Its audit-loop warnings also require attention.
-- Stheno had no integrity warnings in the queue, but this is not a semantic pass. A sampled writing output introduced source details not established by the prompt, and a sampled integration output did not preserve the supplied task context closely enough to count as reliable task success.
+- Nemotron `BM-CHRON-001` `N0-Observed` produced a seven-event response with null corrected estimates and no additional clock-comparison events in the inspected sample. This is the strongest initial signal for a chronology-specialist candidate, but it remains a replay of observed settings and is not yet human-scored.
+- Nemotron `BM-KNOW-001` was schema-failed across all five conditions. The inspected baseline output misallocated evidence/knowledge between NPCs and introduced unsupported implications, so it is not currently qualified for NPC-knowledge boundaries.
+- Nemotron `BM-AUDIT-001` had useful classifications in the inspected output, but it also treated the claim that the shed door was definitely never opened as supported even though the source only records no sensor opening and explicitly leaves remote use possible. Do not treat its audit output as uniformly reliable.
+- Phi chronology's inspected `P0-Observed` output introduced later clock-comparison events into the event list, misattributed the P-3 comparison to Rin's notebook, and applied clock offsets to events despite the task explicitly prohibiting that. The Phi knowledge output mixed NPC evidence and added unsupported relationship/causal wording. A structurally or raw-format-compliant label does not resolve these semantic defects.
+- Phi's seeded semantic-audit output identified multiple overclaims, but it needs claim-by-claim scoring against the exact rubric. Its seeded audit output also made at least one questionable/incorrect classification, so Phi should remain a candidate for targeted testing rather than be declared a generally reliable auditor.
+- Gemma's inspected adjudication output handled competing claims plausibly, but the synthesis output invented major facts (including a calibrated-sensor claim and a 100%-to-91% reservoir reading that were not in the input). Its audit-loop warnings also require attention.
+- Stheno had no integrity warnings in the queue, but the baseline scene outputs expose specific semantic failures:
+  - `BM-DIALOGUE-001`: 295 words, within the 250–350 range, but invents a “no change in access controls” record and moves toward an unsupported internal-malfunction hypothesis; its required distributed correction behaviour is not clearly satisfied.
+  - `BM-INTEGRATE-001`: 343 words, within 300–420, but the technician reveals a calibrated vibration-sensor result that she is not established as knowing, links the resident's sound to the east wall despite an explicit prohibition, and invents an acoustic scanner.
+  - `BM-REVISION-001`: 103 words against a 60–100-word contract; it invents that Mara intervened after the alarm and does not clearly preserve the nominal-versus-measured distinction for pump volume.
+  - `BM-WRITE-001`: 431 words against 450–650; it changes the handwritten card's exact wording, misstates what the shed sensor can establish, transfers clinic knowledge to Miro without evidence, and invents a sealed sample container and additional equipment/actions.
+  
+These baseline spot-checks are not a complete review of all 80 responses or all five conditions. They are enough to reject the inference that 20 clean Stheno queue statuses qualify Stheno as a reliable writer/integrator without semantic review.
 
 Do not promote a model or preset on queue status alone. Human review should distinguish generation completion, schema validity, source fidelity, semantic task success and final usefulness.
 
