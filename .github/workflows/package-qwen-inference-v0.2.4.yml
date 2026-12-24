@@ -49,8 +49,6 @@ jobs:
             @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.bat';Destination='Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.bat'},
             @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1';Destination='Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1'},
             @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.bat';Destination='Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.bat'},
-            @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1';Destination='Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.ps1'},
-            @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.bat';Destination='Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.4.bat'},
             @{Source='AutomatedUploads\Tools\Qwen35RuntimeKit\README_Qwen35_RuntimeKit.txt';Destination='Tools\Qwen35RuntimeKit\README_Qwen35_RuntimeKit.txt'},
             @{Source='AutomatedUploads\Tests\Test_Qwen35InferencePatch.ps1';Destination='Tests\Test_Qwen35InferencePatch.ps1'}
           )
