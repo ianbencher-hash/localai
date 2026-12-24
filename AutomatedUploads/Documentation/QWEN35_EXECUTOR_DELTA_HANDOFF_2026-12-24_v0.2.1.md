@@ -154,3 +154,47 @@ No target laptop actions have yet been executed:
 ## Branch discipline
 
 All v0.2.1 implementation files are on `uploaderworkaround`. No merge to `main` was performed. v0.2.0 remains intact as the previous package baseline.
+
+
+## Target-side pre-LocalAI state reported by user (2026-12-24)
+
+The user has installed the v0.2.1 BAT installer and has not yet opened LocalAI. The following pre-existing paths are reported on the target; they are user-reported filesystem state, not independently inspected by this executor:
+
+- `C:\LocalAI\Data\Staging\Downloads\llama-b13515-bin-win-vulkan-x64.zip`
+- `C:\LocalAI\Downloads\Qwen35InferenceRuntimes\llama-b13515-win-vulkan-x64` (reported without a `.zip` suffix; confirm whether this is an extracted directory or a differently named file before any reuse/cleanup)
+- `C:\LocalAI\Downloads\Qwen35InferenceRuntimes\llama-b13604-win-vulkan-x64.zip`
+- `C:\LocalAI\Downloads\Qwen35InferenceRuntimes\PolyStrata-v0.2.20-poly.16-bb3381bda362.zip`
+
+These locations were not consolidated in the v0.2.1 README. Related historical downloader destinations were documented in separate generations:
+
+1. The 2026-12-19 downloader used:
+   - llama.cpp archive: `C:\LocalAI\Data\Staging\Downloads\llama-b13515-bin-win-vulkan-x64.zip`
+   - llama.cpp extraction: `C:\LocalAI\Applications\Other\llama.cpp\b13515`
+   - unversioned RustingStrata binary: `C:\LocalAI\Applications\Strata\rustingstrata.exe`
+   - That script downloaded the upstream `releases/latest` RustingStrata executable, so its exact version was not pinned by the script.
+
+2. The 2026-12-22 Qwen runtime downloader used:
+   - downloads: `C:\LocalAI\Downloads\Qwen35InferenceRuntimes\`
+   - llama.cpp b13515 archive: `llama-b13515-win-vulkan-x64.zip`
+   - llama.cpp b13515 extraction: `C:\LocalAI\Applications\Other\llama.cpp\b13515-vulkan`
+   - llama.cpp b13604 archive: `llama-b13604-win-vulkan-x64.zip`
+   - llama.cpp b13604 extraction: `C:\LocalAI\Applications\Other\llama.cpp\b13604-vulkan`
+   - pinned RustingStrata v1.8.8 executable: `C:\LocalAI\Applications\Other\RustingStrata\v1.8.8\rustingstrata.exe`
+   - PolyStrata v0.2.20-poly.16 source archive: `PolyStrata-v0.2.20-poly.16-bb3381bda362.zip`
+   - PolyStrata extracted source: `C:\LocalAI\Applications\Other\PolyStrata\v0.2.20-poly.16`
+
+### Interpreting the remembered “two Strata versions”
+
+There may indeed be two RustingStrata executables on disk from the two generations above:
+- the old unversioned `Applications\Strata\rustingstrata.exe` (actual version must be read with `--version`);
+- the later pinned v1.8.8 `Applications\Other\RustingStrata\v1.8.8\rustingstrata.exe`.
+
+This is a likely explanation, not confirmed present-day filesystem inventory. A third distinct name, PolyStrata v0.2.20-poly.16, is a fork/project and should not be counted as a second RustingStrata release.
+
+The new experimental RustingStrata source build at `Applications\Other\RustingStrata\Experimental\main-1b0149cd\rustingstrata.exe` is **not expected to exist yet**: it is created only by module menu option 10 after explicit BUILD approval and prerequisite checks.
+
+### Before re-downloading anything
+
+Do not run broad runtime downloads yet. The b13515 archive is already reported at the older staging path; current v0.2.1's isolated b13515 downloader expects the canonical archive under `Downloads\Qwen35InferenceRuntimes\` and does not yet automatically adopt the older `Data\Staging\Downloads\` copy. Check that existing archive's size/hash before deciding whether to reuse it. The reported b13604 and PolyStrata archives are already in the current download root; the 2026-12-22 downloader already expected those exact names.
+
+The module's runtime benchmarks look for extracted executables under `Applications\Other\llama.cpp\b13515-vulkan` and `Applications\Other\llama.cpp\b13604-vulkan`, not in the download/staging folders. An archive being present is not the same thing as the runtime being extracted and ready to execute.
