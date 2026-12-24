@@ -15,7 +15,7 @@ function Get-Qwen36Sha256 {
     [Int64]$expectedBytes = $initialInfo.Length
     if ($expectedBytes -le 0) { throw ('Cannot hash an empty file: ' + $Path) }
 
-    # Explicit bounded-memory sequential hashing. The model is never read into one large byte array.
+    # Explicit bounded-memory sequential hashing with a fixed 1 MiB buffer. The model is never read into one large byte array.
     # Asynchronous reads let the console keep displaying a heartbeat even when storage is slow.
     [int]$bufferSize = 1048576
     $buffer = New-Object byte[] $bufferSize
@@ -204,28 +204,47 @@ function Invoke-Qwen36Cli {
     $environmentNames = @('STRATA_VERBOSE','STRATA_NO_UPDATE_CHECK') + @($EnvironmentVariables.Keys)
     $oldEnvironment = @{}
     foreach ($name in @($environmentNames | Select-Object -Unique)) { $oldEnvironment[$name] = [Environment]::GetEnvironmentVariable([string]$name,[EnvironmentVariableTarget]::Process) }
-    $exit = -999; $failure = ''; $started = (Get-Date).ToString('o')
+    $exit = -999; $failure = ''; $started = (Get-Date).ToString('o'); $process = $null
+    $waitWatch = [System.Diagnostics.Stopwatch]::StartNew()
+    $spinner = @('|','/','-','\')
     try {
+        Write-Host ''
+        Write-Host ('Starting external runtime phase: {0}' -f $Label) -ForegroundColor Cyan
+        Write-Host 'Progress is indeterminate while the runtime performs its own Vulkan/model check; elapsed time and activity heartbeat will remain visible.' -ForegroundColor DarkGray
         [Environment]::SetEnvironmentVariable('STRATA_VERBOSE','1',[EnvironmentVariableTarget]::Process)
         [Environment]::SetEnvironmentVariable('STRATA_NO_UPDATE_CHECK','1',[EnvironmentVariableTarget]::Process)
         foreach ($key in $EnvironmentVariables.Keys) { [Environment]::SetEnvironmentVariable([string]$key,[string]$EnvironmentVariables[$key],[EnvironmentVariableTarget]::Process) }
         $process = Start-Process -FilePath $Executable -ArgumentList $line -WorkingDirectory (Split-Path -Parent $Executable) -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
         try { $process.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal } catch { }
+        $tick = 0
+        while (-not $process.WaitForExit(1000)) {
+            $frame = $spinner[$tick % $spinner.Count]
+            $status = ('Still running {0} | elapsed {1} | waiting for child process' -f $frame,$waitWatch.Elapsed.ToString('hh\:mm\:ss'))
+            Write-Progress -Activity $Label -Status $status
+            $tick++
+        }
         $process.WaitForExit()
+        $waitWatch.Stop()
+        Write-Progress -Activity $Label -Completed
         $exit = [int]$process.ExitCode
-    } catch { $failure = $_.Exception.Message }
+        Write-Host ('External runtime phase finished after {0}; exit code {1}.' -f $waitWatch.Elapsed.ToString('hh\:mm\:ss'),$exit) -ForegroundColor $(if($exit -eq 0){'Green'}else{'Yellow'})
+    } catch {
+        $failure = $_.Exception.Message
+        $waitWatch.Stop()
+        try { Write-Progress -Activity $Label -Completed } catch { }
+    }
     finally {
         foreach ($name in @($oldEnvironment.Keys)) { [Environment]::SetEnvironmentVariable([string]$name,$oldEnvironment[$name],[EnvironmentVariableTarget]::Process) }
     }
     $stdout = ''; $stderr = ''
     if (Test-Path -LiteralPath $out -PathType Leaf) { $stdout = Get-Content -LiteralPath $out -Raw -Encoding UTF8; Remove-Item -LiteralPath $out -Force }
     if (Test-Path -LiteralPath $err -PathType Leaf) { $stderr = Get-Content -LiteralPath $err -Raw -Encoding UTF8; Remove-Item -LiteralPath $err -Force }
-    $record = [pscustomobject]@{SchemaVersion=1;RunId=$id;Label=$Label;ModelId=$ModelId;RuntimeId=$RuntimeId;RuntimeEnvironment=$EnvironmentVariables;ModelPath=$ModelPath;ModelSha256=$ModelHash;Executable=$Executable;RuntimeSha256=$RuntimeHash;Arguments=@($Arguments);CommandLine=($Executable+' '+$line);StartedAt=$started;EndedAt=(Get-Date).ToString('o');ExitCode=$exit;ProcessError=$failure;StdOut=$stdout;StdErr=$stderr;System=(Get-Qwen36SystemSnapshot);CooldownSeconds=$CooldownSeconds;TemperatureMeasured=$false;Note='Technical runtime evidence only; no semantic/model-role score.'}
+    $record = [pscustomobject]@{SchemaVersion=1;RunId=$id;Label=$Label;ModelId=$ModelId;RuntimeId=$RuntimeId;RuntimeEnvironment=$EnvironmentVariables;ModelPath=$ModelPath;ModelSha256=$ModelHash;Executable=$Executable;RuntimeSha256=$RuntimeHash;Arguments=@($Arguments);CommandLine=($Executable+' '+$line);StartedAt=$started;EndedAt=(Get-Date).ToString('o');ExitCode=$exit;ProcessError=$failure;StdOut=$stdout;StdErr=$stderr;System=(Get-Qwen36SystemSnapshot);CooldownSeconds=$CooldownSeconds;TemperatureMeasured=$false;ExternalPhaseElapsedSeconds=$waitWatch.Elapsed.TotalSeconds;Note='Technical runtime evidence only; no semantic/model-role score.'}
     $json = Join-Path $folder ($id + '.json')
     Write-Qwen36Json -Record $record -Path $json
-    @('RunId: '+$id,'Label: '+$Label,'Runtime: '+$RuntimeId,'Model: '+$ModelId,'ModelSHA256: '+$ModelHash,'RuntimeSHA256: '+$RuntimeHash,'RuntimeEnvironment: '+(($EnvironmentVariables.GetEnumerator() | ForEach-Object { $_.Key+'='+$_.Value }) -join ';'),'ExitCode: '+$exit,'Command: '+$record.CommandLine,'','--- STDOUT ---',$stdout,'','--- STDERR ---',$stderr,'JSON: '+$json) | Set-Content -LiteralPath (Join-Path $folder ($id+'.txt')) -Encoding UTF8
-    Write-Host ('Evidence JSON: '+$json) -ForegroundColor DarkGray
-    if ($CooldownSeconds -gt 0) { Start-Sleep -Seconds $CooldownSeconds }
+    @('RunId: '+$id,'Label: '+$Label,'Runtime: '+$RuntimeId,'Model: '+$ModelId,'ModelSHA256: '+$ModelHash,'RuntimeSHA256: '+$RuntimeHash,'RuntimeEnvironment: '+(($EnvironmentVariables.GetEnumerator() | ForEach-Object { $_.Key+'='+$_.Value }) -join ';'),'ExitCode: '+$exit,'ProcessError: '+$failure,'ExternalPhaseElapsedSeconds: '+$record.ExternalPhaseElapsedSeconds,'Command: '+$record.CommandLine,'','--- STDOUT ---',$stdout,'','--- STDERR ---',$stderr,'JSON: '+$json) | Set-Content -LiteralPath (Join-Path $folder ($id+'.txt')) -Encoding UTF8
+    Write-Host ('Evidence JSON: {0}' -f $json) -ForegroundColor DarkGray
+    if ($CooldownSeconds -gt 0) { Write-Host ('Idle cooldown: {0}s' -f $CooldownSeconds) -ForegroundColor DarkGray; Start-Sleep -Seconds $CooldownSeconds }
     return [pscustomobject]@{Record=$record;ExitCode=$exit;JsonPath=$json}
 }
 

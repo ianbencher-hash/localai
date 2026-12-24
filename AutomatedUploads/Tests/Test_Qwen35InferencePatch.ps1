@@ -114,6 +114,9 @@ foreach ($required in @(
 )) {
     if ($lifecycleText -notmatch [regex]::Escape($required)) { throw ('FAIL: preflight memory/architecture diagnostics missing: '+$required) }
 }
+if ($lifecycleText -notmatch 'WaitForExit\(1000\)' -or $lifecycleText -notmatch 'waiting for child process' -or $lifecycleText -notmatch 'ExternalPhaseElapsedSeconds') {
+    throw 'FAIL: external runtime waits must display an indeterminate heartbeat and record elapsed time.'
+}
 if ($lifecycleText -notmatch '32-bit PowerShell process was detected' -or $lifecycleText -notmatch 'running under 32-bit PowerShell') {
     throw 'FAIL: 32-bit PowerShell must be rejected on a 64-bit OS before large-file hashing.'
 }
