@@ -537,11 +537,20 @@ function Invoke-ECLegacyCore {
 }
 function Release-ECNemotronConditional {
     $state=Get-ECState
+    $core=@($state.Jobs|Where-Object {$_.Phase -eq 'LEGACY_CORE' -and $_.ModelId -eq 'Nemotron-3-Nano-4B' -and $_.SceneId -eq 'BM-CHRON-001'})
+    if($core.Count -ne 6 -or @($core|Where-Object {$_.Status -ne 'Completed' -or $_.ReviewStatus -ne 'APPROVE'}).Count -gt 0){throw 'All six Nemotron N0/N4 core outputs must complete and be individually reviewed APPROVE before conditional release.'}
+    $n4=@($core|Where-Object {$_.PresetId -eq 'NEMO-N4-SPECB'})
+    $n0=@($core|Where-Object {$_.PresetId -eq 'NEMO-N0-BASE'})
+    if($n4.Count -ne 3 -or $n0.Count -ne 3){throw 'Expected three N0 baseline and three N4 candidate core results.'}
     $jobs=@($state.Jobs|Where-Object {$_.Phase -eq 'NEMOTRON_CONDITIONAL' -and $_.Status -eq 'HeldForReview'})
     if($jobs.Count -ne 6){throw 'Conditional Nemotron batch not found or already released.'}
-    $answer=Read-Host 'After reviewing N0 vs N4, type APPROVE to release six one-factor follow-ups'
-    if($answer -cne 'APPROVE'){return}
-    foreach($job in $jobs){$job.Status='Queued';$job.HoldReason='Human review approved the conditional one-factor follow-up.'}
+    $rationale=Read-Host 'Record why N4 is repeatably better than N0 without a hard provenance/constraint failure'
+    if([string]::IsNullOrWhiteSpace($rationale)){throw 'A human comparison rationale is required; conditional lane remains held.'}
+    $answer=Read-Host 'Type RELEASE-NEMOTRON-CONDITIONAL to release six one-factor follow-ups'
+    if($answer -cne 'RELEASE-NEMOTRON-CONDITIONAL'){return}
+    foreach($job in $jobs){$job.Status='Queued';$job.HoldReason='Human-reviewed repeatable N4 advantage; rationale='+$rationale}
+    if($null -eq $state.PSObject.Properties['ConditionalReleaseNotes']){$state|Add-Member -NotePropertyName ConditionalReleaseNotes -NotePropertyValue ([pscustomobject]@{})}
+    $state.ConditionalReleaseNotes|Add-Member -NotePropertyName Nemotron -NotePropertyValue ([pscustomobject]@{Rationale=$rationale;ReleasedAt=(Get-Date).ToString('o');CoreRunIds=@($core|ForEach-Object {$_.RunId})}) -Force
     Save-ECCampaignState -State $state
 }
 function Release-ECWinnerCrossValidation {
