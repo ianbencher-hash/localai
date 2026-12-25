@@ -21,6 +21,10 @@ if (-not (Test-Path -LiteralPath $selectedModelConfigurationPath -PathType Leaf)
 $thermalPacingPath=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ThermalPacing.ps1'
 if (-not (Test-Path -LiteralPath $thermalPacingPath -PathType Leaf)) { throw 'Workload-aware thermal pacing engine is missing.' }
 . $thermalPacingPath
+$resourceSamplingPath=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ResourceSampling.ps1'
+$contextMemoryGatePath=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ContextMemoryGate.ps1'
+if(Test-Path -LiteralPath $resourceSamplingPath -PathType Leaf){. $resourceSamplingPath}
+if(Test-Path -LiteralPath $contextMemoryGatePath -PathType Leaf){. $contextMemoryGatePath}
 $script:ThermalConsecutiveHeavyRuns = 0
 $outputValidatorPath=Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineOutputValidator.ps1'
 if (Test-Path -LiteralPath $outputValidatorPath -PathType Leaf) { . $outputValidatorPath }
@@ -625,7 +629,12 @@ function Invoke-PipelineDefinition {
             $targetModelFile = [string]$resolvedStageModelFiles[[string]$stage.Id]
             if (-not [string]::IsNullOrWhiteSpace($targetModelFile)) {
                 Write-Host ''; Write-Host ('Preparing model for stage: {0}' -f $stage.Name) -ForegroundColor Cyan
-                if (-not (Start-OrSwitchModel -TargetModelFile $targetModelFile -Quiet)) {
+                $stageContextTokens=0
+                if($stage.PSObject.Properties.Name -contains 'ContextPlan' -and $null -ne $stage.ContextPlan){
+                    $stageContextTokens=[int](Get-LocalAIPropertyValue -Object $stage.ContextPlan -Name 'ContextTokens' -Default 0)
+                    if($stageContextTokens -gt 0){$approval=Assert-LocalAIContextMemoryApproval -WorkspaceRoot $WorkspaceRoot -ModelFile $targetModelFile -ContextTokens $stageContextTokens}
+                }
+                if (-not (Start-OrSwitchModel -TargetModelFile $targetModelFile -ContextOverrideTokens $stageContextTokens -Quiet)) {
                     throw ('Runtime Manager could not safely load/verify target model for stage {0}: {1}' -f $stage.Id,$targetModelFile)
                 }
             }
@@ -659,12 +668,18 @@ function Invoke-PipelineDefinition {
             if ($stage.PSObject.Properties.Name -contains 'ReasoningRequired') { $stageReasoningRequired=[bool]$stage.ReasoningRequired }
             if ($stage.PSObject.Properties.Name -contains 'ReasoningHandoffOnly') { $stageReasoningHandoffOnly=[bool]$stage.ReasoningHandoffOnly }
             $stageRecord=[pscustomobject]@{
+                ResourceStartSample=$null;ResourceEndSample=$null;ResourceSamplePath='';ContextOverrideTokens=0;ContextMemoryApprovalId='';RepairAttempts=@()
                 Id=[string]$stage.Id;Name=[string]$stage.Name;StageRole=[string]$stage.StageRole;OutputContract=[string]$stage.OutputContract;StageIndex=$stageIndex;StageCount=$stageCount;NextStageName=$nextStageName;SystemPrompt=$systemPrompt;Model=$modelId;ModelFile=$ctx.Context.ModelFile;ModelProfile=$profile.Name;ModelProfileId=$profile.Id;ProcessId=$ctx.Context.ProcessId
                 Reasoning='';ReasoningSource='';ReasoningRequired=$stageReasoningRequired;ReasoningHandoffOnly=$stageReasoningHandoffOnly;ReasoningTraceMissing=$false;Preset=$preset.Name;PresetId=$preset.Id;PresetStatus=$preset.Status;PresetProvenance=$preset.Provenance;Status='Running';StartedAt=$stageStarted;CompletedAt=$null;Request=$null;Response=$null;Output='';ErrorMessage=$null;ErrorBody=$null;HttpStatus=$null
                 PromptTokens=$null;ContextLimitTokens=$null;SafetyMarginTokens=$safetyMargin;RequestedMaxTokens=$maxTokens;AppliedMaxTokens=$null;FinishReason=$null;Truncated=$false;HandoffTokenLimits=$handoffLimits;ExpandedUserPrompt=$userPrompt;ThermalPacingDecision=$null;ThermalPacingWait=$null
                 CalculationExtractionStatus=$null;CalculationExtractionJsonPath=$null;OutputValidation=$null;PassGate=$null;EffectiveHandoffOutput=''
             }
             $record.Stages=@($record.Stages)+@($stageRecord); $record.LastAttemptedStage=[string]$stage.Id
+            if($stageContextTokens -gt 0){$stageRecord.ContextOverrideTokens=$stageContextTokens;$stageRecord.ContextMemoryApprovalId=[string]$approval.ApprovalId}
+            if(Get-Command Get-LocalAIResourceSample -ErrorAction SilentlyContinue){
+                $stageRecord.ResourceStartSample=Get-LocalAIResourceSample -WorkspaceRoot $WorkspaceRoot -Label ('{0}:Start' -f $stage.Id) -ProcessIds @([int]$ctx.Context.ProcessId)
+                $stageRecord.ResourceSamplePath=Save-LocalAIResourceSample -WorkspaceRoot $WorkspaceRoot -Sample $stageRecord.ResourceStartSample -RunId ([string]$record.RunId)
+            }
             [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
             try {
                 $result=Invoke-LocalAIChatCompletion -BaseUrl $baseUrl -ModelId $modelId -SystemPrompt $systemPrompt -UserPrompt $userPrompt -Preset $preset -ModelProfile $profile -MaxTokens $maxTokens -ApiKey $apiKey -SafetyMarginTokens $safetyMargin -MinimumOutputTokens $minimumOutput -RequireFullOutputBudget:$NonInteractiveBenchmarkRun
@@ -698,6 +713,10 @@ function Invoke-PipelineDefinition {
             } else {
                 $stageRecord.ThermalPacingDecision=[pscustomobject]@{PolicyId='WorkloadAwareThermalPacing_v1';Status='NotApplied';Reason='Adaptive pacing is enabled for benchmark runs, not ordinary interactive pipelines.'}
                 $stageRecord.ThermalPacingWait=[pscustomobject]@{Status='NotApplied';ActualSeconds=0}
+            }
+            if(Get-Command Get-LocalAIResourceSample -ErrorAction SilentlyContinue){
+                $stageRecord.ResourceEndSample=Get-LocalAIResourceSample -WorkspaceRoot $WorkspaceRoot -Label ('{0}:End' -f $stage.Id) -ProcessIds @([int]$ctx.Context.ProcessId)
+                $stageRecord.ResourceSamplePath=Save-LocalAIResourceSample -WorkspaceRoot $WorkspaceRoot -Sample $stageRecord.ResourceEndSample -RunId ([string]$record.RunId)
             }
             if ($result.WasTruncated) {
                 [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
@@ -736,6 +755,35 @@ function Invoke-PipelineDefinition {
                     Write-Host ('Output contract PASS for {0}: {1} words.' -f $stage.Id,$validationResult.WordCount) -ForegroundColor Green
                 }
             }
+            if($null -ne $validationResult -and [string]$validationResult.Status -eq 'FAIL' -and $stage.PSObject.Properties.Name -contains 'ContractRepair' -and [bool](Get-LocalAIPropertyValue -Object $stage.ContractRepair -Name 'Enabled' -Default $false)){
+                $repairMax=[int](Get-LocalAIPropertyValue -Object $stage.ContractRepair -Name 'MaxAttempts' -Default 1)
+                if($repairMax -gt 1){throw 'ContractRepair currently permits at most one repair attempt.'}
+                for($repairIndex=1;$repairIndex -le $repairMax -and [string]$validationResult.Status -eq 'FAIL';$repairIndex++){
+                    $repairSuffix=[string](Get-LocalAIPropertyValue -Object $stage.ContractRepair -Name 'PromptSuffix' -Default '')
+                    if([string]::IsNullOrWhiteSpace($repairSuffix)){throw ('ContractRepair is enabled for stage {0} without a PromptSuffix.' -f $stage.Id)}
+                    $repairPrompt=$userPrompt+[Environment]::NewLine+[Environment]::NewLine+'OUTPUT CONTRACT REPAIR (attempt '+$repairIndex+')'+[Environment]::NewLine+$repairSuffix+[Environment]::NewLine+'Do not reduce the requested output allowance. Preserve all original requirements and produce the complete compliant output.'
+                    $repairStarted=(Get-Date).ToString('o')
+                    $repairResult=Invoke-LocalAIChatCompletion -BaseUrl $baseUrl -ModelId $modelId -SystemPrompt $systemPrompt -UserPrompt $repairPrompt -Preset $preset -ModelProfile $profile -MaxTokens $maxTokens -ApiKey $apiKey -SafetyMarginTokens $safetyMargin -MinimumOutputTokens $minimumOutput -RequireFullOutputBudget:$NonInteractiveBenchmarkRun
+                    if($repairResult.WasTruncated){throw ('Contract repair for stage {0} was truncated. The original output contract and token allowance were preserved; no partial repair was handed downstream.' -f $stage.Id)}
+                    $repairValidation=Invoke-LocalAIOutputContractValidation -Text ([string]$repairResult.Text) -Settings $stage.OutputValidation -StageId ([string]$stage.Id)
+                    $stageRecord.RepairAttempts=@($stageRecord.RepairAttempts)+@([pscustomobject]@{
+                        Attempt=$repairIndex;StartedAt=$repairStarted;CompletedAt=(Get-Date).ToString('o')
+                        Request=$repairResult.Request;Response=$repairResult.Response;Output=$repairResult.Text
+                        PromptTokens=$repairResult.PromptTokens;ContextLimitTokens=$repairResult.ContextLimitTokens
+                        RequestedMaxTokens=$repairResult.RequestedMaxTokens;AppliedMaxTokens=$repairResult.AppliedMaxTokens
+                        FinishReason=$repairResult.FinishReason;Truncated=$repairResult.WasTruncated;Validation=$repairValidation
+                    })
+                    $result=$repairResult;$validationResult=$repairValidation
+                    $stageRecord.Output=[string]$result.Text;$stageRecord.Request=$result.Request;$stageRecord.Response=$result.Response
+                    $stageRecord.PromptTokens=$result.PromptTokens;$stageRecord.ContextLimitTokens=$result.ContextLimitTokens
+                    $stageRecord.RequestedMaxTokens=$result.RequestedMaxTokens;$stageRecord.AppliedMaxTokens=$result.AppliedMaxTokens
+                    $stageRecord.FinishReason=$result.FinishReason;$stageRecord.Truncated=$result.WasTruncated
+                    $stageRecord.OutputValidation=$validationResult
+                    $stageValidationResults[[string]$stage.Id]=$validationResult
+                    $stageValidationReports[[string]$stage.Id]=[string]$validationResult.Report
+                    if([string]$validationResult.Status -eq 'PASS'){Write-Host ('Output contract repaired and passed for {0} on one same-budget attempt.' -f $stage.Id) -ForegroundColor Green}
+                }
+            }
             if ($stage.PSObject.Properties.Name -contains 'PassGate' -and $null -ne $stage.PassGate -and [bool](Get-LocalAIPropertyValue -Object $stage.PassGate -Name 'Enabled' -Default $false)) {
                 $passGateResult=Invoke-LocalAIPassGate -OutputText ([string]$result.Text) -Settings $stage.PassGate -ValidationResults $stageValidationResults -StageId ([string]$stage.Id)
                 $stageRecord.PassGate=$passGateResult
@@ -745,7 +793,14 @@ function Invoke-PipelineDefinition {
                     Write-Host 'Automatic PASS gate overruled the model auditor because an upstream output contract failed.' -ForegroundColor Yellow
                 }
             }
-            $stageRecord.EffectiveHandoffOutput=$effectiveHandoffText
+            $reasoningOnlyHandoff=[bool](Get-LocalAIPropertyValue -Object $stage -Name 'ReasoningHandoffOnly' -Default $false)
+            if($reasoningOnlyHandoff){
+                $stageRecord.EffectiveHandoffOutput=[string]$result.ReasoningText
+                $stageRecord.EffectiveHandoffOutputSource=[string]$result.ReasoningSource
+                $traceBytes=[System.Text.Encoding]::UTF8.GetBytes([string]$result.ReasoningText)
+                $traceHash=[System.Security.Cryptography.SHA256]::Create()
+                try{$stageRecord.EffectiveHandoffOutputSha256=([BitConverter]::ToString($traceHash.ComputeHash($traceBytes))).Replace('-','').ToLowerInvariant()}finally{$traceHash.Dispose()}
+            }else{$stageRecord.EffectiveHandoffOutput=$effectiveHandoffText;$stageRecord.EffectiveHandoffOutputSource='assistant content'}
             if ($null -ne $validationResult -and [string]$validationResult.Status -eq 'FAIL' -and [string]$validationResult.OnFailure -eq 'Stop') {
                 [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
                 throw ('Output contract failed for stage {0}. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.' -f $stage.Id)
