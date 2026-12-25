@@ -835,13 +835,17 @@ function Get-ECQwenFailureScope {
     if($Message -match '(?i)SharedRuntimeIdentityFailure|api model identity|model identity mismatch|api identity|ownership|pid.*mismatch|port.*owner|process.*changed|ambiguous.*pid|live.*pid|appliedcontextmismatch|n_ctx|context application|server context mismatch|runtime.*context.*mismatch'){
         return 'SharedRuntime'
     }
-    return 'Scene'
+    if($Message -match '(?i)ScenePreflightFailure|PromptCountParityFailure|SceneContextFitFailure|rendered.prompt.*context|count.token.*preflight'){
+        return 'Scene'
+    }
+    return 'Job'
 }
 function Get-ECQwenHoldTargets {
-    param($Jobs,[string]$ModelId,[string]$SceneId,[ValidateSet('Scene','SharedRuntime')][string]$FailureScope)
+    param($Jobs,[string]$ModelId,[string]$SceneId,[ValidateSet('Scene','SharedRuntime','Job')][string]$FailureScope)
     if($FailureScope -eq 'SharedRuntime'){
         return @($Jobs|Where-Object {$_.ModelId -eq $ModelId -and $_.Status -eq 'Queued'})
     }
+    if($FailureScope -eq 'Job'){return @()}
     return @($Jobs|Where-Object {$_.ModelId -eq $ModelId -and $_.SceneId -eq $SceneId -and $_.Status -eq 'Queued'})
 }
 function Get-ECQwenDefinition {
@@ -1172,6 +1176,10 @@ function Invoke-ECQwenPhase {
     param([string]$Phase)
     $state=Get-ECState
     $queued=@($state.Jobs|Where-Object {$_.Phase -eq $Phase -and $_.Status -eq 'Queued'}|Sort-Object SceneId,PresetId,Repetition)
+    if($Phase -eq 'QWEN_PILOT_Q36' -and $queued.Count -gt 0){
+        $pilotModel=Get-ECQwenDefinition -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+        $queued=@(Get-ECQwenOrderedPilotJobs -Jobs $queued -Model $pilotModel -PilotDefinition $script:ECManifest.QwenPilot)
+    }
     if($queued.Count -eq 0){Write-Host ('No queued Qwen jobs in '+$Phase+'.') -ForegroundColor Yellow;return}
     $models=@($queued|Select-Object -ExpandProperty ModelId -Unique)
     foreach($modelId in $models){
@@ -1230,9 +1238,11 @@ function Invoke-ECQwenPhase {
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
                     Save-ECCampaignState -State $live
                     if($job.Status -eq 'CompletedWithWarnings'){
-                        $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope 'Scene'
-                        foreach($sibling in $targets){$sibling.Status='HeldForRepair';$sibling.HoldReason='Same-scene warning/truncation/context-fit failure; unrelated scenes remain queued.'}
-                        Save-ECCampaignState -State $live
+                        $warningScope='Scene'
+                        if([string]$runtime.Kind -eq 'Qwen36' -and [bool]$record.PromptCountParityPassed){$warningScope='Job'}
+                        $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope $warningScope
+                        foreach($sibling in $targets){$sibling.Status='HeldForRepair';$sibling.HoldReason=$(if($warningScope -eq 'Scene'){'Same-scene rendered-prompt preflight/parity failure; all four conditions for this scene are held.'}else{'This individual request completed with warnings; independent scene and preset lanes remain eligible.'})}
+                        if($targets.Count -gt 0){Save-ECCampaignState -State $live}
                     }
                 }catch{
                     $job.Status='HeldForRepair';$job.LastError=$_.Exception.Message;$job.CompletedAt=(Get-Date).ToString('o')
