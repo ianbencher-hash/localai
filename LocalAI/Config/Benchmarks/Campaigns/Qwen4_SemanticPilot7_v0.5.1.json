@@ -14,7 +14,7 @@
       "SceneId": "BM-CHRON-001",
       "PresetId": "SWIFTQWEN4-THINK-BASE",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1400,
       "SamplerOverrides": {
         "temperature": 1,
@@ -38,7 +38,7 @@
       "ReasoningEffort": "high",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved"
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight"
     },
     {
       "JobId": "Q4-PILOT-02",
@@ -48,7 +48,7 @@
       "SceneId": "BM-SYNTH-001",
       "PresetId": "SWIFTQWEN4-THINK-BASE",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1100,
       "SamplerOverrides": {
         "temperature": 1,
@@ -72,7 +72,7 @@
       "ReasoningEffort": "high",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved"
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight"
     },
     {
       "JobId": "Q4-PILOT-03",
@@ -82,7 +82,7 @@
       "SceneId": "BM-WRITE-001",
       "PresetId": "SWIFTQWEN4-THINK-BASE",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1500,
       "SamplerOverrides": {
         "temperature": 1,
@@ -106,7 +106,7 @@
       "ReasoningEffort": "high",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved"
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight"
     },
     {
       "JobId": "Q4-PILOT-04",
@@ -116,7 +116,7 @@
       "SceneId": "BM-SEMANTIC-001",
       "PresetId": "SWIFTQWEN4-THINK-BASE",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1200,
       "SamplerOverrides": {
         "temperature": 1,
@@ -140,7 +140,7 @@
       "ReasoningEffort": "high",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved"
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight"
     },
     {
       "JobId": "Q4-PILOT-05",
@@ -150,7 +150,7 @@
       "SceneId": "BM-SYNTH-001",
       "PresetId": "Q4-SPEC-A-REASONING",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1100,
       "SamplerOverrides": {
         "temperature": 0.7,
@@ -174,7 +174,7 @@
       "ReasoningEffort": "high",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved"
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight"
     },
     {
       "JobId": "Q4-PILOT-06",
@@ -184,7 +184,7 @@
       "SceneId": "BM-WRITE-001",
       "PresetId": "Q4-SPEC-B-WRITING",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1500,
       "SamplerOverrides": {
         "temperature": 1.05,
@@ -208,7 +208,7 @@
       "ReasoningEffort": "high",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved"
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight"
     },
     {
       "JobId": "Q4-PILOT-07",
@@ -218,7 +218,7 @@
       "SceneId": "BM-SEMANTIC-001",
       "PresetId": "Q4-SPEC-C-FOCUSED",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1200,
       "SamplerOverrides": {
         "temperature": 0.45,
@@ -242,7 +242,7 @@
       "ReasoningEffort": "high",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved"
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight"
     }
   ],
   "ExecutionPolicy": {
@@ -250,5 +250,10 @@
     "IndependentRuntimeLane": true,
     "AutomaticStart": false,
     "OrchestratorApprovalRequired": true
+  },
+  "ContextPlan": {
+    "Policy": "Fixed context per scene across sampler conditions; 4096 is the planned tier for this first sampler wave, subject to exact chat-template tokenizer and memory preflight.",
+    "PlannedContextTokens": 4096,
+    "Status": "HeldUntilPerSceneFitAndMemoryPreflight"
   }
 }
