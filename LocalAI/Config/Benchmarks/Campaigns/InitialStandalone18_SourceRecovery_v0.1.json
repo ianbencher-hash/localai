@@ -1,0 +1,34 @@
+{
+  "SchemaVersion": 1,
+  "CampaignId": "InitialStandalone18_SourceRecovery_v0.1",
+  "Name": "Initial standalone 18-test first-wave batch",
+  "LaneId": "LEGACY-FIRST-WAVE-18",
+  "DeclaredJobCount": 18,
+  "JobCount": 0,
+  "Status": "BlockedMissingAuthority",
+  "SourceRecovery": {
+    "Required": true,
+    "Status": "NotFoundInCurrentRepositoryOrRetainedQueueArchives",
+    "Searches": [
+      "Current LocalAI queue files and 60-job queue",
+      "December 20 queue archives",
+      "December 23 queue archives",
+      "December 25 cleared 80-job archive",
+      "Visible chat and Library semantic search"
+    ],
+    "RejectedSubstitutions": [
+      "18-cell v0.16.0 pipeline campaign (not standalone)",
+      "42-request v0.5 targeted legacy core (separate follow-up)",
+      "60-job archived all-active-pack queue",
+      "80-run December 24/25 campaign"
+    ],
+    "Rule": "Do not create any job until exact model, scene, role, preset, context, output cap and conditions are recovered."
+  },
+  "Jobs": [],
+  "RunPolicy": {
+    "ConcurrentGenerations": 1,
+    "AppendOnly": true,
+    "ManualSemanticReviewRequired": true,
+    "AutomaticStart": false
+  }
+}
