@@ -1,4 +1,4 @@
-LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.8
+LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.9
 ======================================
 
 API UNLOAD AND SERVER STOP FIX v0.2.7
@@ -456,3 +456,54 @@ request-error responses fail.
 
 This is not target-hardware qualification. The corrected smoke must still be run on
 the laptop after v0.2.8 is installed and RustingStrata 1.8.9 is downloaded/preflighted.
+
+V0.2.9: OPTIONAL API RESPONSE FIELDS
+===================================
+
+The 2026-12-25 RustingStrata 1.8.9 target test established:
+- RustingStrata v1.8.9 executable and Qwen3.6 model hashes passed.
+- Vulkan and device-coherent-memory preflight passed on the AMD RX 6600M/gfx1032.
+- Qwen3.6 loaded into the server and remained healthy long enough to enter the API smoke test.
+- The smoke controller then raised a PowerShell PropertyNotFoundException because the response message did not expose an optional reasoning_content property.
+- The server was cleanly unloaded through POST /api/unload and the exact verified server PID was stopped by option 20.
+
+This was a controller bug, not a GPU/runtime gate failure. The smoke code now reads optional JSON fields through a safe property helper. It treats a missing reasoning_content as normal and still requires exact visible content plus finish_reason=stop. Missing content, wrong content, request errors and truncated output remain failures.
+
+The v0.2.9 synthetic regression adds:
+- valid content-only responses without reasoning_content;
+- dictionary-shaped JSON response objects;
+- missing visible content;
+- existing reasoning-only, truncated, wrong-marker and request-error cases.
+
+The target smoke has NOT yet been rerun with this fix. Do not count the 1.8.9 API as generation-qualified until three exact visible responses pass.
+
+Run the Qwen module installer:
+  Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.9.bat
+
+The v0.2.9 package supersedes v0.2.8. The RustingStrata v1.8.9 executable remains installed and verified at:
+  Applications\Other\RustingStrata\v1.8.9\rustingstrata.exe
+It does not need to be downloaded again unless its size/hash check fails.
+
+RUNTIME-SWITCHING DESIGN NOTE
+-----------------------------
+Current runtime switching must remain stage-boundary and serial. LocalAI must not
+switch engines while a generation is active. The orchestrator/controller should
+have a runtime-adapter interface that records the exact runtime/model/profile,
+checks API model identity, streams/checkpoints outputs, drains requests, unloads,
+and restores a known state before another model or runtime is selected.
+
+RustingStrata's current upstream API documentation describes POST /api/load,
+POST /api/unload, model discovery, and model-specific prompt-cache files under a
+single server. This may allow switching models within one long-lived RustingStrata
+process without restarting the engine. It is a promising future design path, not
+yet implemented or target-qualified in LocalAI. The existing Qwen lifecycle still
+owns one Qwen3.6 model path per server-state record. Do not modify that controller
+into a generic live router until the 1.8.9 Qwen3.6 lifecycle is proven.
+
+RustingStrata supports several smaller Qwen architectures (including Qwen3 4B,
+Qwen3.5 2B and 9B) in addition to Qwen3.6/Qwen4. It does not thereby support every
+existing small GGUF model. Compatibility must be checked by architecture and exact
+GGUF. The current upstream model table lists Gemma 4 separately and documents it
+as greedy-only with CPU attention; several usual runtime tuning flags do not apply.
+Keep KoboldCpp as the established general-purpose engine for unsupported existing
+models. Do not move every small model to RustingStrata by assumption.
