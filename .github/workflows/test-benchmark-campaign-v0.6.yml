@@ -14,6 +14,7 @@ on:
       - "LocalAI/Launcher/Engine/Diagnostics/Test-*.ps1"
       - "LocalAI/Config/Pipelines/Pilot_*.json"
       - "LocalAI/Config/Benchmarks/Pipelines/Matched_MultiModel_Support_Pilot_v0160.json"
+      - "AutomatedUploads/Tools/BenchmarkCampaignKit_v0.6/Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
   pull_request:
     branches:
       - uploaderworkaround
