@@ -507,3 +507,75 @@ GGUF. The current upstream model table lists Gemma 4 separately and documents it
 as greedy-only with CPU attention; several usual runtime tuning flags do not apply.
 Keep KoboldCpp as the established general-purpose engine for unsupported existing
 models. Do not move every small model to RustingStrata by assumption.
+RUSTINGSTRATA 1.8.9 TARGET RESULT AND V0.2.9 NEXT ACTION
+=======================================================
+
+The user has now downloaded and SHA-256-verified RustingStrata v1.8.9:
+  C:\LocalAI\Applications\Other\RustingStrata\v1.8.9\rustingstrata.exe
+The download manifest is:
+  C:\LocalAI\Applications\Other\Qwen35RuntimeDownloads.json
+
+Target option 18 passed on 2026-12-25:
+- Qwen3.6 model SHA-256 passed via isolated bounded-memory hash worker.
+- RustingStrata v1.8.9 executable SHA-256 passed.
+- Runtime Vulkan/model capability check exited 0.
+- RX 6600M / gfx1032 and device-coherent memory reported yes.
+- Gate path: Launcher\State\Qwen36RustingStrata189Gate.json.
+No model weights were uploaded by the preflight; the next option did load the model.
+
+Target option 19:
+- Server started at 127.0.0.1:8081, PID9056.
+- Qwen3.6 loaded far enough to enter the API smoke response handler.
+- LocalAI then raised PropertyNotFoundException because the RustingStrata response message omitted optional reasoning_content.
+- The error was in the LocalAI PowerShell smoke classifier, not the Vulkan/model preflight.
+- No exact visible completion was saved; this is not a smoke pass.
+- The server state was preserved as InProgress and option20 recovered it cleanly.
+
+Target option 20:
+- /health reported waiting=0.
+- POST /api/unload confirmed success=true and unloaded=true.
+- PID/executable/model path/port/start time were rechecked.
+- Exact owned PID9056 was stopped; stop phase Completed.
+- Archive: Launcher\State\Qwen36RustingStrata189Server.json.stopped-20261225_053519.json.
+
+MODULE V0.2.9 FIX
+-----------------
+v0.2.9 adds safe optional-field reads for the API message, including responses that contain message.content but omit reasoning_content. It also supports dictionary-shaped JSON objects. The smoke still requires three exact visible QWEN36_RUNTIME_OK responses with finish_reason=stop. Reasoning-only, truncated, empty/missing visible content, wrong marker and API request errors fail.
+
+Windows CI passed:
+  Run: 51726872495
+  URL: https://github.com/ianbencher-hash/localai/actions/runs/51726872495
+  Artifact ID: 17825332815
+  Artifact: LocalAI_Qwen35Inference_v0.2.9
+  Extracted installer ZIP: 73,991 bytes
+  SHA-256: 39e4976c5de6eaab93fa324e024eb483f87f192cafd82f8f388b41dfec728b81
+
+INSTALL V0.2.9
+--------------
+1. Extract the v0.2.9 package.
+2. Run Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.9.bat.
+3. Confirm workspace C:\LocalAI and type INSTALL.
+4. Restart Start_LocalAI.bat.
+5. Confirm the old Qwen3.6 server is no longer running (option20 already stopped the v1.8.9 PID; option5 may confirm state/port cleanly).
+6. Use option19 to retry the corrected visible API smoke. Option18 need not be repeated unless its gate record is invalid, the model/runtime hashes change, or the device/environment changes.
+7. If option19 passes three visible completions, use option20 once more to verify unload and exact server stop.
+8. If option19 fails, use option20, then preserve the new state JSON, API smoke JSON and server stdout/stderr. Do not start semantic batches.
+
+Do not run option21 or a semantic queue before the three visible API completions pass.
+
+QWEN BENCHMARK ORDER
+--------------------
+The current campaign spec is:
+  AutomatedUploads\NextBenchmarkBatch\EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.3.md
+
+Qwen3.6 runs first, then Qwen4 after its own independent RustingStrata 1.8.9 + exact Swift GGUF/PLE path passes. Both use the same four unchanged scenes:
+  BM-CHRON-001, BM-SYNTH-001, BM-WRITE-001, BM-SEMANTIC-001
+
+Each model gets its thinking baseline plus three compound speculative sampler presets, with three fresh repetitions per scene/preset. Context4096 and existing scene output caps stay fixed within the initial sampler comparison. This is 48 semantic jobs per qualified Qwen model. The old standalone models keep their own evidence-backed scene assignments in the later all-model batch.
+
+The broader programme is split into three independent benchmark sets:
+1. Standalone model capabilities and presets.
+2. Multi-model pipelines.
+3. Controller/orchestrator selection, stage feedback, recovery and runtime switching.
+
+Do not promote new launcher defaults until repeated role-specific task-quality evidence and human review support the change. Preserve old preset IDs and rollback.
