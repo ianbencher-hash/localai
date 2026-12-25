@@ -119,7 +119,7 @@ function Get-LocalAIPreset {
     return $preset
 }
 function Invoke-LocalAIChatCompletion {
-    param([Parameter(Mandatory=$true)][string]$BaseUrl,[Parameter(Mandatory=$true)][string]$ModelId,[Parameter(Mandatory=$true)][string]$SystemPrompt,[Parameter(Mandatory=$true)][string]$UserPrompt,[Parameter(Mandatory=$true)]$Preset,[Parameter(Mandatory=$true)]$ModelProfile,[int]$MaxTokens=768,[int]$TimeoutSeconds=3600,[string]$ApiKey='', [int]$SafetyMarginTokens=192,[int]$MinimumOutputTokens=192)
+    param([Parameter(Mandatory=$true)][string]$BaseUrl,[Parameter(Mandatory=$true)][string]$ModelId,[Parameter(Mandatory=$true)][string]$SystemPrompt,[Parameter(Mandatory=$true)][string]$UserPrompt,[Parameter(Mandatory=$true)]$Preset,[Parameter(Mandatory=$true)]$ModelProfile,[int]$MaxTokens=768,[int]$TimeoutSeconds=3600,[string]$ApiKey='', [int]$SafetyMarginTokens=192,[int]$MinimumOutputTokens=192,[switch]$RequireFullOutputBudget)
     if ($MaxTokens -lt 1 -or $MaxTokens -gt 32768) { throw 'MaxTokens must be between 1 and 32768.' }
     if ([string]::IsNullOrWhiteSpace($UserPrompt)) { throw 'The user prompt cannot be empty.' }
     $messages=@()
@@ -134,6 +134,11 @@ function Invoke-LocalAIChatCompletion {
     $budgetPlan=Get-LocalAIOutputBudgetPlan -ContextLimitTokens $contextLimit -PromptTokens $promptTokens -SafetyMarginTokens $SafetyMarginTokens -RequestedMaxTokens $MaxTokens -MinimumOutputTokens $MinimumOutputTokens
     $availableOutput=[int]$budgetPlan.AvailableOutputTokens
     $appliedMaxTokens=[int]$budgetPlan.AppliedMaxTokens
+    if ($RequireFullOutputBudget -and $appliedMaxTokens -lt $MaxTokens) {
+        $strictError=[System.InvalidOperationException]::new(('Strict benchmark budget rejected before dispatch: prompt={0}; requested output={1}; available output={2}; context={3}; safety margin={4}. No generation request was sent.' -f $promptTokens,$MaxTokens,$availableOutput,$contextLimit,$SafetyMarginTokens))
+        $strictError.Data['StrictBudgetPreflight']=[pscustomobject]@{PromptTokens=$promptTokens;RequestedMaxTokens=$MaxTokens;AvailableOutputTokens=$availableOutput;AppliedMaxTokens=$appliedMaxTokens;ContextLimitTokens=$contextLimit;SafetyMarginTokens=$SafetyMarginTokens;GenerationDispatched=$false}
+        throw $strictError
+    }
     if ($appliedMaxTokens -lt $MaxTokens) {
         Write-Host ('Context manager reduced output budget from {0} to {1} tokens (prompt {2}/{3}; safety margin {4}).' -f $MaxTokens,$appliedMaxTokens,$promptTokens,$contextLimit,$SafetyMarginTokens) -ForegroundColor Yellow
     }
