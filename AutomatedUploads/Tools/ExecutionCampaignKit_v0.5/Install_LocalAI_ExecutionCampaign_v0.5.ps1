@@ -247,6 +247,11 @@ function Get-FileSha256([string]$Path){
 function Get-GitBlobSha1([string]$Path){
     if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return ''}
     $bytes=[System.IO.File]::ReadAllBytes($Path)
+    # Git stores normalized text line endings. Windows checkouts may expand LF to CRLF;
+    # normalize only CRLF pairs before calculating the Git object identity.
+    $sourceText=[System.Text.Encoding]::UTF8.GetString($bytes)
+    $sourceText=$sourceText.Replace("`r`n","`n")
+    $bytes=[System.Text.Encoding]::UTF8.GetBytes($sourceText)
     $headerText=('blob {0}' -f $bytes.Length)+[char]0
     $header=[System.Text.Encoding]::ASCII.GetBytes($headerText)
     $stream=New-Object System.IO.MemoryStream
@@ -378,6 +383,8 @@ $baselineMismatches=New-Object System.Collections.ArrayList
 foreach($key in $baselineHashes.Keys){
     $destination=Join-Path $rootPath ($key.Replace('/','\'))
     $current=Get-FileSha256 $destination
+    # A missing path is a new payload addition, not an unsupported installed version.
+    if([string]::IsNullOrWhiteSpace($current)){continue}
     $approved=@($baselineHashes[$key])+@($manifestHashes[$key])
     if($approved -notcontains $current){
         $shownCurrent=if([string]::IsNullOrWhiteSpace($current)){'<missing>'}else{$current}

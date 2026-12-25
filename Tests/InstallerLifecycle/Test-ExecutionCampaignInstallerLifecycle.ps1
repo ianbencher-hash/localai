@@ -64,7 +64,7 @@ try{
     $tokens=$null;$parseErrors=$null
     $installerAst=[System.Management.Automation.Language.Parser]::ParseFile($installer,[ref]$tokens,[ref]$parseErrors)
     Assert-Lifecycle (@($parseErrors).Count -eq 0) 'Extracted installer parses under Windows PowerShell 5.1.'
-    foreach($functionName in @('Test-ExactStandaloneWorkbenchV017Pair','Get-ECInstallerPayloadEntries')){
+    foreach($functionName in @('Test-ExactStandaloneWorkbenchV017Pair','Get-ECInstallerPayloadEntries','Get-GitBlobSha1')){
         $functionAst=$installerAst.Find({
             param($node)
             $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $functionName
@@ -110,6 +110,10 @@ try{
 
     $assertBaselineEntry=Join-Path $BaselineWorkspaceRoot 'Start_LocalAI.bat'
     Assert-Lifecycle (Test-Path -LiteralPath $assertBaselineEntry -PathType Leaf) 'Canonical main baseline contains the LocalAI workspace entry point.'
+    $mainRuntimePath=Join-Path $BaselineWorkspaceRoot 'Launcher\Modules\RuntimeManager\run.ps1'
+    $mainKoboldPath=Join-Path $BaselineWorkspaceRoot 'Launcher\Modules\KoboldCpp\run.ps1'
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $mainRuntimePath) -eq 'f779e33e215e78d660cfef96b22e46131c4a8734') 'Windows checkout RuntimeManager source resolves to the exact canonical-main Git blob.'
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $mainKoboldPath) -eq '9e50ed7c1dcb5d9a095fb543b5197ee8f5d41c43') 'Windows checkout KoboldCpp source resolves to the exact canonical-main Git blob.'
     $cleanTarget=Join-Path $testRoot 'clean-install-target'
     Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $cleanTarget
     $cleanExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $cleanTarget

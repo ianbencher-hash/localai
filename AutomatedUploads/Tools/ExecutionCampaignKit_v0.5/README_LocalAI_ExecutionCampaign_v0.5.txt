@@ -24,7 +24,9 @@ COMPATIBILITY
   cooldown policy.
 - The Pipeline Runner, selected-model configuration bridge and the new integrated
   Execution Campaign module are installed separately.
-- Any unknown or partially modified existing file is rejected before installation.
+- Exact canonical Git blob baselines are checked after normalizing Windows CRLF
+  checkout line endings; missing new-payload destinations are treated as additions.
+- Any existing unknown or partially modified file is rejected before installation.
 - On a post-install regression failure, the installer attempts to restore only
   files that it changed and verifies the current hash before rollback.
 
