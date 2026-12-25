@@ -155,12 +155,22 @@ function Get-LocalAISelectedModelConfiguration {
             throw 'Selected generation preset could not be reconstructed from its validated source.'
         }
         $chosen.Id=$presetId
-        if ([string]::IsNullOrWhiteSpace([string]$chosen.Name)) {
-            $chosen.Name=[string]$selection.GenerationPresetName
+        $chosenNameProperty=$chosen.PSObject.Properties['Name']
+        $chosenName=if ($null -ne $chosenNameProperty) { [string]$chosenNameProperty.Value } else { '' }
+        if ([string]::IsNullOrWhiteSpace($chosenName)) {
+            $selectedNameProperty=$selection.PSObject.Properties['GenerationPresetName']
+            if ($null -ne $selectedNameProperty) { $chosenName=[string]$selectedNameProperty.Value }
         }
-        if ([string]::IsNullOrWhiteSpace([string]$chosen.Status)) {
-            $chosen.Status=[string]$selection.GenerationPresetStatus
+        if ([string]::IsNullOrWhiteSpace($chosenName)) { throw 'Selected generation preset has no display name.' }
+        if ($null -eq $chosenNameProperty) { Add-Member -InputObject $chosen -MemberType NoteProperty -Name 'Name' -Value $chosenName } else { $chosenNameProperty.Value=$chosenName }
+        $chosenStatusProperty=$chosen.PSObject.Properties['Status']
+        $chosenStatus=if ($null -ne $chosenStatusProperty) { [string]$chosenStatusProperty.Value } else { '' }
+        if ([string]::IsNullOrWhiteSpace($chosenStatus)) {
+            $selectedStatusProperty=$selection.PSObject.Properties['GenerationPresetStatus']
+            if ($null -ne $selectedStatusProperty) { $chosenStatus=[string]$selectedStatusProperty.Value }
         }
+        if ([string]::IsNullOrWhiteSpace($chosenStatus)) { throw 'Selected generation preset has no status.' }
+        if ($null -eq $chosenStatusProperty) { Add-Member -InputObject $chosen -MemberType NoteProperty -Name 'Status' -Value $chosenStatus } else { $chosenStatusProperty.Value=$chosenStatus }
         $chosen.Parameters=$presetParameters
         foreach ($metadataName in @('Description','Notes','Provenance')) {
             if ($null -eq $chosen.PSObject.Properties[$metadataName]) {
