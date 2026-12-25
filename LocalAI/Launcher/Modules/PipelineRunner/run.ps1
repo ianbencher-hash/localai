@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot,[switch]$CampaignOnly)
+param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot,[switch]$CampaignOnly,[string]$RunPipelineId='',[string]$RunBenchmarkCampaignId='',[string]$RunBenchmarkConditionRole='',[string]$RunBenchmarkCampaignJobId='',[int]$RunBenchmarkReplicationIndex=1,[switch]$RunNonInteractiveBenchmark)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 # Model-picker selection sets the single-request default only; explicit pipeline-stage presets remain authoritative.
@@ -621,11 +621,25 @@ function Invoke-PipelineDefinition {
             $targetModelFile = [string]$resolvedStageModelFiles[[string]$stage.Id]
             if (-not [string]::IsNullOrWhiteSpace($targetModelFile)) {
                 Write-Host ''; Write-Host ('Preparing model for stage: {0}' -f $stage.Name) -ForegroundColor Cyan
-                if (-not (Start-OrSwitchModel -TargetModelFile $targetModelFile -Quiet)) {
+                $requestedContext=0
+                if($null -ne $definition.ContextManager -and $definition.ContextManager.PSObject.Properties.Name -contains 'RuntimeContextTokens'){
+                    $requestedContext=[int]$definition.ContextManager.RuntimeContextTokens
+                }
+                if($requestedContext -gt 0){
+                    if(-not (Start-OrSwitchModel -TargetModelFile $targetModelFile -Quiet -ContextSizeOverride $requestedContext)){
+                        throw ('Runtime Manager could not safely load target model for stage {0} at exact context {1}: {2}' -f $stage.Id,$requestedContext,$targetModelFile)
+                    }
+                }elseif(-not (Start-OrSwitchModel -TargetModelFile $targetModelFile -Quiet)){
                     throw ('Runtime Manager could not safely load/verify target model for stage {0}: {1}' -f $stage.Id,$targetModelFile)
                 }
             }
             $ctx=Get-ActiveContextAndProfile
+            if($requestedContext -gt 0){
+                $actualRuntimeContext=Get-LocalAIKoboldContextLimit -BaseUrl $baseUrl
+                if([int]$actualRuntimeContext -ne $requestedContext){
+                    throw ('AppliedContextMismatch: stage {0} requires exact context {1}; runtime reports {2}. No generation request was sent.' -f $stage.Id,$requestedContext,$actualRuntimeContext)
+                }
+            }
             if (-not [string]::IsNullOrWhiteSpace($targetModelFile) -and -not [string]::Equals([string]$ctx.Context.ModelFile,$targetModelFile,[System.StringComparison]::OrdinalIgnoreCase)) { throw ('Active GGUF does not match stage {0} target. No request was sent.' -f $stage.Id) }
             $runtimeCheck=Get-CurrentRuntime
             if (-not $runtimeCheck.ApiReady -or -not $runtimeCheck.SafeToManage -or -not $runtimeCheck.State -or -not [string]::Equals([string]$runtimeCheck.State.ModelFile,[string]$ctx.Context.ModelFile,[System.StringComparison]::OrdinalIgnoreCase)) { throw ('Runtime ownership or model identity verification failed before stage {0}. No generation request was sent.' -f $stage.Id) }
@@ -1251,6 +1265,24 @@ function Show-ProfileCatalogue {
     Write-Host ''; Write-Host 'Registered model generation profiles' -ForegroundColor Cyan
     foreach ($file in @(Get-ChildItem -LiteralPath $profileRoot -Filter '*.json' -File | Sort-Object Name)) { try { $p=Get-LocalAIJsonFile -Path $file.FullName; $state=if ($p.ReadyForGeneration) {'Ready'} else {'Not configured'}; Write-Host (' {0,-24} {1,-17} {2}' -f $p.Id,$state,$p.Name) } catch { Write-Host (' {0} [INVALID: {1}]' -f $file.Name,$_.Exception.Message) -ForegroundColor Red } }
     Write-Host ''; [void](Read-Host 'Press Enter to return')
+}
+if(-not [string]::IsNullOrWhiteSpace($RunPipelineId)){
+    if(-not $RunNonInteractiveBenchmark){throw 'Scripted PipelineId dispatch requires RunNonInteractiveBenchmark so the requested full output budget is used or fails before generation.'}
+    $script:LastPipelineRunId=''
+    $script:LastPipelineRunJsonPath=''
+    Invoke-PipelineDefinition -PipelineId $RunPipelineId -BenchmarkPresetSetId '' -BenchmarkCampaignId $RunBenchmarkCampaignId -BenchmarkConditionRole $RunBenchmarkConditionRole -BenchmarkCampaignJobId $RunBenchmarkCampaignJobId -BenchmarkReplicationIndex $RunBenchmarkReplicationIndex -NonInteractiveBenchmarkRun
+    if([string]::IsNullOrWhiteSpace([string]$script:LastPipelineRunJsonPath) -or -not(Test-Path -LiteralPath $script:LastPipelineRunJsonPath -PathType Leaf)){
+        throw 'Scripted PipelineId dispatch completed without a durable run JSON archive.'
+    }
+    $record=Get-LocalAIJsonFile -Path $script:LastPipelineRunJsonPath
+    return [pscustomobject]@{
+        RunId=[string]$record.RunId
+        RunJsonPath=[string]$script:LastPipelineRunJsonPath
+        Status=[string]$record.Status
+        PipelineId=[string]$record.PipelineId
+        FinalOutputStageId=[string]$record.FinalOutputStageId
+        OutputValidationStatus=[string]$record.OutputValidationStatus
+    }
 }
 if($CampaignOnly){Invoke-PipelineBenchmarkCampaign;return}
 

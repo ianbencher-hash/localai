@@ -95,7 +95,8 @@ $baselineHashes=@{
         # Exact prior SingleModelLaunchQualification variant reviewed from the user's workspace.
         # Accepted only because this package installs the newer runner with the verified bridge and v0.6 safeguards.
         'e6fadc70639ec515fd98edbada48e0bd16c2069610c77991dbf653dde3af2c25',
-        'fe1fe9718418e0f3e59691eb8c7aab53a646a7f6'
+        'fe1fe9718418e0f3e59691eb8c7aab53a646a7f6',
+        'fd1263277428be3d3031586f3304b32995aff27f'
     )
     'launcher/modules/runtimemanager/run.ps1'=@(
         'f779e33e215e78d660cfef96b22e46131c4a8734',
@@ -149,7 +150,8 @@ $baselineHashes=@{
         'f37ee4b15f00ab9a18dcf5d7bc87634d4942942f',
         '5e70f45961b5e96ed89966c3610f17bf2265c77f',
         'c63c3f0f5d6aef39dc05afa971b9dc6aba5ea07a',
-        '9c6b63639cb4d1050cb643b08827a5cff8babcee'
+        '9c6b63639cb4d1050cb643b08827a5cff8babcee',
+        '61cbd6c921e7f5e5926ee15f71947469f4070842'
     )
     'launcher/modules/executioncampaign/run.ps1'=@(
         '5dc2957d608954846bcb9d825cd8402efb01dfa1',
