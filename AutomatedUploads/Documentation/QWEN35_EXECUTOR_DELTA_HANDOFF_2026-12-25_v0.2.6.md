@@ -73,16 +73,16 @@ Patch: Get-Qwen36OptionalPropertyValue safely reads optional properties from PSC
 Synthetic regression includes content-only response, dictionary-shaped response, missing visible content, reasoning-only/truncated response, wrong marker and request failure.
 
 Windows CI passed:
-- Run: 51728322567
-- URL: https://github.com/ianbencher-hash/localai/actions/runs/51728322567
+- Run: 51728746455
+- URL: https://github.com/ianbencher-hash/localai/actions/runs/51728746455
 - Parser/regression suite: PASS
 - Exact package assembly: PASS
 - Artifact upload: PASS
-- Artifact ID: 17825976899
+- Artifact ID: 17825827940
 - Artifact name: LocalAI_Qwen35Inference_v0.2.9
 - Retention expiry: 2027-01-08
-- Extracted installer ZIP size: 75,700 bytes
-- SHA-256: 8357af382f5d8bb29bb5ffe8a96961a734a8e122df969c10a3a07959f320fee0
+- Extracted installer ZIP size: 75,956 bytes
+- SHA-256: fb6f7eaf0b661d1acb59a8077769a3ac95796b376dcd8af011a58845fa608664
 
 The package is available to the user at sandbox:/mnt/data/LocalAI_Qwen35Inference_v0.2.9_install.zip. Windows CI uses synthetic API responses. It does not load Qwen on RX6600M or prove target generation.
 
