@@ -814,6 +814,50 @@ function Archive-Qwen36StaleState {
     Write-Host ('Exited/crashed state preserved: '+$archive) -ForegroundColor Yellow
 }
 
+function Test-Qwen36SmokeResponse {
+    param(
+        $Response,
+        [string]$ExpectedVisibleContent,
+        [string]$RequestFailure = ''
+    )
+    $choices=@()
+    if ($null -ne $Response) { $choices=@($Response.choices|Select-Object -First 1) }
+    $message=$null
+    $finishReason=''
+    $visibleContent=''
+    $reasoningLength=0
+    if ($choices.Count -eq 1 -and $null -ne $choices[0].message) {
+        $message=$choices[0].message
+        $finishReason=[string]$choices[0].finish_reason
+        $visibleContent=[string]$message.content
+        if ($null -ne $message.reasoning_content) { $reasoningLength=([string]$message.reasoning_content).Length }
+    }
+
+    $passed=$false
+    $failureReason=''
+    if (-not [string]::IsNullOrWhiteSpace($RequestFailure)) {
+        $failureReason='Request failed: '+$RequestFailure
+    } elseif ($null -eq $message) {
+        $failureReason='No assistant message was returned.'
+    } elseif ($finishReason -ne 'stop') {
+        $failureReason=('Incomplete/abnormal finish_reason: '+$finishReason)
+    } elseif ($visibleContent.Trim() -cne $ExpectedVisibleContent) {
+        $failureReason=('Visible content mismatch. Expected exact marker; received '+$visibleContent.Length+' characters.')
+    } else {
+        $passed=$true
+    }
+
+    return [pscustomobject]@{
+        Passed=[bool]$passed
+        Failure=$failureReason
+        FinishReason=$finishReason
+        VisibleContent=$visibleContent
+        VisibleContentLength=$visibleContent.Length
+        ReasoningContentLength=$reasoningLength
+        Response=$Response
+    }
+}
+
 function Start-Qwen36Server {
     param([string]$GatePath,[string]$StatePath,[string]$RunRoot)
     $gate = Test-Qwen36Gate -GatePath $GatePath
@@ -948,39 +992,17 @@ function Start-Qwen36Server {
             $attemptFailure=$_.Exception.Message
         }
 
-        $choices=@()
-        if ($null -ne $response) { $choices=@($response.choices|Select-Object -First 1) }
-        $message=$null
-        $finishReason=''
-        $visibleContent=''
-        $reasoningLength=0
-        if ($choices.Count -eq 1 -and $null -ne $choices[0].message) {
-            $message=$choices[0].message
-            $finishReason=[string]$choices[0].finish_reason
-            $visibleContent=[string]$message.content
-            if ($null -ne $message.reasoning_content) { $reasoningLength=([string]$message.reasoning_content).Length }
-        }
-
-        $passed=($attemptFailure -eq '' -and $null -ne $message -and $finishReason -eq 'stop' -and $visibleContent.Trim() -ceq $expectedSmokeText)
-        $failureReason=''
-        if ($attemptFailure -ne '') {
-            $failureReason='Request failed: '+$attemptFailure
-        } elseif ($null -eq $message) {
-            $failureReason='No assistant message was returned.'
-        } elseif ($finishReason -ne 'stop') {
-            $failureReason=('Incomplete/abnormal finish_reason: '+$finishReason)
-        } elseif ($visibleContent.Trim() -cne $expectedSmokeText) {
-            $failureReason=('Visible content mismatch. Expected exact marker; received '+$visibleContent.Length+' characters.')
-        }
+        $smokeCheck=Test-Qwen36SmokeResponse -Response $response -ExpectedVisibleContent $expectedSmokeText -RequestFailure $attemptFailure
+        $passed=[bool]$smokeCheck.Passed
 
         [void]$smokes.Add([pscustomobject]@{
             Repetition=$i
-            Passed=[bool]$passed
-            FinishReason=$finishReason
-            VisibleContent=$visibleContent
-            VisibleContentLength=$visibleContent.Length
-            ReasoningContentLength=$reasoningLength
-            Failure=$failureReason
+            Passed=$passed
+            FinishReason=[string]$smokeCheck.FinishReason
+            VisibleContent=[string]$smokeCheck.VisibleContent
+            VisibleContentLength=[int]$smokeCheck.VisibleContentLength
+            ReasoningContentLength=[int]$smokeCheck.ReasoningContentLength
+            Failure=[string]$smokeCheck.Failure
             Response=$response
             RecordedAt=(Get-Date).ToString('o')
         })
