@@ -485,7 +485,7 @@ The user downloaded RustingStrata v1.8.9 and verified its SHA-256 at the target.
 
 ### v0.2.9 patch and package
 
-Module v0.2.9 adds optional JSON property reads for PSCustomObject/IDictionary responses; synthetic tests cover content-only and dictionary responses plus missing content, reasoning-only/truncated, wrong marker and request errors. Windows CI passed in run51728746455; artifact17825976899. Extracted installer size75,956 bytes, SHA-256 fb6f7eaf0b661d1acb59a8077769a3ac95796b376dcd8af011a58845fa608664. This proves package/regression integrity, not target generation. Corrected target smoke remains outstanding.
+Module v0.2.9 adds optional JSON property reads for PSCustomObject/IDictionary responses; synthetic tests cover content-only and dictionary responses plus missing content, reasoning-only/truncated, wrong marker and request errors. Windows CI passed in run51728746455; artifact17825827940. Extracted installer size75,956 bytes, SHA-256 fb6f7eaf0b661d1acb59a8077769a3ac95796b376dcd8af011a58845fa608664. This proves package/regression integrity, not target generation. Corrected target smoke remains outstanding.
 
 ### Runtime/pipeline architecture update
 
