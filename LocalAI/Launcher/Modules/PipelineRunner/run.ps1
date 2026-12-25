@@ -9,6 +9,9 @@ $pipelineRoot=Join-Path $WorkspaceRoot 'Config\Pipelines'
 $launcherConfigPath=Join-Path $WorkspaceRoot 'Config\Launcher.json'
 $runtimeManagerPath=Join-Path $WorkspaceRoot 'Launcher\Modules\RuntimeManager\run.ps1'
 . $enginePath
+$selectedModelConfigurationPath=Join-Path $WorkspaceRoot 'Launcher\Engine\SelectedModelConfiguration.ps1'
+if (-not (Test-Path -LiteralPath $selectedModelConfigurationPath -PathType Leaf)) { throw 'Selected model configuration integration is missing.' }
+. $selectedModelConfigurationPath
 $thermalPacingPath=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ThermalPacing.ps1'
 if (-not (Test-Path -LiteralPath $thermalPacingPath -PathType Leaf)) { throw 'Workload-aware thermal pacing engine is missing.' }
 . $thermalPacingPath
@@ -28,7 +31,16 @@ foreach ($p in @($profileRoot,$pipelineRoot,$logRoot)) { if (-not (Test-Path -Li
 function Get-ActiveContextAndProfile {
     $context=Get-LocalAIActiveModelContext -WorkspaceRoot $WorkspaceRoot -BaseUrl $baseUrl -Port $apiPort
     $resolved=Get-LocalAIModelGenerationProfile -WorkspaceRoot $WorkspaceRoot -ModelContext $context
-    return [pscustomobject]@{Context=$context;Resolved=$resolved;Profile=$resolved.Profile;ProfilePath=$resolved.Path}
+    $selection=Get-LocalAISelectedModelConfiguration -WorkspaceRoot $WorkspaceRoot -ModelContext $context -ResolvedProfile $resolved
+    if ([string]$selection.SelectionStatus -eq 'IgnoredInvalid' -and -not $script:SelectedModelConfigurationWarningShown) {
+        Write-Host ('Saved model configuration was ignored: '+[string]$selection.SelectionReason) -ForegroundColor Yellow
+        $script:SelectedModelConfigurationWarningShown=$true
+    }
+    return [pscustomobject]@{
+        Context=$context;Resolved=$resolved;Profile=$selection.Profile;ProfilePath=$resolved.Path
+        SelectedPresetId=[string]$selection.SelectedPresetId;SelectedPresetName=[string]$selection.SelectedPresetName
+        SelectionStatus=[string]$selection.SelectionStatus;SelectionSource=[string]$selection.SelectionSource
+    }
 }
 function Read-UserInputText {
     Write-Host 'Enter text, or enter @ followed by a text-file path to load its contents.' -ForegroundColor DarkGray
@@ -97,6 +109,9 @@ function Invoke-SingleRequest {
     $ctx=Get-ActiveContextAndProfile
     Write-Host ('Active model: {0}' -f $ctx.Context.ModelFile) -ForegroundColor Green
     Write-Host ('Matched profile: {0}' -f $ctx.Profile.Name) -ForegroundColor Green
+    if (-not [string]::IsNullOrWhiteSpace([string]$ctx.SelectedPresetId)) {
+        Write-Host ('Model-configuration default: {0}' -f $ctx.SelectedPresetName) -ForegroundColor DarkCyan
+    }
     $preset=Select-Preset -ModelProfile $ctx.Profile; if ($null -eq $preset) { return }
     $inputText=Read-UserInputText; $modelId=$ctx.Context.ModelId
     $maxText=Read-Host 'Maximum response tokens (default 768)'; $maxTokens=768
