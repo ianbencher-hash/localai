@@ -42,7 +42,7 @@ if($hasCampaignCenter){
     $counterInitIndex=$pipelineText.IndexOf('$script:ThermalConsecutiveHeavyRuns = 0',[System.StringComparison]::Ordinal)
     $counterReadIndex=$pipelineText.IndexOf('([int]$script:ThermalConsecutiveHeavyRuns)',[System.StringComparison]::Ordinal)
     Add-Check 'Thermal heavy-run state is initialized before strict-mode reads' ($counterInitIndex -ge 0 -and $counterReadIndex -gt $counterInitIndex -and -not $pipelineText.Contains('if ($null -eq $script:ThermalConsecutiveHeavyRuns)')) 'The module assigns the state directly before any benchmark stage can read it.'
-}elseif($isPreservedV017Pair){
+}elseif($standaloneText.Contains('Get-LocalAIThermalCooldownDecision')){
     Add-Check 'Preserved standalone runner fixture does not require a campaign menu module' (-not $hasCampaignCenter) 'The v0.17.0 preservation-only fixture checks the standalone pair and must not require the separate campaign-center module.'
 }else{
     Add-Check 'Legacy v0.6 campaign menu remains reachable before the v0.7 overlay' ($pipelineText.Contains("12. Run/resume matched multi-scenario support-model pilot") -and $pipelineText.Contains("'12' { Invoke-PipelineBenchmarkCampaign }")) 'A pre-overhaul v0.6 installation still exposes its original campaign entry until the v0.7 menu overlay is installed.'
