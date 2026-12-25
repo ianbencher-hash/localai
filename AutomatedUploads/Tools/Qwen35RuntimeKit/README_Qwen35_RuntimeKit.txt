@@ -426,7 +426,7 @@ help; a slower token stream by itself does not.
 
 The existing EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2 remains authoritative for its
 already-defined waves and baseline presets. The Qwen-family supplement
-QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md adds role comparisons
+QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.2.md adds role comparisons
 and compound exploratory presets. Every suitable campaign must include both the
 approved baseline and a notable group of deliberately speculative multi-parameter
 presets. Test those bundles together first; refine promising bundles afterwards.
