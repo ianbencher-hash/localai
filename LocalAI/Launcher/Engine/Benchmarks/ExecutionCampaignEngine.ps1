@@ -658,7 +658,7 @@ function New-ECQwenSceneContextPlan {
     $required=$PromptTokens+$TemplateReserveTokens+$MaxTokens+$SafetyMarginTokens
     $fit=@($tiers|Where-Object {$_ -ge $required})
     if($fit.Count -eq 0){
-        throw ('SceneContextFitFailure: '+$ModelId+'/'+$SceneId+' requires '+$required+' tokens (prompt='+$PromptTokens+', template reserve='+$TemplateReserveTokens+', unchanged output='+$MaxTokens+', safety='+$SafetyMarginTokens+'); qualified tiers='+($tiers -join ',')+'. No output-budget reduction or unqualified context fallback was attempted.')
+        throw ('SceneContextFitFailure: '+$ModelId+'/'+$SceneId+' requires '+$required+' tokens (prompt='+$PromptTokens+', template reserve='+$TemplateReserveTokens+', unchanged output='+$MaxTokens+', safety='+$SafetyMarginTokens+'); qualified tiers='+($tiers -join ',')+'. No output-budget reduction was attempted and no unqualified context fallback was selected.')
     }
     $chosen=[int]$fit[0]
     return [pscustomobject]@{
