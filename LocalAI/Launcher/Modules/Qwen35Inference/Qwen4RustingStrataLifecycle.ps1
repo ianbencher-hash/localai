@@ -127,7 +127,7 @@ function Test-Qwen4OwnedProcess {
     $expected=[System.IO.Path]::GetFullPath([string]$State.Executable)
     if(-not [string]::Equals($actual,$expected,[System.StringComparison]::OrdinalIgnoreCase)){return [pscustomobject]@{Owned=$false;Reason='Executable path does not match the recorded RustingStrata binary.';Process=$process}}
     $command=[string]$cim.CommandLine
-    foreach($required in @([string]$State.FirstShard,[string]$State.PlePath,'--ple-rows','disk','--ctx',[string]$State.ContextTokens)){
+    foreach($required in @([string]$State.FirstShard,[string]$State.PlePath,'--ple-rows','disk','--ctx',[string]$State.ContextTokens,'--kv','q8','--threads','4','--parallel','1','--backend','vulkan','--gpu')){
         if($command.IndexOf($required,[System.StringComparison]::OrdinalIgnoreCase)-lt 0){return [pscustomobject]@{Owned=$false;Reason=('Command line no longer matches the recorded Qwen4 invocation: '+$required);Process=$process}}
     }
     try{
