@@ -483,10 +483,12 @@ function Invoke-ECQwenPhase {
         $runtime=Get-ECQwenRuntimeInfo -ModelId $modelId
         $modelJobs=@($queued|Where-Object {$_.ModelId -eq $modelId})
         $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent)
-        $startAttempted=$false
+        $previousRunId=''
+        if(Test-Path -LiteralPath $runtime.StatePath -PathType Leaf){
+            try{$previousRunId=[string](Get-Content -LiteralPath $runtime.StatePath -Raw -Encoding UTF8|ConvertFrom-Json).RunId}catch{}
+        }
         try{
             Assert-ECNoKoboldRuntime
-            $startAttempted=$true
             $runtime=Start-ECQwenRuntime -Runtime $runtime
             foreach($original in $modelJobs){
                 $live=Get-ECState
@@ -515,7 +517,14 @@ function Invoke-ECQwenPhase {
                 }
             }
         }finally{
-            if($startAttempted){try{Stop-ECQwenRuntime -Runtime $runtime|Out-Null}catch{Write-Host ('CRITICAL: Qwen start/stop cleanup not confirmed; owner state retained for recovery. '+$_.Exception.Message) -ForegroundColor Red}}
+            $newRunId=''
+            $newPid=0
+            if(Test-Path -LiteralPath $runtime.StatePath -PathType Leaf){
+                try{$liveState=Get-Content -LiteralPath $runtime.StatePath -Raw -Encoding UTF8|ConvertFrom-Json;$newRunId=[string]$liveState.RunId;$newPid=[int]$liveState.ProcessId}catch{}
+            }
+            if($newPid -gt 0 -and $newRunId -ne $previousRunId){
+                try{Stop-ECQwenRuntime -Runtime $runtime|Out-Null}catch{Write-Host ('CRITICAL: new Qwen run unload/stop cleanup not confirmed; owner state retained for recovery. '+$_.Exception.Message) -ForegroundColor Red}
+            }
             try{$restore=Restore-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace;Write-Host ('Processor ceiling restore: '+$restore.Status+' | '+$restore.Message) -ForegroundColor Green}
             catch{Write-Host ('CRITICAL: exact processor ceiling restore failed; recovery journal preserved: '+$_.Exception.Message) -ForegroundColor Red;throw}
         }
