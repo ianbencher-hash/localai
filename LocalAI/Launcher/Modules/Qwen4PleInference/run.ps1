@@ -94,6 +94,8 @@ function Invoke-Qwen4TechnicalQualification {
         $serverProcess=Start-Process -FilePath $exe -ArgumentList $quoted -WorkingDirectory (Split-Path -Parent $exe) -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
         try{$serverProcess.PriorityClass=[System.Diagnostics.ProcessPriorityClass]::BelowNormal}catch{}
         $identity=Get-Qwen4ProcessIdentity -ProcessId ([int]$serverProcess.Id)
+        if($null -eq $identity){throw 'Could not read exact Qwen4 process identity after launch.'}
+        $startedAtUtc=[string]$identity.StartedAtUtc
         $record.ProcessId=[int]$serverProcess.Id;$record.CommandLine=[string]$identity.CommandLine
         $state=[pscustomobject]@{
             SchemaVersion=1;Status='LaunchRequested';QualificationId=[string]$record.QualificationId
@@ -117,9 +119,9 @@ function Invoke-Qwen4TechnicalQualification {
         $apiModel=Get-Qwen4EndpointModelId -BaseUrl $baseUrl
         if($apiModel -cne [string]$model.ModelId){throw ('API model ID mismatch. Expected {0}, received {1}' -f $model.ModelId,$apiModel)}
         $record.ApiModelId=$apiModel;$state.Status='Running';$state.ApiModelId=$apiModel;Write-Qwen4Json -Path $statePath -Object $state
+        $loaded=$true
         $record.PostLoadMemory=Get-Qwen4SystemMemorySnapshot;$record.PostLoadGpu=Get-Qwen4GpuSnapshot
         Assert-Qwen4PostLoadMemory -System $record.PostLoadMemory -Gpu $record.PostLoadGpu
-        $loaded=$true
         $record.SmokeResults=Invoke-Qwen4ApiSmoke -BaseUrl $baseUrl -ApiModelId $apiModel -Repetitions 3
         if(@($record.SmokeResults|Where-Object{$_.Passed}).Count -ne 3){throw 'Qwen4 96-token visible API smoke did not pass 3/3.'}
         $record.UnloadResponse=Invoke-Qwen4Unload -BaseUrl $baseUrl
@@ -138,10 +140,12 @@ function Invoke-Qwen4TechnicalQualification {
                 $state=Get-Content -LiteralPath $statePath -Raw -Encoding UTF8|ConvertFrom-Json
                 $owner=Test-Qwen4OwnedProcess -State $state
                 if($owner.Owned){
+                    $unloadSafe=$false
                     if($loaded){
-                        try{$record.UnloadResponse=Invoke-Qwen4Unload -BaseUrl $baseUrl;$record.UnloadConfirmed=$true}catch{$record.Warnings+=('Unload recovery failed: '+$_.Exception.Message)}
-                    }
-                    try{$record.StopStatus=(Stop-Qwen4OwnedProcess -State $state).Status}catch{$record.Warnings+=('Owner-aware stop failed: '+$_.Exception.Message)}
+                        try{$record.UnloadResponse=Invoke-Qwen4Unload -BaseUrl $baseUrl;$record.UnloadConfirmed=$true;$unloadSafe=$true}catch{$record.Warnings+=('Unload recovery failed; process will be preserved for manual recovery: '+$_.Exception.Message)}
+                    }else{$unloadSafe=$true}
+                    if($unloadSafe){try{$record.StopStatus=(Stop-Qwen4OwnedProcess -State $state).Status}catch{$record.Warnings+=('Owner-aware stop failed: '+$_.Exception.Message)}}
+                    else{$record.StopStatus='RecoveryRequired_UnloadNotConfirmed';$state.Status='RecoveryRequired';Write-Qwen4Json -Path $statePath -Object $state}
                 }else{$record.Warnings+=('Recovery refused stop because process ownership was not exact: '+$owner.Reason)}
             }catch{$record.Warnings+=('Recovery step failed: '+$_.Exception.Message)}
         }
