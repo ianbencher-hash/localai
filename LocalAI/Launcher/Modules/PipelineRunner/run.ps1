@@ -627,9 +627,9 @@ function Invoke-PipelineDefinition {
             $record.LastAttemptedStage=[string]$stage.Id
             [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
             $targetModelFile = [string]$resolvedStageModelFiles[[string]$stage.Id]
+            $stageContextTokens=0;$approval=$null
             if (-not [string]::IsNullOrWhiteSpace($targetModelFile)) {
                 Write-Host ''; Write-Host ('Preparing model for stage: {0}' -f $stage.Name) -ForegroundColor Cyan
-                $stageContextTokens=0
                 if($stage.PSObject.Properties.Name -contains 'ContextPlan' -and $null -ne $stage.ContextPlan){
                     $stageContextTokens=[int](Get-LocalAIPropertyValue -Object $stage.ContextPlan -Name 'ContextTokens' -Default 0)
                     if($stageContextTokens -gt 0){$approval=Assert-LocalAIContextMemoryApproval -WorkspaceRoot $WorkspaceRoot -ModelFile $targetModelFile -ContextTokens $stageContextTokens}
