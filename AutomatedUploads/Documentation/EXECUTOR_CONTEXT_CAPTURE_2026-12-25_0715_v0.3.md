@@ -18,6 +18,7 @@ Read in this order:
 7. `AutomatedUploads/Documentation/PIPELINE_BENCHMARK_REVIEW_v0.15.0.txt` and `BENCHMARK_PIPELINE_DISPOSITION_v0.14.0.txt` — pipeline baseline/candidate decisions.
 8. `AutomatedUploads/Documentation/LOCALAI_STANDALONE_BENCHMARK_WORKBENCH_v0.16.4.txt` — current standalone queue behaviour.
 9. `AutomatedUploads/Documentation/STANDALONE_WORKBENCH_IMPLEMENTATION_GAP_REVIEW_v0.1.md` — inspected source-level gaps and integrated implementation constraints.
+10. `AutomatedUploads/Documentation/SINGLE_MODEL_LAUNCHER_PRESET_REVIEW_2026-12-25_v0.1.md` — 80-run QualificationIndex readout and current no-promotion decision.
 
 The v0.2 context capture and Qwen handoff v0.2.6/v0.2.7 are historical background. Never allow them to override the current Qwen API smoke pass or the v0.5 fallback-lane/legacy/pipeline plan.
 
