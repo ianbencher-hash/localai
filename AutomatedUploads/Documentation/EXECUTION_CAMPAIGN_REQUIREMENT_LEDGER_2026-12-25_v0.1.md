@@ -1,6 +1,6 @@
 # LocalAI Integrated Execution Campaign v0.5 Requirement Ledger
 Version: 0.1.0
-Verified ledger baseline: live branch head `c53a99e77ace3c3dc7a8558cb60567a49b223221`; last PM-green checkpoint `4c96cdc158e6e4e60ffef1bf9c87b05e7039b38b` (PM comment 8074299350).
+Verified ledger baseline: live branch head `f8e499b7fbde2aab83bd531490235c6ebc629800`; last PM checkpoint `4c96cdc158e6e4e60ffef1bf9c87b05e7039b` (PM comment 8074299350).
 Controlling authority: Issue #5; PM checkpoint comment 8073524195; execution-control addendum 8073596555.
 Repository branch: `execution-campaign-v0.5-integrated`
 
@@ -21,16 +21,15 @@ Repository branch: `execution-campaign-v0.5-integrated`
 | Install idempotence, preserve-only and rollback tests | CI package build/preflight passes; target installation and rollback tests have not been run. | DEFERRED |
 
 ## Current verification boundary
-- PM-verified clean checkpoint: [workflow 51834341026](https://github.com/ianbencher-hash/localai/actions/runs/51834341026), exact head `4c96cdc158e6e4e60ffef1bf9c87b05e7039b38b`, SUCCESS. Diagnostics: execution campaign 47/47; v0.6 18/18; matched pipeline 26/26; presets 15/15; thermal 9/9.
-- PM-verified package at that checkpoint: 42 payload files; inner ZIP SHA-256 `2e9c2689c79fb88418c49ca55c1525fcadc8aef274316233f1763842ba24934d`; uploaded artifact digest `46e358bb7b4561e9bf2053fbd7b681b1dd26bb360ea01c6be31d8d6ea9065213`, artifact ID `17867676110`.
-- Live branch now has two later commits after that PM checkpoint: `fe0261e1b18182c7611bd7669967260c5a8510f6` (held one-shot Kestrel campaign controller) and `c53a99e77ace3c3dc7a8558cb60567a49b223221` (explicit menu actions and diagnostics).
-- Latest current-head CI: [workflow 51835007451](https://github.com/ianbencher-hash/localai/actions/runs/51835007451), exact head `c53a99e77ace3c3dc7a8558cb60567a49b223221`, FAILURE. Both Windows PowerShell parse steps passed; Kestrel definition/contract, one-stage, budget, held-lane and one-shot controller assertions passed. Execution campaign diagnostics ended PASS=31 / FAIL=1 because `Get-LocalText` could not resolve `Modules\\ExecutionCampaign\\run.ps1`; later suites and package build/upload were skipped. This is a diagnostic inventory/integration defect, not evidence of a Kestrel inference failure.
-- Kestrel direct comparator remains `IMPLEMENTED_NOT_TARGET_VERIFIED` and `HELD_FOR_REVIEW`; authoritative calculation-plan file is absent in the repository, so explicit release preflight will block. No Kestrel inference, BM-DISTILL inference, semantic review, target installation, queue release or preset promotion has occurred.
-- BM-DISTILL remains `IMPLEMENTED_NOT_TARGET_VERIFIED`; helper packet and direct/assisted Gemma pair remain `HELD_FOR_REVIEW`.
-- The approved 42-request legacy core, conditional six, and existing Qwen 48-cell matrices remain unchanged. Original standalone 18 remains blocked pending its exact authoritative definition.
-- `E:\RAG` remains untouched. Package version remains 0.5.0; no package was produced for current head after the failing diagnostic step.
+- Latest completed Windows CI: [workflow 51835389521](https://github.com/ianbencher-hash/localai/actions/runs/51835389521), exact head `f8e499b7fbde2aab83bd531490235c6ebc629800`, SUCCESS.
+- Diagnostics: execution campaign 51/51; v0.6 integration 18/18; matched pipeline 26/26; selected-model presets 15/15; thermal pacing 9/9.
+- Installer build/preflight PASS; 42 payload files validated. Inner ZIP SHA-256 `ccad7a4fbf2fc9638aec332f3277f366fbd69424137dbc0e86c7ba00fd616984`; uploaded artifact digest `a49a384843835ff091553842b84a96d688f450e07622b0d1fba8090efea08d47`, artifact ID `17868022196`.
+- PM checkpoint `4c96cdc158e6e4e60ffef1bf9c87b05e7039b38b` and two follow-on Kestrel commits are retained; current branch includes their held one-shot controller and separate release/run menu actions. PR #4 remains OPEN/DRAFT/UNMERGED with base `uploaderworkaround`; clean-main reconciliation remains outstanding.
+- Kestrel direct comparator: `IMPLEMENTED_NOT_TARGET_VERIFIED`, `HELD_FOR_REVIEW`, maximum one generation. Exact source/facts/plan/control contract and 4096/1500/800/256 safeguards are pinned. Its original calculation-plan JSON is absent from the repository; the release preflight correctly blocks until that exact authoritative file is supplied. No inference or semantic review run.
+- BM-DISTILL: `IMPLEMENTED_NOT_TARGET_VERIFIED`; packet, helper selection and direct/assisted Gemma pair remain `HELD_FOR_REVIEW`. No inference or outcome review run.
+- Qwen qualified context tiers remain exactly `[4096]` for both Qwen3.6 and Qwen4. No lower tier has been added or qualified. Per-scene context selection and post-restart API model/context verification remain the next implementation item.
+- Approved 42-request legacy core, conditional six, and existing Qwen 48-cell matrices remain unchanged. Original standalone 18 remains blocked pending its exact authoritative definition.
+- Target installation: NOT PERFORMED. Kestrel or BM-DISTILL inference: NOT PERFORMED. Qwen semantic batches: NOT PERFORMED. Queue release: NOT AUTHORIZED. Preset promotion: NOT AUTHORIZED. E:\RAG untouched. Package version 0.5.0.
 
 ## Next action
-1. Repair the current-head diagnostic file inventory so the campaign suite recognizes the new ExecutionCampaign menu module, then obtain a green exact-head Windows run without changing the held Kestrel job.
-2. Implement qualified per-scene Qwen context selection using only `[4096]` for each Qwen model; retain the full scene output allowance and hold non-fitting scenes. Verify API model ID and `n_ctx` after every context restart, with forced regression tests for mismatch/failure and scene-local hold isolation.
-3. Proceed to separately gated speculative/refinement lanes only after the Qwen increment passes. Keep all queue/preset/target restrictions in force.
+Implement qualified per-scene Qwen context planning using only the declared `[4096]` tiers, preserving the full scene output allowance and holding only non-fitting scenes. Revalidate `/v1/models` and `/props` after each context restart; add forced identity/context and hold-scope regression tests. Then proceed to separately gated speculative/refinement lanes without releasing queues.
