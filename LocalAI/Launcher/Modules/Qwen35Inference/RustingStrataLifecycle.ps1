@@ -783,6 +783,8 @@ function Get-Qwen36Ownership {
     if ([string]::IsNullOrWhiteSpace($actualExe) -or -not [string]::Equals([System.IO.Path]::GetFullPath($actualExe),$expectedExe,[System.StringComparison]::OrdinalIgnoreCase)) { return [pscustomobject]@{Exists=$true;Owned=$false;Reason='Executable mismatch'} }
     $cmd = [string]$cim.CommandLine
     if ($cmd.IndexOf([string]$State.ModelPath,[System.StringComparison]::OrdinalIgnoreCase) -lt 0 -or $cmd.IndexOf('127.0.0.1:8081',[System.StringComparison]::OrdinalIgnoreCase) -lt 0) { return [pscustomobject]@{Exists=$true;Owned=$false;Reason='Model path/port mismatch'} }
+    $expectedContext=[int](Get-Qwen36OptionalPropertyValue -InputObject $State -Name 'ContextTokens' -Default 4096)
+    if($cmd -notmatch ('(?i)--ctx\s+'+[regex]::Escape([string]$expectedContext)+'(?:\s|$)')){return [pscustomobject]@{Exists=$true;Owned=$false;Reason='Context argument mismatch'}}
     try {
         $p = Get-Process -Id $id -ErrorAction Stop
         $actualStart = $p.StartTime.ToUniversalTime()
@@ -885,7 +887,7 @@ function Test-Qwen36SmokeResponse {
 }
 
 function Start-Qwen36Server {
-    param([string]$GatePath,[string]$StatePath,[string]$RunRoot)
+    param([string]$GatePath,[string]$StatePath,[string]$RunRoot,[ValidateRange(2048,32768)][int]$ContextTokens=4096)
     $gate = Test-Qwen36Gate -GatePath $GatePath
     if (Test-Path -LiteralPath $StatePath -PathType Leaf) {
         $old = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -904,9 +906,9 @@ function Start-Qwen36Server {
     $id = (Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
     $stdout = Join-Path $folder ($id+'.server.stdout.log')
     $stderr = Join-Path $folder ($id+'.server.stderr.log')
-    $serverArgs = @('serve','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
+    $serverArgs = @('serve','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx',[string]$ContextTokens,'--threads','4','--addr','127.0.0.1:8081')
     $line = (@($serverArgs | ForEach-Object { ConvertTo-Qwen36Argument ([string]$_) }) -join ' ')
-    $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure='';ApiModelId='';SmokeStatus='NotRun';SmokeRepetitions=0;SmokeRecordPath='';LastHealthStatus='NotChecked';StoppedAt='';StopPhase='NotStarted';StopFailurePhase='';StopFailure='';UnloadStatus='NotAttempted';UnloadResponse=$null;ProcessStopMethod='';StopUpdatedAt='';StopMessage=''}
+    $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;ContextTokens=$ContextTokens;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure='';ApiModelId='';SmokeStatus='NotRun';SmokeRepetitions=0;SmokeRecordPath='';LastHealthStatus='NotChecked';StoppedAt='';StopPhase='NotStarted';StopFailurePhase='';StopFailure='';UnloadStatus='NotAttempted';UnloadResponse=$null;ProcessStopMethod='';StopUpdatedAt='';StopMessage=''}
     Write-Qwen36Json -Record $state -Path $StatePath
     $runtimeEnvironment = @{}
     if ($gate.PSObject.Properties.Name -contains 'RuntimeEnvironment' -and $null -ne $gate.RuntimeEnvironment) {
