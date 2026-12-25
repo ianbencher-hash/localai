@@ -18,4 +18,3 @@ Write-Host '18 matched pipeline jobs | 51 serial model-stage generations' -Foreg
 Write-Host 'This is the current pipeline campaign. Qwen semantic batteries are separate and are not included here.' -ForegroundColor DarkGray
 Write-Host ''
 & $pipelineRunner -WorkspaceRoot $WorkspaceRoot -ModuleRoot $pipelineModuleRoot -OpenBenchmarkCampaign
-if($LASTEXITCODE -and $LASTEXITCODE -ne 0){throw ('Pipeline campaign runner returned exit code '+$LASTEXITCODE)}
