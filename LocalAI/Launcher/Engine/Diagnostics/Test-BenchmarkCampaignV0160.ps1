@@ -35,7 +35,7 @@ Add-Check 'Pipeline runner uses benchmark-only preset overlays' ($pipelineText.C
 Add-Check 'Benchmark-only pipelines hidden from normal menu' ($pipelineText.Contains('BenchmarkOnly') -and $pipelineText.Contains('$normalDefinitionFiles')) 'Pilot definitions should only be accessible through explicit campaign ID.'
 Add-Check 'Pipeline campaign is checkpointed and resumable' ($pipelineText.Contains('Invoke-PipelineBenchmarkCampaign') -and $pipelineText.Contains('Save-PipelineBenchmarkCampaignState')) 'Campaign runner and state writer must exist.'
 Add-Check 'Matched campaign supports explicit independent replication' ($pipelineText.Contains("Type REPEAT") -and $pipelineText.Contains('BenchmarkReplicationIndex') -and $pipelineText.Contains('ReplicationIndex')) 'A completed first-pass matrix can be repeated without overwriting prior RunIds.'
-$hasCampaignCenter=(Test-Path -LiteralPath $campaignCenterRunner -PathType Leaf -and Test-Path -LiteralPath $campaignCenterModule -PathType Leaf)
+$hasCampaignCenter=((Test-Path -LiteralPath $campaignCenterRunner -PathType Leaf) -and (Test-Path -LiteralPath $campaignCenterModule -PathType Leaf))
 if($pipelineText.Contains('[switch]$OpenBenchmarkCampaign')){
     $campaignCenterText=''
     if($hasCampaignCenter){$campaignCenterText=Get-Content -LiteralPath $campaignCenterRunner -Raw -Encoding UTF8}
