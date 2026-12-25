@@ -39,7 +39,8 @@ jobs:
             "LocalAI/Launcher/Modules/PipelineRunner/run.ps1",
             "LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1",
             "LocalAI/Launcher/Engine/Diagnostics/Test-MatchedPipelinePilot.ps1",
-            "LocalAI/Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1"
+            "LocalAI/Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1",
+            "AutomatedUploads/Tools/BenchmarkCampaignKit_v0.6/Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
           )
           foreach ($path in $paths) {
             $tokens = $null
@@ -141,6 +142,13 @@ jobs:
           Compress-Archive -Path (Join-Path $packageRoot "*") -DestinationPath $zip -CompressionLevel Optimal
           Write-Host ("Installer package created and verified: {0}" -f $zip)
           Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Format-List
+
+      - name: Preflight generated installer against the exact staging workspace
+        shell: powershell
+        run: |
+          $installer = Join-Path $PWD "dist\LocalAI_BenchmarkCampaign_v0.6\Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
+          & $installer -WorkspaceRoot (Join-Path $PWD "LocalAI") -PreflightOnly
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload installer package
         uses: actions/upload-artifact@v4
