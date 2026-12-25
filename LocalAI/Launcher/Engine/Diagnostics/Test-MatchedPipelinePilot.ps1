@@ -46,9 +46,13 @@ foreach($scenario in @($manifest.Scenarios)){
         $controlRef=[string]$control.ReferenceFiles.kestrel_audit_facts
         $candidateRef=[string]$candidate.ReferenceFiles.kestrel_audit_facts
         $sameCalculation=$sameCalculation -and ($controlRef -eq $candidateRef)
-        Add-Check 'Kestrel shared calculation plan and authoritative facts' $sameCalculation ("calculation="+$control.CalculationPlanPath+"; reference="+$controlRef)
+        $sameCalculation=$sameCalculation -and ([string]$control.DefaultInputFile -eq [string]$candidate.DefaultInputFile)
+        Add-Check 'Kestrel shared input, calculation plan and authoritative facts' $sameCalculation ("input="+$control.DefaultInputFile+"; calculation="+$control.CalculationPlanPath+"; reference="+$controlRef)
         $sceneContract=([string]$lastControl.Name -match 'final|integration') -and ([string]$lastCandidate.Name -match 'final|integration')
-        Add-Check 'Kestrel routes retain explicit final scene stages' $sceneContract ("control="+$lastControl.Id+"; candidate="+$lastCandidate.Id)
+        $controlValidation=ConvertTo-Json -InputObject $lastControl.OutputValidation -Depth 12 -Compress
+        $candidateValidation=ConvertTo-Json -InputObject $lastCandidate.OutputValidation -Depth 12 -Compress
+        $sameFinalValidation=($controlValidation -eq $candidateValidation)
+        Add-Check 'Kestrel matched final output gates' ($sceneContract -and $sameFinalValidation) ("control="+$lastControl.Id+"; candidate="+$lastCandidate.Id+"; validationMatch="+$sameFinalValidation)
     } else {
         Add-Check ("Final output contract parity: "+$scenario.Id) ($contractControl -eq $contractCandidate) 'Control and candidate final OutputContract text must match exactly.'
         if($scenario.Id -eq 'CAUSAL-EVIDENCE'){
