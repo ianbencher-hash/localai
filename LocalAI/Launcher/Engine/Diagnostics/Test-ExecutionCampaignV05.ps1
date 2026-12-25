@@ -305,7 +305,8 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
         'BM-SEMANTIC-001|'+$q36Model.CompoundPresets[2].Id
     )
     $q36Actual=@($q36Ordered|ForEach-Object {$_.SceneId+'|'+$_.PresetId})
-    Add-Check 'Qwen36 pilot order is four baselines then A/B/C' ((ConvertTo-ECJson -Object $q36Actual) -ceq (ConvertTo-ECJson -Object $q36Expected))
+    $q36OrderPassed=(@($q36Ordered).Count -eq 7 -and ((@($q36Actual) -join '||') -ceq (@($q36Expected) -join '||')))
+    Add-Check 'Qwen36 pilot order is four baselines then A/B/C' $q36OrderPassed ('Actual='+(@($q36Actual) -join ' || ')+'; Expected='+(@($q36Expected) -join ' || '))
 
     $script:ECManifest=$campaign
     $q36BaseDef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'BASELINE:BM-CHRON-001' -Model $q36Model -PilotDefinition $campaign.QwenPilot
