@@ -257,6 +257,14 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     $q36Props=[pscustomobject]@{default_generation_settings=[pscustomobject]@{n_ctx=4096};total_slots=1;build_info=[pscustomobject]@{version='1.8.9'}}
     $q36Identity=Test-ECQwenRuntimeIdentityContext -ModelList $q36Models -Props $q36Props -ExpectedModelApiName $q36Api -ExpectedContextTokens 4096 -RequireExactModelApiId $true -RequireBuildInfo $true
     Add-Check 'Qwen36 exact API identity, context, slot count and runtime build information' ($q36Identity.Passed -and $q36Identity.ApiModelId -ceq $q36Api -and $q36Identity.TotalSlots -eq 1)
+    $q36NoSlotsProps=[pscustomobject]@{default_generation_settings=[pscustomobject]@{n_ctx=4096};build_info=[pscustomobject]@{version='1.8.9'}}
+    $q36NoSlots=Test-ECQwenRuntimeIdentityContext -ModelList $q36Models -Props $q36NoSlotsProps -ExpectedModelApiName $q36Api -ExpectedContextTokens 4096 -RequireExactModelApiId $true -RequireBuildInfo $true
+    Add-Check 'Qwen36 identity gate requires an explicit /props slot count' (-not $q36NoSlots.Passed -and @($q36NoSlots.Errors|Where-Object {$_ -eq 'RuntimeSlotCountMissing: /props did not expose total_slots.'}).Count -eq 1)
+    $q4Api='Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'
+    $q4NoSlotsModels=[pscustomobject]@{data=@([pscustomobject]@{id=$q4Api})}
+    $q4NoSlotsProps=[pscustomobject]@{default_generation_settings=[pscustomobject]@{n_ctx=4096}}
+    $q4NoSlots=Test-ECQwenRuntimeIdentityContext -ModelList $q4NoSlotsModels -Props $q4NoSlotsProps -ExpectedModelApiName $q4Api -ExpectedContextTokens 4096
+    Add-Check 'Qwen36 strict slot-count requirement does not alter Qwen4 compatibility' ($q4NoSlots.Passed -and $null -eq $q4NoSlots.TotalSlots)
     $q36Lookalike=[pscustomobject]@{data=@([pscustomobject]@{id=($q36Api+'-copy')})}
     $q36BadIdentity=Test-ECQwenRuntimeIdentityContext -ModelList $q36Lookalike -Props $q36Props -ExpectedModelApiName $q36Api -ExpectedContextTokens 4096 -RequireExactModelApiId $true -RequireBuildInfo $true
     Add-Check 'Qwen36 rejects API model suffix/lookalikes' (-not $q36BadIdentity.Passed)
@@ -379,6 +387,9 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     $q36BadWaitCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36BadWait -OwnerStatus ([pscustomobject]@{Owned=$false})
     $q36LiveOwnerCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36Stopped -OwnerStatus ([pscustomobject]@{Owned=$true})
     Add-Check 'Qwen36 stop evidence requires confirmed unload, zero waiting and stopped owner PID' ($q36StoppedCheck.Passed -and -not $q36BadWaitCheck.Passed -and -not $q36LiveOwnerCheck.Passed)
+    $q36WrongStopMethod=$q36Stopped|ConvertTo-Json -Depth 20|ConvertFrom-Json;$q36WrongStopMethod.ProcessStopMethod='ProcessExitedAfterApiUnload'
+    $q36WrongStopMethodCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36WrongStopMethod -OwnerStatus ([pscustomobject]@{Owned=$false})
+    Add-Check 'Qwen36 stopped evidence requires the exact PID stop method after unload' (-not $q36WrongStopMethodCheck.Passed -and @($q36WrongStopMethodCheck.Errors|Where-Object {$_ -eq 'ExactOwnerProcessStopMissing'}).Count -eq 1)
     $q36NoPortProof=$q36Stopped|ConvertTo-Json -Depth 20|ConvertFrom-Json;$q36NoPortProof.PortFreeVerified=$false
     $q36NoPortProofCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36NoPortProof -OwnerStatus ([pscustomobject]@{Owned=$false})
     Add-Check 'Qwen36 stopped-state gate rejects missing port-free proof' (-not $q36NoPortProofCheck.Passed -and @($q36NoPortProofCheck.Errors|Where-Object {$_ -eq 'Port8081NotVerifiedFree'}).Count -eq 1)

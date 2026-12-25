@@ -2222,7 +2222,7 @@ function Test-ECQwen36StoppedRuntimeRecord {
     if([string]$Gate.RuntimeSha256 -notmatch '^[0-9a-fA-F]{64}$'){[void]$errors.Add('GateRuntimeSha256Invalid')}
     if([string]$StoppedState.Status -cne 'Stopped' -or [string]$StoppedState.StopPhase -cne 'Completed'){[void]$errors.Add('RuntimeNotCleanlyStopped')}
     if([string]$StoppedState.UnloadStatus -cne 'Confirmed' -or $null -eq $StoppedState.UnloadResponse -or $StoppedState.UnloadResponse.Success -ne $true -or $StoppedState.UnloadResponse.Unloaded -ne $true -or [int]$StoppedState.UnloadResponse.Waiting -ne 0){[void]$errors.Add('UnloadAcknowledgementNotConfirmed')}
-    if([string]$StoppedState.ProcessStopMethod -notin @('ExactPidForceAfterApiUnload','ProcessExitedAfterApiUnload')){[void]$errors.Add('ExactOwnerProcessStopMissing')}
+    if([string]$StoppedState.ProcessStopMethod -cne 'ExactPidForceAfterApiUnload'){[void]$errors.Add('ExactOwnerProcessStopMissing')}
     if([int]$StoppedState.ProcessId -le 0 -or [string]::IsNullOrWhiteSpace([string]$StoppedState.ProcessStartTimeUtc) -or [string]::IsNullOrWhiteSpace([string]$StoppedState.StoppedAt)){[void]$errors.Add('StoppedProcessIdentityIncomplete')}
     if($StoppedState.ProcessGoneVerified -ne $true){[void]$errors.Add('OwnedProcessExitNotVerified')}
     if($StoppedState.PortFreeVerified -ne $true){[void]$errors.Add('Port8081NotVerifiedFree')}
