@@ -205,8 +205,13 @@ function Invoke-QwenSemanticJob {
     $settingsEcho=$null
     if($response -and $response.PSObject.Properties['applied_generation_settings']){$settingsEcho=$response.applied_generation_settings}
     $settingsStatus=if($settingsEcho){'RuntimeEchoAvailable; compare each field to requested'}else{'RequestedInSerializedRequest; no response echo; actual-applied status unverified'}
+    $actualPromptTokens=$null
+    if($usage -and $usage.PSObject.Properties['prompt_tokens']){$actualPromptTokens=[int]$usage.prompt_tokens}
     $status='Failed'
-    if(-not $failure -and $finish -eq 'stop' -and -not [string]::IsNullOrWhiteSpace($visible)){$status='Completed'}
+    if($null -eq $actualPromptTokens -or $null -eq $Probe.UsagePromptTokens -or $actualPromptTokens -ne [int]$Probe.UsagePromptTokens){
+        $status='FailedTemplateTokenParity'
+        $failure=('Exact chat-template prompt-token parity mismatch. Probe={0}; actual generation={1}. This cell cannot qualify for pilot reuse.' -f $Probe.UsagePromptTokens,$actualPromptTokens)
+    }elseif(-not $failure -and $finish -eq 'stop' -and -not [string]::IsNullOrWhiteSpace($visible)){$status='Completed'}
     elseif($finish -eq 'length'){$status='FailedTruncated'}
     elseif($failure -match '(?i)out of memory|allocation|vk_error|device lost|not enough memory'){$status='FailedResource'}
     $record=[pscustomobject]@{
@@ -238,7 +243,27 @@ function Get-OrInitializeCampaignState {
             throw 'Existing campaign state identity mismatch. It is preserved; no overwrite or rerun is allowed.'
         }
         foreach($job in @($state.Jobs)){
-            if([string]$job.Status -eq 'Running'){$job.Status='Interrupted';$job.ErrorMessage='Process ended while this cell was marked Running. Its exact prior attempt record, if any, remains in AttemptHistory.';$job.UpdatedAtUtc=[DateTime]::UtcNow.ToString('o')}
+            if([string]$job.Status -eq 'Running'){
+                $job.Status='Interrupted'
+                $job.ErrorMessage='Process ended while this cell was marked Running. Immutable run records were searched for recovery.'
+                $matching=$null
+                if(Test-Path -LiteralPath $runRoot -PathType Container){
+                    foreach($file in @(Get-ChildItem -LiteralPath $runRoot -Filter '*.json' -File -Recurse|Sort-Object LastWriteTime -Descending)){
+                        try{
+                            $candidate=Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8|ConvertFrom-Json
+                            if([string]$candidate.JobId -eq [string]$job.JobId -and [string]$candidate.CampaignId -eq [string]$manifest.CampaignId -and [string]$candidate.RuntimeSha256 -ieq $expectedRuntimeSha -and [string]$candidate.ModelSha256 -ieq $expectedModelSha){$matching=[pscustomobject]@{Path=$file.FullName;Record=$candidate};break}
+                        }catch{}
+                    }
+                }
+                if($matching){
+                    $job.RunId=[string]$matching.Record.RunId
+                    $job.RunJsonPath=$matching.Path
+                    $job.Status=[string]$matching.Record.Status
+                    if($job.Status -eq 'Completed'){$job.ErrorMessage='Recovered a completed immutable run record; do not regenerate this exact pilot cell.'}
+                    else{$job.ErrorMessage='Recovered immutable failed run record; failure remains visible and requires review.'}
+                }
+                $job.UpdatedAtUtc=[DateTime]::UtcNow.ToString('o')
+            }
         }
         Save-CampaignState $state
         return $state
