@@ -419,7 +419,7 @@ The existing pipeline work is already recorded in Section 4 and the v0.14.1/v0.1
 
 ## Qwen-family handoff update — 2026-12-25 (v0.2.5)
 
-Use [QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.5.md](QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.5.md) as the latest Qwen executor handoff. It supersedes Qwen handoff v0.2.4.
+Use [QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.6.md](QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.6.md) as the latest Qwen executor handoff. It supersedes Qwen handoff v0.2.4.
 
 Important target evidence correction:
 - RustingStrata 1.8.8 Qwen3.6 server lifecycle passed: correct API model ID, explicit API unload acknowledgement, ownership revalidation and exact PID stop.
@@ -485,7 +485,7 @@ The user downloaded RustingStrata v1.8.9 and verified its SHA-256 at the target.
 
 ### v0.2.9 patch and package
 
-Module v0.2.9 adds optional JSON property reads for PSCustomObject/IDictionary responses; synthetic tests cover content-only and dictionary responses plus missing content, reasoning-only/truncated, wrong marker and request errors. Windows CI passed in run51726872495; artifact17825332815. Extracted installer size73,991 bytes, SHA-256 39e4976c5de6eaab93fa324e024eb483f87f192cafd82f8f388b41dfec728b81. This proves package/regression integrity, not target generation. Corrected target smoke remains outstanding.
+Module v0.2.9 adds optional JSON property reads for PSCustomObject/IDictionary responses; synthetic tests cover content-only and dictionary responses plus missing content, reasoning-only/truncated, wrong marker and request errors. Windows CI passed in run51727607243; artifact17825332815. Extracted installer size75,599 bytes, SHA-256 de415ff8a115e9b04bf7f107fcc557f61a5caf357e78aef5e563b41ac4c215c4. This proves package/regression integrity, not target generation. Corrected target smoke remains outstanding.
 
 ### Runtime/pipeline architecture update
 
