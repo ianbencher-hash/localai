@@ -8,6 +8,7 @@ on:
     paths:
       - "LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1"
       - "LocalAI/Launcher/Engine/PipelineEngine.ps1"
+      - "LocalAI/Launcher/Engine/SelectedModelConfiguration.ps1"
       - "LocalAI/Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1"
       - "LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1"
       - "LocalAI/Launcher/Modules/PipelineRunner/run.ps1"
@@ -35,12 +36,14 @@ jobs:
           $paths = @(
             "LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1",
             "LocalAI/Launcher/Engine/PipelineEngine.ps1",
+            "LocalAI/Launcher/Engine/SelectedModelConfiguration.ps1",
             "LocalAI/Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1",
             "LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1",
             "LocalAI/Launcher/Modules/PipelineRunner/run.ps1",
             "LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1",
             "LocalAI/Launcher/Engine/Diagnostics/Test-MatchedPipelinePilot.ps1",
             "LocalAI/Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-SelectedModelPresetIntegration.ps1",
             "AutomatedUploads/Tools/BenchmarkCampaignKit_v0.6/Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
           )
           foreach ($path in $paths) {
@@ -66,6 +69,12 @@ jobs:
           & ".\LocalAI\Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Run selected-model preset integration diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-SelectedModelPresetIntegration.ps1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Run thermal pacing behaviour diagnostics
         shell: powershell
         run: |
@@ -85,6 +94,7 @@ jobs:
           $relativeFiles = @(
             "Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1",
             "Launcher/Engine/PipelineEngine.ps1",
+            "Launcher/Engine/SelectedModelConfiguration.ps1",
             "Launcher/Engine/Compute/ThermalPacing.ps1",
             "Launcher/Modules/StandaloneBenchmarks/run.ps1",
             "Launcher/Modules/StandaloneBenchmarks/module.json",
@@ -92,6 +102,7 @@ jobs:
             "Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1",
             "Launcher/Engine/Diagnostics/Test-MatchedPipelinePilot.ps1",
             "Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1",
+            "Launcher/Engine/Diagnostics/Test-SelectedModelPresetIntegration.ps1",
             "Config/Pipelines/Pilot_Kestrel_GemmaControl_v0160.json",
             "Config/Pipelines/Pilot_Kestrel_PhiSpecialists_v0160.json",
             "Config/Pipelines/Pilot_Causal_GemmaDirect_v0160.json",
