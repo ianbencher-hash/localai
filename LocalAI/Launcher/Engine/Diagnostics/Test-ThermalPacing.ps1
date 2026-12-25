@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$WorkspaceRoot = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
+param([string]$WorkspaceRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
 $ErrorActionPreference='Stop'
 $thermalPath=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ThermalPacing.ps1'
 if (-not (Test-Path -LiteralPath $thermalPath -PathType Leaf)) { throw "Thermal pacing engine missing: $thermalPath" }
