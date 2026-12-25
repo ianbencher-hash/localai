@@ -125,3 +125,30 @@ The next substantive release should contain all the following together:
 - BAT menus, regression tests, rollback, baseline benchmark and at least one optimization attempt.
 
 A pilot-only mini-release followed by queue/fallback hotfixes is explicitly not acceptable.
+
+
+## 9. Existing 80-run qualification index and current launcher decision
+
+The active QualificationIndex.json was parsed directly. It contains 80 records from the 2026-12-24 broad standalone campaign: 20 each for Gemma 4 26B A4B, Stheno v3.2, Nemotron 3 Nano 4B and Phi-4-mini-instruct, across each model's four original assigned scenes and five experiment conditions.
+
+Across all 80 indexed records:
+- FinishReason=stop: 80/80.
+- WasTruncated=false: 80/80.
+- HumanSemanticReview=Pending: 80/80.
+- TaskSuccess=NotScored: 80/80.
+- QualificationStatus=UNQUALIFIED: 80/80.
+- Confidence=INSUFFICIENT_SINGLE_RUN.
+- TelemetryStatus=Unavailable_TimerFallback; temperature, CPU/GPU utilization and VRAM values are null.
+
+The recorded context sizes were 3072, 4096 and 6144, but those were experiment-level launch settings, not a validated per-scene prompt/output fit plan. No run has enough repeated semantic evidence to promote a profile preset.
+
+Current installed single-model profile controls:
+- Gemma 4 26B: Balanced=temperature1.0/top_p0.95/top_k64.
+- Phi-4-mini: Balanced=temperature0.0; the profile explicitly says this is an official model-card example, not a universal vendor rule. Thinking/template control has not been verified.
+- Nemotron 3 Nano reasoning profile: Balanced=temperature1.0/top_p1.0; tool calling is a distinct setting. Exact KoboldCpp thinking/template control is not yet verified.
+- DeepSeek R1: all four modes intentionally remain temperature0.6/top_p0.95 with UserMessageOnly policy.
+- Stheno: Balanced=temperature1.12/top_k50/min_p0.075/repetition1.1; Analytical-Conservative0.8 is marked Experimental, not promoted.
+
+Therefore current evidence supports **NO_EVIDENCE / KEEP_AS_IS** for launcher-default promotion. The planned Gemma, Phi and Nemotron role-specific repeats are needed before deciding on a new versioned role preset. DeepSeek's trace-only evaluation does not by itself justify a sampler change. Qwen3.6 technical API/throughput evidence does not justify any single-model or KoboldCpp default change.
+
+The 80 runs are useful completed-generation and technical-reliability evidence, but they must not be mistaken for 80 semantic passes, nor for a repeated preset comparison. Their raw outputs remain available for subsequent human review if the required input/rubric/version details still match; do not retroactively score them against a changed rubric without marking the rubric version.
