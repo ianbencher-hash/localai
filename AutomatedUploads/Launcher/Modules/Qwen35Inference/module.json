@@ -7,7 +7,7 @@
   "Order": 23,
   "VersionMajor": 0,
   "VersionMinor": 2,
-  "VersionPatch": 6,
+  "VersionPatch": 7,
   "RequiredPaths": [
     "Config\\InferenceRuntimes\\Qwen35RuntimeRegistry.json",
     "Config\\Launcher.json",
