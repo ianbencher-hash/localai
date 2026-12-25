@@ -90,8 +90,8 @@ function Get-LocalAIPipelineBenchmarkPreset {
     }
 }
 function New-RunRecord {
-    param([string]$Name,[string]$Model,[string]$ModelFile,[string]$ProfileId,[string]$ProfileName,[string]$BenchmarkCampaignJobId='')
-    return [pscustomobject]@{SchemaVersion=3;BenchmarkCampaignJobId=$BenchmarkCampaignJobId;RunId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff');Name=$Name;PipelineId=$null;PipelinePurpose=$null;OriginalInput=$null;Status='Running';StartedAt=(Get-Date).ToString('o');CompletedAt=$null;Model=$Model;ModelFile=$ModelFile;ModelProfile=$ProfileName;ModelProfileId=$ProfileId;Endpoint=$baseUrl;LastCompletedStage=$null;LastAttemptedStage=$null;FinalOutputStageId=$null;FinalOutputLabel=$null;FinalOutput=$null;ErrorMessage=$null;FailureAssessment=$null;RecoveryCaseJsonPath=$null;RecoveryCaseTextPath=$null;CalculationPlanPath=$null;CalculationVerificationJsonPath=$null;CalculationVerificationTextPath=$null;CalculationVerificationStatus=$null;CalculationExtractionEnabled=$false;CalculationExtractionStageId=$null;CalculationExtractionStatus=$null;CalculationExtractionSourcePath=$null;CalculationExtractionCandidatePath=$null;CalculationExtractionJsonPath=$null;CalculationExtractionTextPath=$null;ReferenceFilesLoaded=@();RetrievalStatus=$null;RetrievalPacketPath=$null;RetrievalQuery=$null;RetrievalResultCount=0;RetrievalModelFingerprint=$null;RetrievalStdoutPath=$null;BenchmarkOptIn=$false;BenchmarkDatasetName=$null;BenchmarkLogged=$false;BenchmarkFolder=$null;BenchmarkJsonPath=$null;BenchmarkTextPath=$null;BenchmarkError=$null;BenchmarkCampaignId='';BenchmarkPresetSetId='';BenchmarkConditionRole='';ThermalPacingHistory=@();EngineeringBenchmarkProjectId='LocalAI_System_Engineering';EngineeringBenchmarkTrack='';EngineeringBenchmarkExperimentId='';EngineeringBenchmarkHypothesis='';EngineeringBenchmarkFolder=$null;EngineeringBenchmarkJsonPath=$null;EngineeringBenchmarkTextPath=$null;ErrorEventJsonPath=$null;ErrorEventTextPath=$null;OutputValidationStatus='NotConfigured';OutputValidationFailureCount=0;Stages=@()}
+    param([string]$Name,[string]$Model,[string]$ModelFile,[string]$ProfileId,[string]$ProfileName,[string]$BenchmarkCampaignJobId='',[int]$BenchmarkReplicationIndex=1)
+    return [pscustomobject]@{SchemaVersion=3;BenchmarkCampaignJobId=$BenchmarkCampaignJobId;BenchmarkReplicationIndex=$BenchmarkReplicationIndex;RunId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff');Name=$Name;PipelineId=$null;PipelinePurpose=$null;OriginalInput=$null;Status='Running';StartedAt=(Get-Date).ToString('o');CompletedAt=$null;Model=$Model;ModelFile=$ModelFile;ModelProfile=$ProfileName;ModelProfileId=$ProfileId;Endpoint=$baseUrl;LastCompletedStage=$null;LastAttemptedStage=$null;FinalOutputStageId=$null;FinalOutputLabel=$null;FinalOutput=$null;ErrorMessage=$null;FailureAssessment=$null;RecoveryCaseJsonPath=$null;RecoveryCaseTextPath=$null;CalculationPlanPath=$null;CalculationVerificationJsonPath=$null;CalculationVerificationTextPath=$null;CalculationVerificationStatus=$null;CalculationExtractionEnabled=$false;CalculationExtractionStageId=$null;CalculationExtractionStatus=$null;CalculationExtractionSourcePath=$null;CalculationExtractionCandidatePath=$null;CalculationExtractionJsonPath=$null;CalculationExtractionTextPath=$null;ReferenceFilesLoaded=@();RetrievalStatus=$null;RetrievalPacketPath=$null;RetrievalQuery=$null;RetrievalResultCount=0;RetrievalModelFingerprint=$null;RetrievalStdoutPath=$null;BenchmarkOptIn=$false;BenchmarkDatasetName=$null;BenchmarkLogged=$false;BenchmarkFolder=$null;BenchmarkJsonPath=$null;BenchmarkTextPath=$null;BenchmarkError=$null;BenchmarkCampaignId='';BenchmarkPresetSetId='';BenchmarkConditionRole='';ThermalPacingHistory=@();EngineeringBenchmarkProjectId='LocalAI_System_Engineering';EngineeringBenchmarkTrack='';EngineeringBenchmarkExperimentId='';EngineeringBenchmarkHypothesis='';EngineeringBenchmarkFolder=$null;EngineeringBenchmarkJsonPath=$null;EngineeringBenchmarkTextPath=$null;ErrorEventJsonPath=$null;ErrorEventTextPath=$null;OutputValidationStatus='NotConfigured';OutputValidationFailureCount=0;Stages=@()}
 }
 function Invoke-SingleRequest {
     $ctx=Get-ActiveContextAndProfile
@@ -375,7 +375,7 @@ function Invoke-LocalAICalculationExtraction {
 }
 
 function Invoke-PipelineDefinition {
-    param([string]$PipelineId='', [AllowNull()][string]$InputTextOverride=$null,[string]$BenchmarkPresetSetId='', [string]$BenchmarkCampaignId='', [string]$BenchmarkConditionRole='', [string]$BenchmarkCampaignJobId='', [switch]$NonInteractiveBenchmarkRun)
+    param([string]$PipelineId='', [AllowNull()][string]$InputTextOverride=$null,[string]$BenchmarkPresetSetId='', [string]$BenchmarkCampaignId='', [string]$BenchmarkConditionRole='', [string]$BenchmarkCampaignJobId='', [int]$BenchmarkReplicationIndex=1, [switch]$NonInteractiveBenchmarkRun)
     $ctx = $null
     try { $ctx = Get-ActiveContextAndProfile } catch { }
     $allDefinitionFiles=@(Get-ChildItem -LiteralPath $pipelineRoot -Filter '*.json' -File | Sort-Object Name)
@@ -476,7 +476,7 @@ function Invoke-PipelineDefinition {
         Write-Host ('Loaded pipeline default input: {0} ({1} characters)' -f $defaultInputRelative,$inputText.Length) -ForegroundColor Green
     }
     else { $inputText=Read-UserInputText }
-    $record=New-RunRecord -Name ([string]$definition.Name) -Model 'Multi-model pipeline' -ModelFile '' -ProfileId 'multi-model' -ProfileName 'Stage-specific model profiles' -BenchmarkCampaignJobId $BenchmarkCampaignJobId
+    $record=New-RunRecord -Name ([string]$definition.Name) -Model 'Multi-model pipeline' -ModelFile '' -ProfileId 'multi-model' -ProfileName 'Stage-specific model profiles' -BenchmarkCampaignJobId $BenchmarkCampaignJobId -BenchmarkReplicationIndex $BenchmarkReplicationIndex
     $record.PipelineId=[string]$definition.Id
     $record.BenchmarkCampaignId=$BenchmarkCampaignId
     $record.BenchmarkPresetSetId=$BenchmarkPresetSetId
@@ -937,7 +937,7 @@ function Invoke-PipelineBenchmarkCampaign {
                     JobId=('{0}__{1}__{2}' -f $scenario.Id,$condition.Role,$presetSetId)
                     ScenarioId=[string]$scenario.Id;ScenarioLabel=[string]$scenario.Label
                     Role=[string]$condition.Role;PipelineId=[string]$condition.PipelineId;PresetSetId=[string]$presetSetId
-                    Status='Pending';Attempt=0;RunId='';RunJsonPath='';InputSHA256='';SourceSHA256='';PipelineDefinitionSHA256=''
+                    Status='Pending';Attempt=0;ReplicationIndex=1;RunId='';RunJsonPath='';InputSHA256='';SourceSHA256='';PipelineDefinitionSHA256=''
                     StartedAt=$null;CompletedAt=$null;ErrorMessage='';AttemptHistory=@()
                 })
             }
@@ -949,6 +949,7 @@ function Invoke-PipelineBenchmarkCampaign {
             throw ('Existing pipeline campaign state belongs to another manifest. Preserve it before starting this campaign: '+$statePath)
         }
         if (@($state.Jobs).Count -ne $planned.Count) { throw 'Existing campaign state job count does not match manifest.' }
+        foreach($stateJob in @($state.Jobs)) { if($null -eq $stateJob.PSObject.Properties['ReplicationIndex']) { $stateJob | Add-Member -NotePropertyName ReplicationIndex -NotePropertyValue 1 } }
     } else {
         $state=[pscustomobject]@{
             SchemaVersion=1;CampaignId=[string]$manifest.CampaignId;CampaignName=[string]$manifest.Name
@@ -999,7 +1000,27 @@ function Invoke-PipelineBenchmarkCampaign {
     Write-Host 'Each matched control/candidate pair uses the same input, rubric and final-output contract.'
     Write-Host 'All model generations are serial. Independent failed cells are recorded; other pending cells continue.'
     Write-Host ('Checkpoint: {0}' -f $statePath) -ForegroundColor DarkGray
-    if ($pending.Count -eq 0 -and $interrupted.Count -eq 0) { Write-Host 'No pending cells remain. Completed and failed run evidence is preserved.' -ForegroundColor Yellow; return }
+    if ($pending.Count -eq 0 -and $interrupted.Count -eq 0) {
+        $repeatCandidates=@($state.Jobs | Where-Object { [string]$_.Status -in @('Completed','Failed') })
+        if($repeatCandidates.Count -gt 0){
+            Write-Host ('No pending cells remain. {0} completed/failed cells are available for a matched independent replication.' -f $repeatCandidates.Count) -ForegroundColor Yellow
+            $repeat=Read-Host 'Type REPEAT to run another matched replication of all completed/failed cells, or 0 to finish'
+            if($repeat -ceq 'REPEAT'){
+                foreach($item in $repeatCandidates){
+                    $item.ReplicationIndex=[int]$item.ReplicationIndex+1
+                    $item.Status='Pending'
+                    $item.ErrorMessage='Requeued by explicit REPEAT as a new independent matched replication. Previous RunIds and outputs remain in AttemptHistory.'
+                }
+                Save-PipelineBenchmarkCampaignState -State $state -Path $statePath
+            }else{
+                Write-Host 'No additional replication queued.' -ForegroundColor DarkGray
+                return
+            }
+        }else{
+            Write-Host 'No pending cells remain. Completed and failed run evidence is preserved.' -ForegroundColor Yellow
+            return
+        }
+    }
     $resumeInterrupted=$false
     $confirmation=Read-Host ('Type RUN for {0} pending cells; RESUME to requeue {1} interrupted cells as fresh attempts; or 0 to cancel' -f $pending.Count,$interrupted.Count)
     if($confirmation -ceq 'RESUME'){
@@ -1032,7 +1053,7 @@ function Invoke-PipelineBenchmarkCampaign {
         Write-Host ''
         Write-Host ('[{0}/{1}] {2} | {3} | {4} | {5}' -f ($finishedBefore+1),@($state.Jobs).Count,$job.ScenarioLabel,$job.Role,$job.PresetSetId,$job.PipelineId) -ForegroundColor Cyan
         try {
-            Invoke-PipelineDefinition -PipelineId ([string]$job.PipelineId) -InputTextOverride ([string]$resolvedInput.Text) -BenchmarkPresetSetId ([string]$job.PresetSetId) -BenchmarkCampaignId ([string]$manifest.CampaignId) -BenchmarkConditionRole ([string]$job.Role) -BenchmarkCampaignJobId ([string]$job.JobId) -NonInteractiveBenchmarkRun
+            Invoke-PipelineDefinition -PipelineId ([string]$job.PipelineId) -InputTextOverride ([string]$resolvedInput.Text) -BenchmarkPresetSetId ([string]$job.PresetSetId) -BenchmarkCampaignId ([string]$manifest.CampaignId) -BenchmarkConditionRole ([string]$job.Role) -BenchmarkCampaignJobId ([string]$job.JobId) -BenchmarkReplicationIndex ([int]$job.ReplicationIndex) -NonInteractiveBenchmarkRun
             $job.Status='Completed'
         } catch {
             $job.Status='Failed';$job.ErrorMessage=$_.Exception.Message
@@ -1043,7 +1064,7 @@ function Invoke-PipelineBenchmarkCampaign {
         $job.RunJsonPath=[string]$script:LastPipelineRunJsonPath
         $job.CompletedAt=(Get-Date).ToString('o')
         $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{
-            Attempt=[int]$job.Attempt;Status=[string]$job.Status;RunId=[string]$job.RunId;RunJsonPath=[string]$job.RunJsonPath
+            Attempt=[int]$job.Attempt;ReplicationIndex=[int]$job.ReplicationIndex;Status=[string]$job.Status;RunId=[string]$job.RunId;RunJsonPath=[string]$job.RunJsonPath
             StartedAt=[string]$job.StartedAt;CompletedAt=[string]$job.CompletedAt;ErrorMessage=[string]$job.ErrorMessage
             InputSHA256=[string]$resolvedInput.InputSHA256;SourceSHA256=[string]$resolvedInput.SourceSHA256;PipelineDefinitionSHA256=$definitionHash
         })
