@@ -120,7 +120,10 @@ The task-graph programme remains a later distinct workstream: benchmark generate
 
 ### 5. Single-model launcher preset audit and conditional promotion
 
-The legacy batch must be followed by a per-model/per-role audit of the currently installed `GenerationProfiles` and launcher defaults. Produce a decision for every active profile: `KEEP_AS_IS`, `ADD_VERSIONED_ROLE_PRESET`, `PROMOTE_VERSIONED_DEFAULT`, or `NO_EVIDENCE`.
+The legacy batch must be followed by a per-model/per-role audit of the currently installed `GenerationProfiles` and launcher defaults.
+The source review of the current 80-run QualificationIndex confirms all 80 were completed but remain UNQUALIFIED, TaskSuccess=NotScored and HumanSemanticReview=Pending. Therefore no default promotion is justified today. See [SINGLE_MODEL_LAUNCHER_PRESET_REVIEW_2026-12-25_v0.1.md](../Documentation/SINGLE_MODEL_LAUNCHER_PRESET_REVIEW_2026-12-25_v0.1.md) for the exact current profiles, counts and no-change decision.
+
+ Produce a decision for every active profile: `KEEP_AS_IS`, `ADD_VERSIONED_ROLE_PRESET`, `PROMOTE_VERSIONED_DEFAULT`, or `NO_EVIDENCE`.
 
 The audit must compare exact current profile values against fresh role-specific evidence. It must not promote on token speed, one attractive output, completion status or valid JSON alone. Minimum promotion requires three fresh independent repetitions in the exact role/task envelope, manual semantic review, no critical source/agency/contract violation, and a repeatable advantage over the current setting. A model may earn a new preset for chronology but not for tool planning or writing.
 
