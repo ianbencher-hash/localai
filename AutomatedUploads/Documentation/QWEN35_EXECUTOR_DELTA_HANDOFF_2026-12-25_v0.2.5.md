@@ -101,9 +101,13 @@ File: `AutomatedUploads/Config/InferenceRuntimes/Qwen35RuntimeRegistry.json`
 - Added checks for RustingStrata 1.8.9 release pin, side-by-side path and menu actions 17-21.
 - Added transactional v0.2.8 installer and batch launcher.
 - Added Windows packaging workflow `.github/workflows/package-qwen-inference-v0.2.8.yml`.
-- The old v0.2.7 workflow has been made manual-only.
-- **CI has not yet been confirmed.** Do not describe this source/package as validated until the v0.2.8 workflow run succeeds.
-- New package is expected to be `LocalAI_Qwen35Inference_v0.2.8.zip`; fetch and record exact artifact/run IDs and hashes after successful CI.
+- The old v0.2.7 workflow is now a valid manual-only retirement stub.
+- **Windows CI passed** in run 51707364108: https://github.com/ianbencher-hash/localai/actions/runs/51707364108
+- Job `validate-and-package`: PowerShell parser/regression suite SUCCESS, exact package assembly SUCCESS, artifact upload SUCCESS.
+- Artifact ID: 17816718960; name `LocalAI_Qwen35Inference_v0.2.8`; retention expires 2027-01-08.
+- Extracted installer ZIP: 71,853 bytes; SHA-256 `fa57505160b3512ebf392d0ad3a75d58f4cdcdd5053a4b4791868f2b18c6be30`.
+- The downloadable package contains all 13 expected payload files and was independently inspected after extraction from the Actions artifact.
+- CI uses a hosted Windows runner and synthetic smoke responses. It does not load Qwen weights or qualify RustingStrata 1.8.9 on the target RX 6600M.
 
 Important source commits on `uploaderworkaround`:
 - visible smoke classifier: `513b1abd9aa99ccf871c4abaf101d7ce0b18a6ca`
