@@ -90,9 +90,16 @@ while($true){
             '12'{Select-ECWinner -ModelId 'Gemma-4-26B-A4B'}
             '13'{Select-ECWinner -ModelId 'Phi-4-mini-instruct'}
             '14'{
+                Assert-ECNoQwenRuntime
                 $pipeline=Join-Path $WorkspaceRoot 'Launcher\Modules\PipelineRunner\run.ps1'
                 if(-not(Test-Path -LiteralPath $pipeline -PathType Leaf)){throw 'Pipeline Runner module is missing.'}
-                & $pipeline -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $pipeline) -CampaignOnly
+                $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $WorkspaceRoot -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent)
+                try{
+                    & $pipeline -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $pipeline) -CampaignOnly
+                }finally{
+                    $restore=Restore-LocalAITemporaryProcessorCeiling -WorkspaceRoot $WorkspaceRoot
+                    Write-Host ('Matched pipeline temporary processor ceiling restore: '+$restore.Status+' | '+$restore.Message) -ForegroundColor Green
+                }
                 [void](Read-Host 'Press Enter to return')
             }
             '15'{Export-ECReviewPacket;[void](Read-Host 'Press Enter to return')}
