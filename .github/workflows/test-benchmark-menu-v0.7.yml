@@ -1,0 +1,134 @@
+name: LocalAI Benchmark Menu v0.7
+
+on:
+  push:
+    branches:
+      - benchmark-campaign-v0.6
+    paths:
+      - "LocalAI/Launcher/Core/Launcher.ps1"
+      - "LocalAI/Launcher/Modules/PipelineRunner/**"
+      - "LocalAI/Launcher/Modules/BenchmarkCampaigns/**"
+      - "LocalAI/Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1"
+      - "LocalAI/Launcher/Engine/Diagnostics/Test-LauncherMenuOverhaul.ps1"
+      - "LocalAI/Config/Pipelines/Kestrel_Shelf_Benchmark_*.json"
+      - "AutomatedUploads/Tools/BenchmarkMenuKit_v0.7/**"
+      - ".github/workflows/test-benchmark-menu-v0.7.yml"
+  pull_request:
+    paths:
+      - "LocalAI/Launcher/Core/Launcher.ps1"
+      - "LocalAI/Launcher/Modules/PipelineRunner/**"
+      - "LocalAI/Launcher/Modules/BenchmarkCampaigns/**"
+      - "LocalAI/Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1"
+      - "LocalAI/Launcher/Engine/Diagnostics/Test-LauncherMenuOverhaul.ps1"
+      - "LocalAI/Config/Pipelines/Kestrel_Shelf_Benchmark_*.json"
+      - "AutomatedUploads/Tools/BenchmarkMenuKit_v0.7/**"
+      - ".github/workflows/test-benchmark-menu-v0.7.yml"
+  workflow_dispatch:
+
+jobs:
+  test-and-package:
+    runs-on: windows-latest
+    steps:
+      - name: Check out updated campaign workspace
+        uses: actions/checkout@v4
+
+      - name: Parse and run menu / campaign diagnostics
+        shell: powershell
+        run: |
+          $workspace = Join-Path $PWD "LocalAI"
+          $scripts = @(
+            "Launcher\Core\Launcher.ps1",
+            "Launcher\Modules\PipelineRunner\run.ps1",
+            "Launcher\Modules\BenchmarkCampaigns\run.ps1",
+            "Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1",
+            "Launcher\Engine\Diagnostics\Test-LauncherMenuOverhaul.ps1"
+          )
+          foreach ($relative in $scripts) {
+            $path = Join-Path $workspace $relative
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            if (@($errors).Count -gt 0) { throw ("PowerShell parse failed for {0}: {1}" -f $relative, (@($errors | ForEach-Object { $_.Message }) -join "; ")) }
+          }
+          & (Join-Path $workspace "Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1") -WorkspaceRoot $workspace
+          if ($LASTEXITCODE -ne 0) { throw "Campaign integration diagnostics failed." }
+          & (Join-Path $workspace "Launcher\Engine\Diagnostics\Test-LauncherMenuOverhaul.ps1") -WorkspaceRoot $workspace
+          if ($LASTEXITCODE -ne 0) { throw "Launcher menu overhaul diagnostics failed." }
+
+      - name: Build verified v0.7 package and payload manifest
+        shell: powershell
+        run: |
+          $repoRoot = $PWD.Path
+          $workspace = Join-Path $repoRoot "LocalAI"
+          $toolRoot = Join-Path $repoRoot "AutomatedUploads\Tools\BenchmarkMenuKit_v0.7"
+          $packageRoot = Join-Path $repoRoot "dist\LocalAI_BenchmarkMenu_v0.7"
+          $payloadRoot = Join-Path $packageRoot "Payload"
+          if (Test-Path -LiteralPath $packageRoot) { Remove-Item -LiteralPath $packageRoot -Recurse -Force }
+          New-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null
+          $paths = @(
+            "Launcher/Core/Launcher.ps1",
+            "Launcher/Modules/PipelineRunner/run.ps1",
+            "Launcher/Modules/PipelineRunner/module.json",
+            "Launcher/Modules/BenchmarkCampaigns/run.ps1",
+            "Launcher/Modules/BenchmarkCampaigns/module.json",
+            "Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1",
+            "Launcher/Engine/Diagnostics/Test-LauncherMenuOverhaul.ps1",
+            "Config/Pipelines/Kestrel_Shelf_Benchmark_Council_Gemma_Validated.json",
+            "Config/Pipelines/Kestrel_Shelf_Benchmark_Gemma_NemotronDualSpecialists_v0151.json",
+            "Config/Pipelines/Kestrel_Shelf_Benchmark_Gemma_NemotronTimeline_PhiNPC_v0151.json",
+            "Config/Pipelines/Kestrel_Shelf_Benchmark_Gemma_Phi_Specialists_v0150.json"
+          )
+          $entries = New-Object System.Collections.ArrayList
+          foreach ($relative in $paths) {
+            $source = Join-Path $workspace ($relative.Replace("/", "\"))
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw ("Package source missing: " + $relative) }
+            $destination = Join-Path $payloadRoot ($relative.Replace("/", "\"))
+            $directory = Split-Path -Parent $destination
+            New-Item -ItemType Directory -Path $directory -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $destination -Force
+            $item = Get-Item -LiteralPath $destination
+            $sha = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+            [void]$entries.Add([pscustomobject]@{ Path = $relative; Length = [long]$item.Length; Sha256 = $sha })
+          }
+          $manifest = [pscustomobject]@{
+            SchemaVersion = 1
+            PackageId = "LocalAI_BenchmarkMenu_v0.7"
+            Version = "0.7.0"
+            Files = @($entries.ToArray())
+          }
+          $manifestPath = Join-Path $payloadRoot "UpdateManifest.json"
+          $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+          foreach ($source in @("Install_LocalAI_BenchmarkMenu_v0.7.ps1","Install_LocalAI_BenchmarkMenu_v0.7.bat","README_LocalAI_BenchmarkMenu_v0.7.txt")) {
+            Copy-Item -LiteralPath (Join-Path $toolRoot $source) -Destination (Join-Path $packageRoot $source) -Force
+          }
+          $zip = Join-Path $repoRoot "dist\LocalAI_BenchmarkMenu_v0.7_install.zip"
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -Path (Join-Path $packageRoot "*") -DestinationPath $zip -CompressionLevel Optimal
+          Write-Host ("Created verified package: " + $zip)
+          Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Format-List
+
+      - name: Check out the exact pre-overhaul v0.6 workspace
+        uses: actions/checkout@v4
+        with:
+          ref: 1046a388a27c5a7665d570c1d86e07c05d7b8f9f
+          path: baseline-workspace
+
+      - name: Install v0.7 over v0.6 and verify idempotent preflight
+        shell: powershell
+        run: |
+          $installer = Join-Path $PWD "dist\LocalAI_BenchmarkMenu_v0.7\Install_LocalAI_BenchmarkMenu_v0.7.ps1"
+          $workspace = Join-Path $PWD "baseline-workspace\LocalAI"
+          if (-not (Test-Path -LiteralPath $workspace -PathType Container)) { throw "Pre-overhaul v0.6 workspace checkout is missing." }
+          $powershellExe = Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe"
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $installer -WorkspaceRoot $workspace
+          if ($LASTEXITCODE -ne 0) { throw ("v0.7 installation failed with exit code {0}." -f $LASTEXITCODE) }
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $installer -WorkspaceRoot $workspace -PreflightOnly
+          if ($LASTEXITCODE -ne 0) { throw ("Post-install preflight failed with exit code {0}." -f $LASTEXITCODE) }
+
+      - name: Upload verified installer package
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalAI_BenchmarkMenu_v0.7_install
+          path: dist/LocalAI_BenchmarkMenu_v0.7_install.zip
+          if-no-files-found: error
+          retention-days: 30

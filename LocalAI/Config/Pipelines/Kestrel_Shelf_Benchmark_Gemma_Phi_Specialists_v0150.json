@@ -1,5 +1,6 @@
 {
   "SchemaVersion": 1,
+  "BenchmarkOnly": true,
   "Id": "Kestrel_Shelf_Benchmark_Gemma_Phi_Specialists_v0150",
   "Name": "Kestrel Shelf Benchmark: Gemma + Phi narrow specialist decomposition",
   "Description": "Optimized specialist candidate after the v0.13.1 DeepSeek timeline stage exhausted its reasoning/output budget. Phi performs concise source-bound timeline and NPC-knowledge extraction; Gemma adjudicates; Stheno writes; Phi audits; deterministic gates verify measurable output contracts.",

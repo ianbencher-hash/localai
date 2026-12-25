@@ -1,5 +1,6 @@
 {
   "SchemaVersion": 1,
+  "BenchmarkOnly": true,
   "Id": "Kestrel_Shelf_Benchmark_Council_Gemma_Validated",
   "Name": "Kestrel Shelf Benchmark: Gemma adjudication with deterministic output gates",
   "Description": "Experimental quality-gated comparison variant. Adds deterministic draft/final contract checks and prevents an auditor PASS from overriding failed hard constraints. Existing Gemma and Ornith variants remain unchanged.",

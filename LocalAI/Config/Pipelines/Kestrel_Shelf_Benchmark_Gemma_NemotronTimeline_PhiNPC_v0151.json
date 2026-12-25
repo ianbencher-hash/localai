@@ -1,5 +1,6 @@
 {
   "SchemaVersion": 1,
+  "BenchmarkOnly": true,
   "Id": "Kestrel_Shelf_Benchmark_Gemma_NemotronTimeline_PhiNPC_v0151",
   "Name": "Kestrel Shelf Benchmark: Gemma + Nemotron timeline / Phi NPC specialists",
   "Description": "Matched mixed-model experiment: Nemotron 3 Nano 4B Q8_0 performs chronology extraction, Phi retains the NPC-knowledge/player-agency extraction, and Gemma adjudicates. All downstream stages, task prompts and output contracts match the Phi/Phi specialist control.",

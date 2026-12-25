@@ -1,0 +1,340 @@
+name: LocalAI Benchmark Campaign v0.6
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - benchmark-campaign-v0.6
+    paths:
+      - "LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1"
+      - "LocalAI/Launcher/Engine/PipelineEngine.ps1"
+      - "LocalAI/Launcher/Engine/SelectedModelConfiguration.ps1"
+      - "LocalAI/Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1"
+      - "LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1"
+      - "LocalAI/Launcher/Modules/PipelineRunner/run.ps1"
+      - "LocalAI/Launcher/Engine/Diagnostics/Test-*.ps1"
+      - "LocalAI/Config/Pipelines/Pilot_*.json"
+      - "LocalAI/Config/Benchmarks/Pipelines/Matched_MultiModel_Support_Pilot_v0160.json"
+      - "AutomatedUploads/Tools/BenchmarkCampaignKit_v0.6/Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
+  pull_request:
+    branches:
+      - uploaderworkaround
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell:
+    runs-on: windows-latest
+    steps:
+      - name: Check out benchmark campaign branch
+        uses: actions/checkout@v4
+
+      - name: Parse modified scripts with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $paths = @(
+            "LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1",
+            "LocalAI/Launcher/Engine/PipelineEngine.ps1",
+            "LocalAI/Launcher/Engine/SelectedModelConfiguration.ps1",
+            "LocalAI/Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1",
+            "LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1",
+            "LocalAI/Launcher/Modules/PipelineRunner/run.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-MatchedPipelinePilot.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-SelectedModelPresetIntegration.ps1",
+            "AutomatedUploads/Tools/BenchmarkCampaignKit_v0.6/Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
+          )
+          foreach ($path in $paths) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $path), [ref]$tokens, [ref]$errors)
+            if (@($errors).Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ("{0}: {1}" -f $path, $_.Message) }
+              throw ("PowerShell parser failed for {0}" -f $path)
+            }
+            Write-Host ("PASS: {0}" -f $path)
+          }
+
+      - name: Run campaign integration diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run matched pipeline pilot manifest diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run selected-model preset integration diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-SelectedModelPresetIntegration.ps1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run thermal pacing behaviour diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ThermalPacing.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build verified Windows installer ZIP
+        shell: powershell
+        run: |
+          $repoRoot = $PWD.Path
+          $kitSource = Join-Path $repoRoot "AutomatedUploads\Tools\BenchmarkCampaignKit_v0.6"
+          $packageRoot = Join-Path $repoRoot "dist\LocalAI_BenchmarkCampaign_v0.6"
+          $payloadRoot = Join-Path $packageRoot "Payload"
+          if (Test-Path -LiteralPath $packageRoot) { Remove-Item -LiteralPath $packageRoot -Recurse -Force }
+          New-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null
+
+          $relativeFiles = @(
+            "Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1",
+            "Launcher/Engine/PipelineEngine.ps1",
+            "Launcher/Engine/SelectedModelConfiguration.ps1",
+            "Launcher/Engine/Compute/ThermalPacing.ps1",
+            "Launcher/Modules/StandaloneBenchmarks/run.ps1",
+            "Launcher/Modules/StandaloneBenchmarks/module.json",
+            "Launcher/Modules/PipelineRunner/run.ps1",
+            "Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1",
+            "Launcher/Engine/Diagnostics/Test-MatchedPipelinePilot.ps1",
+            "Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1",
+            "Launcher/Engine/Diagnostics/Test-SelectedModelPresetIntegration.ps1",
+            "Config/Pipelines/Pilot_Kestrel_GemmaControl_v0160.json",
+            "Config/Pipelines/Pilot_Kestrel_PhiSpecialists_v0160.json",
+            "Config/Pipelines/Pilot_Causal_GemmaDirect_v0160.json",
+            "Config/Pipelines/Pilot_Causal_DeepSeekTraceGemma_v0160.json",
+            "Config/Pipelines/Pilot_Semantic_GemmaDirect_v0160.json",
+            "Config/Pipelines/Pilot_Semantic_PhiGemma_v0160.json",
+            "Config/Benchmarks/Pipelines/Matched_MultiModel_Support_Pilot_v0160.json"
+          )
+
+          $files = New-Object System.Collections.ArrayList
+          foreach ($relative in $relativeFiles) {
+            $source = Join-Path (Join-Path $repoRoot "LocalAI") ($relative.Replace("/", "\"))
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw ("Missing package source file: " + $relative) }
+            $destination = Join-Path $payloadRoot ($relative.Replace("/", "\"))
+            $directory = Split-Path -Parent $destination
+            New-Item -ItemType Directory -Path $directory -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $destination -Force
+            $item = Get-Item -LiteralPath $destination
+            $sha = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+            [void]$files.Add([pscustomobject]@{ Path=$relative; Length=[long]$item.Length; Sha256=$sha })
+          }
+
+          $manifest = [pscustomobject]@{
+            SchemaVersion = 1
+            PackageId = "LocalAI_BenchmarkCampaign_v0.6"
+            Version = "0.6"
+            Baseline = "Standalone Benchmark Workbench v0.16.4 + Benchmark Review/Pipeline Runner v0.15.8"
+            Files = @($files.ToArray())
+          }
+          $manifestPath = Join-Path $payloadRoot "UpdateManifest.json"
+          $manifest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+
+          foreach ($name in @("Install_LocalAI_BenchmarkCampaign_v0.6.ps1","Install_LocalAI_BenchmarkCampaign_v0.6.bat","README_LocalAI_BenchmarkCampaign_v0.6.txt")) {
+            $source = Join-Path $kitSource $name
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw ("Missing installer kit file: " + $name) }
+            Copy-Item -LiteralPath $source -Destination (Join-Path $packageRoot $name) -Force
+          }
+
+          $manifestRead = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if (@($manifestRead.Files).Count -ne $relativeFiles.Count) { throw "Package manifest count mismatch." }
+          foreach ($entry in $manifestRead.Files) {
+            $file = Join-Path $payloadRoot ($entry.Path.Replace("/", "\"))
+            if ((Get-Item -LiteralPath $file).Length -ne [long]$entry.Length) { throw ("Package length verification failed: " + $entry.Path) }
+            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne [string]$entry.Sha256) { throw ("Package SHA-256 verification failed: " + $entry.Path) }
+          }
+
+          $zip = Join-Path $repoRoot "dist\LocalAI_BenchmarkCampaign_v0.6_install.zip"
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -Path (Join-Path $packageRoot "*") -DestinationPath $zip -CompressionLevel Optimal
+          Write-Host ("Installer package created and verified: {0}" -f $zip)
+          Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Format-List
+
+      - name: Check out the clean pull-request base workspace
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline-workspace
+
+      - name: Exercise installer against clean base and verify idempotent re-run
+        if: github.event_name == 'pull_request'
+        shell: powershell
+        run: |
+          $installer = Join-Path $PWD "dist\LocalAI_BenchmarkCampaign_v0.6\Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
+          $workspace = Join-Path $PWD "baseline-workspace\LocalAI"
+          if (-not (Test-Path -LiteralPath $workspace -PathType Container)) { throw "Clean PR-base LocalAI workspace was not checked out." }
+          $powershellExe = Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe"
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $installer -WorkspaceRoot $workspace
+          if ($LASTEXITCODE -ne 0) { throw ("Clean-baseline installation failed with exit code {0}." -f $LASTEXITCODE) }
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $installer -WorkspaceRoot $workspace -PreflightOnly
+          if ($LASTEXITCODE -ne 0) { throw ("Post-install idempotent preflight failed with exit code {0}." -f $LASTEXITCODE) }
+
+      - name: Preflight generated installer against the exact staging workspace
+        shell: powershell
+        run: |
+          $installer = Join-Path $PWD "dist\LocalAI_BenchmarkCampaign_v0.6\Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
+          & $installer -WorkspaceRoot (Join-Path $PWD "LocalAI") -PreflightOnly
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Exercise preserve-only Standalone Workbench v0.17.0 path
+        shell: powershell
+        run: |
+          $repoRoot = $PWD.Path
+          $packageRoot = Join-Path $repoRoot "dist\LocalAI_BenchmarkCampaign_v0.6"
+          $payloadRoot = Join-Path $packageRoot "Payload"
+          $realInstaller = Join-Path $packageRoot "Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
+          $fixtureRoot = Join-Path $env:TEMP ("LocalAI-v017-preserve-" + [Guid]::NewGuid().ToString("N"))
+          $fixturePackage = Join-Path $fixtureRoot "Package"
+          $fixtureWorkspace = Join-Path $fixtureRoot "LocalAI"
+          New-Item -ItemType Directory -Path $fixturePackage -Force | Out-Null
+          New-Item -ItemType Directory -Path $fixtureWorkspace -Force | Out-Null
+          Copy-Item -LiteralPath $payloadRoot -Destination $fixturePackage -Recurse -Force
+
+          $fixturePayload = Join-Path $fixturePackage "Payload"
+          $fixtureModulePath = Join-Path $fixtureWorkspace "Launcher\Modules\StandaloneBenchmarks\module.json"
+          $fixtureRunnerPath = Join-Path $fixtureWorkspace "Launcher\Modules\StandaloneBenchmarks\run.ps1"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $fixtureModulePath) -Force | Out-Null
+          $fixtureDiagnosticPath = Join-Path $fixtureWorkspace "Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $fixtureDiagnosticPath) -Force | Out-Null
+          [System.IO.File]::WriteAllText($fixtureDiagnosticPath, "# previous v0.6 diagnostic left by an incomplete rollback", [System.Text.Encoding]::UTF8)
+          $fixtureOldDiagnosticHash = (Get-FileHash -LiteralPath $fixtureDiagnosticPath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          $fixtureModule = [pscustomobject]@{
+            Id = "standalone-model-benchmarks"
+            Name = "Fixture Standalone Workbench"
+            Version = "0.17.0"
+            RequiredPaths = @("one","two","three","four","five","six","seven","eight","nine","ten")
+          }
+          $fixtureModuleText = $fixtureModule | ConvertTo-Json -Depth 10
+          [System.IO.File]::WriteAllText($fixtureModulePath, $fixtureModuleText, [System.Text.Encoding]::UTF8)
+
+          $fixtureRunnerText = @"
+          # Standalone Workbench preservation fixture
+          Get-LocalAIThermalCooldownDecision
+          ThermalCooldownGate.ps1
+          NightlyQualification.ps1
+          Get-StandaloneBatchDisposition
+          ReasoningTraceOnly
+          `$run.CooldownDurationSeconds = [int]`$cooldownDecision.EffectiveCooldownSeconds
+          if (`$outcome.Run.CooldownDurationSeconds -gt `$idleSeconds) { `$idleSeconds = [int]`$outcome.Run.CooldownDurationSeconds }
+          Wait-StandalonePostRunCooldown -JobId ([string]`$coolingJob.JobId)
+          PostRunIdleUntil
+          PostRunIdleStatus
+          "@
+          [System.IO.File]::WriteAllText($fixtureRunnerPath, $fixtureRunnerText, [System.Text.Encoding]::UTF8)
+          $fixtureRunnerHash = (Get-FileHash -LiteralPath $fixtureRunnerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $fixtureModuleHash = (Get-FileHash -LiteralPath $fixtureModulePath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          # Supply the minimum existing-workspace dependencies required by installer preflight.
+          $dependencies = @(
+            "Start_LocalAI.bat",
+            "Config\Launcher.json",
+            "Config\GenerationProfiles\KoboldCpp",
+            "Launcher\Modules\PipelineRunner\module.json",
+            "Launcher\Modules\RuntimeManager\run.ps1",
+            "Launcher\Modules\KoboldCpp\run.ps1",
+            "Config\Benchmarks\Standalone\Registry.json",
+            "Config\Benchmarks\Standalone\Scenes",
+            "Config\Benchmarks\Standalone\NightlyExperimentPlan.json",
+            "Launcher\Engine\Compute\TemporaryProcessorCeiling.ps1",
+            "Launcher\Engine\Compute\ThermalCooldownGate.ps1",
+            "Launcher\Engine\Benchmarks\NightlyQualification.ps1",
+            "Launcher\Engine\Benchmarks\StandaloneBatchDisposition.ps1"
+          )
+          foreach ($relative in $dependencies) {
+            $target = Join-Path $fixtureWorkspace $relative
+            if ($relative -eq "Config\GenerationProfiles\KoboldCpp" -or $relative -eq "Config\Benchmarks\Standalone\Scenes") {
+              New-Item -ItemType Directory -Path $target -Force | Out-Null
+            } else {
+              $parent = Split-Path -Parent $target
+              New-Item -ItemType Directory -Path $parent -Force | Out-Null
+              if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
+                [System.IO.File]::WriteAllText($target, "{}")
+              }
+            }
+          }
+
+          # Files also present in the package and accepted as their already-installed hashes.
+          foreach ($relative in @(
+            "Launcher\Engine\PipelineEngine.ps1",
+            "Launcher\Engine\Benchmarks\StandaloneBenchmarkUtilities.ps1",
+            "Launcher\Modules\PipelineRunner\run.ps1"
+          )) {
+            $source = Join-Path $fixturePayload $relative
+            $target = Join-Path $fixtureWorkspace $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $target -Force
+          }
+
+          # Adapt only the temporary test copy's two hash constants to our synthetic fixture bytes.
+          $installerText = Get-Content -LiteralPath $realInstaller -Raw -Encoding UTF8
+          $installerText = $installerText.Replace("2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d", $fixtureRunnerHash)
+          $installerText = $installerText.Replace("c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad", $fixtureModuleHash)
+          $installerText = $installerText.Replace("8f43340ef394c0758f9178deb9b3ca8ab9a70f799ac82be5dbd6e898c94d8987", $fixtureOldDiagnosticHash)
+          # The CI test exercises the full copy/preservation transaction without invoking unrelated model-workspace diagnostics.
+          $installerText = [regex]::Replace($installerText, '(?m)^\s*Invoke-InstallerRegression\s+-ScriptPath .*\r?\n', '')
+          $installerText = $installerText.Replace('LocalAI Benchmark Campaign v0.6 installed and regression-checked.', 'LocalAI Benchmark Campaign v0.6 fixture installation completed.')
+          $fixtureInstaller = Join-Path $fixturePackage "Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
+          [System.IO.File]::WriteAllText($fixtureInstaller, $installerText, [System.Text.Encoding]::UTF8)
+
+          # Full installer transaction: all package files except the exact matched standalone pair must be installed.
+          & $fixtureInstaller -WorkspaceRoot $fixtureWorkspace
+          if (-not $?) { throw "Preserve-only fixture installer invocation failed." }
+          if ((Get-FileHash -LiteralPath $fixtureRunnerPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $fixtureRunnerHash) { throw "Standalone v0.17.0 run.ps1 was overwritten." }
+          if ((Get-FileHash -LiteralPath $fixtureModulePath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $fixtureModuleHash) { throw "Standalone v0.17.0 module.json was overwritten." }
+          $installedPipelineRunner = Join-Path $fixtureWorkspace "Launcher\Modules\PipelineRunner\run.ps1"
+          if ((Get-FileHash -LiteralPath $installedPipelineRunner -Algorithm SHA256).Hash.ToLowerInvariant() -ne (Get-FileHash -LiteralPath (Join-Path $fixturePayload "Launcher\Modules\PipelineRunner\run.ps1") -Algorithm SHA256).Hash.ToLowerInvariant()) { throw "The v0.6 Pipeline Runner was not installed into the fixture workspace." }
+          if (-not (Test-Path -LiteralPath (Join-Path $fixtureWorkspace "Launcher\Engine\SelectedModelConfiguration.ps1") -PathType Leaf)) { throw "The selected-model preset bridge was not installed." }
+          $expectedDiagnosticHash = (Get-FileHash -LiteralPath (Join-Path $fixturePayload "Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1") -Algorithm SHA256).Hash.ToLowerInvariant()
+          $installedDiagnosticHash = (Get-FileHash -LiteralPath $fixtureDiagnosticPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($installedDiagnosticHash -ne $expectedDiagnosticHash) { throw "The exact prior diagnostic upgrade source was not replaced by the current diagnostic payload." }
+
+          # Run the real campaign diagnostic against the synthetic preserved pair.
+          # Only the two expected hashes are adapted in this disposable fixture.
+          $diagnosticPath = Join-Path $fixtureWorkspace "Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1"
+          $diagnosticText = Get-Content -LiteralPath $diagnosticPath -Raw -Encoding UTF8
+          $diagnosticText = $diagnosticText.Replace("2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d", $fixtureRunnerHash)
+          $diagnosticText = $diagnosticText.Replace("c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad", $fixtureModuleHash)
+          [System.IO.File]::WriteAllText($diagnosticPath, $diagnosticText, [System.Text.Encoding]::UTF8)
+          & (Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe") -NoProfile -ExecutionPolicy Bypass -File $diagnosticPath -WorkspaceRoot $fixtureWorkspace
+          if ($LASTEXITCODE -ne 0) { throw "Preserved v0.17.0 diagnostic contract failed with exit code $LASTEXITCODE." }
+
+          # A half-matching pair must be rejected before any further copy occurs.
+          [System.IO.File]::WriteAllText($fixtureModulePath, ($fixtureModuleText + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
+          $pipelineRunnerHashBefore = (Get-FileHash -LiteralPath $installedPipelineRunner -Algorithm SHA256).Hash.ToLowerInvariant()
+          $halfPairRejected = $false
+          try {
+            & $fixtureInstaller -WorkspaceRoot $fixtureWorkspace -PreflightOnly
+          } catch {
+            if ($_.Exception.Message -like "*Only one file from the user-local Standalone Workbench v0.17.0 pair*") { $halfPairRejected = $true } else { throw }
+          }
+          if (-not $halfPairRejected) { throw "A half-matching Standalone Workbench pair was not rejected." }
+          if ((Get-FileHash -LiteralPath $installedPipelineRunner -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pipelineRunnerHashBefore) { throw "Half-pair rejection modified an installed file." }
+
+          # Missing shared cooldown infrastructure must also stop the transaction pre-write.
+          [System.IO.File]::WriteAllText($fixtureModulePath, $fixtureModuleText, [System.Text.Encoding]::UTF8)
+          Remove-Item -LiteralPath (Join-Path $fixtureWorkspace "Launcher\Engine\Compute\ThermalCooldownGate.ps1") -Force
+          $missingDependencyRejected = $false
+          try {
+            & $fixtureInstaller -WorkspaceRoot $fixtureWorkspace -PreflightOnly
+          } catch {
+            if ($_.Exception.Message -like "*requires a dependency that is missing*ThermalCooldownGate.ps1*") { $missingDependencyRejected = $true } else { throw }
+          }
+          if (-not $missingDependencyRejected) { throw "Missing ThermalCooldownGate.ps1 was not rejected." }
+          if ((Get-FileHash -LiteralPath $installedPipelineRunner -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pipelineRunnerHashBefore) { throw "Missing-dependency rejection modified an installed file." }
+          Remove-Item -LiteralPath $fixtureRoot -Recurse -Force
+          Write-Host "PASS: exact Standalone Workbench v0.17.0 pair preserved; mismatched pair and missing dependency rejected pre-write." -ForegroundColor Green
+
+      - name: Upload installer package
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalAI_BenchmarkCampaign_v0.6
+          path: dist/LocalAI_BenchmarkCampaign_v0.6_install.zip
+          if-no-files-found: error
+          retention-days: 14

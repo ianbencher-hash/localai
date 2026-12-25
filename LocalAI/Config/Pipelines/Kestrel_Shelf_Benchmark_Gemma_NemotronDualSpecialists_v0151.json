@@ -1,5 +1,6 @@
 {
   "SchemaVersion": 1,
+  "BenchmarkOnly": true,
   "Id": "Kestrel_Shelf_Benchmark_Gemma_NemotronDualSpecialists_v0151",
   "Name": "Kestrel Shelf Benchmark: Gemma + Nemotron dual narrow specialists",
   "Description": "Experimental comparison in which Nemotron 3 Nano 4B Q8_0 performs both independent narrow extraction tasks before Gemma adjudication. The two task prompts and all downstream roles/contracts remain identical to the Phi/Phi control.",
