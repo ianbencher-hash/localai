@@ -27,7 +27,7 @@ Implementation preferences and safety boundaries:
 The user asked whether a slower actual token-generation rate could change output by a butterfly-effect-like chain. Conclusion: time delay alone does not make the model reason more carefully or change its distribution. Different execution paths may cause slight token variations through precision/kernels/backend/batching/reduction order/random state/expert placement/cache. That is not a benefit caused by slow token emission. A low-priority controlled study may compare two genuine execution configurations with different sustained decode rates while holding model/prompt/settings/context/seed constant; if other numerical conditions change, causal attribution is not possible. Do not create a standard slow-token preset.
 
 ### Runtime strategy
-- RustingStrata is the preferred Qwen-family runtime candidate, conditional on exact target API and semantic validation.
+- RustingStrata is the preferred Qwen-family runtime candidate, conditional on exact target API and semantic validation. It is not a separate Windows desktop program, but upstream `serve` hosts a browser chat page by default unless `--no-webui` is set. The current LocalAI launch does not set that flag; after the visible smoke succeeds, verify `http://127.0.0.1:8081/`. LocalAI/Open WebUI can still use the OpenAI-compatible API.
 - KoboldCpp stays the established general-purpose launcher/runtime for existing models/workflows; do not replace it.
 - llama.cpp stays a separate comparison/fallback, not an automatic replacement. Existing llama-bench CLI tests are not API server qualification.
 - PolyStrata stays experimental due unresolved Windows AMD gfx1032 compatibility for this target.
