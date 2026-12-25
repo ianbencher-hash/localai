@@ -404,7 +404,7 @@ resource telemetry as operational/feasibility data, not quality scores.
 
 The approved campaign spec remains authoritative for its existing baseline waves.
 The new companion plan
-  QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md
+  QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.2.md
 defines later Qwen writing/reasoning/coding/RPG/tool/RAG role comparisons and the
 compound speculative parameter sets. The established parameter method is retained:
 every suitable campaign includes the exact baseline plus a notable group of
@@ -500,16 +500,16 @@ Synthetic Windows regression now covers:
 - API request failure.
 
 Windows CI v0.2.9 passed:
-  Run 51727607243
-  https://github.com/ianbencher-hash/localai/actions/runs/51727607243
+  Run 51728322567
+  https://github.com/ianbencher-hash/localai/actions/runs/51728322567
   Parser/regression: PASS
   Package assembly: PASS
   Artifact upload: PASS
-  Artifact ID: 17826300196
+  Artifact ID: 17825976899
   Artifact name: LocalAI_Qwen35Inference_v0.2.9
   Expiry: 2027-01-08
-  Extracted installer ZIP: 75,599 bytes
-  SHA-256: de415ff8a115e9b04bf7f107fcc557f61a5caf357e78aef5e563b41ac4c215c4
+  Extracted installer ZIP: 75,700 bytes
+  SHA-256: 8357af382f5d8bb29bb5ffe8a96961a734a8e122df969c10a3a07959f320fee0
 
 This is source/package validation only. The corrected smoke still needs to be run on the
 target laptop after installing v0.2.9. Do not launch semantic batches until three
