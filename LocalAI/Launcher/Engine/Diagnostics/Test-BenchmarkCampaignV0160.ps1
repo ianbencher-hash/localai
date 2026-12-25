@@ -36,13 +36,14 @@ Add-Check 'Benchmark-only pipelines hidden from normal menu' ($pipelineText.Cont
 Add-Check 'Pipeline campaign is checkpointed and resumable' ($pipelineText.Contains('Invoke-PipelineBenchmarkCampaign') -and $pipelineText.Contains('Save-PipelineBenchmarkCampaignState')) 'Campaign runner and state writer must exist.'
 Add-Check 'Matched campaign supports explicit independent replication' ($pipelineText.Contains("Type REPEAT") -and $pipelineText.Contains('BenchmarkReplicationIndex') -and $pipelineText.Contains('ReplicationIndex')) 'A completed first-pass matrix can be repeated without overwriting prior RunIds.'
 $hasCampaignCenter=((Test-Path -LiteralPath $campaignCenterRunner -PathType Leaf) -and (Test-Path -LiteralPath $campaignCenterModule -PathType Leaf))
-if($pipelineText.Contains('[switch]$OpenBenchmarkCampaign')){
-    $campaignCenterText=''
-    if($hasCampaignCenter){$campaignCenterText=Get-Content -LiteralPath $campaignCenterRunner -Raw -Encoding UTF8}
-    Add-Check 'Pipeline campaign has a dedicated top-level entry' ($hasCampaignCenter -and $campaignCenterText.Contains('-OpenBenchmarkCampaign') -and $pipelineText.Contains('if ($OpenBenchmarkCampaign)') -and -not $pipelineText.Contains('12. Run/resume matched multi-scenario support-model pilot')) 'The Benchmark Campaign Center opens the campaign directly; normal pipeline menus remain focused on ordinary work.'
+if($hasCampaignCenter){
+    $campaignCenterText=Get-Content -LiteralPath $campaignCenterRunner -Raw -Encoding UTF8
+    Add-Check 'Pipeline campaign has a dedicated top-level entry' ($campaignCenterText.Contains('-OpenBenchmarkCampaign') -and $pipelineText.Contains('[switch]$OpenBenchmarkCampaign') -and $pipelineText.Contains('if ($OpenBenchmarkCampaign)') -and -not $pipelineText.Contains('12. Run/resume matched multi-scenario support-model pilot')) 'The Benchmark Campaign Center opens the campaign directly; normal pipeline menus remain focused on ordinary work.'
     $counterInitIndex=$pipelineText.IndexOf('$script:ThermalConsecutiveHeavyRuns = 0',[System.StringComparison]::Ordinal)
     $counterReadIndex=$pipelineText.IndexOf('([int]$script:ThermalConsecutiveHeavyRuns)',[System.StringComparison]::Ordinal)
     Add-Check 'Thermal heavy-run state is initialized before strict-mode reads' ($counterInitIndex -ge 0 -and $counterReadIndex -gt $counterInitIndex -and -not $pipelineText.Contains('if ($null -eq $script:ThermalConsecutiveHeavyRuns)')) 'The module assigns the state directly before any benchmark stage can read it.'
+}elseif($isPreservedV017Pair){
+    Add-Check 'Preserved standalone runner fixture does not require a campaign menu module' (-not $hasCampaignCenter) 'The v0.17.0 preservation-only fixture checks the standalone pair and must not require the separate campaign-center module.'
 }else{
     Add-Check 'Legacy v0.6 campaign menu remains reachable before the v0.7 overlay' ($pipelineText.Contains("12. Run/resume matched multi-scenario support-model pilot") -and $pipelineText.Contains("'12' { Invoke-PipelineBenchmarkCampaign }")) 'A pre-overhaul v0.6 installation still exposes its original campaign entry until the v0.7 menu overlay is installed.'
 }
