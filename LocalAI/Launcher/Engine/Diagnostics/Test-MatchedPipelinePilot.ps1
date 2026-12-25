@@ -82,7 +82,8 @@ foreach($scenario in @($manifest.Scenarios)){
     }
 }
 Add-Check 'Campaign contains 18 matched pipeline cells' ($expectedJobs -eq 18) ([string]$expectedJobs)
-Add-Check 'Campaign contains 51 serial model-stage generations' ($expectedStages -eq 51) ([string]$expectedStages)
+$expectedStagesAcrossSets=$expectedStages*@($manifest.PresetSetIds).Count
+Add-Check 'Campaign contains 51 serial model-stage generations' ($expectedStagesAcrossSets -eq 51) ([string]$expectedStagesAcrossSets)
 $passed=@($checks|Where-Object{$_.Passed}).Count
 $failed=$checks.Count-$passed
 Write-Host ("Matched pipeline pilot diagnostics: PASS={0}; FAIL={1}" -f $passed,$failed)
