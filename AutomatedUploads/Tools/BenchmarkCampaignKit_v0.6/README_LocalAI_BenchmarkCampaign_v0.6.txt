@@ -51,6 +51,14 @@ WHAT THIS RELEASE ADDS
 - Type RESUME only for cells interrupted by a process exit/crash. It creates fresh attempts
   and preserves the prior partial pipeline archive.
 - Existing installed generation profile IDs and numeric values are unchanged.
+- The exact user-local Standalone Workbench v0.17.0 runner/module pair is recognized
+  as a separate compatible starting variant. When both exact SHA-256 values match,
+  the installer verifies its NightlyQualification, StandaloneBatchDisposition,
+  ThermalCooldownGate, registry, scenes and nightly-plan dependencies, then leaves
+  both files unchanged. It does not downgrade that later runner to the v0.6 baseline.
+- The preserved v0.17.0 runner keeps its existing ThermalCooldownGate policy. The
+  v0.6 workload-aware pacing helper is not layered on top of that separate cooldown
+  engine; pipeline benchmark stages use the v0.6 pacing engine as usual.
 - The Pipeline Runner reads the model picker's SelectedModelConfiguration.json and,
   when every identity/hash check passes, makes its selected preset the default in
   the single-request preset selector. Manual sidecar presets are checked against
@@ -93,10 +101,12 @@ SAFETY / COMPATIBILITY
 - Existing standalone queue jobs retain their configured idle as a minimum.
 - The installer only accepts the named standalone/pipeline baseline hashes or an
   already-installed matching file. It refuses unknown modified files.
-- One exact prior SingleModelLaunchQualification Pipeline Runner variant is now
-  accepted as an upgrade source. The replacement includes the v0.6 campaign and
-  thermal safeguards plus the validated selected-preset bridge; this is not a
-  general whitelist for modified runner files.
+- One exact prior SingleModelLaunchQualification Pipeline Runner variant is accepted
+  as an upgrade source. The replacement includes the v0.6 campaign and safeguards.
+- One exact Standalone Workbench v0.17.0 runner/module pair is accepted only as a
+  matched pair and is preserved, not replaced. Its required nightly/cooldown
+  dependencies must already exist. These two exceptions do not authorize arbitrary
+  modified runner or module files.
 
 
 STRICT OUTPUT FIT
