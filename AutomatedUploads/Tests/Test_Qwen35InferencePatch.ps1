@@ -94,10 +94,10 @@ $stopFunctionText = $lifecycleText.Substring($stopStart,$benchmarkStart-$stopSta
 if ($stopFunctionText -notmatch '\$state\s*=\s*Initialize-Qwen36ServerState\s+-State\s+\$state') {
     throw 'FAIL: stop/recovery must normalize older state records before reading optional fields.'
 }
-if ($stopFunctionText -notmatch 'Invoke-Qwen36ApiUnload' -or $stopFunctionText -notmatch 'UnloadStatus\s*=\s*''Confirmed''') {
+if ($stopFunctionText -notmatch 'Invoke-Qwen36ApiUnload' -or $stopFunctionText -notmatch "UnloadStatus\s*=\s*'Confirmed'") {
     throw 'FAIL: stop must use and record the positive API unload acknowledgement.'
 }
-if ($stopFunctionText -notmatch 'StopFailurePhase' -or $stopFunctionText -notmatch 'StopPhase\s*=\s*''Failed''') {
+if ($stopFunctionText -notmatch 'StopFailurePhase' -or $stopFunctionText -notmatch "StopPhase\s*=\s*'Failed'") {
     throw 'FAIL: a failed stop must persist its exact phase and error without deleting the active state.'
 }
 if ($stopFunctionText -match 'health\.unloaded|unloaded=true was not observed') {
@@ -285,123 +285,24 @@ try {
     $legacyServerState.SmokeRecordPath='synthetic-smoke.json'
     $legacyServerState.StoppedAt=(Get-Date).ToString('o')
 
-    # Functional API unload contract test. The mock proves the controller consumes
-    # POST /api/unload's positive response and does not poll /health for unloaded=true.
+    # Functional API unload contract test. A synthetic API confirms the controller
+    # uses the explicit POST acknowledgement and does not poll /health afterwards.
     $script:Qwen36ApiMockCalls = New-Object System.Collections.ArrayList
     $script:Qwen36ApiMockWaiting = 0
     $script:Qwen36ApiMockUnloadResponse = [pscustomobject]@{status='ok';success=$true;unloaded=$true;model='synthetic-qwen'}
     function Invoke-RestMethod {
         param([string]$Uri,[string]$Method,[string]$ContentType,[string]$Body,[int]$TimeoutSec)
         [void]$script:Qwen36ApiMockCalls.Add([pscustomobject]@{Uri=$Uri;Method=$Method;TimeoutSec=$TimeoutSec})
-        if ($Uri -match '/health -Path $samplePath -WorkerScriptPath $hashWorkerPath -RunRoot $workerTestLogs -Label 'CI isolated hash worker self-test'
-    if ([string]$workerTest.ActualSha256 -ne $expectedSampleHash) { throw 'FAIL: isolated worker SHA-256 differs from the known sample hash.' }
-    if (-not (Test-Path -LiteralPath $workerTest.WorkerResultPath -PathType Leaf)) { throw 'FAIL: isolated worker result JSON was not created.' }
-    if (-not (Test-Path -LiteralPath $workerTest.SupervisorRecordPath -PathType Leaf)) { throw 'FAIL: controller supervisor record was not created.' }
-
-    $workerResult = Get-Content -LiteralPath $workerTest.WorkerResultPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $supervisorRecord = Get-Content -LiteralPath $workerTest.SupervisorRecordPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $progressRecord = Get-Content -LiteralPath ([string]$supervisorRecord.ProgressPath) -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ([string]$workerResult.Status -ne 'Completed' -or [string]$supervisorRecord.Status -ne 'Completed') { throw 'FAIL: worker/supervisor completion state was not recorded as Completed.' }
-    if ([string]$progressRecord.Status -ne 'Completed' -or [int]$progressRecord.PercentComplete -ne 100) { throw 'FAIL: final hash progress record is missing or incomplete.' }
-    if ([int]$workerResult.WorkerProcessId -eq [int]$PID) { throw 'FAIL: hash worker was not isolated from the controller process.' }
-    if (Get-Process -Id ([int]$workerResult.WorkerProcessId) -ErrorAction SilentlyContinue) { throw 'FAIL: hash worker process remained alive after successful completion.' }
-
-    # Exercise external-process launch, stdout capture and evidence writing without GPU/model load.
-    $cmdPath = Join-Path $env:WINDIR 'System32\cmd.exe'
-    if (-not (Test-Path -LiteralPath $cmdPath -PathType Leaf)) { throw 'FAIL: cmd.exe unavailable for synthetic CLI evidence test.' }
-    $cliTest = Invoke-Qwen36Cli -Executable $cmdPath -Arguments @('/c','echo','QWEN_CLI_RECORD_TEST') -ModelId 'SyntheticTestModel' -ModelPath $samplePath -ModelHash 'synthetic-model-hash' -RuntimeHash 'synthetic-runtime-hash' -Label 'CI synthetic external-process record test' -RunRoot $workerTestLogs -CooldownSeconds 0 -RuntimeId 'SyntheticTestRuntime' -EnvironmentVariables @{}
-    if ([int]$cliTest.ExitCode -ne 0) { throw ('FAIL: synthetic CLI child exit code was ' + $cliTest.ExitCode) }
-    if ([string]$cliTest.EvidenceStatus -ne 'Complete') { throw ('FAIL: synthetic CLI evidence finalization failed: ' + [string]$cliTest.EvidenceError) }
-    if (-not (Test-Path -LiteralPath ([string]$cliTest.JsonPath) -PathType Leaf)) { throw 'FAIL: synthetic CLI JSON evidence missing.' }
-    if (-not (Test-Path -LiteralPath ([string]$cliTest.StdOutPath) -PathType Leaf)) { throw 'FAIL: synthetic CLI raw stdout log missing.' }
-    $cliRecord = Get-Content -LiteralPath ([string]$cliTest.JsonPath) -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ([int]$cliRecord.ExitCode -ne 0 -or [string]$cliRecord.EvidenceStatus -ne 'Complete') { throw 'FAIL: synthetic CLI JSON record has invalid exit/evidence status.' }
-    if ([string]$cliRecord.StdOut -notmatch 'QWEN_CLI_RECORD_TEST') { throw 'FAIL: synthetic CLI stdout marker was not captured.' }
-} finally {
-    if (Test-Path -LiteralPath $workerTestRoot -PathType Container) {
-        Remove-Item -LiteralPath $workerTestRoot -Recurse -Force -ErrorAction SilentlyContinue
-    }
-}
-
-Write-Host 'PASS: functional isolated worker hash test, synthetic API unload acknowledgement/waiting-gate tests, owner-aware port diagnostics, synthetic external-process CLI evidence test, Qwen3.6 lifecycle state-schema and legacy-recovery checks, stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
-Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata, download a llama runtime, load a model or qualify the target GPU.' -ForegroundColor Yellow
-) {
-            return [pscustomobject]@{status='ok';waiting=[int]$script:Qwen36ApiMockWaiting}
-        }
-        if ($Uri -match '/api/unload -Path $samplePath -WorkerScriptPath $hashWorkerPath -RunRoot $workerTestLogs -Label 'CI isolated hash worker self-test'
-    if ([string]$workerTest.ActualSha256 -ne $expectedSampleHash) { throw 'FAIL: isolated worker SHA-256 differs from the known sample hash.' }
-    if (-not (Test-Path -LiteralPath $workerTest.WorkerResultPath -PathType Leaf)) { throw 'FAIL: isolated worker result JSON was not created.' }
-    if (-not (Test-Path -LiteralPath $workerTest.SupervisorRecordPath -PathType Leaf)) { throw 'FAIL: controller supervisor record was not created.' }
-
-    $workerResult = Get-Content -LiteralPath $workerTest.WorkerResultPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $supervisorRecord = Get-Content -LiteralPath $workerTest.SupervisorRecordPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $progressRecord = Get-Content -LiteralPath ([string]$supervisorRecord.ProgressPath) -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ([string]$workerResult.Status -ne 'Completed' -or [string]$supervisorRecord.Status -ne 'Completed') { throw 'FAIL: worker/supervisor completion state was not recorded as Completed.' }
-    if ([string]$progressRecord.Status -ne 'Completed' -or [int]$progressRecord.PercentComplete -ne 100) { throw 'FAIL: final hash progress record is missing or incomplete.' }
-    if ([int]$workerResult.WorkerProcessId -eq [int]$PID) { throw 'FAIL: hash worker was not isolated from the controller process.' }
-    if (Get-Process -Id ([int]$workerResult.WorkerProcessId) -ErrorAction SilentlyContinue) { throw 'FAIL: hash worker process remained alive after successful completion.' }
-
-    # Exercise external-process launch, stdout capture and evidence writing without GPU/model load.
-    $cmdPath = Join-Path $env:WINDIR 'System32\cmd.exe'
-    if (-not (Test-Path -LiteralPath $cmdPath -PathType Leaf)) { throw 'FAIL: cmd.exe unavailable for synthetic CLI evidence test.' }
-    $cliTest = Invoke-Qwen36Cli -Executable $cmdPath -Arguments @('/c','echo','QWEN_CLI_RECORD_TEST') -ModelId 'SyntheticTestModel' -ModelPath $samplePath -ModelHash 'synthetic-model-hash' -RuntimeHash 'synthetic-runtime-hash' -Label 'CI synthetic external-process record test' -RunRoot $workerTestLogs -CooldownSeconds 0 -RuntimeId 'SyntheticTestRuntime' -EnvironmentVariables @{}
-    if ([int]$cliTest.ExitCode -ne 0) { throw ('FAIL: synthetic CLI child exit code was ' + $cliTest.ExitCode) }
-    if ([string]$cliTest.EvidenceStatus -ne 'Complete') { throw ('FAIL: synthetic CLI evidence finalization failed: ' + [string]$cliTest.EvidenceError) }
-    if (-not (Test-Path -LiteralPath ([string]$cliTest.JsonPath) -PathType Leaf)) { throw 'FAIL: synthetic CLI JSON evidence missing.' }
-    if (-not (Test-Path -LiteralPath ([string]$cliTest.StdOutPath) -PathType Leaf)) { throw 'FAIL: synthetic CLI raw stdout log missing.' }
-    $cliRecord = Get-Content -LiteralPath ([string]$cliTest.JsonPath) -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ([int]$cliRecord.ExitCode -ne 0 -or [string]$cliRecord.EvidenceStatus -ne 'Complete') { throw 'FAIL: synthetic CLI JSON record has invalid exit/evidence status.' }
-    if ([string]$cliRecord.StdOut -notmatch 'QWEN_CLI_RECORD_TEST') { throw 'FAIL: synthetic CLI stdout marker was not captured.' }
-} finally {
-    if (Test-Path -LiteralPath $workerTestRoot -PathType Container) {
-        Remove-Item -LiteralPath $workerTestRoot -Recurse -Force -ErrorAction SilentlyContinue
-    }
-}
-
-Write-Host 'PASS: functional isolated worker hash test, synthetic external CLI process/evidence test,  Qwen3.6 lifecycle state-schema and legacy-recovery checks, stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
-Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata, download a llama runtime, load a model or qualify the target GPU.' -ForegroundColor Yellow
-) { return $script:Qwen36ApiMockUnloadResponse }
+        if ($Uri -match '/health$') { return [pscustomobject]@{status='ok';waiting=[int]$script:Qwen36ApiMockWaiting} }
+        if ($Uri -match '/api/unload$') { return $script:Qwen36ApiMockUnloadResponse }
         throw ('Unexpected synthetic API request: '+$Uri)
     }
     try {
         $apiUnload = Invoke-Qwen36ApiUnload -ApiBaseUri 'http://127.0.0.1:8081'
         if (-not $apiUnload.Success -or -not $apiUnload.Unloaded) { throw 'FAIL: positive API unload acknowledgement was not accepted.' }
-        if ($script:Qwen36ApiMockCalls.Count -ne 2 -or [string]$script:Qwen36ApiMockCalls[1].Uri -notmatch '/api/unload -Path $samplePath -WorkerScriptPath $hashWorkerPath -RunRoot $workerTestLogs -Label 'CI isolated hash worker self-test'
-    if ([string]$workerTest.ActualSha256 -ne $expectedSampleHash) { throw 'FAIL: isolated worker SHA-256 differs from the known sample hash.' }
-    if (-not (Test-Path -LiteralPath $workerTest.WorkerResultPath -PathType Leaf)) { throw 'FAIL: isolated worker result JSON was not created.' }
-    if (-not (Test-Path -LiteralPath $workerTest.SupervisorRecordPath -PathType Leaf)) { throw 'FAIL: controller supervisor record was not created.' }
-
-    $workerResult = Get-Content -LiteralPath $workerTest.WorkerResultPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $supervisorRecord = Get-Content -LiteralPath $workerTest.SupervisorRecordPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $progressRecord = Get-Content -LiteralPath ([string]$supervisorRecord.ProgressPath) -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ([string]$workerResult.Status -ne 'Completed' -or [string]$supervisorRecord.Status -ne 'Completed') { throw 'FAIL: worker/supervisor completion state was not recorded as Completed.' }
-    if ([string]$progressRecord.Status -ne 'Completed' -or [int]$progressRecord.PercentComplete -ne 100) { throw 'FAIL: final hash progress record is missing or incomplete.' }
-    if ([int]$workerResult.WorkerProcessId -eq [int]$PID) { throw 'FAIL: hash worker was not isolated from the controller process.' }
-    if (Get-Process -Id ([int]$workerResult.WorkerProcessId) -ErrorAction SilentlyContinue) { throw 'FAIL: hash worker process remained alive after successful completion.' }
-
-    # Exercise external-process launch, stdout capture and evidence writing without GPU/model load.
-    $cmdPath = Join-Path $env:WINDIR 'System32\cmd.exe'
-    if (-not (Test-Path -LiteralPath $cmdPath -PathType Leaf)) { throw 'FAIL: cmd.exe unavailable for synthetic CLI evidence test.' }
-    $cliTest = Invoke-Qwen36Cli -Executable $cmdPath -Arguments @('/c','echo','QWEN_CLI_RECORD_TEST') -ModelId 'SyntheticTestModel' -ModelPath $samplePath -ModelHash 'synthetic-model-hash' -RuntimeHash 'synthetic-runtime-hash' -Label 'CI synthetic external-process record test' -RunRoot $workerTestLogs -CooldownSeconds 0 -RuntimeId 'SyntheticTestRuntime' -EnvironmentVariables @{}
-    if ([int]$cliTest.ExitCode -ne 0) { throw ('FAIL: synthetic CLI child exit code was ' + $cliTest.ExitCode) }
-    if ([string]$cliTest.EvidenceStatus -ne 'Complete') { throw ('FAIL: synthetic CLI evidence finalization failed: ' + [string]$cliTest.EvidenceError) }
-    if (-not (Test-Path -LiteralPath ([string]$cliTest.JsonPath) -PathType Leaf)) { throw 'FAIL: synthetic CLI JSON evidence missing.' }
-    if (-not (Test-Path -LiteralPath ([string]$cliTest.StdOutPath) -PathType Leaf)) { throw 'FAIL: synthetic CLI raw stdout log missing.' }
-    $cliRecord = Get-Content -LiteralPath ([string]$cliTest.JsonPath) -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ([int]$cliRecord.ExitCode -ne 0 -or [string]$cliRecord.EvidenceStatus -ne 'Complete') { throw 'FAIL: synthetic CLI JSON record has invalid exit/evidence status.' }
-    if ([string]$cliRecord.StdOut -notmatch 'QWEN_CLI_RECORD_TEST') { throw 'FAIL: synthetic CLI stdout marker was not captured.' }
-} finally {
-    if (Test-Path -LiteralPath $workerTestRoot -PathType Container) {
-        Remove-Item -LiteralPath $workerTestRoot -Recurse -Force -ErrorAction SilentlyContinue
-    }
-}
-
-Write-Host 'PASS: functional isolated worker hash test, synthetic external CLI process/evidence test,  Qwen3.6 lifecycle state-schema and legacy-recovery checks, stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
-Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata, download a llama runtime, load a model or qualify the target GPU.' -ForegroundColor Yellow
-) {
+        if ($script:Qwen36ApiMockCalls.Count -ne 2 -or [string]$script:Qwen36ApiMockCalls[1].Uri -notmatch '/api/unload$') {
             throw 'FAIL: successful API unload must use one preflight health request and one POST /api/unload, with no post-unload health poll.'
         }
-
         $script:Qwen36ApiMockCalls.Clear()
         $script:Qwen36ApiMockWaiting = 1
         $waitingRejected = $false
@@ -409,7 +310,6 @@ Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata,
         if (-not $waitingRejected -or $script:Qwen36ApiMockCalls.Count -ne 1) {
             throw 'FAIL: API unload must refuse an active/queued request before POST.'
         }
-
         $script:Qwen36ApiMockCalls.Clear()
         $script:Qwen36ApiMockWaiting = 0
         $script:Qwen36ApiMockUnloadResponse = [pscustomobject]@{status='ok';success=$true;unloaded=$false;model='synthetic-qwen'}
@@ -418,15 +318,11 @@ Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata,
         if (-not $badUnloadRejected -or $script:Qwen36ApiMockCalls.Count -ne 2) {
             throw 'FAIL: API unload must reject a response without unloaded=true.'
         }
-
-        $portSummary = Format-Qwen36PortListenerInfo -Listeners @([pscustomobject]@{ProcessId=4321;Executable='C:\RustingStrata\rustingstrata.exe';CommandLine='rustingstrata serve';OwnerKnown=$true})
+        $portSummary = Format-Qwen36PortListenerInfo -Listeners @([pscustomobject]@{ProcessId=4321;Executable='C:\\RustingStrata\\rustingstrata.exe';CommandLine='rustingstrata serve';OwnerKnown=$true})
         if ($portSummary -notmatch 'PID 4321' -or $portSummary -notmatch 'rustingstrata.exe') {
             throw 'FAIL: occupied-port diagnostics did not identify the listener process.'
         }
-    } finally {
-        Remove-Item Function:\Invoke-RestMethod -ErrorAction SilentlyContinue
-    }
-
+    } finally { Remove-Item Function:\\Invoke-RestMethod -ErrorAction SilentlyContinue }
     $workerTest = Invoke-Qwen36HashWorker -Path $samplePath -WorkerScriptPath $hashWorkerPath -RunRoot $workerTestLogs -Label 'CI isolated hash worker self-test'
     if ([string]$workerTest.ActualSha256 -ne $expectedSampleHash) { throw 'FAIL: isolated worker SHA-256 differs from the known sample hash.' }
     if (-not (Test-Path -LiteralPath $workerTest.WorkerResultPath -PathType Leaf)) { throw 'FAIL: isolated worker result JSON was not created.' }
@@ -457,5 +353,5 @@ Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata,
     }
 }
 
-Write-Host 'PASS: functional isolated worker hash test, synthetic external CLI process/evidence test,  Qwen3.6 lifecycle state-schema and legacy-recovery checks, stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
+Write-Host 'PASS: functional isolated worker hash test, synthetic API unload acknowledgement/waiting-gate tests, owner-aware port diagnostics, synthetic external CLI evidence test, Qwen3.6 lifecycle state-schema and legacy-recovery checks, stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
 Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata, download a llama runtime, load a model or qualify the target GPU.' -ForegroundColor Yellow
