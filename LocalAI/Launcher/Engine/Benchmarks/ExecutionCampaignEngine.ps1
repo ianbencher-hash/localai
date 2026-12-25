@@ -29,7 +29,8 @@ if(Test-Path -LiteralPath $script:ECCeilingPath -PathType Leaf){. $script:ECCeil
 $script:ECConfig=Get-LocalAIJsonFile -Path (Join-Path $script:ECWorkspace 'Config\Launcher.json')
 $script:ECBaseUrl='http://127.0.0.1:5001/v1'
 if($script:ECConfig.PSObject.Properties.Name -contains 'KoboldCppPort' -and [int]$script:ECConfig.KoboldCppPort -ne 5001){$script:ECBaseUrl=('http://127.0.0.1:{0}/v1' -f [int]$script:ECConfig.KoboldCppPort)}
-$script:ECApiKey=[string](Get-ECProperty -Object $script:ECConfig -Name 'KoboldCppApiKey' -Default '')
+$script:ECApiKey=''
+if($script:ECConfig.PSObject.Properties.Name -contains 'KoboldCppApiKey'){$script:ECApiKey=[string]$script:ECConfig.KoboldCppApiKey}
 
 function Get-ECProperty {
     param($Object,[string]$Name,$Default=$null)
@@ -144,10 +145,20 @@ function Get-ECState {
     if(-not(Test-Path -LiteralPath $script:ECStatePath -PathType Leaf)){return Initialize-ECCampaignState}
     $state=Get-Content -LiteralPath $script:ECStatePath -Raw -Encoding UTF8|ConvertFrom-Json
     if([int]$state.SchemaVersion -ne 1 -or [string]$state.CampaignId -ne [string]$script:ECManifest.CampaignId -or [string]$state.ManifestSHA256 -ne $script:ECManifestHash){throw 'Existing execution campaign state belongs to a different manifest version. It was not overwritten.'}
+    $recovered=$false
     foreach($job in @($state.Jobs)){
         if($null -eq $job.PSObject.Properties['AttemptHistory']){$job|Add-Member -NotePropertyName AttemptHistory -NotePropertyValue @()}
         if($null -eq $job.PSObject.Properties['ReplicationIndex']){$job|Add-Member -NotePropertyName ReplicationIndex -NotePropertyValue 1}
+        if([string]$job.Status -eq 'Running'){
+            $job.Status='Interrupted';$job.CompletedAt=(Get-Date).ToString('o')
+            $job.LastError='Controller restarted while job was Running. Previous attempt preserved; explicit RESUME is required.'
+            $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;Status='Interrupted';RunId=$job.RunId;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
+            $recovered=$true
+        }
     }
+    if($null -eq $state.PSObject.Properties['PilotReviews']){$state|Add-Member -NotePropertyName PilotReviews -NotePropertyValue ([pscustomobject]@{})}
+    if($null -eq $state.PSObject.Properties['WinnerSelections']){$state|Add-Member -NotePropertyName WinnerSelections -NotePropertyValue ([pscustomobject]@{})}
+    if($recovered){Save-ECCampaignState -State $state}
     return $state
 }
 function Get-ECScene {
@@ -241,7 +252,7 @@ function Invoke-ECLegacyJob {
         SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;Phase=$Job.Phase;LaneId=$Job.LaneId;LaneType=$Job.LaneType
         ModelId=$Job.ModelId;ModelFile=$Binding.ModelFile;ModelPath=$Binding.FullPath;ModelBytes=[Int64]$Binding.FileInfo.Length;ModelLastWriteTimeUtc=$Binding.FileInfo.LastWriteTimeUtc.ToString('o')
         ModelProfileId=$Binding.Profile.Id;ModelProfileSHA256=(Get-ECSha256 -Path $Binding.ProfilePath);ModelProfileLastWriteTimeUtc=$profileInfo.LastWriteTimeUtc.ToString('o')
-        RuntimeId='KoboldCpp';ApiModelId=$runtimeContext.ModelId;SceneId=$Job.SceneId;ScenePath=$sceneInfo.Path;SceneSHA256=$sceneInfo.SHA256
+        RuntimeId='KoboldCpp';RuntimeExecutable=(Join-Path $script:ECWorkspace ([string]$script:ECConfig.KoboldCppExecutable));RuntimeSHA256=(Get-ECSha256 -Path (Join-Path $script:ECWorkspace ([string]$script:ECConfig.KoboldCppExecutable)));ApiModelId=$runtimeContext.ModelId;SceneId=$Job.SceneId;ScenePath=$sceneInfo.Path;SceneSHA256=$sceneInfo.SHA256
         PromptSHA256=$plan.PromptSHA256;PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;PresetApplicationStatus='Serialized in API request; runtime effect not independently confirmed'
         Repetition=$Job.Repetition;ContextPlan=$plan;ContextTokens=$plan.ContextTokens;Request=$result.Request;Response=$result.Response
         RequestSHA256=(Get-ECHashText -Text (ConvertTo-ECJson -Object $result.Request));PromptTokens=$result.PromptTokens;RequestedMaxTokens=$result.RequestedMaxTokens
@@ -476,7 +487,11 @@ function Release-ECQwenFullQueue {
             $expectedRuntimeHash='';$expectedModelHash=''
             if($ModelId -like 'Qwen3.6*'){$gate=Get-Content -LiteralPath (Join-Path $script:ECWorkspace 'Launcher\State\Qwen36RustingStrata189Gate.json') -Raw -Encoding UTF8|ConvertFrom-Json;$expectedRuntimeHash=$gate.RuntimeSha256;$expectedModelHash=$gate.ModelSha256}
             else{$gate=Get-Content -LiteralPath (Join-Path $script:ECWorkspace 'Launcher\State\Qwen4RustingStrataGate.json') -Raw -Encoding UTF8|ConvertFrom-Json;$expectedRuntimeHash=$gate.Runtime.Sha256;$expectedModelHash=$gate.FirstShard.Sha256}
-            $exact=($rec.ModelId -eq $ModelId -and $rec.RuntimeSHA256 -eq $expectedRuntimeHash -and $rec.ModelSHA256 -eq $expectedModelHash -and $rec.SceneSHA256 -eq (Get-ECScene -SceneId $scene.BenchmarkId).SHA256 -and $rec.ContextTokens -eq 4096 -and $rec.RequestedMaxTokens -eq $scene.MaxTokens -and $rec.PresetId -eq $model.BaselinePreset.Id -and $rec.RunnerSHA256 -eq $script:ECRunnerHash -and $rec.FinishReason -eq 'stop' -and $rec.ContextFitConfirmed -eq $true)
+            $sceneNow=Get-ECScene -SceneId $scene.BenchmarkId
+            $expectedPromptHash=Get-ECHashText -Text (([string]$sceneNow.Scene.SystemPrompt)+[Environment]::NewLine+[string]$sceneNow.Scene.UserPrompt)
+            $expectedParameters=ConvertTo-ECJson -Object $model.BaselinePreset.Parameters
+            $actualParameters=ConvertTo-ECJson -Object $rec.PresetParameters
+            $exact=($rec.ModelId -eq $ModelId -and $rec.RuntimeSHA256 -eq $expectedRuntimeHash -and $rec.ModelSHA256 -eq $expectedModelHash -and $rec.SceneSHA256 -eq $sceneNow.SHA256 -and $rec.PromptSHA256 -eq $expectedPromptHash -and $rec.ContextTokens -eq 4096 -and $rec.RequestedMaxTokens -eq $scene.MaxTokens -and $rec.PresetId -eq $model.BaselinePreset.Id -and $actualParameters -eq $expectedParameters -and $rec.RunnerSHA256 -eq $script:ECRunnerHash -and $rec.FinishReason -eq 'stop' -and $rec.ContextFitConfirmed -eq $true -and -not [string]::IsNullOrWhiteSpace([string]$rec.ApiModelId) -and [string]$rec.Status -eq 'Completed')
             if($exact){$reuse=$rec}
         }
         $conditions=@([pscustomobject]@{Id=$model.BaselinePreset.Id;Parameters=$model.BaselinePreset.Parameters})+@($model.CompoundPresets)
@@ -526,6 +541,15 @@ function Set-ECJobReview {
     $reviewPath=Join-Path $script:ECReviewRoot ($RunId+'.review.json')
     Write-ECJson -Object $review -Path $reviewPath -NoOverwrite
     $job.ReviewStatus=$Decision;$job.ReviewPath=$reviewPath
+    Save-ECCampaignState -State $state
+}
+function Resume-ECInterruptedJobs {
+    $state=Get-ECState
+    $jobs=@($state.Jobs|Where-Object {$_.Status -eq 'Interrupted'})
+    if($jobs.Count -eq 0){Write-Host 'No interrupted campaign jobs.' -ForegroundColor Yellow;return}
+    $answer=Read-Host ('After checking the previous attempt/evidence, type RESUME to requeue '+$jobs.Count+' interrupted jobs')
+    if($answer -cne 'RESUME'){return}
+    foreach($job in $jobs){$job.Status='Queued';$job.HoldReason='Explicit RESUME after process interruption; previous attempt remains in AttemptHistory.'}
     Save-ECCampaignState -State $state
 }
 function Resume-ECHeldLane {
