@@ -1,0 +1,110 @@
+[CmdletBinding()]
+param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot)
+Set-StrictMode -Version 2.0
+$ErrorActionPreference='Stop'
+$WorkspaceRoot=[System.IO.Path]::GetFullPath($WorkspaceRoot)
+$enginePath=Join-Path $WorkspaceRoot 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
+if(-not(Test-Path -LiteralPath $enginePath -PathType Leaf)){throw 'Integrated Execution Campaign engine is missing.'}
+. $enginePath -WorkspaceRoot $WorkspaceRoot
+
+function Select-ECWinner {
+    param([string]$ModelId)
+    $model=Get-ECModelDefinition -ModelId $ModelId
+    Write-Host ''
+    Write-Host ('Primary-ladder conditions for '+$ModelId) -ForegroundColor Cyan
+    for($i=0;$i -lt @($model.PrimaryConditions).Count;$i++){
+        $condition=$model.PrimaryConditions[$i]
+        Write-Host (' {0}. {1} | {2}' -f ($i+1),$condition.Id,(ConvertTo-Json -InputObject $condition.Parameters -Compress))
+    }
+    $choice=Read-Host 'Select the human-reviewed winner number (0 cancels)'
+    if($choice -notmatch '^\d+$' -or [int]$choice -lt 1 -or [int]$choice -gt @($model.PrimaryConditions).Count){return}
+    Release-ECWinnerCrossValidation -ModelId $ModelId -WinnerPresetId ([string]$model.PrimaryConditions[[int]$choice-1].Id)
+}
+function Invoke-ECReviewOne {
+    $runId=Read-Host 'RunId to review (blank cancels)'
+    if([string]::IsNullOrWhiteSpace($runId)){return}
+    $state=Get-ECState
+    $job=@($state.Jobs|Where-Object {$_.RunId -eq $runId})|Select-Object -First 1
+    if($null -eq $job -or -not(Test-Path -LiteralPath $job.EvidencePath -PathType Leaf)){throw 'RunId not found in campaign evidence index.'}
+    Write-Host ('Evidence file: '+$job.EvidencePath) -ForegroundColor DarkGray
+    Start-Process -FilePath 'notepad.exe' -ArgumentList ('"'+$job.EvidencePath+'"')
+    $decision=Read-Host 'Decision: APPROVE, HOLD or REJECT'
+    if($decision -notin @('APPROVE','HOLD','REJECT')){Write-Host 'No review decision recorded.' -ForegroundColor Yellow;return}
+    $comment=Read-Host 'Review comment (optional)'
+    Set-ECJobReview -RunId $runId -Decision $decision -Comment $comment
+}
+function Invoke-ECResumeHeld {
+    $modelId=Read-Host 'Exact ModelId'
+    $sceneId=Read-Host 'Exact BenchmarkId'
+    Resume-ECHeldLane -ModelId $modelId -SceneId $sceneId
+}
+function Show-ECMenu {
+    Clear-Host
+    Write-Host '============================================================' -ForegroundColor DarkCyan
+    Write-Host '             INTEGRATED EXECUTION CAMPAIGN v0.5' -ForegroundColor Cyan
+    Write-Host '============================================================' -ForegroundColor DarkCyan
+    Show-ECCampaignStatus
+    Write-Host '  1. Show/initialize campaign status'
+    Write-Host '  2. Run Qwen3.6 seven-request semantic pilot'
+    Write-Host '  3. Qualify Qwen4 exact GGUF + read-only PLE + RustingStrata 1.8.9'
+    Write-Host '  4. Run Qwen4 seven-request semantic pilot'
+    Write-Host '  5. Review and release Qwen3.6 48-request matrix'
+    Write-Host '  6. Run released Qwen3.6 48-request matrix'
+    Write-Host '  7. Review and release Qwen4 48-request matrix'
+    Write-Host '  8. Run released Qwen4 48-request matrix'
+    Write-Host '  9. Run approved legacy 42-request core (Gemma / Phi / Nemotron / DeepSeek trace)'
+    Write-Host ' 10. Release conditional Nemotron six-request follow-up'
+    Write-Host ' 11. Run released Nemotron conditional follow-up'
+    Write-Host ' 12. Select Gemma winner for semantic cross-validation'
+    Write-Host ' 13. Select Phi winner for semantic cross-validation'
+    Write-Host ' 14. Run/resume the matched multi-model pipeline pilot'
+    Write-Host ' 15. Export campaign review packet and open evidence folder'
+    Write-Host ' 16. Review one run by RunId'
+    Write-Host ' 17. Resume interrupted jobs'
+    Write-Host ' 18. Resume one repaired model/scene lane'
+    Write-Host '  0. Return to the LocalAI launcher'
+    Write-Host ''
+}
+while($true){
+    Show-ECMenu
+    $choice=Read-Host 'Select an option'
+    try{
+        switch($choice){
+            '1'{Show-ECCampaignStatus;[void](Read-Host 'Press Enter to return')}
+            '2'{Invoke-ECQwenPilot36;[void](Read-Host 'Press Enter to return')}
+            '3'{Invoke-ECQwen4TechnicalQualification;[void](Read-Host 'Press Enter to return')}
+            '4'{Invoke-ECQwenPilot4;[void](Read-Host 'Press Enter to return')}
+            '5'{Release-ECQwenFullQueue -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'}
+            '6'{Invoke-ECQwenFull36;[void](Read-Host 'Press Enter to return')}
+            '7'{Release-ECQwenFullQueue -ModelId 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'}
+            '8'{Invoke-ECQwenFull4;[void](Read-Host 'Press Enter to return')}
+            '9'{
+                $state=Get-ECState
+                $review=Get-ECProperty -Object $state.PilotReviews -Name 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -Default $null
+                if($null -eq $review -or [string]$review.Decision -ne 'APPROVE'){throw 'Legacy core release is sequenced after human approval of the Qwen3.6 seven-request semantic pilot.'}
+                Invoke-ECLegacyCore
+                [void](Read-Host 'Press Enter to return')
+            }
+            '10'{Release-ECNemotronConditional;[void](Read-Host 'Press Enter to return')}
+            '11'{Invoke-ECLegacyPhase -Phase 'NEMOTRON_CONDITIONAL';[void](Read-Host 'Press Enter to return')}
+            '12'{Select-ECWinner -ModelId 'Gemma-4-26B-A4B'}
+            '13'{Select-ECWinner -ModelId 'Phi-4-mini-instruct'}
+            '14'{
+                $pipeline=Join-Path $WorkspaceRoot 'Launcher\Modules\PipelineRunner\run.ps1'
+                if(-not(Test-Path -LiteralPath $pipeline -PathType Leaf)){throw 'Pipeline Runner module is missing.'}
+                & $pipeline -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $pipeline) -CampaignOnly
+                [void](Read-Host 'Press Enter to return')
+            }
+            '15'{Export-ECReviewPacket;[void](Read-Host 'Press Enter to return')}
+            '16'{Invoke-ECReviewOne}
+            '17'{Resume-ECInterruptedJobs;[void](Read-Host 'Press Enter to return')}
+            '18'{Invoke-ECResumeHeld;[void](Read-Host 'Press Enter to return')}
+            '0'{return}
+            default{Write-Host 'Invalid selection.' -ForegroundColor Yellow;Start-Sleep -Milliseconds 700}
+        }
+    }catch{
+        Write-Host ''
+        Write-Host ('Execution campaign operation failed: '+$_.Exception.Message) -ForegroundColor Red
+        [void](Read-Host 'Press Enter to return to the campaign menu')
+    }
+}
