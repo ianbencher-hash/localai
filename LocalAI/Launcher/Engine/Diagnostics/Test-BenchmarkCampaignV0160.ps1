@@ -7,11 +7,12 @@ if ([string]::IsNullOrWhiteSpace($WorkspaceRoot)) {
 $WorkspaceRoot=[System.IO.Path]::GetFullPath($WorkspaceRoot)
 $pipelineRunner=Join-Path $WorkspaceRoot 'Launcher\Modules\PipelineRunner\run.ps1'
 $standaloneRunner=Join-Path $WorkspaceRoot 'Launcher\Modules\StandaloneBenchmarks\run.ps1'
+$standaloneModulePath=Join-Path $WorkspaceRoot 'Launcher\Modules\StandaloneBenchmarks\module.json'
 $thermalEngine=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ThermalPacing.ps1'
 $pipelineEngine=Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineEngine.ps1'
 $thermalTest=Join-Path $WorkspaceRoot 'Launcher\Engine\Diagnostics\Test-ThermalPacing.ps1'
 $manifestTest=Join-Path $WorkspaceRoot 'Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1'
-$files=@($pipelineRunner,$standaloneRunner,$thermalEngine,$pipelineEngine,$thermalTest,$manifestTest)
+$files=@($pipelineRunner,$standaloneRunner,$standaloneModulePath,$thermalEngine,$pipelineEngine,$thermalTest,$manifestTest)
 foreach($path in $files){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required benchmark campaign file missing: $path"}}
 $checks=New-Object System.Collections.ArrayList
 function Add-Check([string]$Name,[bool]$Passed,[string]$Detail) {
@@ -34,14 +35,36 @@ Add-Check 'Pipeline campaign is checkpointed and resumable' ($pipelineText.Conta
 Add-Check 'Matched campaign supports explicit independent replication' ($pipelineText.Contains("Type REPEAT") -and $pipelineText.Contains('BenchmarkReplicationIndex') -and $pipelineText.Contains('ReplicationIndex')) 'A completed first-pass matrix can be repeated without overwriting prior RunIds.'
 Add-Check 'Pipeline campaign has a menu entry' ($pipelineText.Contains("12. Run/resume matched multi-scenario support-model pilot") -and $pipelineText.Contains("'12' { Invoke-PipelineBenchmarkCampaign }")) 'Pipeline menu option 12 is reserved for the pilot.'
 Add-Check 'DeepSeek trace must be API reasoning_content' ($pipelineText.Contains('ReasoningSourceRequired') -and $pipelineText.Contains('required reasoning source')) 'The exact source field must be verified before handoff.'
-Add-Check 'Standalone benchmark runner invokes adaptive pacing' ($standaloneText.Contains('Get-LocalAIThermalPacingDecision') -and $standaloneText.Contains('Wait-StandalonePostRunCooldown') -and $standaloneText.Contains("PostRunIdlePolicy='AdaptiveWorkload'")) 'Adaptive pacing decision and serialized queue wait must be connected.'
-Add-Check 'Legacy queue idle values are preserved as minimums' ($standaloneText.Contains("'LegacyFixedMinimum'") -and $standaloneText.Contains('RequestedPostRunIdleSeconds')) 'Existing jobs are migrated without removing their configured idle interval.'
-$legacyMinimumMatches=[regex]::Matches($standaloneText,'LegacyFixedMinimum''\)\s*\{\s*\$requestedMinimum\s*=\s*\[int\]\$Job\.RequestedPostRunIdleSeconds\s*\}')
-Add-Check 'Legacy minimum is not compounded from prior adaptive intervals' ($legacyMinimumMatches.Count -eq 2) ('Expected two branches using the original RequestedPostRunIdleSeconds value; found '+$legacyMinimumMatches.Count+'.')
+$standaloneModule=Get-Content -LiteralPath $standaloneModulePath -Raw -Encoding UTF8 | ConvertFrom-Json
+$actualStandaloneRunnerHash=(Get-FileHash -LiteralPath $standaloneRunner -Algorithm SHA256).Hash.ToLowerInvariant()
+$actualStandaloneModuleHash=(Get-FileHash -LiteralPath $standaloneModulePath -Algorithm SHA256).Hash.ToLowerInvariant()
+$expectedV017RunnerHash='2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d'
+$expectedV017ModuleHash='c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad'
+$isPreservedV017Pair=($actualStandaloneRunnerHash -eq $expectedV017RunnerHash -and $actualStandaloneModuleHash -eq $expectedV017ModuleHash)
+$isPartialV017Pair=(($actualStandaloneRunnerHash -eq $expectedV017RunnerHash) -xor ($actualStandaloneModuleHash -eq $expectedV017ModuleHash))
+if($isPreservedV017Pair){
+    $v017MetadataOkay=([string]$standaloneModule.Version -eq '0.17.0' -and @($standaloneModule.RequiredPaths).Count -ge 10)
+    Add-Check 'Standalone Workbench v0.17.0 exact runner/module pair is preserved' $v017MetadataOkay 'The recognized pair must retain its v0.17.0 module contract and required-path inventory.'
+    $v017Markers=@('Get-LocalAIThermalCooldownDecision','ThermalCooldownGate.ps1','NightlyQualification.ps1','Get-StandaloneBatchDisposition','ReasoningTraceOnly')
+    $missingV017Markers=@($v017Markers|Where-Object{-not $standaloneText.Contains($_)})
+    Add-Check 'Standalone Workbench v0.17.0 cooldown/nightly contract remains present' ($missingV017Markers.Count -eq 0) ('Missing v0.17.0 contract markers: '+($missingV017Markers -join ', '))
+    $noV06PacingOverlay=(-not $standaloneText.Contains('Get-LocalAIThermalPacingDecision') -and -not $standaloneText.Contains('Wait-StandalonePostRunCooldown'))
+    Add-Check 'v0.6 adaptive pacing is not layered over the v0.17.0 cooldown gate' $noV06PacingOverlay 'The preserved standalone runner must continue using its separate cooldown policy.'
+    Add-Check 'Standalone v0.17.0 output-budget behaviour remains byte-for-byte unchanged' ($actualStandaloneRunnerHash -eq $expectedV017RunnerHash) 'The installer must retain the exact runner rather than grafting the v0.6 strict-budget caller onto it.'
+}elseif($isPartialV017Pair){
+    Add-Check 'Standalone Workbench v0.17.0 pair is not partially mixed' $false 'Only one member of the exact v0.17.0 runner/module pair is present.'
+}else{
+    Add-Check 'Standalone benchmark runner invokes adaptive pacing' ($standaloneText.Contains('Get-LocalAIThermalPacingDecision') -and $standaloneText.Contains('Wait-StandalonePostRunCooldown') -and $standaloneText.Contains("PostRunIdlePolicy='AdaptiveWorkload'")) 'Adaptive pacing decision and serialized queue wait must be connected.'
+    Add-Check 'Legacy queue idle values are preserved as minimums' ($standaloneText.Contains("'LegacyFixedMinimum'") -and $standaloneText.Contains('RequestedPostRunIdleSeconds')) 'Existing jobs are migrated without removing their configured idle interval.'
+    $legacyMinimumMatches=[regex]::Matches($standaloneText,'LegacyFixedMinimum''\)\s*\{\s*\$requestedMinimum\s*=\s*\[int\]\$Job\.RequestedPostRunIdleSeconds\s*\}')
+    Add-Check 'Legacy minimum is not compounded from prior adaptive intervals' ($legacyMinimumMatches.Count -eq 2) ('Expected two branches using the original RequestedPostRunIdleSeconds value; found '+$legacyMinimumMatches.Count+'.')
+}
 Add-Check 'Thermal policy does not claim temperature telemetry by default' ($thermalText.Contains("Unavailable_TimerFallback") -and $thermalText.Contains('TelemetryStatus = $TelemetryStatus')) 'Unknown sensor data remains explicitly unavailable.'
 Add-Check 'Shared completion engine has opt-in strict output-budget gate' ($pipelineEngineText.Contains('[switch]$RequireFullOutputBudget') -and $pipelineEngineText.Contains('Strict benchmark budget rejected before dispatch') -and $pipelineEngineText.Contains("['GenerationDispatched']") -and $pipelineEngineText.Contains('$false')) 'Benchmark callers must refuse dispatch rather than silently shrink max_tokens.'
 Add-Check 'Pipeline campaign opts into strict output-budget gate' ($pipelineText.Contains('-RequireFullOutputBudget:$NonInteractiveBenchmarkRun')) 'Only non-interactive campaign runs enable strict full-output fit.'
-Add-Check 'Standalone benchmark path opts into strict output-budget gate' ($standaloneText.Contains('-RequireFullOutputBudget')) 'Standalone benchmark output budgets must remain unchanged.'
+if(-not $isPreservedV017Pair -and -not $isPartialV017Pair){
+    Add-Check 'Standalone benchmark path opts into strict output-budget gate' ($standaloneText.Contains('-RequireFullOutputBudget')) 'The v0.6 standalone benchmark path must preserve its requested output budget.'
+}
 $passed=@($checks|Where-Object{$_.Passed}).Count
 $failed=$checks.Count-$passed
 Write-Host ("Campaign integration diagnostics: PASS={0}; FAIL={1}" -f $passed,$failed)
