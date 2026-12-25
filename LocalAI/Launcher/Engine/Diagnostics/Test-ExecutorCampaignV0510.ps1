@@ -61,7 +61,10 @@ function Compare-StageContracts($a,$b){
     for($i=0;$i -lt @($a.Stages).Count;$i++){
         $x=$a.Stages[$i];$y=$b.Stages[$i]
         foreach($property in @('Id','MaxTokens','MinimumOutputTokens','SystemPrompt','UserPromptTemplate')){
-            if([string](Get-LocalAIPropertyValue -Object $x -Name $property -Default '') -cne [string](Get-LocalAIPropertyValue -Object $y -Name $property -Default '')){return $false}
+            $xv='';$yv=''
+            if($null -ne $x.PSObject.Properties[$property]){$xv=[string]$x.PSObject.Properties[$property].Value}
+            if($null -ne $y.PSObject.Properties[$property]){$yv=[string]$y.PSObject.Properties[$property].Value}
+            if($xv -cne $yv){return $false}
         }
         if((ConvertTo-Json -InputObject $x.OutputValidation -Depth 20 -Compress) -cne (ConvertTo-Json -InputObject $y.OutputValidation -Depth 20 -Compress)){return $false}
     }
