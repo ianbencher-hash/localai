@@ -1,0 +1,90 @@
+name: LocalAI Integrated Execution Campaign v0.5
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - execution-campaign-v0.5-integrated
+    paths:
+      - "LocalAI/Launcher/**"
+      - "LocalAI/Config/Benchmarks/**"
+      - "LocalAI/Config/InferenceRuntimes/**"
+      - "LocalAI/Tools/Qwen35RuntimeKit/**"
+      - ".github/workflows/test-execution-campaign-v0.5.yml"
+  pull_request:
+    branches:
+      - uploaderworkaround
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell:
+    runs-on: windows-latest
+    steps:
+      - name: Check out integrated execution campaign
+        uses: actions/checkout@v4
+
+      - name: Parse all execution campaign and runtime scripts with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $paths = @(
+            "LocalAI/Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-ExecutionCampaignV05.ps1",
+            "LocalAI/Launcher/Modules/ExecutionCampaign/run.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/run.ps1",
+            "LocalAI/Launcher/Modules/RuntimeManager/run.ps1",
+            "LocalAI/Launcher/Modules/KoboldCpp/run.ps1",
+            "LocalAI/Launcher/Modules/PipelineRunner/run.ps1",
+            "LocalAI/Launcher/Engine/PipelineEngine.ps1",
+            "LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1",
+            "LocalAI/Launcher/Engine/Compute/TemporaryProcessorCeiling.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-MatchedPipelinePilot.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-SelectedModelPresetIntegration.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1"
+          )
+          foreach ($relative in $paths) {
+            $path = Join-Path $PWD $relative
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Required script missing: $relative" }
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            if (@($errors).Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ("{0}: {1}" -f $relative, $_.Message) }
+              throw ("Windows PowerShell 5.1 parser failed: {0}" -f $relative)
+            }
+            Write-Host ("PASS: {0}" -f $relative) -ForegroundColor Green
+          }
+
+      - name: Validate execution campaign manifest, counts and runtime safeguards
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ExecutionCampaignV05.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { throw "Execution campaign v0.5 diagnostics failed with exit code $LASTEXITCODE." }
+
+      - name: Run v0.6 campaign integration diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { throw "v0.6 campaign integration diagnostics failed with exit code $LASTEXITCODE." }
+
+      - name: Run matched pipeline manifest diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { throw "Matched pipeline diagnostics failed with exit code $LASTEXITCODE." }
+
+      - name: Run selected-model preset bridge diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-SelectedModelPresetIntegration.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { throw "Selected-model preset diagnostics failed with exit code $LASTEXITCODE." }
+
+      - name: Run thermal pacing diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ThermalPacing.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { throw "Thermal pacing diagnostics failed with exit code $LASTEXITCODE." }
