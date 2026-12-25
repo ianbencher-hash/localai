@@ -194,6 +194,12 @@ $baselineHashes=@{
     'config/pipelines/pilot_kestrel_gemmadirect_v0170.json'=@(
         '1c7e58c4cf71ac1e87a2c8b7593333584964fb00'
     )
+    'launcher/modules/executioncampaign/module.json'=@(
+        '738847053200c15f6de6118e1850b69d8c74f441'
+    )
+    'config/benchmarks/executioncampaign/speculativeevidence/gemma-g0-g5-matched-bm-synth-001.json'=@(
+        '4cd4ed80db10c6b23c2b79925134cf0d4ba91072'
+    )
 }
 function Get-FileSha256([string]$Path){
     if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return ''}
@@ -282,12 +288,6 @@ if($preserveStandaloneV017){
     if([string]$localStandaloneModule.Version -ne '0.17.0' -or @($localStandaloneModule.RequiredPaths).Count -lt 10){
         throw 'The recognized Standalone Workbench module manifest does not match the expected v0.17.0 contract. No files have been modified.'
     }
-    'launcher/modules/executioncampaign/module.json'=@(
-        '738847053200c15f6de6118e1850b69d8c74f441'
-    )
-    'config/benchmarks/executioncampaign/speculativeevidence/gemma-g0-g5-matched-bm-synth-001.json'=@(
-        '4cd4ed80db10c6b23c2b79925134cf0d4ba91072'
-    )
 
 }
 # Convert exact Git blob SHA-1 baselines to the equivalent local SHA-256.
