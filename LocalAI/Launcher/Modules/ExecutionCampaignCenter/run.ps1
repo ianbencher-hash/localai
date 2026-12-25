@@ -21,7 +21,9 @@ function Get-ManifestStatus([string]$FileName){
     if($m.PSObject.Properties.Name -contains 'Jobs'){$jobs=@($m.Jobs)}
     $states=@{}
     foreach($job in $jobs){$status=[string]$job.Status;if(-not $states.ContainsKey($status)){$states[$status]=0};$states[$status]++}
-    return [pscustomobject]@{Name=$FileName;Status=[string]$m.Status;Jobs=[int]$jobs.Count;DeclaredJobs=[int](if($m.PSObject.Properties.Name -contains 'DeclaredJobCount'){$m.DeclaredJobCount}else{$jobs.Count});States=$states;Path=$path;CampaignId=[string]$m.CampaignId}
+    $declaredJobs=[int]$jobs.Count
+    if($m.PSObject.Properties.Name -contains 'DeclaredJobCount'){$declaredJobs=[int]$m.DeclaredJobCount}
+    return [pscustomobject]@{Name=$FileName;Status=[string]$m.Status;Jobs=[int]$jobs.Count;DeclaredJobs=$declaredJobs;States=$states;Path=$path;CampaignId=[string]$m.CampaignId}
 }
 function Show-CampaignReadiness {
     Clear-Host
@@ -63,8 +65,8 @@ function Write-ReviewLastCampaign {
         SchemaVersion=1;CreatedAtUtc=[DateTime]::UtcNow.ToString('o')
         ReviewSource='IntegratedCampaignState_v0510.json when present; otherwise historical v0.16.0 checkpoint'
         NewCampaignStateFound=($null -ne $state)
-        Status=if($state){[string]$state.Status}else{'No new integrated campaign has been run in this target workspace.'}
-        Jobs=@();Counts=@{};ModelStageGenerations=$null;RunIds=@();CampaignStatePath=$statePath
+        Status=if($state){[string]$state.Status}else{'ReviewHistoricalCampaign'}
+        Jobs=@();Counts=@{};ModelStageGenerations=$null;PlannedModelStageGenerations=51;RunIds=@();CampaignStatePath=$statePath
         HistoricalPipelineStatePath=(Join-Path $WorkspaceRoot 'Archive\BenchmarkCampaign_v0160\State\PipelineBenchmarkCampaign_v0160.json')
         HistoricalPipelineReview='18 pipeline cells, 12 completed, 6 failed, 51 planned serial model-stage generations. P0/P1/P2 are screening sampler conditions, not repetitions.'
         Gates=@(
@@ -78,16 +80,22 @@ function Write-ReviewLastCampaign {
         )
         NextAvailableAction='Review lane readiness; do not start gated queues.'
     }
-    if($null -ne $state){
-        $jobs=@();if($state.PSObject.Properties.Name -contains 'Jobs'){$jobs=@($state.Jobs)}
+    $reviewState=$state
+    if($null -eq $reviewState -and (Test-Path -LiteralPath $report.HistoricalPipelineStatePath -PathType Leaf)){
+        $reviewState=Get-Json $report.HistoricalPipelineStatePath
+        $report.ReviewSource='Archived immutable v0.16.0 campaign checkpoint; no new integrated campaign has run in this workspace.'
+        $report.Status='HistoricalPipelineCompletedWithFailures'
+    }
+    if($null -ne $reviewState){
+        $jobs=@();if($reviewState.PSObject.Properties.Name -contains 'Jobs'){$jobs=@($reviewState.Jobs)}
         $counts=@{}
         foreach($job in $jobs){$st=[string]$job.Status;if(-not $counts.ContainsKey($st)){$counts[$st]=0};$counts[$st]++}
         $report.Jobs=$jobs
         $report.Counts=$counts
-        $report.ModelStageGenerations=0
-        if($state.PSObject.Properties.Name -contains 'ModelStageGenerations'){$report.ModelStageGenerations=[int]$state.ModelStageGenerations}
+        if($reviewState.PSObject.Properties.Name -contains 'ModelStageGenerations'){$report.ModelStageGenerations=[int]$reviewState.ModelStageGenerations}
         $report.RunIds=@($jobs|ForEach-Object{[string]$_.RunId}|Where-Object{$_}|Select-Object -Unique)
-        $report.NextAvailableAction='Continue only the next status-eligible lane after its recorded prerequisites pass.'
+        if($null -eq $state){$report.NextAvailableAction='Review the 12 completed v0.16.0 outputs. Six Kestrel cells failed and must not be bulk-rerun. See the v0.16.1 held repair definitions.'}
+        else{$report.NextAvailableAction='Continue only the next status-eligible lane after its recorded prerequisites pass.'}
     }
     $jsonPath=Join-Path $reportRoot 'Review_Last_Campaign.json'
     $mdPath=Join-Path $reportRoot 'Review_Last_Campaign.md'
