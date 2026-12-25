@@ -8,9 +8,10 @@ $WorkspaceRoot=[System.IO.Path]::GetFullPath($WorkspaceRoot)
 $pipelineRunner=Join-Path $WorkspaceRoot 'Launcher\Modules\PipelineRunner\run.ps1'
 $standaloneRunner=Join-Path $WorkspaceRoot 'Launcher\Modules\StandaloneBenchmarks\run.ps1'
 $thermalEngine=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ThermalPacing.ps1'
+$pipelineEngine=Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineEngine.ps1'
 $thermalTest=Join-Path $WorkspaceRoot 'Launcher\Engine\Diagnostics\Test-ThermalPacing.ps1'
 $manifestTest=Join-Path $WorkspaceRoot 'Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1'
-$files=@($pipelineRunner,$standaloneRunner,$thermalEngine,$thermalTest,$manifestTest)
+$files=@($pipelineRunner,$standaloneRunner,$thermalEngine,$pipelineEngine,$thermalTest,$manifestTest)
 foreach($path in $files){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required benchmark campaign file missing: $path"}}
 $checks=New-Object System.Collections.ArrayList
 function Add-Check([string]$Name,[bool]$Passed,[string]$Detail) {
@@ -26,6 +27,7 @@ foreach($path in @($pipelineRunner,$standaloneRunner,$thermalEngine,$thermalTest
 $pipelineText=Get-Content -LiteralPath $pipelineRunner -Raw -Encoding UTF8
 $standaloneText=Get-Content -LiteralPath $standaloneRunner -Raw -Encoding UTF8
 $thermalText=Get-Content -LiteralPath $thermalEngine -Raw -Encoding UTF8
+$pipelineEngineText=Get-Content -LiteralPath $pipelineEngine -Raw -Encoding UTF8
 Add-Check 'Pipeline runner uses benchmark-only preset overlays' ($pipelineText.Contains('Get-LocalAIPipelineBenchmarkPreset') -and $pipelineText.Contains('BenchmarkPresetSetId')) 'Temporary sampler values must be applied at request time without modifying profile files.'
 Add-Check 'Benchmark-only pipelines hidden from normal menu' ($pipelineText.Contains('BenchmarkOnly') -and $pipelineText.Contains('$normalDefinitionFiles')) 'Pilot definitions should only be accessible through explicit campaign ID.'
 Add-Check 'Pipeline campaign is checkpointed and resumable' ($pipelineText.Contains('Invoke-PipelineBenchmarkCampaign') -and $pipelineText.Contains('Save-PipelineBenchmarkCampaignState')) 'Campaign runner and state writer must exist.'
@@ -34,6 +36,9 @@ Add-Check 'DeepSeek trace must be API reasoning_content' ($pipelineText.Contains
 Add-Check 'Standalone benchmark runner invokes adaptive pacing' ($standaloneText.Contains('Get-LocalAIThermalPacingDecision') -and $standaloneText.Contains('Wait-StandalonePostRunCooldown') -and $standaloneText.Contains("PostRunIdlePolicy='AdaptiveWorkload'")) 'Adaptive pacing decision and serialized queue wait must be connected.'
 Add-Check 'Legacy queue idle values are preserved as minimums' ($standaloneText.Contains("'LegacyFixedMinimum'") -and $standaloneText.Contains('RequestedPostRunIdleSeconds')) 'Existing jobs are migrated without removing their configured idle interval.'
 Add-Check 'Thermal policy does not claim temperature telemetry by default' ($thermalText.Contains("Unavailable_TimerFallback") -and $thermalText.Contains('TelemetryStatus = $TelemetryStatus')) 'Unknown sensor data remains explicitly unavailable.'
+Add-Check 'Shared completion engine has opt-in strict output-budget gate' ($pipelineEngineText.Contains('[switch]$RequireFullOutputBudget') -and $pipelineEngineText.Contains('Strict benchmark budget rejected before dispatch') -and $pipelineEngineText.Contains("GenerationDispatched=$false")) 'Benchmark callers must refuse dispatch rather than silently shrink max_tokens.'
+Add-Check 'Pipeline campaign opts into strict output-budget gate' ($pipelineText.Contains('-RequireFullOutputBudget:$NonInteractiveBenchmarkRun')) 'Only non-interactive campaign runs enable strict full-output fit.'
+Add-Check 'Standalone benchmark path opts into strict output-budget gate' ($standaloneText.Contains('-RequireFullOutputBudget')) 'Standalone benchmark output budgets must remain unchanged.'
 $passed=@($checks|Where-Object{$_.Passed}).Count
 $failed=$checks.Count-$passed
 Write-Host ("Campaign integration diagnostics: PASS={0}; FAIL={1}" -f $passed,$failed)
