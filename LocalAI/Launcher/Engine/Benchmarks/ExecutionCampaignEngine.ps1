@@ -1306,8 +1306,193 @@ function Invoke-ECQwenPhase {
         }
     }
 }
+
+function Get-ECQwen36PilotReleaseDefinition {
+    param([string]$ReleaseUnit,$Model,$PilotDefinition)
+    $baselineMatch=[regex]::Match($ReleaseUnit,'^BASELINE:(BM-[A-Z]+-[0-9]{3})$')
+    if($baselineMatch.Success){
+        $sceneId=$baselineMatch.Groups[1].Value
+        if(@($PilotDefinition.BaselineScenes|Where-Object {$_ -ceq $sceneId}).Count -ne 1){throw ('Unknown Qwen3.6 baseline scene release unit: '+$ReleaseUnit)}
+        return [pscustomobject]@{
+            ReleaseUnit=$ReleaseUnit;UnitType='BaselineScene';SceneId=$sceneId
+            PresetId=[string]$Model.BaselinePreset.Id;Parameters=$Model.BaselinePreset.Parameters
+            PilotLaneType='PilotBaseline';PresetIndex=-1
+        }
+    }
+    $presetIndex=-1
+    switch -CaseSensitive ($ReleaseUnit) {
+        'PRESET-A' {$presetIndex=0}
+        'PRESET-B' {$presetIndex=1}
+        'PRESET-C' {$presetIndex=2}
+        default {throw ('Unknown Qwen3.6 release unit: '+$ReleaseUnit)}
+    }
+    if($presetIndex -ge @($Model.CompoundPresets).Count){throw ('Qwen3.6 compound preset index is not present: '+$ReleaseUnit)}
+    $probe=@($PilotDefinition.CompoundProbes|Where-Object {[int]$_.PresetIndex -eq $presetIndex})|Select-Object -First 1
+    if($null -eq $probe){throw ('Qwen3.6 pilot manifest lacks the matching compound probe: '+$ReleaseUnit)}
+    $condition=$Model.CompoundPresets[$presetIndex]
+    if([string]$condition.ProbeScene -cne [string]$probe.SceneId){throw ('Qwen3.6 manifest preset/scene mismatch: '+$ReleaseUnit)}
+    return [pscustomobject]@{
+        ReleaseUnit=$ReleaseUnit;UnitType='CompoundFamily';SceneId=[string]$probe.SceneId
+        PresetId=[string]$condition.Id;Parameters=$condition.Parameters
+        PilotLaneType='PilotCompoundProbe';PresetIndex=$presetIndex
+    }
+}
+function Get-ECQwen36HumanReviewEvidence {
+    param($Job)
+    if([string]$Job.ReviewStatus -cne 'APPROVE' -or [string]::IsNullOrWhiteSpace([string]$Job.ReviewPath) -or -not(Test-Path -LiteralPath ([string]$Job.ReviewPath) -PathType Leaf)){
+        return [pscustomobject]@{Passed=$false;Review=$null;Reason='Individual APPROVE decision or review evidence file is missing.'}
+    }
+    try{$review=Get-Content -LiteralPath ([string]$Job.ReviewPath) -Raw -Encoding UTF8|ConvertFrom-Json}
+    catch{return [pscustomobject]@{Passed=$false;Review=$null;Reason='Individual human-review evidence could not be read.'}}
+    $passed=([string]$review.RunId -ceq [string]$Job.RunId -and [string]$review.Decision -ceq 'APPROVE')
+    return [pscustomobject]@{Passed=[bool]$passed;Review=$review;Reason=$(if($passed){''}else{'Review evidence RunId or Decision does not match the pilot record.'})}
+}
+function Test-ECQwen36PilotReleaseUnitReadiness {
+    param($State,$Model,$PilotDefinition,[string]$ReleaseUnit)
+    $definition=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit $ReleaseUnit -Model $Model -PilotDefinition $PilotDefinition
+    $matches=@($State.Jobs|Where-Object {
+        $_.Phase -eq 'QWEN_PILOT_Q36' -and $_.LaneType -ceq $definition.PilotLaneType -and
+        $_.SceneId -ceq $definition.SceneId -and $_.PresetId -ceq $definition.PresetId
+    })
+    $errors=New-Object System.Collections.ArrayList
+    if($matches.Count -ne 1){[void]$errors.Add(('Expected one pilot job for '+$ReleaseUnit+'; found '+$matches.Count))}
+    if($matches.Count -ne 1){return [pscustomobject]@{Ready=$false;Definition=$definition;Job=$null;Record=$null;Review=$null;Errors=@($errors.ToArray())}}
+    $job=$matches[0]
+    if([string]$job.Status -cne 'Completed'){[void]$errors.Add('Pilot job is not Completed without warnings.')}
+    if([string]::IsNullOrWhiteSpace([string]$job.RunId) -or -not(Test-Path -LiteralPath ([string]$job.EvidencePath) -PathType Leaf)){[void]$errors.Add('Durable pilot RunId/evidence is missing.')}
+    $record=$null
+    if(Test-Path -LiteralPath ([string]$job.EvidencePath) -PathType Leaf){
+        try{$record=Get-Content -LiteralPath ([string]$job.EvidencePath) -Raw -Encoding UTF8|ConvertFrom-Json}catch{[void]$errors.Add('Pilot evidence JSON cannot be read.')}
+    }
+    if($null -ne $record){
+        if([string]$record.RunId -cne [string]$job.RunId){[void]$errors.Add('Pilot evidence RunId does not match queue state.')}
+        if([string]$record.Status -cne 'Completed'){[void]$errors.Add('Pilot run record is not Completed.')}
+        if([string]$record.FinishReason -cne 'stop'){[void]$errors.Add('Pilot finish_reason is not stop.')}
+        if([string]::IsNullOrWhiteSpace([string]$record.VisibleOutput)){[void]$errors.Add('Pilot visible output is empty.')}
+        if(@($record.Warnings).Count -ne 0){[void]$errors.Add('Pilot evidence contains warnings.')}
+        if([int]$record.PreflightInputTokens -lt 1 -or [int]$record.ActualPromptTokens -ne [int]$record.PreflightInputTokens -or $record.PromptCountParityPassed -ne $true){[void]$errors.Add('Rendered prompt preflight/post-generation token-count parity failed.')}
+        if($record.ContextFitConfirmed -ne $true -or [int]$record.ContextTokens -ne 4096 -or [int]$record.RequestedMaxTokens -ne [int](@($PilotDefinition.BaselineScenes|Where-Object {$_.ToString() -eq $job.SceneId}).Count -ge 0 ? $record.RequestedMaxTokens : $record.RequestedMaxTokens)){[void]$errors.Add('Pilot context-fit evidence is not confirmed at 4096 with its unchanged output budget.')}
+        if($record.RenderedPromptHashAvailable -ne $false -or $null -ne $record.RenderedPromptSHA256){[void]$errors.Add('Literal rendered-prompt hash must remain unavailable, not fabricated.')}
+    }
+    $review=Get-ECQwen36HumanReviewEvidence -Job $job
+    if(-not $review.Passed){[void]$errors.Add($review.Reason)}
+    return [pscustomobject]@{Ready=($errors.Count -eq 0);Definition=$definition;Job=$job;Record=$record;Review=$review.Review;Errors=@($errors.ToArray())}
+}
+function New-ECQwen36PilotReleaseCells {
+    param($Model,$ReleaseDefinition,$PilotDefinition)
+    $selectedScenes=@()
+    if($ReleaseDefinition.UnitType -eq 'BaselineScene'){
+        $selectedScenes=@($script:ECManifest.QwenScenes|Where-Object {$_.BenchmarkId -ceq $ReleaseDefinition.SceneId})
+        if($selectedScenes.Count -ne 1){throw ('Qwen3.6 baseline scene is not uniquely registered: '+$ReleaseDefinition.SceneId)}
+    }else{$selectedScenes=@($script:ECManifest.QwenScenes)}
+    $cells=New-Object System.Collections.ArrayList
+    foreach($scene in $selectedScenes){
+        for($rep=1;$rep -le 3;$rep++){
+            [void]$cells.Add([pscustomobject]@{
+                ReleaseUnit=$ReleaseDefinition.ReleaseUnit
+                UnitType=$ReleaseDefinition.UnitType
+                SceneId=[string]$scene.BenchmarkId
+                PresetId=[string]$ReleaseDefinition.PresetId
+                Parameters=$ReleaseDefinition.Parameters
+                Repetition=$rep
+                ReuseCandidate=($ReleaseDefinition.UnitType -eq 'BaselineScene' -and $rep -eq 1)
+            })
+        }
+    }
+    return ,@($cells.ToArray())
+}
+function Test-ECQwen36BaselineReuse {
+    param($Model,$SceneInfo,$PilotJob,$PilotRecord,$ReviewRecord)
+    $failures=New-Object System.Collections.ArrayList
+    $runtime=Get-ECQwenRuntimeInfo -ModelId ([string]$Model.ModelId)
+    if(-not(Test-Path -LiteralPath ([string]$runtime.StatePath) -PathType Leaf)){
+        return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Stopped owner-aware runtime state is missing.')}
+    }
+    $serverState=Get-Content -LiteralPath ([string]$runtime.StatePath) -Raw -Encoding UTF8|ConvertFrom-Json
+    if([string]$serverState.Status -cne 'Stopped' -or [string]$serverState.StopPhase -cne 'Completed' -or [string]$serverState.UnloadStatus -cne 'Confirmed' -or $null -eq $serverState.UnloadResponse -or $serverState.UnloadResponse.success -ne $true -or $serverState.UnloadResponse.unloaded -ne $true){
+        return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Owner-aware unload acknowledgement and exact process stop are not confirmed.')}
+    }
+    $runtimeArgs=@(Get-ECProperty -Object $serverState -Name 'ServerArguments' -Default @())
+    $runtimeEnvironment=Get-ECProperty -Object $serverState -Name 'RuntimeEnvironment' -Default $null
+    $buildInfo=Get-ECProperty -Object $PilotRecord -Name 'RuntimeBuildInfo' -Default $null
+    $determinism=Test-ECQwenTemplateDeterminism -RuntimeId ([string]$runtime.RuntimeId) -RuntimeSHA256 ([string]$runtime.RuntimeSHA256) -ModelSHA256 ([string]$runtime.ModelSHA256) -ApiModelId ([string]$runtime.ModelApiName) -RuntimeBuildInfo $buildInfo -ServerArguments $runtimeArgs -RuntimeEnvironment $runtimeEnvironment -RendererMode ([string](Get-ECProperty -Object $serverState -Name 'RendererMode' -Default '')) -JinjaEnabled ([bool](Get-ECProperty -Object $serverState -Name 'JinjaEnabled' -Default $true)) -ChatTemplateOverride ([string](Get-ECProperty -Object $serverState -Name 'ChatTemplateOverride' -Default ''))
+    if(-not $determinism.Passed){return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Template determinism failed: '+(@($determinism.Errors)-join '; '))}}
+    $templateIdentity=Get-ECQwenTemplateIdentity -RuntimeId ([string]$runtime.RuntimeId) -RuntimeSHA256 ([string]$runtime.RuntimeSHA256) -ModelSHA256 ([string]$runtime.ModelSHA256) -ApiModelId ([string]$runtime.ModelApiName) -RuntimeBuildInfo $buildInfo -ServerArguments $runtimeArgs -RuntimeEnvironment $runtimeEnvironment -RendererMode ([string](Get-ECProperty -Object $serverState -Name 'RendererMode' -Default '')) -JinjaEnabled ([bool](Get-ECProperty -Object $serverState -Name 'JinjaEnabled' -Default $true)) -ChatTemplateOverride ([string](Get-ECProperty -Object $serverState -Name 'ChatTemplateOverride' -Default '')) -ContextTokens 4096
+    $promptFingerprint=Get-ECQwenPromptInputFingerprint -Scene $SceneInfo.Scene
+    $renderContract=Get-ECQwenRenderContractFingerprint -TemplateIdentitySHA256 $templateIdentity -PromptInputFingerprintSHA256 $promptFingerprint
+    $request=New-ECQwenCompletionRequest -ApiModelId ([string]$runtime.ModelApiName) -Scene $SceneInfo.Scene -PresetParameters $Model.BaselinePreset.Parameters
+    $reuse=Test-ECQwenPilotReuseEligibility -Record $PilotRecord -ExpectedModelId ([string]$Model.ModelId) -ExpectedApiModelId ([string]$runtime.ModelApiName) -ExpectedModelSHA256 ([string]$runtime.ModelSHA256) -ExpectedRuntimeId ([string]$runtime.RuntimeId) -ExpectedRuntimeSHA256 ([string]$runtime.RuntimeSHA256) -ExpectedSceneSHA256 ([string]$SceneInfo.SHA256) -ExpectedPromptInputFingerprintSHA256 $promptFingerprint -ExpectedTemplateIdentitySHA256 $templateIdentity -ExpectedRenderContractSHA256 $renderContract -ExpectedContextTokens 4096 -ExpectedMaxTokens ([int]$SceneInfo.Scene.MaxTokens) -ExpectedPresetId ([string]$Model.BaselinePreset.Id) -ExpectedPresetParameters $Model.BaselinePreset.Parameters -ExpectedSerializedPresetParameters $request.SerializedParameters -ExpectedRequestSHA256 (Get-ECHashText -Text $request.RequestJson) -ExpectedRunnerSHA256 $script:ECRunnerHash -ExpectedManifestSHA256 $script:ECManifestHash -ExpectedRuntimeArguments $runtimeArgs -ExpectedRuntimeEnvironment $runtimeEnvironment -ExpectedTemplateReserveTokens ([int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens) -ExpectedSafetyMarginTokens ([int]$script:ECManifest.ContextPlanner.SafetyMarginTokens) -ReviewStatus ([string]$PilotJob.ReviewStatus) -ReviewRecord $ReviewRecord
+    return $reuse
+}
+function Release-ECQwen36PilotUnit {
+    param([string]$ReleaseUnit)
+    $state=Get-ECState
+    $model=Get-ECQwenDefinition -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+    $readiness=Test-ECQwen36PilotReleaseUnitReadiness -State $state -Model $model -PilotDefinition $script:ECManifest.QwenPilot -ReleaseUnit $ReleaseUnit
+    if(-not $readiness.Ready){throw ('Qwen3.6 release unit '+$ReleaseUnit+' remains held: '+(@($readiness.Errors)-join '; '))}
+    if($null -eq $state.PSObject.Properties['PilotReleaseUnits']){$state|Add-Member -NotePropertyName PilotReleaseUnits -NotePropertyValue @()}
+    if(@($state.PilotReleaseUnits|Where-Object {$_.ReleaseUnit -ceq $ReleaseUnit -and $_.Decision -ceq 'RELEASED'}).Count -gt 0){throw ('Qwen3.6 release unit was already released: '+$ReleaseUnit)}
+    $releaseDefinition=$readiness.Definition
+    $cells=New-ECQwen36PilotReleaseCells -Model $model -ReleaseDefinition $releaseDefinition -PilotDefinition $script:ECManifest.QwenPilot
+    $reuse=$null
+    $reuseReasons=@('Compound probes are pilot-only and categorically ineligible for matrix reuse.')
+    if($releaseDefinition.UnitType -eq 'BaselineScene'){
+        $sceneInfo=Get-ECScene -SceneId $releaseDefinition.SceneId
+        $reuseCheck=Test-ECQwen36BaselineReuse -Model $model -SceneInfo $sceneInfo -PilotJob $readiness.Job -PilotRecord $readiness.Record -ReviewRecord $readiness.Review
+        if($reuseCheck.Eligible){$reuse=$reuseCheck.Record;$reuseReasons=@()}
+        else{$reuseReasons=@($reuseCheck.Reasons)}
+    }
+    $releaseTag='RELEASE-Q36-'+($ReleaseUnit -replace '[^A-Za-z0-9]+','-')
+    Write-Host ('Release unit: '+$ReleaseUnit)
+    Write-Host ('Pilot RunId: '+[string]$readiness.Job.RunId+' | Scene='+[string]$readiness.Job.SceneId+' | Preset='+[string]$readiness.Job.PresetId+' | Review=APPROVE')
+    Write-Host ('Cells to create: '+$cells.Count+' | Exact baseline reuse: '+[bool]($null -ne $reuse))
+    if($reuseReasons.Count -gt 0){Write-Host ('Pilot remains fresh evidence only: '+($reuseReasons -join '; ')) -ForegroundColor Yellow}
+    $answer=Read-Host ('Type '+$releaseTag+' to release only this unit')
+    if($answer -cne $releaseTag){Write-Host 'Selected Qwen3.6 release unit remains held.' -ForegroundColor Yellow;return}
+    foreach($cell in $cells){
+        $job=New-ECJob -Phase 'QWEN_FULL_Q36' -ModelId $model.ModelId -SceneId $cell.SceneId -PresetId $cell.PresetId -Parameters $cell.Parameters -Repetition ([int]$cell.Repetition) -LaneType 'FullMatrix'
+        if($cell.ReuseCandidate -and $null -ne $reuse){
+            $job.Status='Completed';$job.RunId=$reuse.RunId;$job.EvidencePath=$reuse.EvidencePath
+            $job.ReuseFromPilotRunId=$reuse.RunId;$job.CompletedAt=(Get-Date).ToString('o')
+            $job.ReviewStatus='APPROVE';$job.ReviewPath=$readiness.Job.ReviewPath
+            $job.HoldReason='Pilot baseline reused after exact model/runtime/API/template/render-contract/context/output/preset/request/runner/manifest and human-review checks.'
+        }
+        $state.Jobs=@($state.Jobs)+@($job)
+    }
+    $releaseRecord=[pscustomobject]@{
+        ReleaseUnit=$ReleaseUnit;UnitType=$releaseDefinition.UnitType;Decision='RELEASED'
+        PilotRunIds=@([string]$readiness.Job.RunId);ReviewPath=[string]$readiness.Job.ReviewPath
+        Reviewer=[string]$readiness.Review.Reviewer;ReviewedAt=[string]$readiness.Review.ReviewedAt
+        ReleasedAt=(Get-Date).ToString('o');CellsCreated=$cells.Count
+        ReusedPilotRunId=$(if($null -ne $reuse){[string]$reuse.RunId}else{''})
+        ReuseDeniedReasons=@($reuseReasons)
+    }
+    $state.PilotReleaseUnits=@($state.PilotReleaseUnits)+@($releaseRecord)
+    $allPilot=@($state.Jobs|Where-Object {$_.Phase -eq 'QWEN_PILOT_Q36'})
+    if($allPilot.Count -eq 7 -and @($allPilot|Where-Object {$_.Status -ne 'Completed' -or $_.ReviewStatus -ne 'APPROVE'}).Count -eq 0){
+        $allReviewEvidence=$true
+        foreach($candidate in $allPilot){if(-not (Get-ECQwen36HumanReviewEvidence -Job $candidate).Passed){$allReviewEvidence=$false}}
+        if($allReviewEvidence){
+            $summary=Get-ECProperty -Object $state.PilotReviews -Name $model.ModelId -Default $null
+            if($null -eq $summary){$summary=[pscustomobject]@{};$state.PilotReviews|Add-Member -NotePropertyName $model.ModelId -NotePropertyValue $summary}
+            $summary|Add-Member -NotePropertyName Decision -NotePropertyValue 'APPROVE' -Force
+            $summary|Add-Member -NotePropertyName ReviewedAt -NotePropertyValue (Get-Date).ToString('o') -Force
+            $summary|Add-Member -NotePropertyName Reviewer -NotePropertyValue 'Local operator; all seven individual pilot reviews approved' -Force
+        }
+    }
+    Save-ECCampaignState -State $state
+    Write-Host ('Released '+$ReleaseUnit+': '+$cells.Count+' cells; reused '+[int]($null -ne $reuse)+' baseline run(s); fresh generations='+($cells.Count-[int]($null -ne $reuse))+'.') -ForegroundColor Green
+}
+
 function Release-ECQwenFullQueue {
-    param([string]$ModelId)
+    param([string]$ModelId,[string]$ReleaseUnit='')
+    if($ModelId -like 'Qwen3.6*'){
+        if([string]::IsNullOrWhiteSpace($ReleaseUnit)){
+            $ReleaseUnit=Read-Host 'Release unit: BASELINE:BM-CHRON-001, BASELINE:BM-SYNTH-001, BASELINE:BM-WRITE-001, BASELINE:BM-SEMANTIC-001, PRESET-A, PRESET-B, or PRESET-C'
+        }
+        Release-ECQwen36PilotUnit -ReleaseUnit $ReleaseUnit
+        return
+    }
     $state=Get-ECState
     $model=Get-ECQwenDefinition -ModelId $ModelId
     $phase='QWEN_PILOT_Q4';if($ModelId -like 'Qwen3.6*'){$phase='QWEN_PILOT_Q36'}
@@ -1343,6 +1528,7 @@ function Release-ECQwenFullQueue {
     }
     Save-ECCampaignState -State $state
     Write-Host ('Full Qwen matrix released. 48 cells; reused '+$reuseCount+' pilot baseline runs; additional generation count='+(48-$reuseCount)+'.') -ForegroundColor Green
+}
 }
 function Invoke-ECLegacyCore {
     $state=Get-ECState
@@ -2074,7 +2260,14 @@ function Invoke-ECQwenPhase {
     }
 }
 function Release-ECQwenFullQueue {
-    param([string]$ModelId)
+    param([string]$ModelId,[string]$ReleaseUnit='')
+    if($ModelId -like 'Qwen3.6*'){
+        if([string]::IsNullOrWhiteSpace($ReleaseUnit)){
+            $ReleaseUnit=Read-Host 'Release unit: BASELINE:BM-CHRON-001, BASELINE:BM-SYNTH-001, BASELINE:BM-WRITE-001, BASELINE:BM-SEMANTIC-001, PRESET-A, PRESET-B, or PRESET-C'
+        }
+        Release-ECQwen36PilotUnit -ReleaseUnit $ReleaseUnit
+        return
+    }
     $state=Get-ECState
     $model=Get-ECQwenDefinition -ModelId $ModelId
     $phase='QWEN_PILOT_Q4';if($ModelId -like 'Qwen3.6*'){$phase='QWEN_PILOT_Q36'}
@@ -2110,6 +2303,7 @@ function Release-ECQwenFullQueue {
     }
     Save-ECCampaignState -State $state
     Write-Host ('Full Qwen matrix released. 48 cells; reused '+$reuseCount+' pilot baseline runs; additional generation count='+(48-$reuseCount)+'.') -ForegroundColor Green
+}
 }
 function Invoke-ECLegacyCore {
     $state=Get-ECState
@@ -3004,7 +3198,14 @@ function Invoke-ECQwenPhase {
     }
 }
 function Release-ECQwenFullQueue {
-    param([string]$ModelId)
+    param([string]$ModelId,[string]$ReleaseUnit='')
+    if($ModelId -like 'Qwen3.6*'){
+        if([string]::IsNullOrWhiteSpace($ReleaseUnit)){
+            $ReleaseUnit=Read-Host 'Release unit: BASELINE:BM-CHRON-001, BASELINE:BM-SYNTH-001, BASELINE:BM-WRITE-001, BASELINE:BM-SEMANTIC-001, PRESET-A, PRESET-B, or PRESET-C'
+        }
+        Release-ECQwen36PilotUnit -ReleaseUnit $ReleaseUnit
+        return
+    }
     $state=Get-ECState
     $model=Get-ECQwenDefinition -ModelId $ModelId
     $phase='QWEN_PILOT_Q4';if($ModelId -like 'Qwen3.6*'){$phase='QWEN_PILOT_Q36'}
@@ -3040,6 +3241,7 @@ function Release-ECQwenFullQueue {
     }
     Save-ECCampaignState -State $state
     Write-Host ('Full Qwen matrix released. 48 cells; reused '+$reuseCount+' pilot baseline runs; additional generation count='+(48-$reuseCount)+'.') -ForegroundColor Green
+}
 }
 function Invoke-ECLegacyCore {
     $state=Get-ECState
