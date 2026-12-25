@@ -1,0 +1,20 @@
+{
+  "SchemaVersion": 1,
+  "DispositionId": "PipelineSemanticPhiDisposition_v0.1",
+  "ScenarioId": "SEMANTIC-CLAIMS",
+  "Status": "DoNotRepeat_PhiHelper",
+  "Evidence": {
+    "ControlRunIds": [
+      "20261225_143754_059",
+      "20261225_144045_980",
+      "20261225_144336_818"
+    ],
+    "CandidateRunIds": [
+      "20261225_143848_600",
+      "20261225_144142_139",
+      "20261225_144429_404"
+    ],
+    "Finding": "The Phi evidence map did not reliably improve Gemma's final seeded-claim adjudication. P2 candidate introduced unsupported actor attribution; added a stage and extra latency/token use. Direct Gemma control remains preferred.",
+    "NextAction": "Retain existing P0/P1/P2 outputs as evidence; do not schedule fresh Phi-helper repeats."
+  }
+}
