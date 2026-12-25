@@ -200,6 +200,10 @@ jobs:
           $fixtureModulePath = Join-Path $fixtureWorkspace "Launcher\Modules\StandaloneBenchmarks\module.json"
           $fixtureRunnerPath = Join-Path $fixtureWorkspace "Launcher\Modules\StandaloneBenchmarks\run.ps1"
           New-Item -ItemType Directory -Path (Split-Path -Parent $fixtureModulePath) -Force | Out-Null
+          $fixtureDiagnosticPath = Join-Path $fixtureWorkspace "Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $fixtureDiagnosticPath) -Force | Out-Null
+          [System.IO.File]::WriteAllText($fixtureDiagnosticPath, "# previous v0.6 diagnostic left by an incomplete rollback", [System.Text.Encoding]::UTF8)
+          $fixtureOldDiagnosticHash = (Get-FileHash -LiteralPath $fixtureDiagnosticPath -Algorithm SHA256).Hash.ToLowerInvariant()
 
           $fixtureModule = [pscustomobject]@{
             Id = "standalone-model-benchmarks"
@@ -272,6 +276,7 @@ jobs:
           $installerText = Get-Content -LiteralPath $realInstaller -Raw -Encoding UTF8
           $installerText = $installerText.Replace("2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d", $fixtureRunnerHash)
           $installerText = $installerText.Replace("c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad", $fixtureModuleHash)
+          $installerText = $installerText.Replace("8f43340ef394c0758f9178deb9b3ca8ab9a70f799ac82be5dbd6e898c94d8987", $fixtureOldDiagnosticHash)
           # The CI test exercises the full copy/preservation transaction without invoking unrelated model-workspace diagnostics.
           $installerText = [regex]::Replace($installerText, '(?m)^\s*Invoke-InstallerRegression\s+-ScriptPath .*\r?\n', '')
           $installerText = $installerText.Replace('LocalAI Benchmark Campaign v0.6 installed and regression-checked.', 'LocalAI Benchmark Campaign v0.6 fixture installation completed.')
@@ -286,6 +291,9 @@ jobs:
           $installedPipelineRunner = Join-Path $fixtureWorkspace "Launcher\Modules\PipelineRunner\run.ps1"
           if ((Get-FileHash -LiteralPath $installedPipelineRunner -Algorithm SHA256).Hash.ToLowerInvariant() -ne (Get-FileHash -LiteralPath (Join-Path $fixturePayload "Launcher\Modules\PipelineRunner\run.ps1") -Algorithm SHA256).Hash.ToLowerInvariant()) { throw "The v0.6 Pipeline Runner was not installed into the fixture workspace." }
           if (-not (Test-Path -LiteralPath (Join-Path $fixtureWorkspace "Launcher\Engine\SelectedModelConfiguration.ps1") -PathType Leaf)) { throw "The selected-model preset bridge was not installed." }
+          $expectedDiagnosticHash = (Get-FileHash -LiteralPath (Join-Path $fixturePayload "Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1") -Algorithm SHA256).Hash.ToLowerInvariant()
+          $installedDiagnosticHash = (Get-FileHash -LiteralPath $fixtureDiagnosticPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($installedDiagnosticHash -ne $expectedDiagnosticHash) { throw "The exact prior diagnostic upgrade source was not replaced by the current diagnostic payload." }
 
           # Run the real campaign diagnostic against the synthetic preserved pair.
           # Only the two expected hashes are adapted in this disposable fixture.
