@@ -898,23 +898,121 @@ function Start-Qwen36Server {
     $stem=[System.IO.Path]::GetFileNameWithoutExtension([string]$gate.ModelPath)
     if ($apiModel.IndexOf($stem,[System.StringComparison]::OrdinalIgnoreCase) -lt 0) { $state.Status='ModelIdentityMismatch';$state.ApiModelId=$apiModel;$state.Failure='API ID does not match expected GGUF filename';Write-Qwen36Json -Record $state -Path $StatePath;throw $state.Failure }
 
-    $request=[pscustomobject]@{model=$apiModel;messages=@([pscustomobject]@{role='user';content='Reply with exactly the text QWEN36_RUNTIME_OK.'});max_tokens=48;stream=$false}
-    $smokes=New-Object System.Collections.ArrayList
-    for ($i=1;$i -le 3;$i++) {
-        $response=Invoke-RestMethod -Uri 'http://127.0.0.1:8081/v1/chat/completions' -Method Post -ContentType 'application/json' -Body ($request|ConvertTo-Json -Depth 10) -TimeoutSec 300
-        $choices=@($response.choices|Select-Object -First 1)
-        if ($choices.Count -ne 1 -or $null -eq $choices[0].message) { $state.Status='SmokeFailed';$state.Failure='No completion message at repetition '+$i;Write-Qwen36Json -Record $state -Path $StatePath;throw $state.Failure }
-        $message=$choices[0].message
-        if ([string]::IsNullOrWhiteSpace([string]$message.content) -and [string]::IsNullOrWhiteSpace([string]$message.reasoning_content)) { $state.Status='SmokeFailed';$state.Failure='Empty completion at repetition '+$i;Write-Qwen36Json -Record $state -Path $StatePath;throw $state.Failure }
-        [void]$smokes.Add([pscustomobject]@{Repetition=$i;Response=$response;FinishReason=[string]$choices[0].finish_reason;RecordedAt=(Get-Date).ToString('o')})
-        Write-Host ('Qwen3.6 API smoke '+$i+'/3 passed.') -ForegroundColor Green
+    $expectedSmokeText='QWEN36_RUNTIME_OK'
+    # This is a transport + visible-completion check, not a model-quality benchmark.
+    # Disable thinking for this tiny exact-output probe so a short token budget is not consumed by reasoning.
+    $request=[pscustomobject]@{
+        model=$apiModel
+        messages=@([pscustomobject]@{role='user';content=('Reply with exactly the text '+$expectedSmokeText+'.')})
+        max_tokens=96
+        stream=$false
+        enable_thinking=$false
+        reasoning_effort='off'
+        temperature=0
     }
-    $smokeRecord=[pscustomobject]@{SchemaVersion=1;RunId=$id;ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';ApiModelId=$apiModel;Request=$request;Repetitions=@($smokes.ToArray());RepetitionCount=$smokes.Count;SemanticScore='NotScored';System=(Get-Qwen36SystemSnapshot);Note='Technical smoke only, no semantic/model-role qualification.'}
+    $smokes=New-Object System.Collections.ArrayList
     $smokePath=Join-Path $folder ($id+'.api-smoke.json')
+    $smokeRecord=[pscustomobject]@{
+        SchemaVersion=2
+        RunId=$id
+        ModelId=[string]$gate.ModelId
+        ModelPath=[string]$gate.ModelPath
+        ModelSha256=[string]$gate.ModelSha256
+        RuntimeId=[string]$gate.RuntimeId
+        RuntimeEnvironment=$gate.RuntimeEnvironment
+        RuntimeSha256=[string]$gate.RuntimeSha256
+        ApiBaseUri='http://127.0.0.1:8081'
+        ApiModelId=$apiModel
+        Request=$request
+        ExpectedVisibleContent=$expectedSmokeText
+        SmokeStatus='InProgress'
+        Repetitions=@()
+        RepetitionCount=0
+        SemanticScore='NotScored'
+        System=(Get-Qwen36SystemSnapshot)
+        Note='Technical API smoke only. Each repetition must end normally and return the exact visible assistant content. Thinking is disabled only for this transport/completion probe; role quality is not scored.'
+    }
+    $state.Status='Running'
+    $state.SmokeStatus='InProgress'
+    $state.SmokeRepetitions=0
+    $state.SmokeRecordPath=$smokePath
     Write-Qwen36Json -Record $smokeRecord -Path $smokePath
-    $state.Status='Running';$state.ApiModelId=$apiModel;$state.SmokeStatus='Passed';$state.SmokeRepetitions=3;$state.SmokeRecordPath=$smokePath;$state.LastHealthStatus='ok'
     Write-Qwen36Json -Record $state -Path $StatePath
-    Write-Host 'Qwen3.6 healthy at http://127.0.0.1:8081. Model identity and three API smoke repetitions passed; semantics not scored.' -ForegroundColor Green
+
+    for ($i=1;$i -le 3;$i++) {
+        $response=$null
+        $attemptFailure=''
+        try {
+            $response=Invoke-RestMethod -Uri 'http://127.0.0.1:8081/v1/chat/completions' -Method Post -ContentType 'application/json' -Body ($request|ConvertTo-Json -Depth 10) -TimeoutSec 300
+        } catch {
+            $attemptFailure=$_.Exception.Message
+        }
+
+        $choices=@()
+        if ($null -ne $response) { $choices=@($response.choices|Select-Object -First 1) }
+        $message=$null
+        $finishReason=''
+        $visibleContent=''
+        $reasoningLength=0
+        if ($choices.Count -eq 1 -and $null -ne $choices[0].message) {
+            $message=$choices[0].message
+            $finishReason=[string]$choices[0].finish_reason
+            $visibleContent=[string]$message.content
+            if ($null -ne $message.reasoning_content) { $reasoningLength=([string]$message.reasoning_content).Length }
+        }
+
+        $passed=($attemptFailure -eq '' -and $null -ne $message -and $finishReason -eq 'stop' -and $visibleContent.Trim() -ceq $expectedSmokeText)
+        $failureReason=''
+        if ($attemptFailure -ne '') {
+            $failureReason='Request failed: '+$attemptFailure
+        } elseif ($null -eq $message) {
+            $failureReason='No assistant message was returned.'
+        } elseif ($finishReason -ne 'stop') {
+            $failureReason=('Incomplete/abnormal finish_reason: '+$finishReason)
+        } elseif ($visibleContent.Trim() -cne $expectedSmokeText) {
+            $failureReason=('Visible content mismatch. Expected exact marker; received '+$visibleContent.Length+' characters.')
+        }
+
+        [void]$smokes.Add([pscustomobject]@{
+            Repetition=$i
+            Passed=[bool]$passed
+            FinishReason=$finishReason
+            VisibleContent=$visibleContent
+            VisibleContentLength=$visibleContent.Length
+            ReasoningContentLength=$reasoningLength
+            Failure=$failureReason
+            Response=$response
+            RecordedAt=(Get-Date).ToString('o')
+        })
+        $smokeRecord.Repetitions=@($smokes.ToArray())
+        $smokeRecord.RepetitionCount=$smokes.Count
+        $smokeRecord.SmokeStatus=$(if($passed -and $smokes.Count -eq 3){'Passed'}elseif($passed){'InProgress'}else{'Failed'})
+        $smokeRecord.System=Get-Qwen36SystemSnapshot
+        Write-Qwen36Json -Record $smokeRecord -Path $smokePath
+
+        if (-not $passed) {
+            $state.Status='SmokeFailed'
+            $state.SmokeStatus='Failed'
+            $state.SmokeRepetitions=($i-1)
+            $state.SmokeRecordPath=$smokePath
+            $state.Failure=('API smoke repetition {0}/3 failed: {1}' -f $i,$failureReason)
+            Write-Qwen36Json -Record $state -Path $StatePath
+            throw $state.Failure
+        }
+
+        $state.SmokeRepetitions=$i
+        Write-Qwen36Json -Record $state -Path $StatePath
+        Write-Host ('Qwen3.6 visible API completion '+$i+'/3 passed.') -ForegroundColor Green
+    }
+
+    $state.Status='Running'
+    $state.ApiModelId=$apiModel
+    $state.SmokeStatus='Passed'
+    $state.SmokeRepetitions=3
+    $state.SmokeRecordPath=$smokePath
+    $state.LastHealthStatus='ok'
+    Write-Qwen36Json -Record $state -Path $StatePath
+    Write-Host 'Qwen3.6 healthy at http://127.0.0.1:8081. Model identity and three exact visible API completions passed; semantic role quality remains unscored.' -ForegroundColor Green
     Write-Host ('PID: '+$state.ProcessId+'; model API ID: '+$apiModel+'; smoke evidence: '+$smokePath)
     return $state
 }
