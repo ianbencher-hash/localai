@@ -33,6 +33,8 @@ $gatePath = Join-Path $stateRoot 'Qwen36RustingStrataGate.json'
 $statePath = Join-Path $stateRoot 'Qwen36RustingStrataServer.json'
 $experimentalGatePath = Join-Path $stateRoot 'Qwen36RustingStrataExperimentalGate.json'
 $experimentalStatePath = Join-Path $stateRoot 'Qwen36RustingStrataExperimentalServer.json'
+$release189GatePath = Join-Path $stateRoot 'Qwen36RustingStrata189Gate.json'
+$release189StatePath = Join-Path $stateRoot 'Qwen36RustingStrata189Server.json'
 $experimentalBuildScript = Join-Path $WorkspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 
 function Get-ModelRootPath {
@@ -212,6 +214,28 @@ function Stop-RustingStrataQwen36 {
 function Run-RustingStrataTechnicalBenchmark {
     if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Benchmark cancelled.' -ForegroundColor Yellow; return }
     [void](Invoke-Qwen36Benchmark -GatePath $gatePath -RunRoot $runRoot)
+}
+function Get-RustingStrata189Runtime {
+    $model = Get-RegistryModel -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+    return Get-Qwen36Runtime -Model $model -RuntimeId 'RustingStrata-1.8.9-Vulkan'
+}
+function Qualify-RustingStrata189Qwen36 {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'RustingStrata 1.8.9 qualification cancelled.' -ForegroundColor Yellow; return }
+    $resolved = Resolve-Qwen36Model
+    $runtime = Get-RustingStrata189Runtime
+    Write-Host 'RustingStrata 1.8.9: exact model/runtime hashes and RX 6600M Vulkan capability preflight. This does not load the model.' -ForegroundColor Cyan
+    [void](Invoke-Qwen36Preflight -WorkspaceRoot $WorkspaceRoot -Model $resolved.Definition -ModelPath $resolved.Path -Runtime $runtime -RunRoot $runRoot -GatePath $release189GatePath -HashWorkerScriptPath $hashWorkerScript)
+}
+function Start-RustingStrata189Qwen36 {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'RustingStrata 1.8.9 server start cancelled.' -ForegroundColor Yellow; return }
+    [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot)
+}
+function Stop-RustingStrata189Qwen36 {
+    Stop-Qwen36Server -StatePath $release189StatePath
+}
+function Run-RustingStrata189TechnicalBenchmark {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'RustingStrata 1.8.9 benchmark cancelled.' -ForegroundColor Yellow; return }
+    [void](Invoke-Qwen36Benchmark -GatePath $release189GatePath -RunRoot $runRoot)
 }
 function Get-ExperimentalRustingStrataRuntime {
     $model = Get-RegistryModel -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
@@ -519,6 +543,13 @@ function Show-RuntimeStatus {
     Write-Host ('  Qwen3.6 stable RustingStrata gate: {0}' -f $gateStatus)
     $lifecycleStatus = Get-Qwen36Status -StatePath $statePath
     Write-Host ('  Qwen3.6 stable server lifecycle: {0} - {1}' -f $lifecycleStatus.Status,$lifecycleStatus.Message)
+    $release189GateStatus='NotQualified'
+    if (Test-Path -LiteralPath $release189GatePath -PathType Leaf) {
+        try { $release189Gate = Get-Content -LiteralPath $release189GatePath -Raw -Encoding UTF8 | ConvertFrom-Json; $release189GateStatus=[string]$release189Gate.Status } catch { $release189GateStatus='UnreadableGateRecord' }
+    }
+    Write-Host ('  Qwen3.6 RustingStrata 1.8.9 gate: {0}' -f $release189GateStatus)
+    $release189LifecycleStatus=Get-Qwen36Status -StatePath $release189StatePath
+    Write-Host ('  Qwen3.6 RustingStrata 1.8.9 lifecycle: {0} - {1}' -f $release189LifecycleStatus.Status,$release189LifecycleStatus.Message)
     $experimentalGateStatus='NotQualified'
     if (Test-Path -LiteralPath $experimentalGatePath -PathType Leaf) {
         try { $experimentalGate = Get-Content -LiteralPath $experimentalGatePath -Raw -Encoding UTF8 | ConvertFrom-Json; $experimentalGateStatus=[string]$experimentalGate.Status } catch { $experimentalGateStatus='UnreadableGateRecord' }
@@ -558,7 +589,12 @@ while ($true) {
     Write-Host ' 13. Unload experimental Qwen3.6 and stop its exact owned process'
     Write-Host ' 14. Download llama.cpp b13689 optional pre-release only'
     Write-Host ' 15. Run llama.cpp b13689 technical benchmark'
-    Write-Host ' 16. Run short experimental RustingStrata technical speed benchmark'
+    Write-Host ' 16. Run short experimental RustingStrata technical benchmark'
+    Write-Host ' 17. Download RustingStrata v1.8.9 Windows x64 only'
+    Write-Host ' 18. Qualify RustingStrata v1.8.9 + RX 6600M Vulkan (no model load)'
+    Write-Host ' 19. Start Qwen3.6 on RustingStrata v1.8.9 and run exact visible API smoke x3'
+    Write-Host ' 20. Unload Qwen3.6 and stop the exact owned RustingStrata 1.8.9 process'
+    Write-Host ' 21. Run short RustingStrata 1.8.9 technical benchmark'
     Write-Host '  0. Return to main launcher'
     Write-Host ''
     $choice = Read-Host 'Select an option'
@@ -580,6 +616,11 @@ while ($true) {
             '14' { & $downloadScript -WorkspaceRoot $WorkspaceRoot -LlamaCppB13689Only; [void](Read-Host 'Press Enter to return') }
             '15' { Run-LlamaCppBenchmark -Version 'b13689'; [void](Read-Host 'Press Enter to return') }
             '16' { Run-ExperimentalRustingStrataTechnicalBenchmark; [void](Read-Host 'Press Enter to return') }
+            '17' { & $downloadScript -WorkspaceRoot $WorkspaceRoot -RustingStrata189Only; [void](Read-Host 'Press Enter to return') }
+            '18' { Qualify-RustingStrata189Qwen36; [void](Read-Host 'Press Enter to return') }
+            '19' { Start-RustingStrata189Qwen36; [void](Read-Host 'Press Enter to return') }
+            '20' { Stop-RustingStrata189Qwen36; [void](Read-Host 'Press Enter to return') }
+            '21' { Run-RustingStrata189TechnicalBenchmark; [void](Read-Host 'Press Enter to return') }
             '0' { return }
             default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 }
         }
