@@ -1,0 +1,64 @@
+name: LocalAI Benchmark Campaign v0.6
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - benchmark-campaign-v0.6
+    paths:
+      - "LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1"
+      - "LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1"
+      - "LocalAI/Launcher/Modules/PipelineRunner/run.ps1"
+      - "LocalAI/Launcher/Engine/Diagnostics/Test-*.ps1"
+      - "LocalAI/Config/Pipelines/Pilot_*.json"
+      - "LocalAI/Config/Benchmarks/Pipelines/Matched_MultiModel_Support_Pilot_v0160.json"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell:
+    runs-on: windows-latest
+    steps:
+      - name: Check out benchmark campaign branch
+        uses: actions/checkout@v4
+
+      - name: Parse modified scripts with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $paths = @(
+            "LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1",
+            "LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1",
+            "LocalAI/Launcher/Modules/PipelineRunner/run.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-MatchedPipelinePilot.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1"
+          )
+          foreach ($path in $paths) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $path), [ref]$tokens, [ref]$errors)
+            if (@($errors).Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ("{0}: {1}" -f $path, $_.Message) }
+              throw ("PowerShell parser failed for {0}" -f $path)
+            }
+            Write-Host ("PASS: {0}" -f $path)
+          }
+
+      - name: Run campaign integration diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run matched pipeline pilot manifest diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run thermal pacing behaviour diagnostics
+        shell: powershell
+        run: |
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ThermalPacing.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
