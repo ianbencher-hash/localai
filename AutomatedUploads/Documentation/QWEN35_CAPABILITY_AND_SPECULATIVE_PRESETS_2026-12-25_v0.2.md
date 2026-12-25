@@ -146,3 +146,33 @@ SenseNova-Decision-4B:
 Community runtime hypothesis:
 - Reddit Qwen4 35B on GTX1660Ti 6GB / 16GB RAM discussion: https://www.reddit.com/r/LowEndLocalAI/comments/1ys5ou1/qwen4_35b_at_30_toks_decode_on_a_6_gb_gtx_1660_ti/
 - The reported ~30 tok/s result was obtained in a patched llama.cpp app; the post author had not yet tested RustingStrata. Treat it as a collection of ideas, not a benchmark result or RustingStrata configuration.
+## First-wave Qwen compound sampler profiles (sampler-only bundle)
+
+The initial 48-run battery described in EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.3.md uses the following exact sampler bundles. These are the first-wave profiles; the context/output values shown in the superseded v0.1 hypothesis document are deliberately not applied here.
+
+Across all four scenes in this first comparison:
+- Engine context is fixed at4096, if prompt-fit and memory preflight pass.
+- Each scene keeps its existing MaxTokens cap.
+- Thinking remains enabled for semantic runs (Qwen3.6 default/on; Qwen4 high/on).
+- All other non-sampler request fields stay at baseline.
+- Each field must be verified in the serialized request and marked as unsupported/unapplied if the selected engine does not actually apply it.
+
+Qwen3.6:
+
+| Preset | temperature | top_p | top_k | min_p | presence_penalty | repetition_penalty |
+|---|---:|---:|---:|---:|---:|---:|
+| Q36-SPEC-A-REASONING | 0.70 | 0.95 | 40 | 0.02 | 0.80 | 1.05 |
+| Q36-SPEC-B-WRITING | 1.05 | 0.97 | 40 | 0.03 | 0.20 | 1.05 |
+| Q36-SPEC-C-FOCUSED | 0.45 | 0.90 | 30 | 0.00 | 0.20 | 1.02 |
+
+Qwen4:
+
+| Preset | temperature | top_p | top_k | min_p | presence_penalty | repetition_penalty |
+|---|---:|---:|---:|---:|---:|---:|
+| Q4-SPEC-A-REASONING | 0.70 | 0.95 | 40 | 0.02 | 0.00 | 1.05 |
+| Q4-SPEC-B-WRITING | 1.05 | 0.97 | 40 | 0.03 | 0.00 | 1.05 |
+| Q4-SPEC-C-FOCUSED | 0.45 | 0.90 | 30 | 0.00 | 0.00 | 1.02 |
+
+All bundles preserve thinking. Qwen4 keeps reasoning_effort=high. They change several sampler fields together by design, as requested for exploratory hypotheses. Three fresh repetitions per scene/preset are required. Only repeatably promising bundles enter a later refinement/ablation stage.
+
+Keep context/output-budget/runtime/offload hypotheses separate from this sampler wave. In particular, the v0.1 proposal to combine context8192 and larger output caps with sampler changes is not part of this first battery. Once a sampler profile has been reviewed, context and runtime budget hypotheses can be tested in their own matched set.
