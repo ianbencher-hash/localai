@@ -187,7 +187,7 @@ foreach ($field in @(
     }
 }
 if ([regex]::Matches($lifecycleText,'(?im)^\s*function\s+Test-Qwen36SmokeResponse\s*\{').Count -ne 1) { throw 'FAIL: exact visible API smoke validator must exist exactly once.' }
-foreach ($requiredSmokeText in @("enable_thinking=$false","reasoning_effort='off'","finishReason -ne 'stop'","VisibleContentLength","ReasoningContentLength","-cne $ExpectedVisibleContent")) {
+foreach ($requiredSmokeText in @('enable_thinking=$false',"reasoning_effort='off'","finishReason -ne 'stop'",'VisibleContentLength','ReasoningContentLength','-cne $ExpectedVisibleContent')) {
     if ($lifecycleText.IndexOf($requiredSmokeText,[System.StringComparison]::Ordinal) -lt 0) { throw ('FAIL: exact visible smoke contract missing: '+$requiredSmokeText) }
 }
 if ($lifecycleText -notmatch 'max_tokens=96' -or $lifecycleText -notmatch 'temperature=0') { throw 'FAIL: technical smoke must have sufficient output budget and deterministic sampling.' }
