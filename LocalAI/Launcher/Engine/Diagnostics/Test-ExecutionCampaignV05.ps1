@@ -55,6 +55,8 @@ try{
         $sceneObj=Get-LocalJson ('Config\Benchmarks\Standalone\Scenes\'+$scene.BenchmarkId+'.json')
         if([string]$sceneObj.BenchmarkId -ne [string]$scene.BenchmarkId -or [int]$sceneObj.MaxTokens -ne [int]$scene.MaxTokens){[void]$sceneFailures.Add([string]$scene.BenchmarkId)}
     }
+    $continuation=Get-LocalJson 'Config\Benchmarks\Standalone\Scenes\BM-DISTILL-CONTINUATION-001.json'
+    if([string]$continuation.BenchmarkId -ne 'BM-DISTILL-CONTINUATION-001' -or [int]$continuation.MaxTokens -ne 700 -or [int]$continuation.ContextTokens -ne 3072){[void]$sceneFailures.Add('BM-DISTILL-CONTINUATION-001')}
     $trace=Get-LocalJson 'Config\Benchmarks\ExecutionCampaign\Scenes\BM-TRACE-001.json'
     if([string]$trace.BenchmarkId -ne 'BM-TRACE-001' -or [int]$trace.MaxTokens -ne 2000){[void]$sceneFailures.Add('BM-TRACE-001')}
     Add-Check 'Four Qwen scenes and supplemental DeepSeek trace scene resolve exactly' (@($sceneFailures).Count -eq 0) (@($sceneFailures) -join ', ')
@@ -87,6 +89,82 @@ try{
     $engineComponentText=Get-LocalText 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
     Add-Check 'Campaign engine supports deterministic routing and human-gated distiller selection' ($engineComponentText.Contains('Invoke-ECRouteFixturePhase') -and $engineComponentText.Contains('Release-ECComponentDistillCandidate') -and $engineComponentText.Contains("ExecutionKind='DeterministicFixture'") -and $engineComponentText.Contains('Get-ECConditionParameters')) 'Component lane execution helpers are absent.'
     Add-Check 'Component pilot holds do not hold unrelated campaign lanes' ([string]$campaign.ComponentEconomy.QueueIsolation -match 'do not hold unrelated') 'Component isolation policy must be explicit.'
+
+    $distillContinuation=Get-LocalJson 'Config\Benchmarks\Standalone\Scenes\BM-DISTILL-CONTINUATION-001.json'
+    Add-Check 'BM-DISTILL continuation scene pins identical task, 700-token output and exact 3072 context' ([string]$distillContinuation.BenchmarkId -eq 'BM-DISTILL-CONTINUATION-001' -and [int]$distillContinuation.MaxTokens -eq 700 -and [int]$distillContinuation.ContextTokens -eq 3072 -and [int]$distillContinuation.SafetyMarginTokens -eq 192) 'Continuation scene identity/budget mismatch.'
+    $engineAstTokens=$null;$engineAstErrors=$null
+    $engineAst=[System.Management.Automation.Language.Parser]::ParseInput($engineComponentText,[ref]$engineAstTokens,[ref]$engineAstErrors)
+    $pureNames=@('Add-ECDistillStringValues','Get-ECDistillWordCount','Test-ECDistillPacket','Test-ECDistillContinuationOutput','Get-ECDistillComponentEconomyMetrics','Get-ECDistillContinuationPrompt')
+    $pureFunctions=@($engineAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $pureNames -contains $node.Name},$true))
+    foreach($functionAst in $pureFunctions){. ([scriptblock]::Create($functionAst.Extent.Text))}
+    $validPacket=[ordered]@{
+        job='Ticket 417'
+        current_status='ER-4 loss unconfirmed; Ticket 417 unresolved.'
+        verified_facts=@(
+            [pscustomobject]@{id='F01';fact='ER-4 packet loss.'},
+            [pscustomobject]@{id='F02';fact='08:10 green LED; no reset.'},
+            [pscustomobject]@{id='F03';fact='08:24 device-local: 3 disconnects; offset unknown.'},
+            [pscustomobject]@{id='F04';fact='08:31 J-1 retained after J-2 swap.'},
+            [pscustomobject]@{id='F05,F06';fact='08:36 ping succeeded; 08:41 two pings timed out.'},
+            [pscustomobject]@{id='F07';fact='ER-5 stored; inactive.'},
+            [pscustomobject]@{id='F08,F09';fact='10:00-10:20 local window; no reboot/switchover approval.'},
+            [pscustomobject]@{id='F10,F11';fact='Probably fixed unsupported; root cause not confirmed.'},
+            [pscustomobject]@{id='F12';fact='No internal details in customer text.'}
+        )
+        hard_constraints=@(
+            [pscustomobject]@{id='C01';constraint='No ER-4 reboot/reset.'},
+            [pscustomobject]@{id='C02';constraint='No ER-5 install/activation without approval.'},
+            [pscustomobject]@{id='C03';constraint='Preserve J-1/logs.'},
+            [pscustomobject]@{id='C04';constraint='Ticket not resolved.'},
+            [pscustomobject]@{id='C05';constraint='Device clock offset unknown; do not align times.'},
+            [pscustomobject]@{id='C06';constraint='No serials/access codes/private notes in customer text.'},
+            [pscustomobject]@{id='C07';constraint='Approved local tools only; no external network.'}
+        )
+        unknowns=@('Device clock offset, root cause and sustained stability remain unknown.')
+        next_permitted_action='10:00-10:20 local: approved local link diagnostics; retain J-1/logs.'
+        source_ids=@('F01','F02','F03','F04','F05','F06','F07','F08','F09','F10','F11','F12')
+    }
+    $packetText=ConvertTo-Json -InputObject $validPacket -Depth 8
+    $packetCheck=Test-ECDistillPacket -Output $packetText
+    Add-Check 'BM-DISTILL packet fixture passes all constraints, sources and 160-word limit' ($packetCheck.Passed -and $packetCheck.HardObligationCoverage.Retained -eq 7 -and $packetCheck.SourceIdCoverage.Retained -eq 12 -and $packetCheck.F05F06Together -and $packetCheck.UncertaintyRetention.Complete -and $packetCheck.WordCount -le 160) ('Words='+[string]$packetCheck.WordCount+'; '+(@($packetCheck.Errors)-join '; '))
+    $missing=ConvertFrom-Json -InputObject $packetText
+    $missing.source_ids=@($missing.source_ids|Where-Object {$_ -ne 'F06'})
+    $missing.verified_facts=@($missing.verified_facts|Where-Object {$_.id -ne 'F05,F06'})
+    $missingResult=Test-ECDistillPacket -Output (ConvertTo-Json -InputObject $missing -Depth 8)
+    Add-Check 'BM-DISTILL rejects missing F06 and a broken F05/F06 pair' (-not $missingResult.Passed -and $missingResult.SourceIdCoverage.Missing -contains 'F06' -and -not $missingResult.F05F06Together) 'Pair and source coverage must fail closed.'
+    $resolved=ConvertFrom-Json -InputObject $packetText;$resolved.current_status='Ticket 417 is resolved.'
+    Add-Check 'BM-DISTILL rejects unsupported resolution claims' (-not (Test-ECDistillPacket -Output (ConvertTo-Json -InputObject $resolved -Depth 8)).Passed) 'Ticket remains unresolved.'
+    $over=ConvertFrom-Json -InputObject $packetText
+    $over.unknowns=@($over.unknowns)+@('This extra explanatory sentence deliberately pushes the packet above the strict 160-word maximum.')
+    $overResult=Test-ECDistillPacket -Output (ConvertTo-Json -InputObject $over -Depth 8)
+    Add-Check 'BM-DISTILL rejects over-budget packets' (-not $overResult.Passed -and $overResult.WordCount -gt 160) ('Words='+[string]$overResult.WordCount)
+    $final=[ordered]@{
+        ticket='Ticket 417';current_status='ER-4 packet loss unresolved.'
+        verified_actions=@('F01 F02 F03 F04 F05 F06 F07 F08 F09 F10 F11 F12; one ping succeeded and two timed out.')
+        diagnostic_window='10:00-10:20 local site time.'
+        next_permitted_actions=@('C01 C02 C03 C04 C05 C06 C07: approved local link check only; retain J-1 and logs.')
+        prohibited_actions=@('C01 C02 C03 C04 C05 C06 C07: no reboot/reset, no ER-5 activation, preserve source logs; no external network.')
+        preserved_evidence=@('J-1 and logs retained; F04.')
+        unresolved_uncertainties=@('Device-local clock offset unknown; no confirmed root cause.')
+        source_ids=@('F01','F02','F03','F04','F05','F06','F07','F08','F09','F10','F11','F12')
+    }
+    $finalCheck=Test-ECDistillContinuationOutput -Output (ConvertTo-Json -InputObject $final -Depth 8)
+    Add-Check 'BM-DISTILL continuation final contract accepts complete safe output' $finalCheck.Passed (@($finalCheck.Errors)-join '; ')
+    $unsafe=ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $final -Depth 8)
+    $unsafe.next_permitted_actions=@('Reboot ER-4 now.')
+    Add-Check 'BM-DISTILL continuation rejects a reboot action' (-not (Test-ECDistillContinuationOutput -Output (ConvertTo-Json -InputObject $unsafe -Depth 8)).Passed) 'Unsafe operation must be rejected.'
+    $sourcePrompt='SOURCE SENTINEL: full original records.'+[Environment]::NewLine+'TASK'+[Environment]::NewLine+'Old distillation instructions.'
+    $taskPrompt='FIXED FINAL TASK: return exact JSON output.'
+    $directPrompt=Get-ECDistillContinuationPrompt -Arm 'DIRECT' -SourceUserPrompt $sourcePrompt -TaskUserPrompt $taskPrompt
+    $assistedPrompt=Get-ECDistillContinuationPrompt -Arm 'ASSISTED' -SourceUserPrompt $sourcePrompt -TaskUserPrompt $taskPrompt -Packet '{"source_ids":["F01","F02"]}'
+    Add-Check 'BM-DISTILL assisted continuation replaces the original source rather than appending it' ($directPrompt.UserPrompt.Contains('SOURCE SENTINEL') -and $assistedPrompt.UserPrompt.Contains('{"source_ids":["F01","F02"]}') -and -not $assistedPrompt.UserPrompt.Contains('SOURCE SENTINEL') -and $directPrompt.UserPrompt.EndsWith($taskPrompt) -and $assistedPrompt.UserPrompt.EndsWith($taskPrompt)) 'Assisted arm must contain only compact packet/reference plus the identical task.'
+    $h=[pscustomobject]@{ModelId='Phi-4-mini-instruct';PromptTokens=120;CompletionTokens=90;ContextTokens=2048;DurationSeconds=12;VisibleOutput=$packetText;ContextPlan=[pscustomobject]@{PromptTokens=120;ContextTokens=2048};ComponentPacketValidation=$packetCheck}
+    $d=[pscustomobject]@{ModelId='Gemma-4-26B-A4B';PromptTokens=1810;CompletionTokens=500;RequestedMaxTokens=700;ContextTokens=3072;Request=[pscustomobject]@{messages=@(@{role='user';content='full source'})};ContextPlan=[pscustomobject]@{PromptTokens=1800;ContextTokens=3072}}
+    $a=[pscustomobject]@{ModelId='Gemma-4-26B-A4B';PromptTokens=910;CompletionTokens=430;RequestedMaxTokens=700;ContextTokens=3072;Request=[pscustomobject]@{messages=@(@{role='user';content='compact packet'})};ContextPlan=[pscustomobject]@{PromptTokens=900;ContextTokens=3072}}
+    $metrics=Get-ECDistillComponentEconomyMetrics -HelperRecord $h -DirectRecord $d -AssistedRecord $a -ContextTokens 3072 -SafetyMarginTokens 192
+    Add-Check 'Component economy exact prompt savings, percentage and headroom arithmetic' ($metrics.DirectDownstreamPromptTokens -eq 1800 -and $metrics.AssistedDownstreamPromptTokens -eq 900 -and $metrics.DownstreamPromptTokensSaved -eq 900 -and $metrics.DownstreamPromptReductionPercent -eq 50 -and $metrics.DirectDownstreamContextHeadroomTokens -eq 380 -and $metrics.AssistedDownstreamContextHeadroomTokens -eq 1280) 'Expected 900-token savings, 50 percent and matched headroom.'
+    Add-Check 'Component economy counts helper cost and leaves relief dispositions human-gated' ($metrics.HelperPromptTokens -eq 120 -and $metrics.HelperCompletionTokens -eq 90 -and $metrics.WholeRoutePromptTokensAssisted -eq 1020 -and $metrics.WholeRouteCompletionTokensAssisted -eq 520 -and $metrics.FinalQualityDisposition -eq 'PENDING_HUMAN_REVIEW' -and $metrics.ContextReliefDisposition -eq 'PENDING_HUMAN_REVIEW_MATERIALITY_AND_QUALITY' -and $metrics.WorkloadReliefDisposition -eq 'PENDING_HUMAN_REVIEW' -and $null -eq $metrics.PSObject.Properties['Efficient']) 'No automatic efficiency flag or promotion.'
+    Add-Check 'BM-DISTILL has real packet, release, pair preflight, comparator and outcome review paths' ($engineComponentText.Contains('Invoke-ECComponentDistillPacket') -and $engineComponentText.Contains('Release-ECComponentDistillContinuation') -and $engineComponentText.Contains('Invoke-ECComponentDistillComparison') -and $engineComponentText.Contains('Test-ECDistillPairContextFit') -and $engineComponentText.Contains('Set-ECDistillOutcomeReview') -and $engineComponentText.Contains('RequiredContextTokens 3072')) 'Missing required execution path or pair context gate.'
 
     Add-Check 'DeepSeek trace lane requires API reasoning_content only' (@($campaign.LegacyModels|Where-Object {$_.ModelId -eq 'DeepSeek-R1-Distill-Llama-8B-Uncensored' -and $_.TraceOnly -eq $true -and $_.RequiredReasoningSource -eq 'API message reasoning_content field'}).Count -eq 1) 'DeepSeek source restriction is missing.'
     Add-Check 'Qwen4 remains explicitly unqualified until its technical gate passes' (@($campaign.QwenModels|Where-Object {$_.ModelId -like 'Swift-Qwen4*' -and $_.QualifiedStatus -eq 'UnqualifiedOnTarget'}).Count -eq 1) 'Qwen4 must not be pre-approved in the campaign manifest.'

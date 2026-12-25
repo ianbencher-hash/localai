@@ -38,6 +38,28 @@ function Invoke-ECResumeHeld {
     $sceneId=Read-Host 'Exact BenchmarkId'
     Resume-ECHeldLane -ModelId $modelId -SceneId $sceneId
 }
+function Invoke-ECReviewDistillOutcome {
+    $state=Get-ECState
+    $reviews=Get-ECProperty -Object $state -Name 'ComponentReviews' -Default $null
+    $comparison=Get-ECProperty -Object $reviews -Name 'BM_DISTILL_COMPARISON' -Default $null
+    if($null -eq $comparison -or -not(Test-Path -LiteralPath ([string]$comparison.EvidencePath) -PathType Leaf)){throw 'No BM-DISTILL comparison evidence is available.'}
+    Write-Host ('Evidence: '+$comparison.EvidencePath) -ForegroundColor DarkGray
+    Start-Process -FilePath 'notepad.exe' -ArgumentList ('"'+[string]$comparison.EvidencePath+'"')
+    $quality=Read-Host 'Final quality: NON_INFERIOR, IMPROVED, REGRESSED or FAILED'
+    $hard=[int](Read-Host 'Hard constraints retained [0-7]')
+    $source=[int](Read-Host 'Source IDs retained [0-12]')
+    $uncertainty=Read-Host 'Uncertainty retained? YES or NO'
+    $helper=Read-Host 'Helper work correctness: PASS, PARTIAL or FAIL'
+    $rederive=Read-Host 'Downstream re-derivation required? YES or NO'
+    $repeated=Read-Host 'Downstream helper work repeated? YES or NO'
+    $repairPrompt=[int](Read-Host 'Repair/verification prompt tokens (exact; 0 only if none)')
+    $repairCompletion=[int](Read-Host 'Repair/verification completion tokens (exact; 0 only if none)')
+    $context=Read-Host 'Context disposition: CONTEXT_RELIEF_WIN, NO_CONTEXT_RELIEF, NOT_MATERIAL or PENDING'
+    $workload=Read-Host 'Workload disposition: WORKLOAD_RELIEF_WIN, NO_WORKLOAD_RELIEF or PENDING'
+    $rationale=Read-Host 'Evidence-based rationale (required)'
+    Set-ECDistillOutcomeReview -ComparisonRunId ([string]$comparison.RunId) -FinalQualityDisposition $quality -HardObligationCoverage $hard -SourceIdCoverage $source -UncertaintyRetention $uncertainty -HelperWorkCorrectness $helper -DownstreamReDerivationRequired $rederive -DownstreamHelperWorkRepeated $repeated -RepairVerificationPromptTokens $repairPrompt -RepairVerificationCompletionTokens $repairCompletion -ContextReliefDisposition $context -WorkloadReliefDisposition $workload -Rationale $rationale
+}
+
 function Show-ECMenu {
     Clear-Host
     Write-Host '============================================================' -ForegroundColor DarkCyan
@@ -63,6 +85,11 @@ function Show-ECMenu {
     Write-Host ' 17. Resume interrupted jobs'
     Write-Host ' 18. Resume one repaired model/scene lane'
     Write-Host ' 19. Run independent BM-TRACK and synthetic BM-ROUTE component pilots'
+    Write-Host ' 20. Select BM-DISTILL helper after TRACK and v0.5 role-evidence review'
+    Write-Host ' 21. Run selected BM-DISTILL packet candidate'
+    Write-Host ' 22. Release direct/assisted Gemma comparison after packet approval'
+    Write-Host ' 23. Run paired BM-DISTILL Gemma continuation'
+    Write-Host ' 24. Record human-reviewed context/workload outcomes'
     Write-Host '  0. Return to the LocalAI launcher'
     Write-Host ''
 }
@@ -108,6 +135,11 @@ while($true){
             '17'{Resume-ECInterruptedJobs;[void](Read-Host 'Press Enter to return')}
             '18'{Invoke-ECResumeHeld;[void](Read-Host 'Press Enter to return')}
             '19'{Invoke-ECComponentPilots -RunTrack -RunRoute;[void](Read-Host 'Press Enter to return')}
+            '20'{$helper=Read-Host 'Helper ModelId: Phi-4-mini-instruct or Nemotron-3-Nano-4B';$rationale=Read-Host 'TRACK and v0.5 role evidence rationale';Release-ECComponentDistillCandidate -ModelId $helper -Rationale $rationale}
+            '21'{Invoke-ECComponentDistillPacket;[void](Read-Host 'Press Enter to return')}
+            '22'{Release-ECComponentDistillContinuation;[void](Read-Host 'Press Enter to return')}
+            '23'{Invoke-ECComponentDistillComparison;[void](Read-Host 'Press Enter to return')}
+            '24'{Invoke-ECReviewDistillOutcome;[void](Read-Host 'Press Enter to return')}
             '0'{return}
             default{Write-Host 'Invalid selection.' -ForegroundColor Yellow;Start-Sleep -Milliseconds 700}
         }

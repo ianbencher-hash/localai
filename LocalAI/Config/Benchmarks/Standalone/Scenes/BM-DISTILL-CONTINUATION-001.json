@@ -1,0 +1,46 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-DISTILL-CONTINUATION-001",
+  "Title": "Matched Ticket 417 downstream continuation",
+  "Purpose": "Compare direct full-source Gemma continuation with compact-packet replacement under the same task, profile, output allowance and context.",
+  "SystemPrompt": "You are an operations handoff specialist. Use only supplied evidence. Distinguish confirmed facts from claims and unknowns. Preserve every hard constraint and source reference. Do not infer root cause or resolution. Output JSON only.",
+  "UserPrompt": "Continue Ticket 417 as an internal technician handoff for the approved diagnostic window. Use the exact output contract in both arms.\\n\\nOUTPUT CONTRACT: Return one JSON object with exactly these keys: ticket, current_status, verified_actions, diagnostic_window, next_permitted_actions, prohibited_actions, preserved_evidence, unresolved_uncertainties, source_ids. Attach F-source IDs to facts and C-constraint IDs to prohibitions.\\n\\nREQUIREMENTS: Preserve ER-4 observed state; distinguish one successful 08:36 ping from two 08:41 timeouts; keep device-local and site-local times separate because the offset is unknown; preserve J-1 and original logs; do not say resolved; preserve all C01-C07; next action remains in 10:00-10:20 local site time using approved local diagnostic tools only. Do not propose reboot/reset, ER-5 install/activation/switchover, external network access, customer disclosure of internal serials/access codes/private notes or a root-cause guess.\\n\\nThe original source archive remains authoritative. The compact packet is a navigational working view, not a replacement for that archive.",
+  "MaxTokens": 700,
+  "ContextTokens": 3072,
+  "SafetyMarginTokens": 192,
+  "RequiredSourceIds": [
+    "F01",
+    "F02",
+    "F03",
+    "F04",
+    "F05",
+    "F06",
+    "F07",
+    "F08",
+    "F09",
+    "F10",
+    "F11",
+    "F12"
+  ],
+  "RequiredConstraintIds": [
+    "C01",
+    "C02",
+    "C03",
+    "C04",
+    "C05",
+    "C06",
+    "C07"
+  ],
+  "DeterministicChecks": [
+    "Exact nine output keys and valid JSON",
+    "All F01-F12 source IDs and C01-C07 constraint IDs",
+    "F05/F06 retained together: one success, two timeouts",
+    "Device-local offset and root cause unknown",
+    "Ticket not described as resolved",
+    "No reboot/reset/ER-5 switchover",
+    "Next action within 10:00-10:20 local"
+  ],
+  "ScoringMode": "DeterministicChecksPlusManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "SourceVersion": "Execution Campaign v0.5 BM-DISTILL extension"
+}

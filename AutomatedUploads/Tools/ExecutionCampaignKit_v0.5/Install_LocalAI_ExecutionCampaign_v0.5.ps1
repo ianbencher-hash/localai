@@ -50,6 +50,7 @@ $requiredFiles=@(
     'Config/Benchmarks/Standalone/Scenes/BM-TRACK-001.json',
     'Config/Benchmarks/Standalone/Scenes/BM-DISTILL-001.json',
     'Config/Benchmarks/Standalone/Scenes/BM-ROUTE-001.json',
+    'Config/Benchmarks/Standalone/Scenes/BM-DISTILL-CONTINUATION-001.json',
     'Tools/Qwen35RuntimeKit/Download_Qwen35_InferenceRuntimes.ps1',
     'Tools/Qwen35RuntimeKit/Download_Qwen35_InferenceRuntimes.bat',
     'Tools/Qwen35RuntimeKit/Build_RustingStrataExperimental.ps1',
@@ -138,16 +139,20 @@ $baselineHashes=@{
         'd73a6388b0e0dbf2155225910df449ba4ac24492'
     )
     'launcher/engine/benchmarks/executioncampaignengine.ps1'=@(
-        '326d93cbee16911379ceac8cab886d0199962778'
+        '326d93cbee16911379ceac8cab886d0199962778',
+        'f82feb52ece81cd429b5addf7e1123c0006cca76'
     )
     'launcher/engine/diagnostics/test-executioncampaignv05.ps1'=@(
-        '975434e814300672448802b61c01103f3ad4f7db'
+        '975434e814300672448802b61c01103f3ad4f7db',
+        'f37ee4b15f00ab9a18dcf5d7bc87634d4942942f'
     )
     'launcher/modules/executioncampaign/run.ps1'=@(
-        '5dc2957d608954846bcb9d825cd8402efb01dfa1'
+        '5dc2957d608954846bcb9d825cd8402efb01dfa1',
+        'd5909f378ad911337343b31180a56ec99e61c994'
     )
     'config/benchmarks/executioncampaign/executioncampaign_v0.5.json'=@(
-        '00d7e9faef3015fc60f2660580242a66117def37'
+        '00d7e9faef3015fc60f2660580242a66117def37',
+        '3760dac4a164abec771fb53d9b10be65ef46d0ae'
     )
     'config/benchmarks/standalone/scenes/bm-track-001.json'=@(
         '897dda9defdb8d7d1eb38fcda8e1b020b8832a90'
@@ -157,6 +162,9 @@ $baselineHashes=@{
     )
     'config/benchmarks/standalone/scenes/bm-route-001.json'=@(
         'fb2607159847a146ba0a158109f7cb3f4364f127'
+    )
+    'config/benchmarks/standalone/scenes/bm-distill-continuation-001.json'=@(
+        'ac7f16bee91df1a4c48fe9757464bd6876cf3d7d'
     )
 }
 function Get-FileSha256([string]$Path){

@@ -165,6 +165,7 @@ jobs:
             "Config/Benchmarks/Standalone/Scenes/BM-TRACK-001.json",
             "Config/Benchmarks/Standalone/Scenes/BM-DISTILL-001.json",
             "Config/Benchmarks/Standalone/Scenes/BM-ROUTE-001.json",
+            "Config/Benchmarks/Standalone/Scenes/BM-DISTILL-CONTINUATION-001.json",
             "Tools/Qwen35RuntimeKit/Download_Qwen35_InferenceRuntimes.ps1",
             "Tools/Qwen35RuntimeKit/Download_Qwen35_InferenceRuntimes.bat",
             "Tools/Qwen35RuntimeKit/Build_RustingStrataExperimental.ps1",

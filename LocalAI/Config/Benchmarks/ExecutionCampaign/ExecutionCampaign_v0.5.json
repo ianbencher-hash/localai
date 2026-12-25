@@ -500,7 +500,7 @@
         "ComponentId": "BM-DISTILL-001",
         "Phase": "BM_DISTILL_PACKET",
         "SceneId": "BM-DISTILL-001",
-        "Status": "HeldForReview",
+        "Status": "ImplementedPendingTests",
         "ExecutionKind": "ModelGeneration",
         "CandidateModelIds": [
           "Phi-4-mini-instruct",
@@ -549,8 +549,70 @@
           "TrackHelperAndDownstreamTokensSeparately": true,
           "RequiresActualRuntimeTokenizerCounts": true,
           "NoOutputBudgetReduction": true,
-          "SemanticPromotion": "HeldForHumanReview"
-        }
+          "SemanticPromotion": "HeldForHumanReview",
+          "ContinuationSceneId": "BM-DISTILL-CONTINUATION-001",
+          "ContextTokens": 3072,
+          "SafetyMarginTokens": 192,
+          "GemmaPresetId": "GEMMA-T10-BASE",
+          "DirectInputMode": "Full authoritative source and C01-C07 constraints plus the fixed continuation task.",
+          "AssistedInputMode": "Validated compact packet plus the identical continuation task and source-ID reference only; original source is not repeated.",
+          "ContextFitPolicy": "Preflight both exact rendered prompts with the target tokenizer. Both must fit context 3072 plus max_tokens 700 and safety margin 192. If either fails, hold both and dispatch neither.",
+          "RequiredPacketHumanReview": true,
+          "RequiredFinalHumanReview": true
+        },
+        "OutcomeSchema": {
+          "MeasurementSource": "KoboldCpp runtime tokenizer on the exact OpenAI message arrays using the loaded model profile and chat-template policy.",
+          "RequiredFields": [
+            "DirectDownstreamPromptTokens",
+            "AssistedDownstreamPromptTokens",
+            "DownstreamPromptTokensSaved",
+            "DownstreamPromptReductionPercent",
+            "DirectDownstreamContextHeadroomTokens",
+            "AssistedDownstreamContextHeadroomTokens",
+            "MaximumStageContextRequiredTokens",
+            "HardObligationCoverage",
+            "SourceIdCoverage",
+            "UncertaintyRetention",
+            "HelperWorkCorrectness",
+            "DownstreamReDerivationRequired",
+            "DownstreamHelperWorkRepeated",
+            "DownstreamCompletionTokensDirect",
+            "DownstreamCompletionTokensAssisted",
+            "RepairAndVerificationTokens",
+            "WholeRoutePromptTokens",
+            "WholeRouteCompletionTokens",
+            "FinalQualityDisposition",
+            "ContextReliefDisposition",
+            "WorkloadReliefDisposition",
+            "HelperPromptTokens",
+            "HelperCompletionTokens",
+            "HandoffBytes",
+            "HandoffSHA256",
+            "OmittedButRequiredInformation",
+            "OmittedButAllowedInformation",
+            "StageSwitchCountObserved",
+            "LatencySeconds",
+            "ResourceTelemetryStatus"
+          ],
+          "ContextReliefRule": "Token reduction is evidence only. A material win requires correct final output plus full hard-obligation, source-ID and uncertainty retention and human review.",
+          "WorkloadReliefRule": "A win requires correct helper work, no downstream re-derivation/repetition, complete obligations/provenance/uncertainties and non-inferior final quality.",
+          "QualityCostRule": "Quality improvement at additional cost is not an efficiency win.",
+          "UnknownHandling": "Missing API usage, stage-switch or resource telemetry remains null/unknown, never zero or inferred."
+        },
+        "ExecutionPath": {
+          "PacketPhase": "BM_DISTILL_PACKET",
+          "PacketGate": "C01-C07, F01-F12, F05/F06 together, 160-word ceiling, unknown clock offset, no root cause/resolution, permitted 10:00-10:20 action.",
+          "PacketApproval": "Deterministic PASS plus individual human semantic APPROVE with non-empty review comment.",
+          "ContinuationPhase": "BM_DISTILL_GEMMA_COMPARE",
+          "PairJobs": [
+            "GEMMA-DISTILL-DIRECT",
+            "GEMMA-DISTILL-ASSISTED"
+          ],
+          "PairRelease": "Only after one selected packet passes deterministic checks and receives human semantic approval.",
+          "PairContext": "Exact 3072 context and 700 output tokens; both arms tokenizer-preflighted before dispatch; either-arm fit failure holds both.",
+          "Outcome": "Append-only paired result with exact tokenizer counts, headroom, helper cost and separate human-gated relief dispositions."
+        },
+        "CandidateSelectionGate": "Both TRACK candidates completed and individually reviewed; selected helper passed TRACK and has at least one completed, human-approved v0.5 primary-scene role-evidence RunId."
       },
       {
         "ComponentId": "BM-ROUTE-001",

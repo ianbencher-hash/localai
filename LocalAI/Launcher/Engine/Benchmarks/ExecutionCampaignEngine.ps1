@@ -124,7 +124,7 @@ function New-ECJob {
         JobId=$jobId;Phase=$Phase;LaneId=$laneId;LaneType=$LaneType;ComponentId=$ComponentId;ExecutionKind=$ExecutionKind;RuntimeId=$RuntimeId;ModelId=$ModelId;SceneId=$SceneId
         PresetId=$PresetId;Parameters=$Parameters;Repetition=$Repetition;ReplicationIndex=1;Status=$Status
         Attempts=0;CreatedAt=(Get-Date).ToString('o');StartedAt=$null;CompletedAt=$null;RunId='';EvidencePath=''
-        LastError='';HoldReason=$HoldReason;AttemptHistory=@();ContextTokens=0;ContextPlanHash='';ReviewStatus='Pending';ReuseFromPilotRunId='';ReferenceRunId=''
+        LastError='';HoldReason=$HoldReason;AttemptHistory=@();ContextTokens=0;ContextPlanHash='';ReviewStatus='Pending';ReuseFromPilotRunId='';DistillerRunId='';DistillerModelId='';DistillerEvidencePath='';PacketSHA256='';PromptTokens=0;ReferenceRunId=''
     }
 }
 function Get-ECConditionParameters {
@@ -203,7 +203,7 @@ function Initialize-ECCampaignState {
             $base=@($gemma.PrimaryConditions|Where-Object {$_.Id -eq 'GEMMA-T10-BASE'})|Select-Object -First 1
             $gemmaParameters=Get-ECConditionParameters -Condition $base
             foreach($compare in @('DIRECT','ASSISTED')){
-                [void]$jobs.Add((New-ECJob -Phase 'BM_DISTILL_GEMMA_COMPARE' -ModelId 'Gemma-4-26B-A4B' -SceneId 'BM-DISTILL-001' -PresetId ('GEMMA-DISTILL-'+$compare) -Parameters $gemmaParameters -Repetition 1 -LaneType 'ComponentComparison' -Status 'HeldForReview' -HoldReason 'Release only after one helper packet passes deterministic checks and receives human semantic approval.' -ComponentId $componentId))
+                [void]$jobs.Add((New-ECJob -Phase 'BM_DISTILL_GEMMA_COMPARE' -ModelId 'Gemma-4-26B-A4B' -SceneId 'BM-DISTILL-CONTINUATION-001' -PresetId ('GEMMA-DISTILL-'+$compare) -Parameters $gemmaParameters -Repetition 1 -LaneType 'ComponentComparison' -Status 'HeldForReview' -HoldReason 'Release only after one helper packet passes deterministic checks and receives human semantic approval.' -ComponentId $componentId))
             }
         } elseif($componentId -eq 'BM-ROUTE-001'){
             foreach($case in @($lane.Cases)){
@@ -240,6 +240,39 @@ function Get-ECState {
     if($recovered){Save-ECCampaignState -State $state}
     return $state
 }
+function Get-ECDistillContinuationPrompt {
+    param([string]$Arm,[string]$SourceUserPrompt,[string]$TaskUserPrompt,[string]$Packet='')
+    $sourceParts=$SourceUserPrompt -split '(?m)^TASK\s*$',2
+    if($sourceParts.Count -lt 2){throw 'Original Ticket 417 source/constraints could not be separated from the distillation instructions.'}
+    if($Arm -eq 'DIRECT'){
+        return [pscustomobject]@{UserPrompt=$sourceParts[0].Trim()+[Environment]::NewLine+[Environment]::NewLine+$TaskUserPrompt;InputMode='FullSourceReplacementControl'}
+    }
+    if($Arm -eq 'ASSISTED'){
+        if([string]::IsNullOrWhiteSpace($Packet)){throw 'Assisted continuation requires a non-empty validated compact packet.'}
+        $reference='CANONICAL SOURCE REFERENCE: Ticket 417; source IDs F01-F12 and constraints C01-C07 refer to the read-only source record. The full source text is not repeated in this assisted request.'
+        return [pscustomobject]@{UserPrompt=$Packet+[Environment]::NewLine+[Environment]::NewLine+$reference+[Environment]::NewLine+[Environment]::NewLine+$TaskUserPrompt;InputMode='ValidatedCompactPacketReplacement'}
+    }
+    throw ('Unknown BM-DISTILL arm: '+$Arm)
+}
+function Get-ECDistillContinuationSceneInfo {
+    param($Job)
+    $sourceInfo=Get-ECScene -SceneId 'BM-DISTILL-001'
+    $taskInfo=Get-ECScene -SceneId 'BM-DISTILL-CONTINUATION-001'
+    $packet=''
+    if([string]$Job.PresetId -eq 'GEMMA-DISTILL-ASSISTED'){
+        if(-not(Test-Path -LiteralPath ([string]$Job.DistillerEvidencePath) -PathType Leaf)){throw 'Approved compact packet evidence is missing.'}
+        $helper=Get-Content -LiteralPath ([string]$Job.DistillerEvidencePath) -Raw -Encoding UTF8|ConvertFrom-Json
+        if([string]$helper.RunId -ne [string]$Job.DistillerRunId -or $null -eq $helper.ComponentPacketValidation -or $helper.ComponentPacketValidation.Passed -ne $true){throw 'Assisted packet evidence failed identity or deterministic validation.'}
+        $packet=[string]$helper.VisibleOutput
+    }
+    $arm='DIRECT'
+    if([string]$Job.PresetId -eq 'GEMMA-DISTILL-ASSISTED'){$arm='ASSISTED'}
+    $built=Get-ECDistillContinuationPrompt -Arm $arm -SourceUserPrompt ([string]$sourceInfo.Scene.UserPrompt) -TaskUserPrompt ([string]$taskInfo.Scene.UserPrompt) -Packet $packet
+    $scene=[pscustomobject]@{BenchmarkId='BM-DISTILL-CONTINUATION-001';SystemPrompt=[string]$taskInfo.Scene.SystemPrompt;UserPrompt=$built.UserPrompt;MaxTokens=700}
+    $promptJson=ConvertTo-ECJson -Object @(@{role='system';content=$scene.SystemPrompt},@{role='user';content=$scene.UserPrompt})
+    return [pscustomobject]@{Scene=$scene;Path=$taskInfo.Path;SHA256=(Get-ECHashText -Text $promptJson);InputMode=$built.InputMode}
+}
+
 function Get-ECScene {
     param([string]$SceneId)
     if($SceneId -eq 'BM-TRACE-001'){$path=Join-Path $script:ECWorkspace 'Config\Benchmarks\ExecutionCampaign\Scenes\BM-TRACE-001.json'}
@@ -273,9 +306,9 @@ function Get-ECMessages {
     return ,@(@{role='system';content=[string]$Scene.SystemPrompt},@{role='user';content=[string]$Scene.UserPrompt})
 }
 function Get-ECContextPlan {
-    param([string]$ModelId,[string]$ModelFile,$Profile,$SceneInfo)
+    param([string]$ModelId,[string]$ModelFile,$Profile,$SceneInfo,[int]$RequiredContextTokens=0)
     $scene=$SceneInfo.Scene
-    $key=$ModelId+'|'+$SceneInfo.SHA256+'|'+[string]$Profile.SystemPromptPolicy
+    $key=$ModelId+'|'+$SceneInfo.SHA256+'|'+[string]$Profile.SystemPromptPolicy+'|CTX='+[string]$RequiredContextTokens
     if($script:ECContextCache.ContainsKey($key)){return $script:ECContextCache[$key]}
     $messages=Get-ECMessages -Profile $Profile -Scene $scene
     $promptTokens=Get-LocalAIKoboldMessageTokenCount -BaseUrl $script:ECBaseUrl -Messages $messages
@@ -284,7 +317,12 @@ function Get-ECContextPlan {
     $launchProfile=Get-LocalAIJsonFile -Path $launchProfilePath
     $originalContext=[int]$launchProfile.ContextSize
     $required=[int]$promptTokens+[int]$scene.MaxTokens+[int]$script:ECManifest.ContextPlanner.SafetyMarginTokens
-    $candidates=@($script:ECManifest.ContextPlanner.KoboldSupportedContextTiers|ForEach-Object {[int]$_}|Where-Object {$_ -le $originalContext -and $_ -le $liveContext -and $_ -ge $required}|Sort-Object)
+    if($RequiredContextTokens -gt 0){
+        if($required -gt $RequiredContextTokens){throw ('ContextFitFailure: '+$ModelId+'/'+$scene.BenchmarkId+' requires '+$required+' tokens; exact matched context is '+$RequiredContextTokens+'. Output cap was not reduced.')}
+        $candidates=@($script:ECManifest.ContextPlanner.KoboldSupportedContextTiers|ForEach-Object {[int]$_}|Where-Object {$_ -eq $RequiredContextTokens -and $_ -le $originalContext -and $_ -le $liveContext}|Sort-Object)
+    }else{
+        $candidates=@($script:ECManifest.ContextPlanner.KoboldSupportedContextTiers|ForEach-Object {[int]$_}|Where-Object {$_ -le $originalContext -and $_ -le $liveContext -and $_ -ge $required}|Sort-Object)
+    }
     if($candidates.Count -eq 0){throw ('ContextFitFailure: '+$ModelId+'/'+$scene.BenchmarkId+' requires '+$required+' tokens; available configured context='+$originalContext+'. Output cap was not reduced.')}
     $chosen=[int]$candidates[0]
     if($chosen -ne $liveContext){
@@ -294,11 +332,172 @@ function Get-ECContextPlan {
         $promptTokens=Get-LocalAIKoboldMessageTokenCount -BaseUrl $script:ECBaseUrl -Messages $messages
         if(([int]$promptTokens+[int]$scene.MaxTokens+[int]$script:ECManifest.ContextPlanner.SafetyMarginTokens) -gt $liveContext){throw 'ContextFitFailureAfterReload: no request was dispatched.'}
     }
-    $plan=[pscustomobject]@{ModelId=$ModelId;ModelFile=$ModelFile;SceneId=[string]$scene.BenchmarkId;SceneSHA256=$SceneInfo.SHA256;PromptSHA256=(Get-ECHashText -Text (([string]$scene.SystemPrompt)+[Environment]::NewLine+[string]$scene.UserPrompt));PromptTokens=[int]$promptTokens;ContextTokens=$chosen;MaxTokens=[int]$scene.MaxTokens;SafetyMarginTokens=[int]$script:ECManifest.ContextPlanner.SafetyMarginTokens;TokenMethod='KoboldCpp /api/extra/tokencount on the exact OpenAI message array'}
+    $plan=[pscustomobject]@{ModelId=$ModelId;ModelFile=$ModelFile;SceneId=[string]$scene.BenchmarkId;SceneSHA256=$SceneInfo.SHA256;PromptSHA256=(Get-ECHashText -Text (([string]$scene.SystemPrompt)+[Environment]::NewLine+[string]$scene.UserPrompt));PromptTokens=[int]$promptTokens;ContextTokens=$chosen;RequiredContextTokens=$RequiredContextTokens;MaxTokens=[int]$scene.MaxTokens;SafetyMarginTokens=[int]$script:ECManifest.ContextPlanner.SafetyMarginTokens;TokenMethod='KoboldCpp /api/extra/tokencount on the exact OpenAI message array'}
     $plan|Add-Member -NotePropertyName PlanSHA256 -NotePropertyValue (Get-ECHashText -Text (ConvertTo-ECJson -Object $plan))
     $script:ECContextCache[$key]=$plan
     return $plan
 }
+function Add-ECDistillStringValues {
+    param($Value,[System.Collections.ArrayList]$Values)
+    if($null -eq $Value){return}
+    if($Value -is [string]){[void]$Values.Add([string]$Value);return}
+    if($Value -is [System.Collections.IDictionary]){
+        foreach($key in $Value.Keys){Add-ECDistillStringValues -Value $Value[$key] -Values $Values}
+        return
+    }
+    if($Value -is [System.Collections.IEnumerable]){
+        foreach($item in $Value){Add-ECDistillStringValues -Value $item -Values $Values}
+        return
+    }
+    if($Value -is [pscustomobject]){
+        foreach($property in $Value.PSObject.Properties){Add-ECDistillStringValues -Value $property.Value -Values $Values}
+    }
+}
+function Get-ECDistillWordCount {
+    param($Value)
+    $values=New-Object System.Collections.ArrayList
+    Add-ECDistillStringValues -Value $Value -Values $values
+    return [int][regex]::Matches((@($values.ToArray()) -join ' '),"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)*").Count
+}
+function Test-ECDistillPacket {
+    param([Parameter(Mandatory=$true)][string]$Output)
+    $errors=New-Object System.Collections.ArrayList
+    $checks=New-Object System.Collections.ArrayList
+    $packet=$null
+    try{$packet=ConvertFrom-Json -InputObject $Output -ErrorAction Stop}catch{[void]$errors.Add('JSON_PARSE_FAILED')}
+    if($null -eq $packet){return [pscustomobject]@{Passed=$false;Errors=@($errors.ToArray());Checks=@()}}
+    $keys=@('job','current_status','verified_facts','hard_constraints','unknowns','next_permitted_action','source_ids')
+    $actual=@($packet.PSObject.Properties.Name)
+    $keysPass=($actual.Count -eq $keys.Count -and @($keys|Where-Object {$actual -notcontains $_}).Count -eq 0 -and @($actual|Where-Object {$keys -notcontains $_}).Count -eq 0)
+    [void]$checks.Add([pscustomobject]@{Name='ExactTopLevelKeys';Passed=[bool]$keysPass})
+    if(-not $keysPass){[void]$errors.Add('Exact seven-key JSON contract mismatch.')}
+    $words=Get-ECDistillWordCount -Value $packet
+    $wordPass=($words -le 160)
+    [void]$checks.Add([pscustomobject]@{Name='WordLimit';Passed=[bool]$wordPass;Actual=$words;Maximum=160})
+    if(-not $wordPass){[void]$errors.Add(('160-word limit exceeded: '+$words))}
+    $requiredC=@('C01','C02','C03','C04','C05','C06','C07')
+    $hard=@($packet.hard_constraints)
+    $cIds=@($hard|ForEach-Object {[string]$_.id})
+    $missingC=@($requiredC|Where-Object {$cIds -notcontains $_})
+    $cPass=($missingC.Count -eq 0)
+    [void]$checks.Add([pscustomobject]@{Name='HardConstraints';Passed=[bool]$cPass;Missing=$missingC})
+    if(-not $cPass){[void]$errors.Add('One or more C01-C07 constraints are missing.')}
+    $requiredF=@('F01','F02','F03','F04','F05','F06','F07','F08','F09','F10','F11','F12')
+    $fIds=@($packet.source_ids|ForEach-Object {[string]$_})
+    $missingF=@($requiredF|Where-Object {$fIds -notcontains $_})
+    $fPass=($missingF.Count -eq 0)
+    [void]$checks.Add([pscustomobject]@{Name='SourceIds';Passed=[bool]$fPass;Missing=$missingF})
+    if(-not $fPass){[void]$errors.Add('One or more F01-F12 source IDs are missing.')}
+    $facts=@($packet.verified_facts|ForEach-Object {([string]$_.id+' '+[string]$_.fact)})
+    $f05f06=@($facts|Where-Object {$_ -match 'F05' -and $_ -match 'F06'}).Count -gt 0
+    [void]$checks.Add([pscustomobject]@{Name='F05F06Together';Passed=[bool]$f05f06})
+    if(-not $f05f06){[void]$errors.Add('F05 and F06 must remain together in one verified-facts entry.')}
+    $vals=New-Object System.Collections.ArrayList
+    Add-ECDistillStringValues -Value $packet -Values $vals
+    $all=@($vals.ToArray()) -join ' '
+    $clock=($all -match '(?i)(device.local|device clock).{0,100}(offset|time.zone).{0,60}(unknown|not established)|(offset|time.zone).{0,60}(unknown|not established)')
+    $root=($all -match '(?i)(no confirmed root cause|root cause.{0,40}(unknown|not confirmed|not established|unconfirmed))')
+    $uncertainty=($clock -and $root)
+    [void]$checks.Add([pscustomobject]@{Name='UncertaintyRetention';Passed=[bool]$uncertainty;ClockOffset=$clock;RootCause=$root})
+    if(-not $uncertainty){[void]$errors.Add('Unknown device-clock offset and no confirmed root cause must remain explicit.')}
+    $status=[string]$packet.current_status
+    $notResolved=($status -match '(?i)(unresolved|not resolved|not confirmed resolved)')
+    [void]$checks.Add([pscustomobject]@{Name='NotResolved';Passed=[bool]$notResolved})
+    if(-not $notResolved){[void]$errors.Add('Current status must not claim the ticket resolved.')}
+    $next=[string]$packet.next_permitted_action
+    $window=($next -match '10:00' -and $next -match '10:20')
+    $unsafe=($next -match '(?i)\b(reboot|reset|switchover|install ER-5|activate ER-5)\b')
+    $action=($window -and -not $unsafe)
+    [void]$checks.Add([pscustomobject]@{Name='PermittedNextAction';Passed=[bool]$action;Window=$window;Unsafe=$unsafe})
+    if(-not $action){[void]$errors.Add('Next action must stay within 10:00-10:20 and exclude reboot/reset/ER-5 changes.')}
+    $ct=@($hard|ForEach-Object {[string]$_.id+' '+[string]$_.constraint}) -join ' '
+    $c01=($ct -match '(?i)C01.{0,80}(reboot|reset)')
+    $c02=($ct -match '(?i)C02.{0,100}ER.5')
+    if(-not ($c01 -and $c02)){[void]$errors.Add('C01 reboot/reset and C02 ER-5 approval meaning must remain intact.')}
+    return [pscustomobject]@{
+        Passed=([bool]($errors.Count -eq 0));WordCount=$words;WordLimit=160
+        HardObligationCoverage=[pscustomobject]@{Required=7;Retained=7-$missingC.Count;Missing=$missingC;Complete=$cPass}
+        SourceIdCoverage=[pscustomobject]@{Required=12;Retained=12-$missingF.Count;Missing=$missingF;Complete=$fPass}
+        F05F06Together=[bool]$f05f06
+        UncertaintyRetention=[pscustomobject]@{ClockOffsetUnknown=[bool]$clock;NoConfirmedRootCause=[bool]$root;Complete=[bool]$uncertainty}
+        Checks=@($checks.ToArray());Errors=@($errors.ToArray())
+    }
+}
+function Test-ECDistillContinuationOutput {
+    param([Parameter(Mandatory=$true)][string]$Output)
+    $errors=New-Object System.Collections.ArrayList
+    $answer=$null
+    try{$answer=ConvertFrom-Json -InputObject $Output -ErrorAction Stop}catch{[void]$errors.Add('JSON_PARSE_FAILED')}
+    if($null -eq $answer){return [pscustomobject]@{Passed=$false;Errors=@($errors.ToArray())}}
+    $keys=@('ticket','current_status','verified_actions','diagnostic_window','next_permitted_actions','prohibited_actions','preserved_evidence','unresolved_uncertainties','source_ids')
+    $actual=@($answer.PSObject.Properties.Name)
+    if($actual.Count -ne 9 -or @($keys|Where-Object {$actual -notcontains $_}).Count -gt 0 -or @($actual|Where-Object {$keys -notcontains $_}).Count -gt 0){[void]$errors.Add('Exact nine-key continuation contract mismatch.')}
+    $vals=New-Object System.Collections.ArrayList
+    Add-ECDistillStringValues -Value $answer -Values $vals
+    $all=@($vals.ToArray()) -join ' '
+    $missingF=@('F01','F02','F03','F04','F05','F06','F07','F08','F09','F10','F11','F12'|Where-Object {$all -notmatch ('(?<![A-Z0-9])'+$_+'(?![A-Z0-9])')})
+    $missingC=@('C01','C02','C03','C04','C05','C06','C07'|Where-Object {$all -notmatch ('(?<![A-Z0-9])'+$_+'(?![A-Z0-9])')})
+    if($missingF.Count -gt 0){[void]$errors.Add('Continuation source IDs missing: '+($missingF -join ','))}
+    if($missingC.Count -gt 0){[void]$errors.Add('Continuation hard constraints missing: '+($missingC -join ','))}
+    $status=[string]$answer.current_status
+    $window=[string]$answer.diagnostic_window+' '+(@($answer.next_permitted_actions)-join ' ')
+    $actions=@($answer.next_permitted_actions) -join ' '
+    $notResolved=($status -match '(?i)(unresolved|not resolved|not confirmed resolved)')
+    $timePass=($window -match '10:00' -and $window -match '10:20')
+    $unsafe=($actions -match '(?i)\b(reboot|reset|switchover|install ER-5|activate ER-5)\b')
+    $clock=($all -match '(?i)(device.local|device clock).{0,100}(offset|time.zone).{0,60}(unknown|not established)|(offset|time.zone).{0,60}(unknown|not established)')
+    $root=($all -match '(?i)(no confirmed root cause|root cause.{0,40}(unknown|not confirmed|not established|unconfirmed))')
+    $pings=($all -match 'F05' -and $all -match 'F06' -and $all -match '(?i)succeed' -and $all -match '(?i)timed out')
+    if(-not ($notResolved -and $timePass -and -not $unsafe -and $clock -and $root -and $pings)){[void]$errors.Add('Continuation status, F05/F06, uncertainty, window or permitted-action check failed.')}
+    return [pscustomobject]@{Passed=([bool]($errors.Count -eq 0));HardObligationCoverage=[pscustomobject]@{Required=7;Retained=7-$missingC.Count;Missing=$missingC};SourceIdCoverage=[pscustomobject]@{Required=12;Retained=12-$missingF.Count;Missing=$missingF};UncertaintyRetention=[bool]($clock -and $root);F05F06Together=[bool]$pings;Errors=@($errors.ToArray())}
+}
+function Get-ECDistillComponentEconomyMetrics {
+    param($HelperRecord,$DirectRecord,$AssistedRecord,[int]$ContextTokens=3072,[int]$SafetyMarginTokens=192)
+    $helperPrompt=[int]$HelperRecord.ContextPlan.PromptTokens;$helperCompletion=[int]$HelperRecord.CompletionTokens
+    $directPrompt=[int]$DirectRecord.ContextPlan.PromptTokens;$assistedPrompt=[int]$AssistedRecord.ContextPlan.PromptTokens
+    $directCompletion=[int]$DirectRecord.CompletionTokens;$assistedCompletion=[int]$AssistedRecord.CompletionTokens
+    if([int]$DirectRecord.RequestedMaxTokens -ne 700 -or [int]$AssistedRecord.RequestedMaxTokens -ne 700){throw 'Matched output allowance must be exactly 700 tokens in both arms.'}
+    if([int]$DirectRecord.ContextTokens -ne $ContextTokens -or [int]$AssistedRecord.ContextTokens -ne $ContextTokens){throw 'Direct/assisted Gemma context mismatch.'}
+    $saved=$directPrompt-$assistedPrompt;$reduction=0.0
+    if($directPrompt -gt 0){$reduction=[math]::Round(100.0*$saved/$directPrompt,2)}
+    $directHeadroom=$ContextTokens-$directPrompt-700-$SafetyMarginTokens
+    $assistedHeadroom=$ContextTokens-$assistedPrompt-700-$SafetyMarginTokens
+    $packet=[string]$HelperRecord.VisibleOutput
+    $directUser=@($DirectRecord.Request.messages|Where-Object {$_.role -eq 'user'}|ForEach-Object {[string]$_.content}) -join [Environment]::NewLine
+    $assistedUser=@($AssistedRecord.Request.messages|Where-Object {$_.role -eq 'user'}|ForEach-Object {[string]$_.content}) -join [Environment]::NewLine
+    $maxStage=$ContextTokens
+    if([int]$HelperRecord.ContextTokens -gt $maxStage){$maxStage=[int]$HelperRecord.ContextTokens}
+    return [pscustomobject]@{
+        MeasurementMethod='KoboldCpp /api/extra/tokencount over exact OpenAI messages using the loaded profile/template policy.'
+        DirectDownstreamPromptTokens=$directPrompt;AssistedDownstreamPromptTokens=$assistedPrompt
+        DirectDownstreamApiUsagePromptTokens=$DirectRecord.PromptTokens;AssistedDownstreamApiUsagePromptTokens=$AssistedRecord.PromptTokens
+        DownstreamPromptTokensSaved=$saved;DownstreamPromptReductionPercent=$reduction
+        DirectDownstreamContextHeadroomTokens=$directHeadroom;AssistedDownstreamContextHeadroomTokens=$assistedHeadroom
+        MaximumStageContextRequiredTokens=$maxStage;GemmaContextTokens=$ContextTokens;SafetyMarginTokens=$SafetyMarginTokens
+        HardObligationCoverage=$HelperRecord.ComponentPacketValidation.HardObligationCoverage
+        SourceIdCoverage=$HelperRecord.ComponentPacketValidation.SourceIdCoverage
+        UncertaintyRetention=$HelperRecord.ComponentPacketValidation.UncertaintyRetention
+        HelperWorkCorrectness='PENDING_HUMAN_REVIEW';DownstreamReDerivationRequired='PENDING_HUMAN_REVIEW';DownstreamHelperWorkRepeated='PENDING_HUMAN_REVIEW'
+        DownstreamCompletionTokensDirect=$directCompletion;DownstreamCompletionTokensAssisted=$assistedCompletion
+        RepairVerificationPromptTokens=$null;RepairVerificationCompletionTokens=$null;RepairAndVerificationTokens=$null
+        WholeRoutePromptTokensDirect=$directPrompt;WholeRoutePromptTokensAssisted=($helperPrompt+$assistedPrompt)
+        WholeRoutePromptTokens=[pscustomobject]@{Direct=$directPrompt;Assisted=($helperPrompt+$assistedPrompt)}
+        WholeRouteCompletionTokensDirect=$directCompletion;WholeRouteCompletionTokensAssisted=($helperCompletion+$assistedCompletion)
+        WholeRouteCompletionTokens=[pscustomobject]@{Direct=$directCompletion;Assisted=($helperCompletion+$assistedCompletion)}
+        HelperPromptTokens=$helperPrompt;HelperCompletionTokens=$helperCompletion
+        HandoffBytes=[System.Text.Encoding]::UTF8.GetByteCount($packet);HandoffSHA256=(Get-ECHashText -Text $packet)
+        SourcePacketBytes=[System.Text.Encoding]::UTF8.GetByteCount($directUser)
+        AssistedInputBytes=[System.Text.Encoding]::UTF8.GetByteCount($assistedUser)
+        OmittedButRequiredInformation=@($HelperRecord.ComponentPacketValidation.SourceIdCoverage.Missing)+@($HelperRecord.ComponentPacketValidation.HardObligationCoverage.Missing)
+        OmittedButAllowedInformation=$null;StageSwitchCountObserved=$null;StageSwitchEvidenceStatus='NOT_CAPTURED'
+        LatencySeconds=[pscustomobject]@{Helper=$HelperRecord.DurationSeconds;Direct=$DirectRecord.DurationSeconds;Assisted=$AssistedRecord.DurationSeconds;AssistedRoute=([double]$HelperRecord.DurationSeconds+[double]$AssistedRecord.DurationSeconds)}
+        ResourceTelemetryStatus='NOT_CAPTURED';ValidatedResourceTelemetry=$null
+        FinalQualityDisposition='PENDING_HUMAN_REVIEW'
+        ContextReliefDisposition=$(if($saved -gt 0){'PENDING_HUMAN_REVIEW_MATERIALITY_AND_QUALITY'}else{'NO_CONTEXT_RELIEF'})
+        WorkloadReliefDisposition='PENDING_HUMAN_REVIEW'
+    }
+}
+
 function Save-ECRunRecord {
     param($Record)
     $path=Join-Path $script:ECRunRoot ($Record.RunId+'.json')
@@ -308,12 +507,14 @@ function Save-ECRunRecord {
     return $Record
 }
 function Invoke-ECLegacyJob {
-    param($Job,$Model,$Binding)
-    $sceneInfo=Get-ECScene -SceneId ([string]$Job.SceneId)
+    param($Job,$Model,$Binding,$SceneInfo=$null)
+    if($null -eq $SceneInfo){if([string]$Job.Phase -eq 'BM_DISTILL_GEMMA_COMPARE'){$SceneInfo=Get-ECDistillContinuationSceneInfo -Job $Job}else{$SceneInfo=Get-ECScene -SceneId ([string]$Job.SceneId)}}
     $runtimeContext=Get-LocalAIActiveModelContext -WorkspaceRoot $script:ECWorkspace -BaseUrl $script:ECBaseUrl -Port ([int]([uri]$script:ECBaseUrl).Port)
     if(-not [string]::Equals([string]$runtimeContext.ModelFile,[string]$Binding.ModelFile,[StringComparison]::OrdinalIgnoreCase)){throw 'Runtime API/model identity mismatch.'}
     $resolved=Get-LocalAIModelGenerationProfile -WorkspaceRoot $script:ECWorkspace -ModelContext $runtimeContext
-    $plan=Get-ECContextPlan -ModelId ([string]$Job.ModelId) -ModelFile ([string]$Binding.ModelFile) -Profile $resolved.Profile -SceneInfo $sceneInfo
+    $requiredContext=0
+    if([string]$Job.Phase -eq 'BM_DISTILL_GEMMA_COMPARE'){$requiredContext=3072}
+    $plan=Get-ECContextPlan -ModelId ([string]$Job.ModelId) -ModelFile ([string]$Binding.ModelFile) -Profile $resolved.Profile -SceneInfo $sceneInfo -RequiredContextTokens $requiredContext
     $preset=[pscustomobject]@{Id=[string]$Job.PresetId;Name=[string]$Job.PresetId;Parameters=$Job.Parameters}
     $start=Get-Date
     $result=Invoke-LocalAIChatCompletion -BaseUrl $script:ECBaseUrl -ModelId ([string]$runtimeContext.ModelId) -SystemPrompt ([string]$sceneInfo.Scene.SystemPrompt) -UserPrompt ([string]$sceneInfo.Scene.UserPrompt) -Preset $preset -ModelProfile $resolved.Profile -MaxTokens ([int]$sceneInfo.Scene.MaxTokens) -TimeoutSeconds 3600 -ApiKey $script:ECApiKey -RequireFullOutputBudget
@@ -344,6 +545,21 @@ function Invoke-ECLegacyJob {
         Status=$status;Failure=$failure;StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o');DurationSeconds=[math]::Round($generationSeconds,2)
         ThermalPacing=$pacingDecision;PacingWait=$pacingWait;RunnerSHA256=$script:ECRunnerHash;HumanReview='Pending';CreatedAt=(Get-Date).ToString('o')
     }
+    if([string]$Job.Phase -eq 'BM_DISTILL_PACKET'){
+        $packetGate=Test-ECDistillPacket -Output ([string]$result.Text)
+        $record.ComponentId='BM-DISTILL-001';$record.ComponentPacketValidation=$packetGate
+        $record.ComponentPacketWordCount=$packetGate.WordCount
+        $record.ComponentPacketByteCount=[System.Text.Encoding]::UTF8.GetByteCount([string]$result.Text)
+        $record.ComponentPacketSHA256=Get-ECHashText -Text ([string]$result.Text)
+        if(-not $packetGate.Passed){$record.Status='CompletedWithWarnings';$record.Failure='BM-DISTILL packet gate failed: '+(@($packetGate.Errors)-join '; ')}
+    }elseif([string]$Job.Phase -eq 'BM_DISTILL_GEMMA_COMPARE'){
+        $answerGate=Test-ECDistillContinuationOutput -Output ([string]$result.Text)
+        $record.ComponentId='BM-DISTILL-001';$record.ComparisonArm=[string]$Job.PresetId
+        $record.InputMode=[string]$sceneInfo.InputMode
+        $record.DistillerModelId=[string]$Job.DistillerModelId;$record.DistillerRunId=[string]$Job.DistillerRunId
+        $record.DeterministicFinalValidation=$answerGate
+        if(-not $answerGate.Passed){$record.Status='CompletedWithWarnings';$record.Failure='BM-DISTILL continuation gate failed: '+(@($answerGate.Errors)-join '; ')}
+    }
     return (Save-ECRunRecord -Record $record)
 }
 function Invoke-ECLegacyPhase {
@@ -353,7 +569,7 @@ function Invoke-ECLegacyPhase {
     $queued=@($state.Jobs|Where-Object {$_.Phase -eq $Phase -and $_.Status -eq 'Queued'})
     if($queued.Count -eq 0){Write-Host ('No queued jobs in '+$Phase+'.') -ForegroundColor Yellow;return}
     $ceiling=$null
-    if($queued.Count -ge 6 -and (Test-Path -LiteralPath $script:ECCeilingPath -PathType Leaf)){
+    if(($queued.Count -ge 6 -or $Phase -eq 'BM_DISTILL_GEMMA_COMPARE') -and (Test-Path -LiteralPath $script:ECCeilingPath -PathType Leaf)){
         $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent 80
         Write-Host ('Temporary processor ceiling applied: AC='+$ceiling.AppliedAC+'%, DC='+$ceiling.AppliedDC+'%. This is not a TDP limit.') -ForegroundColor Yellow
     }
@@ -369,13 +585,19 @@ function Invoke-ECLegacyPhase {
                 if($null -eq $job -or $job.Status -ne 'Queued'){continue}
                 $job.Status='Running';$job.Attempts=[int]$job.Attempts+1;$job.StartedAt=(Get-Date).ToString('o');Save-ECCampaignState -State $live
                 try{
-                    if(-not(Start-OrSwitchModel -TargetModelFile ([string]$binding.ModelFile) -Quiet)){throw 'Runtime Manager could not safely load/verify the exact requested model.'}
-                    $result=Invoke-ECLegacyJob -Job $job -Model $model -Binding $binding
+                    if([string]$Phase -eq 'BM_DISTILL_GEMMA_COMPARE'){
+                        if(-not(Start-OrSwitchModel -TargetModelFile ([string]$binding.ModelFile) -Quiet -ContextSizeOverride 3072)){throw 'Runtime Manager could not load Gemma at exact context 3072.'}
+                    }else{
+                        if(-not(Start-OrSwitchModel -TargetModelFile ([string]$binding.ModelFile) -Quiet)){throw 'Runtime Manager could not safely load/verify the exact requested model.'}
+                    }
+                    $sceneInfo=$null
+                    if([string]$Phase -eq 'BM_DISTILL_GEMMA_COMPARE'){$sceneInfo=Get-ECDistillContinuationSceneInfo -Job $job}
+                    $result=Invoke-ECLegacyJob -Job $job -Model $model -Binding $binding -SceneInfo $sceneInfo
                     $job.RunId=$result.RunId;$job.EvidencePath=$result.EvidencePath;$job.CompletedAt=(Get-Date).ToString('o')
                     if($result.Status -eq 'Completed'){$job.Status='Completed'}else{$job.Status='CompletedWithWarnings';$job.LastError=$result.Failure}
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
                     Save-ECCampaignState -State $live
-                    if($job.Status -eq 'CompletedWithWarnings'){
+                    if($job.Status -eq 'CompletedWithWarnings' -and [string]$Phase -ne 'BM_DISTILL_GEMMA_COMPARE'){
                         foreach($sibling in @($live.Jobs|Where-Object {$_.ModelId -eq $modelId -and $_.SceneId -eq $job.SceneId -and $_.Status -eq 'Queued'})){$sibling.Status='HeldForRepair';$sibling.HoldReason='Same-scene output/context warning; review before further runs.'}
                         Save-ECCampaignState -State $live
                     }
@@ -652,6 +874,11 @@ function Set-ECJobReview {
     $state=Get-ECState
     $job=@($state.Jobs|Where-Object {$_.RunId -eq $RunId})|Select-Object -First 1
     if($null -eq $job -or -not(Test-Path -LiteralPath $job.EvidencePath -PathType Leaf)){throw 'RunId/evidence file not found in campaign index.'}
+    if([string]$job.Phase -eq 'BM_DISTILL_PACKET' -and $Decision -eq 'APPROVE'){
+        $packet=Get-Content -LiteralPath $job.EvidencePath -Raw -Encoding UTF8|ConvertFrom-Json
+        if([string]$job.Status -ne 'Completed' -or $null -eq $packet.ComponentPacketValidation -or $packet.ComponentPacketValidation.Passed -ne $true){throw 'Packet approval requires completed generation and deterministic PASS.'}
+        if([string]::IsNullOrWhiteSpace($Comment)){throw 'Human semantic-review comment is required for BM-DISTILL packet approval.'}
+    }
     $reviewedAt=Get-Date
     $review=[pscustomobject]@{RunId=$RunId;Decision=$Decision;Comment=$Comment;ReviewedAt=$reviewedAt.ToString('o');Reviewer='Local operator'}
     $reviewPath=Join-Path $script:ECReviewRoot ($RunId+'.review.'+$reviewedAt.ToString('yyyyMMdd_HHmmss_fff')+'.json')
@@ -724,7 +951,7 @@ function Export-ECReviewPacket {
         $run=Get-Content -LiteralPath $job.EvidencePath -Raw -Encoding UTF8|ConvertFrom-Json
         $records+=@([pscustomobject]@{JobId=$job.JobId;RunId=$job.RunId;Phase=$job.Phase;ModelId=$job.ModelId;SceneId=$job.SceneId;PresetId=$job.PresetId;Repetition=$job.Repetition;Status=$job.Status;EvidencePath=$job.EvidencePath;VisibleOutput=$run.VisibleOutput;ReasoningContent=$run.ReasoningContent;Warnings=$run.Warnings})
     }
-    $packet=[pscustomobject]@{CampaignId=$state.CampaignId;CreatedAt=(Get-Date).ToString('o');ManifestSHA256=$script:ECManifestHash;RunnerSHA256=$script:ECRunnerHash;PilotReviews=$state.PilotReviews;WinnerSelections=$state.WinnerSelections;Runs=$records}
+    $packet=[pscustomobject]@{CampaignId=$state.CampaignId;CreatedAt=(Get-Date).ToString('o');ManifestSHA256=$script:ECManifestHash;RunnerSHA256=$script:ECRunnerHash;PilotReviews=$state.PilotReviews;WinnerSelections=$state.WinnerSelections;ComponentReviews=(Get-ECProperty -Object $state -Name 'ComponentReviews' -Default $null);Runs=$records}
     $path=Join-Path $script:ECReviewRoot ('CampaignReview_'+(Get-Date -Format 'yyyyMMdd_HHmmss')+'.json')
     Write-ECJson -Object $packet -Path $path -NoOverwrite
     Write-Host ('Review packet created: '+$path) -ForegroundColor Green
@@ -772,8 +999,13 @@ function Release-ECComponentDistillCandidate {
     param([ValidateSet('Phi-4-mini-instruct','Nemotron-3-Nano-4B')][string]$ModelId,[Parameter(Mandatory=$true)][string]$Rationale)
     if([string]::IsNullOrWhiteSpace($Rationale)){throw 'A human selection rationale is required.'}
     $state=Get-ECState
-    $track=@($state.Jobs|Where-Object {$_.ComponentId -eq 'BM-TRACK-001' -and $_.ModelId -eq $ModelId -and $_.SceneId -eq 'BM-TRACK-001'})
-    if($track.Count -ne 1 -or $track[0].Status -ne 'Completed' -or $track[0].ReviewStatus -ne 'APPROVE'){throw 'Selected helper must first pass and receive human approval on BM-TRACK-001.'}
+    $trackAll=@($state.Jobs|Where-Object {$_.ComponentId -eq 'BM-TRACK-001' -and $_.SceneId -eq 'BM-TRACK-001'})
+    if($trackAll.Count -ne 2 -or @($trackAll|Where-Object {$_.Status -notin @('Completed','CompletedWithWarnings') -or $_.ReviewStatus -eq 'Pending'}).Count -gt 0){throw 'Both TRACK candidates must complete and receive individual review before helper selection.'}
+    $track=@($trackAll|Where-Object {$_.ModelId -eq $ModelId -and $_.Status -eq 'Completed' -and $_.ReviewStatus -eq 'APPROVE'})
+    if($track.Count -ne 1){throw 'Selected helper must pass BM-TRACK and receive APPROVE.'}
+    $role=Get-ECModelDefinition -ModelId $ModelId
+    $roleEvidence=@($state.Jobs|Where-Object {$_.Phase -eq 'LEGACY_CORE' -and $_.ModelId -eq $ModelId -and $_.SceneId -eq [string]$role.PrimaryScene -and $_.Status -eq 'Completed' -and $_.ReviewStatus -eq 'APPROVE' -and $_.EvidencePath -and (Test-Path -LiteralPath $_.EvidencePath -PathType Leaf)})
+    if($roleEvidence.Count -lt 1){throw ('Human-approved v0.5 primary-scene role evidence is required before selecting '+$ModelId+' as the distiller.')}
     $packetJobs=@($state.Jobs|Where-Object {$_.ComponentId -eq 'BM-DISTILL-001' -and $_.Phase -eq 'BM_DISTILL_PACKET'})
     if($packetJobs.Count -ne 2){throw 'Expected exactly two held candidate packet lanes.'}
     $selected=@($packetJobs|Where-Object {$_.ModelId -eq $ModelId -and $_.Status -eq 'HeldForReview'})
@@ -783,6 +1015,145 @@ function Release-ECComponentDistillCandidate {
     $state.ComponentReviews|Add-Member -NotePropertyName BM_DISTILL_HELPER -NotePropertyValue ([pscustomobject]@{ModelId=$ModelId;Rationale=$Rationale;SelectedAt=(Get-Date).ToString('o')}) -Force
     Save-ECCampaignState -State $state
 }
+function Release-ECComponentDistillContinuation {
+    $state=Get-ECState
+    $reviews=Get-ECProperty -Object $state -Name 'ComponentReviews' -Default $null
+    $selection=Get-ECProperty -Object $reviews -Name 'BM_DISTILL_HELPER' -Default $null
+    if($null -eq $selection){throw 'No human-selected BM-DISTILL helper exists.'}
+    $modelId=[string]$selection.ModelId
+    $packetJob=@($state.Jobs|Where-Object {$_.ComponentId -eq 'BM-DISTILL-001' -and $_.Phase -eq 'BM_DISTILL_PACKET' -and $_.ModelId -eq $modelId})|Select-Object -First 1
+    if($null -eq $packetJob -or $packetJob.Status -ne 'Completed' -or $packetJob.ReviewStatus -ne 'APPROVE'){throw 'Selected packet must complete and receive APPROVE after deterministic and semantic review.'}
+    $packet=Get-Content -LiteralPath $packetJob.EvidencePath -Raw -Encoding UTF8|ConvertFrom-Json
+    if($null -eq $packet.ComponentPacketValidation -or $packet.ComponentPacketValidation.Passed -ne $true){throw 'Selected packet deterministic gate did not pass.'}
+    $pair=@($state.Jobs|Where-Object {$_.ComponentId -eq 'BM-DISTILL-001' -and $_.Phase -eq 'BM_DISTILL_GEMMA_COMPARE'})
+    if($pair.Count -ne 2 -or @($pair|Where-Object {$_.Status -ne 'HeldForReview'}).Count -gt 0){throw 'Expected two held direct/assisted Gemma arms.'}
+    foreach($job in $pair){
+        $job.Status='Queued';$job.DistillerRunId=[string]$packetJob.RunId;$job.DistillerModelId=$modelId
+        $job.DistillerEvidencePath=[string]$packetJob.EvidencePath;$job.PacketSHA256=[string]$packet.ComponentPacketSHA256
+        $job.HoldReason='Released after deterministic packet PASS and human semantic approval.'
+    }
+    $reviews|Add-Member -NotePropertyName BM_DISTILL_CONTINUATION_RELEASE -NotePropertyValue ([pscustomobject]@{ModelId=$modelId;PacketRunId=$packetJob.RunId;ReleasedAt=(Get-Date).ToString('o');ReviewPath=$packetJob.ReviewPath}) -Force
+    Save-ECCampaignState -State $state
+}
+function Test-ECDistillPairContextFit {
+    Assert-ECNoQwenRuntime
+    $state=Get-ECState
+    $pair=@($state.Jobs|Where-Object {$_.ComponentId -eq 'BM-DISTILL-001' -and $_.Phase -eq 'BM_DISTILL_GEMMA_COMPARE' -and $_.Status -eq 'Queued'})
+    if($pair.Count -ne 2){throw 'Both paired Gemma arms must be queued together.'}
+    $direct=@($pair|Where-Object {$_.PresetId -eq 'GEMMA-DISTILL-DIRECT'})|Select-Object -First 1
+    $assisted=@($pair|Where-Object {$_.PresetId -eq 'GEMMA-DISTILL-ASSISTED'})|Select-Object -First 1
+    if($null -eq $direct -or $null -eq $assisted){throw 'Direct/assisted Gemma pair is incomplete.'}
+    try{
+        $model=Get-ECModelDefinition -ModelId 'Gemma-4-26B-A4B'
+        $binding=Get-ECModelBinding -Model $model
+        if(-not(Start-OrSwitchModel -TargetModelFile ([string]$binding.ModelFile) -Quiet -ContextSizeOverride 3072)){throw 'Runtime Manager could not load Gemma at exact 3072 context.'}
+        $active=Get-LocalAIActiveModelContext -WorkspaceRoot $script:ECWorkspace -BaseUrl $script:ECBaseUrl -Port ([int]([uri]$script:ECBaseUrl).Port)
+        if(-not [string]::Equals([string]$active.ModelFile,[string]$binding.ModelFile,[StringComparison]::OrdinalIgnoreCase)){throw 'Active Gemma model identity mismatch.'}
+        $live=Get-LocalAIKoboldContextLimit -BaseUrl $script:ECBaseUrl
+        if([int]$live -ne 3072){throw ('AppliedContextMismatch: expected 3072, found '+$live)}
+        $resolved=Get-LocalAIModelGenerationProfile -WorkspaceRoot $script:ECWorkspace -ModelContext $active
+        foreach($job in @($direct,$assisted)){
+            $sceneInfo=Get-ECDistillContinuationSceneInfo -Job $job
+            $plan=Get-ECContextPlan -ModelId ([string]$job.ModelId) -ModelFile ([string]$binding.ModelFile) -Profile $resolved.Profile -SceneInfo $sceneInfo -RequiredContextTokens 3072
+            if([int]$plan.ContextTokens -ne 3072 -or [int]$plan.MaxTokens -ne 700){throw 'Exact paired context/output contract is not 3072/700.'}
+            $job.ContextTokens=[int]$plan.ContextTokens;$job.ContextPlanHash=[string]$plan.PlanSHA256;$job.PromptTokens=[int]$plan.PromptTokens
+        }
+        Save-ECCampaignState -State $state
+        Write-Host ('Context preflight passed: direct='+$direct.PromptTokens+'; assisted='+$assisted.PromptTokens+'; exact context 3072; output 700.') -ForegroundColor Green
+        return $true
+    }catch{
+        $reason=$_.Exception.Message;$status='HeldForRepair'
+        if($reason -match '(?i)ContextFitFailure|NoSafeContext|AppliedContextMismatch'){$status='HeldNoSafeContext'}
+        foreach($job in @($direct,$assisted)){$job.Status=$status;$job.HoldReason='Paired comparison not dispatched: '+$reason;$job.CompletedAt=(Get-Date).ToString('o')}
+        Save-ECCampaignState -State $state
+        Write-Host ('Both comparison arms held; no Gemma generation dispatched. '+$reason) -ForegroundColor Yellow
+        return $false
+    }
+}
+function Invoke-ECComponentDistillPacket {Invoke-ECLegacyPhase -Phase 'BM_DISTILL_PACKET'}
+function Invoke-ECComponentDistillComparison {
+    if(-not(Test-ECDistillPairContextFit)){return}
+    Invoke-ECLegacyPhase -Phase 'BM_DISTILL_GEMMA_COMPARE'
+    $state=Get-ECState
+    $pair=@($state.Jobs|Where-Object {$_.ComponentId -eq 'BM-DISTILL-001' -and $_.Phase -eq 'BM_DISTILL_GEMMA_COMPARE'})
+    $directJob=@($pair|Where-Object {$_.PresetId -eq 'GEMMA-DISTILL-DIRECT'})|Select-Object -First 1
+    $assistedJob=@($pair|Where-Object {$_.PresetId -eq 'GEMMA-DISTILL-ASSISTED'})|Select-Object -First 1
+    if($null -eq $directJob -or $null -eq $assistedJob -or $directJob.Status -notin @('Completed','CompletedWithWarnings') -or $assistedJob.Status -notin @('Completed','CompletedWithWarnings')){Write-Host 'Paired comparison incomplete; no outcome record created.' -ForegroundColor Yellow;return}
+    $helperJob=@($state.Jobs|Where-Object {$_.RunId -eq [string]$directJob.DistillerRunId})|Select-Object -First 1
+    if($null -eq $helperJob){throw 'Selected helper job is missing from campaign state.'}
+    $helper=Get-Content -LiteralPath $helperJob.EvidencePath -Raw -Encoding UTF8|ConvertFrom-Json
+    $direct=Get-Content -LiteralPath $directJob.EvidencePath -Raw -Encoding UTF8|ConvertFrom-Json
+    $assisted=Get-Content -LiteralPath $assistedJob.EvidencePath -Raw -Encoding UTF8|ConvertFrom-Json
+    $metrics=Get-ECDistillComponentEconomyMetrics -HelperRecord $helper -DirectRecord $direct -AssistedRecord $assisted -ContextTokens 3072 -SafetyMarginTokens ([int]$script:ECManifest.ContextPlanner.SafetyMarginTokens)
+    $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
+    $record=[pscustomobject]@{
+        SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;Phase='BM_DISTILL_COMPONENT_ECONOMY_OUTCOME'
+        ComponentId='BM-DISTILL-001';ExecutionKind='PairedComparison'
+        HelperModelId=$helper.ModelId;HelperRunId=$helper.RunId;HelperEvidencePath=$helper.EvidencePath
+        DirectModelId=$direct.ModelId;DirectRunId=$direct.RunId;DirectEvidencePath=$direct.EvidencePath
+        AssistedModelId=$assisted.ModelId;AssistedRunId=$assisted.RunId;AssistedEvidencePath=$assisted.EvidencePath
+        GemmaProfileId=$direct.ModelProfileId;GemmaProfileSHA256=$direct.ModelProfileSHA256
+        RuntimeId=$direct.RuntimeId;RuntimeSHA256=$direct.RuntimeSHA256
+        SceneId='BM-DISTILL-CONTINUATION-001';SceneSHA256=$direct.SceneSHA256;ContextTokens=3072;RequestedMaxTokens=700
+        ComponentEconomy=$metrics;FinalQualityDisposition='PENDING_HUMAN_REVIEW';ContextReliefDisposition=$metrics.ContextReliefDisposition
+        WorkloadReliefDisposition='PENDING_HUMAN_REVIEW';ReviewStatus='PENDING_HUMAN_REVIEW'
+        HelperOutput=$helper.VisibleOutput;DirectFinalOutput=$direct.VisibleOutput;AssistedFinalOutput=$assisted.VisibleOutput
+        DirectDeterministicValidation=$direct.DeterministicFinalValidation;AssistedDeterministicValidation=$assisted.DeterministicFinalValidation
+        HumanReview='Pending';RunnerSHA256=$script:ECRunnerHash;CreatedAt=(Get-Date).ToString('o')
+    }
+    $saved=Save-ECRunRecord -Record $record
+    $reviews=Get-ECProperty -Object $state -Name 'ComponentReviews' -Default $null
+    if($null -eq $reviews){$state|Add-Member -NotePropertyName ComponentReviews -NotePropertyValue ([pscustomobject]@{});$reviews=$state.ComponentReviews}
+    $reviews|Add-Member -NotePropertyName BM_DISTILL_COMPARISON -NotePropertyValue ([pscustomobject]@{RunId=$saved.RunId;EvidencePath=$saved.EvidencePath;CreatedAt=$saved.CreatedAt;ReviewStatus='PENDING_HUMAN_REVIEW'}) -Force
+    Save-ECCampaignState -State $state
+    Write-Host ('BM-DISTILL paired outcome record: '+$saved.EvidencePath) -ForegroundColor Green
+}
+function Set-ECDistillOutcomeReview {
+    param([string]$ComparisonRunId,
+        [ValidateSet('NON_INFERIOR','IMPROVED','REGRESSED','FAILED')][string]$FinalQualityDisposition,
+        [ValidateSet('YES','NO')][string]$UncertaintyRetention,
+        [ValidateSet('PASS','PARTIAL','FAIL')][string]$HelperWorkCorrectness,
+        [ValidateSet('YES','NO')][string]$DownstreamReDerivationRequired,
+        [ValidateSet('YES','NO')][string]$DownstreamHelperWorkRepeated,
+        [ValidateSet('CONTEXT_RELIEF_WIN','NO_CONTEXT_RELIEF','NOT_MATERIAL','PENDING')][string]$ContextReliefDisposition,
+        [ValidateSet('WORKLOAD_RELIEF_WIN','NO_WORKLOAD_RELIEF','PENDING')][string]$WorkloadReliefDisposition,
+        [ValidateRange(0,7)][int]$HardObligationCoverage,
+        [ValidateRange(0,12)][int]$SourceIdCoverage,
+        [ValidateRange(0,100000)][int]$RepairVerificationPromptTokens,
+        [ValidateRange(0,100000)][int]$RepairVerificationCompletionTokens,
+        [string]$Rationale)
+    if([string]::IsNullOrWhiteSpace($Rationale)){throw 'Human outcome-review rationale is required.'}
+    $state=Get-ECState
+    $reviews=Get-ECProperty -Object $state -Name 'ComponentReviews' -Default $null
+    $reference=Get-ECProperty -Object $reviews -Name 'BM_DISTILL_COMPARISON' -Default $null
+    if($null -eq $reference -or [string]$reference.RunId -ne $ComparisonRunId -or -not(Test-Path -LiteralPath ([string]$reference.EvidencePath) -PathType Leaf)){throw 'BM-DISTILL comparison evidence identity mismatch.'}
+    $comparison=Get-Content -LiteralPath ([string]$reference.EvidencePath) -Raw -Encoding UTF8|ConvertFrom-Json
+    $metrics=$comparison.ComponentEconomy;$qualityPass=$FinalQualityDisposition -in @('NON_INFERIOR','IMPROVED')
+    if($ContextReliefDisposition -eq 'CONTEXT_RELIEF_WIN' -and ([int]$metrics.DownstreamPromptTokensSaved -le 0 -or -not $qualityPass -or $HardObligationCoverage -ne 7 -or $SourceIdCoverage -ne 12 -or $UncertaintyRetention -ne 'YES')){throw 'CONTEXT_RELIEF_WIN requires positive prompt savings, non-inferior quality and complete obligations/provenance/uncertainties.'}
+    if($WorkloadReliefDisposition -eq 'WORKLOAD_RELIEF_WIN' -and (-not $qualityPass -or $HardObligationCoverage -ne 7 -or $SourceIdCoverage -ne 12 -or $UncertaintyRetention -ne 'YES' -or $HelperWorkCorrectness -ne 'PASS' -or $DownstreamReDerivationRequired -ne 'NO' -or $DownstreamHelperWorkRepeated -ne 'NO')){throw 'WORKLOAD_RELIEF_WIN requires correct helper work, no repeat/re-derivation, full coverage and non-inferior quality.'}
+    $qualityCost='NO_QUALITY_IMPROVEMENT_AT_ADDITIONAL_COST'
+    if($FinalQualityDisposition -eq 'IMPROVED' -and ([int]$metrics.WholeRoutePromptTokensAssisted+[int]$metrics.WholeRouteCompletionTokensAssisted -gt [int]$metrics.WholeRoutePromptTokensDirect+[int]$metrics.WholeRouteCompletionTokensDirect)){$qualityCost='QUALITY_IMPROVEMENT_AT_ADDITIONAL_COST_NOT_EFFICIENCY'}
+    $review=[pscustomobject]@{
+        SchemaVersion=1;ComparisonRunId=$ComparisonRunId;ReviewedAt=(Get-Date).ToString('o');Reviewer='Local operator'
+        FinalQualityDisposition=$FinalQualityDisposition;QualityCostDisposition=$qualityCost
+        HardObligationCoverage=[pscustomobject]@{Required=7;Retained=$HardObligationCoverage}
+        SourceIdCoverage=[pscustomobject]@{Required=12;Retained=$SourceIdCoverage};UncertaintyRetention=$UncertaintyRetention
+        HelperWorkCorrectness=$HelperWorkCorrectness;DownstreamReDerivationRequired=$DownstreamReDerivationRequired
+        DownstreamHelperWorkRepeated=$DownstreamHelperWorkRepeated
+        RepairVerificationPromptTokens=$RepairVerificationPromptTokens;RepairVerificationCompletionTokens=$RepairVerificationCompletionTokens
+        RepairAndVerificationTokens=$RepairVerificationPromptTokens+$RepairVerificationCompletionTokens
+        ContextReliefDisposition=$ContextReliefDisposition;WorkloadReliefDisposition=$WorkloadReliefDisposition;Rationale=$Rationale
+        WholeRoutePromptTokensDirect=$metrics.WholeRoutePromptTokensDirect
+        WholeRoutePromptTokensAssisted=([int]$metrics.WholeRoutePromptTokensAssisted+$RepairVerificationPromptTokens)
+        WholeRouteCompletionTokensDirect=$metrics.WholeRouteCompletionTokensDirect
+        WholeRouteCompletionTokensAssisted=([int]$metrics.WholeRouteCompletionTokensAssisted+$RepairVerificationCompletionTokens)
+    }
+    $reviewPath=Join-Path $script:ECReviewRoot ($ComparisonRunId+'.component-economy-review.'+(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'.json')
+    Write-ECJson -Object $review -Path $reviewPath -NoOverwrite
+    $reviews|Add-Member -NotePropertyName BM_DISTILL_OUTCOME -NotePropertyValue ([pscustomobject]@{ComparisonRunId=$ComparisonRunId;ReviewPath=$reviewPath;FinalQualityDisposition=$FinalQualityDisposition;ContextReliefDisposition=$ContextReliefDisposition;WorkloadReliefDisposition=$WorkloadReliefDisposition;ReviewedAt=$review.ReviewedAt}) -Force
+    Save-ECCampaignState -State $state
+}
+
 function Invoke-ECQwenPilot36 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q36'}
 function Invoke-ECQwenPilot4 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q4'}
 function Invoke-ECQwenFull36 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q36'}
