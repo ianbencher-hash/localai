@@ -161,3 +161,22 @@ The full 7,923-character original Kestrel scene prompt is a separate end-to-end 
 - [Shortened council input](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/Benchmarks/Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt)
 - [Qwen runtime plan](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/Documentation/QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt)
 - [Executor delta handoff](EXECUTOR_DELTA_HANDOFF_2026-12-24.md)
+
+## 2026-12-25 policy reaffirmation: compound speculative presets remain mandatory
+
+The user has explicitly reiterated an established LocalAI benchmark-design decision: suitable benchmark campaigns must not be limited to one-factor-at-a-time sweeps. Include a notable set of deliberately speculative, evidence-informed compound presets that vary several related parameters together. Evaluate those bundles first, preserve every exact result and effective setting, then refine only the bundles that show repeatable task-quality promise.
+
+This is a persistent campaign-design rule, not a new alternative to the approved December 24 queue and not a reason to rewrite already-approved baselines. The existing EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2.md remains authoritative for the already-defined first campaign. Its controlled one-factor experiments remain valid within their stated role-scoped questions. Later suitable waves must additionally include compound exploratory profiles.
+
+Required pattern for future campaigns:
+1. Keep the evidence-backed baseline unchanged.
+2. Add several named speculative bundles with a stated hypothesis and target role.
+3. Change multiple related sampler, reasoning-budget, context/output, runtime, cache or offload parameters together where the bundle hypothesis calls for it.
+4. Record the exact serialized request, actual effective settings, runtime/build, model hash, context, output budget and resource observations. Mark unsupported or ignored controls explicitly.
+5. Compare semantic/task success first. Speed and tokens/sec are diagnostics/feasibility observations, not the quality objective.
+6. Repeat promising conditions with fresh requests, then use targeted one-factor follow-up or a small fractional design to identify which changes matter.
+7. Preserve unsuccessful bundles as evidence and do not promote speculative settings to defaults without repeatable results.
+
+The Qwen-family implementation is specified in [QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md](../Documentation/QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md). It extends the approved Qwen entry battery with role-focused writing, reasoning, coding, RPG continuity, tools/RAG and compound runtime/offload explorations. It does not replace the existing campaign or authorize semantic runs before the exact Qwen runtime/API path is qualified.
+
+The project's acceptance criterion remains reliable, complete and correct output from the full task or pipeline. Long runs are acceptable when they produce the required result; a short/fast but incomplete or incorrect result fails.
