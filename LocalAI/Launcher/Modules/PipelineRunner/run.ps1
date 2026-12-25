@@ -654,7 +654,6 @@ function Invoke-PipelineDefinition {
                 try { if ($failure.Data.Contains('HttpStatus')) { $stageRecord.HttpStatus=$failure.Data['HttpStatus'] } } catch { }
                 try { if ($failure.Data.Contains('ResponseBody')) { $stageRecord.ErrorBody=$failure.Data['ResponseBody'] } } catch { }
                 try { if ($failure.Data.Contains('StrictBudgetPreflight')) { $stageRecord | Add-Member -NotePropertyName StrictBudgetPreflight -NotePropertyValue $failure.Data['StrictBudgetPreflight'] -Force } } catch { }
-                try { if ($failure.Data.Contains('StrictBudgetPreflight')) { $stageRecord.StrictBudgetPreflight=$failure.Data['StrictBudgetPreflight'] } } catch { }
                 try { if ($failure.Data.Contains('PromptTokens')) { $stageRecord.PromptTokens=$failure.Data['PromptTokens'] } } catch { }
                 try { if ($failure.Data.Contains('ContextLimitTokens')) { $stageRecord.ContextLimitTokens=$failure.Data['ContextLimitTokens'] } } catch { }
                 try { if ($failure.Data.Contains('SafetyMarginTokens')) { $stageRecord.SafetyMarginTokens=$failure.Data['SafetyMarginTokens'] } } catch { }
