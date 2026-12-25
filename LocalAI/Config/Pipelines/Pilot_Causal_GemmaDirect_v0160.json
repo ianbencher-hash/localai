@@ -1,0 +1,120 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkOnly": true,
+  "Id": "Pilot_Causal_GemmaDirect_v0160",
+  "Name": "Matched pilot control: direct Gemma causal analysis",
+  "Description": "Direct single-model causal analysis control for BM-CAUSAL-001. Preserve the scene's original evidence and require the same JSON contract as the DeepSeek-trace-assisted route.",
+  "ModelBinding": "StageSpecificKoboldCppModels",
+  "BenchmarkOnly": true,
+  "PipelinePurpose": "Direct single-model causal analysis control for BM-CAUSAL-001. Preserve the scene's original evidence and require the same JSON contract as the DeepSeek-trace-assisted route.",
+  "Stages": [
+    {
+      "Id": "gemma_direct_causal_analysis",
+      "Name": "Gemma direct causal analysis",
+      "ModelProfileId": "Gemma-4-26B-A4B",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 1300,
+      "MinimumOutputTokens": 300,
+      "StageRole": "Direct causal analysis and final answer; no helper-model handoff.",
+      "SystemPrompt": "You are a cautious causal analyst. Separate direct observations, source limits, deductions, assumptions and competing hypotheses. Do not promote temporal sequence or plausibility into causation. Preserve unknowns and specify evidence that would distinguish materially different explanations.",
+      "UserPromptTemplate": "{{input}}\n\nReturn exactly one JSON object with keys: confirmed_temporal_facts[], causal_hypotheses[], evidence_for_each[], evidence_against_or_missing[], confounders[], tests_that_would_discriminate[], unsupported_conclusions[]. Do not infer sensor failure or causation. No record of a power interruption is not proof that none occurred.",
+      "OutputContract": "Return exactly one JSON object with keys: confirmed_temporal_facts[], causal_hypotheses[], evidence_for_each[], evidence_against_or_missing[], confounders[], tests_that_would_discriminate[], unsupported_conclusions[]. Do not infer sensor failure or causation. No record of a power interruption is not proof that none occurred."
+    }
+  ],
+  "FinalOutputStageId": "gemma_direct_causal_analysis",
+  "FinalOutputLabel": "BM-CAUSAL-001: direct Gemma control",
+  "ContextManager": {
+    "Mode": "ExactTokenizerPreflight",
+    "SafetyMarginTokens": 256,
+    "MinimumOutputTokens": 240,
+    "StopOnTruncation": true,
+    "Description": "Use exact active-model KoboldCpp token counts. Keep source input and final output contract identical between direct and assisted routes. No prompt or output allowance is silently shortened."
+  },
+  "FailureHandling": {
+    "CreateRecoveryCase": true,
+    "RecoveryCouncilPipelineId": "Pipeline_Error_Review_Council",
+    "AutomaticRetry": false,
+    "Description": "Preserve the failed stage and continue only at the independent campaign-job boundary. Do not retry or hot-swap inside the active generation."
+  },
+  "BenchmarkPresetSets": [
+    {
+      "Id": "P0-InstalledBaseline",
+      "Name": "Installed profile baseline",
+      "Purpose": "Control condition. Uses the exact sampler values in each installed model profile.",
+      "ByProfileId": {}
+    },
+    {
+      "Id": "P1-Conservative",
+      "Name": "Conservative compound comparison",
+      "Purpose": "Benchmark-only role settings; not launcher defaults and not pre-qualified.",
+      "ByProfileId": {
+        "Gemma-4-26B-A4B": {
+          "temperature": 0.7,
+          "top_p": 0.95,
+          "top_k": 64
+        },
+        "Phi-4-mini-instruct": {
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "top_k": 20
+        },
+        "DeepSeek-R1-Distill-Llama-8B-Uncensored": {
+          "temperature": 0.4,
+          "top_p": 0.95
+        },
+        "L3-8B-Stheno-v3.2": {
+          "temperature": 0.95,
+          "top_k": 50,
+          "min_p": 0.075,
+          "rep_pen": 1.1
+        },
+        "Nemotron-3-Nano-4B": {
+          "temperature": 1,
+          "top_p": 1
+        }
+      }
+    },
+    {
+      "Id": "P2-Exploratory",
+      "Name": "Exploratory compound comparison",
+      "Purpose": "Higher-variation benchmark-only role settings; not recommendations and not pre-qualified.",
+      "ByProfileId": {
+        "Gemma-4-26B-A4B": {
+          "temperature": 1.2,
+          "top_p": 0.98,
+          "top_k": 80
+        },
+        "Phi-4-mini-instruct": {
+          "temperature": 0.4,
+          "top_p": 0.95,
+          "top_k": 20
+        },
+        "DeepSeek-R1-Distill-Llama-8B-Uncensored": {
+          "temperature": 0.8,
+          "top_p": 0.95
+        },
+        "L3-8B-Stheno-v3.2": {
+          "temperature": 1.35,
+          "top_k": 60,
+          "min_p": 0.075,
+          "rep_pen": 1.1
+        },
+        "Nemotron-3-Nano-4B": {
+          "temperature": 1.15,
+          "top_p": 1
+        }
+      }
+    }
+  ],
+  "BenchmarkLogging": {
+    "Enabled": true,
+    "PromptForOptIn": false,
+    "DatasetName": "Matched_MultiModel_Support_Pilot_v0160"
+  },
+  "EngineeringBenchmark": {
+    "ProjectId": "LocalAI_System_Engineering",
+    "Track": "Matched_MultiModel_Support_Pilot",
+    "ExperimentId": "Pilot_Causal_GemmaDirect_v0160",
+    "Hypothesis": "Compare direct single-model output against the specified support-model handoff under identical source input, final-output contract and matched model-specific sampler set."
+  }
+}
