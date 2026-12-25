@@ -1,5 +1,9 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot)
+param(
+    [Parameter(Mandatory=$true)][string]$WorkspaceRoot,
+    [Parameter(Mandatory=$true)][string]$ModuleRoot,
+    [switch]$OpenBenchmarkCampaign
+)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 # Model-picker selection sets the single-request default only; explicit pipeline-stage presets remain authoritative.
@@ -17,7 +21,7 @@ if (-not (Test-Path -LiteralPath $selectedModelConfigurationPath -PathType Leaf)
 $thermalPacingPath=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ThermalPacing.ps1'
 if (-not (Test-Path -LiteralPath $thermalPacingPath -PathType Leaf)) { throw 'Workload-aware thermal pacing engine is missing.' }
 . $thermalPacingPath
-if ($null -eq $script:ThermalConsecutiveHeavyRuns) { $script:ThermalConsecutiveHeavyRuns=0 }
+$script:ThermalConsecutiveHeavyRuns = 0
 $outputValidatorPath=Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineOutputValidator.ps1'
 if (Test-Path -LiteralPath $outputValidatorPath -PathType Leaf) { . $outputValidatorPath }
 $config=Get-LocalAIJsonFile -Path $launcherConfigPath
@@ -1231,13 +1235,88 @@ function Show-ProfileCatalogue {
     foreach ($file in @(Get-ChildItem -LiteralPath $profileRoot -Filter '*.json' -File | Sort-Object Name)) { try { $p=Get-LocalAIJsonFile -Path $file.FullName; $state=if ($p.ReadyForGeneration) {'Ready'} else {'Not configured'}; Write-Host (' {0,-24} {1,-17} {2}' -f $p.Id,$state,$p.Name) } catch { Write-Host (' {0} [INVALID: {1}]' -f $file.Name,$_.Exception.Message) -ForegroundColor Red } }
     Write-Host ''; [void](Read-Host 'Press Enter to return')
 }
+function Show-ModelAndPipelineFilesMenu {
+    while ($true) {
+        Clear-Host
+        Write-Host 'MODEL AND PIPELINE FILES' -ForegroundColor Cyan
+        Write-Host ' 1. Edit the active model generation profile'
+        Write-Host ' 2. List registered model profiles'
+        Write-Host ' 3. Open ordinary pipeline definitions folder'
+        Write-Host ' 4. Open model generation profiles folder'
+        Write-Host ' 0. Back'
+        $choice=Read-Host 'Select an option'
+        switch ($choice) {
+            '1' { $ctx=Get-ActiveContextAndProfile; Start-Process -FilePath 'notepad.exe' -ArgumentList ('"'+$ctx.ProfilePath+'"') | Out-Null }
+            '2' { Show-ProfileCatalogue }
+            '3' { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"'+$pipelineRoot+'"') | Out-Null }
+            '4' { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"'+$profileRoot+'"') | Out-Null }
+            '0' { return }
+            default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 600 }
+        }
+    }
+}
+function Show-PipelineSupportMenu {
+    while ($true) {
+        Clear-Host
+        Write-Host 'DIAGNOSTICS, RECOVERY AND REVIEW' -ForegroundColor Cyan
+        Write-Host ' 1. Check active context and tokenizer'
+        Write-Host ' 2. Review latest pipeline failure with Recovery Council'
+        Write-Host ' 3. Run pipeline reliability diagnostics'
+        Write-Host ' 4. Export benchmark and pipeline review packet'
+        Write-Host ' 0. Back'
+        $choice=Read-Host 'Select an option'
+        switch ($choice) {
+            '1' { Show-ContextDiagnostics }
+            '2' { Invoke-LastRecoveryReview }
+            '3' { Invoke-PipelineReliabilityDiagnostics }
+            '4' { Invoke-BenchmarkReviewPacket }
+            '0' { return }
+            default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 600 }
+        }
+    }
+}
+
+# Benchmark Campaign Center calls this runner directly with the campaign switch.
+# Keep the campaign outside the ordinary pipeline picker and its everyday menu.
+if ($OpenBenchmarkCampaign) {
+    Invoke-PipelineBenchmarkCampaign
+    return
+}
+
 while ($true) {
     $script:LastArchivedErrorMessage=''
-    Clear-Host; Write-Host '============================================================' -ForegroundColor DarkCyan; Write-Host '       MODEL-SPECIFIC GENERATION PRESETS AND PIPELINES' -ForegroundColor Cyan; Write-Host '============================================================' -ForegroundColor DarkCyan; Write-Host ('KoboldCpp endpoint: {0}' -f $baseUrl) -ForegroundColor DarkGray
-    try { $ctx=Get-ActiveContextAndProfile; Write-Host ('Loaded model: {0}' -f $ctx.Context.ModelFile) -ForegroundColor Green; Write-Host ('Generation profile: {0}' -f $ctx.Profile.Name) -ForegroundColor Green }
-    catch { Write-Host ('Model profile: unavailable - {0}' -f $_.Exception.Message) -ForegroundColor Yellow }
-    Write-Host ''; Write-Host '  1. Send one request using this model''s generation preset'; Write-Host '  2. Run a pipeline using this model''s generation presets'; Write-Host '  3. View active model presets and provenance'; Write-Host '  4. Edit active model generation profile'; Write-Host '  5. List registered model profiles'; Write-Host '  6. Open pipeline definitions folder'; Write-Host '  7. Open model generation profiles folder'; Write-Host '  8. Check context and tokenizer'; Write-Host '  9. Review latest pipeline failure with Recovery Council'; Write-Host ' 10. Run pipeline reliability diagnostics'; Write-Host ' 11. Export benchmark and pipeline review packet'; Write-Host ' 12. Run/resume matched multi-scenario support-model pilot'; Write-Host '  0. Return to main menu'; Write-Host ''; $choice=Read-Host 'Select an option'
-    try { switch ($choice) { '1' { Invoke-SingleRequest } '2' { Invoke-PipelineDefinition } '3' { Show-ActiveProfile } '4' { $ctx=Get-ActiveContextAndProfile; Start-Process -FilePath 'notepad.exe' -ArgumentList ('"'+$ctx.ProfilePath+'"') | Out-Null } '5' { Show-ProfileCatalogue } '6' { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"'+$pipelineRoot+'"') | Out-Null } '7' { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"'+$profileRoot+'"') | Out-Null } '8' { Show-ContextDiagnostics } '9' { Invoke-LastRecoveryReview } '10' { Invoke-PipelineReliabilityDiagnostics } '11' { Invoke-BenchmarkReviewPacket } '12' { Invoke-PipelineBenchmarkCampaign } '0' { return } default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 } } }
+    Clear-Host
+    Write-Host '============================================================' -ForegroundColor DarkCyan
+    Write-Host '          PIPELINE WORKBENCH AND MODEL PRESETS' -ForegroundColor Cyan
+    Write-Host '============================================================' -ForegroundColor DarkCyan
+    Write-Host ('KoboldCpp endpoint: {0}' -f $baseUrl) -ForegroundColor DarkGray
+    try {
+        $ctx=Get-ActiveContextAndProfile
+        Write-Host ('Loaded model: {0}' -f $ctx.Context.ModelFile) -ForegroundColor Green
+        Write-Host ('Generation profile: {0}' -f $ctx.Profile.Name) -ForegroundColor Green
+    } catch {
+        Write-Host ('Model profile: unavailable - {0}' -f $_.Exception.Message) -ForegroundColor Yellow
+    }
+    Write-Host ''
+    Write-Host ' 1. Run a normal multi-model pipeline'
+    Write-Host ' 2. Send one request using the active model preset'
+    Write-Host ' 3. View active model presets and provenance'
+    Write-Host ' 4. Model and pipeline files'
+    Write-Host ' 5. Diagnostics, recovery and review'
+    Write-Host ' 0. Return to the main launcher'
+    Write-Host ''
+    $choice=Read-Host 'Select an option'
+    try {
+        switch ($choice) {
+            '1' { Invoke-PipelineDefinition }
+            '2' { Invoke-SingleRequest }
+            '3' { Show-ActiveProfile }
+            '4' { Show-ModelAndPipelineFilesMenu }
+            '5' { Show-PipelineSupportMenu }
+            '0' { return }
+            default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 }
+        }
+    }
     catch {
         $caught = $_
         $lineNumber = 0
