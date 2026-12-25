@@ -8,7 +8,7 @@ Campaign identifier: Matched_MultiModel_Support_Pilot_v0160
 
 ## What this release implements
 
-This release delivers the requested thermal-pacing change and the first matched multi-model pipeline screening campaign.
+This release delivers workload-aware thermal pacing, the first matched multi-model pipeline screening campaign and a verified bridge from the model-configuration picker to single-request preset defaults.
 
 ### 1. Workload-aware thermal transition pacing
 
@@ -95,6 +95,7 @@ Windows PowerShell 5.1 CI passed:
 - Campaign integration checks.
 - Three-scenario matched-pipeline manifest checks, including source parity, final contract parity, exact DeepSeek trace source and 18/51 counts.
 - Thermal policy behaviour checks, including interval bands, repeated-heavy increment, user minimum and no fabricated telemetry.
+- Selected-model preset integration tests for profile and sidecar selections, stale identity rejection, sampler validation and profile non-mutation.
 - Installer payload/package build and hash manifest checks.
 - Installer preflight-only validation against the supported staged LocalAI workspace.
 
@@ -104,10 +105,10 @@ AutomatedUploads/Tools/BenchmarkCampaignKit_v0.6/
 The package installer:
 - defaults to C:\LocalAI;
 - accepts only known baseline file hashes or already-installed matching payload hashes;
-- validates the 16-file payload manifest and PowerShell/JSON files;
+- validates the 18-file payload manifest and PowerShell/JSON files;
 - creates dated backups under Backups/LocalAI_BenchmarkCampaign_v0.6/<timestamp>/;
 - installs through temporary files;
-- runs the three diagnostics after installation;
+- runs the four diagnostics after installation;
 - attempts to restore only the files it changed if a post-install diagnostic fails.
 
 No project installation is performed by this PR. The user must extract the package to a temporary folder, run the BAT installer, and restart Start_LocalAI.bat.
