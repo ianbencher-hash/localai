@@ -1,0 +1,30 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-CODE-001",
+  "Title": "Implement a deterministic, timezone-aware evidence timeline builder",
+  "Purpose": "Measure practical code implementation, edge-case handling, test design and strict contract preservation on a bounded local coding task.",
+  "SystemPrompt": "You are a software implementation specialist. Follow the specification exactly. Do not invent requirements, external dependencies, file access or network behaviour. Return the complete implementation and tests in the required format. Do not claim that code was executed unless an execution result is supplied.",
+  "UserPrompt": "TASK\nImplement a Python 3.11 standard-library-only function named build_timeline(records, start, end). It converts heterogeneous evidence records into a deterministic, normalized event timeline. This is a pure function: it must not read or write files, access the network, mutate input objects, or depend on third-party packages.\n\nINPUT CONTRACT\n- records is an iterable of arbitrary items. Each valid record is a dict with: event_id (non-empty string), timestamp (ISO-8601 string), source (non-empty string), and text (non-empty string). Extra keys are allowed and must be ignored.\n- start and end are ISO-8601 strings with explicit UTC offsets. The interval is start-inclusive and end-exclusive. end must be later than start.\n- Timestamps in records must also include an explicit UTC offset. A naive timestamp is invalid, not local time. Accept a trailing Z as UTC.\n\nNORMALIZATION AND FILTERING\n1. Parse start/end. If either is malformed, timezone-naive, or end <= start, raise ValueError.\n2. Process records in input order. Reject a non-dict as not_object.\n3. Reject an invalid or whitespace-only event_id as invalid_id. Preserve the trimmed event_id.\n4. Reject an invalid timestamp as invalid_timestamp; reject a valid but timezone-naive timestamp as timezone_required.\n5. Reject invalid or whitespace-only source as invalid_source; reject invalid or whitespace-only text as invalid_text. Preserve trimmed source and text.\n6. Reject timestamps outside [start, end) as outside_window.\n7. For duplicate event_id values among otherwise valid, in-window records, keep the first and reject later occurrences as duplicate_id. ID matching is case-sensitive.\n8. Convert retained timestamps to UTC strings ending in Z, preserving fractional seconds only when non-zero.\n9. Sort retained events by UTC timestamp ascending, then event_id ascending.\n10. Return exactly a dict with keys events and rejected. Each event contains exactly event_id, timestamp_utc, source, text. Each rejection contains exactly index and reason. Rejection index is the original zero-based input position.\n\nRETURN FORMAT\nReturn two sections: `timeline.py` containing the implementation, then `test_timeline.py` containing unittest tests. Include at least eight tests covering: inclusive start, exclusive end, offset-to-UTC conversion, stable ordering/tie-break, duplicate ID first-wins, naive timestamp rejection, malformed timestamp, non-dict input, invalid source/text/id, invalid interval and input immutability. Include a short explanation of algorithmic complexity.\n\nFIXTURE EXAMPLES\n- `2026-12-25T09:20:00-05:00` must normalize to `2026-12-25T14:20:00Z`.\n- `2026-12-25T14:00:00Z` is included when start is exactly `2026-12-25T14:00:00Z`.\n- `2026-12-25T15:00:00Z` is excluded when end is exactly `2026-12-25T15:00:00Z`.\n- A timestamp `2026-12-25T14:30:00` without an offset is rejected as timezone_required.\n\nDo not output pseudocode. Do not omit imports, type hints or tests. Do not add a CLI, persistence layer, logging, external packages or unrelated abstractions.",
+  "MaxTokens": 2200,
+  "ScoringMode": "ManualSemanticReviewWithOfflineUnitTest",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "Output is non-empty and not truncated",
+    "Both named files are present with complete Python code blocks",
+    "Function build_timeline is defined",
+    "Only Python standard-library imports are used",
+    "At least eight unittest methods are included",
+    "No file, network, subprocess or shell access appears in the implementation"
+  ],
+  "EvaluationRubric": [
+    "Implements every validation and rejection rule exactly.",
+    "Handles timezone offsets, Z, naive timestamps and half-open interval boundaries correctly.",
+    "Deduplicates only otherwise valid, in-window records and preserves the first occurrence.",
+    "Normalizes to UTC and applies deterministic timestamp/event_id ordering.",
+    "Returns exactly the required keys and event/rejection shapes.",
+    "Does not mutate inputs or introduce file/network/third-party dependencies.",
+    "Tests cover all specified edge cases and test the contract rather than only happy paths.",
+    "Code is readable, maintainable and reasonably efficient."
+  ],
+  "SourceVersion": "Qwen-family capability extension v0.1.0"
+}
