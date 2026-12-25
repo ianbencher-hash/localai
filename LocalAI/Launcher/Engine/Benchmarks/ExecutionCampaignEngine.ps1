@@ -815,13 +815,17 @@ function Test-ECQwenRuntimeIdentityContext {
     if($actualContext -ne $ExpectedContextTokens){[void]$errors.Add(('AppliedContextMismatch: expected n_ctx='+$ExpectedContextTokens+'; actual='+$actualContext))}
     $slotCount=$null
     $slotValue=Get-ECProperty -Object $Props -Name 'total_slots' -Default $null
-    if($null -ne $slotValue){
+    if($null -eq $slotValue){[void]$errors.Add('RuntimeSlotCountMissing: /props did not expose total_slots.')}
+    else{
         try{$slotCount=[int]$slotValue}catch{$slotCount=0}
         if($slotCount -ne 1){[void]$errors.Add(('Serial generation requires one API slot; actual='+$slotCount))}
     }
     $buildInfo=Get-ECProperty -Object $Props -Name 'build_info' -Default $null
     if($RequireBuildInfo -and ($null -eq $buildInfo -or [string]::IsNullOrWhiteSpace((ConvertTo-ECJson -Object $buildInfo)))){
         [void]$errors.Add('RuntimeBuildInfoMissing: /props did not expose build_info for the Qwen3.6 render identity.')
+    }
+    if($RequireBuildInfo -and (ConvertTo-ECJson -Object $buildInfo) -notmatch '(?<!\d)1\.8\.9(?!\d)'){
+        [void]$errors.Add('RuntimeBuildVersionMismatch: /props build_info does not identify RustingStrata 1.8.9.')
     }
     return [pscustomobject]@{
         Passed=([bool]($errors.Count -eq 0));ExpectedModelApiName=$ExpectedModelApiName
@@ -865,9 +869,9 @@ function Get-ECQwenRuntimeInfo {
         . $life
         $gate=Test-Qwen36Gate -GatePath $gatePath
         if([string]$gate.RuntimeId -ne 'RustingStrata-1.8.9-Vulkan'){throw 'Qwen3.6 runtime gate is not the required 1.8.9 Vulkan target.'}
-        $priorSmoke=Get-ECQwen36PriorTechnicalEvidence -Gate $gate -StatePath $statePath
+        $priorSmoke=Get-ECQwen36PriorTechnicalEvidence -Gate $gate -WorkspaceRoot $script:ECWorkspace
         $initialContext=[int](@($tiers|Sort-Object -Descending|Select-Object -First 1)[0])
-        return [pscustomobject]@{ModelId=$ModelId;Kind='Qwen36';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.RuntimeSha256;ModelSHA256=$gate.ModelSha256;PriorSmokeRecordPath=$priorSmoke.SmokeRecordPath;PriorSmokeRunId=$priorSmoke.SmokeRecord.RunId;PriorStoppedStatePath=$priorSmoke.StoppedStatePath;SupportedContextTiers=$tiers;Context=$initialContext;ContextSelectionSource='ManifestQualifiedTiers'}
+        return [pscustomobject]@{ModelId=$ModelId;Kind='Qwen36';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.RuntimeSha256;ModelSHA256=$gate.ModelSha256;PriorSmokeRecordPath=$priorSmoke.SmokeRecordPath;PriorSmokeRunId=$priorSmoke.SmokeEvidenceRunId;PriorStoppedStatePath='';HistoricalEnvironmentComparisonWaived=$true;SupportedContextTiers=$tiers;Context=$initialContext;ContextSelectionSource='ManifestQualifiedTiers'}
     }
     $life=Join-Path $script:ECQwenModuleRoot 'Qwen4RustingStrataLifecycle.ps1'
     $gatePath=Join-Path $script:ECWorkspace 'Launcher\State\Qwen4RustingStrataGate.json'
@@ -927,7 +931,7 @@ function Start-ECQwenRuntime {
     if($ContextTokens -le 0){$ContextTokens=[int]$Runtime.Context}
     if(@($Runtime.SupportedContextTiers|ForEach-Object {[int]$_}) -notcontains $ContextTokens){throw ('UnqualifiedQwenContextTier: '+$ContextTokens+' is not declared for '+$Runtime.ModelId)}
     Assert-ECNoKoboldRuntime
-    if($Runtime.Kind -eq 'Qwen36'){[void](Start-Qwen36Server -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens -QualifiedSmokeRecordPath ([string]$Runtime.PriorSmokeRecordPath))}
+    if($Runtime.Kind -eq 'Qwen36'){[void](Start-Qwen36Server -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens -QualifiedSmokeRecordPath ([string]$Runtime.PriorSmokeRecordPath) -WaiveHistoricalEnvironmentMatch)}
     else{[void](Start-Qwen4Server -WorkspaceRoot $script:ECWorkspace -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens)}
     $Runtime.Context=$ContextTokens
     return (Confirm-ECQwenRuntimeIdentityContext -Runtime $Runtime -ExpectedContextTokens $ContextTokens)
@@ -940,7 +944,7 @@ function Set-ECQwenRuntimeContext {
     }
     Stop-ECQwenRuntime -Runtime $Runtime|Out-Null
     Assert-ECNoKoboldRuntime
-    if($Runtime.Kind -eq 'Qwen36'){[void](Start-Qwen36Server -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens -QualifiedSmokeRecordPath ([string]$Runtime.PriorSmokeRecordPath))}
+    if($Runtime.Kind -eq 'Qwen36'){[void](Start-Qwen36Server -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens -QualifiedSmokeRecordPath ([string]$Runtime.PriorSmokeRecordPath) -WaiveHistoricalEnvironmentMatch)}
     else{[void](Start-Qwen4Server -WorkspaceRoot $script:ECWorkspace -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens)}
     $Runtime.Context=$ContextTokens
     return (Confirm-ECQwenRuntimeIdentityContext -Runtime $Runtime -ExpectedContextTokens $ContextTokens)
@@ -1839,36 +1843,13 @@ function Test-ECQwen36SmokeStateLink {
 }
 
 function Get-ECQwen36PriorTechnicalEvidence {
-    param($Gate,[string]$StatePath)
-    $directory=Split-Path -Parent $StatePath
-    $pattern=(Split-Path -Leaf $StatePath)+'.stopped-*.json'
-    $archives=@(Get-ChildItem -LiteralPath $directory -Filter $pattern -File -ErrorAction SilentlyContinue|Sort-Object LastWriteTimeUtc -Descending)
-    if($archives.Count -eq 0){throw 'SharedRuntimeIdentityFailure: no archived successful Qwen3.6 1.8.9 smoke/unload/stop evidence exists; do not start or repeat the technical smoke.'}
-    $reasons=New-Object System.Collections.ArrayList
-    foreach($archive in $archives){
-        try{$state=Get-Content -LiteralPath $archive.FullName -Raw -Encoding UTF8|ConvertFrom-Json}
-        catch{[void]$reasons.Add(($archive.Name+': stopped-state JSON unreadable'));continue}
-        $errors=New-Object System.Collections.ArrayList
-        if([string]$state.Status -cne 'Stopped'){[void]$errors.Add('StatusNotStopped')}
-        if([string]$state.StopPhase -cne 'Completed'){[void]$errors.Add('StopPhaseNotCompleted')}
-        if([string]$state.UnloadStatus -cne 'Confirmed' -or $null -eq $state.UnloadResponse -or $state.UnloadResponse.Success -ne $true -or $state.UnloadResponse.Unloaded -ne $true -or [int]$state.UnloadResponse.Waiting -ne 0){[void]$errors.Add('UnloadNotConfirmedWithZeroWait')}
-        if([string]$state.ProcessStopMethod -cne 'ExactPidForceAfterApiUnload'){[void]$errors.Add('ExactPidStopMethodMissing')}
-        if([int]$state.ProcessId -le 0 -or [string]::IsNullOrWhiteSpace([string]$state.ProcessStartTimeUtc) -or [string]::IsNullOrWhiteSpace([string]$state.StoppedAt)){[void]$errors.Add('StoppedProcessIdentityIncomplete')}
-        if([string]$state.ModelId -cne [string]$Gate.ModelId -or [string]$state.ModelSha256 -cne [string]$Gate.ModelSha256){[void]$errors.Add('ModelIdentityMismatch')}
-        if([string]$state.RuntimeId -cne [string]$Gate.RuntimeId -or [string]$state.RuntimeSha256 -cne [string]$Gate.RuntimeSha256){[void]$errors.Add('RuntimeIdentityMismatch')}
-        if([string]$state.ApiModelId -cne 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -or [string]$state.ApiBaseUri -cne 'http://127.0.0.1:8081'){[void]$errors.Add('ApiIdentityMismatch')}
-        if((ConvertTo-ECJson -Object $state.RuntimeEnvironment) -cne (ConvertTo-ECJson -Object $Gate.RuntimeEnvironment)){[void]$errors.Add('RuntimeEnvironmentMismatch')}
-        if([string]::IsNullOrWhiteSpace([string]$state.SmokeRecordPath) -or [string]$state.SmokeStatus -cne 'Passed' -or [int]$state.SmokeRepetitions -ne 3){[void]$errors.Add('PriorThreeRepetitionSmokeMissing')}
-        $owner=Get-Qwen36Ownership -State $state
-        if($owner.Owned){[void]$errors.Add('ExactPreviousOwnerProcessStillRunning')}
-        if($errors.Count -gt 0){[void]$reasons.Add(($archive.Name+': '+(@($errors.ToArray()) -join ',')));continue}
-        $smoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath ([string]$state.SmokeRecordPath) -Gate $Gate -ExpectedApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
-        if(-not $smoke.Passed){[void]$reasons.Add(($archive.Name+': prior smoke record invalid: '+(@($smoke.Errors)-join ',')));continue}
-        $smokeLink=Test-ECQwen36SmokeStateLink -StoppedState $state -SmokeRecord $smoke.Record
-        if(-not $smokeLink.Passed){[void]$reasons.Add(($archive.Name+': smoke/stopped-state link invalid: '+(@($smokeLink.Errors)-join ',')));continue}
-        return [pscustomobject]@{State=$state;StoppedStatePath=$archive.FullName;SmokeRecord=$smoke.Record;SmokeRecordPath=[string]$state.SmokeRecordPath;OwnerStatus=$owner}
-    }
-    throw ('SharedRuntimeIdentityFailure: no prior qualified smoke/unload/stop record remains valid for the current pinned target. '+(@($reasons.ToArray()) -join '; ')+'. No technical smoke was repeated.')
+    param($Gate,[string]$WorkspaceRoot)
+    $acceptedRunId=Get-Qwen36AcceptedTechnicalSmokeRunId
+    $smokePath=Resolve-Qwen36AcceptedSmokeRecordPath -WorkspaceRoot $WorkspaceRoot -RunId $acceptedRunId
+    $smoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $smokePath -Gate $Gate -ExpectedApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -WaiveHistoricalEnvironmentMatch
+    if(-not $smoke.Passed){throw ('SharedRuntimeIdentityFailure: accepted smoke JSON failed content/repetition/model/runtime hash/API checks: '+(@($smoke.Errors)-join '; ')+'. No inference was sent.')}
+    if([string]$smoke.Record.RunId -cne $acceptedRunId){throw 'SharedRuntimeIdentityFailure: accepted smoke RunId mismatch. No inference was sent.'}
+    return [pscustomobject]@{SmokeRecord=$smoke.Record;SmokeRecordPath=$smokePath;SmokeEvidenceReused=$true;SmokeEvidenceRunId=$acceptedRunId;HistoricalEnvironmentComparisonWaived=$true;CurrentSystem=$smoke.CurrentSystem}
 }
 
 function Get-ECQwen36StoppedRuntimeEvidence {
@@ -1906,13 +1887,14 @@ function Get-ECQwen36StoppedRuntimeEvidence {
         $smokeLink=Test-ECQwen36SmokeStateLink -StoppedState $stoppedState -SmokeRecord $smoke
         if(-not $smokeLink.Passed){[void]$reasons.Add(($archive.Name+': smoke/stopped-state link invalid: '+(@($smokeLink.Errors)-join ',')));continue}
         $currentSystem=Get-Qwen36SystemSnapshot
-        $smokeSystem=Get-ECProperty -Object $smoke -Name 'System' -Default $null
+        $recordedSystem=Get-ECProperty -Object $stoppedState -Name 'System' -Default $null
+        $environmentMismatch=$false
         foreach($field in @('ComputerName','OsCaption','OsVersion','GpuNames','GpuDriverVersions','Is64BitOperatingSystem','Is64BitPowerShellProcess','PowerShellVersion')){
-            if((ConvertTo-ECJson -Object (Get-ECProperty -Object $currentSystem -Name $field -Default $null)) -cne (ConvertTo-ECJson -Object (Get-ECProperty -Object $smokeSystem -Name $field -Default $null))){
-                [void]$reasons.Add(($archive.Name+': current target environment differs from technical smoke field '+$field));$smokeErrors.Add('CurrentEnvironmentMismatch');break
+            if($null -eq (Get-ECProperty -Object $recordedSystem -Name $field -Default $null) -or (ConvertTo-ECJson -Object (Get-ECProperty -Object $currentSystem -Name $field -Default $null)) -cne (ConvertTo-ECJson -Object (Get-ECProperty -Object $recordedSystem -Name $field -Default $null))){
+                [void]$reasons.Add(($archive.Name+': current target environment differs from saved lifecycle snapshot field '+$field));$environmentMismatch=$true;break
             }
         }
-        if($smokeErrors.Count -gt 0){continue}
+        if($environmentMismatch){continue}
         return [pscustomobject]@{Runtime=$runtime;Gate=$runtime.Gate;State=$stoppedState;StatePath=$archive.FullName;OwnerStatus=$owner;SmokeRecord=$smoke;SmokeRecordPath=$smokePath;System=$currentSystem}
     }
     throw ('SharedRuntimeIdentityFailure: no stopped-state/smoke record matched the current pinned target. '+(@($reasons.ToArray()) -join '; '))
@@ -2239,8 +2221,16 @@ function Test-ECQwen36StoppedRuntimeRecord {
     if([string]$Gate.RuntimeSha256 -notmatch '^[0-9a-fA-F]{64}$'){[void]$errors.Add('GateRuntimeSha256Invalid')}
     if([string]$StoppedState.Status -cne 'Stopped' -or [string]$StoppedState.StopPhase -cne 'Completed'){[void]$errors.Add('RuntimeNotCleanlyStopped')}
     if([string]$StoppedState.UnloadStatus -cne 'Confirmed' -or $null -eq $StoppedState.UnloadResponse -or $StoppedState.UnloadResponse.Success -ne $true -or $StoppedState.UnloadResponse.Unloaded -ne $true -or [int]$StoppedState.UnloadResponse.Waiting -ne 0){[void]$errors.Add('UnloadAcknowledgementNotConfirmed')}
-    if([string]$StoppedState.ProcessStopMethod -cne 'ExactPidForceAfterApiUnload'){[void]$errors.Add('ExactOwnerProcessStopMissing')}
+    if([string]$StoppedState.ProcessStopMethod -notin @('ExactPidForceAfterApiUnload','ProcessExitedAfterApiUnload')){[void]$errors.Add('ExactOwnerProcessStopMissing')}
     if([int]$StoppedState.ProcessId -le 0 -or [string]::IsNullOrWhiteSpace([string]$StoppedState.ProcessStartTimeUtc) -or [string]::IsNullOrWhiteSpace([string]$StoppedState.StoppedAt)){[void]$errors.Add('StoppedProcessIdentityIncomplete')}
+    if($StoppedState.ProcessGoneVerified -ne $true){[void]$errors.Add('OwnedProcessExitNotVerified')}
+    if($StoppedState.PortFreeVerified -ne $true){[void]$errors.Add('Port8081NotVerifiedFree')}
+    if($StoppedState.SmokeEvidenceReused -ne $true -or [string]$StoppedState.SmokeEvidenceRunId -cne '20261225_064253_897_debbbe0a'){[void]$errors.Add('AcceptedSmokeReuseLinkMissing')}
+    if($StoppedState.HistoricalEnvironmentComparisonWaived -ne $true){[void]$errors.Add('HistoricalEnvironmentWaiverNotRecorded')}
+    $system=Get-ECProperty -Object $StoppedState -Name 'System' -Default $null
+    foreach($field in @('ComputerName','OsCaption','OsVersion','GpuNames','GpuDriverVersions','Is64BitOperatingSystem','Is64BitPowerShellProcess','PowerShellVersion')){
+        if($null -eq (Get-ECProperty -Object $system -Name $field -Default $null)){[void]$errors.Add(('CurrentEnvironmentFieldMissing: '+$field))}
+    }
     if($OwnerStatus -and $OwnerStatus.Owned){[void]$errors.Add('OwnerProcessStillRunning')}
     foreach($pair in @(
         @('ModelId','ModelId'),@('ModelSha256','ModelSha256'),

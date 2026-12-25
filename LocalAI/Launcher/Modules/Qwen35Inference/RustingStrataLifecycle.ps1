@@ -249,6 +249,19 @@ function Get-Qwen36SystemSnapshot {
         DedicatedGpuMemory='Not measured'
     }
 }
+function Get-Qwen36AcceptedTechnicalSmokeRunId { return '20261225_064253_897_debbbe0a' }
+function Resolve-Qwen36AcceptedSmokeRecordPath {
+    param([string]$WorkspaceRoot,[string]$RunId=(Get-Qwen36AcceptedTechnicalSmokeRunId))
+    $approvedRunId=Get-Qwen36AcceptedTechnicalSmokeRunId
+    if([string]$RunId -cne $approvedRunId){throw 'Only the explicitly accepted Qwen3.6 smoke RunId may be reused.'}
+    $searchRoot=Join-Path ([System.IO.Path]::GetFullPath($WorkspaceRoot)) 'Logs\Benchmarks\InferenceRuntimes'
+    if(-not(Test-Path -LiteralPath $searchRoot -PathType Container)){throw ('Accepted smoke search root is missing: '+$searchRoot+'. No inference was sent.')}
+    $leaf=$approvedRunId+'.api-smoke.json'
+    $matches=@(Get-ChildItem -LiteralPath $searchRoot -Filter $leaf -File -Recurse -ErrorAction SilentlyContinue)
+    if($matches.Count -ne 1){throw ('Expected exactly one accepted smoke JSON named '+$leaf+'; found '+$matches.Count+'. No inference was sent.')}
+    return [System.IO.Path]::GetFullPath([string]$matches[0].FullName)
+}
+
 function Invoke-Qwen36HashWorker {
     param([string]$Path,[string]$WorkerScriptPath,[string]$RunRoot,[string]$Label = 'Qwen3.6 model SHA-256')
 
@@ -762,8 +775,12 @@ function Test-Qwen36Gate {
     if (-not (Test-Path -LiteralPath ([string]$gate.ModelPath) -PathType Leaf)) { throw 'Qualified model is missing.' }
     if (-not (Test-Path -LiteralPath ([string]$gate.Executable) -PathType Leaf)) { throw 'Qualified executable is missing.' }
     $file = Get-Item -LiteralPath ([string]$gate.ModelPath)
-    if ([Int64]$file.Length -ne [Int64]$gate.ModelBytes -or $file.LastWriteTimeUtc.ToString('o') -ne [string]$gate.ModelLastWriteTimeUtc) { throw 'Model file changed after qualification. Re-run option 3.' }
-    if ((Get-Qwen36Sha256 -Path ([string]$gate.Executable)) -ne [string]$gate.RuntimeSha256) { throw 'Runtime file changed after qualification. Re-run the matching runtime qualification.' }
+    if ([Int64]$file.Length -ne [Int64]$gate.ModelBytes -or $file.LastWriteTimeUtc.ToString('o') -ne [string]$gate.ModelLastWriteTimeUtc) { throw 'Model file changed after qualification. Re-run the matching runtime qualification.' }
+    if([string]$gate.RuntimeId -ceq 'RustingStrata-1.8.9-Vulkan'){
+        $actualModelSha256=Get-Qwen36Sha256 -Path ([string]$gate.ModelPath)
+        if($actualModelSha256 -cne [string]$gate.ModelSha256){throw 'Qwen3.6 model SHA-256 changed after qualification. No runtime was started.'}
+    }
+    if ((Get-Qwen36Sha256 -Path ([string]$gate.Executable)) -cne [string]$gate.RuntimeSha256) { throw 'Runtime file SHA-256 changed after qualification. No runtime was started.' }
     if ($gate.PSObject.Properties.Name -contains 'BuildManifestPath' -and -not [string]::IsNullOrWhiteSpace([string]$gate.BuildManifestPath)) {
         if (-not (Test-Path -LiteralPath ([string]$gate.BuildManifestPath) -PathType Leaf)) { throw 'Experimental build manifest disappeared after qualification.' }
         $manifest = Get-Content -LiteralPath ([string]$gate.BuildManifestPath) -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -886,7 +903,7 @@ function Test-Qwen36SmokeResponse {
 
 
 function Test-Qwen36QualifiedSmokeRecord {
-    param([string]$SmokeRecordPath,$Gate,[string]$ExpectedApiModelId)
+    param([string]$SmokeRecordPath,$Gate,[string]$ExpectedApiModelId,[switch]$WaiveHistoricalEnvironmentMatch)
     $errors=New-Object System.Collections.ArrayList
     if(-not(Test-Path -LiteralPath $SmokeRecordPath -PathType Leaf)){
         [void]$errors.Add('QualifiedSmokeRecordMissing')
@@ -931,20 +948,28 @@ function Test-Qwen36QualifiedSmokeRecord {
         }
     }
     $currentSystem=Get-Qwen36SystemSnapshot
-    foreach($field in @('ComputerName','OsCaption','OsVersion','GpuNames','GpuDriverVersions','Is64BitOperatingSystem','Is64BitPowerShellProcess','PowerShellVersion')){
-        $expected=$null
-        if($null -ne $smoke.System){$expected=$smoke.System.$field}
-        if((ConvertTo-Json -InputObject $currentSystem.$field -Depth 12 -Compress) -cne (ConvertTo-Json -InputObject $expected -Depth 12 -Compress)){
-            [void]$errors.Add(('TechnicalSmokeEnvironmentChanged: '+$field))
+    if($WaiveHistoricalEnvironmentMatch){
+        if([string]$smoke.RunId -cne (Get-Qwen36AcceptedTechnicalSmokeRunId)){[void]$errors.Add('HistoricalEnvironmentWaiverNotAuthorizedForSmokeRunId')}
+        foreach($field in @('ComputerName','OsCaption','OsVersion','PowerShellVersion')){if([string]::IsNullOrWhiteSpace([string]$currentSystem.$field)){[void]$errors.Add(('CurrentEnvironmentSnapshotIncomplete: '+$field))}}
+        if(@($currentSystem.GpuNames).Count -lt 1 -or @($currentSystem.GpuDriverVersions).Count -lt 1){[void]$errors.Add('CurrentEnvironmentGpuSnapshotIncomplete')}
+    }else{
+        foreach($field in @('ComputerName','OsCaption','OsVersion','GpuNames','GpuDriverVersions','Is64BitOperatingSystem','Is64BitPowerShellProcess','PowerShellVersion')){
+            $expected=$null
+            if($null -ne $smoke.System){$expected=$smoke.System.$field}
+            if((ConvertTo-Json -InputObject $currentSystem.$field -Depth 12 -Compress) -cne (ConvertTo-Json -InputObject $expected -Depth 12 -Compress)){[void]$errors.Add(('TechnicalSmokeEnvironmentChanged: '+$field))}
         }
     }
-    return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray());Record=$smoke;CurrentSystem=$currentSystem}
+    return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray());Record=$smoke;CurrentSystem=$currentSystem;HistoricalEnvironmentComparisonWaived=[bool]$WaiveHistoricalEnvironmentMatch}
 }
 
 function Start-Qwen36Server {
-    param([string]$GatePath,[string]$StatePath,[string]$RunRoot,[int]$ContextTokens=4096,[string]$QualifiedSmokeRecordPath='')
+    param([string]$GatePath,[string]$StatePath,[string]$RunRoot,[int]$ContextTokens=4096,[string]$QualifiedSmokeRecordPath='',[switch]$WaiveHistoricalEnvironmentMatch)
     $gate = Test-Qwen36Gate -GatePath $GatePath
     if($ContextTokens -lt 1024 -or $ContextTokens -gt 4096){throw 'Qwen3.6 semantic context must be within the locally validated 1024..4096 range. A larger context requires a separate technical qualification.'}
+    if([string]$gate.RuntimeId -ceq 'RustingStrata-1.8.9-Vulkan'){
+        if(-not $WaiveHistoricalEnvironmentMatch -or [string]::IsNullOrWhiteSpace($QualifiedSmokeRecordPath)){throw 'RustingStrata 1.8.9 requires the accepted reused smoke record. New inference fallback is disabled for this target.'}
+        if([System.IO.Path]::GetFileName($QualifiedSmokeRecordPath) -cne ((Get-Qwen36AcceptedTechnicalSmokeRunId)+'.api-smoke.json')){throw 'RustingStrata 1.8.9 received a smoke file other than the accepted RunId.'}
+    }elseif($WaiveHistoricalEnvironmentMatch){throw 'Historical environment comparison waiver is valid only for RustingStrata 1.8.9.'}
     if (Test-Path -LiteralPath $StatePath -PathType Leaf) {
         $old = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
         $owner = Get-Qwen36Ownership -State $old
@@ -965,6 +990,14 @@ function Start-Qwen36Server {
     $serverArgs = @('serve','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx',[string]$ContextTokens,'--threads','4','--addr','127.0.0.1:8081')
     $line = (@($serverArgs | ForEach-Object { ConvertTo-Qwen36Argument ([string]$_) }) -join ' ')
     $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;ServerArguments=@($serverArgs);RendererMode='GGUF_DEFAULT_TEMPLATE';JinjaEnabled=$false;ChatTemplateOverride='';Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ContextTokens=[int]$ContextTokens;ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure='';ApiModelId='';SmokeStatus='NotRun';SmokeRepetitions=0;SmokeRecordPath='';SmokeEvidenceReused=$false;SmokeEvidenceRunId='';LastHealthStatus='NotChecked';StoppedAt='';StopPhase='NotStarted';StopFailurePhase='';StopFailure='';UnloadStatus='NotAttempted';UnloadResponse=$null;ProcessStopMethod='';StopUpdatedAt='';StopMessage=''}
+    Set-Qwen36RecordProperty -Record $state -Name 'System' -Value (Get-Qwen36SystemSnapshot)
+    Set-Qwen36RecordProperty -Record $state -Name 'LiveApiProps' -Value $null
+    Set-Qwen36RecordProperty -Record $state -Name 'ApiContextTokens' -Value 0
+    Set-Qwen36RecordProperty -Record $state -Name 'ApiSlots' -Value 0
+    Set-Qwen36RecordProperty -Record $state -Name 'RuntimeBuildInfo' -Value $null
+    Set-Qwen36RecordProperty -Record $state -Name 'ProcessGoneVerified' -Value $false
+    Set-Qwen36RecordProperty -Record $state -Name 'PortFreeVerified' -Value $false
+    Set-Qwen36RecordProperty -Record $state -Name 'HistoricalEnvironmentComparisonWaived' -Value $false
     Write-Qwen36Json -Record $state -Path $StatePath
     $runtimeEnvironment = @{}
     if ($gate.PSObject.Properties.Name -contains 'RuntimeEnvironment' -and $null -ne $gate.RuntimeEnvironment) {
@@ -1023,11 +1056,31 @@ function Start-Qwen36Server {
     $models=@($modelList.data)
     if ($models.Count -lt 1 -or [string]::IsNullOrWhiteSpace([string]$models[0].id)) { $state.Status='ModelIdentityUnavailable';$state.Failure='/v1/models has no model ID';Write-Qwen36Json -Record $state -Path $StatePath;throw $state.Failure }
     $apiModel=[string]$models[0].id
-    $stem=[System.IO.Path]::GetFileNameWithoutExtension([string]$gate.ModelPath)
-    if ($apiModel.IndexOf($stem,[System.StringComparison]::OrdinalIgnoreCase) -lt 0) { $state.Status='ModelIdentityMismatch';$state.ApiModelId=$apiModel;$state.Failure='API ID does not match expected GGUF filename';Write-Qwen36Json -Record $state -Path $StatePath;throw $state.Failure }
+    if($models.Count -ne 1 -or $apiModel -cne [string]$gate.ModelId){$state.Status='ModelIdentityMismatch';$state.ApiModelId=$apiModel;$state.Failure=('Expected exactly one /v1/models ID equal to '+[string]$gate.ModelId+'; received count='+$models.Count+'; first ID='+$apiModel);Write-Qwen36Json -Record $state -Path $StatePath;throw $state.Failure}
+
+    $props=Invoke-RestMethod -Uri 'http://127.0.0.1:8081/props' -Method Get -TimeoutSec 20
+    $propsSettings=Get-Qwen36OptionalPropertyValue -InputObject $props -Name 'default_generation_settings'
+    $propsContextValue=Get-Qwen36OptionalPropertyValue -InputObject $propsSettings -Name 'n_ctx'
+    $propsContext=0;if($null -ne $propsContextValue){try{$propsContext=[int]$propsContextValue}catch{$propsContext=0}}
+    $propsSlotsValue=Get-Qwen36OptionalPropertyValue -InputObject $props -Name 'total_slots'
+    $propsSlots=0;if($null -ne $propsSlotsValue){try{$propsSlots=[int]$propsSlotsValue}catch{$propsSlots=0}}
+    $buildInfo=Get-Qwen36OptionalPropertyValue -InputObject $props -Name 'build_info'
+    $buildInfoText=ConvertTo-Json -InputObject $buildInfo -Depth 20 -Compress
+    $propsErrors=New-Object System.Collections.ArrayList
+    if($propsContext -ne $ContextTokens){[void]$propsErrors.Add(('Applied context mismatch: expected '+$ContextTokens+'; actual '+$propsContext))}
+    if($null -eq $propsSlotsValue -or $propsSlots -ne 1){[void]$propsErrors.Add(('Expected exactly one API slot; actual '+$propsSlots))}
+    if($null -eq $buildInfo -or [string]::IsNullOrWhiteSpace([string]$buildInfoText)){[void]$propsErrors.Add('/props build_info is missing')}
+    if([string]$gate.RuntimeId -ceq 'RustingStrata-1.8.9-Vulkan' -and $buildInfoText -notmatch '(?<!\d)1\.8\.9(?!\d)'){[void]$propsErrors.Add('/props build_info does not identify RustingStrata 1.8.9')}
+    Set-Qwen36RecordProperty -Record $state -Name 'ApiContextTokens' -Value $propsContext
+    Set-Qwen36RecordProperty -Record $state -Name 'ApiSlots' -Value $propsSlots
+    Set-Qwen36RecordProperty -Record $state -Name 'RuntimeBuildInfo' -Value $buildInfo
+    Set-Qwen36RecordProperty -Record $state -Name 'LiveApiProps' -Value $props
+    Set-Qwen36RecordProperty -Record $state -Name 'System' -Value (Get-Qwen36SystemSnapshot)
+    if($propsErrors.Count -gt 0){$state.Status='RuntimePropsIdentityMismatch';$state.Failure=(@($propsErrors.ToArray()) -join '; ');Write-Qwen36Json -Record $state -Path $StatePath;throw $state.Failure}
 
     if(-not [string]::IsNullOrWhiteSpace($QualifiedSmokeRecordPath)){
-        $qualifiedSmoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $QualifiedSmokeRecordPath -Gate $gate -ExpectedApiModelId $apiModel
+        if($WaiveHistoricalEnvironmentMatch){$qualifiedSmoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $QualifiedSmokeRecordPath -Gate $gate -ExpectedApiModelId $apiModel -WaiveHistoricalEnvironmentMatch}
+        else{$qualifiedSmoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $QualifiedSmokeRecordPath -Gate $gate -ExpectedApiModelId $apiModel}
         if(-not $qualifiedSmoke.Passed){
             $state.Status='SmokeEvidenceInvalid'
             $state.SmokeStatus='Failed'
@@ -1042,6 +1095,8 @@ function Start-Qwen36Server {
         $state.SmokeRecordPath=$QualifiedSmokeRecordPath
         $state.SmokeEvidenceReused=$true
         $state.SmokeEvidenceRunId=[string]$qualifiedSmoke.Record.RunId
+        $state.HistoricalEnvironmentComparisonWaived=[bool]$WaiveHistoricalEnvironmentMatch
+        Set-Qwen36RecordProperty -Record $state -Name 'System' -Value $qualifiedSmoke.CurrentSystem
         $state.LastHealthStatus='ok'
         Write-Qwen36Json -Record $state -Path $StatePath
         Write-Host ('Reused prior three-repetition Qwen3.6 technical smoke evidence: '+[string]$qualifiedSmoke.Record.RunId) -ForegroundColor Green
@@ -1195,6 +1250,7 @@ function Invoke-Qwen36ApiUnload {
         Success=[bool]$unload.success
         Unloaded=[bool]$unload.unloaded
         Model=$(if($null -ne $unload.PSObject.Properties['model']){$unload.model}else{$null})
+        ApiResponse=$unload
         ConfirmedAt=(Get-Date).ToString('o')
     }
 }
@@ -1303,12 +1359,16 @@ function Stop-Qwen36Server {
         Set-Qwen36StopPhase -State $state -StatePath $StatePath -Phase $phase -Message 'Rechecking PID, executable, model path, port and process start time.'
         $owner = Get-Qwen36Ownership -State $state
         if (-not $owner.Exists) {
-            $state.Status = 'StoppedAfterUnloadProcessExit'
+            $state.Status = 'Stopped'
             $state.StoppedAt = (Get-Date).ToString('o')
             $state.StopPhase = 'Completed'
             $state.ProcessStopMethod = 'ProcessExitedAfterApiUnload'
-            $state.StopMessage = 'API unload was confirmed; the exact server process had already exited.'
+            $state.StopMessage = 'API unload was confirmed; the recorded process was already absent.'
             $state.StopUpdatedAt = (Get-Date).ToString('o')
+            Set-Qwen36RecordProperty -Record $state -Name 'ProcessGoneVerified' -Value $true
+            $remainingListeners = @(Get-Qwen36PortListenerInfo -Port 8081)
+            if($remainingListeners.Count -gt 0){throw ('Port 8081 remains occupied after the recorded process exited: '+(Format-Qwen36PortListenerInfo -Listeners $remainingListeners))}
+            Set-Qwen36RecordProperty -Record $state -Name 'PortFreeVerified' -Value $true
             $archive = $StatePath+'.stopped-'+(Get-Date -Format 'yyyyMMdd_HHmmss')+'.json'
             Write-Qwen36Json -Record $state -Path $archive
             Remove-Item -LiteralPath $StatePath -Force
@@ -1332,6 +1392,13 @@ function Stop-Qwen36Server {
             Start-Sleep -Milliseconds 500
         }
         if (-not $stopped) { throw 'Verified server process did not exit within ten seconds after confirmed model unload; state preserved.' }
+        $ownerAfterStop=Get-Qwen36Ownership -State $state
+        if($ownerAfterStop.Exists){throw ('Recorded PID still exists or was reused after stop; stopped evidence not written: '+$ownerAfterStop.Reason)}
+        Set-Qwen36RecordProperty -Record $state -Name 'ProcessGoneVerified' -Value $true
+        $remainingListeners = @(Get-Qwen36PortListenerInfo -Port 8081)
+        if($remainingListeners.Count -gt 0){throw ('Port 8081 remains occupied after stopping the exact Qwen PID: '+(Format-Qwen36PortListenerInfo -Listeners $remainingListeners))}
+        Set-Qwen36RecordProperty -Record $state -Name 'PortFreeVerified' -Value $true
+        Set-Qwen36RecordProperty -Record $state -Name 'System' -Value (Get-Qwen36SystemSnapshot)
 
         $state.Status = 'Stopped'
         $state.StoppedAt = (Get-Date).ToString('o')

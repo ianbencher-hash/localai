@@ -105,6 +105,12 @@ try{
     )
     $pureFunctions=@($engineAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $pureNames -contains $node.Name},$true))
     foreach($functionAst in $pureFunctions){. ([scriptblock]::Create($functionAst.Extent.Text))}
+    $qwen36LifecycleText=Get-LocalText 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
+    $lifeTokens=$null;$lifeErrors=$null
+    $lifeAst=[System.Management.Automation.Language.Parser]::ParseInput($qwen36LifecycleText,[ref]$lifeTokens,[ref]$lifeErrors)
+    $lifePureNames=@('Get-Qwen36OptionalPropertyValue','Get-Qwen36AcceptedTechnicalSmokeRunId','Test-Qwen36QualifiedSmokeRecord')
+    $lifePureFunctions=@($lifeAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $lifePureNames -contains $node.Name},$true))
+    foreach($functionAst in $lifePureFunctions){. ([scriptblock]::Create($functionAst.Extent.Text))}
     $script:ECManifest=$campaign
     $engineQwen36Tiers=@(Get-ECQwenSupportedContextTiers -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL')
     $engineQwen4Tiers=@(Get-ECQwenSupportedContextTiers -ModelId 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS')
@@ -363,16 +369,42 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
         ModelId=$q36Gate.ModelId;ModelSha256=$q36Gate.ModelSha256;RuntimeId=$q36Gate.RuntimeId;RuntimeSha256=$q36Gate.RuntimeSha256
         ModelPath=$q36Gate.ModelPath;Executable=$q36Gate.Executable;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ContextTokens=4096
         RendererMode='GGUF_DEFAULT_TEMPLATE';JinjaEnabled=$false;ChatTemplateOverride=''
-        SmokeStatus='Passed';SmokeRepetitions=3;SmokeRecordPath='C:\Temp\smoke.json'
+        SmokeStatus='Passed';SmokeRepetitions=3;SmokeRecordPath='C:\Temp\20261225_064253_897_debbbe0a.api-smoke.json'
+        SmokeEvidenceReused=$true;SmokeEvidenceRunId='20261225_064253_897_debbbe0a';HistoricalEnvironmentComparisonWaived=$true
+        ProcessGoneVerified=$true;PortFreeVerified=$true
+        System=[pscustomobject]@{ComputerName='SYNTHETIC-PC';OsCaption='Windows';OsVersion='10.0';GpuNames=@('AMD Radeon RX 6600M');GpuDriverVersions=@('synthetic-driver');Is64BitOperatingSystem=$true;Is64BitPowerShellProcess=$true;PowerShellVersion='5.1'}
     }
     $q36StoppedCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36Stopped -OwnerStatus ([pscustomobject]@{Owned=$false})
     $q36BadWait=$q36Stopped|ConvertTo-Json -Depth 12|ConvertFrom-Json;$q36BadWait.UnloadResponse.Waiting=1
     $q36BadWaitCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36BadWait -OwnerStatus ([pscustomobject]@{Owned=$false})
     $q36LiveOwnerCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36Stopped -OwnerStatus ([pscustomobject]@{Owned=$true})
     Add-Check 'Qwen36 stop evidence requires confirmed unload, zero waiting and stopped owner PID' ($q36StoppedCheck.Passed -and -not $q36BadWaitCheck.Passed -and -not $q36LiveOwnerCheck.Passed)
+    $q36NoPortProof=$q36Stopped|ConvertTo-Json -Depth 20|ConvertFrom-Json;$q36NoPortProof.PortFreeVerified=$false
+    $q36NoPortProofCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36NoPortProof -OwnerStatus ([pscustomobject]@{Owned=$false})
+    Add-Check 'Qwen36 stopped-state gate rejects missing port-free proof' (-not $q36NoPortProofCheck.Passed -and @($q36NoPortProofCheck.Errors|Where-Object {$_ -eq 'Port8081NotVerifiedFree'}).Count -eq 1)
 
-    $q36SmokeRunId='TECHNICAL-SMOKE-001'
+    $q36SmokeRunId='20261225_064253_897_debbbe0a'
     $q36SmokeRecord=[pscustomobject]@{RunId=$q36SmokeRunId}
+    $q36SmokePath=Join-Path ([System.IO.Path]::GetTempPath()) ('Qwen36AcceptedSmoke-'+[Guid]::NewGuid().ToString('N')+'.json')
+    $q36SmokeRepetitions=@()
+    for($i=1;$i -le 3;$i++){$q36SmokeRepetitions+=@([pscustomobject]@{Repetition=$i;Passed=$true;FinishReason='stop';VisibleContent='QWEN36_RUNTIME_OK';Response=[pscustomobject]@{choices=@([pscustomobject]@{finish_reason='stop';message=[pscustomobject]@{content='QWEN36_RUNTIME_OK';reasoning_content=''}})}})}
+    $q36SmokeFixture=[pscustomobject]@{SmokeStatus='Passed';RepetitionCount=3;RunId='20261225_064253_897_debbbe0a';ModelId=$q36Api;ModelSha256=$q36Gate.ModelSha256;RuntimeId='RustingStrata-1.8.9-Vulkan';RuntimeSha256=$q36Gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';ApiModelId=$q36Api;ExpectedVisibleContent='QWEN36_RUNTIME_OK';Request=[pscustomobject]@{model=$q36Api;max_tokens=96;stream=$false;enable_thinking=$false;reasoning_effort='off';temperature=0;messages=@([pscustomobject]@{role='user';content='Reply with exactly the text QWEN36_RUNTIME_OK.'})};Repetitions=$q36SmokeRepetitions;System=[pscustomobject]@{ComputerName='HISTORICAL-PC';OsCaption='Old Windows';OsVersion='old';GpuNames=@('old GPU');GpuDriverVersions=@('old driver');Is64BitOperatingSystem=$false;Is64BitPowerShellProcess=$false;PowerShellVersion='old'}}
+    try{
+        $q36SmokeFixture|ConvertTo-Json -Depth 24|Set-Content -LiteralPath $q36SmokePath -Encoding UTF8
+        $script:Qwen36SyntheticCurrentSystem=[pscustomobject]@{ComputerName='CURRENT-PC';OsCaption='Windows';OsVersion='10.0-current';GpuNames=@('AMD Radeon RX 6600M');GpuDriverVersions=@('current-driver');Is64BitOperatingSystem=$true;Is64BitPowerShellProcess=$true;PowerShellVersion='5.1'}
+        Set-Item -Path Function:\Get-Qwen36SystemSnapshot -Value { return $script:Qwen36SyntheticCurrentSystem }
+        $q36StrictSmoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $q36SmokePath -Gate $q36Gate -ExpectedApiModelId $q36Api
+        $q36WaivedSmoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $q36SmokePath -Gate $q36Gate -ExpectedApiModelId $q36Api -WaiveHistoricalEnvironmentMatch
+        Add-Check 'Qwen36 accepted-smoke waiver skips only historical environment equality' (-not $q36StrictSmoke.Passed -and $q36WaivedSmoke.Passed -and $q36WaivedSmoke.HistoricalEnvironmentComparisonWaived -and $q36WaivedSmoke.CurrentSystem.ComputerName -eq 'CURRENT-PC')
+        $q36BadSmoke=$q36SmokeFixture|ConvertTo-Json -Depth 24|ConvertFrom-Json;$q36BadSmoke.RunId='NOT-APPROVED-SMOKE'
+        $q36BadSmoke|ConvertTo-Json -Depth 24|Set-Content -LiteralPath $q36SmokePath -Encoding UTF8
+        $q36BadRunId=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $q36SmokePath -Gate $q36Gate -ExpectedApiModelId $q36Api -WaiveHistoricalEnvironmentMatch
+        Add-Check 'Qwen36 waiver rejects any other smoke RunId' (-not $q36BadRunId.Passed -and @($q36BadRunId.Errors|Where-Object {$_ -eq 'HistoricalEnvironmentWaiverNotAuthorizedForSmokeRunId'}).Count -eq 1)
+        $q36BadHash=$q36SmokeFixture|ConvertTo-Json -Depth 24|ConvertFrom-Json;$q36BadHash.ModelSha256=('c'*64)
+        $q36BadHash|ConvertTo-Json -Depth 24|Set-Content -LiteralPath $q36SmokePath -Encoding UTF8
+        $q36BadHashCheck=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $q36SmokePath -Gate $q36Gate -ExpectedApiModelId $q36Api -WaiveHistoricalEnvironmentMatch
+        Add-Check 'Qwen36 waiver still rejects model hash mismatches' (-not $q36BadHashCheck.Passed -and @($q36BadHashCheck.Errors|Where-Object {$_ -eq 'SmokeModelIdentityMismatch'}).Count -eq 1)
+    }finally{if(Test-Path -LiteralPath $q36SmokePath -PathType Leaf){Remove-Item -LiteralPath $q36SmokePath -Force}}
     $q36InitialStopped=[pscustomobject]@{RunId=$q36SmokeRunId;SmokeRecordPath=('C:\Logs\'+$q36SmokeRunId+'.api-smoke.json')}
     $q36InitialLink=Test-ECQwen36SmokeStateLink -StoppedState $q36InitialStopped -SmokeRecord $q36SmokeRecord
     $q36MismatchedInitial=$q36InitialStopped|Select-Object *
@@ -432,6 +464,10 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     Add-Check 'KoboldCpp context override is temporary and bounded by saved profile' ($runtimeText.Contains('ContextSizeOverride') -and $runtimeText.Contains('sameContext') -and $koboldText.Contains('ContextSizeOverride') -and $koboldText.Contains('ContextSize = [int]$contextSize')) 'Runtime context switching does not preserve exact applied context.'
     Add-Check 'Qwen runtime context tiers are read from the manifest rather than hardcoded in the execution engine' ($engineText.Contains('Qwen36SupportedContextTiers') -and $engineText.Contains('Qwen4SupportedContextTiers') -and $engineText.Contains('Get-ECQwenSupportedContextTiers') -and $engineText.Contains('SupportedContextTiers=$tiers')) 'Engine must not invent a model context tier.'
     Add-Check 'Qwen runtime identity verifier reads both API endpoints after context application' ($engineText.Contains("'/v1/models'") -and $engineText.Contains("'/props'") -and $engineText.Contains('SharedRuntimeIdentityFailure') -and $engineText.Contains('ExpectedContextTokens')) 'Both model ID and applied n_ctx must be verified.'
+    Add-Check 'Qwen36 startup reuses accepted smoke without historical stopped archive' ($engineText.Contains('Get-Qwen36AcceptedTechnicalSmokeRunId') -and $engineText.Contains('Resolve-Qwen36AcceptedSmokeRecordPath') -and -not $engineText.Contains('no archived successful Qwen3.6 1.8.9 smoke/unload/stop evidence exists'))
+    Add-Check 'Qwen36 stopped-state environment comparison uses current lifecycle snapshot' ($engineText.Contains('$recordedSystem=Get-ECProperty') -and -not $engineText.Contains('$smokeSystem=Get-ECProperty'))
+    Add-Check 'Qwen36 lifecycle validates exact current model hash, /props and no-inference reuse' ($qwen36Text.Contains('$actualModelSha256=Get-Qwen36Sha256') -and $qwen36Text.Contains('/props') -and $qwen36Text.Contains('ApiContextTokens') -and $qwen36Text.Contains('ApiSlots') -and $qwen36Text.Contains('New inference fallback is disabled for this target.'))
+    Add-Check 'Qwen36 unload retains response and verifies stopped PID plus free port' ($qwen36Text.Contains('ApiResponse=$unload') -and $qwen36Text.Contains('ProcessGoneVerified') -and $qwen36Text.Contains('PortFreeVerified'))
     Add-Check 'Qwen3.6 start path pins the qualified 4096 context' ($qwen36Text.Contains('[int]$ContextTokens=4096') -and $qwen36Text.Contains(("'--ctx',[string]"+[char]36+"ContextTokens")) -and $qwen36Text.Contains('ContextTokens=[int]$ContextTokens')) 'Qwen3.6 context must be explicit in process args and state.'
     Add-Check 'Qwen4 owner-safe stop requires explicit unload acknowledgement' ($qwen4Text.Contains('/api/unload') -and $qwen4Text.Contains('$unload.success') -and $qwen4Text.Contains('$unload.unloaded') -and $qwen4Text.Contains('Test-Qwen4OwnedProcess') -and $qwen4Text.Contains('Stop-Process -Id')) 'Qwen4 must unload and revalidate exact process ownership before PID stop.'
     Add-Check 'Qwen4 technical gate is distinct from fingerprint-only preflight' ($qwen4Text.Contains('FingerprintPassed') -and $qwen4Text.Contains('PassedForSemanticPilot') -and $qwen4Text.Contains('AllowFingerprintGate') -and $qwen4Text.Contains('Invoke-Qwen4TechnicalSmoke')) 'Only a completed visible smoke/unload/stop qualifies Qwen4 for the semantic pilot.'
