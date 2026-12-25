@@ -10,6 +10,7 @@ on:
       - "LocalAI/Config/Benchmarks/**"
       - "LocalAI/Config/InferenceRuntimes/**"
       - "LocalAI/Tools/Qwen35RuntimeKit/**"
+      - "AutomatedUploads/Tools/ExecutionCampaignKit_v0.5/**"
       - ".github/workflows/test-execution-campaign-v0.5.yml"
   pull_request:
     branches:
