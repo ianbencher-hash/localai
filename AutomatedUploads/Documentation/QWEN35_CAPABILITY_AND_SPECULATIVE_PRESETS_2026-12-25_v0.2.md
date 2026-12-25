@@ -87,7 +87,7 @@ Qwen3.6 baseline QWEN36-THINK-BASE: temperature1, top_p0.95, top_k20, min_p0, pr
 
 Qwen4 baseline SWIFTQWEN4-THINK-BASE: temperature1, top_p0.95, top_k20, min_p0, presence_penalty0, repetition_penalty1, reasoning_effort high, thinking enabled.
 
-After baseline, run three multi-parameter compound profiles per model: A reasoning-focused, B broader writing, C focused precision/planning/coding. These are defined in QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md; context/output caps remain fixed per scene during this first sampler comparison. Refine repeatable winners later.
+After baseline, run three multi-parameter compound profiles per model: A reasoning-focused, B broader writing, C focused precision/planning/coding. The exact Qwen3.6/Qwen4 sampler-only compound values are defined in the First-wave Qwen compound sampler profiles section below; context/output caps remain fixed per scene during this first sampler comparison. Refine repeatable winners later.
 
 ## Three later benchmark sets
 
