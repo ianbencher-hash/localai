@@ -268,12 +268,13 @@ jobs:
           $installerText = $installerText.Replace("c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad", $fixtureModuleHash)
           # The CI test exercises the full copy/preservation transaction without invoking unrelated model-workspace diagnostics.
           $installerText = [regex]::Replace($installerText, '(?m)^\s*Invoke-InstallerRegression\s+-ScriptPath .*\r?\n', '')
+          $installerText = $installerText.Replace('LocalAI Benchmark Campaign v0.6 installed and regression-checked.', 'LocalAI Benchmark Campaign v0.6 fixture installation completed.')
           $fixtureInstaller = Join-Path $fixturePackage "Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
           [System.IO.File]::WriteAllText($fixtureInstaller, $installerText, [System.Text.Encoding]::UTF8)
 
           # Full installer transaction: all package files except the exact matched standalone pair must be installed.
           & $fixtureInstaller -WorkspaceRoot $fixtureWorkspace
-          if ($LASTEXITCODE -ne 0) { throw "Preserve-only fixture installer returned a non-zero exit code." }
+          if (-not $?) { throw "Preserve-only fixture installer invocation failed." }
           if ((Get-FileHash -LiteralPath $fixtureRunnerPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $fixtureRunnerHash) { throw "Standalone v0.17.0 run.ps1 was overwritten." }
           if ((Get-FileHash -LiteralPath $fixtureModulePath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $fixtureModuleHash) { throw "Standalone v0.17.0 module.json was overwritten." }
           $installedPipelineRunner = Join-Path $fixtureWorkspace "Launcher\Modules\PipelineRunner\run.ps1"
