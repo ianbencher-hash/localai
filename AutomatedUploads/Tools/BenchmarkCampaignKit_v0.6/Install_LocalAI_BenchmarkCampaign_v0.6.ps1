@@ -52,13 +52,15 @@ $baselineHashes=@{
         '75dd3925f7ea7629e9aa212b105acfe05d9a08862e2de0877f7231458a77fd2a',
         '24e5029fce1b0da2e4e8e18980f483e5008048c1d200b6e95da57aa62b9f38e7',
         'da35813009fa7bc5d476c7095cd16bfc4ef172705e06368903a9a2b44c33097d',
-        '244524d2eb05807af8294bb10659236bef36ed648e88977757e4d992df3b3484'
+        '244524d2eb05807af8294bb10659236bef36ed648e88977757e4d992df3b3484',
+        '2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d'
     )
     'launcher/modules/standalonebenchmarks/module.json'=@(
         '34afe275648a786b3a621187dd220963e2f6d7fe086fea8f947905110f84eb01',
         '0f4396df9b78f74272c69fa6c1841820730f9bf9687407522160c958a506090c',
         '3bde04964d23a09e617a67e39499bc9b42adccd7ce15d3facf653080fb6ca1ba',
-        '0434596ddb598dc577bc0c4c8b0234b16dbe8a039ada9a71ecb42ef35c8c5c23'
+        '0434596ddb598dc577bc0c4c8b0234b16dbe8a039ada9a71ecb42ef35c8c5c23',
+        'c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad'
     )
     'launcher/modules/pipelinerunner/run.ps1'=@(
         '795e28c375aa8f74e54727a12f0c1b4fdb1e54af471979294b4aefa7cfb5fb2c',
@@ -102,6 +104,42 @@ foreach($dependency in @(
     'Launcher\Modules\KoboldCpp\run.ps1'
 )){
     if(-not(Test-Path -LiteralPath (Join-Path $rootPath $dependency))){throw ("Required LocalAI dependency missing: "+$dependency)}
+}
+$standaloneRunnerPath=Join-Path $rootPath 'Launcher\Modules\StandaloneBenchmarks\run.ps1'
+$standaloneModulePath=Join-Path $rootPath 'Launcher\Modules\StandaloneBenchmarks\module.json'
+$userV017RunnerHash='2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d'
+$userV017ModuleHash='c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad'
+$currentStandaloneRunnerHash=Get-FileSha256 $standaloneRunnerPath
+$currentStandaloneModuleHash=Get-FileSha256 $standaloneModulePath
+$runnerIsUserV017=($currentStandaloneRunnerHash -eq $userV017RunnerHash)
+$moduleIsUserV017=($currentStandaloneModuleHash -eq $userV017ModuleHash)
+if($runnerIsUserV017 -xor $moduleIsUserV017){
+    throw 'Only one file from the user-local Standalone Workbench v0.17.0 pair was found. Restore the matching run.ps1 and module.json pair before upgrading. No files have been modified.'
+}
+$preserveStandaloneV017=($runnerIsUserV017 -and $moduleIsUserV017)
+if($preserveStandaloneV017){
+    foreach($dependency in @(
+        'Config\Benchmarks\Standalone\Registry.json',
+        'Config\Benchmarks\Standalone\Scenes',
+        'Config\Benchmarks\Standalone\NightlyExperimentPlan.json',
+        'Launcher\Engine\Compute\TemporaryProcessorCeiling.ps1',
+        'Launcher\Engine\Compute\ThermalCooldownGate.ps1',
+        'Launcher\Engine\Benchmarks\NightlyQualification.ps1',
+        'Launcher\Engine\Benchmarks\StandaloneBatchDisposition.ps1',
+        'Launcher\Engine\Benchmarks\StandaloneBenchmarkUtilities.ps1'
+    )){
+        if(-not(Test-Path -LiteralPath (Join-Path $rootPath $dependency))){
+            throw ('The recognized Standalone Workbench v0.17.0 requires a dependency that is missing: '+$dependency+'. No files have been modified.')
+        }
+    }
+    $localStandaloneText=Get-Content -LiteralPath $standaloneRunnerPath -Raw -Encoding UTF8
+    $localStandaloneModule=Get-Json $standaloneModulePath
+    if($localStandaloneText -notmatch 'Get-LocalAIThermalCooldownDecision' -or $localStandaloneText -notmatch 'NightlyQualification.ps1' -or $localStandaloneText -notmatch 'Get-StandaloneBatchDisposition' -or $localStandaloneText -notmatch 'ReasoningTraceOnly'){
+        throw 'The recognized v0.17.0 files do not contain the expected cooldown/nightly/evidence safeguards. No files have been modified.'
+    }
+    if([string]$localStandaloneModule.Version -ne '0.17.0' -or @($localStandaloneModule.RequiredPaths).Count -lt 10){
+        throw 'The recognized Standalone Workbench module manifest does not match the expected v0.17.0 contract. No files have been modified.'
+    }
 }
 $manifest=Get-Json $manifestPath
 if([int]$manifest.SchemaVersion -ne 1 -or [string]$manifest.PackageId -ne $packageId){throw 'Package manifest identity/schema mismatch.'}
@@ -152,7 +190,17 @@ foreach($key in $baselineHashes.Keys){
 if($baselineMismatches.Count -gt 0){
     throw ('Unsupported workspace file version(s). No files have been modified:'+ [Environment]::NewLine + ' - ' + ($baselineMismatches -join ([Environment]::NewLine + ' - ')))
 }
-foreach($entry in $entries){
+$installationEntries=@($entries)
+if($preserveStandaloneV017){
+    $installationEntries=@($entries | Where-Object {
+        $entryKey=([string]$_.Path).Replace('\','/').ToLowerInvariant()
+        $entryKey -notin @('launcher/modules/standalonebenchmarks/run.ps1','launcher/modules/standalonebenchmarks/module.json')
+    })
+    if($installationEntries.Count -ne ($entries.Count-2)){
+        throw 'The preservation rule did not exclude exactly the two standalone module files. No files have been modified.'
+    }
+}
+foreach($entry in $installationEntries){
     $relative=([string]$entry.Path).Replace('/','\')
     $destination=Join-Path $rootPath $relative
     $current=Get-FileSha256 $destination
@@ -166,7 +214,10 @@ $standaloneText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\S
 $selectionEngineText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Engine\SelectedModelConfiguration.ps1') -Raw -Encoding UTF8
 if($runnerText -notmatch 'Invoke-PipelineBenchmarkCampaign' -or $runnerText -notmatch 'ReasoningSourceRequired' -or $runnerText -notmatch 'BenchmarkOnly'){throw 'Pipeline pilot runner is missing its campaign, benchmark-menu or trace-source safeguards.'}
 if($runnerText -notmatch 'Get-LocalAISelectedModelConfiguration' -or $selectionEngineText -notmatch 'GenerationPresetSidecarSHA256' -or $selectionEngineText -notmatch 'Get-LocalAIPreset'){throw 'Pipeline runner is missing the verified selected-model preset bridge.'}
-if($standaloneText -notmatch 'Get-LocalAIThermalPacingDecision' -or $standaloneText -notmatch 'RequestedPostRunIdleSeconds' -or $standaloneText -notmatch 'PostRunIdlePolicy'){throw 'Standalone runner is missing adaptive thermal pacing integration.'}
+if(-not $preserveStandaloneV017 -and ($standaloneText -notmatch 'Get-LocalAIThermalPacingDecision' -or $standaloneText -notmatch 'RequestedPostRunIdleSeconds' -or $standaloneText -notmatch 'PostRunIdlePolicy')){throw 'Standalone runner is missing adaptive thermal pacing integration.'}
+if($preserveStandaloneV017){
+    Write-Host 'Detected the exact user-local Standalone Workbench v0.17.0 pair; the existing cooldown/nightly runner and module manifest will be retained.' -ForegroundColor Cyan
+}
 if($PreflightOnly){
     Write-Host 'PRE-FLIGHT PASSED. No workspace files were modified.' -ForegroundColor Green
     Write-Host ('Validated {0} payload files and all supported baseline hashes.' -f $entries.Count)
@@ -178,7 +229,7 @@ $backupRoot=Join-Path $rootPath ('Backups\LocalAI_BenchmarkCampaign_v0.6\'+$stam
 New-Item -ItemType Directory -Path $backupRoot -Force|Out-Null
 $touched=New-Object System.Collections.ArrayList
 try{
-    foreach($entry in $entries){
+    foreach($entry in $installationEntries){
         $relative=([string]$entry.Path).Replace('/','\')
         $source=Join-Path $payload $relative
         $destination=[System.IO.Path]::GetFullPath((Join-Path $rootPath $relative))
@@ -205,8 +256,16 @@ try{
     Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1')
     Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-SelectedModelPresetIntegration.ps1')
     Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-ThermalPacing.ps1')
+    if($preserveStandaloneV017){
+        if((Get-FileSha256 $standaloneRunnerPath) -ne $userV017RunnerHash -or (Get-FileSha256 $standaloneModulePath) -ne $userV017ModuleHash){
+            throw 'The preserved Standalone Workbench v0.17.0 files changed during installation.'
+        }
+    }
     Write-Host ''
     Write-Host 'LocalAI Benchmark Campaign v0.6 installed and regression-checked.' -ForegroundColor Green
+    if($preserveStandaloneV017){
+        Write-Host 'Standalone Workbench v0.17.0 was preserved; its existing cooldown and nightly qualification path was not replaced.' -ForegroundColor Cyan
+    }
     Write-Host ('Backup folder: {0}' -f $backupRoot) -ForegroundColor DarkGray
     Write-Host 'Restart Start_LocalAI.bat before opening the benchmark modules.' -ForegroundColor Cyan
 }catch{
