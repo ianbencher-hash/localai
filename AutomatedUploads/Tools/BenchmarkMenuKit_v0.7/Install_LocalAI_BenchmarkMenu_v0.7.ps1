@@ -40,7 +40,7 @@ $baselineHashes=@{
         '8f43340ef394c0758f9178deb9b3ca8ab9a70f799ac82be5dbd6e898c94d8987'
     )
     'config/pipelines/kestrel_shelf_benchmark_council_gemma_validated.json'=@('2bb63272fe2dccb77b98cd5e09af2861ea05624fa2268a64c6274455fab7d1d1')
-    'config/pipelines/kestrel_shelf_benchmark_gemma_nemotrond ualspecialists_v0151.json'=@('85d9d57e8848dd81fd5cca4a567d94e1679b2d5a34acdc67581d709e460fdee0')
+    'config/pipelines/kestrel_shelf_benchmark_gemma_nemotrondualspecialists_v0151.json'=@('85d9d57e8848dd81fd5cca4a567d94e1679b2d5a34acdc67581d709e460fdee0')
     'config/pipelines/kestrel_shelf_benchmark_gemma_nemotrontimeline_phinpc_v0151.json'=@('fb4fd3b2c898e9505d4fc348565798074da6ffaa01effbf2d4a36519cfe93040')
     'config/pipelines/kestrel_shelf_benchmark_gemma_phi_specialists_v0150.json'=@('4518f150a0342bcd6555a6ca7367e9bc05c2c5e421575be3d178b0b6d907885f')
 }
