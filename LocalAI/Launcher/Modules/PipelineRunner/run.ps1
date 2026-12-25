@@ -9,6 +9,10 @@ $pipelineRoot=Join-Path $WorkspaceRoot 'Config\Pipelines'
 $launcherConfigPath=Join-Path $WorkspaceRoot 'Config\Launcher.json'
 $runtimeManagerPath=Join-Path $WorkspaceRoot 'Launcher\Modules\RuntimeManager\run.ps1'
 . $enginePath
+$thermalPacingPath=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ThermalPacing.ps1'
+if (-not (Test-Path -LiteralPath $thermalPacingPath -PathType Leaf)) { throw 'Workload-aware thermal pacing engine is missing.' }
+. $thermalPacingPath
+if ($null -eq $script:ThermalConsecutiveHeavyRuns) { $script:ThermalConsecutiveHeavyRuns=0 }
 $outputValidatorPath=Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineOutputValidator.ps1'
 if (Test-Path -LiteralPath $outputValidatorPath -PathType Leaf) { . $outputValidatorPath }
 $config=Get-LocalAIJsonFile -Path $launcherConfigPath
@@ -44,9 +48,50 @@ function Select-Preset {
     $index=[int]$choice-1; if ($index -lt 0 -or $index -ge (@($items)).Count) { throw 'Invalid preset selection.' }
     return (Get-LocalAIPreset -ModelProfile $ModelProfile -PresetId ([string]$items[$index].Id))
 }
+function Get-LocalAIPipelineBenchmarkPreset {
+    param([Parameter(Mandatory=$true)]$Definition,[Parameter(Mandatory=$true)]$ModelProfile,[Parameter(Mandatory=$true)][string]$PresetId,[string]$PresetSetId='')
+    $base=Get-LocalAIPreset -ModelProfile $ModelProfile -PresetId $PresetId
+    if ([string]::IsNullOrWhiteSpace($PresetSetId)) { return $base }
+    $sets=@()
+    if ($Definition.PSObject.Properties.Name -contains 'BenchmarkPresetSets' -and $null -ne $Definition.BenchmarkPresetSets) {
+        $sets=@($Definition.BenchmarkPresetSets | Where-Object { [string]$_.Id -eq $PresetSetId })
+    }
+    if ($sets.Count -ne 1) { throw ('Benchmark preset set {0} is not defined exactly once in pipeline {1}.' -f $PresetSetId,$Definition.Id) }
+    $byProfile=$sets[0].ByProfileId
+    if ($null -eq $byProfile) { return $base }
+    $overrideProperty=$byProfile.PSObject.Properties[[string]$ModelProfile.Id]
+    if ($null -eq $overrideProperty) { return $base }
+    $overrideParameters=$overrideProperty.Value
+    if ($null -ne $overrideParameters.PSObject.Properties['Parameters']) { $overrideParameters=$overrideParameters.Parameters }
+    $allowed=@('temperature','top_p','top_k','min_p','rep_pen','rep_pen_range','presence_penalty','frequency_penalty')
+    $validated=[ordered]@{}
+    foreach ($prop in $overrideParameters.PSObject.Properties) {
+        if ($allowed -notcontains $prop.Name) { throw ('Unsupported benchmark sampler field {0} for {1}.' -f $prop.Name,$ModelProfile.Id) }
+        $v=[double]$prop.Value
+        switch ($prop.Name) {
+            'temperature' { if ($v -lt 0 -or $v -gt 2) { throw 'Temperature must be between 0 and 2.' } }
+            'top_p' { if ($v -le 0 -or $v -gt 1) { throw 'top_p must be greater than 0 and at most 1.' } }
+            'top_k' { if ($v -lt 0) { throw 'top_k cannot be negative.' } }
+            'min_p' { if ($v -lt 0 -or $v -gt 1) { throw 'min_p must be between 0 and 1.' } }
+            'rep_pen' { if ($v -le 0) { throw 'rep_pen must be greater than zero.' } }
+            'rep_pen_range' { if ($v -lt 0) { throw 'rep_pen_range cannot be negative.' } }
+            'presence_penalty' { if ($v -lt -2 -or $v -gt 2) { throw 'presence_penalty must be between -2 and 2.' } }
+            'frequency_penalty' { if ($v -lt -2 -or $v -gt 2) { throw 'frequency_penalty must be between -2 and 2.' } }
+        }
+        $validated[$prop.Name]=$prop.Value
+    }
+    if ($validated.Count -eq 0) { throw ('Benchmark preset override {0}/{1} has no sampler fields.' -f $PresetSetId,$ModelProfile.Id) }
+    return [pscustomobject]@{
+        Id=([string]$base.Id+'@'+$PresetSetId);Name=([string]$base.Name+' / '+$PresetSetId)
+        Description='Temporary benchmark-only sampler override; does not modify the installed GenerationProfile.'
+        Status='BenchmarkOnly';Provenance=('Campaign preset set '+$PresetSetId+'; profile '+[string]$ModelProfile.Id)
+        Notes='Stored in the immutable run request. Existing profile preset IDs and values are unchanged.'
+        Parameters=([pscustomobject]$validated)
+    }
+}
 function New-RunRecord {
     param([string]$Name,[string]$Model,[string]$ModelFile,[string]$ProfileId,[string]$ProfileName)
-    return [pscustomobject]@{SchemaVersion=3;RunId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff');Name=$Name;PipelineId=$null;PipelinePurpose=$null;OriginalInput=$null;Status='Running';StartedAt=(Get-Date).ToString('o');CompletedAt=$null;Model=$Model;ModelFile=$ModelFile;ModelProfile=$ProfileName;ModelProfileId=$ProfileId;Endpoint=$baseUrl;LastCompletedStage=$null;LastAttemptedStage=$null;FinalOutputStageId=$null;FinalOutputLabel=$null;FinalOutput=$null;ErrorMessage=$null;FailureAssessment=$null;RecoveryCaseJsonPath=$null;RecoveryCaseTextPath=$null;CalculationPlanPath=$null;CalculationVerificationJsonPath=$null;CalculationVerificationTextPath=$null;CalculationVerificationStatus=$null;CalculationExtractionEnabled=$false;CalculationExtractionStageId=$null;CalculationExtractionStatus=$null;CalculationExtractionSourcePath=$null;CalculationExtractionCandidatePath=$null;CalculationExtractionJsonPath=$null;CalculationExtractionTextPath=$null;ReferenceFilesLoaded=@();RetrievalStatus=$null;RetrievalPacketPath=$null;RetrievalQuery=$null;RetrievalResultCount=0;RetrievalModelFingerprint=$null;RetrievalStdoutPath=$null;BenchmarkOptIn=$false;BenchmarkDatasetName=$null;BenchmarkLogged=$false;BenchmarkFolder=$null;BenchmarkJsonPath=$null;BenchmarkTextPath=$null;BenchmarkError=$null;EngineeringBenchmarkProjectId='LocalAI_System_Engineering';EngineeringBenchmarkTrack='';EngineeringBenchmarkExperimentId='';EngineeringBenchmarkHypothesis='';EngineeringBenchmarkFolder=$null;EngineeringBenchmarkJsonPath=$null;EngineeringBenchmarkTextPath=$null;ErrorEventJsonPath=$null;ErrorEventTextPath=$null;OutputValidationStatus='NotConfigured';OutputValidationFailureCount=0;Stages=@()}
+    return [pscustomobject]@{SchemaVersion=3;RunId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff');Name=$Name;PipelineId=$null;PipelinePurpose=$null;OriginalInput=$null;Status='Running';StartedAt=(Get-Date).ToString('o');CompletedAt=$null;Model=$Model;ModelFile=$ModelFile;ModelProfile=$ProfileName;ModelProfileId=$ProfileId;Endpoint=$baseUrl;LastCompletedStage=$null;LastAttemptedStage=$null;FinalOutputStageId=$null;FinalOutputLabel=$null;FinalOutput=$null;ErrorMessage=$null;FailureAssessment=$null;RecoveryCaseJsonPath=$null;RecoveryCaseTextPath=$null;CalculationPlanPath=$null;CalculationVerificationJsonPath=$null;CalculationVerificationTextPath=$null;CalculationVerificationStatus=$null;CalculationExtractionEnabled=$false;CalculationExtractionStageId=$null;CalculationExtractionStatus=$null;CalculationExtractionSourcePath=$null;CalculationExtractionCandidatePath=$null;CalculationExtractionJsonPath=$null;CalculationExtractionTextPath=$null;ReferenceFilesLoaded=@();RetrievalStatus=$null;RetrievalPacketPath=$null;RetrievalQuery=$null;RetrievalResultCount=0;RetrievalModelFingerprint=$null;RetrievalStdoutPath=$null;BenchmarkOptIn=$false;BenchmarkDatasetName=$null;BenchmarkLogged=$false;BenchmarkFolder=$null;BenchmarkJsonPath=$null;BenchmarkTextPath=$null;BenchmarkError=$null;BenchmarkCampaignId='';BenchmarkPresetSetId='';BenchmarkConditionRole='';ThermalPacingHistory=@();EngineeringBenchmarkProjectId='LocalAI_System_Engineering';EngineeringBenchmarkTrack='';EngineeringBenchmarkExperimentId='';EngineeringBenchmarkHypothesis='';EngineeringBenchmarkFolder=$null;EngineeringBenchmarkJsonPath=$null;EngineeringBenchmarkTextPath=$null;ErrorEventJsonPath=$null;ErrorEventTextPath=$null;OutputValidationStatus='NotConfigured';OutputValidationFailureCount=0;Stages=@()}
 }
 function Invoke-SingleRequest {
     $ctx=Get-ActiveContextAndProfile
@@ -330,7 +375,7 @@ function Invoke-LocalAICalculationExtraction {
 }
 
 function Invoke-PipelineDefinition {
-    param([string]$PipelineId='', [AllowNull()][string]$InputTextOverride=$null)
+    param([string]$PipelineId='', [AllowNull()][string]$InputTextOverride=$null,[string]$BenchmarkPresetSetId='', [string]$BenchmarkCampaignId='', [string]$BenchmarkConditionRole='', [switch]$NonInteractiveBenchmarkRun)
     $ctx = $null
     try { $ctx = Get-ActiveContextAndProfile } catch { }
     $files=@(Get-ChildItem -LiteralPath $pipelineRoot -Filter '*.json' -File | Sort-Object Name)
@@ -394,7 +439,8 @@ function Invoke-PipelineDefinition {
         $benchmarkEnabled=[bool](Get-LocalAIPropertyValue -Object $benchmarkSettings -Name 'Enabled' -Default $false)
         $promptForOptIn=[bool](Get-LocalAIPropertyValue -Object $benchmarkSettings -Name 'PromptForOptIn' -Default $true)
         $benchmarkDataset=[string](Get-LocalAIPropertyValue -Object $benchmarkSettings -Name 'DatasetName' -Default 'General')
-        if ($benchmarkEnabled -and $promptForOptIn) {
+        if ($NonInteractiveBenchmarkRun) { $benchmarkOptIn=$benchmarkEnabled }
+        elseif ($benchmarkEnabled -and $promptForOptIn) {
             Write-Host ''
             Write-Host 'Benchmark copy is separate from the normal immutable run archive.' -ForegroundColor DarkGray
             $benchmarkAnswer=Read-Host 'Add this run to the comparison benchmark? (Y/N)'
@@ -424,6 +470,11 @@ function Invoke-PipelineDefinition {
     else { $inputText=Read-UserInputText }
     $record=New-RunRecord -Name ([string]$definition.Name) -Model 'Multi-model pipeline' -ModelFile '' -ProfileId 'multi-model' -ProfileName 'Stage-specific model profiles'
     $record.PipelineId=[string]$definition.Id
+    $record.BenchmarkCampaignId=$BenchmarkCampaignId
+    $record.BenchmarkPresetSetId=$BenchmarkPresetSetId
+    $record.BenchmarkConditionRole=$BenchmarkConditionRole
+    $script:LastPipelineRunId=[string]$record.RunId
+    $script:LastPipelineRunJsonPath=''
     $record.PipelinePurpose=if ($definition.PSObject.Properties.Name -contains 'PipelinePurpose') {[string]$definition.PipelinePurpose} else {[string]$definition.Description}
     $record.OriginalInput=$inputText
     $record.BenchmarkOptIn=$benchmarkOptIn; $record.BenchmarkDatasetName=$benchmarkDataset
@@ -495,7 +546,7 @@ function Invoke-PipelineDefinition {
         }
         $plannedProfile=Get-LocalAIModelGenerationProfile -WorkspaceRoot $WorkspaceRoot -ModelContext $plannedContext
         if ($hasModelProfileId -and -not [string]::Equals([string]$plannedProfile.Profile.Id,[string]$stage.ModelProfileId,[System.StringComparison]::OrdinalIgnoreCase)) { throw ('Stage {0} resolved to profile {1}, not requested profile {2}.' -f $stage.Id,$plannedProfile.Profile.Id,$stage.ModelProfileId) }
-        $plannedPreset=Get-LocalAIPreset -ModelProfile $plannedProfile.Profile -PresetId ([string]$stage.GenerationPreset)
+        $plannedPreset=Get-LocalAIPipelineBenchmarkPreset -Definition $definition -ModelProfile $plannedProfile.Profile -PresetId ([string]$stage.GenerationPreset) -PresetSetId $BenchmarkPresetSetId
         $resolvedStageModelFiles[[string]$stage.Id]=$plannedModelFile
         $preflight += [pscustomobject]@{StageId=[string]$stage.Id;ModelFile=$plannedModelFile;Profile=$plannedProfile.Profile;ProfilePath=$plannedProfile.Path;PresetId=[string]$plannedPreset.Id}
     }
@@ -554,7 +605,7 @@ function Invoke-PipelineDefinition {
             $runtimeCheck=Get-CurrentRuntime
             if (-not $runtimeCheck.ApiReady -or -not $runtimeCheck.SafeToManage -or -not $runtimeCheck.State -or -not [string]::Equals([string]$runtimeCheck.State.ModelFile,[string]$ctx.Context.ModelFile,[System.StringComparison]::OrdinalIgnoreCase)) { throw ('Runtime ownership or model identity verification failed before stage {0}. No generation request was sent.' -f $stage.Id) }
             $profile=$ctx.Profile; $modelId=$ctx.Context.ModelId
-            $preset=Get-LocalAIPreset -ModelProfile $profile -PresetId ([string]$stage.GenerationPreset)
+            $preset=Get-LocalAIPipelineBenchmarkPreset -Definition $definition -ModelProfile $profile -PresetId ([string]$stage.GenerationPreset) -PresetSetId $BenchmarkPresetSetId
             $template=[string]$stage.UserPromptTemplate
             $handoffLimits=$null
             if ($stage.PSObject.Properties.Name -contains 'HandoffTokenLimits') { $handoffLimits=$stage.HandoffTokenLimits }
@@ -581,7 +632,7 @@ function Invoke-PipelineDefinition {
             $stageRecord=[pscustomobject]@{
                 Id=[string]$stage.Id;Name=[string]$stage.Name;StageRole=[string]$stage.StageRole;OutputContract=[string]$stage.OutputContract;StageIndex=$stageIndex;StageCount=$stageCount;NextStageName=$nextStageName;SystemPrompt=$systemPrompt;Model=$modelId;ModelFile=$ctx.Context.ModelFile;ModelProfile=$profile.Name;ModelProfileId=$profile.Id;ProcessId=$ctx.Context.ProcessId
                 Reasoning='';ReasoningSource='';ReasoningRequired=$stageReasoningRequired;ReasoningHandoffOnly=$stageReasoningHandoffOnly;ReasoningTraceMissing=$false;Preset=$preset.Name;PresetId=$preset.Id;PresetStatus=$preset.Status;PresetProvenance=$preset.Provenance;Status='Running';StartedAt=$stageStarted;CompletedAt=$null;Request=$null;Response=$null;Output='';ErrorMessage=$null;ErrorBody=$null;HttpStatus=$null
-                PromptTokens=$null;ContextLimitTokens=$null;SafetyMarginTokens=$safetyMargin;RequestedMaxTokens=$maxTokens;AppliedMaxTokens=$null;FinishReason=$null;Truncated=$false;HandoffTokenLimits=$handoffLimits;ExpandedUserPrompt=$userPrompt
+                PromptTokens=$null;ContextLimitTokens=$null;SafetyMarginTokens=$safetyMargin;RequestedMaxTokens=$maxTokens;AppliedMaxTokens=$null;FinishReason=$null;Truncated=$false;HandoffTokenLimits=$handoffLimits;ExpandedUserPrompt=$userPrompt;ThermalPacingDecision=$null;ThermalPacingWait=$null
                 CalculationExtractionStatus=$null;CalculationExtractionJsonPath=$null;OutputValidation=$null;PassGate=$null;EffectiveHandoffOutput=''
             }
             $record.Stages=@($record.Stages)+@($stageRecord); $record.LastAttemptedStage=[string]$stage.Id
@@ -607,6 +658,12 @@ function Invoke-PipelineDefinition {
             $stageRecord.CompletedAt=(Get-Date).ToString('o'); $stageRecord.Request=$result.Request; $stageRecord.Response=$result.Response; $stageRecord.Output=$result.Text
             $stageRecord.PromptTokens=$result.PromptTokens; $stageRecord.ContextLimitTokens=$result.ContextLimitTokens; $stageRecord.SafetyMarginTokens=$result.SafetyMarginTokens
             $stageRecord.RequestedMaxTokens=$result.RequestedMaxTokens; $stageRecord.AppliedMaxTokens=$result.AppliedMaxTokens; $stageRecord.FinishReason=$result.FinishReason; $stageRecord.Truncated=$result.WasTruncated
+            $generationSeconds=[Math]::Round(((Get-Date)-[DateTime]::Parse([string]$stageStarted)).TotalSeconds,2)
+            $thermalDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds $generationSeconds -PromptTokens ([int]$result.PromptTokens) -CompletionTokens ([int]$result.CompletionTokens) -ConsecutiveHeavyRuns ([int]$script:ThermalConsecutiveHeavyRuns)
+            $stageRecord.ThermalPacingDecision=$thermalDecision
+            if ([string]$thermalDecision.WorkloadClass -in @('Heavy','VeryHeavy')) { $script:ThermalConsecutiveHeavyRuns++ } else { $script:ThermalConsecutiveHeavyRuns=0 }
+            $stageRecord.ThermalPacingWait=Wait-LocalAIThermalPacing -Decision $thermalDecision -Label ([string]$stage.Name)
+            $record.ThermalPacingHistory=@($record.ThermalPacingHistory)+@([pscustomobject]@{StageId=[string]$stage.Id;Decision=$thermalDecision;Wait=$stageRecord.ThermalPacingWait})
             if ($result.WasTruncated) {
                 [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
                 throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
@@ -771,7 +828,8 @@ function Invoke-PipelineDefinition {
             if ($null -ne $recoveryCase.Assessment -and -not [bool]$recoveryCase.Assessment.RequiresModelCouncil) {
                 Write-Host 'The failure is deterministically classified. A model council call was skipped to conserve resources; option 9 remains available for an explicit second opinion.' -ForegroundColor Green
             } else {
-                $sendToCouncil=Read-Host 'Send this ambiguous failure to the separate Recovery Council now? (Y/N)'
+                $sendToCouncil='N'
+                if (-not $NonInteractiveBenchmarkRun) { $sendToCouncil=Read-Host 'Send this ambiguous failure to the separate Recovery Council now? (Y/N)' }
                 if ($sendToCouncil -match '^(?i)y(es)?$') {
                     try {
                         $councilCase=Get-LocalAIJsonFile -Path $recoveryCase.JsonPath
@@ -783,7 +841,8 @@ function Invoke-PipelineDefinition {
         }
         Write-Host ('Pipeline failed after stage: {0}' -f $record.LastCompletedStage) -ForegroundColor Red; Write-Host ('Checkpoint: {0}' -f $saved.JsonPath) -ForegroundColor DarkGray; throw
     }
-    [void](Read-Host 'Press Enter to return')
+    $script:LastPipelineRunJsonPath=[string]$saved.JsonPath
+    if (-not $NonInteractiveBenchmarkRun) { [void](Read-Host 'Press Enter to return') }
 }
 
 function Invoke-LastRecoveryReview {
