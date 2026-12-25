@@ -148,6 +148,8 @@ RequiredContextTokens =
 Fit = RequiredContextTokens <= 4096
 ```
 
+Because `input_tokens` already counts the rendered prompt including its template, retain the configured 384 tokens as an **additional fixed headroom reserve** for this campaign, not as an estimate of unknown template overhead. This deliberately conservative treatment preserves the manifest's original 384/192 reserves and all four supplied fit thresholds. Do not subtract template tokens from the reserve or lower it in this increment.
+
 If not fit: hold that scene's pilot jobs. Do not dispatch that scene with a smaller output limit or another context tier.
 
 For every generated request, compare `usage.prompt_tokens` with that scene's preflight `input_tokens`. They must match exactly. Missing usage or a mismatch marks the run as a preflight-parity failure, makes it ineligible for reuse, and holds the affected scene's remaining jobs pending review. Do not silently accept the old provisional-fit warning as a pass.
