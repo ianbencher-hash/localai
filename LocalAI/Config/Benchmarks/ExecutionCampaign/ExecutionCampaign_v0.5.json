@@ -500,7 +500,7 @@
         "ComponentId": "BM-DISTILL-001",
         "Phase": "BM_DISTILL_PACKET",
         "SceneId": "BM-DISTILL-001",
-        "Status": "ImplementedPendingTests",
+        "Status": "IMPLEMENTED_NOT_TARGET_VERIFIED",
         "ExecutionKind": "ModelGeneration",
         "CandidateModelIds": [
           "Phi-4-mini-instruct",
@@ -612,7 +612,15 @@
           "PairContext": "Exact 3072 context and 700 output tokens; both arms tokenizer-preflighted before dispatch; either-arm fit failure holds both.",
           "Outcome": "Append-only paired result with exact tokenizer counts, headroom, helper cost and separate human-gated relief dispositions."
         },
-        "CandidateSelectionGate": "Both TRACK candidates completed and individually reviewed; selected helper passed TRACK and has at least one completed, human-approved v0.5 primary-scene role-evidence RunId."
+        "CandidateSelectionGate": "Both TRACK candidates completed and individually reviewed; selected helper passed TRACK and has at least one completed, human-approved v0.5 primary-scene role-evidence RunId.",
+        "CIQualification": {
+          "WorkflowRunId": 51832661855,
+          "WorkflowHead": "1ba2540f2fb66a8b6c7c96856df690585900f521",
+          "CampaignDiagnostics": "40/40 PASS",
+          "TargetInstallation": "NOT_PERFORMED",
+          "SemanticRuns": "NOT_PERFORMED",
+          "QueueRelease": "NOT_AUTHORIZED"
+        }
       },
       {
         "ComponentId": "BM-ROUTE-001",

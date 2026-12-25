@@ -155,7 +155,8 @@ $baselineHashes=@{
     )
     'config/benchmarks/executioncampaign/executioncampaign_v0.5.json'=@(
         '00d7e9faef3015fc60f2660580242a66117def37',
-        '3760dac4a164abec771fb53d9b10be65ef46d0ae'
+        '3760dac4a164abec771fb53d9b10be65ef46d0ae',
+        'a340a07b4023dd0611ec75cfe3d985703923712e'
     )
     'config/benchmarks/standalone/scenes/bm-track-001.json'=@(
         '897dda9defdb8d7d1eb38fcda8e1b020b8832a90'
