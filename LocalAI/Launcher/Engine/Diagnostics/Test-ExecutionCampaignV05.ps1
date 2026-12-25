@@ -94,7 +94,15 @@ try{
     Add-Check 'BM-DISTILL continuation scene pins identical task, 700-token output and exact 3072 context' ([string]$distillContinuation.BenchmarkId -eq 'BM-DISTILL-CONTINUATION-001' -and [int]$distillContinuation.MaxTokens -eq 700 -and [int]$distillContinuation.ContextTokens -eq 3072 -and [int]$distillContinuation.SafetyMarginTokens -eq 192) 'Continuation scene identity/budget mismatch.'
     $engineAstTokens=$null;$engineAstErrors=$null
     $engineAst=[System.Management.Automation.Language.Parser]::ParseInput($engineComponentText,[ref]$engineAstTokens,[ref]$engineAstErrors)
-    $pureNames=@('New-ECJob','Add-ECDistillStringValues','Get-ECDistillWordCount','Test-ECDistillPacket','Test-ECDistillContinuationOutput','Get-ECDistillTextHash','Get-ECDistillComponentEconomyMetrics','Get-ECDistillContinuationPrompt','Get-ECQwenSupportedContextTiers','New-ECQwenSceneContextPlan','Test-ECQwenRuntimeIdentityContext','Get-ECQwenFailureScope','Get-ECQwenHoldTargets','Test-ECGemmaArchivedPairContract','New-ECGemmaSpeculativeJobs')
+    $pureNames=@(
+        'New-ECJob','Add-ECDistillStringValues','Get-ECDistillWordCount','Test-ECDistillPacket','Test-ECDistillContinuationOutput','Get-ECDistillTextHash','Get-ECDistillComponentEconomyMetrics','Get-ECDistillContinuationPrompt',
+        'Get-ECQwenSupportedContextTiers','New-ECQwenSceneContextPlan','Test-ECQwenRuntimeIdentityContext','Get-ECQwenFailureScope','Get-ECQwenHoldTargets',
+        'Get-ECProperty','ConvertTo-ECJson','Get-ECHashText','Get-ECQwenCanonicalMessages','ConvertTo-ECQwenRequestParameters',
+        'New-ECQwenCompletionRequest','New-ECQwenMessagesCountRequest','Test-ECQwenMessageParity','Get-ECQwenPromptInputFingerprint',
+        'Test-ECQwenTemplateDeterminism','Get-ECQwenTemplateIdentity','Get-ECQwenRenderContractFingerprint','Get-ECQwenOrderedPilotJobs',
+        'Get-ECQwen36PilotReleaseDefinition','New-ECQwen36PilotReleaseCells','Test-ECQwen36StoppedRuntimeRecord',
+        'Test-ECGemmaArchivedPairContract','New-ECGemmaSpeculativeJobs'
+    )
     $pureFunctions=@($engineAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $pureNames -contains $node.Name},$true))
     foreach($functionAst in $pureFunctions){. ([scriptblock]::Create($functionAst.Extent.Text))}
     $script:ECManifest=$campaign
