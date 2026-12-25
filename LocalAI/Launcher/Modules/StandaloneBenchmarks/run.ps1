@@ -9,6 +9,7 @@ $WorkspaceRoot = [System.IO.Path]::GetFullPath($WorkspaceRoot)
 $enginePath = Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineEngine.ps1'
 $runtimeManagerPath = Join-Path $WorkspaceRoot 'Launcher\Modules\RuntimeManager\run.ps1'
 $powerEnginePath = Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\TemporaryProcessorCeiling.ps1'
+$thermalPacingPath = Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ThermalPacing.ps1'
 $benchmarkUtilitiesPath = Join-Path $WorkspaceRoot 'Launcher\Engine\Benchmarks\StandaloneBenchmarkUtilities.ps1'
 $registryPath = Join-Path $WorkspaceRoot 'Config\Benchmarks\Standalone\Registry.json'
 $sceneRoot = Join-Path $WorkspaceRoot 'Config\Benchmarks\Standalone\Scenes'
@@ -21,10 +22,12 @@ foreach ($path in @($runRoot,$diagnosticRoot,(Split-Path -Parent $queuePath))) {
 if (-not (Test-Path -LiteralPath $enginePath -PathType Leaf)) { throw 'PipelineEngine.ps1 is missing.' }
 if (-not (Test-Path -LiteralPath $runtimeManagerPath -PathType Leaf)) { throw 'RuntimeManager module is missing.' }
 if (-not (Test-Path -LiteralPath $benchmarkUtilitiesPath -PathType Leaf)) { throw 'Standalone benchmark utility engine is missing.' }
+if (-not (Test-Path -LiteralPath $thermalPacingPath -PathType Leaf)) { throw 'Workload-aware thermal pacing engine is missing.' }
 if (-not (Test-Path -LiteralPath $registryPath -PathType Leaf)) { throw 'Standalone benchmark registry is missing.' }
 . $enginePath
 . $benchmarkUtilitiesPath
 . $powerEnginePath
+. $thermalPacingPath
 . $runtimeManagerPath -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $runtimeManagerPath) -LibraryMode
 
 $config = Get-LocalAIJsonFile -Path (Join-Path $WorkspaceRoot 'Config\Launcher.json')
@@ -65,9 +68,12 @@ function Get-StandaloneQueue {
         if ($null -eq $job.PSObject.Properties['Attempts']) { $job | Add-Member -NotePropertyName Attempts -NotePropertyValue 0 }
         if ($null -eq $job.PSObject.Properties['PostRunIdleSeconds']) { $job | Add-Member -NotePropertyName PostRunIdleSeconds -NotePropertyValue 30 }
         $job.PostRunIdleSeconds = ConvertTo-LocalAIStandaloneIdleSeconds -Value $job.PostRunIdleSeconds
+        if ($null -eq $job.PSObject.Properties['PostRunIdlePolicy']) { $job | Add-Member -NotePropertyName PostRunIdlePolicy -NotePropertyValue 'LegacyFixedMinimum' }
+        if ($null -eq $job.PSObject.Properties['RequestedPostRunIdleSeconds']) { $job | Add-Member -NotePropertyName RequestedPostRunIdleSeconds -NotePropertyValue ([int]$job.PostRunIdleSeconds) }
+        $job.RequestedPostRunIdleSeconds = ConvertTo-LocalAIStandaloneIdleSeconds -Value $job.RequestedPostRunIdleSeconds
         if ($null -eq $job.PSObject.Properties['PostRunIdleStatus']) { $job | Add-Member -NotePropertyName PostRunIdleStatus -NotePropertyValue 'NotStarted' }
         if ([string]::IsNullOrWhiteSpace([string]$job.PostRunIdleStatus)) { $job.PostRunIdleStatus = 'NotStarted' }
-        if (@('NotStarted','CoolingDown','Completed','Skipped') -notcontains [string]$job.PostRunIdleStatus) { throw ('Queue job has an unknown post-run idle state: ' + [string]$job.PostRunIdleStatus) }
+        if (@('NotStarted','CoolingDown','Pacing','Completed','Skipped') -notcontains [string]$job.PostRunIdleStatus) { throw ('Queue job has an unknown post-run idle state: ' + [string]$job.PostRunIdleStatus) }
         if ($null -eq $job.PSObject.Properties['PostRunIdleStartedAt']) { $job | Add-Member -NotePropertyName PostRunIdleStartedAt -NotePropertyValue $null }
         if ($null -eq $job.PSObject.Properties['PostRunIdleUntil']) { $job | Add-Member -NotePropertyName PostRunIdleUntil -NotePropertyValue $null }
         if ($null -eq $job.PSObject.Properties['PostRunIdleCompletedAt']) { $job | Add-Member -NotePropertyName PostRunIdleCompletedAt -NotePropertyValue $null }
@@ -133,8 +139,8 @@ function Get-StandalonePreset {
     return $preset
 }
 function Read-StandaloneIdleSeconds {
-    $text = Read-Host 'Idle seconds after EACH benchmark run (0-3600; blank = 30 seconds)'
-    if ([string]::IsNullOrWhiteSpace($text)) { return 30 }
+    $text = Read-Host 'Additional minimum transition interval after EACH run (0-3600; blank = workload-adaptive)'
+    if ([string]::IsNullOrWhiteSpace($text)) { return 0 }
     return (ConvertTo-LocalAIStandaloneIdleSeconds -Value $text)
 }
 function Wait-StandalonePostRunCooldown {
@@ -142,12 +148,12 @@ function Wait-StandalonePostRunCooldown {
     $queue = Get-StandaloneQueue
     $job = @($queue.Jobs | Where-Object { [string]$_.JobId -eq $JobId }) | Select-Object -First 1
     if ($null -eq $job) { throw ('Cannot resume post-run idle phase; queue job is missing: ' + $JobId) }
-    if ([string]$job.PostRunIdleStatus -ine 'CoolingDown') { return }
+    if ([string]$job.PostRunIdleStatus -notin @('CoolingDown','Pacing')) { return }
     if ([string]::IsNullOrWhiteSpace([string]$job.PostRunIdleUntil)) { throw ('Queue job has CoolingDown state but no PostRunIdleUntil timestamp: ' + $JobId) }
     try {
         $until = [System.DateTimeOffset]::Parse([string]$job.PostRunIdleUntil,[System.Globalization.CultureInfo]::InvariantCulture,[System.Globalization.DateTimeStyles]::None)
     } catch { throw ('Queue job has an invalid PostRunIdleUntil timestamp: ' + $JobId) }
-    Write-Host ('Post-run idle phase: {0}s for {1} | no inference is running.' -f [int]$job.PostRunIdleSeconds,$job.BenchmarkId) -ForegroundColor DarkYellow
+    Write-Host ('Workload-aware transition interval: {0}s for {1} | no inference is running.' -f [int]$job.PostRunIdleSeconds,$job.BenchmarkId) -ForegroundColor DarkYellow
     $lastShown = -1
     while ($true) {
         $remaining = [int][Math]::Ceiling(($until - [System.DateTimeOffset]::Now).TotalSeconds)
@@ -161,7 +167,7 @@ function Wait-StandalonePostRunCooldown {
     $queue = Get-StandaloneQueue
     $job = @($queue.Jobs | Where-Object { [string]$_.JobId -eq $JobId }) | Select-Object -First 1
     if ($null -eq $job) { throw ('Queue job disappeared while completing its idle phase: ' + $JobId) }
-    if ([string]$job.PostRunIdleStatus -eq 'CoolingDown') {
+    if ([string]$job.PostRunIdleStatus -in @('CoolingDown','Pacing')) {
         $job.PostRunIdleStatus = 'Completed'
         $job.PostRunIdleCompletedAt = (Get-Date).ToString('o')
         Save-StandaloneQueue -Queue $queue
@@ -169,9 +175,9 @@ function Wait-StandalonePostRunCooldown {
 }
 function Resume-StandalonePostRunCooldowns {
     $queue = Get-StandaloneQueue
-    $cooling = @($queue.Jobs | Where-Object { [string]$_.PostRunIdleStatus -eq 'CoolingDown' } | Sort-Object AddedAt)
+    $cooling = @($queue.Jobs | Where-Object { [string]$_.PostRunIdleStatus -in @('CoolingDown','Pacing') } | Sort-Object AddedAt)
     foreach ($job in $cooling) {
-        Write-Host ('Resuming saved post-run idle phase for {0} | {1}.' -f $job.ModelId,$job.BenchmarkId) -ForegroundColor Yellow
+        Write-Host ('Resuming saved thermal pacing interval for {0} | {1}.' -f $job.ModelId,$job.BenchmarkId) -ForegroundColor Yellow
         Wait-StandalonePostRunCooldown -JobId ([string]$job.JobId)
     }
 }
@@ -184,7 +190,7 @@ function Add-StandaloneQueueJob {
     $job = [pscustomobject]@{
         JobId=[Guid]::NewGuid().ToString('N');ModelId=$ModelId;BenchmarkId=$BenchmarkId;PresetId=$PresetId
         AddedAt=(Get-Date).ToString('o');StartedAt=$null;CompletedAt=$null;Status='Pending';Attempts=0;LastRunId=$null;LastError=$null;AttemptHistory=@()
-        PostRunIdleSeconds=$idleSeconds;PostRunIdleStatus='NotStarted';PostRunIdleStartedAt=$null;PostRunIdleUntil=$null;PostRunIdleCompletedAt=$null
+        PostRunIdleSeconds=$idleSeconds;RequestedPostRunIdleSeconds=$idleSeconds;PostRunIdlePolicy='AdaptiveWorkload';PostRunIdleStatus='NotStarted';PostRunIdleStartedAt=$null;PostRunIdleUntil=$null;PostRunIdleCompletedAt=$null
     }
     $jobs = @($queue.Jobs) + @($job)
     $queue.Jobs = $jobs
@@ -250,7 +256,7 @@ function Build-StandaloneBatchQueue {
     $idleTotalMinutes = [Math]::Round(($totalPlanned * $idleSeconds) / 60.0,1)
     Write-Host ''
     Write-Host ('Batch preview: {0} model pack(s), {1} new jobs, {2} already in queue; total after append: {3}.' -f $selectedIds.Count,$totalPlanned,@($queueBefore.Jobs).Count,(@($queueBefore.Jobs).Count+$totalPlanned)) -ForegroundColor Cyan
-    Write-Host ('Post-run idle: {0}s after EVERY job, including the final job. Total scheduled idle time: {1} minute(s).' -f $idleSeconds,$idleTotalMinutes) -ForegroundColor Yellow
+    Write-Host ('Adaptive thermal pacing is applied after each generation. The selected {0}s is an additional minimum; scheduled minimum idle time: {1} minute(s).' -f $idleSeconds,$idleTotalMinutes) -ForegroundColor Yellow
     Write-Host 'Order: selected model packs, then each pack''s assigned benchmarks, then its presets.' -ForegroundColor DarkGray
     $confirmation = Read-Host 'Type ADD to append this batch to the queue; anything else cancels'
     if ($confirmation -cne 'ADD') { Write-Host 'Batch queue build cancelled. The active queue was not changed.' -ForegroundColor DarkGray; return }
@@ -382,13 +388,13 @@ function Test-StandaloneOutputLoop {
     return $false
 }
 function Invoke-StandaloneQueueJob {
-    param([Parameter(Mandatory=$true)]$Job)
+    param([Parameter(Mandatory=$true)]$Job,[int]$ConsecutiveHeavyRuns=0)
     $start = Get-Date
     $runId = (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '_' + [Guid]::NewGuid().ToString('N').Substring(0,8)
     $pack = $null; $binding = $null; $benchmark = $null; $preset = $null
     $run = [pscustomobject]@{
         SchemaVersion=1;RunId=$runId;Name=('Standalone_' + $Job.BenchmarkId + '_' + $Job.PresetId);PacketType='LocalAI_Standalone_Model_Benchmark_Run'
-        QueueJobId=[string]$Job.JobId;PostRunIdleSeconds=[int]$Job.PostRunIdleSeconds;PipelineId=$null;PipelinePurpose=$null;OriginalInput='';Status='Running';StartedAt=$start.ToString('o');CompletedAt=$null
+        QueueJobId=[string]$Job.JobId;PostRunIdleSeconds=[int]$Job.PostRunIdleSeconds;RequestedPostRunIdleSeconds=[int]$Job.RequestedPostRunIdleSeconds;PostRunIdlePolicy=[string]$Job.PostRunIdlePolicy;PipelineId=$null;PipelinePurpose=$null;OriginalInput='';Status='Running';StartedAt=$start.ToString('o');CompletedAt=$null
         Model=[string]$Job.ModelId;ModelDisplayName=$null;ModelFile=$null;ModelFileLength=$null;ModelFileLastWriteTime=$null
         ModelProfile=$null;ModelProfileId=$null;ModelProfilePath=$null;ModelProfileSHA256=$null
         Endpoint=$baseUrl;BenchmarkId=[string]$Job.BenchmarkId;BenchmarkTitle=[string]$Job.BenchmarkId;BenchmarkScenePath=$null;BenchmarkSceneSHA256=$null
@@ -398,7 +404,7 @@ function Invoke-StandaloneQueueJob {
         StageSuccess=$null;SchemaSuccess='NotEvaluated';SchemaValidation=$null;SemanticScore='PendingHumanReview';PipelineSuccess='NotApplicable';TaskSuccess='NotScored';OutputIntegrityStatus='NotEvaluated'
         RuntimeBackend='KoboldCpp';RuntimePort=$apiPort;RuntimeVersion=$null;RuntimeProcessId=$null;RuntimeStatePath=$null;RuntimeProcessDetails=$null;RuntimeSettings=$null;RuntimeSettingsPath=$null;RuntimeSettingsSHA256=$null;ModelLoadDurationSeconds=$null
         PromptTokens=$null;CompletionTokens=$null;ContextLimitTokens=$null;SafetyMarginTokens=$null;RequestedMaxTokens=$null;AppliedMaxTokens=$null;FinishReason=$null;WasTruncated=$null
-        GenerationDurationSeconds=$null;DurationSeconds=$null;TimeToFirstTokenSeconds=$null;TimeToFirstTokenStatus='Unavailable: non-streaming request path'
+        GenerationDurationSeconds=$null;DurationSeconds=$null;TimeToFirstTokenSeconds=$null;TimeToFirstTokenStatus='Unavailable: non-streaming request path';ThermalPacingDecision=$null;ThermalPacingWait=$null
         ReferenceFilesLoaded=@();Stages=@();RunJsonPath=$null;RunTextPath=$null
     }
     try {
@@ -494,6 +500,15 @@ function Invoke-StandaloneQueueJob {
         if ($null -ne $preset) { $failurePresetName = [string]$preset.Name }
         $run.Stages = @([pscustomobject]@{Id='standalone_model_benchmark';Name=$failureStageName;Status='Failed';Preset=$failurePresetName;Request=$requestFromError;ResponseBody=$responseBodyFromError;Output='';ErrorMessage=$errorRecord.Exception.Message;OutputIntegrityStatus='NoOutput';StageSuccess='Failed';SchemaSuccess='NotEvaluated';SemanticScore='PendingHumanReview';TaskSuccess='NotScored'})
     }
+    if ($run.Status -ne 'Failed' -and $null -ne $run.GenerationDurationSeconds) {
+        $requestedMinimum = [int]$Job.RequestedPostRunIdleSeconds
+        if ([string]$Job.PostRunIdlePolicy -eq 'LegacyFixedMinimum') { $requestedMinimum = [int]$Job.PostRunIdleSeconds }
+        $run.ThermalPacingDecision = Get-LocalAIThermalPacingDecision -GenerationSeconds ([double]$run.GenerationDurationSeconds) -PromptTokens ([int]$run.PromptTokens) -CompletionTokens ([int]$run.CompletionTokens) -ConsecutiveHeavyRuns $ConsecutiveHeavyRuns -RequestedIdleMinimumSeconds $requestedMinimum
+        $run.PostRunIdleSeconds = [int]$run.ThermalPacingDecision.EffectiveIdleSeconds
+    } else {
+        $run.ThermalPacingDecision = [pscustomobject]@{PolicyId='WorkloadAwareThermalPacing_v1';WorkloadClass='NoCompletedGeneration';EffectiveIdleSeconds=[int]$Job.RequestedPostRunIdleSeconds;TelemetryStatus='Unavailable_TimerFallback';Reason='No completed generation metrics were available.'}
+        $run.PostRunIdleSeconds = [int]$Job.RequestedPostRunIdleSeconds
+    }
     $saved = Save-StandaloneRunFiles -RunRecord $run
     return [pscustomobject]@{Run=$run;JsonPath=$saved.JsonPath;DurationSeconds=$run.DurationSeconds;Status=$run.Status;ErrorMessage=$run.ErrorMessage}
 }
@@ -508,7 +523,7 @@ function Invoke-StandaloneJobs {
         $cap = Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $WorkspaceRoot -MaximumPerformancePercent $ProcessorMaximumPercent
         $powerApplied = $true
     }
-    $completedCount = 0; $warningCount = 0; $failedCount = 0
+    $completedCount = 0; $warningCount = 0; $failedCount = 0; $consecutiveHeavyRuns = 0
     try {
         if ($powerApplied) { Write-Host ('Temporary processor ceiling requested {0}%; applied indexes AC={1}% / DC={2}% (not a watt limit).' -f $cap.RequestedPercent,$cap.AppliedAC,$cap.AppliedDC) -ForegroundColor Yellow }
         for ($i=0; $i -lt $selected.Count; $i++) {
@@ -521,7 +536,9 @@ function Invoke-StandaloneJobs {
             $liveJob.AttemptHistory = @($liveJob.AttemptHistory) + @($attempt)
             Save-StandaloneQueue -Queue $queueNow
             Write-Host ''; Write-Host ('Benchmark job {0}/{1}: {2} | {3} | {4}' -f ($i+1),$selected.Count,$liveJob.ModelId,$liveJob.BenchmarkId,$liveJob.PresetId) -ForegroundColor Cyan
-            $outcome = Invoke-StandaloneQueueJob -Job $liveJob
+            $outcome = Invoke-StandaloneQueueJob -Job $liveJob -ConsecutiveHeavyRuns $consecutiveHeavyRuns
+            $workloadClass = [string]$outcome.Run.ThermalPacingDecision.WorkloadClass
+            if ($workloadClass -in @('Heavy','VeryHeavy')) { $consecutiveHeavyRuns++ } else { $consecutiveHeavyRuns = 0 }
             $queueAfter = Get-StandaloneQueue
             foreach ($updateJob in @($queueAfter.Jobs)) {
                 if ([string]$updateJob.JobId -eq [string]$liveJob.JobId) {
@@ -535,10 +552,16 @@ function Invoke-StandaloneJobs {
                     elseif ($outcome.Status -eq 'CompletedWithWarnings') { $updateJob.Status='CompletedWithWarnings'; $warningCount++; $completedCount++ }
                     else { $updateJob.Status='Completed'; $completedCount++ }
                     $updateJob.CompletedAt = (Get-Date).ToString('o'); $updateJob.LastRunId = [string]$outcome.Run.RunId; $updateJob.LastError = [string]$outcome.ErrorMessage
-                    $idleSeconds = ConvertTo-LocalAIStandaloneIdleSeconds -Value $updateJob.PostRunIdleSeconds
+                    $requestedIdle = [int]$updateJob.RequestedPostRunIdleSeconds
+                    if ($null -ne $outcome.Run.ThermalPacingDecision -and $outcome.Run.ThermalPacingDecision.PSObject.Properties.Name -contains 'EffectiveIdleSeconds') {
+                        $idleSeconds = ConvertTo-LocalAIStandaloneIdleSeconds -Value $outcome.Run.ThermalPacingDecision.EffectiveIdleSeconds
+                        $updateJob.PostRunIdleSeconds = $idleSeconds
+                        $updateJob.PostRunIdlePolicy = 'AdaptiveWorkload'
+                        $updateJob.ThermalPacingDecision = $outcome.Run.ThermalPacingDecision
+                    } else { $idleSeconds = ConvertTo-LocalAIStandaloneIdleSeconds -Value $requestedIdle }
                     if ($idleSeconds -gt 0) {
                         $idleStart = [System.DateTimeOffset]::Now
-                        $updateJob.PostRunIdleStatus = 'CoolingDown'
+                        $updateJob.PostRunIdleStatus = 'Pacing'
                         $updateJob.PostRunIdleStartedAt = $idleStart.ToString('o')
                         $updateJob.PostRunIdleUntil = $idleStart.AddSeconds($idleSeconds).ToString('o')
                         $updateJob.PostRunIdleCompletedAt = $null
@@ -556,7 +579,7 @@ function Invoke-StandaloneJobs {
             elseif ($outcome.Status -eq 'CompletedWithWarnings') { Write-Host ('Run saved with integrity/schema warning: {0}' -f $outcome.JsonPath) -ForegroundColor Yellow }
             else { Write-Host ('Run saved: {0}' -f $outcome.JsonPath) -ForegroundColor Green }
             $coolingJob = @($queueAfter.Jobs | Where-Object { [string]$_.JobId -eq [string]$liveJob.JobId }) | Select-Object -First 1
-            if ($null -ne $coolingJob -and [string]$coolingJob.PostRunIdleStatus -eq 'CoolingDown') {
+            if ($null -ne $coolingJob -and [string]$coolingJob.PostRunIdleStatus -in @('CoolingDown','Pacing')) {
                 Wait-StandalonePostRunCooldown -JobId ([string]$coolingJob.JobId)
             }
         }
@@ -611,7 +634,7 @@ function Show-StandaloneQueue {
     Write-Host ('Status counts: {0}' -f (Get-LocalAIStandaloneQueueStatusSummary -Queue $queue)) -ForegroundColor DarkGray
     if (@($queue.Jobs).Count -eq 0) { Write-Host 'Queue is empty.' -ForegroundColor DarkGray; return }
     foreach ($job in @($queue.Jobs | Sort-Object AddedAt)) {
-        Write-Host ('{0} | status=[{1}] | idle={2}s [{3}] | {4} | {5} | {6} | attempts={7}' -f $job.JobId.Substring(0,8),[string]$job.Status,[int]$job.PostRunIdleSeconds,[string]$job.PostRunIdleStatus,$job.ModelId,$job.BenchmarkId,$job.PresetId,$job.Attempts)
+        Write-Host ('{0} | status=[{1}] | next/last pace={2}s [{3}] | policy={4} | {5} | {6} | {7} | attempts={8}' -f $job.JobId.Substring(0,8),[string]$job.Status,[int]$job.PostRunIdleSeconds,[string]$job.PostRunIdleStatus,[string]$job.PostRunIdlePolicy,$job.ModelId,$job.BenchmarkId,$job.PresetId,$job.Attempts)
         if ($job.LastError) { Write-Host ('    Last error: {0}' -f $job.LastError) -ForegroundColor DarkYellow }
     }
     Write-Host ''
