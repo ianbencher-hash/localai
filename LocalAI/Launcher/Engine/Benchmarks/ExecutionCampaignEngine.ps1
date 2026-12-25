@@ -1071,8 +1071,25 @@ function Test-ECQwenTemplateDeterminism {
 }
 function Get-ECQwenSceneContextPlan {
     param($Runtime,$Scene)
-    $tokenCount=Get-ECQwenTokenCount -Runtime $Runtime -Scene $Scene
-    return (New-ECQwenSceneContextPlan -ModelId ([string]$Runtime.ModelId) -SceneId ([string]$Scene.BenchmarkId) -PromptTokens $tokenCount -MaxTokens ([int]$Scene.MaxTokens) -TemplateReserveTokens ([int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens) -SafetyMarginTokens ([int]$script:ECManifest.ContextPlanner.SafetyMarginTokens) -SupportedContextTiers @($Runtime.SupportedContextTiers))
+    $countResult=Get-ECQwenTokenCount -Runtime $Runtime -Scene $Scene
+    $plan=New-ECQwenSceneContextPlan -ModelId ([string]$Runtime.ModelId) -SceneId ([string]$Scene.BenchmarkId) -PromptTokens ([int]$countResult.Tokens) -MaxTokens ([int]$Scene.MaxTokens) -TemplateReserveTokens ([int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens) -SafetyMarginTokens ([int]$script:ECManifest.ContextPlanner.SafetyMarginTokens) -SupportedContextTiers @($Runtime.SupportedContextTiers)
+    $plan|Add-Member -NotePropertyName PreflightCountRoute -NotePropertyValue ([string]$countResult.Route)
+    $plan|Add-Member -NotePropertyName PreflightRequest -NotePropertyValue $countResult.Request
+    $plan|Add-Member -NotePropertyName PreflightRequestJSON -NotePropertyValue $countResult.RequestJSON
+    $plan|Add-Member -NotePropertyName PreflightResponse -NotePropertyValue $countResult.Response
+    $plan|Add-Member -NotePropertyName PreflightMeasuredAt -NotePropertyValue $countResult.CountedAt
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        $promptFingerprint=[string]$countResult.PromptInputFingerprintSHA256
+        $renderContract=Get-ECQwenRenderContractFingerprint -TemplateIdentitySHA256 ([string]$Runtime.TemplateIdentitySHA256) -PromptInputFingerprintSHA256 $promptFingerprint
+        $plan|Add-Member -NotePropertyName PromptInputFingerprintSHA256 -NotePropertyValue $promptFingerprint
+        $plan|Add-Member -NotePropertyName TemplateIdentitySHA256 -NotePropertyValue ([string]$Runtime.TemplateIdentitySHA256)
+        $plan|Add-Member -NotePropertyName RenderContractSHA256 -NotePropertyValue $renderContract
+        $plan|Add-Member -NotePropertyName TemplateDeterminismStatus -NotePropertyValue ([string]$Runtime.TemplateDeterminismStatus)
+        $plan|Add-Member -NotePropertyName RenderedPromptSHA256 -NotePropertyValue $null
+        $plan|Add-Member -NotePropertyName RenderedPromptHashAvailable -NotePropertyValue $false
+        $plan|Add-Member -NotePropertyName TemplateReserveInterpretation -NotePropertyValue 'Additional fixed campaign headroom after the runtime-reported rendered-prompt count.'
+    }
+    return $plan
 }
 function Invoke-ECQwenJob {
     param($Runtime,$Job,$SceneInfo)
@@ -1146,6 +1163,22 @@ function Invoke-ECQwenJob {
     $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
     $promptHash=Get-ECHashText -Text (([string]$scene.SystemPrompt)+[Environment]::NewLine+[string]$scene.UserPrompt)
     $requestSha=Get-ECHashText -Text $requestJson
+    $preflightRoute=[string](Get-ECProperty -Object $plan -Name 'PreflightCountRoute' -Default '')
+    $preflightRequest=Get-ECProperty -Object $plan -Name 'PreflightRequest' -Default $null
+    $preflightRequestJson=[string](Get-ECProperty -Object $plan -Name 'PreflightRequestJSON' -Default '')
+    $preflightResponse=Get-ECProperty -Object $plan -Name 'PreflightResponse' -Default $null
+    $preflightMeasuredAt=[string](Get-ECProperty -Object $plan -Name 'PreflightMeasuredAt' -Default '')
+    $templateIdentity=[string](Get-ECProperty -Object $plan -Name 'TemplateIdentitySHA256' -Default '')
+    $runtimeBuildInfo=Get-ECProperty -Object $Runtime -Name 'RuntimeBuildInfo' -Default $null
+    $runtimeBuildInfoSha=[string](Get-ECProperty -Object $Runtime -Name 'RuntimeBuildInfoSHA256' -Default '')
+    $runtimeArguments=@(Get-ECProperty -Object $Runtime -Name 'RuntimeArguments' -Default @())
+    $runtimeEnvironment=Get-ECProperty -Object $Runtime -Name 'RuntimeEnvironment' -Default $null
+    $rendererMode=[string](Get-ECProperty -Object $Runtime -Name 'RendererMode' -Default '')
+    $jinjaEnabled=Get-ECProperty -Object $Runtime -Name 'JinjaEnabled' -Default $null
+    $chatTemplateOverride=[string](Get-ECProperty -Object $Runtime -Name 'ChatTemplateOverride' -Default '')
+    $templateDeterminism=[string](Get-ECProperty -Object $plan -Name 'TemplateDeterminismStatus' -Default 'NotApplicable')
+    $promptFingerprint=[string](Get-ECProperty -Object $plan -Name 'PromptInputFingerprintSHA256' -Default '')
+    $renderContract=[string](Get-ECProperty -Object $plan -Name 'RenderContractSHA256' -Default '')
     $record=[pscustomobject]@{
         SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;ManifestSHA256=$script:ECManifestHash;Phase=$Job.Phase;LaneId=$Job.LaneId;LaneType=$Job.LaneType
         ModelId=$Job.ModelId;ModelSHA256=$Runtime.ModelSHA256;RuntimeId=$Runtime.RuntimeId;RuntimeSHA256=$Runtime.RuntimeSHA256;ApiModelId=$Runtime.ApiModelId
@@ -1154,17 +1187,17 @@ function Invoke-ECQwenJob {
         PresetApplicationStatus=$(if([string]$Runtime.Kind -eq 'Qwen36'){'DOCUMENTED_API_FIELDS_SERIALIZED'}else{'Request fields serialized; runtime effect not independently confirmed'})
         PresetRuntimeEffectStatus=$(if([string]$Runtime.Kind -eq 'Qwen36'){'NOT_ECHOED_BY_RUNTIME'}else{'NOT_INDEPENDENTLY_CONFIRMED'})
         Repetition=$Job.Repetition;ContextTokens=$Runtime.Context;ContextPlan=$plan
-        TokenizerContentTokens=$tokenCount;PreflightInputTokens=$tokenCount;PreflightCountRoute=$plan.PreflightCountRoute;PreflightRequest=$plan.PreflightRequest;PreflightRequestJSON=$plan.PreflightRequestJSON;PreflightResponse=$plan.PreflightResponse;PreflightMeasuredAt=$plan.PreflightMeasuredAt
+        TokenizerContentTokens=$tokenCount;PreflightInputTokens=$tokenCount;PreflightCountRoute=$preflightRoute;PreflightRequest=$preflightRequest;PreflightRequestJSON=$preflightRequestJson;PreflightResponse=$preflightResponse;PreflightMeasuredAt=$preflightMeasuredAt
         TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
         QualifiedContextTiers=@($plan.SupportedContextTiers);ApiContextTokens=$Runtime.ApiContextTokens;ApiIdentityVerifiedAt=$Runtime.ApiIdentityVerifiedAt
         ActualPromptTokens=$actualPrompt;PromptCountParityPassed=[bool]$promptCountParityPassed;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
         Request=$body;RequestJSON=$requestJson;RequestSHA256=$requestSha;RequestContractSHA256=$requestSha;Response=$response
-        TemplateIdentitySHA256=$plan.TemplateIdentitySHA256
-        RuntimeBuildInfo=$Runtime.RuntimeBuildInfo;RuntimeBuildInfoSHA256=$Runtime.RuntimeBuildInfoSHA256
-        RuntimeArguments=$Runtime.RuntimeArguments;RuntimeEnvironment=$Runtime.RuntimeEnvironment
-        RendererMode=$Runtime.RendererMode;JinjaEnabled=$Runtime.JinjaEnabled;ChatTemplateOverride=$Runtime.ChatTemplateOverride
-        TemplateDeterminismStatus=$plan.TemplateDeterminismStatus
-        PromptInputFingerprintSHA256=$plan.PromptInputFingerprintSHA256;RenderContractSHA256=$plan.RenderContractSHA256
+        TemplateIdentitySHA256=$templateIdentity
+        RuntimeBuildInfo=$runtimeBuildInfo;RuntimeBuildInfoSHA256=$runtimeBuildInfoSha
+        RuntimeArguments=$runtimeArguments;RuntimeEnvironment=$runtimeEnvironment
+        RendererMode=$rendererMode;JinjaEnabled=$jinjaEnabled;ChatTemplateOverride=$chatTemplateOverride
+        TemplateDeterminismStatus=$templateDeterminism
+        PromptInputFingerprintSHA256=$promptFingerprint;RenderContractSHA256=$renderContract
         RenderedPromptSHA256=$null;RenderedPromptHashAvailable=$false
         VisibleOutput=$visible;ReasoningContent=$trace;ReasoningSource=$(if($trace){'API message reasoning_content field'}else{'NotPresent'})
         FinishReason=$finish;Status=$status;Warnings=@($warnings.ToArray());StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o')
@@ -1247,7 +1280,8 @@ function Invoke-ECQwenPhase {
                 }catch{
                     $job.Status='HeldForRepair';$job.LastError=$_.Exception.Message;$job.CompletedAt=(Get-Date).ToString('o')
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;Status='HeldForRepair';Error=$job.LastError;CompletedAt=$job.CompletedAt})
-                    $failureScope=Get-ECQwenFailureScope -Message $job.LastError
+                    $failureScope='Scene'
+                    if([string]$runtime.Kind -eq 'Qwen36'){$failureScope=Get-ECQwenFailureScope -Message $job.LastError}
                     $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope $failureScope
                     foreach($dependent in $targets){
                         $dependent.Status='HeldForRepair'
@@ -1804,8 +1838,25 @@ function Invoke-ECQwenFull4 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q4'}
 }
 function Get-ECQwenSceneContextPlan {
     param($Runtime,$Scene)
-    $tokenCount=Get-ECQwenTokenCount -Runtime $Runtime -Scene $Scene
-    return (New-ECQwenSceneContextPlan -ModelId ([string]$Runtime.ModelId) -SceneId ([string]$Scene.BenchmarkId) -PromptTokens $tokenCount -MaxTokens ([int]$Scene.MaxTokens) -TemplateReserveTokens ([int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens) -SafetyMarginTokens ([int]$script:ECManifest.ContextPlanner.SafetyMarginTokens) -SupportedContextTiers @($Runtime.SupportedContextTiers))
+    $countResult=Get-ECQwenTokenCount -Runtime $Runtime -Scene $Scene
+    $plan=New-ECQwenSceneContextPlan -ModelId ([string]$Runtime.ModelId) -SceneId ([string]$Scene.BenchmarkId) -PromptTokens ([int]$countResult.Tokens) -MaxTokens ([int]$Scene.MaxTokens) -TemplateReserveTokens ([int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens) -SafetyMarginTokens ([int]$script:ECManifest.ContextPlanner.SafetyMarginTokens) -SupportedContextTiers @($Runtime.SupportedContextTiers)
+    $plan|Add-Member -NotePropertyName PreflightCountRoute -NotePropertyValue ([string]$countResult.Route)
+    $plan|Add-Member -NotePropertyName PreflightRequest -NotePropertyValue $countResult.Request
+    $plan|Add-Member -NotePropertyName PreflightRequestJSON -NotePropertyValue $countResult.RequestJSON
+    $plan|Add-Member -NotePropertyName PreflightResponse -NotePropertyValue $countResult.Response
+    $plan|Add-Member -NotePropertyName PreflightMeasuredAt -NotePropertyValue $countResult.CountedAt
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        $promptFingerprint=[string]$countResult.PromptInputFingerprintSHA256
+        $renderContract=Get-ECQwenRenderContractFingerprint -TemplateIdentitySHA256 ([string]$Runtime.TemplateIdentitySHA256) -PromptInputFingerprintSHA256 $promptFingerprint
+        $plan|Add-Member -NotePropertyName PromptInputFingerprintSHA256 -NotePropertyValue $promptFingerprint
+        $plan|Add-Member -NotePropertyName TemplateIdentitySHA256 -NotePropertyValue ([string]$Runtime.TemplateIdentitySHA256)
+        $plan|Add-Member -NotePropertyName RenderContractSHA256 -NotePropertyValue $renderContract
+        $plan|Add-Member -NotePropertyName TemplateDeterminismStatus -NotePropertyValue ([string]$Runtime.TemplateDeterminismStatus)
+        $plan|Add-Member -NotePropertyName RenderedPromptSHA256 -NotePropertyValue $null
+        $plan|Add-Member -NotePropertyName RenderedPromptHashAvailable -NotePropertyValue $false
+        $plan|Add-Member -NotePropertyName TemplateReserveInterpretation -NotePropertyValue 'Additional fixed campaign headroom after the runtime-reported rendered-prompt count.'
+    }
+    return $plan
 }
 function Invoke-ECQwenJob {
     param($Runtime,$Job,$SceneInfo)
@@ -1821,14 +1872,29 @@ function Invoke-ECQwenJob {
     $tokenCount=[int]$plan.TokenizerPromptTokens
     $reserve=[int]$plan.TemplateReserveTokens
     $safety=[int]$plan.SafetyMarginTokens
-    $body=[ordered]@{
-        model=[string]$Runtime.ApiModelId
-        messages=@(@{role='system';content=[string]$scene.SystemPrompt},@{role='user';content=[string]$scene.UserPrompt})
-        max_tokens=[int]$scene.MaxTokens
-        stream=$false
+    $serializedPresetParameters=$Job.Parameters
+    $requestBuild=$null
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        if([string]$plan.PreflightCountRoute -cne '/v1/messages/count_tokens'){
+            throw 'ScenePreflightFailure: Qwen3.6 request is missing the exact RustingStrata messages count-token preflight.'
+        }
+        $requestBuild=New-ECQwenCompletionRequest -ApiModelId ([string]$Runtime.ApiModelId) -Scene $scene -PresetParameters $Job.Parameters
+        $countBuild=[pscustomobject]@{Body=$plan.PreflightRequest}
+        $messageParity=Test-ECQwenMessageParity -CountRequest $countBuild -CompletionRequest $requestBuild
+        if(-not $messageParity.Passed){throw ('ScenePreflightFailure: count/generation normalized message contract mismatch: '+(@($messageParity.Errors)-join '; '))}
+        $body=$requestBuild.Body
+        $serializedPresetParameters=$requestBuild.SerializedParameters
+        $requestJson=$requestBuild.RequestJson
+    }else{
+        $body=[ordered]@{
+            model=[string]$Runtime.ApiModelId
+            messages=@(@{role='system';content=[string]$scene.SystemPrompt},@{role='user';content=[string]$scene.UserPrompt})
+            max_tokens=[int]$scene.MaxTokens
+            stream=$false
+        }
+        foreach($p in $Job.Parameters.PSObject.Properties){$body[$p.Name]=$p.Value}
+        $requestJson=ConvertTo-ECJson -Object $body
     }
-    foreach($p in $Job.Parameters.PSObject.Properties){$body[$p.Name]=$p.Value}
-    $requestJson=ConvertTo-ECJson -Object $body
     $start=Get-Date
     $response=Invoke-RestMethod -Uri ($Runtime.Api+'/v1/chat/completions') -Method Post -ContentType 'application/json' -Body $requestJson -TimeoutSec 3600
     $choice=@(Get-ECProperty -Object $response -Name 'choices' -Default @())|Select-Object -First 1
@@ -1841,11 +1907,20 @@ function Invoke-ECQwenJob {
     $actualPrompt=Get-ECProperty -Object $usage -Name 'prompt_tokens' -Default $null
     $completion=Get-ECProperty -Object $usage -Name 'completion_tokens' -Default $null
     $actualFit=$false
-    if($null -ne $actualPrompt){$actualFit=([int]$actualPrompt+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context)}
+    $promptCountParityPassed=$false
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        if($null -ne $actualPrompt){
+            $promptCountParityPassed=([int]$actualPrompt -eq $tokenCount)
+            $actualFit=($promptCountParityPassed -and ([int]$actualPrompt+$reserve+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context))
+        }
+    }elseif($null -ne $actualPrompt){
+        $actualFit=([int]$actualPrompt+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context)
+    }
     $warnings=New-Object System.Collections.ArrayList
     if($finish -ne 'stop'){[void]$warnings.Add(('finish_reason is not stop: '+$finish))}
-    if($null -eq $actualPrompt){[void]$warnings.Add('usage.prompt_tokens absent; template fit remains provisional.')}
-    elseif(-not $actualFit){[void]$warnings.Add('Actual prompt usage plus requested output and safety exceeds qualified context.')}
+    if($null -eq $actualPrompt){[void]$warnings.Add('usage.prompt_tokens absent; preflight parity is unconfirmed.')}
+    elseif([string]$Runtime.Kind -eq 'Qwen36' -and -not $promptCountParityPassed){[void]$warnings.Add(('PromptCountParityFailure: preflight input_tokens='+$tokenCount+'; generation usage.prompt_tokens='+[int]$actualPrompt))}
+    elseif(-not $actualFit){[void]$warnings.Add('Actual rendered prompt plus unchanged output and configured reserves exceeds qualified context.')}
     if([string]::IsNullOrWhiteSpace($visible)){[void]$warnings.Add('Visible assistant content is empty.')}
     $status='Completed';if($warnings.Count -gt 0){$status='CompletedWithWarnings'}
     $generationSeconds=((Get-Date)-$start).TotalSeconds
@@ -1854,16 +1929,43 @@ function Invoke-ECQwenJob {
     $pacingWait=Wait-LocalAIThermalPacing -Decision $pacingDecision -Label ($Job.ModelId+'/'+$Job.SceneId)
     $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
     $promptHash=Get-ECHashText -Text (([string]$scene.SystemPrompt)+[Environment]::NewLine+[string]$scene.UserPrompt)
+    $requestSha=Get-ECHashText -Text $requestJson
+    $preflightRoute=[string](Get-ECProperty -Object $plan -Name 'PreflightCountRoute' -Default '')
+    $preflightRequest=Get-ECProperty -Object $plan -Name 'PreflightRequest' -Default $null
+    $preflightRequestJson=[string](Get-ECProperty -Object $plan -Name 'PreflightRequestJSON' -Default '')
+    $preflightResponse=Get-ECProperty -Object $plan -Name 'PreflightResponse' -Default $null
+    $preflightMeasuredAt=[string](Get-ECProperty -Object $plan -Name 'PreflightMeasuredAt' -Default '')
+    $templateIdentity=[string](Get-ECProperty -Object $plan -Name 'TemplateIdentitySHA256' -Default '')
+    $runtimeBuildInfo=Get-ECProperty -Object $Runtime -Name 'RuntimeBuildInfo' -Default $null
+    $runtimeBuildInfoSha=[string](Get-ECProperty -Object $Runtime -Name 'RuntimeBuildInfoSHA256' -Default '')
+    $runtimeArguments=@(Get-ECProperty -Object $Runtime -Name 'RuntimeArguments' -Default @())
+    $runtimeEnvironment=Get-ECProperty -Object $Runtime -Name 'RuntimeEnvironment' -Default $null
+    $rendererMode=[string](Get-ECProperty -Object $Runtime -Name 'RendererMode' -Default '')
+    $jinjaEnabled=Get-ECProperty -Object $Runtime -Name 'JinjaEnabled' -Default $null
+    $chatTemplateOverride=[string](Get-ECProperty -Object $Runtime -Name 'ChatTemplateOverride' -Default '')
+    $templateDeterminism=[string](Get-ECProperty -Object $plan -Name 'TemplateDeterminismStatus' -Default 'NotApplicable')
+    $promptFingerprint=[string](Get-ECProperty -Object $plan -Name 'PromptInputFingerprintSHA256' -Default '')
+    $renderContract=[string](Get-ECProperty -Object $plan -Name 'RenderContractSHA256' -Default '')
     $record=[pscustomobject]@{
-        SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;Phase=$Job.Phase;LaneId=$Job.LaneId;LaneType=$Job.LaneType
+        SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;ManifestSHA256=$script:ECManifestHash;Phase=$Job.Phase;LaneId=$Job.LaneId;LaneType=$Job.LaneType
         ModelId=$Job.ModelId;ModelSHA256=$Runtime.ModelSHA256;RuntimeId=$Runtime.RuntimeId;RuntimeSHA256=$Runtime.RuntimeSHA256;ApiModelId=$Runtime.ApiModelId
-        SceneId=$Job.SceneId;ScenePath=$SceneInfo.Path;SceneSHA256=$SceneInfo.SHA256;PromptSHA256=$promptHash
-        PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;PresetApplicationStatus='Request fields serialized; runtime effect not independently confirmed'
+        SceneId=$Job.SceneId;ScenePath=$SceneInfo.Path;SceneSHA256=$SceneInfo.SHA256;PromptSHA256=$promptHash;SourcePromptSHA256=$promptHash
+        PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;RequestedPresetParameters=$Job.Parameters;SerializedRequestParameters=$serializedPresetParameters
+        PresetApplicationStatus=$(if([string]$Runtime.Kind -eq 'Qwen36'){'DOCUMENTED_API_FIELDS_SERIALIZED'}else{'Request fields serialized; runtime effect not independently confirmed'})
+        PresetRuntimeEffectStatus=$(if([string]$Runtime.Kind -eq 'Qwen36'){'NOT_ECHOED_BY_RUNTIME'}else{'NOT_INDEPENDENTLY_CONFIRMED'})
         Repetition=$Job.Repetition;ContextTokens=$Runtime.Context;ContextPlan=$plan
-        TokenizerContentTokens=$tokenCount;TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
+        TokenizerContentTokens=$tokenCount;PreflightInputTokens=$tokenCount;PreflightCountRoute=$preflightRoute;PreflightRequest=$preflightRequest;PreflightRequestJSON=$preflightRequestJson;PreflightResponse=$preflightResponse;PreflightMeasuredAt=$preflightMeasuredAt
+        TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
         QualifiedContextTiers=@($plan.SupportedContextTiers);ApiContextTokens=$Runtime.ApiContextTokens;ApiIdentityVerifiedAt=$Runtime.ApiIdentityVerifiedAt
-        ActualPromptTokens=$actualPrompt;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
-        Request=$body;RequestJSON=$requestJson;RequestSHA256=(Get-ECHashText -Text $requestJson);Response=$response
+        ActualPromptTokens=$actualPrompt;PromptCountParityPassed=[bool]$promptCountParityPassed;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
+        Request=$body;RequestJSON=$requestJson;RequestSHA256=$requestSha;RequestContractSHA256=$requestSha;Response=$response
+        TemplateIdentitySHA256=$templateIdentity
+        RuntimeBuildInfo=$runtimeBuildInfo;RuntimeBuildInfoSHA256=$runtimeBuildInfoSha
+        RuntimeArguments=$runtimeArguments;RuntimeEnvironment=$runtimeEnvironment
+        RendererMode=$rendererMode;JinjaEnabled=$jinjaEnabled;ChatTemplateOverride=$chatTemplateOverride
+        TemplateDeterminismStatus=$templateDeterminism
+        PromptInputFingerprintSHA256=$promptFingerprint;RenderContractSHA256=$renderContract
+        RenderedPromptSHA256=$null;RenderedPromptHashAvailable=$false
         VisibleOutput=$visible;ReasoningContent=$trace;ReasoningSource=$(if($trace){'API message reasoning_content field'}else{'NotPresent'})
         FinishReason=$finish;Status=$status;Warnings=@($warnings.ToArray());StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o')
         DurationSeconds=[math]::Round($generationSeconds,2);ThermalPacing=$pacingDecision;PacingWait=$pacingWait;RunnerSHA256=$script:ECRunnerHash;HumanReview='Pending';CreatedAt=(Get-Date).ToString('o')
@@ -1874,6 +1976,10 @@ function Invoke-ECQwenPhase {
     param([string]$Phase)
     $state=Get-ECState
     $queued=@($state.Jobs|Where-Object {$_.Phase -eq $Phase -and $_.Status -eq 'Queued'}|Sort-Object SceneId,PresetId,Repetition)
+    if($Phase -eq 'QWEN_PILOT_Q36' -and $queued.Count -gt 0){
+        $pilotModel=Get-ECQwenDefinition -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+        $queued=@(Get-ECQwenOrderedPilotJobs -Jobs $queued -Model $pilotModel -PilotDefinition $script:ECManifest.QwenPilot)
+    }
     if($queued.Count -eq 0){Write-Host ('No queued Qwen jobs in '+$Phase+'.') -ForegroundColor Yellow;return}
     $models=@($queued|Select-Object -ExpandProperty ModelId -Unique)
     foreach($modelId in $models){
@@ -1932,14 +2038,17 @@ function Invoke-ECQwenPhase {
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
                     Save-ECCampaignState -State $live
                     if($job.Status -eq 'CompletedWithWarnings'){
-                        $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope 'Scene'
-                        foreach($sibling in $targets){$sibling.Status='HeldForRepair';$sibling.HoldReason='Same-scene warning/truncation/context-fit failure; unrelated scenes remain queued.'}
-                        Save-ECCampaignState -State $live
+                        $warningScope='Scene'
+                        if([string]$runtime.Kind -eq 'Qwen36' -and [bool]$record.PromptCountParityPassed){$warningScope='Job'}
+                        $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope $warningScope
+                        foreach($sibling in $targets){$sibling.Status='HeldForRepair';$sibling.HoldReason=$(if($warningScope -eq 'Scene'){'Same-scene rendered-prompt preflight/parity failure; all four conditions for this scene are held.'}else{'This individual request completed with warnings; independent scene and preset lanes remain eligible.'})}
+                        if($targets.Count -gt 0){Save-ECCampaignState -State $live}
                     }
                 }catch{
                     $job.Status='HeldForRepair';$job.LastError=$_.Exception.Message;$job.CompletedAt=(Get-Date).ToString('o')
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;Status='HeldForRepair';Error=$job.LastError;CompletedAt=$job.CompletedAt})
-                    $failureScope=Get-ECQwenFailureScope -Message $job.LastError
+                    $failureScope='Scene'
+                    if([string]$runtime.Kind -eq 'Qwen36'){$failureScope=Get-ECQwenFailureScope -Message $job.LastError}
                     $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope $failureScope
                     foreach($dependent in $targets){
                         $dependent.Status='HeldForRepair'
@@ -2690,14 +2799,29 @@ function Invoke-ECQwenJob {
     $tokenCount=[int]$plan.TokenizerPromptTokens
     $reserve=[int]$plan.TemplateReserveTokens
     $safety=[int]$plan.SafetyMarginTokens
-    $body=[ordered]@{
-        model=[string]$Runtime.ApiModelId
-        messages=@(@{role='system';content=[string]$scene.SystemPrompt},@{role='user';content=[string]$scene.UserPrompt})
-        max_tokens=[int]$scene.MaxTokens
-        stream=$false
+    $serializedPresetParameters=$Job.Parameters
+    $requestBuild=$null
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        if([string]$plan.PreflightCountRoute -cne '/v1/messages/count_tokens'){
+            throw 'ScenePreflightFailure: Qwen3.6 request is missing the exact RustingStrata messages count-token preflight.'
+        }
+        $requestBuild=New-ECQwenCompletionRequest -ApiModelId ([string]$Runtime.ApiModelId) -Scene $scene -PresetParameters $Job.Parameters
+        $countBuild=[pscustomobject]@{Body=$plan.PreflightRequest}
+        $messageParity=Test-ECQwenMessageParity -CountRequest $countBuild -CompletionRequest $requestBuild
+        if(-not $messageParity.Passed){throw ('ScenePreflightFailure: count/generation normalized message contract mismatch: '+(@($messageParity.Errors)-join '; '))}
+        $body=$requestBuild.Body
+        $serializedPresetParameters=$requestBuild.SerializedParameters
+        $requestJson=$requestBuild.RequestJson
+    }else{
+        $body=[ordered]@{
+            model=[string]$Runtime.ApiModelId
+            messages=@(@{role='system';content=[string]$scene.SystemPrompt},@{role='user';content=[string]$scene.UserPrompt})
+            max_tokens=[int]$scene.MaxTokens
+            stream=$false
+        }
+        foreach($p in $Job.Parameters.PSObject.Properties){$body[$p.Name]=$p.Value}
+        $requestJson=ConvertTo-ECJson -Object $body
     }
-    foreach($p in $Job.Parameters.PSObject.Properties){$body[$p.Name]=$p.Value}
-    $requestJson=ConvertTo-ECJson -Object $body
     $start=Get-Date
     $response=Invoke-RestMethod -Uri ($Runtime.Api+'/v1/chat/completions') -Method Post -ContentType 'application/json' -Body $requestJson -TimeoutSec 3600
     $choice=@(Get-ECProperty -Object $response -Name 'choices' -Default @())|Select-Object -First 1
@@ -2710,11 +2834,20 @@ function Invoke-ECQwenJob {
     $actualPrompt=Get-ECProperty -Object $usage -Name 'prompt_tokens' -Default $null
     $completion=Get-ECProperty -Object $usage -Name 'completion_tokens' -Default $null
     $actualFit=$false
-    if($null -ne $actualPrompt){$actualFit=([int]$actualPrompt+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context)}
+    $promptCountParityPassed=$false
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        if($null -ne $actualPrompt){
+            $promptCountParityPassed=([int]$actualPrompt -eq $tokenCount)
+            $actualFit=($promptCountParityPassed -and ([int]$actualPrompt+$reserve+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context))
+        }
+    }elseif($null -ne $actualPrompt){
+        $actualFit=([int]$actualPrompt+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context)
+    }
     $warnings=New-Object System.Collections.ArrayList
     if($finish -ne 'stop'){[void]$warnings.Add(('finish_reason is not stop: '+$finish))}
-    if($null -eq $actualPrompt){[void]$warnings.Add('usage.prompt_tokens absent; template fit remains provisional.')}
-    elseif(-not $actualFit){[void]$warnings.Add('Actual prompt usage plus requested output and safety exceeds qualified context.')}
+    if($null -eq $actualPrompt){[void]$warnings.Add('usage.prompt_tokens absent; preflight parity is unconfirmed.')}
+    elseif([string]$Runtime.Kind -eq 'Qwen36' -and -not $promptCountParityPassed){[void]$warnings.Add(('PromptCountParityFailure: preflight input_tokens='+$tokenCount+'; generation usage.prompt_tokens='+[int]$actualPrompt))}
+    elseif(-not $actualFit){[void]$warnings.Add('Actual rendered prompt plus unchanged output and configured reserves exceeds qualified context.')}
     if([string]::IsNullOrWhiteSpace($visible)){[void]$warnings.Add('Visible assistant content is empty.')}
     $status='Completed';if($warnings.Count -gt 0){$status='CompletedWithWarnings'}
     $generationSeconds=((Get-Date)-$start).TotalSeconds
@@ -2723,16 +2856,43 @@ function Invoke-ECQwenJob {
     $pacingWait=Wait-LocalAIThermalPacing -Decision $pacingDecision -Label ($Job.ModelId+'/'+$Job.SceneId)
     $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
     $promptHash=Get-ECHashText -Text (([string]$scene.SystemPrompt)+[Environment]::NewLine+[string]$scene.UserPrompt)
+    $requestSha=Get-ECHashText -Text $requestJson
+    $preflightRoute=[string](Get-ECProperty -Object $plan -Name 'PreflightCountRoute' -Default '')
+    $preflightRequest=Get-ECProperty -Object $plan -Name 'PreflightRequest' -Default $null
+    $preflightRequestJson=[string](Get-ECProperty -Object $plan -Name 'PreflightRequestJSON' -Default '')
+    $preflightResponse=Get-ECProperty -Object $plan -Name 'PreflightResponse' -Default $null
+    $preflightMeasuredAt=[string](Get-ECProperty -Object $plan -Name 'PreflightMeasuredAt' -Default '')
+    $templateIdentity=[string](Get-ECProperty -Object $plan -Name 'TemplateIdentitySHA256' -Default '')
+    $runtimeBuildInfo=Get-ECProperty -Object $Runtime -Name 'RuntimeBuildInfo' -Default $null
+    $runtimeBuildInfoSha=[string](Get-ECProperty -Object $Runtime -Name 'RuntimeBuildInfoSHA256' -Default '')
+    $runtimeArguments=@(Get-ECProperty -Object $Runtime -Name 'RuntimeArguments' -Default @())
+    $runtimeEnvironment=Get-ECProperty -Object $Runtime -Name 'RuntimeEnvironment' -Default $null
+    $rendererMode=[string](Get-ECProperty -Object $Runtime -Name 'RendererMode' -Default '')
+    $jinjaEnabled=Get-ECProperty -Object $Runtime -Name 'JinjaEnabled' -Default $null
+    $chatTemplateOverride=[string](Get-ECProperty -Object $Runtime -Name 'ChatTemplateOverride' -Default '')
+    $templateDeterminism=[string](Get-ECProperty -Object $plan -Name 'TemplateDeterminismStatus' -Default 'NotApplicable')
+    $promptFingerprint=[string](Get-ECProperty -Object $plan -Name 'PromptInputFingerprintSHA256' -Default '')
+    $renderContract=[string](Get-ECProperty -Object $plan -Name 'RenderContractSHA256' -Default '')
     $record=[pscustomobject]@{
-        SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;Phase=$Job.Phase;LaneId=$Job.LaneId;LaneType=$Job.LaneType
+        SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;ManifestSHA256=$script:ECManifestHash;Phase=$Job.Phase;LaneId=$Job.LaneId;LaneType=$Job.LaneType
         ModelId=$Job.ModelId;ModelSHA256=$Runtime.ModelSHA256;RuntimeId=$Runtime.RuntimeId;RuntimeSHA256=$Runtime.RuntimeSHA256;ApiModelId=$Runtime.ApiModelId
-        SceneId=$Job.SceneId;ScenePath=$SceneInfo.Path;SceneSHA256=$SceneInfo.SHA256;PromptSHA256=$promptHash
-        PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;PresetApplicationStatus='Request fields serialized; runtime effect not independently confirmed'
+        SceneId=$Job.SceneId;ScenePath=$SceneInfo.Path;SceneSHA256=$SceneInfo.SHA256;PromptSHA256=$promptHash;SourcePromptSHA256=$promptHash
+        PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;RequestedPresetParameters=$Job.Parameters;SerializedRequestParameters=$serializedPresetParameters
+        PresetApplicationStatus=$(if([string]$Runtime.Kind -eq 'Qwen36'){'DOCUMENTED_API_FIELDS_SERIALIZED'}else{'Request fields serialized; runtime effect not independently confirmed'})
+        PresetRuntimeEffectStatus=$(if([string]$Runtime.Kind -eq 'Qwen36'){'NOT_ECHOED_BY_RUNTIME'}else{'NOT_INDEPENDENTLY_CONFIRMED'})
         Repetition=$Job.Repetition;ContextTokens=$Runtime.Context;ContextPlan=$plan
-        TokenizerContentTokens=$tokenCount;TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
+        TokenizerContentTokens=$tokenCount;PreflightInputTokens=$tokenCount;PreflightCountRoute=$preflightRoute;PreflightRequest=$preflightRequest;PreflightRequestJSON=$preflightRequestJson;PreflightResponse=$preflightResponse;PreflightMeasuredAt=$preflightMeasuredAt
+        TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
         QualifiedContextTiers=@($plan.SupportedContextTiers);ApiContextTokens=$Runtime.ApiContextTokens;ApiIdentityVerifiedAt=$Runtime.ApiIdentityVerifiedAt
-        ActualPromptTokens=$actualPrompt;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
-        Request=$body;RequestJSON=$requestJson;RequestSHA256=(Get-ECHashText -Text $requestJson);Response=$response
+        ActualPromptTokens=$actualPrompt;PromptCountParityPassed=[bool]$promptCountParityPassed;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
+        Request=$body;RequestJSON=$requestJson;RequestSHA256=$requestSha;RequestContractSHA256=$requestSha;Response=$response
+        TemplateIdentitySHA256=$templateIdentity
+        RuntimeBuildInfo=$runtimeBuildInfo;RuntimeBuildInfoSHA256=$runtimeBuildInfoSha
+        RuntimeArguments=$runtimeArguments;RuntimeEnvironment=$runtimeEnvironment
+        RendererMode=$rendererMode;JinjaEnabled=$jinjaEnabled;ChatTemplateOverride=$chatTemplateOverride
+        TemplateDeterminismStatus=$templateDeterminism
+        PromptInputFingerprintSHA256=$promptFingerprint;RenderContractSHA256=$renderContract
+        RenderedPromptSHA256=$null;RenderedPromptHashAvailable=$false
         VisibleOutput=$visible;ReasoningContent=$trace;ReasoningSource=$(if($trace){'API message reasoning_content field'}else{'NotPresent'})
         FinishReason=$finish;Status=$status;Warnings=@($warnings.ToArray());StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o')
         DurationSeconds=[math]::Round($generationSeconds,2);ThermalPacing=$pacingDecision;PacingWait=$pacingWait;RunnerSHA256=$script:ECRunnerHash;HumanReview='Pending';CreatedAt=(Get-Date).ToString('o')
@@ -2743,6 +2903,10 @@ function Invoke-ECQwenPhase {
     param([string]$Phase)
     $state=Get-ECState
     $queued=@($state.Jobs|Where-Object {$_.Phase -eq $Phase -and $_.Status -eq 'Queued'}|Sort-Object SceneId,PresetId,Repetition)
+    if($Phase -eq 'QWEN_PILOT_Q36' -and $queued.Count -gt 0){
+        $pilotModel=Get-ECQwenDefinition -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+        $queued=@(Get-ECQwenOrderedPilotJobs -Jobs $queued -Model $pilotModel -PilotDefinition $script:ECManifest.QwenPilot)
+    }
     if($queued.Count -eq 0){Write-Host ('No queued Qwen jobs in '+$Phase+'.') -ForegroundColor Yellow;return}
     $models=@($queued|Select-Object -ExpandProperty ModelId -Unique)
     foreach($modelId in $models){
@@ -2801,14 +2965,17 @@ function Invoke-ECQwenPhase {
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
                     Save-ECCampaignState -State $live
                     if($job.Status -eq 'CompletedWithWarnings'){
-                        $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope 'Scene'
-                        foreach($sibling in $targets){$sibling.Status='HeldForRepair';$sibling.HoldReason='Same-scene warning/truncation/context-fit failure; unrelated scenes remain queued.'}
-                        Save-ECCampaignState -State $live
+                        $warningScope='Scene'
+                        if([string]$runtime.Kind -eq 'Qwen36' -and [bool]$record.PromptCountParityPassed){$warningScope='Job'}
+                        $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope $warningScope
+                        foreach($sibling in $targets){$sibling.Status='HeldForRepair';$sibling.HoldReason=$(if($warningScope -eq 'Scene'){'Same-scene rendered-prompt preflight/parity failure; all four conditions for this scene are held.'}else{'This individual request completed with warnings; independent scene and preset lanes remain eligible.'})}
+                        if($targets.Count -gt 0){Save-ECCampaignState -State $live}
                     }
                 }catch{
                     $job.Status='HeldForRepair';$job.LastError=$_.Exception.Message;$job.CompletedAt=(Get-Date).ToString('o')
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;Status='HeldForRepair';Error=$job.LastError;CompletedAt=$job.CompletedAt})
-                    $failureScope=Get-ECQwenFailureScope -Message $job.LastError
+                    $failureScope='Scene'
+                    if([string]$runtime.Kind -eq 'Qwen36'){$failureScope=Get-ECQwenFailureScope -Message $job.LastError}
                     $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope $failureScope
                     foreach($dependent in $targets){
                         $dependent.Status='HeldForRepair'
