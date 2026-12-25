@@ -25,9 +25,9 @@ Weighted token work = prompt tokens ×0.25 + completion tokens. Consecutive heav
 
 **Interpretation and limits:** these thresholds are an initial workload proxy policy, not a measured temperature controller. The target OMEN sensor source has not yet been qualified; run records explicitly report Unavailable_TimerFallback and contain no invented CPU/GPU temperatures or fan RPM. The wait is a bounded transition interval rather than a deep cooldown or target-temperature dwell. It shortens idle after low work and lengthens it after larger requests, in an attempt to reduce abrupt load transitions without forcing a long return to idle temperature after every small run.
 
-Standalone new queue jobs created through either the single-job or bulk queue builder use adaptive pacing. Existing queued jobs are migrated as LegacyFixedMinimum; their recorded idle duration remains an additional minimum and is not silently rewritten. Failed/aborted standalone attempts use elapsed attempt time only when generation token metrics are unavailable, clearly labeled as a proxy.
+On the v0.6 baseline Standalone Workbench, new queue jobs created through either the single-job or bulk queue builder use adaptive pacing. Existing queued jobs are migrated as LegacyFixedMinimum; their recorded idle duration remains an additional minimum and is not silently rewritten. Failed/aborted standalone attempts use elapsed attempt time only when generation token metrics are unavailable, clearly labeled as a proxy.
 
-Pipeline benchmark stages use the same pacing between completed generations. Ordinary interactive pipeline runs do not get extra waits from this release. The temporary Windows processor maximum-performance ceiling and exact prior AC/DC restoration remain separate from the thermal wait.
+A separately supplied user-local Standalone Workbench v0.17.0 variant has its own NightlyQualification, StandaloneBatchDisposition and ThermalCooldownGate subsystems. The installer recognizes only the exact matching runner/module SHA-256 pair, checks that its registry, scenes, nightly plan and required engines exist, and preserves both files unchanged. It deliberately does not layer the v0.6 WorkloadAwareThermalPacing helper over that runner's separate cooldown gate. Pipeline benchmark stages continue to use the v0.6 pacing engine. Ordinary interactive pipeline runs do not get extra waits from this release. The temporary Windows processor maximum-performance ceiling and exact prior AC/DC restoration remain separate from the thermal wait.
 
 ### 2. Three matched pipeline scenarios, three sampler sets
 
@@ -75,7 +75,9 @@ The helper clones the resolved profile in memory, replaces/adds the chosen prese
 
 The scope is deliberately narrow. This gives the model-configuration picker a useful handoff into single-request testing, but pipeline stages that explicitly declare `GenerationPreset` retain their stage-specific choices. The selected preset is not a hidden global override. The old `TaskRole` field is not consumed because no tested task-role execution contract exists.
 
-A separate Windows PowerShell diagnostic exercises valid profile and sidecar selections, stale model/launch/profile identities, missing or changed sidecars, unconfigured presets, invalid sampler values and non-mutation of the installed profile. The installer includes the helper and diagnostic. The exact prior user-provided runner SHA-256 is now an accepted upgrade baseline because the replacement carries both this bridge and the newer v0.6 functionality; arbitrary modified runner files remain rejected.
+A separate Windows PowerShell diagnostic exercises valid profile and sidecar selections, stale model/launch/profile identities, missing or changed sidecars, unconfigured presets, invalid sampler values and non-mutation of the installed profile. The installer includes the helper and diagnostic. The exact prior user-provided Pipeline Runner SHA-256 is accepted as an upgrade source because the replacement carries both the bridge and newer v0.6 functionality; arbitrary modified runner files remain rejected.
+
+The installer also recognizes the exact user-local Standalone Workbench v0.17.0 pair, but its policy is preservation rather than replacement. The pair is identified by runner SHA-256 `2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d` and module SHA-256 `c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad`. Only when both match does the installer skip those two payload entries. It first requires the nightly plan, scene registry, NightlyQualification, StandaloneBatchDisposition, ThermalCooldownGate and processor-ceiling dependencies. A partial/mixed pair or missing dependency aborts before any files are changed.
 
 ### 5. Queue and recovery
 
@@ -104,7 +106,7 @@ AutomatedUploads/Tools/BenchmarkCampaignKit_v0.6/
 
 The package installer:
 - defaults to C:\LocalAI;
-- accepts only known baseline file hashes or already-installed matching payload hashes;
+- accepts known baseline hashes plus two narrowly identified user variants: one upgradeable Pipeline Runner variant and one paired Standalone Workbench v0.17.0 variant that is preserved rather than replaced;
 - validates the 18-file payload manifest and PowerShell/JSON files;
 - creates dated backups under Backups/LocalAI_BenchmarkCampaign_v0.6/<timestamp>/;
 - installs through temporary files;
