@@ -1,0 +1,119 @@
+# Qwen-family Capability, Runtime and Benchmark Plan v0.2
+
+Date: 2026-12-25
+Repository: ianbencher-hash/localai
+Branch: uploaderworkaround
+Supersedes: QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md
+
+## Objective
+
+LocalAI is intended to be a highly capable system for RPG, writing, research/RAG, coding, tool use and multi-stage work. It is not a token-speed contest and not an attempt to make one small model do everything. Long generation and pipeline runs are acceptable when final output is correct, complete, grounded and useful. The existing 8B/9B models are retained only where they earn narrow specialist roles; they are not expected to be the broad capability ceiling.
+
+Judge models by role, exact model file/quantization, runtime/build, applied generation settings, input/context and output budget. Do not create a global winner.
+
+## Token speed is not a quality control
+
+The time taken to emit a token, by itself, does not improve the next-token distribution. Artificially delaying token output gives the model no extra reasoning and is not an accuracy setting.
+
+Small token differences can arise when the execution path changes: backend, precision, kernels, batch shape, parallel reduction order, random-number state, adaptive expert placement or cache state. Those are numerical/execution-path changes, not a benefit caused by a slower display or stream. RustingStrata's own Qwen3.6 measurements show close greedy top-token decisions can vary with adaptive expert placement; an MTP on/off test produced identical greedy tokens for that tested workload.
+
+A slow-token experiment is low priority and should only be considered later under exact matched model/prompt/seed/settings, with two real execution paths that change decode throughput without changing logical generation parameters. Compare token sequences, semantic scores and repeatability. Without holding backend, precision, seed, batch shape and expert placement stable, do not claim causation. Do not add a normal slow-generation preset.
+
+## Runtime strategy: multiple adapters, not one universal engine
+
+### RustingStrata
+
+RustingStrata 1.8.9 is the preferred Qwen-family runtime candidate. On 2026-12-25, the exact model/runtime hashes and RX 6600M/gfx1032 Vulkan/device-coherent-memory preflight passed. It started and loaded Qwen3.6 far enough to reach the API smoke code. The smoke controller then failed because it dereferenced an optional reasoning_content property absent from the response. The server was explicitly unloaded and the exact owned PID stopped. Thus preflight and load are proven; visible generation is still unproven until the corrected v0.2.9 smoke is rerun.
+
+RustingStrata is not Qwen-only. Its current model documentation lists Qwen3/Qwen3.5/Qwen3.6, Qwen4, and smaller Qwen models including Qwen3-4B, Qwen3.5-2B and Qwen3.5-9B. Published rates are from different hardware and do not predict RX 6600M performance. Exact architecture/file/runtime compatibility must be checked before assigning any existing smaller model to it.
+
+Gemma 4 is also listed, but its current model page describes greedy-only decoding and CPU attention; --kv, --chunk, --parallel and --cache-ram have no effect for that code path. Do not schedule a temperature ladder on RustingStrata Gemma expecting those controls to work. It may still be a fixed-decoding synthesis/adjudication candidate, or could be tested in a sampling-capable engine. No role is promoted without local output evidence.
+
+### KoboldCpp
+
+KoboldCpp remains the established general-purpose runtime/launcher for models and pipelines it already supports. Do not uninstall, overwrite or reconfigure it to make RustingStrata universal. Existing Llama/Stheno, Phi, Nemotron and DeepSeek GGUFs stay on their proven engine unless exact architecture-specific RustingStrata testing demonstrates support and practical advantage.
+
+### llama.cpp
+
+llama.cpp remains an independent comparison/fallback. Relative performance depends on architecture, quantization, backend, cache, prompt and offload configuration. The cited Reddit comment that RustingStrata was faster on a GTX1660 Super is not a matched test for this laptop. LocalAI option15's llama-bench CLI is not an API server/lifecycle qualification. There is no matched Qwen3.6 or Qwen4 llama-server comparison on this RX6600M yet.
+
+### Model and runtime switching inside pipelines
+
+Pipeline orchestration must switch only at stage boundaries after the active generation finishes or is explicitly checkpointed and stopped. New evidence from completed stages may change future, unstarted stages. Never silently change the model/preset of an active generation.
+
+RustingStrata's current API documentation describes POST /api/load, POST /api/unload, model discovery at /v1/models, and per-model prompt-cache files under a directory path. This suggests a future design with one long-lived RustingStrata server and explicit model unload/load transitions between supported models, potentially avoiding a full process restart at every stage. It is not implemented or target-qualified in LocalAI. Test model identity, draining, load failure, memory cleanup, prompt-cache compatibility, ownership and recovery before pipeline use.
+
+For stages needing a different engine, implement separate runtime adapters with executable/hash/model identity, process ownership, ports, health, request draining, unload/stop, crash recovery and checkpoint semantics. The current Runtime Manager is KoboldCpp-only. Do not bypass it with process-name kills.
+
+## Qwen3.6 target status and v0.2.9 correction
+
+Model: Qwen3.6-35B-A3B-UD-Q2_K_XL
+Model SHA-256: 96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7
+RustingStrata 1.8.9 path: C:\LocalAI\Applications\Other\RustingStrata\v1.8.9\rustingstrata.exe
+Runtime SHA-256: a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6
+
+Target preflight passed on 2026-12-25. Option19 started server on port8081, PID9056, and Qwen3.6 loaded far enough to enter smoke. The controller crashed on an optional reasoning_content property access. Option20 then received success=true, unloaded=true, waiting=0, revalidated ownership and stopped PID9056. Archive: C:\LocalAI\Launcher\State\Qwen36RustingStrata189Server.json.stopped-20261225_053519.json. This is not a generation pass.
+
+Qwen module v0.2.9 adds safe reads for optional JSON fields on PSCustomObject and IDictionary responses. Synthetic tests cover content-only responses without reasoning_content, dictionary responses, missing visible content, reasoning-only/truncated output, wrong marker and request errors. Windows CI passed. The corrected target smoke still needs to be rerun.
+
+## Qwen4 first feasibility pilot
+
+Model: Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS.
+External PLE: E:\RAG\Qwen4-35B-A3B-ngram-Q8_0.gguf_file
+PLE size: 21,760,487,616 bytes. SHA-256: 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e.
+
+The PLE is read-only. Never copy, move, rename, overwrite, rewrite or replace any file under E:\RAG. RustingStrata 1.8.9 is the preferred first feasibility candidate because its documentation supports Qwen4 and --ple-rows disk. Start with context4096, Q8 KV, four CPU threads, one request slot, explicit --ple path and disk rows. Verify exact shard/PLE identity, memory/page behaviour, API model identity, visible completion, unload and stop. Do not begin with an 8K context or speculative MTP/offload settings. PolyStrata v0.2.20-poly.16 remains a separate experimental candidate; check exact gfx1032 support.
+
+## First Qwen semantic battery: four existing scenes
+
+Reuse these existing scene files unchanged for both Qwen models:
+- BM-CHRON-001: source-bounded chronology and uncertainty.
+- BM-SYNTH-001: evidence hierarchy and synthesis.
+- BM-WRITE-001: constrained writing.
+- BM-SEMANTIC-001: semantic/claim adjudication and verification.
+
+This is a shared cross-role Qwen comparison, not a claim that all older single models used these same four scenes. The existing standalone registry has model-specific assignments for Phi, Nemotron, Gemma, DeepSeek and Stheno. Preserve each model's evidence-supported assignments in the later all-model campaign; do not force every model through the Qwen suite.
+
+Execution order:
+1. Complete v0.2.9 target smoke for Qwen3.6: three exact visible completions, each finish_reason=stop, then unload/stop.
+2. Run the Qwen3.6 baseline on all four scenes, three fresh repetitions each: 12 jobs.
+3. Review baseline task success, completeness, factual grounding, instruction compliance, schema/output integrity and repeatability.
+4. Run three compound speculative sampler presets across all four scenes, three fresh repetitions each: 36 jobs.
+5. Total per model: 48 semantic generations. Qwen3.6 first. Qwen4 repeats only after its independent PLE/runtime/API qualification.
+
+Initial matched Qwen comparison: context4096 for both models, subject to Qwen4 pilot memory feasibility. Preserve each scene's existing MaxTokens. Record the actual serialized request and mark fields unsupported/unapplied by the runtime.
+
+Qwen3.6 baseline QWEN36-THINK-BASE: temperature1, top_p0.95, top_k20, min_p0, presence_penalty1.5, repetition_penalty1, thinking on/default.
+
+Qwen4 baseline SWIFTQWEN4-THINK-BASE: temperature1, top_p0.95, top_k20, min_p0, presence_penalty0, repetition_penalty1, reasoning_effort high, thinking enabled.
+
+After baseline, run three multi-parameter compound profiles per model: A reasoning-focused, B broader writing, C focused precision/planning/coding. These are defined in QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md; context/output caps remain fixed per scene during this first sampler comparison. Refine repeatable winners later.
+
+## Three later benchmark sets
+
+1. Standalone-model capability and presets: all retained single models, evidence-supported scenes and roles, model-specific starting presets plus a notable set of compound speculative presets. Preserve historic runs append-only; separate request completion, output validity, semantic task success and role utility.
+2. Multi-model pipeline set: role contribution, handoff fidelity, provenance/obligation preservation, end-to-end quality, repeated reliability, stage-switch/load cost, recovery and fallback. Compare complete pipelines with matched standalone results.
+3. Controller/orchestrator set: task decomposition, evidence-based role/model/preset selection, live feedback from completed stages, failure diagnosis, recovery-council selection, runtime adapters, checkpoints and resume. It may revise future unstarted stages, never an active generation.
+
+Runtime/offload testing is a distinct technical qualification track feeding these semantic sets. Do not collapse runtime performance and semantic quality into one score.
+
+Starting presets are promoted only after repeatable role-specific evidence and human semantic review. Create versioned model-specific profiles, preserve old IDs/settings and exact evidence/run references. Update single-model launcher defaults only after approval; never promote on one sample or token-speed alone.
+
+## SenseNova-Decision-4B
+
+SenseNova-Decision-4B is a Qwen3.5-4B-derived multimodal decision model with specialized heads, not a normal autoregressive text generator. It can output choices/probabilities, rubric scores, truth probabilities, bounding boxes and video temporal grounding. Potential LocalAI roles: discrete candidate ranking, policy/tool-action validation or visual/temporal decision support. It is not a replacement for a Qwen text-generative controller, researcher, RPG GM or writer.
+
+Keep the orchestrator deterministic for hard ownership/safety rules. Consider a narrow SenseNova prototype only if it adds measurable decision utility over deterministic code and a normal Qwen prompt. Its 8-bit version was reported as requiring just over6GB VRAM; it should not be assumed to coexist with a 35B Qwen engine in 8GB VRAM. WCCFTech noted that the demonstration footage was sped up and independent latency/unseen-game tests were unavailable.
+
+## Reddit Qwen4 6GB/16GB report
+
+The Reddit post claims Qwen4-35B-A3B Heretic v3 IQ3_XXS around30 tok/s decode and250 tok/s prefill on 4K prompts on a GTX1660Ti6GB laptop, Ryzen5 4600H, 16GB RAM, Windows11. The author describes early expert copying/preheat for decode and prefill, GPU expert cache, MTP and Flash Attention. No exact command-line bundle or directly comparable runtime test is provided. A commenter says RustingStrata was faster on a GTX1660 Super, but the post author explicitly says they had not tried RustingStrata.
+
+Treat the report as a source of hypotheses, not as a ready-made profile or evidence of a RustingStrata result. Possible future questions: expert prefetch, cache budget, Flash Attention support and MTP when the exact GGUF contains an MTP head. RustingStrata docs warn MTP can slow when most experts execute on CPU. STRATA_STAGE_EARLY is currently documented for HIP prefill, not as a proven Vulkan decode-preheat switch. Probe the exact installed --help and supported backend before any test.
+
+## Immediate next step
+
+The target has RustingStrata 1.8.9 installed and hash-verified; option18 preflight passed. The v0.2.9 package is ready and Windows CI passed. Install Install_Qwen35Inference_v0.2.9.bat, restart LocalAI, confirm no server remains active (the prior server was stopped), then use option19. Option18 need not be repeated unless the gate is invalidated or hashes change. On a successful visible smoke, use option20 for unload/stop. On failure, use option20 and preserve smoke/state/server logs. No semantic benchmark until three visible completions pass.
+
+Current four-scene campaign: AutomatedUploads/NextBenchmarkBatch/EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.3.md.
+Chat-specific execution memory: AutomatedUploads/Documentation/EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0545_v0.1.md.
