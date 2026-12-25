@@ -213,6 +213,7 @@ jobs:
           $fixtureRunnerText = @"
           # Standalone Workbench preservation fixture
           Get-LocalAIThermalCooldownDecision
+          ThermalCooldownGate.ps1
           NightlyQualification.ps1
           Get-StandaloneBatchDisposition
           ReasoningTraceOnly
