@@ -10,7 +10,7 @@ $downloaderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen
 $builderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 $lifecyclePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
 $hashWorkerPath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'
-$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.8.ps1'
+$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.9.ps1'
 foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$builderPath,$lifecyclePath,$hashWorkerPath,$installerPath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('FAIL: required file missing: ' + $path) }
 }
@@ -23,7 +23,7 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ([string]$manifest.Id -ne 'qwen35-inference-benchmarks') { throw 'FAIL: module ID mismatch.' }
 if ([string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry' -or [int]$registry.SchemaVersion -ne 1) { throw 'FAIL: registry identity/schema mismatch.' }
-if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 8) { throw 'FAIL: module manifest must be version 0.2.8.' }
+if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 9) { throw 'FAIL: module manifest must be version 0.2.9.' }
 if (@($manifest.RequiredPaths) -notcontains 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1') { throw 'FAIL: module manifest does not require the experimental build script.' }
 
 $qwen36 = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })
@@ -191,6 +191,12 @@ foreach ($requiredSmokeText in @('enable_thinking=$false',"reasoning_effort='off
     if ($lifecycleText.IndexOf($requiredSmokeText,[System.StringComparison]::Ordinal) -lt 0) { throw ('FAIL: exact visible smoke contract missing: '+$requiredSmokeText) }
 }
 if ($lifecycleText -notmatch 'max_tokens=96' -or $lifecycleText -notmatch 'temperature=0') { throw 'FAIL: technical smoke must have sufficient output budget and deterministic sampling.' }
+if ($lifecycleText -notmatch 'function Get-Qwen36OptionalPropertyValue' -or $lifecycleText -notmatch 'Name ''reasoning_content''') {
+    throw 'FAIL: optional chat-message fields must be read without assuming reasoning_content exists.'
+}
+if ($lifecycleText -match '\$message\.reasoning_content|\$message\.content') {
+    throw 'FAIL: smoke validator still directly dereferences optional message fields.'
+}
 
 if ($lifecycleText -notmatch 'function Set-Qwen36RecordProperty') {
     throw 'FAIL: preflight diagnostic updates need a safe add-or-update property helper.'
@@ -239,7 +245,7 @@ $parseFiles = @(
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'),
-    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.8.ps1'),
+    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.9.ps1'),
     $PSCommandPath
 )
 foreach ($file in $parseFiles) {
@@ -302,6 +308,24 @@ try {
     $smokeGoodResponse=[pscustomobject]@{choices=@([pscustomobject]@{finish_reason='stop';message=[pscustomobject]@{content='QWEN36_RUNTIME_OK';reasoning_content=''}})}
     $smokeGood=Test-Qwen36SmokeResponse -Response $smokeGoodResponse -ExpectedVisibleContent 'QWEN36_RUNTIME_OK'
     if (-not $smokeGood.Passed) { throw 'FAIL: exact visible content with finish_reason=stop must pass.' }
+
+    # RustingStrata may omit reasoning_content entirely. A visible completed message must still pass.
+    $smokeContentOnlyResponse=[pscustomobject]@{choices=@([pscustomobject]@{finish_reason='stop';message=[pscustomobject]@{content='QWEN36_RUNTIME_OK'}})}
+    $smokeContentOnly=Test-Qwen36SmokeResponse -Response $smokeContentOnlyResponse -ExpectedVisibleContent 'QWEN36_RUNTIME_OK'
+    if (-not $smokeContentOnly.Passed -or [int]$smokeContentOnly.ReasoningContentLength -ne 0) {
+        throw 'FAIL: a valid visible completion without reasoning_content must pass without property-access failure.'
+    }
+
+    # Also exercise dictionary-shaped response objects and absent visible content.
+    $smokeDictionaryResponse=@{choices=@(@{finish_reason='stop';message=@{content='QWEN36_RUNTIME_OK'}})}
+    $smokeDictionary=Test-Qwen36SmokeResponse -Response $smokeDictionaryResponse -ExpectedVisibleContent 'QWEN36_RUNTIME_OK'
+    if (-not $smokeDictionary.Passed) { throw 'FAIL: dictionary-shaped chat responses must be handled safely.' }
+
+    $smokeMissingContentResponse=[pscustomobject]@{choices=@([pscustomobject]@{finish_reason='stop';message=[pscustomobject]@{reasoning_content='some reasoning'}})}
+    $smokeMissingContent=Test-Qwen36SmokeResponse -Response $smokeMissingContentResponse -ExpectedVisibleContent 'QWEN36_RUNTIME_OK'
+    if ($smokeMissingContent.Passed -or [string]$smokeMissingContent.Failure -notmatch 'Visible content mismatch') {
+        throw 'FAIL: missing visible content must be reported as an ordinary smoke failure, not throw.'
+    }
 
     $smokeReasonOnlyResponse=[pscustomobject]@{choices=@([pscustomobject]@{finish_reason='length';message=[pscustomobject]@{content='';reasoning_content='partial hidden reasoning trace'}})}
     $smokeReasonOnly=Test-Qwen36SmokeResponse -Response $smokeReasonOnlyResponse -ExpectedVisibleContent 'QWEN36_RUNTIME_OK'
