@@ -16,6 +16,7 @@ $manifestPath=Join-Path $payload 'UpdateManifest.json'
 $packageId='LocalAI_BenchmarkCampaign_v0.6'
 $requiredFiles=@(
     'Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1',
+    'Launcher/Engine/PipelineEngine.ps1',
     'Launcher/Engine/Compute/ThermalPacing.ps1',
     'Launcher/Modules/StandaloneBenchmarks/run.ps1',
     'Launcher/Modules/StandaloneBenchmarks/module.json',
@@ -33,6 +34,7 @@ $requiredFiles=@(
 )
 $baselineHashes=@{
     'launcher/engine/benchmarks/standalonebenchmarkutilities.ps1'='25825e3ed48fe17cd891a2a6a1f762db9dc6c8c4b01f7fc83ce4e82e13d1d335'
+    'launcher/engine/pipelineengine.ps1'='08b8c922af5af79ea42392de2ce3bff56c2eefa6'
     'launcher/modules/standalonebenchmarks/run.ps1'='75dd3925f7ea7629eaa212b105acfe05d9a08862e2de0877f7231458a77fd2a'
     'launcher/modules/standalonebenchmarks/module.json'='34afe275648a7867a8d621187dd220963e2f6d7fe086fea8f947905110f84eb01'
     'launcher/modules/pipelinerunner/run.ps1'='795e28c375aa8f74e54727a12f0c1b4fdb1e54af471979294b4aefa7cfb5fb2c'
