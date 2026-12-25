@@ -258,7 +258,7 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     $q36Completion=New-ECQwenCompletionRequest -ApiModelId $q36Api -Scene $q36Scene -PresetParameters $q36Preset
     $q36Parity=Test-ECQwenMessageParity -CountRequest $q36Count -CompletionRequest $q36Completion
     Add-Check 'Qwen36 count/completion preserve messages and explicit thinking' ($q36Parity.Passed -and $q36Count.Body.thinking.type -ceq 'enabled' -and $q36Completion.Body.chat_template_kwargs.enable_thinking -eq $true)
-    Add-Check 'Qwen36 maps canonical repetition_penalty to API repeat_penalty' ($q36Completion.Body.repeat_penalty -eq 1.0 -and $null -eq $q36Completion.Body.repetition_penalty)
+    Add-Check 'Qwen36 maps canonical repetition_penalty to API repeat_penalty' ($q36Completion.Body.repeat_penalty -eq 1.0 -and $null -eq $q36Completion.Body.PSObject.Properties['repetition_penalty'])
     $q36Unknown=$false
     try{$null=ConvertTo-ECQwenRequestParameters -Parameters ([pscustomobject]@{temperature=1;unsupported_sampler=1;enable_thinking=$true})}catch{$q36Unknown=$true}
     Add-Check 'Qwen36 serializer rejects unsupported sampler keys' $q36Unknown
