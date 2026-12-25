@@ -131,6 +131,25 @@ function Get-FileSha256([string]$Path){
     if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return ''}
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
+function Get-GitBlobSha1([string]$Path){
+    if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return ''}
+    $bytes=[System.IO.File]::ReadAllBytes($Path)
+    $headerText=('blob {0}' -f $bytes.Length)+[char]0
+    $header=[System.Text.Encoding]::ASCII.GetBytes($headerText)
+    $stream=New-Object System.IO.MemoryStream
+    $algorithm=$null
+    try{
+        $stream.Write($header,0,$header.Length)
+        $stream.Write($bytes,0,$bytes.Length)
+        $stream.Position=0
+        $algorithm=[System.Security.Cryptography.SHA1]::Create()
+        $digest=$algorithm.ComputeHash($stream)
+        return ([System.BitConverter]::ToString($digest)).Replace('-','').ToLowerInvariant()
+    }finally{
+        if($null -ne $algorithm){$algorithm.Dispose()}
+        $stream.Dispose()
+    }
+}
 function Get-Json([string]$Path){
     try{return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop)}
     catch{throw ("Invalid JSON: {0} | {1}" -f $Path,$_.Exception.Message)}
@@ -196,329 +215,17 @@ if($preserveStandaloneV017){
         throw 'The recognized Standalone Workbench module manifest does not match the expected v0.17.0 contract. No files have been modified.'
     }
 }
-# Convert only exact normalized Git-blob baselines into the local file's SHA-256.
-# This preserves narrow file identity while tolerating Windows CRLF/BOM representation.
+# Convert exact Git blob SHA-1 baselines to the equivalent local SHA-256.
+# This supports the previously accepted source snapshots without weakening hash checks.
 foreach($key in @($baselineHashes.Keys)){
-    $gitBaselines=@($baselineHashes[$key]|Where-Object {[string]$_ -match '^[0-9a-fA-F]{40}
-if([int]$manifest.SchemaVersion -ne 1 -or [string]$manifest.PackageId -ne $packageId){throw 'Package manifest identity/schema mismatch.'}
-$entries=@($manifest.Files)
-if($entries.Count -ne $requiredFiles.Count){throw ("Manifest file count mismatch. Expected {0}, found {1}." -f $requiredFiles.Count,$entries.Count)}
-$manifestHashes=@{}
-foreach($entry in $entries){
-    $relative=Get-SafeRelativePath ([string]$entry.Path)
-    $key=$relative.Replace('\','/').ToLowerInvariant()
-    if($manifestHashes.ContainsKey($key)){throw ("Duplicate payload path: "+$relative)}
-    if($requiredFiles -notcontains $relative.Replace('\','/')){throw ("Unapproved payload path: "+$relative)}
-    $source=Join-Path $payload $relative
-    if(-not(Test-Path -LiteralPath $source -PathType Leaf)){throw ("Payload file missing: "+$relative)}
-    $length=[long](Get-Item -LiteralPath $source).Length
-    $sha=[string]$entry.Sha256
-    if($length -ne [long]$entry.Length){throw ("Payload length mismatch: "+$relative)}
-    if($sha -notmatch '^[0-9a-fA-F]{64}$' -or (Get-FileSha256 $source) -ne $sha.ToLowerInvariant()){throw ("Payload SHA-256 mismatch: "+$relative)}
-    if($relative -like '*.ps1'){
-        foreach($byte in [System.IO.File]::ReadAllBytes($source)){if($byte -gt 127){throw ("PowerShell file must be ASCII-only: "+$relative)}}
-        $tokens=$null;$parseErrors=$null
-        [void][System.Management.Automation.Language.Parser]::ParseFile($source,[ref]$tokens,[ref]$parseErrors)
-        if(@($parseErrors).Count -gt 0){throw ("PowerShell syntax error in payload {0}: {1}" -f $relative,(@($parseErrors|ForEach-Object{$_.Message}) -join '; '))}
-    }
-    if($relative -like '*.json'){[void](Get-Json $source)}
-    $manifestHashes[$key]=$sha.ToLowerInvariant()
-}
-foreach($required in $requiredFiles){
-    if(-not $manifestHashes.ContainsKey($required.ToLowerInvariant())){throw ("Required payload omitted from manifest: "+$required)}
-}
-$actualPayload=@(Get-ChildItem -LiteralPath $payload -File -Recurse -Force|Where-Object{$_.Name -ne 'UpdateManifest.json'}|ForEach-Object{$_.FullName.Substring($payload.Length).TrimStart('\','/').Replace('\','/')})
-$expectedSet=@{};foreach($r in $requiredFiles){$expectedSet[$r.ToLowerInvariant()]=$true}
-$actualSet=@{};foreach($r in $actualPayload){$actualSet[$r.ToLowerInvariant()]=$true}
-$missing=@($requiredFiles|Where-Object{-not $actualSet.ContainsKey($_.ToLowerInvariant())})
-$unexpected=@($actualPayload|Where-Object{-not $expectedSet.ContainsKey($_.ToLowerInvariant())})
-if($missing.Count -gt 0 -or $unexpected.Count -gt 0){throw ("Payload inventory mismatch. Missing={0}; unmanifested={1}" -f ($missing -join ','),($unexpected -join ','))}
-
-$baselineMismatches=New-Object System.Collections.ArrayList
-foreach($key in $baselineHashes.Keys){
-    $destination=Join-Path $rootPath ($key.Replace('/','\'))
-    $current=Get-FileSha256 $destination
-    $approved=@($baselineHashes[$key])+@($manifestHashes[$key])
-    if($approved -notcontains $current){
-        $shownCurrent=if([string]::IsNullOrWhiteSpace($current)){'<missing>'}else{$current}
-        $supported=(@($baselineHashes[$key])+@($manifestHashes[$key])) -join ', '
-        [void]$baselineMismatches.Add(('{0} | current={1} | accepted={2}' -f $key,$shownCurrent,$supported))
-    }
-}
-if($baselineMismatches.Count -gt 0){
-    throw ('Unsupported workspace file version(s). No files have been modified:'+ [Environment]::NewLine + ' - ' + ($baselineMismatches -join ([Environment]::NewLine + ' - ')))
-}
-$installationEntries=@($entries)
-if($preserveStandaloneV017){
-    $installationEntries=@($entries | Where-Object {
-        $entryKey=([string]$_.Path).Replace('\','/').ToLowerInvariant()
-        $entryKey -notin @('launcher/modules/standalonebenchmarks/run.ps1','launcher/modules/standalonebenchmarks/module.json')
-    })
-    if($installationEntries.Count -ne ($entries.Count-2)){
-        throw 'The preservation rule did not exclude exactly the two standalone module files. No files have been modified.'
-    }
-}
-foreach($entry in $installationEntries){
-    $relative=([string]$entry.Path).Replace('/','\')
-    $destination=Join-Path $rootPath $relative
-    $current=Get-FileSha256 $destination
-    $newHash=[string]$entry.Sha256
-    if($current -ne '' -and $current -ne $newHash.ToLowerInvariant() -and -not $baselineHashes.ContainsKey(([string]$entry.Path).ToLowerInvariant())){
-        throw ("Refusing to overwrite an unrecognized existing file: "+$relative)
-    }
-}
-$runnerText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\PipelineRunner\run.ps1') -Raw -Encoding UTF8
-$standaloneText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\StandaloneBenchmarks\run.ps1') -Raw -Encoding UTF8
-$campaignEngineText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1') -Raw -Encoding UTF8
-$qwen4LifecycleText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\Qwen35Inference\Qwen4RustingStrataLifecycle.ps1') -Raw -Encoding UTF8
-$campaignModule=Get-Json (Join-Path $payload 'Launcher\Modules\ExecutionCampaign\module.json')
-$qwenModule=Get-Json (Join-Path $payload 'Launcher\Modules\Qwen35Inference\module.json')
-if($campaignEngineText -notmatch 'Invoke-ECQwenPhase' -or $campaignEngineText -notmatch 'Invoke-ECLegacyPhase' -or $campaignEngineText -notmatch 'Set-ECJobReview' -or $campaignModule.Id -ne 'integrated-execution-campaign'){throw 'Integrated execution campaign engine/module contract is incomplete.'}
-if($qwen4LifecycleText -notmatch '/api/unload' -or $qwen4LifecycleText -notmatch 'PassedForSemanticPilot' -or $qwen4LifecycleText -notmatch 'Test-Qwen4OwnedProcess' -or @($qwenModule.RequiredPaths) -notcontains 'Launcher\Modules\Qwen35Inference\Qwen4RustingStrataLifecycle.ps1'){throw 'Qwen4 runtime ownership or module dependency contract is incomplete.'}
-$selectionEngineText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Engine\SelectedModelConfiguration.ps1') -Raw -Encoding UTF8
-if($runnerText -notmatch 'Invoke-PipelineBenchmarkCampaign' -or $runnerText -notmatch 'ReasoningSourceRequired' -or $runnerText -notmatch 'BenchmarkOnly'){throw 'Pipeline pilot runner is missing its campaign, benchmark-menu or trace-source safeguards.'}
-if($runnerText -notmatch 'Get-LocalAISelectedModelConfiguration' -or $selectionEngineText -notmatch 'GenerationPresetSidecarSHA256' -or $selectionEngineText -notmatch 'Get-LocalAIPreset'){throw 'Pipeline runner is missing the verified selected-model preset bridge.'}
-if(-not $preserveStandaloneV017 -and ($standaloneText -notmatch 'Get-LocalAIThermalPacingDecision' -or $standaloneText -notmatch 'RequestedPostRunIdleSeconds' -or $standaloneText -notmatch 'PostRunIdlePolicy')){throw 'Standalone runner is missing adaptive thermal pacing integration.'}
-if($preserveStandaloneV017){
-    Write-Host 'Detected the exact user-local Standalone Workbench v0.17.0 pair; the existing cooldown/nightly runner and module manifest will be retained.' -ForegroundColor Cyan
-}
-if($PreflightOnly){
-    Write-Host 'PRE-FLIGHT PASSED. No workspace files were modified.' -ForegroundColor Green
-    Write-Host ('Validated {0} payload files and all supported baseline hashes.' -f $entries.Count)
-    exit 0
-}
-
-$stamp=Get-Date -Format 'yyyyMMdd-HHmmss'
-$backupRoot=Join-Path $rootPath ('Backups\LocalAI_ExecutionCampaign_v0.5\'+$stamp)
-New-Item -ItemType Directory -Path $backupRoot -Force|Out-Null
-$touched=New-Object System.Collections.ArrayList
-try{
-    foreach($entry in $installationEntries){
-        $relative=([string]$entry.Path).Replace('/','\')
-        $source=Join-Path $payload $relative
-        $destination=[System.IO.Path]::GetFullPath((Join-Path $rootPath $relative))
-        $rootPrefix=$rootPath.TrimEnd('\')+'\'
-        if(-not $destination.StartsWith($rootPrefix,[System.StringComparison]::OrdinalIgnoreCase)){throw ("Install path escapes LocalAI workspace: "+$relative)}
-        $directory=Split-Path -Parent $destination
-        if(-not(Test-Path -LiteralPath $directory -PathType Container)){New-Item -ItemType Directory -Path $directory -Force|Out-Null}
-        $expectedHash=([string]$entry.Sha256).ToLowerInvariant()
-        $backup=''
-        if(Test-Path -LiteralPath $destination -PathType Leaf){
-            $backup=Join-Path $backupRoot $relative
-            $backupDirectory=Split-Path -Parent $backup
-            if(-not(Test-Path -LiteralPath $backupDirectory -PathType Container)){New-Item -ItemType Directory -Path $backupDirectory -Force|Out-Null}
-            Copy-Item -LiteralPath $destination -Destination $backup -Force
-        }
-        [void]$touched.Add([pscustomobject]@{Destination=$destination;Backup=$backup;HadOriginal=($backup -ne '');ExpectedInstalledHash=$expectedHash})
-        $temporary=$destination+'.'+[Guid]::NewGuid().ToString('N')+'.install.tmp'
-        Copy-Item -LiteralPath $source -Destination $temporary -Force
-        Move-Item -LiteralPath $temporary -Destination $destination -Force
-        if((Get-FileSha256 $destination) -ne ([string]$entry.Sha256).ToLowerInvariant()){throw ("Post-copy hash mismatch: "+$relative)}
-        Write-Host ("Installed: "+$relative) -ForegroundColor Green
-    }
-    Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1')
-    Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1')
-    Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-SelectedModelPresetIntegration.ps1')
-    Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-ThermalPacing.ps1')
-    Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-ExecutionCampaignV05.ps1')
-    if($preserveStandaloneV017){
-        if((Get-FileSha256 $standaloneRunnerPath) -ne $userV017RunnerHash -or (Get-FileSha256 $standaloneModulePath) -ne $userV017ModuleHash){
-            throw 'The preserved Standalone Workbench v0.17.0 files changed during installation.'
-        }
-    }
-    Write-Host ''
-    Write-Host 'LocalAI Execution Campaign v0.5 installed and regression-checked.' -ForegroundColor Green
-    if($preserveStandaloneV017){
-        Write-Host 'Standalone Workbench v0.17.0 was preserved; its existing cooldown and nightly qualification path was not replaced.' -ForegroundColor Cyan
-    }
-    Write-Host 'Qwen4 remains held until the exact target GGUF/PLE/runtime/API/unload qualification passes.' -ForegroundColor Yellow
-    Write-Host 'No model files or external PLE files are copied or modified by this installer.' -ForegroundColor DarkGray
-    Write-Host ('Backup folder: {0}' -f $backupRoot) -ForegroundColor DarkGray
-    Write-Host 'Restart Start_LocalAI.bat before opening the benchmark modules.' -ForegroundColor Cyan
-}catch{
-    $installError=$_.Exception.Message
-    Write-Host ("INSTALL FAILED: "+$installError) -ForegroundColor Red
-    Write-Host 'Attempting rollback of only files changed by this installer.' -ForegroundColor Yellow
-    for($index=$touched.Count-1;$index -ge 0;$index--){
-        $item=$touched[$index]
-        try{
-            $currentHash=Get-FileSha256 $item.Destination
-            if($currentHash -ne $item.ExpectedInstalledHash){Write-Warning ("Rollback skipped because destination changed after install: "+$item.Destination);continue}
-            if($item.HadOriginal -and (Test-Path -LiteralPath $item.Backup -PathType Leaf)){
-                $restoreTemp=$item.Destination+'.'+[Guid]::NewGuid().ToString('N')+'.rollback.tmp'
-                Copy-Item -LiteralPath $item.Backup -Destination $restoreTemp -Force
-                Move-Item -LiteralPath $restoreTemp -Destination $item.Destination -Force
-            }elseif(-not $item.HadOriginal){
-                Remove-Item -LiteralPath $item.Destination -Force
-            }
-        }catch{Write-Warning ("Rollback error for {0}: {1}" -f $item.Destination,$_.Exception.Message)}
-    }
-    throw $installError
-}
-})
+    $gitBaselines=@($baselineHashes[$key]|Where-Object {[string]$_ -match '^[0-9a-fA-F]{40}$'})
     if($gitBaselines.Count -eq 0){continue}
     $destination=Join-Path $rootPath ([string]$key).Replace('/','\')
     if(-not(Test-Path -LiteralPath $destination -PathType Leaf)){continue}
-    $gitBlob=Get-GitBlobSha1 $destination
+    $gitBlob=Get-GitBlobSha1 -Path $destination
     if($gitBaselines -contains $gitBlob){
         $sha256=Get-FileSha256 $destination
-        $remaining=@($baselineHashes[$key]|Where-Object {[string]$_ -match '^[0-9a-fA-F]{64}
-if([int]$manifest.SchemaVersion -ne 1 -or [string]$manifest.PackageId -ne $packageId){throw 'Package manifest identity/schema mismatch.'}
-$entries=@($manifest.Files)
-if($entries.Count -ne $requiredFiles.Count){throw ("Manifest file count mismatch. Expected {0}, found {1}." -f $requiredFiles.Count,$entries.Count)}
-$manifestHashes=@{}
-foreach($entry in $entries){
-    $relative=Get-SafeRelativePath ([string]$entry.Path)
-    $key=$relative.Replace('\','/').ToLowerInvariant()
-    if($manifestHashes.ContainsKey($key)){throw ("Duplicate payload path: "+$relative)}
-    if($requiredFiles -notcontains $relative.Replace('\','/')){throw ("Unapproved payload path: "+$relative)}
-    $source=Join-Path $payload $relative
-    if(-not(Test-Path -LiteralPath $source -PathType Leaf)){throw ("Payload file missing: "+$relative)}
-    $length=[long](Get-Item -LiteralPath $source).Length
-    $sha=[string]$entry.Sha256
-    if($length -ne [long]$entry.Length){throw ("Payload length mismatch: "+$relative)}
-    if($sha -notmatch '^[0-9a-fA-F]{64}$' -or (Get-FileSha256 $source) -ne $sha.ToLowerInvariant()){throw ("Payload SHA-256 mismatch: "+$relative)}
-    if($relative -like '*.ps1'){
-        foreach($byte in [System.IO.File]::ReadAllBytes($source)){if($byte -gt 127){throw ("PowerShell file must be ASCII-only: "+$relative)}}
-        $tokens=$null;$parseErrors=$null
-        [void][System.Management.Automation.Language.Parser]::ParseFile($source,[ref]$tokens,[ref]$parseErrors)
-        if(@($parseErrors).Count -gt 0){throw ("PowerShell syntax error in payload {0}: {1}" -f $relative,(@($parseErrors|ForEach-Object{$_.Message}) -join '; '))}
-    }
-    if($relative -like '*.json'){[void](Get-Json $source)}
-    $manifestHashes[$key]=$sha.ToLowerInvariant()
-}
-foreach($required in $requiredFiles){
-    if(-not $manifestHashes.ContainsKey($required.ToLowerInvariant())){throw ("Required payload omitted from manifest: "+$required)}
-}
-$actualPayload=@(Get-ChildItem -LiteralPath $payload -File -Recurse -Force|Where-Object{$_.Name -ne 'UpdateManifest.json'}|ForEach-Object{$_.FullName.Substring($payload.Length).TrimStart('\','/').Replace('\','/')})
-$expectedSet=@{};foreach($r in $requiredFiles){$expectedSet[$r.ToLowerInvariant()]=$true}
-$actualSet=@{};foreach($r in $actualPayload){$actualSet[$r.ToLowerInvariant()]=$true}
-$missing=@($requiredFiles|Where-Object{-not $actualSet.ContainsKey($_.ToLowerInvariant())})
-$unexpected=@($actualPayload|Where-Object{-not $expectedSet.ContainsKey($_.ToLowerInvariant())})
-if($missing.Count -gt 0 -or $unexpected.Count -gt 0){throw ("Payload inventory mismatch. Missing={0}; unmanifested={1}" -f ($missing -join ','),($unexpected -join ','))}
-
-$baselineMismatches=New-Object System.Collections.ArrayList
-foreach($key in $baselineHashes.Keys){
-    $destination=Join-Path $rootPath ($key.Replace('/','\'))
-    $current=Get-FileSha256 $destination
-    $approved=@($baselineHashes[$key])+@($manifestHashes[$key])
-    if($approved -notcontains $current){
-        $shownCurrent=if([string]::IsNullOrWhiteSpace($current)){'<missing>'}else{$current}
-        $supported=(@($baselineHashes[$key])+@($manifestHashes[$key])) -join ', '
-        [void]$baselineMismatches.Add(('{0} | current={1} | accepted={2}' -f $key,$shownCurrent,$supported))
-    }
-}
-if($baselineMismatches.Count -gt 0){
-    throw ('Unsupported workspace file version(s). No files have been modified:'+ [Environment]::NewLine + ' - ' + ($baselineMismatches -join ([Environment]::NewLine + ' - ')))
-}
-$installationEntries=@($entries)
-if($preserveStandaloneV017){
-    $installationEntries=@($entries | Where-Object {
-        $entryKey=([string]$_.Path).Replace('\','/').ToLowerInvariant()
-        $entryKey -notin @('launcher/modules/standalonebenchmarks/run.ps1','launcher/modules/standalonebenchmarks/module.json')
-    })
-    if($installationEntries.Count -ne ($entries.Count-2)){
-        throw 'The preservation rule did not exclude exactly the two standalone module files. No files have been modified.'
-    }
-}
-foreach($entry in $installationEntries){
-    $relative=([string]$entry.Path).Replace('/','\')
-    $destination=Join-Path $rootPath $relative
-    $current=Get-FileSha256 $destination
-    $newHash=[string]$entry.Sha256
-    if($current -ne '' -and $current -ne $newHash.ToLowerInvariant() -and -not $baselineHashes.ContainsKey(([string]$entry.Path).ToLowerInvariant())){
-        throw ("Refusing to overwrite an unrecognized existing file: "+$relative)
-    }
-}
-$runnerText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\PipelineRunner\run.ps1') -Raw -Encoding UTF8
-$standaloneText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\StandaloneBenchmarks\run.ps1') -Raw -Encoding UTF8
-$campaignEngineText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1') -Raw -Encoding UTF8
-$qwen4LifecycleText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\Qwen35Inference\Qwen4RustingStrataLifecycle.ps1') -Raw -Encoding UTF8
-$campaignModule=Get-Json (Join-Path $payload 'Launcher\Modules\ExecutionCampaign\module.json')
-$qwenModule=Get-Json (Join-Path $payload 'Launcher\Modules\Qwen35Inference\module.json')
-if($campaignEngineText -notmatch 'Invoke-ECQwenPhase' -or $campaignEngineText -notmatch 'Invoke-ECLegacyPhase' -or $campaignEngineText -notmatch 'Set-ECJobReview' -or $campaignModule.Id -ne 'integrated-execution-campaign'){throw 'Integrated execution campaign engine/module contract is incomplete.'}
-if($qwen4LifecycleText -notmatch '/api/unload' -or $qwen4LifecycleText -notmatch 'PassedForSemanticPilot' -or $qwen4LifecycleText -notmatch 'Test-Qwen4OwnedProcess' -or @($qwenModule.RequiredPaths) -notcontains 'Launcher\Modules\Qwen35Inference\Qwen4RustingStrataLifecycle.ps1'){throw 'Qwen4 runtime ownership or module dependency contract is incomplete.'}
-$selectionEngineText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Engine\SelectedModelConfiguration.ps1') -Raw -Encoding UTF8
-if($runnerText -notmatch 'Invoke-PipelineBenchmarkCampaign' -or $runnerText -notmatch 'ReasoningSourceRequired' -or $runnerText -notmatch 'BenchmarkOnly'){throw 'Pipeline pilot runner is missing its campaign, benchmark-menu or trace-source safeguards.'}
-if($runnerText -notmatch 'Get-LocalAISelectedModelConfiguration' -or $selectionEngineText -notmatch 'GenerationPresetSidecarSHA256' -or $selectionEngineText -notmatch 'Get-LocalAIPreset'){throw 'Pipeline runner is missing the verified selected-model preset bridge.'}
-if(-not $preserveStandaloneV017 -and ($standaloneText -notmatch 'Get-LocalAIThermalPacingDecision' -or $standaloneText -notmatch 'RequestedPostRunIdleSeconds' -or $standaloneText -notmatch 'PostRunIdlePolicy')){throw 'Standalone runner is missing adaptive thermal pacing integration.'}
-if($preserveStandaloneV017){
-    Write-Host 'Detected the exact user-local Standalone Workbench v0.17.0 pair; the existing cooldown/nightly runner and module manifest will be retained.' -ForegroundColor Cyan
-}
-if($PreflightOnly){
-    Write-Host 'PRE-FLIGHT PASSED. No workspace files were modified.' -ForegroundColor Green
-    Write-Host ('Validated {0} payload files and all supported baseline hashes.' -f $entries.Count)
-    exit 0
-}
-
-$stamp=Get-Date -Format 'yyyyMMdd-HHmmss'
-$backupRoot=Join-Path $rootPath ('Backups\LocalAI_ExecutionCampaign_v0.5\'+$stamp)
-New-Item -ItemType Directory -Path $backupRoot -Force|Out-Null
-$touched=New-Object System.Collections.ArrayList
-try{
-    foreach($entry in $installationEntries){
-        $relative=([string]$entry.Path).Replace('/','\')
-        $source=Join-Path $payload $relative
-        $destination=[System.IO.Path]::GetFullPath((Join-Path $rootPath $relative))
-        $rootPrefix=$rootPath.TrimEnd('\')+'\'
-        if(-not $destination.StartsWith($rootPrefix,[System.StringComparison]::OrdinalIgnoreCase)){throw ("Install path escapes LocalAI workspace: "+$relative)}
-        $directory=Split-Path -Parent $destination
-        if(-not(Test-Path -LiteralPath $directory -PathType Container)){New-Item -ItemType Directory -Path $directory -Force|Out-Null}
-        $expectedHash=([string]$entry.Sha256).ToLowerInvariant()
-        $backup=''
-        if(Test-Path -LiteralPath $destination -PathType Leaf){
-            $backup=Join-Path $backupRoot $relative
-            $backupDirectory=Split-Path -Parent $backup
-            if(-not(Test-Path -LiteralPath $backupDirectory -PathType Container)){New-Item -ItemType Directory -Path $backupDirectory -Force|Out-Null}
-            Copy-Item -LiteralPath $destination -Destination $backup -Force
-        }
-        [void]$touched.Add([pscustomobject]@{Destination=$destination;Backup=$backup;HadOriginal=($backup -ne '');ExpectedInstalledHash=$expectedHash})
-        $temporary=$destination+'.'+[Guid]::NewGuid().ToString('N')+'.install.tmp'
-        Copy-Item -LiteralPath $source -Destination $temporary -Force
-        Move-Item -LiteralPath $temporary -Destination $destination -Force
-        if((Get-FileSha256 $destination) -ne ([string]$entry.Sha256).ToLowerInvariant()){throw ("Post-copy hash mismatch: "+$relative)}
-        Write-Host ("Installed: "+$relative) -ForegroundColor Green
-    }
-    Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1')
-    Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1')
-    Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-SelectedModelPresetIntegration.ps1')
-    Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-ThermalPacing.ps1')
-    Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-ExecutionCampaignV05.ps1')
-    if($preserveStandaloneV017){
-        if((Get-FileSha256 $standaloneRunnerPath) -ne $userV017RunnerHash -or (Get-FileSha256 $standaloneModulePath) -ne $userV017ModuleHash){
-            throw 'The preserved Standalone Workbench v0.17.0 files changed during installation.'
-        }
-    }
-    Write-Host ''
-    Write-Host 'LocalAI Execution Campaign v0.5 installed and regression-checked.' -ForegroundColor Green
-    if($preserveStandaloneV017){
-        Write-Host 'Standalone Workbench v0.17.0 was preserved; its existing cooldown and nightly qualification path was not replaced.' -ForegroundColor Cyan
-    }
-    Write-Host 'Qwen4 remains held until the exact target GGUF/PLE/runtime/API/unload qualification passes.' -ForegroundColor Yellow
-    Write-Host 'No model files or external PLE files are copied or modified by this installer.' -ForegroundColor DarkGray
-    Write-Host ('Backup folder: {0}' -f $backupRoot) -ForegroundColor DarkGray
-    Write-Host 'Restart Start_LocalAI.bat before opening the benchmark modules.' -ForegroundColor Cyan
-}catch{
-    $installError=$_.Exception.Message
-    Write-Host ("INSTALL FAILED: "+$installError) -ForegroundColor Red
-    Write-Host 'Attempting rollback of only files changed by this installer.' -ForegroundColor Yellow
-    for($index=$touched.Count-1;$index -ge 0;$index--){
-        $item=$touched[$index]
-        try{
-            $currentHash=Get-FileSha256 $item.Destination
-            if($currentHash -ne $item.ExpectedInstalledHash){Write-Warning ("Rollback skipped because destination changed after install: "+$item.Destination);continue}
-            if($item.HadOriginal -and (Test-Path -LiteralPath $item.Backup -PathType Leaf)){
-                $restoreTemp=$item.Destination+'.'+[Guid]::NewGuid().ToString('N')+'.rollback.tmp'
-                Copy-Item -LiteralPath $item.Backup -Destination $restoreTemp -Force
-                Move-Item -LiteralPath $restoreTemp -Destination $item.Destination -Force
-            }elseif(-not $item.HadOriginal){
-                Remove-Item -LiteralPath $item.Destination -Force
-            }
-        }catch{Write-Warning ("Rollback error for {0}: {1}" -f $item.Destination,$_.Exception.Message)}
-    }
-    throw $installError
-}
-})
+        $remaining=@($baselineHashes[$key]|Where-Object {[string]$_ -match '^[0-9a-fA-F]{64}$'})
         $baselineHashes[$key]=@($remaining)+@($sha256)
     }
 }

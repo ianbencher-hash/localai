@@ -26,6 +26,36 @@ jobs:
       - name: Check out integrated execution campaign
         uses: actions/checkout@v4
 
+      - name: Parse and test execution campaign installer source with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $installer = Join-Path $PWD "AutomatedUploads\Tools\ExecutionCampaignKit_v0.5\Install_LocalAI_ExecutionCampaign_v0.5.ps1"
+          if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Installer source missing: $installer" }
+          $tokens = $null
+          $errors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile($installer, [ref]$tokens, [ref]$errors)
+          if (@($errors).Count -gt 0) {
+            $errors | ForEach-Object { Write-Error ("{0}:{1}:{2}: {3}" -f $installer, $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Message) }
+            throw "Windows PowerShell 5.1 could not parse the installer source."
+          }
+          $functionAst = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq "Get-GitBlobSha1"
+          }, $true)
+          if ($null -eq $functionAst) { throw "Get-GitBlobSha1 function was not found in the installer source." }
+          . ([scriptblock]::Create($functionAst.Extent.Text))
+          $fixturePath = Join-Path $env:TEMP ("LocalAI-GitBlobSha1-" + [Guid]::NewGuid().ToString("N") + ".bin")
+          try {
+            $fixtureBytes = [System.Text.Encoding]::ASCII.GetBytes("LocalAI installer Git blob hash regression fixture v1`n")
+            [System.IO.File]::WriteAllBytes($fixturePath, $fixtureBytes)
+            $actual = Get-GitBlobSha1 -Path $fixturePath
+            $expected = "a108345f539c3229ea13d5b643950a6d139c900b"
+            if ($actual -ne $expected) { throw ("Git blob SHA-1 mismatch. Expected {0}; found {1}." -f $expected, $actual) }
+            Write-Host "PASS: installer source parses and Git blob SHA-1 fixture matches." -ForegroundColor Green
+          } finally {
+            if (Test-Path -LiteralPath $fixturePath) { Remove-Item -LiteralPath $fixturePath -Force }
+          }
+
       - name: Parse all execution campaign and runtime scripts with Windows PowerShell 5.1
         shell: powershell
         run: |
