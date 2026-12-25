@@ -1,0 +1,77 @@
+LocalAI Benchmark Campaign v0.6
+==================================
+
+INSTALL
+-------
+1. Close Start_LocalAI.bat and exit the LocalAI module menu.
+2. Extract the complete ZIP into a temporary folder, not into C:\LocalAI.
+3. Run Install_LocalAI_BenchmarkCampaign_v0.6.bat.
+4. The installer defaults to C:\LocalAI. It checks the supported baseline version,
+   every payload length and SHA-256, PowerShell syntax, JSON files and backups.
+5. It installs the update and runs the integration, matched-pipeline and thermal
+   pacing diagnostics. If a post-install check fails, it attempts to roll back only
+   the files it changed.
+6. Restart Start_LocalAI.bat.
+
+WHAT THIS RELEASE ADDS
+----------------------
+- Adaptive transition intervals after standalone model benchmark jobs:
+  5 seconds after light work, 12 after moderate, 25 after heavy and 38 after very
+  heavy generations. Repeated heavy runs add bounded transition time.
+- New queues ask for an optional additional minimum interval. Blank or zero uses
+  workload-adaptive timing. Existing saved queue jobs retain their stored idle
+  interval as a minimum; their queue history is not rewritten.
+- Failed/aborted attempts also receive a bounded transition interval based on
+  elapsed attempt duration when generation token data is unavailable.
+- Telemetry is explicitly marked Unavailable_TimerFallback until the laptop's
+  sensor source has been separately mapped and qualified. No temperature values
+  are fabricated and no fans, BIOS, OMEN Gaming Hub or power plan are controlled.
+- Pipeline benchmark stages use the same adaptive transition policy. Ordinary
+  interactive pipeline runs do not receive added waits.
+- Three matched scenario pairs, each under installed-baseline, conservative and
+  exploratory sampler sets: 18 pipeline jobs and 51 serial model-stage generations.
+- Campaign-only definitions stay out of the ordinary pipeline selection menu.
+  The Pipeline Runner module offers option 12 to run or resume the matched pilot.
+- Each pipeline run stores a campaign ID, cell ID, preset set and condition role.
+  The campaign state saves input/source/pipeline hashes, RunIds, run paths and
+  attempts. Independent failed cells do not cancel the other cells; a shared
+  runtime ownership/identity failure holds the remaining jobs.
+- An interrupted cell is matched to its partial pipeline archive by CampaignJobId.
+  It is not rerun automatically. Type RESUME in option 12 to requeue interrupted
+  cells with a fresh attempt while preserving the previous partial record.
+- DeepSeek's causal handoff accepts only the API message reasoning_content field.
+  Ordinary assistant content and extracted think blocks do not qualify.
+- Existing installed generation profile IDs and numeric values are unchanged.
+
+FIRST RUN
+---------
+After restart, run the Pipeline Runner module and select option 12.
+The runner shows 18 matched pipeline jobs. Type RUN to execute pending jobs.
+The three sampler sets are applied as temporary request-level values. They do not
+change the installed model profiles or historical pipeline preset definitions.
+
+A full screening pass contains:
+- Kestrel: 3 preset sets x direct Gemma control / Phi-Phi specialist candidate.
+- Causal evidence: 3 preset sets x direct Gemma / DeepSeek reasoning_content -> Gemma.
+- Semantic claims: 3 preset sets x direct Gemma / Phi evidence map -> Gemma.
+
+Review the stage-level logs and final outputs before advancing any route to three
+fresh matched repetitions. The first pass is screening, not qualification.
+
+THERMAL POLICY LIMITS
+---------------------
+The intervals are bounded transitions, not a target-temperature cooldown. They
+are based on generation duration and weighted token work; validated sensor data is
+not available in this package. The intent is to avoid a long deep idle after a
+small request and avoid immediately stacking heavy requests. Do not interpret the
+interval as measured temperature recovery or as a watt/TDP limit.
+
+SAFETY / COMPATIBILITY
+----------------------
+- Does not modify KoboldCpp, Runtime Manager, launcher model profiles, model files,
+  E:\RAG, drivers, global PATH, global power plan, OMEN Gaming Hub or BIOS/fan settings.
+- Uses one model generation at a time.
+- Does not automatically retry a failed pipeline cell.
+- Existing standalone queue jobs retain their configured idle as a minimum.
+- The installer only accepts the named standalone/pipeline baseline hashes or an
+  already-installed matching file. It refuses unknown modified files.
