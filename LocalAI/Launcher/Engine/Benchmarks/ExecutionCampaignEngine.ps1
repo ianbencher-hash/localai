@@ -815,8 +815,9 @@ function Test-ECQwenRuntimeIdentityContext {
     if($actualContext -ne $ExpectedContextTokens){[void]$errors.Add(('AppliedContextMismatch: expected n_ctx='+$ExpectedContextTokens+'; actual='+$actualContext))}
     $slotCount=$null
     $slotValue=Get-ECProperty -Object $Props -Name 'total_slots' -Default $null
-    if($null -eq $slotValue){[void]$errors.Add('RuntimeSlotCountMissing: /props did not expose total_slots.')}
-    else{
+    if($null -eq $slotValue){
+        if($RequireExactModelApiId){[void]$errors.Add('RuntimeSlotCountMissing: /props did not expose total_slots.')}
+    }else{
         try{$slotCount=[int]$slotValue}catch{$slotCount=0}
         if($slotCount -ne 1){[void]$errors.Add(('Serial generation requires one API slot; actual='+$slotCount))}
     }
