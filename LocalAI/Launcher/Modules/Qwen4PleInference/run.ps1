@@ -72,14 +72,11 @@ function Invoke-Qwen4TechnicalQualification {
         if($record.PleSha256Before -ine [string]$model.PleSha256){throw 'External read-only Q8_0 PLE SHA-256 mismatch.'}
         $secondPath=Join-Path (Split-Path -Parent $modelPath) ([string]$model.ExpectedSecondShardLink)
         $record.SecondShardLocalPath=$secondPath
-        if(Test-Path -LiteralPath $secondPath -PathType Leaf){
-            $secondInfo=Get-Item -LiteralPath $secondPath
-            if([long]$secondInfo.Length -ne [long]$model.KnownSecondShardSizeBytes){throw 'Optional local Qwen4 second-shard size mismatch.'}
-            $record.SecondShardLocalSha256=Get-Qwen4Sha256 $secondPath
-            if($record.SecondShardLocalSha256 -ine [string]$model.KnownSecondShardSha256){throw 'Optional local Qwen4 second-shard SHA-256 mismatch.'}
-        }else{
-            [void]$record.Warnings.Add('Bundled second split shard is not present beside shard1. This technical path uses the explicit external Q8_0 PLE through --ple; actual RustingStrata acceptance of this arrangement must be confirmed by the API load gate.')
-        }
+        if(-not(Test-Path -LiteralPath $secondPath -PathType Leaf)){throw 'Qwen4 GGUF shard2 is missing beside shard1. The external Q8_0 PLE is a separate dependency and is not a substitute for the model split shard.'}
+        $secondInfo=Get-Item -LiteralPath $secondPath
+        if([long]$secondInfo.Length -ne [long]$model.KnownSecondShardSizeBytes){throw 'Qwen4 second-shard size mismatch.'}
+        $record.SecondShardLocalSha256=Get-Qwen4Sha256 $secondPath
+        if($record.SecondShardLocalSha256 -ine [string]$model.KnownSecondShardSha256){throw 'Qwen4 second-shard SHA-256 mismatch.'}
         if((Get-PortListener).Count -gt 0){throw 'Port8081 already has a listener. No process is stopped; resolve ownership before Qwen4 load.'}
         $record.PreLoadMemory=Get-Qwen4SystemMemorySnapshot
         $record.Gpu=Get-Qwen4GpuSnapshot
