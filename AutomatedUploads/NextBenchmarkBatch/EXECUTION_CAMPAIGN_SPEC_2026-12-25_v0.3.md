@@ -76,7 +76,7 @@ Use the existing runtime qualification and inference benchmark specifications fo
 
 The current Runtime Manager is KoboldCpp-only. Do not connect RustingStrata, llama.cpp or PolyStrata to automatic multi-model switching until each has an independent adapter with exact executable/model identity, owned process identity, health checks, stop/unload, crash handling and recovery.
 
-### Wave 2 — Qwen base semantic entry battery
+### Wave 2 — Qwen3.6 then Qwen4 semantic entry batteries
 
 Only run this wave for an exact Qwen model/runtime pair that passed its Wave 1 technical gate. The user has expanded the first Qwen battery to four existing standalone scenes, using identical scene files for Qwen3.6 and Qwen4:
 
@@ -116,10 +116,6 @@ For each model, run the approved thinking baseline plus the three compound specu
 These are upstream starting settings, not locally validated winners. Framework support for some request fields varies. The executor must record the actual serialized request and explicitly mark any unsupported/unapplied parameter; never silently approximate one field with another. Do not run xhigh, non-thinking, MTP or context sweeps in this first matched battery. The three compound sampler profiles are explicitly required after the baseline. After scoring, add a model-specific role test where the four-scene results show a real advantage or fill a genuine capability gap. If one Qwen runtime fails, it does not block the other runtime.
 
 
-
-### Wave 2B — Qwen4 four-scene replication
-
-Qwen4 repeats the same four scenes, scene files, repetition count and four-preset structure only after its independent RustingStrata 1.8.9 plus Swift GGUF/PLE lifecycle has passed. Record its exact effective request fields and runtime. Do not compare Qwen4 responses from an unqualified runtime against qualified Qwen3.6 results.
 
 ### Three benchmark sets after the Qwen 3.6 / Qwen4 baselines
 
