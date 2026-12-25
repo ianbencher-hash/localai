@@ -48,8 +48,14 @@ if($isPreservedV017Pair){
     $v017Markers=@('Get-LocalAIThermalCooldownDecision','ThermalCooldownGate.ps1','NightlyQualification.ps1','Get-StandaloneBatchDisposition','ReasoningTraceOnly')
     $missingV017Markers=@($v017Markers|Where-Object{-not $standaloneText.Contains($_)})
     Add-Check 'Standalone Workbench v0.17.0 cooldown/nightly contract remains present' ($missingV017Markers.Count -eq 0) ('Missing v0.17.0 contract markers: '+($missingV017Markers -join ', '))
-    $noV06PacingOverlay=(-not $standaloneText.Contains('Get-LocalAIThermalPacingDecision') -and -not $standaloneText.Contains('Wait-StandalonePostRunCooldown'))
-    Add-Check 'v0.6 adaptive pacing is not layered over the v0.17.0 cooldown gate' $noV06PacingOverlay 'The preserved standalone runner must continue using its separate cooldown policy.'
+    $noV06PacingEngine=$notV06=$false
+    $noV06PacingEngine=(-not $standaloneText.Contains('Get-LocalAIThermalPacingDecision'))
+    $usesV017Decision=$standaloneText.Contains('Get-LocalAIThermalCooldownDecision')
+    $usesV017Duration=$standaloneText.Contains('$run.CooldownDurationSeconds = [int]$cooldownDecision.EffectiveCooldownSeconds')
+    $preservesRequestedMinimum=$standaloneText.Contains('if ($outcome.Run.CooldownDurationSeconds -gt $idleSeconds)')
+    $usesPersistedV017Wait=($standaloneText.Contains('Wait-StandalonePostRunCooldown -JobId') -and $standaloneText.Contains('PostRunIdleUntil') -and $standaloneText.Contains('PostRunIdleStatus'))
+    $nativeV017CooldownPath=($noV06PacingEngine -and $usesV017Decision -and $usesV017Duration -and $preservesRequestedMinimum -and $usesPersistedV017Wait)
+    Add-Check 'v0.6 adaptive pacing is not layered over the v0.17.0 cooldown gate' $nativeV017CooldownPath 'The preserved runner must use ThermalCooldownGate decisions, retain the requested idle as a minimum, and resume its persisted queue wait without invoking the v0.6 adaptive-pacing engine.'
     Add-Check 'Standalone v0.17.0 output-budget behaviour remains byte-for-byte unchanged' ($actualStandaloneRunnerHash -eq $expectedV017RunnerHash) 'The installer must retain the exact runner rather than grafting the v0.6 strict-budget caller onto it.'
 }elseif($isPartialV017Pair){
     Add-Check 'Standalone Workbench v0.17.0 pair is not partially mixed' $false 'Only one member of the exact v0.17.0 runner/module pair is present.'
