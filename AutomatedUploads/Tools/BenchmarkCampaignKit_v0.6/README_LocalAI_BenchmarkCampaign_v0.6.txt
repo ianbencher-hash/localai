@@ -41,6 +41,15 @@ WHAT THIS RELEASE ADDS
   cells with a fresh attempt while preserving the previous partial record.
 - DeepSeek's causal handoff accepts only the API message reasoning_content field.
   Ordinary assistant content and extracted think blocks do not qualify.
+- Strict benchmark output fit uses the exact rendered chat messages and active KoboldCpp
+  tokenizer/context. If prompt + unchanged requested max_tokens + safety margin do not fit,
+  the generation request is refused before dispatch. Ordinary interactive chat retains its
+  previous automatic output-budget behaviour.
+- After a completed first pass, select Pipeline Runner option 12 again and type REPEAT
+  to create another matched replication of completed/failed cells. The replication index
+  advances and prior RunIds/output paths remain in each cell's AttemptHistory.
+- Type RESUME only for cells interrupted by a process exit/crash. It creates fresh attempts
+  and preserves the prior partial pipeline archive.
 - Existing installed generation profile IDs and numeric values are unchanged.
 
 FIRST RUN
