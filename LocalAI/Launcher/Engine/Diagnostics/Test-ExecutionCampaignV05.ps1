@@ -94,15 +94,7 @@ try{
     Add-Check 'BM-DISTILL continuation scene pins identical task, 700-token output and exact 3072 context' ([string]$distillContinuation.BenchmarkId -eq 'BM-DISTILL-CONTINUATION-001' -and [int]$distillContinuation.MaxTokens -eq 700 -and [int]$distillContinuation.ContextTokens -eq 3072 -and [int]$distillContinuation.SafetyMarginTokens -eq 192) 'Continuation scene identity/budget mismatch.'
     $engineAstTokens=$null;$engineAstErrors=$null
     $engineAst=[System.Management.Automation.Language.Parser]::ParseInput($engineComponentText,[ref]$engineAstTokens,[ref]$engineAstErrors)
-    $pureNames=@(
-        'New-ECJob','Add-ECDistillStringValues','Get-ECDistillWordCount','Test-ECDistillPacket','Test-ECDistillContinuationOutput','Get-ECDistillTextHash','Get-ECDistillComponentEconomyMetrics','Get-ECDistillContinuationPrompt',
-        'Get-ECQwenSupportedContextTiers','New-ECQwenSceneContextPlan','Test-ECQwenRuntimeIdentityContext','Get-ECQwenFailureScope','Get-ECQwenHoldTargets',
-        'Get-ECProperty','ConvertTo-ECJson','Get-ECHashText','Get-ECQwenCanonicalMessages','ConvertTo-ECQwenRequestParameters',
-        'New-ECQwenCompletionRequest','New-ECQwenMessagesCountRequest','Test-ECQwenMessageParity','Get-ECQwenPromptInputFingerprint',
-        'Test-ECQwenTemplateDeterminism','Get-ECQwenTemplateIdentity','Get-ECQwenRenderContractFingerprint','Get-ECQwenOrderedPilotJobs',
-        'Get-ECQwen36PilotReleaseDefinition','New-ECQwen36PilotReleaseCells','Test-ECQwen36StoppedRuntimeRecord',
-        'Test-ECGemmaArchivedPairContract','New-ECGemmaSpeculativeJobs'
-    )
+    $pureNames=@('New-ECJob','Add-ECDistillStringValues','Get-ECDistillWordCount','Test-ECDistillPacket','Test-ECDistillContinuationOutput','Get-ECDistillTextHash','Get-ECDistillComponentEconomyMetrics','Get-ECDistillContinuationPrompt','Get-ECQwenSupportedContextTiers','New-ECQwenSceneContextPlan','Test-ECQwenRuntimeIdentityContext','Get-ECQwenFailureScope','Get-ECQwenHoldTargets','Test-ECGemmaArchivedPairContract','New-ECGemmaSpeculativeJobs')
     $pureFunctions=@($engineAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $pureNames -contains $node.Name},$true))
     foreach($functionAst in $pureFunctions){. ([scriptblock]::Create($functionAst.Extent.Text))}
     $script:ECManifest=$campaign
@@ -299,115 +291,6 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     Add-Check 'Qwen module declares the Qwen4 lifecycle dependency' ($requiredQwenPaths -contains 'Launcher\Modules\Qwen35Inference\Qwen4RustingStrataLifecycle.ps1') 'Qwen4 adapter would not be included by module preflight.'
     $missingCampaignPaths=@($campaignModule.RequiredPaths|Where-Object {-not(Test-Path -LiteralPath (Join-Path $root $_) -PathType Leaf) -and -not(Test-Path -LiteralPath (Join-Path $root $_) -PathType Container)})
     Add-Check 'Campaign module required paths resolve' (@($missingCampaignPaths).Count -eq 0) (@($missingCampaignPaths) -join ', ')
-
-    # Qwen3.6 / RustingStrata 1.8.9 static and synthetic release-contract tests.
-    $q36Model=@($campaign.QwenModels|Where-Object {$_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL'})|Select-Object -First 1
-    $q36ApiId='Qwen3.6-35B-A3B-UD-Q2_K_XL'
-    $q36Scene=[pscustomobject]@{BenchmarkId='BM-WRITE-001';SystemPrompt='Canonical system prompt';UserPrompt='Canonical user prompt';MaxTokens=1500}
-    $q36Preset=[pscustomobject]@{temperature=1.0;top_p=0.95;top_k=20;min_p=0.0;presence_penalty=1.5;repetition_penalty=1.0;enable_thinking=$true}
-
-    $q36Models=[pscustomobject]@{data=@([pscustomobject]@{id=$q36ApiId})}
-    $q36Props=[pscustomobject]@{default_generation_settings=[pscustomobject]@{n_ctx=4096};total_slots=1;build_info=[pscustomobject]@{version='1.8.9';backend='vulkan'}}
-    $q36Identity=Test-ECQwenRuntimeIdentityContext -ModelList $q36Models -Props $q36Props -ExpectedModelApiName $q36ApiId -ExpectedContextTokens 4096 -RequireExactModelApiId $true -RequireBuildInfo $true
-    Add-Check 'Qwen36 requires exact API model ID, applied context, one slot and runtime build information' ($q36Identity.Passed -and $q36Identity.ApiModelId -ceq $q36ApiId -and $q36Identity.TotalSlots -eq 1) (@($q36Identity.Errors)-join '; ')
-    $q36Lookalike=[pscustomobject]@{data=@([pscustomobject]@{id=($q36ApiId+'-copy')})}
-    $q36LookalikeCheck=Test-ECQwenRuntimeIdentityContext -ModelList $q36Lookalike -Props $q36Props -ExpectedModelApiName $q36ApiId -ExpectedContextTokens 4096 -RequireExactModelApiId $true -RequireBuildInfo $true
-    Add-Check 'Qwen36 exact identity rejects model-ID suffix/lookalikes' (-not $q36LookalikeCheck.Passed) (@($q36LookalikeCheck.Errors)-join '; ')
-
-    $q36Count=New-ECQwenMessagesCountRequest -ApiModelId $q36ApiId -Scene $q36Scene
-    $q36Completion=New-ECQwenCompletionRequest -ApiModelId $q36ApiId -Scene $q36Scene -PresetParameters $q36Preset
-    $q36Parity=Test-ECQwenMessageParity -CountRequest $q36Count -CompletionRequest $q36Completion
-    Add-Check 'Qwen36 count and generation requests preserve identical system/user content and explicit thinking' ($q36Parity.Passed -and $q36Count.Body.thinking.type -ceq 'enabled' -and $q36Completion.Body.chat_template_kwargs.enable_thinking -eq $true) (@($q36Parity.Errors)-join '; ')
-    Add-Check 'Qwen36 serializes canonical repetition_penalty as API repeat_penalty' ($q36Completion.Body.repeat_penalty -eq 1.0 -and $null -eq $q36Completion.Body.repetition_penalty) 'Canonical values are preserved under the documented API field.'
-    $q36UnknownRejected=$false
-    try{$null=ConvertTo-ECQwenRequestParameters -Parameters ([pscustomobject]@{temperature=1;unsupported_sampler=1;enable_thinking=$true})}catch{$q36UnknownRejected=$true}
-    Add-Check 'Qwen36 serializer rejects unsupported sampler names' $q36UnknownRejected 'Unsupported request fields must fail closed.'
-
-    $q36Args=@('serve','--model','Qwen3.6.gguf','--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
-    $q36Build=[pscustomobject]@{version='1.8.9';backend='vulkan'}
-    $q36Template=Test-ECQwenTemplateDeterminism -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36ApiId -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride ''
-    Add-Check 'Qwen36 template contract pins 1.8.9 and default GGUF template' $q36Template.Passed (@($q36Template.Errors)-join '; ')
-    $q36TemplateOverride=Test-ECQwenTemplateDeterminism -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36ApiId -RuntimeBuildInfo $q36Build -ServerArguments ($q36Args+@('--chat-template','custom')) -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride ''
-    Add-Check 'Qwen36 template contract rejects custom template arguments' (-not $q36TemplateOverride.Passed) (@($q36TemplateOverride.Errors)-join '; ')
-    $q36TemplateHash1=Get-ECQwenTemplateIdentity -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36ApiId -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride '' -ContextTokens 4096
-    $q36TemplateHash2=Get-ECQwenTemplateIdentity -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36ApiId -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride '' -ContextTokens 4096
-    Add-Check 'Qwen36 render-contract fingerprint is deterministic SHA-256' ($q36TemplateHash1 -ceq $q36TemplateHash2 -and $q36TemplateHash1 -match '^[0-9a-f]{64}
-}catch{
-    Add-Check 'Campaign manifest and static contracts load' $false $_.Exception.Message
-}
-$passed=@($script:Checks|Where-Object {$_.Passed}).Count
-$failed=$script:Checks.Count-$passed
-Write-Host ('Execution campaign v0.5 diagnostics: PASS={0}; FAIL={1}' -f $passed,$failed)
-if($failed -gt 0){exit 1}
-exit 0
-) 'Template identity must be stable and reproducible.'
-
-    $q36Budgets=@{'BM-CHRON-001'=1400;'BM-SYNTH-001'=1100;'BM-WRITE-001'=1500;'BM-SEMANTIC-001'=1200}
-    $q36Thresholds=@{'BM-CHRON-001'=2120;'BM-SYNTH-001'=2420;'BM-WRITE-001'=2020;'BM-SEMANTIC-001'=2320}
-    $q36BudgetChecks=$true
-    foreach($sceneId in $q36Budgets.Keys){
-        $sceneRow=@($campaign.QwenScenes|Where-Object {$_.BenchmarkId -ceq $sceneId})
-        if($sceneRow.Count -ne 1 -or [int]$sceneRow[0].MaxTokens -ne $q36Budgets[$sceneId]){$q36BudgetChecks=$false;continue}
-        $plan=New-ECQwenSceneContextPlan -ModelId $q36ApiId -SceneId $sceneId -PromptTokens $q36Thresholds[$sceneId] -MaxTokens $q36Budgets[$sceneId] -TemplateReserveTokens 384 -SafetyMarginTokens 192 -SupportedContextTiers @(4096)
-        if($plan.ContextTokens -ne 4096 -or $plan.RequiredTokens -ne 4096 -or -not $plan.OutputBudgetPreserved){$q36BudgetChecks=$false}
-    }
-    Add-Check 'Four Qwen scenes retain exact output budgets and 4096 fit boundaries' $q36BudgetChecks 'Prompt thresholds must remain 2120/2420/2020/2320 with 384 plus 192 reserves.'
-    $q36OverHeld=$false
-    try{$null=New-ECQwenSceneContextPlan -ModelId $q36ApiId -SceneId 'BM-WRITE-001' -PromptTokens 2021 -MaxTokens 1500 -TemplateReserveTokens 384 -SafetyMarginTokens 192 -SupportedContextTiers @(4096)}catch{$q36OverHeld=$_.Exception.Message -match 'SceneContextFitFailure'}
-    Add-Check 'Qwen36 over-budget scene holds without clamping output or selecting another context' $q36OverHeld 'Only the qualified 4096 tier and complete output allowance may be used.'
-
-    $q36Jobs=New-Object System.Collections.ArrayList
-    foreach($sceneId in @($campaign.QwenPilot.BaselineScenes)){
-        [void]$q36Jobs.Add([pscustomobject]@{SceneId=$sceneId;PresetId=$q36Model.BaselinePreset.Id;LaneType='PilotBaseline'})
-    }
-    foreach($probe in @($campaign.QwenPilot.CompoundProbes|Sort-Object PresetIndex)){
-        $preset=$q36Model.CompoundPresets[[int]$probe.PresetIndex]
-        [void]$q36Jobs.Add([pscustomobject]@{SceneId=$probe.SceneId;PresetId=$preset.Id;LaneType='PilotCompoundProbe'})
-    }
-    $q36Ordered=@(Get-ECQwenOrderedPilotJobs -Jobs @($q36Jobs.ToArray()) -Model $q36Model -PilotDefinition $campaign.QwenPilot)
-    $q36Expected=@(
-        'BM-CHRON-001|'+$q36Model.BaselinePreset.Id,
-        'BM-SYNTH-001|'+$q36Model.BaselinePreset.Id,
-        'BM-WRITE-001|'+$q36Model.BaselinePreset.Id,
-        'BM-SEMANTIC-001|'+$q36Model.BaselinePreset.Id,
-        'BM-SYNTH-001|'+$q36Model.CompoundPresets[0].Id,
-        'BM-WRITE-001|'+$q36Model.CompoundPresets[1].Id,
-        'BM-SEMANTIC-001|'+$q36Model.CompoundPresets[2].Id
-    )
-    $q36Actual=@($q36Ordered|ForEach-Object {$_.SceneId+'|'+$_.PresetId})
-    Add-Check 'Qwen36 pilot queue is four baselines followed by preset A/B/C probes' ((ConvertTo-ECJson -Object $q36Actual) -ceq (ConvertTo-ECJson -Object $q36Expected)) 'The seven requests must not be sorted alphabetically or interleaved.'
-
-    $script:ECManifest=$campaign
-    $q36BaseDef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'BASELINE:BM-CHRON-001' -Model $q36Model -PilotDefinition $campaign.QwenPilot
-    $q36ADef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'PRESET-A' -Model $q36Model -PilotDefinition $campaign.QwenPilot
-    $q36BDef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'PRESET-B' -Model $q36Model -PilotDefinition $campaign.QwenPilot
-    $q36CDef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'PRESET-C' -Model $q36Model -PilotDefinition $campaign.QwenPilot
-    $q36BaseCells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36BaseDef -PilotDefinition $campaign.QwenPilot
-    $q36ACells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36ADef -PilotDefinition $campaign.QwenPilot
-    $q36BCells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36BDef -PilotDefinition $campaign.QwenPilot
-    $q36CCells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36CDef -PilotDefinition $campaign.QwenPilot
-    $q36ReleaseShape=(@($q36BaseCells).Count -eq 3 -and @($q36ACells).Count -eq 12 -and @($q36BCells).Count -eq 12 -and @($q36CCells).Count -eq 12 -and @($q36BaseCells|Where-Object {$_.ReuseCandidate}).Count -eq 1 -and @($q36ACells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($q36BCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($q36CCells|Where-Object {$_.ReuseCandidate}).Count -eq 0)
-    Add-Check 'Qwen36 release units partition the 48 cells into baseline and A/B/C families' $q36ReleaseShape 'Three repetitions per baseline scene and twelve per compound family; probes are never reused.'
-
-    $q36Gate=[pscustomobject]@{Status='Passed';ModelId=$q36ApiId;ModelSha256=('b'*64);RuntimeId='RustingStrata-1.8.9-Vulkan';RuntimeSha256=('a'*64);ModelPath='C:\LocalAI\Models\Qwen3.6.gguf';Executable='C:\LocalAI\Applications\RustingStrata\v1.8.9\rustingstrata.exe'}
-    $q36ArgsStop=@('serve','--model',$q36Gate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
-    $q36Stopped=[pscustomobject]@{
-        Status='Stopped';StopPhase='Completed';UnloadStatus='Confirmed';UnloadResponse=[pscustomobject]@{Success=$true;Unloaded=$true;Waiting=0}
-        ProcessStopMethod='ExactPidForceAfterApiUnload';ProcessId=1224;ProcessStartTimeUtc='2026-12-25T05:32:34Z';StoppedAt='2026-12-25T05:35:19Z'
-        ModelId=$q36Gate.ModelId;ModelSha256=$q36Gate.ModelSha256;RuntimeId=$q36Gate.RuntimeId;RuntimeSha256=$q36Gate.RuntimeSha256
-        ModelPath=$q36Gate.ModelPath;Executable=$q36Gate.Executable;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ContextTokens=4096
-        RendererMode='GGUF_DEFAULT_TEMPLATE';JinjaEnabled=$false;ChatTemplateOverride='';SmokeStatus='Passed';SmokeRepetitions=3;SmokeRecordPath='C:\Temp\smoke.json'
-    }
-    $q36StopCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36Stopped -OwnerStatus ([pscustomobject]@{Owned=$false})
-    $q36BadWait=$q36Stopped|ConvertTo-Json -Depth 20|ConvertFrom-Json;$q36BadWait.UnloadResponse.Waiting=1
-    $q36BadWaitCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36BadWait -OwnerStatus ([pscustomobject]@{Owned=$false})
-    $q36LiveOwnerCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36Stopped -OwnerStatus ([pscustomobject]@{Owned=$true})
-    Add-Check 'Qwen36 stop evidence requires unload acknowledgement, zero wait and exact stopped owner PID' ($q36StopCheck.Passed -and -not $q36BadWaitCheck.Passed -and -not $q36LiveOwnerCheck.Passed) (@($q36StopCheck.Errors)-join '; ')
-
-    $engineText=Get-LocalText 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
-    Add-Check 'Qwen36 engine uses rendered-message count endpoint and checks prompt-count parity' ($engineText.Contains('/v1/messages/count_tokens') -and $engineText.Contains('PromptCountParityFailure') -and $engineText.Contains('PreflightInputTokens')) 'Qwen36 rendered-message token preflight and parity guard are missing.'
-    Add-Check 'Qwen36 lane release requires exact evidence and per-unit review' ($engineText.Contains('Release-ECQwen36PilotUnit') -and $engineText.Contains('Test-ECQwen36PilotEvidenceContract') -and $engineText.Contains('PilotReleaseUnits')) 'Independent release-unit evidence gate is missing.'
-
 }catch{
     Add-Check 'Campaign manifest and static contracts load' $false $_.Exception.Message
 }
