@@ -18,6 +18,7 @@ Supporting files:
 - Task-graph foundation: `AutomatedUploads/Documentation/TASK_GRAPH_FOUNDATION_AND_ENGINEERING_BENCHMARK_v0.14.0.txt`
 - Pipeline evidence/disposition: `AutomatedUploads/Documentation/BENCHMARK_PIPELINE_DISPOSITION_v0.14.0.txt`, `PIPELINE_BENCHMARK_REVIEW_v0.15.0.txt`
 - Source-level installed-workbench gap review: `AutomatedUploads/Documentation/STANDALONE_WORKBENCH_IMPLEMENTATION_GAP_REVIEW_v0.1.md`
+- Current launcher preset review: `AutomatedUploads/Documentation/SINGLE_MODEL_LAUNCHER_PRESET_REVIEW_2026-12-25_v0.1.md`
 
 This handoff integrates the new rules from this chat with the existing orchestrator-chat plan. Do not read the Qwen chat notes as a replacement for the task-graph architecture.
 
