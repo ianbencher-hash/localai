@@ -9,6 +9,8 @@ Set-StrictMode -Version 2.0
 # Verified descendant recovery shutdown v0.5.3
 $ErrorActionPreference = 'Stop'
 $WorkspaceRoot = [System.IO.Path]::GetFullPath($WorkspaceRoot)
+$contextMemoryGatePath=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ContextMemoryGate.ps1'
+if(Test-Path -LiteralPath $contextMemoryGatePath -PathType Leaf){. $contextMemoryGatePath}
 
 function Get-JsonConfig {
     param([string]$Path, [string]$Label)
@@ -531,12 +533,21 @@ function Test-TargetModelFile {
 }
 
 function Start-OrSwitchModel {
-    param([string]$TargetModelFile = '', [switch]$Quiet)
+    param([string]$TargetModelFile = '', [int]$ContextOverrideTokens = 0, [switch]$Quiet)
     $targetInfo = $null
+    if($ContextOverrideTokens -gt 0){
+        $modelPath=[System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $TargetModelFile))
+        $stem=[System.IO.Path]::GetFileNameWithoutExtension($modelPath)-replace '[^A-Za-z0-9_-]','_'
+        $profilePath=Join-Path $WorkspaceRoot ('Config\ModelProfiles\KoboldCpp\'+$stem+'.json')
+        if(-not (Test-Path -LiteralPath $profilePath -PathType Leaf)){throw 'Temporary context override refused: exact permanent launch profile must already exist.'}
+        if(-not (Test-Path -LiteralPath $modelPath -PathType Leaf)){throw 'Temporary context override refused: exact GGUF is missing.'}
+        $approval=Assert-LocalAIContextMemoryApproval -WorkspaceRoot $WorkspaceRoot -ModelFile $TargetModelFile -ContextTokens $ContextOverrideTokens
+    }
     if (-not [string]::IsNullOrWhiteSpace($TargetModelFile)) { $targetInfo = Test-TargetModelFile -ModelFile $TargetModelFile }
 
     $runtime = Get-CurrentRuntime
-    $sameTarget = ($targetInfo -and $runtime.State -and [string]::Equals([string]$runtime.State.ModelFile, $TargetModelFile, [System.StringComparison]::OrdinalIgnoreCase))
+    $desiredContext=if($ContextOverrideTokens -gt 0){$ContextOverrideTokens}elseif($targetInfo){[int]$targetInfo.LaunchProfile.ContextSize}else{0}
+    $sameTarget = ($targetInfo -and $runtime.State -and [string]::Equals([string]$runtime.State.ModelFile, $TargetModelFile, [System.StringComparison]::OrdinalIgnoreCase) -and ($desiredContext -le 0 -or [int](Get-OptionalValue -Object $runtime.State -Name 'ContextSize' -Default 0) -eq $desiredContext))
     if ($sameTarget -and $runtime.ApiReady -and $runtime.SafeToManage) {
         Write-RuntimeLog ('Requested model already loaded and verified: {0}' -f $TargetModelFile)
         return $true
@@ -580,7 +591,7 @@ function Start-OrSwitchModel {
         else { Write-Host 'Opening the existing KoboldCpp model selector.' -ForegroundColor Cyan; Write-Host 'Select the GGUF to load.' -ForegroundColor DarkGray }
         Write-RuntimeLog ('Invoking KoboldCpp selector; target={0}' -f $TargetModelFile)
         if ($targetInfo) {
-            & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode -TargetModelFile $TargetModelFile
+            & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode -TargetModelFile $TargetModelFile -ContextOverrideTokens $ContextOverrideTokens
         } else {
             & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode
         }
@@ -594,6 +605,10 @@ function Start-OrSwitchModel {
             if ($targetInfo -and -not [string]::Equals([string]$current.State.ModelFile, $TargetModelFile, [System.StringComparison]::OrdinalIgnoreCase)) {
                 Write-RuntimeLog ('Target verification mismatch. Requested={0}; actual={1}' -f $TargetModelFile, [string]$current.State.ModelFile)
                 Write-Host 'The model that became ready does not match the exact model requested by this pipeline. The pipeline will stop.' -ForegroundColor Red
+                return $false
+            }
+            if($ContextOverrideTokens -gt 0 -and ([int](Get-OptionalValue -Object $current.State -Name 'ContextSize' -Default 0) -ne $ContextOverrideTokens -or -not [bool](Get-OptionalValue -Object $current.State -Name 'TemporaryContextOverride' -Default $false))){
+                Write-RuntimeLog ('Context override verification mismatch. Requested={0}; actual={1}' -f $ContextOverrideTokens,[int](Get-OptionalValue -Object $current.State -Name 'ContextSize' -Default 0))
                 return $false
             }
             Write-Host ''
