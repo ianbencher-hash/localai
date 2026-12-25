@@ -177,6 +177,6 @@ Required pattern for future campaigns:
 6. Repeat promising conditions with fresh requests, then use targeted one-factor follow-up or a small fractional design to identify which changes matter.
 7. Preserve unsuccessful bundles as evidence and do not promote speculative settings to defaults without repeatable results.
 
-The Qwen-family implementation is specified in [QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md](../Documentation/QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md). It extends the approved Qwen entry battery with role-focused writing, reasoning, coding, RPG continuity, tools/RAG and compound runtime/offload explorations. It does not replace the existing campaign or authorize semantic runs before the exact Qwen runtime/API path is qualified.
+The Qwen-family implementation is specified in [QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.2.md](../Documentation/QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.2.md). It extends the approved Qwen entry battery with role-focused writing, reasoning, coding, RPG continuity, tools/RAG and compound runtime/offload explorations. It does not replace the existing campaign or authorize semantic runs before the exact Qwen runtime/API path is qualified.
 
 The project's acceptance criterion remains reliable, complete and correct output from the full task or pipeline. Long runs are acceptable when they produce the required result; a short/fast but incomplete or incorrect result fails.
