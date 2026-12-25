@@ -500,3 +500,38 @@ The first matched Qwen3.6/Qwen4 suite is four existing scenes: BM-CHRON-001, BM-
 After the Qwen batteries, split new all-model work into three data sets: standalone model capability/presets, multi-model pipelines, and controller/orchestrator. Runtime/offload qualification remains separate. Promote single-model launcher starter presets only after repeatable role-specific results and human review; preserve old IDs/settings/rollback.
 
 The detailed Qwen capability supplement also records SenseNova-Decision-4B as a possible discrete decision/ranking/action-validation specialist, not a generative controller replacement; and records the Reddit Qwen4 preheat/cache/MTP/Flash Attention report as hypothesis material only.
+
+
+---
+
+## Qwen-family executor update — 2026-12-25 v0.2.7
+
+Current handoff:
+[QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.7.md](QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.7.md)
+
+Current context snapshot:
+[EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0700_v0.2.md](EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0700_v0.2.md)
+
+Current campaign authority:
+[EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.4.md](../NextBenchmarkBatch/EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.4.md)
+
+Append-only target runtime evidence:
+[QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt](QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt)
+
+### Qwen3.6 1.8.9 target result: now passed
+
+The corrected v0.2.9 API smoke has now passed on the target laptop: three exact visible `QWEN36_RUNTIME_OK` completions, each `finish_reason=stop`, RunId `20261225_064253_897_debbbe0a`. The API model ID matched. Option20 confirmed API unload (success=true, unloaded=true, waiting=0), revalidated ownership and stopped exact PID1224. A separate CLI technical benchmark completed with exit0, RunId `20261225_064539_363_be43aee3`: prefill44.4/71.0 tok/s at prompt512/2048 and decode38.6/45.6 tok/s. It was uncalibrated, two repetitions; temperature and dedicated VRAM were not measured. This qualifies the fixed Qwen3.6/RustingStrata1.8.9 API path for semantic pilot entry only. No semantic quality or role qualification has yet been earned.
+
+### Critical change: pilot before long batch, per-scene context
+
+The first 48-job proposal revealed that one poor context assumption can replicate failures across the entire matrix. For any new model without baseline evidence for the exact runtime/task envelope, first run a small baseline pilot over suitable model-specific scenes. For Qwen, this means one thinking-baseline generation on each of BM-CHRON-001, BM-SYNTH-001, BM-WRITE-001 and BM-SEMANTIC-001. Review the outputs and require explicit approval before long-queue release.
+
+Do not apply one context size globally across the four scenes. Tokenize each rendered request with its exact model tokenizer/chat template, include the unchanged output allowance and runtime reserve, and select a safe, feasible context per scene. Hold that scene's validated context/output cap constant across its sampler-only presets. If the scene cannot fit, stop it before the long queue; do not silently shorten its output allowance. A pilot generation may count as baseline repetition1 only if its complete model/runtime/prompt/template/context/output/settings/runner identity matches. Four reusable pilot outputs leave 44 further generations in the 48-job matrix.
+
+**Same-patch delivery is mandatory:** pilot, context planner, explicit review gate, strict reuse, complete baseline plus compound-preset queue, context grouping/reload, failure circuit breaker, append-only evidence, checkpoint/recovery, BAT UI and relevant regression tests must be delivered together. Do not release pilot-only mini-patches and then spend days hotfixing the long queue.
+
+### Browser chat observation
+
+The RustingStrata browser chat page did not open automatically. The user opened it manually after a manual model unload, then manually again after a benchmark had automatically unloaded the model. A future LocalAI UX patch should add an explicit, owner-aware Open Chat Window action with server/model state checks. Do not open browser windows automatically during smoke or unattended runs.
+
+The previous sections in this reconciliation file are historical snapshots. Use v0.2.7 handoff, context snapshot and campaign v0.4 for current status and next action.
