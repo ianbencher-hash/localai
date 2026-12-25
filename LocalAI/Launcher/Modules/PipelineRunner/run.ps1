@@ -378,7 +378,15 @@ function Invoke-PipelineDefinition {
     param([string]$PipelineId='', [AllowNull()][string]$InputTextOverride=$null,[string]$BenchmarkPresetSetId='', [string]$BenchmarkCampaignId='', [string]$BenchmarkConditionRole='', [switch]$NonInteractiveBenchmarkRun)
     $ctx = $null
     try { $ctx = Get-ActiveContextAndProfile } catch { }
-    $files=@(Get-ChildItem -LiteralPath $pipelineRoot -Filter '*.json' -File | Sort-Object Name)
+    $allDefinitionFiles=@(Get-ChildItem -LiteralPath $pipelineRoot -Filter '*.json' -File | Sort-Object Name)
+    $normalDefinitionFiles=New-Object System.Collections.ArrayList
+    foreach ($candidateFile in $allDefinitionFiles) {
+        try {
+            $candidateDefinition=Get-LocalAIJsonFile -Path $candidateFile.FullName
+            if (-not [bool](Get-LocalAIPropertyValue -Object $candidateDefinition -Name 'BenchmarkOnly' -Default $false)) { [void]$normalDefinitionFiles.Add($candidateFile) }
+        } catch { [void]$normalDefinitionFiles.Add($candidateFile) }
+    }
+    $files=@($normalDefinitionFiles.ToArray())
     if ((@($files)).Count -eq 0) { Write-Host 'No pipeline definitions found.' -ForegroundColor Yellow; [void](Read-Host 'Press Enter'); return }
     if ($ctx) { Write-Host ('Currently loaded model: {0}' -f $ctx.Context.ModelFile) -ForegroundColor Green }
     else { Write-Host 'No active model detected. Pipelines with explicit stage model paths can load their own models.' -ForegroundColor DarkGray }
@@ -391,7 +399,7 @@ function Invoke-PipelineDefinition {
         $definition=Get-LocalAIJsonFile -Path $files[$index].FullName
     } else {
         $pipelineMatches=New-Object System.Collections.ArrayList
-        foreach ($file in $files) { try { $candidate=Get-LocalAIJsonFile -Path $file.FullName; if ([string]::Equals([string]$candidate.Id,$PipelineId,[System.StringComparison]::OrdinalIgnoreCase)) { [void]$pipelineMatches.Add($candidate) } } catch { } }
+        foreach ($file in $allDefinitionFiles) { try { $candidate=Get-LocalAIJsonFile -Path $file.FullName; if ([string]::Equals([string]$candidate.Id,$PipelineId,[System.StringComparison]::OrdinalIgnoreCase)) { [void]$pipelineMatches.Add($candidate) } } catch { } }
         if ($pipelineMatches.Count -ne 1) { throw ('Recovery pipeline lookup expected one definition with Id {0}; found {1}.' -f $PipelineId,$pipelineMatches.Count) }
         $definition=$pipelineMatches[0]
     }
@@ -675,6 +683,15 @@ function Invoke-PipelineDefinition {
                 [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
                 throw
             }
+            if ($stage.PSObject.Properties.Name -contains 'ReasoningSourceRequired' -and -not [string]::IsNullOrWhiteSpace([string]$stage.ReasoningSourceRequired)) {
+                $requiredReasoningSource=[string]$stage.ReasoningSourceRequired
+                if (-not [string]::Equals([string]$result.ReasoningSource,$requiredReasoningSource,[System.StringComparison]::OrdinalIgnoreCase)) {
+                    $sourceError=('Stage {0} required reasoning source "{1}" but received "{2}". The trace was not handed downstream.' -f $stage.Id,$requiredReasoningSource,$result.ReasoningSource)
+                    $stageRecord.Status='Failed'; $stageRecord.ReasoningTraceMissing=$true; $stageRecord.ErrorMessage=$sourceError
+                    [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
+                    throw $sourceError
+                }
+            }
             $record.LastCompletedStage=[string]$stage.Id
             $effectiveHandoffText=[string]$result.Text
             $validationResult=$null
@@ -744,6 +761,7 @@ function Invoke-PipelineDefinition {
         $record.FinalOutputLabel = if ($definition.PSObject.Properties.Name -contains 'FinalOutputLabel' -and -not [string]::IsNullOrWhiteSpace([string]$definition.FinalOutputLabel)) { [string]$definition.FinalOutputLabel } else { [string]$finalStage[0].Name }
         $record.FinalOutput = [string]$stageOutputs[$finalStageId]
         $record.Status='Completed'; $record.CompletedAt=(Get-Date).ToString('o'); $saved=Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record
+        $script:LastPipelineRunJsonPath=[string]$saved.JsonPath
         if ($record.BenchmarkOptIn) {
             try {
                 $benchmarkFiles=Save-LocalAIBenchmarkCopy -SavedRun $saved -RunRecord $record
@@ -843,6 +861,164 @@ function Invoke-PipelineDefinition {
     }
     $script:LastPipelineRunJsonPath=[string]$saved.JsonPath
     if (-not $NonInteractiveBenchmarkRun) { [void](Read-Host 'Press Enter to return') }
+}
+
+
+function Save-PipelineBenchmarkCampaignState {
+    param([Parameter(Mandatory=$true)]$State,[Parameter(Mandatory=$true)][string]$Path)
+    $State.UpdatedAt=(Get-Date).ToString('o')
+    $directory=Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $directory -PathType Container)) { New-Item -ItemType Directory -Path $directory -Force | Out-Null }
+    $temporary=$Path+'.'+[Guid]::NewGuid().ToString('N')+'.tmp'
+    try {
+        $json=ConvertTo-Json -InputObject $State -Depth 40
+        [System.IO.File]::WriteAllText($temporary,$json,(New-Object System.Text.UTF8Encoding($false)))
+        if (Test-Path -LiteralPath $Path -PathType Leaf) { Move-Item -LiteralPath $temporary -Destination $Path -Force }
+        else { [System.IO.File]::Move($temporary,$Path) }
+    } finally {
+        if (Test-Path -LiteralPath $temporary -PathType Leaf) { Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue }
+    }
+}
+function Resolve-PipelineCampaignInput {
+    param([Parameter(Mandatory=$true)]$Scenario)
+    $source=$Scenario.InputSource
+    if ($null -eq $source -or [string]::IsNullOrWhiteSpace([string]$source.Path)) { throw ('Scenario has no input source: '+$Scenario.Id) }
+    $relative=[string]$source.Path
+    if ([System.IO.Path]::IsPathRooted($relative)) { throw 'Pipeline campaign input source must be workspace-relative.' }
+    $root=[System.IO.Path]::GetFullPath($WorkspaceRoot).TrimEnd('\')+'\'
+    $path=[System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $relative))
+    if (-not $path.StartsWith($root,[System.StringComparison]::OrdinalIgnoreCase)) { throw ('Pipeline campaign input escapes workspace root: '+$relative) }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('Pipeline campaign input is missing: '+$path) }
+    $sourceHash=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+    $mode=[string]$source.Mode
+    if ($mode -eq 'File') {
+        $inputText=[System.IO.File]::ReadAllText($path,[System.Text.Encoding]::UTF8)
+    } elseif ($mode -eq 'SceneJson') {
+        $scene=Get-LocalAIJsonFile -Path $path
+        foreach ($required in @('SystemPrompt','UserPrompt')) {
+            if ($null -eq $scene.PSObject.Properties[$required]) { throw ('Scene input is missing '+$required+': '+$path) }
+        }
+        $inputText=([string]$scene.SystemPrompt+[Environment]::NewLine+[Environment]::NewLine+[string]$scene.UserPrompt)
+    } else {
+        throw ('Unsupported pipeline campaign input mode: '+$mode)
+    }
+    if ([string]::IsNullOrWhiteSpace($inputText)) { throw ('Pipeline campaign input resolved to empty text: '+$path) }
+    $bytes=[System.Text.Encoding]::UTF8.GetBytes($inputText)
+    $sha=[System.Security.Cryptography.SHA256]::Create()
+    try { $inputHash=([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-','').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+    return [pscustomobject]@{Text=$inputText;Path=$path;SourceSHA256=$sourceHash;InputSHA256=$inputHash}
+}
+function Invoke-PipelineBenchmarkCampaign {
+    $manifestPath=Join-Path $WorkspaceRoot 'Config\Benchmarks\Pipelines\Matched_MultiModel_Support_Pilot_v0160.json'
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw ('Matched pipeline pilot manifest is missing: '+$manifestPath) }
+    $manifest=Get-LocalAIJsonFile -Path $manifestPath
+    if ([int]$manifest.SchemaVersion -ne 1 -or [string]$manifest.CampaignId -ne 'Matched_MultiModel_Support_Pilot_v0160') { throw 'Matched pipeline pilot manifest identity/schema mismatch.' }
+    if (@($manifest.Scenarios).Count -ne 3 -or @($manifest.PresetSetIds).Count -ne 3) { throw 'Matched pipeline pilot must contain exactly three scenarios and three matched preset sets.' }
+    if ([int]$manifest.ExecutionPolicy.ConcurrentGenerations -ne 1) { throw 'Pipeline campaign policy must remain serial.' }
+    $manifestHash=(Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $stateRoot=Join-Path $WorkspaceRoot 'Launcher\State'
+    $statePath=Join-Path $stateRoot 'PipelineBenchmarkCampaign_v0160.json'
+    $planned=New-Object System.Collections.ArrayList
+    foreach ($scenario in @($manifest.Scenarios)) {
+        foreach ($presetSetId in @($manifest.PresetSetIds)) {
+            foreach ($condition in @(
+                [pscustomobject]@{Role='Control';PipelineId=[string]$scenario.ControlPipelineId},
+                [pscustomobject]@{Role='Candidate';PipelineId=[string]$scenario.CandidatePipelineId}
+            )) {
+                [void]$planned.Add([pscustomobject]@{
+                    JobId=('{0}__{1}__{2}' -f $scenario.Id,$condition.Role,$presetSetId)
+                    ScenarioId=[string]$scenario.Id;ScenarioLabel=[string]$scenario.Label
+                    Role=[string]$condition.Role;PipelineId=[string]$condition.PipelineId;PresetSetId=[string]$presetSetId
+                    Status='Pending';Attempt=0;RunId='';RunJsonPath='';InputSHA256='';SourceSHA256='';PipelineDefinitionSHA256=''
+                    StartedAt=$null;CompletedAt=$null;ErrorMessage='';AttemptHistory=@()
+                })
+            }
+        }
+    }
+    if (Test-Path -LiteralPath $statePath -PathType Leaf) {
+        $state=Get-LocalAIJsonFile -Path $statePath
+        if ([string]$state.CampaignId -ne [string]$manifest.CampaignId -or [string]$state.ManifestSHA256 -ne $manifestHash) {
+            throw ('Existing pipeline campaign state belongs to another manifest. Preserve it before starting this campaign: '+$statePath)
+        }
+        if (@($state.Jobs).Count -ne $planned.Count) { throw 'Existing campaign state job count does not match manifest.' }
+    } else {
+        $state=[pscustomobject]@{
+            SchemaVersion=1;CampaignId=[string]$manifest.CampaignId;CampaignName=[string]$manifest.Name
+            ManifestPath=$manifestPath;ManifestSHA256=$manifestHash;CreatedAt=(Get-Date).ToString('o');UpdatedAt=(Get-Date).ToString('o')
+            Status='Prepared';ConcurrentGenerations=1;Jobs=@($planned.ToArray())
+        }
+        Save-PipelineBenchmarkCampaignState -State $state -Path $statePath
+    }
+    $pending=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Pending' })
+    $failed=@($state.Jobs | Where-Object { [string]$_.Status -in @('Failed','HeldSharedRuntimeFailure') })
+    Write-Host ''
+    Write-Host 'MATCHED MULTI-SCENARIO SUPPORT-MODEL PILOT' -ForegroundColor Cyan
+    Write-Host ('Campaign: {0}' -f $manifest.CampaignId)
+    Write-Host ('Matched pipeline jobs: {0}; pending: {1}; previous failed/held: {2}' -f @($state.Jobs).Count,$pending.Count,$failed.Count)
+    Write-Host ('Preset sets: {0}' -f (@($manifest.PresetSetIds) -join ', '))
+    Write-Host 'Each matched control/candidate pair uses the same input, rubric and final-output contract.'
+    Write-Host 'All model generations are serial. Independent failed cells are recorded; other pending cells continue.'
+    Write-Host ('Checkpoint: {0}' -f $statePath) -ForegroundColor DarkGray
+    if ($pending.Count -eq 0) { Write-Host 'No pending cells remain. Completed and failed run evidence is preserved.' -ForegroundColor Yellow; return }
+    $confirmation=Read-Host ('Type RUN to execute the {0} pending pipeline cells, or 0 to cancel' -f $pending.Count)
+    if ($confirmation -cne 'RUN') { Write-Host 'Campaign not started.' -ForegroundColor DarkGray; return }
+
+    $sharedRuntimeFailure=$false
+    foreach ($job in $pending) {
+        $scenario=@($manifest.Scenarios | Where-Object { [string]$_.Id -eq [string]$job.ScenarioId }) | Select-Object -First 1
+        if ($null -eq $scenario) { throw ('Campaign scenario missing: '+$job.ScenarioId) }
+        $resolvedInput=Resolve-PipelineCampaignInput -Scenario $scenario
+        $definitionPath=Join-Path $pipelineRoot ([string]$job.PipelineId+'.json')
+        if (-not (Test-Path -LiteralPath $definitionPath -PathType Leaf)) { throw ('Pipeline campaign definition missing: '+$definitionPath) }
+        $definitionHash=(Get-FileHash -LiteralPath $definitionPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $job.Attempt=[int]$job.Attempt+1
+        $job.Status='Running';$job.StartedAt=(Get-Date).ToString('o');$job.CompletedAt=$null;$job.ErrorMessage=''
+        $job.InputSHA256=$resolvedInput.InputSHA256;$job.SourceSHA256=$resolvedInput.SourceSHA256
+        $job.PipelineDefinitionSHA256=$definitionHash
+        $script:LastPipelineRunId='';$script:LastPipelineRunJsonPath=''
+        Save-PipelineBenchmarkCampaignState -State $state -Path $statePath
+        $finishedBefore=@($state.Jobs | Where-Object { [string]$_.Status -in @('Completed','Failed','HeldSharedRuntimeFailure') }).Count
+        Write-Host ''
+        Write-Host ('[{0}/{1}] {2} | {3} | {4} | {5}' -f ($finishedBefore+1),@($state.Jobs).Count,$job.ScenarioLabel,$job.Role,$job.PresetSetId,$job.PipelineId) -ForegroundColor Cyan
+        try {
+            Invoke-PipelineDefinition -PipelineId ([string]$job.PipelineId) -InputTextOverride ([string]$resolvedInput.Text) -BenchmarkPresetSetId ([string]$job.PresetSetId) -BenchmarkCampaignId ([string]$manifest.CampaignId) -BenchmarkConditionRole ([string]$job.Role) -NonInteractiveBenchmarkRun
+            $job.Status='Completed'
+        } catch {
+            $job.Status='Failed';$job.ErrorMessage=$_.Exception.Message
+            Write-Host ('Pipeline cell failed; preserved and continuing: {0}' -f $job.ErrorMessage) -ForegroundColor Red
+            if ($job.ErrorMessage -match '(?i)Runtime ownership|ownership could not be verified|API model identity|server.*not ready|Runtime Manager could not safely load|port.*unmanaged') { $sharedRuntimeFailure=$true }
+        }
+        $job.RunId=[string]$script:LastPipelineRunId
+        $job.RunJsonPath=[string]$script:LastPipelineRunJsonPath
+        $job.CompletedAt=(Get-Date).ToString('o')
+        $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{
+            Attempt=[int]$job.Attempt;Status=[string]$job.Status;RunId=[string]$job.RunId;RunJsonPath=[string]$job.RunJsonPath
+            StartedAt=[string]$job.StartedAt;CompletedAt=[string]$job.CompletedAt;ErrorMessage=[string]$job.ErrorMessage
+            InputSHA256=[string]$resolvedInput.InputSHA256;SourceSHA256=[string]$resolvedInput.SourceSHA256;PipelineDefinitionSHA256=$definitionHash
+        })
+        Save-PipelineBenchmarkCampaignState -State $state -Path $statePath
+        if ($sharedRuntimeFailure) {
+            foreach ($remaining in @($state.Jobs | Where-Object { [string]$_.Status -eq 'Pending' })) {
+                $remaining.Status='HeldSharedRuntimeFailure'
+                $remaining.ErrorMessage='Held because shared runtime ownership/model identity failed. Verify runtime and server ownership before further execution.'
+            }
+            Save-PipelineBenchmarkCampaignState -State $state -Path $statePath
+            break
+        }
+    }
+    $completed=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Completed' }).Count
+    $failedNow=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Failed' }).Count
+    $held=@($state.Jobs | Where-Object { [string]$_.Status -eq 'HeldSharedRuntimeFailure' }).Count
+    $pendingNow=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Pending' }).Count
+    if ($pendingNow -eq 0 -and $failedNow -eq 0 -and $held -eq 0) { $state.Status='Completed' }
+    elseif ($held -gt 0) { $state.Status='HeldSharedRuntimeFailure' }
+    elseif ($failedNow -gt 0) { $state.Status='CompletedWithFailures' }
+    else { $state.Status='InProgress' }
+    Save-PipelineBenchmarkCampaignState -State $state -Path $statePath
+    Write-Host ''
+    Write-Host ('Matched pipeline pilot finished. Completed={0}; failed={1}; held={2}; pending={3}.' -f $completed,$failedNow,$held,$pendingNow) -ForegroundColor Cyan
+    Write-Host ('Individual run archives and campaign checkpoint: {0}' -f $statePath) -ForegroundColor DarkGray
 }
 
 function Invoke-LastRecoveryReview {
@@ -963,8 +1139,8 @@ while ($true) {
     Clear-Host; Write-Host '============================================================' -ForegroundColor DarkCyan; Write-Host '       MODEL-SPECIFIC GENERATION PRESETS AND PIPELINES' -ForegroundColor Cyan; Write-Host '============================================================' -ForegroundColor DarkCyan; Write-Host ('KoboldCpp endpoint: {0}' -f $baseUrl) -ForegroundColor DarkGray
     try { $ctx=Get-ActiveContextAndProfile; Write-Host ('Loaded model: {0}' -f $ctx.Context.ModelFile) -ForegroundColor Green; Write-Host ('Generation profile: {0}' -f $ctx.Profile.Name) -ForegroundColor Green }
     catch { Write-Host ('Model profile: unavailable - {0}' -f $_.Exception.Message) -ForegroundColor Yellow }
-    Write-Host ''; Write-Host '  1. Send one request using this model''s generation preset'; Write-Host '  2. Run a pipeline using this model''s generation presets'; Write-Host '  3. View active model presets and provenance'; Write-Host '  4. Edit active model generation profile'; Write-Host '  5. List registered model profiles'; Write-Host '  6. Open pipeline definitions folder'; Write-Host '  7. Open model generation profiles folder'; Write-Host '  8. Check context and tokenizer'; Write-Host '  9. Review latest pipeline failure with Recovery Council'; Write-Host ' 10. Run pipeline reliability diagnostics'; Write-Host ' 11. Export benchmark and pipeline review packet'; Write-Host '  0. Return to main menu'; Write-Host ''; $choice=Read-Host 'Select an option'
-    try { switch ($choice) { '1' { Invoke-SingleRequest } '2' { Invoke-PipelineDefinition } '3' { Show-ActiveProfile } '4' { $ctx=Get-ActiveContextAndProfile; Start-Process -FilePath 'notepad.exe' -ArgumentList ('"'+$ctx.ProfilePath+'"') | Out-Null } '5' { Show-ProfileCatalogue } '6' { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"'+$pipelineRoot+'"') | Out-Null } '7' { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"'+$profileRoot+'"') | Out-Null } '8' { Show-ContextDiagnostics } '9' { Invoke-LastRecoveryReview } '10' { Invoke-PipelineReliabilityDiagnostics } '11' { Invoke-BenchmarkReviewPacket } '0' { return } default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 } } }
+    Write-Host ''; Write-Host '  1. Send one request using this model''s generation preset'; Write-Host '  2. Run a pipeline using this model''s generation presets'; Write-Host '  3. View active model presets and provenance'; Write-Host '  4. Edit active model generation profile'; Write-Host '  5. List registered model profiles'; Write-Host '  6. Open pipeline definitions folder'; Write-Host '  7. Open model generation profiles folder'; Write-Host '  8. Check context and tokenizer'; Write-Host '  9. Review latest pipeline failure with Recovery Council'; Write-Host ' 10. Run pipeline reliability diagnostics'; Write-Host ' 11. Export benchmark and pipeline review packet'; Write-Host ' 12. Run/resume matched multi-scenario support-model pilot'; Write-Host '  0. Return to main menu'; Write-Host ''; $choice=Read-Host 'Select an option'
+    try { switch ($choice) { '1' { Invoke-SingleRequest } '2' { Invoke-PipelineDefinition } '3' { Show-ActiveProfile } '4' { $ctx=Get-ActiveContextAndProfile; Start-Process -FilePath 'notepad.exe' -ArgumentList ('"'+$ctx.ProfilePath+'"') | Out-Null } '5' { Show-ProfileCatalogue } '6' { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"'+$pipelineRoot+'"') | Out-Null } '7' { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"'+$profileRoot+'"') | Out-Null } '8' { Show-ContextDiagnostics } '9' { Invoke-LastRecoveryReview } '10' { Invoke-PipelineReliabilityDiagnostics } '11' { Invoke-BenchmarkReviewPacket } '12' { Invoke-PipelineBenchmarkCampaign } '0' { return } default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 } } }
     catch {
         $caught = $_
         $lineNumber = 0
