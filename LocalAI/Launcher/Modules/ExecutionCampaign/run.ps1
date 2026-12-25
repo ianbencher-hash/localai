@@ -60,6 +60,10 @@ function Invoke-ECReviewDistillOutcome {
     Set-ECDistillOutcomeReview -ComparisonRunId ([string]$comparison.RunId) -FinalQualityDisposition $quality -HardObligationCoverage $hard -SourceIdCoverage $source -UncertaintyRetention $uncertainty -HelperWorkCorrectness $helper -DownstreamReDerivationRequired $rederive -DownstreamHelperWorkRepeated $repeated -RepairVerificationPromptTokens $repairPrompt -RepairVerificationCompletionTokens $repairCompletion -ContextReliefDisposition $context -WorkloadReliefDisposition $workload -Rationale $rationale
 }
 
+function Invoke-ECReleaseKestrelDirectGemma {
+    $rationale=Read-Host 'Why is the one-shot direct Gemma Kestrel comparator being released?'
+    Release-ECKestrelDirectGemma -Rationale $rationale
+}
 function Show-ECMenu {
     Clear-Host
     Write-Host '============================================================' -ForegroundColor DarkCyan
@@ -90,6 +94,8 @@ function Show-ECMenu {
     Write-Host ' 22. Release direct/assisted Gemma comparison after packet approval'
     Write-Host ' 23. Run paired BM-DISTILL Gemma continuation'
     Write-Host ' 24. Record human-reviewed context/workload outcomes'
+    Write-Host ' 25. Release one direct-Gemma Kestrel comparator (explicit rationale required)'
+    Write-Host ' 26. Run the released one-shot direct-Gemma Kestrel comparator'
     Write-Host '  0. Return to the LocalAI launcher'
     Write-Host ''
 }
@@ -140,6 +146,8 @@ while($true){
             '22'{Release-ECComponentDistillContinuation;[void](Read-Host 'Press Enter to return')}
             '23'{Invoke-ECComponentDistillComparison;[void](Read-Host 'Press Enter to return')}
             '24'{Invoke-ECReviewDistillOutcome;[void](Read-Host 'Press Enter to return')}
+            '25'{Invoke-ECReleaseKestrelDirectGemma;[void](Read-Host 'Press Enter to return')}
+            '26'{Invoke-ECKestrelDirectGemma;[void](Read-Host 'Press Enter to return')}
             '0'{return}
             default{Write-Host 'Invalid selection.' -ForegroundColor Yellow;Start-Sleep -Milliseconds 700}
         }

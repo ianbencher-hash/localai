@@ -153,11 +153,13 @@ $baselineHashes=@{
         'c63c3f0f5d6aef39dc05afa971b9dc6aba5ea07a',
         '9c6b63639cb4d1050cb643b08827a5cff8babcee',
         '61cbd6c921e7f5e5926ee15f71947469f4070842',
-        '7f4939ed149c7858ef67ed1e6976658b454f9c16'
+        '7f4939ed149c7858ef67ed1e6976658b454f9c16',
+        '1ed5164346fae14f46c0b3150a487cd9e607427d'
     )
     'launcher/modules/executioncampaign/run.ps1'=@(
         '5dc2957d608954846bcb9d825cd8402efb01dfa1',
-        'd5909f378ad911337343b31180a56ec99e61c994'
+        'd5909f378ad911337343b31180a56ec99e61c994',
+        '3bcba731746e7102b0936ce15c97ef39cfa08550'
     )
     'config/benchmarks/executioncampaign/executioncampaign_v0.5.json'=@(
         '00d7e9faef3015fc60f2660580242a66117def37',
