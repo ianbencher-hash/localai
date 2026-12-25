@@ -403,7 +403,7 @@ function Invoke-StandaloneQueueJob {
         LastCompletedStage=$null;LastAttemptedStage='standalone_model_benchmark';FinalOutputStageId='standalone_model_benchmark';FinalOutput=$null;ErrorMessage=$null
         StageSuccess=$null;SchemaSuccess='NotEvaluated';SchemaValidation=$null;SemanticScore='PendingHumanReview';PipelineSuccess='NotApplicable';TaskSuccess='NotScored';OutputIntegrityStatus='NotEvaluated'
         RuntimeBackend='KoboldCpp';RuntimePort=$apiPort;RuntimeVersion=$null;RuntimeProcessId=$null;RuntimeStatePath=$null;RuntimeProcessDetails=$null;RuntimeSettings=$null;RuntimeSettingsPath=$null;RuntimeSettingsSHA256=$null;ModelLoadDurationSeconds=$null
-        PromptTokens=$null;CompletionTokens=$null;ContextLimitTokens=$null;SafetyMarginTokens=$null;RequestedMaxTokens=$null;AppliedMaxTokens=$null;FinishReason=$null;WasTruncated=$null
+        PromptTokens=$null;CompletionTokens=$null;ContextLimitTokens=$null;SafetyMarginTokens=$null;RequestedMaxTokens=$null;AppliedMaxTokens=$null;FinishReason=$null;WasTruncated=$null;StrictBudgetPreflight=$null
         GenerationDurationSeconds=$null;DurationSeconds=$null;TimeToFirstTokenSeconds=$null;TimeToFirstTokenStatus='Unavailable: non-streaming request path';ThermalPacingDecision=$null;ThermalPacingWait=$null
         ReferenceFilesLoaded=@();Stages=@();RunJsonPath=$null;RunTextPath=$null
     }
@@ -461,7 +461,7 @@ function Invoke-StandaloneQueueJob {
         $run.ModelLoadDurationSeconds = [math]::Round(((Get-Date) - $modelLoadStart).TotalSeconds,2)
         $requestPreset = [pscustomobject]@{Id=[string]$preset.Id;Name=[string]$preset.Name;Status=[string]$preset.Status;Provenance=[string]$preset.Provenance;Parameters=$preset.Parameters}
         $generationStart = Get-Date
-        $result = Invoke-LocalAIChatCompletion -BaseUrl $baseUrl -ModelId ([string]$context.ModelId) -SystemPrompt ([string]$benchmark.Scene.SystemPrompt) -UserPrompt ([string]$benchmark.Scene.UserPrompt) -Preset $requestPreset -ModelProfile $profileMatch.Profile -MaxTokens ([int]$benchmark.Scene.MaxTokens) -TimeoutSeconds 3600 -ApiKey $apiKey
+        $result = Invoke-LocalAIChatCompletion -BaseUrl $baseUrl -ModelId ([string]$context.ModelId) -SystemPrompt ([string]$benchmark.Scene.SystemPrompt) -UserPrompt ([string]$benchmark.Scene.UserPrompt) -Preset $requestPreset -ModelProfile $profileMatch.Profile -MaxTokens ([int]$benchmark.Scene.MaxTokens) -TimeoutSeconds 3600 -ApiKey $apiKey -RequireFullOutputBudget
         $generationDuration = [math]::Round(((Get-Date) - $generationStart).TotalSeconds,2)
         $loop = Test-StandaloneOutputLoop -Text ([string]$result.Text)
         $schema = Test-StandaloneBenchmarkSchema -Benchmark $benchmark -Text ([string]$result.Text)
@@ -494,6 +494,7 @@ function Invoke-StandaloneQueueJob {
         $requestFromError = $null; $responseBodyFromError = $null
         try { if ($errorRecord.Exception.Data.Contains('Request')) { $requestFromError = $errorRecord.Exception.Data['Request'] } } catch { }
         try { if ($errorRecord.Exception.Data.Contains('ResponseBody')) { $responseBodyFromError = [string]$errorRecord.Exception.Data['ResponseBody'] } } catch { }
+        try { if ($errorRecord.Exception.Data.Contains('StrictBudgetPreflight')) { $run.StrictBudgetPreflight=$errorRecord.Exception.Data['StrictBudgetPreflight'] } } catch { }
         $failureStageName = [string]$Job.BenchmarkId
         if ($null -ne $benchmark) { $failureStageName = [string]$benchmark.Scene.Title }
         $failurePresetName = [string]$Job.PresetId
