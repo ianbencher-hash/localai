@@ -181,14 +181,17 @@ The Qwen3.6 GGUF is approximately 12 GB. The machine has only 16 GB system RAM a
 
 The preflight checks Vulkan backend/model requirements and parses the selected device and device-coherent-memory evidence. Backend requirements include Vulkan 1.3 and the configured subgroup/compute features; the diagnostic does not separately print the API/subgroup measurements in the existing check output. A successful smoke test confirms API response only, not answer quality or model-role suitability.
 
-SWIFT QWEN4 / POLYSTRATA REMAINS SEPARATE
-----------------------------------------
-Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS is not exposed by this Qwen3.6 module path. Its external PLE dependency remains at:
+QWEN4 / RUSTINGSTRATA FEASIBILITY TRACK (SEPARATE)
+-------------------------------------------------
+Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS is not exposed by the Qwen3.6 module menu.
+The first GGUF shard and its external PLE are an exact paired model input. The PLE dependency remains at:
 E:\RAG\Qwen4-35B-A3B-ngram-Q8_0.gguf_file
-Expected size: 21,760,487,616 bytes
-Expected SHA-256: 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e
+Expected PLE size: 21,760,487,616 bytes
+Expected PLE SHA-256: 537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e
 
-The PLE must not be moved or copied. No Qwen4/PolyStrata build or model load occurs through this Qwen3.6-first menu.
+The PLE must not be moved, copied, renamed, rewritten or replaced. The preferred first feasibility candidate is RustingStrata 1.8.9 using `--ple` and `--ple-rows disk`, at context4096, Q8 KV, four CPU threads and one request slot. This technical pilot must verify both GGUF shards, exact PLE identity, API model ID, visible response smoke, unload and stop before Qwen4 semantic work.
+
+The LocalAI Qwen3.6 menu does not yet expose a Qwen4 start option. A separate Qwen4 lifecycle/state adapter with exact file checks, memory gates, API smoke, unload/stop and recovery is still required before the model can be loaded through an automated Qwen4 menu. PolyStrata v0.2.20-poly.16 remains a separate comparison candidate; do not infer Windows gfx1032 compatibility from an RDNA2 label.
 
 EVIDENCE AND STATE
 ------------------
