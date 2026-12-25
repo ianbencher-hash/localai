@@ -97,6 +97,10 @@ try{
     $pureNames=@('Add-ECDistillStringValues','Get-ECDistillWordCount','Test-ECDistillPacket','Test-ECDistillContinuationOutput','Get-ECDistillTextHash','Get-ECDistillComponentEconomyMetrics','Get-ECDistillContinuationPrompt','Get-ECQwenSupportedContextTiers','New-ECQwenSceneContextPlan','Test-ECQwenRuntimeIdentityContext','Get-ECQwenFailureScope','Get-ECQwenHoldTargets')
     $pureFunctions=@($engineAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $pureNames -contains $node.Name},$true))
     foreach($functionAst in $pureFunctions){. ([scriptblock]::Create($functionAst.Extent.Text))}
+    $script:ECManifest=$campaign
+    $engineQwen36Tiers=@(Get-ECQwenSupportedContextTiers -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL')
+    $engineQwen4Tiers=@(Get-ECQwenSupportedContextTiers -ModelId 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS')
+    Add-Check 'Qwen runtime tier helper returns flat manifest-derived integer arrays' ($engineQwen36Tiers.Count -eq 1 -and $engineQwen36Tiers[0] -is [int] -and $engineQwen36Tiers[0] -eq 4096 -and $engineQwen4Tiers.Count -eq 1 -and $engineQwen4Tiers[0] -is [int] -and $engineQwen4Tiers[0] -eq 4096) 'Runtime tier array must not be nested or sourced from hardcoded engine tiers.'
     $qwen36Tiers=@($campaign.ContextPlanner.Qwen36SupportedContextTiers|ForEach-Object {[int]$_})
     $qwen4Tiers=@($campaign.ContextPlanner.Qwen4SupportedContextTiers|ForEach-Object {[int]$_})
     Add-Check 'Qwen3.6 and Qwen4 context qualification remains exactly 4096 only' ($qwen36Tiers.Count -eq 1 -and $qwen36Tiers[0] -eq 4096 -and $qwen4Tiers.Count -eq 1 -and $qwen4Tiers[0] -eq 4096) 'No lower Qwen context tier may be invented or marked qualified.'

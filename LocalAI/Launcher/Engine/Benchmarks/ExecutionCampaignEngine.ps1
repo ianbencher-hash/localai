@@ -640,10 +640,11 @@ function Get-ECQwenSupportedContextTiers {
     param([string]$ModelId)
     $field='Qwen4SupportedContextTiers'
     if($ModelId -like 'Qwen3.6*'){$field='Qwen36SupportedContextTiers'}
-    $raw=@(Get-ECProperty -Object $script:ECManifest.ContextPlanner -Name $field -Default @())
+    $raw=@()
+    if($null -ne $script:ECManifest.ContextPlanner -and $script:ECManifest.ContextPlanner.PSObject.Properties.Name -contains $field){$raw=@($script:ECManifest.ContextPlanner.$field)}
     $tiers=@($raw|ForEach-Object {[int]$_}|Where-Object {$_ -gt 0}|Sort-Object -Unique)
     if($tiers.Count -eq 0){throw ('No qualified context tiers are declared for '+$ModelId+'.')}
-    return ,$tiers
+    return $tiers
 }
 function New-ECQwenSceneContextPlan {
     param(
