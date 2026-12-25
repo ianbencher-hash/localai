@@ -10,7 +10,7 @@ $downloaderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen
 $builderPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 $lifecyclePath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
 $hashWorkerPath = Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'
-$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.7.ps1'
+$installerPath = Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.8.ps1'
 foreach ($path in @($modulePath,$manifestPath,$registryPath,$downloaderPath,$builderPath,$lifecyclePath,$hashWorkerPath,$installerPath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('FAIL: required file missing: ' + $path) }
 }
@@ -23,7 +23,7 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 $registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ([string]$manifest.Id -ne 'qwen35-inference-benchmarks') { throw 'FAIL: module ID mismatch.' }
 if ([string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry' -or [int]$registry.SchemaVersion -ne 1) { throw 'FAIL: registry identity/schema mismatch.' }
-if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 7) { throw 'FAIL: module manifest must be version 0.2.7.' }
+if ([int]$manifest.VersionMajor -ne 0 -or [int]$manifest.VersionMinor -ne 2 -or [int]$manifest.VersionPatch -ne 8) { throw 'FAIL: module manifest must be version 0.2.8.' }
 if (@($manifest.RequiredPaths) -notcontains 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1') { throw 'FAIL: module manifest does not require the experimental build script.' }
 
 $qwen36 = @($registry.Models | Where-Object { $_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' })
@@ -35,6 +35,11 @@ if ([int]$registry.ExecutionPolicy.ConcurrentGenerations -ne 1 -or -not [bool]$r
 $stable = @($qwen36[0].RuntimeCandidates | Where-Object { $_.RuntimeId -eq 'RustingStrata-1.8.8-Vulkan' })
 if ($stable.Count -ne 1 -or [string]$stable[0].ExpectedSha256 -ne '7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a') { throw 'FAIL: stable RustingStrata v1.8.8 hash pin changed.' }
 if ([string]$stable[0].ExecutableRelativePath -ne 'Applications\Other\RustingStrata\v1.8.8\rustingstrata.exe') { throw 'FAIL: stable RustingStrata installation path changed.' }
+$release189 = @($qwen36[0].RuntimeCandidates | Where-Object { $_.RuntimeId -eq 'RustingStrata-1.8.9-Vulkan' })
+if ($release189.Count -ne 1 -or [string]$release189[0].ExpectedSha256 -ne 'a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6') { throw 'FAIL: RustingStrata v1.8.9 version/hash pin missing.' }
+if ([string]$release189[0].ExecutableRelativePath -ne 'Applications\Other\RustingStrata\v1.8.9\rustingstrata.exe' -or [string]$release189[0].QualificationStatus -ne 'UnqualifiedOnTarget') { throw 'FAIL: RustingStrata 1.8.9 must be side-by-side and unqualified until target gates pass.' }
+if ([string]$qwen36[0].TechnicalEntryProfile.SmokeExpectedFinishReason -ne 'stop' -or -not [bool]$qwen36[0].TechnicalEntryProfile.SmokeRequiresExactVisibleContent) { throw 'FAIL: Qwen smoke must require a normal stop and exact visible content.' }
+if ([string]$qwen36[0].TechnicalEntryProfile.Thinking -notmatch 'Off only for the exact-output technical smoke') { throw 'FAIL: thinking may be disabled for the technical smoke only, not semantic tests.' }
 
 $experimental = @($qwen36[0].RuntimeCandidates | Where-Object { $_.RuntimeId -eq 'RustingStrata-main-1b0149cd6fa2-Vulkan-RDNA2-Experimental' })
 if ($experimental.Count -ne 1) { throw 'FAIL: experimental RustingStrata runtime candidate missing or ambiguous.' }
@@ -51,7 +56,7 @@ if ([string]$llamaLatest[0].QualificationStatus -ne 'UnqualifiedOnTarget') { thr
 
 if ($moduleText -notmatch 'RustingStrataLifecycle.ps1' -or $moduleText -notmatch 'Start-Qwen36Server' -or $moduleText -notmatch 'Stop-Qwen36Server') { throw 'FAIL: Qwen3.6 lifecycle adapter is not integrated.' }
 if ($moduleText -notmatch 'Qwen36RustingStrataExperimentalGate.json' -or $moduleText -notmatch 'Qwen36RustingStrataExperimentalServer.json') { throw 'FAIL: experimental gate and server evidence must use separate state files.' }
-foreach ($menuChoice in @('10','11','12','13','14','15','16')) {
+foreach ($menuChoice in @('10','11','12','13','14','15','16','17','18','19','20','21')) {
     if ($moduleText -notmatch ("(?m)^\s*'"+$menuChoice+"'\s*\{")) { throw ('FAIL: menu action missing: ' + $menuChoice) }
 }
 foreach ($functionName in @('Build-ExperimentalRustingStrata','Qualify-ExperimentalRustingStrataQwen36','Start-ExperimentalRustingStrataQwen36','Stop-ExperimentalRustingStrataQwen36','Run-ExperimentalRustingStrataTechnicalBenchmark')) {
@@ -125,7 +130,9 @@ if ($lifecycleText -notmatch 'oldEnvironment' -or $lifecycleText -notmatch 'Requ
 if ($lifecycleText -notmatch 'BuildManifestRelativePath' -or $lifecycleText -notmatch 'ExecutableSha256') { throw 'FAIL: experimental executable hash is not anchored to the build manifest.' }
 if (-not $lifecycleText.Contains('device-coherent memory\s+yes') -or -not $lifecycleText.Contains('RX\s*6600M')) { throw 'FAIL: exact RX 6600M and device-coherent-memory requirements are missing.' }
 
-if ($downloaderText -notmatch '\[switch\]\$Qwen36Only' -or $downloaderText -notmatch '\[switch\]\$LlamaCppB13689Only' -or $downloaderText -notmatch '\[switch\]\$LlamaCppB13515Only') { throw 'FAIL: explicit Qwen36-only, llama.cpp b13515-only and b13689-only downloader modes are required.' }
+if ($downloaderText -notmatch '\[switch\]\$Qwen36Only' -or $downloaderText -notmatch '\[switch\]\$LlamaCppB13689Only' -or $downloaderText -notmatch '\[switch\]\$LlamaCppB13515Only' -or $downloaderText -notmatch '\[switch\]\$RustingStrata189Only') { throw 'FAIL: isolated Qwen36, llama.cpp and RustingStrata 1.8.9 downloader modes are required.' }
+if ($downloaderText -notmatch 'v1\.8\.9/rustingstrata-windows-x86_64\.exe' -or $downloaderText -notmatch 'a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6' -or $downloaderText -notmatch 'Bytes=40129024') { throw 'FAIL: RustingStrata v1.8.9 asset/hash/size pin missing.' }
+if ($downloaderText -notmatch 'if \(\$RustingStrata189Only\)') { throw 'FAIL: isolated RustingStrata 1.8.9 downloader mode is missing.' }
 if ($downloaderText -notmatch 'b13689-bin-win-vulkan-x64\.zip' -or $downloaderText -notmatch '3511cbf8e60bcaa85bc11d5ad52ac5f1524992f76ff96f260975c1d8215c00f5' -or $downloaderText -notmatch '31168276') { throw 'FAIL: b13689 release asset/hash/size pin missing.' }
 if (-not $downloaderText.Contains('if ($LlamaCppB13689Only)') -or -not $downloaderText.Contains('if ($LlamaCppB13515Only)') -or $downloaderText -notmatch 'return') { throw 'FAIL: isolated b13515/b13689 downloader modes missing.' }
 
@@ -179,6 +186,12 @@ foreach ($field in @(
         throw ('FAIL: preflight diagnostic record does not predeclare mutable property: '+$field)
     }
 }
+if ([regex]::Matches($lifecycleText,'(?im)^\s*function\s+Test-Qwen36SmokeResponse\s*\{').Count -ne 1) { throw 'FAIL: exact visible API smoke validator must exist exactly once.' }
+foreach ($requiredSmokeText in @("enable_thinking=$false","reasoning_effort='off'","finishReason -ne 'stop'","VisibleContentLength","ReasoningContentLength","-cne $ExpectedVisibleContent")) {
+    if ($lifecycleText.IndexOf($requiredSmokeText,[System.StringComparison]::Ordinal) -lt 0) { throw ('FAIL: exact visible smoke contract missing: '+$requiredSmokeText) }
+}
+if ($lifecycleText -notmatch 'max_tokens=96' -or $lifecycleText -notmatch 'temperature=0') { throw 'FAIL: technical smoke must have sufficient output budget and deterministic sampling.' }
+
 if ($lifecycleText -notmatch 'function Set-Qwen36RecordProperty') {
     throw 'FAIL: preflight diagnostic updates need a safe add-or-update property helper.'
 }
@@ -226,7 +239,7 @@ $parseFiles = @(
     (Join-Path $workspaceRoot 'Launcher\Modules\Qwen35Inference\Hash_Qwen36Model.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'),
     (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'),
-    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.7.ps1'),
+    (Join-Path $workspaceRoot 'Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.8.ps1'),
     $PSCommandPath
 )
 foreach ($file in $parseFiles) {
@@ -284,6 +297,30 @@ try {
     $legacyServerState.SmokeRepetitions=3
     $legacyServerState.SmokeRecordPath='synthetic-smoke.json'
     $legacyServerState.StoppedAt=(Get-Date).ToString('o')
+
+    # Synthetic smoke-response classification. An HTTP/API response is not a passed generation.
+    $smokeGoodResponse=[pscustomobject]@{choices=@([pscustomobject]@{finish_reason='stop';message=[pscustomobject]@{content='QWEN36_RUNTIME_OK';reasoning_content=''}})}
+    $smokeGood=Test-Qwen36SmokeResponse -Response $smokeGoodResponse -ExpectedVisibleContent 'QWEN36_RUNTIME_OK'
+    if (-not $smokeGood.Passed) { throw 'FAIL: exact visible content with finish_reason=stop must pass.' }
+
+    $smokeReasonOnlyResponse=[pscustomobject]@{choices=@([pscustomobject]@{finish_reason='length';message=[pscustomobject]@{content='';reasoning_content='partial hidden reasoning trace'}})}
+    $smokeReasonOnly=Test-Qwen36SmokeResponse -Response $smokeReasonOnlyResponse -ExpectedVisibleContent 'QWEN36_RUNTIME_OK'
+    if ($smokeReasonOnly.Passed -or [string]$smokeReasonOnly.Failure -notmatch 'finish_reason: length') {
+        throw 'FAIL: a reasoning-only/truncated response must fail technical smoke.'
+    }
+
+    $smokeTruncatedResponse=[pscustomobject]@{choices=@([pscustomobject]@{finish_reason='length';message=[pscustomobject]@{content='QWEN36_RUNTIME';reasoning_content=''}})}
+    $smokeTruncated=Test-Qwen36SmokeResponse -Response $smokeTruncatedResponse -ExpectedVisibleContent 'QWEN36_RUNTIME_OK'
+    if ($smokeTruncated.Passed) { throw 'FAIL: visible but truncated content must fail technical smoke.' }
+
+    $smokeWrongResponse=[pscustomobject]@{choices=@([pscustomobject]@{finish_reason='stop';message=[pscustomobject]@{content='QWEN36_RUNTIME_NO';reasoning_content=''}})}
+    $smokeWrong=Test-Qwen36SmokeResponse -Response $smokeWrongResponse -ExpectedVisibleContent 'QWEN36_RUNTIME_OK'
+    if ($smokeWrong.Passed) { throw 'FAIL: incorrect visible marker must fail technical smoke.' }
+
+    $smokeRequestFailure=Test-Qwen36SmokeResponse -Response $null -ExpectedVisibleContent 'QWEN36_RUNTIME_OK' -RequestFailure 'synthetic timeout'
+    if ($smokeRequestFailure.Passed -or [string]$smokeRequestFailure.Failure -notmatch 'synthetic timeout') {
+        throw 'FAIL: API request errors must fail technical smoke.'
+    }
 
     # Functional API unload contract test. A synthetic API confirms the controller
     # uses the explicit POST acknowledgement and does not poll /health afterwards.
@@ -353,5 +390,5 @@ try {
     }
 }
 
-Write-Host 'PASS: functional isolated worker hash test, synthetic API unload acknowledgement/waiting-gate tests, owner-aware port diagnostics, synthetic external CLI evidence test, Qwen3.6 lifecycle state-schema and legacy-recovery checks, stable runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
+Write-Host 'PASS: synthetic Qwen smoke classifier (exact visible marker, normal stop, rejects reasoning-only/truncated/wrong outputs and request errors), isolated worker hash test, synthetic API unload acknowledgement/waiting-gate tests, owner-aware port diagnostics, synthetic external CLI evidence test, Qwen3.6 lifecycle state-schema and legacy-recovery checks, RustingStrata 1.8.9 and baseline runtime pins, isolated 64-bit hash worker with bounded-memory streaming SHA-256, progress supervision and before/after memory diagnostics, worker-scoped failure recovery, no system-wide cache purge, experimental source/build pins, optional llama.cpp b13689 pins, serial execution, RX 6600M/coherent-memory gate, safe unload ownership, Qwen4 PLE pins and shipped PowerShell syntax.' -ForegroundColor Green
 Write-Host 'NOTE: Static validation only. It does not fetch/build RustingStrata, download a llama runtime, load a model or qualify the target GPU.' -ForegroundColor Yellow
