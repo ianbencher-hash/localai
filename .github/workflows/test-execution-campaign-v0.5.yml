@@ -6,6 +6,7 @@ on:
     branches:
       - execution-campaign-v0.5-integrated
       - execution-campaign-v0.5-clean-main
+      - qwen36-semantic-pilot-readiness-v0.1
     paths:
       - "LocalAI/Launcher/**"
       - "LocalAI/Config/Benchmarks/**"
