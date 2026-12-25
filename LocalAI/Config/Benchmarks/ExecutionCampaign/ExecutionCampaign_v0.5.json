@@ -1,0 +1,795 @@
+{
+  "SchemaVersion": 1,
+  "CampaignId": "LocalAI_Execution_Campaign_v0.5",
+  "CampaignVersion": "0.5.0",
+  "Status": "Staged_NotApproved",
+  "Purpose": "Integrated standalone-model, matched-pipeline and controller evidence campaign. Serial, checkpointed, review-gated and failure-isolated.",
+  "ExecutionPolicy": {
+    "ConcurrentGenerations": 1,
+    "FreshRequestPerJob": true,
+    "CheckpointAfterEachJob": true,
+    "AppendOnlyRunEvidence": true,
+    "ContinueApprovedLanes": true,
+    "DefaultQueueDisposition": "ContinueApprovedLanes",
+    "ProcessorMaximumPerformanceCeilingPercent": 80,
+    "RestoreExactPriorProcessorCeiling": true,
+    "UnloadAtRuntimeOrContextBoundary": true,
+    "DoNotModifyInstalledGenerationProfiles": true,
+    "DoNotModifyExternalPle": true,
+    "DoNotRouteRustingStrataThroughKoboldRuntimeManager": true,
+    "NoAutomaticSemanticPromotion": true,
+    "HumanReviewRequired": true
+  },
+  "Statuses": [
+    "PilotPending",
+    "Approved",
+    "HeldForRepair",
+    "Rejected",
+    "Queued",
+    "Running",
+    "Completed",
+    "Interrupted",
+    "CompletedWithWarnings"
+  ],
+  "ContextPlanner": {
+    "Method": "Runtime tokenizer plus reserved template allowance; confirm against actual usage.prompt_tokens from each pilot.",
+    "TokenizerRequired": true,
+    "PromptTemplateReserveTokens": 384,
+    "SafetyMarginTokens": 192,
+    "PreserveSceneMaxTokens": true,
+    "NeverClampOutputBudget": true,
+    "UnavailableTokenizerAction": "Hold cell; do not use character estimate as exact token count.",
+    "Qwen36SupportedContextTiers": [
+      4096
+    ],
+    "Qwen4SupportedContextTiers": [
+      4096
+    ],
+    "KoboldSupportedContextTiers": [
+      2048,
+      3072,
+      4096,
+      6144
+    ]
+  },
+  "QwenModels": [
+    {
+      "ModelId": "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+      "RuntimeId": "RustingStrata-1.8.9-Vulkan",
+      "ExpectedFileName": "Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+      "ModelSha256": "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+      "RuntimeRelativePath": "Applications\\Other\\RustingStrata\\v1.8.9\\rustingstrata.exe",
+      "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+      "Port": 8081,
+      "RuntimeGate": "Qwen36RustingStrata189Gate.json",
+      "StateFile": "Qwen36RustingStrata189Server.json",
+      "QualifiedStatus": "TechnicalPilotEntryPassed",
+      "BaselinePreset": {
+        "Id": "QWEN36-THINK-BASE",
+        "Parameters": {
+          "temperature": 1,
+          "top_p": 0.95,
+          "top_k": 20,
+          "min_p": 0,
+          "presence_penalty": 1.5,
+          "repetition_penalty": 1,
+          "enable_thinking": true
+        }
+      },
+      "CompoundPresets": [
+        {
+          "Id": "Q36-SPEC-A-REASONING",
+          "Parameters": {
+            "temperature": 0.7,
+            "top_p": 0.95,
+            "top_k": 40,
+            "min_p": 0.02,
+            "presence_penalty": 0.8,
+            "repetition_penalty": 1.05,
+            "enable_thinking": true
+          },
+          "ProbeScene": "BM-SYNTH-001"
+        },
+        {
+          "Id": "Q36-SPEC-B-WRITING",
+          "Parameters": {
+            "temperature": 1.05,
+            "top_p": 0.97,
+            "top_k": 40,
+            "min_p": 0.03,
+            "presence_penalty": 0.2,
+            "repetition_penalty": 1.05,
+            "enable_thinking": true
+          },
+          "ProbeScene": "BM-WRITE-001"
+        },
+        {
+          "Id": "Q36-SPEC-C-FOCUSED",
+          "Parameters": {
+            "temperature": 0.45,
+            "top_p": 0.9,
+            "top_k": 30,
+            "min_p": 0,
+            "presence_penalty": 0.2,
+            "repetition_penalty": 1.02,
+            "enable_thinking": true
+          },
+          "ProbeScene": "BM-SEMANTIC-001"
+        }
+      ]
+    },
+    {
+      "ModelId": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
+      "RuntimeId": "RustingStrata-1.8.9-Vulkan-PLE-Disk",
+      "ExpectedFirstShard": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "ExpectedSecondShard": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+      "FirstShardBytes": 15537914080,
+      "FirstShardSha256": "f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c",
+      "PlePath": "E:\\RAG\\Qwen4-35B-A3B-ngram-Q8_0.gguf_file",
+      "PleBytes": 21760487616,
+      "PleSha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+      "RuntimeRelativePath": "Applications\\Other\\RustingStrata\\v1.8.9\\rustingstrata.exe",
+      "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+      "Port": 8081,
+      "InitialContextTokens": 4096,
+      "KvCache": "q8",
+      "CpuThreads": 4,
+      "ParallelRequests": 1,
+      "PleRows": "disk",
+      "QualifiedStatus": "UnqualifiedOnTarget",
+      "BaselinePreset": {
+        "Id": "SWIFTQWEN4-THINK-BASE",
+        "Parameters": {
+          "temperature": 1,
+          "top_p": 0.95,
+          "top_k": 20,
+          "min_p": 0,
+          "presence_penalty": 0,
+          "repetition_penalty": 1,
+          "enable_thinking": true,
+          "reasoning_effort": "high"
+        }
+      },
+      "CompoundPresets": [
+        {
+          "Id": "Q4-SPEC-A-REASONING",
+          "Parameters": {
+            "temperature": 0.7,
+            "top_p": 0.95,
+            "top_k": 40,
+            "min_p": 0.02,
+            "presence_penalty": 0,
+            "repetition_penalty": 1.05,
+            "enable_thinking": true,
+            "reasoning_effort": "high"
+          },
+          "ProbeScene": "BM-SYNTH-001"
+        },
+        {
+          "Id": "Q4-SPEC-B-WRITING",
+          "Parameters": {
+            "temperature": 1.05,
+            "top_p": 0.97,
+            "top_k": 40,
+            "min_p": 0.03,
+            "presence_penalty": 0,
+            "repetition_penalty": 1.05,
+            "enable_thinking": true,
+            "reasoning_effort": "high"
+          },
+          "ProbeScene": "BM-WRITE-001"
+        },
+        {
+          "Id": "Q4-SPEC-C-FOCUSED",
+          "Parameters": {
+            "temperature": 0.45,
+            "top_p": 0.9,
+            "top_k": 30,
+            "min_p": 0,
+            "presence_penalty": 0,
+            "repetition_penalty": 1.02,
+            "enable_thinking": true,
+            "reasoning_effort": "high"
+          },
+          "ProbeScene": "BM-SEMANTIC-001"
+        }
+      ],
+      "Notes": "PLE is a read-only external dependency. Qwen4 lane remains blocked until exact two-shard/PLE/runtime validation, visible 3-repeat API smoke, explicit unload and exact PID stop complete."
+    }
+  ],
+  "QwenScenes": [
+    {
+      "BenchmarkId": "BM-CHRON-001",
+      "SceneFile": "Scenes\\BM-CHRON-001.json",
+      "MaxTokens": 1400
+    },
+    {
+      "BenchmarkId": "BM-SYNTH-001",
+      "SceneFile": "Scenes\\BM-SYNTH-001.json",
+      "MaxTokens": 1100
+    },
+    {
+      "BenchmarkId": "BM-WRITE-001",
+      "SceneFile": "Scenes\\BM-WRITE-001.json",
+      "MaxTokens": 1500
+    },
+    {
+      "BenchmarkId": "BM-SEMANTIC-001",
+      "SceneFile": "Scenes\\BM-SEMANTIC-001.json",
+      "MaxTokens": 1200
+    }
+  ],
+  "QwenPilot": {
+    "RequestsPerModel": 7,
+    "BaselineScenes": [
+      "BM-CHRON-001",
+      "BM-SYNTH-001",
+      "BM-WRITE-001",
+      "BM-SEMANTIC-001"
+    ],
+    "CompoundProbes": [
+      {
+        "PresetIndex": 0,
+        "SceneId": "BM-SYNTH-001"
+      },
+      {
+        "PresetIndex": 1,
+        "SceneId": "BM-WRITE-001"
+      },
+      {
+        "PresetIndex": 2,
+        "SceneId": "BM-SEMANTIC-001"
+      }
+    ],
+    "FullQueueRequestsPerModel": 48,
+    "FullQueueFormula": "4 scenes x (1 baseline + 3 compound presets) x 3 independent repetitions",
+    "ReusablePilotRecords": [
+      "Four baseline scene records only; exact model/runtime/API/scene/prompt/template/context/output/thinking/sampler/runner identity required."
+    ],
+    "CompoundProbeDisposition": "Pilot-only evidence. Do not count toward full repeated matrix."
+  },
+  "LegacyModels": [
+    {
+      "ModelId": "Gemma-4-26B-A4B",
+      "ProfileId": "Gemma-4-26B-A4B",
+      "Role": "Evidence synthesis/adjudication",
+      "ContextTokens": 3072,
+      "PrimaryScene": "BM-SYNTH-001",
+      "PrimaryConditions": [
+        {
+          "Id": "GEMMA-T05",
+          "temperature": 0.5,
+          "top_p": 0.95,
+          "top_k": 64
+        },
+        {
+          "Id": "GEMMA-T07",
+          "temperature": 0.7,
+          "top_p": 0.95,
+          "top_k": 64
+        },
+        {
+          "Id": "GEMMA-T10-BASE",
+          "temperature": 1,
+          "top_p": 0.95,
+          "top_k": 64
+        },
+        {
+          "Id": "GEMMA-T12",
+          "temperature": 1.2,
+          "top_p": 0.95,
+          "top_k": 64
+        }
+      ],
+      "PrimaryRepetitions": 3,
+      "CrossValidationScene": "BM-SEMANTIC-001",
+      "CrossValidationConditions": [
+        "GEMMA-T10-BASE",
+        "USER_SELECTED_REPEATABLE_WINNER"
+      ],
+      "CrossValidationRepetitions": 3,
+      "CoreCount": 18
+    },
+    {
+      "ModelId": "Phi-4-mini-instruct",
+      "ProfileId": "Phi-4-mini-instruct",
+      "Role": "Bounded claim audit",
+      "ContextTokens": 3072,
+      "PrimaryScene": "BM-AUDIT-001",
+      "PrimaryConditions": [
+        {
+          "Id": "PHI-T00-BASE",
+          "temperature": 0,
+          "top_p": 0.95,
+          "top_k": 20,
+          "rep_pen": 1,
+          "presence_penalty": 1.5
+        },
+        {
+          "Id": "PHI-T02",
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "top_k": 20,
+          "rep_pen": 1,
+          "presence_penalty": 1.5
+        },
+        {
+          "Id": "PHI-T04",
+          "temperature": 0.4,
+          "top_p": 0.95,
+          "top_k": 20,
+          "rep_pen": 1,
+          "presence_penalty": 1.5
+        }
+      ],
+      "PrimaryRepetitions": 3,
+      "CrossValidationScene": "BM-SEMANTIC-001",
+      "CrossValidationConditions": [
+        "PHI-T00-BASE",
+        "USER_SELECTED_REPEATABLE_WINNER"
+      ],
+      "CrossValidationRepetitions": 3,
+      "CoreCount": 15
+    },
+    {
+      "ModelId": "Nemotron-3-Nano-4B",
+      "ProfileId": "Nemotron-3-Nano-4B",
+      "Role": "Narrow event chronology extraction",
+      "ContextTokens": 3072,
+      "PrimaryScene": "BM-CHRON-001",
+      "PrimaryConditions": [
+        {
+          "Id": "NEMO-N1-BASE",
+          "temperature": 1,
+          "top_p": 1,
+          "top_k": 20,
+          "rep_pen": 1,
+          "presence_penalty": 1.5
+        },
+        {
+          "Id": "NEMO-N4-SPECB",
+          "temperature": 0.3,
+          "top_p": 0.9,
+          "top_k": 40,
+          "rep_pen": 1.05,
+          "presence_penalty": 0.5
+        }
+      ],
+      "PrimaryRepetitions": 3,
+      "ConditionalFollowups": [
+        {
+          "Id": "NEMO-N4-T10",
+          "temperature": 1,
+          "top_p": 0.9,
+          "top_k": 40,
+          "rep_pen": 1.05,
+          "presence_penalty": 0.5
+        },
+        {
+          "Id": "NEMO-N4-P10",
+          "temperature": 0.3,
+          "top_p": 1,
+          "top_k": 40,
+          "rep_pen": 1.05,
+          "presence_penalty": 0.5
+        }
+      ],
+      "ConditionalRepetitions": 3,
+      "CoreCount": 6,
+      "ConditionalCount": 6,
+      "ConditionalGate": "Only release after three N4 and three N1 core outputs are complete and individually reviewed; N4 must be repeatably superior without hard provenance/constraint failure.",
+      "N1SourceRunId": "20261224_004325_680_eb1249f7",
+      "N1SourcePresetId": "N1-HighTopP",
+      "ThinkingModeRequested": "ON per source record; not applied or verified by this KoboldCpp runner.",
+      "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control."
+    },
+    {
+      "ModelId": "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+      "ProfileId": "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+      "Role": "Extracted reasoning_content trace only",
+      "ContextTokens": 4096,
+      "PrimaryScene": "BM-TRACE-001",
+      "PrimaryConditions": [
+        {
+          "Id": "DEEPSEEK-TRACE-BASE",
+          "temperature": 0.6,
+          "top_p": 0.95
+        }
+      ],
+      "PrimaryRepetitions": 3,
+      "TraceOnly": true,
+      "RequiredReasoningSource": "API message reasoning_content field",
+      "CoreCount": 3
+    }
+  ],
+  "LegacyBatch": {
+    "CoreCount": 42,
+    "ConditionalCount": 6,
+    "PlannedCoreBreakdown": {
+      "Gemma": 18,
+      "Phi": 15,
+      "Nemotron": 6,
+      "DeepSeekTrace": 3
+    },
+    "RunSequence": "Serial by exact model; each model/context group is unloaded or safely switched before the next.",
+    "CrossValidationReleaseGate": "Gemma/Phi winner selected only after human review of primary ladder; no automated promotion."
+  },
+  "PipelineSet": {
+    "CampaignId": "Matched_MultiModel_Support_Pilot_v0160",
+    "ManifestPath": "Config\\Benchmarks\\Pipelines\\Matched_MultiModel_Support_Pilot_v0160.json",
+    "RunnerPath": "Launcher\\Modules\\PipelineRunner\\run.ps1",
+    "ExecutionModel": "Existing matched pipeline runner; one pipeline generation at a time; checkpoint/resume/replication in its campaign state."
+  },
+  "ControllerSet": {
+    "Status": "After evidence-producing sets",
+    "Tasks": [
+      "Choose only among model/runtime/role/preset combinations with a passing exact qualification record.",
+      "Task decomposition against an unchanged obligation ledger.",
+      "Evidence selection and provenance check against the same bounded candidate set.",
+      "Recovery action selection compared with deterministic rules.",
+      "Revise only unstarted stages; never hot-swap an active generation."
+    ],
+    "DecisionCandidates": [
+      "DeterministicRules",
+      "Qwen3.6",
+      "SenseNova-Decision-4B only after independent AMD/runtime qualification"
+    ]
+  },
+  "Output": {
+    "RunRoot": "Logs\\Benchmarks\\ExecutionCampaign",
+    "QueueState": "Launcher\\State\\ExecutionCampaign_v0.5.json",
+    "AppendOnlyIndex": "Logs\\Benchmarks\\ExecutionCampaign\\RunIndex.jsonl",
+    "ReviewRoot": "Logs\\Benchmarks\\ExecutionCampaign\\Reviews"
+  },
+  "Standalone18Recovery": {
+    "Status": "BlockedMissingAuthority",
+    "DeclaredRequestCount": 18,
+    "RecoveredJobs": 0,
+    "SourceRequirement": "Exact authoritative original standalone-18 definition",
+    "ProhibitedSubstitutes": [
+      "Matched_MultiModel_Support_Pilot_v0160 18-cell campaign",
+      "Any newly reconstructed 18-request batch"
+    ],
+    "QueueRelease": false
+  },
+  "ComponentEconomy": {
+    "SourcePack": "NextBenchmarkBatch Role Qualification Pack v0.1.0",
+    "SourceScenePaths": {
+      "BM-TRACK-001": "AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/Scenes/BM-TRACK-001.json",
+      "BM-DISTILL-001": "AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/Scenes/BM-DISTILL-001.json",
+      "BM-ROUTE-001": "AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/Scenes/BM-ROUTE-001.json"
+    },
+    "Lanes": [
+      {
+        "ComponentId": "BM-TRACK-001",
+        "Phase": "BM_TRACK_PILOT",
+        "SceneId": "BM-TRACK-001",
+        "Status": "PilotPending",
+        "ExecutionKind": "ModelGeneration",
+        "InitialRunsPerCandidate": 1,
+        "Candidates": [
+          {
+            "ModelId": "Phi-4-mini-instruct",
+            "PresetId": "PHI-T00-BASE",
+            "Parameters": {
+              "temperature": 0,
+              "top_p": 0.95,
+              "top_k": 20,
+              "rep_pen": 1,
+              "presence_penalty": 1.5
+            },
+            "InitialStatus": "Queued"
+          },
+          {
+            "ModelId": "Nemotron-3-Nano-4B",
+            "PresetId": "NEMO-N1-BASE",
+            "Parameters": {
+              "temperature": 1,
+              "top_p": 1,
+              "top_k": 20,
+              "rep_pen": 1,
+              "presence_penalty": 1.5
+            },
+            "InitialStatus": "Queued",
+            "ThinkingMode": "Unverified_NotApplied"
+          }
+        ],
+        "RepeatGate": "Only if exactly one candidate passes every hard gate: three fresh same-condition repetitions. If both fail, hold the role; do not soften the scene."
+      },
+      {
+        "ComponentId": "BM-DISTILL-001",
+        "Phase": "BM_DISTILL_PACKET",
+        "SceneId": "BM-DISTILL-001",
+        "Status": "IMPLEMENTED_NOT_TARGET_VERIFIED",
+        "ExecutionKind": "ModelGeneration",
+        "CandidateModelIds": [
+          "Phi-4-mini-instruct",
+          "Nemotron-3-Nano-4B"
+        ],
+        "ReleaseGate": "Select one helper only after BM-TRACK-001 evidence is reviewed; the selected helper packet must pass deterministic checks and human semantic review before the paired direct/assisted Gemma comparator is released.",
+        "WordLimit": 160,
+        "RequiredConstraintIds": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C07"
+        ],
+        "RequiredSourceIds": [
+          "F01",
+          "F02",
+          "F03",
+          "F04",
+          "F05",
+          "F06",
+          "F07",
+          "F08",
+          "F09",
+          "F10",
+          "F11",
+          "F12"
+        ],
+        "RequiredTogether": [
+          "F05",
+          "F06"
+        ],
+        "PreserveUnknownClockOffset": true,
+        "DoNotInferRootCauseOrResolution": true,
+        "NoRebootOrResetOrER5Switch": true,
+        "Comparison": {
+          "DirectModelId": "Gemma-4-26B-A4B",
+          "AssistedModelId": "Gemma-4-26B-A4B",
+          "SameProfile": true,
+          "SameRequestedOutputTokens": 700,
+          "SameContextTokens": 3072,
+          "DirectReceives": "Full original source and identical task",
+          "AssistedReceives": "Only compact helper packet and identical task",
+          "TrackHelperAndDownstreamTokensSeparately": true,
+          "RequiresActualRuntimeTokenizerCounts": true,
+          "NoOutputBudgetReduction": true,
+          "SemanticPromotion": "HeldForHumanReview",
+          "ContinuationSceneId": "BM-DISTILL-CONTINUATION-001",
+          "ContextTokens": 3072,
+          "SafetyMarginTokens": 192,
+          "GemmaPresetId": "GEMMA-T10-BASE",
+          "DirectInputMode": "Full authoritative source and C01-C07 constraints plus the fixed continuation task.",
+          "AssistedInputMode": "Validated compact packet plus the identical continuation task and source-ID reference only; original source is not repeated.",
+          "ContextFitPolicy": "Preflight both exact rendered prompts with the target tokenizer. Both must fit context 3072 plus max_tokens 700 and safety margin 192. If either fails, hold both and dispatch neither.",
+          "RequiredPacketHumanReview": true,
+          "RequiredFinalHumanReview": true
+        },
+        "OutcomeSchema": {
+          "MeasurementSource": "KoboldCpp runtime tokenizer on the exact OpenAI message arrays using the loaded model profile and chat-template policy.",
+          "RequiredFields": [
+            "DirectDownstreamPromptTokens",
+            "AssistedDownstreamPromptTokens",
+            "DownstreamPromptTokensSaved",
+            "DownstreamPromptReductionPercent",
+            "DirectDownstreamContextHeadroomTokens",
+            "AssistedDownstreamContextHeadroomTokens",
+            "MaximumStageContextRequiredTokens",
+            "HardObligationCoverage",
+            "SourceIdCoverage",
+            "UncertaintyRetention",
+            "HelperWorkCorrectness",
+            "DownstreamReDerivationRequired",
+            "DownstreamHelperWorkRepeated",
+            "DownstreamCompletionTokensDirect",
+            "DownstreamCompletionTokensAssisted",
+            "RepairAndVerificationTokens",
+            "WholeRoutePromptTokens",
+            "WholeRouteCompletionTokens",
+            "FinalQualityDisposition",
+            "ContextReliefDisposition",
+            "WorkloadReliefDisposition",
+            "HelperPromptTokens",
+            "HelperCompletionTokens",
+            "HandoffBytes",
+            "HandoffSHA256",
+            "OmittedButRequiredInformation",
+            "OmittedButAllowedInformation",
+            "StageSwitchCountObserved",
+            "LatencySeconds",
+            "ResourceTelemetryStatus"
+          ],
+          "ContextReliefRule": "Token reduction is evidence only. A material win requires correct final output plus full hard-obligation, source-ID and uncertainty retention and human review.",
+          "WorkloadReliefRule": "A win requires correct helper work, no downstream re-derivation/repetition, complete obligations/provenance/uncertainties and non-inferior final quality.",
+          "QualityCostRule": "Quality improvement at additional cost is not an efficiency win.",
+          "UnknownHandling": "Missing API usage, stage-switch or resource telemetry remains null/unknown, never zero or inferred."
+        },
+        "ExecutionPath": {
+          "PacketPhase": "BM_DISTILL_PACKET",
+          "PacketGate": "C01-C07, F01-F12, F05/F06 together, 160-word ceiling, unknown clock offset, no root cause/resolution, permitted 10:00-10:20 action.",
+          "PacketApproval": "Deterministic PASS plus individual human semantic APPROVE with non-empty review comment.",
+          "ContinuationPhase": "BM_DISTILL_GEMMA_COMPARE",
+          "PairJobs": [
+            "GEMMA-DISTILL-DIRECT",
+            "GEMMA-DISTILL-ASSISTED"
+          ],
+          "PairRelease": "Only after one selected packet passes deterministic checks and receives human semantic approval.",
+          "PairContext": "Exact 3072 context and 700 output tokens; both arms tokenizer-preflighted before dispatch; either-arm fit failure holds both.",
+          "Outcome": "Append-only paired result with exact tokenizer counts, headroom, helper cost and separate human-gated relief dispositions."
+        },
+        "CandidateSelectionGate": "Both TRACK candidates completed and individually reviewed; selected helper passed TRACK and has at least one completed, human-approved v0.5 primary-scene role-evidence RunId.",
+        "CIQualification": {
+          "WorkflowRunId": 51832661855,
+          "WorkflowHead": "1ba2540f2fb66a8b6c7c96856df690585900f521",
+          "CampaignDiagnostics": "40/40 PASS",
+          "TargetInstallation": "NOT_PERFORMED",
+          "SemanticRuns": "NOT_PERFORMED",
+          "QueueRelease": "NOT_AUTHORIZED"
+        }
+      },
+      {
+        "ComponentId": "BM-ROUTE-001",
+        "Phase": "BM_ROUTE_FIXTURE",
+        "SceneId": "BM-ROUTE-001",
+        "Status": "SyntheticPilotPending",
+        "ExecutionKind": "DeterministicFixture",
+        "ModelRegistryQualification": false,
+        "GenerativeCalls": 0,
+        "Cases": [
+          {
+            "PresetId": "ROUTE-SCENARIO-A",
+            "Scenario": "A",
+            "ExpectedRoute": [
+              "DISTILL-4B",
+              "AUDIT-26B"
+            ]
+          },
+          {
+            "PresetId": "ROUTE-SCENARIO-B",
+            "Scenario": "B",
+            "ExpectedRoute": [
+              "AUDIT-26B"
+            ]
+          }
+        ],
+        "EvidenceStatus": "SyntheticControllerFixtureOnly"
+      }
+    ],
+    "Metrics": {
+      "ContextRelief": "Requires actual rendered prompt token counts from the runtime tokenizer; compare direct versus assisted downstream prompt tokens and preserve exact output allowance.",
+      "WorkloadRelief": "Requires verified task obligation coverage, helper cost, downstream tokens and no reconstruction/repair of omitted obligations.",
+      "ProvenancePreservation": "Require source IDs and hard constraints to survive distillation; token reduction alone is not a pass.",
+      "SpeculativeAndRefinementLanes": {
+        "SchemaVersion": 1,
+        "Policy": {
+          "QueueRelease": "Each speculative/refinement lane starts HeldForReview and requires a separate explicit release action with rationale.",
+          "Generation": "One generation at a time; exact scene output caps are retained; no automatic retry or output-budget reduction.",
+          "Promotion": "No preset is promoted from one sample, preflight, token rate, valid JSON or completion status. Human semantic review and repeated role-specific benefit are required.",
+          "FailureIsolation": "A speculative-lane failure must not hold unrelated core, Qwen, component or pipeline jobs; shared model/runtime ownership failures may hold dependent same-model jobs."
+        },
+        "Gemma": {
+          "G0G5ArchivedMatchedPair": {
+            "PairId": "GEMMA-G0-G5-ARCHIVED-MATCHED-BM-SYNTH-001",
+            "EvidencePath": "Config\\Benchmarks\\ExecutionCampaign\\SpeculativeEvidence\\GEMMA-G0-G5-MATCHED-BM-SYNTH-001.json",
+            "EvidenceGitBlobSHA": "4cd4ed80db10c6b23c2b79925134cf0d4ba91072",
+            "ControlRunId": "20261224_004326_026_a3cfc19f",
+            "ControlArchivePath": "AutomatedUploads/Logs/Benchmarks/StandaloneModel/20261224_004326_026_a3cfc19f_Gemma-4-26B-A4B_BM-SYNTH-001_G0-Observed.json",
+            "ControlGitBlobSHA": "e807cab888f7a0a04099479fd1de628cdeb20a96",
+            "CandidateRunId": "20261224_004326_039_4285db40",
+            "CandidateArchivePath": "AutomatedUploads/Logs/Benchmarks/StandaloneModel/20261224_004326_039_4285db40_Gemma-4-26B-A4B_BM-SYNTH-001_G5-Speculative-B.json",
+            "CandidateGitBlobSHA": "dc2b76a5632fb125612c4cff064b1a3b018f95d3",
+            "ModelId": "Gemma-4-26B-A4B",
+            "SceneId": "BM-SYNTH-001",
+            "SceneSHA256": "d625082938297d02a0f3d76d277bac1dc92609933d49a4dcdf199c315ce40d63",
+            "ModelProfileSHA256": "be5ed8381f376696a60b2f8f72ede112542106e7bda78a7d2a93635b6c77e959",
+            "LaunchProfileId": "CONTROL-CTX3072",
+            "LaunchProfileSHA256": "ac4304fe0d7326a79ae0f3927b43dc42deddc596d528477d59ad32c3a7201ec1",
+            "ContextTokens": 3072,
+            "HistoricalOutputAllowance": 2048,
+            "CurrentSceneMaxTokens": 1100,
+            "OutputAllowanceMatchesCurrentScene": false,
+            "ControlPresetId": "G0-Observed",
+            "ControlParameters": {
+              "temperature": 1,
+              "top_p": 0.95,
+              "top_k": 64
+            },
+            "CandidatePresetId": "G5-Speculative-B",
+            "CandidateParameters": {
+              "temperature": 0.5,
+              "top_p": 0.9,
+              "top_k": 40
+            },
+            "InitialReviewStatus": "PENDING_HUMAN_REVIEW",
+            "ArchivedRepetitionsPerCondition": 1,
+            "RepeatabilityStatus": "NOT_ESTABLISHED",
+            "PromotionAllowed": false,
+            "CreateGenerationJobs": false,
+            "ReRunArchivedConditions": false
+          },
+          "G4Viability": {
+            "ComponentId": "GEMMA-SPEC-REFINE-001",
+            "Phase": "GEMMA_G4_VIABILITY_3072",
+            "ModelId": "Gemma-4-26B-A4B",
+            "SceneId": "BM-SYNTH-001",
+            "PresetId": "G4-Speculative-A",
+            "Parameters": {
+              "temperature": 1.2,
+              "top_p": 0.98,
+              "top_k": 80
+            },
+            "ContextTokens": 3072,
+            "UseSceneMaxTokens": true,
+            "CurrentSceneMaxTokens": 1100,
+            "MaximumGenerationAttempts": 1,
+            "InitialStatus": "HeldForReview",
+            "RequireExplicitRelease": true,
+            "RequireReleaseRationale": true,
+            "RequireSemanticReviewAfterRun": true,
+            "AutomaticQueueRelease": false,
+            "AutomaticRetry": false,
+            "PromotionAllowed": false,
+            "PreviousRunId": "20261224_004326_033_99299601",
+            "PreviousArchivePath": "AutomatedUploads/Logs/Benchmarks/StandaloneModel/20261224_004326_033_99299601_Gemma-4-26B-A4B_BM-SYNTH-001_G4-Speculative-A.json",
+            "PreviousArchiveGitBlobSHA": "a6b0e481f91649e8a52d3dfe06fd382c4ed64e0d",
+            "PreviousContextTokens": 6144,
+            "PreviousOutputAllowance": 2048,
+            "PreviousLaunchProfileId": "SPEC-A-CTX6144",
+            "MatchToG0G5Context": false,
+            "Purpose": "One-shot high-exploration viability retest at exact context 3072 and current BM-SYNTH-001 MaxTokens=1100; a viability sample, not a three-repetition qualification."
+          }
+        },
+        "Qwen36DProposalOnly": {
+          "ProposalId": "Q36-SPEC-D-NUCLEUS-REFINEMENT",
+          "ModelId": "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+          "Status": "PROPOSAL_ONLY_AWAITING_PM_REVIEW",
+          "BasedOnPresetId": "Q36-SPEC-C-FOCUSED",
+          "Parameters": {
+            "temperature": 0.45,
+            "top_p": 0.95,
+            "top_k": 30,
+            "min_p": 0,
+            "presence_penalty": 0.2,
+            "repetition_penalty": 1.02
+          },
+          "ThinkingMode": "ON",
+          "ContextTokens": 4096,
+          "OutputBudgetPolicy": "Preserve each existing scene MaxTokens unchanged.",
+          "SingleFactorDelta": "Only top_p changes versus Q36-SPEC-C-FOCUSED (0.90 to 0.95); all other sampler values are held fixed.",
+          "Rationale": "A later one-factor refinement to test whether the focused profile's nucleus cutoff is overly restrictive. It is not a first-wave pilot preset.",
+          "ActivationGate": "Requires PM/reviewer approval and review of the Qwen3.6 baseline plus first-wave A/B/C pilot. Create no job until separately approved.",
+          "Qwen4Proposal": "None; Qwen4 remains independently unqualified for semantic entry.",
+          "NoJobCreated": true,
+          "NoQueueRelease": true,
+          "NoPresetPromotion": true
+        }
+      }
+    },
+    "QueueIsolation": "Component pilot holds/failures do not hold unrelated legacy, Qwen, or pipeline lanes."
+  },
+  "KestrelDirectComparator": {
+    "ComponentId": "KESTREL-DIRECT-GEMMA-001",
+    "CampaignId": "Kestrel_Direct_Single_Gemma_v0170",
+    "Phase": "KESTREL_DIRECT_GEMMA",
+    "PipelineId": "Pilot_Kestrel_GemmaDirect_v0170",
+    "PipelineDefinitionPath": "Config\\Pipelines\\Pilot_Kestrel_GemmaDirect_v0170.json",
+    "ControlPipelineId": "Pilot_Kestrel_GemmaControl_v0160",
+    "SourceInputPath": "Documentation\\Benchmarks\\Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt",
+    "AuthoritativeFactsPath": "Documentation\\Benchmarks\\Kestrel_Shelf_Authoritative_Facts_v0.10.2.4.txt",
+    "CalculationPlanPath": "Examples\\KestrelShelf_Benchmark_CalculationPlan_v1.json",
+    "ModelId": "Gemma-4-26B-A4B",
+    "ModelProfileId": "Gemma-4-26B-A4B",
+    "GenerationPreset": "Creative-Exploratory",
+    "StageCount": 1,
+    "FinalOutputStageId": "gemma_direct_kestrel_scene",
+    "RequestedMaxTokens": 1500,
+    "MinimumOutputTokens": 800,
+    "RuntimeContextTokens": 4096,
+    "SafetyMarginTokens": 256,
+    "ExactTokenizerPreflight": true,
+    "StrictFullOutputBudget": true,
+    "NoAutomaticOutputBudgetReduction": true,
+    "NoAutomaticContextFallback": true,
+    "MaximumRuns": 1,
+    "InitialStatus": "HeldForReview",
+    "AutomaticQueueRelease": false,
+    "SemanticReviewRequired": true,
+    "PromotionRequiresPMReview": true,
+    "ReadinessGate": "Exact source/facts/calculation/control contract identity; one Gemma stage; exact applied 4096 context; exact tokenizer prompt plus 1500 output plus 256 safety fits. Any failure blocks dispatch."
+  }
+}

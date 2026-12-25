@@ -1,0 +1,19 @@
+{
+  "Id": "benchmark-campaign-center",
+  "Name": "Benchmark Campaign Center",
+  "Description": "Start or resume the current matched support-model pilot: 18 matched pipeline jobs and 51 serial model-stage generations. This is separate from normal pipelines.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 17,
+  "Version": "0.1.0",
+  "RequiredPaths": [
+    "Launcher\\Modules\\PipelineRunner\\run.ps1",
+    "Config\\Benchmarks\\Pipelines\\Matched_MultiModel_Support_Pilot_v0160.json",
+    "Config\\Pipelines\\Pilot_Kestrel_GemmaControl_v0160.json",
+    "Config\\Pipelines\\Pilot_Kestrel_PhiSpecialists_v0160.json",
+    "Config\\Pipelines\\Pilot_Causal_GemmaDirect_v0160.json",
+    "Config\\Pipelines\\Pilot_Causal_DeepSeekTraceGemma_v0160.json",
+    "Config\\Pipelines\\Pilot_Semantic_GemmaDirect_v0160.json",
+    "Config\\Pipelines\\Pilot_Semantic_PhiGemma_v0160.json"
+  ]
+}
