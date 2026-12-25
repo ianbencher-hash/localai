@@ -535,3 +535,42 @@ Do not apply one context size globally across the four scenes. Tokenize each ren
 The RustingStrata browser chat page did not open automatically. The user opened it manually after a manual model unload, then manually again after a benchmark had automatically unloaded the model. A future LocalAI UX patch should add an explicit, owner-aware Open Chat Window action with server/model state checks. Do not open browser windows automatically during smoke or unattended runs.
 
 The previous sections in this reconciliation file are historical snapshots. Use v0.2.7 handoff, context snapshot and campaign v0.4 for current status and next action.
+
+
+---
+
+## Integrated benchmark programme update — Qwen + legacy models + multi-scenario support pilots (v0.5)
+
+Current programme authority:
+[EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.5.md](../NextBenchmarkBatch/EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.5.md)
+
+Current executor handoff:
+[QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.8.md](QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.8.md)
+
+Current compact context:
+[EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0715_v0.3.md](EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0715_v0.3.md)
+
+### Fallback lanes are mandatory in the same patch
+
+The long queue is no longer one indivisible block. It is partitioned into core baseline, independent compound-preset, per-scene/context and conditional lanes. If one preset is non-viable, unaffected approved lanes can still run. A scene/context failure holds only that cell. Shared runtime/model/API identity failure blocks dependent lanes. Unattended execution continues approved lanes while preserving failed/held lane state and checkpoints. A semantically weak single sample is held for review, not automatically rejected; deterministic failures can hold immediately. Repair produces a new versioned lane/queue, not an overwrite.
+
+This fallback, the pilot, per-scene context planner, full queue, BAT UI and tests must ship together. It cannot be deferred to a later hotfix.
+
+### Planned batch shape
+
+- Qwen3.6: seven-request viability pilot, then 48 semantic generations if approved and lane probes pass. Qwen3.6 target technical smoke/unload/stop and CLI benchmark already passed; no semantic role score yet.
+- Qwen4: separate exact model/PLE/RustingStrata1.8.9 lifecycle and semantic pilot/48-job matrix only after independent qualification.
+- Existing models: 42 core requests (Gemma18, Phi15, Nemotron6, DeepSeek trace3), up to48 if Nemotron's six one-factor chronology follow-ups are earned by N4 beating baseline.
+- Pipelines: first matched control/candidate pilot across three scenarios, one RPG/Kestrel, one causal evidence task, one semantic-claims task. First pass 16–17 model completions depending on safe reuse of a DeepSeek trace. Expand only routes that beat the direct control and pass all hard constraints.
+
+### Orchestrator plan preserved
+
+This is not a separate benchmark programme. It remains part of the same cumulative engineering evidence base. Keep the task graph's original prompt obligations, explicit source bindings, bounded role/objectives, typed provenance handoffs, deterministic gates, one plan plus one repair, serial model execution, stage-level and final scoring, and pipeline keep/control/archive lifecycle review. Current task-graph code remains a deterministic validator/declarative contract, not a live dynamic planner. The orchestrator may observe/checkpoint generation but must not mutate an active request or hot-swap its model/preset.
+
+### Support-model and pipeline hypothesis
+
+Phi remains the strongest current support-model candidate for bounded chronology, NPC knowledge/player agency and claim-audit tasks. Gemma remains the adjudication/control candidate. Nemotron is a chronology-only conditional challenger; do not assume NPC-knowledge ability or use the all-Nemotron v0.15.1 route unless its knowledge task is separately tested. DeepSeek remains a trace-only candidate and uses only the API reasoning_content field. Ornith remains excluded. Stheno's downstream writing/integration is not yet requalified; score stage outputs and do not count incomplete end-to-end routes as pipeline success.
+
+### Launcher preset promotion
+
+After standalone evidence review, inspect every active single-model generation profile. Existing preset IDs/settings remain immutable because pipeline definitions depend on them. Add new versioned role presets or promote a launcher default only after three independent role/task repetitions, human semantic review and repeatable quality improvement without a critical violation. Otherwise record NO_EVIDENCE and leave defaults unchanged. Qwen runtime smoke/throughput alone cannot justify sampler changes.
