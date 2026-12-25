@@ -908,7 +908,7 @@ function Test-Qwen36QualifiedSmokeRecord {
     if([string](Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'model' -Default '') -cne $ExpectedApiModelId -or
        [int](Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'max_tokens' -Default 0) -ne 96 -or
        (Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'stream' -Default $true) -ne $false -or
-       (Get-Qwen36OptionalPropertyValue -Object $request -Name 'enable_thinking' -Default $true) -ne $false -or
+       (Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'enable_thinking' -Default $true) -ne $false -or
        [string](Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'reasoning_effort' -Default '') -cne 'off' -or
        [double](Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'temperature' -Default -1) -ne 0 -or
        $messages.Count -ne 1 -or
