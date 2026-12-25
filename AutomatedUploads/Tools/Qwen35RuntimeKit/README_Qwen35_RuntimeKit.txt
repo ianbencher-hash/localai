@@ -1,34 +1,58 @@
-LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.6
+LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.7
 ======================================
 
-LIFECYCLE STATE RECOVERY HOTFIX v0.2.6
----------------------------------------
-This release fixes the v0.2.5 server-state schema defect. The v0.2.5 startup record
-did not predeclare LastHealthStatus and other optional lifecycle fields later assigned
-during health polling, model identity checks, API smoke recording and unload/stop.
-Windows PowerShell 5.1 correctly rejected assignment to those absent PSCustomObject
-properties.
+API UNLOAD AND SERVER STOP FIX v0.2.7
+------------------------------------
+This release fixes the v0.2.6 shutdown sequence. RustingStrata v1.8.8 confirms an
+explicit model unload in the response from POST /api/unload:
+  status=ok, success=true, unloaded=true
 
-v0.2.6 predeclares the complete mutable server-state fields and normalizes older saved
-state records before the stop/recovery path reads them. This specifically permits a
-v0.2.5 Loading record to be handled by the repaired option 5 recovery flow.
+After an explicit unload, /health reports that no model is loaded (HTTP 503). The
+separate health response field unloaded=true belongs to the --auto-unload state.
+The previous controller incorrectly waited for that auto-unload health state after
+an explicit unload. It could therefore report a failed stop after the model had already
+been freed, leaving the server process running.
+
+v0.2.7 now:
+- checks /health and requires waiting=0 before asking for unload;
+- sends POST /api/unload and validates status=ok, success=true and unloaded=true;
+- records the unload acknowledgement and each stop phase in the server-state JSON;
+- revalidates the exact PID, executable, command line/model path, port and process
+  start time before stopping the owned server process;
+- preserves the state file with the exact failed phase and error if any step fails;
+- reports an absent PID as "exit cause unknown", not automatically as a crash;
+- identifies the PID/executable occupying port 8081 when Windows exposes that owner.
+  An unknown or unrelated listener is never stopped.
+
+RustingStrata v1.8.8 exposes model unload but no separate HTTP server-shutdown route.
+Once the unload endpoint has returned its positive acknowledgement, active requests
+have drained and model memory has been released. The controller then stops only the
+exact process it previously started and revalidates. This is a targeted process stop,
+not a broad process-name kill. The runtime's Windows Ctrl+C path is not used because it
+does not drain active requests.
+
+The older v0.2.5 state-schema recovery fix is retained. The v0.2.7 state normalizer
+adds stop-phase/error fields while preserving existing values in older saved records.
 
 RECOVERY OF THE CURRENT ATTEMPT
 -------------------------------
-After installing v0.2.6 and restarting the LocalAI launcher, select Qwen module option 5
-first. It checks the recorded PID, executable, model path, port and process start time.
-If the owned API is healthy, it uses the unload route and verifies unload before stopping
-the owned server. If the failed-load API is not healthy, it stops only the exact process
-whose ownership checks match. It preserves an evidence record either way.
+After installing v0.2.7 and restarting the LocalAI launcher, select Qwen module option 5
+first. It prints and persists its current phase. A healthy API must complete the explicit
+unload acknowledgement before the owned server process is stopped. If the failed-load API
+is not healthy and no API smoke test passed, recovery stops only the exact process whose
+ownership checks match. It preserves an evidence record either way.
 
-Do not choose option 4 again until option 5 reports that the server was unloaded/stopped
-or that the recorded process had already exited. If ownership validation refuses to stop,
-leave the PID untouched and preserve the state/logs for diagnosis.
+Do not choose option 4 again until option 5 reports that the server is stopped or that the
+recorded process had already exited. If ownership validation refuses to stop, leave the
+PID untouched. Do not use Ctrl+C or kill the process manually; preserve the current state,
+server stdout/stderr logs and the exact option 5 error for diagnosis.
 
-This fix does not alter the model or runtime hashes, Vulkan/device gate, runtime executable,
-inference settings, model weights, or another inference engine. CI exercises the new schema
-and legacy-state normalization synthetically; it does not load Qwen weights or prove model
-fit/performance on the target laptop.
+This update does not alter model/runtime hashes, Vulkan/device gates, inference settings,
+model weights, or another inference engine. CI covers state normalization, the API unload
+contract using a synthetic API response, refusal while requests are queued, rejection of
+a negative unload acknowledgement, owner-aware port diagnostics, parser checks and
+package assembly. It does not load Qwen weights or prove live API/model operation on the
+target laptop.
 
 
 SCOPE
@@ -39,8 +63,8 @@ Swift Qwen4 / PolyStrata remains a separate staged track and is not exposed by t
 
 INSTALL THE MODULE
 ------------------
-1. Extract the complete LocalAI_Qwen35Inference_v0.2.6.zip package.
-2. Run Install_Qwen35Inference_v0.2.6.bat from the extracted package root.
+1. Extract the complete LocalAI_Qwen35Inference_v0.2.7.zip package.
+2. Run Install_Qwen35Inference_v0.2.7.bat from the extracted package root.
 3. Confirm the displayed workspace is C:\LocalAI and type INSTALL when prompted.
 4. The installer backs up files it replaces, verifies copied SHA-256 values, then runs the Windows PowerShell parser and static regression tests. It rolls back changed files if installation or those tests fail.
 5. Restart Start_LocalAI.bat. Open Qwen 35B Inference and Runtime Benchmarks.
@@ -191,7 +215,7 @@ Logs\Installers\
 Static tests do not prove runtime compatibility. No local model load, inference, unload, speed result or semantic score is claimed until it has actually been run and recorded on the target laptop.
 
 
-v0.2.6 POST-PROCESS DIAGNOSTICS
+v0.2.7 POST-PROCESS DIAGNOSTICS
 -------------------------------
 The RustingStrata executable SHA-256 phase records executable size, start/end timestamps,
 elapsed time and measured average throughput. This separates executable hashing from
@@ -298,13 +322,12 @@ The second option 6 attempt then passed:
   Run ID: 20261225_004126_376_b89b261c
   Exit code: 0; EvidenceStatus Complete; duration 115.805 seconds.
 
-Code review of the current healthy-server option 5 path:
-1. Validate PID, executable, model path, port and process start time.
-2. GET /health and require waiting=0.
-3. POST /api/unload.
-4. Poll /health until unloaded=true (up to 60 seconds).
-5. Recheck ownership, then call Stop-Process -Force on the exact owned PID.
-6. Archive the stopped record and remove the active state file.
+The v0.2.6 healthy-server option 5 path was found to wait for the wrong
+post-unload health state. v0.2.7 instead consumes the explicit /api/unload response.
+The /health endpoint reports 503/no model after explicit unload; unloaded=true is used
+for the separate --auto-unload state. The updated stop flow records each phase, saves
+the exact error phase on failure and does not remove the current state until the stop
+has completed.
 
 The failed-load recovery branch can also force-stop only the exact owned process after
 rechecking ownership. If the process has already exited, the state is archived as
