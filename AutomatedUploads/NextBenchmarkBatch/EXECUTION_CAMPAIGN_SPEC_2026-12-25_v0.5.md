@@ -530,3 +530,36 @@ No speculative preset becomes the new default merely because it was included in 
 - [Qwen3.6-35B-A3B official model card](https://huggingface.co/Qwen/Qwen3.6-35B-A3B)
 - [Qwen4-35B-A3B official model card](https://huggingface.co/Qwen/Qwen4-35B-A3B)
 - [Swift Qwen4 GGUF model card](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF)
+
+
+---
+
+## v0.6 implementation status and thermal/matched-pipeline clarification
+
+The current implemented slice is documented in:
+`AutomatedUploads/Documentation/BENCHMARK_CAMPAIGN_IMPLEMENTATION_HANDOFF_v0.6_2026-12-25.md`
+
+### Thermal policy, now wired into both active benchmark runners
+
+The former fixed post-run pause is replaced for newly created standalone benchmark jobs with a workload-aware transition interval. Light=5s, Moderate=12s, Heavy=25s and VeryHeavy=38s; repeated consecutive heavy/very-heavy generations add up to12s within a50s maximum. The work estimate uses measured generation duration and weighted prompt/completion token counts (prompt ×0.25 + completion). User-entered idle seconds are an extra minimum.
+
+Existing saved queue jobs retain their previous idle interval as a minimum. Ordinary interactive pipeline runs are not given additional pacing; benchmark pipeline generations are paced between stages. The target's CPU/GPU thermal sensor source is not qualified, so the records explicitly keep telemetry as Unavailable_TimerFallback. The policy does not change fans, BIOS, OMEN Gaming Hub, drivers or global power settings. These are initial workload thresholds; post-benchmark thermal evidence should guide adjustment rather than claiming the timers represent measured temperature recovery.
+
+### Strict benchmark output fit
+
+Standalone benchmark and non-interactive benchmark pipeline requests now opt into a strict full-output budget check. The exact rendered messages are token-counted against the active KoboldCpp context. If requested max_tokens plus safety reserve do not fit, no generation request is sent. There is no prompt truncation or silent output-budget reduction in benchmark mode. Ordinary chat keeps its existing flexible context behaviour.
+
+### Three matched multi-model pipeline scenarios
+
+Three scenarios now have direct single-model controls and support-model candidates, each tested under three matched preset sets (installed baseline, conservative and exploratory):
+- Kestrel Gemma control vs Phi/Phi specialist candidate, with the exact same input, calculation plan, authoritative fact file and final validation gates.
+- Direct Gemma causal analysis vs untrusted DeepSeek reasoning_content trace → Gemma, with identical final output contract.
+- Direct Gemma semantic claims audit vs Phi evidence map → Gemma, with identical final output contract.
+
+The initial screen has18 pipeline runs and51 serial model-stage generations. Campaign state is resumable; a fresh matched replication is triggered explicitly with REPEAT. Interrupted cells require RESUME, with prior partial archives preserved. Independent failed pipeline cells do not cancel the other cells; shared runtime identity failures hold remaining cells.
+
+### Implemented versus still outstanding
+
+The v0.6 package implements adaptive thermal pacing, strict benchmark output fit, the matched 18-cell multi-scenario pipeline pilot, campaign checkpoint/replication and Windows installer/tests.
+
+It does **not** yet implement the Qwen3.6 seven-request semantic pilot/48-job matrix, Qwen4 PLE-disk pilot/48-job matrix, targeted legacy standalone42–48 batch, or standalone pilot-approved per-lane fallback queue described earlier in this v0.5 plan. Those remain open implementation work; they are not considered ready-to-run by the v0.6 installer. Do not infer that the pipeline campaign's per-cell fallback covers the separate standalone long queue.
