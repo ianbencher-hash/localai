@@ -1001,6 +1001,11 @@ function Invoke-PipelineBenchmarkCampaign {
     Write-Host 'All model generations are serial. Independent failed cells are recorded; other pending cells continue.'
     Write-Host ('Checkpoint: {0}' -f $statePath) -ForegroundColor DarkGray
     if ($pending.Count -eq 0 -and $interrupted.Count -eq 0) {
+        $heldBefore=@($state.Jobs | Where-Object { [string]$_.Status -eq 'HeldSharedRuntimeFailure' })
+        if($heldBefore.Count -gt 0){
+            Write-Host ('{0} cell(s) remain held by a shared runtime/identity failure. Resolve the runtime and use a new versioned campaign state; REPEAT will not bypass these holds.' -f $heldBefore.Count) -ForegroundColor Red
+            return
+        }
         $repeatCandidates=@($state.Jobs | Where-Object { [string]$_.Status -in @('Completed','Failed') })
         if($repeatCandidates.Count -gt 0){
             Write-Host ('No pending cells remain. {0} completed/failed cells are available for a matched independent replication.' -f $repeatCandidates.Count) -ForegroundColor Yellow
@@ -1034,6 +1039,8 @@ function Invoke-PipelineBenchmarkCampaign {
     $pending=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Pending' })
     if($pending.Count -eq 0){Write-Host 'No runnable cells were selected.' -ForegroundColor Yellow;return}
 
+    $state.Status='InProgress'
+    Save-PipelineBenchmarkCampaignState -State $state -Path $statePath
     $sharedRuntimeFailure=$false
     $script:ThermalConsecutiveHeavyRuns=0
     foreach ($job in $pending) {
