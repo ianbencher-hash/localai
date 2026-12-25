@@ -136,6 +136,21 @@ Current candidates for review:
 
 If the data justifies a launcher update, include the versioned profile/preset changes, installer backup/rollback, launcher UI exposure, regression tests and a concise promotion report in the same implementation package. If the evidence does not justify an update, explicitly record `NO_EVIDENCE` and do not change the installed profile.
 
+
+
+### 7. Existing-code gap review required by implementation
+
+Source inspection of the installed Standalone Model Benchmark Workbench found three non-negotiable integration gaps:
+
+- Registry validation currently hard-codes 14 registered scenes and exactly four assignments per active model pack. BM-TRACE-001 is staged only and must be added as a supplemental role assignment without replacing existing DeepSeek scenes.
+- The existing shared Invoke-LocalAIChatCompletion token-budget manager can reduce applied max_tokens automatically. The controlled benchmark path must use strict fit mode and stop before dispatch rather than silently reducing a scene's output allowance.
+- Existing queue entries lack CampaignId/LaneId/CellId and approval/hold/dependency state. The current runner continues after individual failed jobs, but has no independent lane gate or fallback selection. Per-scene context also requires a safe temporary Runtime Manager launch-profile override; do not mutate permanent model profiles.
+
+The full source-level findings and affected code paths are in:
+[STANDALONE_WORKBENCH_IMPLEMENTATION_GAP_REVIEW_v0.1.md](../Documentation/STANDALONE_WORKBENCH_IMPLEMENTATION_GAP_REVIEW_v0.1.md)
+
+Reuse the existing tokenizer endpoint, append-only evidence writer, queue checkpoint and recovery-safe processor-ceiling transaction. Preserve existing non-benchmark chat/pipeline context-manager behaviour through an explicit strict-budget opt-in for campaign runs.
+
 ### 6. Integrated patch deliverables
 
 The same coherent implementation patch must deliver:
