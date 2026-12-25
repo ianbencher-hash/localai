@@ -98,10 +98,10 @@ Use the v0.5 lane/cell infrastructure; do not create a separate benchmark workbe
 
 ## 7. Next review actions
 
-1. Verify the created review branch and both documents, fetch them again to confirm exact contents and SHA.
-2. Add exact GitHub links to both documents in any final handover.
-3. Continue only if needed with a focused review of the 80-run source outputs not already sampled; do not claim all 80 were independently reread by this reviewer.
-4. Prepare an executioner-ready v0.5 acceptance checklist with the Qwen whole-pilot hold defect, trace provenance regression test, Kestrel direct-Gemma control decision, and component-economy micro-pilot clearly separated.
+1. Read EXECUTIONER_BENCHMARK_DELTA_HANDOFF_2026-12-25_v0.1.md in this same directory before any implementation cross-review. It converts the review into an implementation acceptance list and narrow design amendments.
+2. Verify the review branch and all three documents, fetch them again to confirm exact contents and SHA.
+3. Add exact GitHub links to the review, continuity and executioner documents in any final handover.
+4. Continue only if needed with a focused review of the 80-run source outputs not already sampled; do not claim all 80 were independently reread by this reviewer.
 5. If the user changes the campaign scope, record a new versioned amendment; do not silently edit v0.5.
 
 ## 8. Rules for the next reviewer
