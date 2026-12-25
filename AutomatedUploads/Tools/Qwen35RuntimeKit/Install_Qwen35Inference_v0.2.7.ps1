@@ -139,7 +139,7 @@ try {
 
     $report = [pscustomobject]@{
         SchemaVersion=1
-        InstallerVersion='0.2.6'
+        InstallerVersion='0.2.7'
         Status='InstalledAndStaticTestsPassed'
         WorkspaceRoot=$WorkspaceRoot
         PayloadRoot=$PayloadRoot
