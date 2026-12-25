@@ -313,7 +313,8 @@ Expected semantic generation slots before any conditional Nemotron follow-up:
 | Workstream | Planned slots |
 |---|---:|
 | Qwen3.6 four-scene entry battery (pilot included in the 48-job full matrix) | 48 |
-| Qwen4 four-scene entry battery (conditional on its separate runtime/PLE gate; pilot included) | 48 |\n| Gemma: four temperatures × three repetitions on BM-SYNTH, then baseline + selected temperature × three on BM-SEMANTIC | 18 |
+| Qwen4 four-scene entry battery (conditional on its separate runtime/PLE gate; pilot included) | 48 |
+| Gemma: four temperatures × three repetitions on BM-SYNTH, then baseline + selected temperature × three on BM-SEMANTIC | 18 |
 | Nemotron: baseline + N4 × three repetitions on BM-CHRON | 6 |
 | Phi: three temperatures × three repetitions on BM-AUDIT, then baseline + selected temperature × three on BM-SEMANTIC | 15 |
 | DeepSeek: three trace-only repetitions on BM-TRACE-001 | 3 |
