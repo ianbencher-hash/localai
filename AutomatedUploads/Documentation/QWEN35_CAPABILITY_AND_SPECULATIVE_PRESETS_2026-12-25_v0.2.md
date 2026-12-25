@@ -214,3 +214,30 @@ These reference numbers explain why RustingStrata is worth prioritizing for Qwen
 - RustingStrata usage/API/router/prompt-cache documentation: https://github.com/RustingStudio/RustingStrata/blob/main/docs/USAGE.md
 - RustingStrata model architecture/backend table: https://github.com/RustingStudio/RustingStrata/blob/main/docs/MODELS.md
 - RustingStrata matched engine benchmarks and caveats: https://github.com/RustingStudio/RustingStrata/blob/main/docs/BENCHMARKS.md
+
+
+## New-model onboarding gate and 48-run protection (2026-12-25)
+
+For a new model without usable baseline evidence for the exact model/runtime/task envelope, do not start the full preset matrix immediately. Use a small role-appropriate baseline pilot, inspect the actual outputs, and release the long queue only after explicit human review. This is a viability gate, not a substitute for the repeated full qualification matrix.
+
+For the Qwen comparison the pilot uses one baseline generation for each existing scene: BM-CHRON-001, BM-SYNTH-001, BM-WRITE-001 and BM-SEMANTIC-001. Other models retain their own evidence-supported scene assignments.
+
+**Choose context per scene, not once for the entire model.** Render the actual request through the exact model chat template and tokenizer, count prompt tokens, include the unchanged scene MaxTokens allowance and runtime reserve, then choose the smallest supported and hardware-feasible context tier that fits. The same scene keeps the same validated context/output cap across sampler-only presets; distinct scenes may use distinct contexts. If context is a server-start option, group by context and reload only at safe stage boundaries. Never silently lower a scene's output allowance. If exact tokenization cannot be obtained, mark the pilot estimate provisional and block the long queue until actual pilot token usage and truncation evidence support the estimate.
+
+An accepted pilot sample can count as baseline repetition1 later only if model/runtime hashes, API identity, scene/prompt hashes, chat template, context, output cap, thinking/reasoning settings, effective sampler request and runner version all match exactly. Otherwise preserve it as pilot-only evidence and run the missing baseline repetition. Under a matching four-scene Qwen pilot, four of the 48 required jobs are reusable and the approved full queue needs 44 additional generations.
+
+A queue circuit breaker pauses the affected model/scene/context group on context overflow, prompt or completion truncation, wrong model identity, missing required request fields or repeatable runtime/transport failure. It must save exact request/response and partial evidence rather than replicate a known fault across all presets.
+
+**The pilot and long queue ship in one patch.** The same release must include pilot runner, per-scene context planner, explicit review gate, strict pilot reuse, complete baseline plus compound preset queue, context grouping/reload, append-only logs, checkpoint/recovery and circuit breaker, BAT interface and regression coverage. Do not release a pilot-only mini-version and hotfix the long queue into it later.
+
+Authoritative implementation design:
+`AutomatedUploads/NextBenchmarkBatch/EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.4.md`.
+
+## Qwen3.6 RustingStrata 1.8.9 target qualification
+
+On 2026-12-25 the exact Qwen3.6 model (SHA-256 `96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7`) passed three API smoke repetitions on RustingStrata 1.8.9 Vulkan (runtime SHA-256 `a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6`). All returned exact visible `QWEN36_RUNTIME_OK` and `finish_reason=stop`. The same run's unload was confirmed and the exact server PID stopped. This qualifies the fixed model/runtime API lifecycle for semantic pilot entry, not semantic task quality or a final role.
+
+Separate uncalibrated CLI runtime sample, context4096, prefill512/2048, decode128, two repetitions, four CPU threads:
+- Prompt512: 44.4 tok/s prefill; 38.6 tok/s decode (31.5-45.8).
+- Prompt2048: 71.0 tok/s prefill; 45.6 tok/s decode (43.4-47.8).
+This is one short runtime performance record, not a semantic score, stable performance claim, memory-peak measurement or thermal qualification. CPU temperature and dedicated VRAM telemetry were unavailable. Full run details are in `QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt`; current next action is the four-scene baseline pilot, not the 48-job queue.
