@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([string]$WorkspaceRoot='')
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $engineRoot=Split-Path -Parent $PSScriptRoot
