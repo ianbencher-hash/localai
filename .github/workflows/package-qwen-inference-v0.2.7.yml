@@ -3,11 +3,10 @@ name: Package Qwen Inference v0.2.7
 run-name: Validate and package Qwen inference v0.2.7
 
 on:
-  push:
-    branches:
-      - uploaderworkaround
-    paths:
-      - "AutomatedUploads/Launcher/Modules/Qwen35Inference/**"
+  workflow_dispatch:
+
+# Superseded by package-qwen-inference-v0.2.8.yml; retained for historical reruns.
+#      - "AutomatedUploads/Launcher/Modules/Qwen35Inference/**"
       - "AutomatedUploads/Config/InferenceRuntimes/Qwen35RuntimeRegistry.json"
       - "AutomatedUploads/Tools/Qwen35RuntimeKit/**"
       - "AutomatedUploads/Tests/Test_Qwen35InferencePatch.ps1"
