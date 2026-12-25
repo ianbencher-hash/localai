@@ -88,6 +88,10 @@ Older runs sometimes reported Completed despite a truncated stage or a final ans
 
 ## 6. Component-economy work to pursue
 
+**Corrected primary efficiency objective:** for long-running RPG/state work, reducing the downstream primary model's exact rendered prompt/context burden is more important than minimizing total tokens generated across the whole route. Separate analysis augmentation (original source + helper output) from context compaction/replacement (compact packet replaces repeated history). The DeepSeek→Gemma and Phi→Gemma pilots are augmentation routes and increased Gemma prompt size; neither demonstrated context relief. BM-DISTILL-001 must be tested as a replacement packet with a fixed downstream continuation task. Compare exact direct versus assisted downstream prompt tokens, remaining context headroom, obligation/source retention, downstream re-derivation and final quality. Total route tokens are diagnostic, not the primary efficiency objective.
+
+**Standing campaign rule:** every tunable campaign has a baseline/control, at least one refinement of a previously promising setting under matched conditions, and speculative compound preset exploration. Include at least two distinct exploratory bundles campaign-wide where runtime controls allow, with at least one genuinely high-exploration bundle; use one-sample viability lanes, preserve exact requests, repeat promising settings, then use one-factor/fractional follow-up. The v0.5 legacy matrix is missing a clearly reserved speculative lane. See the protocol amendment for specific Gemma/Phi/Nemotron/DeepSeek/Qwen targets.
+
 Two staged scenes are ready:
 - BM-TRACK-001: track AX-17 / AX17-440; reject AX-71 decoys, unsigned assignment, manifest without loading scan, unreadable camera; last confirmed is Dock 3 at 08:34 with seal intact at that time only; later location unknown. Candidate Phi and Nemotron; exact source/ID integrity hard gates.
 - BM-DISTILL-001: compress Ticket 417 into <=160 words while preserving C01-C07, sources, F05+F06, unresolved clock offset and no-resolution/no-reboot/no-switchover. Add a downstream paired continuation task to measure actual workload saved; scene alone measures packet quality, not downstream value.
@@ -98,11 +102,13 @@ Use the v0.5 lane/cell infrastructure; do not create a separate benchmark workbe
 
 ## 7. Next review actions
 
-1. Read EXECUTIONER_BENCHMARK_DELTA_HANDOFF_2026-12-25_v0.1.md in this same directory before any implementation cross-review. It converts the review into an implementation acceptance list and narrow design amendments.
-2. Verify the review branch and all three documents, fetch them again to confirm exact contents and SHA.
-3. Add exact GitHub links to the review, continuity and executioner documents in any final handover.
-4. Continue only if needed with a focused review of the 80-run source outputs not already sampled; do not claim all 80 were independently reread by this reviewer.
-5. If the user changes the campaign scope, record a new versioned amendment; do not silently edit v0.5.
+1. Read BENCHMARK_RESULTS_RANKED_ASSESSMENT_2026-12-25_v0.1.md and BENCHMARK_RESULTS_QUICK_SCORE_80RUN_2026-12-25_v0.1.md first. They are the existing human interpretation layer. Do not independently rediscover the same results before reading them.
+2. Read BENCHMARK_CAMPAIGN_PROTOCOL_AMENDMENT_2026-12-25_v0.1.md for the corrected context-relief objective and mandatory speculative/refinement rule.
+3. Read EXECUTIONER_BENCHMARK_DELTA_HANDOFF_2026-12-25_v0.2.md for current implementation acceptance requirements.
+4. Use EXECUTIONER_BENCHMARK_EVIDENCE_INDEX_2026-12-25_v0.1.json for exact paths and Git blob SHAs. It pre-indexes all 80 standalone JSON/TXT outputs and all 18 matched-pipeline JSON records. Fetch exact files only when coding/tests require them; do not scan the repository tree or manually re-review all runs as a prerequisite.
+5. The review branch and documents were fetched back and verified. The review, continuity and executioner documents must retain exact GitHub links in the final PM handoff.
+6. Continue only if needed with a focused review of source outputs not already assessed; do not claim the independent reviewer re-read all 80 raw outputs.
+7. If the user changes campaign scope, record a new versioned amendment; do not silently edit v0.5.
 
 ## 8. Rules for the next reviewer
 
