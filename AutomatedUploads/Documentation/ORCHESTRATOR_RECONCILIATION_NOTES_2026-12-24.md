@@ -574,3 +574,20 @@ Phi remains the strongest current support-model candidate for bounded chronology
 ### Launcher preset promotion
 
 After standalone evidence review, inspect every active single-model generation profile. Existing preset IDs/settings remain immutable because pipeline definitions depend on them. Add new versioned role presets or promote a launcher default only after three independent role/task repetitions, human semantic review and repeatable quality improvement without a critical violation. Otherwise record NO_EVIDENCE and leave defaults unchanged. Qwen runtime smoke/throughput alone cannot justify sampler changes.
+
+
+### Installed workbench source review
+
+The current standalone runner and shared completion/runtime code have now been inspected directly. The concrete implementation gap review is:
+[STANDALONE_WORKBENCH_IMPLEMENTATION_GAP_REVIEW_v0.1.md](STANDALONE_WORKBENCH_IMPLEMENTATION_GAP_REVIEW_v0.1.md)
+
+Important constraints for the integrated patch:
+- registry currently hard-codes 14 scenes and four assignments/model; BM-TRACE-001 is staged-only and must enter as a supplemental role assignment;
+- the shared completion budget manager can lower applied max_tokens; benchmark campaigns require a strict no-reduction mode while ordinary chat retains current behaviour;
+- queue jobs currently lack campaign/lane/cell/gate metadata;
+- active queue execution is serial and checkpointed but not lane-aware;
+- the shared Kobold tokenizer endpoint can count the exact constructed messages;
+- per-scene context needs a safe temporary launch-profile override/reload at stage boundaries, never a permanent in-place change to model profiles;
+- existing append-only run writer, active-model identity check, queue attempt history and recovery-safe processor-ceiling transaction should be reused.
+
+This review is source inspection, not a target-side implementation/test result. The next patch must integrate these changes with the Qwen adapter, legacy campaign and pipeline pilots in one release as v0.5 requires.
