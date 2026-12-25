@@ -666,12 +666,17 @@ function Invoke-PipelineDefinition {
             $stageRecord.CompletedAt=(Get-Date).ToString('o'); $stageRecord.Request=$result.Request; $stageRecord.Response=$result.Response; $stageRecord.Output=$result.Text
             $stageRecord.PromptTokens=$result.PromptTokens; $stageRecord.ContextLimitTokens=$result.ContextLimitTokens; $stageRecord.SafetyMarginTokens=$result.SafetyMarginTokens
             $stageRecord.RequestedMaxTokens=$result.RequestedMaxTokens; $stageRecord.AppliedMaxTokens=$result.AppliedMaxTokens; $stageRecord.FinishReason=$result.FinishReason; $stageRecord.Truncated=$result.WasTruncated
-            $generationSeconds=[Math]::Round(((Get-Date)-[DateTime]::Parse([string]$stageStarted)).TotalSeconds,2)
-            $thermalDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds $generationSeconds -PromptTokens ([int]$result.PromptTokens) -CompletionTokens ([int]$result.CompletionTokens) -ConsecutiveHeavyRuns ([int]$script:ThermalConsecutiveHeavyRuns)
-            $stageRecord.ThermalPacingDecision=$thermalDecision
-            if ([string]$thermalDecision.WorkloadClass -in @('Heavy','VeryHeavy')) { $script:ThermalConsecutiveHeavyRuns++ } else { $script:ThermalConsecutiveHeavyRuns=0 }
-            $stageRecord.ThermalPacingWait=Wait-LocalAIThermalPacing -Decision $thermalDecision -Label ([string]$stage.Name)
-            $record.ThermalPacingHistory=@($record.ThermalPacingHistory)+@([pscustomobject]@{StageId=[string]$stage.Id;Decision=$thermalDecision;Wait=$stageRecord.ThermalPacingWait})
+            if ($NonInteractiveBenchmarkRun -or -not [string]::IsNullOrWhiteSpace($BenchmarkCampaignId)) {
+                $generationSeconds=[Math]::Round(((Get-Date)-[DateTime]::Parse([string]$stageStarted)).TotalSeconds,2)
+                $thermalDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds $generationSeconds -PromptTokens ([int]$result.PromptTokens) -CompletionTokens ([int]$result.CompletionTokens) -ConsecutiveHeavyRuns ([int]$script:ThermalConsecutiveHeavyRuns)
+                $stageRecord.ThermalPacingDecision=$thermalDecision
+                if ([string]$thermalDecision.WorkloadClass -in @('Heavy','VeryHeavy')) { $script:ThermalConsecutiveHeavyRuns++ } else { $script:ThermalConsecutiveHeavyRuns=0 }
+                $stageRecord.ThermalPacingWait=Wait-LocalAIThermalPacing -Decision $thermalDecision -Label ([string]$stage.Name)
+                $record.ThermalPacingHistory=@($record.ThermalPacingHistory)+@([pscustomobject]@{StageId=[string]$stage.Id;Decision=$thermalDecision;Wait=$stageRecord.ThermalPacingWait})
+            } else {
+                $stageRecord.ThermalPacingDecision=[pscustomobject]@{PolicyId='WorkloadAwareThermalPacing_v1';Status='NotApplied';Reason='Adaptive pacing is enabled for benchmark runs, not ordinary interactive pipelines.'}
+                $stageRecord.ThermalPacingWait=[pscustomobject]@{Status='NotApplied';ActualSeconds=0}
+            }
             if ($result.WasTruncated) {
                 [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
                 throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
