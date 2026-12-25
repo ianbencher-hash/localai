@@ -172,7 +172,7 @@ try{
     Add-Check 'Qwen36 template identity rejects custom chat-template arguments and template-affecting environment' (-not $renderWithOverride.Passed -and -not $renderWithEnv.Passed) 'No custom renderer, Jinja switch or hidden environment override is allowed.'
     $templateIdentityA=Get-ECQwenTemplateIdentity -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -RuntimeBuildInfo $renderBuild -ServerArguments $renderArgs -RuntimeEnvironment $renderEnv -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride '' -ContextTokens 4096
     $templateIdentityB=Get-ECQwenTemplateIdentity -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -RuntimeBuildInfo $renderBuild -ServerArguments $renderArgs -RuntimeEnvironment $renderEnv -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride '' -ContextTokens 4096
-    Add-Check 'Qwen36 template identity hash is deterministic for identical pinned input' ($templateIdentityA -eq $templateIdentityB -and $templateIdentityA -match '^[0-9a-f]{64}
+    Add-Check 'Qwen36 template identity hash is deterministic for identical pinned input' ($templateIdentityA -eq $templateIdentityB -and $templateIdentityA -match '^[0-9a-f]{64}$') 'Render-contract identity must be a deterministic SHA-256.'
 
     $specLanes=$campaign.ComponentEconomy.Metrics.SpeculativeAndRefinementLanes
     $campaignModule=Get-LocalJson 'Launcher\Modules\ExecutionCampaign\module.json'
