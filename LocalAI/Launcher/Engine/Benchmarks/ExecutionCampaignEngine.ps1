@@ -1436,16 +1436,10 @@ function New-ECQwen36PilotReleaseCells {
     return ,@($cells.ToArray())
 }
 function Test-ECQwen36BaselineReuse {
-    param($Model,$SceneInfo,$PilotJob,$PilotRecord,$ReviewRecord)
-    $failures=New-Object System.Collections.ArrayList
-    $runtime=Get-ECQwenRuntimeInfo -ModelId ([string]$Model.ModelId)
-    if(-not(Test-Path -LiteralPath ([string]$runtime.StatePath) -PathType Leaf)){
-        return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Stopped owner-aware runtime state is missing.')}
-    }
-    $serverState=Get-Content -LiteralPath ([string]$runtime.StatePath) -Raw -Encoding UTF8|ConvertFrom-Json
-    if([string]$serverState.Status -cne 'Stopped' -or [string]$serverState.StopPhase -cne 'Completed' -or [string]$serverState.UnloadStatus -cne 'Confirmed' -or $null -eq $serverState.UnloadResponse -or $serverState.UnloadResponse.success -ne $true -or $serverState.UnloadResponse.unloaded -ne $true){
-        return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Owner-aware unload acknowledgement and exact process stop are not confirmed.')}
-    }
+    param($Model,$SceneInfo,$PilotJob,$PilotRecord,$ReviewRecord,$StoppedRuntimeEvidence)
+    $runtime=$StoppedRuntimeEvidence.Runtime
+    $serverState=$StoppedRuntimeEvidence.State
+    if($null -eq $runtime -or $null -eq $serverState){return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Validated archived stopped-runtime evidence was not supplied.')}}
     $runtimeArgs=@(Get-ECProperty -Object $serverState -Name 'ServerArguments' -Default @())
     $runtimeEnvironment=Get-ECProperty -Object $serverState -Name 'RuntimeEnvironment' -Default $null
     $buildInfo=Get-ECProperty -Object $PilotRecord -Name 'RuntimeBuildInfo' -Default $null
@@ -1464,15 +1458,18 @@ function Release-ECQwen36PilotUnit {
     $model=Get-ECQwenDefinition -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
     $readiness=Test-ECQwen36PilotReleaseUnitReadiness -State $state -Model $model -PilotDefinition $script:ECManifest.QwenPilot -ReleaseUnit $ReleaseUnit
     if(-not $readiness.Ready){throw ('Qwen3.6 release unit '+$ReleaseUnit+' remains held: '+(@($readiness.Errors)-join '; '))}
+    $releaseDefinition=$readiness.Definition
+    $sceneInfo=Get-ECScene -SceneId ([string]$releaseDefinition.SceneId)
+    $stoppedRuntimeEvidence=Get-ECQwen36StoppedRuntimeEvidence -Model $model
+    $pilotContract=Test-ECQwen36PilotEvidenceContract -Model $model -ReleaseDefinition $releaseDefinition -PilotJob $readiness.Job -Record $readiness.Record -SceneInfo $sceneInfo -StoppedRuntimeEvidence $stoppedRuntimeEvidence
+    if(-not $pilotContract.Passed){throw ('Qwen3.6 release unit '+$ReleaseUnit+' remains held by exact runtime/evidence revalidation: '+(@($pilotContract.Errors)-join '; '))}
     if($null -eq $state.PSObject.Properties['PilotReleaseUnits']){$state|Add-Member -NotePropertyName PilotReleaseUnits -NotePropertyValue @()}
     if(@($state.PilotReleaseUnits|Where-Object {$_.ReleaseUnit -ceq $ReleaseUnit -and $_.Decision -ceq 'RELEASED'}).Count -gt 0){throw ('Qwen3.6 release unit was already released: '+$ReleaseUnit)}
-    $releaseDefinition=$readiness.Definition
     $cells=New-ECQwen36PilotReleaseCells -Model $model -ReleaseDefinition $releaseDefinition -PilotDefinition $script:ECManifest.QwenPilot
     $reuse=$null
     $reuseReasons=@('Compound probes are pilot-only and categorically ineligible for matrix reuse.')
     if($releaseDefinition.UnitType -eq 'BaselineScene'){
-        $sceneInfo=Get-ECScene -SceneId $releaseDefinition.SceneId
-        $reuseCheck=Test-ECQwen36BaselineReuse -Model $model -SceneInfo $sceneInfo -PilotJob $readiness.Job -PilotRecord $readiness.Record -ReviewRecord $readiness.Review
+        $reuseCheck=Test-ECQwen36BaselineReuse -Model $model -SceneInfo $sceneInfo -PilotJob $readiness.Job -PilotRecord $readiness.Record -ReviewRecord $readiness.Review -StoppedRuntimeEvidence $stoppedRuntimeEvidence
         if($reuseCheck.Eligible){$reuse=$reuseCheck.Record;$reuseReasons=@()}
         else{$reuseReasons=@($reuseCheck.Reasons)}
     }
@@ -1517,7 +1514,6 @@ function Release-ECQwen36PilotUnit {
     Save-ECCampaignState -State $state
     Write-Host ('Released '+$ReleaseUnit+': '+$cells.Count+' cells; reused '+[int]($null -ne $reuse)+' baseline run(s); fresh generations='+($cells.Count-[int]($null -ne $reuse))+'.') -ForegroundColor Green
 }
-
 function Release-ECQwenFullQueue {
     param([string]$ModelId,[string]$ReleaseUnit='')
     if($ModelId -like 'Qwen3.6*'){
@@ -3780,16 +3776,10 @@ function New-ECQwen36PilotReleaseCells {
     return ,@($cells.ToArray())
 }
 function Test-ECQwen36BaselineReuse {
-    param($Model,$SceneInfo,$PilotJob,$PilotRecord,$ReviewRecord)
-    $failures=New-Object System.Collections.ArrayList
-    $runtime=Get-ECQwenRuntimeInfo -ModelId ([string]$Model.ModelId)
-    if(-not(Test-Path -LiteralPath ([string]$runtime.StatePath) -PathType Leaf)){
-        return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Stopped owner-aware runtime state is missing.')}
-    }
-    $serverState=Get-Content -LiteralPath ([string]$runtime.StatePath) -Raw -Encoding UTF8|ConvertFrom-Json
-    if([string]$serverState.Status -cne 'Stopped' -or [string]$serverState.StopPhase -cne 'Completed' -or [string]$serverState.UnloadStatus -cne 'Confirmed' -or $null -eq $serverState.UnloadResponse -or $serverState.UnloadResponse.success -ne $true -or $serverState.UnloadResponse.unloaded -ne $true){
-        return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Owner-aware unload acknowledgement and exact process stop are not confirmed.')}
-    }
+    param($Model,$SceneInfo,$PilotJob,$PilotRecord,$ReviewRecord,$StoppedRuntimeEvidence)
+    $runtime=$StoppedRuntimeEvidence.Runtime
+    $serverState=$StoppedRuntimeEvidence.State
+    if($null -eq $runtime -or $null -eq $serverState){return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Validated archived stopped-runtime evidence was not supplied.')}}
     $runtimeArgs=@(Get-ECProperty -Object $serverState -Name 'ServerArguments' -Default @())
     $runtimeEnvironment=Get-ECProperty -Object $serverState -Name 'RuntimeEnvironment' -Default $null
     $buildInfo=Get-ECProperty -Object $PilotRecord -Name 'RuntimeBuildInfo' -Default $null
@@ -3808,15 +3798,18 @@ function Release-ECQwen36PilotUnit {
     $model=Get-ECQwenDefinition -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
     $readiness=Test-ECQwen36PilotReleaseUnitReadiness -State $state -Model $model -PilotDefinition $script:ECManifest.QwenPilot -ReleaseUnit $ReleaseUnit
     if(-not $readiness.Ready){throw ('Qwen3.6 release unit '+$ReleaseUnit+' remains held: '+(@($readiness.Errors)-join '; '))}
+    $releaseDefinition=$readiness.Definition
+    $sceneInfo=Get-ECScene -SceneId ([string]$releaseDefinition.SceneId)
+    $stoppedRuntimeEvidence=Get-ECQwen36StoppedRuntimeEvidence -Model $model
+    $pilotContract=Test-ECQwen36PilotEvidenceContract -Model $model -ReleaseDefinition $releaseDefinition -PilotJob $readiness.Job -Record $readiness.Record -SceneInfo $sceneInfo -StoppedRuntimeEvidence $stoppedRuntimeEvidence
+    if(-not $pilotContract.Passed){throw ('Qwen3.6 release unit '+$ReleaseUnit+' remains held by exact runtime/evidence revalidation: '+(@($pilotContract.Errors)-join '; '))}
     if($null -eq $state.PSObject.Properties['PilotReleaseUnits']){$state|Add-Member -NotePropertyName PilotReleaseUnits -NotePropertyValue @()}
     if(@($state.PilotReleaseUnits|Where-Object {$_.ReleaseUnit -ceq $ReleaseUnit -and $_.Decision -ceq 'RELEASED'}).Count -gt 0){throw ('Qwen3.6 release unit was already released: '+$ReleaseUnit)}
-    $releaseDefinition=$readiness.Definition
     $cells=New-ECQwen36PilotReleaseCells -Model $model -ReleaseDefinition $releaseDefinition -PilotDefinition $script:ECManifest.QwenPilot
     $reuse=$null
     $reuseReasons=@('Compound probes are pilot-only and categorically ineligible for matrix reuse.')
     if($releaseDefinition.UnitType -eq 'BaselineScene'){
-        $sceneInfo=Get-ECScene -SceneId $releaseDefinition.SceneId
-        $reuseCheck=Test-ECQwen36BaselineReuse -Model $model -SceneInfo $sceneInfo -PilotJob $readiness.Job -PilotRecord $readiness.Record -ReviewRecord $readiness.Review
+        $reuseCheck=Test-ECQwen36BaselineReuse -Model $model -SceneInfo $sceneInfo -PilotJob $readiness.Job -PilotRecord $readiness.Record -ReviewRecord $readiness.Review -StoppedRuntimeEvidence $stoppedRuntimeEvidence
         if($reuseCheck.Eligible){$reuse=$reuseCheck.Record;$reuseReasons=@()}
         else{$reuseReasons=@($reuseCheck.Reasons)}
     }
@@ -3861,7 +3854,6 @@ function Release-ECQwen36PilotUnit {
     Save-ECCampaignState -State $state
     Write-Host ('Released '+$ReleaseUnit+': '+$cells.Count+' cells; reused '+[int]($null -ne $reuse)+' baseline run(s); fresh generations='+($cells.Count-[int]($null -ne $reuse))+'.') -ForegroundColor Green
 }
-
 function Release-ECQwenFullQueue {
     param([string]$ModelId,[string]$ReleaseUnit='')
     if($ModelId -like 'Qwen3.6*'){
@@ -6249,16 +6241,10 @@ function New-ECQwen36PilotReleaseCells {
     return ,@($cells.ToArray())
 }
 function Test-ECQwen36BaselineReuse {
-    param($Model,$SceneInfo,$PilotJob,$PilotRecord,$ReviewRecord)
-    $failures=New-Object System.Collections.ArrayList
-    $runtime=Get-ECQwenRuntimeInfo -ModelId ([string]$Model.ModelId)
-    if(-not(Test-Path -LiteralPath ([string]$runtime.StatePath) -PathType Leaf)){
-        return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Stopped owner-aware runtime state is missing.')}
-    }
-    $serverState=Get-Content -LiteralPath ([string]$runtime.StatePath) -Raw -Encoding UTF8|ConvertFrom-Json
-    if([string]$serverState.Status -cne 'Stopped' -or [string]$serverState.StopPhase -cne 'Completed' -or [string]$serverState.UnloadStatus -cne 'Confirmed' -or $null -eq $serverState.UnloadResponse -or $serverState.UnloadResponse.success -ne $true -or $serverState.UnloadResponse.unloaded -ne $true){
-        return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Owner-aware unload acknowledgement and exact process stop are not confirmed.')}
-    }
+    param($Model,$SceneInfo,$PilotJob,$PilotRecord,$ReviewRecord,$StoppedRuntimeEvidence)
+    $runtime=$StoppedRuntimeEvidence.Runtime
+    $serverState=$StoppedRuntimeEvidence.State
+    if($null -eq $runtime -or $null -eq $serverState){return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Validated archived stopped-runtime evidence was not supplied.')}}
     $runtimeArgs=@(Get-ECProperty -Object $serverState -Name 'ServerArguments' -Default @())
     $runtimeEnvironment=Get-ECProperty -Object $serverState -Name 'RuntimeEnvironment' -Default $null
     $buildInfo=Get-ECProperty -Object $PilotRecord -Name 'RuntimeBuildInfo' -Default $null
@@ -6277,15 +6263,18 @@ function Release-ECQwen36PilotUnit {
     $model=Get-ECQwenDefinition -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
     $readiness=Test-ECQwen36PilotReleaseUnitReadiness -State $state -Model $model -PilotDefinition $script:ECManifest.QwenPilot -ReleaseUnit $ReleaseUnit
     if(-not $readiness.Ready){throw ('Qwen3.6 release unit '+$ReleaseUnit+' remains held: '+(@($readiness.Errors)-join '; '))}
+    $releaseDefinition=$readiness.Definition
+    $sceneInfo=Get-ECScene -SceneId ([string]$releaseDefinition.SceneId)
+    $stoppedRuntimeEvidence=Get-ECQwen36StoppedRuntimeEvidence -Model $model
+    $pilotContract=Test-ECQwen36PilotEvidenceContract -Model $model -ReleaseDefinition $releaseDefinition -PilotJob $readiness.Job -Record $readiness.Record -SceneInfo $sceneInfo -StoppedRuntimeEvidence $stoppedRuntimeEvidence
+    if(-not $pilotContract.Passed){throw ('Qwen3.6 release unit '+$ReleaseUnit+' remains held by exact runtime/evidence revalidation: '+(@($pilotContract.Errors)-join '; '))}
     if($null -eq $state.PSObject.Properties['PilotReleaseUnits']){$state|Add-Member -NotePropertyName PilotReleaseUnits -NotePropertyValue @()}
     if(@($state.PilotReleaseUnits|Where-Object {$_.ReleaseUnit -ceq $ReleaseUnit -and $_.Decision -ceq 'RELEASED'}).Count -gt 0){throw ('Qwen3.6 release unit was already released: '+$ReleaseUnit)}
-    $releaseDefinition=$readiness.Definition
     $cells=New-ECQwen36PilotReleaseCells -Model $model -ReleaseDefinition $releaseDefinition -PilotDefinition $script:ECManifest.QwenPilot
     $reuse=$null
     $reuseReasons=@('Compound probes are pilot-only and categorically ineligible for matrix reuse.')
     if($releaseDefinition.UnitType -eq 'BaselineScene'){
-        $sceneInfo=Get-ECScene -SceneId $releaseDefinition.SceneId
-        $reuseCheck=Test-ECQwen36BaselineReuse -Model $model -SceneInfo $sceneInfo -PilotJob $readiness.Job -PilotRecord $readiness.Record -ReviewRecord $readiness.Review
+        $reuseCheck=Test-ECQwen36BaselineReuse -Model $model -SceneInfo $sceneInfo -PilotJob $readiness.Job -PilotRecord $readiness.Record -ReviewRecord $readiness.Review -StoppedRuntimeEvidence $stoppedRuntimeEvidence
         if($reuseCheck.Eligible){$reuse=$reuseCheck.Record;$reuseReasons=@()}
         else{$reuseReasons=@($reuseCheck.Reasons)}
     }
@@ -6330,7 +6319,6 @@ function Release-ECQwen36PilotUnit {
     Save-ECCampaignState -State $state
     Write-Host ('Released '+$ReleaseUnit+': '+$cells.Count+' cells; reused '+[int]($null -ne $reuse)+' baseline run(s); fresh generations='+($cells.Count-[int]($null -ne $reuse))+'.') -ForegroundColor Green
 }
-
 function Release-ECQwenFullQueue {
     param([string]$ModelId,[string]$ReleaseUnit='')
     if($ModelId -like 'Qwen3.6*'){
