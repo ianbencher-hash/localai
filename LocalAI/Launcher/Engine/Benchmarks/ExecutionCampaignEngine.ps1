@@ -574,9 +574,12 @@ function Set-ECJobReview {
     $state=Get-ECState
     $job=@($state.Jobs|Where-Object {$_.RunId -eq $RunId})|Select-Object -First 1
     if($null -eq $job -or -not(Test-Path -LiteralPath $job.EvidencePath -PathType Leaf)){throw 'RunId/evidence file not found in campaign index.'}
-    $review=[pscustomobject]@{RunId=$RunId;Decision=$Decision;Comment=$Comment;ReviewedAt=(Get-Date).ToString('o');Reviewer='Local operator'}
-    $reviewPath=Join-Path $script:ECReviewRoot ($RunId+'.review.json')
+    $reviewedAt=Get-Date
+    $review=[pscustomobject]@{RunId=$RunId;Decision=$Decision;Comment=$Comment;ReviewedAt=$reviewedAt.ToString('o');Reviewer='Local operator'}
+    $reviewPath=Join-Path $script:ECReviewRoot ($RunId+'.review.'+$reviewedAt.ToString('yyyyMMdd_HHmmss_fff')+'.json')
     Write-ECJson -Object $review -Path $reviewPath -NoOverwrite
+    if($null -eq $job.PSObject.Properties['ReviewHistory']){$job|Add-Member -NotePropertyName ReviewHistory -NotePropertyValue @()}
+    $job.ReviewHistory=@($job.ReviewHistory)+@($review)
     $job.ReviewStatus=$Decision;$job.ReviewPath=$reviewPath
     Save-ECCampaignState -State $state
 }
