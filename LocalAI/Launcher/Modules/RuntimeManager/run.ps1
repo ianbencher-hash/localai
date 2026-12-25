@@ -531,13 +531,18 @@ function Test-TargetModelFile {
 }
 
 function Start-OrSwitchModel {
-    param([string]$TargetModelFile = '', [switch]$Quiet)
+    param([string]$TargetModelFile = '', [switch]$Quiet, [int]$ContextSizeOverride=0)
     $targetInfo = $null
     if (-not [string]::IsNullOrWhiteSpace($TargetModelFile)) { $targetInfo = Test-TargetModelFile -ModelFile $TargetModelFile }
+    if ($null -ne $targetInfo -and $ContextSizeOverride -gt 0) {
+        if ($ContextSizeOverride -lt 256 -or $ContextSizeOverride -gt [int]$targetInfo.LaunchProfile.ContextSize) { throw 'Temporary benchmark context must be between 256 and the original profile ContextSize; permanent model profiles are not modified.' }
+    }
+    $expectedContext = if($ContextSizeOverride -gt 0){[int]$ContextSizeOverride}elseif($targetInfo){[int]$targetInfo.LaunchProfile.ContextSize}else{0}
 
     $runtime = Get-CurrentRuntime
     $sameTarget = ($targetInfo -and $runtime.State -and [string]::Equals([string]$runtime.State.ModelFile, $TargetModelFile, [System.StringComparison]::OrdinalIgnoreCase))
-    if ($sameTarget -and $runtime.ApiReady -and $runtime.SafeToManage) {
+    $sameContext = ($sameTarget -and $null -ne $runtime.State.PSObject.Properties['ContextSize'] -and [int]$runtime.State.ContextSize -eq $expectedContext)
+    if ($sameTarget -and $runtime.ApiReady -and $runtime.SafeToManage -and $sameContext) {
         Write-RuntimeLog ('Requested model already loaded and verified: {0}' -f $TargetModelFile)
         return $true
     }
@@ -549,7 +554,7 @@ function Start-OrSwitchModel {
             Write-RuntimeLog ('Refused pipeline/model switch: {0}' -f $runtime.Reason)
             return $false
         }
-        if (-not $sameTarget) {
+        if (-not ($sameTarget -and $sameContext)) {
             if (-not (Stop-CurrentManagedRuntime -Quiet:$Quiet)) { return $false }
         }
     } elseif (Test-Path -LiteralPath $stateFile -PathType Leaf) {
@@ -574,13 +579,13 @@ function Start-OrSwitchModel {
     }
     if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) { throw ('KoboldCpp executable not found: {0}' -f $exePath) }
 
-    if (-not ($sameTarget -and $runtime.Exists -and $runtime.SafeToManage)) {
+    if (-not ($sameTarget -and $sameContext -and $runtime.Exists -and $runtime.SafeToManage)) {
         Write-Host ''
         if ($targetInfo) { Write-Host ('Loading exact pipeline model: {0}' -f $TargetModelFile) -ForegroundColor Cyan }
         else { Write-Host 'Opening the existing KoboldCpp model selector.' -ForegroundColor Cyan; Write-Host 'Select the GGUF to load.' -ForegroundColor DarkGray }
         Write-RuntimeLog ('Invoking KoboldCpp selector; target={0}' -f $TargetModelFile)
         if ($targetInfo) {
-            & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode -TargetModelFile $TargetModelFile
+            & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode -TargetModelFile $TargetModelFile -ContextSizeOverride $ContextSizeOverride
         } else {
             & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode
         }
@@ -599,6 +604,7 @@ function Start-OrSwitchModel {
             Write-Host ''
             Write-Host 'Model loaded and verified.' -ForegroundColor Green
             Write-Host ('GGUF: {0}' -f [string]$current.State.ModelFile)
+            if($null -eq $current.State.PSObject.Properties['ContextSize'] -or [int]$current.State.ContextSize -ne $expectedContext){Write-RuntimeLog ('Context verification mismatch. Expected={0}; actual={1}' -f $expectedContext,[string]$current.State.ContextSize);Write-Host 'Temporary benchmark context verification failed.' -ForegroundColor Red;return $false}
             Write-Host ('API model ID: {0}' -f ($current.ModelIds -join ', '))
             Write-Host ('PID: {0}; port: {1}' -f [string]$current.State.ProcessId, $port)
             Write-RuntimeLog ('Model ready: {0}; model ID={1}; PID={2}' -f [string]$current.State.ModelFile, ($current.ModelIds -join ','), [string]$current.State.ProcessId)
