@@ -956,19 +956,61 @@ function Invoke-PipelineBenchmarkCampaign {
         }
         Save-PipelineBenchmarkCampaignState -State $state -Path $statePath
     }
+    $logRoot=Join-Path $WorkspaceRoot 'Logs\Pipelines'
+    $recoveredRunning=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Running' })
+    foreach($interruptedJob in $recoveredRunning){
+        $previousStartedAt=[string]$interruptedJob.StartedAt
+        $matchingRun=$null
+        if(Test-Path -LiteralPath $logRoot -PathType Container){
+            foreach($candidateLog in @(Get-ChildItem -LiteralPath $logRoot -Filter '*.json' -File -Recurse | Sort-Object LastWriteTime -Descending)){
+                try{
+                    $candidateRecord=Get-Content -LiteralPath $candidateLog.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+                    if($null -ne $candidateRecord.PSObject.Properties['BenchmarkCampaignJobId'] -and [string]$candidateRecord.BenchmarkCampaignJobId -eq [string]$interruptedJob.JobId){
+                        $matchingRun=[pscustomobject]@{RunId=[string]$candidateRecord.RunId;Path=$candidateLog.FullName;Status=[string]$candidateRecord.Status;LastCompletedStage=[string]$candidateRecord.LastCompletedStage}
+                        break
+                    }
+                }catch{}
+            }
+        }
+        $interruptedJob.Status='Interrupted'
+        $interruptedJob.CompletedAt=(Get-Date).ToString('o')
+        $interruptedJob.ErrorMessage='The previous campaign process ended while this cell was marked Running. The partial pipeline archive was searched and linked if found. Requeue requires explicit RESUME.'
+        if($null -ne $matchingRun){
+            $interruptedJob.RunId=$matchingRun.RunId
+            $interruptedJob.RunJsonPath=$matchingRun.Path
+            $interruptedJob.ErrorMessage+=(' Recovered archive status={0}; last completed stage={1}.' -f $matchingRun.Status,$matchingRun.LastCompletedStage)
+        }
+        $interruptedJob.AttemptHistory=@($interruptedJob.AttemptHistory)+@([pscustomobject]@{
+            Attempt=[int]$interruptedJob.Attempt;Status='Interrupted';RunId=[string]$interruptedJob.RunId;RunJsonPath=[string]$interruptedJob.RunJsonPath
+            StartedAt=$previousStartedAt;CompletedAt=[string]$interruptedJob.CompletedAt;ErrorMessage=[string]$interruptedJob.ErrorMessage
+            InputSHA256=[string]$interruptedJob.InputSHA256;SourceSHA256=[string]$interruptedJob.SourceSHA256;PipelineDefinitionSHA256=[string]$interruptedJob.PipelineDefinitionSHA256
+        })
+    }
+    if($recoveredRunning.Count -gt 0){Save-PipelineBenchmarkCampaignState -State $state -Path $statePath}
+    $interrupted=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Interrupted' })
     $pending=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Pending' })
     $failed=@($state.Jobs | Where-Object { [string]$_.Status -in @('Failed','HeldSharedRuntimeFailure') })
     Write-Host ''
     Write-Host 'MATCHED MULTI-SCENARIO SUPPORT-MODEL PILOT' -ForegroundColor Cyan
     Write-Host ('Campaign: {0}' -f $manifest.CampaignId)
-    Write-Host ('Matched pipeline jobs: {0}; pending: {1}; previous failed/held: {2}' -f @($state.Jobs).Count,$pending.Count,$failed.Count)
+    Write-Host ('Matched pipeline jobs: {0}; pending: {1}; interrupted: {2}; previous failed/held: {3}' -f @($state.Jobs).Count,$pending.Count,$interrupted.Count,$failed.Count)
     Write-Host ('Preset sets: {0}' -f (@($manifest.PresetSetIds) -join ', '))
     Write-Host 'Each matched control/candidate pair uses the same input, rubric and final-output contract.'
     Write-Host 'All model generations are serial. Independent failed cells are recorded; other pending cells continue.'
     Write-Host ('Checkpoint: {0}' -f $statePath) -ForegroundColor DarkGray
-    if ($pending.Count -eq 0) { Write-Host 'No pending cells remain. Completed and failed run evidence is preserved.' -ForegroundColor Yellow; return }
-    $confirmation=Read-Host ('Type RUN to execute the {0} pending pipeline cells, or 0 to cancel' -f $pending.Count)
-    if ($confirmation -cne 'RUN') { Write-Host 'Campaign not started.' -ForegroundColor DarkGray; return }
+    if ($pending.Count -eq 0 -and $interrupted.Count -eq 0) { Write-Host 'No pending cells remain. Completed and failed run evidence is preserved.' -ForegroundColor Yellow; return }
+    $resumeInterrupted=$false
+    $confirmation=Read-Host ('Type RUN for {0} pending cells; RESUME to requeue {1} interrupted cells as fresh attempts; or 0 to cancel' -f $pending.Count,$interrupted.Count)
+    if($confirmation -ceq 'RESUME'){
+        foreach($item in $interrupted){$item.Status='Pending';$item.ErrorMessage='Requeued by explicit RESUME. The prior interrupted attempt and partial archive remain in AttemptHistory.'}
+        Save-PipelineBenchmarkCampaignState -State $state -Path $statePath
+        $resumeInterrupted=$true
+    }elseif($confirmation -cne 'RUN'){
+        Write-Host 'Campaign not started.' -ForegroundColor DarkGray
+        return
+    }
+    $pending=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Pending' })
+    if($pending.Count -eq 0){Write-Host 'No runnable cells were selected.' -ForegroundColor Yellow;return}
 
     $sharedRuntimeFailure=$false
     $script:ThermalConsecutiveHeavyRuns=0
@@ -1018,13 +1060,15 @@ function Invoke-PipelineBenchmarkCampaign {
     $failedNow=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Failed' }).Count
     $held=@($state.Jobs | Where-Object { [string]$_.Status -eq 'HeldSharedRuntimeFailure' }).Count
     $pendingNow=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Pending' }).Count
-    if ($pendingNow -eq 0 -and $failedNow -eq 0 -and $held -eq 0) { $state.Status='Completed' }
+    $interruptedNow=@($state.Jobs | Where-Object { [string]$_.Status -eq 'Interrupted' }).Count
+    if ($pendingNow -eq 0 -and $interruptedNow -eq 0 -and $failedNow -eq 0 -and $held -eq 0) { $state.Status='Completed' }
     elseif ($held -gt 0) { $state.Status='HeldSharedRuntimeFailure' }
+    elseif ($interruptedNow -gt 0) { $state.Status='Interrupted' }
     elseif ($failedNow -gt 0) { $state.Status='CompletedWithFailures' }
     else { $state.Status='InProgress' }
     Save-PipelineBenchmarkCampaignState -State $state -Path $statePath
     Write-Host ''
-    Write-Host ('Matched pipeline pilot finished. Completed={0}; failed={1}; held={2}; pending={3}.' -f $completed,$failedNow,$held,$pendingNow) -ForegroundColor Cyan
+    Write-Host ('Matched pipeline pilot finished. Completed={0}; failed={1}; held={2}; interrupted={3}; pending={4}.' -f $completed,$failedNow,$held,$interruptedNow,$pendingNow) -ForegroundColor Cyan
     Write-Host ('Individual run archives and campaign checkpoint: {0}' -f $statePath) -ForegroundColor DarkGray
 }
 
