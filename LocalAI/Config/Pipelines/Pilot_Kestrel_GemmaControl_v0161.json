@@ -78,7 +78,7 @@
           "Miro"
         ],
         "StartRegex": "(?is)^\\s*(?:07:40\\s*)?Leena\\b",
-        "OnFailure": "Stop"
+        "OnFailure": "Warn"
       },
       "ContextPlan": {
         "ContextTokens": 6144,
