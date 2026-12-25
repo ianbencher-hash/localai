@@ -14,6 +14,11 @@
     "Tools\\Qwen35RuntimeKit\\Download_Qwen35_InferenceRuntimes.ps1",
     "Launcher\\Modules\\Qwen35Inference\\RustingStrataLifecycle.ps1",
     "Launcher\\Modules\\Qwen35Inference\\Hash_Qwen36Model.ps1",
-    "Tools\\Qwen35RuntimeKit\\Build_RustingStrataExperimental.ps1"
+    "Tools\\Qwen35RuntimeKit\\Build_RustingStrataExperimental.ps1",
+    "Launcher\\Modules\\Qwen35Inference\\Qwen36SemanticCampaign.ps1",
+    "Launcher\\Modules\\Qwen35Inference\\Start_Qwen36SemanticPilot.bat",
+    "Launcher\\Engine\\Compute\\ResourceSampling.ps1",
+    "Config\\Benchmarks\\Campaigns\\Qwen36_1.8.8_SemanticPilot7_v0.5.1.json",
+    "Config\\Benchmarks\\Campaigns\\Qwen36_1.8.9_SemanticPilot7_v0.5.1.json"
   ]
 }
