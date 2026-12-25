@@ -62,11 +62,6 @@ $baselineHashes=@{
         '0434596ddb598dc577bc0c4c8b0234b16dbe8a039ada9a71ecb42ef35c8c5c23',
         'c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad'
     )
-    # Exact diagnostic hash shipped in the immediately preceding v0.6 package.
-    # This permits safe recovery if that package's post-install rollback did not restore this one file.
-    'launcher/engine/diagnostics/test-benchmarkcampaignv0160.ps1'=@(
-        '8f43340ef394c0758f9178deb9b3ca8ab9a70f799ac82be5dbd6e898c94d8987'
-    )
     'launcher/modules/pipelinerunner/run.ps1'=@(
         '795e28c375aa8f74e54727a12f0c1b4fdb1e54af471979294b4aefa7cfb5fb2c',
         '4ef22f8c7a75329ef1f2d13b037804e52dc74eed454fd010804e4059f49f585a',
@@ -75,6 +70,13 @@ $baselineHashes=@{
         # Exact prior SingleModelLaunchQualification variant reviewed from the user's workspace.
         # Accepted only because this package installs the newer runner with the verified bridge and v0.6 safeguards.
         'e6fadc70639ec515fd98edbada48e0bd16c2069610c77991dbf653dde3af2c25'
+    )
+}
+# A prior packaged diagnostic may remain after an incomplete rollback, or be absent after a full rollback.
+# This exact source is optional but must match exactly when present.
+$upgradeSourceHashes=@{
+    'launcher/engine/diagnostics/test-benchmarkcampaignv0160.ps1'=@(
+        '8f43340ef394c0758f9178deb9b3ca8ab9a70f799ac82be5dbd6e898c94d8987'
     )
 }
 function Get-FileSha256([string]$Path){
@@ -192,6 +194,17 @@ foreach($key in $baselineHashes.Keys){
         [void]$baselineMismatches.Add(('{0} | current={1} | accepted={2}' -f $key,$shownCurrent,$supported))
     }
 }
+foreach($key in $upgradeSourceHashes.Keys){
+    $destination=Join-Path $rootPath ($key.Replace('/','\\'))
+    $current=Get-FileSha256 $destination
+    if(-not [string]::IsNullOrWhiteSpace($current)){
+        $approved=@($upgradeSourceHashes[$key])+@($manifestHashes[$key])
+        if($approved -notcontains $current){
+            $supported=(@($upgradeSourceHashes[$key])+@($manifestHashes[$key])) -join ', '
+            [void]$baselineMismatches.Add(('{0} | current={1} | accepted upgrade sources={2}' -f $key,$current,$supported))
+        }
+    }
+}
 if($baselineMismatches.Count -gt 0){
     throw ('Unsupported workspace file version(s). No files have been modified:'+ [Environment]::NewLine + ' - ' + ($baselineMismatches -join ([Environment]::NewLine + ' - ')))
 }
@@ -210,7 +223,7 @@ foreach($entry in $installationEntries){
     $destination=Join-Path $rootPath $relative
     $current=Get-FileSha256 $destination
     $newHash=[string]$entry.Sha256
-    if($current -ne '' -and $current -ne $newHash.ToLowerInvariant() -and -not $baselineHashes.ContainsKey(([string]$entry.Path).ToLowerInvariant())){
+    if($current -ne '' -and $current -ne $newHash.ToLowerInvariant() -and -not $baselineHashes.ContainsKey(([string]$entry.Path).ToLowerInvariant()) -and -not $upgradeSourceHashes.ContainsKey(([string]$entry.Path).ToLowerInvariant())){
         throw ("Refusing to overwrite an unrecognized existing file: "+$relative)
     }
 }
