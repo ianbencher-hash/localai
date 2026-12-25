@@ -573,7 +573,12 @@ Phi remains the strongest current support-model candidate for bounded chronology
 
 ### Launcher preset promotion
 
-After standalone evidence review, inspect every active single-model generation profile. Existing preset IDs/settings remain immutable because pipeline definitions depend on them. Add new versioned role presets or promote a launcher default only after three independent role/task repetitions, human semantic review and repeatable quality improvement without a critical violation. Otherwise record NO_EVIDENCE and leave defaults unchanged. Qwen runtime smoke/throughput alone cannot justify sampler changes.
+After standalone evidence review, inspect every active single-model generation profile.
+### Launcher preset review evidence
+
+The 80-run QualificationIndex was inspected directly. All 80 records are complete/non-truncated but remain UNQUALIFIED, TaskSuccess=NotScored, HumanSemanticReview=Pending and insufficient single-run confidence. This means the present decision is NO_EVIDENCE / KEEP_AS_IS, not a profile change. The exact model defaults and planned follow-up are recorded in [SINGLE_MODEL_LAUNCHER_PRESET_REVIEW_2026-12-25_v0.1.md](SINGLE_MODEL_LAUNCHER_PRESET_REVIEW_2026-12-25_v0.1.md).
+
+ Existing preset IDs/settings remain immutable because pipeline definitions depend on them. Add new versioned role presets or promote a launcher default only after three independent role/task repetitions, human semantic review and repeatable quality improvement without a critical violation. Otherwise record NO_EVIDENCE and leave defaults unchanged. Qwen runtime smoke/throughput alone cannot justify sampler changes.
 
 
 ### Installed workbench source review
