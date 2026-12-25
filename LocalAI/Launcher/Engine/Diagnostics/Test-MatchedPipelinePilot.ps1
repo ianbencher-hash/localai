@@ -13,6 +13,32 @@ function Add-Check([string]$Name,[bool]$Passed,[string]$Detail) {
     if(-not $Passed){Write-Host "[FAIL] $Name - $Detail" -ForegroundColor Red}
     else{Write-Host "[PASS] $Name" -ForegroundColor Green}
 }
+$pipelineEnginePath=Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineEngine.ps1'
+if(-not(Test-Path -LiteralPath $pipelineEnginePath -PathType Leaf)){throw "Pipeline engine missing for direct handoff regression: $pipelineEnginePath"}
+. $pipelineEnginePath
+$traceFixture='EXACT API TRACE: αβ\nsource-line-2'
+$normalFixture='ORDINARY ASSISTANT FINAL: this text must not be handed downstream.'
+$fixtureResponse=[pscustomobject]@{choices=@([pscustomobject]@{message=[pscustomobject]@{content=$normalFixture;reasoning_content=$traceFixture};finish_reason='stop'})}
+$traceHandoff=Get-LocalAIReasoningTraceHandoff -Response $fixtureResponse
+$expectedTraceBytes=[System.Text.Encoding]::UTF8.GetBytes($traceFixture)
+$expectedSha=[System.Security.Cryptography.SHA256]::Create()
+try{$expectedTraceHash=([System.BitConverter]::ToString($expectedSha.ComputeHash($expectedTraceBytes))).Replace('-','').ToLowerInvariant()}finally{$expectedSha.Dispose()}
+Add-Check 'DeepSeek handoff uses exact API reasoning_content bytes, not assistant content' ([string]$traceHandoff.Text -ceq $traceFixture -and [string]$traceHandoff.Text -cne $normalFixture -and [string]$traceHandoff.Source -ceq 'API message reasoning_content field') 'Reasoning handoff must be the exact distinct API message field.'
+Add-Check 'DeepSeek reasoning byte count and SHA-256 match the UTF-8 field bytes' ([int]$traceHandoff.ByteCount -eq $expectedTraceBytes.Length -and [string]$traceHandoff.SHA256 -eq $expectedTraceHash -and [Convert]::ToBase64String([byte[]]$traceHandoff.Bytes) -eq [Convert]::ToBase64String([byte[]]$expectedTraceBytes)) 'Recorded digest/byte count must identify the exact reasoning_content value.'
+$missingTraceRejected=$false
+try{$missingTrace=[pscustomobject]@{choices=@([pscustomobject]@{message=[pscustomobject]@{content='<think>not-authoritative</think> ordinary answer'}})};$null=Get-LocalAIReasoningTraceHandoff -Response $missingTrace}catch{$missingTraceRejected=$true}
+Add-Check 'DeepSeek missing reasoning_content fails closed without content/thinking fallback' $missingTraceRejected 'Missing API reasoning_content must not fall back to message.content, reasoning or thinking.'
+$attributionFixture=[pscustomobject]@{
+    Status='Failed';LastAttemptedStage='final_writer';FinalOutputStageId='final_writer'
+    StageAttribution=@();FinalDeterministicStatus='NotEvaluated';FinalSemanticStatus='';EndToEndStatus='';EndToEndFailureStageId='';EndToEndAttribution=$null
+    Stages=@(
+        [pscustomobject]@{Id='reasoning_helper';StageRole='Trace helper';Model='DeepSeek';Status='Completed';TechnicalStatus='PASS';ContractStatus='PASS';SemanticStatus='PENDING_HUMAN_REVIEW';ReasoningSource='API message reasoning_content field';ReasoningSourceSHA256=$traceHandoff.SHA256;ReasoningByteCount=$traceHandoff.ByteCount;EffectiveHandoffSource='API message reasoning_content field';EffectiveHandoffSHA256=$traceHandoff.SHA256;EffectiveHandoffByteCount=$traceHandoff.ByteCount},
+        [pscustomobject]@{Id='final_writer';StageRole='Final writer';Model='Gemma';Status='Failed';TechnicalStatus='FAIL';ContractStatus='NotEvaluated';SemanticStatus='PENDING_HUMAN_REVIEW';EffectiveHandoffSource='';EffectiveHandoffSHA256='';EffectiveHandoffByteCount=0}
+    )
+}
+$endToEnd=Update-LocalAIPipelineAttribution -RunRecord $attributionFixture
+Add-Check 'End-to-end attribution preserves earlier stage PASS when a later writer fails' ([string]$attributionFixture.StageAttribution[0].TechnicalStatus -eq 'PASS' -and [string]$attributionFixture.StageAttribution[1].TechnicalStatus -eq 'FAIL' -and [string]$attributionFixture.EndToEndStatus -eq 'FAILED' -and [string]$attributionFixture.EndToEndFailureStageId -eq 'final_writer') 'Later-stage failure must not retroactively alter prior-stage technical/contract evidence.'
+
 if(-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)){throw "Matched pipeline manifest missing: $manifestPath"}
 $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 Add-Check 'Manifest identity and three scenarios' ([int]$manifest.SchemaVersion -eq 1 -and [string]$manifest.CampaignId -eq 'Matched_MultiModel_Support_Pilot_v0160' -and @($manifest.Scenarios).Count -eq 3) ([string]$manifest.CampaignId)

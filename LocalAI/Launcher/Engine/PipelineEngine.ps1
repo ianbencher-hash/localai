@@ -198,6 +198,96 @@ function Invoke-LocalAIChatCompletion {
     }
 }
 
+
+function Get-LocalAIUtf8TextDigest {
+    param([AllowEmptyString()][string]$Text)
+    $bytes=[System.Text.Encoding]::UTF8.GetBytes($Text)
+    $sha=[System.Security.Cryptography.SHA256]::Create()
+    try {
+        $digest=$sha.ComputeHash($bytes)
+        $hash=([System.BitConverter]::ToString($digest)).Replace('-','').ToLowerInvariant()
+    } finally { $sha.Dispose() }
+    return [pscustomobject]@{Bytes=$bytes;ByteCount=[int]$bytes.Length;SHA256=$hash}
+}
+function Get-LocalAIReasoningTraceHandoff {
+    param([Parameter(Mandatory=$true)]$Response)
+    if($null -eq $Response){throw 'ReasoningTraceMissing: completion response is null.'}
+    $choicesProperty=$Response.PSObject.Properties['choices']
+    if($null -eq $choicesProperty){throw 'ReasoningTraceMissing: response has no choices collection.'}
+    $choices=@($choicesProperty.Value)
+    if($choices.Count -lt 1 -or $null -eq $choices[0]){throw 'ReasoningTraceMissing: response has no first choice.'}
+    $messageProperty=$choices[0].PSObject.Properties['message']
+    if($null -eq $messageProperty -or $null -eq $messageProperty.Value){throw 'ReasoningTraceMissing: first choice has no assistant message.'}
+    $reasoningProperty=$messageProperty.Value.PSObject.Properties['reasoning_content']
+    if($null -eq $reasoningProperty -or $null -eq $reasoningProperty.Value){throw 'ReasoningTraceMissing: API message.reasoning_content field is absent; no alternate field or assistant content fallback is permitted.'}
+    $trace=[string]$reasoningProperty.Value
+    if([string]::IsNullOrWhiteSpace($trace)){throw 'ReasoningTraceMissing: API message.reasoning_content field is empty; no alternate field or assistant content fallback is permitted.'}
+    $digest=Get-LocalAIUtf8TextDigest -Text $trace
+    return [pscustomobject]@{Text=$trace;Source='API message reasoning_content field';ByteCount=[int]$digest.ByteCount;SHA256=[string]$digest.SHA256;Bytes=$digest.Bytes}
+}
+function Update-LocalAIPipelineAttribution {
+    param([Parameter(Mandatory=$true)]$RunRecord)
+    $rows=New-Object System.Collections.ArrayList
+    foreach($stage in @($RunRecord.Stages)){
+        $stageId=[string](Get-LocalAIOptionalStageValue -InputObject $stage -Name 'Id' -Default '')
+        $stageStatus=[string](Get-LocalAIOptionalStageValue -InputObject $stage -Name 'Status' -Default 'NotStarted')
+        $technical=[string](Get-LocalAIOptionalStageValue -InputObject $stage -Name 'TechnicalStatus' -Default '')
+        if([string]::IsNullOrWhiteSpace($technical) -or $technical -eq 'InProgress'){
+            if($stageStatus -eq 'Completed'){$technical='PASS'}
+            elseif($stageStatus -in @('Failed','Truncated')){$technical='FAIL'}
+            elseif($stageStatus -eq 'CompletedWithWarnings'){$technical='WARN'}
+            else{$technical='PENDING'}
+        }
+        $contract=[string](Get-LocalAIOptionalStageValue -InputObject $stage -Name 'ContractStatus' -Default '')
+        if([string]::IsNullOrWhiteSpace($contract) -or $contract -eq 'NotEvaluated'){
+            $validation=Get-LocalAIOptionalStageValue -InputObject $stage -Name 'OutputValidation' -Default $null
+            if($null -ne $validation -and -not [string]::IsNullOrWhiteSpace([string]$validation.Status)){$contract=[string]$validation.Status}
+            else{$contract='NOT_CONFIGURED'}
+        }
+        $handoffSource=[string](Get-LocalAIOptionalStageValue -InputObject $stage -Name 'EffectiveHandoffSource' -Default '')
+        $handoffHash=[string](Get-LocalAIOptionalStageValue -InputObject $stage -Name 'EffectiveHandoffSHA256' -Default '')
+        $handoffBytes=Get-LocalAIOptionalStageValue -InputObject $stage -Name 'EffectiveHandoffByteCount' -Default $null
+        $coverage='NoHandoffRecorded'
+        if($handoffSource -eq 'API message reasoning_content field'){$coverage='ReasoningContentOnly'}
+        elseif(-not [string]::IsNullOrWhiteSpace($handoffSource)){$coverage='AssistantContent'}
+        [void]$rows.Add([pscustomobject]@{
+            StageId=$stageId;StageRole=[string](Get-LocalAIOptionalStageValue -InputObject $stage -Name 'StageRole' -Default '')
+            Model=[string](Get-LocalAIOptionalStageValue -InputObject $stage -Name 'Model' -Default '')
+            StageStatus=$stageStatus;TechnicalStatus=$technical;ContractStatus=$contract
+            SemanticStatus=[string](Get-LocalAIOptionalStageValue -InputObject $stage -Name 'SemanticStatus' -Default 'PENDING_HUMAN_REVIEW')
+            ReasoningSource=[string](Get-LocalAIOptionalStageValue -InputObject $stage -Name 'ReasoningSource' -Default '')
+            ReasoningSourceSHA256=[string](Get-LocalAIOptionalStageValue -InputObject $stage -Name 'ReasoningSourceSHA256' -Default '')
+            ReasoningByteCount=(Get-LocalAIOptionalStageValue -InputObject $stage -Name 'ReasoningByteCount' -Default $null)
+            HandoffSource=$handoffSource;HandoffCoverage=$coverage;HandoffSHA256=$handoffHash;HandoffByteCount=$handoffBytes
+        })
+    }
+    $RunRecord.StageAttribution=@($rows.ToArray())
+    $finalId=[string](Get-LocalAIOptionalStageValue -InputObject $RunRecord -Name 'FinalOutputStageId' -Default '')
+    $finalRow=@($RunRecord.StageAttribution|Where-Object {$_.StageId -eq $finalId}|Select-Object -First 1)
+    if($finalRow.Count -eq 1){$RunRecord.FinalDeterministicStatus=[string]$finalRow[0].ContractStatus}else{$RunRecord.FinalDeterministicStatus='NOT_AVAILABLE'}
+    $RunRecord.FinalSemanticStatus='PENDING_HUMAN_REVIEW'
+    $failedRows=@($RunRecord.StageAttribution|Where-Object {$_.TechnicalStatus -eq 'FAIL'})
+    if([string]$RunRecord.Status -eq 'Failed'){
+        $RunRecord.EndToEndStatus='FAILED'
+        $RunRecord.EndToEndFailureStageId=[string](Get-LocalAIOptionalStageValue -InputObject $RunRecord -Name 'LastAttemptedStage' -Default '')
+    } elseif([string]$RunRecord.Status -eq 'Completed'){
+        if($failedRows.Count -gt 0 -or @($RunRecord.StageAttribution|Where-Object {$_.ContractStatus -eq 'FAIL'}).Count -gt 0){$RunRecord.EndToEndStatus='COMPLETED_WITH_WARNINGS'}
+        else{$RunRecord.EndToEndStatus='COMPLETED_PENDING_SEMANTIC_REVIEW'}
+        $RunRecord.EndToEndFailureStageId=''
+    } else {$RunRecord.EndToEndStatus='IN_PROGRESS';$RunRecord.EndToEndFailureStageId=''}
+    $RunRecord.EndToEndAttribution=[pscustomobject]@{
+        StageCount=[int]$RunRecord.StageAttribution.Count
+        TechnicalPassCount=@($RunRecord.StageAttribution|Where-Object {$_.TechnicalStatus -eq 'PASS'}).Count
+        TechnicalFailureCount=@($RunRecord.StageAttribution|Where-Object {$_.TechnicalStatus -eq 'FAIL'}).Count
+        ContractPassCount=@($RunRecord.StageAttribution|Where-Object {$_.ContractStatus -eq 'PASS'}).Count
+        ContractFailureCount=@($RunRecord.StageAttribution|Where-Object {$_.ContractStatus -eq 'FAIL'}).Count
+        SemanticPendingCount=@($RunRecord.StageAttribution|Where-Object {$_.SemanticStatus -eq 'PENDING_HUMAN_REVIEW'}).Count
+        FinalDeterministicStatus=[string]$RunRecord.FinalDeterministicStatus;FinalSemanticStatus=[string]$RunRecord.FinalSemanticStatus
+        OverallStatus=[string]$RunRecord.EndToEndStatus;FailureStageId=[string]$RunRecord.EndToEndFailureStageId
+    }
+    return $RunRecord.EndToEndAttribution
+}
+
 function Save-LocalAIRun {
     param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)]$RunRecord)
     $runRoot=Join-Path $WorkspaceRoot 'Logs\Pipelines'

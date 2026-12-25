@@ -105,7 +105,7 @@ function Get-LocalAIPipelineBenchmarkPreset {
 }
 function New-RunRecord {
     param([string]$Name,[string]$Model,[string]$ModelFile,[string]$ProfileId,[string]$ProfileName,[string]$BenchmarkCampaignJobId='',[int]$BenchmarkReplicationIndex=1)
-    return [pscustomobject]@{SchemaVersion=3;BenchmarkCampaignJobId=$BenchmarkCampaignJobId;BenchmarkReplicationIndex=$BenchmarkReplicationIndex;RunId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff');Name=$Name;PipelineId=$null;PipelinePurpose=$null;OriginalInput=$null;Status='Running';StartedAt=(Get-Date).ToString('o');CompletedAt=$null;Model=$Model;ModelFile=$ModelFile;ModelProfile=$ProfileName;ModelProfileId=$ProfileId;Endpoint=$baseUrl;LastCompletedStage=$null;LastAttemptedStage=$null;FinalOutputStageId=$null;FinalOutputLabel=$null;FinalOutput=$null;ErrorMessage=$null;FailureAssessment=$null;RecoveryCaseJsonPath=$null;RecoveryCaseTextPath=$null;CalculationPlanPath=$null;CalculationVerificationJsonPath=$null;CalculationVerificationTextPath=$null;CalculationVerificationStatus=$null;CalculationExtractionEnabled=$false;CalculationExtractionStageId=$null;CalculationExtractionStatus=$null;CalculationExtractionSourcePath=$null;CalculationExtractionCandidatePath=$null;CalculationExtractionJsonPath=$null;CalculationExtractionTextPath=$null;ReferenceFilesLoaded=@();RetrievalStatus=$null;RetrievalPacketPath=$null;RetrievalQuery=$null;RetrievalResultCount=0;RetrievalModelFingerprint=$null;RetrievalStdoutPath=$null;BenchmarkOptIn=$false;BenchmarkDatasetName=$null;BenchmarkLogged=$false;BenchmarkFolder=$null;BenchmarkJsonPath=$null;BenchmarkTextPath=$null;BenchmarkError=$null;BenchmarkCampaignId='';BenchmarkPresetSetId='';BenchmarkConditionRole='';ThermalPacingHistory=@();EngineeringBenchmarkProjectId='LocalAI_System_Engineering';EngineeringBenchmarkTrack='';EngineeringBenchmarkExperimentId='';EngineeringBenchmarkHypothesis='';EngineeringBenchmarkFolder=$null;EngineeringBenchmarkJsonPath=$null;EngineeringBenchmarkTextPath=$null;ErrorEventJsonPath=$null;ErrorEventTextPath=$null;OutputValidationStatus='NotConfigured';OutputValidationFailureCount=0;Stages=@()}
+    return [pscustomobject]@{SchemaVersion=3;BenchmarkCampaignJobId=$BenchmarkCampaignJobId;BenchmarkReplicationIndex=$BenchmarkReplicationIndex;RunId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff');Name=$Name;PipelineId=$null;PipelinePurpose=$null;OriginalInput=$null;Status='Running';StartedAt=(Get-Date).ToString('o');CompletedAt=$null;Model=$Model;ModelFile=$ModelFile;ModelProfile=$ProfileName;ModelProfileId=$ProfileId;Endpoint=$baseUrl;LastCompletedStage=$null;LastAttemptedStage=$null;FinalOutputStageId=$null;FinalOutputLabel=$null;FinalOutput=$null;ErrorMessage=$null;FailureAssessment=$null;RecoveryCaseJsonPath=$null;RecoveryCaseTextPath=$null;CalculationPlanPath=$null;CalculationVerificationJsonPath=$null;CalculationVerificationTextPath=$null;CalculationVerificationStatus=$null;CalculationExtractionEnabled=$false;CalculationExtractionStageId=$null;CalculationExtractionStatus=$null;CalculationExtractionSourcePath=$null;CalculationExtractionCandidatePath=$null;CalculationExtractionJsonPath=$null;CalculationExtractionTextPath=$null;ReferenceFilesLoaded=@();RetrievalStatus=$null;RetrievalPacketPath=$null;RetrievalQuery=$null;RetrievalResultCount=0;RetrievalModelFingerprint=$null;RetrievalStdoutPath=$null;BenchmarkOptIn=$false;BenchmarkDatasetName=$null;BenchmarkLogged=$false;BenchmarkFolder=$null;BenchmarkJsonPath=$null;BenchmarkTextPath=$null;BenchmarkError=$null;BenchmarkCampaignId='';BenchmarkPresetSetId='';BenchmarkConditionRole='';ThermalPacingHistory=@();EngineeringBenchmarkProjectId='LocalAI_System_Engineering';EngineeringBenchmarkTrack='';EngineeringBenchmarkExperimentId='';EngineeringBenchmarkHypothesis='';EngineeringBenchmarkFolder=$null;EngineeringBenchmarkJsonPath=$null;EngineeringBenchmarkTextPath=$null;ErrorEventJsonPath=$null;ErrorEventTextPath=$null;OutputValidationStatus='NotConfigured';OutputValidationFailureCount=0;StageAttribution=@();FinalDeterministicStatus='NotEvaluated';FinalSemanticStatus='PENDING_HUMAN_REVIEW';EndToEndStatus='IN_PROGRESS';EndToEndFailureStageId='';EndToEndAttribution=$null;Stages=@()}
 }
 function Invoke-SingleRequest {
     $ctx=Get-ActiveContextAndProfile
@@ -658,7 +658,7 @@ function Invoke-PipelineDefinition {
                 Id=[string]$stage.Id;Name=[string]$stage.Name;StageRole=[string]$stage.StageRole;OutputContract=[string]$stage.OutputContract;StageIndex=$stageIndex;StageCount=$stageCount;NextStageName=$nextStageName;SystemPrompt=$systemPrompt;Model=$modelId;ModelFile=$ctx.Context.ModelFile;ModelProfile=$profile.Name;ModelProfileId=$profile.Id;ProcessId=$ctx.Context.ProcessId
                 Reasoning='';ReasoningSource='';ReasoningRequired=$stageReasoningRequired;ReasoningHandoffOnly=$stageReasoningHandoffOnly;ReasoningTraceMissing=$false;Preset=$preset.Name;PresetId=$preset.Id;PresetStatus=$preset.Status;PresetProvenance=$preset.Provenance;Status='Running';StartedAt=$stageStarted;CompletedAt=$null;Request=$null;Response=$null;Output='';ErrorMessage=$null;ErrorBody=$null;HttpStatus=$null
                 PromptTokens=$null;ContextLimitTokens=$null;SafetyMarginTokens=$safetyMargin;RequestedMaxTokens=$maxTokens;AppliedMaxTokens=$null;FinishReason=$null;Truncated=$false;HandoffTokenLimits=$handoffLimits;ExpandedUserPrompt=$userPrompt;ThermalPacingDecision=$null;ThermalPacingWait=$null
-                CalculationExtractionStatus=$null;CalculationExtractionJsonPath=$null;OutputValidation=$null;PassGate=$null;EffectiveHandoffOutput=''
+                CalculationExtractionStatus=$null;CalculationExtractionJsonPath=$null;OutputValidation=$null;ContractStatus='NotEvaluated';TechnicalStatus='InProgress';SemanticStatus='PENDING_HUMAN_REVIEW';PassGate=$null;EffectiveHandoffOutput='';EffectiveHandoffSource='';EffectiveHandoffSHA256='';EffectiveHandoffByteCount=0;ReasoningSourceSHA256='';ReasoningByteCount=0
             }
             $record.Stages=@($record.Stages)+@($stageRecord); $record.LastAttemptedStage=[string]$stage.Id
             [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
@@ -681,6 +681,7 @@ function Invoke-PipelineDefinition {
             }
             $stageRecord.Reasoning=[string]$result.ReasoningText; $stageRecord.ReasoningSource=[string]$result.ReasoningSource
             $stageRecord.Status=if ($result.WasTruncated) {'Truncated'} else {'Completed'}
+            $stageRecord.TechnicalStatus=if($result.WasTruncated){'FAIL'}elseif([string]$result.FinishReason -eq 'stop'){'PASS'}else{'WARN'}
             $stageRecord.CompletedAt=(Get-Date).ToString('o'); $stageRecord.Request=$result.Request; $stageRecord.Response=$result.Response; $stageRecord.Output=$result.Text
             $stageRecord.PromptTokens=$result.PromptTokens; $stageRecord.ContextLimitTokens=$result.ContextLimitTokens; $stageRecord.SafetyMarginTokens=$result.SafetyMarginTokens
             $stageRecord.RequestedMaxTokens=$result.RequestedMaxTokens; $stageRecord.AppliedMaxTokens=$result.AppliedMaxTokens; $stageRecord.FinishReason=$result.FinishReason; $stageRecord.Truncated=$result.WasTruncated
@@ -721,6 +722,7 @@ function Invoke-PipelineDefinition {
             if ($stage.PSObject.Properties.Name -contains 'OutputValidation' -and $null -ne $stage.OutputValidation -and [bool](Get-LocalAIPropertyValue -Object $stage.OutputValidation -Name 'Enabled' -Default $false)) {
                 $validationResult=Invoke-LocalAIOutputContractValidation -Text ([string]$result.Text) -Settings $stage.OutputValidation -StageId ([string]$stage.Id)
                 $stageRecord.OutputValidation=$validationResult
+                $stageRecord.ContractStatus=[string]$validationResult.Status
                 $stageValidationResults[[string]$stage.Id]=$validationResult
                 $stageValidationReports[[string]$stage.Id]=[string]$validationResult.Report
                 if ([string]$validationResult.Status -eq 'FAIL') {
@@ -741,14 +743,31 @@ function Invoke-PipelineDefinition {
                     Write-Host 'Automatic PASS gate overruled the model auditor because an upstream output contract failed.' -ForegroundColor Yellow
                 }
             }
+            $reasoningOnlyHandoff=$false
+            if ($stage.PSObject.Properties.Name -contains 'ReasoningHandoffOnly') { $reasoningOnlyHandoff=[bool]$stage.ReasoningHandoffOnly }
+            $effectiveHandoffSource='API message content field'
+            $effectiveDigest=Get-LocalAIUtf8TextDigest -Text ([string]$effectiveHandoffText)
+            if($reasoningOnlyHandoff){
+                $traceHandoff=Get-LocalAIReasoningTraceHandoff -Response $result.Response
+                if(-not [string]::Equals([string]$result.ReasoningSource,[string]$traceHandoff.Source,[System.StringComparison]::Ordinal) -or
+                   -not [string]::Equals([string]$result.ReasoningText,[string]$traceHandoff.Text,[System.StringComparison]::Ordinal)){
+                    throw 'ReasoningHandoffMismatch: effective handoff differs from the exact API message.reasoning_content field.'
+                }
+                $effectiveHandoffText=[string]$traceHandoff.Text
+                $effectiveHandoffSource=[string]$traceHandoff.Source
+                $effectiveDigest=[pscustomobject]@{Bytes=$traceHandoff.Bytes;ByteCount=$traceHandoff.ByteCount;SHA256=$traceHandoff.SHA256}
+                $stageRecord.ReasoningSourceSHA256=[string]$traceHandoff.SHA256
+                $stageRecord.ReasoningByteCount=[int]$traceHandoff.ByteCount
+            }
             $stageRecord.EffectiveHandoffOutput=$effectiveHandoffText
+            $stageRecord.EffectiveHandoffSource=$effectiveHandoffSource
+            $stageRecord.EffectiveHandoffSHA256=[string]$effectiveDigest.SHA256
+            $stageRecord.EffectiveHandoffByteCount=[int]$effectiveDigest.ByteCount
             if ($null -ne $validationResult -and [string]$validationResult.Status -eq 'FAIL' -and [string]$validationResult.OnFailure -eq 'Stop') {
                 [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
                 throw ('Output contract failed for stage {0}. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.' -f $stage.Id)
             }
             $record.LastCompletedStage=[string]$stage.Id; $record.ModelFile=[string]$ctx.Context.ModelFile; $record.Model=$modelId; $record.ModelProfile=$profile.Name; $record.ModelProfileId=$profile.Id
-            $reasoningOnlyHandoff=$false
-            if ($stage.PSObject.Properties.Name -contains 'ReasoningHandoffOnly') { $reasoningOnlyHandoff=[bool]$stage.ReasoningHandoffOnly }
             if ($reasoningOnlyHandoff) {
                 # Preserve the normal answer only in the run archive. Do not expose it via previous_output or stage:<id> variables.
                 $previousOutput=''; $stageOutputs[[string]$stage.Id]=''
@@ -770,6 +789,7 @@ function Invoke-PipelineDefinition {
                 $stageRecord.CalculationExtractionJsonPath=[string]$extractionResult.JsonPath
                 Write-Host ('Numerical candidates checked: {0} arithmetic verified; {1} ambiguous; {2} unsupported; {3} reported mismatches.' -f $extractionResult.Result.verified_count,$extractionResult.Result.ambiguous_count,$extractionResult.Result.invalid_count,$extractionResult.Result.mismatch_count) -ForegroundColor Green
             }
+            Update-LocalAIPipelineAttribution -RunRecord $record|Out-Null
             [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
             Write-Host ('Completed: {0} | prompt {1}/{2} tokens | output budget {3}/{4}' -f $stage.Name,$result.PromptTokens,$result.ContextLimitTokens,$result.AppliedMaxTokens,$result.RequestedMaxTokens) -ForegroundColor Green
         }
@@ -783,7 +803,7 @@ function Invoke-PipelineDefinition {
         $record.FinalOutputStageId = $finalStageId
         $record.FinalOutputLabel = if ($definition.PSObject.Properties.Name -contains 'FinalOutputLabel' -and -not [string]::IsNullOrWhiteSpace([string]$definition.FinalOutputLabel)) { [string]$definition.FinalOutputLabel } else { [string]$finalStage[0].Name }
         $record.FinalOutput = [string]$stageOutputs[$finalStageId]
-        $record.Status='Completed'; $record.CompletedAt=(Get-Date).ToString('o'); $saved=Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record
+        $record.Status='Completed'; $record.CompletedAt=(Get-Date).ToString('o'); Update-LocalAIPipelineAttribution -RunRecord $record|Out-Null; $saved=Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record
         $script:LastPipelineRunJsonPath=[string]$saved.JsonPath
         if ($record.BenchmarkOptIn) {
             try {
@@ -802,7 +822,7 @@ function Invoke-PipelineDefinition {
         if ($record.BenchmarkLogged) { Write-Host ('Benchmark copy: {0}' -f $record.BenchmarkJsonPath) -ForegroundColor DarkGray; Write-Host ('Engineering benchmark: {0}' -f $record.EngineeringBenchmarkJsonPath) -ForegroundColor DarkGray }
     } catch {
         $failureMessage=$_.Exception.Message
-        $record.Status='Failed'; $record.ErrorMessage=$failureMessage; $record.CompletedAt=(Get-Date).ToString('o')
+        $record.Status='Failed'; $record.ErrorMessage=$failureMessage; $record.CompletedAt=(Get-Date).ToString('o'); Update-LocalAIPipelineAttribution -RunRecord $record|Out-Null
         $attemptedId=[string]$record.LastAttemptedStage
         if (-not [string]::IsNullOrWhiteSpace($attemptedId)) {
             $attemptedRecords=@($record.Stages | Where-Object { [string]$_.Id -eq $attemptedId } | Select-Object -Last 1)
@@ -862,7 +882,8 @@ function Invoke-PipelineDefinition {
         try {
             $errorEvent=Save-LocalAIPipelineErrorEvent -WorkspaceRoot $WorkspaceRoot -ErrorMessage $failureMessage -Source 'PipelineExecution' -RunRecord $record -FailureAssessment $record.FailureAssessment -RunJsonPath $saved.JsonPath
             $record.ErrorEventJsonPath=$errorEvent.JsonPath; $record.ErrorEventTextPath=$errorEvent.TextPath
-            $saved=Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record
+            Update-LocalAIPipelineAttribution -RunRecord $record|Out-Null
+        $saved=Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record
             if ($record.BenchmarkOptIn) { try { [void](Save-LocalAIBenchmarkCopy -SavedRun $saved -RunRecord $record) } catch { Write-Host ('Error event was archived, but benchmark mirror refresh failed: {0}' -f $_.Exception.Message) -ForegroundColor Yellow } }
             Write-Host ('Error event archive: {0}' -f $errorEvent.JsonPath) -ForegroundColor DarkGray
         } catch { Write-Host ('Could not archive pipeline error event: {0}' -f $_.Exception.Message) -ForegroundColor Yellow }

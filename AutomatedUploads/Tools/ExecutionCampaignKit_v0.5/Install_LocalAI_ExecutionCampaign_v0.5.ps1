@@ -65,7 +65,8 @@ $baselineHashes=@{
         '73f0e7e391db59a005a2fa5a9c6f91fa7a4f6dc099dc67cc1ff609ce9b593d44',
         'ed21b630dbedf5ff597aabdd20eef1dca23d45bab6bacf0571a5a3f6423a28bc',
         '1fc48219bc9865229a744f4b3460f02372cea98770fa75359e1dee33f34c6293',
-        'a34b9d03990655ad7672f4e8172036cd571204af2e09e93edcfde61c65323290'
+        'a34b9d03990655ad7672f4e8172036cd571204af2e09e93edcfde61c65323290',
+        'c9c867c46ea2a3193b3fff9da9949447a8a34d85'
     )
     'launcher/modules/standalonebenchmarks/run.ps1'=@(
         '75dd3925f7ea7629e9aa212b105acfe05d9a08862e2de0877f7231458a77fd2a',
@@ -88,7 +89,8 @@ $baselineHashes=@{
         '1673a4047850285b840eb8ffb6c3def29410e008977d328e92bf9e4242e69ae2',
         # Exact prior SingleModelLaunchQualification variant reviewed from the user's workspace.
         # Accepted only because this package installs the newer runner with the verified bridge and v0.6 safeguards.
-        'e6fadc70639ec515fd98edbada48e0bd16c2069610c77991dbf653dde3af2c25'
+        'e6fadc70639ec515fd98edbada48e0bd16c2069610c77991dbf653dde3af2c25',
+        'fe1fe9718418e0f3e59691eb8c7aab53a646a7f6'
     )
     'launcher/modules/runtimemanager/run.ps1'=@(
         'f779e33e215e78d660cfef96b22e46131c4a8734',
@@ -127,6 +129,9 @@ $baselineHashes=@{
     )
     'tools/qwen35runtimekit/readme_qwen35_runtimekit.txt'=@(
         '9274419aa7f3fefb4fd56e7adeb204e32fae5b48'
+    )
+    'launcher/engine/diagnostics/test-matchedpipelinepilot.ps1'=@(
+        '8a54b7440463838613956b57201158e51063a29a'
     )
 }
 function Get-FileSha256([string]$Path){
