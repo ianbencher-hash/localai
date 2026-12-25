@@ -8,8 +8,9 @@ INSTALLATION
 3. Run Install_LocalAI_ExecutionCampaign_v0.5.bat.
 4. The installer defaults to C:\LocalAI and checks all payload hashes, lengths,
    PowerShell 5.1 syntax, JSON, supported existing file hashes and dependencies.
-5. It backs up every file it replaces under:
+5. It backs up only files that differ from the verified package under:
    Backups\LocalAI_ExecutionCampaign_v0.5\<timestamp>\
+   Files already at the package SHA-256 are skipped without copying or backup.
 6. It runs the v0.6 campaign, matched-pipeline, selected-preset and thermal
    diagnostics plus the integrated execution-campaign diagnostics.
 7. Restart Start_LocalAI.bat.
@@ -113,6 +114,21 @@ Use "Export campaign review packet" after a reviewable batch is complete. The
 resulting JSON contains model/runtime identity, requests, visible output, reasoning
 trace when exposed by the API, warnings and human review decisions for the
 orchestrator to consume.
+
+AUTOMATED INSTALLER LIFECYCLE TESTS
+-----------------------------------
+The Windows PowerShell 5.1 CI workflow installs the actual extracted package into
+a disposable workspace checked out from the exact canonical main commit. It checks
+first install, a second no-op install (including unchanged payload timestamps and
+no extra backup directory), and an injected interruption followed by restoration
+of the original payload file state.
+
+The exact Standalone Workbench v0.17.0 decision and filtering functions are also
+tested: both exact hashes are required, a partial pair fails closed, and preserve
+mode removes only the runner and module manifest from the install set. The exact
+user-local v0.17.0 bytes are not included in the repository; the repository's
+version-labelled mirror is not treated as the exact target pair. Full preserve-only
+end-to-end installation remains blocked until those exact two files are supplied.
 
 IMPORTANT VALIDATION LIMIT
 --------------------------

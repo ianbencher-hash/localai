@@ -1,10 +1,15 @@
 [CmdletBinding()]
 param(
     [string]$WorkspaceRoot='',
-    [switch]$PreflightOnly
+    [switch]$PreflightOnly,
+    [int]$TestOnlyInterruptAfterInstallCount=0
 )
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
+if($TestOnlyInterruptAfterInstallCount -lt 0){throw 'Test-only interruption count cannot be negative.'}
+if($TestOnlyInterruptAfterInstallCount -gt 0 -and $env:LOCALAI_EXECUTION_CAMPAIGN_INSTALLER_TEST_MODE -ne '1'){
+    throw 'The test-only interruption hook is disabled outside the installer lifecycle test harness.'
+}
 if([string]::IsNullOrWhiteSpace($WorkspaceRoot)){
     $defaultRoot='C:\LocalAI'
     $answer=Read-Host ("LocalAI workspace path [{0}]" -f $defaultRoot)
@@ -204,6 +209,37 @@ $baselineHashes=@{
         '4cd4ed80db10c6b23c2b79925134cf0d4ba91072'
     )
 }
+function Test-ExactStandaloneWorkbenchV017Pair {
+    param(
+        [string]$RunnerHash,
+        [string]$ModuleHash,
+        [string]$ExpectedRunnerHash,
+        [string]$ExpectedModuleHash
+    )
+    $runnerIsExact=([string]$RunnerHash).ToLowerInvariant() -ceq ([string]$ExpectedRunnerHash).ToLowerInvariant()
+    $moduleIsExact=([string]$ModuleHash).ToLowerInvariant() -ceq ([string]$ExpectedModuleHash).ToLowerInvariant()
+    if($runnerIsExact -xor $moduleIsExact){
+        throw 'Only one file from the user-local Standalone Workbench v0.17.0 pair was found. Restore the matching run.ps1 and module.json pair before upgrading. No files have been modified.'
+    }
+    return ($runnerIsExact -and $moduleIsExact)
+}
+function Get-ECInstallerPayloadEntries {
+    param(
+        [object[]]$Entries,
+        [bool]$PreserveStandaloneV017=$false
+    )
+    $selected=@($Entries)
+    if($PreserveStandaloneV017){
+        $selected=@($Entries | Where-Object {
+            $entryKey=([string]$_.Path).Replace('\','/').ToLowerInvariant()
+            $entryKey -notin @('launcher/modules/standalonebenchmarks/run.ps1','launcher/modules/standalonebenchmarks/module.json')
+        })
+        if($selected.Count -ne ($Entries.Count-2)){
+            throw 'The preservation rule did not exclude exactly the two standalone module files. No files have been modified.'
+        }
+    }
+    return ,$selected
+}
 function Get-FileSha256([string]$Path){
     if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return ''}
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -262,12 +298,7 @@ $userV017RunnerHash='2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5
 $userV017ModuleHash='c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad'
 $currentStandaloneRunnerHash=Get-FileSha256 $standaloneRunnerPath
 $currentStandaloneModuleHash=Get-FileSha256 $standaloneModulePath
-$runnerIsUserV017=($currentStandaloneRunnerHash -eq $userV017RunnerHash)
-$moduleIsUserV017=($currentStandaloneModuleHash -eq $userV017ModuleHash)
-if($runnerIsUserV017 -xor $moduleIsUserV017){
-    throw 'Only one file from the user-local Standalone Workbench v0.17.0 pair was found. Restore the matching run.ps1 and module.json pair before upgrading. No files have been modified.'
-}
-$preserveStandaloneV017=($runnerIsUserV017 -and $moduleIsUserV017)
+$preserveStandaloneV017=Test-ExactStandaloneWorkbenchV017Pair -RunnerHash $currentStandaloneRunnerHash -ModuleHash $currentStandaloneModuleHash -ExpectedRunnerHash $userV017RunnerHash -ExpectedModuleHash $userV017ModuleHash
 if($preserveStandaloneV017){
     foreach($dependency in @(
         'Config\Benchmarks\Standalone\Registry.json',
@@ -357,25 +388,22 @@ foreach($key in $baselineHashes.Keys){
 if($baselineMismatches.Count -gt 0){
     throw ('Unsupported workspace file version(s). No files have been modified:'+ [Environment]::NewLine + ' - ' + ($baselineMismatches -join ([Environment]::NewLine + ' - ')))
 }
-$installationEntries=@($entries)
-if($preserveStandaloneV017){
-    $installationEntries=@($entries | Where-Object {
-        $entryKey=([string]$_.Path).Replace('\','/').ToLowerInvariant()
-        $entryKey -notin @('launcher/modules/standalonebenchmarks/run.ps1','launcher/modules/standalonebenchmarks/module.json')
-    })
-    if($installationEntries.Count -ne ($entries.Count-2)){
-        throw 'The preservation rule did not exclude exactly the two standalone module files. No files have been modified.'
-    }
-}
+$installationEntries=@(Get-ECInstallerPayloadEntries -Entries $entries -PreserveStandaloneV017 $preserveStandaloneV017)
+$pendingInstallEntries=New-Object System.Collections.ArrayList
 foreach($entry in $installationEntries){
     $relative=([string]$entry.Path).Replace('/','\')
     $destination=Join-Path $rootPath $relative
     $current=Get-FileSha256 $destination
     $newHash=[string]$entry.Sha256
-    if($current -ne '' -and $current -ne $newHash.ToLowerInvariant() -and -not $baselineHashes.ContainsKey(([string]$entry.Path).ToLowerInvariant())){
+    if($current -eq $newHash.ToLowerInvariant()){
+        continue
+    }
+    if($current -ne '' -and -not $baselineHashes.ContainsKey(([string]$entry.Path).ToLowerInvariant())){
         throw ("Refusing to overwrite an unrecognized existing file: "+$relative)
     }
+    [void]$pendingInstallEntries.Add($entry)
 }
+$installationEntries=@($pendingInstallEntries.ToArray())
 $runnerText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\PipelineRunner\run.ps1') -Raw -Encoding UTF8
 $standaloneText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\StandaloneBenchmarks\run.ps1') -Raw -Encoding UTF8
 $campaignEngineText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1') -Raw -Encoding UTF8
@@ -397,10 +425,14 @@ if($PreflightOnly){
     exit 0
 }
 
-$stamp=Get-Date -Format 'yyyyMMdd-HHmmss'
-$backupRoot=Join-Path $rootPath ('Backups\LocalAI_ExecutionCampaign_v0.5\'+$stamp)
-New-Item -ItemType Directory -Path $backupRoot -Force|Out-Null
+$backupRoot=''
+if($installationEntries.Count -gt 0){
+    $stamp=Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+    $backupRoot=Join-Path $rootPath ('Backups\LocalAI_ExecutionCampaign_v0.5\'+$stamp)
+    New-Item -ItemType Directory -Path $backupRoot -Force|Out-Null
+}
 $touched=New-Object System.Collections.ArrayList
+$installedCount=0
 try{
     foreach($entry in $installationEntries){
         $relative=([string]$entry.Path).Replace('/','\')
@@ -423,7 +455,11 @@ try{
         Copy-Item -LiteralPath $source -Destination $temporary -Force
         Move-Item -LiteralPath $temporary -Destination $destination -Force
         if((Get-FileSha256 $destination) -ne ([string]$entry.Sha256).ToLowerInvariant()){throw ("Post-copy hash mismatch: "+$relative)}
+        $installedCount++
         Write-Host ("Installed: "+$relative) -ForegroundColor Green
+        if($TestOnlyInterruptAfterInstallCount -gt 0 -and $installedCount -ge $TestOnlyInterruptAfterInstallCount){
+            throw ("TEST ONLY: simulated interruption after {0} successfully installed payload files." -f $installedCount)
+        }
     }
     Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1')
     Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1')
@@ -442,7 +478,11 @@ try{
     }
     Write-Host 'Qwen4 remains held until the exact target GGUF/PLE/runtime/API/unload qualification passes.' -ForegroundColor Yellow
     Write-Host 'No model files or external PLE files are copied or modified by this installer.' -ForegroundColor DarkGray
-    Write-Host ('Backup folder: {0}' -f $backupRoot) -ForegroundColor DarkGray
+    if($backupRoot){
+        Write-Host ('Backup folder: {0}' -f $backupRoot) -ForegroundColor DarkGray
+    }else{
+        Write-Host 'Workspace payload already matched; no files were rewritten and no backup folder was created.' -ForegroundColor Cyan
+    }
     Write-Host 'Restart Start_LocalAI.bat before opening the benchmark modules.' -ForegroundColor Cyan
 }catch{
     $installError=$_.Exception.Message

@@ -5,15 +5,18 @@ on:
   push:
     branches:
       - execution-campaign-v0.5-integrated
+      - execution-campaign-v0.5-clean-main
     paths:
       - "LocalAI/Launcher/**"
       - "LocalAI/Config/Benchmarks/**"
       - "LocalAI/Config/InferenceRuntimes/**"
       - "LocalAI/Tools/Qwen35RuntimeKit/**"
       - "AutomatedUploads/Tools/ExecutionCampaignKit_v0.5/**"
+      - "Tests/InstallerLifecycle/**"
       - ".github/workflows/test-execution-campaign-v0.5.yml"
   pull_request:
     branches:
+      - main
       - uploaderworkaround
 
 permissions:
@@ -23,8 +26,15 @@ jobs:
   windows-powershell:
     runs-on: windows-latest
     steps:
-      - name: Check out integrated execution campaign
+      - name: Check out execution campaign source
         uses: actions/checkout@v4
+
+      - name: Check out canonical main baseline for disposable install tests
+        uses: actions/checkout@v4
+        with:
+          ref: 7e4764ae7cb26f31debb9ca440d52af37dd91248
+          path: baseline-main
+          persist-credentials: false
 
       - name: Parse and test execution campaign installer source with Windows PowerShell 5.1
         shell: powershell
@@ -221,6 +231,16 @@ jobs:
           Write-Host ("Integrated installer created and verified: {0}" -f $zip) -ForegroundColor Green
           Write-Host ("SHA-256: {0}" -f $zipHash) -ForegroundColor Cyan
           Get-Item -LiteralPath $zip | Format-List FullName,Length
+      - name: Execute Windows PowerShell 5.1 installer lifecycle tests
+        shell: powershell
+        run: |
+          $powershellExe = Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe"
+          $testScript = Join-Path $PWD "Tests\InstallerLifecycle\Test-ExecutionCampaignInstallerLifecycle.ps1"
+          $baselineWorkspace = Join-Path $PWD "baseline-main\LocalAI"
+          $packageZip = Join-Path $PWD "dist\LocalAI_ExecutionCampaign_v0.5_install.zip"
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -PackageZip $packageZip
+          if ($LASTEXITCODE -ne 0) { throw ("Installer lifecycle tests failed with exit code {0}." -f $LASTEXITCODE) }
+
       - name: Upload integrated execution campaign installer
         uses: actions/upload-artifact@v4
         with:
