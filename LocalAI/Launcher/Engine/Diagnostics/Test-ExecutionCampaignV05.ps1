@@ -383,9 +383,37 @@ exit 0
     $aCells=New-ECQwen36PilotReleaseCells -Model $qwen36Model -ReleaseDefinition $aRelease -PilotDefinition $campaign.QwenPilot
     $bCells=New-ECQwen36PilotReleaseCells -Model $qwen36Model -ReleaseDefinition $bRelease -PilotDefinition $campaign.QwenPilot
     $cCells=New-ECQwen36PilotReleaseCells -Model $qwen36Model -ReleaseDefinition $cRelease -PilotDefinition $campaign.QwenPilot
-    $totalReleasedCells=$baselineCells.Count+$aCells.Count+$bCells.Count+$cCells.Count+12
-    $releaseShapes=($baselineCells.Count -eq 3 -and $aCells.Count -eq 12 -and $bCells.Count -eq 12 -and $cCells.Count -eq 12 -and $totalReleasedCells -eq 51 -and @($baselineCells|Where-Object {$_.ReuseCandidate}).Count -eq 1 -and @($aCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($bCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($cCells|Where-Object {$_.ReuseCandidate}).Count -eq 0)
+    $totalReleasedCells=(@($campaign.QwenPilot.BaselineScenes).Count*3)+$aCells.Count+$bCells.Count+$cCells.Count
+    $releaseShapes=($baselineCells.Count -eq 3 -and $aCells.Count -eq 12 -and $bCells.Count -eq 12 -and $cCells.Count -eq 12 -and $totalReleasedCells -eq 48 -and @($baselineCells|Where-Object {$_.ReuseCandidate}).Count -eq 1 -and @($aCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($bCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($cCells|Where-Object {$_.ReuseCandidate}).Count -eq 0)
     Add-Check 'Qwen36 per-unit release shapes are 3 baseline cells and 12 cells per A/B/C family; probes never reuse' $releaseShapes 'The four baseline scene units plus three compound families equal 48 matrix cells.'
+    $releaseFixtureRoot=Join-Path $env:TEMP ('LocalAI-Qwen36-PilotReleaseFixture-'+[Guid]::NewGuid().ToString('N'))
+    try{
+        New-Item -ItemType Directory -Path $releaseFixtureRoot -Force|Out-Null
+        $synthEvidence=Join-Path $releaseFixtureRoot 'synth.run.json'
+        $synthReview=Join-Path $releaseFixtureRoot 'synth.review.json'
+        $synthRunId='Q36-SYNTH-FIXTURE'
+        $synthRecord=[pscustomobject]@{
+            RunId=$synthRunId;Status='Completed';FinishReason='stop';VisibleOutput='Synthetic-only test output';Warnings=@()
+            PreflightInputTokens=100;ActualPromptTokens=100;PromptCountParityPassed=$true
+            ContextFitConfirmed=$true;ContextTokens=4096;RequestedMaxTokens=1100
+            TemplateReserveTokens=384;SafetyMarginTokens=192;RequiredContextTokens=1772
+            RenderedPromptHashAvailable=$false;RenderedPromptSHA256=$null
+        }
+        $synthReviewRecord=[pscustomobject]@{RunId=$synthRunId;Decision='APPROVE';Reviewer='Synthetic fixture';ReviewedAt='2026-12-25T00:00:00Z'}
+        [System.IO.File]::WriteAllText($synthEvidence,(ConvertTo-Json -InputObject $synthRecord -Depth 20),(New-Object System.Text.UTF8Encoding($false)))
+        [System.IO.File]::WriteAllText($synthReview,(ConvertTo-Json -InputObject $synthReviewRecord -Depth 20),(New-Object System.Text.UTF8Encoding($false)))
+        $synthPilotJob=[pscustomobject]@{
+            Phase='QWEN_PILOT_Q36';LaneType='PilotCompoundProbe';SceneId='BM-SYNTH-001';PresetId=$qwen36Model.CompoundPresets[0].Id
+            Status='Completed';RunId=$synthRunId;EvidencePath=$synthEvidence;ReviewStatus='APPROVE';ReviewPath=$synthReview
+        }
+        $synthOnlyState=[pscustomobject]@{Jobs=@($synthPilotJob)}
+        $synthReady=Test-ECQwen36PilotReleaseUnitReadiness -State $synthOnlyState -Model $qwen36Model -PilotDefinition $campaign.QwenPilot -ReleaseUnit 'PRESET-A'
+        $chronUnavailable=Test-ECQwen36PilotReleaseUnitReadiness -State $synthOnlyState -Model $qwen36Model -PilotDefinition $campaign.QwenPilot -ReleaseUnit 'BASELINE:BM-CHRON-001'
+        Add-Check 'Qwen36 PRESET-A readiness is independent when unrelated baseline lanes have no approval' ($synthReady.Ready -and -not $chronUnavailable.Ready) 'A missing/unapproved lane must not block a separately approved unit.'
+    }finally{
+        if(Test-Path -LiteralPath $releaseFixtureRoot -PathType Container){Remove-Item -LiteralPath $releaseFixtureRoot -Recurse -Force}
+    }
+
 
     $jobScope=@(Get-ECQwenHoldTargets -Jobs $holdFixture -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -SceneId 'BM-WRITE-001' -FailureScope 'Job')
     Add-Check 'Qwen36 job-local semantic warning does not hold independent scene or preset lanes' ($jobScope.Count -eq 0) 'Only a shared runtime or scene preflight failure may expand a hold.'
