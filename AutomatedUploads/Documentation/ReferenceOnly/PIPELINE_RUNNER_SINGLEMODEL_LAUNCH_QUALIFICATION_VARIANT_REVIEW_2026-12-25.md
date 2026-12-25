@@ -25,6 +25,8 @@ After those checks, the selected preset is reconstructed into a temporary in-mem
 
 The file also contains the existing pipeline-side RAG retrieval, deterministic calculation-plan/extraction, and output-contract/pass-gate paths. Those are not unique to this upload; the current v0.6 Pipeline Runner already contains these facilities.
 
+There is an important scope boundary: the selected preset is injected as the active profile's in-memory default, but pipeline stages still resolve their explicit `GenerationPreset` values from their pipeline definitions. This is not a blanket override of every pipeline stage's preset. The selected task role likewise has no downstream effect.
+
 ## Incomplete part
 
 The code reads `TaskRole` into `$selectedTaskRole` and returns it as `SelectedTaskRole`, but no later code consumes that returned property. There is no effective propagation of the chosen task role into stage selection, prompts, output contracts, or execution policy in this file. Treat task-role integration as incomplete.
