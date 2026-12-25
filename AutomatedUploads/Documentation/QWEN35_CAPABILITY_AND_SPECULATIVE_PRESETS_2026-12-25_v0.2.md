@@ -176,3 +176,41 @@ Qwen4:
 All bundles preserve thinking. Qwen4 keeps reasoning_effort=high. They change several sampler fields together by design, as requested for exploratory hypotheses. Three fresh repetitions per scene/preset are required. Only repeatably promising bundles enter a later refinement/ablation stage.
 
 Keep context/output-budget/runtime/offload hypotheses separate from this sampler wave. In particular, the v0.1 proposal to combine context8192 and larger output caps with sampler changes is not part of this first battery. Once a sampler profile has been reviewed, context and runtime budget hypotheses can be tested in their own matched set.
+## 12. Fresh upstream RustingStrata evidence: router, small models and matched benchmarks (2026-12-25)
+
+### A native single-server model router exists
+
+The current RustingStrata USAGE documentation describes a `--router FILE` server mode. A router TOML file defines multiple named model sections, each with its own model path and runtime options. Only one model is loaded at a time. A chat request whose `model` value names a router section switches to that model, applies the section settings and waits for it to load before answering. The router's models are listed in `/v1/models`. `--router` cannot be combined with `--model` or `--alias`; the router file owns those settings.
+
+`POST /api/load` also accepts a path and model options (context, KV, cache RAM, VRAM margin, MTP, chunk, parallel, device, auto-unload, CPU threads, projector and PLE settings). `POST /api/unload` waits for requests already running to finish before it returns the positive unload response. With an API key configured, model load/unload operations require the admin key.
+
+`--prompt-cache` can take a directory. It stores a separate prompt-cache file for each model path, so switching between models does not automatically discard the other model's cache. A cache is reusable only with the same model layout, KV type and device split. Incompatible files are left untouched.
+
+**Important safety edge case:** the current docs say an unknown model name in a chat request is answered by whichever model is already loaded. A successful HTTP response is therefore not sufficient proof that the intended router section was selected. LocalAI must validate requested aliases against `/v1/models`, use immutable explicit aliases, record the expected active model identity, and verify the returned/active model before dispatching the next dependent stage. Do not let a typo silently route a task to the wrong model.
+
+This native router may remove the need to restart the RustingStrata server executable between all-RustingStrata pipeline stages. It does not remove the model unload/load cost, disk reads, expert staging or memory transition. It still runs only one model at a time. A target experiment should compare server-process restart versus native router switching across Qwen3.6 and a supported smaller Qwen model, then add Qwen4 only after its PLE lifecycle passes. Measure server process uptime, model-switch latency, free RAM/VRAM, prompt-cache hit/miss, page-cache state, request-drain behaviour, exact model identity and recovery after a failed load.
+
+### Architecture support is broader than Qwen35/Qwen4, but not universal
+
+The current RustingStrata model table lists the `qwen3` and `qwen3moe` families, `qwen35`/`qwen35moe` (Qwen3.5 and Qwen3.6), and `qwen4exp` (Qwen4 and Qwen3.8-Flash-Next) as CUDA/Vulkan-capable with sampling. The Qwen examples explicitly include Qwen3.5-2B, Qwen3-4B-Instruct-2507 and Qwen3.5-9B. This creates a credible future option for small Qwen specialist models to run under the same RustingStrata router, if the exact local GGUF architecture and quantization pass preflight.
+
+Do not infer that RustingStrata supports every existing GGUF merely because it supports several smaller Qwens. The model card lists some other architectures separately; for example, MiniCPM5-15B-A2.5B is CUDA-only with no Vulkan implementation, and Gemma4 is a separate greedy-only CPU-attention path. Keep unsupported/unsuitable existing models on KoboldCpp unless exact target evidence justifies a move.
+
+### Official matched Qwen benchmarks support testing RustingStrata, not assuming a target win
+
+RustingStrata's current BENCHMARKS documentation says its entries use the same machine, same GGUF file, same prompt length, greedy decoding and one session; llama.cpp is tuned per model. Its published reference machine is an RTX3060 12GB, Ryzen5 7600X and 32GB RAM, not this OMEN RX6600M/16GB laptop.
+
+Selected published comparisons:
+- Qwen3.6-35B-A3B UD-Q2_K_XL, ~4K prompt: RustingStrata decode 118.2 tok/s CUDA / 113.6 Vulkan versus llama.cpp 68.4; prefill ~2,216 / 2,154 versus ~2,236. This is an upstream reference result, not our target result.
+- Qwen3.6-35B-A3B UD-Q5_K_M, 4,241-token prompt: RustingStrata 80.5 tok/s versus llama.cpp 64.4.
+- Qwen4-35B-A3B UD-Q5_K_M, 8K prompt: RustingStrata 67.5 tok/s versus llama.cpp 43.9 without MTP. In a warm one-client server test with MTP, the best row was 61.1 versus 44.7. Draft counts were not monotonic: two RS drafts were slower than no drafts in one test.
+
+The Qwen3.6 Q2 comparison also reports 98-99% greedy top-1 agreement across engines, with mismatches described as near-ties; adaptive expert placement can change greedy output near those ties. MTP on/off produced identical greedy tokens for that tested workload. This reinforces the distinction: generation speed does not improve an answer by itself, but a changed numerical/execution path can alter a tiny number of borderline tokens.
+
+These reference numbers explain why RustingStrata is worth prioritizing for Qwen-family testing. They do not prove it is faster on an RX6600M, do not establish a quality advantage, and do not substitute for a matched local llama-server test. Our previous local option15 llama-bench run remains a CLI benchmark only.
+
+### Sources
+
+- RustingStrata usage/API/router/prompt-cache documentation: https://github.com/RustingStudio/RustingStrata/blob/main/docs/USAGE.md
+- RustingStrata model architecture/backend table: https://github.com/RustingStudio/RustingStrata/blob/main/docs/MODELS.md
+- RustingStrata matched engine benchmarks and caveats: https://github.com/RustingStudio/RustingStrata/blob/main/docs/BENCHMARKS.md
