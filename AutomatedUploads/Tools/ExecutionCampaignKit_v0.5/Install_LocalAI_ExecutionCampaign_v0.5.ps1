@@ -145,7 +145,8 @@ $baselineHashes=@{
         'f82feb52ece81cd429b5addf7e1123c0006cca76',
         '0ce47e53e52aaa9da1881eb76fb5fdda70bd926f',
         'f53fc1f5425fc5cf194af13d1fcbe4d586468064',
-        'ccd72e7cf74673f14a7a15c415ca56320d154ca9'
+        'ccd72e7cf74673f14a7a15c415ca56320d154ca9',
+        '7f747e15df4967158953542caf04db122424f064'
     )
     'launcher/engine/diagnostics/test-executioncampaignv05.ps1'=@(
         '975434e814300672448802b61c01103f3ad4f7db',

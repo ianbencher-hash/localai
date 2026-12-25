@@ -702,7 +702,7 @@ function Test-ECQwenRuntimeIdentityContext {
 }
 function Get-ECQwenFailureScope {
     param([string]$Message)
-    if($Message -match '(?i)SharedRuntimeIdentityFailure|api model identity|model identity mismatch|api identity|ownership|pid.*mismatch|port.*owner|process.*changed|appliedcontextmismatch|n_ctx|context application|server context mismatch|runtime.*context.*mismatch'){
+    if($Message -match '(?i)SharedRuntimeIdentityFailure|api model identity|model identity mismatch|api identity|ownership|pid.*mismatch|port.*owner|process.*changed|ambiguous.*pid|live.*pid|appliedcontextmismatch|n_ctx|context application|server context mismatch|runtime.*context.*mismatch'){
         return 'SharedRuntime'
     }
     return 'Scene'
@@ -732,7 +732,7 @@ function Get-ECQwenRuntimeInfo {
         $gate=Test-Qwen36Gate -GatePath $gatePath
         if([string]$gate.RuntimeId -ne 'RustingStrata-1.8.9-Vulkan'){throw 'Qwen3.6 runtime gate is not the required 1.8.9 Vulkan target.'}
         $initialContext=[int](@($tiers|Sort-Object -Descending|Select-Object -First 1)[0])
-        return [pscustomobject]@{Kind='Qwen36';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.RuntimeSha256;ModelSHA256=$gate.ModelSha256;SupportedContextTiers=$tiers;Context=$initialContext;ContextSelectionSource='ManifestQualifiedTiers'}
+        return [pscustomobject]@{ModelId=$ModelId;Kind='Qwen36';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.RuntimeSha256;ModelSHA256=$gate.ModelSha256;SupportedContextTiers=$tiers;Context=$initialContext;ContextSelectionSource='ManifestQualifiedTiers'}
     }
     $life=Join-Path $script:ECQwenModuleRoot 'Qwen4RustingStrataLifecycle.ps1'
     $gatePath=Join-Path $script:ECWorkspace 'Launcher\State\Qwen4RustingStrataGate.json'
@@ -743,7 +743,7 @@ function Get-ECQwenRuntimeInfo {
     $gate=Test-Qwen4Gate -GatePath $gatePath -WorkspaceRoot $script:ECWorkspace -ModelDefinition $model
     $initialContext=[int]$model.InitialContextTokens
     if($tiers -notcontains $initialContext){throw ('Qwen4 lifecycle initial context '+$initialContext+' is not present in the manifest qualified tier list.')}
-    return [pscustomobject]@{Kind='Qwen4';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.Runtime.Sha256;ModelSHA256=$gate.FirstShard.Sha256;SupportedContextTiers=$tiers;Context=$initialContext;ContextSelectionSource='ManifestQualifiedTiers'}
+    return [pscustomobject]@{ModelId=$ModelId;Kind='Qwen4';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.Runtime.Sha256;ModelSHA256=$gate.FirstShard.Sha256;SupportedContextTiers=$tiers;Context=$initialContext;ContextSelectionSource='ManifestQualifiedTiers'}
 }
 function Confirm-ECQwenRuntimeIdentityContext {
     param($Runtime,[int]$ExpectedContextTokens)
@@ -858,7 +858,7 @@ function Invoke-ECQwenJob {
         PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;PresetApplicationStatus='Request fields serialized; runtime effect not independently confirmed'
         Repetition=$Job.Repetition;ContextTokens=$Runtime.Context;ContextPlan=$plan
         TokenizerContentTokens=$tokenCount;TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
-        QualifiedContextTiers=@($plan.SupportedContextTiers);ApiModelId=$Runtime.ApiModelId;ApiContextTokens=$Runtime.ApiContextTokens;ApiIdentityVerifiedAt=$Runtime.ApiIdentityVerifiedAt
+        QualifiedContextTiers=@($plan.SupportedContextTiers);ApiContextTokens=$Runtime.ApiContextTokens;ApiIdentityVerifiedAt=$Runtime.ApiIdentityVerifiedAt
         ActualPromptTokens=$actualPrompt;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
         Request=$body;RequestJSON=$requestJson;RequestSHA256=(Get-ECHashText -Text $requestJson);Response=$response
         VisibleOutput=$visible;ReasoningContent=$trace;ReasoningSource=$(if($trace){'API message reasoning_content field'}else{'NotPresent'})
