@@ -27,6 +27,7 @@ $requiredFiles=@(
     'Launcher/Engine/Diagnostics/Test-SelectedModelPresetIntegration.ps1',
     'Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1',
     'Config/Pipelines/Pilot_Kestrel_GemmaControl_v0160.json',
+    'Config/Pipelines/Pilot_Kestrel_GemmaDirect_v0170.json',
     'Config/Pipelines/Pilot_Kestrel_PhiSpecialists_v0160.json',
     'Config/Pipelines/Pilot_Causal_GemmaDirect_v0160.json',
     'Config/Pipelines/Pilot_Causal_DeepSeekTraceGemma_v0160.json',
@@ -147,7 +148,8 @@ $baselineHashes=@{
         '975434e814300672448802b61c01103f3ad4f7db',
         'f37ee4b15f00ab9a18dcf5d7bc87634d4942942f',
         '5e70f45961b5e96ed89966c3610f17bf2265c77f',
-        'c63c3f0f5d6aef39dc05afa971b9dc6aba5ea07a'
+        'c63c3f0f5d6aef39dc05afa971b9dc6aba5ea07a',
+        '9c6b63639cb4d1050cb643b08827a5cff8babcee'
     )
     'launcher/modules/executioncampaign/run.ps1'=@(
         '5dc2957d608954846bcb9d825cd8402efb01dfa1',
@@ -156,7 +158,8 @@ $baselineHashes=@{
     'config/benchmarks/executioncampaign/executioncampaign_v0.5.json'=@(
         '00d7e9faef3015fc60f2660580242a66117def37',
         '3760dac4a164abec771fb53d9b10be65ef46d0ae',
-        'a340a07b4023dd0611ec75cfe3d985703923712e'
+        'a340a07b4023dd0611ec75cfe3d985703923712e',
+        '649ddecfa1a38f7599465c2f5dbbcb6e917b5cdb'
     )
     'config/benchmarks/standalone/scenes/bm-track-001.json'=@(
         '897dda9defdb8d7d1eb38fcda8e1b020b8832a90'
@@ -169,6 +172,9 @@ $baselineHashes=@{
     )
     'config/benchmarks/standalone/scenes/bm-distill-continuation-001.json'=@(
         'ac7f16bee91df1a4c48fe9757464bd6876cf3d7d'
+    )
+    'config/pipelines/pilot_kestrel_gemmadirect_v0170.json'=@(
+        '1c7e58c4cf71ac1e87a2c8b7593333584964fb00'
     )
 }
 function Get-FileSha256([string]$Path){

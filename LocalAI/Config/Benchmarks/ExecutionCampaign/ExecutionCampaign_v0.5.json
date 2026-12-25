@@ -657,5 +657,35 @@
       "SpeculativeAndRefinementLanes": "Independent from core and component pilots; no automatic queue release."
     },
     "QueueIsolation": "Component pilot holds/failures do not hold unrelated legacy, Qwen, or pipeline lanes."
+  },
+  "KestrelDirectComparator": {
+    "ComponentId": "KESTREL-DIRECT-GEMMA-001",
+    "CampaignId": "Kestrel_Direct_Single_Gemma_v0170",
+    "Phase": "KESTREL_DIRECT_GEMMA",
+    "PipelineId": "Pilot_Kestrel_GemmaDirect_v0170",
+    "PipelineDefinitionPath": "Config\\Pipelines\\Pilot_Kestrel_GemmaDirect_v0170.json",
+    "ControlPipelineId": "Pilot_Kestrel_GemmaControl_v0160",
+    "SourceInputPath": "Documentation\\Benchmarks\\Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt",
+    "AuthoritativeFactsPath": "Documentation\\Benchmarks\\Kestrel_Shelf_Authoritative_Facts_v0.10.2.4.txt",
+    "CalculationPlanPath": "Examples\\KestrelShelf_Benchmark_CalculationPlan_v1.json",
+    "ModelId": "Gemma-4-26B-A4B",
+    "ModelProfileId": "Gemma-4-26B-A4B",
+    "GenerationPreset": "Creative-Exploratory",
+    "StageCount": 1,
+    "FinalOutputStageId": "gemma_direct_kestrel_scene",
+    "RequestedMaxTokens": 1500,
+    "MinimumOutputTokens": 800,
+    "RuntimeContextTokens": 4096,
+    "SafetyMarginTokens": 256,
+    "ExactTokenizerPreflight": true,
+    "StrictFullOutputBudget": true,
+    "NoAutomaticOutputBudgetReduction": true,
+    "NoAutomaticContextFallback": true,
+    "MaximumRuns": 1,
+    "InitialStatus": "HeldForReview",
+    "AutomaticQueueRelease": false,
+    "SemanticReviewRequired": true,
+    "PromotionRequiresPMReview": true,
+    "ReadinessGate": "Exact source/facts/calculation/control contract identity; one Gemma stage; exact applied 4096 context; exact tokenizer prompt plus 1500 output plus 256 safety fits. Any failure blocks dispatch."
   }
 }
