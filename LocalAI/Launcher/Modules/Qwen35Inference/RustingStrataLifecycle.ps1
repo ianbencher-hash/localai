@@ -901,10 +901,32 @@ function Test-Qwen36QualifiedSmokeRecord {
     if([string]$smoke.ModelId -cne [string]$Gate.ModelId -or [string]$smoke.ModelSha256 -cne [string]$Gate.ModelSha256){[void]$errors.Add('SmokeModelIdentityMismatch')}
     if([string]$smoke.RuntimeId -cne [string]$Gate.RuntimeId -or [string]$smoke.RuntimeSha256 -cne [string]$Gate.RuntimeSha256){[void]$errors.Add('SmokeRuntimeIdentityMismatch')}
     if([string]$smoke.ApiModelId -cne $ExpectedApiModelId){[void]$errors.Add('SmokeApiModelIdentityMismatch')}
+    if([string]$smoke.ApiBaseUri -cne 'http://127.0.0.1:8081' -or [string]::IsNullOrWhiteSpace([string]$smoke.RunId)){[void]$errors.Add('SmokeRunOrApiEndpointMissing')}
+    if([string]$smoke.ExpectedVisibleContent -cne 'QWEN36_RUNTIME_OK'){[void]$errors.Add('SmokeExpectedMarkerMismatch')}
+    $request=Get-Qwen36OptionalPropertyValue -InputObject $smoke -Name 'Request'
+    $messages=@(Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'messages' -Default @())
+    if([string](Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'model' -Default '') -cne $ExpectedApiModelId -or
+       [int](Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'max_tokens' -Default 0) -ne 96 -or
+       (Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'stream' -Default $true) -ne $false -or
+       (Get-Qwen36OptionalPropertyValue -Object $request -Name 'enable_thinking' -Default $true) -ne $false -or
+       [string](Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'reasoning_effort' -Default '') -cne 'off' -or
+       [double](Get-Qwen36OptionalPropertyValue -InputObject $request -Name 'temperature' -Default -1) -ne 0 -or
+       $messages.Count -ne 1 -or
+       [string](Get-Qwen36OptionalPropertyValue -InputObject $messages[0] -Name 'role' -Default '') -cne 'user' -or
+       [string](Get-Qwen36OptionalPropertyValue -InputObject $messages[0] -Name 'content' -Default '') -cne 'Reply with exactly the text QWEN36_RUNTIME_OK.'){
+        [void]$errors.Add('SmokeRequestContractMismatch')
+    }
     $repetitions=@($smoke.Repetitions)
     if($repetitions.Count -ne 3){[void]$errors.Add('SmokeRepetitionsArrayCountMismatch')}
     foreach($repetition in $repetitions){
-        if($repetition.Passed -ne $true -or [string]$repetition.FinishReason -cne 'stop' -or [string]$repetition.VisibleContent -cne 'QWEN36_RUNTIME_OK'){
+        $response=Get-Qwen36OptionalPropertyValue -InputObject $repetition -Name 'Response'
+        $choices=@(Get-Qwen36OptionalPropertyValue -InputObject $response -Name 'choices' -Default @())
+        $choice=$null;if($choices.Count -eq 1){$choice=$choices[0]}
+        $responseMessage=Get-Qwen36OptionalPropertyValue -InputObject $choice -Name 'message'
+        $rawVisible=[string](Get-Qwen36OptionalPropertyValue -InputObject $responseMessage -Name 'content' -Default '')
+        $rawFinish=[string](Get-Qwen36OptionalPropertyValue -InputObject $choice -Name 'finish_reason' -Default '')
+        if($repetition.Passed -ne $true -or [string]$repetition.FinishReason -cne 'stop' -or [string]$repetition.VisibleContent -cne 'QWEN36_RUNTIME_OK' -or
+           $choices.Count -ne 1 -or $rawFinish -cne 'stop' -or $rawVisible -cne 'QWEN36_RUNTIME_OK'){
             [void]$errors.Add(('SmokeRepetitionFailed: '+[string]$repetition.Repetition))
         }
     }
