@@ -26,6 +26,10 @@ if(-not(Test-Path -LiteralPath $runtimeManagerPath -PathType Leaf)){throw 'Runti
 . $enginePath
 . $runtimeManagerPath -WorkspaceRoot $script:ECWorkspace -ModuleRoot (Split-Path -Parent $runtimeManagerPath) -LibraryMode
 if(Test-Path -LiteralPath $script:ECCeilingPath -PathType Leaf){. $script:ECCeilingPath}
+$script:ECThermalPath=Join-Path $script:ECWorkspace 'Launcher\Engine\Compute\ThermalPacing.ps1'
+if(-not(Test-Path -LiteralPath $script:ECThermalPath -PathType Leaf)){throw 'Workload-aware thermal pacing engine is missing.'}
+. $script:ECThermalPath
+$script:ECConsecutiveHeavyRuns=0
 $script:ECConfig=Get-LocalAIJsonFile -Path (Join-Path $script:ECWorkspace 'Config\Launcher.json')
 $script:ECBaseUrl='http://127.0.0.1:5001/v1'
 if($script:ECConfig.PSObject.Properties.Name -contains 'KoboldCppPort' -and [int]$script:ECConfig.KoboldCppPort -ne 5001){$script:ECBaseUrl=('http://127.0.0.1:{0}/v1' -f [int]$script:ECConfig.KoboldCppPort)}
@@ -246,6 +250,9 @@ function Invoke-ECLegacyJob {
     $status='Completed';$failure=''
     if($result.WasTruncated -or [string]$result.FinishReason -ne 'stop'){$status='CompletedWithWarnings';$failure='Generation did not finish with finish_reason=stop.'}
     if([string]$Job.ModelId -eq 'DeepSeek-R1-Distill-Llama-8B-Uncensored' -and $traceSource -ne 'API message reasoning_content field'){$status='CompletedWithWarnings';$failure='DeepSeek reasoning_content field absent; ordinary assistant text is not an acceptable substitute.'}
+    $pacingDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds ((Get-Date)-$start).TotalSeconds -PromptTokens ([int]$result.PromptTokens) -CompletionTokens ([int]$result.CompletionTokens) -ConsecutiveHeavyRuns $script:ECConsecutiveHeavyRuns -TelemetryStatus 'Unavailable_TimerFallback'
+    if($pacingDecision.WorkloadClass -in @('Heavy','VeryHeavy')){$script:ECConsecutiveHeavyRuns++}else{$script:ECConsecutiveHeavyRuns=0}
+    $pacingWait=Wait-LocalAIThermalPacing -Decision $pacingDecision -Label ($Job.ModelId+'/'+$Job.SceneId)
     $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
     $profileInfo=Get-Item -LiteralPath $Binding.ProfilePath
     $record=[pscustomobject]@{
@@ -259,7 +266,7 @@ function Invoke-ECLegacyJob {
         AppliedMaxTokens=$result.AppliedMaxTokens;CompletionTokens=$result.CompletionTokens;FinishReason=$result.FinishReason;WasTruncated=[bool]$result.WasTruncated
         VisibleOutput=$result.Text;ReasoningContent=$(if($traceSource -eq 'API message reasoning_content field'){[string]$trace}else{''});ReasoningSource=$traceSource
         Status=$status;Failure=$failure;StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o');DurationSeconds=[math]::Round(((Get-Date)-$start).TotalSeconds,2)
-        RunnerSHA256=$script:ECRunnerHash;HumanReview='Pending';CreatedAt=(Get-Date).ToString('o')
+        ThermalPacing=$pacingDecision;PacingWait=$pacingWait;RunnerSHA256=$script:ECRunnerHash;HumanReview='Pending';CreatedAt=(Get-Date).ToString('o')
     }
     return (Save-ECRunRecord -Record $record)
 }
@@ -407,6 +414,9 @@ function Invoke-ECQwenJob {
     elseif(-not $actualFit){[void]$warnings.Add('Actual prompt usage plus requested output and safety exceeds qualified context.')}
     if([string]::IsNullOrWhiteSpace($visible)){[void]$warnings.Add('Visible assistant content is empty.')}
     $status='Completed';if($warnings.Count -gt 0){$status='CompletedWithWarnings'}
+    $pacingDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds ((Get-Date)-$start).TotalSeconds -PromptTokens $(if($null -ne $actualPrompt){[int]$actualPrompt}else{[int]$tokenCount}) -CompletionTokens $(if($null -ne $completion){[int]$completion}else{0}) -ConsecutiveHeavyRuns $script:ECConsecutiveHeavyRuns -TelemetryStatus 'Unavailable_TimerFallback'
+    if($pacingDecision.WorkloadClass -in @('Heavy','VeryHeavy')){$script:ECConsecutiveHeavyRuns++}else{$script:ECConsecutiveHeavyRuns=0}
+    $pacingWait=Wait-LocalAIThermalPacing -Decision $pacingDecision -Label ($Job.ModelId+'/'+$Job.SceneId)
     $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
     $promptHash=Get-ECHashText -Text (([string]$scene.SystemPrompt)+[Environment]::NewLine+[string]$scene.UserPrompt)
     $record=[pscustomobject]@{
@@ -419,7 +429,7 @@ function Invoke-ECQwenJob {
         Request=$body;RequestJSON=$requestJson;RequestSHA256=(Get-ECHashText -Text $requestJson);Response=$response
         VisibleOutput=$visible;ReasoningContent=$trace;ReasoningSource=$(if($trace){'API message reasoning_content field'}else{'NotPresent'})
         FinishReason=$finish;Status=$status;Warnings=@($warnings.ToArray());StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o')
-        DurationSeconds=[math]::Round(((Get-Date)-$start).TotalSeconds,2);RunnerSHA256=$script:ECRunnerHash;HumanReview='Pending';CreatedAt=(Get-Date).ToString('o')
+        DurationSeconds=[math]::Round(((Get-Date)-$start).TotalSeconds,2);ThermalPacing=$pacingDecision;PacingWait=$pacingWait;RunnerSHA256=$script:ECRunnerHash;HumanReview='Pending';CreatedAt=(Get-Date).ToString('o')
     }
     return (Save-ECRunRecord -Record $record)
 }
@@ -474,6 +484,7 @@ function Release-ECQwenFullQueue {
     $phase='QWEN_PILOT_Q4';if($ModelId -like 'Qwen3.6*'){$phase='QWEN_PILOT_Q36'}
     $pilot=@($state.Jobs|Where-Object {$_.Phase -eq $phase -and $_.Status -in @('Completed','CompletedWithWarnings')})
     if($pilot.Count -ne 7 -or @($pilot|Where-Object {$_.Status -ne 'Completed'}).Count -gt 0){throw 'All seven pilot jobs must complete without warnings before release.'}
+    if(@($pilot|Where-Object {$_.ReviewStatus -ne 'APPROVE'}).Count -gt 0){throw 'Each of the seven pilot outputs must be individually reviewed and marked APPROVE in the review menu before full-queue release.'}
     $answer=Read-Host ('Review all seven pilot outputs for '+$ModelId+' and type APPROVE to create the 48-run matrix')
     if($answer -cne 'APPROVE'){Write-Host 'Full queue remains unreleased.' -ForegroundColor Yellow;return}
     if($null -eq $state.PilotReviews.PSObject.Properties[$ModelId]){$state.PilotReviews|Add-Member -NotePropertyName $ModelId -NotePropertyValue ([pscustomobject]@{Decision='APPROVE';ReviewedAt=(Get-Date).ToString('o');Reviewer='Local operator'})}
@@ -524,11 +535,14 @@ function Release-ECWinnerCrossValidation {
     $model=Get-ECModelDefinition -ModelId $ModelId
     $allowed=@($model.PrimaryConditions|ForEach-Object {$_.Id})
     if($allowed -notcontains $WinnerPresetId){throw 'Selected winner is not one of the tested primary conditions.'}
+    $stateBefore=Get-ECState
+    $primary=@($stateBefore.Jobs|Where-Object {$_.ModelId -eq $ModelId -and $_.SceneId -eq $model.PrimaryScene})
+    if($primary.Count -eq 0 -or @($primary|Where-Object {$_.Status -ne 'Completed' -or $_.ReviewStatus -ne 'APPROVE'}).Count -gt 0){throw 'Every primary-ladder output must complete and be individually reviewed APPROVE before selecting the winner.'}
     $state=Get-ECState
     $jobs=@($state.Jobs|Where-Object {$_.ModelId -eq $ModelId -and $_.LaneType -eq 'WinnerCrossValidation' -and $_.Status -eq 'HeldForReview'})
     if($jobs.Count -ne 3){throw 'Expected exactly three held winner cross-validation requests.'}
     $winner=@($model.PrimaryConditions|Where-Object {$_.Id -eq $WinnerPresetId})|Select-Object -First 1
-    foreach($job in $jobs){$job.PresetId=$WinnerPresetId;$job.Parameters=$winner.Parameters;$job.Status='Queued';$job.HoldReason='Released after human winner selection: '+$WinnerPresetId}
+    foreach($job in $jobs){$job.PresetId=$WinnerPresetId;$job.Parameters=$winner.Parameters;$job.JobId=$job.Phase+'|'+$job.ModelId+'|'+$job.SceneId+'|'+$WinnerPresetId+'|R'+$job.Repetition;$job.Status='Queued';$job.HoldReason='Released after human winner selection: '+$WinnerPresetId}
     $state.WinnerSelections|Add-Member -NotePropertyName $ModelId -NotePropertyValue ([pscustomobject]@{WinnerPresetId=$WinnerPresetId;SelectedAt=(Get-Date).ToString('o')}) -Force
     Save-ECCampaignState -State $state
 }
