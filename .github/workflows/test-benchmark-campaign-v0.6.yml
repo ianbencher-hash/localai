@@ -217,6 +217,11 @@ jobs:
           NightlyQualification.ps1
           Get-StandaloneBatchDisposition
           ReasoningTraceOnly
+          `$run.CooldownDurationSeconds = [int]`$cooldownDecision.EffectiveCooldownSeconds
+          if (`$outcome.Run.CooldownDurationSeconds -gt `$idleSeconds) { `$idleSeconds = [int]`$outcome.Run.CooldownDurationSeconds }
+          Wait-StandalonePostRunCooldown -JobId ([string]`$coolingJob.JobId)
+          PostRunIdleUntil
+          PostRunIdleStatus
           "@
           [System.IO.File]::WriteAllText($fixtureRunnerPath, $fixtureRunnerText, [System.Text.Encoding]::UTF8)
           $fixtureRunnerHash = (Get-FileHash -LiteralPath $fixtureRunnerPath -Algorithm SHA256).Hash.ToLowerInvariant()
