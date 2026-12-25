@@ -11,6 +11,8 @@
     "Launcher\\Modules\\Qwen4PleInference\\Qwen4PleLifecycle.ps1",
     "Config\\Benchmarks\\Campaigns\\Qwen4_RuntimeEntry_v0.5.1.json",
     "Config\\Benchmarks\\Campaigns\\Qwen4_SemanticPilot7_v0.5.1.json",
-    "Config\\Benchmarks\\Campaigns\\Qwen4_FullMatrix48_v0.5.1.json"
+    "Config\\Benchmarks\\Campaigns\\Qwen4_FullMatrix48_v0.5.1.json",
+    "Launcher\\Modules\\Qwen4PleInference\\Qwen4SemanticPilot.ps1",
+    "Launcher\\Modules\\Qwen4PleInference\\Start_Qwen4PleInference.bat"
   ]
 }
