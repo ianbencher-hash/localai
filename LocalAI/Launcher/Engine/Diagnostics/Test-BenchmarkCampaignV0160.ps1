@@ -6,13 +6,15 @@ if ([string]::IsNullOrWhiteSpace($WorkspaceRoot)) {
 }
 $WorkspaceRoot=[System.IO.Path]::GetFullPath($WorkspaceRoot)
 $pipelineRunner=Join-Path $WorkspaceRoot 'Launcher\Modules\PipelineRunner\run.ps1'
+$campaignCenterRunner=Join-Path $WorkspaceRoot 'Launcher\Modules\BenchmarkCampaigns\run.ps1'
+$campaignCenterModule=Join-Path $WorkspaceRoot 'Launcher\Modules\BenchmarkCampaigns\module.json'
 $standaloneRunner=Join-Path $WorkspaceRoot 'Launcher\Modules\StandaloneBenchmarks\run.ps1'
 $standaloneModulePath=Join-Path $WorkspaceRoot 'Launcher\Modules\StandaloneBenchmarks\module.json'
 $thermalEngine=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ThermalPacing.ps1'
 $pipelineEngine=Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineEngine.ps1'
 $thermalTest=Join-Path $WorkspaceRoot 'Launcher\Engine\Diagnostics\Test-ThermalPacing.ps1'
 $manifestTest=Join-Path $WorkspaceRoot 'Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1'
-$files=@($pipelineRunner,$standaloneRunner,$standaloneModulePath,$thermalEngine,$pipelineEngine,$thermalTest,$manifestTest)
+$files=@($pipelineRunner,$campaignCenterRunner,$campaignCenterModule,$standaloneRunner,$standaloneModulePath,$thermalEngine,$pipelineEngine,$thermalTest,$manifestTest)
 foreach($path in $files){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required benchmark campaign file missing: $path"}}
 $checks=New-Object System.Collections.ArrayList
 function Add-Check([string]$Name,[bool]$Passed,[string]$Detail) {
@@ -20,7 +22,7 @@ function Add-Check([string]$Name,[bool]$Passed,[string]$Detail) {
     if(-not $Passed){Write-Host "[FAIL] $Name - $Detail" -ForegroundColor Red}
     else{Write-Host "[PASS] $Name" -ForegroundColor Green}
 }
-foreach($path in @($pipelineRunner,$standaloneRunner,$thermalEngine,$thermalTest,$manifestTest)){
+foreach($path in @($pipelineRunner,$campaignCenterRunner,$standaloneRunner,$thermalEngine,$thermalTest,$manifestTest)){
     $tokens=$null;$parseErrors=$null
     [void][System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$parseErrors)
     Add-Check ("PowerShell 5.1 syntax: "+(Split-Path -Leaf $path)) (@($parseErrors).Count -eq 0) (@($parseErrors|ForEach-Object{$_.Message}) -join '; ')
@@ -33,7 +35,10 @@ Add-Check 'Pipeline runner uses benchmark-only preset overlays' ($pipelineText.C
 Add-Check 'Benchmark-only pipelines hidden from normal menu' ($pipelineText.Contains('BenchmarkOnly') -and $pipelineText.Contains('$normalDefinitionFiles')) 'Pilot definitions should only be accessible through explicit campaign ID.'
 Add-Check 'Pipeline campaign is checkpointed and resumable' ($pipelineText.Contains('Invoke-PipelineBenchmarkCampaign') -and $pipelineText.Contains('Save-PipelineBenchmarkCampaignState')) 'Campaign runner and state writer must exist.'
 Add-Check 'Matched campaign supports explicit independent replication' ($pipelineText.Contains("Type REPEAT") -and $pipelineText.Contains('BenchmarkReplicationIndex') -and $pipelineText.Contains('ReplicationIndex')) 'A completed first-pass matrix can be repeated without overwriting prior RunIds.'
-Add-Check 'Pipeline campaign has a menu entry' ($pipelineText.Contains("12. Run/resume matched multi-scenario support-model pilot") -and $pipelineText.Contains("'12' { Invoke-PipelineBenchmarkCampaign }")) 'Pipeline menu option 12 is reserved for the pilot.'
+Add-Check 'Pipeline campaign has a dedicated top-level entry' ((Get-Content -LiteralPath $campaignCenterRunner -Raw -Encoding UTF8).Contains('-OpenBenchmarkCampaign') -and $pipelineText.Contains('[switch]$OpenBenchmarkCampaign') -and $pipelineText.Contains('if ($OpenBenchmarkCampaign)') -and -not $pipelineText.Contains('12. Run/resume matched multi-scenario support-model pilot')) 'The Benchmark Campaign Center opens the campaign directly; normal pipeline menus remain focused on ordinary work.'
+$counterInitIndex=$pipelineText.IndexOf('$script:ThermalConsecutiveHeavyRuns = 0',[System.StringComparison]::Ordinal)
+$counterReadIndex=$pipelineText.IndexOf('([int]$script:ThermalConsecutiveHeavyRuns)',[System.StringComparison]::Ordinal)
+Add-Check 'Thermal heavy-run state is initialized before strict-mode reads' ($counterInitIndex -ge 0 -and $counterReadIndex -gt $counterInitIndex -and -not $pipelineText.Contains('if ($null -eq $script:ThermalConsecutiveHeavyRuns)')) 'The module assigns the state directly before any benchmark stage can read it.'
 Add-Check 'DeepSeek trace must be API reasoning_content' ($pipelineText.Contains('ReasoningSourceRequired') -and $pipelineText.Contains('required reasoning source')) 'The exact source field must be verified before handoff.'
 $standaloneModule=Get-Content -LiteralPath $standaloneModulePath -Raw -Encoding UTF8 | ConvertFrom-Json
 $actualStandaloneRunnerHash=(Get-FileHash -LiteralPath $standaloneRunner -Algorithm SHA256).Hash.ToLowerInvariant()
