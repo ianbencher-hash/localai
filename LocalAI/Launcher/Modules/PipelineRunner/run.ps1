@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot)
+param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot,[switch]$CampaignOnly)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 # Model-picker selection sets the single-request default only; explicit pipeline-stage presets remain authoritative.
@@ -1231,6 +1231,8 @@ function Show-ProfileCatalogue {
     foreach ($file in @(Get-ChildItem -LiteralPath $profileRoot -Filter '*.json' -File | Sort-Object Name)) { try { $p=Get-LocalAIJsonFile -Path $file.FullName; $state=if ($p.ReadyForGeneration) {'Ready'} else {'Not configured'}; Write-Host (' {0,-24} {1,-17} {2}' -f $p.Id,$state,$p.Name) } catch { Write-Host (' {0} [INVALID: {1}]' -f $file.Name,$_.Exception.Message) -ForegroundColor Red } }
     Write-Host ''; [void](Read-Host 'Press Enter to return')
 }
+if($CampaignOnly){Invoke-PipelineBenchmarkCampaign;return}
+
 while ($true) {
     $script:LastArchivedErrorMessage=''
     Clear-Host; Write-Host '============================================================' -ForegroundColor DarkCyan; Write-Host '       MODEL-SPECIFIC GENERATION PRESETS AND PIPELINES' -ForegroundColor Cyan; Write-Host '============================================================' -ForegroundColor DarkCyan; Write-Host ('KoboldCpp endpoint: {0}' -f $baseUrl) -ForegroundColor DarkGray
