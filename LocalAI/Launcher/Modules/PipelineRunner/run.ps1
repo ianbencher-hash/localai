@@ -763,7 +763,20 @@ function Invoke-PipelineDefinition {
                     if([string]::IsNullOrWhiteSpace($repairSuffix)){throw ('ContractRepair is enabled for stage {0} without a PromptSuffix.' -f $stage.Id)}
                     $repairPrompt=$userPrompt+[Environment]::NewLine+[Environment]::NewLine+'OUTPUT CONTRACT REPAIR (attempt '+$repairIndex+')'+[Environment]::NewLine+$repairSuffix+[Environment]::NewLine+'Do not reduce the requested output allowance. Preserve all original requirements and produce the complete compliant output.'
                     $repairStarted=(Get-Date).ToString('o')
+                    $repairResourceStart=$null;$repairResourceEnd=$null
+                    if(Get-Command Get-LocalAIResourceSample -ErrorAction SilentlyContinue){
+                        $repairResourceStart=Get-LocalAIResourceSample -WorkspaceRoot $WorkspaceRoot -Label ('{0}:Repair{1}:Start' -f $stage.Id,$repairIndex) -ProcessIds @([int]$ctx.Context.ProcessId)
+                        $null=Save-LocalAIResourceSample -WorkspaceRoot $WorkspaceRoot -Sample $repairResourceStart -RunId ([string]$record.RunId)
+                    }
                     $repairResult=Invoke-LocalAIChatCompletion -BaseUrl $baseUrl -ModelId $modelId -SystemPrompt $systemPrompt -UserPrompt $repairPrompt -Preset $preset -ModelProfile $profile -MaxTokens $maxTokens -ApiKey $apiKey -SafetyMarginTokens $safetyMargin -MinimumOutputTokens $minimumOutput -RequireFullOutputBudget:$NonInteractiveBenchmarkRun
+                    if(Get-Command Get-LocalAIResourceSample -ErrorAction SilentlyContinue){
+                        $repairResourceEnd=Get-LocalAIResourceSample -WorkspaceRoot $WorkspaceRoot -Label ('{0}:Repair{1}:End' -f $stage.Id,$repairIndex) -ProcessIds @([int]$ctx.Context.ProcessId)
+                        $null=Save-LocalAIResourceSample -WorkspaceRoot $WorkspaceRoot -Sample $repairResourceEnd -RunId ([string]$record.RunId)
+                    }
+                    $repairSeconds=[Math]::Round(((Get-Date)-[DateTime]::Parse([string]$repairStarted)).TotalSeconds,2)
+                    $repairThermalDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds $repairSeconds -PromptTokens ([int]$repairResult.PromptTokens) -CompletionTokens ([int]$repairResult.CompletionTokens) -ConsecutiveHeavyRuns ([int]$script:ThermalConsecutiveHeavyRuns)
+                    if([string]$repairThermalDecision.WorkloadClass -in @('Heavy','VeryHeavy')){$script:ThermalConsecutiveHeavyRuns++}else{$script:ThermalConsecutiveHeavyRuns=0}
+                    $repairThermalWait=Wait-LocalAIThermalPacing -Decision $repairThermalDecision -Label ([string]$stage.Name+' repair')
                     if($repairResult.WasTruncated){throw ('Contract repair for stage {0} was truncated. The original output contract and token allowance were preserved; no partial repair was handed downstream.' -f $stage.Id)}
                     $repairValidation=Invoke-LocalAIOutputContractValidation -Text ([string]$repairResult.Text) -Settings $stage.OutputValidation -StageId ([string]$stage.Id)
                     $stageRecord.RepairAttempts=@($stageRecord.RepairAttempts)+@([pscustomobject]@{
@@ -772,8 +785,10 @@ function Invoke-PipelineDefinition {
                         PromptTokens=$repairResult.PromptTokens;ContextLimitTokens=$repairResult.ContextLimitTokens
                         RequestedMaxTokens=$repairResult.RequestedMaxTokens;AppliedMaxTokens=$repairResult.AppliedMaxTokens
                         FinishReason=$repairResult.FinishReason;Truncated=$repairResult.WasTruncated;Validation=$repairValidation
+                        ResourceStartSample=$repairResourceStart;ResourceEndSample=$repairResourceEnd
+                        ThermalPacingDecision=$repairThermalDecision;ThermalPacingWait=$repairThermalWait
                     })
-                    $result=$repairResult;$validationResult=$repairValidation
+                    $result=$repairResult;$validationResult=$repairValidation;$effectiveHandoffText=[string]$repairResult.Text
                     $stageRecord.Output=[string]$result.Text;$stageRecord.Request=$result.Request;$stageRecord.Response=$result.Response
                     $stageRecord.PromptTokens=$result.PromptTokens;$stageRecord.ContextLimitTokens=$result.ContextLimitTokens
                     $stageRecord.RequestedMaxTokens=$result.RequestedMaxTokens;$stageRecord.AppliedMaxTokens=$result.AppliedMaxTokens
@@ -781,7 +796,15 @@ function Invoke-PipelineDefinition {
                     $stageRecord.OutputValidation=$validationResult
                     $stageValidationResults[[string]$stage.Id]=$validationResult
                     $stageValidationReports[[string]$stage.Id]=[string]$validationResult.Report
-                    if([string]$validationResult.Status -eq 'PASS'){Write-Host ('Output contract repaired and passed for {0} on one same-budget attempt.' -f $stage.Id) -ForegroundColor Green}
+                    if([string]$validationResult.Status -eq 'PASS'){
+                        if([int]$record.OutputValidationFailureCount -gt 0){$record.OutputValidationFailureCount=[int]$record.OutputValidationFailureCount-1}
+                        if([int]$record.OutputValidationFailureCount -eq 0){$record.OutputValidationStatus='PASS'}
+                        Write-Host ('Output contract repaired and passed for {0} on one same-budget attempt.' -f $stage.Id) -ForegroundColor Green
+                    }
+                }
+                if([string]$validationResult.Status -eq 'FAIL' -and [string](Get-LocalAIPropertyValue -Object $stage.ContractRepair -Name 'FailurePolicy' -Default 'Stop') -eq 'Stop'){
+                    [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
+                    throw ('Output contract remained failed after one repair attempt for stage {0}. The original allowance and contract remain unchanged.' -f $stage.Id)
                 }
             }
             if ($stage.PSObject.Properties.Name -contains 'PassGate' -and $null -ne $stage.PassGate -and [bool](Get-LocalAIPropertyValue -Object $stage.PassGate -Name 'Enabled' -Default $false)) {
