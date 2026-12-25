@@ -99,13 +99,13 @@ v0.2.8 smoke fix required exact visible QWEN36_RUNTIME_OK content and finish_rea
 
 v0.2.9 changes `RustingStrataLifecycle.ps1` by adding `Get-Qwen36OptionalPropertyValue`, safe for PSCustomObject and IDictionary objects. The smoke classifier now safely handles missing reasoning_content/content, while still requiring exact visible output and normal stop. Regression cases cover content-only response, dictionary-shaped response, missing visible content, reasoning-only/truncated, wrong marker and request errors.
 
-Windows CI run51726872495 passed all steps:
+Windows CI run51727607243 passed all steps:
 - Windows PowerShell parser and regression suite success.
 - Exact v0.2.9 payload assembly success.
 - Artifact upload success.
 - Run: https://github.com/ianbencher-hash/localai/actions/runs/51727607243
 - Artifact ID17826300196, `LocalAI_Qwen35Inference_v0.2.9`, expires2027-01-08.
-- Extracted installer ZIP size73,991 bytes, SHA-256 `de415ff8a115e9b04bf7f107fcc557f61a5caf357e78aef5e563b41ac4c215c4`.
+- Extracted installer ZIP size75,599 bytes, SHA-256 `de415ff8a115e9b04bf7f107fcc557f61a5caf357e78aef5e563b41ac4c215c4`.
 - Local download: `/mnt/data/LocalAI_Qwen35Inference_v0.2.9_install.zip`.
 
 Next target step: run `Tools\Qwen35RuntimeKit\Install_Qwen35Inference_v0.2.9.bat`, restart Start_LocalAI.bat, confirm the old Qwen3.6 server is stopped (option20 did so; option5 status can check), then option19. Option18 need not be repeated unless gate invalidated/model/runtime hashes change. After successful exact visible smoke, use option20 to verify unload/stop. If smoke fails, use option20 and preserve new state, API smoke JSON and server stdout/stderr. No semantic batch until three visible completions pass.
