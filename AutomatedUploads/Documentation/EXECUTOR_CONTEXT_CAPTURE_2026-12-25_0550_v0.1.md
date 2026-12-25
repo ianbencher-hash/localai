@@ -35,7 +35,7 @@ The user asked whether a slower actual token-generation rate could change output
 - RustingStrata current docs list Gemma4 but it is greedy-only and uses CPU attention; --kv, --chunk, --parallel and --cache-ram have no effect on that path. It can be a fixed-decoding synthesis/adjudication candidate, but a sampler ladder must use an engine that really supports sampling.
 
 ### Runtime switching for pipelines
-The controller must select role/model/preset based on accumulated evidence for future stages. Switch only at stage boundaries after active generation has finished or been explicitly checkpointed/stopped. New stage results may alter future unstarted jobs but never silently rewrite an active job's model or preset.
+The controller must select role/model/preset based on accumulated evidence for future stages. It may monitor streamed partial output for loops, schema drift, missing obligations and emerging failure, and preserve partial output/checkpoints. It must not hot-swap model/preset during an active generation. Any stop/recovery follows explicit policy at a safe boundary; completed-stage results select only future unstarted stages.
 
 RustingStrata's current API documents POST /api/load, POST /api/unload, /v1/models identity, and per-model prompt-cache files. A future approach may retain one RustingStrata server process and explicitly unload/load different supported models within that server, avoiding process restarts between all-RustingStrata stages. This is not implemented or target-qualified. Test request draining, model identity, load/unload failures, memory cleanup, ownership, prompt-cache compatibility and recovery first. Other engines need separate adapters. Runtime Manager remains KoboldCpp-only today.
 
