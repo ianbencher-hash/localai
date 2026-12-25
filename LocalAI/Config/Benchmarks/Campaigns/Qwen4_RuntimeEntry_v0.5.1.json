@@ -9,6 +9,12 @@
       "FileName": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
       "Bytes": 15537914080,
       "Sha256": "f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c"
+    },
+    "SecondShard": {
+      "FileName": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+      "Bytes": 42949672960,
+      "Sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49",
+      "Source": "https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/blob/main/SHA256SUMS"
     }
   },
   "ExternalPLE": {
@@ -56,5 +62,28 @@
     "Exact managed PID stop confirmed",
     "Recovery path retains model and PLE source"
   ],
-  "StatusNote": "The second IQ3_XXS shard is listed in remote model source but has not been verified in the target installation. No target-side Qwen4 load has been demonstrated."
+  "StatusNote": "The second IQ3_XXS shard is listed in remote model source but has not been verified in the target installation. No target-side Qwen4 load has been demonstrated.",
+  "RuntimeArguments": [
+    "--ple",
+    "E:\\RAG\\Qwen4-35B-A3B-ngram-Q8_0.gguf_file",
+    "--ple-rows",
+    "disk",
+    "--ctx",
+    "4096",
+    "--kv",
+    "q8",
+    "--threads",
+    "4",
+    "--addr",
+    "127.0.0.1:8081"
+  ],
+  "SafetyGate": {
+    "MinimumAvailableRamBytes": 6442450944,
+    "MaximumPreLoadCommitPercent": 75,
+    "MinimumDedicatedGpuFreeBytes": 1073741824,
+    "MinimumPostLoadAvailableRamBytes": 2147483648,
+    "MaximumPostLoadCommitPercent": 85,
+    "MinimumPostLoadDedicatedGpuFreeBytes": 536870912,
+    "RequirePositiveOwnerIdentity": true
+  }
 }
