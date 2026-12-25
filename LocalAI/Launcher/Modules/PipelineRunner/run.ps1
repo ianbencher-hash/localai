@@ -2,6 +2,7 @@
 param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
+$script:SelectedModelConfigurationWarningShown=$false
 $WorkspaceRoot=[System.IO.Path]::GetFullPath($WorkspaceRoot)
 $enginePath=Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineEngine.ps1'
 $profileRoot=Join-Path $WorkspaceRoot 'Config\GenerationProfiles\KoboldCpp'
