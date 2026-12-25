@@ -242,6 +242,36 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     Add-Check 'Component economy counts helper cost and leaves relief dispositions human-gated' ($metrics.HelperPromptTokens -eq 120 -and $metrics.HelperCompletionTokens -eq 90 -and $metrics.WholeRoutePromptTokensAssisted -eq 1020 -and $metrics.WholeRouteCompletionTokensAssisted -eq 520 -and $metrics.FinalQualityDisposition -eq 'PENDING_HUMAN_REVIEW' -and $metrics.ContextReliefDisposition -eq 'PENDING_HUMAN_REVIEW_MATERIALITY_AND_QUALITY' -and $metrics.WorkloadReliefDisposition -eq 'PENDING_HUMAN_REVIEW' -and $null -eq $metrics.PSObject.Properties['Efficient']) 'No automatic efficiency flag or promotion.'
     Add-Check 'BM-DISTILL has real packet, release, pair preflight, comparator and outcome review paths' ($engineComponentText.Contains('Invoke-ECComponentDistillPacket') -and $engineComponentText.Contains('Release-ECComponentDistillContinuation') -and $engineComponentText.Contains('Invoke-ECComponentDistillComparison') -and $engineComponentText.Contains('Test-ECDistillPairContextFit') -and $engineComponentText.Contains('Set-ECDistillOutcomeReview') -and $engineComponentText.Contains('RequiredContextTokens 3072')) 'Missing required execution path or pair context gate.'
 
+    # Qwen3.6 / RustingStrata 1.8.9 static and synthetic checks.
+    $q36Model=@($campaign.QwenModels|Where-Object {$_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL'})|Select-Object -First 1
+    $q36Api='Qwen3.6-35B-A3B-UD-Q2_K_XL'
+    $q36Scene=[pscustomobject]@{BenchmarkId='BM-WRITE-001';SystemPrompt='System fixture';UserPrompt='User fixture';MaxTokens=1500}
+    $q36Preset=[pscustomobject]@{temperature=1.0;top_p=0.95;top_k=20;min_p=0.0;presence_penalty=1.5;repetition_penalty=1.0;enable_thinking=$true}
+    $q36Models=[pscustomobject]@{data=@([pscustomobject]@{id=$q36Api})}
+    $q36Props=[pscustomobject]@{default_generation_settings=[pscustomobject]@{n_ctx=4096};total_slots=1;build_info=[pscustomobject]@{version='1.8.9'}}
+    $q36Identity=Test-ECQwenRuntimeIdentityContext -ModelList $q36Models -Props $q36Props -ExpectedModelApiName $q36Api -ExpectedContextTokens 4096 -RequireExactModelApiId $true -RequireBuildInfo $true
+    Add-Check 'Qwen36 exact API identity, context, slot count and runtime build information' ($q36Identity.Passed -and $q36Identity.ApiModelId -ceq $q36Api -and $q36Identity.TotalSlots -eq 1)
+    $q36Lookalike=[pscustomobject]@{data=@([pscustomobject]@{id=($q36Api+'-copy')})}
+    $q36BadIdentity=Test-ECQwenRuntimeIdentityContext -ModelList $q36Lookalike -Props $q36Props -ExpectedModelApiName $q36Api -ExpectedContextTokens 4096 -RequireExactModelApiId $true -RequireBuildInfo $true
+    Add-Check 'Qwen36 rejects API model suffix/lookalikes' (-not $q36BadIdentity.Passed)
+    $q36Count=New-ECQwenMessagesCountRequest -ApiModelId $q36Api -Scene $q36Scene
+    $q36Completion=New-ECQwenCompletionRequest -ApiModelId $q36Api -Scene $q36Scene -PresetParameters $q36Preset
+    $q36Parity=Test-ECQwenMessageParity -CountRequest $q36Count -CompletionRequest $q36Completion
+    Add-Check 'Qwen36 count/completion preserve messages and explicit thinking' ($q36Parity.Passed -and $q36Count.Body.thinking.type -ceq 'enabled' -and $q36Completion.Body.chat_template_kwargs.enable_thinking -eq $true)
+    Add-Check 'Qwen36 maps canonical repetition_penalty to API repeat_penalty' ($q36Completion.Body.repeat_penalty -eq 1.0 -and $null -eq $q36Completion.Body.repetition_penalty)
+    $q36Unknown=$false
+    try{$null=ConvertTo-ECQwenRequestParameters -Parameters ([pscustomobject]@{temperature=1;unsupported_sampler=1;enable_thinking=$true})}catch{$q36Unknown=$true}
+    Add-Check 'Qwen36 serializer rejects unsupported sampler keys' $q36Unknown
+    $q36Args=@('serve','--model','Qwen3.6.gguf','--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
+    $q36Build=[pscustomobject]@{version='1.8.9'}
+    $q36Template=Test-ECQwenTemplateDeterminism -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36Api -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride ''
+    Add-Check 'Qwen36 template contract pins 1.8.9/default GGUF renderer' $q36Template.Passed
+    $q36Override=Test-ECQwenTemplateDeterminism -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36Api -RuntimeBuildInfo $q36Build -ServerArguments ($q36Args+@('--chat-template','custom')) -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride ''
+    Add-Check 'Qwen36 template contract rejects custom renderer arguments' (-not $q36Override.Passed)
+    $q36Hash1=Get-ECQwenTemplateIdentity -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36Api -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride '' -ContextTokens 4096
+    $q36Hash2=Get-ECQwenTemplateIdentity -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36Api -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride '' -ContextTokens 4096
+    Add-Check 'Qwen36 render-contract fingerprint is stable SHA-256' ($q36Hash1 -ceq $q36Hash2 -and $q36Hash1 -match '^[0-9a-f]{64}$')
+
     $kestrelControl=Get-LocalJson 'Config\Pipelines\Pilot_Kestrel_GemmaControl_v0160.json'
     $kestrelDirect=Get-LocalJson 'Config\Pipelines\Pilot_Kestrel_GemmaDirect_v0170.json'
     $kestrelControlFinal=@($kestrelControl.Stages|Where-Object {$_.Id -eq $kestrelControl.FinalOutputStageId})|Select-Object -First 1
