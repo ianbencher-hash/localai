@@ -1,0 +1,16 @@
+{
+  "Id": "qwen4-ple-inference",
+  "Name": "Qwen4 Read-only PLE Technical Gate",
+  "Description": "Verify the exact Swift Qwen4 GGUF, external Q8_0 PLE and RustingStrata 1.8.9 runtime; optionally run its independent technical load/API/unload/stop gate. No semantic queue starts here.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 19,
+  "Version": "0.1.0",
+  "RequiredPaths": [
+    "Config\\InferenceRuntimes\\Qwen35RuntimeRegistry.json",
+    "Launcher\\Modules\\Qwen4PleInference\\Qwen4PleLifecycle.ps1",
+    "Config\\Benchmarks\\Campaigns\\Qwen4_RuntimeEntry_v0.5.1.json",
+    "Config\\Benchmarks\\Campaigns\\Qwen4_SemanticPilot7_v0.5.1.json",
+    "Config\\Benchmarks\\Campaigns\\Qwen4_FullMatrix48_v0.5.1.json"
+  ]
+}
