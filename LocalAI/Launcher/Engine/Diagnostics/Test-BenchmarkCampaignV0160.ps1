@@ -48,7 +48,6 @@ if($isPreservedV017Pair){
     $v017Markers=@('Get-LocalAIThermalCooldownDecision','ThermalCooldownGate.ps1','NightlyQualification.ps1','Get-StandaloneBatchDisposition','ReasoningTraceOnly')
     $missingV017Markers=@($v017Markers|Where-Object{-not $standaloneText.Contains($_)})
     Add-Check 'Standalone Workbench v0.17.0 cooldown/nightly contract remains present' ($missingV017Markers.Count -eq 0) ('Missing v0.17.0 contract markers: '+($missingV017Markers -join ', '))
-    $noV06PacingEngine=$notV06=$false
     $noV06PacingEngine=(-not $standaloneText.Contains('Get-LocalAIThermalPacingDecision'))
     $usesV017Decision=$standaloneText.Contains('Get-LocalAIThermalCooldownDecision')
     $usesV017Duration=$standaloneText.Contains('$run.CooldownDurationSeconds = [int]$cooldownDecision.EffectiveCooldownSeconds')
