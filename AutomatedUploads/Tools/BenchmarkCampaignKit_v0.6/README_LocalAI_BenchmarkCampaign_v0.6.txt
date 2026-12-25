@@ -51,6 +51,15 @@ WHAT THIS RELEASE ADDS
 - Type RESUME only for cells interrupted by a process exit/crash. It creates fresh attempts
   and preserves the prior partial pipeline archive.
 - Existing installed generation profile IDs and numeric values are unchanged.
+- The Pipeline Runner reads the model picker's SelectedModelConfiguration.json and,
+  when every identity/hash check passes, makes its selected preset the default in
+  the single-request preset selector. Manual sidecar presets are checked against
+  their own SHA-256, active model file and parent generation-profile hash.
+- The selected preset is applied to a temporary in-memory profile copy. Installed
+  generation-profile files are never rewritten. Pipeline stages that explicitly
+  name GenerationPreset keep their declared stage-specific preset; this bridge does
+  not silently override pipeline roles. The legacy TaskRole field is intentionally
+  not consumed because no task-role execution contract has been implemented.
 
 FIRST RUN
 ---------
@@ -84,6 +93,10 @@ SAFETY / COMPATIBILITY
 - Existing standalone queue jobs retain their configured idle as a minimum.
 - The installer only accepts the named standalone/pipeline baseline hashes or an
   already-installed matching file. It refuses unknown modified files.
+- One exact prior SingleModelLaunchQualification Pipeline Runner variant is now
+  accepted as an upgrade source. The replacement includes the v0.6 campaign and
+  thermal safeguards plus the validated selected-preset bridge; this is not a
+  general whitelist for modified runner files.
 
 
 STRICT OUTPUT FIT
