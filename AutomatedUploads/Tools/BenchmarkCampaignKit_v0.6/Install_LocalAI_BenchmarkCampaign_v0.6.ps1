@@ -143,6 +143,7 @@ try{
         if(-not $destination.StartsWith($rootPrefix,[System.StringComparison]::OrdinalIgnoreCase)){throw ("Install path escapes LocalAI workspace: "+$relative)}
         $directory=Split-Path -Parent $destination
         if(-not(Test-Path -LiteralPath $directory -PathType Container)){New-Item -ItemType Directory -Path $directory -Force|Out-Null}
+        $expectedHash=([string]$entry.Sha256).ToLowerInvariant()
         $backup=''
         if(Test-Path -LiteralPath $destination -PathType Leaf){
             $backup=Join-Path $backupRoot $relative
@@ -150,7 +151,7 @@ try{
             if(-not(Test-Path -LiteralPath $backupDirectory -PathType Container)){New-Item -ItemType Directory -Path $backupDirectory -Force|Out-Null}
             Copy-Item -LiteralPath $destination -Destination $backup -Force
         }
-        [void]$touched.Add([pscustomobject]@{Destination=$destination;Backup=$backup;HadOriginal=($backup -ne '');ExpectedInstalledHash=$newHash})
+        [void]$touched.Add([pscustomobject]@{Destination=$destination;Backup=$backup;HadOriginal=($backup -ne '');ExpectedInstalledHash=$expectedHash})
         $temporary=$destination+'.'+[Guid]::NewGuid().ToString('N')+'.install.tmp'
         Copy-Item -LiteralPath $source -Destination $temporary -Force
         Move-Item -LiteralPath $temporary -Destination $destination -Force
