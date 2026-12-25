@@ -99,11 +99,26 @@ Runtime/offload testing is a distinct technical qualification track feeding thes
 
 Starting presets are promoted only after repeatable role-specific evidence and human semantic review. Create versioned model-specific profiles, preserve old IDs/settings and exact evidence/run references. Update single-model launcher defaults only after approval; never promote on one sample or token-speed alone.
 
-## SenseNova-Decision-4B
+## SenseNova-Decision-4B: controller specialist candidate
 
-SenseNova-Decision-4B is a Qwen3.5-4B-derived multimodal decision model with specialized heads, not a normal autoregressive text generator. It can output choices/probabilities, rubric scores, truth probabilities, bounding boxes and video temporal grounding. Potential LocalAI roles: discrete candidate ranking, policy/tool-action validation or visual/temporal decision support. It is not a replacement for a Qwen text-generative controller, researcher, RPG GM or writer.
+SenseNova-Decision-4B is a Qwen3.5-4B-derived multimodal decision model with specialized structured-output heads, not a normal autoregressive text generator. The current official model card explicitly lists intent classification, routing requests to tools, evidence selection and content verification. It also demonstrates bounded tool-call validation and code-review decisions. Its task outputs include:
+- choice among 1-255 supplied candidates plus probabilities;
+- true/false probability for a statement (Noul);
+- ordinal score against 1-10 ordered levels;
+- bounding boxes and video temporal intervals.
 
-Keep the orchestrator deterministic for hard ownership/safety rules. Consider a narrow SenseNova prototype only if it adds measurable decision utility over deterministic code and a normal Qwen prompt. Its 8-bit version was reported as requiring just over6GB VRAM; it should not be assumed to coexist with a 35B Qwen engine in 8GB VRAM. WCCFTech noted that the demonstration footage was sped up and independent latency/unseen-game tests were unavailable.
+This is more directly relevant to the controller than the news article alone suggested. The useful project experiment is not to replace the orchestrator but to test whether SenseNova can make fast, calibrated bounded decisions after deterministic code has built the allowed candidate set. Candidate tasks include selecting a qualified model/role/preset, choosing among permitted tools, ranking retrieved evidence, checking whether a proposed tool call exceeds scope, or scoring a recovery action. The controller itself still owns the task graph, evidence registry, hard safety rules, checkpointing and process/runtime actions.
+
+It cannot generate an open-ended plan, write a recovery explanation or produce the final RPG/writing/research response. The architecture evaluates questions independently using shared state; treat it as a selector/judge, not a multi-step planner. It is not a general-purpose replacement for Qwen3.6/Qwen4.
+
+Quantized model files were released on 2026-12-24:
+- Q8 GGUF: 4.502 GB.
+- Q4 GGUF: 2.763 GB.
+- Shared F16 vision projector: 0.672 GB, required by the CLI even for text-only requests.
+
+Important target compatibility gate: the official GGUF instructions list NVIDIA CUDA on Linux/Windows or Metal on Apple, not AMD Vulkan. The official Python/Safetensors path supports CPU, CUDA or Apple MPS, but the BF16 weight file is around9.1GB before framework/runtime overhead. Neither path has been qualified on this Windows RX6600M/16GB system. The quantized GGUF and projector sizes are storage sizes, not guaranteed VRAM/RAM usage. Do not assume it can coexist with a 35B Qwen model in8GB VRAM; the project's serial runtime policy means any future test unloads Qwen first.
+
+Recommendation: include SenseNova only in the later controller/orchestrator benchmark as a separate bounded-decision candidate. Start with Q4 GGUF only if a CPU-compatible or verified AMD runtime path is established. Compare choice accuracy/calibration, tool-route accuracy, false-allow rate, evidence-selection quality, latency and memory against deterministic rules and a Qwen3.6 prompt over the same candidate set. Do not integrate it until it beats a simpler control on the intended task.
 
 ## Reddit Qwen4 6GB/16GB report
 
