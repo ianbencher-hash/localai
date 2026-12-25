@@ -2896,6 +2896,7 @@ function Test-ECQwenPilotReuseEligibility {
     if([int](Get-ECProperty -Object $Record -Name 'TemplateReserveTokens' -Default -1) -ne $ExpectedTemplateReserveTokens){[void]$errors.Add('TemplateReserveMismatch')}
     if([int](Get-ECProperty -Object $Record -Name 'SafetyMarginTokens' -Default -1) -ne $ExpectedSafetyMarginTokens){[void]$errors.Add('SafetyMarginMismatch')}
     if([int](Get-ECProperty -Object $Record -Name 'PreflightInputTokens' -Default 0) -lt 1){[void]$errors.Add('PreflightInputTokensMissing')}
+    if([string](Get-ECProperty -Object $Record -Name 'PreflightCountRoute' -Default '') -cne '/v1/messages/count_tokens'){[void]$errors.Add('PreflightCountRouteMismatch')}
     if([int](Get-ECProperty -Object $Record -Name 'ActualPromptTokens' -Default -1) -ne [int](Get-ECProperty -Object $Record -Name 'PreflightInputTokens' -Default 0)){[void]$errors.Add('PromptCountParityMismatch')}
     if((Get-ECProperty -Object $Record -Name 'PromptCountParityPassed' -Default $false) -ne $true){[void]$errors.Add('PromptCountParityNotPassed')}
     if((Get-ECProperty -Object $Record -Name 'ContextFitConfirmed' -Default $false) -ne $true){[void]$errors.Add('ContextFitNotConfirmed')}
