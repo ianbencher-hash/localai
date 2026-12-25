@@ -266,7 +266,7 @@ function Invoke-ECLegacyJob {
         RequestSHA256=(Get-ECHashText -Text (ConvertTo-ECJson -Object $result.Request));PromptTokens=$result.PromptTokens;RequestedMaxTokens=$result.RequestedMaxTokens
         AppliedMaxTokens=$result.AppliedMaxTokens;CompletionTokens=$result.CompletionTokens;FinishReason=$result.FinishReason;WasTruncated=[bool]$result.WasTruncated
         VisibleOutput=$result.Text;ReasoningContent=$(if($traceSource -eq 'API message reasoning_content field'){[string]$trace}else{''});ReasoningSource=$traceSource
-        Status=$status;Failure=$failure;StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o');DurationSeconds=[math]::Round(((Get-Date)-$start).TotalSeconds,2)
+        Status=$status;Failure=$failure;StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o');DurationSeconds=[math]::Round($generationSeconds,2)
         ThermalPacing=$pacingDecision;PacingWait=$pacingWait;RunnerSHA256=$script:ECRunnerHash;HumanReview='Pending';CreatedAt=(Get-Date).ToString('o')
     }
     return (Save-ECRunRecord -Record $record)
@@ -424,7 +424,8 @@ function Invoke-ECQwenJob {
     elseif(-not $actualFit){[void]$warnings.Add('Actual prompt usage plus requested output and safety exceeds qualified context.')}
     if([string]::IsNullOrWhiteSpace($visible)){[void]$warnings.Add('Visible assistant content is empty.')}
     $status='Completed';if($warnings.Count -gt 0){$status='CompletedWithWarnings'}
-    $pacingDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds ((Get-Date)-$start).TotalSeconds -PromptTokens $(if($null -ne $actualPrompt){[int]$actualPrompt}else{[int]$tokenCount}) -CompletionTokens $(if($null -ne $completion){[int]$completion}else{0}) -ConsecutiveHeavyRuns $script:ECConsecutiveHeavyRuns -TelemetryStatus 'Unavailable_TimerFallback'
+    $generationSeconds=((Get-Date)-$start).TotalSeconds
+    $pacingDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds $generationSeconds -PromptTokens $(if($null -ne $actualPrompt){[int]$actualPrompt}else{[int]$tokenCount}) -CompletionTokens $(if($null -ne $completion){[int]$completion}else{0}) -ConsecutiveHeavyRuns $script:ECConsecutiveHeavyRuns -TelemetryStatus 'Unavailable_TimerFallback'
     if($pacingDecision.WorkloadClass -in @('Heavy','VeryHeavy')){$script:ECConsecutiveHeavyRuns++}else{$script:ECConsecutiveHeavyRuns=0}
     $pacingWait=Wait-LocalAIThermalPacing -Decision $pacingDecision -Label ($Job.ModelId+'/'+$Job.SceneId)
     $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
