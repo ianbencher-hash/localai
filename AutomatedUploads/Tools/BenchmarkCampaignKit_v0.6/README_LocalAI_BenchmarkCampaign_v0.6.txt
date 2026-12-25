@@ -84,3 +84,25 @@ SAFETY / COMPATIBILITY
 - Existing standalone queue jobs retain their configured idle as a minimum.
 - The installer only accepts the named standalone/pipeline baseline hashes or an
   already-installed matching file. It refuses unknown modified files.
+
+
+STRICT OUTPUT FIT
+-----------------
+The controlled benchmark requests use the exact rendered chat messages and active
+KoboldCpp tokenizer/context. If the requested full max_tokens plus safety reserve
+does not fit, the request is rejected before generation. The benchmark output
+allowance is not silently reduced and the prompt is not truncated. Ordinary chat
+continues to use the prior flexible context manager.
+
+MATCHED PIPELINE REPLICATION
+----------------------------
+After the first 18-cell screen completes, reopen Pipeline Runner option 12.
+Type REPEAT when asked to run another independent matched replication. This
+requeues the completed/failed cells under the same input, pipeline definitions and
+preset sets, increments ReplicationIndex, and preserves every earlier RunId and
+archive path in AttemptHistory. Repeat again for a third independent result.
+
+Use RESUME only when the previous campaign process was interrupted. RESUME recovers
+the partial archive reference if present and starts a fresh attempt; it is not a
+routine semantic replication. Shared runtime/identity holds block REPEAT until a
+new versioned campaign is created after the ownership issue is resolved.
