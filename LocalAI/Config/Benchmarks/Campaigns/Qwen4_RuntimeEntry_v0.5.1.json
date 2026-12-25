@@ -1,0 +1,60 @@
+{
+  "SchemaVersion": 1,
+  "CampaignId": "Qwen4_RuntimeEntry_v0.5.1",
+  "LaneId": "QWEN4-TECHNICAL-GATE",
+  "Status": "UnqualifiedOnTarget",
+  "Model": {
+    "ModelId": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
+    "FirstShard": {
+      "FileName": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "Bytes": 15537914080,
+      "Sha256": "f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c"
+    }
+  },
+  "ExternalPLE": {
+    "Path": "E:\\RAG\\Qwen4-35B-A3B-ngram-Q8_0.gguf_file",
+    "Bytes": 21760487616,
+    "Sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+    "Access": "StrictReadOnly",
+    "OperationsForbidden": [
+      "copy",
+      "move",
+      "rename",
+      "overwrite",
+      "modify",
+      "delete"
+    ]
+  },
+  "Runtime": {
+    "RuntimeId": "RustingStrata-1.8.9-Vulkan",
+    "Version": "1.8.9",
+    "ExecutableSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+    "Arguments": [
+      "--ple",
+      "<exact PLE path>",
+      "--ple-rows",
+      "disk",
+      "--ctx",
+      "4096",
+      "--kv",
+      "q8",
+      "--threads",
+      "4",
+      "--addr",
+      "127.0.0.1:8081"
+    ],
+    "ParallelRequests": 1
+  },
+  "GateChecks": [
+    "Verify both Swift shard identities/read-only state",
+    "Verify external PLE size/hash without writing to it",
+    "Verify RustingStrata executable hash/version",
+    "Measure available RAM/commit/GPU shared/dedicated memory before load",
+    "Owner-aware launch and exact loaded model/API identity",
+    "Visible 96-token API smoke 3/3 finish_reason=stop",
+    "Unload confirmed",
+    "Exact managed PID stop confirmed",
+    "Recovery path retains model and PLE source"
+  ],
+  "StatusNote": "The second IQ3_XXS shard is listed in remote model source but has not been verified in the target installation. No target-side Qwen4 load has been demonstrated."
+}
