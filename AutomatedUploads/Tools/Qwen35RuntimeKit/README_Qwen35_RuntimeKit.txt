@@ -643,3 +643,58 @@ of BM-CHRON-001, BM-SYNTH-001, BM-WRITE-001 and BM-SEMANTIC-001, using per-scene
 context fit. Review the four outputs before the 48-job full queue. The same code patch
 must include the pilot, review gate, per-scene context planner, strict pilot-reuse
 logic, full long queue and failure circuit breaker; do not split these into mini releases.
+
+
+CURRENT INTEGRATED BENCHMARK PROGRAMME v0.5
+===========================================
+
+The current campaign authority is:
+  AutomatedUploads\NextBenchmarkBatch\EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.5.md
+
+The earlier four-baseline-only pilot note above is superseded by the v0.5 seven-request Qwen viability pilot:
+- Four thinking-enabled baseline generations on BM-CHRON-001, BM-SYNTH-001,
+  BM-WRITE-001 and BM-SEMANTIC-001.
+- One compound preset A probe on BM-SYNTH-001.
+- One compound preset B probe on BM-WRITE-001.
+- One compound preset C probe on BM-SEMANTIC-001.
+
+Use per-scene context fit based on exact rendered prompt/tokenizer/template, unchanged
+output allowance and runtime reserve. Review the pilot before full queue release.
+Strict identity matching determines whether a pilot result can count as full-queue
+repetition1. The full comparison remains 48 semantic generations per Qwen model.
+
+The long queue uses independent core, preset, scene/context and conditional lanes.
+A failed preset does not block other approved presets; a failed scene/context cell
+does not block other scenes. Shared model/runtime/API identity failure stops all
+dependent lanes. Unattended execution continues with approved lanes while preserving
+failed/held lane records. One semantically weak sample is held for human review,
+not automatically rejected; deterministic failures can hold a lane immediately.
+The fallback mechanism is part of the same integrated patch as the full queue.
+
+The same programme includes a targeted legacy-model batch (42 core, up to48 with
+conditional Nemotron follow-up) and three initial matched support-model pipeline
+scenarios. These do not cause KoboldCpp to be replaced or modified by this Qwen kit.
+The first pipeline tests compare the validated Gemma Kestrel control to the Phi/Phi
+specialist candidate, a Gemma causal direct route to DeepSeek-trace-assisted Gemma,
+and direct Gemma semantic verification to Phi-audit-assisted Gemma.
+
+The current single-model launcher presets will be audited after the new standalone
+evidence is scored. Existing preset IDs and numeric values are immutable for backward
+compatibility. Add versioned role presets only when three independent results and
+human review justify them. The Qwen smoke and CLI token rates are not semantic
+evidence and do not justify a KoboldCpp or RustingStrata sampler promotion by
+themselves.
+
+BM-TRACE-001 SCENE STATUS
+-------------------------
+
+The DeepSeek trace scene is staged at:
+  AutomatedUploads\NextBenchmarkBatch\LocalAI\Config\Benchmarks\Standalone\Scenes\BM-TRACE-001.json
+SHA-256:
+  3a8c446d36d94f86f2a334a6e5ab1adc88230d55
+
+It is staged-only and is not yet in the active LocalAI standalone registry.
+The integrated benchmark package must include/register the scene with its exact
+hash and provenance, plus the DeepSeek trace-only role queue. The evaluator scores
+only API `message.reasoning_content`, records ReasoningSource explicitly, and must
+never substitute or forward ordinary assistant `message.content`.
