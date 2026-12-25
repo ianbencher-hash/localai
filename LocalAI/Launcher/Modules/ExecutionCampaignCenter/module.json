@@ -1,0 +1,17 @@
+{
+  "Id": "integrated-benchmark-campaigns",
+  "Name": "Integrated Benchmark Campaigns",
+  "Description": "Review historical benchmark evidence and inspect independent, versioned campaign lanes. Gated queues are not started automatically.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 18,
+  "Version": "0.5.1",
+  "RequiredPaths": [
+    "Config\\Benchmarks\\Campaigns\\InitialStandalone18_SourceRecovery_v0.1.json",
+    "Config\\Benchmarks\\Campaigns\\LegacyTargetedCore42_v0.5.1.json",
+    "Config\\Benchmarks\\Campaigns\\Qwen36_1.8.8_SemanticPilot7_v0.5.1.json",
+    "Config\\Benchmarks\\Campaigns\\Qwen36_1.8.9_SemanticPilot7_v0.5.1.json",
+    "Config\\Benchmarks\\Campaigns\\Qwen4_RuntimeEntry_v0.5.1.json",
+    "Documentation\\Benchmarks\\EXECUTOR_6_RETROSPECTIVE_AND_CAMPAIGN_RECONCILIATION_v0.1.md"
+  ]
+}
