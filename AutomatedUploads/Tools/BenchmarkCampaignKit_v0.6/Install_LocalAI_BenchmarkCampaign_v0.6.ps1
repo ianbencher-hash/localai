@@ -62,6 +62,11 @@ $baselineHashes=@{
         '0434596ddb598dc577bc0c4c8b0234b16dbe8a039ada9a71ecb42ef35c8c5c23',
         'c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad'
     )
+    # Exact diagnostic hash shipped in the immediately preceding v0.6 package.
+    # This permits safe recovery if that package's post-install rollback did not restore this one file.
+    'launcher/engine/diagnostics/test-benchmarkcampaignv0160.ps1'=@(
+        '8f43340ef394c0758f9178deb9b3ca8ab9a70f799ac82be5dbd6e898c94d8987'
+    )
     'launcher/modules/pipelinerunner/run.ps1'=@(
         '795e28c375aa8f74e54727a12f0c1b4fdb1e54af471979294b4aefa7cfb5fb2c',
         '4ef22f8c7a75329ef1f2d13b037804e52dc74eed454fd010804e4059f49f585a',
