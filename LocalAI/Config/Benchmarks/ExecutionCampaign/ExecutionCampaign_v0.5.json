@@ -654,7 +654,111 @@
       "ContextRelief": "Requires actual rendered prompt token counts from the runtime tokenizer; compare direct versus assisted downstream prompt tokens and preserve exact output allowance.",
       "WorkloadRelief": "Requires verified task obligation coverage, helper cost, downstream tokens and no reconstruction/repair of omitted obligations.",
       "ProvenancePreservation": "Require source IDs and hard constraints to survive distillation; token reduction alone is not a pass.",
-      "SpeculativeAndRefinementLanes": "Independent from core and component pilots; no automatic queue release."
+      "SpeculativeAndRefinementLanes": {
+        "SchemaVersion": 1,
+        "Policy": {
+          "QueueRelease": "Each speculative/refinement lane starts HeldForReview and requires a separate explicit release action with rationale.",
+          "Generation": "One generation at a time; exact scene output caps are retained; no automatic retry or output-budget reduction.",
+          "Promotion": "No preset is promoted from one sample, preflight, token rate, valid JSON or completion status. Human semantic review and repeated role-specific benefit are required.",
+          "FailureIsolation": "A speculative-lane failure must not hold unrelated core, Qwen, component or pipeline jobs; shared model/runtime ownership failures may hold dependent same-model jobs."
+        },
+        "Gemma": {
+          "G0G5ArchivedMatchedPair": {
+            "PairId": "GEMMA-G0-G5-ARCHIVED-MATCHED-BM-SYNTH-001",
+            "EvidencePath": "Config\\Benchmarks\\ExecutionCampaign\\SpeculativeEvidence\\GEMMA-G0-G5-MATCHED-BM-SYNTH-001.json",
+            "EvidenceGitBlobSHA": "4cd4ed80db10c6b23c2b79925134cf0d4ba91072",
+            "ControlRunId": "20261224_004326_026_a3cfc19f",
+            "ControlArchivePath": "AutomatedUploads/Logs/Benchmarks/StandaloneModel/20261224_004326_026_a3cfc19f_Gemma-4-26B-A4B_BM-SYNTH-001_G0-Observed.json",
+            "ControlGitBlobSHA": "e807cab888f7a0a04099479fd1de628cdeb20a96",
+            "CandidateRunId": "20261224_004326_039_4285db40",
+            "CandidateArchivePath": "AutomatedUploads/Logs/Benchmarks/StandaloneModel/20261224_004326_039_4285db40_Gemma-4-26B-A4B_BM-SYNTH-001_G5-Speculative-B.json",
+            "CandidateGitBlobSHA": "dc2b76a5632fb125612c4cff064b1a3b018f95d3",
+            "ModelId": "Gemma-4-26B-A4B",
+            "SceneId": "BM-SYNTH-001",
+            "SceneSHA256": "d625082938297d02a0f3d76d277bac1dc92609933d49a4dcdf199c315ce40d63",
+            "ModelProfileSHA256": "be5ed8381f376696a60b2f8f72ede112542106e7bda78a7d2a93635b6c77e959",
+            "LaunchProfileId": "CONTROL-CTX3072",
+            "LaunchProfileSHA256": "ac4304fe0d7326a79ae0f3927b43dc42deddc596d528477d59ad32c3a7201ec1",
+            "ContextTokens": 3072,
+            "HistoricalOutputAllowance": 2048,
+            "CurrentSceneMaxTokens": 1100,
+            "OutputAllowanceMatchesCurrentScene": false,
+            "ControlPresetId": "G0-Observed",
+            "ControlParameters": {
+              "temperature": 1,
+              "top_p": 0.95,
+              "top_k": 64
+            },
+            "CandidatePresetId": "G5-Speculative-B",
+            "CandidateParameters": {
+              "temperature": 0.5,
+              "top_p": 0.9,
+              "top_k": 40
+            },
+            "InitialReviewStatus": "PENDING_HUMAN_REVIEW",
+            "ArchivedRepetitionsPerCondition": 1,
+            "RepeatabilityStatus": "NOT_ESTABLISHED",
+            "PromotionAllowed": false,
+            "CreateGenerationJobs": false,
+            "ReRunArchivedConditions": false
+          },
+          "G4Viability": {
+            "ComponentId": "GEMMA-SPEC-REFINE-001",
+            "Phase": "GEMMA_G4_VIABILITY_3072",
+            "ModelId": "Gemma-4-26B-A4B",
+            "SceneId": "BM-SYNTH-001",
+            "PresetId": "G4-Speculative-A",
+            "Parameters": {
+              "temperature": 1.2,
+              "top_p": 0.98,
+              "top_k": 80
+            },
+            "ContextTokens": 3072,
+            "UseSceneMaxTokens": true,
+            "CurrentSceneMaxTokens": 1100,
+            "MaximumGenerationAttempts": 1,
+            "InitialStatus": "HeldForReview",
+            "RequireExplicitRelease": true,
+            "RequireReleaseRationale": true,
+            "RequireSemanticReviewAfterRun": true,
+            "AutomaticQueueRelease": false,
+            "AutomaticRetry": false,
+            "PromotionAllowed": false,
+            "PreviousRunId": "20261224_004326_033_99299601",
+            "PreviousArchivePath": "AutomatedUploads/Logs/Benchmarks/StandaloneModel/20261224_004326_033_99299601_Gemma-4-26B-A4B_BM-SYNTH-001_G4-Speculative-A.json",
+            "PreviousArchiveGitBlobSHA": "a6b0e481f91649e8a52d3dfe06fd382c4ed64e0d",
+            "PreviousContextTokens": 6144,
+            "PreviousOutputAllowance": 2048,
+            "PreviousLaunchProfileId": "SPEC-A-CTX6144",
+            "MatchToG0G5Context": false,
+            "Purpose": "One-shot high-exploration viability retest at exact context 3072 and current BM-SYNTH-001 MaxTokens=1100; a viability sample, not a three-repetition qualification."
+          }
+        },
+        "Qwen36DProposalOnly": {
+          "ProposalId": "Q36-SPEC-D-NUCLEUS-REFINEMENT",
+          "ModelId": "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+          "Status": "PROPOSAL_ONLY_AWAITING_PM_REVIEW",
+          "BasedOnPresetId": "Q36-SPEC-C-FOCUSED",
+          "Parameters": {
+            "temperature": 0.45,
+            "top_p": 0.95,
+            "top_k": 30,
+            "min_p": 0,
+            "presence_penalty": 0.2,
+            "repetition_penalty": 1.02
+          },
+          "ThinkingMode": "ON",
+          "ContextTokens": 4096,
+          "OutputBudgetPolicy": "Preserve each existing scene MaxTokens unchanged.",
+          "SingleFactorDelta": "Only top_p changes versus Q36-SPEC-C-FOCUSED (0.90 to 0.95); all other sampler values are held fixed.",
+          "Rationale": "A later one-factor refinement to test whether the focused profile's nucleus cutoff is overly restrictive. It is not a first-wave pilot preset.",
+          "ActivationGate": "Requires PM/reviewer approval and review of the Qwen3.6 baseline plus first-wave A/B/C pilot. Create no job until separately approved.",
+          "Qwen4Proposal": "None; Qwen4 remains independently unqualified for semantic entry.",
+          "NoJobCreated": true,
+          "NoQueueRelease": true,
+          "NoPresetPromotion": true
+        }
+      }
     },
     "QueueIsolation": "Component pilot holds/failures do not hold unrelated legacy, Qwen, or pipeline lanes."
   },

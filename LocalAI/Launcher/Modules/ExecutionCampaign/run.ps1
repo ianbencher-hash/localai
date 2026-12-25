@@ -64,6 +64,18 @@ function Invoke-ECReleaseKestrelDirectGemma {
     $rationale=Read-Host 'Why is the one-shot direct Gemma Kestrel comparator being released?'
     Release-ECKestrelDirectGemma -Rationale $rationale
 }
+function Invoke-ECReviewGemmaArchivedPair {
+    $path=Join-Path $WorkspaceRoot 'Config\Benchmarks\ExecutionCampaign\SpeculativeEvidence\GEMMA-G0-G5-MATCHED-BM-SYNTH-001.json'
+    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw 'Archived G0/G5 matched-pair dossier is missing from the installed package.'}
+    Start-Process -FilePath 'notepad.exe' -ArgumentList ('"'+$path+'"')
+    $decision=Read-Host 'Decision: PROMISING_FOR_REFINEMENT, NO_FURTHER_TEST, REGRESSED or INSUFFICIENT_EVIDENCE'
+    $rationale=Read-Host 'Human semantic-review rationale (required)'
+    Set-ECGemmaArchivedPairReview -Decision $decision -Rationale $rationale
+}
+function Invoke-ECReleaseGemmaG4Viability {
+    $rationale=Read-Host 'Why is the one-shot G4 viability retest being released?'
+    Release-ECGemmaG4Viability -Rationale $rationale
+}
 function Show-ECMenu {
     Clear-Host
     Write-Host '============================================================' -ForegroundColor DarkCyan
@@ -96,6 +108,9 @@ function Show-ECMenu {
     Write-Host ' 24. Record human-reviewed context/workload outcomes'
     Write-Host ' 25. Release one direct-Gemma Kestrel comparator (explicit rationale required)'
     Write-Host ' 26. Run the released one-shot direct-Gemma Kestrel comparator'
+    Write-Host ' 27. Review archived matched Gemma G0 vs G5 BM-SYNTH evidence (no rerun)'
+    Write-Host ' 28. Release one-shot G4 high-exploration viability retest (3072 context)'
+    Write-Host ' 29. Run released one-shot G4 viability retest'
     Write-Host '  0. Return to the LocalAI launcher'
     Write-Host ''
 }
@@ -148,6 +163,9 @@ while($true){
             '24'{Invoke-ECReviewDistillOutcome;[void](Read-Host 'Press Enter to return')}
             '25'{Invoke-ECReleaseKestrelDirectGemma;[void](Read-Host 'Press Enter to return')}
             '26'{Invoke-ECKestrelDirectGemma;[void](Read-Host 'Press Enter to return')}
+            '27'{Invoke-ECReviewGemmaArchivedPair;[void](Read-Host 'Press Enter to return')}
+            '28'{Invoke-ECReleaseGemmaG4Viability;[void](Read-Host 'Press Enter to return')}
+            '29'{Invoke-ECGemmaG4Viability;[void](Read-Host 'Press Enter to return')}
             '0'{return}
             default{Write-Host 'Invalid selection.' -ForegroundColor Yellow;Start-Sleep -Milliseconds 700}
         }

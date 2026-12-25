@@ -47,6 +47,7 @@ $requiredFiles=@(
     'Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1',
     'Config/InferenceRuntimes/Qwen35RuntimeRegistry.json',
     'Config/Benchmarks/ExecutionCampaign/ExecutionCampaign_v0.5.json',
+    'Config/Benchmarks/ExecutionCampaign/SpeculativeEvidence/GEMMA-G0-G5-MATCHED-BM-SYNTH-001.json',
     'Config/Benchmarks/ExecutionCampaign/Scenes/BM-TRACE-001.json',
     'Config/Benchmarks/Standalone/Scenes/BM-TRACK-001.json',
     'Config/Benchmarks/Standalone/Scenes/BM-DISTILL-001.json',
@@ -148,7 +149,8 @@ $baselineHashes=@{
         'ccd72e7cf74673f14a7a15c415ca56320d154ca9',
         '7f747e15df4967158953542caf04db122424f064',
         'a0faba9b8395cca8ef9bd80f8991b5f1aac6ffe4',
-        '62cf6ea88e1e34b682e61333d649b94cc618ab05'
+        '62cf6ea88e1e34b682e61333d649b94cc618ab05',
+        '1a728e1dff5860b158c40236f6b1d8120e1792c7'
     )
     'launcher/engine/diagnostics/test-executioncampaignv05.ps1'=@(
         '975434e814300672448802b61c01103f3ad4f7db',
@@ -161,18 +163,21 @@ $baselineHashes=@{
         '1ed5164346fae14f46c0b3150a487cd9e607427d',
         'd20c9c0f2aa6dcd2a9673be3da4f912e5e05af46',
         'da50ecbba8a200770a1dc78328d861e7734b66da',
-        '0285ca88fa721fdb8952f8e505d545a59c6e7c64'
+        '0285ca88fa721fdb8952f8e505d545a59c6e7c64',
+        '7e35c16cce3089c183a90b05201c816ef2f2d441'
     )
     'launcher/modules/executioncampaign/run.ps1'=@(
         '5dc2957d608954846bcb9d825cd8402efb01dfa1',
         'd5909f378ad911337343b31180a56ec99e61c994',
-        '3bcba731746e7102b0936ce15c97ef39cfa08550'
+        '3bcba731746e7102b0936ce15c97ef39cfa08550',
+        'f90ba5e1b778c37bd8797bcf299b0ce0f8fba5b1'
     )
     'config/benchmarks/executioncampaign/executioncampaign_v0.5.json'=@(
         '00d7e9faef3015fc60f2660580242a66117def37',
         '3760dac4a164abec771fb53d9b10be65ef46d0ae',
         'a340a07b4023dd0611ec75cfe3d985703923712e',
-        '649ddecfa1a38f7599465c2f5dbbcb6e917b5cdb'
+        '649ddecfa1a38f7599465c2f5dbbcb6e917b5cdb',
+        'feb1f668f3f07290a6dd48766245f1b488fd288f'
     )
     'config/benchmarks/standalone/scenes/bm-track-001.json'=@(
         '897dda9defdb8d7d1eb38fcda8e1b020b8832a90'
@@ -277,6 +282,12 @@ if($preserveStandaloneV017){
     if([string]$localStandaloneModule.Version -ne '0.17.0' -or @($localStandaloneModule.RequiredPaths).Count -lt 10){
         throw 'The recognized Standalone Workbench module manifest does not match the expected v0.17.0 contract. No files have been modified.'
     }
+    'launcher/modules/executioncampaign/module.json'=@(
+        '738847053200c15f6de6118e1850b69d8c74f441'
+    )
+    'config/benchmarks/executioncampaign/speculativeevidence/gemma-g0-g5-matched-bm-synth-001.json'=@(
+        '4cd4ed80db10c6b23c2b79925134cf0d4ba91072'
+    )
 }
 # Convert exact Git blob SHA-1 baselines to the equivalent local SHA-256.
 # This supports the previously accepted source snapshots without weakening hash checks.

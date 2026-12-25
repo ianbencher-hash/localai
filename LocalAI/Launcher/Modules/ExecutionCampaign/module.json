@@ -10,6 +10,7 @@
     "Launcher\\Engine\\Benchmarks\\ExecutionCampaignEngine.ps1",
     "Config\\Benchmarks\\ExecutionCampaign\\ExecutionCampaign_v0.5.json",
     "Config\\Benchmarks\\ExecutionCampaign\\Scenes\\BM-TRACE-001.json",
+    "Config\\Benchmarks\\ExecutionCampaign\\SpeculativeEvidence\\GEMMA-G0-G5-MATCHED-BM-SYNTH-001.json",
     "Launcher\\Engine\\PipelineEngine.ps1",
     "Launcher\\Engine\\SelectedModelConfiguration.ps1",
     "Launcher\\Engine\\Compute\\ThermalPacing.ps1",

@@ -127,6 +127,115 @@ function New-ECJob {
         LastError='';HoldReason=$HoldReason;AttemptHistory=@();ContextTokens=0;ContextPlanHash='';ReviewStatus='Pending';ReuseFromPilotRunId='';DistillerRunId='';DistillerModelId='';DistillerEvidencePath='';PacketSHA256='';PromptTokens=0;ReferenceRunId=''
     }
 }
+function Test-ECGemmaArchivedPairContract {
+    param($Evidence)
+    $errors=New-Object System.Collections.ArrayList
+    $control=$Evidence.Control;$candidate=$Evidence.SpeculativeB
+    if([string]$Evidence.PairId -ne 'GEMMA-G0-G5-ARCHIVED-MATCHED-BM-SYNTH-001'){[void]$errors.Add('PairIdentityMismatch')}
+    foreach($row in @(@{Object=$control;Name='G0'},@{Object=$candidate;Name='G5'})){
+        $run=$row.Object
+        if([string]$run.ModelId -ne 'Gemma-4-26B-A4B'){[void]$errors.Add(($row.Name+'ModelMismatch'))}
+        if([string]$run.SceneId -ne 'BM-SYNTH-001' -or [string]$run.SceneSHA256 -ne [string]$Evidence.MatchContract.SceneSHA256){[void]$errors.Add(($row.Name+'SceneMismatch'))}
+        if([string]$run.ModelProfileSHA256 -ne [string]$Evidence.MatchContract.ModelProfileSHA256){[void]$errors.Add(($row.Name+'ModelProfileMismatch'))}
+        if([string]$run.LaunchProfileId -ne 'CONTROL-CTX3072' -or [string]$run.LaunchProfileSHA256 -ne [string]$Evidence.MatchContract.LaunchProfileSHA256){[void]$errors.Add(($row.Name+'LaunchProfileMismatch'))}
+        if([int]$run.ConfiguredContextTokens -ne 3072 -or [int]$run.RuntimeContextTokens -ne 3072 -or [int]$run.ContextLimitTokens -ne 3072){[void]$errors.Add(($row.Name+'ContextMismatch'))}
+        if([int]$run.OutputTokenAllowance -ne 2048 -or [int]$run.RequestedMaxTokens -ne 2048 -or [int]$run.AppliedMaxTokens -ne 2048){[void]$errors.Add(($row.Name+'OutputBudgetMismatch'))}
+        if([string]$run.Status -ne 'Completed' -or [string]$run.FinishReason -ne 'stop' -or $run.WasTruncated -ne $false -or [string]$run.OutputIntegrityStatus -ne 'Complete'){[void]$errors.Add(($row.Name+'OutputIntegrityFailure'))}
+        if([string]$run.SemanticScore -ne 'PendingHumanReview' -or [string]::IsNullOrWhiteSpace([string]$run.FinalOutput)){[void]$errors.Add(($row.Name+'SemanticReviewStateInvalid'))}
+        if([string]$run.RuntimeProcessCommandLine -notmatch '--contextsize 3072'){[void]$errors.Add(($row.Name+'RuntimeCommandContextMismatch'))}
+        if([string]::IsNullOrWhiteSpace([string]$run.GitBlobSHA) -or [string]::IsNullOrWhiteSpace([string]$run.RunId)){[void]$errors.Add(($row.Name+'ProvenanceMissing'))}
+    }
+    if([string]$control.OriginalInput -cne [string]$candidate.OriginalInput){[void]$errors.Add('InputPromptMismatch')}
+    if([int]$control.PromptTokens -ne [int]$candidate.PromptTokens){[void]$errors.Add('PromptTokenMismatch')}
+    if([int]$control.CompletionTokens -lt 1 -or [int]$candidate.CompletionTokens -lt 1){[void]$errors.Add('CompletionUsageMissing')}
+    if([string]$control.PresetId -ne 'G0-Observed' -or [double]$control.SamplerParameters.temperature -ne 1.0 -or [double]$control.SamplerParameters.top_p -ne 0.95 -or [int]$control.SamplerParameters.top_k -ne 64){[void]$errors.Add('G0SamplerMismatch')}
+    if([string]$candidate.PresetId -ne 'G5-Speculative-B' -or [double]$candidate.SamplerParameters.temperature -ne 0.5 -or [double]$candidate.SamplerParameters.top_p -ne 0.9 -or [int]$candidate.SamplerParameters.top_k -ne 40){[void]$errors.Add('G5SamplerMismatch')}
+    $budgetMatches=([int]$Evidence.MatchContract.OutputTokenAllowance -eq [int]$Evidence.CurrentCampaignScene.MaxTokens)
+    return [pscustomobject]@{Passed=([bool]($errors.Count -eq 0));Errors=@($errors.ToArray());PairMatchedAtHistoricalContext=[bool]($errors.Count -eq 0);HistoricalOutputAllowance=[int]$Evidence.MatchContract.OutputTokenAllowance;CurrentSceneMaxTokens=[int]$Evidence.CurrentCampaignScene.MaxTokens;OutputAllowanceMatchesCurrentScene=[bool]$budgetMatches;RepeatabilityEstablished=$false;PromotionAllowed=$false}
+}
+function New-ECGemmaSpeculativeJobs {
+    param([System.Collections.ArrayList]$Jobs,$SpeculativeLane)
+    $g4=$SpeculativeLane.Gemma.G4Viability
+    if($null -eq $g4){return 0}
+    if(@($Jobs|Where-Object {$_.ComponentId -eq [string]$g4.ComponentId -or $_.Phase -eq [string]$g4.Phase}).Count -gt 0){throw 'A G4 viability lane already exists in the initialization collection.'}
+    $job=New-ECJob -Phase ([string]$g4.Phase) -ModelId ([string]$g4.ModelId) -SceneId ([string]$g4.SceneId) -PresetId ([string]$g4.PresetId) -Parameters $g4.Parameters -Repetition 1 -LaneType 'SpeculativeViability' -Status 'HeldForReview' -HoldReason 'One-shot G4 high-exploration viability lane. Explicit release rationale required; no automatic release or retry.' -ComponentId ([string]$g4.ComponentId) -ExecutionKind 'ModelGeneration'
+    $job|Add-Member -NotePropertyName MaximumGenerationAttempts -NotePropertyValue ([int]$g4.MaximumGenerationAttempts)
+    $job|Add-Member -NotePropertyName OneShot -NotePropertyValue $true
+    $job|Add-Member -NotePropertyName RequiredContextTokens -NotePropertyValue ([int]$g4.ContextTokens)
+    $job|Add-Member -NotePropertyName ExpectedMaxTokens -NotePropertyValue ([int]$g4.CurrentSceneMaxTokens)
+    $job.ReferenceRunId=[string]$g4.PreviousRunId
+    $job|Add-Member -NotePropertyName SceneDefinitionSHA256 -NotePropertyValue '' -Force
+    $job|Add-Member -NotePropertyName ReleaseRationale -NotePropertyValue '' -Force
+    $job|Add-Member -NotePropertyName ReleasedAt -NotePropertyValue '' -Force
+    [void]$Jobs.Add($job)
+    return 1
+}
+function Get-ECGemmaArchivedPairEvidence {
+    $definition=$script:ECManifest.ComponentEconomy.Metrics.SpeculativeAndRefinementLanes.Gemma.G0G5ArchivedMatchedPair
+    $path=Join-Path $script:ECWorkspace ([string]$definition.EvidencePath)
+    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw ('G0/G5 archived pair evidence is missing: '+$path)}
+    $evidence=Get-Content -LiteralPath $path -Raw -Encoding UTF8|ConvertFrom-Json
+    $validation=Test-ECGemmaArchivedPairContract -Evidence $evidence
+    if(-not $validation.Passed){throw ('G0/G5 archived pair evidence failed matched-contract validation: '+(@($validation.Errors)-join ', '))}
+    return [pscustomobject]@{Evidence=$evidence;Validation=$validation;Path=$path}
+}
+function Set-ECGemmaArchivedPairReview {
+    param([ValidateSet('PROMISING_FOR_REFINEMENT','NO_FURTHER_TEST','REGRESSED','INSUFFICIENT_EVIDENCE')][string]$Decision,[Parameter(Mandatory=$true)][string]$Rationale)
+    if([string]::IsNullOrWhiteSpace($Rationale)){throw 'A semantic review rationale is required.'}
+    $archive=Get-ECGemmaArchivedPairEvidence
+    $state=Get-ECState
+    if($null -eq $state.PSObject.Properties['ComponentReviews']){$state|Add-Member -NotePropertyName ComponentReviews -NotePropertyValue ([pscustomobject]@{})}
+    $pair=$archive.Evidence
+    $record=[pscustomobject]@{
+        SchemaVersion=1;PairId=[string]$pair.PairId;ReviewedAt=(Get-Date).ToString('o')
+        Decision=$Decision;Rationale=$Rationale;Reviewer='Local operator'
+        ControlRunId=[string]$pair.Control.RunId;CandidateRunId=[string]$pair.SpeculativeB.RunId
+        ControlGitBlobSHA=[string]$pair.Control.GitBlobSHA;CandidateGitBlobSHA=[string]$pair.SpeculativeB.GitBlobSHA
+        MatchedContextTokens=3072;MatchedHistoricalOutputAllowance=2048;CurrentSceneMaxTokens=[int]$archive.Validation.CurrentSceneMaxTokens
+        OutputBudgetMatchesCurrentScene=[bool]$archive.Validation.OutputAllowanceMatchesCurrentScene
+        SemanticReviewStatus='HumanReviewed';RepeatabilityStatus='NOT_ESTABLISHED'
+        NextStep=$(if($Decision -eq 'PROMISING_FOR_REFINEMENT'){'Candidate may enter a separately approved repeat/refinement design; no queue is released.'}else{'No automatic follow-up; preserve as reviewed historical evidence.'})
+        PresetPromotion='NOT_AUTHORIZED';QueueRelease='NOT_AUTHORIZED'
+    }
+    $reviewPath=Join-Path $script:ECReviewRoot ($pair.PairId+'.review.'+(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'.json')
+    Write-ECJson -Object $record -Path $reviewPath -NoOverwrite
+    $state.ComponentReviews|Add-Member -NotePropertyName GEMMA_G0_G5_ARCHIVE_PAIR -NotePropertyValue ([pscustomobject]@{ReviewPath=$reviewPath;Decision=$Decision;ReviewedAt=$record.ReviewedAt;ControlRunId=$record.ControlRunId;CandidateRunId=$record.CandidateRunId;RepeatabilityStatus='NOT_ESTABLISHED';PresetPromotion='NOT_AUTHORIZED'}) -Force
+    Save-ECCampaignState -State $state
+    return $record
+}
+function Release-ECGemmaG4Viability {
+    param([Parameter(Mandatory=$true)][string]$Rationale)
+    if([string]::IsNullOrWhiteSpace($Rationale)){throw 'A written G4 viability release rationale is required.'}
+    $state=Get-ECState
+    $lane=$script:ECManifest.ComponentEconomy.Metrics.SpeculativeAndRefinementLanes.Gemma.G4Viability
+    $jobs=@($state.Jobs|Where-Object {$_.ComponentId -eq [string]$lane.ComponentId -and $_.Phase -eq [string]$lane.Phase})
+    if($jobs.Count -ne 1){throw 'Expected exactly one held G4 viability job.'}
+    $job=$jobs[0]
+    if([string]$job.Status -ne 'HeldForReview' -or [int]$job.Attempts -ne 0 -or [int]$job.MaximumGenerationAttempts -ne 1){throw 'G4 viability is one-shot and can be released only from its initial hold before any attempt.'}
+    $scene=Get-ECScene -SceneId ([string]$lane.SceneId)
+    if([int]$scene.Scene.MaxTokens -ne [int]$lane.CurrentSceneMaxTokens){throw 'BM-SYNTH-001 MaxTokens changed after the G4 viability definition; release is held for review.'}
+    $job.SceneDefinitionSHA256=$scene.SHA256;$job.RequiredContextTokens=[int]$lane.ContextTokens
+    $job.ContextTokens=[int]$lane.ContextTokens;$job.ExpectedMaxTokens=[int]$scene.Scene.MaxTokens
+    $job.ReleaseRationale=$Rationale;$job.ReleasedAt=(Get-Date).ToString('o')
+    $job.Status='Queued';$job.HoldReason='Explicitly released one-shot G4 viability retest at exact context 3072 and current scene MaxTokens; no retry or promotion.'
+    Save-ECCampaignState -State $state
+}
+function Invoke-ECGemmaG4Viability {
+    Assert-ECNoQwenRuntime
+    $state=Get-ECState
+    $lane=$script:ECManifest.ComponentEconomy.Metrics.SpeculativeAndRefinementLanes.Gemma.G4Viability
+    $jobs=@($state.Jobs|Where-Object {$_.ComponentId -eq [string]$lane.ComponentId -and $_.Phase -eq [string]$lane.Phase})
+    if($jobs.Count -ne 1){throw 'Expected exactly one G4 viability job.'}
+    $job=$jobs[0]
+    if([string]$job.Status -ne 'Queued' -or [int]$job.Attempts -ne 0 -or [int]$job.MaximumGenerationAttempts -ne 1){throw 'G4 viability is not explicitly released or has already consumed its one permitted attempt.'}
+    $scene=Get-ECScene -SceneId ([string]$lane.SceneId)
+    if([string]$scene.SHA256 -ne [string]$job.SceneDefinitionSHA256 -or [int]$scene.Scene.MaxTokens -ne [int]$job.ExpectedMaxTokens){throw 'BM-SYNTH scene definition or output allowance changed after release; no generation dispatched.'}
+    Invoke-ECLegacyPhase -Phase ([string]$lane.Phase)
+    $after=Get-ECState
+    $result=@($after.Jobs|Where-Object {$_.JobId -eq $job.JobId})|Select-Object -First 1
+    Write-Host ('G4 one-shot viability result: '+$result.Status+' | RunId='+$result.RunId+' | Evidence='+$result.EvidencePath) -ForegroundColor Green
+}
+
 function Get-ECConditionParameters {
     param($Condition)
     $parameters=Get-ECProperty -Object $Condition -Name 'Parameters' -Default $null
@@ -211,6 +320,8 @@ function Initialize-ECCampaignState {
             }
         }
     }
+    $specLanes=Get-ECProperty -Object (Get-ECProperty -Object (Get-ECProperty -Object $script:ECManifest.ComponentEconomy -Name 'Metrics' -Default $null) -Name 'SpeculativeAndRefinementLanes' -Default $null) -Name 'Gemma' -Default $null
+    if($null -ne $specLanes){[void](New-ECGemmaSpeculativeJobs -Jobs $jobs -SpeculativeLane ([pscustomobject]@{Gemma=$specLanes}))}
     if($null -ne $script:ECManifest.KestrelDirectComparator){
         $kestrel=$script:ECManifest.KestrelDirectComparator
         $job=New-ECJob -Phase ([string]$kestrel.Phase) -ModelId ([string]$kestrel.ModelId) -SceneId 'KESTREL-SHELF-001' -PresetId ([string]$kestrel.GenerationPreset) -Parameters $null -Repetition 1 -LaneType 'SingleModelComparator' -Status ([string]$kestrel.InitialStatus) -HoldReason 'One-shot direct Gemma comparator held for exact-source/calculation-plan readiness and explicit release.' -ComponentId ([string]$kestrel.ComponentId) -ExecutionKind 'SingleModelPipeline'
@@ -225,7 +336,7 @@ function Initialize-ECCampaignState {
     $state=[pscustomobject]@{
         SchemaVersion=1;CampaignId=[string]$script:ECManifest.CampaignId;CampaignVersion=[string]$script:ECManifest.CampaignVersion
         ManifestSHA256=$script:ECManifestHash;RunnerSHA256=$script:ECRunnerHash;CreatedAt=(Get-Date).ToString('o');UpdatedAt=(Get-Date).ToString('o')
-        Status='Prepared';ExecutionPolicy=$script:ECManifest.ExecutionPolicy;PilotReviews=[pscustomobject]@{};WinnerSelections=[pscustomobject]@{}
+        Status='Prepared';ExecutionPolicy=$script:ECManifest.ExecutionPolicy;PilotReviews=[pscustomobject]@{};WinnerSelections=[pscustomobject]@{};ComponentReviews=[pscustomobject]@{}
         Jobs=@($jobs.ToArray());CampaignNotes=@('Run evidence is append-only. Queue/checkpoint state is mutable.','Human review is required for semantic qualification and preset promotion.','The user-local Standalone Workbench v0.17.0 pair is not modified.')
     }
     Save-ECCampaignState -State $state
@@ -530,7 +641,7 @@ function Invoke-ECLegacyJob {
     if(-not [string]::Equals([string]$runtimeContext.ModelFile,[string]$Binding.ModelFile,[StringComparison]::OrdinalIgnoreCase)){throw 'Runtime API/model identity mismatch.'}
     $resolved=Get-LocalAIModelGenerationProfile -WorkspaceRoot $script:ECWorkspace -ModelContext $runtimeContext
     $requiredContext=0
-    if([string]$Job.Phase -eq 'BM_DISTILL_GEMMA_COMPARE'){$requiredContext=3072}
+    if([string]$Job.Phase -in @('BM_DISTILL_GEMMA_COMPARE','GEMMA_G4_VIABILITY_3072')){$requiredContext=3072}
     $plan=Get-ECContextPlan -ModelId ([string]$Job.ModelId) -ModelFile ([string]$Binding.ModelFile) -Profile $resolved.Profile -SceneInfo $sceneInfo -RequiredContextTokens $requiredContext
     $preset=[pscustomobject]@{Id=[string]$Job.PresetId;Name=[string]$Job.PresetId;Parameters=$Job.Parameters}
     $start=Get-Date
@@ -551,7 +662,7 @@ function Invoke-ECLegacyJob {
     $profileInfo=Get-Item -LiteralPath $Binding.ProfilePath
     $record=[pscustomobject]@{
         SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;Phase=$Job.Phase;LaneId=$Job.LaneId;LaneType=$Job.LaneType
-        ModelId=$Job.ModelId;ModelFile=$Binding.ModelFile;ModelPath=$Binding.FullPath;ModelBytes=[Int64]$Binding.FileInfo.Length;ModelLastWriteTimeUtc=$Binding.FileInfo.LastWriteTimeUtc.ToString('o')
+        ModelId=$Job.ModelId;ComponentId=$Job.ComponentId;ExecutionKind=$Job.ExecutionKind;ModelFile=$Binding.ModelFile;ModelPath=$Binding.FullPath;ModelBytes=[Int64]$Binding.FileInfo.Length;ModelLastWriteTimeUtc=$Binding.FileInfo.LastWriteTimeUtc.ToString('o')
         ModelProfileId=$Binding.Profile.Id;ModelProfileSHA256=(Get-ECSha256 -Path $Binding.ProfilePath);ModelProfileLastWriteTimeUtc=$profileInfo.LastWriteTimeUtc.ToString('o')
         RuntimeId='KoboldCpp';RuntimeExecutable=(Join-Path $script:ECWorkspace ([string]$script:ECConfig.KoboldCppExecutable));RuntimeSHA256=(Get-ECSha256 -Path (Join-Path $script:ECWorkspace ([string]$script:ECConfig.KoboldCppExecutable)));ApiModelId=$runtimeContext.ModelId;SceneId=$Job.SceneId;ScenePath=$sceneInfo.Path;SceneSHA256=$sceneInfo.SHA256
         PromptSHA256=$plan.PromptSHA256;PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;PresetApplicationStatus='Serialized in API request; runtime effect not independently confirmed'
@@ -586,7 +697,7 @@ function Invoke-ECLegacyPhase {
     $queued=@($state.Jobs|Where-Object {$_.Phase -eq $Phase -and $_.Status -eq 'Queued'})
     if($queued.Count -eq 0){Write-Host ('No queued jobs in '+$Phase+'.') -ForegroundColor Yellow;return}
     $ceiling=$null
-    if(($queued.Count -ge 6 -or $Phase -eq 'BM_DISTILL_GEMMA_COMPARE') -and (Test-Path -LiteralPath $script:ECCeilingPath -PathType Leaf)){
+    if(($queued.Count -ge 6 -or $Phase -in @('BM_DISTILL_GEMMA_COMPARE','GEMMA_G4_VIABILITY_3072')) -and (Test-Path -LiteralPath $script:ECCeilingPath -PathType Leaf)){
         $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent 80
         Write-Host ('Temporary processor ceiling applied: AC='+$ceiling.AppliedAC+'%, DC='+$ceiling.AppliedDC+'%. This is not a TDP limit.') -ForegroundColor Yellow
     }
@@ -602,7 +713,7 @@ function Invoke-ECLegacyPhase {
                 if($null -eq $job -or $job.Status -ne 'Queued'){continue}
                 $job.Status='Running';$job.Attempts=[int]$job.Attempts+1;$job.StartedAt=(Get-Date).ToString('o');Save-ECCampaignState -State $live
                 try{
-                    if([string]$Phase -eq 'BM_DISTILL_GEMMA_COMPARE'){
+                    if([string]$Phase -in @('BM_DISTILL_GEMMA_COMPARE','GEMMA_G4_VIABILITY_3072')){
                         if(-not(Start-OrSwitchModel -TargetModelFile ([string]$binding.ModelFile) -Quiet -ContextSizeOverride 3072)){throw 'Runtime Manager could not load Gemma at exact context 3072.'}
                     }else{
                         if(-not(Start-OrSwitchModel -TargetModelFile ([string]$binding.ModelFile) -Quiet)){throw 'Runtime Manager could not safely load/verify the exact requested model.'}
@@ -615,7 +726,12 @@ function Invoke-ECLegacyPhase {
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
                     Save-ECCampaignState -State $live
                     if($job.Status -eq 'CompletedWithWarnings' -and [string]$Phase -ne 'BM_DISTILL_GEMMA_COMPARE'){
-                        foreach($sibling in @($live.Jobs|Where-Object {$_.ModelId -eq $modelId -and $_.SceneId -eq $job.SceneId -and $_.Status -eq 'Queued'})){$sibling.Status='HeldForRepair';$sibling.HoldReason='Same-scene output/context warning; review before further runs.'}
+                        if(-not [string]::IsNullOrWhiteSpace([string]$job.ComponentId)){
+                            $siblings=@($live.Jobs|Where-Object {$_.ComponentId -eq $job.ComponentId -and $_.SceneId -eq $job.SceneId -and $_.Status -eq 'Queued'})
+                        }else{
+                            $siblings=@($live.Jobs|Where-Object {$_.ModelId -eq $modelId -and $_.SceneId -eq $job.SceneId -and $_.Status -eq 'Queued'})
+                        }
+                        foreach($sibling in $siblings){$sibling.Status='HeldForRepair';$sibling.HoldReason='Same speculative/component lane output/context warning; unrelated core/model lanes remain queued.'}
                         Save-ECCampaignState -State $live
                     }
                 }catch{
@@ -623,6 +739,7 @@ function Invoke-ECLegacyPhase {
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;Status='HeldForRepair';Error=$job.LastError;CompletedAt=$job.CompletedAt})
                     $shared=($job.LastError -match '(?i)runtime manager|ownership|api model|port.*unmanaged|server.*not ready')
                     if($shared){foreach($dependent in @($live.Jobs|Where-Object {$_.ModelId -eq $modelId -and $_.Status -eq 'Queued'})){$dependent.Status='HeldForRepair';$dependent.HoldReason='Shared model/runtime ownership or identity failure.'}}
+                    elseif(-not [string]::IsNullOrWhiteSpace([string]$job.ComponentId)){foreach($sibling in @($live.Jobs|Where-Object {$_.ComponentId -eq $job.ComponentId -and $_.SceneId -eq $job.SceneId -and $_.Status -eq 'Queued'})){$sibling.Status='HeldForRepair';$sibling.HoldReason='Same speculative/component lane context/contract circuit breaker; unrelated core/model lanes remain queued.'}}
                     else{foreach($sibling in @($live.Jobs|Where-Object {$_.ModelId -eq $modelId -and $_.SceneId -eq $job.SceneId -and $_.Status -eq 'Queued'})){$sibling.Status='HeldForRepair';$sibling.HoldReason='Same-scene/context circuit breaker.'}}
                     Save-ECCampaignState -State $live
                     Write-Host ('Lane held: '+$job.LaneId+' | '+$job.LastError) -ForegroundColor Red
