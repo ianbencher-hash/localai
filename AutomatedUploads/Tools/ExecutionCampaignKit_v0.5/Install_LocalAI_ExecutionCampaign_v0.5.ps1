@@ -91,7 +91,8 @@ $baselineHashes=@{
         'e6fadc70639ec515fd98edbada48e0bd16c2069610c77991dbf653dde3af2c25'
     )
     'launcher/modules/runtimemanager/run.ps1'=@(
-        'f779e33e215e78d660cfef96b22e46131c4a8734'
+        'f779e33e215e78d660cfef96b22e46131c4a8734',
+        '14537d8c049a6fd95fc7479bf2e900b49b52ce8c'
     )
     'launcher/modules/koboldcpp/run.ps1'=@(
         '9e50ed7c1dcb5d9a095fb543b5197ee8f5d41c43'
@@ -112,7 +113,8 @@ $baselineHashes=@{
         '8636314ddd944577e89400312d3554d6e1b5805d'
     )
     'tools/qwen35runtimekit/download_qwen35_inferenceruntimes.ps1'=@(
-        '2013896c12616b8177f99e3c1e37b702d2c7f0dc'
+        '2013896c12616b8177f99e3c1e37b702d2c7f0dc',
+        'dd92422f4ee9d2fbc87ff54b7be645553b6247a2'
     )
     'tools/qwen35runtimekit/build_rustingstrataexperimental.ps1'=@(
         '4bc84e9dfe173a226a2943a07e6e4a786bf265ec'
