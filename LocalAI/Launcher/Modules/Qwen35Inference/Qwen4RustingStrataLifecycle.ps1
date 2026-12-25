@@ -376,6 +376,7 @@ function Invoke-Qwen4TechnicalQualification {
             $record.StopStatus='NoNewOwnedProcessToStop'
         }
     }
+    if([string]$record.StopStatus -ne 'Stopped'){ $record.Status='StopFailed';$record.StopFailure='Technical qualification requires explicit unload and exact PID stop to complete with Status=Stopped.';Write-Qwen4Json -Record $record -Path $GatePath;throw $record.StopFailure }
     $record.Status='PassedForSemanticPilot'
     $record.QualifiedForSemanticPilot=$true
     $record.CompletedAt=(Get-Date).ToString('o')
