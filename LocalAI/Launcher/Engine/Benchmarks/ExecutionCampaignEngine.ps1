@@ -2038,16 +2038,7 @@ function Invoke-ECQwenPilot36 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q36'}
 function Invoke-ECQwenPilot4 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q4'}
 function Invoke-ECQwenFull36 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q36'}
 function Invoke-ECQwenFull4 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q4'}
-){[void]$errors.Add('RuntimeSha256MissingOrInvalid')}
-    if($ModelSHA256 -notmatch '^[0-9a-f]{64}    param($Runtime,$Scene)
-    $body=@{content=([string]$Scene.SystemPrompt+[Environment]::NewLine+[Environment]::NewLine+[string]$Scene.UserPrompt);add_special=$true;with_pieces=$false}
-    $r=Invoke-RestMethod -Uri ($Runtime.Api+'/tokenize') -Method Post -ContentType 'application/json' -Body ($body|ConvertTo-Json -Depth 10) -TimeoutSec 60
-    $tokens=Get-ECProperty -Object $r -Name 'tokens' -Default $null
-    if($null -eq $tokens){throw 'RustingStrata /tokenize omitted its tokens field.'}
-    if($tokens -is [int] -or $tokens -is [long]){$count=[int]$tokens}else{$count=@($tokens).Count}
-    if($count -lt 1){throw 'RustingStrata /tokenize returned no tokens.'}
-    return $count
-}
+
 function Get-ECQwenSceneContextPlan {
     param($Runtime,$Scene)
     $countResult=Get-ECQwenTokenCount -Runtime $Runtime -Scene $Scene
@@ -2812,36 +2803,7 @@ function Invoke-ECQwenPilot36 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q36'}
 function Invoke-ECQwenPilot4 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q4'}
 function Invoke-ECQwenFull36 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q36'}
 function Invoke-ECQwenFull4 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q4'}
-){[void]$errors.Add('ModelSha256MissingOrInvalid')}
-    if($ApiModelId -cne 'Qwen3.6-35B-A3B-UD-Q2_K_XL'){[void]$errors.Add('ApiModelIdNotExact')}
-    if($null -eq $RuntimeBuildInfo -or [string]::IsNullOrWhiteSpace((ConvertTo-ECJson -Object $RuntimeBuildInfo))){[void]$errors.Add('RuntimeBuildInfoMissing')}
-    $args=@($ServerArguments|ForEach-Object {[string]$_})
-    if($args.Count -eq 0){[void]$errors.Add('ServerArgumentsMissing')}
-    foreach($forbidden in @('--jinja','--chat-template','--chat-template-file','--chat-template-kwargs')){
-        if(@($args|Where-Object {$_ -ieq $forbidden}).Count -gt 0){[void]$errors.Add(('TemplateOverrideArgumentPresent: '+$forbidden))}
-    }
-    if($RendererMode -cne 'GGUF_DEFAULT_TEMPLATE'){[void]$errors.Add('RendererModeNotPinnedToDefaultModelTemplate')}
-    if($JinjaEnabled){[void]$errors.Add('JinjaModeMustRemainDisabledForThisRenderContract')}
-    if(-not [string]::IsNullOrWhiteSpace($ChatTemplateOverride)){[void]$errors.Add('ChatTemplateOverrideMustBeEmpty')}
-    $environmentNames=@()
-    if($null -ne $RuntimeEnvironment){
-        if($RuntimeEnvironment -is [System.Collections.IDictionary]){$environmentNames=@($RuntimeEnvironment.Keys|ForEach-Object {[string]$_})}
-        else{$environmentNames=@($RuntimeEnvironment.PSObject.Properties|ForEach-Object {$_.Name})}
-    }
-    foreach($name in $environmentNames){
-        if([string]$name -match '(?i)jinja|chat.?template|template.?path|prompt.?prefix|prompt.?suffix'){
-            [void]$errors.Add(('TemplateAffectingEnvironmentPresent: '+$name))
-        }
-    }
-    foreach($required in @('serve','--model','--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')){
-        if($args -cnotcontains $required){[void]$errors.Add(('ExpectedServerArgumentMissing: '+$required))}
-    }
-    return [pscustomobject]@{
-        Passed=($errors.Count -eq 0)
-        Status=$(if($errors.Count -eq 0){'VERIFIED_DEFAULT_GGUF_TEMPLATE'}else{'UNVERIFIED'})
-        Errors=@($errors.ToArray())
-    }
-}
+
 function Get-ECQwenTemplateIdentity {
     param(
         [string]$RuntimeId,[string]$RuntimeSHA256,[string]$ModelSHA256,[string]$ApiModelId,
