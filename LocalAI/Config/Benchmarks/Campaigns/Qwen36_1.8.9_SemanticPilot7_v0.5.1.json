@@ -29,43 +29,50 @@
       "SceneId": "BM-CHRON-001",
       "PresetId": "QWEN36-THINK-BASE",
       "Thinking": "On",
-      "MaxOutputTokens": 1400
+      "MaxOutputTokens": 1400,
+      "ContextTokens": 4096
     },
     {
       "SceneId": "BM-SYNTH-001",
       "PresetId": "QWEN36-THINK-BASE",
       "Thinking": "On",
-      "MaxOutputTokens": 1100
+      "MaxOutputTokens": 1100,
+      "ContextTokens": 4096
     },
     {
       "SceneId": "BM-WRITE-001",
       "PresetId": "QWEN36-THINK-BASE",
       "Thinking": "On",
-      "MaxOutputTokens": 1500
+      "MaxOutputTokens": 1500,
+      "ContextTokens": 4096
     },
     {
       "SceneId": "BM-SEMANTIC-001",
       "PresetId": "QWEN36-THINK-BASE",
       "Thinking": "On",
-      "MaxOutputTokens": 1200
+      "MaxOutputTokens": 1200,
+      "ContextTokens": 4096
     },
     {
       "SceneId": "BM-SYNTH-001",
       "PresetId": "Q36-SPEC-A-REASONING",
       "Thinking": "On",
-      "MaxOutputTokens": 1100
+      "MaxOutputTokens": 1100,
+      "ContextTokens": 4096
     },
     {
       "SceneId": "BM-WRITE-001",
       "PresetId": "Q36-SPEC-B-WRITING",
       "Thinking": "On",
-      "MaxOutputTokens": 1500
+      "MaxOutputTokens": 1500,
+      "ContextTokens": 4096
     },
     {
       "SceneId": "BM-SEMANTIC-001",
       "PresetId": "Q36-SPEC-C-FOCUSED",
       "Thinking": "On",
-      "MaxOutputTokens": 1200
+      "MaxOutputTokens": 1200,
+      "ContextTokens": 4096
     }
   ],
   "ContextPolicy": {
@@ -92,7 +99,7 @@
       "SceneId": "BM-CHRON-001",
       "PresetId": "QWEN36-THINK-BASE",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1400,
       "SamplerOverrides": {
         "temperature": 1,
@@ -114,7 +121,7 @@
       "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved",
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight",
       "PromptTemplateHashRequired": true,
       "NoContextOrOutputReduction": true
     },
@@ -126,7 +133,7 @@
       "SceneId": "BM-SYNTH-001",
       "PresetId": "QWEN36-THINK-BASE",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1100,
       "SamplerOverrides": {
         "temperature": 1,
@@ -148,7 +155,7 @@
       "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved",
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight",
       "PromptTemplateHashRequired": true,
       "NoContextOrOutputReduction": true
     },
@@ -160,7 +167,7 @@
       "SceneId": "BM-WRITE-001",
       "PresetId": "QWEN36-THINK-BASE",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1500,
       "SamplerOverrides": {
         "temperature": 1,
@@ -182,7 +189,7 @@
       "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved",
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight",
       "PromptTemplateHashRequired": true,
       "NoContextOrOutputReduction": true
     },
@@ -194,7 +201,7 @@
       "SceneId": "BM-SEMANTIC-001",
       "PresetId": "QWEN36-THINK-BASE",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1200,
       "SamplerOverrides": {
         "temperature": 1,
@@ -216,7 +223,7 @@
       "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved",
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight",
       "PromptTemplateHashRequired": true,
       "NoContextOrOutputReduction": true
     },
@@ -228,7 +235,7 @@
       "SceneId": "BM-SYNTH-001",
       "PresetId": "Q36-SPEC-A-REASONING",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1100,
       "SamplerOverrides": {
         "temperature": 0.7,
@@ -250,7 +257,7 @@
       "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved",
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight",
       "PromptTemplateHashRequired": true,
       "NoContextOrOutputReduction": true
     },
@@ -262,7 +269,7 @@
       "SceneId": "BM-WRITE-001",
       "PresetId": "Q36-SPEC-B-WRITING",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1500,
       "SamplerOverrides": {
         "temperature": 1.05,
@@ -284,7 +291,7 @@
       "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved",
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight",
       "PromptTemplateHashRequired": true,
       "NoContextOrOutputReduction": true
     },
@@ -296,7 +303,7 @@
       "SceneId": "BM-SEMANTIC-001",
       "PresetId": "Q36-SPEC-C-FOCUSED",
       "Replication": 1,
-      "ContextTokens": null,
+      "ContextTokens": 4096,
       "MaxOutputTokens": 1200,
       "SamplerOverrides": {
         "temperature": 0.45,
@@ -318,7 +325,7 @@
       "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
       "Thinking": "On",
       "ExactSerializedRequestCaptureRequired": true,
-      "ContextSelection": "PerScenePlanner_NotYetResolved",
+      "ContextSelection": "Planned4096_PendingExactChatTemplateAndMemoryPreflight",
       "PromptTemplateHashRequired": true,
       "NoContextOrOutputReduction": true
     }
@@ -329,5 +336,10 @@
     "AppendOnly": true,
     "AutomaticStart": false,
     "ManualSemanticReviewRequired": true
+  },
+  "ContextPlan": {
+    "Policy": "Fixed context per scene across sampler conditions; 4096 is the planned tier for this first sampler wave, subject to exact chat-template tokenizer and memory preflight.",
+    "PlannedContextTokens": 4096,
+    "Status": "HeldUntilPerSceneFitAndMemoryPreflight"
   }
 }
