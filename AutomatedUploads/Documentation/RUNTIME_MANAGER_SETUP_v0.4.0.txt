@@ -76,13 +76,18 @@ A future runtime-adapter contract should include:
 - stage input/output checkpoint, provenance and resumable state;
 - serialized execution and one active inference process unless explicitly qualified.
 
-RustingStrata documentation currently describes POST /api/load and /api/unload
-within a long-lived server, along with per-model prompt-cache files. This may
-allow a future RustingStrata adapter to switch models without restarting the
-server executable at each pipeline stage. This has not been implemented or
-tested on the target. Do not generalize the Qwen3.6-specific server-state record
-into a multi-model router until the fixed Qwen start/smoke/unload/stop lifecycle
-and API semantic benchmark are reliable.
+RustingStrata's current upstream documentation now provides a native --router FILE
+mode. A TOML file defines named model sections with their own paths/options; the
+server loads one model at a time and a request naming another section loads that
+model before answering. /v1/models exposes router aliases, POST /api/load can also
+switch by path/options, and --prompt-cache DIR keeps per-model caches. This may
+avoid restarting the server executable between RustingStrata pipeline stages, but
+does not avoid model/PLE load and memory-transition costs. Critically, an unknown
+model alias may be answered by the currently loaded model. The LocalAI adapter
+must validate aliases against /v1/models and verify active model identity; HTTP
+200 alone is insufficient. This is not yet implemented or target-qualified.
+Do not generalize the Qwen3.6-specific state until its fixed lifecycle/API and
+later router switching have been tested.
 
 For other engines (KoboldCpp, llama.cpp), use distinct adapters with their own
 verified lifecycle and recovery logic. Do not add generic process-name termination
