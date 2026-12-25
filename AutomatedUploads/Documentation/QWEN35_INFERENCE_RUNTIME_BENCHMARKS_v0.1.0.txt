@@ -333,3 +333,84 @@ for final server-process termination. Later work should investigate a safe grace
 Windows console-control exit after confirmed unload, with exact PID/executable ownership
 checks. Force should be explicit and documented as fallback rather than described as
 graceful shutdown.
+
+QWEN RUNTIME AND API SMOKE RECONCILIATION (2026-12-25)
+=====================================================
+
+Target run:
+  RunId: 20261225_014645_897_2cd7e39c
+  Model: Qwen3.6-35B-A3B-UD-Q2_K_XL
+  Model SHA-256: 96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7
+  Runtime: RustingStrata 1.8.8 Vulkan
+  PID: 16720; port 8081; API model ID matched expected model.
+
+The stopped-state archive and matching api-smoke JSON establish:
+- /health was ready and /v1/models returned the expected model ID.
+- All three POST /v1/chat/completions calls returned a response envelope.
+- All three calls hit finish_reason=length at 48 completion tokens.
+- Each response had empty visible message.content and only partial reasoning_content.
+- The old implementation accepted non-empty reasoning_content as a successful smoke.
+- Therefore the historical SmokeStatus=Passed is a false positive for generation. It is not evidence of a completed visible response.
+- The actual server lifecycle did pass: POST /api/unload returned status=ok, success=true, unloaded=true, waiting=0; exact process ownership was rechecked and PID 16720 was stopped. StopPhase=Completed, no failure.
+
+Do not conflate API transport success, model identity, visible generation, semantic quality and model-role qualification. They are separate gates.
+
+Resource samples in the stopped-state archive were taken during startup only. The second sample showed about 1.57 GB working set, 7.43 GB private bytes and about 9.27 GB free physical memory. The accompanying smoke system snapshot showed about 6.35 GB free physical memory after the three calls. These are observations from two startup samples and a post-smoke snapshot, not peak RAM/VRAM measurements. CPU temperature and dedicated GPU memory were not measured.
+
+v0.2.8 corrects the technical smoke:
+- thinking is disabled only for this exact-marker transport/completion probe;
+- max_tokens is 96;
+- a repetition passes only if the response has an assistant message, finish_reason=stop and exact visible message.content QWEN36_RUNTIME_OK;
+- reasoning_content alone never passes;
+- request exceptions, wrong visible text and truncated/abnormal finish reasons fail;
+- the api-smoke record is written incrementally and preserves each repetition's visible output, finish reason, reasoning length and failure reason.
+Semantic Qwen baselines remain thinking-enabled. This smoke still does not score answer quality or model role.
+
+RUSTINGSTRATA 1.8.9 SIDE-BY-SIDE CANDIDATE
+----------------------------------------
+Official release v1.8.9 was published 2026-12-24. The pinned Windows x64 asset is
+40,129,024 bytes, SHA-256:
+a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6
+
+The runtime registry and isolated downloader add:
+  Applications\Other\RustingStrata\v1.8.9\rustingstrata.exe
+
+The v1.8.8 runtime remains untouched as the recorded baseline. v1.8.9 remains
+UnqualifiedOnTarget until its own exact binary/device preflight, visible API smoke
+and unload/stop test pass. New LocalAI module v0.2.8 exposes options 17-21:
+download, qualify, start/smoke, stop/unload and optional short technical benchmark.
+
+QWEN4 FEASIBILITY DIRECTION
+---------------------------
+For the staged Swift Qwen4-35B-A3B GSQ-RCO IQ3_XXS, RustingStrata 1.8.9 is now
+the preferred first feasibility candidate because its documentation supports the
+Qwen4 architecture and external PLE row mode. Use --ple with the exact read-only
+external PLE path and --ple-rows disk for the first low-memory pilot. The PLE is
+21,760,487,616 bytes and remains at:
+  E:\RAG\Qwen4-35B-A3B-ngram-Q8_0.gguf_file
+Never copy, move, rename, rewrite or replace it. The exact Swift model/PLE pairing
+and Windows RX 6600M Vulkan operation remain unqualified. PolyStrata v0.2.20-poly.16
+remains separately staged; current Windows AMD package family documentation does
+not establish gfx1032 support.
+
+BENCHMARK PRIORITY UPDATE
+-------------------------
+The project success criterion is reliable, complete and correct task completion,
+not tokens/second. Long inference and multi-stage pipelines are acceptable when they
+produce better output. Measure semantic task success, completeness, obligation
+coverage, evidence/citation quality, reasoning validity, tool/schema correctness,
+truncation, consistency, repeatability and whole-pipeline value. Keep latency and
+resource telemetry as operational/feasibility data, not quality scores.
+
+The approved campaign spec remains authoritative for its existing baseline waves.
+The new companion plan
+  QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md
+defines later Qwen writing/reasoning/coding/RPG/tool/RAG role comparisons and the
+compound speculative parameter sets. The established parameter method is retained:
+every suitable campaign includes the exact baseline plus a notable group of
+multi-parameter speculative presets, evaluates bundles first, then refines only
+repeatably promising candidates. One-factor diagnostic tests supplement but do not
+replace the compound exploratory presets.
+
+No Qwen semantic campaign starts until the matching runtime completes its exact
+visible API smoke and the server lifecycle can be unloaded/stopped reliably.
