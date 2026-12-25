@@ -1,0 +1,95 @@
+{
+  "SchemaVersion": 1,
+  "CampaignId": "PipelineP0CausalMatchedRepeats6_v0.1",
+  "DeclaredJobCount": 6,
+  "JobCount": 6,
+  "Status": "Prepared_GatedByOrchestratorApproval",
+  "Reason": "Review of existing P0 control/candidate stage outputs indicates credible potential benefit of the reasoning_content-only handoff. P1/P2 remain screening settings, not independent reps. P0 only is promoted to fresh matched repetitions.",
+  "Jobs": [
+    {
+      "JobId": "CAUSAL-P0-CONTROL-1",
+      "LaneId": "CAUSAL-P0-MATCHED-REPLICATION",
+      "CellId": "CAUSAL-P0-CONTROL-1",
+      "ScenarioId": "CAUSAL-EVIDENCE",
+      "Route": "CONTROL",
+      "PipelineId": "Pilot_Causal_GemmaDirect_v0160",
+      "SamplerSetId": "P0-InstalledBaseline",
+      "Replication": 1,
+      "Status": "Prepared_GatedByOrchestratorApproval",
+      "ReuseExistingRun": false,
+      "RunId": null
+    },
+    {
+      "JobId": "CAUSAL-P0-CONTROL-2",
+      "LaneId": "CAUSAL-P0-MATCHED-REPLICATION",
+      "CellId": "CAUSAL-P0-CONTROL-2",
+      "ScenarioId": "CAUSAL-EVIDENCE",
+      "Route": "CONTROL",
+      "PipelineId": "Pilot_Causal_GemmaDirect_v0160",
+      "SamplerSetId": "P0-InstalledBaseline",
+      "Replication": 2,
+      "Status": "Prepared_GatedByOrchestratorApproval",
+      "ReuseExistingRun": false,
+      "RunId": null
+    },
+    {
+      "JobId": "CAUSAL-P0-CONTROL-3",
+      "LaneId": "CAUSAL-P0-MATCHED-REPLICATION",
+      "CellId": "CAUSAL-P0-CONTROL-3",
+      "ScenarioId": "CAUSAL-EVIDENCE",
+      "Route": "CONTROL",
+      "PipelineId": "Pilot_Causal_GemmaDirect_v0160",
+      "SamplerSetId": "P0-InstalledBaseline",
+      "Replication": 3,
+      "Status": "Prepared_GatedByOrchestratorApproval",
+      "ReuseExistingRun": false,
+      "RunId": null
+    },
+    {
+      "JobId": "CAUSAL-P0-CANDIDATE_TRACE-1",
+      "LaneId": "CAUSAL-P0-MATCHED-REPLICATION",
+      "CellId": "CAUSAL-P0-CANDIDATE_TRACE-1",
+      "ScenarioId": "CAUSAL-EVIDENCE",
+      "Route": "CANDIDATE_TRACE",
+      "PipelineId": "Pilot_Causal_DeepSeekTraceGemma_v0160",
+      "SamplerSetId": "P0-InstalledBaseline",
+      "Replication": 1,
+      "Status": "Prepared_GatedByOrchestratorApproval",
+      "ReuseExistingRun": false,
+      "RunId": null
+    },
+    {
+      "JobId": "CAUSAL-P0-CANDIDATE_TRACE-2",
+      "LaneId": "CAUSAL-P0-MATCHED-REPLICATION",
+      "CellId": "CAUSAL-P0-CANDIDATE_TRACE-2",
+      "ScenarioId": "CAUSAL-EVIDENCE",
+      "Route": "CANDIDATE_TRACE",
+      "PipelineId": "Pilot_Causal_DeepSeekTraceGemma_v0160",
+      "SamplerSetId": "P0-InstalledBaseline",
+      "Replication": 2,
+      "Status": "Prepared_GatedByOrchestratorApproval",
+      "ReuseExistingRun": false,
+      "RunId": null
+    },
+    {
+      "JobId": "CAUSAL-P0-CANDIDATE_TRACE-3",
+      "LaneId": "CAUSAL-P0-MATCHED-REPLICATION",
+      "CellId": "CAUSAL-P0-CANDIDATE_TRACE-3",
+      "ScenarioId": "CAUSAL-EVIDENCE",
+      "Route": "CANDIDATE_TRACE",
+      "PipelineId": "Pilot_Causal_DeepSeekTraceGemma_v0160",
+      "SamplerSetId": "P0-InstalledBaseline",
+      "Replication": 3,
+      "Status": "Prepared_GatedByOrchestratorApproval",
+      "ReuseExistingRun": false,
+      "RunId": null
+    }
+  ],
+  "ExecutionPolicy": {
+    "ConcurrentGenerations": 1,
+    "MatchedPairs": true,
+    "SameInputAndFinalContract": true,
+    "HumanSemanticReviewRequired": true,
+    "AutomaticStart": false
+  }
+}
