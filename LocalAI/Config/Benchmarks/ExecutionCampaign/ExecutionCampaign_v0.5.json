@@ -1,0 +1,437 @@
+{
+  "SchemaVersion": 1,
+  "CampaignId": "LocalAI_Execution_Campaign_v0.5",
+  "CampaignVersion": "0.5.0",
+  "Status": "Staged_NotApproved",
+  "Purpose": "Integrated standalone-model, matched-pipeline and controller evidence campaign. Serial, checkpointed, review-gated and failure-isolated.",
+  "ExecutionPolicy": {
+    "ConcurrentGenerations": 1,
+    "FreshRequestPerJob": true,
+    "CheckpointAfterEachJob": true,
+    "AppendOnlyRunEvidence": true,
+    "ContinueApprovedLanes": true,
+    "DefaultQueueDisposition": "ContinueApprovedLanes",
+    "ProcessorMaximumPerformanceCeilingPercent": 80,
+    "RestoreExactPriorProcessorCeiling": true,
+    "UnloadAtRuntimeOrContextBoundary": true,
+    "DoNotModifyInstalledGenerationProfiles": true,
+    "DoNotModifyExternalPle": true,
+    "DoNotRouteRustingStrataThroughKoboldRuntimeManager": true,
+    "NoAutomaticSemanticPromotion": true,
+    "HumanReviewRequired": true
+  },
+  "Statuses": [
+    "PilotPending",
+    "Approved",
+    "HeldForRepair",
+    "Rejected",
+    "Queued",
+    "Running",
+    "Completed",
+    "Interrupted",
+    "CompletedWithWarnings"
+  ],
+  "ContextPlanner": {
+    "Method": "Runtime tokenizer plus reserved template allowance; confirm against actual usage.prompt_tokens from each pilot.",
+    "TokenizerRequired": true,
+    "PromptTemplateReserveTokens": 384,
+    "SafetyMarginTokens": 192,
+    "PreserveSceneMaxTokens": true,
+    "NeverClampOutputBudget": true,
+    "UnavailableTokenizerAction": "Hold cell; do not use character estimate as exact token count.",
+    "Qwen36SupportedContextTiers": [
+      4096
+    ],
+    "Qwen4SupportedContextTiers": [
+      4096
+    ],
+    "KoboldSupportedContextTiers": [
+      2048,
+      3072,
+      4096,
+      6144
+    ]
+  },
+  "QwenModels": [
+    {
+      "ModelId": "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+      "RuntimeId": "RustingStrata-1.8.9-Vulkan",
+      "ExpectedFileName": "Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+      "ModelSha256": "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+      "RuntimeRelativePath": "Applications\\Other\\RustingStrata\\v1.8.9\\rustingstrata.exe",
+      "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+      "Port": 8081,
+      "RuntimeGate": "Qwen36RustingStrata189Gate.json",
+      "StateFile": "Qwen36RustingStrata189Server.json",
+      "QualifiedStatus": "TechnicalPilotEntryPassed",
+      "BaselinePreset": {
+        "Id": "QWEN36-THINK-BASE",
+        "Parameters": {
+          "temperature": 1,
+          "top_p": 0.95,
+          "top_k": 20,
+          "min_p": 0,
+          "presence_penalty": 1.5,
+          "repetition_penalty": 1,
+          "enable_thinking": true
+        }
+      },
+      "CompoundPresets": [
+        {
+          "Id": "Q36-SPEC-A-REASONING",
+          "Parameters": {
+            "temperature": 0.7,
+            "top_p": 0.95,
+            "top_k": 40,
+            "min_p": 0.02,
+            "presence_penalty": 0.8,
+            "repetition_penalty": 1.05,
+            "enable_thinking": true
+          },
+          "ProbeScene": "BM-SYNTH-001"
+        },
+        {
+          "Id": "Q36-SPEC-B-WRITING",
+          "Parameters": {
+            "temperature": 1.05,
+            "top_p": 0.97,
+            "top_k": 40,
+            "min_p": 0.03,
+            "presence_penalty": 0.2,
+            "repetition_penalty": 1.05,
+            "enable_thinking": true
+          },
+          "ProbeScene": "BM-WRITE-001"
+        },
+        {
+          "Id": "Q36-SPEC-C-FOCUSED",
+          "Parameters": {
+            "temperature": 0.45,
+            "top_p": 0.9,
+            "top_k": 30,
+            "min_p": 0,
+            "presence_penalty": 0.2,
+            "repetition_penalty": 1.02,
+            "enable_thinking": true
+          },
+          "ProbeScene": "BM-SEMANTIC-001"
+        }
+      ]
+    },
+    {
+      "ModelId": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
+      "RuntimeId": "RustingStrata-1.8.9-Vulkan-PLE-Disk",
+      "ExpectedFirstShard": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+      "ExpectedSecondShard": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+      "FirstShardBytes": 15537914080,
+      "FirstShardSha256": "f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c",
+      "PlePath": "E:\\RAG\\Qwen4-35B-A3B-ngram-Q8_0.gguf_file",
+      "PleBytes": 21760487616,
+      "PleSha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+      "RuntimeRelativePath": "Applications\\Other\\RustingStrata\\v1.8.9\\rustingstrata.exe",
+      "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+      "Port": 8081,
+      "InitialContextTokens": 4096,
+      "KvCache": "q8",
+      "CpuThreads": 4,
+      "ParallelRequests": 1,
+      "PleRows": "disk",
+      "QualifiedStatus": "UnqualifiedOnTarget",
+      "BaselinePreset": {
+        "Id": "SWIFTQWEN4-THINK-BASE",
+        "Parameters": {
+          "temperature": 1,
+          "top_p": 0.95,
+          "top_k": 20,
+          "min_p": 0,
+          "presence_penalty": 0,
+          "repetition_penalty": 1,
+          "enable_thinking": true,
+          "reasoning_effort": "high"
+        }
+      },
+      "CompoundPresets": [
+        {
+          "Id": "Q4-SPEC-A-REASONING",
+          "Parameters": {
+            "temperature": 0.7,
+            "top_p": 0.95,
+            "top_k": 40,
+            "min_p": 0.02,
+            "presence_penalty": 0,
+            "repetition_penalty": 1.05,
+            "enable_thinking": true,
+            "reasoning_effort": "high"
+          },
+          "ProbeScene": "BM-SYNTH-001"
+        },
+        {
+          "Id": "Q4-SPEC-B-WRITING",
+          "Parameters": {
+            "temperature": 1.05,
+            "top_p": 0.97,
+            "top_k": 40,
+            "min_p": 0.03,
+            "presence_penalty": 0,
+            "repetition_penalty": 1.05,
+            "enable_thinking": true,
+            "reasoning_effort": "high"
+          },
+          "ProbeScene": "BM-WRITE-001"
+        },
+        {
+          "Id": "Q4-SPEC-C-FOCUSED",
+          "Parameters": {
+            "temperature": 0.45,
+            "top_p": 0.9,
+            "top_k": 30,
+            "min_p": 0,
+            "presence_penalty": 0,
+            "repetition_penalty": 1.02,
+            "enable_thinking": true,
+            "reasoning_effort": "high"
+          },
+          "ProbeScene": "BM-SEMANTIC-001"
+        }
+      ],
+      "Notes": "PLE is a read-only external dependency. Qwen4 lane remains blocked until exact two-shard/PLE/runtime validation, visible 3-repeat API smoke, explicit unload and exact PID stop complete."
+    }
+  ],
+  "QwenScenes": [
+    {
+      "BenchmarkId": "BM-CHRON-001",
+      "SceneFile": "Scenes\\BM-CHRON-001.json",
+      "MaxTokens": 1400
+    },
+    {
+      "BenchmarkId": "BM-SYNTH-001",
+      "SceneFile": "Scenes\\BM-SYNTH-001.json",
+      "MaxTokens": 1100
+    },
+    {
+      "BenchmarkId": "BM-WRITE-001",
+      "SceneFile": "Scenes\\BM-WRITE-001.json",
+      "MaxTokens": 1500
+    },
+    {
+      "BenchmarkId": "BM-SEMANTIC-001",
+      "SceneFile": "Scenes\\BM-SEMANTIC-001.json",
+      "MaxTokens": 1200
+    }
+  ],
+  "QwenPilot": {
+    "RequestsPerModel": 7,
+    "BaselineScenes": [
+      "BM-CHRON-001",
+      "BM-SYNTH-001",
+      "BM-WRITE-001",
+      "BM-SEMANTIC-001"
+    ],
+    "CompoundProbes": [
+      {
+        "PresetIndex": 0,
+        "SceneId": "BM-SYNTH-001"
+      },
+      {
+        "PresetIndex": 1,
+        "SceneId": "BM-WRITE-001"
+      },
+      {
+        "PresetIndex": 2,
+        "SceneId": "BM-SEMANTIC-001"
+      }
+    ],
+    "FullQueueRequestsPerModel": 48,
+    "FullQueueFormula": "4 scenes x (1 baseline + 3 compound presets) x 3 independent repetitions",
+    "ReusablePilotRecords": [
+      "Four baseline scene records only; exact model/runtime/API/scene/prompt/template/context/output/thinking/sampler/runner identity required."
+    ],
+    "CompoundProbeDisposition": "Pilot-only evidence. Do not count toward full repeated matrix."
+  },
+  "LegacyModels": [
+    {
+      "ModelId": "Gemma-4-26B-A4B",
+      "ProfileId": "Gemma-4-26B-A4B",
+      "Role": "Evidence synthesis/adjudication",
+      "ContextTokens": 3072,
+      "PrimaryScene": "BM-SYNTH-001",
+      "PrimaryConditions": [
+        {
+          "Id": "GEMMA-T05",
+          "temperature": 0.5,
+          "top_p": 0.95,
+          "top_k": 64
+        },
+        {
+          "Id": "GEMMA-T07",
+          "temperature": 0.7,
+          "top_p": 0.95,
+          "top_k": 64
+        },
+        {
+          "Id": "GEMMA-T10-BASE",
+          "temperature": 1,
+          "top_p": 0.95,
+          "top_k": 64
+        },
+        {
+          "Id": "GEMMA-T12",
+          "temperature": 1.2,
+          "top_p": 0.95,
+          "top_k": 64
+        }
+      ],
+      "PrimaryRepetitions": 3,
+      "CrossValidationScene": "BM-SEMANTIC-001",
+      "CrossValidationConditions": [
+        "GEMMA-T10-BASE",
+        "USER_SELECTED_REPEATABLE_WINNER"
+      ],
+      "CrossValidationRepetitions": 3,
+      "CoreCount": 18
+    },
+    {
+      "ModelId": "Phi-4-mini-instruct",
+      "ProfileId": "Phi-4-mini-instruct",
+      "Role": "Bounded claim audit",
+      "ContextTokens": 3072,
+      "PrimaryScene": "BM-AUDIT-001",
+      "PrimaryConditions": [
+        {
+          "Id": "PHI-T00-BASE",
+          "temperature": 0,
+          "top_p": 0.95,
+          "top_k": 20,
+          "rep_pen": 1,
+          "presence_penalty": 1.5
+        },
+        {
+          "Id": "PHI-T02",
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "top_k": 20,
+          "rep_pen": 1,
+          "presence_penalty": 1.5
+        },
+        {
+          "Id": "PHI-T04",
+          "temperature": 0.4,
+          "top_p": 0.95,
+          "top_k": 20,
+          "rep_pen": 1,
+          "presence_penalty": 1.5
+        }
+      ],
+      "PrimaryRepetitions": 3,
+      "CrossValidationScene": "BM-SEMANTIC-001",
+      "CrossValidationConditions": [
+        "PHI-T00-BASE",
+        "USER_SELECTED_REPEATABLE_WINNER"
+      ],
+      "CrossValidationRepetitions": 3,
+      "CoreCount": 15
+    },
+    {
+      "ModelId": "Nemotron-3-Nano-4B",
+      "ProfileId": "Nemotron-3-Nano-4B",
+      "Role": "Narrow event chronology extraction",
+      "ContextTokens": 3072,
+      "PrimaryScene": "BM-CHRON-001",
+      "PrimaryConditions": [
+        {
+          "Id": "NEMO-N0-BASE",
+          "temperature": 1,
+          "top_p": 1
+        },
+        {
+          "Id": "NEMO-N4-SPECB",
+          "temperature": 0.3,
+          "top_p": 0.9,
+          "top_k": 40,
+          "rep_pen": 1.05,
+          "presence_penalty": 0.5
+        }
+      ],
+      "PrimaryRepetitions": 3,
+      "ConditionalFollowups": [
+        {
+          "Id": "NEMO-N4-T10",
+          "temperature": 1,
+          "top_p": 0.9,
+          "top_k": 40,
+          "rep_pen": 1.05,
+          "presence_penalty": 0.5
+        },
+        {
+          "Id": "NEMO-N4-P10",
+          "temperature": 0.3,
+          "top_p": 1,
+          "top_k": 40,
+          "rep_pen": 1.05,
+          "presence_penalty": 0.5
+        }
+      ],
+      "ConditionalRepetitions": 3,
+      "CoreCount": 6,
+      "ConditionalCount": 6,
+      "ConditionalGate": "Only release when N4 is repeatable and human-scored better than baseline without hard provenance/constraint failure."
+    },
+    {
+      "ModelId": "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+      "ProfileId": "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+      "Role": "Extracted reasoning_content trace only",
+      "ContextTokens": 4096,
+      "PrimaryScene": "BM-TRACE-001",
+      "PrimaryConditions": [
+        {
+          "Id": "DEEPSEEK-TRACE-BASE",
+          "temperature": 0.6,
+          "top_p": 0.95
+        }
+      ],
+      "PrimaryRepetitions": 3,
+      "TraceOnly": true,
+      "RequiredReasoningSource": "API message reasoning_content field",
+      "CoreCount": 3
+    }
+  ],
+  "LegacyBatch": {
+    "CoreCount": 42,
+    "ConditionalCount": 6,
+    "PlannedCoreBreakdown": {
+      "Gemma": 18,
+      "Phi": 15,
+      "Nemotron": 6,
+      "DeepSeekTrace": 3
+    },
+    "RunSequence": "Serial by exact model; each model/context group is unloaded or safely switched before the next.",
+    "CrossValidationReleaseGate": "Gemma/Phi winner selected only after human review of primary ladder; no automated promotion."
+  },
+  "PipelineSet": {
+    "CampaignId": "Matched_MultiModel_Support_Pilot_v0160",
+    "ManifestPath": "Config\\Benchmarks\\Pipelines\\Matched_MultiModel_Support_Pilot_v0160.json",
+    "RunnerPath": "Launcher\\Modules\\PipelineRunner\\run.ps1",
+    "ExecutionModel": "Existing matched pipeline runner; one pipeline generation at a time; checkpoint/resume/replication in its campaign state."
+  },
+  "ControllerSet": {
+    "Status": "After evidence-producing sets",
+    "Tasks": [
+      "Choose only among model/runtime/role/preset combinations with a passing exact qualification record.",
+      "Task decomposition against an unchanged obligation ledger.",
+      "Evidence selection and provenance check against the same bounded candidate set.",
+      "Recovery action selection compared with deterministic rules.",
+      "Revise only unstarted stages; never hot-swap an active generation."
+    ],
+    "DecisionCandidates": [
+      "DeterministicRules",
+      "Qwen3.6",
+      "SenseNova-Decision-4B only after independent AMD/runtime qualification"
+    ]
+  },
+  "Output": {
+    "RunRoot": "Logs\\Benchmarks\\ExecutionCampaign",
+    "QueueState": "Launcher\\State\\ExecutionCampaign_v0.5.json",
+    "AppendOnlyIndex": "Logs\\Benchmarks\\ExecutionCampaign\\RunIndex.jsonl",
+    "ReviewRoot": "Logs\\Benchmarks\\ExecutionCampaign\\Reviews"
+  }
+}
