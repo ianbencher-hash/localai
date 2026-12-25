@@ -96,10 +96,12 @@ function Test-Qwen4NoCompetingRuntime {
     }
 }
 function Test-Qwen4Gate {
-    param([Parameter(Mandatory=$true)][string]$GatePath,[Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)]$ModelDefinition)
+    param([Parameter(Mandatory=$true)][string]$GatePath,[Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)]$ModelDefinition,[switch]$AllowFingerprintGate)
     if(-not(Test-Path -LiteralPath $GatePath -PathType Leaf)){throw 'Qwen4 technical gate is missing. Run the Qwen4 technical qualification first.'}
     $gate=Get-Content -LiteralPath $GatePath -Raw -Encoding UTF8|ConvertFrom-Json
-    if([string]$gate.Status -ne 'PassedForSemanticPilot'){throw ('Qwen4 technical gate is not passed: '+[string]$gate.Status)}
+    $allowedGateStatuses=@('PassedForSemanticPilot')
+    if($AllowFingerprintGate){$allowedGateStatuses+=@('FingerprintPassed')}
+    if($allowedGateStatuses -notcontains [string]$gate.Status){throw ('Qwen4 technical gate is not passed: '+[string]$gate.Status)}
     if([string]$gate.ModelId -ne [string]$ModelDefinition.ModelId -or [string]$gate.RuntimeId -ne [string]$ModelDefinition.RuntimeId){throw 'Qwen4 technical gate model/runtime identity does not match the campaign manifest.'}
     $inputInfo=Get-Qwen4Inputs -WorkspaceRoot $WorkspaceRoot -ModelDefinition $ModelDefinition
     $pairs=@(
@@ -177,10 +179,12 @@ function Stop-Qwen4Server {
     return [pscustomobject]@{Status='Stopped';Message='Explicit unload acknowledged; exact verified Qwen4 process stopped.';RunId=$state.RunId}
 }
 function Start-Qwen4Server {
-    param([Parameter(Mandatory=$true)][string]$GatePath,[Parameter(Mandatory=$true)][string]$StatePath,[Parameter(Mandatory=$true)][string]$RunRoot,[int]$ContextTokens=4096)
-    $modelDefinition=(Get-Content -LiteralPath (Join-Path (Split-Path -Parent (Split-Path -Parent $GatePath)) 'Config\Benchmarks\ExecutionCampaign\ExecutionCampaign_v0.5.json') -Raw -Encoding UTF8|ConvertFrom-Json).QwenModels | Where-Object {$_.ModelId -eq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'} | Select-Object -First 1
+    param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$GatePath,[Parameter(Mandatory=$true)][string]$StatePath,[Parameter(Mandatory=$true)][string]$RunRoot,[int]$ContextTokens=4096,[switch]$AllowFingerprintGate)
+    $manifestPath=Join-Path $WorkspaceRoot 'Config\Benchmarks\ExecutionCampaign\ExecutionCampaign_v0.5.json'
+    if(-not(Test-Path -LiteralPath $manifestPath -PathType Leaf)){throw ('Execution campaign manifest is missing: '+$manifestPath)}
+    $modelDefinition=(Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8|ConvertFrom-Json).QwenModels | Where-Object {$_.ModelId -eq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'} | Select-Object -First 1
     if($null -eq $modelDefinition){throw 'Qwen4 definition is missing from campaign manifest.'}
-    $validated=Test-Qwen4Gate -GatePath $GatePath -WorkspaceRoot (Split-Path -Parent (Split-Path -Parent $GatePath)) -ModelDefinition $modelDefinition
+    $validated=Test-Qwen4Gate -GatePath $GatePath -WorkspaceRoot $WorkspaceRoot -ModelDefinition $modelDefinition -AllowFingerprintGate:$AllowFingerprintGate
     if($ContextTokens -ne [int]$modelDefinition.InitialContextTokens){throw 'Qwen4 semantic context is pinned to the exact technical qualification value of 4096 until a separate context tier passes technical qualification.'}
     if(Test-Path -LiteralPath $StatePath -PathType Leaf){
         $old=Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8|ConvertFrom-Json
@@ -264,6 +268,7 @@ function Start-Qwen4Server {
     $actualContext=$null
     try{$actualContext=[int]$props.default_generation_settings.n_ctx}catch{}
     if($actualContext -ne [int]$ContextTokens){$state.Status='AppliedContextMismatch';$state.ApiModelId=$apiModelId;$state.Failure=('Server context mismatch. Expected '+$ContextTokens+'; found '+$actualContext+'.');Write-Qwen4Json -Record $state -Path $StatePath;throw $state.Failure}
+    if($null -eq $props.PSObject.Properties['total_slots'] -or [int]$props.total_slots -ne 1){$state.Status='AppliedSlotMismatch';$state.ApiModelId=$apiModelId;$state.ApiTotalSlots=$props.total_slots;$state.Failure=('Serial policy requires exactly one API slot; found '+[string]$props.total_slots+'.');Write-Qwen4Json -Record $state -Path $StatePath;throw $state.Failure}
     $state.ApiModelId=$apiModelId
     $state.ApiContextTokens=$actualContext
     $state.ApiTotalSlots=$props.total_slots
@@ -330,7 +335,7 @@ function Invoke-Qwen4TechnicalQualification {
         ContextTokens=4096;KvCache='q8';CpuThreads=4;ParallelRequests=1;PleRows='disk';SmokeStatus='NotRun';SmokeRepetitions=0;CreatedAt=(Get-Date).ToString('o')
     }
     Write-Qwen4Json -Record $record -Path $GatePath
-    $server=Start-Qwen4Server -GatePath $GatePath -StatePath $StatePath -RunRoot $RunRoot -ContextTokens 4096
+    $server=Start-Qwen4Server -WorkspaceRoot $WorkspaceRoot -GatePath $GatePath -StatePath $StatePath -RunRoot $RunRoot -ContextTokens 4096 -AllowFingerprintGate
     try{
         $smoke=Invoke-Qwen4TechnicalSmoke -State $server -RunRoot $RunRoot
         $record.SmokeStatus='Passed';$record.SmokeRepetitions=3;$record.SmokeRecord=$smoke
