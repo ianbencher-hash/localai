@@ -62,6 +62,7 @@ function Show-ECMenu {
     Write-Host ' 16. Review one run by RunId'
     Write-Host ' 17. Resume interrupted jobs'
     Write-Host ' 18. Resume one repaired model/scene lane'
+    Write-Host ' 19. Run independent BM-TRACK and synthetic BM-ROUTE component pilots'
     Write-Host '  0. Return to the LocalAI launcher'
     Write-Host ''
 }
@@ -106,6 +107,7 @@ while($true){
             '16'{Invoke-ECReviewOne}
             '17'{Resume-ECInterruptedJobs;[void](Read-Host 'Press Enter to return')}
             '18'{Invoke-ECResumeHeld;[void](Read-Host 'Press Enter to return')}
+            '19'{Invoke-ECComponentPilots -RunTrack -RunRoute;[void](Read-Host 'Press Enter to return')}
             '0'{return}
             default{Write-Host 'Invalid selection.' -ForegroundColor Yellow;Start-Sleep -Milliseconds 700}
         }

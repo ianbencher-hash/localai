@@ -339,9 +339,12 @@
       "PrimaryScene": "BM-CHRON-001",
       "PrimaryConditions": [
         {
-          "Id": "NEMO-N0-BASE",
+          "Id": "NEMO-N1-BASE",
           "temperature": 1,
-          "top_p": 1
+          "top_p": 1,
+          "top_k": 20,
+          "rep_pen": 1,
+          "presence_penalty": 1.5
         },
         {
           "Id": "NEMO-N4-SPECB",
@@ -374,7 +377,11 @@
       "ConditionalRepetitions": 3,
       "CoreCount": 6,
       "ConditionalCount": 6,
-      "ConditionalGate": "Only release when N4 is repeatable and human-scored better than baseline without hard provenance/constraint failure."
+      "ConditionalGate": "Only release after three N4 and three N1 core outputs are complete and individually reviewed; N4 must be repeatably superior without hard provenance/constraint failure.",
+      "N1SourceRunId": "20261224_004325_680_eb1249f7",
+      "N1SourcePresetId": "N1-HighTopP",
+      "ThinkingModeRequested": "ON per source record; not applied or verified by this KoboldCpp runner.",
+      "ThinkingModeControlStatus": "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control."
     },
     {
       "ModelId": "DeepSeek-R1-Distill-Llama-8B-Uncensored",
@@ -433,5 +440,152 @@
     "QueueState": "Launcher\\State\\ExecutionCampaign_v0.5.json",
     "AppendOnlyIndex": "Logs\\Benchmarks\\ExecutionCampaign\\RunIndex.jsonl",
     "ReviewRoot": "Logs\\Benchmarks\\ExecutionCampaign\\Reviews"
+  },
+  "Standalone18Recovery": {
+    "Status": "BlockedMissingAuthority",
+    "DeclaredRequestCount": 18,
+    "RecoveredJobs": 0,
+    "SourceRequirement": "Exact authoritative original standalone-18 definition",
+    "ProhibitedSubstitutes": [
+      "Matched_MultiModel_Support_Pilot_v0160 18-cell campaign",
+      "Any newly reconstructed 18-request batch"
+    ],
+    "QueueRelease": false
+  },
+  "ComponentEconomy": {
+    "SourcePack": "NextBenchmarkBatch Role Qualification Pack v0.1.0",
+    "SourceScenePaths": {
+      "BM-TRACK-001": "AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/Scenes/BM-TRACK-001.json",
+      "BM-DISTILL-001": "AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/Scenes/BM-DISTILL-001.json",
+      "BM-ROUTE-001": "AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/Scenes/BM-ROUTE-001.json"
+    },
+    "Lanes": [
+      {
+        "ComponentId": "BM-TRACK-001",
+        "Phase": "BM_TRACK_PILOT",
+        "SceneId": "BM-TRACK-001",
+        "Status": "PilotPending",
+        "ExecutionKind": "ModelGeneration",
+        "InitialRunsPerCandidate": 1,
+        "Candidates": [
+          {
+            "ModelId": "Phi-4-mini-instruct",
+            "PresetId": "PHI-T00-BASE",
+            "Parameters": {
+              "temperature": 0,
+              "top_p": 0.95,
+              "top_k": 20,
+              "rep_pen": 1,
+              "presence_penalty": 1.5
+            },
+            "InitialStatus": "Queued"
+          },
+          {
+            "ModelId": "Nemotron-3-Nano-4B",
+            "PresetId": "NEMO-N1-BASE",
+            "Parameters": {
+              "temperature": 1,
+              "top_p": 1,
+              "top_k": 20,
+              "rep_pen": 1,
+              "presence_penalty": 1.5
+            },
+            "InitialStatus": "Queued",
+            "ThinkingMode": "Unverified_NotApplied"
+          }
+        ],
+        "RepeatGate": "Only if exactly one candidate passes every hard gate: three fresh same-condition repetitions. If both fail, hold the role; do not soften the scene."
+      },
+      {
+        "ComponentId": "BM-DISTILL-001",
+        "Phase": "BM_DISTILL_PACKET",
+        "SceneId": "BM-DISTILL-001",
+        "Status": "HeldForReview",
+        "ExecutionKind": "ModelGeneration",
+        "CandidateModelIds": [
+          "Phi-4-mini-instruct",
+          "Nemotron-3-Nano-4B"
+        ],
+        "ReleaseGate": "Select one helper only after BM-TRACK-001 evidence is reviewed; the selected helper packet must pass deterministic checks and human semantic review before the paired direct/assisted Gemma comparator is released.",
+        "WordLimit": 160,
+        "RequiredConstraintIds": [
+          "C01",
+          "C02",
+          "C03",
+          "C04",
+          "C05",
+          "C06",
+          "C07"
+        ],
+        "RequiredSourceIds": [
+          "F01",
+          "F02",
+          "F03",
+          "F04",
+          "F05",
+          "F06",
+          "F07",
+          "F08",
+          "F09",
+          "F10",
+          "F11",
+          "F12"
+        ],
+        "RequiredTogether": [
+          "F05",
+          "F06"
+        ],
+        "PreserveUnknownClockOffset": true,
+        "DoNotInferRootCauseOrResolution": true,
+        "NoRebootOrResetOrER5Switch": true,
+        "Comparison": {
+          "DirectModelId": "Gemma-4-26B-A4B",
+          "AssistedModelId": "Gemma-4-26B-A4B",
+          "SameProfile": true,
+          "SameRequestedOutputTokens": 700,
+          "SameContextTokens": 3072,
+          "DirectReceives": "Full original source and identical task",
+          "AssistedReceives": "Only compact helper packet and identical task",
+          "TrackHelperAndDownstreamTokensSeparately": true,
+          "RequiresActualRuntimeTokenizerCounts": true,
+          "NoOutputBudgetReduction": true,
+          "SemanticPromotion": "HeldForHumanReview"
+        }
+      },
+      {
+        "ComponentId": "BM-ROUTE-001",
+        "Phase": "BM_ROUTE_FIXTURE",
+        "SceneId": "BM-ROUTE-001",
+        "Status": "SyntheticPilotPending",
+        "ExecutionKind": "DeterministicFixture",
+        "ModelRegistryQualification": false,
+        "GenerativeCalls": 0,
+        "Cases": [
+          {
+            "PresetId": "ROUTE-SCENARIO-A",
+            "Scenario": "A",
+            "ExpectedRoute": [
+              "DISTILL-4B",
+              "AUDIT-26B"
+            ]
+          },
+          {
+            "PresetId": "ROUTE-SCENARIO-B",
+            "Scenario": "B",
+            "ExpectedRoute": [
+              "AUDIT-26B"
+            ]
+          }
+        ],
+        "EvidenceStatus": "SyntheticControllerFixtureOnly"
+      }
+    ],
+    "Metrics": {
+      "ContextRelief": "Requires actual rendered prompt token counts from the runtime tokenizer; compare direct versus assisted downstream prompt tokens and preserve exact output allowance.",
+      "WorkloadRelief": "Requires verified task obligation coverage, helper cost, downstream tokens and no reconstruction/repair of omitted obligations.",
+      "ProvenancePreservation": "Require source IDs and hard constraints to survive distillation; token reduction alone is not a pass.",
+      "SpeculativeAndRefinementLanes": "Independent from core and component pilots; no automatic queue release."
+    },
+    "QueueIsolation": "Component pilot holds/failures do not hold unrelated legacy, Qwen, or pipeline lanes."
   }
 }

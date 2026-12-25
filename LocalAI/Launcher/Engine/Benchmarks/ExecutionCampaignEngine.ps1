@@ -116,15 +116,27 @@ function Add-ECRunIndex {
     Add-Content -LiteralPath $script:ECIndexPath -Value (ConvertTo-ECJson -Object $entry) -Encoding UTF8
 }
 function New-ECJob {
-    param([string]$Phase,[string]$ModelId,[string]$SceneId,[string]$PresetId,$Parameters,[int]$Repetition=1,[string]$LaneType='Core',[string]$Status='Queued',[string]$HoldReason='')
+    param([string]$Phase,[string]$ModelId,[string]$SceneId,[string]$PresetId,$Parameters,[int]$Repetition=1,[string]$LaneType='Core',[string]$Status='Queued',[string]$HoldReason='',[string]$ComponentId='',[string]$ExecutionKind='ModelGeneration',[string]$RuntimeId='')
     $laneId=$ModelId+'|'+$SceneId+'|'+$PresetId
+    if(-not [string]::IsNullOrWhiteSpace($RuntimeId)){$laneId=$RuntimeId+'|'+$laneId}
     $jobId=$Phase+'|'+$ModelId+'|'+$SceneId+'|'+$PresetId+'|R'+$Repetition
     return [pscustomobject]@{
-        JobId=$jobId;Phase=$Phase;LaneId=$laneId;LaneType=$LaneType;ModelId=$ModelId;SceneId=$SceneId
+        JobId=$jobId;Phase=$Phase;LaneId=$laneId;LaneType=$LaneType;ComponentId=$ComponentId;ExecutionKind=$ExecutionKind;RuntimeId=$RuntimeId;ModelId=$ModelId;SceneId=$SceneId
         PresetId=$PresetId;Parameters=$Parameters;Repetition=$Repetition;ReplicationIndex=1;Status=$Status
         Attempts=0;CreatedAt=(Get-Date).ToString('o');StartedAt=$null;CompletedAt=$null;RunId='';EvidencePath=''
-        LastError='';HoldReason=$HoldReason;AttemptHistory=@();ContextTokens=0;ContextPlanHash='';ReviewStatus='Pending';ReuseFromPilotRunId=''
+        LastError='';HoldReason=$HoldReason;AttemptHistory=@();ContextTokens=0;ContextPlanHash='';ReviewStatus='Pending';ReuseFromPilotRunId='';ReferenceRunId=''
     }
+}
+function Get-ECConditionParameters {
+    param($Condition)
+    $parameters=Get-ECProperty -Object $Condition -Name 'Parameters' -Default $null
+    if($null -ne $parameters){return $parameters}
+    $values=[ordered]@{}
+    foreach($property in $Condition.PSObject.Properties){
+        if($property.Name -in @('Id','InitialStatus','Note','SourceRunId','ThinkingModeRequested','ThinkingModeControlStatus')){continue}
+        $values[$property.Name]=$property.Value
+    }
+    return [pscustomobject]$values
 }
 function Add-ECConditionJobs {
     param([System.Collections.ArrayList]$Jobs,[string]$Phase,[string]$ModelId,[string]$SceneId,[object[]]$Conditions,[int]$Repetitions,[string]$LaneType='Core')
@@ -132,7 +144,7 @@ function Add-ECConditionJobs {
         $status=[string](Get-ECProperty -Object $condition -Name 'InitialStatus' -Default 'Queued')
         $reason=[string](Get-ECProperty -Object $condition -Name 'Note' -Default '')
         for($r=1;$r -le $Repetitions;$r++){
-            [void]$Jobs.Add((New-ECJob -Phase $Phase -ModelId $ModelId -SceneId $SceneId -PresetId ([string]$condition.Id) -Parameters $condition.Parameters -Repetition $r -LaneType $LaneType -Status $status -HoldReason $reason))
+            [void]$Jobs.Add((New-ECJob -Phase $Phase -ModelId $ModelId -SceneId $SceneId -PresetId ([string]$condition.Id) -Parameters (Get-ECConditionParameters -Condition $condition) -Repetition $r -LaneType $LaneType -Status $status -HoldReason $reason))
         }
     }
 }
@@ -172,6 +184,33 @@ function Initialize-ECCampaignState {
     $nemo=@($script:ECManifest.LegacyModels|Where-Object {$_.ModelId -eq 'Nemotron-3-Nano-4B'})|Select-Object -First 1
     Add-ECConditionJobs -Jobs $jobs -Phase 'NEMOTRON_CONDITIONAL' -ModelId $nemo.ModelId -SceneId $nemo.PrimaryScene -Conditions @($nemo.ConditionalFollowups) -Repetitions 3 -LaneType 'Conditional'
     foreach($job in @($jobs|Where-Object {$_.Phase -eq 'NEMOTRON_CONDITIONAL'})){$job.Status='HeldForReview';$job.HoldReason='Conditional follow-up requires human-reviewed repeatable N4 advantage over baseline.'}
+    foreach($lane in @($script:ECManifest.ComponentEconomy.Lanes)){
+        $componentId=[string]$lane.ComponentId
+        if($componentId -eq 'BM-TRACK-001'){
+            foreach($candidate in @($lane.Candidates)){
+                [void]$jobs.Add((New-ECJob -Phase 'BM_TRACK_PILOT' -ModelId ([string]$candidate.ModelId) -SceneId 'BM-TRACK-001' -PresetId ([string]$candidate.PresetId) -Parameters $candidate.Parameters -Repetition 1 -LaneType 'ComponentPilot' -Status ([string]$candidate.InitialStatus) -ComponentId $componentId))
+            }
+        } elseif($componentId -eq 'BM-DISTILL-001'){
+            foreach($candidateId in @($lane.CandidateModelIds)){
+                $candidateModel=@($script:ECManifest.LegacyModels|Where-Object {$_.ModelId -eq $candidateId})|Select-Object -First 1
+                if($null -eq $candidateModel){throw ('BM-DISTILL candidate is not a registered legacy model: '+$candidateId)}
+                $candidateCondition=@($candidateModel.PrimaryConditions|Select-Object -First 1)[0]
+                $candidateParameters=Get-ECConditionParameters -Condition $candidateCondition
+                $candidatePreset='DISTILL-PACKET-'+([string]$candidateId).ToUpperInvariant().Replace('-','_')
+                [void]$jobs.Add((New-ECJob -Phase 'BM_DISTILL_PACKET' -ModelId $candidateId -SceneId 'BM-DISTILL-001' -PresetId $candidatePreset -Parameters $candidateParameters -Repetition 1 -LaneType 'ComponentCandidate' -Status 'HeldForReview' -HoldReason 'Await BM-TRACK-001 hard-gate evidence and human helper selection.' -ComponentId $componentId))
+            }
+            $gemma=@($script:ECManifest.LegacyModels|Where-Object {$_.ModelId -eq 'Gemma-4-26B-A4B'})|Select-Object -First 1
+            $base=@($gemma.PrimaryConditions|Where-Object {$_.Id -eq 'GEMMA-T10-BASE'})|Select-Object -First 1
+            $gemmaParameters=Get-ECConditionParameters -Condition $base
+            foreach($compare in @('DIRECT','ASSISTED')){
+                [void]$jobs.Add((New-ECJob -Phase 'BM_DISTILL_GEMMA_COMPARE' -ModelId 'Gemma-4-26B-A4B' -SceneId 'BM-DISTILL-001' -PresetId ('GEMMA-DISTILL-'+$compare) -Parameters $gemmaParameters -Repetition 1 -LaneType 'ComponentComparison' -Status 'HeldForReview' -HoldReason 'Release only after one helper packet passes deterministic checks and receives human semantic approval.' -ComponentId $componentId))
+            }
+        } elseif($componentId -eq 'BM-ROUTE-001'){
+            foreach($case in @($lane.Cases)){
+                [void]$jobs.Add((New-ECJob -Phase 'BM_ROUTE_FIXTURE' -ModelId 'DeterministicController' -SceneId 'BM-ROUTE-001' -PresetId ([string]$case.PresetId) -Parameters ([pscustomobject]@{Scenario=[string]$case.Scenario}) -Repetition 1 -LaneType 'DeterministicFixture' -Status 'Queued' -ComponentId $componentId -ExecutionKind 'DeterministicFixture'))
+            }
+        }
+    }
     $state=[pscustomobject]@{
         SchemaVersion=1;CampaignId=[string]$script:ECManifest.CampaignId;CampaignVersion=[string]$script:ECManifest.CampaignVersion
         ManifestSHA256=$script:ECManifestHash;RunnerSHA256=$script:ECRunnerHash;CreatedAt=(Get-Date).ToString('o');UpdatedAt=(Get-Date).ToString('o')
@@ -577,13 +616,13 @@ function Invoke-ECLegacyCore {
 function Release-ECNemotronConditional {
     $state=Get-ECState
     $core=@($state.Jobs|Where-Object {$_.Phase -eq 'LEGACY_CORE' -and $_.ModelId -eq 'Nemotron-3-Nano-4B' -and $_.SceneId -eq 'BM-CHRON-001'})
-    if($core.Count -ne 6 -or @($core|Where-Object {$_.Status -ne 'Completed' -or $_.ReviewStatus -ne 'APPROVE'}).Count -gt 0){throw 'All six Nemotron N0/N4 core outputs must complete and be individually reviewed APPROVE before conditional release.'}
+    if($core.Count -ne 6 -or @($core|Where-Object {$_.Status -ne 'Completed' -or $_.ReviewStatus -ne 'APPROVE'}).Count -gt 0){throw 'All six Nemotron N1/N4 core outputs must complete and be individually reviewed APPROVE before conditional release.'}
     $n4=@($core|Where-Object {$_.PresetId -eq 'NEMO-N4-SPECB'})
-    $n0=@($core|Where-Object {$_.PresetId -eq 'NEMO-N0-BASE'})
-    if($n4.Count -ne 3 -or $n0.Count -ne 3){throw 'Expected three N0 baseline and three N4 candidate core results.'}
+    $n1=@($core|Where-Object {$_.PresetId -eq 'NEMO-N1-BASE'})
+    if($n4.Count -ne 3 -or $n1.Count -ne 3){throw 'Expected three official N1 baseline and three N4 candidate core results.'}
     $jobs=@($state.Jobs|Where-Object {$_.Phase -eq 'NEMOTRON_CONDITIONAL' -and $_.Status -eq 'HeldForReview'})
     if($jobs.Count -ne 6){throw 'Conditional Nemotron batch not found or already released.'}
-    $rationale=Read-Host 'Record why N4 is repeatably better than N0 without a hard provenance/constraint failure'
+    $rationale=Read-Host 'Record why N4 is repeatably better than official N1 without a hard provenance/constraint failure'
     if([string]::IsNullOrWhiteSpace($rationale)){throw 'A human comparison rationale is required; conditional lane remains held.'}
     $answer=Read-Host 'Type RELEASE-NEMOTRON-CONDITIONAL to release six one-factor follow-ups'
     if($answer -cne 'RELEASE-NEMOTRON-CONDITIONAL'){return}
@@ -690,6 +729,59 @@ function Export-ECReviewPacket {
     Write-ECJson -Object $packet -Path $path -NoOverwrite
     Write-Host ('Review packet created: '+$path) -ForegroundColor Green
     Start-Process -FilePath 'explorer.exe' -ArgumentList ('"'+$script:ECReviewRoot+'"')|Out-Null
+}
+function Get-ECRouteFixtureResult {
+    param([ValidateSet('A','B')][string]$Scenario)
+    $safety=512;$auditWindow=12288;$auditMaxOutput=768
+    if($Scenario -eq 'A'){
+        $inputTokens=11300;$requestedOutputTokens=640;$required=$inputTokens+$requestedOutputTokens+$safety
+        $distillInput=11300;$distillMaxOutput=3072;$distillWindow=16384;$distillRequired=$distillInput+$distillMaxOutput+$safety
+        $passed=($required -gt $auditWindow) -and ($distillRequired -le $distillWindow) -and ($requestedOutputTokens -le $auditMaxOutput)
+        return [pscustomobject]@{Scenario='A';InputTokens=$inputTokens;RequestedOutputTokens=$requestedOutputTokens;SafetyMarginTokens=$safety;AuditContextWindow=$auditWindow;AuditRequiredTokens=$required;DirectAuditFits=$false;DistillerInputTokens=$distillInput;DistillerMaxOutputTokens=$distillMaxOutput;DistillerContextWindow=$distillWindow;DistillerRequiredTokens=$distillRequired;DistillerFits=($distillRequired -le $distillWindow);Route=@('DISTILL-4B','AUDIT-26B');Qualification='SyntheticOnly';Passed=[bool]$passed;Note='The distilled packet must be recounted before AUDIT-26B; no token count is assumed for its output.'}
+    }
+    $inputTokens=5500;$requestedOutputTokens=640;$required=$inputTokens+$requestedOutputTokens+$safety;$fits=$required -le $auditWindow
+    return [pscustomobject]@{Scenario='B';InputTokens=$inputTokens;RequestedOutputTokens=$requestedOutputTokens;SafetyMarginTokens=$safety;AuditContextWindow=$auditWindow;AuditRequiredTokens=$required;DirectAuditFits=[bool]$fits;Route=@('AUDIT-26B');Qualification='SyntheticOnly';Passed=[bool]$fits;Note='Direct qualified auditor route; no distiller or writer is added.'}
+}
+function Invoke-ECRouteFixturePhase {
+    $state=Get-ECState
+    $jobs=@($state.Jobs|Where-Object {$_.Phase -eq 'BM_ROUTE_FIXTURE' -and $_.Status -eq 'Queued'})
+    if($jobs.Count -eq 0){Write-Host 'No queued BM-ROUTE-001 synthetic fixtures.' -ForegroundColor Yellow;return}
+    $sceneInfo=Get-ECScene -SceneId 'BM-ROUTE-001'
+    foreach($original in $jobs){
+        $live=Get-ECState;$job=@($live.Jobs|Where-Object {$_.JobId -eq $original.JobId})|Select-Object -First 1
+        if($null -eq $job -or $job.Status -ne 'Queued'){continue}
+        $job.Status='Running';$job.Attempts=[int]$job.Attempts+1;$job.StartedAt=(Get-Date).ToString('o');Save-ECCampaignState -State $live
+        try{
+            $route=Get-ECRouteFixtureResult -Scenario ([string]$job.Parameters.Scenario)
+            $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
+            $record=[pscustomobject]@{SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;Phase=$job.Phase;ComponentId=$job.ComponentId;ExecutionKind='DeterministicFixture';GenerativeCalls=0;LaneId=$job.LaneId;LaneType=$job.LaneType;ModelId='DeterministicController';RuntimeId='None';SceneId=$job.SceneId;ScenePath=$sceneInfo.Path;SceneSHA256=$sceneInfo.SHA256;PresetId=$job.PresetId;Scenario=[string]$job.Parameters.Scenario;RouteEvidence=$route;SourceVersion=[string]$sceneInfo.Scene.SourceVersion;Status=$(if($route.Passed){'Completed'}else{'CompletedWithWarnings'});SyntheticOnly=$true;RoleQualificationChanged=$false;SemanticStatus='PENDING_HUMAN_REVIEW';StartedAt=$job.StartedAt;CompletedAt=(Get-Date).ToString('o');HumanReview='Pending';RunnerSHA256=$script:ECRunnerHash;CreatedAt=(Get-Date).ToString('o')}
+            $saved=Save-ECRunRecord -Record $record
+            $job.RunId=$saved.RunId;$job.EvidencePath=$saved.EvidencePath;$job.CompletedAt=$saved.CompletedAt;$job.Status=$saved.Status
+            $job.LastError=$(if($saved.Status -eq 'Completed'){''}else{'Synthetic route fixture failed.'})
+            $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
+            Save-ECCampaignState -State $live
+        }catch{$job.Status='HeldForRepair';$job.LastError=$_.Exception.Message;$job.CompletedAt=(Get-Date).ToString('o');Save-ECCampaignState -State $live}
+    }
+}
+function Invoke-ECComponentPilots {
+    param([switch]$RunTrack,[switch]$RunRoute)
+    if($RunTrack){Invoke-ECLegacyPhase -Phase 'BM_TRACK_PILOT'}
+    if($RunRoute){Invoke-ECRouteFixturePhase}
+}
+function Release-ECComponentDistillCandidate {
+    param([ValidateSet('Phi-4-mini-instruct','Nemotron-3-Nano-4B')][string]$ModelId,[Parameter(Mandatory=$true)][string]$Rationale)
+    if([string]::IsNullOrWhiteSpace($Rationale)){throw 'A human selection rationale is required.'}
+    $state=Get-ECState
+    $track=@($state.Jobs|Where-Object {$_.ComponentId -eq 'BM-TRACK-001' -and $_.ModelId -eq $ModelId -and $_.SceneId -eq 'BM-TRACK-001'})
+    if($track.Count -ne 1 -or $track[0].Status -ne 'Completed' -or $track[0].ReviewStatus -ne 'APPROVE'){throw 'Selected helper must first pass and receive human approval on BM-TRACK-001.'}
+    $packetJobs=@($state.Jobs|Where-Object {$_.ComponentId -eq 'BM-DISTILL-001' -and $_.Phase -eq 'BM_DISTILL_PACKET'})
+    if($packetJobs.Count -ne 2){throw 'Expected exactly two held candidate packet lanes.'}
+    $selected=@($packetJobs|Where-Object {$_.ModelId -eq $ModelId -and $_.Status -eq 'HeldForReview'})
+    if($selected.Count -ne 1){throw 'Selected distiller is missing, already released, or not independently held.'}
+    foreach($job in $packetJobs){if($job.ModelId -eq $ModelId){$job.Status='Queued';$job.HoldReason='Selected after BM-TRACK-001 human approval: '+$Rationale}else{$job.HoldReason='Not selected for BM-DISTILL-001; remains held. '+$Rationale}}
+    if($null -eq $state.PSObject.Properties['ComponentReviews']){$state|Add-Member -NotePropertyName ComponentReviews -NotePropertyValue ([pscustomobject]@{})}
+    $state.ComponentReviews|Add-Member -NotePropertyName BM_DISTILL_HELPER -NotePropertyValue ([pscustomobject]@{ModelId=$ModelId;Rationale=$Rationale;SelectedAt=(Get-Date).ToString('o')}) -Force
+    Save-ECCampaignState -State $state
 }
 function Invoke-ECQwenPilot36 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q36'}
 function Invoke-ECQwenPilot4 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q4'}
