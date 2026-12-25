@@ -1,0 +1,120 @@
+# Benchmark Reviewer Continuity Handover v0.1
+
+**Date:** 2026-12-25  
+**Repository:** ianbencher-hash/localai  
+**Review branch:** benchmark-review/2026-12-25  
+**Review branch base:** uploaderworkaround at 15b88a99ee8c5cce900d355c764481e07b74d148
+
+This file exists because this role is expected to outlive a single chat context. Read it before continuing work. The full review is INDEPENDENT_BENCHMARK_REVIEW_2026-12-25_v0.1.md in the same Documentation directory.
+
+## 1. Role and priorities
+
+This chat owns independent benchmark evidence review, model/component/pipeline qualification, experimental design, and implementation-ready handoff to the executioner.
+
+Do not take over implementation. Do not modify the user's active installation. Do not silently merge the upload branch into main.
+
+The user's overriding objective is a dependable assistant that can outperform its strongest qualified single-model alternative through bounded specialization, delegation, distillation, evidence management and verification. Qualitative quality and reliability dominate speed. The user accepts slow execution when the result is dependable.
+
+Every candidate component must be assessed for whether it can reliably reduce downstream model generation by handling a small recurring responsibility. Measure helper tokens, downstream prompt/completion tokens saved, verification/repair overhead and final output quality. A helper need not be a complete pipeline stage to be valuable.
+
+## 2. Source and branch facts
+
+- Repository: ianbencher-hash/localai
+- main is default/source branch.
+- uploaderworkaround is upload-intake staging. Treat its files as raw evidence or snapshots, not approved source or proof of installed state.
+- benchmark-review/2026-12-25 was created from uploaderworkaround SHA 15b88a99ee8c5cce900d355c764481e07b74d148.
+- Do not merge uploaderworkaround wholesale into main.
+- PR #3 for benchmark-campaign-v0.6 is open and unmerged. It contains the 18-cell pipeline campaign and menu overlay, not the full v0.5 implementation.
+- execution-campaign-v0.5-integrated contains executor context capture v0.4 and the integrated programme handoff; the authoritative design remains v0.5 on uploaderworkaround.
+
+## 3. Most important evidence conclusions
+
+- Gemma 4 26B A4B: strongest current candidate for evidence adjudication/synthesis; keep as direct control. Known source hierarchy and nominal-vs-measured regressions remain.
+- Phi-4-mini: direct bounded claim-audit qualification candidate. Exact item-ID/source-ID/quote mapping must be a hard gate. Current Phi evidence-map → Gemma semantic route did not add value and should not be repeated.
+- Nemotron 3 Nano 4B: chronology-only conditional candidate. Repeat official baseline N1 versus N4, three matched pairs. No general knowledge/planning/audit promotion.
+- DeepSeek R1 Distill 8B: API reasoning_content trace-only candidate. Never use ordinary final content or regex-extracted think block as the scored handoff. Assisted causal P0/P1 showed quality signals but high total-token and prompt costs; the helper has not demonstrated token savings.
+- Stheno v3.2: not qualified for strict writer/integrator/revision contracts. Do not make it a mandatory automated final stage.
+- Ornith 1.5: quarantined due loops/truncation/unsupported attribution.
+- Qwen3.6 RustingStrata 1.8.9: technical smoke/unload/stop and short CLI test passed. Semantic pilot entry only, no semantic rank.
+- Qwen3.6 RustingStrata 1.8.8: needs corrected visible-output 96-token API smoke and lifecycle pass.
+- Qwen4: distinct model + two-shard GGUF + read-only external PLE + RustingStrata path; target qualification not demonstrated in the uploaded runtime entry record.
+
+No universal model ranking or launcher-default promotion is supported.
+
+## 4. Key raw evidence and numeric facts
+
+### December 24 standalone campaign
+QualificationIndex has 80 records, 20 each for Gemma, Phi, Nemotron and Stheno. All finish stop/non-truncated, but all remain UNQUALIFIED, TaskSuccess NotScored, HumanSemanticReview Pending and confidence insufficient single run.
+
+Existing 80-run score addendum is a provisional per-run review, not an official score update. Own-suite task means:
+- Gemma: ADJ 9.32, AUDIT 8.64, SEMANTIC 8.08, SYNTH 7.92.
+- Phi: AUDIT 7.10, SEMANTIC 6.82, KNOW 6.28, CHRON 4.56.
+- Nemotron: CHRON 7.22, AUDIT 6.90, KNOW 5.40, PLAN 4.70.
+- Stheno: DIALOGUE 6.68, REVISION 4.04, INTEGRATE 3.58, WRITE 3.04.
+
+A/B conditions are context-confounded: Spec A uses context 6144 and its model-specific exploratory sampler; Spec B context 3072 and its conservative sampler. Do not attribute differences to one sampler field. Stheno's candidate condition repeats baseline.
+
+### December 25 matched pilot
+Campaign Matched_MultiModel_Support_Pilot_v0160: 18 cells, 51 planned model-stage generations, 12 completed, 6 failed. Completed run records have OutputValidationStatus=NotConfigured. P0/P1/P2 are three sampler conditions, not three repetitions.
+
+Kestrel: all six cells failed at context-fit or contract gates; Gemma controls did not dispatch. Zero valid paired outputs. Not rankable.
+
+Causal:
+- Direct Gemma completion P0/P1/P2: 817 / 805 / 807.
+- DeepSeek + Gemma total completion: 2489 / 2056 / 1718.
+- Direct Gemma prompt tokens: 741.
+- Assisted Gemma prompt tokens: 1429 / 1245 / 1352.
+P0/P1 trace route may improve evidence coverage, but it costs materially more total generation and prompt tokens. No component token savings demonstrated.
+
+Semantic:
+- Direct Gemma completion P0/P1/P2: 771 / 807 / 732.
+- Phi + Gemma total completion: 1232 / 1172 / 1140.
+- Direct Gemma prompt tokens: 905.
+- Assisted Gemma prompt tokens: 1491 / 1490 / 1354.
+Phi did not produce an end-to-end quality improvement; ID mapping unreliable. Do not expand this exact route.
+
+### Historical pipeline warning
+Older runs sometimes reported Completed despite a truncated stage or a final answer violating a later stricter contract. The older Kestrel run 20261219_073427_572 ended at 262 words, while the later validated definition required 450–700 words. Treat it as operational completion, not contract success. Score each stage and end-to-end route separately.
+
+## 5. Implementation/source observations
+
+- v0.5 is still the controlling integrated campaign design; not all its features are implemented or installed.
+- The existing task-graph code is a declarative contract and deterministic validator, not a live prompt planner.
+- The runner has a strict full-output budget opt-in and stops truncated stages before downstream handoff.
+- Later PipelineRunner source commit 3cd0d3adf8edfad2690c76c11cc130ccaab4b713 records reasoning-only handoff output from ReasoningText with a SHA. This plausibly fixes the old raw EffectiveHandoffOutput mismatch, but diagnostics need a synthetic divergent reasoning/content test proving exact bytes, source and hash.
+- Qwen3.6 semantic pilot script holds the entire pilot when any scene fails preflight. Qwen4 semantic pilot script does the same. This conflicts with v0.5 independent scene/context cells and fallback.
+- v0.5 requires independent lanes/cells, continue approved lanes, versioned repairs, per-scene context planner, strict output fit, human pilot approval, Qwen technical/runtime adapters and the legacy targeted role batch.
+- Current active profiles remain NO_EVIDENCE / KEEP_AS_IS for launcher-default promotion.
+
+## 6. Component-economy work to pursue
+
+Two staged scenes are ready:
+- BM-TRACK-001: track AX-17 / AX17-440; reject AX-71 decoys, unsigned assignment, manifest without loading scan, unreadable camera; last confirmed is Dock 3 at 08:34 with seal intact at that time only; later location unknown. Candidate Phi and Nemotron; exact source/ID integrity hard gates.
+- BM-DISTILL-001: compress Ticket 417 into <=160 words while preserving C01-C07, sources, F05+F06, unresolved clock offset and no-resolution/no-reboot/no-switchover. Add a downstream paired continuation task to measure actual workload saved; scene alone measures packet quality, not downstream value.
+- BM-ROUTE-001 is synthetic controller fixture only, not evidence about real LocalAI models.
+- BM-TRACE-001 is API reasoning_content trace-only, DeepSeek Q4_K_M, 3 repeats.
+
+Use the v0.5 lane/cell infrastructure; do not create a separate benchmark workbench or another broad all-model matrix. For tracking, compare a small model against deterministic exact-ID extraction if feasible. For distillation, compare direct Gemma(full source) against helper→Gemma(compact packet), same final task and same final output contract. Count helper generation, helper prompt, downstream prompt, downstream completion, repairs and verification costs.
+
+## 7. Next review actions
+
+1. Verify the created review branch and both documents, fetch them again to confirm exact contents and SHA.
+2. Add exact GitHub links to both documents in any final handover.
+3. Continue only if needed with a focused review of the 80-run source outputs not already sampled; do not claim all 80 were independently reread by this reviewer.
+4. Prepare an executioner-ready v0.5 acceptance checklist with the Qwen whole-pilot hold defect, trace provenance regression test, Kestrel direct-Gemma control decision, and component-economy micro-pilot clearly separated.
+5. If the user changes the campaign scope, record a new versioned amendment; do not silently edit v0.5.
+
+## 8. Rules for the next reviewer
+
+- Keep facts, interpretations, hypotheses and recommendations separately labelled.
+- Never infer installed state from GitHub file presence.
+- Never count pre-dispatch fit refusal as model failure.
+- Never count finish_reason=stop, JSON validity or a completed pipeline as semantic success.
+- Never infer global model weakness from one role/task/handoff failure.
+- Never promote settings from P0/P1/P2 as if they were repeated samples or one-factor tests.
+- Preserve existing preset IDs and raw result records.
+- For every support model, separately score component correctness, handoff integrity, final quality, downstream work displaced and total system cost.
+- Keep execution serial and respect thermal/resource constraints.
+- The user prioritizes quality and reliability over speed.
+
+**End of reviewer continuity handover v0.1.**
