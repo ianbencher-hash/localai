@@ -61,3 +61,24 @@ Required validation before any integration:
 This review was a static inspection of the uploaded file and a content/capability comparison with the current v0.6 staging runner. The uploaded script was **not** executed, was **not** parser-tested under Windows PowerShell 5.1 in this review, and has **not** been installed. No project workspace file was changed by this review.
 
 **Operational rule:** This record is documentation only. The uploaded variant is not an installer payload, not an active module, and not an approved replacement for `LocalAI/Launcher/Modules/PipelineRunner/run.ps1`.
+
+## Follow-up integration disposition
+
+**Follow-up date:** 2026-12-25  
+**Implementation branch:** `benchmark-campaign-v0.6`  
+**Staging PR:** https://github.com/ianbencher-hash/localai/pull/3
+
+The original replacement warning remains correct: the uploaded 990-line runner must not replace the newer v0.6 Pipeline Runner. The useful selected-model configuration feature has now been ported separately into the current v0.6 codebase.
+
+The port adds a dedicated `Launcher/Engine/SelectedModelConfiguration.ps1` helper and a Windows PowerShell regression diagnostic. When the saved selection passes model file identity, launch-profile hash, generation-profile path/hash and preset-source checks, the runner makes that preset the default in its ordinary single-request preset selector. The helper modifies a JSON-cloned in-memory profile only; installed generation-profile files are not written.
+
+Scope is deliberately limited:
+- Explicit pipeline-stage `GenerationPreset` values remain authoritative and are not overridden.
+- The bridge does not turn the selected preset into a global pipeline sampler.
+- The legacy `TaskRole` value is not wired into execution because no tested task-role contract exists.
+
+The installer now accepts the exact uploaded SHA-256 recorded at the top of this review as a supported **upgrade source only**. It installs the newer v0.6 runner with campaign, thermal-pacing, strict-budget and reasoning-source safeguards plus the new bridge. This is not approval to install the uploaded runner itself and does not authorize arbitrary modified runner hashes.
+
+**Validation recorded:** GitHub Actions push run `51749756058` completed successfully, including Windows PowerShell 5.1 parsing, campaign diagnostics, matched-pipeline diagnostics, the new selected-preset integration tests, thermal diagnostics, installer ZIP creation and staging preflight. The separate pull-request event run for the clean-base install/idempotency test was still queued at the time of this addendum; do not treat clean-baseline upgrade validation as passed until that run completes successfully.
+
+The implementation changes are in the staging PR and have not been merged or installed into the user's local workspace.
