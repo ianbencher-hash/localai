@@ -241,3 +241,18 @@ Separate uncalibrated CLI runtime sample, context4096, prefill512/2048, decode12
 - Prompt512: 44.4 tok/s prefill; 38.6 tok/s decode (31.5-45.8).
 - Prompt2048: 71.0 tok/s prefill; 45.6 tok/s decode (43.4-47.8).
 This is one short runtime performance record, not a semantic score, stable performance claim, memory-peak measurement or thermal qualification. CPU temperature and dedicated VRAM telemetry were unavailable. Full run details are in `QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt`; current next action is the four-scene baseline pilot, not the 48-job queue.
+
+
+## v0.5 integrated campaign: fallback lanes, legacy batch, pipelines and launcher profiles
+
+Current programme authority: `AutomatedUploads/NextBenchmarkBatch/EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.5.md`.
+
+The full queue must be split into independently eligible core, exploratory preset, scene/context and conditional lanes. A failed preset viability probe holds only that preset; a failed scene/context cell holds only that cell; a shared model/runtime identity or load/unload failure stops dependent work. The unattended runner continues with other approved lanes and records the failure/checkpoint. Repairs create new versioned lanes, never overwrite the failed run. One semantically weak sample is held for review, not automatically rejected; deterministic non-viability may hold immediately.
+
+Qwen uses a seven-request pilot (four per-scene baseline outputs plus compound A/B/C probes on SYNTH/WRITE/SEMANTIC), followed by the complete 48-job matrix only after human review. Exact pilot-to-queue reuse remains subject to the complete identity match. The per-scene context planner and fallback-lane system are one integrated patch with the full long queue.
+
+Legacy-model targeted batch is 42 core requests, up to48 with Nemotron's conditional six-run one-factor follow-up: Gemma18, Phi15, Nemotron6, DeepSeek trace3. Do not simply repeat the former 60-job all-active pack. Stheno/Ornith/Qwen3-VL/Gemma12B are not included without a new evidence-supported role question.
+
+First pipeline pilot covers three scenarios: Gemma Kestrel control vs Phi/Phi specialist candidate; Gemma causal control vs untrusted DeepSeek reasoning-trace-assisted Gemma; Gemma semantic direct control vs Phi-audit-assisted Gemma. Each begins with one matched pair; only routes with real value advance to three independent matched results. Nemotron may challenge chronology only; an eventual mixed Nemotron chronology + Phi knowledge route requires both roles to qualify separately. Do not use the all-Nemotron v0.15.1 variant on chronology evidence alone.
+
+The single-model launcher profile audit is an evidence gate, not an automatic retune. Keep existing IDs and numerical values intact. Add new versioned IDs only when three independent role-specific outputs and human review establish repeatable gain. No update is a valid `NO_EVIDENCE` result. In particular, Qwen technical smoke/throughput cannot justify sampler or launcher-default changes.
