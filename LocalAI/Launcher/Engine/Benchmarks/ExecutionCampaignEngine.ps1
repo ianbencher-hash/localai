@@ -985,7 +985,7 @@ function Stop-ECQwenRuntime {
 
 function Get-ECQwenCanonicalMessages {
     param($Scene)
-    return ,@(
+    return @(
         [pscustomobject]@{role='system';content=[string]$Scene.SystemPrompt},
         [pscustomobject]@{role='user';content=[string]$Scene.UserPrompt}
     )
@@ -1451,7 +1451,7 @@ function New-ECQwen36PilotReleaseCells {
             })
         }
     }
-    return ,@($cells.ToArray())
+    return $cells.ToArray()
 }
 function Test-ECQwen36BaselineReuse {
     param($Model,$SceneInfo,$PilotJob,$PilotRecord,$ReviewRecord,$StoppedRuntimeEvidence)
@@ -3755,7 +3755,7 @@ function New-ECQwen36PilotReleaseCells {
             })
         }
     }
-    return ,@($cells.ToArray())
+    return $cells.ToArray()
 }
 function Test-ECQwen36BaselineReuse {
     param($Model,$SceneInfo,$PilotJob,$PilotRecord,$ReviewRecord,$StoppedRuntimeEvidence)
@@ -6190,7 +6190,7 @@ function New-ECQwen36PilotReleaseCells {
             })
         }
     }
-    return ,@($cells.ToArray())
+    return $cells.ToArray()
 }
 function Test-ECQwen36BaselineReuse {
     param($Model,$SceneInfo,$PilotJob,$PilotRecord,$ReviewRecord,$StoppedRuntimeEvidence)
