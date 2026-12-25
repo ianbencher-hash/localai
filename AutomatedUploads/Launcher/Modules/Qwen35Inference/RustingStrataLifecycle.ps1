@@ -814,47 +814,73 @@ function Archive-Qwen36StaleState {
     Write-Host ('Exited/crashed state preserved: '+$archive) -ForegroundColor Yellow
 }
 
+function Get-Qwen36OptionalPropertyValue {
+    param(
+        $InputObject,
+        [Parameter(Mandatory=$true)][string]$Name,
+        $DefaultValue = $null
+    )
+    if ($null -eq $InputObject) { return $DefaultValue }
+    try {
+        $property = $InputObject.PSObject.Properties[$Name]
+        if ($null -ne $property) { return $property.Value }
+    } catch { }
+    if ($InputObject -is [System.Collections.IDictionary]) {
+        try {
+            if ($InputObject.Contains($Name)) { return $InputObject[$Name] }
+        } catch {
+            try { return $InputObject[$Name] } catch { }
+        }
+    }
+    return $DefaultValue
+}
+
 function Test-Qwen36SmokeResponse {
     param(
         $Response,
         [string]$ExpectedVisibleContent,
         [string]$RequestFailure = ''
     )
-    $choices=@()
-    if ($null -ne $Response) { $choices=@($Response.choices|Select-Object -First 1) }
-    $message=$null
-    $finishReason=''
-    $visibleContent=''
-    $reasoningLength=0
-    if ($choices.Count -eq 1 -and $null -ne $choices[0].message) {
-        $message=$choices[0].message
-        $finishReason=[string]$choices[0].finish_reason
-        $visibleContent=[string]$message.content
-        if ($null -ne $message.reasoning_content) { $reasoningLength=([string]$message.reasoning_content).Length }
+    $choicesValue = Get-Qwen36OptionalPropertyValue -InputObject $Response -Name 'choices'
+    $choices = @($choicesValue | Select-Object -First 1)
+    $message = $null
+    $finishReason = ''
+    $visibleContent = ''
+    $reasoningLength = 0
+
+    if ($choices.Count -eq 1 -and $null -ne $choices[0]) {
+        $message = Get-Qwen36OptionalPropertyValue -InputObject $choices[0] -Name 'message'
+        $finishReason = [string](Get-Qwen36OptionalPropertyValue -InputObject $choices[0] -Name 'finish_reason' -DefaultValue '')
+        if ($null -ne $message) {
+            $visibleValue = Get-Qwen36OptionalPropertyValue -InputObject $message -Name 'content' -DefaultValue ''
+            if ($null -ne $visibleValue) { $visibleContent = [string]$visibleValue }
+            $reasoningValue = Get-Qwen36OptionalPropertyValue -InputObject $message -Name 'reasoning_content' -DefaultValue ''
+            if ($null -ne $reasoningValue) { $reasoningLength = ([string]$reasoningValue).Length }
+        }
     }
 
-    $passed=$false
-    $failureReason=''
+    $passed = $false
+    $failureReason = ''
     if (-not [string]::IsNullOrWhiteSpace($RequestFailure)) {
-        $failureReason='Request failed: '+$RequestFailure
+        $failureReason = 'Request failed: ' + $RequestFailure
     } elseif ($null -eq $message) {
-        $failureReason='No assistant message was returned.'
+        $failureReason = 'No assistant message was returned.'
     } elseif ($finishReason -ne 'stop') {
-        $failureReason=('Incomplete/abnormal finish_reason: '+$finishReason)
+        $failureReason = ('Incomplete/abnormal finish_reason: ' + $finishReason)
     } elseif ($visibleContent.Trim() -cne $ExpectedVisibleContent) {
-        $failureReason=('Visible content mismatch. Expected exact marker; received '+$visibleContent.Length+' characters.')
+        $failureReason = ('Visible content mismatch. Expected exact marker; received ' + $visibleContent.Length + ' characters.')
     } else {
-        $passed=$true
+        $passed = $true
     }
 
     return [pscustomobject]@{
-        Passed=[bool]$passed
-        Failure=$failureReason
-        FinishReason=$finishReason
-        VisibleContent=$visibleContent
-        VisibleContentLength=$visibleContent.Length
-        ReasoningContentLength=$reasoningLength
-        Response=$Response
+        Passed = [bool]$passed
+        Failure = $failureReason
+        FinishReason = $finishReason
+        VisibleContent = $visibleContent
+        VisibleContentLength = $visibleContent.Length
+        ReasoningContentLength = $reasoningLength
+        Response = $Response
     }
 }
 
