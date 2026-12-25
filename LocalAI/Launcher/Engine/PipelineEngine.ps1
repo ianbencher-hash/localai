@@ -400,6 +400,12 @@ function Get-LocalAIOutputBudgetPlan {
         $ex.Data['SafetyMarginTokens']=$SafetyMarginTokens
         $ex.Data['RequestedMaxTokens']=$RequestedMaxTokens
         $ex.Data['AppliedMaxTokens']=0
+        $ex.Data['GenerationDispatched']=$false
+        $ex.Data['StrictBudgetPreflight']=[pscustomobject]@{
+            PromptTokens=$PromptTokens;RequestedMaxTokens=$RequestedMaxTokens;AvailableOutputTokens=$available
+            AppliedMaxTokens=0;ContextLimitTokens=$ContextLimitTokens;SafetyMarginTokens=$SafetyMarginTokens
+            MinimumOutputTokens=$MinimumOutputTokens;GenerationDispatched=$false
+        }
         throw $ex
     }
     return [pscustomobject]@{
