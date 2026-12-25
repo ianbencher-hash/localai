@@ -99,7 +99,19 @@
         "Thinking": "On/default",
         "ContextTokens": 4096,
         "Status": "Staged; semantic wave gated on technical qualification"
-      }
+      },
+      "SemanticPilotRuntimes": [
+        {
+          "RuntimeId": "RustingStrata-1.8.8-Vulkan",
+          "RuntimeVersion": "1.8.8",
+          "ExpectedSha256": "7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a"
+        },
+        {
+          "RuntimeId": "RustingStrata-1.8.9-Vulkan",
+          "RuntimeVersion": "1.8.9",
+          "ExpectedSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6"
+        }
+      ]
     },
     {
       "ModelId": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
