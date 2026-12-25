@@ -262,7 +262,7 @@ Do not modify `main` or merge the whole `AutomatedUploads/` tree. Work on `uploa
 - [Single-model preset review](SINGLE_MODEL_LAUNCHER_PRESET_REVIEW_2026-12-25_v0.1.md)
 - [Software engineering and UX standard](SOFTWARE_ENGINEERING_AND_UX_STANDARD.md)
 - [Pipeline campaign state](../Launcher/State/PipelineBenchmarkCampaign_v0160.json)
-- [Pipeline campaign manifest](../Config/Benchmarks/Pipelines/Matched_MultiModel_Support_Pilot_v0160.json)
+- [Pipeline campaign run records](../Logs/Benchmarks/Matched_MultiModel_Support_Pilot_v0160/)
 - [December 24 80-run qualification index](../Logs/Benchmarks/StandaloneModel/QualificationIndex.json)
 
 This is a design and handoff document only. It does not alter the installed workspace, run any benchmark, install a runtime or activate a queue.
