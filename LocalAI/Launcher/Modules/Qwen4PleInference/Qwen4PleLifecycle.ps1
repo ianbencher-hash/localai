@@ -33,7 +33,7 @@ function Test-Qwen4OwnedProcess($State){
       [string]$State.ModelPath,
       [string]$State.PlePath,
       '--ple-rows disk',
-      '--ctx 4096',
+      ('--ctx '+[string]$State.ContextTokens),
       '--kv q8',
       '--threads 4',
       '127.0.0.1:8081'
@@ -75,6 +75,75 @@ function Assert-Qwen4PostLoadMemory {
     if($null -eq $System.CommitPercent -or [double]$System.CommitPercent -gt 85){throw ('Qwen4 post-load safety gate: commit percent unavailable or above85% ({0}).' -f $System.CommitPercent)}
     if($null -eq $Gpu.DedicatedFreeBytes -or [long]$Gpu.DedicatedFreeBytes -lt 536870912){throw ('Qwen4 post-load safety gate: less than512MiB dedicated VRAM remains or counter unavailable ({0}).' -f $Gpu.DedicatedFreeBytes)}
 }
+function Start-Qwen4OwnedServer {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][string]$ExecutablePath,
+        [Parameter(Mandatory=$true)][string]$ModelPath,
+        [Parameter(Mandatory=$true)][string]$PlePath,
+        [Parameter(Mandatory=$true)][string]$RuntimeSha256,
+        [Parameter(Mandatory=$true)][string]$ModelSha256,
+        [Parameter(Mandatory=$true)][string]$StatePath,
+        [ValidateRange(2048,32768)][int]$ContextTokens=4096
+    )
+    if((Get-NetTCPConnection -LocalPort 8081 -State Listen -ErrorAction SilentlyContinue|Measure-Object).Count -gt 0){throw 'Port8081 already has a listener. No process is stopped.'}
+    $system=Get-Qwen4SystemMemorySnapshot;$gpu=Get-Qwen4GpuSnapshot
+    Assert-Qwen4PreLoadMemory -System $system -Gpu $gpu
+    if((Get-Qwen4Sha256 $ExecutablePath) -ine $RuntimeSha256){throw 'Qwen4 runtime executable changed before launch.'}
+    if((Get-Qwen4Sha256 $ModelPath) -ine $ModelSha256){throw 'Qwen4 model first shard changed before launch.'}
+    $pleBefore=Get-Qwen4Sha256 $PlePath
+    $arguments=@('serve','--model',$ModelPath,'--ple',$PlePath,'--ple-rows','disk','--gpu','--backend','vulkan','--ctx',[string]$ContextTokens,'--kv','q8','--threads','4','--addr','127.0.0.1:8081')
+    $quoted=@($arguments|ForEach-Object{if($_ -match '\s'){' "'+$_+'" '}else{$_}})-join ' '
+    $out=Join-Path (Split-Path -Parent $StatePath) ('qwen4_'+[Guid]::NewGuid().ToString('N')+'.stdout.log')
+    $err=Join-Path (Split-Path -Parent $StatePath) ('qwen4_'+[Guid]::NewGuid().ToString('N')+'.stderr.log')
+    $proc=Start-Process -FilePath $ExecutablePath -ArgumentList $quoted -WorkingDirectory (Split-Path -Parent $ExecutablePath) -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    try{$proc.PriorityClass=[System.Diagnostics.ProcessPriorityClass]::BelowNormal}catch{}
+    $id=Get-Qwen4ProcessIdentity -ProcessId ([int]$proc.Id)
+    if($null -eq $id){throw 'Could not establish Qwen4 process identity after launch.'}
+    $state=[pscustomobject]@{
+        SchemaVersion=1;Status='LaunchRequested';ProcessId=[int]$proc.Id;ExecutablePath=$ExecutablePath;ExecutableSha256=$RuntimeSha256
+        ModelPath=$ModelPath;ModelSha256=$ModelSha256;PlePath=$PlePath;PleSha256=$pleBefore
+        ContextTokens=$ContextTokens;KvCache='q8';Threads=4;PleRows='disk';Port=8081
+        StartedAtUtc=$id.StartedAtUtc;CommandLine=$id.CommandLine;StdOutPath=$out;StdErrPath=$err
+    }
+    Write-Qwen4Json -Path $StatePath -Object $state
+    $ready=$false;$lastError='';$watch=[System.Diagnostics.Stopwatch]::StartNew()
+    while($watch.Elapsed.TotalMinutes -lt 10){
+        if($proc.HasExited){throw ('Qwen4 RustingStrata exited before ready; exit code='+$proc.ExitCode)}
+        try{$h=Invoke-RestMethod -Uri 'http://127.0.0.1:8081/health' -Method Get -TimeoutSec 5;if($h){$ready=$true;break}}catch{$lastError=$_.Exception.Message}
+        Start-Sleep -Seconds 2
+    }
+    if(-not $ready){throw ('Qwen4 server ready timeout: '+$lastError)}
+    $owner=Test-Qwen4OwnedProcess -State $state
+    if(-not $owner.Owned){throw ('Qwen4 started but exact process ownership could not be proven: '+$owner.Reason)}
+    $apiModel=Get-Qwen4EndpointModelId -BaseUrl 'http://127.0.0.1:8081'
+    if($apiModel -cne 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'){throw ('Qwen4 API returned unexpected model id: '+$apiModel)}
+    $state.Status='Running';$state.ApiModelId=$apiModel
+    $state.PostLoadMemory=Get-Qwen4SystemMemorySnapshot;$state.PostLoadGpu=Get-Qwen4GpuSnapshot
+    Assert-Qwen4PostLoadMemory -System $state.PostLoadMemory -Gpu $state.PostLoadGpu
+    if((Get-Qwen4Sha256 $PlePath) -ine $pleBefore){throw 'External PLE hash changed during Qwen4 load; no further action is permitted.'}
+    Write-Qwen4Json -Path $StatePath -Object $state
+    return $state
+}
+function Stop-Qwen4Server {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string]$StatePath)
+    if(-not(Test-Path -LiteralPath $StatePath -PathType Leaf)){return [pscustomobject]@{Status='NoState'}}
+    $state=Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8|ConvertFrom-Json
+    $owner=Test-Qwen4OwnedProcess -State $state
+    if(-not $owner.Exists){$state.Status='ProcessExited';Write-Qwen4Json -Path $StatePath -Object $state;return [pscustomobject]@{Status='AlreadyExited'}}
+    if(-not $owner.Owned){$state.Status='RecoveryRequired';Write-Qwen4Json -Path $StatePath -Object $state;throw ('Qwen4 stop refused: '+$owner.Reason)}
+    try{$unload=Invoke-Qwen4Unload -BaseUrl 'http://127.0.0.1:8081'}catch{$state.Status='RecoveryRequired_UnloadFailed';$state.RecoveryError=$_.Exception.Message;Write-Qwen4Json -Path $StatePath -Object $state;throw}
+    $state.UnloadResponse=$unload;$state.UnloadConfirmed=$true
+    $stop=Stop-Qwen4OwnedProcess -State $state
+    $state.Status='Stopped';$state.StoppedAtUtc=[DateTime]::UtcNow.ToString('o')
+    $pleAfter=Get-Qwen4Sha256 ([string]$state.PlePath)
+    $state.PleSha256After=$pleAfter
+    if($pleAfter -ine [string]$state.PleSha256){$state.Status='PLEIntegrityFailure';Write-Qwen4Json -Path $StatePath -Object $state;throw 'External PLE hash changed. Do not use or modify it; investigate immediately.'}
+    Write-Qwen4Json -Path $StatePath -Object $state
+    return [pscustomobject]@{Status='Stopped';Unload=$unload;ProcessStop=$stop;PleSha256After=$pleAfter}
+}
+
 function Get-Qwen4EndpointModelId {
     param([string]$BaseUrl)
     $models=Invoke-RestMethod -Uri ($BaseUrl+'/v1/models') -Method Get -TimeoutSec 15
