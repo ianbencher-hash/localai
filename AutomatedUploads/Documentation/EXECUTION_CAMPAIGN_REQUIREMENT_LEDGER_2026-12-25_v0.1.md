@@ -35,19 +35,3 @@ Repository branch: `execution-campaign-v0.5-integrated`
 
 ## Next action
 Implement the separately gated speculative/refinement lanes: Gemma G5/Spec-B matched against G0 at the same 3072 context, plus the useful G4 high-exploration viability retest. Keep every lane held for human review and do not release queues. Prepare an exact Qwen D viability sampler proposal for PM/reviewer approval only; do not implement or authorize that sampler until approved. Preserve the 42-request legacy core and both Qwen 48-cell matrices unchanged.
-
-
----
-
-## Continuation update v0.2 — 2026-12-25
-
-- Reconciliation branch: `execution-campaign-v0.5-clean-main`, based directly on canonical main `7e4764ae7cb26f31debb9ca440d52af37dd91248`.
-- Reconciled implementation and source map: `LocalAI/Documentation/Benchmarks/EXECUTION_CAMPAIGN_MAIN_RECONCILIATION_v0.1.md`. Its 58 PR #4 file entries were checked against the live PR #4, main and clean-branch trees. All recorded PR blob identities, main-present/absent declarations, selective includes and exclusions matched; no table anomalies found.
-- Clean branch lifecycle increment: commit `6d9ad93ce41cfacea0acea64285172ff963e915c`; PR #7 targets canonical main. PR #4 remains OPEN/DRAFT/UNMERGED on `uploaderworkaround` and is not used as a merge source.
-- Installer idempotence: implemented SHA-256 no-op selection. Already-correct payload files are skipped before backup/write. Backup directory is created only when changed payload files exist.
-- Rollback test hook: a test-only interruption counter is guarded by `LOCALAI_EXECUTION_CAMPAIGN_INSTALLER_TEST_MODE=1`; it deliberately throws through the installer's real rollback handler after N successful payload writes. It is not enabled by the BAT entry point.
-- Windows PowerShell 5.1 lifecycle suite added at `Tests/InstallerLifecycle/Test-ExecutionCampaignInstallerLifecycle.ps1`. It covers actual extracted-package clean install against a disposable canonical-main workspace, second-install hashes/timestamps/no-extra-backup, exact v0.17.0 hash-pair policy and exactly-two-file payload exclusion, and injected interrupted-install rollback with complete manifest-state restoration.
-- Exact Standalone Workbench v0.17.0 runner/module hashes remain `2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d` and `c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad`. The repository mirror is version-labelled 0.17.0 but does not match either exact hash. It is deliberately not substituted. Preserve-only policy tests are implemented; full preserve-only install is `BLOCKED` pending those exact target files.
-- Exact-head Windows workflow `51843788296` was observed `in_progress` at checkpoint time on `6d9ad93ce41cfacea0acea64285172ff963e915c`; no CI result is claimed until completion. Package artifact/hash are pending that run.
-- No target installation, model inference, semantic queue release, preset promotion, Qwen D job, or `E:\\RAG` modification. Archived 80-run and 18-cell campaigns were not repeated.
-- Next: await exact-head CI; repair only concrete failures, then rerun on the resulting exact code head. Obtain the exact v0.17.0 runner/module pair to unblock end-to-end preserve-only validation.

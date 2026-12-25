@@ -88,6 +88,21 @@ try{
     $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $manifestFiles=@($manifest.Files)
     Assert-Lifecycle ($manifestFiles.Count -eq 43) 'The package contains the fixed 43-file installer payload.'
+    $preservedDirect=Get-ECInstallerPayloadEntries -Entries $manifestFiles -PreserveStandaloneV017 $true
+    Write-Host ('SHAPE-PROBE direct-assignment type='+$preservedDirect.GetType().FullName)
+    Write-Host ('SHAPE-PROBE direct-assignment count='+$preservedDirect.Count)
+    $preservedCaptured=@(Get-ECInstallerPayloadEntries -Entries $manifestFiles -PreserveStandaloneV017 $true)
+    Write-Host ('SHAPE-PROBE at-capture type='+$preservedCaptured.GetType().FullName)
+    Write-Host ('SHAPE-PROBE at-capture count='+$preservedCaptured.Count)
+    if($preservedCaptured.Count -gt 0){
+        Write-Host ('SHAPE-PROBE first-element type='+$preservedCaptured[0].GetType().FullName)
+        if($preservedCaptured[0] -is [array]){
+            Write-Host ('SHAPE-PROBE first-element nested-count='+$preservedCaptured[0].Count)
+            Write-Host ('SHAPE-PROBE nested-entry-types='+(@($preservedCaptured[0] | ForEach-Object {$_.GetType().FullName} | Select-Object -Unique) -join ','))
+        }else{
+            Write-Host 'SHAPE-PROBE first-element nested-count=NOT-ARRAY'
+        }
+    }
     $preservedEntries=@(Get-ECInstallerPayloadEntries -Entries $manifestFiles -PreserveStandaloneV017 $true)
     $preservedPaths=@($preservedEntries | ForEach-Object {([string]$_.Path).Replace('\','/').ToLowerInvariant()})
     Assert-Lifecycle ($preservedEntries.Count -eq ($manifestFiles.Count-2)) 'Preserve-only selection omits exactly two payload entries.'
