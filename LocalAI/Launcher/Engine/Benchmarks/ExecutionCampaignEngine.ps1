@@ -636,6 +636,84 @@ function Invoke-ECLegacyPhase {
         }
     }
 }
+function Get-ECQwenSupportedContextTiers {
+    param([string]$ModelId)
+    $field='Qwen4SupportedContextTiers'
+    if($ModelId -like 'Qwen3.6*'){$field='Qwen36SupportedContextTiers'}
+    $raw=@(Get-ECProperty -Object $script:ECManifest.ContextPlanner -Name $field -Default @())
+    $tiers=@($raw|ForEach-Object {[int]$_}|Where-Object {$_ -gt 0}|Sort-Object -Unique)
+    if($tiers.Count -eq 0){throw ('No qualified context tiers are declared for '+$ModelId+'.')}
+    return ,$tiers
+}
+function New-ECQwenSceneContextPlan {
+    param(
+        [string]$ModelId,[string]$SceneId,[int]$PromptTokens,[int]$MaxTokens,
+        [int]$TemplateReserveTokens,[int]$SafetyMarginTokens,[int[]]$SupportedContextTiers
+    )
+    if($PromptTokens -lt 1 -or $MaxTokens -lt 1 -or $TemplateReserveTokens -lt 0 -or $SafetyMarginTokens -lt 0){
+        throw ('SceneContextPlanningInputInvalid: '+$ModelId+'/'+$SceneId)
+    }
+    $tiers=@($SupportedContextTiers|ForEach-Object {[int]$_}|Where-Object {$_ -gt 0}|Sort-Object -Unique)
+    if($tiers.Count -eq 0){throw ('NoQualifiedContextTier: '+$ModelId)}
+    $required=$PromptTokens+$TemplateReserveTokens+$MaxTokens+$SafetyMarginTokens
+    $fit=@($tiers|Where-Object {$_ -ge $required})
+    if($fit.Count -eq 0){
+        throw ('SceneContextFitFailure: '+$ModelId+'/'+$SceneId+' requires '+$required+' tokens (prompt='+$PromptTokens+', template reserve='+$TemplateReserveTokens+', unchanged output='+$MaxTokens+', safety='+$SafetyMarginTokens+'); qualified tiers='+($tiers -join ',')+'. No output-budget reduction or unqualified context fallback was attempted.')
+    }
+    $chosen=[int]$fit[0]
+    return [pscustomobject]@{
+        ModelId=$ModelId;SceneId=$SceneId;TokenizerPromptTokens=$PromptTokens
+        TemplateReserveTokens=$TemplateReserveTokens;RequestedMaxTokens=$MaxTokens
+        SafetyMarginTokens=$SafetyMarginTokens;RequiredTokens=$required
+        SupportedContextTiers=@($tiers);ContextTokens=$chosen
+        ContextSelectionSource='ExecutionCampaign_v0.5.ContextPlanner qualified model-specific tiers'
+        OutputBudgetPreserved=$true;PlanStatus='PASS'
+    }
+}
+function Test-ECQwenRuntimeIdentityContext {
+    param($ModelList,$Props,[string]$ExpectedModelApiName,[int]$ExpectedContextTokens)
+    $errors=New-Object System.Collections.ArrayList
+    $data=@()
+    if($null -ne $ModelList -and $null -ne $ModelList.PSObject.Properties['data']){$data=@($ModelList.data)}
+    $matches=@($data|Where-Object {
+        $id=[string]$_.id
+        -not [string]::IsNullOrWhiteSpace($id) -and $id.IndexOf($ExpectedModelApiName,[StringComparison]::OrdinalIgnoreCase) -ge 0
+    })
+    if($matches.Count -ne 1){[void]$errors.Add(('Expected one API model containing '+$ExpectedModelApiName+'; matches='+$matches.Count))}
+    $apiModelId=''
+    if($matches.Count -eq 1){$apiModelId=[string]$matches[0].id}
+    $settings=$null
+    if($null -ne $Props -and $null -ne $Props.PSObject.Properties['default_generation_settings']){$settings=$Props.default_generation_settings}
+    $actualContext=0
+    if($null -ne $settings -and $null -ne $settings.PSObject.Properties['n_ctx']){
+        try{$actualContext=[int]$settings.n_ctx}catch{$actualContext=0}
+    }
+    if($actualContext -ne $ExpectedContextTokens){[void]$errors.Add(('AppliedContextMismatch: expected n_ctx='+$ExpectedContextTokens+'; actual='+$actualContext))}
+    $slotCount=$null
+    if($null -ne $Props -and $null -ne $Props.PSObject.Properties['total_slots']){
+        try{$slotCount=[int]$Props.total_slots}catch{$slotCount=0}
+        if($slotCount -ne 1){[void]$errors.Add(('Serial generation requires one API slot; actual='+$slotCount))}
+    }
+    return [pscustomobject]@{
+        Passed=([bool]($errors.Count -eq 0));ExpectedModelApiName=$ExpectedModelApiName
+        ApiModelId=$apiModelId;ExpectedContextTokens=$ExpectedContextTokens
+        ActualContextTokens=$actualContext;TotalSlots=$slotCount;Errors=@($errors.ToArray())
+    }
+}
+function Get-ECQwenFailureScope {
+    param([string]$Message)
+    if($Message -match '(?i)SharedRuntimeIdentityFailure|api model identity|model identity mismatch|api identity|ownership|pid.*mismatch|port.*owner|process.*changed|appliedcontextmismatch|n_ctx|context application|server context mismatch|runtime.*context.*mismatch'){
+        return 'SharedRuntime'
+    }
+    return 'Scene'
+}
+function Get-ECQwenHoldTargets {
+    param($Jobs,[string]$ModelId,[string]$SceneId,[ValidateSet('Scene','SharedRuntime')][string]$FailureScope)
+    if($FailureScope -eq 'SharedRuntime'){
+        return @($Jobs|Where-Object {$_.ModelId -eq $ModelId -and $_.Status -eq 'Queued'})
+    }
+    return @($Jobs|Where-Object {$_.ModelId -eq $ModelId -and $_.SceneId -eq $SceneId -and $_.Status -eq 'Queued'})
+}
 function Get-ECQwenDefinition {
     param([string]$ModelId)
     $hits=@($script:ECManifest.QwenModels|Where-Object {$_.ModelId -eq $ModelId})
@@ -644,6 +722,7 @@ function Get-ECQwenDefinition {
 }
 function Get-ECQwenRuntimeInfo {
     param([string]$ModelId)
+    $tiers=@(Get-ECQwenSupportedContextTiers -ModelId $ModelId)
     if($ModelId -like 'Qwen3.6*'){
         $life=Join-Path $script:ECQwenModuleRoot 'RustingStrataLifecycle.ps1'
         $gatePath=Join-Path $script:ECWorkspace 'Launcher\State\Qwen36RustingStrata189Gate.json'
@@ -652,7 +731,8 @@ function Get-ECQwenRuntimeInfo {
         . $life
         $gate=Test-Qwen36Gate -GatePath $gatePath
         if([string]$gate.RuntimeId -ne 'RustingStrata-1.8.9-Vulkan'){throw 'Qwen3.6 runtime gate is not the required 1.8.9 Vulkan target.'}
-        return [pscustomobject]@{Kind='Qwen36';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.RuntimeSha256;ModelSHA256=$gate.ModelSha256;Context=4096}
+        $initialContext=[int](@($tiers|Sort-Object -Descending|Select-Object -First 1)[0])
+        return [pscustomobject]@{Kind='Qwen36';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.RuntimeSha256;ModelSHA256=$gate.ModelSha256;SupportedContextTiers=$tiers;Context=$initialContext;ContextSelectionSource='ManifestQualifiedTiers'}
     }
     $life=Join-Path $script:ECQwenModuleRoot 'Qwen4RustingStrataLifecycle.ps1'
     $gatePath=Join-Path $script:ECWorkspace 'Launcher\State\Qwen4RustingStrataGate.json'
@@ -661,25 +741,48 @@ function Get-ECQwenRuntimeInfo {
     . $life
     $model=Get-ECQwenDefinition -ModelId $ModelId
     $gate=Test-Qwen4Gate -GatePath $gatePath -WorkspaceRoot $script:ECWorkspace -ModelDefinition $model
-    return [pscustomobject]@{Kind='Qwen4';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.Runtime.Sha256;ModelSHA256=$gate.FirstShard.Sha256;Context=4096}
+    $initialContext=[int]$model.InitialContextTokens
+    if($tiers -notcontains $initialContext){throw ('Qwen4 lifecycle initial context '+$initialContext+' is not present in the manifest qualified tier list.')}
+    return [pscustomobject]@{Kind='Qwen4';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.Runtime.Sha256;ModelSHA256=$gate.FirstShard.Sha256;SupportedContextTiers=$tiers;Context=$initialContext;ContextSelectionSource='ManifestQualifiedTiers'}
+}
+function Confirm-ECQwenRuntimeIdentityContext {
+    param($Runtime,[int]$ExpectedContextTokens)
+    try{
+        $modelList=Invoke-RestMethod -Uri ($Runtime.Api+'/v1/models') -Method Get -TimeoutSec 20
+        $props=Invoke-RestMethod -Uri ($Runtime.Api+'/props') -Method Get -TimeoutSec 20
+    }catch{
+        throw ('SharedRuntimeIdentityFailure: Qwen /v1/models or /props re-verification failed: '+$_.Exception.Message)
+    }
+    $check=Test-ECQwenRuntimeIdentityContext -ModelList $modelList -Props $props -ExpectedModelApiName ([string]$Runtime.ModelApiName) -ExpectedContextTokens $ExpectedContextTokens
+    if(-not $check.Passed){throw ('SharedRuntimeIdentityFailure: '+(@($check.Errors)-join '; '))}
+    $Runtime|Add-Member -NotePropertyName ApiModelId -NotePropertyValue ([string]$check.ApiModelId) -Force
+    $Runtime|Add-Member -NotePropertyName Context -NotePropertyValue ([int]$check.ActualContextTokens) -Force
+    $Runtime|Add-Member -NotePropertyName ApiContextTokens -NotePropertyValue ([int]$check.ActualContextTokens) -Force
+    $Runtime|Add-Member -NotePropertyName ApiIdentityVerifiedAt -NotePropertyValue ((Get-Date).ToString('o')) -Force
+    return $Runtime
 }
 function Start-ECQwenRuntime {
-    param($Runtime)
+    param($Runtime,[int]$ContextTokens=0)
+    if($ContextTokens -le 0){$ContextTokens=[int]$Runtime.Context}
+    if(@($Runtime.SupportedContextTiers|ForEach-Object {[int]$_}) -notcontains $ContextTokens){throw ('UnqualifiedQwenContextTier: '+$ContextTokens+' is not declared for '+$Runtime.ModelId)}
     Assert-ECNoKoboldRuntime
-    if($Runtime.Kind -eq 'Qwen36'){[void](Start-Qwen36Server -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens 4096)}
-    else{[void](Start-Qwen4Server -WorkspaceRoot $script:ECWorkspace -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens 4096)}
-    $modelList=Invoke-RestMethod -Uri ($Runtime.Api+'/v1/models') -Method Get -TimeoutSec 20
-    $data=@(Get-ECProperty -Object $modelList -Name 'data' -Default @())
-    if($data.Count -lt 1){throw 'Qwen server did not expose an API model identity.'}
-    $apiModel=[string](Get-ECProperty -Object $data[0] -Name 'id' -Default '')
-    if($apiModel.IndexOf([string]$Runtime.ModelApiName,[StringComparison]::OrdinalIgnoreCase) -lt 0){throw ('Qwen API model identity mismatch: '+$apiModel)}
-    $props=Invoke-RestMethod -Uri ($Runtime.Api+'/props') -Method Get -TimeoutSec 20
-    $settings=Get-ECProperty -Object $props -Name 'default_generation_settings' -Default $null
-    $ctx=[int](Get-ECProperty -Object $settings -Name 'n_ctx' -Default 0)
-    if($ctx -ne 4096){throw ('Qwen context must be 4096; found '+$ctx)}
-    if($null -ne $props.PSObject.Properties['total_slots'] -and [int]$props.total_slots -ne 1){throw ('Serial campaign requires one model slot; found '+$props.total_slots)}
-    $Runtime|Add-Member -NotePropertyName ApiModelId -NotePropertyValue $apiModel -Force
-    return $Runtime
+    if($Runtime.Kind -eq 'Qwen36'){[void](Start-Qwen36Server -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens)}
+    else{[void](Start-Qwen4Server -WorkspaceRoot $script:ECWorkspace -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens)}
+    $Runtime.Context=$ContextTokens
+    return (Confirm-ECQwenRuntimeIdentityContext -Runtime $Runtime -ExpectedContextTokens $ContextTokens)
+}
+function Set-ECQwenRuntimeContext {
+    param($Runtime,[int]$ContextTokens)
+    if(@($Runtime.SupportedContextTiers|ForEach-Object {[int]$_}) -notcontains $ContextTokens){throw ('UnqualifiedQwenContextTier: '+$ContextTokens+' is not declared for '+$Runtime.ModelId)}
+    if([int]$Runtime.Context -eq $ContextTokens){
+        return (Confirm-ECQwenRuntimeIdentityContext -Runtime $Runtime -ExpectedContextTokens $ContextTokens)
+    }
+    Stop-ECQwenRuntime -Runtime $Runtime|Out-Null
+    Assert-ECNoKoboldRuntime
+    if($Runtime.Kind -eq 'Qwen36'){[void](Start-Qwen36Server -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens)}
+    else{[void](Start-Qwen4Server -WorkspaceRoot $script:ECWorkspace -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens)}
+    $Runtime.Context=$ContextTokens
+    return (Confirm-ECQwenRuntimeIdentityContext -Runtime $Runtime -ExpectedContextTokens $ContextTokens)
 }
 function Stop-ECQwenRuntime {
     param($Runtime)
@@ -696,14 +799,25 @@ function Get-ECQwenTokenCount {
     if($count -lt 1){throw 'RustingStrata /tokenize returned no tokens.'}
     return $count
 }
+function Get-ECQwenSceneContextPlan {
+    param($Runtime,$Scene)
+    $tokenCount=Get-ECQwenTokenCount -Runtime $Runtime -Scene $Scene
+    return (New-ECQwenSceneContextPlan -ModelId ([string]$Runtime.ModelId) -SceneId ([string]$Scene.BenchmarkId) -PromptTokens $tokenCount -MaxTokens ([int]$Scene.MaxTokens) -TemplateReserveTokens ([int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens) -SafetyMarginTokens ([int]$script:ECManifest.ContextPlanner.SafetyMarginTokens) -SupportedContextTiers @($Runtime.SupportedContextTiers))
+}
 function Invoke-ECQwenJob {
     param($Runtime,$Job,$SceneInfo)
     $scene=$SceneInfo.Scene
-    $tokenCount=Get-ECQwenTokenCount -Runtime $Runtime -Scene $scene
-    $reserve=[int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens
-    $safety=[int]$script:ECManifest.ContextPlanner.SafetyMarginTokens
-    $required=$tokenCount+$reserve+[int]$scene.MaxTokens+$safety
-    if($required -gt [int]$Runtime.Context){throw ('ContextFitFailure: tokenize('+ $tokenCount +') + template reserve '+$reserve+' + requested output '+$scene.MaxTokens+' + safety '+$safety+' exceeds context '+$Runtime.Context+'.')}
+    $plan=Get-ECQwenSceneContextPlan -Runtime $Runtime -Scene $scene
+    if([int]$plan.ContextTokens -ne [int]$Runtime.Context){
+        $Runtime=Set-ECQwenRuntimeContext -Runtime $Runtime -ContextTokens ([int]$plan.ContextTokens)
+        $plan=Get-ECQwenSceneContextPlan -Runtime $Runtime -Scene $scene
+        if([int]$plan.ContextTokens -ne [int]$Runtime.Context){throw 'SharedRuntimeIdentityFailure: applied Qwen context differs from the post-restart per-scene plan.'}
+    }else{
+        $Runtime=Confirm-ECQwenRuntimeIdentityContext -Runtime $Runtime -ExpectedContextTokens ([int]$plan.ContextTokens)
+    }
+    $tokenCount=[int]$plan.TokenizerPromptTokens
+    $reserve=[int]$plan.TemplateReserveTokens
+    $safety=[int]$plan.SafetyMarginTokens
     $body=[ordered]@{
         model=[string]$Runtime.ApiModelId
         messages=@(@{role='system';content=[string]$scene.SystemPrompt},@{role='user';content=[string]$scene.UserPrompt})
@@ -742,8 +856,10 @@ function Invoke-ECQwenJob {
         ModelId=$Job.ModelId;ModelSHA256=$Runtime.ModelSHA256;RuntimeId=$Runtime.RuntimeId;RuntimeSHA256=$Runtime.RuntimeSHA256;ApiModelId=$Runtime.ApiModelId
         SceneId=$Job.SceneId;ScenePath=$SceneInfo.Path;SceneSHA256=$SceneInfo.SHA256;PromptSHA256=$promptHash
         PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;PresetApplicationStatus='Request fields serialized; runtime effect not independently confirmed'
-        Repetition=$Job.Repetition;ContextTokens=$Runtime.Context;TokenizerContentTokens=$tokenCount;TemplateReserveTokens=$reserve;ActualPromptTokens=$actualPrompt
-        RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
+        Repetition=$Job.Repetition;ContextTokens=$Runtime.Context;ContextPlan=$plan
+        TokenizerContentTokens=$tokenCount;TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
+        QualifiedContextTiers=@($plan.SupportedContextTiers);ApiModelId=$Runtime.ApiModelId;ApiContextTokens=$Runtime.ApiContextTokens;ApiIdentityVerifiedAt=$Runtime.ApiIdentityVerifiedAt
+        ActualPromptTokens=$actualPrompt;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
         Request=$body;RequestJSON=$requestJson;RequestSHA256=(Get-ECHashText -Text $requestJson);Response=$response
         VisibleOutput=$visible;ReasoningContent=$trace;ReasoningSource=$(if($trace){'API message reasoning_content field'}else{'NotPresent'})
         FinishReason=$finish;Status=$status;Warnings=@($warnings.ToArray());StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o')
@@ -758,16 +874,48 @@ function Invoke-ECQwenPhase {
     if($queued.Count -eq 0){Write-Host ('No queued Qwen jobs in '+$Phase+'.') -ForegroundColor Yellow;return}
     $models=@($queued|Select-Object -ExpandProperty ModelId -Unique)
     foreach($modelId in $models){
-        $runtime=Get-ECQwenRuntimeInfo -ModelId $modelId
         $modelJobs=@($queued|Where-Object {$_.ModelId -eq $modelId})
+        try{$runtime=Get-ECQwenRuntimeInfo -ModelId $modelId}catch{
+            $failure=$_.Exception.Message
+            $live=Get-ECState
+            foreach($original in $modelJobs){
+                $job=@($live.Jobs|Where-Object {$_.JobId -eq $original.JobId})|Select-Object -First 1
+                if($null -ne $job -and $job.Status -eq 'Queued'){
+                    $job.Status='HeldForRepair';$job.LastError=$failure
+                    $job.HoldReason='Shared Qwen model/runtime gate failure before generation; this model lane is held.'
+                    $job.CompletedAt=(Get-Date).ToString('o')
+                    $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;Status='HeldForRepair';FailureScope='SharedRuntime';Error=$failure;CompletedAt=$job.CompletedAt;GenerationDispatched=$false})
+                }
+            }
+            Save-ECCampaignState -State $live
+            Write-Host ('Held all queued jobs for '+$modelId+'; Qwen runtime definition/gate failed before generation: '+$failure) -ForegroundColor Red
+            continue
+        }
         $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent)
         $previousRunId=''
         if(Test-Path -LiteralPath $runtime.StatePath -PathType Leaf){
             try{$previousRunId=[string](Get-Content -LiteralPath $runtime.StatePath -Raw -Encoding UTF8|ConvertFrom-Json).RunId}catch{}
         }
         try{
-            Assert-ECNoKoboldRuntime
-            $runtime=Start-ECQwenRuntime -Runtime $runtime
+            try{
+                Assert-ECNoKoboldRuntime
+                $runtime=Start-ECQwenRuntime -Runtime $runtime -ContextTokens ([int]$runtime.Context)
+            }catch{
+                $startupFailure=$_.Exception.Message
+                $live=Get-ECState
+                foreach($original in $modelJobs){
+                    $job=@($live.Jobs|Where-Object {$_.JobId -eq $original.JobId})|Select-Object -First 1
+                    if($null -ne $job -and $job.Status -eq 'Queued'){
+                        $job.Status='HeldForRepair';$job.LastError=$startupFailure
+                        $job.HoldReason='Shared Qwen runtime startup/API identity/context verification failed; all jobs for this model are held.'
+                        $job.CompletedAt=(Get-Date).ToString('o')
+                        $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;Status='HeldForRepair';FailureScope='SharedRuntime';Error=$startupFailure;CompletedAt=$job.CompletedAt;GenerationDispatched=$false})
+                    }
+                }
+                Save-ECCampaignState -State $live
+                Write-Host ('Held all queued jobs for '+$modelId+' after runtime startup verification failed: '+$startupFailure) -ForegroundColor Red
+                continue
+            }
             foreach($original in $modelJobs){
                 $live=Get-ECState
                 $job=@($live.Jobs|Where-Object {$_.JobId -eq $original.JobId})|Select-Object -First 1
@@ -781,15 +929,20 @@ function Invoke-ECQwenPhase {
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
                     Save-ECCampaignState -State $live
                     if($job.Status -eq 'CompletedWithWarnings'){
-                        foreach($sibling in @($live.Jobs|Where-Object {$_.ModelId -eq $modelId -and $_.SceneId -eq $job.SceneId -and $_.Status -eq 'Queued'})){$sibling.Status='HeldForRepair';$sibling.HoldReason='Same-scene warning/truncation/context-fit failure; review before further repeats.'}
+                        $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope 'Scene'
+                        foreach($sibling in $targets){$sibling.Status='HeldForRepair';$sibling.HoldReason='Same-scene warning/truncation/context-fit failure; unrelated scenes remain queued.'}
                         Save-ECCampaignState -State $live
                     }
                 }catch{
                     $job.Status='HeldForRepair';$job.LastError=$_.Exception.Message;$job.CompletedAt=(Get-Date).ToString('o')
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;Status='HeldForRepair';Error=$job.LastError;CompletedAt=$job.CompletedAt})
-                    $shared=($job.LastError -match '(?i)model identity|api identity|ownership|pid.*mismatch|port.*owner|process.*changed')
-                    if($shared){foreach($dependent in @($live.Jobs|Where-Object {$_.ModelId -eq $modelId -and $_.Status -eq 'Queued'})){$dependent.Status='HeldForRepair';$dependent.HoldReason='Shared runtime identity/ownership failure; dependent model lane held.'}}
-                    else{foreach($sibling in @($live.Jobs|Where-Object {$_.ModelId -eq $modelId -and $_.SceneId -eq $job.SceneId -and $_.Status -eq 'Queued'})){$sibling.Status='HeldForRepair';$sibling.HoldReason='Scene-specific context/prompt/transport failure.'}}
+                    $failureScope=Get-ECQwenFailureScope -Message $job.LastError
+                    $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope $failureScope
+                    foreach($dependent in $targets){
+                        $dependent.Status='HeldForRepair'
+                        if($failureScope -eq 'SharedRuntime'){$dependent.HoldReason='Shared Qwen runtime identity/context/ownership failure; all queued jobs for this model are held.'}
+                        else{$dependent.HoldReason='Scene-local context/tokenizer/prompt/transport failure; unrelated scenes remain queued.'}
+                    }
                     Save-ECCampaignState -State $live
                     Write-Host ('Held '+$job.LaneId+': '+$job.LastError) -ForegroundColor Red
                 }

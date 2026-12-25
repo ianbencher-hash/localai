@@ -94,9 +94,48 @@ try{
     Add-Check 'BM-DISTILL continuation scene pins identical task, 700-token output and exact 3072 context' ([string]$distillContinuation.BenchmarkId -eq 'BM-DISTILL-CONTINUATION-001' -and [int]$distillContinuation.MaxTokens -eq 700 -and [int]$distillContinuation.ContextTokens -eq 3072 -and [int]$distillContinuation.SafetyMarginTokens -eq 192) 'Continuation scene identity/budget mismatch.'
     $engineAstTokens=$null;$engineAstErrors=$null
     $engineAst=[System.Management.Automation.Language.Parser]::ParseInput($engineComponentText,[ref]$engineAstTokens,[ref]$engineAstErrors)
-    $pureNames=@('Add-ECDistillStringValues','Get-ECDistillWordCount','Test-ECDistillPacket','Test-ECDistillContinuationOutput','Get-ECDistillTextHash','Get-ECDistillComponentEconomyMetrics','Get-ECDistillContinuationPrompt')
+    $pureNames=@('Add-ECDistillStringValues','Get-ECDistillWordCount','Test-ECDistillPacket','Test-ECDistillContinuationOutput','Get-ECDistillTextHash','Get-ECDistillComponentEconomyMetrics','Get-ECDistillContinuationPrompt','Get-ECQwenSupportedContextTiers','New-ECQwenSceneContextPlan','Test-ECQwenRuntimeIdentityContext','Get-ECQwenFailureScope','Get-ECQwenHoldTargets')
     $pureFunctions=@($engineAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $pureNames -contains $node.Name},$true))
     foreach($functionAst in $pureFunctions){. ([scriptblock]::Create($functionAst.Extent.Text))}
+    $qwen36Tiers=@($campaign.ContextPlanner.Qwen36SupportedContextTiers|ForEach-Object {[int]$_})
+    $qwen4Tiers=@($campaign.ContextPlanner.Qwen4SupportedContextTiers|ForEach-Object {[int]$_})
+    Add-Check 'Qwen3.6 and Qwen4 context qualification remains exactly 4096 only' ($qwen36Tiers.Count -eq 1 -and $qwen36Tiers[0] -eq 4096 -and $qwen4Tiers.Count -eq 1 -and $qwen4Tiers[0] -eq 4096) 'No lower Qwen context tier may be invented or marked qualified.'
+    $fitPlan=New-ECQwenSceneContextPlan -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -SceneId 'BM-WRITE-001' -PromptTokens 1600 -MaxTokens 1500 -TemplateReserveTokens 384 -SafetyMarginTokens 192 -SupportedContextTiers $qwen36Tiers
+    Add-Check 'Qwen per-scene planner selects manifest-qualified 4096 and preserves full output allowance' ($fitPlan.ContextTokens -eq 4096 -and $fitPlan.RequiredTokens -eq 3676 -and $fitPlan.RequestedMaxTokens -eq 1500 -and $fitPlan.OutputBudgetPreserved -and $fitPlan.SupportedContextTiers.Count -eq 1) 'Expected exact prompt + template + unchanged output + safety calculation.'
+    $nonFitHeld=$false
+    try{$null=New-ECQwenSceneContextPlan -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -SceneId 'BM-CHRON-001' -PromptTokens 2100 -MaxTokens 1500 -TemplateReserveTokens 384 -SafetyMarginTokens 192 -SupportedContextTiers $qwen36Tiers}catch{$nonFitHeld=($_.Exception.Message -match 'SceneContextFitFailure' -and $_.Exception.Message -match 'no unqualified context fallback')}
+    Add-Check 'Qwen scene that exceeds 4096 is held without reducing max_tokens or selecting an unqualified tier' $nonFitHeld 'A non-fitting scene must not be clamped or retried at an unqualified lower context.'
+    $goodModels=[pscustomobject]@{data=@([pscustomobject]@{id='Qwen3.6-35B-A3B-UD-Q2_K_XL'})}
+    $goodProps=[pscustomobject]@{default_generation_settings=[pscustomobject]@{n_ctx=4096};total_slots=1}
+    $restartGood=Test-ECQwenRuntimeIdentityContext -ModelList $goodModels -Props $goodProps -ExpectedModelApiName 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -ExpectedContextTokens 4096
+    Add-Check 'Qwen post-restart fixture accepts the expected API model and applied 4096 context' ($restartGood.Passed -and $restartGood.ApiModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -and $restartGood.ActualContextTokens -eq 4096) (@($restartGood.Errors)-join '; ')
+    $wrongModel=[pscustomobject]@{data=@([pscustomobject]@{id='Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'})}
+    $wrongModelCheck=Test-ECQwenRuntimeIdentityContext -ModelList $wrongModel -Props $goodProps -ExpectedModelApiName 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -ExpectedContextTokens 4096
+    Add-Check 'Qwen runtime verifier rejects a wrong API model ID' (-not $wrongModelCheck.Passed -and @($wrongModelCheck.Errors|Where-Object {$_ -match 'Expected one API model'}).Count -eq 1) 'Wrong API model identity must be a shared runtime failure.'
+    $wrongContextProps=[pscustomobject]@{default_generation_settings=[pscustomobject]@{n_ctx=3072};total_slots=1}
+    $wrongContextCheck=Test-ECQwenRuntimeIdentityContext -ModelList $goodModels -Props $wrongContextProps -ExpectedModelApiName 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -ExpectedContextTokens 4096
+    Add-Check 'Qwen runtime verifier rejects an unexpected applied n_ctx' (-not $wrongContextCheck.Passed -and @($wrongContextCheck.Errors|Where-Object {$_ -match 'AppliedContextMismatch'}).Count -eq 1) 'Wrong applied context must block every queued scene for that model.'
+    $failedContextProps=[pscustomobject]@{total_slots=1}
+    $failedContextCheck=Test-ECQwenRuntimeIdentityContext -ModelList $goodModels -Props $failedContextProps -ExpectedModelApiName 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -ExpectedContextTokens 4096
+    Add-Check 'Qwen runtime verifier rejects failed/missing context application evidence' (-not $failedContextCheck.Passed -and @($failedContextCheck.Errors|Where-Object {$_ -match 'AppliedContextMismatch'}).Count -eq 1) 'Missing /props n_ctx is not treated as a successful context application.'
+    $holdFixture=@(
+        [pscustomobject]@{JobId='q36-write-a';ModelId='Q36';SceneId='BM-WRITE-001';Status='Queued'},
+        [pscustomobject]@{JobId='q36-write-b';ModelId='Q36';SceneId='BM-WRITE-001';Status='Queued'},
+        [pscustomobject]@{JobId='q36-chron';ModelId='Q36';SceneId='BM-CHRON-001';Status='Queued'},
+        [pscustomobject]@{JobId='q4-write';ModelId='Q4';SceneId='BM-WRITE-001';Status='Queued'}
+    )
+    $sceneHeld=@(Get-ECQwenHoldTargets -Jobs $holdFixture -ModelId 'Q36' -SceneId 'BM-WRITE-001' -FailureScope 'Scene')
+    $sharedHeld=@(Get-ECQwenHoldTargets -Jobs $holdFixture -ModelId 'Q36' -SceneId 'BM-WRITE-001' -FailureScope 'SharedRuntime')
+    Add-Check 'Qwen scene-local fit failure holds only that model/scene and leaves other scenes queued' ($sceneHeld.Count -eq 2 -and @($sceneHeld|Where-Object {$_.JobId -eq 'q36-chron' -or $_.ModelId -eq 'Q4'}).Count -eq 0) 'Scene-local failure must not hold unrelated jobs.'
+    Add-Check 'Qwen shared runtime identity/context failure holds every queued scene for that model only' ($sharedHeld.Count -eq 3 -and @($sharedHeld|Where-Object {$_.ModelId -ne 'Q36'}).Count -eq 0) 'Shared model failure must not hold another independent model lane.'
+    Add-Check 'Qwen failure classifier separates scene context fit from API/runtime identity failure' ((Get-ECQwenFailureScope -Message 'SceneContextFitFailure: requested output does not fit') -eq 'Scene' -and (Get-ECQwenFailureScope -Message 'SharedRuntimeIdentityFailure: API model identity mismatch') -eq 'SharedRuntime' -and (Get-ECQwenFailureScope -Message 'AppliedContextMismatch: n_ctx differs') -eq 'SharedRuntime') 'Runtime identity/context application failures are shared; scene fit remains local.'
+    $qwenEngineAst=$engineAst
+    $qwenStartAst=$qwenEngineAst.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Start-ECQwenRuntime'},$true)
+    $qwenRestartAst=$qwenEngineAst.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Set-ECQwenRuntimeContext'},$true)
+    Add-Check 'Every Qwen initial start and context restart performs fresh /v1/models and /props verification before generation' ($null -ne $qwenStartAst -and $null -ne $qwenRestartAst -and $qwenStartAst.Extent.Text.Contains('Confirm-ECQwenRuntimeIdentityContext') -and $qwenRestartAst.Extent.Text.Contains('Confirm-ECQwenRuntimeIdentityContext') -and $engineComponentText.Contains('ApiIdentityVerifiedAt')) 'Restart paths must re-read API model identity and applied n_ctx.'
+    Add-Check 'Qwen phase holds all same-model jobs on startup identity/context failure and isolates scene-local failure' ($engineComponentText.Contains('Shared Qwen runtime startup/API identity/context verification failed') -and $engineComponentText.Contains('Get-ECQwenHoldTargets') -and $engineComponentText.Contains('FailureScope=''SharedRuntime''')) 'Startup identity failure must hold the model lane; scene fit must isolate one scene.'
+    Add-Check 'Qwen dispatch preserves each scene max_tokens unchanged and records its selected context plan' ($engineComponentText.Contains('max_tokens=[int]$scene.MaxTokens') -and $engineComponentText.Contains('ContextPlan=$plan') -and $engineComponentText.Contains('QualifiedContextTiers=@($plan.SupportedContextTiers)')) 'No output clamp is permitted and context-plan provenance must be recorded.'
+
     $validPacket=[ordered]@{
         job='Ticket 417'
         current_status='ER-4 loss unconfirmed; Ticket 417 unresolved.'
@@ -207,6 +246,8 @@ try{
     $koboldText=Get-LocalText 'Launcher\Modules\KoboldCpp\run.ps1'
     $pipelineRunnerText=Get-LocalText 'Launcher\Modules\PipelineRunner\run.ps1'
     Add-Check 'KoboldCpp context override is temporary and bounded by saved profile' ($runtimeText.Contains('ContextSizeOverride') -and $runtimeText.Contains('sameContext') -and $koboldText.Contains('ContextSizeOverride') -and $koboldText.Contains('ContextSize = [int]$contextSize')) 'Runtime context switching does not preserve exact applied context.'
+    Add-Check 'Qwen runtime context tiers are read from the manifest rather than hardcoded in the execution engine' ($engineText.Contains('Qwen36SupportedContextTiers') -and $engineText.Contains('Qwen4SupportedContextTiers') -and $engineText.Contains('Get-ECQwenSupportedContextTiers') -and $engineText.Contains('SupportedContextTiers=$tiers')) 'Engine must not invent a model context tier.'
+    Add-Check 'Qwen runtime identity verifier reads both API endpoints after context application' ($engineText.Contains("'/v1/models'") -and $engineText.Contains("'/props'") -and $engineText.Contains('SharedRuntimeIdentityFailure') -and $engineText.Contains('ExpectedContextTokens')) 'Both model ID and applied n_ctx must be verified.'
     Add-Check 'Qwen3.6 start path pins the qualified 4096 context' ($qwen36Text.Contains('[int]$ContextTokens=4096') -and $qwen36Text.Contains(("'--ctx',[string]"+[char]36+"ContextTokens")) -and $qwen36Text.Contains('ContextTokens=[int]$ContextTokens')) 'Qwen3.6 context must be explicit in process args and state.'
     Add-Check 'Qwen4 owner-safe stop requires explicit unload acknowledgement' ($qwen4Text.Contains('/api/unload') -and $qwen4Text.Contains('$unload.success') -and $qwen4Text.Contains('$unload.unloaded') -and $qwen4Text.Contains('Test-Qwen4OwnedProcess') -and $qwen4Text.Contains('Stop-Process -Id')) 'Qwen4 must unload and revalidate exact process ownership before PID stop.'
     Add-Check 'Qwen4 technical gate is distinct from fingerprint-only preflight' ($qwen4Text.Contains('FingerprintPassed') -and $qwen4Text.Contains('PassedForSemanticPilot') -and $qwen4Text.Contains('AllowFingerprintGate') -and $qwen4Text.Contains('Invoke-Qwen4TechnicalSmoke')) 'Only a completed visible smoke/unload/stop qualifies Qwen4 for the semantic pilot.'
