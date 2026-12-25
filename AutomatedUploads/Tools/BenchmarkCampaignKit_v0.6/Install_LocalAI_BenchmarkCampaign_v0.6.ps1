@@ -33,31 +33,31 @@ $requiredFiles=@(
     'Config/Benchmarks/Pipelines/Matched_MultiModel_Support_Pilot_v0160.json'
 )
 $baselineHashes=@{
-    'launcher\engine\benchmarks\standalonebenchmarkutilities.ps1'=@(
+    'launcher/engine/benchmarks/standalonebenchmarkutilities.ps1'=@(
         '25825e3ed48fe17cd891a2a6a1f762db9dc6c8c4b01f7fc83ce4e82e13d1d335',
         'c53ed0c32ec9ceba106ee39de6dd9ca3b9faaa1952c57510b6af0ee9f54dc49e',
         'bd365bc4a7ae9e7061f586d673fa0754ddc012fb997f7b1f317e3df7b85a682c',
         '1ba293c463091172c057d788e2c23569ff3d318392b5a51cf2a773282b07588d'
     )
-    'launcher\engine\pipelineengine.ps1'=@(
+    'launcher/engine/pipelineengine.ps1'=@(
         '73f0e7e391db59a005a2fa5a9c6f91fa7a4f6dc099dc67cc1ff609ce9b593d44',
         'ed21b630dbedf5ff597aabdd20eef1dca23d45bab6bacf0571a5a3f6423a28bc',
         '1fc48219bc9865229a744f4b3460f02372cea98770fa75359e1dee33f34c6293',
         'a34b9d03990655ad7672f4e8172036cd571204af2e09e93edcfde61c65323290'
     )
-    'launcher\modules\standalonebenchmarks\run.ps1'=@(
+    'launcher/modules/standalonebenchmarks/run.ps1'=@(
         '75dd3925f7ea7629e9aa212b105acfe05d9a08862e2de0877f7231458a77fd2a',
         '24e5029fce1b0da2e4e8e18980f483e5008048c1d200b6e95da57aa62b9f38e7',
         'da35813009fa7bc5d476c7095cd16bfc4ef172705e06368903a9a2b44c33097d',
         '244524d2eb05807af8294bb10659236bef36ed648e88977757e4d992df3b3484'
     )
-    'launcher\modules\standalonebenchmarks\module.json'=@(
+    'launcher/modules/standalonebenchmarks/module.json'=@(
         '34afe275648a786b3a621187dd220963e2f6d7fe086fea8f947905110f84eb01',
         '0f4396df9b78f74272c69fa6c1841820730f9bf9687407522160c958a506090c',
         '3bde04964d23a09e617a67e39499bc9b42adccd7ce15d3facf653080fb6ca1ba',
         '0434596ddb598dc577bc0c4c8b0234b16dbe8a039ada9a71ecb42ef35c8c5c23'
     )
-    'launcher\modules\pipelinerunner\run.ps1'=@(
+    'launcher/modules/pipelinerunner/run.ps1'=@(
         '795e28c375aa8f74e54727a12f0c1b4fdb1e54af471979294b4aefa7cfb5fb2c',
         '4ef22f8c7a75329ef1f2d13b037804e52dc74eed454fd010804e4059f49f585a',
         'e6e9b1083648a9a56adec2bd47769f26ff47d83325f8f8ebbd15c0e05a6bf032',
