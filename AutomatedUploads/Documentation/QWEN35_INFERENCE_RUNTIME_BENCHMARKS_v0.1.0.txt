@@ -414,3 +414,24 @@ replace the compound exploratory presets.
 
 No Qwen semantic campaign starts until the matching runtime completes its exact
 visible API smoke and the server lifecycle can be unloaded/stopped reliably.
+
+V0.2.8 WINDOWS CI RESULT (2026-12-25)
+====================================
+
+The new Windows validation/package workflow passed:
+  Run: 51707364108
+  URL: https://github.com/ianbencher-hash/localai/actions/runs/51707364108
+  Job: validate-and-package — success
+  PowerShell parser/regression: success
+  Exact package assembly: success
+  Artifact upload: success
+  Artifact ID: 17816718960
+  Artifact name: LocalAI_Qwen35Inference_v0.2.8
+  Retention expiry: 2027-01-08
+
+Downloaded/extracted installer ZIP:
+  Size: 71,853 bytes
+  SHA-256: fa57505160b3512ebf392d0ad3a75d58f4cdcdd5053a4b4791868f2b18c6be30
+  Payload: 13 expected files, independently inspected.
+
+This is code/package validation only. No target model load or RustingStrata 1.8.9 hardware qualification occurred in CI.
