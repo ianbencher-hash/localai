@@ -1556,7 +1556,6 @@ function Release-ECQwenFullQueue {
     Save-ECCampaignState -State $state
     Write-Host ('Full Qwen matrix released. 48 cells; reused '+$reuseCount+' pilot baseline runs; additional generation count='+(48-$reuseCount)+'.') -ForegroundColor Green
 }
-}
 function Invoke-ECLegacyCore {
     $state=Get-ECState
     $pending=@($state.Jobs|Where-Object {$_.Phase -eq 'LEGACY_CORE' -and $_.Status -eq 'Queued'})
@@ -2330,7 +2329,6 @@ function Release-ECQwenFullQueue {
     }
     Save-ECCampaignState -State $state
     Write-Host ('Full Qwen matrix released. 48 cells; reused '+$reuseCount+' pilot baseline runs; additional generation count='+(48-$reuseCount)+'.') -ForegroundColor Green
-}
 }
 function Invoke-ECLegacyCore {
     $state=Get-ECState
@@ -3269,7 +3267,6 @@ function Release-ECQwenFullQueue {
     }
     Save-ECCampaignState -State $state
     Write-Host ('Full Qwen matrix released. 48 cells; reused '+$reuseCount+' pilot baseline runs; additional generation count='+(48-$reuseCount)+'.') -ForegroundColor Green
-}
 }
 function Invoke-ECLegacyCore {
     $state=Get-ECState
