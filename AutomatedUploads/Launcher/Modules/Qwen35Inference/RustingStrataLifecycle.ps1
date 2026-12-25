@@ -135,7 +135,7 @@ function Set-Qwen36RecordProperty {
 function Initialize-Qwen36ServerState {
     param([Parameter(Mandatory=$true)]$State)
     if ($null -eq $State) { throw 'Cannot initialize a null Qwen3.6 server-state record.' }
-    # v0.2.6: older v0.2.5 records predate these optional members. Add defaults
+    # v0.2.7: older v0.2.5/v0.2.6 records predate stop-phase fields. Add defaults
     # before recovery reads or writes them; preserve every value already recorded.
     $defaults = [ordered]@{
         ApiModelId=''
