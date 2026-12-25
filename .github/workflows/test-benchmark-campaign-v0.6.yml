@@ -7,11 +7,16 @@ on:
       - benchmark-campaign-v0.6
     paths:
       - "LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1"
+      - "LocalAI/Launcher/Engine/PipelineEngine.ps1"
+      - "LocalAI/Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1"
       - "LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1"
       - "LocalAI/Launcher/Modules/PipelineRunner/run.ps1"
       - "LocalAI/Launcher/Engine/Diagnostics/Test-*.ps1"
       - "LocalAI/Config/Pipelines/Pilot_*.json"
       - "LocalAI/Config/Benchmarks/Pipelines/Matched_MultiModel_Support_Pilot_v0160.json"
+  pull_request:
+    branches:
+      - uploaderworkaround
 
 permissions:
   contents: read
@@ -28,6 +33,8 @@ jobs:
         run: |
           $paths = @(
             "LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1",
+            "LocalAI/Launcher/Engine/PipelineEngine.ps1",
+            "LocalAI/Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1",
             "LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1",
             "LocalAI/Launcher/Modules/PipelineRunner/run.ps1",
             "LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1",
@@ -62,3 +69,83 @@ jobs:
         run: |
           & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ThermalPacing.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build verified Windows installer ZIP
+        shell: powershell
+        run: |
+          $repoRoot = $PWD.Path
+          $kitSource = Join-Path $repoRoot "AutomatedUploads\Tools\BenchmarkCampaignKit_v0.6"
+          $packageRoot = Join-Path $repoRoot "dist\LocalAI_BenchmarkCampaign_v0.6"
+          $payloadRoot = Join-Path $packageRoot "Payload"
+          if (Test-Path -LiteralPath $packageRoot) { Remove-Item -LiteralPath $packageRoot -Recurse -Force }
+          New-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null
+
+          $relativeFiles = @(
+            "Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1",
+            "Launcher/Engine/PipelineEngine.ps1",
+            "Launcher/Engine/Compute/ThermalPacing.ps1",
+            "Launcher/Modules/StandaloneBenchmarks/run.ps1",
+            "Launcher/Modules/StandaloneBenchmarks/module.json",
+            "Launcher/Modules/PipelineRunner/run.ps1",
+            "Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1",
+            "Launcher/Engine/Diagnostics/Test-MatchedPipelinePilot.ps1",
+            "Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1",
+            "Config/Pipelines/Pilot_Kestrel_GemmaControl_v0160.json",
+            "Config/Pipelines/Pilot_Kestrel_PhiSpecialists_v0160.json",
+            "Config/Pipelines/Pilot_Causal_GemmaDirect_v0160.json",
+            "Config/Pipelines/Pilot_Causal_DeepSeekTraceGemma_v0160.json",
+            "Config/Pipelines/Pilot_Semantic_GemmaDirect_v0160.json",
+            "Config/Pipelines/Pilot_Semantic_PhiGemma_v0160.json",
+            "Config/Benchmarks/Pipelines/Matched_MultiModel_Support_Pilot_v0160.json"
+          )
+
+          $files = New-Object System.Collections.ArrayList
+          foreach ($relative in $relativeFiles) {
+            $source = Join-Path (Join-Path $repoRoot "LocalAI") ($relative.Replace("/", "\"))
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw ("Missing package source file: " + $relative) }
+            $destination = Join-Path $payloadRoot ($relative.Replace("/", "\"))
+            $directory = Split-Path -Parent $destination
+            New-Item -ItemType Directory -Path $directory -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $destination -Force
+            $item = Get-Item -LiteralPath $destination
+            $sha = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+            [void]$files.Add([pscustomobject]@{ Path=$relative; Length=[long]$item.Length; Sha256=$sha })
+          }
+
+          $manifest = [pscustomobject]@{
+            SchemaVersion = 1
+            PackageId = "LocalAI_BenchmarkCampaign_v0.6"
+            Version = "0.6"
+            Baseline = "Standalone Benchmark Workbench v0.16.4 + Benchmark Review/Pipeline Runner v0.15.8"
+            Files = @($files.ToArray())
+          }
+          $manifestPath = Join-Path $payloadRoot "UpdateManifest.json"
+          $manifest | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+
+          foreach ($name in @("Install_LocalAI_BenchmarkCampaign_v0.6.ps1","Install_LocalAI_BenchmarkCampaign_v0.6.bat","README_LocalAI_BenchmarkCampaign_v0.6.txt")) {
+            $source = Join-Path $kitSource $name
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw ("Missing installer kit file: " + $name) }
+            Copy-Item -LiteralPath $source -Destination (Join-Path $packageRoot $name) -Force
+          }
+
+          $manifestRead = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if (@($manifestRead.Files).Count -ne $relativeFiles.Count) { throw "Package manifest count mismatch." }
+          foreach ($entry in $manifestRead.Files) {
+            $file = Join-Path $payloadRoot ($entry.Path.Replace("/", "\"))
+            if ((Get-Item -LiteralPath $file).Length -ne [long]$entry.Length) { throw ("Package length verification failed: " + $entry.Path) }
+            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne [string]$entry.Sha256) { throw ("Package SHA-256 verification failed: " + $entry.Path) }
+          }
+
+          $zip = Join-Path $repoRoot "dist\LocalAI_BenchmarkCampaign_v0.6_install.zip"
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -Path (Join-Path $packageRoot "*") -DestinationPath $zip -CompressionLevel Optimal
+          Write-Host ("Installer package created and verified: {0}" -f $zip)
+          Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Format-List
+
+      - name: Upload installer package
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalAI_BenchmarkCampaign_v0.6
+          path: dist/LocalAI_BenchmarkCampaign_v0.6_install.zip
+          if-no-files-found: error
+          retention-days: 14
