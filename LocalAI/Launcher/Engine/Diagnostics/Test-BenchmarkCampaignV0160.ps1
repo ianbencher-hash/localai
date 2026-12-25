@@ -43,7 +43,7 @@ $expectedV017ModuleHash='c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c
 $isPreservedV017Pair=($actualStandaloneRunnerHash -eq $expectedV017RunnerHash -and $actualStandaloneModuleHash -eq $expectedV017ModuleHash)
 $isPartialV017Pair=(($actualStandaloneRunnerHash -eq $expectedV017RunnerHash) -xor ($actualStandaloneModuleHash -eq $expectedV017ModuleHash))
 if($isPreservedV017Pair){
-    $v017MetadataOkay=([string]$standaloneModule.Version -eq '0.17.0' -and @($standaloneModule.RequiredPaths).Count -ge 10)
+    $v017MetadataOkay=([string]$standaloneModule.Id -eq 'standalone-model-benchmarks' -and [string]$standaloneModule.Version -eq '0.17.0' -and @($standaloneModule.RequiredPaths).Count -ge 10)
     Add-Check 'Standalone Workbench v0.17.0 exact runner/module pair is preserved' $v017MetadataOkay 'The recognized pair must retain its v0.17.0 module contract and required-path inventory.'
     $v017Markers=@('Get-LocalAIThermalCooldownDecision','ThermalCooldownGate.ps1','NightlyQualification.ps1','Get-StandaloneBatchDisposition','ReasoningTraceOnly')
     $missingV017Markers=@($v017Markers|Where-Object{-not $standaloneText.Contains($_)})
