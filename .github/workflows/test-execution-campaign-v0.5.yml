@@ -13,6 +13,7 @@ on:
       - "LocalAI/Tools/Qwen35RuntimeKit/**"
       - "AutomatedUploads/Tools/ExecutionCampaignKit_v0.5/**"
       - "Tests/InstallerLifecycle/**"
+      - "AutomatedUploads/Documentation/EXECUTION_CAMPAIGN_REQUIREMENT_LEDGER_2026-12-25_v0.1.md"
       - ".github/workflows/test-execution-campaign-v0.5.yml"
   pull_request:
     branches:
