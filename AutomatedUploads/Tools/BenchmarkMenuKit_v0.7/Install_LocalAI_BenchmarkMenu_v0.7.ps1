@@ -54,6 +54,16 @@ function Get-FileSha256([string]$Path){
     if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return ''}
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
+function Get-NormalizedTextSha256([string]$Path){
+    if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return ''}
+    $value=[System.IO.File]::ReadAllText($Path,[System.Text.Encoding]::UTF8)
+    if($value.Length -gt 0 -and [int]$value[0] -eq 65279){$value=$value.Substring(1)}
+    $value=$value.Replace("`r`n","`n").Replace("`r","`n")
+    $bytes=[System.Text.Encoding]::UTF8.GetBytes($value)
+    $sha=[System.Security.Cryptography.SHA256]::Create()
+    try{return ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-','').ToLowerInvariant()}
+    finally{$sha.Dispose()}
+}
 function Get-SafeRelativePath([string]$Value){
     $relative=$Value.Replace('/','\')
     if([string]::IsNullOrWhiteSpace($relative) -or [System.IO.Path]::IsPathRooted($relative) -or $relative -match '(^|\\)\.\.(\\|$)' -or $relative -match ':' -or $relative.StartsWith('\')){
@@ -125,8 +135,11 @@ foreach($key in $baselineHashes.Keys){
     if([string]::IsNullOrWhiteSpace($current)){
         if($optionalMissing -contains $key){continue}
         [void]$baselineMismatches.Add(('{0} | required current file is missing' -f $key))
-    }elseif($baselineHashes[$key] -notcontains $current){
-        [void]$baselineMismatches.Add(('{0} | current={1} | accepted={2}' -f $key,$current,($baselineHashes[$key] -join ', ')))
+    }else{
+        $normalizedCurrent=Get-NormalizedTextSha256 $destination
+        if($baselineHashes[$key] -notcontains $normalizedCurrent){
+            [void]$baselineMismatches.Add(('{0} | current normalized text SHA-256={1} | accepted={2}' -f $key,$normalizedCurrent,($baselineHashes[$key] -join ', ')))
+        }
     }
 }
 foreach($entry in $entries){
@@ -136,7 +149,10 @@ foreach($entry in $entries){
     $newHash=[string]$entry.Sha256
     if($current -eq $newHash.ToLowerInvariant()){continue}
     if($current -eq ''){continue}
-    if($baselineHashes.ContainsKey($key) -and $baselineHashes[$key] -contains $current){continue}
+    if($baselineHashes.ContainsKey($key)){
+        $normalizedCurrent=Get-NormalizedTextSha256 $destination
+        if($baselineHashes[$key] -contains $normalizedCurrent){continue}
+    }
     [void]$baselineMismatches.Add(('{0} | unrecognized existing file SHA-256={1}' -f $key,$current))
 }
 if($baselineMismatches.Count -gt 0){
