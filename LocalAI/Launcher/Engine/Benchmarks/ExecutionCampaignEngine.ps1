@@ -1817,6 +1817,27 @@ function Get-ECQwen36PilotReleaseDefinition {
     }
 }
 
+function Test-ECQwen36SmokeStateLink {
+    param($StoppedState,$SmokeRecord)
+    $errors=New-Object System.Collections.ArrayList
+    $smokeRunId=[string](Get-ECProperty -Object $SmokeRecord -Name 'RunId' -Default '')
+    $expectedRunId=[string](Get-ECProperty -Object $StoppedState -Name 'RunId' -Default '')
+    $reused=(Get-ECProperty -Object $StoppedState -Name 'SmokeEvidenceReused' -Default $false) -eq $true
+    if($reused){
+        $expectedRunId=[string](Get-ECProperty -Object $StoppedState -Name 'SmokeEvidenceRunId' -Default '')
+        if([string]::IsNullOrWhiteSpace($expectedRunId)){[void]$errors.Add('ReusedSmokeEvidenceRunIdMissing')}
+    }
+    if([string]::IsNullOrWhiteSpace($smokeRunId) -or [string]::IsNullOrWhiteSpace($expectedRunId) -or $smokeRunId -cne $expectedRunId){
+        [void]$errors.Add('SmokeRunIdDoesNotMatchStoppedStateReference')
+    }
+    $smokePath=[string](Get-ECProperty -Object $StoppedState -Name 'SmokeRecordPath' -Default '')
+    $expectedLeaf=$smokeRunId+'.api-smoke.json'
+    if([string]::IsNullOrWhiteSpace($smokePath) -or [System.IO.Path]::GetFileName($smokePath) -cne $expectedLeaf){
+        [void]$errors.Add('SmokeRecordPathDoesNotMatchSmokeRunId')
+    }
+    return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray());ExpectedRunId=$expectedRunId;SmokeRunId=$smokeRunId}
+}
+
 function Get-ECQwen36PriorTechnicalEvidence {
     param($Gate,[string]$StatePath)
     $directory=Split-Path -Parent $StatePath
@@ -1843,6 +1864,8 @@ function Get-ECQwen36PriorTechnicalEvidence {
         if($errors.Count -gt 0){[void]$reasons.Add(($archive.Name+': '+(@($errors.ToArray()) -join ',')));continue}
         $smoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath ([string]$state.SmokeRecordPath) -Gate $Gate -ExpectedApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
         if(-not $smoke.Passed){[void]$reasons.Add(($archive.Name+': prior smoke record invalid: '+(@($smoke.Errors)-join ',')));continue}
+        $smokeLink=Test-ECQwen36SmokeStateLink -StoppedState $state -SmokeRecord $smoke.Record
+        if(-not $smokeLink.Passed){[void]$reasons.Add(($archive.Name+': smoke/stopped-state link invalid: '+(@($smokeLink.Errors)-join ',')));continue}
         return [pscustomobject]@{State=$state;StoppedStatePath=$archive.FullName;SmokeRecord=$smoke.Record;SmokeRecordPath=[string]$state.SmokeRecordPath;OwnerStatus=$owner}
     }
     throw ('SharedRuntimeIdentityFailure: no prior qualified smoke/unload/stop record remains valid for the current pinned target. '+(@($reasons.ToArray()) -join '; ')+'. No technical smoke was repeated.')
@@ -1880,6 +1903,8 @@ function Get-ECQwen36StoppedRuntimeEvidence {
             }
         }
         if($smokeErrors.Count -gt 0){[void]$reasons.Add(($archive.Name+': '+(@($smokeErrors.ToArray()) -join ',')));continue}
+        $smokeLink=Test-ECQwen36SmokeStateLink -StoppedState $stoppedState -SmokeRecord $smoke
+        if(-not $smokeLink.Passed){[void]$reasons.Add(($archive.Name+': smoke/stopped-state link invalid: '+(@($smokeLink.Errors)-join ',')));continue}
         $currentSystem=Get-Qwen36SystemSnapshot
         $smokeSystem=Get-ECProperty -Object $smoke -Name 'System' -Default $null
         foreach($field in @('ComputerName','OsCaption','OsVersion','GpuNames','GpuDriverVersions','Is64BitOperatingSystem','Is64BitPowerShellProcess','PowerShellVersion')){
@@ -1928,7 +1953,9 @@ function Get-ECQwenPromptInputFingerprint {
             [ordered]@{role='system';content=[string]$Scene.SystemPrompt},
             [ordered]@{role='user';content=[string]$Scene.UserPrompt}
         )
-        Thinking=[ordered]@{type='enabled';preserve_thinking=$false;reasoning_effort='server-default'}
+        # RustingStrata 1.8.9 defaults to preserving earlier assistant think blocks.
+        # The seven pilot requests have no assistant history, so this default does not alter their current inputs.
+        Thinking=[ordered]@{type='enabled';preserve_thinking=$true;reasoning_effort='server-default'}
     }
     return (Get-ECHashText -Text (ConvertTo-ECJson -Object $contract))
 }
@@ -1963,7 +1990,7 @@ function Get-ECQwenTemplateIdentity {
         ContextTokens=$ContextTokens
         ThinkingMode='Enabled'
         ReasoningEffort='ServerDefault'
-        PreserveThinking=$false
+        PreserveThinking=$true
     }
     return (Get-ECHashText -Text (ConvertTo-ECJson -Object $descriptor))
 }
