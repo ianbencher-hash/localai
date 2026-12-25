@@ -304,7 +304,7 @@ try {
             Url='https://github.com/RustingStudio/RustingStrata/releases/download/v1.8.9/rustingstrata-windows-x86_64.exe'
             Bytes=40129024
             Sha256='a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6'
-            Destination=(Join-Path $runtimeRoot 'RustingStrata\\v1.8.9\\rustingstrata.exe')
+            Destination=(Join-Path $runtimeRoot 'RustingStrata\v1.8.9\rustingstrata.exe')
         }
         $null = Download-FileResumable -Url $rusting189.Url -Destination $rusting189.Destination -ExpectedSha256 $rusting189.Sha256 -ExpectedBytes $rusting189.Bytes -Label 'RustingStrata v1.8.9 Windows x64'
         [void]$downloadManifest.Add([pscustomobject]@{Product='RustingStrata';Version='1.8.9';Backend='Vulkan';Path=(Split-Path -Parent $rusting189.Destination);Sha256=$rusting189.Sha256;Role='Preferred Qwen-family runtime candidate; target preflight required; v1.8.8 remains untouched'})
