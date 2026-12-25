@@ -16,7 +16,7 @@ function Add-Check([string]$Name,[bool]$Passed,[string]$Detail) {
 $pipelineEnginePath=Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineEngine.ps1'
 if(-not(Test-Path -LiteralPath $pipelineEnginePath -PathType Leaf)){throw "Pipeline engine missing for direct handoff regression: $pipelineEnginePath"}
 . $pipelineEnginePath
-$traceFixture='EXACT API TRACE: αβ\nsource-line-2'
+$traceFixture=('EXACT API TRACE: '+[char]0x03B1+[char]0x03B2+[Environment]::NewLine+'source-line-2')
 $normalFixture='ORDINARY ASSISTANT FINAL: this text must not be handed downstream.'
 $fixtureResponse=[pscustomobject]@{choices=@([pscustomobject]@{message=[pscustomobject]@{content=$normalFixture;reasoning_content=$traceFixture};finish_reason='stop'})}
 $traceHandoff=Get-LocalAIReasoningTraceHandoff -Response $fixtureResponse

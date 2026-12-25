@@ -131,7 +131,8 @@ $baselineHashes=@{
         '9274419aa7f3fefb4fd56e7adeb204e32fae5b48'
     )
     'launcher/engine/diagnostics/test-matchedpipelinepilot.ps1'=@(
-        '8a54b7440463838613956b57201158e51063a29a'
+        '8a54b7440463838613956b57201158e51063a29a',
+        'd73a6388b0e0dbf2155225910df449ba4ac24492'
     )
 }
 function Get-FileSha256([string]$Path){
