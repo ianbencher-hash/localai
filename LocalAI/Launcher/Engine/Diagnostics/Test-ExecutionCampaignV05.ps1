@@ -318,6 +318,28 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     $q36CCells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36CDef -PilotDefinition $campaign.QwenPilot
     $q36ReleaseShape=(@($q36BaseCells).Count -eq 3 -and @($q36ACells).Count -eq 12 -and @($q36BCells).Count -eq 12 -and @($q36CCells).Count -eq 12 -and @($q36BaseCells|Where-Object {$_.ReuseCandidate}).Count -eq 1 -and @($q36ACells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($q36BCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($q36CCells|Where-Object {$_.ReuseCandidate}).Count -eq 0)
     Add-Check 'Qwen36 release units partition the 48 cells and only baseline rep 1 can be reused' $q36ReleaseShape
+    $q36Gate=[pscustomobject]@{
+        Status='Passed';ModelId=$q36Api;ModelSha256=('b'*64);RuntimeId='RustingStrata-1.8.9-Vulkan';RuntimeSha256=('a'*64)
+        ModelPath='C:\LocalAI\Models\Qwen3.6.gguf';Executable='C:\LocalAI\Applications\RustingStrata\v1.8.9\rustingstrata.exe'
+    }
+    $q36Stopped=[pscustomobject]@{
+        Status='Stopped';StopPhase='Completed';UnloadStatus='Confirmed'
+        UnloadResponse=[pscustomobject]@{Success=$true;Unloaded=$true;Waiting=0}
+        ProcessStopMethod='ExactPidForceAfterApiUnload';ProcessId=1224;ProcessStartTimeUtc='2026-12-25T05:32:34Z';StoppedAt='2026-12-25T05:35:19Z'
+        ModelId=$q36Gate.ModelId;ModelSha256=$q36Gate.ModelSha256;RuntimeId=$q36Gate.RuntimeId;RuntimeSha256=$q36Gate.RuntimeSha256
+        ModelPath=$q36Gate.ModelPath;Executable=$q36Gate.Executable;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ContextTokens=4096
+        RendererMode='GGUF_DEFAULT_TEMPLATE';JinjaEnabled=$false;ChatTemplateOverride=''
+        SmokeStatus='Passed';SmokeRepetitions=3;SmokeRecordPath='C:\Temp\smoke.json'
+    }
+    $q36StoppedCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36Stopped -OwnerStatus ([pscustomobject]@{Owned=$false})
+    $q36BadWait=$q36Stopped|ConvertTo-Json -Depth 12|ConvertFrom-Json;$q36BadWait.UnloadResponse.Waiting=1
+    $q36BadWaitCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36BadWait -OwnerStatus ([pscustomobject]@{Owned=$false})
+    $q36LiveOwnerCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36Stopped -OwnerStatus ([pscustomobject]@{Owned=$true})
+    Add-Check 'Qwen36 stop evidence requires confirmed unload, zero waiting and stopped owner PID' ($q36StoppedCheck.Passed -and -not $q36BadWaitCheck.Passed -and -not $q36LiveOwnerCheck.Passed)
+
+    $q36EngineText=Get-LocalText 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
+    Add-Check 'Qwen36 engine uses rendered-message count and completion token parity' ($q36EngineText.Contains('/v1/messages/count_tokens') -and $q36EngineText.Contains('PromptCountParityFailure') -and $q36EngineText.Contains('PreflightInputTokens'))
+    Add-Check 'Qwen36 lane release requires independent pilot-unit and exact evidence gates' ($q36EngineText.Contains('Release-ECQwen36PilotUnit') -and $q36EngineText.Contains('Test-ECQwen36PilotEvidenceContract') -and $q36EngineText.Contains('PilotReleaseUnits'))
     $kestrelControl=Get-LocalJson 'Config\Pipelines\Pilot_Kestrel_GemmaControl_v0160.json'
     $kestrelDirect=Get-LocalJson 'Config\Pipelines\Pilot_Kestrel_GemmaDirect_v0170.json'
     $kestrelControlFinal=@($kestrelControl.Stages|Where-Object {$_.Id -eq $kestrelControl.FinalOutputStageId})|Select-Object -First 1
