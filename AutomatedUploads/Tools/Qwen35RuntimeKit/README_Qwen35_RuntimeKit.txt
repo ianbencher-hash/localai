@@ -589,3 +589,57 @@ The broader programme is split into three independent benchmark sets:
 3. Controller/orchestrator selection, stage feedback, recovery and runtime switching.
 
 Do not promote new launcher defaults until repeated role-specific task-quality evidence and human review support the change. Preserve old preset IDs and rollback.
+
+
+TARGET-SIDE RUSTINGSTRATA 1.8.9 RESULT (2026-12-25)
+==================================================
+
+The earlier v0.2.9 next-action note above is historical. The corrected v0.2.9 smoke
+was subsequently run on the target laptop and passed:
+- RunId: 20261225_064253_897_debbbe0a
+- Qwen3.6 model/API identity matched.
+- Three repetitions returned exact visible QWEN36_RUNTIME_OK and finish_reason=stop.
+- POST /api/unload returned success=true and unloaded=true.
+- Exact owned server PID1224 was revalidated and stopped; StopPhase=Completed.
+
+A separate RustingStrata 1.8.9 CLI benchmark then completed (RunId
+20261225_064539_363_be43aee3, exit0, 116.8 seconds, context4096, prompt512/2048,
+decode128, two repetitions, four threads). Results: prefill44.4/71.0 tok/s;
+decode38.6/45.6 tok/s. Runtime defaults were used; calibration was not run.
+This is runtime evidence, not semantic or thermal qualification. CPU temperature
+and dedicated GPU memory telemetry were not measured. See the append-only runtime
+benchmark evidence file and current Qwen executor handoff for complete details.
+
+BROWSER CHAT WAS NOT AUTO-LAUNCHED
+----------------------------------
+
+The built-in RustingStrata browser chat page did not open automatically during the
+server, smoke or benchmark flow. The user opened it manually after a manual model
+unload, and opened it manually again after a benchmark had automatically unloaded
+the model. Do not say LocalAI automatically launches the browser page.
+
+The browser page is served by the RustingStrata server; model-loaded state and
+server-process state are distinct. The available observations do not establish that
+the page remains usable in every unloaded/stopped state. A future integrated UX
+patch should add an explicit owner-aware "Open Chat Window" action, validate the
+exact server state and report when no model is loaded. It must not open a browser
+as an unwanted side effect of smoke tests or unattended benchmark jobs.
+
+CURRENT BENCHMARK AUTHORITY AND NEXT ACTION
+------------------------------------------
+
+Current campaign authority:
+  AutomatedUploads\NextBenchmarkBatch\EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.4.md
+
+A new model without usable baseline evidence must first receive a small, role-appropriate
+baseline pilot and human review before the long preset queue is released. Select and
+validate context per scene using the exact rendered prompt/tokenizer, unchanged output
+cap and runtime reserve. Keep each scene's validated context constant across its
+sampler presets. A context overflow, truncation, model-identity mismatch or unapplied
+required field pauses the affected queue group.
+
+For Qwen3.6, the next semantic action is one thinking-baseline generation on each
+of BM-CHRON-001, BM-SYNTH-001, BM-WRITE-001 and BM-SEMANTIC-001, using per-scene
+context fit. Review the four outputs before the 48-job full queue. The same code patch
+must include the pilot, review gate, per-scene context planner, strict pilot-reuse
+logic, full long queue and failure circuit breaker; do not split these into mini releases.
