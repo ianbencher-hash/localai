@@ -143,6 +143,26 @@ jobs:
           Write-Host ("Installer package created and verified: {0}" -f $zip)
           Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Format-List
 
+      - name: Check out the clean pull-request base workspace
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline-workspace
+
+      - name: Exercise installer against clean base and verify idempotent re-run
+        if: github.event_name == 'pull_request'
+        shell: powershell
+        run: |
+          $installer = Join-Path $PWD "dist\LocalAI_BenchmarkCampaign_v0.6\Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
+          $workspace = Join-Path $PWD "baseline-workspace\LocalAI"
+          if (-not (Test-Path -LiteralPath $workspace -PathType Container)) { throw "Clean PR-base LocalAI workspace was not checked out." }
+          $powershellExe = Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe"
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $installer -WorkspaceRoot $workspace
+          if ($LASTEXITCODE -ne 0) { throw ("Clean-baseline installation failed with exit code {0}." -f $LASTEXITCODE) }
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $installer -WorkspaceRoot $workspace -PreflightOnly
+          if ($LASTEXITCODE -ne 0) { throw ("Post-install idempotent preflight failed with exit code {0}." -f $LASTEXITCODE) }
+
       - name: Preflight generated installer against the exact staging workspace
         shell: powershell
         run: |
