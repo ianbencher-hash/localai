@@ -2,6 +2,7 @@
 param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
+# Model-picker selection sets the single-request default only; explicit pipeline-stage presets remain authoritative.
 $script:SelectedModelConfigurationWarningShown=$false
 $WorkspaceRoot=[System.IO.Path]::GetFullPath($WorkspaceRoot)
 $enginePath=Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineEngine.ps1'
