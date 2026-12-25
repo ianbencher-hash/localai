@@ -281,8 +281,9 @@ First/second comparison:
 Interpretation:
 - This independently reconfirms that the CLI technical benchmark works on the target
   RX 6600M/Vulkan path. Prefill and the 2048-token decode are effectively unchanged.
-- The shorter-prompt decode result is higher on this repeat, but the reported range
-  overlaps much of the first run's range. Two runs do not establish a stable improvement.
+- The shorter-prompt decode result is higher on this repeat, but the second range
+  (38.3-46.4) touches run one's range (38.1-38.3) only at the 38.3 tok/s boundary.
+  Two runs do not establish a stable improvement.
 - Cache hit/miss/swap counts changed, but the cause is not established.
 - The 115.8-second total includes setup and repetitions; it is not a pure startup time.
 - Neither run scores semantic quality or establishes API-server lifecycle reliability.
@@ -330,18 +331,13 @@ the exact error phase on failure and does not remove the current state until the
 has completed.
 
 The failed-load recovery branch can also force-stop only the exact owned process after
-rechecking ownership. If the process has already exited, the state is archived as
-ExitedOrCrashed.
+rechecking ownership. If the process has already exited, v0.2.7 archives the record as
+ExitedUnknownCause because a missing PID does not establish why it exited.
 
-Two precision issues need work:
-- The option 6 port guard only detects whether any TCP listener exists on 8081. It does
-  not identify the PID/executable before presenting the Qwen-specific message. A later
-  revision should identify LocalAI-owned Strata and distinguish it from an unknown or
-  unrelated listener, never stopping the latter.
-- The ExitedOrCrashed status is too strong when the process exit cause is unknown.
-  A manual Ctrl+C, normal exit or actual crash all result in a missing PID. Prefer a
-  neutral "process exited; cause unknown" unless a captured exit code or explicit
-  user-interruption record supports a more specific diagnosis.
+These v0.2.7 changes are covered by synthetic CI tests but still require
+target-side verification. The port diagnostic identifies a listener's PID/executable
+where Windows exposes it; it never terminates an unknown listener. A missing server PID
+is reported neutrally as "exit cause unknown".
 
 The user described the unload/stop experience as slightly wobbly. The exact option 5
 error was not supplied, so no single failed health/ownership/unload condition is claimed.
