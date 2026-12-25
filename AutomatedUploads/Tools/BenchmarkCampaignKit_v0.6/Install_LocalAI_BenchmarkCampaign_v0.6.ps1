@@ -17,12 +17,14 @@ $packageId='LocalAI_BenchmarkCampaign_v0.6'
 $requiredFiles=@(
     'Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1',
     'Launcher/Engine/PipelineEngine.ps1',
+    'Launcher/Engine/SelectedModelConfiguration.ps1',
     'Launcher/Engine/Compute/ThermalPacing.ps1',
     'Launcher/Modules/StandaloneBenchmarks/run.ps1',
     'Launcher/Modules/StandaloneBenchmarks/module.json',
     'Launcher/Modules/PipelineRunner/run.ps1',
     'Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1',
     'Launcher/Engine/Diagnostics/Test-MatchedPipelinePilot.ps1',
+    'Launcher/Engine/Diagnostics/Test-SelectedModelPresetIntegration.ps1',
     'Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1',
     'Config/Pipelines/Pilot_Kestrel_GemmaControl_v0160.json',
     'Config/Pipelines/Pilot_Kestrel_PhiSpecialists_v0160.json',
@@ -62,7 +64,10 @@ $baselineHashes=@{
         '795e28c375aa8f74e54727a12f0c1b4fdb1e54af471979294b4aefa7cfb5fb2c',
         '4ef22f8c7a75329ef1f2d13b037804e52dc74eed454fd010804e4059f49f585a',
         'e6e9b1083648a9a56adec2bd47769f26ff47d83325f8f8ebbd15c0e05a6bf032',
-        '1673a4047850285b840eb8ffb6c3def29410e008977d328e92bf9e4242e69ae2'
+        '1673a4047850285b840eb8ffb6c3def29410e008977d328e92bf9e4242e69ae2',
+        # Exact prior SingleModelLaunchQualification variant reviewed from the user's workspace.
+        # Accepted only because this package installs the newer runner with the verified bridge and v0.6 safeguards.
+        'e6fadc70639ec515fd98edbada48e0bd16c2069610c77991dbf653dde3af2c25'
     )
 }
 function Get-FileSha256([string]$Path){
@@ -158,7 +163,9 @@ foreach($entry in $entries){
 }
 $runnerText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\PipelineRunner\run.ps1') -Raw -Encoding UTF8
 $standaloneText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\StandaloneBenchmarks\run.ps1') -Raw -Encoding UTF8
+$selectionEngineText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Engine\SelectedModelConfiguration.ps1') -Raw -Encoding UTF8
 if($runnerText -notmatch 'Invoke-PipelineBenchmarkCampaign' -or $runnerText -notmatch 'ReasoningSourceRequired' -or $runnerText -notmatch 'BenchmarkOnly'){throw 'Pipeline pilot runner is missing its campaign, benchmark-menu or trace-source safeguards.'}
+if($runnerText -notmatch 'Get-LocalAISelectedModelConfiguration' -or $selectionEngineText -notmatch 'GenerationPresetSidecarSHA256' -or $selectionEngineText -notmatch 'Get-LocalAIPreset'){throw 'Pipeline runner is missing the verified selected-model preset bridge.'}
 if($standaloneText -notmatch 'Get-LocalAIThermalPacingDecision' -or $standaloneText -notmatch 'RequestedPostRunIdleSeconds' -or $standaloneText -notmatch 'PostRunIdlePolicy'){throw 'Standalone runner is missing adaptive thermal pacing integration.'}
 if($PreflightOnly){
     Write-Host 'PRE-FLIGHT PASSED. No workspace files were modified.' -ForegroundColor Green
@@ -196,6 +203,7 @@ try{
     }
     Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1')
     Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-MatchedPipelinePilot.ps1')
+    Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-SelectedModelPresetIntegration.ps1')
     Invoke-InstallerRegression -ScriptPath (Join-Path $rootPath 'Launcher\Engine\Diagnostics\Test-ThermalPacing.ps1')
     Write-Host ''
     Write-Host 'LocalAI Benchmark Campaign v0.6 installed and regression-checked.' -ForegroundColor Green
