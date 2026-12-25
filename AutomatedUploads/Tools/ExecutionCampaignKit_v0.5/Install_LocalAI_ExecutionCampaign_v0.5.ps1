@@ -238,7 +238,7 @@ function Get-ECInstallerPayloadEntries {
             throw 'The preservation rule did not exclude exactly the two standalone module files. No files have been modified.'
         }
     }
-    return ,$selected
+    return $selected
 }
 function Get-FileSha256([string]$Path){
     if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return ''}

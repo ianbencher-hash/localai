@@ -88,27 +88,25 @@ try{
     $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $manifestFiles=@($manifest.Files)
     Assert-Lifecycle ($manifestFiles.Count -eq 43) 'The package contains the fixed 43-file installer payload.'
-    $preservedDirect=Get-ECInstallerPayloadEntries -Entries $manifestFiles -PreserveStandaloneV017 $true
-    Write-Host ('SHAPE-PROBE direct-assignment type='+$preservedDirect.GetType().FullName)
-    Write-Host ('SHAPE-PROBE direct-assignment count='+$preservedDirect.Count)
-    $preservedCaptured=@(Get-ECInstallerPayloadEntries -Entries $manifestFiles -PreserveStandaloneV017 $true)
-    Write-Host ('SHAPE-PROBE at-capture type='+$preservedCaptured.GetType().FullName)
-    Write-Host ('SHAPE-PROBE at-capture count='+$preservedCaptured.Count)
-    if($preservedCaptured.Count -gt 0){
-        Write-Host ('SHAPE-PROBE first-element type='+$preservedCaptured[0].GetType().FullName)
-        if($preservedCaptured[0] -is [array]){
-            Write-Host ('SHAPE-PROBE first-element nested-count='+$preservedCaptured[0].Count)
-            Write-Host ('SHAPE-PROBE nested-entry-types='+(@($preservedCaptured[0] | ForEach-Object {$_.GetType().FullName} | Select-Object -Unique) -join ','))
-        }else{
-            Write-Host 'SHAPE-PROBE first-element nested-count=NOT-ARRAY'
-        }
-    }
+    $preserveExcludedPaths=@(
+        'launcher/modules/standalonebenchmarks/run.ps1',
+        'launcher/modules/standalonebenchmarks/module.json'
+    )
     $preservedEntries=@(Get-ECInstallerPayloadEntries -Entries $manifestFiles -PreserveStandaloneV017 $true)
+    Assert-Lifecycle ($preservedEntries.Count -eq ($manifestFiles.Count-2)) 'Preserve-only selection emits a flat collection with exactly two payload entries omitted.'
+    $preservedInvalidEntries=@($preservedEntries | Where-Object {$_ -isnot [System.Management.Automation.PSCustomObject]})
+    Assert-Lifecycle ($preservedInvalidEntries.Count -eq 0) 'Preserve-only collection contains flat PSCustomObject manifest entries, not a nested array.'
     $preservedPaths=@($preservedEntries | ForEach-Object {([string]$_.Path).Replace('\','/').ToLowerInvariant()})
-    Assert-Lifecycle ($preservedEntries.Count -eq ($manifestFiles.Count-2)) 'Preserve-only selection omits exactly two payload entries.'
-    Assert-Lifecycle ($preservedPaths -notcontains 'launcher/modules/standalonebenchmarks/run.ps1' -and $preservedPaths -notcontains 'launcher/modules/standalonebenchmarks/module.json') 'Preserve-only selection excludes only the Standalone Workbench runner and module manifest.'
+    $expectedPreservedPaths=@($manifestFiles | Where-Object {
+        $entryPath=([string]$_.Path).Replace('\','/').ToLowerInvariant()
+        $entryPath -notin $preserveExcludedPaths
+    } | ForEach-Object {([string]$_.Path).Replace('\','/').ToLowerInvariant()} | Sort-Object)
+    $preservedPathsSorted=@($preservedPaths | Sort-Object)
+    Assert-Lifecycle (($expectedPreservedPaths -join '|') -ceq ($preservedPathsSorted -join '|')) 'Preserve-only collection equals the exact manifest minus only the two named Standalone Workbench files.'
     $normalEntries=@(Get-ECInstallerPayloadEntries -Entries $manifestFiles -PreserveStandaloneV017 $false)
-    Assert-Lifecycle ($normalEntries.Count -eq $manifestFiles.Count) 'Normal installation retains the complete payload.'
+    Assert-Lifecycle ($normalEntries.Count -eq $manifestFiles.Count) 'Normal installation emits the complete flat payload collection.'
+    $normalInvalidEntries=@($normalEntries | Where-Object {$_ -isnot [System.Management.Automation.PSCustomObject]})
+    Assert-Lifecycle ($normalInvalidEntries.Count -eq 0) 'Normal collection contains flat PSCustomObject manifest entries, not a nested array.'
 
     $assertBaselineEntry=Join-Path $BaselineWorkspaceRoot 'Start_LocalAI.bat'
     Assert-Lifecycle (Test-Path -LiteralPath $assertBaselineEntry -PathType Leaf) 'Canonical main baseline contains the LocalAI workspace entry point.'
