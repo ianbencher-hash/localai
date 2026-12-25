@@ -3733,43 +3733,7 @@ function Invoke-ECQwenPilot36 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q36'}
 function Invoke-ECQwenPilot4 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q4'}
 function Invoke-ECQwenFull36 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q36'}
 function Invoke-ECQwenFull4 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q4'}
-){[void]$errors.Add('GateModelSha256Missing')}
-    if([string](Get-ECProperty -Object $Gate -Name 'RuntimeSha256' -Default '') -notmatch '^[0-9a-fA-F]{64}
-    param($State,$Model,$PilotDefinition,[string]$ReleaseUnit)
-    $definition=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit $ReleaseUnit -Model $Model -PilotDefinition $PilotDefinition
-    $matches=@($State.Jobs|Where-Object {
-        $_.Phase -eq 'QWEN_PILOT_Q36' -and $_.LaneType -ceq $definition.PilotLaneType -and
-        $_.SceneId -ceq $definition.SceneId -and $_.PresetId -ceq $definition.PresetId
-    })
-    $errors=New-Object System.Collections.ArrayList
-    if($matches.Count -ne 1){[void]$errors.Add(('Expected one pilot job for '+$ReleaseUnit+'; found '+$matches.Count))}
-    if($matches.Count -ne 1){return [pscustomobject]@{Ready=$false;Definition=$definition;Job=$null;Record=$null;Review=$null;Errors=@($errors.ToArray())}}
-    $job=$matches[0]
-    if([string]$job.Status -cne 'Completed'){[void]$errors.Add('Pilot job is not Completed without warnings.')}
-    if([string]::IsNullOrWhiteSpace([string]$job.RunId) -or -not(Test-Path -LiteralPath ([string]$job.EvidencePath) -PathType Leaf)){[void]$errors.Add('Durable pilot RunId/evidence is missing.')}
-    $record=$null
-    if(Test-Path -LiteralPath ([string]$job.EvidencePath) -PathType Leaf){
-        try{$record=Get-Content -LiteralPath ([string]$job.EvidencePath) -Raw -Encoding UTF8|ConvertFrom-Json}catch{[void]$errors.Add('Pilot evidence JSON cannot be read.')}
-    }
-    if($null -ne $record){
-        if([string]$record.RunId -cne [string]$job.RunId){[void]$errors.Add('Pilot evidence RunId does not match queue state.')}
-        if([string]$record.Status -cne 'Completed'){[void]$errors.Add('Pilot run record is not Completed.')}
-        if([string]$record.FinishReason -cne 'stop'){[void]$errors.Add('Pilot finish_reason is not stop.')}
-        if([string]::IsNullOrWhiteSpace([string]$record.VisibleOutput)){[void]$errors.Add('Pilot visible output is empty.')}
-        if(@($record.Warnings).Count -ne 0){[void]$errors.Add('Pilot evidence contains warnings.')}
-        if([int]$record.PreflightInputTokens -lt 1 -or [int]$record.ActualPromptTokens -ne [int]$record.PreflightInputTokens -or $record.PromptCountParityPassed -ne $true){[void]$errors.Add('Rendered prompt preflight/post-generation token-count parity failed.')}
-        $sceneDefinitions=@($script:ECManifest.QwenScenes|Where-Object {$_.BenchmarkId -ceq [string]$job.SceneId})
-        if($sceneDefinitions.Count -ne 1){[void]$errors.Add('Pilot scene is not uniquely registered in the unchanged Qwen scene manifest.')}
-        elseif([int]$record.RequestedMaxTokens -ne [int]$sceneDefinitions[0].MaxTokens){[void]$errors.Add('Pilot requested output budget differs from the scene manifest.')}
-        if($record.ContextFitConfirmed -ne $true -or [int]$record.ContextTokens -ne 4096){[void]$errors.Add('Pilot context fit is not confirmed at the sole qualified 4096 tier.')}
-        if([int]$record.TemplateReserveTokens -ne [int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens -or [int]$record.SafetyMarginTokens -ne [int]$script:ECManifest.ContextPlanner.SafetyMarginTokens){[void]$errors.Add('Pilot record does not retain the exact configured 384/192 reserves.')}
-        if([int]$record.RequiredContextTokens -gt 4096){[void]$errors.Add('Pilot required context exceeds the sole qualified 4096 tier.')}
-        if($record.RenderedPromptHashAvailable -ne $false -or $null -ne $record.RenderedPromptSHA256){[void]$errors.Add('Literal rendered-prompt hash must remain unavailable, not fabricated.')}
-    }
-    $review=Get-ECQwen36HumanReviewEvidence -Job $job
-    if(-not $review.Passed){[void]$errors.Add($review.Reason)}
-    return [pscustomobject]@{Ready=($errors.Count -eq 0);Definition=$definition;Job=$job;Record=$record;Review=$review.Review;Errors=@($errors.ToArray())}
-}
+
 function New-ECQwen36PilotReleaseCells {
     param($Model,$ReleaseDefinition,$PilotDefinition)
     $selectedScenes=@()
