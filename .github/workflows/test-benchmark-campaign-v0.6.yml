@@ -182,6 +182,130 @@ jobs:
           & $installer -WorkspaceRoot (Join-Path $PWD "LocalAI") -PreflightOnly
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Exercise preserve-only Standalone Workbench v0.17.0 path
+        shell: powershell
+        run: |
+          $repoRoot = $PWD.Path
+          $packageRoot = Join-Path $repoRoot "dist\LocalAI_BenchmarkCampaign_v0.6"
+          $payloadRoot = Join-Path $packageRoot "Payload"
+          $realInstaller = Join-Path $packageRoot "Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
+          $fixtureRoot = Join-Path $env:TEMP ("LocalAI-v017-preserve-" + [Guid]::NewGuid().ToString("N"))
+          $fixturePackage = Join-Path $fixtureRoot "Package"
+          $fixtureWorkspace = Join-Path $fixtureRoot "LocalAI"
+          New-Item -ItemType Directory -Path $fixturePackage -Force | Out-Null
+          New-Item -ItemType Directory -Path $fixtureWorkspace -Force | Out-Null
+          Copy-Item -LiteralPath $payloadRoot -Destination $fixturePackage -Recurse -Force
+
+          $fixturePayload = Join-Path $fixturePackage "Payload"
+          $fixtureModulePath = Join-Path $fixtureWorkspace "Launcher\Modules\StandaloneBenchmarks\module.json"
+          $fixtureRunnerPath = Join-Path $fixtureWorkspace "Launcher\Modules\StandaloneBenchmarks\run.ps1"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $fixtureModulePath) -Force | Out-Null
+
+          $fixtureModule = [pscustomobject]@{
+            Id = "standalone-model-benchmarks"
+            Name = "Fixture Standalone Workbench"
+            Version = "0.17.0"
+            RequiredPaths = @("one","two","three","four","five","six","seven","eight","nine","ten")
+          }
+          $fixtureModuleText = $fixtureModule | ConvertTo-Json -Depth 10
+          [System.IO.File]::WriteAllText($fixtureModulePath, $fixtureModuleText, [System.Text.Encoding]::UTF8)
+
+          $fixtureRunnerText = @"
+          # Standalone Workbench preservation fixture
+          Get-LocalAIThermalCooldownDecision
+          NightlyQualification.ps1
+          Get-StandaloneBatchDisposition
+          ReasoningTraceOnly
+          "@
+          [System.IO.File]::WriteAllText($fixtureRunnerPath, $fixtureRunnerText, [System.Text.Encoding]::UTF8)
+          $fixtureRunnerHash = (Get-FileHash -LiteralPath $fixtureRunnerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $fixtureModuleHash = (Get-FileHash -LiteralPath $fixtureModulePath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          # Supply the minimum existing-workspace dependencies required by installer preflight.
+          $dependencies = @(
+            "Start_LocalAI.bat",
+            "Config\Launcher.json",
+            "Config\GenerationProfiles\KoboldCpp",
+            "Launcher\Modules\PipelineRunner\module.json",
+            "Launcher\Modules\RuntimeManager\run.ps1",
+            "Launcher\Modules\KoboldCpp\run.ps1",
+            "Config\Benchmarks\Standalone\Registry.json",
+            "Config\Benchmarks\Standalone\Scenes",
+            "Config\Benchmarks\Standalone\NightlyExperimentPlan.json",
+            "Launcher\Engine\Compute\TemporaryProcessorCeiling.ps1",
+            "Launcher\Engine\Compute\ThermalCooldownGate.ps1",
+            "Launcher\Engine\Benchmarks\NightlyQualification.ps1",
+            "Launcher\Engine\Benchmarks\StandaloneBatchDisposition.ps1"
+          )
+          foreach ($relative in $dependencies) {
+            $target = Join-Path $fixtureWorkspace $relative
+            if ($relative -eq "Config\GenerationProfiles\KoboldCpp" -or $relative -eq "Config\Benchmarks\Standalone\Scenes") {
+              New-Item -ItemType Directory -Path $target -Force | Out-Null
+            } else {
+              $parent = Split-Path -Parent $target
+              New-Item -ItemType Directory -Path $parent -Force | Out-Null
+              if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
+                [System.IO.File]::WriteAllText($target, "{}")
+              }
+            }
+          }
+
+          # Files also present in the package and accepted as their already-installed hashes.
+          foreach ($relative in @(
+            "Launcher\Engine\PipelineEngine.ps1",
+            "Launcher\Engine\Benchmarks\StandaloneBenchmarkUtilities.ps1",
+            "Launcher\Modules\PipelineRunner\run.ps1"
+          )) {
+            $source = Join-Path $fixturePayload $relative
+            $target = Join-Path $fixtureWorkspace $relative
+            New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+            Copy-Item -LiteralPath $source -Destination $target -Force
+          }
+
+          # Adapt only the temporary test copy's two hash constants to our synthetic fixture bytes.
+          $installerText = Get-Content -LiteralPath $realInstaller -Raw -Encoding UTF8
+          $installerText = $installerText.Replace("2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d", $fixtureRunnerHash)
+          $installerText = $installerText.Replace("c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad", $fixtureModuleHash)
+          # The CI test exercises the full copy/preservation transaction without invoking unrelated model-workspace diagnostics.
+          $installerText = [regex]::Replace($installerText, '(?m)^\s*Invoke-InstallerRegression\s+-ScriptPath .*\r?\n', '')
+          $fixtureInstaller = Join-Path $fixturePackage "Install_LocalAI_BenchmarkCampaign_v0.6.ps1"
+          [System.IO.File]::WriteAllText($fixtureInstaller, $installerText, [System.Text.Encoding]::UTF8)
+
+          # Full installer transaction: all package files except the exact matched standalone pair must be installed.
+          & $fixtureInstaller -WorkspaceRoot $fixtureWorkspace
+          if ($LASTEXITCODE -ne 0) { throw "Preserve-only fixture installer returned a non-zero exit code." }
+          if ((Get-FileHash -LiteralPath $fixtureRunnerPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $fixtureRunnerHash) { throw "Standalone v0.17.0 run.ps1 was overwritten." }
+          if ((Get-FileHash -LiteralPath $fixtureModulePath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $fixtureModuleHash) { throw "Standalone v0.17.0 module.json was overwritten." }
+          $installedPipelineRunner = Join-Path $fixtureWorkspace "Launcher\Modules\PipelineRunner\run.ps1"
+          if ((Get-FileHash -LiteralPath $installedPipelineRunner -Algorithm SHA256).Hash.ToLowerInvariant() -ne (Get-FileHash -LiteralPath (Join-Path $fixturePayload "Launcher\Modules\PipelineRunner\run.ps1") -Algorithm SHA256).Hash.ToLowerInvariant()) { throw "The v0.6 Pipeline Runner was not installed into the fixture workspace." }
+          if (-not (Test-Path -LiteralPath (Join-Path $fixtureWorkspace "Launcher\Engine\SelectedModelConfiguration.ps1") -PathType Leaf)) { throw "The selected-model preset bridge was not installed." }
+
+          # A half-matching pair must be rejected before any further copy occurs.
+          [System.IO.File]::WriteAllText($fixtureModulePath, ($fixtureModuleText + [Environment]::NewLine), [System.Text.Encoding]::UTF8)
+          $pipelineRunnerHashBefore = (Get-FileHash -LiteralPath $installedPipelineRunner -Algorithm SHA256).Hash.ToLowerInvariant()
+          $halfPairRejected = $false
+          try {
+            & $fixtureInstaller -WorkspaceRoot $fixtureWorkspace -PreflightOnly
+          } catch {
+            if ($_.Exception.Message -like "*Only one file from the user-local Standalone Workbench v0.17.0 pair*") { $halfPairRejected = $true } else { throw }
+          }
+          if (-not $halfPairRejected) { throw "A half-matching Standalone Workbench pair was not rejected." }
+          if ((Get-FileHash -LiteralPath $installedPipelineRunner -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pipelineRunnerHashBefore) { throw "Half-pair rejection modified an installed file." }
+
+          # Missing shared cooldown infrastructure must also stop the transaction pre-write.
+          [System.IO.File]::WriteAllText($fixtureModulePath, $fixtureModuleText, [System.Text.Encoding]::UTF8)
+          Remove-Item -LiteralPath (Join-Path $fixtureWorkspace "Launcher\Engine\Compute\ThermalCooldownGate.ps1") -Force
+          $missingDependencyRejected = $false
+          try {
+            & $fixtureInstaller -WorkspaceRoot $fixtureWorkspace -PreflightOnly
+          } catch {
+            if ($_.Exception.Message -like "*requires a dependency that is missing*ThermalCooldownGate.ps1*") { $missingDependencyRejected = $true } else { throw }
+          }
+          if (-not $missingDependencyRejected) { throw "Missing ThermalCooldownGate.ps1 was not rejected." }
+          if ((Get-FileHash -LiteralPath $installedPipelineRunner -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pipelineRunnerHashBefore) { throw "Missing-dependency rejection modified an installed file." }
+          Remove-Item -LiteralPath $fixtureRoot -Recurse -Force
+          Write-Host "PASS: exact Standalone Workbench v0.17.0 pair preserved; mismatched pair and missing dependency rejected pre-write." -ForegroundColor Green
+
       - name: Upload installer package
         uses: actions/upload-artifact@v4
         with:
