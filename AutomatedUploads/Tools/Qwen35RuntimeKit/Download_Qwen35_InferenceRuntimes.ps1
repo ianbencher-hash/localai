@@ -4,6 +4,7 @@ param(
     [switch]$Qwen36Only,
     [switch]$LlamaCppB13689Only,
     [switch]$LlamaCppB13515Only,
+    [switch]$RustingStrata189Only,
     [switch]$SkipLlamaCppNext,
     [switch]$SkipPolyStrataSource
 )
@@ -294,7 +295,26 @@ try { Start-Transcript -Path ($script:LogFile + '.transcript.txt') -Force | Out-
 
 $downloadManifest = New-Object System.Collections.ArrayList
 try {
-    if (($LlamaCppB13689Only -and $Qwen36Only) -or ($LlamaCppB13515Only -and ($Qwen36Only -or $LlamaCppB13689Only))) { throw 'Choose one isolated downloader mode only.' }
+    $selectedModes = @([bool]$Qwen36Only,[bool]$LlamaCppB13689Only,[bool]$LlamaCppB13515Only,[bool]$RustingStrata189Only)
+    if (@($selectedModes | Where-Object { $_ }).Count -gt 1) { throw 'Choose one isolated downloader mode only.' }
+    if ($RustingStrata189Only) {
+        Write-Host 'Pinned RustingStrata v1.8.9 Windows x64 only. Existing v1.8.8 is preserved.' -ForegroundColor Cyan
+        $rusting189 = [pscustomobject]@{
+            Version='1.8.9'
+            Url='https://github.com/RustingStudio/RustingStrata/releases/download/v1.8.9/rustingstrata-windows-x86_64.exe'
+            Bytes=40129024
+            Sha256='a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6'
+            Destination=(Join-Path $runtimeRoot 'RustingStrata\\v1.8.9\\rustingstrata.exe')
+        }
+        $null = Download-FileResumable -Url $rusting189.Url -Destination $rusting189.Destination -ExpectedSha256 $rusting189.Sha256 -ExpectedBytes $rusting189.Bytes -Label 'RustingStrata v1.8.9 Windows x64'
+        [void]$downloadManifest.Add([pscustomobject]@{Product='RustingStrata';Version='1.8.9';Backend='Vulkan';Path=(Split-Path -Parent $rusting189.Destination);Sha256=$rusting189.Sha256;Role='Preferred Qwen-family runtime candidate; target preflight required; v1.8.8 remains untouched'})
+        $manifestPath = Join-Path $runtimeRoot 'Qwen35RuntimeDownloads.json'
+        $result = [pscustomobject]@{SchemaVersion=1;CreatedAt=(Get-Date).ToString('o');WorkspaceRoot=$WorkspaceRoot;Runtimes=@($downloadManifest.ToArray());ModelWeightsDownloaded=$false;RagFilesModified=$false;Notes=@('This isolated mode downloads only the official RustingStrata v1.8.9 Windows x64 executable. The v1.8.8 baseline is not modified or removed.','No llama.cpp, PolyStrata, model weights, Qwen4 PLE, KoboldCpp, Open WebUI or E:\\RAG files are changed.','SHA-256 and exact byte length are checked before the executable is accepted. Target Vulkan and model preflight must still pass before inference.') }
+        $result | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+        Write-LogLine ('RustingStrata v1.8.9 downloaded and SHA-256 verified: ' + $rusting189.Destination)
+        Write-LogLine ('Manifest: ' + $manifestPath)
+        return
+    }
     if ($LlamaCppB13515Only) {
         Write-Host 'Pinned llama.cpp b13515 historical Vulkan baseline only.' -ForegroundColor Cyan
         $llama13515 = [pscustomobject]@{Version='b13515';Url='https://github.com/ggml-org/llama.cpp/releases/download/b13515/llama-b13515-bin-win-vulkan-x64.zip';Bytes=31044975;Sha256='89b93b9db7e98e1f4d91530cfb7f9ffcbc3119a7a7c4f8ef984eb9127564effa';Destination=(Join-Path $downloadRoot 'llama-b13515-win-vulkan-x64.zip');Install=(Join-Path $runtimeRoot 'llama.cpp\b13515-vulkan')}
