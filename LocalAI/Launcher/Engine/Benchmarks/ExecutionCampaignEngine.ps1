@@ -789,33 +789,45 @@ function New-ECQwenSceneContextPlan {
     }
 }
 function Test-ECQwenRuntimeIdentityContext {
-    param($ModelList,$Props,[string]$ExpectedModelApiName,[int]$ExpectedContextTokens)
+    param(
+        $ModelList,$Props,[string]$ExpectedModelApiName,[int]$ExpectedContextTokens,
+        [bool]$RequireExactModelApiId=$false,[bool]$RequireBuildInfo=$false
+    )
     $errors=New-Object System.Collections.ArrayList
     $data=@()
     if($null -ne $ModelList -and $null -ne $ModelList.PSObject.Properties['data']){$data=@($ModelList.data)}
     $matches=@($data|Where-Object {
         $id=[string]$_.id
-        -not [string]::IsNullOrWhiteSpace($id) -and $id.IndexOf($ExpectedModelApiName,[StringComparison]::OrdinalIgnoreCase) -ge 0
+        if([string]::IsNullOrWhiteSpace($id)){return $false}
+        if($RequireExactModelApiId){return [string]::Equals($id,$ExpectedModelApiName,[StringComparison]::Ordinal)}
+        return ($id.IndexOf($ExpectedModelApiName,[StringComparison]::OrdinalIgnoreCase) -ge 0)
     })
-    if($matches.Count -ne 1){[void]$errors.Add(('Expected one API model containing '+$ExpectedModelApiName+'; matches='+$matches.Count))}
+    if($matches.Count -ne 1){
+        if($RequireExactModelApiId){[void]$errors.Add(('Expected exactly one API model ID equal to '+$ExpectedModelApiName+'; matches='+$matches.Count))}
+        else{[void]$errors.Add(('Expected one API model containing '+$ExpectedModelApiName+'; matches='+$matches.Count))}
+    }
     $apiModelId=''
     if($matches.Count -eq 1){$apiModelId=[string]$matches[0].id}
-    $settings=$null
-    if($null -ne $Props -and $null -ne $Props.PSObject.Properties['default_generation_settings']){$settings=$Props.default_generation_settings}
+    $settings=Get-ECProperty -Object $Props -Name 'default_generation_settings' -Default $null
     $actualContext=0
-    if($null -ne $settings -and $null -ne $settings.PSObject.Properties['n_ctx']){
-        try{$actualContext=[int]$settings.n_ctx}catch{$actualContext=0}
-    }
+    $contextValue=Get-ECProperty -Object $settings -Name 'n_ctx' -Default $null
+    if($null -ne $contextValue){try{$actualContext=[int]$contextValue}catch{$actualContext=0}}
     if($actualContext -ne $ExpectedContextTokens){[void]$errors.Add(('AppliedContextMismatch: expected n_ctx='+$ExpectedContextTokens+'; actual='+$actualContext))}
     $slotCount=$null
-    if($null -ne $Props -and $null -ne $Props.PSObject.Properties['total_slots']){
-        try{$slotCount=[int]$Props.total_slots}catch{$slotCount=0}
+    $slotValue=Get-ECProperty -Object $Props -Name 'total_slots' -Default $null
+    if($null -ne $slotValue){
+        try{$slotCount=[int]$slotValue}catch{$slotCount=0}
         if($slotCount -ne 1){[void]$errors.Add(('Serial generation requires one API slot; actual='+$slotCount))}
+    }
+    $buildInfo=Get-ECProperty -Object $Props -Name 'build_info' -Default $null
+    if($RequireBuildInfo -and ($null -eq $buildInfo -or [string]::IsNullOrWhiteSpace((ConvertTo-ECJson -Object $buildInfo)))){
+        [void]$errors.Add('RuntimeBuildInfoMissing: /props did not expose build_info for the Qwen3.6 render identity.')
     }
     return [pscustomobject]@{
         Passed=([bool]($errors.Count -eq 0));ExpectedModelApiName=$ExpectedModelApiName
         ApiModelId=$apiModelId;ExpectedContextTokens=$ExpectedContextTokens
-        ActualContextTokens=$actualContext;TotalSlots=$slotCount;Errors=@($errors.ToArray())
+        ActualContextTokens=$actualContext;TotalSlots=$slotCount
+        RuntimeBuildInfo=$buildInfo;Errors=@($errors.ToArray())
     }
 }
 function Get-ECQwenFailureScope {
@@ -871,12 +883,38 @@ function Confirm-ECQwenRuntimeIdentityContext {
     }catch{
         throw ('SharedRuntimeIdentityFailure: Qwen /v1/models or /props re-verification failed: '+$_.Exception.Message)
     }
-    $check=Test-ECQwenRuntimeIdentityContext -ModelList $modelList -Props $props -ExpectedModelApiName ([string]$Runtime.ModelApiName) -ExpectedContextTokens $ExpectedContextTokens
+    $isQwen36=([string]$Runtime.Kind -eq 'Qwen36')
+    $check=Test-ECQwenRuntimeIdentityContext -ModelList $modelList -Props $props -ExpectedModelApiName ([string]$Runtime.ModelApiName) -ExpectedContextTokens $ExpectedContextTokens -RequireExactModelApiId $isQwen36 -RequireBuildInfo $isQwen36
     if(-not $check.Passed){throw ('SharedRuntimeIdentityFailure: '+(@($check.Errors)-join '; '))}
     $Runtime|Add-Member -NotePropertyName ApiModelId -NotePropertyValue ([string]$check.ApiModelId) -Force
     $Runtime|Add-Member -NotePropertyName Context -NotePropertyValue ([int]$check.ActualContextTokens) -Force
     $Runtime|Add-Member -NotePropertyName ApiContextTokens -NotePropertyValue ([int]$check.ActualContextTokens) -Force
     $Runtime|Add-Member -NotePropertyName ApiIdentityVerifiedAt -NotePropertyValue ((Get-Date).ToString('o')) -Force
+    if($isQwen36){
+        if(-not(Test-Path -LiteralPath $Runtime.StatePath -PathType Leaf)){throw 'SharedRuntimeIdentityFailure: Qwen3.6 owner state is missing while building render identity.'}
+        $serverState=Get-Content -LiteralPath $Runtime.StatePath -Raw -Encoding UTF8|ConvertFrom-Json
+        if([string]$serverState.RuntimeId -cne 'RustingStrata-1.8.9-Vulkan' -or [string]$serverState.RuntimeSha256 -cne [string]$Runtime.RuntimeSHA256 -or [string]$serverState.ModelSha256 -cne [string]$Runtime.ModelSHA256){
+            throw 'SharedRuntimeIdentityFailure: Qwen3.6 owner state runtime/model fingerprints do not match the qualified gate.'
+        }
+        $serverArguments=@(Get-ECProperty -Object $serverState -Name 'ServerArguments' -Default @())
+        if($serverArguments.Count -eq 0){throw 'SharedRuntimeIdentityFailure: Qwen3.6 owner state lacks the exact server argument vector.'}
+        $runtimeEnvironment=Get-ECProperty -Object $serverState -Name 'RuntimeEnvironment' -Default $null
+        $rendererMode=[string](Get-ECProperty -Object $serverState -Name 'RendererMode' -Default '')
+        $jinjaEnabled=[bool](Get-ECProperty -Object $serverState -Name 'JinjaEnabled' -Default $true)
+        $templateOverride=[string](Get-ECProperty -Object $serverState -Name 'ChatTemplateOverride' -Default '')
+        $determinism=Test-ECQwenTemplateDeterminism -RuntimeId ([string]$Runtime.RuntimeId) -RuntimeSHA256 ([string]$Runtime.RuntimeSHA256) -ModelSHA256 ([string]$Runtime.ModelSHA256) -ApiModelId ([string]$check.ApiModelId) -RuntimeBuildInfo $check.RuntimeBuildInfo -ServerArguments $serverArguments -RuntimeEnvironment $runtimeEnvironment -RendererMode $rendererMode -JinjaEnabled $jinjaEnabled -ChatTemplateOverride $templateOverride
+        $templateIdentity=Get-ECQwenTemplateIdentity -RuntimeId ([string]$Runtime.RuntimeId) -RuntimeSHA256 ([string]$Runtime.RuntimeSHA256) -ModelSHA256 ([string]$Runtime.ModelSHA256) -ApiModelId ([string]$check.ApiModelId) -RuntimeBuildInfo $check.RuntimeBuildInfo -ServerArguments $serverArguments -RuntimeEnvironment $runtimeEnvironment -RendererMode $rendererMode -JinjaEnabled $jinjaEnabled -ChatTemplateOverride $templateOverride -ContextTokens $ExpectedContextTokens
+        $Runtime|Add-Member -NotePropertyName RuntimeBuildInfo -NotePropertyValue $check.RuntimeBuildInfo -Force
+        $Runtime|Add-Member -NotePropertyName RuntimeBuildInfoSHA256 -NotePropertyValue (Get-ECHashText -Text (ConvertTo-ECJson -Object $check.RuntimeBuildInfo)) -Force
+        $Runtime|Add-Member -NotePropertyName RuntimeArguments -NotePropertyValue $serverArguments -Force
+        $Runtime|Add-Member -NotePropertyName RuntimeEnvironment -NotePropertyValue $runtimeEnvironment -Force
+        $Runtime|Add-Member -NotePropertyName RendererMode -NotePropertyValue $rendererMode -Force
+        $Runtime|Add-Member -NotePropertyName JinjaEnabled -NotePropertyValue $jinjaEnabled -Force
+        $Runtime|Add-Member -NotePropertyName ChatTemplateOverride -NotePropertyValue $templateOverride -Force
+        $Runtime|Add-Member -NotePropertyName TemplateDeterminismStatus -NotePropertyValue ([string]$determinism.Status) -Force
+        $Runtime|Add-Member -NotePropertyName TemplateDeterminismErrors -NotePropertyValue @($determinism.Errors) -Force
+        $Runtime|Add-Member -NotePropertyName TemplateIdentitySHA256 -NotePropertyValue $templateIdentity -Force
+    }
     return $Runtime
 }
 function Start-ECQwenRuntime {
