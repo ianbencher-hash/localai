@@ -145,8 +145,8 @@
         "RepetitionPenalty": 1,
         "ReasoningEffort": "high",
         "Thinking": "On",
-        "ContextTokens": 8192,
-        "Status": "Staged; separate PolyStrata HIP lifecycle required"
+        "ContextTokens": 4096,
+        "Status": "Staged; run only after RustingStrata 1.8.9 Qwen4 + exact Swift GGUF/PLE disk pilot, visible API smoke, unload and stop pass"
       },
       "RuntimeCandidates": [
         {
@@ -182,7 +182,24 @@
           "CandidateRole": "Existing staged comparison candidate; do not assume current Windows RDNA2 package covers gfx1032."
         }
       ],
-      "RuntimeSelectionNote": "RustingStrata 1.8.9 is the preferred first Qwen4 pilot because it supports Qwen4 and disk-backed PLE rows. PolyStrata remains separately staged; current Windows package architecture coverage must be checked against gfx1032."
+      "RuntimeSelectionNote": "RustingStrata 1.8.9 is the preferred first Qwen4 feasibility runtime with --ple and --ple-rows disk at 4096 context, Q8 KV, four threads and one slot. PolyStrata v0.2.20-poly.16 is a separate staged comparison candidate; its current Windows AMD package coverage must be checked against gfx1032. The original Runtime block continues to describe the staged PolyStrata comparison settings.",
+      "PreferredRuntimeId": "RustingStrata-1.8.9-Vulkan",
+      "InitialPilotProfile": {
+        "RuntimeId": "RustingStrata-1.8.9-Vulkan",
+        "ContextTokens": 4096,
+        "KvCache": "q8",
+        "CpuThreads": 4,
+        "ParallelRequests": 1,
+        "PlePath": "E:\\RAG\\Qwen4-35B-A3B-ngram-Q8_0.gguf_file",
+        "PleRows": "disk",
+        "ApiBind": "127.0.0.1:8081",
+        "QualificationStatus": "UnqualifiedOnTarget",
+        "Notes": [
+          "Preferred first technical feasibility candidate; must not load until both GGUF shards and external PLE are verified read-only.",
+          "This is the technical load/smoke profile, not the later semantic context/preset winner.",
+          "Do not copy, move, rename, replace, overwrite or modify the external PLE."
+        ]
+      }
     }
   ]
 }
