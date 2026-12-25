@@ -884,8 +884,43 @@ function Test-Qwen36SmokeResponse {
     }
 }
 
+
+function Test-Qwen36QualifiedSmokeRecord {
+    param([string]$SmokeRecordPath,$Gate,[string]$ExpectedApiModelId)
+    $errors=New-Object System.Collections.ArrayList
+    if(-not(Test-Path -LiteralPath $SmokeRecordPath -PathType Leaf)){
+        [void]$errors.Add('QualifiedSmokeRecordMissing')
+        return [pscustomobject]@{Passed=$false;Errors=@($errors.ToArray());Record=$null}
+    }
+    try{$smoke=Get-Content -LiteralPath $SmokeRecordPath -Raw -Encoding UTF8|ConvertFrom-Json}
+    catch{
+        [void]$errors.Add('QualifiedSmokeRecordUnreadable')
+        return [pscustomobject]@{Passed=$false;Errors=@($errors.ToArray());Record=$null}
+    }
+    if([string]$smoke.SmokeStatus -cne 'Passed' -or [int]$smoke.RepetitionCount -ne 3){[void]$errors.Add('SmokeStatusOrRepetitionCountMismatch')}
+    if([string]$smoke.ModelId -cne [string]$Gate.ModelId -or [string]$smoke.ModelSha256 -cne [string]$Gate.ModelSha256){[void]$errors.Add('SmokeModelIdentityMismatch')}
+    if([string]$smoke.RuntimeId -cne [string]$Gate.RuntimeId -or [string]$smoke.RuntimeSha256 -cne [string]$Gate.RuntimeSha256){[void]$errors.Add('SmokeRuntimeIdentityMismatch')}
+    if([string]$smoke.ApiModelId -cne $ExpectedApiModelId){[void]$errors.Add('SmokeApiModelIdentityMismatch')}
+    $repetitions=@($smoke.Repetitions)
+    if($repetitions.Count -ne 3){[void]$errors.Add('SmokeRepetitionsArrayCountMismatch')}
+    foreach($repetition in $repetitions){
+        if($repetition.Passed -ne $true -or [string]$repetition.FinishReason -cne 'stop' -or [string]$repetition.VisibleContent -cne 'QWEN36_RUNTIME_OK'){
+            [void]$errors.Add(('SmokeRepetitionFailed: '+[string]$repetition.Repetition))
+        }
+    }
+    $currentSystem=Get-Qwen36SystemSnapshot
+    foreach($field in @('ComputerName','OsCaption','OsVersion','GpuNames','GpuDriverVersions','Is64BitOperatingSystem','Is64BitPowerShellProcess','PowerShellVersion')){
+        $expected=$null
+        if($null -ne $smoke.System){$expected=$smoke.System.$field}
+        if((ConvertTo-Json -InputObject $currentSystem.$field -Depth 12 -Compress) -cne (ConvertTo-Json -InputObject $expected -Depth 12 -Compress)){
+            [void]$errors.Add(('TechnicalSmokeEnvironmentChanged: '+$field))
+        }
+    }
+    return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray());Record=$smoke;CurrentSystem=$currentSystem}
+}
+
 function Start-Qwen36Server {
-    param([string]$GatePath,[string]$StatePath,[string]$RunRoot,[int]$ContextTokens=4096)
+    param([string]$GatePath,[string]$StatePath,[string]$RunRoot,[int]$ContextTokens=4096,[string]$QualifiedSmokeRecordPath='')
     $gate = Test-Qwen36Gate -GatePath $GatePath
     if($ContextTokens -lt 1024 -or $ContextTokens -gt 4096){throw 'Qwen3.6 semantic context must be within the locally validated 1024..4096 range. A larger context requires a separate technical qualification.'}
     if (Test-Path -LiteralPath $StatePath -PathType Leaf) {
@@ -907,7 +942,7 @@ function Start-Qwen36Server {
     $stderr = Join-Path $folder ($id+'.server.stderr.log')
     $serverArgs = @('serve','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx',[string]$ContextTokens,'--threads','4','--addr','127.0.0.1:8081')
     $line = (@($serverArgs | ForEach-Object { ConvertTo-Qwen36Argument ([string]$_) }) -join ' ')
-    $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;ServerArguments=@($serverArgs);RendererMode='GGUF_DEFAULT_TEMPLATE';JinjaEnabled=$false;ChatTemplateOverride='';Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ContextTokens=[int]$ContextTokens;ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure='';ApiModelId='';SmokeStatus='NotRun';SmokeRepetitions=0;SmokeRecordPath='';LastHealthStatus='NotChecked';StoppedAt='';StopPhase='NotStarted';StopFailurePhase='';StopFailure='';UnloadStatus='NotAttempted';UnloadResponse=$null;ProcessStopMethod='';StopUpdatedAt='';StopMessage=''}
+    $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;ServerArguments=@($serverArgs);RendererMode='GGUF_DEFAULT_TEMPLATE';JinjaEnabled=$false;ChatTemplateOverride='';Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ContextTokens=[int]$ContextTokens;ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure='';ApiModelId='';SmokeStatus='NotRun';SmokeRepetitions=0;SmokeRecordPath='';SmokeEvidenceReused=$false;SmokeEvidenceRunId='';LastHealthStatus='NotChecked';StoppedAt='';StopPhase='NotStarted';StopFailurePhase='';StopFailure='';UnloadStatus='NotAttempted';UnloadResponse=$null;ProcessStopMethod='';StopUpdatedAt='';StopMessage=''}
     Write-Qwen36Json -Record $state -Path $StatePath
     $runtimeEnvironment = @{}
     if ($gate.PSObject.Properties.Name -contains 'RuntimeEnvironment' -and $null -ne $gate.RuntimeEnvironment) {
@@ -969,9 +1004,32 @@ function Start-Qwen36Server {
     $stem=[System.IO.Path]::GetFileNameWithoutExtension([string]$gate.ModelPath)
     if ($apiModel.IndexOf($stem,[System.StringComparison]::OrdinalIgnoreCase) -lt 0) { $state.Status='ModelIdentityMismatch';$state.ApiModelId=$apiModel;$state.Failure='API ID does not match expected GGUF filename';Write-Qwen36Json -Record $state -Path $StatePath;throw $state.Failure }
 
+    if(-not [string]::IsNullOrWhiteSpace($QualifiedSmokeRecordPath)){
+        $qualifiedSmoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $QualifiedSmokeRecordPath -Gate $gate -ExpectedApiModelId $apiModel
+        if(-not $qualifiedSmoke.Passed){
+            $state.Status='SmokeEvidenceInvalid'
+            $state.SmokeStatus='Failed'
+            $state.Failure='Previously passed technical smoke could not be reused: '+(@($qualifiedSmoke.Errors)-join '; ')
+            Write-Qwen36Json -Record $state -Path $StatePath
+            throw $state.Failure
+        }
+        $state.Status='Running'
+        $state.ApiModelId=$apiModel
+        $state.SmokeStatus='Passed'
+        $state.SmokeRepetitions=3
+        $state.SmokeRecordPath=$QualifiedSmokeRecordPath
+        $state.SmokeEvidenceReused=$true
+        $state.SmokeEvidenceRunId=[string]$qualifiedSmoke.Record.RunId
+        $state.LastHealthStatus='ok'
+        Write-Qwen36Json -Record $state -Path $StatePath
+        Write-Host ('Reused prior three-repetition Qwen3.6 technical smoke evidence: '+[string]$qualifiedSmoke.Record.RunId) -ForegroundColor Green
+        Write-Host 'No additional technical smoke generation requests were sent.'
+        return $state
+    }
     $expectedSmokeText='QWEN36_RUNTIME_OK'
+    # Fallback is retained for explicit technical qualification only. The semantic pilot
+    # controller always supplies a previously verified smoke record and never enters this block.
     # This is a transport + visible-completion check, not a model-quality benchmark.
-    # Disable thinking for this tiny exact-output probe so a short token budget is not consumed by reasoning.
     $request=[pscustomobject]@{
         model=$apiModel
         messages=@([pscustomobject]@{role='user';content=('Reply with exactly the text '+$expectedSmokeText+'.')})
