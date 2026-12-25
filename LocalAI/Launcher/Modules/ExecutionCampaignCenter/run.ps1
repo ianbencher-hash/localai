@@ -84,7 +84,8 @@ function Write-ReviewLastCampaign {
         foreach($job in $jobs){$st=[string]$job.Status;if(-not $counts.ContainsKey($st)){$counts[$st]=0};$counts[$st]++}
         $report.Jobs=$jobs
         $report.Counts=$counts
-        $report.ModelStageGenerations=[int](Get-LocalAIPropertyValue -Object $state -Name 'ModelStageGenerations' -Default 0)
+        $report.ModelStageGenerations=0
+        if($state.PSObject.Properties.Name -contains 'ModelStageGenerations'){$report.ModelStageGenerations=[int]$state.ModelStageGenerations}
         $report.RunIds=@($jobs|ForEach-Object{[string]$_.RunId}|Where-Object{$_}|Select-Object -Unique)
         $report.NextAvailableAction='Continue only the next status-eligible lane after its recorded prerequisites pass.'
     }
