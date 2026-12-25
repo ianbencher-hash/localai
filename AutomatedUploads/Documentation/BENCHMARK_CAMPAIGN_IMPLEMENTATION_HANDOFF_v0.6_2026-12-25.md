@@ -62,7 +62,22 @@ The shared completion engine now supports an explicit RequireFullOutputBudget mo
 
 The failure record includes prompt count, requested/available/applied output counts, context size, safety margin and GenerationDispatched=false. It does not shorten the prompt or silently reduce the benchmark output allowance. Normal interactive chat retains its previous automatic context budget behaviour.
 
-### 4. Queue and recovery
+### 4. Selected-model configuration preset bridge
+
+The runner now consumes `Launcher/State/SelectedModelConfiguration.json` through a separate engine helper. A selected preset becomes the default in the single-request preset selector only when all checks pass:
+
+- Active model path, file length and last-write timestamp match.
+- The selected launch-profile SHA-256 matches the active runtime state.
+- The selected generation-profile path and SHA-256 match the profile resolved for the active model.
+- A manual preset sidecar matches its recorded SHA-256, model identity, parent-profile hash and preset ID.
+
+The helper clones the resolved profile in memory, replaces/adds the chosen preset in that clone, and validates it with the engine's existing sampler validator. It does not write to the installed generation-profile JSON. Invalid or stale selections are ignored and the runner falls back to the original profile default.
+
+The scope is deliberately narrow. This gives the model-configuration picker a useful handoff into single-request testing, but pipeline stages that explicitly declare `GenerationPreset` retain their stage-specific choices. The selected preset is not a hidden global override. The old `TaskRole` field is not consumed because no tested task-role execution contract exists.
+
+A separate Windows PowerShell diagnostic exercises valid profile and sidecar selections, stale model/launch/profile identities, missing or changed sidecars, unconfigured presets, invalid sampler values and non-mutation of the installed profile. The installer includes the helper and diagnostic. The exact prior user-provided runner SHA-256 is now an accepted upgrade baseline because the replacement carries both this bridge and the newer v0.6 functionality; arbitrary modified runner files remain rejected.
+
+### 5. Queue and recovery
 
 - Standalone queue jobs record adaptive or legacy-minimum pacing policy.
 - Pipeline campaign checkpoint: Launcher/State/PipelineBenchmarkCampaign_v0160.json.
@@ -111,11 +126,12 @@ Those remain in the campaign plan and must not be treated as implemented simply 
 
 - LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1
 - LocalAI/Launcher/Engine/PipelineEngine.ps1
+- LocalAI/Launcher/Engine/SelectedModelConfiguration.ps1
 - LocalAI/Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1
 - LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1
 - LocalAI/Launcher/Modules/StandaloneBenchmarks/module.json
 - LocalAI/Launcher/Modules/PipelineRunner/run.ps1
-- Three diagnostic scripts under LocalAI/Launcher/Engine/Diagnostics/
+- Four diagnostic scripts under LocalAI/Launcher/Engine/Diagnostics/, including selected-model preset integration coverage
 - Six benchmark-only pipeline definitions under LocalAI/Config/Pipelines/
 - LocalAI/Config/Benchmarks/Pipelines/Matched_MultiModel_Support_Pilot_v0160.json
 
