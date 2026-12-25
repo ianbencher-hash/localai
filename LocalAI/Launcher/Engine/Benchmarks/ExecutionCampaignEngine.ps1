@@ -2953,7 +2953,7 @@ function Get-ECQwenOrderedPilotJobs {
         if($null -ne $job){[void]$ordered.Add($job)}
     }
     if($ordered.Count -ne [int]$PilotDefinition.RequestsPerModel){throw ('Qwen pilot manifest does not resolve to exactly '+$PilotDefinition.RequestsPerModel+' ordered jobs. Found '+$ordered.Count+'.')}
-    return ,@($ordered.ToArray())
+    return $ordered.ToArray()
 }
 
 function Get-ECQwenTokenCount {
