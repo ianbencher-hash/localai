@@ -143,7 +143,8 @@ $baselineHashes=@{
     'launcher/engine/benchmarks/executioncampaignengine.ps1'=@(
         '326d93cbee16911379ceac8cab886d0199962778',
         'f82feb52ece81cd429b5addf7e1123c0006cca76',
-        '0ce47e53e52aaa9da1881eb76fb5fdda70bd926f'
+        '0ce47e53e52aaa9da1881eb76fb5fdda70bd926f',
+        'f53fc1f5425fc5cf194af13d1fcbe4d586468064'
     )
     'launcher/engine/diagnostics/test-executioncampaignv05.ps1'=@(
         '975434e814300672448802b61c01103f3ad4f7db',
@@ -151,7 +152,8 @@ $baselineHashes=@{
         '5e70f45961b5e96ed89966c3610f17bf2265c77f',
         'c63c3f0f5d6aef39dc05afa971b9dc6aba5ea07a',
         '9c6b63639cb4d1050cb643b08827a5cff8babcee',
-        '61cbd6c921e7f5e5926ee15f71947469f4070842'
+        '61cbd6c921e7f5e5926ee15f71947469f4070842',
+        '7f4939ed149c7858ef67ed1e6976658b454f9c16'
     )
     'launcher/modules/executioncampaign/run.ps1'=@(
         '5dc2957d608954846bcb9d825cd8402efb01dfa1',

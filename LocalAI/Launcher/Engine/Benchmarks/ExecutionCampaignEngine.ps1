@@ -211,6 +211,17 @@ function Initialize-ECCampaignState {
             }
         }
     }
+    if($null -ne $script:ECManifest.KestrelDirectComparator){
+        $kestrel=$script:ECManifest.KestrelDirectComparator
+        $job=New-ECJob -Phase ([string]$kestrel.Phase) -ModelId ([string]$kestrel.ModelId) -SceneId 'KESTREL-SHELF-001' -PresetId ([string]$kestrel.GenerationPreset) -Parameters $null -Repetition 1 -LaneType 'SingleModelComparator' -Status ([string]$kestrel.InitialStatus) -HoldReason 'One-shot direct Gemma comparator held for exact-source/calculation-plan readiness and explicit release.' -ComponentId ([string]$kestrel.ComponentId) -ExecutionKind 'SingleModelPipeline'
+        $job|Add-Member -NotePropertyName GenerationCount -NotePropertyValue 0
+        $job|Add-Member -NotePropertyName GenerationMayHaveStarted -NotePropertyValue $false
+        $job|Add-Member -NotePropertyName PipelineDefinitionSHA256 -NotePropertyValue ''
+        $job|Add-Member -NotePropertyName SourceSHA256 -NotePropertyValue ''
+        $job|Add-Member -NotePropertyName FactsSHA256 -NotePropertyValue ''
+        $job|Add-Member -NotePropertyName CalculationPlanSHA256 -NotePropertyValue ''
+        [void]$jobs.Add($job)
+    }
     $state=[pscustomobject]@{
         SchemaVersion=1;CampaignId=[string]$script:ECManifest.CampaignId;CampaignVersion=[string]$script:ECManifest.CampaignVersion
         ManifestSHA256=$script:ECManifestHash;RunnerSHA256=$script:ECRunnerHash;CreatedAt=(Get-Date).ToString('o');UpdatedAt=(Get-Date).ToString('o')
@@ -1158,6 +1169,159 @@ function Set-ECDistillOutcomeReview {
     Write-ECJson -Object $review -Path $reviewPath -NoOverwrite
     $reviews|Add-Member -NotePropertyName BM_DISTILL_OUTCOME -NotePropertyValue ([pscustomobject]@{ComparisonRunId=$ComparisonRunId;ReviewPath=$reviewPath;FinalQualityDisposition=$FinalQualityDisposition;ContextReliefDisposition=$ContextReliefDisposition;WorkloadReliefDisposition=$WorkloadReliefDisposition;ReviewedAt=$review.ReviewedAt}) -Force
     Save-ECCampaignState -State $state
+}
+
+function Test-ECKestrelDirectDefinition {
+    param($Definition,$ControlDefinition)
+    $errors=New-Object System.Collections.ArrayList
+    if([string]$Definition.Id -ne 'Pilot_Kestrel_GemmaDirect_v0170'){[void]$errors.Add('PipelineIdMismatch')}
+    if($Definition.BenchmarkOnly -ne $true){[void]$errors.Add('BenchmarkOnlyRequired')}
+    if([string]$Definition.ModelBinding -ne 'StageSpecificKoboldCppModels'){[void]$errors.Add('StageSpecificModelBindingRequired')}
+    if([string]$Definition.DefaultInputFile -ne [string]$ControlDefinition.DefaultInputFile){[void]$errors.Add('SourceInputMismatch')}
+    if((ConvertTo-Json -InputObject $Definition.ReferenceFiles -Depth 20 -Compress) -ne (ConvertTo-Json -InputObject $ControlDefinition.ReferenceFiles -Depth 20 -Compress)){[void]$errors.Add('AuthoritativeReferencesMismatch')}
+    if([string]$Definition.CalculationPlanPath -ne [string]$ControlDefinition.CalculationPlanPath){[void]$errors.Add('CalculationPlanMismatch')}
+    if(@($Definition.Stages).Count -ne 1){[void]$errors.Add('SingleStageRequired')}
+    if(@($ControlDefinition.Stages).Count -lt 1){[void]$errors.Add('ControlFinalStageUnavailable');return [pscustomobject]@{Passed=$false;Errors=@($errors.ToArray())}}
+    $controlFinal=@($ControlDefinition.Stages|Where-Object {$_.Id -eq [string]$ControlDefinition.FinalOutputStageId})|Select-Object -First 1
+    $stage=@($Definition.Stages|Select-Object -First 1)[0]
+    if([string]$Definition.FinalOutputStageId -ne [string]$stage.Id){[void]$errors.Add('FinalStageIdentityMismatch')}
+    if([string]$stage.ModelProfileId -ne 'Gemma-4-26B-A4B'){[void]$errors.Add('GemmaProfileMismatch')}
+    if([string]$stage.GenerationPreset -ne 'Creative-Exploratory' -or [string]$stage.GenerationPreset -ne [string]$controlFinal.GenerationPreset){[void]$errors.Add('GenerationPresetMismatch')}
+    if([int]$stage.MaxTokens -ne 1500 -or [int]$stage.MaxTokens -ne [int]$controlFinal.MaxTokens){[void]$errors.Add('RequestedOutputMismatch')}
+    if([int]$stage.MinimumOutputTokens -ne 800 -or [int]$stage.MinimumOutputTokens -ne [int]$controlFinal.MinimumOutputTokens){[void]$errors.Add('MinimumOutputMismatch')}
+    if([string]$stage.OutputContract -cne [string]$controlFinal.OutputContract){[void]$errors.Add('FinalOutputContractMismatch')}
+    if((ConvertTo-Json -InputObject $stage.OutputValidation -Depth 20 -Compress) -cne (ConvertTo-Json -InputObject $controlFinal.OutputValidation -Depth 20 -Compress)){[void]$errors.Add('FinalOutputValidationMismatch')}
+    if([int]$Definition.ContextManager.RuntimeContextTokens -ne 4096){[void]$errors.Add('Exact4096ContextRequired')}
+    if([int]$Definition.ContextManager.SafetyMarginTokens -ne 256 -or [int]$Definition.ContextManager.MinimumOutputTokens -ne 800 -or $Definition.ContextManager.NoOutputBudgetReduction -ne $true){[void]$errors.Add('StrictOutputBudgetPolicyMismatch')}
+    if([string]$Definition.ContextManager.Mode -ne 'ExactTokenizerPreflight' -or $Definition.ContextManager.ExactTokenizerPreflight -ne $true){[void]$errors.Add('ExactTokenizerPreflightRequired')}
+    $template=[string]$stage.UserPromptTemplate
+    foreach($required in @('{{input}}','{{reference:kestrel_audit_facts}}','{{verified_calculations}}')){
+        if(-not $template.Contains($required)){[void]$errors.Add(('Required source/calculation placeholder missing: '+$required))}
+    }
+    if($template -match '\{\{stage:|\{\{stage_validation:|\{\{previous_output\}\}'){[void]$errors.Add('PriorModelHandoffForbidden')}
+    if([string]$Definition.BenchmarkLogging.DatasetName -ne 'Kestrel_Direct_Single_Gemma_v0170'){[void]$errors.Add('IndependentBenchmarkDatasetRequired')}
+    return [pscustomobject]@{Passed=([bool]($errors.Count -eq 0));Errors=@($errors.ToArray())}
+}
+function Get-ECKestrelDirectReadiness {
+    $definitionPath=Join-Path $script:ECWorkspace 'Config\Pipelines\Pilot_Kestrel_GemmaDirect_v0170.json'
+    $controlPath=Join-Path $script:ECWorkspace 'Config\Pipelines\Pilot_Kestrel_GemmaControl_v0160.json'
+    if(-not(Test-Path -LiteralPath $definitionPath -PathType Leaf)){throw 'Direct Gemma pipeline definition is missing.'}
+    if(-not(Test-Path -LiteralPath $controlPath -PathType Leaf)){throw 'Matched Gemma control definition is missing.'}
+    $definition=Get-Content -LiteralPath $definitionPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $control=Get-Content -LiteralPath $controlPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $contract=Test-ECKestrelDirectDefinition -Definition $definition -ControlDefinition $control
+    if(-not $contract.Passed){throw ('Direct Gemma pipeline contract mismatch: '+(@($contract.Errors)-join ', '))}
+    $inputPath=Join-Path $script:ECWorkspace ([string]$definition.DefaultInputFile)
+    $factsPath=Join-Path $script:ECWorkspace ([string]$definition.ReferenceFiles.kestrel_audit_facts)
+    $planPath=Join-Path $script:ECWorkspace ([string]$definition.CalculationPlanPath)
+    foreach($required in @($inputPath,$factsPath,$planPath)){
+        if(-not(Test-Path -LiteralPath $required -PathType Leaf)){throw ('Required original Kestrel input/facts/calculation-plan file is missing: '+$required)}
+    }
+    $null=Get-Content -LiteralPath $planPath -Raw -Encoding UTF8|ConvertFrom-Json
+    return [pscustomobject]@{
+        Definition=$definition;DefinitionPath=$definitionPath;DefinitionSHA256=(Get-ECSha256 -Path $definitionPath)
+        InputPath=$inputPath;InputSHA256=(Get-ECSha256 -Path $inputPath)
+        FactsPath=$factsPath;FactsSHA256=(Get-ECSha256 -Path $factsPath)
+        CalculationPlanPath=$planPath;CalculationPlanSHA256=(Get-ECSha256 -Path $planPath)
+        ContextTokens=4096;RequestedMaxTokens=1500;MinimumOutputTokens=800;SafetyMarginTokens=256
+    }
+}
+function Release-ECKestrelDirectGemma {
+    param([Parameter(Mandatory=$true)][string]$Rationale)
+    if([string]::IsNullOrWhiteSpace($Rationale)){throw 'A written human release rationale is required.'}
+    $state=Get-ECState
+    $jobs=@($state.Jobs|Where-Object {$_.ComponentId -eq 'KESTREL-DIRECT-GEMMA-001' -and $_.Phase -eq 'KESTREL_DIRECT_GEMMA'})
+    if($jobs.Count -ne 1){throw 'Expected exactly one held direct Gemma Kestrel job.'}
+    $job=$jobs[0]
+    $generationCount=[int](Get-ECProperty -Object $job -Name 'GenerationCount' -Default 0)
+    $mayHaveStarted=[bool](Get-ECProperty -Object $job -Name 'GenerationMayHaveStarted' -Default $false)
+    if([string]$job.Status -notin @('HeldForReview','HeldNoSafeContext') -or $generationCount -gt 0 -or $mayHaveStarted){throw 'The comparator is one-shot and cannot be re-released after generation may have started.'}
+    try{$ready=Get-ECKestrelDirectReadiness}catch{
+        $job.Status='HeldForReview';$job.HoldReason='Required Kestrel source/facts/calculation-plan readiness remains blocked: '+$_.Exception.Message
+        Save-ECCampaignState -State $state
+        throw
+    }
+    $job.PipelineDefinitionSHA256=$ready.DefinitionSHA256;$job.SourceSHA256=$ready.InputSHA256
+    $job.FactsSHA256=$ready.FactsSHA256;$job.CalculationPlanSHA256=$ready.CalculationPlanSHA256
+    $job.ContextTokens=4096;$job.RequestedMaxTokens=1500;$job.MinimumOutputTokens=800;$job.SafetyMarginTokens=256
+    $job.ReleaseRationale=$Rationale;$job.ReleasedAt=(Get-Date).ToString('o')
+    $job.Status='Queued';$job.HoldReason='One direct Gemma run explicitly released. Strict 4096/1500/800/256 tokenizer gate; no auto-fallback or repeat.'
+    Save-ECCampaignState -State $state
+}
+function Invoke-ECKestrelDirectGemma {
+    Assert-ECNoQwenRuntime
+    $state=Get-ECState
+    $jobs=@($state.Jobs|Where-Object {$_.ComponentId -eq 'KESTREL-DIRECT-GEMMA-001' -and $_.Phase -eq 'KESTREL_DIRECT_GEMMA'})
+    if($jobs.Count -ne 1){throw 'Expected exactly one direct Gemma Kestrel job.'}
+    $job=$jobs[0]
+    if([string]$job.Status -ne 'Queued' -or [int](Get-ECProperty -Object $job -Name 'GenerationCount' -Default 0) -gt 0 -or [bool](Get-ECProperty -Object $job -Name 'GenerationMayHaveStarted' -Default $false)){throw 'Direct Gemma comparator is not released or has consumed its single permitted generation.'}
+    $ready=Get-ECKestrelDirectReadiness
+    foreach($check in @(
+        [pscustomobject]@{Recorded=[string]$job.PipelineDefinitionSHA256;Current=[string]$ready.DefinitionSHA256;Name='pipeline definition'},
+        [pscustomobject]@{Recorded=[string]$job.SourceSHA256;Current=[string]$ready.InputSHA256;Name='original source'},
+        [pscustomobject]@{Recorded=[string]$job.FactsSHA256;Current=[string]$ready.FactsSHA256;Name='authoritative facts'},
+        [pscustomobject]@{Recorded=[string]$job.CalculationPlanSHA256;Current=[string]$ready.CalculationPlanSHA256;Name='calculation plan'}
+    )){
+        if($check.Recorded -ne $check.Current){throw ('Kestrel '+$check.Name+' changed after release; no generation dispatched.')}
+    }
+    $runnerPath=Join-Path $script:ECWorkspace 'Launcher\Modules\PipelineRunner\run.ps1'
+    if(-not(Test-Path -LiteralPath $runnerPath -PathType Leaf)){throw 'PipelineRunner module is missing.'}
+    $ceiling=$null
+    if(Test-Path -LiteralPath $script:ECCeilingPath -PathType Leaf){
+        $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent)
+    }
+    $job.Status='Running';$job.Attempts=[int]$job.Attempts+1;$job.StartedAt=(Get-Date).ToString('o');Save-ECCampaignState -State $state
+    try{
+        $returned=@(& $runnerPath -WorkspaceRoot $script:ECWorkspace -ModuleRoot (Split-Path -Parent $runnerPath) -RunPipelineId ([string]$ready.Definition.Id) -RunBenchmarkCampaignId ([string]$script:ECManifest.KestrelDirectComparator.CampaignId) -RunBenchmarkConditionRole 'DirectGemma' -RunBenchmarkCampaignJobId ([string]$job.JobId) -RunBenchmarkReplicationIndex 1 -RunNonInteractiveBenchmark)
+        $summary=@($returned|Where-Object {$null -ne $_ -and $null -ne $_.PSObject.Properties['RunJsonPath']}|Select-Object -Last 1)
+        if($summary.Count -ne 1 -or -not(Test-Path -LiteralPath ([string]$summary[0].RunJsonPath) -PathType Leaf)){throw 'PipelineRunner returned no durable run archive.'}
+        $runPath=[string]$summary[0].RunJsonPath
+        $record=Get-Content -LiteralPath $runPath -Raw -Encoding UTF8|ConvertFrom-Json
+        $stage=@($record.Stages|Where-Object {$_.Id -eq [string]$ready.Definition.FinalOutputStageId})|Select-Object -First 1
+        if($null -eq $stage){throw 'Run archive does not contain its final Gemma stage.'}
+        $valid=(
+            [string]$record.Status -eq 'Completed' -and
+            [string]$record.FinalOutputStageId -eq [string]$ready.Definition.FinalOutputStageId -and
+            [string]$record.OutputValidationStatus -eq 'PASS' -and
+            [string]$stage.Status -eq 'Completed' -and
+            [string]$stage.FinishReason -eq 'stop' -and
+            [int]$stage.RequestedMaxTokens -eq 1500 -and
+            [int]$stage.AppliedMaxTokens -eq 1500 -and
+            [int]$stage.ContextLimitTokens -eq 4096 -and
+            [int]$stage.SafetyMarginTokens -eq 256 -and
+            [int]$stage.MinimumOutputTokens -eq 800
+        )
+        $job.RunId=[string]$record.RunId;$job.EvidencePath=$runPath;$job.CompletedAt=(Get-Date).ToString('o')
+        $job.PromptTokens=$stage.PromptTokens;$job.AppliedMaxTokens=$stage.AppliedMaxTokens
+        $job.FinishReason=[string]$stage.FinishReason;$job.OutputValidationStatus=[string]$record.OutputValidationStatus
+        $job.GenerationCount=1;$job.GenerationMayHaveStarted=$true
+        $job.Status=if($valid){'Completed'}else{'CompletedWithWarnings'}
+        if(-not $valid){$job.LastError='Run archived but strict context/output/finish/validation checks did not all pass. No repeat is authorized.'}
+        $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{
+            Attempt=$job.Attempts;RunId=$job.RunId;EvidencePath=$job.EvidencePath;Status=$job.Status
+            PromptTokens=$job.PromptTokens;RequestedMaxTokens=$stage.RequestedMaxTokens;AppliedMaxTokens=$job.AppliedMaxTokens
+            ContextTokens=$stage.ContextLimitTokens;SafetyMarginTokens=$stage.SafetyMarginTokens
+            MinimumOutputTokens=$stage.MinimumOutputTokens;FinishReason=$job.FinishReason
+            OutputValidationStatus=$job.OutputValidationStatus;CompletedAt=$job.CompletedAt;Error=$job.LastError
+        })
+        Save-ECCampaignState -State $state
+    }catch{
+        $message=$_.Exception.Message;$job.LastError=$message;$job.CompletedAt=(Get-Date).ToString('o')
+        if($message -match '(?i)Strict benchmark budget rejected before dispatch|AppliedContextMismatch|No generation request was sent|Context preflight refused stage'){
+            $job.Status='HeldNoSafeContext';$job.GenerationMayHaveStarted=$false
+        }else{
+            $job.Status='HeldForRepair';$job.GenerationMayHaveStarted=$true
+        }
+        if($job.GenerationMayHaveStarted){$job.GenerationCount=1}
+        $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;Status=$job.Status;Error=$message;CompletedAt=$job.CompletedAt;GenerationMayHaveStarted=$job.GenerationMayHaveStarted})
+        Save-ECCampaignState -State $state
+        throw
+    }finally{
+        if($null -ne $ceiling){
+            $restore=Restore-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace
+            Write-Host ('Direct Gemma temporary processor ceiling restore: '+$restore.Status+' | '+$restore.Message) -ForegroundColor Green
+        }
+    }
 }
 
 function Invoke-ECQwenPilot36 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q36'}
