@@ -272,6 +272,52 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     $q36Hash2=Get-ECQwenTemplateIdentity -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36Api -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride '' -ContextTokens 4096
     Add-Check 'Qwen36 render-contract fingerprint is stable SHA-256' ($q36Hash1 -ceq $q36Hash2 -and $q36Hash1 -match '^[0-9a-f]{64}$')
 
+    $q36Budgets=@{'BM-CHRON-001'=1400;'BM-SYNTH-001'=1100;'BM-WRITE-001'=1500;'BM-SEMANTIC-001'=1200}
+    $q36Thresholds=@{'BM-CHRON-001'=2120;'BM-SYNTH-001'=2420;'BM-WRITE-001'=2020;'BM-SEMANTIC-001'=2320}
+    $q36BudgetChecks=$true
+    foreach($sceneId in $q36Budgets.Keys){
+        $sceneRow=@($campaign.QwenScenes|Where-Object {$_.BenchmarkId -ceq $sceneId})
+        if($sceneRow.Count -ne 1 -or [int]$sceneRow[0].MaxTokens -ne $q36Budgets[$sceneId]){$q36BudgetChecks=$false;continue}
+        $plan=New-ECQwenSceneContextPlan -ModelId $q36Api -SceneId $sceneId -PromptTokens $q36Thresholds[$sceneId] -MaxTokens $q36Budgets[$sceneId] -TemplateReserveTokens 384 -SafetyMarginTokens 192 -SupportedContextTiers @(4096)
+        if($plan.ContextTokens -ne 4096 -or $plan.RequiredTokens -ne 4096 -or -not $plan.OutputBudgetPreserved){$q36BudgetChecks=$false}
+    }
+    Add-Check 'Four Qwen scenes retain exact output budgets and 4096 fit boundaries' $q36BudgetChecks 'Prompt thresholds are 2120/2420/2020/2320 with 384 and 192 reserves.'
+    $q36OverHeld=$false
+    try{$null=New-ECQwenSceneContextPlan -ModelId $q36Api -SceneId 'BM-WRITE-001' -PromptTokens 2021 -MaxTokens 1500 -TemplateReserveTokens 384 -SafetyMarginTokens 192 -SupportedContextTiers @(4096)}catch{$q36OverHeld=$_.Exception.Message -match 'SceneContextFitFailure'}
+    Add-Check 'Qwen36 over-budget prompt holds without output clamping or another context tier' $q36OverHeld
+
+    $q36Jobs=New-Object System.Collections.ArrayList
+    foreach($sceneId in @($campaign.QwenPilot.BaselineScenes)){
+        [void]$q36Jobs.Add([pscustomobject]@{SceneId=$sceneId;PresetId=$q36Model.BaselinePreset.Id;LaneType='PilotBaseline'})
+    }
+    foreach($probe in @($campaign.QwenPilot.CompoundProbes|Sort-Object PresetIndex)){
+        $preset=$q36Model.CompoundPresets[[int]$probe.PresetIndex]
+        [void]$q36Jobs.Add([pscustomobject]@{SceneId=$probe.SceneId;PresetId=$preset.Id;LaneType='PilotCompoundProbe'})
+    }
+    $q36Ordered=@(Get-ECQwenOrderedPilotJobs -Jobs @($q36Jobs.ToArray()) -Model $q36Model -PilotDefinition $campaign.QwenPilot)
+    $q36Expected=@(
+        'BM-CHRON-001|'+$q36Model.BaselinePreset.Id,
+        'BM-SYNTH-001|'+$q36Model.BaselinePreset.Id,
+        'BM-WRITE-001|'+$q36Model.BaselinePreset.Id,
+        'BM-SEMANTIC-001|'+$q36Model.BaselinePreset.Id,
+        'BM-SYNTH-001|'+$q36Model.CompoundPresets[0].Id,
+        'BM-WRITE-001|'+$q36Model.CompoundPresets[1].Id,
+        'BM-SEMANTIC-001|'+$q36Model.CompoundPresets[2].Id
+    )
+    $q36Actual=@($q36Ordered|ForEach-Object {$_.SceneId+'|'+$_.PresetId})
+    Add-Check 'Qwen36 pilot order is four baselines then A/B/C' ((ConvertTo-ECJson -Object $q36Actual) -ceq (ConvertTo-ECJson -Object $q36Expected))
+
+    $script:ECManifest=$campaign
+    $q36BaseDef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'BASELINE:BM-CHRON-001' -Model $q36Model -PilotDefinition $campaign.QwenPilot
+    $q36ADef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'PRESET-A' -Model $q36Model -PilotDefinition $campaign.QwenPilot
+    $q36BDef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'PRESET-B' -Model $q36Model -PilotDefinition $campaign.QwenPilot
+    $q36CDef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'PRESET-C' -Model $q36Model -PilotDefinition $campaign.QwenPilot
+    $q36BaseCells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36BaseDef -PilotDefinition $campaign.QwenPilot
+    $q36ACells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36ADef -PilotDefinition $campaign.QwenPilot
+    $q36BCells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36BDef -PilotDefinition $campaign.QwenPilot
+    $q36CCells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36CDef -PilotDefinition $campaign.QwenPilot
+    $q36ReleaseShape=(@($q36BaseCells).Count -eq 3 -and @($q36ACells).Count -eq 12 -and @($q36BCells).Count -eq 12 -and @($q36CCells).Count -eq 12 -and @($q36BaseCells|Where-Object {$_.ReuseCandidate}).Count -eq 1 -and @($q36ACells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($q36BCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($q36CCells|Where-Object {$_.ReuseCandidate}).Count -eq 0)
+    Add-Check 'Qwen36 release units partition the 48 cells and only baseline rep 1 can be reused' $q36ReleaseShape
     $kestrelControl=Get-LocalJson 'Config\Pipelines\Pilot_Kestrel_GemmaControl_v0160.json'
     $kestrelDirect=Get-LocalJson 'Config\Pipelines\Pilot_Kestrel_GemmaDirect_v0170.json'
     $kestrelControlFinal=@($kestrelControl.Stages|Where-Object {$_.Id -eq $kestrelControl.FinalOutputStageId})|Select-Object -First 1
