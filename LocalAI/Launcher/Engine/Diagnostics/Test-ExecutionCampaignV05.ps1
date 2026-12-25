@@ -100,7 +100,9 @@ try{
         'Get-ECQwenCanonicalMessages','ConvertTo-ECQwenRequestParameters','New-ECQwenCompletionRequest','New-ECQwenMessagesCountRequest','Test-ECQwenMessageParity',
         'Get-ECQwenPromptInputFingerprint','Test-ECQwenTemplateDeterminism','Get-ECQwenTemplateIdentity','Get-ECQwenRenderContractFingerprint',
         'Test-ECQwenPilotReuseEligibility','Get-ECQwenOrderedPilotJobs','Get-ECQwen36PilotReleaseDefinition','Get-ECQwen36HumanReviewEvidence',
+        'Test-ECQwen36StoppedRuntimeRecord','Test-ECQwen36PilotEvidenceContract',
         'Test-ECQwen36PilotReleaseUnitReadiness','New-ECQwen36PilotReleaseCells',
+        'Get-ECProperty','ConvertTo-ECJson','Get-ECHashText',
         'Test-ECGemmaArchivedPairContract','New-ECGemmaSpeculativeJobs'
     )
     $pureFunctions=@($engineAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $pureNames -contains $node.Name},$true))
@@ -389,6 +391,31 @@ exit 0
     $totalReleasedCells=(@($campaign.QwenPilot.BaselineScenes).Count*3)+$aCells.Count+$bCells.Count+$cCells.Count
     $releaseShapes=($baselineCells.Count -eq 3 -and $aCells.Count -eq 12 -and $bCells.Count -eq 12 -and $cCells.Count -eq 12 -and $totalReleasedCells -eq 48 -and @($baselineCells|Where-Object {$_.ReuseCandidate}).Count -eq 1 -and @($aCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($bCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($cCells|Where-Object {$_.ReuseCandidate}).Count -eq 0)
     Add-Check 'Qwen36 per-unit release shapes are 3 baseline cells and 12 cells per A/B/C family; probes never reuse' $releaseShapes 'The four baseline scene units plus three compound families equal 48 matrix cells.'
+    $qwenStopGate=[pscustomobject]@{
+        Status='Passed';ModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ModelSha256=('b'*64)
+        RuntimeId='RustingStrata-1.8.9-Vulkan';RuntimeSha256=('a'*64)
+        ModelPath='C:\LocalAI\Models\Qwen3.6.gguf';Executable='C:\LocalAI\Applications\RustingStrata\v1.8.9\rustingstrata.exe'
+        RuntimeEnvironment=@{}
+    }
+    $qwenStopArgs=@('serve','--model',$qwenStopGate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
+    $qwenStoppedState=[pscustomobject]@{
+        Status='Stopped';StopPhase='Completed';UnloadStatus='Confirmed'
+        UnloadResponse=[pscustomobject]@{Success=$true;Unloaded=$true;Waiting=0}
+        ProcessStopMethod='ExactPidForceAfterApiUnload';ProcessId=1224;ProcessStartTimeUtc='2026-12-25T05:32:34Z';StoppedAt='2026-12-25T05:35:19Z'
+        RuntimeId=$qwenStopGate.RuntimeId;RuntimeSha256=$qwenStopGate.RuntimeSha256
+        ModelId=$qwenStopGate.ModelId;ModelSha256=$qwenStopGate.ModelSha256;ModelPath=$qwenStopGate.ModelPath
+        Executable=$qwenStopGate.Executable;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ContextTokens=4096
+        ServerArguments=$qwenStopArgs;RuntimeEnvironment=@{}
+        RendererMode='GGUF_DEFAULT_TEMPLATE';JinjaEnabled=$false;ChatTemplateOverride=''
+        SmokeStatus='Passed';SmokeRepetitions=3;SmokeRecordPath='C:\LocalAI\Logs\Qwen36SmokeFixture.json'
+    }
+    $qwenStoppedCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $qwenStopGate -StoppedState $qwenStoppedState -OwnerStatus ([pscustomobject]@{Exists=$false;Owned=$false})
+    Add-Check 'Qwen36 release requires exact stopped-state, unload acknowledgement and owner-aware process evidence' $qwenStoppedCheck.Passed (@($qwenStoppedCheck.Errors)-join '; ')
+    $badWaiting=$qwenStoppedState|ConvertTo-Json -Depth 20|ConvertFrom-Json;$badWaiting.UnloadResponse.Waiting=1
+    $badWaitingCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $qwenStopGate -StoppedState $badWaiting -OwnerStatus ([pscustomobject]@{Exists=$false;Owned=$false})
+    $liveOwnerCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $qwenStopGate -StoppedState $qwenStoppedState -OwnerStatus ([pscustomobject]@{Exists=$true;Owned=$true})
+    Add-Check 'Qwen36 release remains held on nonzero unload waiting count or still-running owner PID' (-not $badWaitingCheck.Passed -and -not $liveOwnerCheck.Passed) 'Any unfinished request or live owned server blocks every release lane.'
+
     $releaseFixtureRoot=Join-Path $env:TEMP ('LocalAI-Qwen36-PilotReleaseFixture-'+[Guid]::NewGuid().ToString('N'))
     try{
         New-Item -ItemType Directory -Path $releaseFixtureRoot -Force|Out-Null
@@ -809,6 +836,31 @@ exit 0
     $totalReleasedCells=(@($campaign.QwenPilot.BaselineScenes).Count*3)+$aCells.Count+$bCells.Count+$cCells.Count
     $releaseShapes=($baselineCells.Count -eq 3 -and $aCells.Count -eq 12 -and $bCells.Count -eq 12 -and $cCells.Count -eq 12 -and $totalReleasedCells -eq 48 -and @($baselineCells|Where-Object {$_.ReuseCandidate}).Count -eq 1 -and @($aCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($bCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($cCells|Where-Object {$_.ReuseCandidate}).Count -eq 0)
     Add-Check 'Qwen36 per-unit release shapes are 3 baseline cells and 12 cells per A/B/C family; probes never reuse' $releaseShapes 'The four baseline scene units plus three compound families equal 48 matrix cells.'
+    $qwenStopGate=[pscustomobject]@{
+        Status='Passed';ModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ModelSha256=('b'*64)
+        RuntimeId='RustingStrata-1.8.9-Vulkan';RuntimeSha256=('a'*64)
+        ModelPath='C:\LocalAI\Models\Qwen3.6.gguf';Executable='C:\LocalAI\Applications\RustingStrata\v1.8.9\rustingstrata.exe'
+        RuntimeEnvironment=@{}
+    }
+    $qwenStopArgs=@('serve','--model',$qwenStopGate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
+    $qwenStoppedState=[pscustomobject]@{
+        Status='Stopped';StopPhase='Completed';UnloadStatus='Confirmed'
+        UnloadResponse=[pscustomobject]@{Success=$true;Unloaded=$true;Waiting=0}
+        ProcessStopMethod='ExactPidForceAfterApiUnload';ProcessId=1224;ProcessStartTimeUtc='2026-12-25T05:32:34Z';StoppedAt='2026-12-25T05:35:19Z'
+        RuntimeId=$qwenStopGate.RuntimeId;RuntimeSha256=$qwenStopGate.RuntimeSha256
+        ModelId=$qwenStopGate.ModelId;ModelSha256=$qwenStopGate.ModelSha256;ModelPath=$qwenStopGate.ModelPath
+        Executable=$qwenStopGate.Executable;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ContextTokens=4096
+        ServerArguments=$qwenStopArgs;RuntimeEnvironment=@{}
+        RendererMode='GGUF_DEFAULT_TEMPLATE';JinjaEnabled=$false;ChatTemplateOverride=''
+        SmokeStatus='Passed';SmokeRepetitions=3;SmokeRecordPath='C:\LocalAI\Logs\Qwen36SmokeFixture.json'
+    }
+    $qwenStoppedCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $qwenStopGate -StoppedState $qwenStoppedState -OwnerStatus ([pscustomobject]@{Exists=$false;Owned=$false})
+    Add-Check 'Qwen36 release requires exact stopped-state, unload acknowledgement and owner-aware process evidence' $qwenStoppedCheck.Passed (@($qwenStoppedCheck.Errors)-join '; ')
+    $badWaiting=$qwenStoppedState|ConvertTo-Json -Depth 20|ConvertFrom-Json;$badWaiting.UnloadResponse.Waiting=1
+    $badWaitingCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $qwenStopGate -StoppedState $badWaiting -OwnerStatus ([pscustomobject]@{Exists=$false;Owned=$false})
+    $liveOwnerCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $qwenStopGate -StoppedState $qwenStoppedState -OwnerStatus ([pscustomobject]@{Exists=$true;Owned=$true})
+    Add-Check 'Qwen36 release remains held on nonzero unload waiting count or still-running owner PID' (-not $badWaitingCheck.Passed -and -not $liveOwnerCheck.Passed) 'Any unfinished request or live owned server blocks every release lane.'
+
     $releaseFixtureRoot=Join-Path $env:TEMP ('LocalAI-Qwen36-PilotReleaseFixture-'+[Guid]::NewGuid().ToString('N'))
     try{
         New-Item -ItemType Directory -Path $releaseFixtureRoot -Force|Out-Null
