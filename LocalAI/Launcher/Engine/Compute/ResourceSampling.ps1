@@ -33,8 +33,11 @@ function Get-LocalAIResourceSample {
     $commitLimit=Get-LocalAICounterAggregate -CounterPath '\Memory\Commit Limit'
     $cpuPct=Get-LocalAICounterAggregate -CounterPath '\Processor(_Total)\% Processor Time' -Operation Average
     $gpuDedicated=Get-LocalAICounterAggregate -CounterPath '\GPU Adapter Memory(*)\Dedicated Usage'
+    $gpuDedicatedLimit=Get-LocalAICounterAggregate -CounterPath '\GPU Adapter Memory(*)\Dedicated Limit'
     $gpuShared=Get-LocalAICounterAggregate -CounterPath '\GPU Adapter Memory(*)\Shared Usage'
     $gpuUtil=Get-LocalAICounterAggregate -CounterPath '\GPU Engine(*)\Utilization Percentage' -Operation Max
+    $gpuDedicatedFree=$null
+    if($null -ne $gpuDedicated -and $null -ne $gpuDedicatedLimit){$gpuDedicatedFree=[Math]::Max(0,[double]$gpuDedicatedLimit-[double]$gpuDedicated)}
     $processSamples=New-Object System.Collections.ArrayList
     foreach($id in @($ProcessIds|Where-Object {$_ -gt 0}|Select-Object -Unique)){
         try{
@@ -55,9 +58,9 @@ function Get-LocalAIResourceSample {
         ComputerName=$env:COMPUTERNAME;Processes=@($processSamples.ToArray())
         SystemMemory=[pscustomobject]@{TotalPhysicalBytes=$totalRam;AvailablePhysicalBytes=$availableRam;CommitBytes=$commitBytes;CommitLimitBytes=$commitLimit;CommitPercent=if($null -ne $commitBytes -and $commitLimit -gt 0){[Math]::Round(($commitBytes/$commitLimit)*100,2)}else{$null}}
         Cpu=[pscustomobject]@{TotalUtilizationPercent=$cpuPct}
-        Gpu=[pscustomobject]@{DedicatedMemoryBytes=$gpuDedicated;SharedMemoryBytes=$gpuShared;MaxEngineUtilizationPercent=$gpuUtil}
+        Gpu=[pscustomobject]@{DedicatedMemoryUsedBytes=$gpuDedicated;DedicatedMemoryLimitBytes=$gpuDedicatedLimit;DedicatedMemoryFreeBytes=$gpuDedicatedFree;SharedMemoryUsedBytes=$gpuShared;MaxEngineUtilizationPercent=$gpuUtil}
         Temperature=[pscustomobject]@{Status='NotMapped';ValueCelsius=$null;SensorId=$null;Note='No positively mapped target sensor is configured; no temperature is inferred.'}
-        UnavailableFields=@(@(if($null -eq $totalRam){'TotalPhysicalBytes'}),@(if($null -eq $availableRam){'AvailablePhysicalBytes'}),@(if($null -eq $commitBytes){'CommitBytes'}),@(if($null -eq $commitLimit){'CommitLimitBytes'}),@(if($null -eq $cpuPct){'CpuUtilization'}),@(if($null -eq $gpuDedicated){'GpuDedicatedMemoryBytes'}),@(if($null -eq $gpuShared){'GpuSharedMemoryBytes'}),@(if($null -eq $gpuUtil){'GpuEngineUtilization'}))
+        UnavailableFields=@(@(if($null -eq $totalRam){'TotalPhysicalBytes'}),@(if($null -eq $availableRam){'AvailablePhysicalBytes'}),@(if($null -eq $commitBytes){'CommitBytes'}),@(if($null -eq $commitLimit){'CommitLimitBytes'}),@(if($null -eq $cpuPct){'CpuUtilization'}),@(if($null -eq $gpuDedicated){'GpuDedicatedMemoryUsedBytes'}),@(if($null -eq $gpuDedicatedLimit){'GpuDedicatedMemoryLimitBytes'}),@(if($null -eq $gpuDedicatedFree){'GpuDedicatedMemoryFreeBytes'}),@(if($null -eq $gpuShared){'GpuSharedMemoryUsedBytes'}),@(if($null -eq $gpuUtil){'GpuEngineUtilization'}))
     }
 }
 function Save-LocalAIResourceSample {
