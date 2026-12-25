@@ -318,11 +318,11 @@ try {
         if (-not $badUnloadRejected -or $script:Qwen36ApiMockCalls.Count -ne 2) {
             throw 'FAIL: API unload must reject a response without unloaded=true.'
         }
-        $portSummary = Format-Qwen36PortListenerInfo -Listeners @([pscustomobject]@{ProcessId=4321;Executable='C:\\RustingStrata\\rustingstrata.exe';CommandLine='rustingstrata serve';OwnerKnown=$true})
+        $portSummary = Format-Qwen36PortListenerInfo -Listeners @([pscustomobject]@{ProcessId=4321;Executable='C:\RustingStrata\rustingstrata.exe';CommandLine='rustingstrata serve';OwnerKnown=$true})
         if ($portSummary -notmatch 'PID 4321' -or $portSummary -notmatch 'rustingstrata.exe') {
             throw 'FAIL: occupied-port diagnostics did not identify the listener process.'
         }
-    } finally { Remove-Item Function:\\Invoke-RestMethod -ErrorAction SilentlyContinue }
+    } finally { Remove-Item Function:\Invoke-RestMethod -ErrorAction SilentlyContinue }
     $workerTest = Invoke-Qwen36HashWorker -Path $samplePath -WorkerScriptPath $hashWorkerPath -RunRoot $workerTestLogs -Label 'CI isolated hash worker self-test'
     if ([string]$workerTest.ActualSha256 -ne $expectedSampleHash) { throw 'FAIL: isolated worker SHA-256 differs from the known sample hash.' }
     if (-not (Test-Path -LiteralPath $workerTest.WorkerResultPath -PathType Leaf)) { throw 'FAIL: isolated worker result JSON was not created.' }
