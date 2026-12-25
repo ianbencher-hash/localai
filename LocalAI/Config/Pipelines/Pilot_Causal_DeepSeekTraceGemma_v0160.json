@@ -1,0 +1,138 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkOnly": true,
+  "Id": "Pilot_Causal_DeepSeekTraceGemma_v0160",
+  "Name": "Matched pilot candidate: DeepSeek reasoning trace -> Gemma",
+  "Description": "Assisted causal analysis candidate. DeepSeek contributes only the separate API reasoning_content field as an untrusted trace; Gemma independently verifies it against the identical original task and produces the same final JSON contract.",
+  "ModelBinding": "StageSpecificKoboldCppModels",
+  "BenchmarkOnly": true,
+  "PipelinePurpose": "Assisted causal analysis candidate. DeepSeek contributes only the separate API reasoning_content field as an untrusted trace; Gemma independently verifies it against the identical original task and produces the same final JSON contract.",
+  "Stages": [
+    {
+      "Id": "deepseek_causal_trace",
+      "Name": "DeepSeek API reasoning trace",
+      "ModelProfileId": "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 2000,
+      "MinimumOutputTokens": 500,
+      "StageRole": "Develop a bounded evidence-analysis trace for independent review; no user-facing final answer.",
+      "SystemPrompt": "You are an analytical trace specialist. Work through the evidence and distinguish observation, deduction, hypothesis, missing evidence and discriminating checks. Do not write a polished incident report or a final JSON deliverable. The only acceptable downstream handoff is the separate API message reasoning_content field. Do not put the useful analysis in ordinary assistant content.",
+      "UserPromptTemplate": "{{input}}\n\nDevelop a compact, auditable trace that preserves all source limits. Do not infer sensor failure or causation. Treat the absence of a power-interruption record as missing evidence, not proof of absence.",
+      "ReasoningRequired": true,
+      "ReasoningHandoffOnly": true,
+      "ReasoningSourceRequired": "API message reasoning_content field",
+      "OutputContract": "The trace must exist in the separate API reasoning_content field. Ordinary assistant content is archived but never handed downstream."
+    },
+    {
+      "Id": "gemma_causal_trace_adjudication",
+      "Name": "Gemma independent causal adjudication",
+      "ModelProfileId": "Gemma-4-26B-A4B",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 1300,
+      "MinimumOutputTokens": 300,
+      "StageRole": "Produce the final causal assessment from the original source; audit the helper trace without trusting it.",
+      "SystemPrompt": "You are a cautious causal analyst. Separate direct observations, source limits, deductions, assumptions and competing hypotheses. Do not promote temporal sequence or plausibility into causation. Preserve unknowns and specify evidence that would distinguish materially different explanations.",
+      "UserPromptTemplate": "ORIGINAL TASK AND SOURCE (authoritative):\n{{input}}\n\nUNTRUSTED DEEPSEEK REASONING TRACE:\n{{stage_reasoning:deepseek_causal_trace}}\n\nIndependently verify every claim against the original source. Correct, reject or ignore unsupported trace content. Do not merely summarize the trace.\n\nReturn exactly one JSON object with keys: confirmed_temporal_facts[], causal_hypotheses[], evidence_for_each[], evidence_against_or_missing[], confounders[], tests_that_would_discriminate[], unsupported_conclusions[]. Do not infer sensor failure or causation. No record of a power interruption is not proof that none occurred.",
+      "HandoffTokenLimits": {
+        "stage_reasoning:deepseek_causal_trace": 1100
+      },
+      "OutputContract": "Return exactly one JSON object with keys: confirmed_temporal_facts[], causal_hypotheses[], evidence_for_each[], evidence_against_or_missing[], confounders[], tests_that_would_discriminate[], unsupported_conclusions[]. Do not infer sensor failure or causation. No record of a power interruption is not proof that none occurred."
+    }
+  ],
+  "FinalOutputStageId": "gemma_causal_trace_adjudication",
+  "FinalOutputLabel": "BM-CAUSAL-001: DeepSeek trace-assisted Gemma",
+  "ContextManager": {
+    "Mode": "ExactTokenizerPreflight",
+    "SafetyMarginTokens": 256,
+    "MinimumOutputTokens": 240,
+    "StopOnTruncation": true,
+    "Description": "Use exact active-model KoboldCpp token counts. Keep source input and final output contract identical between direct and assisted routes. No prompt or output allowance is silently shortened."
+  },
+  "FailureHandling": {
+    "CreateRecoveryCase": true,
+    "RecoveryCouncilPipelineId": "Pipeline_Error_Review_Council",
+    "AutomaticRetry": false,
+    "Description": "Preserve the failed stage and continue only at the independent campaign-job boundary. Do not retry or hot-swap inside the active generation."
+  },
+  "BenchmarkPresetSets": [
+    {
+      "Id": "P0-InstalledBaseline",
+      "Name": "Installed profile baseline",
+      "Purpose": "Control condition. Uses the exact sampler values in each installed model profile.",
+      "ByProfileId": {}
+    },
+    {
+      "Id": "P1-Conservative",
+      "Name": "Conservative compound comparison",
+      "Purpose": "Benchmark-only role settings; not launcher defaults and not pre-qualified.",
+      "ByProfileId": {
+        "Gemma-4-26B-A4B": {
+          "temperature": 0.7,
+          "top_p": 0.95,
+          "top_k": 64
+        },
+        "Phi-4-mini-instruct": {
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "top_k": 20
+        },
+        "DeepSeek-R1-Distill-Llama-8B-Uncensored": {
+          "temperature": 0.4,
+          "top_p": 0.95
+        },
+        "L3-8B-Stheno-v3.2": {
+          "temperature": 0.95,
+          "top_k": 50,
+          "min_p": 0.075,
+          "rep_pen": 1.1
+        },
+        "Nemotron-3-Nano-4B": {
+          "temperature": 1,
+          "top_p": 1
+        }
+      }
+    },
+    {
+      "Id": "P2-Exploratory",
+      "Name": "Exploratory compound comparison",
+      "Purpose": "Higher-variation benchmark-only role settings; not recommendations and not pre-qualified.",
+      "ByProfileId": {
+        "Gemma-4-26B-A4B": {
+          "temperature": 1.2,
+          "top_p": 0.98,
+          "top_k": 80
+        },
+        "Phi-4-mini-instruct": {
+          "temperature": 0.4,
+          "top_p": 0.95,
+          "top_k": 20
+        },
+        "DeepSeek-R1-Distill-Llama-8B-Uncensored": {
+          "temperature": 0.8,
+          "top_p": 0.95
+        },
+        "L3-8B-Stheno-v3.2": {
+          "temperature": 1.35,
+          "top_k": 60,
+          "min_p": 0.075,
+          "rep_pen": 1.1
+        },
+        "Nemotron-3-Nano-4B": {
+          "temperature": 1.15,
+          "top_p": 1
+        }
+      }
+    }
+  ],
+  "BenchmarkLogging": {
+    "Enabled": true,
+    "PromptForOptIn": false,
+    "DatasetName": "Matched_MultiModel_Support_Pilot_v0160"
+  },
+  "EngineeringBenchmark": {
+    "ProjectId": "LocalAI_System_Engineering",
+    "Track": "Matched_MultiModel_Support_Pilot",
+    "ExperimentId": "Pilot_Causal_DeepSeekTraceGemma_v0160",
+    "Hypothesis": "Compare direct single-model output against the specified support-model handoff under identical source input, final-output contract and matched model-specific sampler set."
+  }
+}
