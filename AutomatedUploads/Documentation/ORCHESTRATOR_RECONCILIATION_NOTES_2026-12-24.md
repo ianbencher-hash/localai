@@ -445,7 +445,7 @@ Benchmark policy reaffirmed:
 - The goal is reliable, correct, complete task and pipeline output, not maximum tokens/sec. Long processing times are acceptable when quality and completion are good.
 - The existing EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2 remains authoritative for its already-defined baseline queue.
 - Suitable later campaigns must include the unchanged baseline plus a notable set of speculative compound parameter bundles (multiple related settings changed together), followed by refinement of promising bundles. One-factor tests may diagnose bundles but must not replace that established compound exploration.
-- Qwen-family capability/parameter supplement: [QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md](QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md).
+- Qwen-family capability/parameter supplement: [QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.2.md](QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.2.md).
 - BM-CODE-001 has been added as a later coding-role scene. It is not part of the approved first Qwen entry battery.
 
 Do not launch semantic Qwen benchmark queues until the corrected visible API smoke and clean unload/stop pass for the exact model/runtime version.
