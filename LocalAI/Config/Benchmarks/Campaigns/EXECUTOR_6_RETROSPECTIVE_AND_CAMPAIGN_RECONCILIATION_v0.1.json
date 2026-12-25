@@ -1,0 +1,256 @@
+{
+  "SchemaVersion": 1,
+  "ReviewId": "Executor6_CampaignRetrospective_v0.1",
+  "Date": "2026-12-25",
+  "Repository": "ianbencher-hash/localai",
+  "Branch": "uploaderworkaround",
+  "BaseCommit": "3582a9f1550a9af3c79e1894905574f04e36ebcb",
+  "EvidenceState": {
+    "HistoricalPipeline": {
+      "CampaignId": "Matched_MultiModel_Support_Pilot_v0160",
+      "Status": "CompletedWithFailures",
+      "PipelineCells": 18,
+      "Completed": 12,
+      "Failed": 6,
+      "PlannedModelStageGenerations": 51,
+      "SamplerSets": [
+        "P0-InstalledBaseline",
+        "P1-Conservative",
+        "P2-Exploratory"
+      ],
+      "SamplerSetsAreIndependentReplications": false,
+      "HistoricalRows": [
+        [
+          "KESTREL-RPG",
+          "Control",
+          "P0-InstalledBaseline",
+          "Pilot_Kestrel_GemmaControl_v0160",
+          "Failed",
+          "20261225_142201_500",
+          "DeepSeek first stage inherited active model; prompt2204+output2100+safety256=4560 exceeds context4096; no generation."
+        ],
+        [
+          "KESTREL-RPG",
+          "Candidate",
+          "P0-InstalledBaseline",
+          "Pilot_Kestrel_PhiSpecialists_v0160",
+          "Failed",
+          "20261225_142222_919",
+          "Phi timeline returned185 words against35-180 contract; pipeline stopped."
+        ],
+        [
+          "KESTREL-RPG",
+          "Control",
+          "P1-Conservative",
+          "Pilot_Kestrel_GemmaControl_v0160",
+          "Failed",
+          "20261225_142300_420",
+          "Same DeepSeek first-stage strict-fit rejection at context4096."
+        ],
+        [
+          "KESTREL-RPG",
+          "Candidate",
+          "P1-Conservative",
+          "Pilot_Kestrel_PhiSpecialists_v0160",
+          "Failed",
+          "20261225_142315_445",
+          "Gemma adjudication prompt2410+max1450+safety256=4116 exceeds4096; refused before generation."
+        ],
+        [
+          "KESTREL-RPG",
+          "Control",
+          "P2-Exploratory",
+          "Pilot_Kestrel_GemmaControl_v0160",
+          "Failed",
+          "20261225_142424_762",
+          "Same DeepSeek first-stage strict-fit rejection at context4096."
+        ],
+        [
+          "KESTREL-RPG",
+          "Candidate",
+          "P2-Exploratory",
+          "Pilot_Kestrel_PhiSpecialists_v0160",
+          "Failed",
+          "20261225_142439_791",
+          "Gemma stage fit at4015; Stheno draft prompt2746+max1500+safety256=4502 exceeds4096; refused."
+        ]
+      ],
+      "Causal": [
+        {
+          "Role": "Control",
+          "SamplerSet": "P0",
+          "RunId": "20261225_142709_160",
+          "Status": "Completed"
+        },
+        {
+          "Role": "Candidate_DeepSeekReasoningContent",
+          "SamplerSet": "P0",
+          "RunId": "20261225_142834_739",
+          "Status": "Completed"
+        },
+        {
+          "Role": "Control",
+          "SamplerSet": "P1",
+          "RunId": "20261225_143117_385",
+          "Status": "Completed"
+        },
+        {
+          "Role": "Candidate_DeepSeekReasoningContent",
+          "SamplerSet": "P1",
+          "RunId": "20261225_143212_530",
+          "Status": "Completed"
+        },
+        {
+          "Role": "Control",
+          "SamplerSet": "P2",
+          "RunId": "20261225_143441_174",
+          "Status": "Completed"
+        },
+        {
+          "Role": "Candidate_DeepSeekReasoningContent",
+          "SamplerSet": "P2",
+          "RunId": "20261225_143536_469",
+          "Status": "Completed"
+        }
+      ],
+      "Semantic": [
+        {
+          "Role": "Control_GemmaDirect",
+          "SamplerSet": "P0",
+          "RunId": "20261225_143754_059",
+          "Status": "Completed"
+        },
+        {
+          "Role": "Candidate_PhiEvidenceMap",
+          "SamplerSet": "P0",
+          "RunId": "20261225_143848_600",
+          "Status": "Completed"
+        },
+        {
+          "Role": "Control_GemmaDirect",
+          "SamplerSet": "P1",
+          "RunId": "20261225_144045_980",
+          "Status": "Completed"
+        },
+        {
+          "Role": "Candidate_PhiEvidenceMap",
+          "SamplerSet": "P1",
+          "RunId": "20261225_144142_139",
+          "Status": "Completed"
+        },
+        {
+          "Role": "Control_GemmaDirect",
+          "SamplerSet": "P2",
+          "RunId": "20261225_144336_818",
+          "Status": "Completed"
+        },
+        {
+          "Role": "Candidate_PhiEvidenceMap",
+          "SamplerSet": "P2",
+          "RunId": "20261225_144429_404",
+          "Status": "Completed"
+        }
+      ]
+    },
+    "Standalone80": {
+      "QualificationIndexPath": "LocalAI/Logs/Benchmarks/StandaloneModel/QualificationIndex.json",
+      "Records": 80,
+      "TaskSuccess": "NotScored",
+      "HumanSemanticReview": "Pending",
+      "Qualification": "UNQUALIFIED",
+      "ClearedQueueArchive": "AutomatedUploads/Logs/Benchmarks/StandaloneModel/QueueArchives/StandaloneBenchmarkQueue_20261225_132906_516_dfde665c.json",
+      "Jobs": 80,
+      "Completed": 54,
+      "CompletedWithWarnings": 26,
+      "ArchiveReason": "UserRequestedQueueClear",
+      "Rerun": false
+    },
+    "Initial18": {
+      "LaneId": "LEGACY-FIRST-WAVE-18",
+      "DeclaredJobCount": 18,
+      "RecoveredJobs": 0,
+      "Status": "BlockedMissingAuthority",
+      "DoNotSubstitute": [
+        "v0.16.0 18-cell pipeline campaign",
+        "v0.5 42-request core",
+        "archived 60-job queue",
+        "cleared 80-job campaign"
+      ]
+    },
+    "Legacy42": {
+      "LaneId": "LEGACY-TARGETED-CORE-42",
+      "Jobs": 42,
+      "Models": {
+        "Gemma": 18,
+        "Phi": 15,
+        "Nemotron": 6,
+        "DeepSeekTraceOnly": 3
+      },
+      "ConditionalNemotronFollowup": 6,
+      "ConditionalStatus": "HeldUntilN4RepeatablyBeatsN0",
+      "ContextTokens": {
+        "Gemma": 3072,
+        "Phi": 3072,
+        "Nemotron": 3072,
+        "DeepSeek": 4096
+      },
+      "OutputTokens": {
+        "GemmaSynth": 1100,
+        "GemmaSemantic": 1200,
+        "PhiAudit": 1200,
+        "NemotronChron": 1400,
+        "DeepSeekTrace": 2000
+      },
+      "Status": "Prepared_Gated"
+    },
+    "Qwen36": {
+      "ModelSha256": "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+      "Runtimes": [
+        {
+          "Version": "1.8.8",
+          "Sha256": "7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a",
+          "PriorSmoke": "Invalid 48-token length/empty content",
+          "RequiredNext": "Corrected v0.2.9 96-token visible-output smoke 3/3"
+        },
+        {
+          "Version": "1.8.9",
+          "Sha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+          "SmokeRunId": "20261225_064253_897_debbbe0a",
+          "Smoke": "3/3 visible QWEN36_RUNTIME_OK, stop, exact model id; unload/owner stop passed",
+          "TechnicalCliRunId": "20261225_064539_363_be43aee3",
+          "Status": "Technical pilot entry only"
+        }
+      ],
+      "SemanticPilots": 14,
+      "PerRuntimePilot7": true,
+      "LongMatrixPerRuntime": 48,
+      "LongMatrixTotal": 96,
+      "LongMatrixStatus": "Gated_UntilPilotHumanReview",
+      "StrictChatTemplatePreflight": "Blocked: raw /tokenize does not render chat template; /v1/messages/count_tokens is Anthropic Messages and not equivalent to /v1/chat/completions."
+    },
+    "Qwen4": {
+      "Model": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
+      "FirstShardSha256": "f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c",
+      "ExternalPlePath": "E:\\RAG\\Qwen4-35B-A3B-ngram-Q8_0.gguf_file",
+      "ExternalPleBytes": 21760487616,
+      "ExternalPleSha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+      "ExternalPleReadOnly": true,
+      "RuntimeSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+      "Pilot7Status": "HeldUntilTechnicalPleGatePass",
+      "Long48Status": "GatedUntilPilotReview",
+      "TargetQualification": "NotRun"
+    }
+  },
+  "PipelineAssessment": {
+    "Kestrel": "No valid matched comparison; strict context failures and Phi timeline output contract failure. Original prompts and output contracts recovered from exact v0.16.0 source; v0.16.1 repair definitions created with 6144 candidate contexts and target measured approval holds.",
+    "Causal": "P0 DeepSeek reasoning_content to Gemma is the credible support-model candidate; P1/P2 are separate sampler conditions, not reps. Prepare fresh P0 matched three-repetition route (6 cells) for orchestrator approval.",
+    "Semantic": "Phi evidence-map intermediate did not materially improve Gemma direct adjudication and P2 added unsupported actor attribution; do not repeat Phi helper route."
+  },
+  "Engineering": {
+    "ResourceSampling": "Added Windows stage-boundary process/system/GPU counter sampler; missing counters stay null; no temperature reported without positive sensor mapping.",
+    "ContextOverride": "Added exact model/profile/machine/context memory-approval gate and in-memory KoboldCpp temporary ContextSize override. No permanent launch profile is overwritten.",
+    "ContractRepair": "Added one same-MaxTokens output-contract repair attempt, with original prompt preserved, full attempt capture, then stop on continued failure.",
+    "ReasoningHandoff": "Corrected EffectiveHandoffOutput capture to API reasoning_content only, with SHA-256; historical RunIds are not rewritten.",
+    "TaskGraph": "v0.14 remains schema+deterministic validator, not a live dynamic planner."
+  }
+}
