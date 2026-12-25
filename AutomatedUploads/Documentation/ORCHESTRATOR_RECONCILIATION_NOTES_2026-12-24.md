@@ -449,3 +449,16 @@ Benchmark policy reaffirmed:
 - BM-CODE-001 has been added as a later coding-role scene. It is not part of the approved first Qwen entry battery.
 
 Do not launch semantic Qwen benchmark queues until the corrected visible API smoke and clean unload/stop pass for the exact model/runtime version.
+
+### v0.2.8 package validation update (2026-12-25)
+
+The Windows CI status referenced by the Qwen handoff is now resolved:
+- Run 51707364108 completed successfully.
+- PowerShell parser/regression suite, exact package assembly and artifact upload all passed.
+- Artifact ID 17816718960, package name LocalAI_Qwen35Inference_v0.2.8.
+- Extracted installer ZIP: 71,853 bytes, SHA-256 fa57505160b3512ebf392d0ad3a75d58f4cdcdd5053a4b4791868f2b18c6be30.
+- The 13 expected payload files were independently listed and verified after extraction.
+
+The legacy v0.2.7 workflow has been replaced with a valid manual-only retirement workflow after malformed leftover trigger lines caused unnecessary old-workflow failures on push events. The v0.2.8 workflow remains the active packaging workflow.
+
+This resolves package/CI validation only. Target-side v1.8.9 download, device preflight, three exact visible smoke responses and unload/stop are still outstanding. See the latest Qwen handoff v0.2.5.
