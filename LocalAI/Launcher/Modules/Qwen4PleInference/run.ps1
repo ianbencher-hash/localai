@@ -152,7 +152,7 @@ function Invoke-Qwen4TechnicalQualification {
     }finally{
         $record.EndedAtUtc=[DateTime]::UtcNow.ToString('o')
         $record.FinalMemory=Get-Qwen4SystemMemorySnapshot;$record.FinalGpu=Get-Qwen4GpuSnapshot
-        if(Test-Path -LiteralPath $plePath -PathType Leaf -and [string]::IsNullOrWhiteSpace([string]$record.PleSha256After)){
+        if((Test-Path -LiteralPath $plePath -PathType Leaf) -and [string]::IsNullOrWhiteSpace([string]$record.PleSha256After)){
             try{$record.PleSha256After=Get-Qwen4Sha256 $plePath}catch{$record.Warnings+=('PLE final verification failed: '+$_.Exception.Message)}
         }
         if($record.Status -eq 'PassedTechnicalGate'){
@@ -179,6 +179,7 @@ while($true){
     Write-Host '1. Verify exact model / PLE / runtime hashes only'
     Write-Host '2. Run technical load, 96-token smoke (3/3), unload and owner-aware stop'
     Write-Host '3. Open Qwen4 technical logs'
+    Write-Host '4. Run Qwen4 seven-request semantic pilot (requires Passed technical gate)'
     Write-Host '0. Return'
     $choice=Read-Host 'Select an option'
     switch($choice){
@@ -201,6 +202,11 @@ while($true){
         [void](Read-Host 'Press Enter to return')
       }
       '3' {if(Test-Path -LiteralPath $runRoot){Start-Process explorer.exe -ArgumentList ('"'+$runRoot+'"')};[void](Read-Host 'Press Enter to return')}
+      '4' {
+        if(-not(Test-Path -LiteralPath $gatePath -PathType Leaf) -or [string](Get-Content -LiteralPath $gatePath -Raw -Encoding UTF8|ConvertFrom-Json).Status -ne 'Passed'){Write-Host 'Qwen4 technical PLE gate has not passed. Semantic pilot remains unavailable.' -ForegroundColor Yellow;[void](Read-Host 'Press Enter to return');continue}
+        & (Join-Path $moduleRoot 'Qwen4SemanticPilot.ps1') -WorkspaceRoot $WorkspaceRoot
+        [void](Read-Host 'Press Enter to return')
+      }
       '0' {return}
       default {Write-Host 'Invalid selection.' -ForegroundColor Yellow;Start-Sleep -Milliseconds 600}
     }
