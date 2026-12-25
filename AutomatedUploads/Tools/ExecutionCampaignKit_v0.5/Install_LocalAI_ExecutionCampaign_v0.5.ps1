@@ -166,7 +166,8 @@ $baselineHashes=@{
         '0285ca88fa721fdb8952f8e505d545a59c6e7c64',
         '7e35c16cce3089c183a90b05201c816ef2f2d441',
         'a3da9cd4fc3c9dc31c871666ca10a511c8dc1948',
-        '45d2e5b5795ea68946c671b17bbedde155bad4f4'
+        '45d2e5b5795ea68946c671b17bbedde155bad4f4',
+        '6f1982ce815f4494799716f18376d3ea04479b1e'
     )
     'launcher/modules/executioncampaign/run.ps1'=@(
         '5dc2957d608954846bcb9d825cd8402efb01dfa1',
