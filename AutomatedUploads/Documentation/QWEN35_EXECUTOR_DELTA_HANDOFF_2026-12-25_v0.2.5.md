@@ -1,5 +1,7 @@
 # Qwen-family Executor Delta Handoff v0.2.5
 
+> **Superseded:** use [QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.6.md](QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.6.md). v0.2.6 incorporates the 2026-12-25 RustingStrata 1.8.9 target preflight/load/smoke-controller failure, clean unload/stop, v0.2.9 package, Qwen4 4K PLE-disk pilot profile and four-scene three-set benchmark plan.
+
 Date: 2026-12-25  
 Repository: ianbencher-hash/localai  
 Branch: uploaderworkaround
