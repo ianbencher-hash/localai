@@ -2664,6 +2664,7 @@ function Test-ECQwenPilotReuseEligibility {
         [string]$ExpectedRenderContractSHA256,[int]$ExpectedContextTokens,[int]$ExpectedMaxTokens,
         [string]$ExpectedPresetId,$ExpectedPresetParameters,$ExpectedSerializedPresetParameters,
         [string]$ExpectedRequestSHA256,[string]$ExpectedRunnerSHA256,[string]$ExpectedManifestSHA256,
+        [string[]]$ExpectedRuntimeArguments,$ExpectedRuntimeEnvironment,
         [int]$ExpectedTemplateReserveTokens,[int]$ExpectedSafetyMarginTokens,
         [string]$ReviewStatus,$ReviewRecord
     )
@@ -2685,6 +2686,8 @@ function Test-ECQwenPilotReuseEligibility {
     if($null -eq $buildInfo -or $buildInfoHash -cne (Get-ECHashText -Text (ConvertTo-ECJson -Object $buildInfo))){[void]$errors.Add('RuntimeBuildInfoMissingOrHashMismatch')}
     $runtimeArgs=@(Get-ECProperty -Object $Record -Name 'RuntimeArguments' -Default @())
     $runtimeEnvironment=Get-ECProperty -Object $Record -Name 'RuntimeEnvironment' -Default $null
+    if((ConvertTo-ECJson -Object $runtimeArgs) -cne (ConvertTo-ECJson -Object @($ExpectedRuntimeArguments))){[void]$errors.Add('RuntimeLaunchArgumentsMismatch')}
+    if((ConvertTo-ECJson -Object $runtimeEnvironment) -cne (ConvertTo-ECJson -Object $ExpectedRuntimeEnvironment)){[void]$errors.Add('RuntimeEnvironmentMismatch')}
     $determinism=Test-ECQwenTemplateDeterminism -RuntimeId $ExpectedRuntimeId -RuntimeSHA256 $ExpectedRuntimeSHA256 -ModelSHA256 $ExpectedModelSHA256 -ApiModelId $ExpectedApiModelId -RuntimeBuildInfo $buildInfo -ServerArguments $runtimeArgs -RuntimeEnvironment $runtimeEnvironment -RendererMode ([string](Get-ECProperty -Object $Record -Name 'RendererMode' -Default '')) -JinjaEnabled ([bool](Get-ECProperty -Object $Record -Name 'JinjaEnabled' -Default $true)) -ChatTemplateOverride ([string](Get-ECProperty -Object $Record -Name 'ChatTemplateOverride' -Default ''))
     if(-not $determinism.Passed){[void]$errors.Add('RuntimeTemplateDeterminismCheckFailed')}
     $recomputedTemplate=Get-ECQwenTemplateIdentity -RuntimeId $ExpectedRuntimeId -RuntimeSHA256 $ExpectedRuntimeSHA256 -ModelSHA256 $ExpectedModelSHA256 -ApiModelId $ExpectedApiModelId -RuntimeBuildInfo $buildInfo -ServerArguments $runtimeArgs -RuntimeEnvironment $runtimeEnvironment -RendererMode ([string](Get-ECProperty -Object $Record -Name 'RendererMode' -Default '')) -JinjaEnabled ([bool](Get-ECProperty -Object $Record -Name 'JinjaEnabled' -Default $true)) -ChatTemplateOverride ([string](Get-ECProperty -Object $Record -Name 'ChatTemplateOverride' -Default '')) -ContextTokens $ExpectedContextTokens
