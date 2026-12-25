@@ -253,6 +253,9 @@ Do not modify `main` or merge the whole `AutomatedUploads/` tree. Work on `uploa
 
 ## 6. Relevant authorities and evidence links
 
+- [Orchestrator chat self-handover](ORCHESTRATOR_CHAT_SELF_HANDOVER_2026-12-25_v0.1.md)
+- [Ranked benchmark results assessment](BENCHMARK_RESULTS_RANKED_ASSESSMENT_2026-12-25_v0.1.md)
+
 - [Current v0.5 campaign specification](../NextBenchmarkBatch/EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.5.md)
 - [Current executor context capture v0.3](EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0715_v0.3.md)
 - [Qwen executor handoff v0.2.8](QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.8.md)
