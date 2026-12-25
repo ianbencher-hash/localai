@@ -438,7 +438,21 @@ It is not yet assigned to the Qwen runtime queue. Qwen3.6 and Qwen4 should first
 complete their own technical gates and approved base entry battery. Pipeline tests
 come after the individual model roles are demonstrated.
 
-v0.2.8 documentation does not claim that the revised smoke has already passed on
-the target machine. It must be repeated after the module and v1.8.9 executable are
-installed. CI synthetic tests check that exact visible output passes and reasoning-
-only, truncated, wrong-marker and request-error responses fail.
+WINDOWS CI AND PACKAGE (2026-12-25)
+--------------------------------------
+The v0.2.8 Windows workflow passed:
+  Workflow run: 51707364108
+  Run URL: https://github.com/ianbencher-hash/localai/actions/runs/51707364108
+  Artifact ID: 17816718960
+  Artifact name: LocalAI_Qwen35Inference_v0.2.8
+  Extracted installer ZIP: 71,853 bytes
+  Installer ZIP SHA-256: fa57505160b3512ebf392d0ad3a75d58f4cdcdd5053a4b4791868f2b18c6be30
+  Artifact retention expiry: 2027-01-08
+
+The GitHub Actions run passed the Windows PowerShell parser/regression step,
+exact payload assembly, and artifact upload. The synthetic smoke tests verify that
+exact visible text passes while reasoning-only, truncated, wrong-marker and
+request-error responses fail.
+
+This is not target-hardware qualification. The corrected smoke must still be run on
+the laptop after v0.2.8 is installed and RustingStrata 1.8.9 is downloaded/preflighted.
