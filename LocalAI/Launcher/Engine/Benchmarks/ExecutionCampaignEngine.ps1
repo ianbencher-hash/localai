@@ -483,10 +483,11 @@ function Invoke-ECQwenPhase {
         $runtime=Get-ECQwenRuntimeInfo -ModelId $modelId
         $modelJobs=@($queued|Where-Object {$_.ModelId -eq $modelId})
         $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent)
-        $started=$false
+        $startAttempted=$false
         try{
+            Assert-ECNoKoboldRuntime
+            $startAttempted=$true
             $runtime=Start-ECQwenRuntime -Runtime $runtime
-            $started=$true
             foreach($original in $modelJobs){
                 $live=Get-ECState
                 $job=@($live.Jobs|Where-Object {$_.JobId -eq $original.JobId})|Select-Object -First 1
@@ -514,7 +515,7 @@ function Invoke-ECQwenPhase {
                 }
             }
         }finally{
-            if($started){try{Stop-ECQwenRuntime -Runtime $runtime|Out-Null}catch{Write-Host ('CRITICAL: explicit unload/stop not confirmed; server state retained. '+$_.Exception.Message) -ForegroundColor Red}}
+            if($startAttempted){try{Stop-ECQwenRuntime -Runtime $runtime|Out-Null}catch{Write-Host ('CRITICAL: Qwen start/stop cleanup not confirmed; owner state retained for recovery. '+$_.Exception.Message) -ForegroundColor Red}}
             try{$restore=Restore-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace;Write-Host ('Processor ceiling restore: '+$restore.Status+' | '+$restore.Message) -ForegroundColor Green}
             catch{Write-Host ('CRITICAL: exact processor ceiling restore failed; recovery journal preserved: '+$_.Exception.Message) -ForegroundColor Red;throw}
         }
