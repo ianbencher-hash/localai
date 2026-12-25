@@ -190,7 +190,7 @@ try{
     $kestrelMutation.Stages=@($kestrelMutation.Stages)+@($kestrelMutation.Stages[0])
     $kestrelMutationCheck=Test-ECKestrelDirectDefinition -Definition $kestrelMutation -ControlDefinition $kestrelControl
     Add-Check 'Kestrel direct validator rejects a second model stage' (-not $kestrelMutationCheck.Passed -and @($kestrelMutationCheck.Errors|Where-Object {$_ -eq 'SingleStageRequired'}).Count -eq 1) 'The comparator must remain single-stage.'
-    $campaignMenuText=Get-LocalText 'Modules\ExecutionCampaign\run.ps1'
+    $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     Add-Check 'Kestrel comparator has separate explicit release and run menu actions' ($campaignMenuText.Contains('Release-ECKestrelDirectGemma -Rationale') -and $campaignMenuText.Contains("'25'{Invoke-ECReleaseKestrelDirectGemma") -and $campaignMenuText.Contains("'26'{Invoke-ECKestrelDirectGemma")) 'Operator release and run must be separate explicit actions.'
     Add-Check 'Kestrel campaign controller starts held, requires calculation-plan source and tracks one generation' ($engineComponentText.Contains('function Release-ECKestrelDirectGemma') -and $engineComponentText.Contains('function Get-ECKestrelDirectReadiness') -and $engineComponentText.Contains('function Invoke-ECKestrelDirectGemma') -and $engineComponentText.Contains('GenerationCount') -and $engineComponentText.Contains('CalculationPlanSHA256') -and $engineComponentText.Contains('HeldNoSafeContext')) 'Held release/readiness/one-shot gate is incomplete.'
 
