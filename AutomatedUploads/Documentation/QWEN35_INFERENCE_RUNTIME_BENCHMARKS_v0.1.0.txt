@@ -435,3 +435,129 @@ Downloaded/extracted installer ZIP:
   Payload: 13 expected files, independently inspected.
 
 This is code/package validation only. No target model load or RustingStrata 1.8.9 hardware qualification occurred in CI.
+
+RUSTINGSTRATA 1.8.9 TARGET PRELIGHT / LOAD / SMOKE FAILURE / CLEAN UNLOAD (2026-12-25)
+======================================================================================
+
+User confirmed RustingStrata v1.8.9 Windows x64 was downloaded and its executable
+SHA-256 verified at:
+  C:\LocalAI\Applications\Other\RustingStrata\v1.8.9\rustingstrata.exe
+Download manifest:
+  C:\LocalAI\Applications\Other\Qwen35RuntimeDownloads.json
+
+Option 18:
+- Qwen3.6 model hash passed through isolated bounded-memory worker (11.45 GiB file).
+- RustingStrata executable hash passed (38.27 MiB).
+- Vulkan/model preflight exited 0.
+- RX 6600M / gfx1032 Vulkan and device-coherent-memory check passed.
+- Gate: C:\LocalAI\Launcher\State\Qwen36RustingStrata189Gate.json
+- CLI evidence: C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-25\20261225_053142_137_84769499.json
+- Preflight was no-weight-upload/model capability check, not generation.
+
+Option 19:
+- Server started on 127.0.0.1:8081, PID 9056.
+- Qwen3.6 load passed far enough to enter API smoke response handling.
+- Controller failed with PowerShell PropertyNotFoundException because the API response
+  message object did not expose optional property reasoning_content.
+- Exact source fault: RustingStrataLifecycle.ps1 line 833 in the then-installed v0.2.8
+  implementation, inside Test-Qwen36SmokeResponse.
+- This is a controller JSON-shape bug, not an AMD Vulkan/device preflight failure.
+- No visible output value or finish_reason was successfully saved; do not count this
+  attempt as a completed generation or a smoke pass.
+- Server state had SmokeStatus=InProgress, SmokeRepetitions=0, ApiModelId blank.
+- Server run ID: 20261225_053234_135_06270cd7
+
+Option 20:
+- /health reported waiting=0.
+- POST /api/unload returned status=ok, success=true, unloaded=true.
+- Controller revalidated exact PID, executable, model path, port and process start time.
+- Exact owned PID 9056 was stopped; StopPhase=Completed, UnloadStatus=Confirmed.
+- ProcessStopMethod=ExactPidForceAfterApiUnload.
+- Archive:
+  C:\LocalAI\Launcher\State\Qwen36RustingStrata189Server.json.stopped-20261225_053519.json
+- Server stdout/stderr:
+  C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-25\20261225_053234_135_06270cd7.server.stdout.log
+  C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-25\20261225_053234_135_06270cd7.server.stderr.log
+
+Resource samples while loading showed the process working set mostly about 0.65-1.1 GB, with a recorded peak around7.19GB and private bytes around7.55GB at the final sample. Free physical memory at the last sample was about10.45GB. These are startup/load samples only, not full-run peak telemetry; CPU/GPU temperature and dedicated VRAM were not measured.
+
+QWEN MODULE v0.2.9 OPTIONAL API PROPERTY FIX
+============================================
+
+v0.2.9 added Get-Qwen36OptionalPropertyValue to read optional properties from
+PSCustomObject and IDictionary response objects without direct property dereferencing.
+It handles a response which has visible message.content but omits reasoning_content.
+Missing visible content remains a normal smoke failure. The smoke still requires all
+three requests to return exact visible QWEN36_RUNTIME_OK and finish_reason=stop.
+
+Synthetic Windows regression now covers:
+- valid response containing content and reasoning_content;
+- valid content-only response without reasoning_content;
+- dictionary-shaped response;
+- missing visible content;
+- reasoning-only/truncated response;
+- wrong visible marker;
+- API request failure.
+
+Windows CI v0.2.9 passed:
+  Run 51726872495
+  https://github.com/ianbencher-hash/localai/actions/runs/51726872495
+  Parser/regression: PASS
+  Package assembly: PASS
+  Artifact upload: PASS
+  Artifact ID: 17825332815
+  Artifact name: LocalAI_Qwen35Inference_v0.2.9
+  Expiry: 2027-01-08
+  Extracted installer ZIP: 73,991 bytes
+  SHA-256: 39e4976c5de6eaab93fa324e024eb483f87f192cafd82f8f388b41dfec728b81
+
+This is source/package validation only. The corrected smoke still needs to be run on the
+target laptop after installing v0.2.9. Do not launch semantic batches until three
+visible completions pass and unload/stop is confirmed again.
+
+QWEN FOUR-SCENE SEMANTIC CAMPAIGN
+=================================
+
+The new authority is:
+  AutomatedUploads/NextBenchmarkBatch/EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.3.md
+
+For Qwen3.6 first, then Qwen4 after its independent PLE/runtime gate, reuse four
+existing scene files unchanged:
+  BM-CHRON-001
+  BM-SYNTH-001
+  BM-WRITE-001
+  BM-SEMANTIC-001
+
+For each model:
+- approved thinking baseline, 3 fresh repetitions per scene = 12 jobs;
+- three compound speculative sampler presets, 3 fresh repetitions per scene = 36 jobs;
+- total 48 semantic generations per qualified Qwen model.
+
+Initial comparison holds each scene's existing MaxTokens cap and context4096 fixed
+within the model's sampler test, subject to the Qwen4 PLE pilot passing memory checks.
+Compound presets vary multiple sampler fields together by design. Record the actual
+serialized request and mark unsupported fields; do not silently assume application.
+
+Do not confuse this Qwen common comparison suite with older model-specific standalone
+scene assignments. Preserve each existing model's four-scene role assignments for
+the later all-model standalone benchmark set.
+
+THREE SETS AFTER THE QWEN BASELINES
+===================================
+
+The wider campaign is split into:
+1. Standalone-model capability/preset benchmark.
+2. Multi-model pipeline benchmark.
+3. Controller/orchestrator benchmark.
+
+Runtime/offload is a separate technical qualification track. Semantic quality, format
+validity, whole-pipeline utility, runtime reliability, and speed/resource/thermal
+feasibility remain distinct result dimensions. Promote single-model launcher defaults
+only after repeatable role-specific evidence and human review; keep old preset IDs,
+profiles and rollback paths.
+
+Latest detailed documents:
+- EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.3.md
+- QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.2.md
+- EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0550_v0.1.md
+- QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.6.md
