@@ -152,8 +152,8 @@ function Invoke-Qwen4TechnicalQualification {
     }finally{
         $record.EndedAtUtc=[DateTime]::UtcNow.ToString('o')
         $record.FinalMemory=Get-Qwen4SystemMemorySnapshot;$record.FinalGpu=Get-Qwen4GpuSnapshot
-        if(Test-Path -LiteralPath $plePath -PathType Leaf){
-            try{$record.PleSha256Final=Get-Qwen4Sha256 $plePath}catch{$record.Warnings+=('PLE final verification failed: '+$_.Exception.Message)}
+        if(Test-Path -LiteralPath $plePath -PathType Leaf -and [string]::IsNullOrWhiteSpace([string]$record.PleSha256After)){
+            try{$record.PleSha256After=Get-Qwen4Sha256 $plePath}catch{$record.Warnings+=('PLE final verification failed: '+$_.Exception.Message)}
         }
         if($record.Status -eq 'PassedTechnicalGate'){
             Write-Qwen4Json -Path $gatePath -Object ([pscustomobject]@{
