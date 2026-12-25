@@ -379,3 +379,12 @@ Before constructing a real queue:
 - No existing queue, registry, installed model, runtime or generation profile is replaced as a side effect of preparing this campaign.
 
 **Current state:** this document and the three new scenes are staged design assets only. No live queue has been created, no model has been loaded, no inference has been run, no active registry has been modified, and no Qwen runtime has been qualified by this campaign.
+
+## Additive project policy confirmation (2026-12-25)
+
+This design document and the exact queue decisions in EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2.md remain authoritative for the existing first campaign. The user has again confirmed two persistent principles for later campaigns:
+
+1. **Quality and successful task completion are the objective, not speed.** A slow model or multi-stage pipeline is acceptable when the final work is correct, complete, grounded and reliable. Token rate/time/resource use are feasibility and operational measurements, not a substitute quality score.
+2. Suitable campaigns must include a baseline plus a notable set of speculative compound presets that vary multiple related parameters together. Test those bundles first, preserve exact settings/results, and refine promising bundles. One-factor tests may diagnose a bundle; they do not replace the established compound exploration.
+
+The new Qwen-family extension is documented in [QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md](../Documentation/QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md). It preserves the approved base Qwen scenes and adds later role-focused comparisons for writing, reasoning, coding, RPG continuity, tools/RAG and full pipeline utility. It does not authorize semantic Qwen queues before exact runtime/API visible-completion and unload/stop gates pass.
