@@ -8,7 +8,7 @@
 
 This document is the authoritative execution decision for the next benchmark campaign. It supersedes v0.4 where they differ and reconciles the Qwen-specific rules from this chat with the orchestrator-chat task-graph and cumulative-engineering-benchmark plan. It replaces the monolithic long queue with independently gated lanes, sets the first targeted legacy-model batch and multi-scenario pipeline pilot, and adds a post-benchmark single-model preset promotion review. Reuse evidence to exclude unsuitable model-role combinations; do not test every model on every purpose.
 
-The executor should implement the scenes, exact request presets, qualification gates, queues, and one matched pipeline experiment below. The implementation must remain staged/recoverable and must not silently alter the active installation or merge the staging tree wholesale into `main`.
+The executor should implement the scenes, exact request presets, qualification gates, independently gated queue lanes, fallback execution, the multi-scenario pipeline pilot, and evidence-gated launcher preset review below. The implementation must remain staged/recoverable and must not silently alter the active installation or merge the staging tree wholesale into `main`.
 
 ---
 
@@ -29,7 +29,7 @@ Every queue manifest must be divided into independently eligible **lanes** and s
 - **Scene/context cells:** each model + scene + context + preset combination is separately identified and tracked. A scene-specific failure must not invalidate unrelated scenes.
 - **Conditional lanes:** tests that are only justified after a prior result (for example, Nemotron one-factor isolation) remain separately held until their evidence gate is met.
 
-Before the long queue, the small batch/pilot exercises every planned lane with a viability sample. A lane is approved, held or rejected based on the configured hard checks plus human review. A single pilot response is not enough to declare semantic qualification, but it can detect obvious non-viability: context overflow, prompt truncation, wrong model identity, unsupported/unapplied required parameter, empty or abnormal completion, repeated loop/truncation, schema/contract failure, or clear catastrophic role mismatch.
+Before the long queue, the small batch/pilot exercises every planned lane with a viability sample. A lane is approved, held or rejected based on the configured hard checks plus human review. A single pilot response is not enough to declare semantic qualification. Deterministic failures (context overflow, prompt truncation, wrong model identity, API rejection, required parameter not applied, empty/abnormal completion, output truncation or schema/contract breakage) may hold the affected lane immediately. One semantically weak but otherwise valid sample should normally mark the lane HeldForReview, not conclusively Rejected; use the human review and, where the decision would eliminate a substantial queue, one targeted repeat before discarding that lane. This avoids replacing a 48-run failure with a one-sample false negative.
 
 **Fallback execution behaviour:**
 
