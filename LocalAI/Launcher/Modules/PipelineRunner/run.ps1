@@ -815,6 +815,7 @@ function Invoke-PipelineDefinition {
             }
         }
         $saved=Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record
+        $script:LastPipelineRunJsonPath=[string]$saved.JsonPath
         if ($record.BenchmarkOptIn) {
             try {
                 $benchmarkFiles=Save-LocalAIBenchmarkCopy -SavedRun $saved -RunRecord $record
@@ -970,6 +971,7 @@ function Invoke-PipelineBenchmarkCampaign {
     if ($confirmation -cne 'RUN') { Write-Host 'Campaign not started.' -ForegroundColor DarkGray; return }
 
     $sharedRuntimeFailure=$false
+    $script:ThermalConsecutiveHeavyRuns=0
     foreach ($job in $pending) {
         $scenario=@($manifest.Scenarios | Where-Object { [string]$_.Id -eq [string]$job.ScenarioId }) | Select-Object -First 1
         if ($null -eq $scenario) { throw ('Campaign scenario missing: '+$job.ScenarioId) }
