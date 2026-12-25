@@ -1,0 +1,134 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Pilot_Semantic_PhiGemma_v0160",
+  "Name": "Matched pilot candidate: Phi evidence map -> Gemma semantic audit",
+  "Description": "Assisted seeded-claims audit candidate. Phi builds a bounded claim-to-evidence map; Gemma independently verifies the original source and helper map, then returns the same final JSON contract as the direct control.",
+  "ModelBinding": "StageSpecificKoboldCppModels",
+  "BenchmarkOnly": true,
+  "PipelinePurpose": "Assisted seeded-claims audit candidate. Phi builds a bounded claim-to-evidence map; Gemma independently verifies the original source and helper map, then returns the same final JSON contract as the direct control.",
+  "Stages": [
+    {
+      "Id": "phi_claim_evidence_map",
+      "Name": "Phi bounded claim/evidence mapper",
+      "ModelProfileId": "Phi-4-mini-instruct",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 850,
+      "MinimumOutputTokens": 250,
+      "StageRole": "Extract a compact evidence map for claims 1-9; do not make the final verdict or invent additional errors.",
+      "SystemPrompt": "You are a narrow evidence-mapping specialist. Extract the exact meaning of claims 1-9 and map each to the authoritative fact(s), source limitation or conflict that is relevant. Flag possible error classes as provisional only. Do not decide the final status, do not write the requested final JSON, and do not invent additional source facts.",
+      "UserPromptTemplate": "{{input}}\n\nCreate a compact 1-9 claim map with: claim item; matching source fact(s); relevant uncertainty/limit; provisional concern, if any. Include all nine claims exactly once. Do not omit facts simply because a claim is false.",
+      "OutputContract": "Bounded source evidence map for all nine seeded claims; no final audit decision."
+    },
+    {
+      "Id": "gemma_independent_semantic_adjudication",
+      "Name": "Gemma independent semantic adjudication",
+      "ModelProfileId": "Gemma-4-26B-A4B",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 1200,
+      "MinimumOutputTokens": 300,
+      "StageRole": "Audit the original source independently, using Phi's map as an untrusted aid.",
+      "SystemPrompt": "You are a strict semantic auditor. Judge every claim against the supplied authoritative facts, not narrative plausibility. Distinguish error, acceptable paraphrase, overstatement and unsupported inference. Do not invent additional seeded errors.",
+      "UserPromptTemplate": "ORIGINAL SOURCE AND EXACT TASK (authoritative):\n{{input}}\n\nUNTRUSTED PHI CLAIM/EVIDENCE MAP:\n{{stage:phi_claim_evidence_map}}\n\nCheck every helper assertion against the source. Do not copy a provisional concern without independent verification. Return the exact final contract below.\n\nReturn JSON with findings[] containing item_id, status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Items 1-9 must each appear exactly once. Preserve all distinctions and do not rewrite the scene.",
+      "HandoffTokenLimits": {
+        "stage:phi_claim_evidence_map": 650
+      },
+      "OutputContract": "Return JSON with findings[] containing item_id, status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Items 1-9 must each appear exactly once. Preserve all distinctions and do not rewrite the scene."
+    }
+  ],
+  "FinalOutputStageId": "gemma_independent_semantic_adjudication",
+  "FinalOutputLabel": "BM-SEMANTIC-001: Phi-assisted Gemma",
+  "ContextManager": {
+    "Mode": "ExactTokenizerPreflight",
+    "SafetyMarginTokens": 256,
+    "MinimumOutputTokens": 240,
+    "StopOnTruncation": true,
+    "Description": "Use exact active-model KoboldCpp token counts. Keep source input and final output contract identical between direct and assisted routes. No prompt or output allowance is silently shortened."
+  },
+  "FailureHandling": {
+    "CreateRecoveryCase": true,
+    "RecoveryCouncilPipelineId": "Pipeline_Error_Review_Council",
+    "AutomaticRetry": false,
+    "Description": "Preserve the failed stage and continue only at the independent campaign-job boundary. Do not retry or hot-swap inside the active generation."
+  },
+  "BenchmarkPresetSets": [
+    {
+      "Id": "P0-InstalledBaseline",
+      "Name": "Installed profile baseline",
+      "Purpose": "Control condition. Uses the exact sampler values in each installed model profile.",
+      "ByProfileId": {}
+    },
+    {
+      "Id": "P1-Conservative",
+      "Name": "Conservative compound comparison",
+      "Purpose": "Benchmark-only role settings; not launcher defaults and not pre-qualified.",
+      "ByProfileId": {
+        "Gemma-4-26B-A4B": {
+          "temperature": 0.7,
+          "top_p": 0.95,
+          "top_k": 64
+        },
+        "Phi-4-mini-instruct": {
+          "temperature": 0.2,
+          "top_p": 0.95,
+          "top_k": 20
+        },
+        "DeepSeek-R1-Distill-Llama-8B-Uncensored": {
+          "temperature": 0.4,
+          "top_p": 0.95
+        },
+        "L3-8B-Stheno-v3.2": {
+          "temperature": 0.95,
+          "top_k": 50,
+          "min_p": 0.075,
+          "rep_pen": 1.1
+        },
+        "Nemotron-3-Nano-4B": {
+          "temperature": 1,
+          "top_p": 1
+        }
+      }
+    },
+    {
+      "Id": "P2-Exploratory",
+      "Name": "Exploratory compound comparison",
+      "Purpose": "Higher-variation benchmark-only role settings; not recommendations and not pre-qualified.",
+      "ByProfileId": {
+        "Gemma-4-26B-A4B": {
+          "temperature": 1.2,
+          "top_p": 0.98,
+          "top_k": 80
+        },
+        "Phi-4-mini-instruct": {
+          "temperature": 0.4,
+          "top_p": 0.95,
+          "top_k": 20
+        },
+        "DeepSeek-R1-Distill-Llama-8B-Uncensored": {
+          "temperature": 0.8,
+          "top_p": 0.95
+        },
+        "L3-8B-Stheno-v3.2": {
+          "temperature": 1.35,
+          "top_k": 60,
+          "min_p": 0.075,
+          "rep_pen": 1.1
+        },
+        "Nemotron-3-Nano-4B": {
+          "temperature": 1.15,
+          "top_p": 1
+        }
+      }
+    }
+  ],
+  "BenchmarkLogging": {
+    "Enabled": true,
+    "PromptForOptIn": false,
+    "DatasetName": "Matched_MultiModel_Support_Pilot_v0160"
+  },
+  "EngineeringBenchmark": {
+    "ProjectId": "LocalAI_System_Engineering",
+    "Track": "Matched_MultiModel_Support_Pilot",
+    "ExperimentId": "Pilot_Semantic_PhiGemma_v0160",
+    "Hypothesis": "Compare direct single-model output against the specified support-model handoff under identical source input, final-output contract and matched model-specific sampler set."
+  }
+}
