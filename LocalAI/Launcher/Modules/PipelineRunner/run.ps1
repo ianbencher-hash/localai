@@ -90,8 +90,8 @@ function Get-LocalAIPipelineBenchmarkPreset {
     }
 }
 function New-RunRecord {
-    param([string]$Name,[string]$Model,[string]$ModelFile,[string]$ProfileId,[string]$ProfileName)
-    return [pscustomobject]@{SchemaVersion=3;RunId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff');Name=$Name;PipelineId=$null;PipelinePurpose=$null;OriginalInput=$null;Status='Running';StartedAt=(Get-Date).ToString('o');CompletedAt=$null;Model=$Model;ModelFile=$ModelFile;ModelProfile=$ProfileName;ModelProfileId=$ProfileId;Endpoint=$baseUrl;LastCompletedStage=$null;LastAttemptedStage=$null;FinalOutputStageId=$null;FinalOutputLabel=$null;FinalOutput=$null;ErrorMessage=$null;FailureAssessment=$null;RecoveryCaseJsonPath=$null;RecoveryCaseTextPath=$null;CalculationPlanPath=$null;CalculationVerificationJsonPath=$null;CalculationVerificationTextPath=$null;CalculationVerificationStatus=$null;CalculationExtractionEnabled=$false;CalculationExtractionStageId=$null;CalculationExtractionStatus=$null;CalculationExtractionSourcePath=$null;CalculationExtractionCandidatePath=$null;CalculationExtractionJsonPath=$null;CalculationExtractionTextPath=$null;ReferenceFilesLoaded=@();RetrievalStatus=$null;RetrievalPacketPath=$null;RetrievalQuery=$null;RetrievalResultCount=0;RetrievalModelFingerprint=$null;RetrievalStdoutPath=$null;BenchmarkOptIn=$false;BenchmarkDatasetName=$null;BenchmarkLogged=$false;BenchmarkFolder=$null;BenchmarkJsonPath=$null;BenchmarkTextPath=$null;BenchmarkError=$null;BenchmarkCampaignId='';BenchmarkPresetSetId='';BenchmarkConditionRole='';ThermalPacingHistory=@();EngineeringBenchmarkProjectId='LocalAI_System_Engineering';EngineeringBenchmarkTrack='';EngineeringBenchmarkExperimentId='';EngineeringBenchmarkHypothesis='';EngineeringBenchmarkFolder=$null;EngineeringBenchmarkJsonPath=$null;EngineeringBenchmarkTextPath=$null;ErrorEventJsonPath=$null;ErrorEventTextPath=$null;OutputValidationStatus='NotConfigured';OutputValidationFailureCount=0;Stages=@()}
+    param([string]$Name,[string]$Model,[string]$ModelFile,[string]$ProfileId,[string]$ProfileName,[string]$BenchmarkCampaignJobId='')
+    return [pscustomobject]@{SchemaVersion=3;BenchmarkCampaignJobId=$BenchmarkCampaignJobId;RunId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff');Name=$Name;PipelineId=$null;PipelinePurpose=$null;OriginalInput=$null;Status='Running';StartedAt=(Get-Date).ToString('o');CompletedAt=$null;Model=$Model;ModelFile=$ModelFile;ModelProfile=$ProfileName;ModelProfileId=$ProfileId;Endpoint=$baseUrl;LastCompletedStage=$null;LastAttemptedStage=$null;FinalOutputStageId=$null;FinalOutputLabel=$null;FinalOutput=$null;ErrorMessage=$null;FailureAssessment=$null;RecoveryCaseJsonPath=$null;RecoveryCaseTextPath=$null;CalculationPlanPath=$null;CalculationVerificationJsonPath=$null;CalculationVerificationTextPath=$null;CalculationVerificationStatus=$null;CalculationExtractionEnabled=$false;CalculationExtractionStageId=$null;CalculationExtractionStatus=$null;CalculationExtractionSourcePath=$null;CalculationExtractionCandidatePath=$null;CalculationExtractionJsonPath=$null;CalculationExtractionTextPath=$null;ReferenceFilesLoaded=@();RetrievalStatus=$null;RetrievalPacketPath=$null;RetrievalQuery=$null;RetrievalResultCount=0;RetrievalModelFingerprint=$null;RetrievalStdoutPath=$null;BenchmarkOptIn=$false;BenchmarkDatasetName=$null;BenchmarkLogged=$false;BenchmarkFolder=$null;BenchmarkJsonPath=$null;BenchmarkTextPath=$null;BenchmarkError=$null;BenchmarkCampaignId='';BenchmarkPresetSetId='';BenchmarkConditionRole='';ThermalPacingHistory=@();EngineeringBenchmarkProjectId='LocalAI_System_Engineering';EngineeringBenchmarkTrack='';EngineeringBenchmarkExperimentId='';EngineeringBenchmarkHypothesis='';EngineeringBenchmarkFolder=$null;EngineeringBenchmarkJsonPath=$null;EngineeringBenchmarkTextPath=$null;ErrorEventJsonPath=$null;ErrorEventTextPath=$null;OutputValidationStatus='NotConfigured';OutputValidationFailureCount=0;Stages=@()}
 }
 function Invoke-SingleRequest {
     $ctx=Get-ActiveContextAndProfile
@@ -375,7 +375,7 @@ function Invoke-LocalAICalculationExtraction {
 }
 
 function Invoke-PipelineDefinition {
-    param([string]$PipelineId='', [AllowNull()][string]$InputTextOverride=$null,[string]$BenchmarkPresetSetId='', [string]$BenchmarkCampaignId='', [string]$BenchmarkConditionRole='', [switch]$NonInteractiveBenchmarkRun)
+    param([string]$PipelineId='', [AllowNull()][string]$InputTextOverride=$null,[string]$BenchmarkPresetSetId='', [string]$BenchmarkCampaignId='', [string]$BenchmarkConditionRole='', [string]$BenchmarkCampaignJobId='', [switch]$NonInteractiveBenchmarkRun)
     $ctx = $null
     try { $ctx = Get-ActiveContextAndProfile } catch { }
     $allDefinitionFiles=@(Get-ChildItem -LiteralPath $pipelineRoot -Filter '*.json' -File | Sort-Object Name)
@@ -476,7 +476,7 @@ function Invoke-PipelineDefinition {
         Write-Host ('Loaded pipeline default input: {0} ({1} characters)' -f $defaultInputRelative,$inputText.Length) -ForegroundColor Green
     }
     else { $inputText=Read-UserInputText }
-    $record=New-RunRecord -Name ([string]$definition.Name) -Model 'Multi-model pipeline' -ModelFile '' -ProfileId 'multi-model' -ProfileName 'Stage-specific model profiles'
+    $record=New-RunRecord -Name ([string]$definition.Name) -Model 'Multi-model pipeline' -ModelFile '' -ProfileId 'multi-model' -ProfileName 'Stage-specific model profiles' -BenchmarkCampaignJobId $BenchmarkCampaignJobId
     $record.PipelineId=[string]$definition.Id
     $record.BenchmarkCampaignId=$BenchmarkCampaignId
     $record.BenchmarkPresetSetId=$BenchmarkPresetSetId
@@ -989,7 +989,7 @@ function Invoke-PipelineBenchmarkCampaign {
         Write-Host ''
         Write-Host ('[{0}/{1}] {2} | {3} | {4} | {5}' -f ($finishedBefore+1),@($state.Jobs).Count,$job.ScenarioLabel,$job.Role,$job.PresetSetId,$job.PipelineId) -ForegroundColor Cyan
         try {
-            Invoke-PipelineDefinition -PipelineId ([string]$job.PipelineId) -InputTextOverride ([string]$resolvedInput.Text) -BenchmarkPresetSetId ([string]$job.PresetSetId) -BenchmarkCampaignId ([string]$manifest.CampaignId) -BenchmarkConditionRole ([string]$job.Role) -NonInteractiveBenchmarkRun
+            Invoke-PipelineDefinition -PipelineId ([string]$job.PipelineId) -InputTextOverride ([string]$resolvedInput.Text) -BenchmarkPresetSetId ([string]$job.PresetSetId) -BenchmarkCampaignId ([string]$manifest.CampaignId) -BenchmarkConditionRole ([string]$job.Role) -BenchmarkCampaignJobId ([string]$job.JobId) -NonInteractiveBenchmarkRun
             $job.Status='Completed'
         } catch {
             $job.Status='Failed';$job.ErrorMessage=$_.Exception.Message
