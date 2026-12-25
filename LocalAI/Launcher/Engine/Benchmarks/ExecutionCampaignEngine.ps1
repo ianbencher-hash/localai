@@ -6037,37 +6037,7 @@ function Invoke-ECQwenPilot36 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q36'}
 function Invoke-ECQwenPilot4 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q4'}
 function Invoke-ECQwenFull36 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q36'}
 function Invoke-ECQwenFull4 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q4'}
-){[void]$errors.Add('GateRuntimeSha256Missing')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'Status' -Default '') -cne 'Stopped'){[void]$errors.Add('RuntimeNotStopped')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'StopPhase' -Default '') -cne 'Completed'){[void]$errors.Add('StopPhaseNotCompleted')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'UnloadStatus' -Default '') -cne 'Confirmed'){[void]$errors.Add('ApiUnloadNotConfirmed')}
-    $unload=Get-ECProperty -Object $StoppedState -Name 'UnloadResponse' -Default $null
-    if((Get-ECProperty -Object $unload -Name 'Success' -Default $false) -ne $true){[void]$errors.Add('UnloadSuccessNotTrue')}
-    if((Get-ECProperty -Object $unload -Name 'Unloaded' -Default $false) -ne $true){[void]$errors.Add('UnloadAcknowledgementMissing')}
-    if($null -eq (Get-ECProperty -Object $unload -Name 'Waiting' -Default $null) -or [int](Get-ECProperty -Object $unload -Name 'Waiting' -Default -1) -ne 0){[void]$errors.Add('UnloadWaitingCountNotZero')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'ProcessStopMethod' -Default '') -cne 'ExactPidForceAfterApiUnload'){[void]$errors.Add('ExactOwnerProcessStopNotConfirmed')}
-    if([int](Get-ECProperty -Object $StoppedState -Name 'ProcessId' -Default 0) -le 0 -or [string]::IsNullOrWhiteSpace([string](Get-ECProperty -Object $StoppedState -Name 'ProcessStartTimeUtc' -Default ''))){[void]$errors.Add('OwnerProcessIdentityIncomplete')}
-    if([string]::IsNullOrWhiteSpace([string](Get-ECProperty -Object $StoppedState -Name 'StoppedAt' -Default ''))){[void]$errors.Add('StoppedTimestampMissing')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'RuntimeId' -Default '') -cne [string]$Gate.RuntimeId){[void]$errors.Add('StoppedRuntimeIdMismatch')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'RuntimeSha256' -Default '') -cne [string]$Gate.RuntimeSha256){[void]$errors.Add('StoppedRuntimeSha256Mismatch')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'ModelSha256' -Default '') -cne [string]$Gate.ModelSha256){[void]$errors.Add('StoppedModelSha256Mismatch')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'ModelId' -Default '') -cne [string]$Gate.ModelId){[void]$errors.Add('StoppedModelIdMismatch')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'ModelPath' -Default '') -cne [string]$Gate.ModelPath){[void]$errors.Add('StoppedModelPathMismatch')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'Executable' -Default '') -cne [string]$Gate.Executable){[void]$errors.Add('StoppedExecutableMismatch')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'ApiBaseUri' -Default '') -cne 'http://127.0.0.1:8081' -or [int](Get-ECProperty -Object $StoppedState -Name 'Port' -Default 0) -ne 8081){[void]$errors.Add('StoppedApiAddressMismatch')}
-    if([int](Get-ECProperty -Object $StoppedState -Name 'ContextTokens' -Default 0) -ne 4096){[void]$errors.Add('StoppedContextTierMismatch')}
-    $expectedArgs=@('serve','--model',[string]$Gate.ModelPath,'--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
-    $actualArgs=@(Get-ECProperty -Object $StoppedState -Name 'ServerArguments' -Default @())
-    if((ConvertTo-ECJson -Object $actualArgs) -cne (ConvertTo-ECJson -Object $expectedArgs)){[void]$errors.Add('StoppedServerArgumentsMismatch')}
-    if((ConvertTo-ECJson -Object (Get-ECProperty -Object $StoppedState -Name 'RuntimeEnvironment' -Default $null)) -cne (ConvertTo-ECJson -Object (Get-ECProperty -Object $Gate -Name 'RuntimeEnvironment' -Default $null))){[void]$errors.Add('StoppedRuntimeEnvironmentMismatch')}
-    if([string](Get-ECProperty -Object $StoppedState -Name 'RendererMode' -Default '') -cne 'GGUF_DEFAULT_TEMPLATE'){[void]$errors.Add('RendererModeNotDefaultGGUF')}
-    if((Get-ECProperty -Object $StoppedState -Name 'JinjaEnabled' -Default $true) -ne $false){[void]$errors.Add('JinjaMustRemainDisabled')}
-    if(-not [string]::IsNullOrWhiteSpace([string](Get-ECProperty -Object $StoppedState -Name 'ChatTemplateOverride' -Default ''))){[void]$errors.Add('ChatTemplateOverrideMustBeEmpty')}
-    if((Get-ECProperty -Object $StoppedState -Name 'SmokeStatus' -Default '') -cne 'Passed' -or [int](Get-ECProperty -Object $StoppedState -Name 'SmokeRepetitions' -Default 0) -ne 3){[void]$errors.Add('ThreeRepetitionSmokeNotPassed')}
-    if([string]::IsNullOrWhiteSpace([string](Get-ECProperty -Object $StoppedState -Name 'SmokeRecordPath' -Default ''))){[void]$errors.Add('SmokeRecordPathMissing')}
-    if($null -ne $OwnerStatus -and (Get-ECProperty -Object $OwnerStatus -Name 'Owned' -Default $false) -eq $true){[void]$errors.Add('ExactQwen36OwnerProcessStillRunning')}
-    return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray());ExpectedServerArguments=$expectedArgs}
-}
+
 function Get-ECQwen36StoppedRuntimeEvidence {
     param($Model)
     $runtime=Get-ECQwenRuntimeInfo -ModelId ([string]$Model.ModelId)
