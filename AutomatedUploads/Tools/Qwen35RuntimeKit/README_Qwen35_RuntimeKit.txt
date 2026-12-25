@@ -1,4 +1,4 @@
-LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.7
+LOCALAI QWEN INFERENCE RUNTIME KIT v0.2.8
 ======================================
 
 API UNLOAD AND SERVER STOP FIX v0.2.7
@@ -341,3 +341,104 @@ is reported neutrally as "exit cause unknown".
 
 The user described the unload/stop experience as slightly wobbly. The exact option 5
 error was not supplied, so no single failed health/ownership/unload condition is claimed.
+
+
+QWEN MODULE v0.2.8: VISIBLE SMOKE FIX AND RUSTINGSTRATA 1.8.9
+============================================================
+
+The matching 2026-12-25 target-side evidence established two different results:
+
+- The RustingStrata v1.8.8 server lifecycle worked: /health returned ok, /v1/models
+  reported the expected Qwen3.6 ID, explicit POST /api/unload returned
+  success=true, unloaded=true and waiting=0, and the controller stopped the exact
+  revalidated server PID.
+- The old API smoke was incorrectly marked Passed. All three calls reached the API,
+  but each stopped at the 48-token limit, returned an empty visible message.content,
+  and supplied only partial reasoning_content. That is not successful generation.
+
+The old smoke implementation accepted non-empty reasoning_content even when
+finish_reason=length. v0.2.8 fixes this defect. A technical smoke now passes only
+when all three requests:
+- finish normally with finish_reason=stop;
+- return the exact expected visible assistant text QWEN36_RUNTIME_OK;
+- do not rely on hidden reasoning_content as a substitute for visible output.
+
+The technical marker check disables thinking and uses a 96-token cap only to test
+the API request/visible completion path. It does NOT change the semantic Qwen3.6
+baseline, which remains thinking-enabled. Each smoke repetition is saved as evidence,
+including visible output, finish reason, reasoning length and failure reason.
+
+RUSTINGSTRATA 1.8.9 IS SIDE-BY-SIDE
+-----------------------------------
+The isolated downloader adds RustingStrata v1.8.9 at:
+  Applications\Other\RustingStrata\v1.8.9\rustingstrata.exe
+
+Pinned Windows x64 asset:
+  Size: 40,129,024 bytes
+  SHA-256: a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6
+
+It does not replace or modify v1.8.8. Both executables have separate qualification
+and server-state records. The new option sequence is:
+  17. Download and verify RustingStrata 1.8.9 only.
+  18. Qualify v1.8.9 against the RX 6600M/Vulkan device without loading model weights.
+  19. Start Qwen3.6 on v1.8.9 and run three exact visible API smoke repetitions.
+  20. Confirm API unload, revalidate ownership and stop the exact owned server PID.
+  21. Run the short technical CLI benchmark, if needed.
+
+Do not run option 19 unless option 18 passes. If the smoke fails after a healthy
+server start, use option 20 to unload and stop that exact process before attempting
+another start. Preserve all JSON, stdout and stderr evidence.
+
+THE RUNTIME IS AN ENGINE, NOT A SEPARATE GUI
+--------------------------------------------
+RustingStrata is a command-line inference engine/server. It does not install a
+separate desktop chat application. The LocalAI Qwen module is its lifecycle and
+qualification interface. When a Qwen runtime has passed its API and response
+qualification, a compatible front end can consume its local OpenAI-style API.
+
+KoboldCpp remains the general-purpose launcher/runtime for the established models
+and workflows. Do not uninstall or replace it. Do not change its Runtime Manager
+during this Qwen qualification. RustingStrata is being evaluated as the preferred
+Qwen-family engine, not as a universal replacement for KoboldCpp.
+
+QWEN4 AND GEMMA STATUS
+----------------------
+RustingStrata 1.8.9 is now the preferred first feasibility candidate for the staged
+Swift Qwen4 model because it supports Qwen4 and has --ple-rows disk for the external
+PLE table. The Qwen4 first-shard + PLE pairing is not yet qualified on this Windows
+RX 6600M. The PLE remains read-only at the exact E:\RAG path in the runtime registry.
+No Qwen4 start menu action is exposed until its own model/PLE checks, API smoke,
+unload and recovery path have been implemented and validated.
+
+Gemma 4 26B-A4B is a later optional role test, particularly for evidence synthesis
+and adjudication. It is not promoted to a production role merely because the new
+runtime lists Gemma support. Exact local GGUF compatibility and output quality must
+be tested first.
+
+BENCHMARK OBJECTIVE AND SPECULATIVE PRESETS
+-------------------------------------------
+LocalAI is not a tokens-per-second competition. The user's objective is correct,
+complete and reliable task completion, including long RPG turns, research/RAG,
+writing, coding and long multi-stage pipelines. Slow output is acceptable when the
+work is good. Token rate and time are operational measurements, not the quality
+score. More inference-time computation, verification and independent review may
+help; a slower token stream by itself does not.
+
+The existing EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2 remains authoritative for its
+already-defined waves and baseline presets. The Qwen-family supplement
+QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md adds role comparisons
+and compound exploratory presets. Every suitable campaign must include both the
+approved baseline and a notable group of deliberately speculative multi-parameter
+presets. Test those bundles together first; refine promising bundles afterwards.
+Do not silently replace this with one-factor-only testing, and do not promote any
+speculative preset until repeated task-quality evidence supports it.
+
+The standalone scene library now includes BM-CODE-001 as a future coding-role test.
+It is not yet assigned to the Qwen runtime queue. Qwen3.6 and Qwen4 should first
+complete their own technical gates and approved base entry battery. Pipeline tests
+come after the individual model roles are demonstrated.
+
+v0.2.8 documentation does not claim that the revised smoke has already passed on
+the target machine. It must be repeated after the module and v1.8.9 executable are
+installed. CI synthetic tests check that exact visible output passes and reasoning-
+only, truncated, wrong-marker and request-error responses fail.
