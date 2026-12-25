@@ -561,3 +561,135 @@ Latest detailed documents:
 - QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.2.md
 - EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0550_v0.1.md
 - QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.6.md
+
+
+RUSTINGSTRATA 1.8.9 TARGET API SMOKE, UNLOAD AND CLI BENCHMARK (2026-12-25)
+============================================================================
+
+Exact model:
+  Qwen3.6-35B-A3B-UD-Q2_K_XL
+  SHA-256: 96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7
+
+Exact runtime:
+  RustingStrata 1.8.9 Windows x64 / Vulkan
+  SHA-256: a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6
+  API: http://127.0.0.1:8081
+
+API smoke and lifecycle:
+  RunId: 20261225_064253_897_debbbe0a
+  Server PID: 1224
+  API model ID matched the exact expected Qwen3.6 model.
+  Three repetitions each returned visible assistant content exactly:
+    QWEN36_RUNTIME_OK
+  Each finish_reason: stop
+  SmokeStatus: Passed; Repetitions: 3
+  No reasoning_content field was required. Thinking was disabled only for this
+  transport/visible-completion probe (enable_thinking=false, reasoning_effort=off).
+  Request: max_tokens=96, temperature=0, stream=false.
+  The first request had no prompt-cache hits; later requests reported 18 cached tokens.
+  Tiny marker-generation timings are not a representative semantic or throughput test.
+
+Unload/stop:
+  POST /api/unload returned success=true, unloaded=true, waiting=0.
+  Last health state: unloaded.
+  Exact PID/executable/model path/port/process start time were revalidated.
+  Exact PID 1224 stopped; StopPhase=Completed; UnloadStatus=Confirmed.
+  No stop failure.
+  This is a successful fixed-model server unload/stop lifecycle.
+
+Resource observations during server load:
+  Sample 1: working set 1,143,824,384 bytes; private 867,209,216 bytes;
+            free physical memory 9,852,973,056 bytes.
+  Sample 2: working set 1,633,775,616 bytes; private 7,423,295,488 bytes;
+            peak working set 6,998,413,312 bytes;
+            free physical memory 9,285,672,960 bytes.
+  Smoke system snapshot: free physical memory 6,770,114,560 bytes.
+  These are sparse startup/smoke samples, not continuous peak telemetry.
+
+Separate CLI technical benchmark:
+  RunId: 20261225_064539_363_be43aee3
+  EvidenceStatus: Complete; ExitCode: 0
+  Start: 2026-12-25T06:45:39.3683026+01:00
+  End:   2026-12-25T06:47:36.2028735+01:00
+  External phase: 116.8256 seconds
+  Exact arguments:
+    bench --model <Qwen3.6 GGUF> --gpu --backend vulkan
+    --ctx 4096 --pp 512,2048 --tg 128 --reps 2 --threads 4
+  RustingStrata defaults were used; target calibration was not performed.
+  Context 4096, KV f16, chunk4096 default, MTP0 default, threads4,
+  cache-ram4096 MB.
+
+Results:
+  Prompt 512:  prefill 44.4 tok/s; decode 38.6 tok/s (31.5-45.8)
+  Prompt 2048: prefill 71.0 tok/s; decode 45.6 tok/s (43.4-47.8)
+
+Runtime diagnostics:
+  GPU weights/state: 2,057 MB (includes reported KV80MB and prefill512MB)
+  GPU-resident experts: 4,760 / 10,240, reported 4,667 MB
+  Expert traffic: 313.8 MB/token across 40 MoE layers
+  Expert hit rate: 91.0%; misses14,704; cache swaps2,201
+  Worker stalls: 0; worker busy 9,799.7 microseconds/token
+  Fast path: off; mailbox traffic 80 GPU writes, 20,480 host routing reads
+  Reported expert throughput: 15.1 GB/s at45.8 tok/s and 15.7 GB/s at47.8 tok/s.
+
+Post-run host snapshot:
+  Free physical memory: 11,374,612,480 bytes
+  Free virtual memory: 19,755,724,800 bytes
+  Pagefile current use: 26,214,400 bytes; peak54,525,952 bytes
+  CPU temperature: not measured
+  Dedicated GPU memory telemetry: not measured
+
+Interpretation:
+- The exact Qwen3.6/RustingStrata1.8.9/RX6600M Vulkan combination passed API visible
+  completion, explicit unload and exact owned-process stop.
+- The independent CLI technical benchmark completed and provides one target-side
+  throughput sample. It was uncalibrated and used only two repetitions.
+- The first/second prompt decode ranges are not a quality comparison. The figures
+  do not establish semantic correctness, role suitability or long-context reliability.
+- Runtime-reported partial expert residency and traffic are not equivalent to
+  Windows dedicated-VRAM telemetry.
+- No CPU/GPU temperatures were measured. Do not infer thermal safety or thermal
+  cycling from these records.
+
+BROWSER CHAT WINDOW OBSERVATION (USER-REPORTED, 2026-12-25)
+----------------------------------------------------------
+The browser chat page did not open automatically when the Qwen server or benchmark
+flow ran. The user navigated to http://127.0.0.1:8081/ manually after the model had
+been unloaded / automatically unloaded following a run. The exact browser endpoint
+state and what was displayed while no model was loaded are not captured.
+
+Distinguish server process state from model-loaded state. POST /api/unload frees the
+model but does not by itself prove the server process has stopped. The UI is served
+by the RustingStrata server process, not a standalone desktop executable. A later
+LocalAI UX patch should add an explicit owner-aware Open Chat Window action which
+opens the URL only after checking the exact server state; it should explain when the
+server is alive but no model is loaded. Do not launch a browser as an unexpected side
+effect of technical smoke or unattended benchmark execution.
+
+NEW-MODEL BENCHMARK ENTRY POLICY (2026-12-25)
+---------------------------------------------
+The first 48-job approach exposed the risk of applying one context size across all
+scenes and presets: one bad fit/configuration can multiply a failure across the
+whole batch. For a new model without a useful baseline for the exact
+model/runtime/task envelope, use a small baseline pilot and human review before
+releasing a long queue.
+
+For the Qwen common comparison, pilot one baseline response on each of the four
+unchanged scenes BM-CHRON-001, BM-SYNTH-001, BM-WRITE-001 and BM-SEMANTIC-001.
+Determine the context separately for each scene using exact rendered prompt tokens,
+its unchanged output cap and runtime reserve. Use the smallest supported, feasible
+context that safely fits. Keep that scene's chosen context identical across its
+sampler-only presets; different scenes may use different contexts.
+
+After review/approval, run the full 48-job matrix per model (4 scenes × 4 profiles
+including baseline × 3 repetitions). A pilot response may count as baseline
+repetition1 only if exact model/runtime, API identity, prompt/template, context,
+output cap, sampler/thinking settings and runner version all match. The four
+pilot samples then leave 44 additional generations. If not identical, preserve
+pilot-only evidence and run missing baseline repetitions.
+
+The implementation patch must contain the pilot runner, per-scene context planner,
+review gate, strict pilot-reuse logic, complete long-queue runner, failure circuit
+breaker, append-only evidence and BAT interface together. Do not split the pilot
+and long queue into separate mini-releases. See:
+  AutomatedUploads/NextBenchmarkBatch/EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.4.md
