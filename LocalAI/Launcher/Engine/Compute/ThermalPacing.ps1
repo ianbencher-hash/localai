@@ -15,9 +15,9 @@ function Get-LocalAIThermalPacingDecision {
         [int]$ConsecutiveHeavyRuns = 0,
         [int]$RequestedIdleMinimumSeconds = 0,
         [ValidateSet('Unavailable_TimerFallback','Validated')][string]$TelemetryStatus = 'Unavailable_TimerFallback',
-        [Nullable[double]]$CpuTemperatureC = $null,
-        [Nullable[double]]$GpuTemperatureC = $null,
-        [Nullable[int]]$FanRpm = $null
+        [object]$CpuTemperatureC = $null,
+        [object]$GpuTemperatureC = $null,
+        [object]$FanRpm = $null
     )
 
     if ($GenerationSeconds -lt 0) { $GenerationSeconds = 0 }
