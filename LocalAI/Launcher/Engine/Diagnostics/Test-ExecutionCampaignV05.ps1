@@ -305,8 +305,13 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
         'BM-SEMANTIC-001|'+$q36Model.CompoundPresets[2].Id
     )
     $q36Actual=@($q36Ordered|ForEach-Object {$_.SceneId+'|'+$_.PresetId})
-    $q36OrderPassed=(@($q36Ordered).Count -eq 7 -and ((@($q36Actual) -join '||') -ceq (@($q36Expected) -join '||')))
-    Add-Check 'Qwen36 pilot order is four baselines then A/B/C' $q36OrderPassed ('Actual='+(@($q36Actual) -join ' || ')+'; Expected='+(@($q36Expected) -join ' || '))
+    $q36OrderErrors=New-Object System.Collections.ArrayList
+    if(@($q36Ordered).Count -ne 7){[void]$q36OrderErrors.Add(('Expected 7 ordered requests; found '+@($q36Ordered).Count))}
+    if(@($q36Actual).Count -ne 7){[void]$q36OrderErrors.Add(('Actual sequence contains '+@($q36Actual).Count+' items.'))}
+    for($q36Index=0;$q36Index -lt [math]::Min(@($q36Actual).Count,7);$q36Index++){
+        if([string]$q36Actual[$q36Index] -cne [string]$q36Expected[$q36Index]){[void]$q36OrderErrors.Add(('Index '+$q36Index+': actual='+[string]$q36Actual[$q36Index]+' expected='+[string]$q36Expected[$q36Index]))}
+    }
+    Add-Check 'Qwen36 pilot order is four baselines then A/B/C' (@($q36OrderErrors).Count -eq 0) (@($q36OrderErrors) -join '; ')
 
     $script:ECManifest=$campaign
     $q36BaseDef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'BASELINE:BM-CHRON-001' -Model $q36Model -PilotDefinition $campaign.QwenPilot
