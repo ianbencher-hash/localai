@@ -139,6 +139,8 @@ Do not promote model/preset winners from token rate alone. Assess quality, compl
 ## 7. Relevant repository files and next actions
 
 - **Current campaign authority:** `AutomatedUploads/NextBenchmarkBatch/EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.4.md`
+- **Current context snapshot:** `AutomatedUploads/Documentation/EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0700_v0.2.md`
+- **Central reconciliation:** `AutomatedUploads/Documentation/ORCHESTRATOR_RECONCILIATION_NOTES_2026-12-24.md`
 - Historical handoff: `AutomatedUploads/Documentation/QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.6.md`
 - Historical context capture: `AutomatedUploads/Documentation/EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0550_v0.1.md`
 - Append-only target runtime evidence: `AutomatedUploads/Documentation/QWEN35_INFERENCE_RUNTIME_BENCHMARKS_v0.1.0.txt`
