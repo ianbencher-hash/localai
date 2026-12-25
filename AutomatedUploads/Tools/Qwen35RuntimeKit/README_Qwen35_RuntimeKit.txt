@@ -392,12 +392,20 @@ Do not run option 19 unless option 18 passes. If the smoke fails after a healthy
 server start, use option 20 to unload and stop that exact process before attempting
 another start. Preserve all JSON, stdout and stderr evidence.
 
-THE RUNTIME IS AN ENGINE, NOT A SEPARATE GUI
---------------------------------------------
-RustingStrata is a command-line inference engine/server. It does not install a
-separate desktop chat application. The LocalAI Qwen module is its lifecycle and
-qualification interface. When a Qwen runtime has passed its API and response
-qualification, a compatible front end can consume its local OpenAI-style API.
+THE RUNTIME IS AN ENGINE WITH A BROWSER UI
+-------------------------------------------
+RustingStrata is a command-line inference engine/server, not a separate Windows
+desktop application. Its `serve` mode also hosts a browser-based chat page by
+default; `--no-webui` disables that page. The current LocalAI Qwen start command
+does not pass `--no-webui`, so after Qwen3.6 passes its corrected visible-output
+smoke test, check:
+  http://127.0.0.1:8081/
+
+This built-in page is served by RustingStrata itself. The LocalAI Qwen module still
+owns lifecycle/qualification. The same server's OpenAI-compatible API can also be
+used by Open WebUI or a future multi-model controller. The browser page is not
+proof that model identity or generation is qualified; use the API smoke and saved
+state records for that.
 
 KoboldCpp remains the general-purpose launcher/runtime for the established models
 and workflows. Do not uninstall or replace it. Do not change its Runtime Manager
