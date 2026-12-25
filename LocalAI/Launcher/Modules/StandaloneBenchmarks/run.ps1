@@ -503,14 +503,14 @@ function Invoke-StandaloneQueueJob {
     }
     if ($run.Status -ne 'Failed' -and $null -ne $run.GenerationDurationSeconds) {
         $requestedMinimum = [int]$Job.RequestedPostRunIdleSeconds
-        if ([string]$Job.PostRunIdlePolicy -eq 'LegacyFixedMinimum') { $requestedMinimum = [int]$Job.PostRunIdleSeconds }
+        if ([string]$Job.PostRunIdlePolicy -eq 'LegacyFixedMinimum') { $requestedMinimum = [int]$Job.RequestedPostRunIdleSeconds }
         $run.ThermalPacingDecision = Get-LocalAIThermalPacingDecision -GenerationSeconds ([double]$run.GenerationDurationSeconds) -PromptTokens ([int]$run.PromptTokens) -CompletionTokens ([int]$run.CompletionTokens) -ConsecutiveHeavyRuns $ConsecutiveHeavyRuns -RequestedIdleMinimumSeconds $requestedMinimum
         $run.PostRunIdleSeconds = [int]$run.ThermalPacingDecision.EffectiveIdleSeconds
     } else {
         $failureSeconds=0.0
         if ($null -ne $run.DurationSeconds) { $failureSeconds=[double]$run.DurationSeconds }
         $requestedMinimum=[int]$Job.RequestedPostRunIdleSeconds
-        if ([string]$Job.PostRunIdlePolicy -eq 'LegacyFixedMinimum') { $requestedMinimum=[int]$Job.PostRunIdleSeconds }
+        if ([string]$Job.PostRunIdlePolicy -eq 'LegacyFixedMinimum') { $requestedMinimum=[int]$Job.RequestedPostRunIdleSeconds }
         $run.ThermalPacingDecision = Get-LocalAIThermalPacingDecision -GenerationSeconds $failureSeconds -PromptTokens 0 -CompletionTokens 0 -ConsecutiveHeavyRuns $ConsecutiveHeavyRuns -RequestedIdleMinimumSeconds $requestedMinimum
         if ($run.ThermalPacingDecision.WorkloadClass -eq 'Light') { $run.ThermalPacingDecision.WorkloadClass='FailedOrAbortedLight' }
         else { $run.ThermalPacingDecision.WorkloadClass='FailedOrAborted_'+[string]$run.ThermalPacingDecision.WorkloadClass }
