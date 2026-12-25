@@ -1084,14 +1084,29 @@ function Invoke-ECQwenJob {
     $tokenCount=[int]$plan.TokenizerPromptTokens
     $reserve=[int]$plan.TemplateReserveTokens
     $safety=[int]$plan.SafetyMarginTokens
-    $body=[ordered]@{
-        model=[string]$Runtime.ApiModelId
-        messages=@(@{role='system';content=[string]$scene.SystemPrompt},@{role='user';content=[string]$scene.UserPrompt})
-        max_tokens=[int]$scene.MaxTokens
-        stream=$false
+    $serializedPresetParameters=$Job.Parameters
+    $requestBuild=$null
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        if([string]$plan.PreflightCountRoute -cne '/v1/messages/count_tokens'){
+            throw 'ScenePreflightFailure: Qwen3.6 request is missing the exact RustingStrata messages count-token preflight.'
+        }
+        $requestBuild=New-ECQwenCompletionRequest -ApiModelId ([string]$Runtime.ApiModelId) -Scene $scene -PresetParameters $Job.Parameters
+        $countBuild=[pscustomobject]@{Body=$plan.PreflightRequest}
+        $messageParity=Test-ECQwenMessageParity -CountRequest $countBuild -CompletionRequest $requestBuild
+        if(-not $messageParity.Passed){throw ('ScenePreflightFailure: count/generation normalized message contract mismatch: '+(@($messageParity.Errors)-join '; '))}
+        $body=$requestBuild.Body
+        $serializedPresetParameters=$requestBuild.SerializedParameters
+        $requestJson=$requestBuild.RequestJson
+    }else{
+        $body=[ordered]@{
+            model=[string]$Runtime.ApiModelId
+            messages=@(@{role='system';content=[string]$scene.SystemPrompt},@{role='user';content=[string]$scene.UserPrompt})
+            max_tokens=[int]$scene.MaxTokens
+            stream=$false
+        }
+        foreach($p in $Job.Parameters.PSObject.Properties){$body[$p.Name]=$p.Value}
+        $requestJson=ConvertTo-ECJson -Object $body
     }
-    foreach($p in $Job.Parameters.PSObject.Properties){$body[$p.Name]=$p.Value}
-    $requestJson=ConvertTo-ECJson -Object $body
     $start=Get-Date
     $response=Invoke-RestMethod -Uri ($Runtime.Api+'/v1/chat/completions') -Method Post -ContentType 'application/json' -Body $requestJson -TimeoutSec 3600
     $choice=@(Get-ECProperty -Object $response -Name 'choices' -Default @())|Select-Object -First 1
@@ -1104,11 +1119,20 @@ function Invoke-ECQwenJob {
     $actualPrompt=Get-ECProperty -Object $usage -Name 'prompt_tokens' -Default $null
     $completion=Get-ECProperty -Object $usage -Name 'completion_tokens' -Default $null
     $actualFit=$false
-    if($null -ne $actualPrompt){$actualFit=([int]$actualPrompt+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context)}
+    $promptCountParityPassed=$false
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        if($null -ne $actualPrompt){
+            $promptCountParityPassed=([int]$actualPrompt -eq $tokenCount)
+            $actualFit=($promptCountParityPassed -and ([int]$actualPrompt+$reserve+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context))
+        }
+    }elseif($null -ne $actualPrompt){
+        $actualFit=([int]$actualPrompt+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context)
+    }
     $warnings=New-Object System.Collections.ArrayList
     if($finish -ne 'stop'){[void]$warnings.Add(('finish_reason is not stop: '+$finish))}
-    if($null -eq $actualPrompt){[void]$warnings.Add('usage.prompt_tokens absent; template fit remains provisional.')}
-    elseif(-not $actualFit){[void]$warnings.Add('Actual prompt usage plus requested output and safety exceeds qualified context.')}
+    if($null -eq $actualPrompt){[void]$warnings.Add('usage.prompt_tokens absent; preflight parity is unconfirmed.')}
+    elseif([string]$Runtime.Kind -eq 'Qwen36' -and -not $promptCountParityPassed){[void]$warnings.Add(('PromptCountParityFailure: preflight input_tokens='+$tokenCount+'; generation usage.prompt_tokens='+[int]$actualPrompt))}
+    elseif(-not $actualFit){[void]$warnings.Add('Actual rendered prompt plus unchanged output and configured reserves exceeds qualified context.')}
     if([string]::IsNullOrWhiteSpace($visible)){[void]$warnings.Add('Visible assistant content is empty.')}
     $status='Completed';if($warnings.Count -gt 0){$status='CompletedWithWarnings'}
     $generationSeconds=((Get-Date)-$start).TotalSeconds
@@ -1117,16 +1141,27 @@ function Invoke-ECQwenJob {
     $pacingWait=Wait-LocalAIThermalPacing -Decision $pacingDecision -Label ($Job.ModelId+'/'+$Job.SceneId)
     $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
     $promptHash=Get-ECHashText -Text (([string]$scene.SystemPrompt)+[Environment]::NewLine+[string]$scene.UserPrompt)
+    $requestSha=Get-ECHashText -Text $requestJson
     $record=[pscustomobject]@{
-        SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;Phase=$Job.Phase;LaneId=$Job.LaneId;LaneType=$Job.LaneType
+        SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;ManifestSHA256=$script:ECManifestHash;Phase=$Job.Phase;LaneId=$Job.LaneId;LaneType=$Job.LaneType
         ModelId=$Job.ModelId;ModelSHA256=$Runtime.ModelSHA256;RuntimeId=$Runtime.RuntimeId;RuntimeSHA256=$Runtime.RuntimeSHA256;ApiModelId=$Runtime.ApiModelId
-        SceneId=$Job.SceneId;ScenePath=$SceneInfo.Path;SceneSHA256=$SceneInfo.SHA256;PromptSHA256=$promptHash
-        PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;PresetApplicationStatus='Request fields serialized; runtime effect not independently confirmed'
+        SceneId=$Job.SceneId;ScenePath=$SceneInfo.Path;SceneSHA256=$SceneInfo.SHA256;PromptSHA256=$promptHash;SourcePromptSHA256=$promptHash
+        PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;RequestedPresetParameters=$Job.Parameters;SerializedRequestParameters=$serializedPresetParameters
+        PresetApplicationStatus=$(if([string]$Runtime.Kind -eq 'Qwen36'){'DOCUMENTED_API_FIELDS_SERIALIZED'}else{'Request fields serialized; runtime effect not independently confirmed'})
+        PresetRuntimeEffectStatus=$(if([string]$Runtime.Kind -eq 'Qwen36'){'NOT_ECHOED_BY_RUNTIME'}else{'NOT_INDEPENDENTLY_CONFIRMED'})
         Repetition=$Job.Repetition;ContextTokens=$Runtime.Context;ContextPlan=$plan
-        TokenizerContentTokens=$tokenCount;TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
+        TokenizerContentTokens=$tokenCount;PreflightInputTokens=$tokenCount;PreflightCountRoute=$plan.PreflightCountRoute;PreflightRequest=$plan.PreflightRequest;PreflightRequestJSON=$plan.PreflightRequestJSON;PreflightResponse=$plan.PreflightResponse;PreflightMeasuredAt=$plan.PreflightMeasuredAt
+        TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
         QualifiedContextTiers=@($plan.SupportedContextTiers);ApiContextTokens=$Runtime.ApiContextTokens;ApiIdentityVerifiedAt=$Runtime.ApiIdentityVerifiedAt
-        ActualPromptTokens=$actualPrompt;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
-        Request=$body;RequestJSON=$requestJson;RequestSHA256=(Get-ECHashText -Text $requestJson);Response=$response
+        ActualPromptTokens=$actualPrompt;PromptCountParityPassed=[bool]$promptCountParityPassed;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
+        Request=$body;RequestJSON=$requestJson;RequestSHA256=$requestSha;RequestContractSHA256=$requestSha;Response=$response
+        TemplateIdentitySHA256=$plan.TemplateIdentitySHA256
+        RuntimeBuildInfo=$Runtime.RuntimeBuildInfo;RuntimeBuildInfoSHA256=$Runtime.RuntimeBuildInfoSHA256
+        RuntimeArguments=$Runtime.RuntimeArguments;RuntimeEnvironment=$Runtime.RuntimeEnvironment
+        RendererMode=$Runtime.RendererMode;JinjaEnabled=$Runtime.JinjaEnabled;ChatTemplateOverride=$Runtime.ChatTemplateOverride
+        TemplateDeterminismStatus=$plan.TemplateDeterminismStatus
+        PromptInputFingerprintSHA256=$plan.PromptInputFingerprintSHA256;RenderContractSHA256=$plan.RenderContractSHA256
+        RenderedPromptSHA256=$null;RenderedPromptHashAvailable=$false
         VisibleOutput=$visible;ReasoningContent=$trace;ReasoningSource=$(if($trace){'API message reasoning_content field'}else{'NotPresent'})
         FinishReason=$finish;Status=$status;Warnings=@($warnings.ToArray());StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o')
         DurationSeconds=[math]::Round($generationSeconds,2);ThermalPacing=$pacingDecision;PacingWait=$pacingWait;RunnerSHA256=$script:ECRunnerHash;HumanReview='Pending';CreatedAt=(Get-Date).ToString('o')
