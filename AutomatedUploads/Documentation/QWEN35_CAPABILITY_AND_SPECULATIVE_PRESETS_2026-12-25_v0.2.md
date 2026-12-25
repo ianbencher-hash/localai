@@ -117,3 +117,17 @@ The target has RustingStrata 1.8.9 installed and hash-verified; option18 preflig
 
 Current four-scene campaign: AutomatedUploads/NextBenchmarkBatch/EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.3.md.
 Chat-specific execution memory: AutomatedUploads/Documentation/EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0545_v0.1.md.
+## Upstream and community references reviewed in this chat
+
+RustingStrata upstream:
+- Usage, API load/unload, prompt caching, chunk/MTP/cache details: https://github.com/RustingStudio/RustingStrata/blob/main/docs/USAGE.md
+- Model architecture/backend/decode support, smaller Qwen variants and Gemma 4 restrictions: https://github.com/RustingStudio/RustingStrata/blob/main/docs/MODELS.md
+- Runtime-specific benchmark tables and numerical/throughput comparisons: https://github.com/RustingStudio/RustingStrata/blob/main/docs/BENCHMARKS.md
+
+SenseNova-Decision-4B:
+- Official project and request/output formats: https://github.com/OpenSenseNova/SenseNova-Decision
+- WCCFTech article (2026-12-23): https://wccftech.com/chinas-new-qwen-based-4b-ai-model-can-play-games-without-generating-text-will-run-on-8-gb-gaming-gpus/
+
+Community runtime hypothesis:
+- Reddit Qwen4 35B on GTX1660Ti 6GB / 16GB RAM discussion: https://www.reddit.com/r/LowEndLocalAI/comments/1ys5ou1/qwen4_35b_at_30_toks_decode_on_a_6_gb_gtx_1660_ti/
+- The reported ~30 tok/s result was obtained in a patched llama.cpp app; the post author had not yet tested RustingStrata. Treat it as a collection of ideas, not a benchmark result or RustingStrata configuration.
