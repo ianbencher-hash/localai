@@ -270,7 +270,37 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     Add-Check 'Qwen36 template contract rejects custom renderer arguments' (-not $q36Override.Passed)
     $q36Hash1=Get-ECQwenTemplateIdentity -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36Api -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride '' -ContextTokens 4096
     $q36Hash2=Get-ECQwenTemplateIdentity -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36Api -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride '' -ContextTokens 4096
-    Add-Check 'Qwen36 render-contract fingerprint is stable SHA-256' ($q36Hash1 -ceq $q36Hash2 -and $q36Hash1 -match '^[0-9a-f]{64}
+    Add-Check 'Qwen36 render-contract fingerprint is stable SHA-256' ($q36Hash1 -ceq $q36Hash2 -and $q36Hash1 -match '^[0-9a-f]{64}$')
+    $q36PromptExpected=[ordered]@{
+        Messages=@(
+            [ordered]@{role='system';content='System fixture'},
+            [ordered]@{role='user';content='User fixture'}
+        )
+        Thinking=[ordered]@{type='enabled';preserve_thinking=$true;reasoning_effort='server-default'}
+    }
+    $q36PromptExpectedHash=Get-ECHashText -Text (ConvertTo-ECJson -Object $q36PromptExpected)
+    $q36PromptActualHash=Get-ECQwenPromptInputFingerprint -Scene $q36Scene
+    Add-Check 'Qwen36 prompt fingerprint records preserve_thinking=true, the RustingStrata 1.8.9 default' ($q36PromptActualHash -ceq $q36PromptExpectedHash)
+    $q36TemplateExpected=[ordered]@{
+        RuntimeId='RustingStrata-1.8.9-Vulkan'
+        RuntimeSHA256=('a'*64)
+        ModelSHA256=('b'*64)
+        ApiModelId=$q36Api
+        RuntimeBuildInfo=$q36Build
+        ServerArguments=@($q36Args)
+        RuntimeEnvironment=@{}
+        RendererMode='GGUF_DEFAULT_TEMPLATE'
+        JinjaEnabled=$false
+        ChatTemplateOverride=''
+        ContextTokens=4096
+        ThinkingMode='Enabled'
+        ReasoningEffort='ServerDefault'
+        PreserveThinking=$true
+    }
+    $q36TemplateExpectedHash=Get-ECHashText -Text (ConvertTo-ECJson -Object $q36TemplateExpected)
+    Add-Check 'Qwen36 template identity records PreserveThinking=true, the RustingStrata 1.8.9 default' ($q36Hash1 -ceq $q36TemplateExpectedHash)
+    $q36CanonicalMessages=Get-ECQwenCanonicalMessages -Scene $q36Scene
+    Add-Check 'Qwen36 seven-request pilot render input remains system/user only with no assistant history' (@($q36CanonicalMessages).Count -eq 2 -and @($q36CanonicalMessages|Where-Object {$_.role -eq 'assistant'}).Count -eq 0)
     $q36Budgets=@{'BM-CHRON-001'=1400;'BM-SYNTH-001'=1100;'BM-WRITE-001'=1500;'BM-SEMANTIC-001'=1200}
     $q36Thresholds=@{'BM-CHRON-001'=2120;'BM-SYNTH-001'=2420;'BM-WRITE-001'=2020;'BM-SEMANTIC-001'=2320}
     $q36BudgetChecks=$true
