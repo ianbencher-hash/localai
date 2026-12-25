@@ -543,12 +543,12 @@ MODULE V0.2.9 FIX
 v0.2.9 adds safe optional-field reads for the API message, including responses that contain message.content but omit reasoning_content. It also supports dictionary-shaped JSON objects. The smoke still requires three exact visible QWEN36_RUNTIME_OK responses with finish_reason=stop. Reasoning-only, truncated, empty/missing visible content, wrong marker and API request errors fail.
 
 Windows CI passed:
-  Run: 51726872495
-  URL: https://github.com/ianbencher-hash/localai/actions/runs/51726872495
-  Artifact ID: 17825332815
+  Run: 51727607243
+  URL: https://github.com/ianbencher-hash/localai/actions/runs/51727607243
+  Artifact ID: 17826300196
   Artifact: LocalAI_Qwen35Inference_v0.2.9
-  Extracted installer ZIP: 73,991 bytes
-  SHA-256: 39e4976c5de6eaab93fa324e024eb483f87f192cafd82f8f388b41dfec728b81
+  Extracted installer ZIP: 75,599 bytes
+  SHA-256: de415ff8a115e9b04bf7f107fcc557f61a5caf357e78aef5e563b41ac4c215c4
 
 INSTALL V0.2.9
 --------------
