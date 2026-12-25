@@ -295,15 +295,14 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
         [void]$q36Jobs.Add([pscustomobject]@{SceneId=$probe.SceneId;PresetId=$preset.Id;LaneType='PilotCompoundProbe'})
     }
     $q36Ordered=@(Get-ECQwenOrderedPilotJobs -Jobs @($q36Jobs.ToArray()) -Model $q36Model -PilotDefinition $campaign.QwenPilot)
-    $q36Expected=@(
-        'BM-CHRON-001|'+$q36Model.BaselinePreset.Id,
-        'BM-SYNTH-001|'+$q36Model.BaselinePreset.Id,
-        'BM-WRITE-001|'+$q36Model.BaselinePreset.Id,
-        'BM-SEMANTIC-001|'+$q36Model.BaselinePreset.Id,
-        'BM-SYNTH-001|'+$q36Model.CompoundPresets[0].Id,
-        'BM-WRITE-001|'+$q36Model.CompoundPresets[1].Id,
-        'BM-SEMANTIC-001|'+$q36Model.CompoundPresets[2].Id
-    )
+    $q36Expected=@()
+    $q36Expected+=('BM-CHRON-001|'+$q36Model.BaselinePreset.Id)
+    $q36Expected+=('BM-SYNTH-001|'+$q36Model.BaselinePreset.Id)
+    $q36Expected+=('BM-WRITE-001|'+$q36Model.BaselinePreset.Id)
+    $q36Expected+=('BM-SEMANTIC-001|'+$q36Model.BaselinePreset.Id)
+    $q36Expected+=('BM-SYNTH-001|'+$q36Model.CompoundPresets[0].Id)
+    $q36Expected+=('BM-WRITE-001|'+$q36Model.CompoundPresets[1].Id)
+    $q36Expected+=('BM-SEMANTIC-001|'+$q36Model.CompoundPresets[2].Id)
     $q36Actual=@($q36Ordered|ForEach-Object {$_.SceneId+'|'+$_.PresetId})
     $q36OrderErrors=New-Object System.Collections.ArrayList
     if(@($q36Ordered).Count -ne 7){[void]$q36OrderErrors.Add(('Expected 7 ordered requests; found '+@($q36Ordered).Count))}
