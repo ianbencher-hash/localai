@@ -596,3 +596,35 @@ Important constraints for the integrated patch:
 - existing append-only run writer, active-model identity check, queue attempt history and recovery-safe processor-ceiling transaction should be reused.
 
 This review is source inspection, not a target-side implementation/test result. The next patch must integrate these changes with the Qwen adapter, legacy campaign and pipeline pilots in one release as v0.5 requires.
+
+
+---
+
+## Implemented benchmark slice v0.6 — thermal pacing and matched pipeline screening
+
+Implementation handoff:
+[BENCHMARK_CAMPAIGN_IMPLEMENTATION_HANDOFF_v0.6_2026-12-25.md](BENCHMARK_CAMPAIGN_IMPLEMENTATION_HANDOFF_v0.6_2026-12-25.md)
+
+Feature branch and staging PR:
+- Branch: `benchmark-campaign-v0.6`
+- PR: https://github.com/ianbencher-hash/localai/pull/3
+
+### Active thermal policy
+
+New standalone jobs now use a workload-aware transition interval (5s light, 12s moderate, 25s heavy, 38s very heavy), based on measured generation duration and weighted prompt/completion token work. Consecutive heavy jobs add bounded time (up to50s total); user-configured wait is an extra minimum. Saved legacy jobs keep their stored interval as an additional minimum. Benchmark pipeline stages use the same policy between completed model generations; ordinary interactive pipeline use is unaffected.
+
+Target laptop CPU/GPU thermal telemetry remains unqualified, so no temperatures or fan RPM are fabricated. The policy is a workload proxy and bounded transition, not target-temperature control. It changes no fans, BIOS, OMEN Gaming Hub, drivers or global power settings.
+
+### Matched pipeline pilot
+
+The pilot pairs three controls/candidates across installed baseline, conservative and exploratory benchmark-only preset sets: Kestrel, causal evidence and semantic claims. It runs 18 pipelines and 51 serial model-stage generations in one full screening pass. Matched inputs and final contracts are exact; Kestrel also shares calculation/facts/final gates. Temporary presets do not alter installed profiles. The DeepSeek causal handoff must be the separate API `reasoning_content` field.
+
+Campaign runner checkpoints each cell, continues after independent failure, holds remaining cells after shared runtime identity failure, links partial archives by campaign cell ID, and requires explicit RESUME after interruption. After review, REPEAT creates a fresh matched replication with a new replication index and preserves prior RunIds in history.
+
+### Strict benchmark context guard
+
+The shared completion engine now supports explicit RequireFullOutputBudget mode. Standalone benchmark jobs and benchmark pipeline stages refuse dispatch if the exact rendered prompt + requested max_tokens + safety margin do not fit. No silent prompt truncation or output-cap reduction occurs in benchmark mode. Ordinary chat retains existing flexible budget behaviour.
+
+### Scope boundary
+
+v0.6 does not claim the Qwen3.6 seven-request semantic pilot, Qwen4 PLE-disk semantic pilot, Qwen 48-job matrices, targeted legacy42–48 batch, or standalone pilot-approved lane/cell fallback are implemented. They remain open work in the authoritative campaign v0.5. Do not conflate the pipeline campaign's independent-cell fallback with the future standalone long-queue fallback.
