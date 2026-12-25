@@ -300,3 +300,18 @@ The Orchestrator and Executioner should cross-review each other's work, but must
 - [Orchestrator executor reset and scope reconciliation](ORCHESTRATOR_EXECUTOR_RESET_AND_SCOPE_RECONCILIATION_2026-12-25_v0.1.md)
 
 **Important:** these ranks are preliminary evidence-based judgments, not official qualification records. They should steer the next exact experiments, not replace them.
+
+
+## 9. 80-run individual scoring addendum
+
+A separate first-pass review has now scored all 80 December 24 standalone outputs individually, including all 32 speculative-condition outputs. The per-run register, rubric, task means and role dispositions are recorded in [BENCHMARK_RESULTS_QUICK_SCORE_80RUN_2026-12-25_v0.1.md](BENCHMARK_RESULTS_QUICK_SCORE_80RUN_2026-12-25_v0.1.md).
+
+Task-level means:
+- Gemma: ADJ 9.32; AUDIT 8.64; SEMANTIC 8.08; SYNTH 7.92.
+- Stheno: DIALOGUE 6.68; INTEGRATE 3.58; REVISION 4.04; WRITE 3.04.
+- Nemotron: CHRON 7.22; AUDIT 6.90; KNOW 5.40; PLAN 4.70.
+- Phi: AUDIT 7.10; SEMANTIC 6.82; KNOW 6.28; CHRON 4.56.
+
+These are provisional human-style screening scores and do not alter the original QualificationIndex fields. Cross-model overall means are not valid universal rankings because the models were assigned different task suites.
+
+**Component-role rule:** A failing pipeline rejects that specific task/model/contract/handoff configuration, not the model combination globally. A model can still qualify for a narrow low-token extraction, classification or checking role if it demonstrates component correctness, source-ID integrity, reliable handoff and positive end-to-end benefit versus direct generation or deterministic alternatives. Score component value separately from pipeline value. Phi→Gemma failing as a semantic evidence-map helper does not rule out Phi for other bounded support tasks; Phi must first pass its direct claim-ID and evidence-integrity gates.
