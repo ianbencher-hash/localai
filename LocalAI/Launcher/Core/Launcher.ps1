@@ -77,6 +77,14 @@ function Get-DiscoveredModules {
                 throw 'Manifest requires Id, Name and EntryPoint.'
             }
 
+            # This legacy workbench has its own v0.17.0 cooldown/nightly lifecycle.
+            # Keep its files and evidence installed, but remove it from the current
+            # launcher menu so users enter through the current Benchmark Campaigns module.
+            if ([string]::Equals($moduleId,'standalone-model-benchmarks',[System.StringComparison]::OrdinalIgnoreCase)) {
+                Write-LauncherLog 'Hidden legacy standalone benchmark workbench from the visible module menu; files preserved.'
+                continue
+            }
+
             $entryPath = [System.IO.Path]::GetFullPath((Join-Path $folder.FullName $entryPoint))
             if (-not (Test-PathInsideDirectory -Parent $folder.FullName -Candidate $entryPath)) {
                 throw 'EntryPoint must remain inside its module folder.'
