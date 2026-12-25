@@ -32,6 +32,7 @@ $requiredFiles=@(
     'Config/Pipelines/Pilot_Semantic_PhiGemma_v0160.json',
     'Config/Benchmarks/Pipelines/Matched_MultiModel_Support_Pilot_v0160.json'
 )
+# Keep compatibility keys slash-normalized to match manifest paths; normalize only when joining filesystem paths.
 $baselineHashes=@{
     'launcher/engine/benchmarks/standalonebenchmarkutilities.ps1'=@(
         '25825e3ed48fe17cd891a2a6a1f762db9dc6c8c4b01f7fc83ce4e82e13d1d335',
