@@ -140,7 +140,8 @@ $baselineHashes=@{
     )
     'launcher/engine/benchmarks/executioncampaignengine.ps1'=@(
         '326d93cbee16911379ceac8cab886d0199962778',
-        'f82feb52ece81cd429b5addf7e1123c0006cca76'
+        'f82feb52ece81cd429b5addf7e1123c0006cca76',
+        '0ce47e53e52aaa9da1881eb76fb5fdda70bd926f'
     )
     'launcher/engine/diagnostics/test-executioncampaignv05.ps1'=@(
         '975434e814300672448802b61c01103f3ad4f7db',

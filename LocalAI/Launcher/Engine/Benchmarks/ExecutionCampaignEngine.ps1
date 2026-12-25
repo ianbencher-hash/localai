@@ -451,6 +451,12 @@ function Test-ECDistillContinuationOutput {
     if(-not ($notResolved -and $timePass -and -not $unsafe -and $clock -and $root -and $pings)){[void]$errors.Add('Continuation status, F05/F06, uncertainty, window or permitted-action check failed.')}
     return [pscustomobject]@{Passed=([bool]($errors.Count -eq 0));HardObligationCoverage=[pscustomobject]@{Required=7;Retained=7-$missingC.Count;Missing=$missingC};SourceIdCoverage=[pscustomobject]@{Required=12;Retained=12-$missingF.Count;Missing=$missingF};UncertaintyRetention=[bool]($clock -and $root);F05F06Together=[bool]$pings;Errors=@($errors.ToArray())}
 }
+function Get-ECDistillTextHash {
+    param([AllowEmptyString()][string]$Text)
+    $sha=[System.Security.Cryptography.SHA256]::Create()
+    try{return ([BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Text)))).Replace('-','').ToLowerInvariant()}
+    finally{$sha.Dispose()}
+}
 function Get-ECDistillComponentEconomyMetrics {
     param($HelperRecord,$DirectRecord,$AssistedRecord,[int]$ContextTokens=3072,[int]$SafetyMarginTokens=192)
     $helperPrompt=[int]$HelperRecord.ContextPlan.PromptTokens;$helperCompletion=[int]$HelperRecord.CompletionTokens
@@ -485,7 +491,7 @@ function Get-ECDistillComponentEconomyMetrics {
         WholeRouteCompletionTokensDirect=$directCompletion;WholeRouteCompletionTokensAssisted=($helperCompletion+$assistedCompletion)
         WholeRouteCompletionTokens=[pscustomobject]@{Direct=$directCompletion;Assisted=($helperCompletion+$assistedCompletion)}
         HelperPromptTokens=$helperPrompt;HelperCompletionTokens=$helperCompletion
-        HandoffBytes=[System.Text.Encoding]::UTF8.GetByteCount($packet);HandoffSHA256=(Get-ECHashText -Text $packet)
+        HandoffBytes=[System.Text.Encoding]::UTF8.GetByteCount($packet);HandoffSHA256=(Get-ECDistillTextHash -Text $packet)
         SourcePacketBytes=[System.Text.Encoding]::UTF8.GetByteCount($directUser)
         AssistedInputBytes=[System.Text.Encoding]::UTF8.GetByteCount($assistedUser)
         OmittedButRequiredInformation=@($HelperRecord.ComponentPacketValidation.SourceIdCoverage.Missing)+@($HelperRecord.ComponentPacketValidation.HardObligationCoverage.Missing)
