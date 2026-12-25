@@ -335,23 +335,45 @@ function Invoke-Qwen4TechnicalQualification {
         ContextTokens=4096;KvCache='q8';CpuThreads=4;ParallelRequests=1;PleRows='disk';SmokeStatus='NotRun';SmokeRepetitions=0;CreatedAt=(Get-Date).ToString('o')
     }
     Write-Qwen4Json -Record $record -Path $GatePath
-    $server=Start-Qwen4Server -WorkspaceRoot $WorkspaceRoot -GatePath $GatePath -StatePath $StatePath -RunRoot $RunRoot -ContextTokens 4096 -AllowFingerprintGate
+    $previousRunId=''
+    if(Test-Path -LiteralPath $StatePath -PathType Leaf){
+        try{$previousRunId=[string](Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8|ConvertFrom-Json).RunId}catch{}
+    }
+    $startAttempted=$true
     try{
+        $server=Start-Qwen4Server -WorkspaceRoot $WorkspaceRoot -GatePath $GatePath -StatePath $StatePath -RunRoot $RunRoot -ContextTokens 4096 -AllowFingerprintGate
         $smoke=Invoke-Qwen4TechnicalSmoke -State $server -RunRoot $RunRoot
         $record.SmokeStatus='Passed';$record.SmokeRepetitions=3;$record.SmokeRecord=$smoke
         $record.QualifiedAt=(Get-Date).ToString('o')
         $record.Status='UnloadPending'
         Write-Qwen4Json -Record $record -Path $GatePath
     }finally{
-        try{
-            $stop=Stop-Qwen4Server -StatePath $StatePath
-            $record.StopStatus=[string]$stop.Status
-        }catch{
-            $record.StopStatus='Failed'
-            $record.StopFailure=$_.Exception.Message
-            $record.Status='StopFailed'
-            Write-Qwen4Json -Record $record -Path $GatePath
-            throw
+        $newRunId=''
+        $newPid=0
+        $newStatus=''
+        if(Test-Path -LiteralPath $StatePath -PathType Leaf){
+            try{
+                $liveState=Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8|ConvertFrom-Json
+                $newRunId=[string]$liveState.RunId
+                $newPid=[int]$liveState.ProcessId
+                $newStatus=[string]$liveState.Status
+            }catch{}
+        }
+        if($startAttempted -and $newPid -gt 0 -and $newRunId -ne $previousRunId -and $newStatus -notin @('Stopped','ProcessAlreadyExited')){
+            try{
+                $stop=Stop-Qwen4Server -StatePath $StatePath
+                $record.StopStatus=[string]$stop.Status
+            }catch{
+                $record.StopStatus='Failed'
+                $record.StopFailure=$_.Exception.Message
+                $record.Status='StopFailed'
+                Write-Qwen4Json -Record $record -Path $GatePath
+                throw
+            }
+        }elseif($newRunId -eq $previousRunId -and $previousRunId -ne ''){
+            $record.StopStatus='PreExistingServerNotTouched'
+        }else{
+            $record.StopStatus='NoNewOwnedProcessToStop'
         }
     }
     $record.Status='PassedForSemanticPilot'
