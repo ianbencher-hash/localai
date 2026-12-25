@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory = $true)][string]$WorkspaceRoot,
     [Parameter(Mandatory = $true)][string]$ModuleRoot,
     [switch]$CoordinatorMode,
-    [string]$TargetModelFile = ''
+    [string]$TargetModelFile = '',
+    [int]$ContextOverrideTokens = 0
 )
 
 Set-StrictMode -Version 2.0
@@ -341,7 +342,7 @@ function Show-KoboldStatus {
 }
 
 function Start-SelectedModel {
-    param([string]$RequestedModelFile = '')
+    param([string]$RequestedModelFile = '',[int]$ContextOverrideTokens = 0)
     if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
         Write-Host ('KoboldCpp executable not found: {0}' -f $exePath) -ForegroundColor Red
         Write-Host 'Check Config\Launcher.json and the Applications\KoboldCpp folder.' -ForegroundColor DarkGray
@@ -376,7 +377,19 @@ function Start-SelectedModel {
         if ($index -lt 0 -or $index -ge $models.Count) { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700; return }
         $modelEntry = $models[$index]
     }
+    if($ContextOverrideTokens -gt 0){
+        if(-not $CoordinatorMode -or [string]::IsNullOrWhiteSpace($RequestedModelFile)){throw 'Context overrides are permitted only for an exact coordinator-selected model.'}
+        if(-not (Test-Path -LiteralPath $modelEntry.ProfilePath -PathType Leaf)){throw 'Context override refused because the permanent launch profile does not already exist.'}
+    }
     $profile = Get-Profile -ModelEntry $modelEntry
+    $baseContextSize=[int]$profile.ContextSize
+    $launchProfileHash=''
+    if(Test-Path -LiteralPath $modelEntry.ProfilePath -PathType Leaf){$launchProfileHash=(Get-FileHash -LiteralPath $modelEntry.ProfilePath -Algorithm SHA256).Hash.ToLowerInvariant()}
+    if($ContextOverrideTokens -gt 0){
+        if($ContextOverrideTokens -lt 256 -or $ContextOverrideTokens -gt 32768){throw 'Temporary context override must be 256..32768 tokens.'}
+        $profile.ContextSize=$ContextOverrideTokens
+        Write-KoboldLog ('Using temporary in-memory context override: model={0}; permanent={1}; temporary={2}; launchProfileSha256={3}' -f $RequestedModelFile,$baseContextSize,$ContextOverrideTokens,$launchProfileHash)
+    }
     $modelFullPath = Resolve-WorkspacePath -RelativePath ([string]$profile.ModelFile)
     if (-not (Test-Path -LiteralPath $modelFullPath -PathType Leaf)) { throw ('Model file in profile not found: {0}' -f $profile.ModelFile) }
     $projectorFullPath = $null
@@ -484,6 +497,12 @@ function Start-SelectedModel {
             ProcessId = [int]$process.Id
             Executable = Get-RelativeWorkspacePath -FullPath $exePath
             ModelFile = [string]$profile.ModelFile
+            ContextSize = [int]$contextSize
+            PermanentContextSize = [int]$baseContextSize
+            TemporaryContextOverride = ($ContextOverrideTokens -gt 0)
+            ContextOverrideTokens = [int]$ContextOverrideTokens
+            LaunchProfilePath = Get-RelativeWorkspacePath -FullPath $modelEntry.ProfilePath
+            LaunchProfileSHA256 = $launchProfileHash
             Port = $port
             StartedAt = (Get-Date).ToString('o')
             ManagedByLauncher = $true
@@ -514,7 +533,7 @@ if (-not (Test-Path -LiteralPath $modelRoot -PathType Container)) {
 if ($CoordinatorMode) {
     Write-Host ''
     Write-Host 'KoboldCpp model selection for the Local Chat Environment' -ForegroundColor Cyan
-    Start-SelectedModel -RequestedModelFile $TargetModelFile
+    Start-SelectedModel -RequestedModelFile $TargetModelFile -ContextOverrideTokens $ContextOverrideTokens
     return
 }
 
