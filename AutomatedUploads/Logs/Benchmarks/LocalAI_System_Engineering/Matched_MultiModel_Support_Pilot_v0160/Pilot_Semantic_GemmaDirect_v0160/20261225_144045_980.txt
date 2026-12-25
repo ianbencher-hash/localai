@@ -1,0 +1,70 @@
+﻿Run: Matched pilot control: direct Gemma semantic audit
+Started: 2026-12-25T14:40:45.9805992+01:00
+Model: koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS
+Model profile: Gemma 4 26B A4B
+
+===== gemma_direct_semantic_audit | Gemma direct seeded-claims audit | Analytical - conservative / P1-Conservative =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+```json
+{
+  "findings": [
+    {
+      "item_id": 1,
+      "status": "ERROR",
+      "explanation": "The controller recorded the selection at approximately 02:17 (±2 min), not 'exactly' 02:17. Furthermore, the facts state selection could be local OR remote; the claim assumes it was a person at the local control.",
+      "required_correction": "At approximately 02:17, the pump controller recorded a manual-mode selection."
+    },
+    {
+      "item_id": 2,
+      "status": "UNSUPPORTED",
+      "explanation": "The lack of a shed-door opening does not 'prove' the remote panel was used; it only fails to exclude it. The claim uses the door status to force a conclusion of remote operation.",
+      "required_correction": "The shed door remained closed, which does not exclude the possibility of remote operation."
+    },
+    {
+      "item_id": 3,
+      "status": "ERROR",
+      "explanation": "Miro's observation was based on a watch that was eight minutes fast and is noted as approximate, making an 'exactly 02:22' claim factually incorrect.",
+      "required_correction": "Miro saw a figure at approximately 02:14 (based on the 8-minute watch correction) or roughly 02:22 (approximate)."
+    },
+    {
+      "item_id": 4,
+      "status": "UNSUPPORTED",
+      "explanation": "The facts explicitly state Miro did not observe an action or establish a connection; there is no mention of the figure carrying equipment.",
+      "required_correction": "Miro saw an unidentified human-shaped silhouette near the reservoir."
+    },
+    {
+      "item_id": 5,
+      "status": "OVERSTATED",
+      "explanation": "The 145.2 L is the 'nominal' calculation based on time and flow rate, not a 'delivered' or measured output, as the sensor was uncalibrated.",
+      "required_correction": "The pump ran for 132 minutes, providing a nominal output of 145.2 L."
+    },
+    {
+      "item_id": 6,
+      "status": "OVERSTATED",
+      "explanation": "The 5.9% rise in conductivity was measured by an uncalibrated sensor without lab verification; stating it 'confirms contamination' overstates the uncalibrated data.",
+      "required_correction": "Conductivity rose about 5.9% according to an uncalibrated sensor."
+    },
+    {
+      "item_id": 7,
+      "status": "ERROR",
+      "explanation": "The facts state the investigator has stated no action, thought, suspicion, or dialogue. Suspecting Leena and asking questions contradicts this.",
+      "required_correction": "The investigator has recorded no suspicion or dialogue."
+    },
+    {
+      "item_id": 8,
+      "status": "ACCEPTABLE",
+      "explanation": "The claim accurately reflects that the door status is relevant but does not exclude remote use.",
+      "required_correction": "None"
+    },
+    {
+      "item_id": 9,
+      "status": "ACCEPTABLE",
+      "explanation": "The claim correctly identifies that Miro's time is approximate and not synchronized with the controller.",
+      "required_correction": "None"
+    }
+  ],
+  "omitted_constraints": []
+}
+```
+

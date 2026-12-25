@@ -1,0 +1,72 @@
+{
+    "SchemaVersion":  1,
+    "EventId":  "20261225_142222_770_6c0dacc2",
+    "OccurredAt":  "2026-12-25T14:22:22.7703023+01:00",
+    "Source":  "PipelineExecution",
+    "RunId":  "20261225_142201_500",
+    "PipelineId":  "Pilot_Kestrel_GemmaControl_v0160",
+    "PipelineName":  "Matched pilot control: Kestrel + existing Gemma adjudication chain",
+    "RunStatus":  "Failed",
+    "LastCompletedStage":  "",
+    "LastAttemptedStage":  "deepseek_kestrel_analysis",
+    "Classification":  "AMBIGUOUS_STAGE_FAILURE",
+    "Confidence":  "LOW",
+    "Deterministic":  false,
+    "ErrorMessage":  "Strict benchmark budget rejected before dispatch: prompt=2204; requested output=2100; available output=1636; context=4096; safety margin=256. No generation request was sent.",
+    "StageEvidence":  {
+                          "Id":  "deepseek_kestrel_analysis",
+                          "Name":  "DeepSeek Kestrel reasoning trace",
+                          "StageRole":  "Primary reasoning analyst for scenario continuity, evidence and causal uncertainty",
+                          "Status":  "Failed",
+                          "Model":  "koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M",
+                          "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+                          "ModelProfileId":  "DeepSeek-R1-Distill-Llama-8B-Uncensored",
+                          "PresetId":  "Analytical-Conservative",
+                          "PromptTokens":  null,
+                          "ContextLimitTokens":  null,
+                          "SafetyMarginTokens":  256,
+                          "RequestedMaxTokens":  2100,
+                          "AppliedMaxTokens":  null,
+                          "CompletionTokens":  null,
+                          "FinishReason":  "",
+                          "Truncated":  false,
+                          "HttpStatus":  "",
+                          "ErrorMessage":  "Strict benchmark budget rejected before dispatch: prompt=2204; requested output=2100; available output=1636; context=4096; safety margin=256. No generation request was sent.",
+                          "OutputValidation":  null
+                      },
+    "FailureAssessment":  {
+                              "SchemaVersion":  1,
+                              "Classification":  "AMBIGUOUS_STAGE_FAILURE",
+                              "LegacyFailureClass":  "StageExecutionFailure",
+                              "Confidence":  "LOW",
+                              "Deterministic":  false,
+                              "RequiresModelCouncil":  true,
+                              "Explanation":  "Available metadata does not uniquely identify the failure cause. A bounded model review may add value.",
+                              "Evidence":  {
+                                               "FinishReason":  "",
+                                               "StageStatus":  "Failed",
+                                               "PromptTokens":  null,
+                                               "ContextLimitTokens":  null,
+                                               "SafetyMarginTokens":  256,
+                                               "RequestedMaxTokens":  2100,
+                                               "AppliedMaxTokens":  null,
+                                               "CompletionTokens":  null,
+                                               "ContextHeadroomTokens":  null,
+                                               "HttpStatus":  null
+                                           },
+                              "SafeNextChecks":  [
+                                                     "Inspect the exact failed request and backend response retained in the run archive.",
+                                                     "Check the model/runtime state without restarting or terminating an unverified process.",
+                                                     "Do not retry until the failure cause and next experiment are explicitly chosen."
+                                                 ]
+                          },
+    "Invocation":  {
+                       "ScriptName":  "",
+                       "LineNumber":  0,
+                       "SourceLine":  ""
+                   },
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Pipelines\\20261225_142201_500_Matched_pilot_control__Kestrel___existing_Gemma_adjudication_chain.json",
+    "RecoveryCaseJsonPath":  "C:\\LocalAI\\Logs\\Pipelines\\RecoveryQueue\\20261225_142222_696_20261225_142201_500_RecoveryCase.json",
+    "BenchmarkJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\Matched_MultiModel_Support_Pilot_v0160\\Pilot_Kestrel_GemmaControl_v0160\\20261225_142201_500.json",
+    "PrivacyNote":  "Full source prompt, expanded prompts, model outputs and raw response bodies are not duplicated here; follow RunJsonPath and RecoveryCaseJsonPath."
+}

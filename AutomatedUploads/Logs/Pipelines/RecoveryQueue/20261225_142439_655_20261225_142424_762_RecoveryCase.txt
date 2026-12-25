@@ -1,0 +1,66 @@
+﻿LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261225_142439_655_20261225_142424_762
+Pipeline: Matched pilot control: Kestrel + existing Gemma adjudication chain
+Failure class: StageExecutionFailure
+Deterministic assessment: AMBIGUOUS_STAGE_FAILURE (LOW; model council required=True)
+Available metadata does not uniquely identify the failure cause. A bounded model review may add value.
+Source run: C:\LocalAI\Logs\Pipelines\20261225_142424_762_Matched_pilot_control__Kestrel___existing_Gemma_adjudication_chain.json
+
+FAILED STAGE
+Stage deepseek_kestrel_analysis (DeepSeek Kestrel reasoning trace), role=Primary reasoning analyst for scenario continuity, evidence and causal uncertainty, model=Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf, status=Failed, prompt=/, requested_output=2100, applied_output=, finish_reason=, truncated=False, HTTP=. Error: Strict benchmark budget rejected before dispatch: prompt=2204; requested output=2100; available output=1636; context=4096; safety margin=256. No generation request was sent.
+
+RUN-LEVEL ERROR
+Strict benchmark budget rejected before dispatch: prompt=2204; requested output=2100; available output=1636; context=4096; safety margin=256. No generation request was sent.
+
+Original input SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+LOCALAI PIPELINE FAILURE REVIEW
+Case: 20261225_142439_655_20261225_142424_762
+Pipeline: Matched pilot control: Kestrel + existing Gemma adjudication chain [Pilot_Kestrel_GemmaControl_v0160]
+Purpose: Run the same closed Kestrel Shelf scenario using DeepSeek exposed reasoning -> Gemma independent adjudication -> Stheno draft -> Phi audit -> Stheno final integration. This experimental variant adds deterministic word-count/opening/participant checks, a mechanically enforced auditor PASS gate, complete Gemma handoffs and final-output rejection when the scene does not meet contract. It is part of the shared LocalAI engineering benchmark.
+Source run ID: 20261225_142424_762 (local run JSON path is retained for the operator, not accessible to the model)
+Failure class: StageExecutionFailure
+Last completed stage: 
+Last attempted stage: deepseek_kestrel_analysis
+
+CONFIRMED FAILED-STAGE METADATA:
+Stage deepseek_kestrel_analysis (DeepSeek Kestrel reasoning trace), role=Primary reasoning analyst for scenario continuity, evidence and causal uncertainty, model=Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf, status=Failed, prompt=/, requested_output=2100, applied_output=, finish_reason=, truncated=False, HTTP=. Error: Strict benchmark budget rejected before dispatch: prompt=2204; requested output=2100; available output=1636; context=4096; safety margin=256. No generation request was sent.
+Request: [No generation request was sent or no request metadata was captured.]
+Run-level error: Strict benchmark budget rejected before dispatch: prompt=2204; requested output=2100; available output=1636; context=4096; safety margin=256. No generation request was sent.
+
+DETERMINISTIC FAILURE ASSESSMENT:
+Classification: AMBIGUOUS_STAGE_FAILURE
+Confidence: LOW
+Deterministic: False
+Model council required: True
+Explanation: Available metadata does not uniquely identify the failure cause. A bounded model review may add value.
+Measurements: finish=; prompt=/; requested/applied=2100/; completion=; headroom=
+
+PRIOR / ATTEMPTED STAGE CHECKPOINTS:
+deepseek_kestrel_analysis: status=Failed; model=Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf; prompt=/; requested/applied=2100/; finish=; truncated=False
+
+FAILED PROMPT EXCERPT (at most 700 characters; exact prompt remains archived):
+Analyze the closed scenario for the next scene. Do not continue the scene. Produce an ordered reasoning trace for Gemma 4 26B-A4B: (1) mandatory constraints; (2) each NPC knowledge boundary; (3) timeline and evidence limits; (4) plausible interpretations without selecting an unsupported culprit; (5) errors to avoid; (6) natural scene opportunities. Use only supplied facts. Treat the calculation packet as authoritative for arithmetic. Put concise findings first, then supporting reasoning.
+
+ORIGINAL SCENARIO:
+KESTREL SHELF OUTPOST - COUNCIL BENCHMARK INPUT
+
+ROLE AND CONTROL
+You are the GM for a grounded science-fiction investigative RPG. The user controls the outside technical investigator; yo
+[EXCERPT CLIPPED; exact request remains in the run archive.]
+
+HTTP RESPONSE EXCERPT:
+[No HTTP response body was captured.]
+
+ORIGINAL INPUT STATUS:
+Included in this diagnostic prompt: False
+Original character count: 5682
+SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+[Long original input omitted from the model prompt to preserve diagnostic capacity. Exact input is preserved in the RecoveryCase JSON and source run. Character count: 5682; SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a]
+
+TASK:
+Diagnose this pipeline failure, not the original user task. Use only the evidence above. Do not claim to have opened local files. Separate confirmed facts, likely explanations, alternatives and missing evidence. Pay particular attention to the failed stage's actual prompt/context/output measurements and finish reason. Recommend a short, ordered set of safe checks. Do not rerun the failed stage, modify configuration, delete files, terminate unidentified processes or weaken token safeguards. Be concise: findings first, then no more than five diagnostic actions.

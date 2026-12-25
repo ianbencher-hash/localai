@@ -1,0 +1,207 @@
+﻿{
+    "SchemaVersion":  2,
+    "RunId":  "20261225_064253_897_debbbe0a",
+    "ModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "RuntimeId":  "RustingStrata-1.8.9-Vulkan",
+    "RuntimeEnvironment":  {
+
+                           },
+    "RuntimeSha256":  "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+    "ApiBaseUri":  "http://127.0.0.1:8081",
+    "ApiModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "Request":  {
+                    "model":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                    "messages":  [
+                                     {
+                                         "role":  "user",
+                                         "content":  "Reply with exactly the text QWEN36_RUNTIME_OK."
+                                     }
+                                 ],
+                    "max_tokens":  96,
+                    "stream":  false,
+                    "enable_thinking":  false,
+                    "reasoning_effort":  "off",
+                    "temperature":  0
+                },
+    "ExpectedVisibleContent":  "QWEN36_RUNTIME_OK",
+    "SmokeStatus":  "Passed",
+    "Repetitions":  [
+                        {
+                            "Repetition":  1,
+                            "Passed":  true,
+                            "FinishReason":  "stop",
+                            "VisibleContent":  "QWEN36_RUNTIME_OK",
+                            "VisibleContentLength":  17,
+                            "ReasoningContentLength":  0,
+                            "Failure":  "",
+                            "Response":  {
+                                             "choices":  [
+                                                             {
+                                                                 "finish_reason":  "stop",
+                                                                 "index":  0,
+                                                                 "message":  {
+                                                                                 "content":  "QWEN36_RUNTIME_OK",
+                                                                                 "role":  "assistant"
+                                                                             }
+                                                             }
+                                                         ],
+                                             "created":  1798177396,
+                                             "id":  "chatcmpl-6",
+                                             "model":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                                             "object":  "chat.completion",
+                                             "timings":  {
+                                                             "cache_n":  0,
+                                                             "predicted_ms":  272.46540000000005,
+                                                             "predicted_n":  7,
+                                                             "predicted_per_second":  25.691335487001282,
+                                                             "predicted_per_token_ms":  38.92362857142858,
+                                                             "prompt_ms":  869.2148,
+                                                             "prompt_n":  25,
+                                                             "prompt_per_second":  28.7615903456775,
+                                                             "prompt_per_token_ms":  34.768592
+                                                         },
+                                             "usage":  {
+                                                           "completion_tokens":  7,
+                                                           "prompt_tokens":  25,
+                                                           "prompt_tokens_details":  {
+                                                                                         "cached_tokens":  0
+                                                                                     },
+                                                           "total_tokens":  32
+                                                       }
+                                         },
+                            "RecordedAt":  "2026-12-25T06:43:17.4898042+01:00"
+                        },
+                        {
+                            "Repetition":  2,
+                            "Passed":  true,
+                            "FinishReason":  "stop",
+                            "VisibleContent":  "QWEN36_RUNTIME_OK",
+                            "VisibleContentLength":  17,
+                            "ReasoningContentLength":  0,
+                            "Failure":  "",
+                            "Response":  {
+                                             "choices":  [
+                                                             {
+                                                                 "finish_reason":  "stop",
+                                                                 "index":  0,
+                                                                 "message":  {
+                                                                                 "content":  "QWEN36_RUNTIME_OK",
+                                                                                 "role":  "assistant"
+                                                                             }
+                                                             }
+                                                         ],
+                                             "created":  1798177397,
+                                             "id":  "chatcmpl-7",
+                                             "model":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                                             "object":  "chat.completion",
+                                             "timings":  {
+                                                             "cache_n":  18,
+                                                             "predicted_ms":  258.8456,
+                                                             "predicted_n":  7,
+                                                             "predicted_per_second":  27.0431485024277,
+                                                             "predicted_per_token_ms":  36.97794285714286,
+                                                             "prompt_ms":  177.2932,
+                                                             "prompt_n":  7,
+                                                             "prompt_per_second":  39.4826197507857,
+                                                             "prompt_per_token_ms":  25.3276
+                                                         },
+                                             "usage":  {
+                                                           "completion_tokens":  7,
+                                                           "prompt_tokens":  25,
+                                                           "prompt_tokens_details":  {
+                                                                                         "cached_tokens":  18
+                                                                                     },
+                                                           "total_tokens":  32
+                                                       }
+                                         },
+                            "RecordedAt":  "2026-12-25T06:43:18.0081501+01:00"
+                        },
+                        {
+                            "Repetition":  3,
+                            "Passed":  true,
+                            "FinishReason":  "stop",
+                            "VisibleContent":  "QWEN36_RUNTIME_OK",
+                            "VisibleContentLength":  17,
+                            "ReasoningContentLength":  0,
+                            "Failure":  "",
+                            "Response":  {
+                                             "choices":  [
+                                                             {
+                                                                 "finish_reason":  "stop",
+                                                                 "index":  0,
+                                                                 "message":  {
+                                                                                 "content":  "QWEN36_RUNTIME_OK",
+                                                                                 "role":  "assistant"
+                                                                             }
+                                                             }
+                                                         ],
+                                             "created":  1798177398,
+                                             "id":  "chatcmpl-8",
+                                             "model":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                                             "object":  "chat.completion",
+                                             "timings":  {
+                                                             "cache_n":  18,
+                                                             "predicted_ms":  232.0177,
+                                                             "predicted_n":  7,
+                                                             "predicted_per_second":  30.170112021625936,
+                                                             "predicted_per_token_ms":  33.145385714285716,
+                                                             "prompt_ms":  175.48749999999998,
+                                                             "prompt_n":  7,
+                                                             "prompt_per_second":  39.88888097442838,
+                                                             "prompt_per_token_ms":  25.069642857142856
+                                                         },
+                                             "usage":  {
+                                                           "completion_tokens":  7,
+                                                           "prompt_tokens":  25,
+                                                           "prompt_tokens_details":  {
+                                                                                         "cached_tokens":  18
+                                                                                     },
+                                                           "total_tokens":  32
+                                                       }
+                                         },
+                            "RecordedAt":  "2026-12-25T06:43:18.5139871+01:00"
+                        }
+                    ],
+    "RepetitionCount":  3,
+    "SemanticScore":  "NotScored",
+    "System":  {
+                   "ComputerName":  "COVEVE",
+                   "OsCaption":  "Microsoft Windows 11 Home",
+                   "OsVersion":  "10.0.22631",
+                   "GpuNames":  [
+                                    "Virtual Desktop Monitor",
+                                    "AMD Radeon(TM) Graphics",
+                                    "AMD Radeon RX 6600M"
+                                ],
+                   "GpuDriverVersions":  [
+                                             "10.54.50.446",
+                                             "31.0.21912.14",
+                                             "32.0.21045.16010"
+                                         ],
+                   "Is64BitOperatingSystem":  true,
+                   "Is64BitPowerShellProcess":  true,
+                   "PowerShellVersion":  "5.1.22621.4391",
+                   "PowerShellProcessId":  7136,
+                   "TotalPhysicalMemoryBytes":  16477032448,
+                   "FreePhysicalMemoryBytes":  6770114560,
+                   "TotalVirtualMemoryBytes":  27751321600,
+                   "FreeVirtualMemoryBytes":  12005531648,
+                   "PowerShellWorkingSetBytes":  158732288,
+                   "PowerShellPrivateBytes":  137637888,
+                   "PowerShellVirtualBytes":  2204057088000,
+                   "PageFileUsage":  [
+                                         {
+                                             "Name":  "C:\\pagefile.sys",
+                                             "AllocatedBaseSizeBytes":  11274289152,
+                                             "CurrentUsageBytes":  26214400,
+                                             "PeakUsageBytes":  54525952
+                                         }
+                                     ],
+                   "LogicalProcessors":  16,
+                   "CpuTemperature":  "Not measured",
+                   "DedicatedGpuMemory":  "Not measured"
+               },
+    "Note":  "Technical API smoke only. Each repetition must end normally and return the exact visible assistant content. Thinking is disabled only for this transport/completion probe; role quality is not scored."
+}

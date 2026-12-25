@@ -1,0 +1,16 @@
+LOCALAI PIPELINE ERROR EVENT
+Event ID: 20261225_142315_337_8fe4b4c6
+Occurred: 2026-12-25T14:23:15.3371557+01:00
+Source: PipelineExecution
+Pipeline: Matched pilot control: Kestrel + existing Gemma adjudication chain [Pilot_Kestrel_GemmaControl_v0160]
+Run ID: 20261225_142300_420
+Last completed stage: 
+Last attempted stage: deepseek_kestrel_analysis
+Classification: AMBIGUOUS_STAGE_FAILURE (LOW; deterministic=False)
+Error: Strict benchmark budget rejected before dispatch: prompt=2204; requested output=2100; available output=1636; context=4096; safety margin=256. No generation request was sent.
+Run archive: C:\LocalAI\Logs\Pipelines\20261225_142300_420_Matched_pilot_control__Kestrel___existing_Gemma_adjudication_chain.json
+Recovery case: C:\LocalAI\Logs\Pipelines\RecoveryQueue\20261225_142315_309_20261225_142300_420_RecoveryCase.json
+Benchmark archive: C:\LocalAI\Logs\Benchmarks\Matched_MultiModel_Support_Pilot_v0160\Pilot_Kestrel_GemmaControl_v0160\20261225_142300_420.json
+Stage evidence: {"Id":"deepseek_kestrel_analysis","Name":"DeepSeek Kestrel reasoning trace","StageRole":"Primary reasoning analyst for scenario continuity, evidence and causal uncertainty","Status":"Failed","Model":"koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M","ModelFile":"Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf","ModelProfileId":"DeepSeek-R1-Distill-Llama-8B-Uncensored","PresetId":"Analytical-Conservative@P1-Conservative","PromptTokens":null,"ContextLimitTokens":null,"SafetyMarginTokens":256,"RequestedMaxTokens":2100,"AppliedMaxTokens":null,"CompletionTokens":null,"FinishReason":"","Truncated":false,"HttpStatus":"","ErrorMessage":"Strict benchmark budget rejected before dispatch: prompt=2204; requested output=2100; available output=1636; context=4096; safety margin=256. No generation request was sent.","OutputValidation":null}
+Invocation: :0 | 
+Full source prompt, expanded prompts, model outputs and raw response bodies are not duplicated here; follow RunJsonPath and RecoveryCaseJsonPath.

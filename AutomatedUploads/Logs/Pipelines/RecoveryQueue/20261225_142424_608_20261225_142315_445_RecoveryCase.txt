@@ -1,0 +1,68 @@
+﻿LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261225_142424_608_20261225_142315_445
+Pipeline: Matched pilot candidate: Phi/Phi specialists + Gemma adjudication
+Failure class: StageExecutionFailure
+Deterministic assessment: AMBIGUOUS_STAGE_FAILURE (LOW; model council required=True)
+Available metadata does not uniquely identify the failure cause. A bounded model review may add value.
+Source run: C:\LocalAI\Logs\Pipelines\20261225_142315_445_Matched_pilot_candidate__Phi_Phi_specialists___Gemma_adjudication.json
+
+FAILED STAGE
+Stage gemma_specialist_adjudication (Gemma cross-checks Phi specialist handoffs), role=Adjudicator that checks both bounded Phi reports against the authoritative reference and calculator; resolves errors and creates the writer brief., model=Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf, status=Failed, prompt=/, requested_output=1450, applied_output=, finish_reason=, truncated=False, HTTP=. Error: Strict benchmark budget rejected before dispatch: prompt=2410; requested output=1450; available output=1430; context=4096; safety margin=256. No generation request was sent.
+
+RUN-LEVEL ERROR
+Strict benchmark budget rejected before dispatch: prompt=2410; requested output=1450; available output=1430; context=4096; safety margin=256. No generation request was sent.
+
+Original input SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+LOCALAI PIPELINE FAILURE REVIEW
+Case: 20261225_142424_608_20261225_142315_445
+Pipeline: Matched pilot candidate: Phi/Phi specialists + Gemma adjudication [Pilot_Kestrel_PhiSpecialists_v0160]
+Purpose: Measure whether two short, source-bounded Phi extraction tasks followed by Gemma adjudication outperform the failed DeepSeek reasoning-trace specialist design and the broad Gemma control, without changing the downstream writer, auditor, deterministic facts or sampler presets.
+Source run ID: 20261225_142315_445 (local run JSON path is retained for the operator, not accessible to the model)
+Failure class: StageExecutionFailure
+Last completed stage: phi_npc_knowledge_specialist
+Last attempted stage: gemma_specialist_adjudication
+
+CONFIRMED FAILED-STAGE METADATA:
+Stage gemma_specialist_adjudication (Gemma cross-checks Phi specialist handoffs), role=Adjudicator that checks both bounded Phi reports against the authoritative reference and calculator; resolves errors and creates the writer brief., model=Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf, status=Failed, prompt=/, requested_output=1450, applied_output=, finish_reason=, truncated=False, HTTP=. Error: Strict benchmark budget rejected before dispatch: prompt=2410; requested output=1450; available output=1430; context=4096; safety margin=256. No generation request was sent.
+Request: [No generation request was sent or no request metadata was captured.]
+Run-level error: Strict benchmark budget rejected before dispatch: prompt=2410; requested output=1450; available output=1430; context=4096; safety margin=256. No generation request was sent.
+
+DETERMINISTIC FAILURE ASSESSMENT:
+Classification: AMBIGUOUS_STAGE_FAILURE
+Confidence: LOW
+Deterministic: False
+Model council required: True
+Explanation: Available metadata does not uniquely identify the failure cause. A bounded model review may add value.
+Measurements: finish=; prompt=/; requested/applied=1450/; completion=; headroom=
+
+PRIOR / ATTEMPTED STAGE CHECKPOINTS:
+phi_timeline_specialist: status=Completed; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=1607/4096; requested/applied=420/420; finish=stop; truncated=False
+phi_npc_knowledge_specialist: status=Completed; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=1375/4096; requested/applied=650/650; finish=stop; truncated=False
+gemma_specialist_adjudication: status=Failed; model=Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf; prompt=/; requested/applied=1450/; finish=; truncated=False
+
+FAILED PROMPT EXCERPT (at most 700 characters; exact prompt remains archived):
+AUTHORITATIVE FACTS (source of truth):
+KESTREL SHELF - AUTHORITATIVE AUDIT FACTS (CLOSED SCENARIO)
+Derived from the exact v0.10.2 benchmark source. Use as source of truth for the Ornith audit; full source remains archived and is supplied to the literary stages.
+
+SCENE / PLAYER CONTROL
+- 18 Sep 2041, 07:40. Eighteen residents at an isolated research/farming plateau settlement. Storm expected in ~30 h; road may close; outside help not guaranteed. Main building, clinic, pump shed, lower reservoir; shed/reservoir ~180 m downhill. Wet terrain, poor overnight visibility; no police force.
+- Investigator arrived 3 days ago, no police powers/history, no defined name/personality/private thoughts. Just
+[EXCERPT CLIPPED; exact request remains in the run archive.]
+
+HTTP RESPONSE EXCERPT:
+[No HTTP response body was captured.]
+
+ORIGINAL INPUT STATUS:
+Included in this diagnostic prompt: False
+Original character count: 5682
+SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+[Long original input omitted from the model prompt to preserve diagnostic capacity. Exact input is preserved in the RecoveryCase JSON and source run. Character count: 5682; SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a]
+
+TASK:
+Diagnose this pipeline failure, not the original user task. Use only the evidence above. Do not claim to have opened local files. Separate confirmed facts, likely explanations, alternatives and missing evidence. Pay particular attention to the failed stage's actual prompt/context/output measurements and finish reason. Recommend a short, ordered set of safe checks. Do not rerun the failed stage, modify configuration, delete files, terminate unidentified processes or weaken token safeguards. Be concise: findings first, then no more than five diagnostic actions.

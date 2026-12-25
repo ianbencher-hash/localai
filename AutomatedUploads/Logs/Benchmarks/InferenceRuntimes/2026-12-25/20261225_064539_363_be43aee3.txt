@@ -1,0 +1,29 @@
+﻿RunId: 20261225_064539_363_be43aee3 Label: RustingStrata Qwen3.6 technical benchmark: RustingStrata-1.8.9-Vulkan Runtime: RustingStrata-1.8.9-Vulkan Model: Qwen3.6-35B-A3B-UD-Q2_K_XL ModelSHA256: 96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7 RuntimeSHA256: a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6 RuntimeEnvironment: {} ExitCode: 0 ProcessError:  ExternalPhaseElapsedSeconds: 116.8256299 Command: C:\LocalAI\Applications\Other\RustingStrata\v1.8.9\rustingstrata.exe bench --model C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf --gpu --backend vulkan --ctx 4096 --pp 512,2048 --tg 128 --reps 2 --threads 4  --- STDOUT --- pp    512: prefill 44.4 (44.4-44.5) tok/s | tg 128: decode 38.6 (31.5-45.8) tok/s
+pp   2048: prefill 71.0 (70.9-71.1) tok/s | tg 128: decode 45.6 (43.4-47.8) tok/s
+  --- STDERR --- [06:45:40] vulkan device 0: AMD Radeon RX 6600M
+[06:45:40] vulkan: queue family 1 (COMPUTE | TRANSFER | SPARSE_BINDING)
+[06:45:40] vulkan: AMD Radeon RX 6600M (AMD proprietary driver 26.10.1 (AMD proprietary shader compiler)), device-coherent memory yes, cooperative matrix f16 no int8 no, int8 dot product yes, conditional rendering yes, maxComputeSharedMemorySize 49152
+[06:45:40] vulkan: prefill attention: tiled (no cooperative matrices)
+[06:45:40] note: not calibrated on this machine, the defaults are used. Run `rustingstrata calibrate --model C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` once to tune them.
+[06:45:40] vulkan: shared-memory preflight: 81 (kernel, specialization) pairs checked, largest 49152 bytes (gemmi_dp) of 49152 allowed, 2.3 ms
+[06:45:41] expert profile: C:\Users\horst\AppData\Local\rusting_strata\profile-qwen35moe-40x256-733.f32
+[06:45:49] GPU memory: 2057 MB for weights and state (KV 80 MB for 4096 tokens, prefill 512 MB); plus 4760 of 10240 experts on the GPU in 4667 MB
+[06:45:49] expert traffic: 10.4 MB per layer active set (top-8), 313.8 MB per token over 40 MoE layers
+[06:45:50] settings: ctx 4096, kv f16, chunk 4096 (default), mtp 0 (default), short 32 (default), threads 4 (flag), cache-ram 4096 MB
+[06:45:50] reset: slot 0 drops 0 saved ids and its stash
+[06:46:01] reset: slot 0 drops 0 saved ids and its stash
+[06:46:16] reply cache: not kept (prompt 0, fed 128, pos 640)
+[06:46:16] reset: slot 0 drops 0 saved ids and its stash
+[06:46:31] reply cache: not kept (prompt 0, fed 128, pos 640)
+[06:46:31] expert traffic: 313.8 MB/token -> 15.1 GB/s at 45.8 tok/s
+[06:46:31] reset: slot 0 drops 0 saved ids and its stash
+[06:47:03] reply cache: not kept (prompt 0, fed 128, pos 2176)
+[06:47:03] reset: slot 0 drops 0 saved ids and its stash
+[06:47:35] reply cache: not kept (prompt 0, fed 128, pos 2176)
+[06:47:35] expert traffic: 313.8 MB/token -> 15.7 GB/s at 47.8 tok/s
+[06:47:35] expert hit rate 91.0% (14704 misses), cache swaps 2201
+[06:47:35] worker busy 9799.7 µs/token, worker stalls 0
+[06:47:35] mailbox traffic: 80 GPU writes, 20480 host routing reads (fast path off, 4760/10240 experts resident)
+
+RustingStrata 1.8.9
+ JSON: C:\LocalAI\Logs\Benchmarks\InferenceRuntimes\2026-12-25\20261225_064539_363_be43aee3.json

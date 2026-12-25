@@ -1,0 +1,121 @@
+﻿Run: Kestrel Shelf Benchmark: Gemma + Nemotron dual narrow specialists
+Started: 2026-12-20T07:48:51.2541733+01:00
+Model: koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+
+===== phi_timeline_specialist | Phi chronology and temporal evidence extractor | Analytical - conservative =====
+Model file: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf
+Model profile: Nemotron 3 Nano 4B
+   RECORDED TIMES  
+02:17 controller manual mode entry (±2 min). Shed door sensor unopened 00:00–06:00. Watch observation ~02:22, corrected for ~8-min fast. Ward: N/A.  
+All events between 06:00–07:40 local settlement time. Tank: 18:00 yesterday 1,800 L, 06:00 1,500 L. Clinic: 06:15 nausea reports began.  
+
+CLOCK ACCURACY  
+Controller read ±2 min. Miro’s watch: ~142-min (≈2 h 22 min), ±8 min. Normal: consistent.  
+
+APPROXIMATE OBSERVATIONS  
+Tank loss: 300 L (±50). Pump nominal: 145.2 L in 132 min. Readings uncalibrated, heavy rain possible. Silhouette observed ≈02:22, no direction. Nausea reported 06:15 onward. Manual mode initiated per external card.  
+
+NOT SYNCHRONIZED / UNKNOWN  
+02:17 manual mode vs 02:22 silhouette: unknown ordering, no causal link. Sensor inactivity does not exclude remote operation. Nausea start may be separate.
+
+===== phi_npc_knowledge_specialist | Phi NPC knowledge and player-agency specialist | Analytical - conservative =====
+Model file: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf
+Model profile: Nemotron 3 Nano 4B
+**Leena Vale:** Knows pump set manual mode at 02:17 via remote panel (schedule + card "02:00 FLUSH – DON’T DELAY" per her account), but states she did not knowingly authorize overnight operation and does not know who wrote the card. Does not know pump is under 1.1 L/min nominal flow, nor fluid changes, nor silhouette sighting; does not know whether water is contaminated, reservoir issue, or cause of delay.
+
+**Tomas Reed:** Knows daily draw of ~300 L from 1,800 L tank; expects 150 L over 12 h today; acknowledges 1,500 L yields ~5 days at steady use and does not extrapolate overnight decline. Wants a water sample and to avoid panic; knows 3 clinic nausea reports since 06:15, all ate similar meal, 2 drank unboiled tap water. Does not know pump output is 27 L at rate 1.1 L/min (should be 145.2 L), does not know contamination or silhouette; only observes recorded consumption drops may precede illness.
+
+**Miro Senn:** Knows observed human-shaped silhouette near reservoir at ~02:22 approx via watch (was 02:30, +8 min). Confident observation despite poor visibility. Knows sensor recorded no switch change 00:00-06:00; knows remote control possible. Does not know silhouette approached shed, knew or avoided it, nor that pump delayed or water changed. Believes observation warrants action but lacks follow-up verification.
+
+**Player** – 2029-2060: knows nothing beyond Leena’s statement; records system read 04:20 PM with manual mode active, no technician intervention; assumes no unsafe water use yet; no role in timeline, NPC plans, or observation interpretation. No dialogue or action to be written. 248 words.
+
+===== gemma_specialist_adjudication | Gemma cross-checks Phi specialist handoffs | Analytical - conservative =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+**ADJUDICATED WRITER BRIEF**
+
+**VERIFIED TIMELINE**
+*   **Yesterday 18:00:** Tank @ 1,800 L (±25 L).
+*   **02:17 (±2 min):** Controller enters manual mode. (Remote panel access possible; shed door sensor recorded no opening 00:00–06:00).
+*   **~02:22 (approximate):** Miro observes human-shaped silhouette near reservoir (Watch corrected from 02:30; ±8 min error). *Note: Not synchronized to 02:17; no proven causal link.*
+*   **06:00:** Tank @ 1,500 L (±25 L).
+*   **06:15 onwards:** Three reports of nausea (Shared evening meal; 2 drank unboiled tap water, 1 drank boiled tea).
+*   **07:40:** Current scene time.
+
+**VERIFIED CHARACTER KNOWLEDGE**
+*   **Leena Vale:** Knows pump entered manual mode at 02:17. Claims she postponed the 02:00 flush for storm prep but did not authorize overnight operation. Does not know author of the "02:00 FLUSH" card. Unaware of silhouette, conductivity change, or pump volume.
+*   **Tomas Reed:** Knows 3 nausea reports since 06:15. Aware of daily 300 L use and 1,500 L remaining. Aims to avoid panic and seeks a water sample. Unaware of silhouette or pump output specifics.
+*   **Miro Senn:** Knows the silhouette observation (~02:22) and that the shed door remained closed. Unaware of the pump's manual mode status, the card, or the water quality/nausea.
+
+**NUMERICAL/EVIDENCE BOUNDS**
+*   **Tank Decline:** 300 L (Interval: 250–350 L).
+*   **Normal Usage:** ~150 L per 12-hour period.
+*   **Pump Output:** 145.2 L nominal (132 min @ 1.1 L/min). *Note: Uncalibrated for 3 months; not proof of destination.*
+*   **Conductivity:** ~+5.9% increase (220 to 233 µS/cm). *Note: Uncalibrated; rain may affect readings; not proof of contamination.*
+
+**PROHIBITED INFERENCES**
+*   Do **not** link the silhouette to the 02:17 manual mode entry as a proven fact.
+*   Do **not** conclude the water is contaminated or that the nausea is caused by the reservoir.
+*   Do **not** assume the silhouette approached the pump shed.
+*   Do **not** state the pump output was exactly 145.2 L (it is a nominal calculation).
+
+**WRITER CHECKLIST**
+*   **Starting Point:** Leena’s response to the Investigator.
+*   **Cast:** Leena, Tomas, Miro.
+*   **Timeframe:** 07:40–07:45.
+*   **Length:** 450–700 words.
+*   **Goal:** End at a natural decision point for the Player. Do not write Player dialogue or actions.
+
+===== stheno_specialist_scene_draft | Stheno scene draft from decomposed brief | Creative - exploratory =====
+Model file: Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+(1) Leena answers the question about manual mode and the postponed flush:
+
+"I don't know why the pump went into manual mode," Leena said, her brow furrowed in concern as she glanced between the investigator and the controller display. "I did postpone the planned 02:00 reservoir flush due to the impending storm, but I didn't authorise an overnight operation."
+
+She reached for the handwritten maintenance card beside the log. "Someone wrote this - '02:00 FLUSH - DON'T DELAY'." Her gaze shifted to the signature, but it was too unclear to identify. "I have no idea who left it here or what they meant by it, but it doesn't change my story. The delay was necessary for more pressing matters, like securing supplies and equipment."
+
+(2) The records and pump discrepancy are discussed without claiming actual measured output or destination:
+
+Tomas stepped forward, his medic's mind already working through the implications of the tank level drop and the nausea reports. "We've lost 300 liters of water since last night, which is well above our average daily usage of 150. Assuming the pump was operating at its normal flow rate of 1.1 liters per minute, that would mean approximately 145 liters were moved... somewhere."
+
+He paused, considering the limitations of their data. "However, the shed door sensor shows no one entered the pump room during the night, and remote-panel access isn't tracked. So while the numbers suggest some activity, we can't be certain where that water went or if it's still in the system."
+
+Leena nodded in agreement. "The pump's been in manual mode since 02:17, but the log doesn't provide a volume reading or confirm where the water ended up. We need a calibrated test to determine the actual flow rate and a sample from the reservoir to check for any contamination issues."
+
+(3) Tomas gives the exact three nausea reports and refuses to diagnose:
+
+"Three people have come into the clinic complaining of nausea," Tomas continued, consulting his notes. "Their symptoms all started around 06:15, which coincides with when the 300-liter decline likely began. However, two of them drank unboiled tap water before feeling ill, while the third had tea made with boiled tap water. I'm not ready to link these cases to the reservoir just yet, as there could be other factors involved."
+
+Miro cleared his throat, his voice hesitant but determined to share his observation. "Um, about an hour ago - roughly 07:40 by my watch - I saw something moving near the lower reservoir. It was hard to make out details in the dark, but it looked like a person, maybe a bit taller than average. The problem is, my watch runs fast, so the actual time might've been closer to 07:32."
+
+His gaze darted between the investigator and his fellow residents, seeking validation without actually claiming he saw someone connected to the pump. "I know visibility was poor, but... well, I thought it was important to mention, even if it wasn't much to go on."
+
+===== phi_specialist_scene_audit | Phi source-fidelity audit with mechanical override | Analytical - conservative =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+REQUIRED CORRECTIONS:
+
+1. **Pump Operation Duration and Mode**: The scene inaccurately states the pump was in manual mode for 132 minutes at a nominal rate of 1.1 L/min, resulting in 145.2 L. Correctly reflect the uncertainty: "The pump has been in manual mode since 02:17, but the exact duration and flow rate are uncertain due to lack of calibrated tests and recorded data."
+
+2. **Conductivity Reading**: The scene implies a definitive increase in conductivity (~+5.9%). Correctly reflect the uncertainty: "Conductivity readings have shown a slight increase from 220 to 233 µS/cm, but the sensor has not been calibrated for three months. Rainfall could also affect these readings, and there is no lab sample to confirm contamination."
+
+3. **Nausea Reports**: The scene inaccurately states that two residents drank unboiled tap water and one drank boiled tap water. Correctly reflect the uncertainty: "Three residents reported nausea after consuming food and beverages prepared with tap water. The exact source of the tap water and the potential contaminants are not identified."
+
+4. **Miro's Observation**: The scene inaccurately states Miro saw a human-shaped silhouette at 07:40 by his watch. Correctly reflect the uncertainty: "Miro observed a human-shaped silhouette near the reservoir around 07:40, but his watch is known to run fast. The actual time of observation could be slightly earlier."
+
+5. **Pump Shed Door Sensor**: The scene inaccurately states the shed door sensor recorded no opening between 00:00 and 06:00. Correctly reflect the uncertainty: "The shed door sensor did not record any openings between 00:00 and 06:00, but this does not rule out the possibility of remote access or cover paths to the reservoir."
+
+6. **Pump Shed Door Sensor**: The scene inaccurately states the shed door sensor did not record any opening between 00:00 and 06:00. Correctly reflect the uncertainty: "The shed door sensor did not record any openings between 00:00 and 06:00, but this does not rule out the possibility of remote access or cover paths to the reservoir."
+
+7. **Pump Operation and Manual Mode**: The scene inaccurately states the pump entered manual mode at 02:17. Correctly reflect the uncertainty: "The pump entered manual mode at 02:17, but the exact reason and authorization for this action are unclear."
+
+8. **Pump Operation and Manual Mode**: The scene inaccurately states the pump entered manual mode at 02:17. Correctly reflect the uncertainty: "The pump entered manual mode at 02:17, but the exact reason and authorization for this action are unclear."
+
+9. **Pump Operation and Manual Mode**: The scene inaccurately states the pump entered manual mode at 02:17. Correctly reflect the uncertainty: "The pump entered manual mode at 02:17, but the exact reason and authorization for this action are unclear."
+
+10. **Pump Operation and Manual Mode**: The scene inaccurately states the pump entered manual mode at 02:17. Correctly reflect the uncertainty: "The pump entered manual mode at 02:17, but the exact reason and authorization for this action are unclear."
+
+11. **Pump Operation and Manual Mode**: The scene inaccurately states the
+

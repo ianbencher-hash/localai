@@ -1,0 +1,111 @@
+﻿Run: Kestrel Shelf Benchmark: Gemma Adjudicator and Literary Integration
+Started: 2026-12-19T07:34:27.5727886+01:00
+Model: koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+
+===== deepseek_kestrel_analysis | DeepSeek Kestrel reasoning trace | Analytical - conservative =====
+Model file: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+Model profile: DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M
+----- SEPARATE REASONING FIELD -----
+
+Okay, so I'm trying to figure out what's going on with the water pump and reservoir at Kestrel Shelf. The scenario is that the main reserve tank went from 1,800 L at 18:00 yesterday to 1,500 L at 06:00 today. That's a decline of 300 L. Normally, 18 residents use about 300 L a day, so over 12 hours, that's about 150 L used. At 1,500 L, that's roughly five days of supply at normal use, but the overnight drop is unusual.
+
+The pump was in manual mode at 02:17. The controller was operating for 2h12m, which should pump 145.2 L (since 132 min × 1.1 L/min). But someone wrote that it was 27 L, which doesn't make sense because 132 × 1.1 is definitely 145.2. So that 27 L must be a mistake. Maybe they miscalculated or misread the time.
+
+Leena says she postponed the reservoir flush because of storm prep. The flush was supposed to happen at 02:00 but was postponed. She didn't know about the pump being in manual mode, so she didn't authorize it. She also didn't write the handwritten note, so she's not sure who did.
+
+Miro saw someone near the reservoir around 02:22. His watch runs fast, so the actual time was around 02:17, which lines up with the pump starting manual mode. But he didn't see who it was or if they went to the pump shed.
+
+Tomas is worried about water quality. The conductivity went up by about 6%, but that's not proof of contamination. No lab tests yet, and the sensor hasn't been calibrated in three months. So we can't confirm if the water is safe or not.
+
+The pump's manual mode could have let someone siphon off water without being detected. Since the controller was in manual, someone might have accessed it via the remote panel in the main building or the local panel at the shed.
+
+Possible theories: Someone with remote access used the manual mode to siphon water, possibly for personal use or to cause a shortage. Alternatively, the pump malfunctioning could explain the decline, but without evidence, we can't confirm that. The storm might have caused a natural decline, but the pump being on manual makes that less likely.
+
+I need to make sure I don't invent any details or assign blame. Just lay out the facts and possible interpretations without concluding who did it.
+
+
+
+
+Analysis complete.
+
+===== gemma_kestrel_audit | Gemma 4 26B-A4B independent evidence adjudication | Analytical - conservative =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+**ACCEPTED CONSTRAINTS**
+*   **Timeline:** 18 Sep 2041, 07:40. Scene must span 07:40–07:45.
+*   **Scope:** Use only Leena, Tomas, and Miro. Do not introduce new NPCs or player thoughts/actions.
+*   **Quantitative Bounds:** Tank decline is 300 L (interval 250–350 L). Ordinary 12-hour use is ~150 L. Nominal pump output is 145.2 L. Conductivity increase is ~5.9%.
+*   **Technical Limits:** Pump output is nominal (uncalibrated for 3 months). Conductivity is uncalibrated and not proof of contamination. 
+
+**CORRECTIONS TO DEEPSEEK**
+*   **Pump Volume:** DeepSeek correctly identifies the error in the "27 L" claim but must be strictly anchored to the 145.2 L nominal calculation.
+*   **Chronology:** DeepSeek implies a direct synchronization between the 02:17 manual mode start and the silhouette sighting. This is an unsupported inference. The silhouette sighting (corrected to ~02:22) is an approximate observation and does not prove synchronization with the pump activation.
+*   **Causality:** DeepSeek suggests "siphoning" as a theory. While possible, the prompt forbids inferring specific methods of water loss or contamination. Stick to the discrepancy between expected use and observed decline.
+
+**NPC KNOWLEDGE BOUNDARIES**
+*   **Leena Vale:** Knows she postponed the 02:00 flush for storm prep. Did not authorize overnight operation. Does not know the author of the "DON'T DELAY" card. Has remote-panel access.
+*   **Tomas Reed:** Knows only the 3 nausea reports from the clinic. No confirmed link to the reservoir.
+*   **Miro Senn:** Knows only his uncertain silhouette sighting (approx. 02:22) and feels embarrassed by the lack of clarity.
+
+**TIMELINE/EVIDENCE LIMITS**
+*   **Shed Access:** The shed door sensor recorded no openings between 00:00–06:00. This does *not* rule out remote access via the main building panel.
+*   **Visibility:** Terrain is wet and visibility was poor; the silhouette sighting is highly approximate.
+*   **Water Quality:** Conductivity change (+5.9%) is uncalibrated; heavy rain is a valid confounding factor.
+
+**SCENE GUIDANCE**
+*   **Start Point:** Begin with Leena’s response to the Investigator's question regarding the 02:17 manual mode.
+*   **Tone:** Maintain tension regarding the water supply and the upcoming storm.
+*   **Goal:** Present the conflicting evidence (the manual mode, the handwritten note, the silhouette, the nausea) without resolving them.
+
+**UNRESOLVED FACTS**
+*   The identity of the note's author.
+*   The exact cause of the 300 L tank decline.
+*   The nature of the silhouette and whether it is linked to the pump.
+*   The cause of the reported nausea.
+
+===== stheno_kestrel_scene_draft | Stheno first scene draft | Creative - exploratory =====
+Model file: Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+07:40
+Leena looked down at her hands, still damp from scrubbing equipment in the pump shed. "The manual mode start at 02:17 was a surprise. I didn't authorize any overnight operation."
+
+She glanced at Tomas, hoping he would second her. But the medic was frowning, lost in thought as he scribbled notes on his datapad.
+
+"I did postpone the 02:00 reservoir flush yesterday," Leena continued. "We had storm preparations to finish before dark. But this...this manual mode, it doesn't fit with our protocols."
+
+Miro cleared his throat, shifting uncomfortably in his seat. "I saw something...or someone...near the lower reservoir around 02:30-ish, by my watch. Visibility was awful, but it looked human-shaped. Maybe the person who wrote that card?"
+
+He held up the crumpled handwritten note, its message stark against the stained brown paper: "02:00 FLUSH - DON'T DELAY". The ink signature was unclear.
+
+Tomas set down his datapad, pinching the bridge of his nose. "Three people have reported nausea since morning, all after eating last night's communal meal and drinking tap water or tea. We don't know if there's a link to the reservoir yet, but we should test the water ASAP."
+
+As they spoke, the weight of their situation sank in. With the storm approaching and their water supply dwindling, tensions rose. Who could have triggered the pump? Was the reservoir safe to drink from now? And what about that eerie silhouette Miro claimed to have seen?
+
+Leena straightened, squaring her shoulders. "We need answers quickly. Tomas, can you take some initial readings while I check the shed logs again? Miro, is your watch calibrated correctly?" 
+
+The trio began moving toward action, each lost in their own thoughts as they pieced together the clues and braced for the challenges ahead.
+
+===== phi_kestrel_scene_audit | Phi scene and continuity integrity audit | Analytical - conservative =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+PASS
+
+===== stheno_kestrel_final_integration | Stheno final literary integration | Creative - exploratory =====
+Model file: Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+07:40
+Leena looked down at her hands, still damp from scrubbing equipment in the pump shed. "The manual mode start at 02:17 was a surprise," she said to Tomas and Miro. "I didn't authorize any overnight operation."
+
+Tomas, lost in thought as he scribbled notes on his datapad, barely registered Leena's comment. Miro, fidgeting uncomfortably in his seat, spoke up. "I saw something...or someone...near the lower reservoir around 02:30-ish, by my watch," he said. "Visibility was awful, but it looked human-shaped. Maybe the person who wrote that card?"
+
+He held up the crumpled handwritten note, its message stark against the stained brown paper: "02:00 FLUSH - DON'T DELAY". The ink signature was unclear.
+
+As they discussed the mysterious events, the weight of their situation sank in. With the storm approaching and their water supply dwindling, tensions rose. Who could have triggered the pump? Was the reservoir safe to drink from now? And what about that eerie silhouette Miro claimed to have seen?
+
+"Three people have reported nausea since morning, all after eating last night's communal meal and drinking tap water or tea," Tomas finally broke the silence, setting down his datapad. "We don't know if there's a link to the reservoir yet, but we should test the water ASAP."
+
+Leena straightened, squaring her shoulders. "We need answers quickly. Tomas, can you take some initial readings while I check the shed logs again? Miro, is your watch calibrated correctly?" 
+
+The trio began moving toward action, each lost in their own thoughts as they pieced together the clues and braced for the challenges ahead.
+

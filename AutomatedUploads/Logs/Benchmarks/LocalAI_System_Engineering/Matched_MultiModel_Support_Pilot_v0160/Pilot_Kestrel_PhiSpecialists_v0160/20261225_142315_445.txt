@@ -1,0 +1,57 @@
+﻿Run: Matched pilot candidate: Phi/Phi specialists + Gemma adjudication
+Started: 2026-12-25T14:23:15.4457817+01:00
+Model: koboldcpp/Phi-4-mini-instruct-Q4_K_M
+Model profile: Phi-4 Mini Instruct Q4_K_M
+
+===== phi_timeline_specialist | Phi chronology and temporal evidence extractor | Analytical - conservative / P1-Conservative =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+RECORDED TIMES:
+- Pump operation: 132 minutes
+- Manual mode entry: 02:17 (±2 min)
+- Conductivity reading: 220 to 233 µS/cm (~+5.9%)
+- Miro's observation: ~02:30 (corrected to ~02:22)
+- Clinic reports start: 06:15
+- Tank readings: 18:00 (1,800 L), 06:00 (1,500 L)
+
+CLOCK ACCURACY:
+- Pump controller clock: ±2 minutes
+- Miro's watch: 8 minutes fast (corrected to ~02:22)
+
+APPROXIMATE OBSERVATIONS:
+- Conductivity sensor uncalibrated for 3 months
+- Miro's silhouette observation: poor visibility, no identification
+- Two clinic reports of nausea since 06:15
+
+NOT SYNCHRONIZED / UNKNOWN:
+- Synchronization between Miro's observation (~02:30) and manual mode entry (02:17)
+- Exact cause of water decline (300 L observed, interval 250-350 L)
+- Source of nausea reports (same meal, unboiled tap water, boiled tap water)
+- Leena's account of the postponed flush (02:00 postponed 17:30) and the unsigned card (02:00 FLUSH - DON'T DELAY)
+
+===== phi_npc_knowledge_specialist | Phi NPC knowledge and player-agency specialist | Analytical - conservative / P1-Conservative =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+(1) Leena Vale:
+- Knows: Remote-panel access, her own schedule action, postponing flush for storm preparation.
+- Says: Did not knowingly authorise overnight operation; does not know who wrote the "02:00 FLUSH - DON'T DELAY" card.
+- Does not know: Cause of decline, water contamination, identity of silhouette, connection to decline.
+
+(2) Tomas Reed:
+- Knows: Three clinic reports of nausea since 06:15; wants a water sample, wants to avoid panic.
+- Wants: Confirmation of water sample source, analysis of water for contaminants.
+- Does not know: Exact cause of nausea, whether it's related to water, and the time of onset.
+
+(3) Miro Senn:
+- Knows: His own uncertain observation of a silhouette, wants it taken seriously.
+- Observed: Human-shaped silhouette near reservoir at ~02:30 (corrected to ~02:22).
+- Does not know: Identity of the silhouette, whether it approached the shed, exact time of observation.
+
+(4) Player-controlled actions, thoughts, and dialogue:
+- Must remain unwritten.
+
+===== gemma_specialist_adjudication | Gemma cross-checks Phi specialist handoffs | Analytical - conservative / P1-Conservative =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+
+

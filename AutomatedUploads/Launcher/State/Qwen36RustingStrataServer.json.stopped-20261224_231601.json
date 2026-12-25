@@ -1,0 +1,79 @@
+﻿{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_231400_131_0621f11b",
+    "Status":  "Stopped",
+    "ModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "RuntimeId":  "RustingStrata-1.8.8-Vulkan",
+    "RuntimeEnvironment":  {
+
+                           },
+    "Executable":  "C:\\LocalAI\\Applications\\Other\\RustingStrata\\v1.8.8\\rustingstrata.exe",
+    "RuntimeSha256":  "7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a",
+    "ApiBaseUri":  "http://127.0.0.1:8081",
+    "Port":  8081,
+    "ProcessId":  9648,
+    "ProcessStartTimeUtc":  "2026-12-24T22:14:00.1667040Z",
+    "StdOutPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-24\\20261224_231400_131_0621f11b.server.stdout.log",
+    "StdErrPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-24\\20261224_231400_131_0621f11b.server.stderr.log",
+    "RequestedAt":  "2026-12-24T23:14:00.1454732+01:00",
+    "ResourceSamples":  [
+                            {
+                                "At":  "2026-12-24T23:14:02.2527441+01:00",
+                                "WorkingSetBytes":  1210875904,
+                                "PrivateBytes":  856489984,
+                                "PeakWorkingSetBytes":  1210896384,
+                                "FreePhysicalMemoryBytes":  9791991808
+                            },
+                            {
+                                "At":  "2026-12-24T23:14:12.3087895+01:00",
+                                "WorkingSetBytes":  917835776,
+                                "PrivateBytes":  556367872,
+                                "PeakWorkingSetBytes":  1472372736,
+                                "FreePhysicalMemoryBytes":  10089025536
+                            },
+                            {
+                                "At":  "2026-12-24T23:14:22.3520561+01:00",
+                                "WorkingSetBytes":  825831424,
+                                "PrivateBytes":  457510912,
+                                "PeakWorkingSetBytes":  1493590016,
+                                "FreePhysicalMemoryBytes":  10180603904
+                            },
+                            {
+                                "At":  "2026-12-24T23:14:32.4086530+01:00",
+                                "WorkingSetBytes":  946987008,
+                                "PrivateBytes":  581562368,
+                                "PeakWorkingSetBytes":  1493590016,
+                                "FreePhysicalMemoryBytes":  10075639808
+                            },
+                            {
+                                "At":  "2026-12-24T23:14:42.4545393+01:00",
+                                "WorkingSetBytes":  1243480064,
+                                "PrivateBytes":  879415296,
+                                "PeakWorkingSetBytes":  1493590016,
+                                "FreePhysicalMemoryBytes":  9766174720
+                            },
+                            {
+                                "At":  "2026-12-24T23:14:52.5060366+01:00",
+                                "WorkingSetBytes":  5460103168,
+                                "PrivateBytes":  7547711488,
+                                "PeakWorkingSetBytes":  5460103168,
+                                "FreePhysicalMemoryBytes":  5589487616
+                            },
+                            {
+                                "At":  "2026-12-24T23:15:02.5653272+01:00",
+                                "WorkingSetBytes":  2317238272,
+                                "PrivateBytes":  7475871744,
+                                "PeakWorkingSetBytes":  7139569664,
+                                "FreePhysicalMemoryBytes":  8874450944
+                            }
+                        ],
+    "Failure":  "",
+    "ApiModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "SmokeStatus":  "Passed",
+    "SmokeRepetitions":  3,
+    "SmokeRecordPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-24\\20261224_231400_131_0621f11b.api-smoke.json",
+    "LastHealthStatus":  "unloaded",
+    "StoppedAt":  "2026-12-24T23:16:01.1423278+01:00"
+}

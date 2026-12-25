@@ -1,0 +1,44 @@
+﻿{
+    "SchemaVersion":  1,
+    "RunId":  "20261225_003920_888_a61c4b91",
+    "Status":  "ExitedOrCrashed",
+    "ModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "RuntimeId":  "RustingStrata-1.8.8-Vulkan",
+    "RuntimeEnvironment":  {
+
+                           },
+    "Executable":  "C:\\LocalAI\\Applications\\Other\\RustingStrata\\v1.8.8\\rustingstrata.exe",
+    "RuntimeSha256":  "7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a",
+    "ApiBaseUri":  "http://127.0.0.1:8081",
+    "Port":  8081,
+    "ProcessId":  10088,
+    "ProcessStartTimeUtc":  "2026-12-24T23:39:20.9349966Z",
+    "StdOutPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-25\\20261225_003920_888_a61c4b91.server.stdout.log",
+    "StdErrPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-25\\20261225_003920_888_a61c4b91.server.stderr.log",
+    "RequestedAt":  "2026-12-25T00:39:20.9024210+01:00",
+    "ResourceSamples":  [
+                            {
+                                "At":  "2026-12-25T00:39:23.1164774+01:00",
+                                "WorkingSetBytes":  1170870272,
+                                "PrivateBytes":  898867200,
+                                "PeakWorkingSetBytes":  1170870272,
+                                "FreePhysicalMemoryBytes":  9914085376
+                            },
+                            {
+                                "At":  "2026-12-25T00:39:33.1739881+01:00",
+                                "WorkingSetBytes":  1819062272,
+                                "PrivateBytes":  7425380352,
+                                "PeakWorkingSetBytes":  6997676032,
+                                "FreePhysicalMemoryBytes":  9135869952
+                            }
+                        ],
+    "Failure":  "Recorded process is absent when stop/recovery was requested.",
+    "ApiModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "SmokeStatus":  "Passed",
+    "SmokeRepetitions":  3,
+    "SmokeRecordPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-25\\20261225_003920_888_a61c4b91.api-smoke.json",
+    "LastHealthStatus":  "ok",
+    "StoppedAt":  ""
+}

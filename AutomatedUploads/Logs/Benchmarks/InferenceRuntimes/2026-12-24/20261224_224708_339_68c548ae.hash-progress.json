@@ -1,0 +1,13 @@
+﻿{
+    "SchemaVersion":  1,
+    "Status":  "Completed",
+    "Phase":  "Complete",
+    "BytesRead":  12290628576,
+    "TotalBytes":  12290628576,
+    "PercentComplete":  100,
+    "RateMiBPerSecond":  806.43266707005921,
+    "ElapsedSeconds":  14.5346999,
+    "EtaSeconds":  null,
+    "UpdatedAt":  "2026-12-24T22:47:23.3009064+01:00",
+    "WorkerProcessId":  2840
+}

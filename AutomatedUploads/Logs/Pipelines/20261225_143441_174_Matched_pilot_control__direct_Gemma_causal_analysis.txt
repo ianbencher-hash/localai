@@ -1,0 +1,94 @@
+﻿Run: Matched pilot control: direct Gemma causal analysis
+Started: 2026-12-25T14:34:41.1740432+01:00
+Model: koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS
+Model profile: Gemma 4 26B A4B
+
+===== gemma_direct_causal_analysis | Gemma direct causal analysis | Analytical - conservative / P2-Exploratory =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+```json
+{
+  "confirmed_temporal_facts": [
+    "Pressure alarm occurred at 03:10.",
+    "Pump restarted automatically at 03:14 (controller clock).",
+    "Pressure sensor was replaced two days prior to the alarm.",
+    "Outdoor temperature decreased by 8°C during the hour containing the alarm."
+  ],
+  "causal_hypotheses": [
+    {
+      "hypothesis": "New pressure sensor failure/instability",
+      "status": "plausible-but-untested"
+    },
+    {
+      "hypothesis": "Mechanical issue causing vibration and pressure fluctuation",
+      "status": "plausible-but-untested"
+    },
+    {
+      "hypothesis": "Power interruption/instability causing restart and alarm",
+      "status": "plausible-but-untested"
+    },
+    {
+      "hypothesis": "Temperature-induced change in fluid/system pressure",
+      "status": "plausible-but-untested"
+    }
+  ],
+  "evidence_for_each": [
+    {
+      "hypothesis": "New pressure sensor failure/instability",
+      "evidence": [
+        "Sensor was replaced 48 hours prior.",
+        "Sensor passed installation self-test but lacks independent calibration verification."
+      ]
+    },
+    {
+      "hypothesis": "Mechanical issue causing vibration and pressure fluctuation",
+      "evidence": [
+        "Resident reported vibration 'near three' (consistent with 03:10 window)."
+      ]
+    },
+    {
+      "hypothesis": "Power interruption/instability causing restart and alarm",
+      "evidence": [
+        "Pump restarted automatically at 03:14."
+      ]
+    },
+    {
+      "hypothesis": "Temperature-induced change in fluid/system pressure",
+      "evidence": [
+        "8°C temperature drop recorded within the hour."
+      ]
+    }
+  ],
+  "evidence_against_or_missing": [
+    {
+      "category": "Sensor",
+      "missing": "Independent calibration data for the new sensor; data from the sensor during the specific 03:10 event."
+    },
+    {
+      "category": "Power",
+      "missing": "Confirmation of power stability (absence of record does not prove stability); voltage logs."
+    },
+    {
+      "category": "Mechanical",
+      "missing": "Precise timestamp and location for the reported vibration; pump maintenance logs."
+    }
+  ],
+  "confounders": [
+    "The 8°C temperature drop could influence both mechanical components and sensor accuracy/fluid pressure simultaneously.",
+    "The resident's 'near three' report is temporally close but lacks the precision to distinguish between the alarm (03:10) and the restart (03:14)."
+  ],
+  "tests_that_would_discriminate": [
+    "Comparing controller logs with external power utility logs to check for transient voltage drops.",
+    "Performing an independent calibration test on the current sensor.",
+    "Reviewing high-frequency sensor data (if available) to see if pressure dropped before or after the vibration.",
+    "Correlating thermal expansion/contraction models with the 8°C temperature drop to see if pressure thresholds are met."
+  ],
+  "unsupported_conclusions": [
+    "That the sensor is faulty.",
+    "That a power interruption occurred.",
+    "That the vibration was the cause of the pressure alarm.",
+    "That the alarm cleared solely because the pump restarted."
+  ]
+}
+```
+

@@ -1,0 +1,93 @@
+﻿Run: Matched pilot control: direct Gemma causal analysis
+Started: 2026-12-25T14:27:09.1612485+01:00
+Model: koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS
+Model profile: Gemma 4 26B A4B
+
+===== gemma_direct_causal_analysis | Gemma direct causal analysis | Analytical - conservative =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+```json
+{
+  "confirmed_temporal_facts": [
+    "Pressure alarm occurred at 03:10.",
+    "Pump restarted automatically at 03:14 per controller clock.",
+    "Pressure sensor was replaced two days prior to the event.",
+    "Outdoor temperature dropped by 8°C during the hour containing the event."
+  ],
+  "causal_hypotheses": [
+    {
+      "hypothesis": "Mechanical/Hydraulic failure causing pressure drop",
+      "status": "plausible-but-untested"
+    },
+    {
+      "hypothesis": "Sensor malfunction (newly installed)",
+      "status": "plausible-but-untested"
+    },
+    {
+      "hypothesis": "Electrical/Power event causing restart/alarm",
+      "status": "plausible-but-untested"
+    },
+    {
+      "hypothesis": "Thermal-induced contraction/mechanical shift",
+      "status": "plausible-but-untested"
+    }
+  ],
+  "evidence_for_each": [
+    {
+      "hypothesis": "Mechanical/Hydraulic failure",
+      "evidence": [
+        "Resident reported vibration 'near three' (approximate timing matches alarm/restart window)."
+      ]
+    },
+    {
+      "hypothesis": "Sensor malfunction",
+      "evidence": [
+        "Sensor was replaced two days ago.",
+        "Sensor passed installation self-test but lacked independent calibration verification."
+      ]
+    },
+    {
+      "hypothesis": "Thermal-induced contraction/mechanical shift",
+      "evidence": [
+        "Temperature fell 8°C during the same hour."
+      ]
+    }
+  ],
+  "evidence_against_or_missing": [
+    {
+      "missing_data": "Calibration records for the replacement sensor.",
+      "relevance": "Determines if the sensor was reporting accurately or providing false alarms."
+    },
+    {
+      "missing_data": "High-resolution vibration data or specific location/time for the resident's report.",
+      "relevance": "Determines if vibration was related to the pump or the pressure event."
+    },
+    {
+      "missing_data": "Power quality logs (voltage/frequency/interruptions).",
+      "relevance": "A lack of record is not evidence of stability; power fluctuations could trigger restarts."
+    },
+    {
+      "missing_data": "Pressure trend data leading up to 03:10.",
+      "relevance": "Distinguishes between a sudden drop (mechanical) and a drifting signal (sensor/electrical)."
+    }
+  ],
+  "confounders": [
+    "Ambient temperature drop (may affect sensor accuracy or mechanical components).",
+    "Controller clock vs. actual time (potential drift in timestamp accuracy).",
+    "Resident's anecdotal report (subjective timing and location)."
+  ],
+  "tests_that_would_discriminate": [
+    "Comparison of the new sensor's calibration certificate against a known standard.",
+    "Review of power supply logs/UPS event logs to confirm/rule out micro-interruptions.",
+    "Correlation of the vibration event with specific mechanical frequency signatures.",
+    "Post-event diagnostic of the pump motor and hydraulic lines."
+  ],
+  "unsupported_conclusions": [
+    "The sensor is faulty (only known to be uncalibrated).",
+    "A power outage occurred (lack of record is not proof of occurrence).",
+    "The pressure drop was caused by the temperature change.",
+    "The vibration was caused by the pressure alarm/pump event."
+  ]
+}
+```
+

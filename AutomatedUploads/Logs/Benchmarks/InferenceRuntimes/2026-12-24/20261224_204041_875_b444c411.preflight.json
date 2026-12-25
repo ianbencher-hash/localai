@@ -1,0 +1,51 @@
+﻿{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_204041_875_b444c411",
+    "Status":  "HashingModel",
+    "Phase":  "ModelSha256",
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelBytes":  12290628576,
+    "ExpectedModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "RuntimeId":  "RustingStrata-1.8.8-Vulkan",
+    "RuntimeExecutable":  "C:\\LocalAI\\Applications\\Other\\RustingStrata\\v1.8.8\\rustingstrata.exe",
+    "SystemBeforeHash":  {
+                             "ComputerName":  "COVEVE",
+                             "OsCaption":  "Microsoft Windows 11 Home",
+                             "OsVersion":  "10.0.22631",
+                             "GpuNames":  [
+                                              "Virtual Desktop Monitor",
+                                              "AMD Radeon(TM) Graphics",
+                                              "AMD Radeon RX 6600M"
+                                          ],
+                             "GpuDriverVersions":  [
+                                                       "10.54.50.446",
+                                                       "31.0.21912.14",
+                                                       "32.0.21045.16010"
+                                                   ],
+                             "Is64BitOperatingSystem":  true,
+                             "Is64BitPowerShellProcess":  true,
+                             "PowerShellVersion":  "5.1.22621.4391",
+                             "PowerShellProcessId":  16808,
+                             "TotalPhysicalMemoryBytes":  16477032448,
+                             "FreePhysicalMemoryBytes":  11368177664,
+                             "TotalVirtualMemoryBytes":  27214450688,
+                             "FreeVirtualMemoryBytes":  20305899520,
+                             "PowerShellWorkingSetBytes":  108208128,
+                             "PowerShellPrivateBytes":  94101504,
+                             "PowerShellVirtualBytes":  2204049571840,
+                             "PageFileUsage":  [
+                                                   {
+                                                       "Name":  "C:\\pagefile.sys",
+                                                       "AllocatedBaseSizeBytes":  10737418240,
+                                                       "CurrentUsageBytes":  0,
+                                                       "PeakUsageBytes":  0
+                                                   }
+                                               ],
+                             "LogicalProcessors":  16,
+                             "CpuTemperature":  "Not measured",
+                             "DedicatedGpuMemory":  "Not measured"
+                         },
+    "StartedAt":  "2026-12-24T20:40:41.8814203+01:00",
+    "HashMethod":  "SHA256 over asynchronous sequential FileStream reads; fixed 1 MiB buffer",
+    "Scope":  "Integrity verification only; no model weights uploaded and no inference started"
+}

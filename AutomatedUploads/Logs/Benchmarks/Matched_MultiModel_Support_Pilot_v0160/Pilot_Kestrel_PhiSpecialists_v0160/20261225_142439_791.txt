@@ -1,0 +1,101 @@
+﻿Run: Matched pilot candidate: Phi/Phi specialists + Gemma adjudication
+Started: 2026-12-25T14:24:39.7915454+01:00
+Model: koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS
+Model profile: Gemma 4 26B A4B
+
+===== phi_timeline_specialist | Phi chronology and temporal evidence extractor | Analytical - conservative / P2-Exploratory =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+RECORDED TIMES:
+- Pump operation: 132 min (±2 min)
+- Manual mode entry: 02:17 (±2 min)
+- Tank readings: 18:00 (1,800 L), 06:00 (1,500 L)
+- Clinic reports: 06:15
+- Miro's watch correction: 142 min (±?)
+
+CLOCK ACCURACY:
+- Pump operation clock: ±2 min
+- Manual mode clock: ±2 min
+- Tank readings: ±25 L
+- Clinic reports: Not specified
+- Miro's watch correction: Approximate
+
+APPROXIMATE OBSERVATIONS:
+- Storm expected at ~30 h from 18:00
+- Wet terrain, poor visibility
+- Leena's remote-panel access
+- Conductivity change: ~+5.9%
+- Miro's silhouette observation: ~02:22 (corrected)
+
+NOT SYNCHRONIZED / UNKNOWN:
+- Synchronization of 02:17 manual mode entry and 02:22 silhouette observation
+- Cause of water decline
+- Card author identity
+- Water sample analysis results
+- Pump calibration status
+
+===== phi_npc_knowledge_specialist | Phi NPC knowledge and player-agency specialist | Analytical - conservative / P2-Exploratory =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+(1) Leena Vale:
+- Knows: Remote-panel access, her own schedule action, and the manual mode at 02:17.
+- Says: She did not knowingly authorise overnight operation; she did not know who wrote the flush postponement card.
+- Does not know: The cause of the water decline, the identity of the silhouette, and the water's contamination status.
+
+(2) Tomas Reed:
+- Knows: The three clinic reports of nausea since 06:15.
+- Wants: A water sample and to avoid causing panic.
+- Does not know: The link between the nausea and the reservoir; the exact time of the water decline.
+
+(3) Miro Senn:
+- Knows: His own uncertain observation of a silhouette and wants it taken seriously.
+- Does not know: The identity of the silhouette, the cause of the water decline, or the water's contamination status.
+
+(4) Player-controlled actions, thoughts, and dialogue:
+- Must remain unwritten as per the instructions.
+
+===== gemma_specialist_adjudication | Gemma cross-checks Phi specialist handoffs | Analytical - conservative / P2-Exploratory =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+### ADJUDICATED WRITER BRIEF
+
+**VERIFIED TIMELINE**
+*   **18:00 (Yesterday):** Tank at 1,800 L (±25 L).
+*   **02:17 (±2 min):** Pump enters manual mode (remote panel or local shed).
+*   **~02:22 (Approximate):** Miro observes human-shaped silhouette near reservoir (corrected from 02:30).
+*   **06:00:** Tank at 1,500 L (±25 L).
+*   **06:15:** First nausea reports recorded.
+*   **07:40 (Current Time):** Investigation/Dialogue begins.
+
+**VERIFIED CHARACTER KNOWLEDGE**
+*   **Leena Vale:** Has remote-panel access. States she postponed the flush for storm prep but did not authorize overnight operation. Claims no knowledge of the "02:00 FLUSH" card author.
+*   **Tomas Reed:** Aware of three nausea reports since 06:15. Seeks water sampling; fears panic. Does not link nausea to reservoir.
+*   **Miro Senn:** Aware of his silhouette observation. Seeks validation of his report. Does not know identity or cause of water decline.
+*   **Common Unknowns:** The cause of the water decline, the identity of the silhouette, and whether the water is contaminated.
+
+**NUMERICAL/EVIDENCE BOUNDS**
+*   **Water Decline:** 300 L total (Range: 250–350 L ±50 L) over 12 hours.
+*   **Standard Use:** ~150 L expected for 12 hours (ordinary use).
+*   **Nominal Pump Output:** 145.2 L (calculated from 132 min at 1.1 L/min). *Note: Not a measured value; calibration is 3 months overdue.*
+*   **Conductivity:** ~+5.9% increase (220 to 233 µS/cm). *Note: Uncalibrated sensor; heavy rain may be a factor.*
+*   **Nausea Context:** 3 cases; all ate same meal. 2 drank unboiled tap water; 1 drank boiled tea.
+
+**PROHIBITED INFERENCES (DO NOT USE)**
+*   **No Correlation:** Do not synchronize the 02:17 manual mode entry with the 02:22 silhouette.
+*   **No Contamination Proof:** Conductivity change and nausea are not proof of contamination.
+*   **No Shed Presence:** Shed door sensor recorded no opening (00:00–06:00); do not place a character at the shed unless via remote panel.
+*   **No Culprit/Theory:** Do not assign motives or identities to the card author or the silhouette.
+
+**WRITER CHECKLIST**
+*   [ ] **Start:** Begin with Leena’s response to the player.
+*   [ ] **Scope:** Only Leena, Tomas, and Miro are present. 
+*   [ ] **Time Limit:** Strictly 07:40–07:45.
+*   [ ] **Constraint:** Do not write player dialogue, thoughts, or actions.
+*   [ ] **Length:** Target 450–700 words.
+*   [ ] **Endpoint:** Stop at a natural decision point for the player.
+
+===== stheno_specialist_scene_draft | Stheno scene draft from decomposed brief | Creative - exploratory / P2-Exploratory =====
+Model file: Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf
+Model profile: L3-8B-Stheno-v3.2 Q4_K_M
+
+

@@ -1,0 +1,85 @@
+﻿{
+    "SchemaVersion":  1,
+    "RunId":  "20261225_004126_376_b89b261c",
+    "Label":  "RustingStrata Qwen3.6 technical benchmark: RustingStrata-1.8.8-Vulkan",
+    "ModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "RuntimeId":  "RustingStrata-1.8.8-Vulkan",
+    "RuntimeEnvironment":  {
+
+                           },
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "Executable":  "C:\\LocalAI\\Applications\\Other\\RustingStrata\\v1.8.8\\rustingstrata.exe",
+    "RuntimeSha256":  "7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a",
+    "Arguments":  [
+                      "bench",
+                      "--model",
+                      "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+                      "--gpu",
+                      "--backend",
+                      "vulkan",
+                      "--ctx",
+                      "4096",
+                      "--pp",
+                      "512,2048",
+                      "--tg",
+                      "128",
+                      "--reps",
+                      "2",
+                      "--threads",
+                      "4"
+                  ],
+    "CommandLine":  "C:\\LocalAI\\Applications\\Other\\RustingStrata\\v1.8.8\\rustingstrata.exe bench --model C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf --gpu --backend vulkan --ctx 4096 --pp 512,2048 --tg 128 --reps 2 --threads 4",
+    "StartedAt":  "2026-12-25T00:41:26.3830538+01:00",
+    "EndedAt":  "2026-12-25T00:43:22.1940174+01:00",
+    "ExitCode":  0,
+    "ProcessId":  9000,
+    "EvidenceStatus":  "Complete",
+    "EvidenceError":  "",
+    "ProcessError":  "",
+    "StdOut":  "pp    512: prefill 44.3 (44.3-44.3) tok/s | tg 128: decode 42.3 (38.3-46.4) tok/s\npp   2048: prefill 71.0 (71.0-71.0) tok/s | tg 128: decode 46.4 (44.3-48.4) tok/s\n",
+    "StdErr":  "[00:41:27] vulkan device 0: AMD Radeon RX 6600M\n[00:41:27] vulkan: queue family 1 (COMPUTE | TRANSFER | SPARSE_BINDING)\n[00:41:27] vulkan: AMD Radeon RX 6600M (AMD proprietary driver 26.10.1 (AMD proprietary shader compiler)), device-coherent memory yes, cooperative matrix f16 no int8 no, int8 dot product yes, conditional rendering yes, maxComputeSharedMemorySize 49152\n[00:41:27] vulkan: prefill attention: tiled (no cooperative matrices)\n[00:41:27] note: not calibrated on this machine, the defaults are used. Run `rustingstrata calibrate --model C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` once to tune them.\n[00:41:27] vulkan: shared-memory preflight: 81 (kernel, specialization) pairs checked, largest 49152 bytes (gemmi_dp) of 49152 allowed, 3.0 ms\n[00:41:28] expert profile: C:\\Users\\horst\\AppData\\Local\\rusting_strata\\profile-qwen35moe-40x256-733.f32\n[00:41:36] GPU memory: 2057 MB for weights and state (KV 80 MB for 4096 tokens, prefill 512 MB); plus 4760 of 10240 experts on the GPU in 4667 MB\n[00:41:36] expert traffic: 10.4 MB per layer active set (top-8), 313.8 MB per token over 40 MoE layers\n[00:41:36] settings: ctx 4096, kv f16, chunk 4096 (default), mtp 0 (default), short 32 (default), threads 4 (flag), cache-ram 4096 MB\n[00:41:36] reset: slot 0 drops 0 saved ids and its stash\n[00:41:48] reset: slot 0 drops 0 saved ids and its stash\n[00:42:03] reply cache: not kept (prompt 0, fed 128, pos 640)\n[00:42:03] reset: slot 0 drops 0 saved ids and its stash\n[00:42:17] reply cache: not kept (prompt 0, fed 128, pos 640)\n[00:42:17] expert traffic: 313.8 MB/token -\u003e 15.3 GB/s at 46.4 tok/s\n[00:42:17] reset: slot 0 drops 0 saved ids and its stash\n[00:42:49] reply cache: not kept (prompt 0, fed 128, pos 2176)\n[00:42:49] reset: slot 0 drops 0 saved ids and its stash\n[00:43:21] reply cache: not kept (prompt 0, fed 128, pos 2176)\n[00:43:21] expert traffic: 313.8 MB/token -\u003e 15.9 GB/s at 48.4 tok/s\n[00:43:21] expert hit rate 92.8% (11846 misses), cache swaps 1721\n[00:43:21] worker busy 8600.9 µs/token, worker stalls 0\n[00:43:21] mailbox traffic: 80 GPU writes, 20480 host routing reads (fast path off, 4760/10240 experts resident)\n\nRustingStrata 1.8.8\n",
+    "StdOutPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-25\\20261225_004126_376_b89b261c.stdout.log",
+    "StdErrPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-25\\20261225_004126_376_b89b261c.stderr.log",
+    "System":  {
+                   "ComputerName":  "COVEVE",
+                   "OsCaption":  "Microsoft Windows 11 Home",
+                   "OsVersion":  "10.0.22631",
+                   "GpuNames":  [
+                                    "Virtual Desktop Monitor",
+                                    "AMD Radeon(TM) Graphics",
+                                    "AMD Radeon RX 6600M"
+                                ],
+                   "GpuDriverVersions":  [
+                                             "10.54.50.446",
+                                             "31.0.21912.14",
+                                             "32.0.21045.16010"
+                                         ],
+                   "Is64BitOperatingSystem":  true,
+                   "Is64BitPowerShellProcess":  true,
+                   "PowerShellVersion":  "5.1.22621.4391",
+                   "PowerShellProcessId":  12244,
+                   "TotalPhysicalMemoryBytes":  16477032448,
+                   "FreePhysicalMemoryBytes":  11277369344,
+                   "TotalVirtualMemoryBytes":  27751321600,
+                   "FreeVirtualMemoryBytes":  20228128768,
+                   "PowerShellWorkingSetBytes":  146796544,
+                   "PowerShellPrivateBytes":  125165568,
+                   "PowerShellVirtualBytes":  2204052885504,
+                   "PageFileUsage":  [
+                                         {
+                                             "Name":  "C:\\pagefile.sys",
+                                             "AllocatedBaseSizeBytes":  11274289152,
+                                             "CurrentUsageBytes":  31457280,
+                                             "PeakUsageBytes":  54525952
+                                         }
+                                     ],
+                   "LogicalProcessors":  16,
+                   "CpuTemperature":  "Not measured",
+                   "DedicatedGpuMemory":  "Not measured"
+               },
+    "CooldownSeconds":  60,
+    "TemperatureMeasured":  false,
+    "ExternalPhaseElapsedSeconds":  115.8049336,
+    "Note":  "Technical runtime evidence only; no semantic/model-role score."
+}

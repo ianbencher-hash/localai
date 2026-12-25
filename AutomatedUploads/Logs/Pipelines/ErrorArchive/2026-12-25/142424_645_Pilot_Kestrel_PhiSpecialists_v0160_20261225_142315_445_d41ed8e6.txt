@@ -1,0 +1,16 @@
+LOCALAI PIPELINE ERROR EVENT
+Event ID: 20261225_142424_645_d41ed8e6
+Occurred: 2026-12-25T14:24:24.6452515+01:00
+Source: PipelineExecution
+Pipeline: Matched pilot candidate: Phi/Phi specialists + Gemma adjudication [Pilot_Kestrel_PhiSpecialists_v0160]
+Run ID: 20261225_142315_445
+Last completed stage: phi_npc_knowledge_specialist
+Last attempted stage: gemma_specialist_adjudication
+Classification: AMBIGUOUS_STAGE_FAILURE (LOW; deterministic=False)
+Error: Strict benchmark budget rejected before dispatch: prompt=2410; requested output=1450; available output=1430; context=4096; safety margin=256. No generation request was sent.
+Run archive: C:\LocalAI\Logs\Pipelines\20261225_142315_445_Matched_pilot_candidate__Phi_Phi_specialists___Gemma_adjudication.json
+Recovery case: C:\LocalAI\Logs\Pipelines\RecoveryQueue\20261225_142424_608_20261225_142315_445_RecoveryCase.json
+Benchmark archive: C:\LocalAI\Logs\Benchmarks\Matched_MultiModel_Support_Pilot_v0160\Pilot_Kestrel_PhiSpecialists_v0160\20261225_142315_445.json
+Stage evidence: {"Id":"gemma_specialist_adjudication","Name":"Gemma cross-checks Phi specialist handoffs","StageRole":"Adjudicator that checks both bounded Phi reports against the authoritative reference and calculator; resolves errors and creates the writer brief.","Status":"Failed","Model":"koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS","ModelFile":"Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf","ModelProfileId":"Gemma-4-26B-A4B","PresetId":"Analytical-Conservative@P1-Conservative","PromptTokens":null,"ContextLimitTokens":null,"SafetyMarginTokens":256,"RequestedMaxTokens":1450,"AppliedMaxTokens":null,"CompletionTokens":null,"FinishReason":"","Truncated":false,"HttpStatus":"","ErrorMessage":"Strict benchmark budget rejected before dispatch: prompt=2410; requested output=1450; available output=1430; context=4096; safety margin=256. No generation request was sent.","OutputValidation":null}
+Invocation: :0 | 
+Full source prompt, expanded prompts, model outputs and raw response bodies are not duplicated here; follow RunJsonPath and RecoveryCaseJsonPath.

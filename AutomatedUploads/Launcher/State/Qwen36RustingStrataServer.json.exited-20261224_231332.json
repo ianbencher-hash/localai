@@ -1,0 +1,31 @@
+﻿{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_230533_291_8f4e8548",
+    "Status":  "ExitedOrCrashed",
+    "ModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "RuntimeId":  "RustingStrata-1.8.8-Vulkan",
+    "RuntimeEnvironment":  {
+
+                           },
+    "Executable":  "C:\\LocalAI\\Applications\\Other\\RustingStrata\\v1.8.8\\rustingstrata.exe",
+    "RuntimeSha256":  "7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a",
+    "ApiBaseUri":  "http://127.0.0.1:8081",
+    "Port":  8081,
+    "ProcessId":  2624,
+    "ProcessStartTimeUtc":  "2026-12-24T22:05:33.3039959Z",
+    "StdOutPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-24\\20261224_230533_291_8f4e8548.server.stdout.log",
+    "StdErrPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-24\\20261224_230533_291_8f4e8548.server.stderr.log",
+    "RequestedAt":  "2026-12-24T23:05:33.2963307+01:00",
+    "ResourceSamples":  [
+
+                        ],
+    "Failure":  "Recorded process is absent when stop/recovery was requested.",
+    "ApiModelId":  "",
+    "SmokeStatus":  "NotRun",
+    "SmokeRepetitions":  0,
+    "SmokeRecordPath":  "",
+    "LastHealthStatus":  "NotChecked",
+    "StoppedAt":  ""
+}

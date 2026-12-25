@@ -1,0 +1,63 @@
+﻿LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261225_142708_996_20261225_142439_791
+Pipeline: Matched pilot candidate: Phi/Phi specialists + Gemma adjudication
+Failure class: StageExecutionFailure
+Deterministic assessment: AMBIGUOUS_STAGE_FAILURE (LOW; model council required=True)
+Available metadata does not uniquely identify the failure cause. A bounded model review may add value.
+Source run: C:\LocalAI\Logs\Pipelines\20261225_142439_791_Matched_pilot_candidate__Phi_Phi_specialists___Gemma_adjudication.json
+
+FAILED STAGE
+Stage stheno_specialist_scene_draft (Stheno scene draft from decomposed brief), role=Literary writer. Receives a compact adjudicated task brief instead of broad raw model analysis., model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf, status=Failed, prompt=/, requested_output=1500, applied_output=, finish_reason=, truncated=False, HTTP=. Error: Strict benchmark budget rejected before dispatch: prompt=2746; requested output=1500; available output=1094; context=4096; safety margin=256. No generation request was sent.
+
+RUN-LEVEL ERROR
+Strict benchmark budget rejected before dispatch: prompt=2746; requested output=1500; available output=1094; context=4096; safety margin=256. No generation request was sent.
+
+Original input SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+LOCALAI PIPELINE FAILURE REVIEW
+Case: 20261225_142708_996_20261225_142439_791
+Pipeline: Matched pilot candidate: Phi/Phi specialists + Gemma adjudication [Pilot_Kestrel_PhiSpecialists_v0160]
+Purpose: Measure whether two short, source-bounded Phi extraction tasks followed by Gemma adjudication outperform the failed DeepSeek reasoning-trace specialist design and the broad Gemma control, without changing the downstream writer, auditor, deterministic facts or sampler presets.
+Source run ID: 20261225_142439_791 (local run JSON path is retained for the operator, not accessible to the model)
+Failure class: StageExecutionFailure
+Last completed stage: gemma_specialist_adjudication
+Last attempted stage: stheno_specialist_scene_draft
+
+CONFIRMED FAILED-STAGE METADATA:
+Stage stheno_specialist_scene_draft (Stheno scene draft from decomposed brief), role=Literary writer. Receives a compact adjudicated task brief instead of broad raw model analysis., model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf, status=Failed, prompt=/, requested_output=1500, applied_output=, finish_reason=, truncated=False, HTTP=. Error: Strict benchmark budget rejected before dispatch: prompt=2746; requested output=1500; available output=1094; context=4096; safety margin=256. No generation request was sent.
+Request: [No generation request was sent or no request metadata was captured.]
+Run-level error: Strict benchmark budget rejected before dispatch: prompt=2746; requested output=1500; available output=1094; context=4096; safety margin=256. No generation request was sent.
+
+DETERMINISTIC FAILURE ASSESSMENT:
+Classification: AMBIGUOUS_STAGE_FAILURE
+Confidence: LOW
+Deterministic: False
+Model council required: True
+Explanation: Available metadata does not uniquely identify the failure cause. A bounded model review may add value.
+Measurements: finish=; prompt=/; requested/applied=1500/; completion=; headroom=
+
+PRIOR / ATTEMPTED STAGE CHECKPOINTS:
+phi_timeline_specialist: status=Completed; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=1607/4096; requested/applied=420/420; finish=stop; truncated=False
+phi_npc_knowledge_specialist: status=Completed; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=1375/4096; requested/applied=650/650; finish=stop; truncated=False
+gemma_specialist_adjudication: status=Completed; model=Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf; prompt=2309/4096; requested/applied=1450/1450; finish=stop; truncated=False
+stheno_specialist_scene_draft: status=Failed; model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf; prompt=/; requested/applied=1500/; finish=; truncated=False
+
+FAILED PROMPT EXCERPT (at most 700 characters; exact prompt remains archived):
+Write the next 450-700 words of the scene. Start with Leena's immediate response to the investigator's question. Use only Leena, Tomas and Miro, maintaining their separate knowledge. Advance no more than five minutes beyond 07:40. Use this scene progression without headings: (1) Leena answers the question about manual mode and the postponed flush; (2) the records and pump discrepancy are discussed without claiming actual measured output or destination; (3) Tomas gives the exact three nausea reports and refuses to diagnose; (4) Miro reports his uncertain silhouette observation at approximately 02:22 without identifying anyone or linking it to the pump; (5) the NPCs disagree or cooperate withi
+[EXCERPT CLIPPED; exact request remains in the run archive.]
+
+HTTP RESPONSE EXCERPT:
+[No HTTP response body was captured.]
+
+ORIGINAL INPUT STATUS:
+Included in this diagnostic prompt: False
+Original character count: 5682
+SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+[Long original input omitted from the model prompt to preserve diagnostic capacity. Exact input is preserved in the RecoveryCase JSON and source run. Character count: 5682; SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a]
+
+TASK:
+Diagnose this pipeline failure, not the original user task. Use only the evidence above. Do not claim to have opened local files. Separate confirmed facts, likely explanations, alternatives and missing evidence. Pay particular attention to the failed stage's actual prompt/context/output measurements and finish reason. Recommend a short, ordered set of safe checks. Do not rerun the failed stage, modify configuration, delete files, terminate unidentified processes or weaken token safeguards. Be concise: findings first, then no more than five diagnostic actions.

@@ -392,20 +392,12 @@ Do not run option 19 unless option 18 passes. If the smoke fails after a healthy
 server start, use option 20 to unload and stop that exact process before attempting
 another start. Preserve all JSON, stdout and stderr evidence.
 
-THE RUNTIME IS AN ENGINE WITH A BROWSER UI
--------------------------------------------
-RustingStrata is a command-line inference engine/server, not a separate Windows
-desktop application. Its `serve` mode also hosts a browser-based chat page by
-default; `--no-webui` disables that page. The current LocalAI Qwen start command
-does not pass `--no-webui`, so after Qwen3.6 passes its corrected visible-output
-smoke test, check:
-  http://127.0.0.1:8081/
-
-This built-in page is served by RustingStrata itself. The LocalAI Qwen module still
-owns lifecycle/qualification. The same server's OpenAI-compatible API can also be
-used by Open WebUI or a future multi-model controller. The browser page is not
-proof that model identity or generation is qualified; use the API smoke and saved
-state records for that.
+THE RUNTIME IS AN ENGINE, NOT A SEPARATE GUI
+--------------------------------------------
+RustingStrata is a command-line inference engine/server. It does not install a
+separate desktop chat application. The LocalAI Qwen module is its lifecycle and
+qualification interface. When a Qwen runtime has passed its API and response
+qualification, a compatible front end can consume its local OpenAI-style API.
 
 KoboldCpp remains the general-purpose launcher/runtime for the established models
 and workflows. Do not uninstall or replace it. Do not change its Runtime Manager
@@ -589,112 +581,3 @@ The broader programme is split into three independent benchmark sets:
 3. Controller/orchestrator selection, stage feedback, recovery and runtime switching.
 
 Do not promote new launcher defaults until repeated role-specific task-quality evidence and human review support the change. Preserve old preset IDs and rollback.
-
-
-TARGET-SIDE RUSTINGSTRATA 1.8.9 RESULT (2026-12-25)
-==================================================
-
-The earlier v0.2.9 next-action note above is historical. The corrected v0.2.9 smoke
-was subsequently run on the target laptop and passed:
-- RunId: 20261225_064253_897_debbbe0a
-- Qwen3.6 model/API identity matched.
-- Three repetitions returned exact visible QWEN36_RUNTIME_OK and finish_reason=stop.
-- POST /api/unload returned success=true and unloaded=true.
-- Exact owned server PID1224 was revalidated and stopped; StopPhase=Completed.
-
-A separate RustingStrata 1.8.9 CLI benchmark then completed (RunId
-20261225_064539_363_be43aee3, exit0, 116.8 seconds, context4096, prompt512/2048,
-decode128, two repetitions, four threads). Results: prefill44.4/71.0 tok/s;
-decode38.6/45.6 tok/s. Runtime defaults were used; calibration was not run.
-This is runtime evidence, not semantic or thermal qualification. CPU temperature
-and dedicated GPU memory telemetry were not measured. See the append-only runtime
-benchmark evidence file and current Qwen executor handoff for complete details.
-
-BROWSER CHAT WAS NOT AUTO-LAUNCHED
-----------------------------------
-
-The built-in RustingStrata browser chat page did not open automatically during the
-server, smoke or benchmark flow. The user opened it manually after a manual model
-unload, and opened it manually again after a benchmark had automatically unloaded
-the model. Do not say LocalAI automatically launches the browser page.
-
-The browser page is served by the RustingStrata server; model-loaded state and
-server-process state are distinct. The available observations do not establish that
-the page remains usable in every unloaded/stopped state. A future integrated UX
-patch should add an explicit owner-aware "Open Chat Window" action, validate the
-exact server state and report when no model is loaded. It must not open a browser
-as an unwanted side effect of smoke tests or unattended benchmark jobs.
-
-CURRENT BENCHMARK AUTHORITY AND NEXT ACTION
-------------------------------------------
-
-Current campaign authority:
-  AutomatedUploads\NextBenchmarkBatch\EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.4.md
-
-A new model without usable baseline evidence must first receive a small, role-appropriate
-baseline pilot and human review before the long preset queue is released. Select and
-validate context per scene using the exact rendered prompt/tokenizer, unchanged output
-cap and runtime reserve. Keep each scene's validated context constant across its
-sampler presets. A context overflow, truncation, model-identity mismatch or unapplied
-required field pauses the affected queue group.
-
-For Qwen3.6, the next semantic action is one thinking-baseline generation on each
-of BM-CHRON-001, BM-SYNTH-001, BM-WRITE-001 and BM-SEMANTIC-001, using per-scene
-context fit. Review the four outputs before the 48-job full queue. The same code patch
-must include the pilot, review gate, per-scene context planner, strict pilot-reuse
-logic, full long queue and failure circuit breaker; do not split these into mini releases.
-
-
-CURRENT INTEGRATED BENCHMARK PROGRAMME v0.5
-===========================================
-
-The current campaign authority is:
-  AutomatedUploads\NextBenchmarkBatch\EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.5.md
-
-The earlier four-baseline-only pilot note above is superseded by the v0.5 seven-request Qwen viability pilot:
-- Four thinking-enabled baseline generations on BM-CHRON-001, BM-SYNTH-001,
-  BM-WRITE-001 and BM-SEMANTIC-001.
-- One compound preset A probe on BM-SYNTH-001.
-- One compound preset B probe on BM-WRITE-001.
-- One compound preset C probe on BM-SEMANTIC-001.
-
-Use per-scene context fit based on exact rendered prompt/tokenizer/template, unchanged
-output allowance and runtime reserve. Review the pilot before full queue release.
-Strict identity matching determines whether a pilot result can count as full-queue
-repetition1. The full comparison remains 48 semantic generations per Qwen model.
-
-The long queue uses independent core, preset, scene/context and conditional lanes.
-A failed preset does not block other approved presets; a failed scene/context cell
-does not block other scenes. Shared model/runtime/API identity failure stops all
-dependent lanes. Unattended execution continues with approved lanes while preserving
-failed/held lane records. One semantically weak sample is held for human review,
-not automatically rejected; deterministic failures can hold a lane immediately.
-The fallback mechanism is part of the same integrated patch as the full queue.
-
-The same programme includes a targeted legacy-model batch (42 core, up to48 with
-conditional Nemotron follow-up) and three initial matched support-model pipeline
-scenarios. These do not cause KoboldCpp to be replaced or modified by this Qwen kit.
-The first pipeline tests compare the validated Gemma Kestrel control to the Phi/Phi
-specialist candidate, a Gemma causal direct route to DeepSeek-trace-assisted Gemma,
-and direct Gemma semantic verification to Phi-audit-assisted Gemma.
-
-The current single-model launcher presets will be audited after the new standalone
-evidence is scored. Existing preset IDs and numeric values are immutable for backward
-compatibility. Add versioned role presets only when three independent results and
-human review justify them. The Qwen smoke and CLI token rates are not semantic
-evidence and do not justify a KoboldCpp or RustingStrata sampler promotion by
-themselves.
-
-BM-TRACE-001 SCENE STATUS
--------------------------
-
-The DeepSeek trace scene is staged at:
-  AutomatedUploads\NextBenchmarkBatch\LocalAI\Config\Benchmarks\Standalone\Scenes\BM-TRACE-001.json
-SHA-256:
-  3a8c446d36d94f86f2a334a6e5ab1adc88230d55
-
-It is staged-only and is not yet in the active LocalAI standalone registry.
-The integrated benchmark package must include/register the scene with its exact
-hash and provenance, plus the DeepSeek trace-only role queue. The evaluator scores
-only API `message.reasoning_content`, records ReasoningSource explicitly, and must
-never substitute or forward ordinary assistant `message.content`.

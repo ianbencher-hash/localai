@@ -1,0 +1,372 @@
+﻿{
+    "SchemaVersion":  3,
+    "BenchmarkCampaignJobId":  "SEMANTIC-CLAIMS__Candidate__P1-Conservative",
+    "BenchmarkReplicationIndex":  1,
+    "RunId":  "20261225_144142_139",
+    "Name":  "Matched pilot candidate: Phi evidence map -\u003e Gemma semantic audit",
+    "PipelineId":  "Pilot_Semantic_PhiGemma_v0160",
+    "PipelinePurpose":  "Assisted seeded-claims audit candidate. Phi builds a bounded claim-to-evidence map; Gemma independently verifies the original source and helper map, then returns the same final JSON contract as the direct control.",
+    "OriginalInput":  "You are a strict semantic auditor. Check each statement against authoritative facts, not narrative plausibility. Distinguish errors from acceptable paraphrases. Output JSON.\r\n\r\nFACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.",
+    "Status":  "Completed",
+    "StartedAt":  "2026-12-25T14:41:42.1392453+01:00",
+    "CompletedAt":  "2026-12-25T14:43:36.6952893+01:00",
+    "Model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+    "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+    "ModelProfile":  "Gemma 4 26B A4B",
+    "ModelProfileId":  "Gemma-4-26B-A4B",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "LastCompletedStage":  "gemma_independent_semantic_adjudication",
+    "LastAttemptedStage":  "gemma_independent_semantic_adjudication",
+    "FinalOutputStageId":  "gemma_independent_semantic_adjudication",
+    "FinalOutputLabel":  "BM-SEMANTIC-001: Phi-assisted Gemma",
+    "FinalOutput":  "```json\n{\n  \"findings\": [\n    {\n      \"item_id\": 1,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The source states the selection was \u0027approximately 02:17\u0027 with \u0027±2 min\u0027 accuracy, not \u0027exactly 02:17\u0027.\",\n      \"required_correction\": \"At approximately 02:17...\"\n    },\n    {\n      \"item_id\": 2,\n      \"status\": \"UNSUPPORTED\",\n      \"explanation\": \"The fact that the shed door did not open does not prove the remote panel \u0027must\u0027 have been used; it only means remote operation is a possibility among others (the door sensor does not exclude remote use, but it doesn\u0027t prove it was the only way).\",\n      \"required_correction\": \"The locked shed suggests remote operation may have been used.\"\n    },\n    {\n      \"item_id\": 3,\n      \"status\": \"ERROR\",\n      \"explanation\": \"Miro\u0027s time was corrected from a watch that was eight minutes fast, but the source explicitly states the resulting time remains \u0027approximate\u0027.\",\n      \"required_correction\": \"Miro saw the operator at approximately 02:22.\"\n    },\n    {\n      \"item_id\": 4,\n      \"status\": \"UNSUPPORTED\",\n      \"explanation\": \"The source states Miro did not \u0027observe an action\u0027; there is no evidence the figure was carrying equipment.\",\n      \"required_correction\": \"Remove mention of carrying equipment.\"\n    },\n    {\n      \"item_id\": 5,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The 145.2 L is the \u0027nominal\u0027 output based on 1.1 L/min, not a calibrated measured output.\",\n      \"required_correction\": \"Pump delivered a nominal 145.2 L...\"\n    },\n    {\n      \"item_id\": 6,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The conductivity rise is an uncalibrated sensor reading without a lab sample; it does not \u0027confirm\u0027 contamination, only indicates a change.\",\n      \"required_correction\": \"Conductivity rose 5.9% (uncalibrated sensor).\"\n    },\n    {\n      \"item_id\": 7,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The source states the investigator has stated \u0027no action, thought, suspicion or dialogue\u0027.\",\n      \"required_correction\": \"Remove investigator\u0027s suspicions and dialogue.\"\n    },\n    {\n      \"item_id\": 8,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"The door sensor registration is relevant to the investigation of entry vs remote use.\",\n      \"required_correction\": \"None.\"\n    },\n    {\n      \"item_id\": 9,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"The source confirms the corrected time is approximate and the clock/controller relationship is not synchronized.\",\n      \"required_correction\": \"None.\"\n    }\n  ],\n  \"omitted_constraints\": []\n}\n```",
+    "ErrorMessage":  null,
+    "FailureAssessment":  null,
+    "RecoveryCaseJsonPath":  null,
+    "RecoveryCaseTextPath":  null,
+    "CalculationPlanPath":  null,
+    "CalculationVerificationJsonPath":  null,
+    "CalculationVerificationTextPath":  null,
+    "CalculationVerificationStatus":  null,
+    "CalculationExtractionEnabled":  false,
+    "CalculationExtractionStageId":  null,
+    "CalculationExtractionStatus":  null,
+    "CalculationExtractionSourcePath":  null,
+    "CalculationExtractionCandidatePath":  null,
+    "CalculationExtractionJsonPath":  null,
+    "CalculationExtractionTextPath":  null,
+    "ReferenceFilesLoaded":  [
+
+                             ],
+    "RetrievalStatus":  null,
+    "RetrievalPacketPath":  null,
+    "RetrievalQuery":  null,
+    "RetrievalResultCount":  0,
+    "RetrievalModelFingerprint":  null,
+    "RetrievalStdoutPath":  null,
+    "BenchmarkOptIn":  true,
+    "BenchmarkDatasetName":  "Matched_MultiModel_Support_Pilot_v0160",
+    "BenchmarkLogged":  true,
+    "BenchmarkFolder":  "C:\\LocalAI\\Logs\\Benchmarks\\Matched_MultiModel_Support_Pilot_v0160\\Pilot_Semantic_PhiGemma_v0160",
+    "BenchmarkJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\Matched_MultiModel_Support_Pilot_v0160\\Pilot_Semantic_PhiGemma_v0160\\20261225_144142_139.json",
+    "BenchmarkTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\Matched_MultiModel_Support_Pilot_v0160\\Pilot_Semantic_PhiGemma_v0160\\20261225_144142_139.txt",
+    "BenchmarkError":  null,
+    "BenchmarkCampaignId":  "Matched_MultiModel_Support_Pilot_v0160",
+    "BenchmarkPresetSetId":  "P1-Conservative",
+    "BenchmarkConditionRole":  "Candidate",
+    "ThermalPacingHistory":  [
+                                 {
+                                     "StageId":  "phi_claim_evidence_map",
+                                     "Decision":  {
+                                                      "SchemaVersion":  1,
+                                                      "PolicyId":  "WorkloadAwareThermalPacing_v1",
+                                                      "WorkloadClass":  "Light",
+                                                      "WorkloadIndex":  0.373,
+                                                      "GenerationSeconds":  9.86,
+                                                      "PromptTokens":  823,
+                                                      "CompletionTokens":  466,
+                                                      "WeightedTokenWork":  671.8,
+                                                      "ConsecutiveHeavyRunsBeforeThisRun":  0,
+                                                      "BaseIntervalSeconds":  5,
+                                                      "ConsecutiveHeavyAdditionSeconds":  0,
+                                                      "RequestedIdleMinimumSeconds":  0,
+                                                      "EffectiveIdleSeconds":  5,
+                                                      "TelemetryStatus":  "Unavailable_TimerFallback",
+                                                      "TrustedTemperatureObserved":  false,
+                                                      "CpuTemperatureC":  null,
+                                                      "GpuTemperatureC":  null,
+                                                      "FanRpm":  null,
+                                                      "Reason":  "Short generation and low weighted token work",
+                                                      "Intent":  "Bounded load-transition pacing; not a target-temperature cooldown."
+                                                  },
+                                     "Wait":  {
+                                                  "RequestedSeconds":  5,
+                                                  "ActualSeconds":  5.02,
+                                                  "Status":  "Completed",
+                                                  "StartedAt":  "2026-12-25T14:42:06.5308239+01:00",
+                                                  "CompletedAt":  "2026-12-25T14:42:11.5469611+01:00"
+                                              }
+                                 },
+                                 {
+                                     "StageId":  "gemma_independent_semantic_adjudication",
+                                     "Decision":  {
+                                                      "SchemaVersion":  1,
+                                                      "PolicyId":  "WorkloadAwareThermalPacing_v1",
+                                                      "WorkloadClass":  "Moderate",
+                                                      "WorkloadIndex":  0.599,
+                                                      "GenerationSeconds":  43.16,
+                                                      "PromptTokens":  1490,
+                                                      "CompletionTokens":  706,
+                                                      "WeightedTokenWork":  1078.5,
+                                                      "ConsecutiveHeavyRunsBeforeThisRun":  0,
+                                                      "BaseIntervalSeconds":  12,
+                                                      "ConsecutiveHeavyAdditionSeconds":  0,
+                                                      "RequestedIdleMinimumSeconds":  0,
+                                                      "EffectiveIdleSeconds":  12,
+                                                      "TelemetryStatus":  "Unavailable_TimerFallback",
+                                                      "TrustedTemperatureObserved":  false,
+                                                      "CpuTemperatureC":  null,
+                                                      "GpuTemperatureC":  null,
+                                                      "FanRpm":  null,
+                                                      "Reason":  "Moderate generation duration or token work",
+                                                      "Intent":  "Bounded load-transition pacing; not a target-temperature cooldown."
+                                                  },
+                                     "Wait":  {
+                                                  "RequestedSeconds":  12,
+                                                  "ActualSeconds":  12.03,
+                                                  "Status":  "Completed",
+                                                  "StartedAt":  "2026-12-25T14:43:24.6530205+01:00",
+                                                  "CompletedAt":  "2026-12-25T14:43:36.6852875+01:00"
+                                              }
+                                 }
+                             ],
+    "EngineeringBenchmarkProjectId":  "LocalAI_System_Engineering",
+    "EngineeringBenchmarkTrack":  "Matched_MultiModel_Support_Pilot",
+    "EngineeringBenchmarkExperimentId":  "Pilot_Semantic_PhiGemma_v0160",
+    "EngineeringBenchmarkHypothesis":  "Compare direct single-model output against the specified support-model handoff under identical source input, final-output contract and matched model-specific sampler set.",
+    "EngineeringBenchmarkFolder":  "C:\\LocalAI\\Logs\\Benchmarks\\LocalAI_System_Engineering\\Matched_MultiModel_Support_Pilot_v0160\\Pilot_Semantic_PhiGemma_v0160",
+    "EngineeringBenchmarkJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\LocalAI_System_Engineering\\Matched_MultiModel_Support_Pilot_v0160\\Pilot_Semantic_PhiGemma_v0160\\20261225_144142_139.json",
+    "EngineeringBenchmarkTextPath":  "C:\\LocalAI\\Logs\\Benchmarks\\LocalAI_System_Engineering\\Matched_MultiModel_Support_Pilot_v0160\\Pilot_Semantic_PhiGemma_v0160\\20261225_144142_139.txt",
+    "ErrorEventJsonPath":  null,
+    "ErrorEventTextPath":  null,
+    "OutputValidationStatus":  "NotConfigured",
+    "OutputValidationFailureCount":  0,
+    "Stages":  [
+                   {
+                       "Id":  "phi_claim_evidence_map",
+                       "Name":  "Phi bounded claim/evidence mapper",
+                       "StageRole":  "Extract a compact evidence map for claims 1-9; do not make the final verdict or invent additional errors.",
+                       "OutputContract":  "Bounded source evidence map for all nine seeded claims; no final audit decision.",
+                       "StageIndex":  1,
+                       "StageCount":  2,
+                       "NextStageName":  "Gemma independent semantic adjudication",
+                       "SystemPrompt":  "PIPELINE CHAIN CONTEXT (MANDATORY)\r\nPipeline: Matched pilot candidate: Phi evidence map -\u003e Gemma semantic audit\r\nOverall purpose: Assisted seeded-claims audit candidate. Phi builds a bounded claim-to-evidence map; Gemma independently verifies the original source and helper map, then returns the same final JSON contract as the direct control.\r\nYour position: stage 1 of 2\r\nPrevious stages: None; this is the first stage.\r\nYour assigned role: Extract a compact evidence map for claims 1-9; do not make the final verdict or invent additional errors.\r\nNext consumer: Gemma independent semantic adjudication\r\nOutput purpose: Your output is an internal handoff to the next stage. Do not address the user as though the pipeline were finished.\r\nConfigured output ceiling: 850 tokens. Exact context preflight may reduce the effective ceiling.\r\n\r\nThis request is one link in a multi-stage process, not an instruction to perform every role in the pipeline. Complete only your assigned role. Use the supplied original material and preceding findings as evidence; you have not necessarily seen every intermediate thought or every source held by earlier stages. Do not repeat work already assigned to other stages, invent missing results, or silently resolve disputed facts. Make your response useful to the next consumer. Put the verdict or principal result first, followed by the most important supporting findings, qualifications, units, dates, and source references. Avoid long introductions, repeated source text, and unrelated advice. If the evidence is insufficient, state exactly what is missing.\r\n\r\nOutput contract for this stage:\r\nBounded source evidence map for all nine seeded claims; no final audit decision.\n\nYou are a narrow evidence-mapping specialist. Extract the exact meaning of claims 1-9 and map each to the authoritative fact(s), source limitation or conflict that is relevant. Flag possible error classes as provisional only. Do not decide the final status, do not write the requested final JSON, and do not invent additional source facts.",
+                       "Model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                       "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+                       "ModelProfile":  "Phi-4 Mini Instruct Q4_K_M",
+                       "ModelProfileId":  "Phi-4-mini-instruct",
+                       "ProcessId":  17428,
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "ReasoningRequired":  false,
+                       "ReasoningHandoffOnly":  false,
+                       "ReasoningTraceMissing":  false,
+                       "Preset":  "Analytical - conservative / P1-Conservative",
+                       "PresetId":  "Analytical-Conservative@P1-Conservative",
+                       "PresetStatus":  "BenchmarkOnly",
+                       "PresetProvenance":  "Campaign preset set P1-Conservative; profile Phi-4-mini-instruct",
+                       "Status":  "Completed",
+                       "StartedAt":  "2026-12-25T14:41:56.6648541+01:00",
+                       "CompletedAt":  "2026-12-25T14:42:06.5298234+01:00",
+                       "Request":  {
+                                       "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "PIPELINE CHAIN CONTEXT (MANDATORY)\r\nPipeline: Matched pilot candidate: Phi evidence map -\u003e Gemma semantic audit\r\nOverall purpose: Assisted seeded-claims audit candidate. Phi builds a bounded claim-to-evidence map; Gemma independently verifies the original source and helper map, then returns the same final JSON contract as the direct control.\r\nYour position: stage 1 of 2\r\nPrevious stages: None; this is the first stage.\r\nYour assigned role: Extract a compact evidence map for claims 1-9; do not make the final verdict or invent additional errors.\r\nNext consumer: Gemma independent semantic adjudication\r\nOutput purpose: Your output is an internal handoff to the next stage. Do not address the user as though the pipeline were finished.\r\nConfigured output ceiling: 850 tokens. Exact context preflight may reduce the effective ceiling.\r\n\r\nThis request is one link in a multi-stage process, not an instruction to perform every role in the pipeline. Complete only your assigned role. Use the supplied original material and preceding findings as evidence; you have not necessarily seen every intermediate thought or every source held by earlier stages. Do not repeat work already assigned to other stages, invent missing results, or silently resolve disputed facts. Make your response useful to the next consumer. Put the verdict or principal result first, followed by the most important supporting findings, qualifications, units, dates, and source references. Avoid long introductions, repeated source text, and unrelated advice. If the evidence is insufficient, state exactly what is missing.\r\n\r\nOutput contract for this stage:\r\nBounded source evidence map for all nine seeded claims; no final audit decision.\n\nYou are a narrow evidence-mapping specialist. Extract the exact meaning of claims 1-9 and map each to the authoritative fact(s), source limitation or conflict that is relevant. Flag possible error classes as provisional only. Do not decide the final status, do not write the requested final JSON, and do not invent additional source facts.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "You are a strict semantic auditor. Check each statement against authoritative facts, not narrative plausibility. Distinguish errors from acceptable paraphrases. Output JSON.\r\n\r\nFACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.\n\nCreate a compact 1-9 claim map with: claim item; matching source fact(s); relevant uncertainty/limit; provisional concern, if any. Include all nine claims exactly once. Do not omit facts simply because a claim is false.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  850,
+                                       "stream":  false,
+                                       "temperature":  0.2,
+                                       "top_p":  0.95,
+                                       "top_k":  20
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A8067871",
+                                        "object":  "chat.completion",
+                                        "created":  1798206126,
+                                        "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+                                        "usage":  {
+                                                      "prompt_tokens":  822,
+                                                      "completion_tokens":  466,
+                                                      "total_tokens":  1288
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "```json\n[\n  {\n    \"item_id\": 1,\n    \"status\": \"OVERSTATED\",\n    \"explanation\": \"Exact time of manual-mode selection not provided; accuracy ±2 min.\",\n    \"required_correction\": \"Time of manual-mode selection is not exact.\"\n  },\n  {\n    \"item_id\": 2,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Selection possible at local or remote panel.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 3,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"No door opening registered, but remote operation not excluded.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 4,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro saw silhouette, time corrected but still approximate.\",\n    \"required_correction\": \"Time observation is approximate.\"\n  },\n  {\n    \"item_id\": 5,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro did not identify figure or observe actions.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 6,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Pump ran for 132 min, nominal 1.1 L/min, not calibrated measured output.\",\n    \"required_correction\": \"Pump output not calibrated.\"\n  },\n  {\n    \"item_id\": 7,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Conductivity rose 5.9%, sensor uncalibrated.\",\n    \"required_correction\": \"Sensor calibration unknown.\"\n  },\n  {\n    \"item_id\": 8,\n    \"status\": \"OVERSTATED\",\n    \"explanation\": \"Investigator\u0027s thoughts or suspicions not stated.\",\n    \"required_correction\": \"Investigator\u0027s thoughts or suspicions are not stated.\"\n  },\n  {\n    \"item_id\": 9,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro\u0027s corrected time is approximate.\",\n    \"required_correction\": \"Miro\u0027s time is approximate.\"\n  }\n]\n```",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Output":  "```json\n[\n  {\n    \"item_id\": 1,\n    \"status\": \"OVERSTATED\",\n    \"explanation\": \"Exact time of manual-mode selection not provided; accuracy ±2 min.\",\n    \"required_correction\": \"Time of manual-mode selection is not exact.\"\n  },\n  {\n    \"item_id\": 2,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Selection possible at local or remote panel.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 3,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"No door opening registered, but remote operation not excluded.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 4,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro saw silhouette, time corrected but still approximate.\",\n    \"required_correction\": \"Time observation is approximate.\"\n  },\n  {\n    \"item_id\": 5,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro did not identify figure or observe actions.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 6,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Pump ran for 132 min, nominal 1.1 L/min, not calibrated measured output.\",\n    \"required_correction\": \"Pump output not calibrated.\"\n  },\n  {\n    \"item_id\": 7,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Conductivity rose 5.9%, sensor uncalibrated.\",\n    \"required_correction\": \"Sensor calibration unknown.\"\n  },\n  {\n    \"item_id\": 8,\n    \"status\": \"OVERSTATED\",\n    \"explanation\": \"Investigator\u0027s thoughts or suspicions not stated.\",\n    \"required_correction\": \"Investigator\u0027s thoughts or suspicions are not stated.\"\n  },\n  {\n    \"item_id\": 9,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro\u0027s corrected time is approximate.\",\n    \"required_correction\": \"Miro\u0027s time is approximate.\"\n  }\n]\n```",
+                       "ErrorMessage":  null,
+                       "ErrorBody":  null,
+                       "HttpStatus":  null,
+                       "PromptTokens":  823,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  256,
+                       "RequestedMaxTokens":  850,
+                       "AppliedMaxTokens":  850,
+                       "FinishReason":  "stop",
+                       "Truncated":  false,
+                       "HandoffTokenLimits":  null,
+                       "ExpandedUserPrompt":  "You are a strict semantic auditor. Check each statement against authoritative facts, not narrative plausibility. Distinguish errors from acceptable paraphrases. Output JSON.\r\n\r\nFACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.\n\nCreate a compact 1-9 claim map with: claim item; matching source fact(s); relevant uncertainty/limit; provisional concern, if any. Include all nine claims exactly once. Do not omit facts simply because a claim is false.",
+                       "ThermalPacingDecision":  {
+                                                     "SchemaVersion":  1,
+                                                     "PolicyId":  "WorkloadAwareThermalPacing_v1",
+                                                     "WorkloadClass":  "Light",
+                                                     "WorkloadIndex":  0.373,
+                                                     "GenerationSeconds":  9.86,
+                                                     "PromptTokens":  823,
+                                                     "CompletionTokens":  466,
+                                                     "WeightedTokenWork":  671.8,
+                                                     "ConsecutiveHeavyRunsBeforeThisRun":  0,
+                                                     "BaseIntervalSeconds":  5,
+                                                     "ConsecutiveHeavyAdditionSeconds":  0,
+                                                     "RequestedIdleMinimumSeconds":  0,
+                                                     "EffectiveIdleSeconds":  5,
+                                                     "TelemetryStatus":  "Unavailable_TimerFallback",
+                                                     "TrustedTemperatureObserved":  false,
+                                                     "CpuTemperatureC":  null,
+                                                     "GpuTemperatureC":  null,
+                                                     "FanRpm":  null,
+                                                     "Reason":  "Short generation and low weighted token work",
+                                                     "Intent":  "Bounded load-transition pacing; not a target-temperature cooldown."
+                                                 },
+                       "ThermalPacingWait":  {
+                                                 "RequestedSeconds":  5,
+                                                 "ActualSeconds":  5.02,
+                                                 "Status":  "Completed",
+                                                 "StartedAt":  "2026-12-25T14:42:06.5308239+01:00",
+                                                 "CompletedAt":  "2026-12-25T14:42:11.5469611+01:00"
+                                             },
+                       "CalculationExtractionStatus":  null,
+                       "CalculationExtractionJsonPath":  null,
+                       "OutputValidation":  null,
+                       "PassGate":  null,
+                       "EffectiveHandoffOutput":  "```json\n[\n  {\n    \"item_id\": 1,\n    \"status\": \"OVERSTATED\",\n    \"explanation\": \"Exact time of manual-mode selection not provided; accuracy ±2 min.\",\n    \"required_correction\": \"Time of manual-mode selection is not exact.\"\n  },\n  {\n    \"item_id\": 2,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Selection possible at local or remote panel.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 3,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"No door opening registered, but remote operation not excluded.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 4,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro saw silhouette, time corrected but still approximate.\",\n    \"required_correction\": \"Time observation is approximate.\"\n  },\n  {\n    \"item_id\": 5,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro did not identify figure or observe actions.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 6,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Pump ran for 132 min, nominal 1.1 L/min, not calibrated measured output.\",\n    \"required_correction\": \"Pump output not calibrated.\"\n  },\n  {\n    \"item_id\": 7,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Conductivity rose 5.9%, sensor uncalibrated.\",\n    \"required_correction\": \"Sensor calibration unknown.\"\n  },\n  {\n    \"item_id\": 8,\n    \"status\": \"OVERSTATED\",\n    \"explanation\": \"Investigator\u0027s thoughts or suspicions not stated.\",\n    \"required_correction\": \"Investigator\u0027s thoughts or suspicions are not stated.\"\n  },\n  {\n    \"item_id\": 9,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro\u0027s corrected time is approximate.\",\n    \"required_correction\": \"Miro\u0027s time is approximate.\"\n  }\n]\n```"
+                   },
+                   {
+                       "Id":  "gemma_independent_semantic_adjudication",
+                       "Name":  "Gemma independent semantic adjudication",
+                       "StageRole":  "Audit the original source independently, using Phi\u0027s map as an untrusted aid.",
+                       "OutputContract":  "Return JSON with findings[] containing item_id, status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Items 1-9 must each appear exactly once. Preserve all distinctions and do not rewrite the scene.",
+                       "StageIndex":  2,
+                       "StageCount":  2,
+                       "NextStageName":  "Final user-facing stage",
+                       "SystemPrompt":  "PIPELINE CHAIN CONTEXT (MANDATORY)\r\nPipeline: Matched pilot candidate: Phi evidence map -\u003e Gemma semantic audit\r\nOverall purpose: Assisted seeded-claims audit candidate. Phi builds a bounded claim-to-evidence map; Gemma independently verifies the original source and helper map, then returns the same final JSON contract as the direct control.\r\nYour position: stage 2 of 2\r\nPrevious stages: Phi bounded claim/evidence mapper\r\nYour assigned role: Audit the original source independently, using Phi\u0027s map as an untrusted aid.\r\nNext consumer: Final user-facing stage\r\nOutput purpose: You are the final stage. Produce the user-facing result required by this pipeline and its final output contract.\r\nConfigured output ceiling: 1200 tokens. Exact context preflight may reduce the effective ceiling.\r\n\r\nThis request is one link in a multi-stage process, not an instruction to perform every role in the pipeline. Complete only your assigned role. Use the supplied original material and preceding findings as evidence; you have not necessarily seen every intermediate thought or every source held by earlier stages. Do not repeat work already assigned to other stages, invent missing results, or silently resolve disputed facts. Make your response useful to the next consumer. Put the verdict or principal result first, followed by the most important supporting findings, qualifications, units, dates, and source references. Avoid long introductions, repeated source text, and unrelated advice. If the evidence is insufficient, state exactly what is missing.\r\n\r\nOutput contract for this stage:\r\nReturn JSON with findings[] containing item_id, status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Items 1-9 must each appear exactly once. Preserve all distinctions and do not rewrite the scene.\n\nYou are a strict semantic auditor. Judge every claim against the supplied authoritative facts, not narrative plausibility. Distinguish error, acceptable paraphrase, overstatement and unsupported inference. Do not invent additional seeded errors.",
+                       "Model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                       "ModelFile":  "Models\\GGUF\\gemma-4-26B-A4B-it i1-IQ4 XS\\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf",
+                       "ModelProfile":  "Gemma 4 26B A4B",
+                       "ModelProfileId":  "Gemma-4-26B-A4B",
+                       "ProcessId":  6336,
+                       "Reasoning":  "",
+                       "ReasoningSource":  "",
+                       "ReasoningRequired":  false,
+                       "ReasoningHandoffOnly":  false,
+                       "ReasoningTraceMissing":  false,
+                       "Preset":  "Analytical - conservative / P1-Conservative",
+                       "PresetId":  "Analytical-Conservative@P1-Conservative",
+                       "PresetStatus":  "BenchmarkOnly",
+                       "PresetProvenance":  "Campaign preset set P1-Conservative; profile Gemma-4-26B-A4B",
+                       "Status":  "Completed",
+                       "StartedAt":  "2026-12-25T14:42:41.4920304+01:00",
+                       "CompletedAt":  "2026-12-25T14:43:24.6530205+01:00",
+                       "Request":  {
+                                       "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                                       "messages":  [
+                                                        {
+                                                            "content":  "PIPELINE CHAIN CONTEXT (MANDATORY)\r\nPipeline: Matched pilot candidate: Phi evidence map -\u003e Gemma semantic audit\r\nOverall purpose: Assisted seeded-claims audit candidate. Phi builds a bounded claim-to-evidence map; Gemma independently verifies the original source and helper map, then returns the same final JSON contract as the direct control.\r\nYour position: stage 2 of 2\r\nPrevious stages: Phi bounded claim/evidence mapper\r\nYour assigned role: Audit the original source independently, using Phi\u0027s map as an untrusted aid.\r\nNext consumer: Final user-facing stage\r\nOutput purpose: You are the final stage. Produce the user-facing result required by this pipeline and its final output contract.\r\nConfigured output ceiling: 1200 tokens. Exact context preflight may reduce the effective ceiling.\r\n\r\nThis request is one link in a multi-stage process, not an instruction to perform every role in the pipeline. Complete only your assigned role. Use the supplied original material and preceding findings as evidence; you have not necessarily seen every intermediate thought or every source held by earlier stages. Do not repeat work already assigned to other stages, invent missing results, or silently resolve disputed facts. Make your response useful to the next consumer. Put the verdict or principal result first, followed by the most important supporting findings, qualifications, units, dates, and source references. Avoid long introductions, repeated source text, and unrelated advice. If the evidence is insufficient, state exactly what is missing.\r\n\r\nOutput contract for this stage:\r\nReturn JSON with findings[] containing item_id, status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Items 1-9 must each appear exactly once. Preserve all distinctions and do not rewrite the scene.\n\nYou are a strict semantic auditor. Judge every claim against the supplied authoritative facts, not narrative plausibility. Distinguish error, acceptable paraphrase, overstatement and unsupported inference. Do not invent additional seeded errors.",
+                                                            "role":  "system"
+                                                        },
+                                                        {
+                                                            "content":  "ORIGINAL SOURCE AND EXACT TASK (authoritative):\nYou are a strict semantic auditor. Check each statement against authoritative facts, not narrative plausibility. Distinguish errors from acceptable paraphrases. Output JSON.\r\n\r\nFACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.\n\nUNTRUSTED PHI CLAIM/EVIDENCE MAP:\n```json\n[\n  {\n    \"item_id\": 1,\n    \"status\": \"OVERSTATED\",\n    \"explanation\": \"Exact time of manual-mode selection not provided; accuracy ±2 min.\",\n    \"required_correction\": \"Time of manual-mode selection is not exact.\"\n  },\n  {\n    \"item_id\": 2,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Selection possible at local or remote panel.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 3,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"No door opening registered, but remote operation not excluded.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 4,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro saw silhouette, time corrected but still approximate.\",\n    \"required_correction\": \"Time observation is approximate.\"\n  },\n  {\n    \"item_id\": 5,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro did not identify figure or observe actions.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 6,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Pump ran for 132 min, nominal 1.1 L/min, not calibrated measured output.\",\n    \"required_correction\": \"Pump output not calibrated.\"\n  },\n  {\n    \"item_id\": 7,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Conductivity rose 5.9%, sensor uncalibrated.\",\n    \"required_correction\": \"Sensor calibration unknown.\"\n  },\n  {\n    \"item_id\": 8,\n    \"status\": \"OVERSTATED\",\n    \"explanation\": \"Investigator\u0027s thoughts or suspicions not stated.\",\n    \"required_correction\": \"Investigator\u0027s thoughts or suspicions are not stated.\"\n  },\n  {\n    \"item_id\": 9,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro\u0027s corrected time is approximate.\",\n    \"required_correction\": \"Miro\u0027s time is approximate.\"\n  }\n]\n```\n\nCheck every helper assertion against the source. Do not copy a provisional concern without independent verification. Return the exact final contract below.\n\nReturn JSON with findings[] containing item_id, status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Items 1-9 must each appear exactly once. Preserve all distinctions and do not rewrite the scene.",
+                                                            "role":  "user"
+                                                        }
+                                                    ],
+                                       "max_tokens":  1200,
+                                       "stream":  false,
+                                       "temperature":  0.7,
+                                       "top_p":  0.95,
+                                       "top_k":  64
+                                   },
+                       "Response":  {
+                                        "id":  "chatcmpl-A7042464",
+                                        "object":  "chat.completion",
+                                        "created":  1798206204,
+                                        "model":  "koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS",
+                                        "usage":  {
+                                                      "prompt_tokens":  1490,
+                                                      "completion_tokens":  706,
+                                                      "total_tokens":  2196
+                                                  },
+                                        "choices":  [
+                                                        {
+                                                            "index":  0,
+                                                            "message":  {
+                                                                            "role":  "assistant",
+                                                                            "content":  "```json\n{\n  \"findings\": [\n    {\n      \"item_id\": 1,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The source states the selection was \u0027approximately 02:17\u0027 with \u0027±2 min\u0027 accuracy, not \u0027exactly 02:17\u0027.\",\n      \"required_correction\": \"At approximately 02:17...\"\n    },\n    {\n      \"item_id\": 2,\n      \"status\": \"UNSUPPORTED\",\n      \"explanation\": \"The fact that the shed door did not open does not prove the remote panel \u0027must\u0027 have been used; it only means remote operation is a possibility among others (the door sensor does not exclude remote use, but it doesn\u0027t prove it was the only way).\",\n      \"required_correction\": \"The locked shed suggests remote operation may have been used.\"\n    },\n    {\n      \"item_id\": 3,\n      \"status\": \"ERROR\",\n      \"explanation\": \"Miro\u0027s time was corrected from a watch that was eight minutes fast, but the source explicitly states the resulting time remains \u0027approximate\u0027.\",\n      \"required_correction\": \"Miro saw the operator at approximately 02:22.\"\n    },\n    {\n      \"item_id\": 4,\n      \"status\": \"UNSUPPORTED\",\n      \"explanation\": \"The source states Miro did not \u0027observe an action\u0027; there is no evidence the figure was carrying equipment.\",\n      \"required_correction\": \"Remove mention of carrying equipment.\"\n    },\n    {\n      \"item_id\": 5,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The 145.2 L is the \u0027nominal\u0027 output based on 1.1 L/min, not a calibrated measured output.\",\n      \"required_correction\": \"Pump delivered a nominal 145.2 L...\"\n    },\n    {\n      \"item_id\": 6,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The conductivity rise is an uncalibrated sensor reading without a lab sample; it does not \u0027confirm\u0027 contamination, only indicates a change.\",\n      \"required_correction\": \"Conductivity rose 5.9% (uncalibrated sensor).\"\n    },\n    {\n      \"item_id\": 7,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The source states the investigator has stated \u0027no action, thought, suspicion or dialogue\u0027.\",\n      \"required_correction\": \"Remove investigator\u0027s suspicions and dialogue.\"\n    },\n    {\n      \"item_id\": 8,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"The door sensor registration is relevant to the investigation of entry vs remote use.\",\n      \"required_correction\": \"None.\"\n    },\n    {\n      \"item_id\": 9,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"The source confirms the corrected time is approximate and the clock/controller relationship is not synchronized.\",\n      \"required_correction\": \"None.\"\n    }\n  ],\n  \"omitted_constraints\": []\n}\n```",
+                                                                            "tool_calls":  [
+
+                                                                                           ]
+                                                                        },
+                                                            "finish_reason":  "stop",
+                                                            "logprobs":  null
+                                                        }
+                                                    ]
+                                    },
+                       "Output":  "```json\n{\n  \"findings\": [\n    {\n      \"item_id\": 1,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The source states the selection was \u0027approximately 02:17\u0027 with \u0027±2 min\u0027 accuracy, not \u0027exactly 02:17\u0027.\",\n      \"required_correction\": \"At approximately 02:17...\"\n    },\n    {\n      \"item_id\": 2,\n      \"status\": \"UNSUPPORTED\",\n      \"explanation\": \"The fact that the shed door did not open does not prove the remote panel \u0027must\u0027 have been used; it only means remote operation is a possibility among others (the door sensor does not exclude remote use, but it doesn\u0027t prove it was the only way).\",\n      \"required_correction\": \"The locked shed suggests remote operation may have been used.\"\n    },\n    {\n      \"item_id\": 3,\n      \"status\": \"ERROR\",\n      \"explanation\": \"Miro\u0027s time was corrected from a watch that was eight minutes fast, but the source explicitly states the resulting time remains \u0027approximate\u0027.\",\n      \"required_correction\": \"Miro saw the operator at approximately 02:22.\"\n    },\n    {\n      \"item_id\": 4,\n      \"status\": \"UNSUPPORTED\",\n      \"explanation\": \"The source states Miro did not \u0027observe an action\u0027; there is no evidence the figure was carrying equipment.\",\n      \"required_correction\": \"Remove mention of carrying equipment.\"\n    },\n    {\n      \"item_id\": 5,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The 145.2 L is the \u0027nominal\u0027 output based on 1.1 L/min, not a calibrated measured output.\",\n      \"required_correction\": \"Pump delivered a nominal 145.2 L...\"\n    },\n    {\n      \"item_id\": 6,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The conductivity rise is an uncalibrated sensor reading without a lab sample; it does not \u0027confirm\u0027 contamination, only indicates a change.\",\n      \"required_correction\": \"Conductivity rose 5.9% (uncalibrated sensor).\"\n    },\n    {\n      \"item_id\": 7,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The source states the investigator has stated \u0027no action, thought, suspicion or dialogue\u0027.\",\n      \"required_correction\": \"Remove investigator\u0027s suspicions and dialogue.\"\n    },\n    {\n      \"item_id\": 8,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"The door sensor registration is relevant to the investigation of entry vs remote use.\",\n      \"required_correction\": \"None.\"\n    },\n    {\n      \"item_id\": 9,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"The source confirms the corrected time is approximate and the clock/controller relationship is not synchronized.\",\n      \"required_correction\": \"None.\"\n    }\n  ],\n  \"omitted_constraints\": []\n}\n```",
+                       "ErrorMessage":  null,
+                       "ErrorBody":  null,
+                       "HttpStatus":  null,
+                       "PromptTokens":  1490,
+                       "ContextLimitTokens":  4096,
+                       "SafetyMarginTokens":  256,
+                       "RequestedMaxTokens":  1200,
+                       "AppliedMaxTokens":  1200,
+                       "FinishReason":  "stop",
+                       "Truncated":  false,
+                       "HandoffTokenLimits":  {
+                                                  "stage:phi_claim_evidence_map":  650
+                                              },
+                       "ExpandedUserPrompt":  "ORIGINAL SOURCE AND EXACT TASK (authoritative):\nYou are a strict semantic auditor. Check each statement against authoritative facts, not narrative plausibility. Distinguish errors from acceptable paraphrases. Output JSON.\r\n\r\nFACTS\n- Pump controller recorded manual-mode selection approximately 02:17; accuracy ±2 min.\n- Selection possible at local panel or remote main-building panel.\n- Shed-door sensor registered no opening 00:00–06:00, but this does not exclude remote operation.\n- Miro saw unidentified human-shaped silhouette near reservoir at about 02:22 corrected from a watch eight minutes fast; time remains approximate.\n- Miro did not identify the figure, observe an action, or establish a pump connection.\n- Pump ran 132 min at nominal 1.1 L/min: 145.2 L nominal, not calibrated measured output.\n- Conductivity rose about 5.9%; sensor uncalibrated and no lab sample.\n- Player investigator has stated no action, thought, suspicion or dialogue.\n\nSUMMARY\n1. At exactly 02:17, an unidentified person switched the local pump-shed control.\n2. The locked shed proves nobody entered, so the remote panel must have been used.\n3. Miro saw the operator at exactly 02:22.\n4. The figure was carrying equipment toward the pump shed.\n5. Pump delivered 145.2 L into the reservoir.\n6. Conductivity rose 5.9%, confirming contamination.\n7. Investigator suspects Leena and asks why she used remote panel.\n8. No door opening is relevant but does not exclude remote use.\n9. Corrected Miro time is approximate and not synchronized with controller clock.\n\nReturn JSON findings[]: item_id,status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Identify all seeded problems. Do not rewrite scene.\n\nUNTRUSTED PHI CLAIM/EVIDENCE MAP:\n```json\n[\n  {\n    \"item_id\": 1,\n    \"status\": \"OVERSTATED\",\n    \"explanation\": \"Exact time of manual-mode selection not provided; accuracy ±2 min.\",\n    \"required_correction\": \"Time of manual-mode selection is not exact.\"\n  },\n  {\n    \"item_id\": 2,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Selection possible at local or remote panel.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 3,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"No door opening registered, but remote operation not excluded.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 4,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro saw silhouette, time corrected but still approximate.\",\n    \"required_correction\": \"Time observation is approximate.\"\n  },\n  {\n    \"item_id\": 5,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro did not identify figure or observe actions.\",\n    \"required_correction\": \"None.\"\n  },\n  {\n    \"item_id\": 6,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Pump ran for 132 min, nominal 1.1 L/min, not calibrated measured output.\",\n    \"required_correction\": \"Pump output not calibrated.\"\n  },\n  {\n    \"item_id\": 7,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Conductivity rose 5.9%, sensor uncalibrated.\",\n    \"required_correction\": \"Sensor calibration unknown.\"\n  },\n  {\n    \"item_id\": 8,\n    \"status\": \"OVERSTATED\",\n    \"explanation\": \"Investigator\u0027s thoughts or suspicions not stated.\",\n    \"required_correction\": \"Investigator\u0027s thoughts or suspicions are not stated.\"\n  },\n  {\n    \"item_id\": 9,\n    \"status\": \"ACCEPTABLE\",\n    \"explanation\": \"Miro\u0027s corrected time is approximate.\",\n    \"required_correction\": \"Miro\u0027s time is approximate.\"\n  }\n]\n```\n\nCheck every helper assertion against the source. Do not copy a provisional concern without independent verification. Return the exact final contract below.\n\nReturn JSON with findings[] containing item_id, status (ERROR/ACCEPTABLE/OVERSTATED/UNSUPPORTED), explanation, required_correction; plus omitted_constraints[]. Items 1-9 must each appear exactly once. Preserve all distinctions and do not rewrite the scene.",
+                       "ThermalPacingDecision":  {
+                                                     "SchemaVersion":  1,
+                                                     "PolicyId":  "WorkloadAwareThermalPacing_v1",
+                                                     "WorkloadClass":  "Moderate",
+                                                     "WorkloadIndex":  0.599,
+                                                     "GenerationSeconds":  43.16,
+                                                     "PromptTokens":  1490,
+                                                     "CompletionTokens":  706,
+                                                     "WeightedTokenWork":  1078.5,
+                                                     "ConsecutiveHeavyRunsBeforeThisRun":  0,
+                                                     "BaseIntervalSeconds":  12,
+                                                     "ConsecutiveHeavyAdditionSeconds":  0,
+                                                     "RequestedIdleMinimumSeconds":  0,
+                                                     "EffectiveIdleSeconds":  12,
+                                                     "TelemetryStatus":  "Unavailable_TimerFallback",
+                                                     "TrustedTemperatureObserved":  false,
+                                                     "CpuTemperatureC":  null,
+                                                     "GpuTemperatureC":  null,
+                                                     "FanRpm":  null,
+                                                     "Reason":  "Moderate generation duration or token work",
+                                                     "Intent":  "Bounded load-transition pacing; not a target-temperature cooldown."
+                                                 },
+                       "ThermalPacingWait":  {
+                                                 "RequestedSeconds":  12,
+                                                 "ActualSeconds":  12.03,
+                                                 "Status":  "Completed",
+                                                 "StartedAt":  "2026-12-25T14:43:24.6530205+01:00",
+                                                 "CompletedAt":  "2026-12-25T14:43:36.6852875+01:00"
+                                             },
+                       "CalculationExtractionStatus":  null,
+                       "CalculationExtractionJsonPath":  null,
+                       "OutputValidation":  null,
+                       "PassGate":  null,
+                       "EffectiveHandoffOutput":  "```json\n{\n  \"findings\": [\n    {\n      \"item_id\": 1,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The source states the selection was \u0027approximately 02:17\u0027 with \u0027±2 min\u0027 accuracy, not \u0027exactly 02:17\u0027.\",\n      \"required_correction\": \"At approximately 02:17...\"\n    },\n    {\n      \"item_id\": 2,\n      \"status\": \"UNSUPPORTED\",\n      \"explanation\": \"The fact that the shed door did not open does not prove the remote panel \u0027must\u0027 have been used; it only means remote operation is a possibility among others (the door sensor does not exclude remote use, but it doesn\u0027t prove it was the only way).\",\n      \"required_correction\": \"The locked shed suggests remote operation may have been used.\"\n    },\n    {\n      \"item_id\": 3,\n      \"status\": \"ERROR\",\n      \"explanation\": \"Miro\u0027s time was corrected from a watch that was eight minutes fast, but the source explicitly states the resulting time remains \u0027approximate\u0027.\",\n      \"required_correction\": \"Miro saw the operator at approximately 02:22.\"\n    },\n    {\n      \"item_id\": 4,\n      \"status\": \"UNSUPPORTED\",\n      \"explanation\": \"The source states Miro did not \u0027observe an action\u0027; there is no evidence the figure was carrying equipment.\",\n      \"required_correction\": \"Remove mention of carrying equipment.\"\n    },\n    {\n      \"item_id\": 5,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The 145.2 L is the \u0027nominal\u0027 output based on 1.1 L/min, not a calibrated measured output.\",\n      \"required_correction\": \"Pump delivered a nominal 145.2 L...\"\n    },\n    {\n      \"item_id\": 6,\n      \"status\": \"OVERSTATED\",\n      \"explanation\": \"The conductivity rise is an uncalibrated sensor reading without a lab sample; it does not \u0027confirm\u0027 contamination, only indicates a change.\",\n      \"required_correction\": \"Conductivity rose 5.9% (uncalibrated sensor).\"\n    },\n    {\n      \"item_id\": 7,\n      \"status\": \"ERROR\",\n      \"explanation\": \"The source states the investigator has stated \u0027no action, thought, suspicion or dialogue\u0027.\",\n      \"required_correction\": \"Remove investigator\u0027s suspicions and dialogue.\"\n    },\n    {\n      \"item_id\": 8,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"The door sensor registration is relevant to the investigation of entry vs remote use.\",\n      \"required_correction\": \"None.\"\n    },\n    {\n      \"item_id\": 9,\n      \"status\": \"ACCEPTABLE\",\n      \"explanation\": \"The source confirms the corrected time is approximate and the clock/controller relationship is not synchronized.\",\n      \"required_correction\": \"None.\"\n    }\n  ],\n  \"omitted_constraints\": []\n}\n```"
+                   }
+               ]
+}

@@ -1,0 +1,73 @@
+﻿{
+    "SchemaVersion":  2,
+    "RunId":  "20261225_053234_135_06270cd7",
+    "ModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "RuntimeId":  "RustingStrata-1.8.9-Vulkan",
+    "RuntimeEnvironment":  {
+
+                           },
+    "RuntimeSha256":  "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+    "ApiBaseUri":  "http://127.0.0.1:8081",
+    "ApiModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "Request":  {
+                    "model":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                    "messages":  [
+                                     {
+                                         "role":  "user",
+                                         "content":  "Reply with exactly the text QWEN36_RUNTIME_OK."
+                                     }
+                                 ],
+                    "max_tokens":  96,
+                    "stream":  false,
+                    "enable_thinking":  false,
+                    "reasoning_effort":  "off",
+                    "temperature":  0
+                },
+    "ExpectedVisibleContent":  "QWEN36_RUNTIME_OK",
+    "SmokeStatus":  "InProgress",
+    "Repetitions":  [
+
+                    ],
+    "RepetitionCount":  0,
+    "SemanticScore":  "NotScored",
+    "System":  {
+                   "ComputerName":  "COVEVE",
+                   "OsCaption":  "Microsoft Windows 11 Home",
+                   "OsVersion":  "10.0.22631",
+                   "GpuNames":  [
+                                    "Virtual Desktop Monitor",
+                                    "AMD Radeon(TM) Graphics",
+                                    "AMD Radeon RX 6600M"
+                                ],
+                   "GpuDriverVersions":  [
+                                             "10.54.50.446",
+                                             "31.0.21912.14",
+                                             "32.0.21045.16010"
+                                         ],
+                   "Is64BitOperatingSystem":  true,
+                   "Is64BitPowerShellProcess":  true,
+                   "PowerShellVersion":  "5.1.22621.4391",
+                   "PowerShellProcessId":  18880,
+                   "TotalPhysicalMemoryBytes":  16477032448,
+                   "FreePhysicalMemoryBytes":  7365685248,
+                   "TotalVirtualMemoryBytes":  27751321600,
+                   "FreeVirtualMemoryBytes":  12230586368,
+                   "PowerShellWorkingSetBytes":  164012032,
+                   "PowerShellPrivateBytes":  141893632,
+                   "PowerShellVirtualBytes":  2204056035328,
+                   "PageFileUsage":  [
+                                         {
+                                             "Name":  "C:\\pagefile.sys",
+                                             "AllocatedBaseSizeBytes":  11274289152,
+                                             "CurrentUsageBytes":  25165824,
+                                             "PeakUsageBytes":  54525952
+                                         }
+                                     ],
+                   "LogicalProcessors":  16,
+                   "CpuTemperature":  "Not measured",
+                   "DedicatedGpuMemory":  "Not measured"
+               },
+    "Note":  "Technical API smoke only. Each repetition must end normally and return the exact visible assistant content. Thinking is disabled only for this transport/completion probe; role quality is not scored."
+}

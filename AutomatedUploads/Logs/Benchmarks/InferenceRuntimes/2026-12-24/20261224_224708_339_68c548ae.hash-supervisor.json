@@ -1,0 +1,185 @@
+﻿{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_224708_339_68c548ae",
+    "Status":  "Completed",
+    "Label":  "Qwen3.6 isolated model SHA-256",
+    "InputPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "InputBytes":  12290628576,
+    "WorkerScript":  "C:\\LocalAI\\Launcher\\Modules\\Qwen35Inference\\Hash_Qwen36Model.ps1",
+    "WorkerExecutable":  "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "WorkerProcessId":  2840,
+    "WorkerExitCode":  0,
+    "LaunchFailure":  "",
+    "ElapsedSeconds":  15.0468733,
+    "ProgressPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-24\\20261224_224708_339_68c548ae.hash-progress.json",
+    "WorkerResultPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-24\\20261224_224708_339_68c548ae.hash-worker.json",
+    "WorkerStdOut":  {
+
+                     },
+    "WorkerStdErr":  {
+
+                     },
+    "WorkerResult":  {
+                         "SchemaVersion":  1,
+                         "Status":  "Completed",
+                         "Phase":  "ModelSha256",
+                         "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+                         "ActualSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+                         "StartedAt":  "2026-12-24T22:47:08.5888336+01:00",
+                         "CompletedAt":  "2026-12-24T22:47:23.3745634+01:00",
+                         "WorkerProcessId":  2840,
+                         "WorkerIs64Bit":  true,
+                         "SystemBefore":  {
+                                              "ComputerName":  "COVEVE",
+                                              "OsCaption":  "Microsoft Windows 11 Home",
+                                              "OsVersion":  "10.0.22631",
+                                              "GpuNames":  [
+                                                               "Virtual Desktop Monitor",
+                                                               "AMD Radeon(TM) Graphics",
+                                                               "AMD Radeon RX 6600M"
+                                                           ],
+                                              "GpuDriverVersions":  [
+                                                                        "10.54.50.446",
+                                                                        "31.0.21912.14",
+                                                                        "32.0.21045.16010"
+                                                                    ],
+                                              "Is64BitOperatingSystem":  true,
+                                              "Is64BitPowerShellProcess":  true,
+                                              "PowerShellVersion":  "5.1.22621.4391",
+                                              "PowerShellProcessId":  2840,
+                                              "TotalPhysicalMemoryBytes":  16477032448,
+                                              "FreePhysicalMemoryBytes":  11382919168,
+                                              "TotalVirtualMemoryBytes":  27751321600,
+                                              "FreeVirtualMemoryBytes":  20918919168,
+                                              "PowerShellWorkingSetBytes":  85176320,
+                                              "PowerShellPrivateBytes":  74215424,
+                                              "PowerShellVirtualBytes":  2204032221184,
+                                              "PageFileUsage":  [
+                                                                    {
+                                                                        "Name":  "C:\\pagefile.sys",
+                                                                        "AllocatedBaseSizeBytes":  11274289152,
+                                                                        "CurrentUsageBytes":  0,
+                                                                        "PeakUsageBytes":  0
+                                                                    }
+                                                                ],
+                                              "LogicalProcessors":  16,
+                                              "CpuTemperature":  "Not measured",
+                                              "DedicatedGpuMemory":  "Not measured"
+                                          },
+                         "SystemAfter":  {
+                                             "ComputerName":  "COVEVE",
+                                             "OsCaption":  "Microsoft Windows 11 Home",
+                                             "OsVersion":  "10.0.22631",
+                                             "GpuNames":  [
+                                                              "Virtual Desktop Monitor",
+                                                              "AMD Radeon(TM) Graphics",
+                                                              "AMD Radeon RX 6600M"
+                                                          ],
+                                             "GpuDriverVersions":  [
+                                                                       "10.54.50.446",
+                                                                       "31.0.21912.14",
+                                                                       "32.0.21045.16010"
+                                                                   ],
+                                             "Is64BitOperatingSystem":  true,
+                                             "Is64BitPowerShellProcess":  true,
+                                             "PowerShellVersion":  "5.1.22621.4391",
+                                             "PowerShellProcessId":  2840,
+                                             "TotalPhysicalMemoryBytes":  16477032448,
+                                             "FreePhysicalMemoryBytes":  11332759552,
+                                             "TotalVirtualMemoryBytes":  27751321600,
+                                             "FreeVirtualMemoryBytes":  20870180864,
+                                             "PowerShellWorkingSetBytes":  121696256,
+                                             "PowerShellPrivateBytes":  108564480,
+                                             "PowerShellVirtualBytes":  2204052422656,
+                                             "PageFileUsage":  [
+                                                                   {
+                                                                       "Name":  "C:\\pagefile.sys",
+                                                                       "AllocatedBaseSizeBytes":  11274289152,
+                                                                       "CurrentUsageBytes":  0,
+                                                                       "PeakUsageBytes":  0
+                                                                   }
+                                                               ],
+                                             "LogicalProcessors":  16,
+                                             "CpuTemperature":  "Not measured",
+                                             "DedicatedGpuMemory":  "Not measured"
+                                         },
+                         "HashMethod":  "Explicit asynchronous sequential SHA-256; fixed 1 MiB buffer",
+                         "ResourceScope":  "This worker owns the model stream and hash object. Process exit releases its process-local memory and handles."
+                     },
+    "ControllerSystemBefore":  {
+                                   "ComputerName":  "COVEVE",
+                                   "OsCaption":  "Microsoft Windows 11 Home",
+                                   "OsVersion":  "10.0.22631",
+                                   "GpuNames":  [
+                                                    "Virtual Desktop Monitor",
+                                                    "AMD Radeon(TM) Graphics",
+                                                    "AMD Radeon RX 6600M"
+                                                ],
+                                   "GpuDriverVersions":  [
+                                                             "10.54.50.446",
+                                                             "31.0.21912.14",
+                                                             "32.0.21045.16010"
+                                                         ],
+                                   "Is64BitOperatingSystem":  true,
+                                   "Is64BitPowerShellProcess":  true,
+                                   "PowerShellVersion":  "5.1.22621.4391",
+                                   "PowerShellProcessId":  5196,
+                                   "TotalPhysicalMemoryBytes":  16477032448,
+                                   "FreePhysicalMemoryBytes":  11418730496,
+                                   "TotalVirtualMemoryBytes":  27751321600,
+                                   "FreeVirtualMemoryBytes":  20998840320,
+                                   "PowerShellWorkingSetBytes":  109457408,
+                                   "PowerShellPrivateBytes":  94834688,
+                                   "PowerShellVirtualBytes":  2204049727488,
+                                   "PageFileUsage":  [
+                                                         {
+                                                             "Name":  "C:\\pagefile.sys",
+                                                             "AllocatedBaseSizeBytes":  11274289152,
+                                                             "CurrentUsageBytes":  0,
+                                                             "PeakUsageBytes":  0
+                                                         }
+                                                     ],
+                                   "LogicalProcessors":  16,
+                                   "CpuTemperature":  "Not measured",
+                                   "DedicatedGpuMemory":  "Not measured"
+                               },
+    "ControllerSystemAfter":  {
+                                  "ComputerName":  "COVEVE",
+                                  "OsCaption":  "Microsoft Windows 11 Home",
+                                  "OsVersion":  "10.0.22631",
+                                  "GpuNames":  [
+                                                   "Virtual Desktop Monitor",
+                                                   "AMD Radeon(TM) Graphics",
+                                                   "AMD Radeon RX 6600M"
+                                               ],
+                                  "GpuDriverVersions":  [
+                                                            "10.54.50.446",
+                                                            "31.0.21912.14",
+                                                            "32.0.21045.16010"
+                                                        ],
+                                  "Is64BitOperatingSystem":  true,
+                                  "Is64BitPowerShellProcess":  true,
+                                  "PowerShellVersion":  "5.1.22621.4391",
+                                  "PowerShellProcessId":  5196,
+                                  "TotalPhysicalMemoryBytes":  16477032448,
+                                  "FreePhysicalMemoryBytes":  11391164416,
+                                  "TotalVirtualMemoryBytes":  27751321600,
+                                  "FreeVirtualMemoryBytes":  20987174912,
+                                  "PowerShellWorkingSetBytes":  110092288,
+                                  "PowerShellPrivateBytes":  94851072,
+                                  "PowerShellVirtualBytes":  2204049301504,
+                                  "PageFileUsage":  [
+                                                        {
+                                                            "Name":  "C:\\pagefile.sys",
+                                                            "AllocatedBaseSizeBytes":  11274289152,
+                                                            "CurrentUsageBytes":  0,
+                                                            "PeakUsageBytes":  0
+                                                        }
+                                                    ],
+                                  "LogicalProcessors":  16,
+                                  "CpuTemperature":  "Not measured",
+                                  "DedicatedGpuMemory":  "Not measured"
+                              },
+    "RecordedAt":  "2026-12-24T22:47:23.4734812+01:00",
+    "CleanupScope":  "Only the isolated hash worker is owned by this operation. No inference server or system-wide cache is stopped or purged."
+}

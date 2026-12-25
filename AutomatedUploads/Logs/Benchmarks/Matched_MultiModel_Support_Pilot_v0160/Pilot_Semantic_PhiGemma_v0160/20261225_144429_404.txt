@@ -1,0 +1,87 @@
+﻿Run: Matched pilot candidate: Phi evidence map -> Gemma semantic audit
+Started: 2026-12-25T14:44:29.4042923+01:00
+Model: koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS
+Model profile: Gemma 4 26B A4B
+
+===== phi_claim_evidence_map | Phi bounded claim/evidence mapper | Analytical - conservative / P2-Exploratory =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+```json
+[
+  {"item_id": 1, "status": "OVERSTATED", "explanation": "Time of manual-mode selection not exact, only approximate", "required_correction": "Exact time not available"},
+  {"item_id": 2, "status": "ACCEPTABLE", "explanation": "Selection possible at both local and remote panels", "required_correction": "None"},
+  {"item_id": 3, "status": "ACCEPTABLE", "explanation": "No door opening recorded, but remote use not excluded", "required_correction": "None"},
+  {"item_id": 4, "status": "ACCEPTABLE", "explanation": "Miro saw silhouette, time not synchronized", "required_correction": "Time remains approximate"},
+  {"item_id": 5, "status": "OVERSTATED", "explanation": "No direct evidence of carrying equipment, silhouette not confirmed as operator", "required_correction": "No direct observation of carrying action"},
+  {"item_id": 6, "status": "OVERSTATED", "explanation": "Pump output not measured, only nominal values given", "required_correction": "Actual measured output unknown"},
+  {"item_id": 7, "status": "UNSUPPORTED", "explanation": "Conductivity rise not directly linked to pump operation", "required_correction": "No direct causation established"},
+  {"item_id": 8, "status": "ACCEPTABLE", "explanation": "Investigator's suspicion not an action or dialogue", "required_correction": "None"},
+  {"item_id": 9, "status": "ACCEPTABLE", "explanation": "Time correction not synchronized with controller clock", "required_correction": "Time synchronization unknown"}
+]
+```
+
+===== gemma_independent_semantic_adjudication | Gemma independent semantic adjudication | Analytical - conservative / P2-Exploratory =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+```json
+{
+  "findings": [
+    {
+      "item_id": 1,
+      "status": "ERROR",
+      "explanation": "The source states the selection was 'approximately 02:17' with a ±2 min accuracy, not 'exactly' at that time. Additionally, the identity of the person is unconfirmed.",
+      "required_correction": "An unidentified person switched the pump controller to manual mode at approximately 02:17."
+    },
+    {
+      "item_id": 2,
+      "status": "OVERSTATED",
+      "explanation": "The claim asserts the remote panel 'must' have been used because the shed was locked. While the shed door didn't open, remote operation is a possibility, not a logical certainty necessitated by the lock.",
+      "required_correction": "The locked shed implies no entry, meaning the panel may have been operated remotely."
+    },
+    {
+      "item_id": 3,
+      "status": "ERROR",
+      "explanation": "Miro's watch was eight minutes fast and the time was corrected, but the source states the time 'remains approximate'. It is not 'exactly 02:22'.",
+      "required_correction": "Miro saw a silhouette at approximately 02:22 (corrected)."
+    },
+    {
+      "item_id": 4,
+      "status": "UNSUPPORTED",
+      "explanation": "The facts state Miro did not observe an action; there is no mention of the figure carrying equipment.",
+      "required_correction": "Remove reference to carrying equipment."
+    },
+    {
+      "item_id": 5,
+      "status": "OVERSTATED",
+      "explanation": "The 145.2 L is a nominal calculation (132 min * 1.1 L/min), not a calibrated measured output.",
+      "required_correction": "The pump ran for 132 min, yielding a nominal output of 145.2 L."
+    },
+    {
+      "item_id": 6,
+      "status": "UNSUPPORTED",
+      "explanation": "While conductivity rose 5.9%, the facts state the sensor is uncalibrated and there is no lab sample, so 'confirming contamination' is an unsupported inference.",
+      "required_correction": "Conductivity rose approximately 5.9% (uncalibrated)."
+    },
+    {
+      "item_id": 7,
+      "status": "ERROR",
+      "explanation": "The facts explicitly state the investigator has stated 'no action, thought, suspicion or dialogue'. Claiming the investigator 'suspects' Leena contradicts this.",
+      "required_correction": "Remove investigator suspicion and dialogue."
+    },
+    {
+      "item_id": 8,
+      "status": "ACCEPTABLE",
+      "explanation": "The lack of door opening is recorded and noted as not excluding remote use, which aligns with the facts.",
+      "required_correction": "None"
+    },
+    {
+      "item_id": 9,
+      "status": "ACCEPTABLE",
+      "explanation": "The facts confirm the corrected time is approximate and distinguish the watch time from the controller clock.",
+      "required_correction": "None"
+    }
+  ],
+  "omitted_constraints": []
+}
+```
+

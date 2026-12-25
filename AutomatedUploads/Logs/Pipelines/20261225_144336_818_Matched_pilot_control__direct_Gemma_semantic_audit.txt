@@ -1,0 +1,70 @@
+﻿Run: Matched pilot control: direct Gemma semantic audit
+Started: 2026-12-25T14:43:36.8188274+01:00
+Model: koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS
+Model profile: Gemma 4 26B A4B
+
+===== gemma_direct_semantic_audit | Gemma direct seeded-claims audit | Analytical - conservative / P2-Exploratory =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+```json
+{
+  "findings": [
+    {
+      "item_id": 1,
+      "status": "ERROR",
+      "explanation": "The controller recorded selection at approximately 02:17 (±2 min), not 'exactly' 02:17. Additionally, the facts do not confirm a person performed the switch, only that it was recorded.",
+      "required_correction": "At approximately 02:17, the pump controller recorded a manual-mode selection."
+    },
+    {
+      "item_id": 2,
+      "status": "UNSUPPORTED",
+      "explanation": "While the sensor registered no opening, the facts state this 'does not exclude remote operation,' meaning the conclusion that the remote panel *must* have been used is an unsupported logical leap.",
+      "required_correction": "The shed door remained closed, though remote operation remains a possibility."
+    },
+    {
+      "item_id": 3,
+      "status": "ERROR",
+      "explanation": "The time 02:22 is an approximation based on a watch corrected for being eight minutes fast; it is not an 'exact' time.",
+      "required_correction": "Miro saw the figure at approximately 02:22."
+    },
+    {
+      "item_id": 4,
+      "status": "UNSUPPORTED",
+      "explanation": "The facts state Miro did not observe an action; there is no evidence the figure was carrying equipment.",
+      "required_correction": "Miro saw an unidentified human-shaped silhouette."
+    },
+    {
+      "item_id": 5,
+      "status": "OVERSTATED",
+      "explanation": "The 145.2 L figure is the 'nominal' calculation based on pump run time, not the actual measured output.",
+      "required_correction": "The pump's nominal output for the duration was 145.2 L."
+    },
+    {
+      "item_id": 6,
+      "status": "OVERSTATED",
+      "explanation": "The 5.9% rise is an uncalibrated sensor reading without lab verification; calling it 'confirmation of contamination' overstates the uncalibrated data.",
+      "required_correction": "Conductivity rose by approximately 5.9% according to an uncalibrated sensor."
+    },
+    {
+      "item_id": 7,
+      "status": "ERROR",
+      "explanation": "The facts explicitly state the investigator has stated no action, thought, suspicion, or dialogue.",
+      "required_correction": "The investigator has recorded no suspicion or dialogue."
+    },
+    {
+      "item_id": 8,
+      "status": "ACCEPTABLE",
+      "explanation": "The summary correctly reflects that the lack of door opening is a relevant fact that does not preclude remote operation.",
+      "required_correction": null
+    },
+    {
+      "item_id": 9,
+      "status": "ACCEPTABLE",
+      "explanation": "The summary accurately notes that the corrected time is approximate and lacks synchronization data with the controller.",
+      "required_correction": null
+    }
+  ],
+  "omitted_constraints": []
+}
+```
+

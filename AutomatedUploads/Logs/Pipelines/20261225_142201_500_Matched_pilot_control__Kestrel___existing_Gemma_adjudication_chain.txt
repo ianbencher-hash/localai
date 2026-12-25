@@ -1,0 +1,10 @@
+﻿Run: Matched pilot control: Kestrel + existing Gemma adjudication chain
+Started: 2026-12-25T14:22:01.5007880+01:00
+Model: Multi-model pipeline
+Model profile: Stage-specific model profiles
+
+===== deepseek_kestrel_analysis | DeepSeek Kestrel reasoning trace | Analytical - conservative =====
+Model file: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+Model profile: DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M
+
+

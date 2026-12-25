@@ -1,0 +1,16 @@
+LOCALAI PIPELINE ERROR EVENT
+Event ID: 20261225_142300_309_aa881114
+Occurred: 2026-12-25T14:23:00.3096335+01:00
+Source: PipelineExecution
+Pipeline: Matched pilot candidate: Phi/Phi specialists + Gemma adjudication [Pilot_Kestrel_PhiSpecialists_v0160]
+Run ID: 20261225_142222_919
+Last completed stage: phi_timeline_specialist
+Last attempted stage: phi_timeline_specialist
+Classification: PIPELINE_DEFINITION_OR_VALIDATION_FAILURE (HIGH; deterministic=True)
+Error: Output contract failed for stage phi_timeline_specialist. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.
+Run archive: C:\LocalAI\Logs\Pipelines\20261225_142222_919_Matched_pilot_candidate__Phi_Phi_specialists___Gemma_adjudication.json
+Recovery case: C:\LocalAI\Logs\Pipelines\RecoveryQueue\20261225_142300_277_20261225_142222_919_RecoveryCase.json
+Benchmark archive: C:\LocalAI\Logs\Benchmarks\Matched_MultiModel_Support_Pilot_v0160\Pilot_Kestrel_PhiSpecialists_v0160\20261225_142222_919.json
+Stage evidence: {"Id":"phi_timeline_specialist","Name":"Phi chronology and temporal evidence extractor","StageRole":"Narrow source-bound chronology extraction; recorded event times, clock accuracy and uncertainty only.","Status":"Completed","Model":"koboldcpp/Phi-4-mini-instruct-Q4_K_M","ModelFile":"Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf","ModelProfileId":"Phi-4-mini-instruct","PresetId":"Analytical-Conservative","PromptTokens":1607,"ContextLimitTokens":4096,"SafetyMarginTokens":256,"RequestedMaxTokens":420,"AppliedMaxTokens":420,"CompletionTokens":314,"FinishReason":"stop","Truncated":false,"HttpStatus":"","ErrorMessage":"Output contract failed for stage phi_timeline_specialist. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.","OutputValidation":{"StageId":"phi_timeline_specialist","Status":"FAIL","WordCount":185,"MinWords":35,"MaxWords":180,"OnFailure":"Stop","Checks":[{"Name":"Minimum word count","Passed":true,"Detail":"Observed 185; minimum 35."},{"Name":"Maximum word count","Passed":false,"Detail":"Observed 185; maximum 180."},{"Name":"Required term: 02:17","Passed":true,"Detail":"Present."},{"Name":"Required term: 02:22","Passed":true,"Detail":"Present."},{"Name":"Required term: 18:00","Passed":true,"Detail":"Present."},{"Name":"Required term: 06:00","Passed":true,"Detail":"Present."}],"FailedChecks":[{"Name":"Maximum word count","Passed":false,"Detail":"Observed 185; maximum 180."}],"Report":"OUTPUT CONTRACT FAIL: stage=phi_timeline_specialist; words=185; required=35-180.\n- PASS: Minimum word count Observed 185; minimum 35.\n- FAIL: Maximum word count Observed 185; maximum 180.\n- PASS: Required term: 02:17 Present.\n- PASS: Required term: 02:22 Present.\n- PASS: Required term: 18:00 Present.\n- PASS: Required term: 06:00 Present."}}
+Invocation: :0 | 
+Full source prompt, expanded prompts, model outputs and raw response bodies are not duplicated here; follow RunJsonPath and RecoveryCaseJsonPath.

@@ -1,0 +1,132 @@
+﻿Run: Matched pilot candidate: Phi evidence map -> Gemma semantic audit
+Started: 2026-12-25T14:41:42.1392453+01:00
+Model: koboldcpp/gemma-4-26B-A4B-it.i1-IQ4_XS
+Model profile: Gemma 4 26B A4B
+
+===== phi_claim_evidence_map | Phi bounded claim/evidence mapper | Analytical - conservative / P1-Conservative =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+```json
+[
+  {
+    "item_id": 1,
+    "status": "OVERSTATED",
+    "explanation": "Exact time of manual-mode selection not provided; accuracy ±2 min.",
+    "required_correction": "Time of manual-mode selection is not exact."
+  },
+  {
+    "item_id": 2,
+    "status": "ACCEPTABLE",
+    "explanation": "Selection possible at local or remote panel.",
+    "required_correction": "None."
+  },
+  {
+    "item_id": 3,
+    "status": "ACCEPTABLE",
+    "explanation": "No door opening registered, but remote operation not excluded.",
+    "required_correction": "None."
+  },
+  {
+    "item_id": 4,
+    "status": "ACCEPTABLE",
+    "explanation": "Miro saw silhouette, time corrected but still approximate.",
+    "required_correction": "Time observation is approximate."
+  },
+  {
+    "item_id": 5,
+    "status": "ACCEPTABLE",
+    "explanation": "Miro did not identify figure or observe actions.",
+    "required_correction": "None."
+  },
+  {
+    "item_id": 6,
+    "status": "ACCEPTABLE",
+    "explanation": "Pump ran for 132 min, nominal 1.1 L/min, not calibrated measured output.",
+    "required_correction": "Pump output not calibrated."
+  },
+  {
+    "item_id": 7,
+    "status": "ACCEPTABLE",
+    "explanation": "Conductivity rose 5.9%, sensor uncalibrated.",
+    "required_correction": "Sensor calibration unknown."
+  },
+  {
+    "item_id": 8,
+    "status": "OVERSTATED",
+    "explanation": "Investigator's thoughts or suspicions not stated.",
+    "required_correction": "Investigator's thoughts or suspicions are not stated."
+  },
+  {
+    "item_id": 9,
+    "status": "ACCEPTABLE",
+    "explanation": "Miro's corrected time is approximate.",
+    "required_correction": "Miro's time is approximate."
+  }
+]
+```
+
+===== gemma_independent_semantic_adjudication | Gemma independent semantic adjudication | Analytical - conservative / P1-Conservative =====
+Model file: Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf
+Model profile: Gemma 4 26B A4B
+```json
+{
+  "findings": [
+    {
+      "item_id": 1,
+      "status": "ERROR",
+      "explanation": "The source states the selection was 'approximately 02:17' with '±2 min' accuracy, not 'exactly 02:17'.",
+      "required_correction": "At approximately 02:17..."
+    },
+    {
+      "item_id": 2,
+      "status": "UNSUPPORTED",
+      "explanation": "The fact that the shed door did not open does not prove the remote panel 'must' have been used; it only means remote operation is a possibility among others (the door sensor does not exclude remote use, but it doesn't prove it was the only way).",
+      "required_correction": "The locked shed suggests remote operation may have been used."
+    },
+    {
+      "item_id": 3,
+      "status": "ERROR",
+      "explanation": "Miro's time was corrected from a watch that was eight minutes fast, but the source explicitly states the resulting time remains 'approximate'.",
+      "required_correction": "Miro saw the operator at approximately 02:22."
+    },
+    {
+      "item_id": 4,
+      "status": "UNSUPPORTED",
+      "explanation": "The source states Miro did not 'observe an action'; there is no evidence the figure was carrying equipment.",
+      "required_correction": "Remove mention of carrying equipment."
+    },
+    {
+      "item_id": 5,
+      "status": "OVERSTATED",
+      "explanation": "The 145.2 L is the 'nominal' output based on 1.1 L/min, not a calibrated measured output.",
+      "required_correction": "Pump delivered a nominal 145.2 L..."
+    },
+    {
+      "item_id": 6,
+      "status": "OVERSTATED",
+      "explanation": "The conductivity rise is an uncalibrated sensor reading without a lab sample; it does not 'confirm' contamination, only indicates a change.",
+      "required_correction": "Conductivity rose 5.9% (uncalibrated sensor)."
+    },
+    {
+      "item_id": 7,
+      "status": "ERROR",
+      "explanation": "The source states the investigator has stated 'no action, thought, suspicion or dialogue'.",
+      "required_correction": "Remove investigator's suspicions and dialogue."
+    },
+    {
+      "item_id": 8,
+      "status": "ACCEPTABLE",
+      "explanation": "The door sensor registration is relevant to the investigation of entry vs remote use.",
+      "required_correction": "None."
+    },
+    {
+      "item_id": 9,
+      "status": "ACCEPTABLE",
+      "explanation": "The source confirms the corrected time is approximate and the clock/controller relationship is not synchronized.",
+      "required_correction": "None."
+    }
+  ],
+  "omitted_constraints": []
+}
+```
+

@@ -1,0 +1,74 @@
+﻿{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_224724_078_058f3dfb",
+    "Label":  "RustingStrata Vulkan and no-weight-upload model preflight: RustingStrata-1.8.8-Vulkan",
+    "ModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "RuntimeId":  "RustingStrata-1.8.8-Vulkan",
+    "RuntimeEnvironment":  {
+
+                           },
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "Executable":  "C:\\LocalAI\\Applications\\Other\\RustingStrata\\v1.8.8\\rustingstrata.exe",
+    "RuntimeSha256":  "7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a",
+    "Arguments":  [
+                      "check",
+                      "--model",
+                      "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+                      "--backend",
+                      "vulkan"
+                  ],
+    "CommandLine":  "C:\\LocalAI\\Applications\\Other\\RustingStrata\\v1.8.8\\rustingstrata.exe check --model C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf --backend vulkan",
+    "StartedAt":  "2026-12-24T22:47:24.0883314+01:00",
+    "EndedAt":  "2026-12-24T22:47:25.0302168+01:00",
+    "ExitCode":  0,
+    "ProcessId":  10076,
+    "EvidenceStatus":  "Complete",
+    "EvidenceError":  "",
+    "ProcessError":  "",
+    "StdOut":  "",
+    "StdErr":  "[22:47:24] vulkan device 0: AMD Radeon RX 6600M\n[22:47:24] vulkan: queue family 1 (COMPUTE | TRANSFER | SPARSE_BINDING)\n[22:47:24] vulkan: AMD Radeon RX 6600M (AMD proprietary driver 26.10.1 (AMD proprietary shader compiler)), device-coherent memory yes, cooperative matrix f16 no int8 no, int8 dot product yes, conditional rendering yes, maxComputeSharedMemorySize 49152\n[22:47:24] vulkan: prefill attention: tiled (no cooperative matrices)\n[22:47:24] vulkan: preflight gemmi_dp [0, 13, 176, 79167488, 3]: 40960 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 13, 176, 79167488, 3, 1]: 48 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 13, 176, 79167488, 3, 2]: 80 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 13, 176, 79167488, 3, 3]: 112 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 13, 176, 79167488, 3, 4]: 144 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 13, 176, 79167488, 3, 1]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 13, 176, 79167488, 3, 4]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 13, 176, 79167488, 3, 8]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 13, 176, 79167488, 3, 17]: 96 bytes\n[22:47:24] vulkan: preflight dequant [0, 13, 176, 79167488, 3]: 0 bytes\n[22:47:24] vulkan: preflight gemm_f_dp [0, 0, 1024, 79167488, 3]: 27660 bytes\n[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 1, 32]: 0 bytes\n[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 1, 256]: 0 bytes\n[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 2, 32]: 0 bytes\n[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 2, 256]: 0 bytes\n[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 3, 32]: 0 bytes\n[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 3, 256]: 0 bytes\n[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 4, 32]: 0 bytes\n[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 4, 256]: 0 bytes\n[22:47:24] vulkan: preflight moe_gemv_f [0, 0, 1024, 79167488, 3]: 0 bytes\n[22:47:24] vulkan: preflight gemmi_dp [0, 18, 98, 79167488, 3]: 40960 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 18, 98, 79167488, 3, 1]: 1068 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 18, 98, 79167488, 3, 2]: 1100 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 18, 98, 79167488, 3, 3]: 1132 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 18, 98, 79167488, 3, 4]: 1164 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 18, 98, 79167488, 3, 1]: 1116 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 18, 98, 79167488, 3, 4]: 1116 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 18, 98, 79167488, 3, 8]: 1116 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 18, 98, 79167488, 3, 17]: 1116 bytes\n[22:47:24] vulkan: preflight dequant [0, 18, 98, 79167488, 3]: 0 bytes\n[22:47:24] vulkan: preflight gemmi_dp [0, 14, 210, 79167488, 3]: 49152 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 14, 210, 79167488, 3, 1]: 48 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 14, 210, 79167488, 3, 2]: 80 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 14, 210, 79167488, 3, 3]: 112 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 14, 210, 79167488, 3, 4]: 144 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 14, 210, 79167488, 3, 1]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 14, 210, 79167488, 3, 4]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 14, 210, 79167488, 3, 8]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 14, 210, 79167488, 3, 17]: 96 bytes\n[22:47:24] vulkan: preflight dequant [0, 14, 210, 79167488, 3]: 0 bytes\n[22:47:24] vulkan: preflight gemm_f_dp [0, 17, 74, 79167488, 3]: 27660 bytes\n[22:47:24] vulkan: preflight gemmi_dp [0, 17, 74, 79167488, 3]: 49152 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 17, 74, 79167488, 3, 1]: 48 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 17, 74, 79167488, 3, 2]: 80 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 17, 74, 79167488, 3, 3]: 112 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 17, 74, 79167488, 3, 4]: 144 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 17, 74, 79167488, 3, 1]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 17, 74, 79167488, 3, 4]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 17, 74, 79167488, 3, 8]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 17, 74, 79167488, 3, 17]: 96 bytes\n[22:47:24] vulkan: preflight dequant [0, 17, 74, 79167488, 3]: 0 bytes\n[22:47:24] vulkan: preflight gemmi_dp [0, 23, 136, 79167488, 3]: 40960 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 23, 136, 79167488, 3, 1]: 1068 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 23, 136, 79167488, 3, 2]: 1100 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 23, 136, 79167488, 3, 3]: 1132 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 23, 136, 79167488, 3, 4]: 1164 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 23, 136, 79167488, 3, 1]: 1116 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 23, 136, 79167488, 3, 4]: 1116 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 23, 136, 79167488, 3, 8]: 1116 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 23, 136, 79167488, 3, 17]: 1116 bytes\n[22:47:24] vulkan: preflight dequant [0, 23, 136, 79167488, 3]: 0 bytes\n[22:47:24] vulkan: preflight gemmi_dp [0, 8, 272, 79167488, 3]: 40960 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 8, 272, 79167488, 3, 1]: 48 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 8, 272, 79167488, 3, 2]: 80 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 8, 272, 79167488, 3, 3]: 112 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 8, 272, 79167488, 3, 4]: 144 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 8, 272, 79167488, 3, 1]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 8, 272, 79167488, 3, 4]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 8, 272, 79167488, 3, 8]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 8, 272, 79167488, 3, 17]: 96 bytes\n[22:47:24] vulkan: preflight dequant [0, 8, 272, 79167488, 3]: 0 bytes\n[22:47:24] vulkan: preflight gemmi_dp [0, 12, 144, 79167488, 3]: 40960 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 12, 144, 79167488, 3, 1]: 48 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 12, 144, 79167488, 3, 2]: 80 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 12, 144, 79167488, 3, 3]: 112 bytes\n[22:47:24] vulkan: preflight gemv_q [0, 12, 144, 79167488, 3, 4]: 144 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 12, 144, 79167488, 3, 1]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 12, 144, 79167488, 3, 4]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 12, 144, 79167488, 3, 8]: 96 bytes\n[22:47:24] vulkan: preflight moe_gemv_q [0, 12, 144, 79167488, 3, 17]: 96 bytes\n[22:47:24] vulkan: preflight dequant [0, 12, 144, 79167488, 3]: 0 bytes\n[22:47:24] vulkan: shared-memory preflight: 81 (kernel, specialization) pairs checked, largest 49152 bytes (gemmi_dp) of 49152 allowed, 24.1 ms\n",
+    "StdOutPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-24\\20261224_224724_078_058f3dfb.stdout.log",
+    "StdErrPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-24\\20261224_224724_078_058f3dfb.stderr.log",
+    "System":  {
+                   "ComputerName":  "COVEVE",
+                   "OsCaption":  "Microsoft Windows 11 Home",
+                   "OsVersion":  "10.0.22631",
+                   "GpuNames":  [
+                                    "Virtual Desktop Monitor",
+                                    "AMD Radeon(TM) Graphics",
+                                    "AMD Radeon RX 6600M"
+                                ],
+                   "GpuDriverVersions":  [
+                                             "10.54.50.446",
+                                             "31.0.21912.14",
+                                             "32.0.21045.16010"
+                                         ],
+                   "Is64BitOperatingSystem":  true,
+                   "Is64BitPowerShellProcess":  true,
+                   "PowerShellVersion":  "5.1.22621.4391",
+                   "PowerShellProcessId":  5196,
+                   "TotalPhysicalMemoryBytes":  16477032448,
+                   "FreePhysicalMemoryBytes":  11335794688,
+                   "TotalVirtualMemoryBytes":  27751321600,
+                   "FreeVirtualMemoryBytes":  20926922752,
+                   "PowerShellWorkingSetBytes":  119238656,
+                   "PowerShellPrivateBytes":  103198720,
+                   "PowerShellVirtualBytes":  2204050350080,
+                   "PageFileUsage":  [
+                                         {
+                                             "Name":  "C:\\pagefile.sys",
+                                             "AllocatedBaseSizeBytes":  11274289152,
+                                             "CurrentUsageBytes":  0,
+                                             "PeakUsageBytes":  0
+                                         }
+                                     ],
+                   "LogicalProcessors":  16,
+                   "CpuTemperature":  "Not measured",
+                   "DedicatedGpuMemory":  "Not measured"
+               },
+    "CooldownSeconds":  0,
+    "TemperatureMeasured":  false,
+    "ExternalPhaseElapsedSeconds":  0.93351049999999991,
+    "Note":  "Technical runtime evidence only; no semantic/model-role score."
+}

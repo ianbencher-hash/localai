@@ -1,0 +1,190 @@
+﻿{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_231400_131_0621f11b",
+    "ModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "RuntimeId":  "RustingStrata-1.8.8-Vulkan",
+    "RuntimeEnvironment":  {
+
+                           },
+    "RuntimeSha256":  "7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a",
+    "ApiBaseUri":  "http://127.0.0.1:8081",
+    "ApiModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "Request":  {
+                    "model":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                    "messages":  [
+                                     {
+                                         "role":  "user",
+                                         "content":  "Reply with exactly the text QWEN36_RUNTIME_OK."
+                                     }
+                                 ],
+                    "max_tokens":  48,
+                    "stream":  false
+                },
+    "Repetitions":  [
+                        {
+                            "Repetition":  1,
+                            "Response":  {
+                                             "choices":  [
+                                                             {
+                                                                 "finish_reason":  "length",
+                                                                 "index":  0,
+                                                                 "message":  {
+                                                                                 "content":  "",
+                                                                                 "reasoning_content":  "Here\u0027s a thinking process:\n\n1.  **Analyze User Input:** The user says: \"Reply with exactly the text QWEN36_RUNTIME_OK.\"\n2.  **Identify Constraint:** The constraint is very specific",
+                                                                                 "role":  "assistant"
+                                                                             }
+                                                             }
+                                                         ],
+                                             "created":  1798150507,
+                                             "id":  "chatcmpl-15",
+                                             "model":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                                             "object":  "chat.completion",
+                                             "timings":  {
+                                                             "cache_n":  0,
+                                                             "predicted_ms":  1918.1526,
+                                                             "predicted_n":  48,
+                                                             "predicted_per_second":  25.024077854911024,
+                                                             "predicted_per_token_ms":  39.9615125,
+                                                             "prompt_ms":  1218.8064000000002,
+                                                             "prompt_n":  23,
+                                                             "prompt_per_second":  18.870921583608354,
+                                                             "prompt_per_token_ms":  52.99158260869566
+                                                         },
+                                             "usage":  {
+                                                           "completion_tokens":  48,
+                                                           "prompt_tokens":  23,
+                                                           "prompt_tokens_details":  {
+                                                                                         "cached_tokens":  0
+                                                                                     },
+                                                           "total_tokens":  71
+                                                       }
+                                         },
+                            "FinishReason":  "length",
+                            "RecordedAt":  "2026-12-24T23:15:10.7614322+01:00"
+                        },
+                        {
+                            "Repetition":  2,
+                            "Response":  {
+                                             "choices":  [
+                                                             {
+                                                                 "finish_reason":  "length",
+                                                                 "index":  0,
+                                                                 "message":  {
+                                                                                 "content":  "",
+                                                                                 "reasoning_content":  "Here\u0027s a thinking process:\n\n1.  **Analyze User Input:** The user explicitly requests: \"Reply with exactly the text QWEN36_RUNTIME_OK.\"\n2.  **Identify Constraints:** The constraint is strict",
+                                                                                 "role":  "assistant"
+                                                                             }
+                                                             }
+                                                         ],
+                                             "created":  1798150510,
+                                             "id":  "chatcmpl-16",
+                                             "model":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                                             "object":  "chat.completion",
+                                             "timings":  {
+                                                             "cache_n":  18,
+                                                             "predicted_ms":  1593.0382,
+                                                             "predicted_n":  48,
+                                                             "predicted_per_second":  30.131104200765556,
+                                                             "predicted_per_token_ms":  33.188295833333335,
+                                                             "prompt_ms":  159.528,
+                                                             "prompt_n":  5,
+                                                             "prompt_per_second":  31.342460257760393,
+                                                             "prompt_per_token_ms":  31.9056
+                                                         },
+                                             "usage":  {
+                                                           "completion_tokens":  48,
+                                                           "prompt_tokens":  23,
+                                                           "prompt_tokens_details":  {
+                                                                                         "cached_tokens":  18
+                                                                                     },
+                                                           "total_tokens":  71
+                                                       }
+                                         },
+                            "FinishReason":  "length",
+                            "RecordedAt":  "2026-12-24T23:15:12.5191612+01:00"
+                        },
+                        {
+                            "Repetition":  3,
+                            "Response":  {
+                                             "choices":  [
+                                                             {
+                                                                 "finish_reason":  "length",
+                                                                 "index":  0,
+                                                                 "message":  {
+                                                                                 "content":  "",
+                                                                                 "reasoning_content":  "Here\u0027s a thinking process:\n\n1.  **Analyze User Input:** The user explicitly instructs me to reply with exactly the text \"QWEN36_RUNTIME_OK\".\n2.  **Identify Constraint:** The constraint",
+                                                                                 "role":  "assistant"
+                                                                             }
+                                                             }
+                                                         ],
+                                             "created":  1798150512,
+                                             "id":  "chatcmpl-17",
+                                             "model":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                                             "object":  "chat.completion",
+                                             "timings":  {
+                                                             "cache_n":  18,
+                                                             "predicted_ms":  1439.5289,
+                                                             "predicted_n":  48,
+                                                             "predicted_per_second":  33.344241994724804,
+                                                             "predicted_per_token_ms":  29.990185416666666,
+                                                             "prompt_ms":  135.8116,
+                                                             "prompt_n":  5,
+                                                             "prompt_per_second":  36.81570646395448,
+                                                             "prompt_per_token_ms":  27.16232
+                                                         },
+                                             "usage":  {
+                                                           "completion_tokens":  48,
+                                                           "prompt_tokens":  23,
+                                                           "prompt_tokens_details":  {
+                                                                                         "cached_tokens":  18
+                                                                                     },
+                                                           "total_tokens":  71
+                                                       }
+                                         },
+                            "FinishReason":  "length",
+                            "RecordedAt":  "2026-12-24T23:15:14.0993667+01:00"
+                        }
+                    ],
+    "RepetitionCount":  3,
+    "SemanticScore":  "NotScored",
+    "System":  {
+                   "ComputerName":  "COVEVE",
+                   "OsCaption":  "Microsoft Windows 11 Home",
+                   "OsVersion":  "10.0.22631",
+                   "GpuNames":  [
+                                    "Virtual Desktop Monitor",
+                                    "AMD Radeon(TM) Graphics",
+                                    "AMD Radeon RX 6600M"
+                                ],
+                   "GpuDriverVersions":  [
+                                             "10.54.50.446",
+                                             "31.0.21912.14",
+                                             "32.0.21045.16010"
+                                         ],
+                   "Is64BitOperatingSystem":  true,
+                   "Is64BitPowerShellProcess":  true,
+                   "PowerShellVersion":  "5.1.22621.4391",
+                   "PowerShellProcessId":  1224,
+                   "TotalPhysicalMemoryBytes":  16477032448,
+                   "FreePhysicalMemoryBytes":  6018830336,
+                   "TotalVirtualMemoryBytes":  27751321600,
+                   "FreeVirtualMemoryBytes":  12650184704,
+                   "PowerShellWorkingSetBytes":  113012736,
+                   "PowerShellPrivateBytes":  91361280,
+                   "PowerShellVirtualBytes":  2204055228416,
+                   "PageFileUsage":  [
+                                         {
+                                             "Name":  "C:\\pagefile.sys",
+                                             "AllocatedBaseSizeBytes":  11274289152,
+                                             "CurrentUsageBytes":  19922944,
+                                             "PeakUsageBytes":  19922944
+                                         }
+                                     ],
+                   "LogicalProcessors":  16,
+                   "CpuTemperature":  "Not measured",
+                   "DedicatedGpuMemory":  "Not measured"
+               },
+    "Note":  "Technical smoke only, no semantic/model-role qualification."
+}

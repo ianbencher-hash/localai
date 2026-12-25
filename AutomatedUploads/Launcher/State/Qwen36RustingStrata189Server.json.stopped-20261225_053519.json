@@ -1,0 +1,102 @@
+﻿{
+    "SchemaVersion":  1,
+    "RunId":  "20261225_053234_135_06270cd7",
+    "Status":  "Stopped",
+    "ModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "RuntimeId":  "RustingStrata-1.8.9-Vulkan",
+    "RuntimeEnvironment":  {
+
+                           },
+    "Executable":  "C:\\LocalAI\\Applications\\Other\\RustingStrata\\v1.8.9\\rustingstrata.exe",
+    "RuntimeSha256":  "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+    "ApiBaseUri":  "http://127.0.0.1:8081",
+    "Port":  8081,
+    "ProcessId":  9056,
+    "ProcessStartTimeUtc":  "2026-12-25T04:32:34.1481272Z",
+    "StdOutPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-25\\20261225_053234_135_06270cd7.server.stdout.log",
+    "StdErrPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-25\\20261225_053234_135_06270cd7.server.stderr.log",
+    "RequestedAt":  "2026-12-25T05:32:34.1399425+01:00",
+    "ResourceSamples":  [
+                            {
+                                "At":  "2026-12-25T05:32:36.2242971+01:00",
+                                "WorkingSetBytes":  811266048,
+                                "PrivateBytes":  448851968,
+                                "PeakWorkingSetBytes":  835600384,
+                                "FreePhysicalMemoryBytes":  10409009152
+                            },
+                            {
+                                "At":  "2026-12-25T05:32:46.2800854+01:00",
+                                "WorkingSetBytes":  696004608,
+                                "PrivateBytes":  334962688,
+                                "PeakWorkingSetBytes":  1492893696,
+                                "FreePhysicalMemoryBytes":  10499297280
+                            },
+                            {
+                                "At":  "2026-12-25T05:32:56.3218348+01:00",
+                                "WorkingSetBytes":  805490688,
+                                "PrivateBytes":  436649984,
+                                "PeakWorkingSetBytes":  1492893696,
+                                "FreePhysicalMemoryBytes":  10380341248
+                            },
+                            {
+                                "At":  "2026-12-25T05:33:06.3799280+01:00",
+                                "WorkingSetBytes":  736481280,
+                                "PrivateBytes":  371535872,
+                                "PeakWorkingSetBytes":  1504456704,
+                                "FreePhysicalMemoryBytes":  10436227072
+                            },
+                            {
+                                "At":  "2026-12-25T05:33:16.4375254+01:00",
+                                "WorkingSetBytes":  999661568,
+                                "PrivateBytes":  632180736,
+                                "PeakWorkingSetBytes":  1504456704,
+                                "FreePhysicalMemoryBytes":  10182717440
+                            },
+                            {
+                                "At":  "2026-12-25T05:33:26.4881656+01:00",
+                                "WorkingSetBytes":  1029275648,
+                                "PrivateBytes":  665018368,
+                                "PeakWorkingSetBytes":  1504456704,
+                                "FreePhysicalMemoryBytes":  10166579200
+                            },
+                            {
+                                "At":  "2026-12-25T05:33:36.5472929+01:00",
+                                "WorkingSetBytes":  1115496448,
+                                "PrivateBytes":  752898048,
+                                "PeakWorkingSetBytes":  1504456704,
+                                "FreePhysicalMemoryBytes":  10090745856
+                            },
+                            {
+                                "At":  "2026-12-25T05:33:46.6095066+01:00",
+                                "WorkingSetBytes":  698621952,
+                                "PrivateBytes":  7549906944,
+                                "PeakWorkingSetBytes":  7188492288,
+                                "FreePhysicalMemoryBytes":  10453725184
+                            }
+                        ],
+    "Failure":  "",
+    "ApiModelId":  "",
+    "SmokeStatus":  "InProgress",
+    "SmokeRepetitions":  0,
+    "SmokeRecordPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-25\\20261225_053234_135_06270cd7.api-smoke.json",
+    "LastHealthStatus":  "unloaded",
+    "StoppedAt":  "2026-12-25T05:35:19.7167599+01:00",
+    "StopPhase":  "Completed",
+    "StopFailurePhase":  "",
+    "StopFailure":  "",
+    "UnloadStatus":  "Confirmed",
+    "UnloadResponse":  {
+                           "HealthStatus":  "ok",
+                           "Waiting":  0,
+                           "UnloadStatus":  "ok",
+                           "Success":  true,
+                           "Unloaded":  true,
+                           "Model":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                           "ConfirmedAt":  "2026-12-25T05:35:19.1574028+01:00"
+                       },
+    "ProcessStopMethod":  "ExactPidForceAfterApiUnload",
+    "StopUpdatedAt":  "2026-12-25T05:35:19.7187684+01:00",
+    "StopMessage":  "RustingStrata confirmed model unload; the exact server process was then stopped."
+}

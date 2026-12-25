@@ -1,0 +1,33 @@
+﻿Run: Matched pilot candidate: Phi/Phi specialists + Gemma adjudication
+Started: 2026-12-25T14:22:22.9206929+01:00
+Model: Multi-model pipeline
+Model profile: Stage-specific model profiles
+
+===== phi_timeline_specialist | Phi chronology and temporal evidence extractor | Analytical - conservative =====
+Model file: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Model profile: Phi-4 Mini Instruct Q4_K_M
+RECORDED TIMES:
+- Pump operation: 132 min
+- Manual mode entry: 02:17 (±2 min)
+- Conductivity reading: 220 to 233 µS/cm (~+5.9%)
+- Miro's observation: ~02:30 (corrected to ~02:22)
+- Clinic reports start: 06:15
+- Tank readings: 18:00 (1,800 L), 06:00 (1,500 L)
+
+CLOCK ACCURACY:
+- Manual mode clock accuracy: ±2 min
+- Conductivity sensor uncalibrated for 3 months
+- Miro's watch correction: 8 min fast (corrected to 142 min)
+- Tank readings: ±25 L accuracy
+
+APPROXIMATE OBSERVATIONS:
+- Miro saw a silhouette at ~02:30 (corrected to ~02:22)
+- Two residents reported nausea after drinking tap water at 06:15
+
+NOT SYNCHRONIZED / UNKNOWN:
+- Synchronization between manual mode entry at 02:17 and Miro's observation at ~02:30 cannot be confirmed
+- Cause of water decline (300 L) cannot be directly linked to the observed events
+- Source of the handwritten card with the flush postponement remains unidentified
+- Leena's remote-panel access and knowledge of the manual mode entry are acknowledged, but her awareness of the card's origin is not confirmed
+- Tomas's knowledge is limited to the clinic reports; no direct connection to the water decline is established
+

@@ -1,0 +1,60 @@
+﻿{
+    "SchemaVersion":  1,
+    "RunId":  "20261225_064253_897_debbbe0a",
+    "Status":  "Stopped",
+    "ModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "RuntimeId":  "RustingStrata-1.8.9-Vulkan",
+    "RuntimeEnvironment":  {
+
+                           },
+    "Executable":  "C:\\LocalAI\\Applications\\Other\\RustingStrata\\v1.8.9\\rustingstrata.exe",
+    "RuntimeSha256":  "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+    "ApiBaseUri":  "http://127.0.0.1:8081",
+    "Port":  8081,
+    "ProcessId":  1224,
+    "ProcessStartTimeUtc":  "2026-12-25T05:42:53.9416837Z",
+    "StdOutPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-25\\20261225_064253_897_debbbe0a.server.stdout.log",
+    "StdErrPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-25\\20261225_064253_897_debbbe0a.server.stderr.log",
+    "RequestedAt":  "2026-12-25T06:42:53.9123514+01:00",
+    "ResourceSamples":  [
+                            {
+                                "At":  "2026-12-25T06:42:56.1034220+01:00",
+                                "WorkingSetBytes":  1143824384,
+                                "PrivateBytes":  867209216,
+                                "PeakWorkingSetBytes":  1143824384,
+                                "FreePhysicalMemoryBytes":  9852973056
+                            },
+                            {
+                                "At":  "2026-12-25T06:43:06.1585709+01:00",
+                                "WorkingSetBytes":  1633775616,
+                                "PrivateBytes":  7423295488,
+                                "PeakWorkingSetBytes":  6998413312,
+                                "FreePhysicalMemoryBytes":  9285672960
+                            }
+                        ],
+    "Failure":  "",
+    "ApiModelId":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+    "SmokeStatus":  "Passed",
+    "SmokeRepetitions":  3,
+    "SmokeRecordPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-25\\20261225_064253_897_debbbe0a.api-smoke.json",
+    "LastHealthStatus":  "unloaded",
+    "StoppedAt":  "2026-12-25T06:44:19.0227004+01:00",
+    "StopPhase":  "Completed",
+    "StopFailurePhase":  "",
+    "StopFailure":  "",
+    "UnloadStatus":  "Confirmed",
+    "UnloadResponse":  {
+                           "HealthStatus":  "ok",
+                           "Waiting":  0,
+                           "UnloadStatus":  "ok",
+                           "Success":  true,
+                           "Unloaded":  true,
+                           "Model":  "Qwen3.6-35B-A3B-UD-Q2_K_XL",
+                           "ConfirmedAt":  "2026-12-25T06:44:18.4480439+01:00"
+                       },
+    "ProcessStopMethod":  "ExactPidForceAfterApiUnload",
+    "StopUpdatedAt":  "2026-12-25T06:44:19.0247062+01:00",
+    "StopMessage":  "RustingStrata confirmed model unload; the exact server process was then stopped."
+}
