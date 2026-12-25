@@ -195,7 +195,7 @@ foreach($key in $baselineHashes.Keys){
     }
 }
 foreach($key in $upgradeSourceHashes.Keys){
-    $destination=Join-Path $rootPath ($key.Replace('/','\\'))
+    $destination=Join-Path $rootPath ($key.Replace('/','\'))
     $current=Get-FileSha256 $destination
     if(-not [string]::IsNullOrWhiteSpace($current)){
         $approved=@($upgradeSourceHashes[$key])+@($manifestHashes[$key])
