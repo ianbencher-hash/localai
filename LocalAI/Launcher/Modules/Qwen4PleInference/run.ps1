@@ -126,8 +126,10 @@ function Invoke-Qwen4TechnicalQualification {
         $record.StopStatus=(Stop-Qwen4OwnedProcess -State $state).Status
         $loaded=$false
         $record.FirstShardSha256After=Get-Qwen4Sha256 $modelPath
+        $record.SecondShardSha256After=Get-Qwen4Sha256 $secondPath
         $record.PleSha256After=Get-Qwen4Sha256 $plePath
         if($record.FirstShardSha256After -ine $record.FirstShardSha256Before){throw 'Qwen4 first shard hash changed during runtime; investigate read-only violation.'}
+        if($record.SecondShardSha256After -ine [string]$record.SecondShardLocalSha256){throw 'Qwen4 second shard hash changed during runtime; investigate read-only violation.'}
         if($record.PleSha256After -ine $record.PleSha256Before){throw 'External PLE hash changed during runtime; investigate immediately. PLE must remain read-only.'}
         $record.Status='PassedTechnicalGate'
     }catch{
