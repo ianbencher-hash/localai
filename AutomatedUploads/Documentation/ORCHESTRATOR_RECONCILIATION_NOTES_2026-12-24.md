@@ -462,3 +462,41 @@ The Windows CI status referenced by the Qwen handoff is now resolved:
 The legacy v0.2.7 workflow has been replaced with a valid manual-only retirement workflow after malformed leftover trigger lines caused unnecessary old-workflow failures on push events. The v0.2.8 workflow remains the active packaging workflow.
 
 This resolves package/CI validation only. Target-side v1.8.9 download, device preflight, three exact visible smoke responses and unload/stop are still outstanding. See the latest Qwen handoff v0.2.5.
+
+---
+
+## Qwen-family executor update — 2026-12-25 v0.2.6
+
+Latest Qwen handoff:
+[QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.6.md](QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.6.md)
+
+Chat-specific execution memory:
+[EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0550_v0.1.md](EXECUTOR_CONTEXT_CAPTURE_2026-12-25_0550_v0.1.md)
+
+Current Qwen campaign authority:
+[EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.3.md](../NextBenchmarkBatch/EXECUTION_CAMPAIGN_SPEC_2026-12-25_v0.3.md)
+
+Current Qwen capability/runtime/preset supplement:
+[QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.2.md](QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.2.md)
+
+### Target runtime evidence correction
+
+The user downloaded RustingStrata v1.8.9 and verified its SHA-256 at the target. Option18 preflight passed exact Qwen3.6 model/runtime hashes, RX6600M/gfx1032 Vulkan and device-coherent memory. Option19 started the server on port8081 (PID9056) and Qwen3.6 loaded far enough to enter the API smoke code. The smoke crashed because the controller assumed optional reasoning_content existed. This is a PowerShell response-shape bug, not a Vulkan preflight failure. Option20 then received explicit POST /api/unload success=true/unloaded=true/waiting=0, revalidated ownership and stopped the exact PID. Archive: Qwen36RustingStrata189Server.json.stopped-20261225_053519.json.
+
+### v0.2.9 patch and package
+
+Module v0.2.9 adds optional JSON property reads for PSCustomObject/IDictionary responses; synthetic tests cover content-only and dictionary responses plus missing content, reasoning-only/truncated, wrong marker and request errors. Windows CI passed in run51726872495; artifact17825332815. Extracted installer size73,991 bytes, SHA-256 39e4976c5de6eaab93fa324e024eb483f87f192cafd82f8f388b41dfec728b81. This proves package/regression integrity, not target generation. Corrected target smoke remains outstanding.
+
+### Runtime/pipeline architecture update
+
+RustingStrata remains the preferred Qwen runtime, not a universal KoboldCpp replacement. Current RustingStrata docs list smaller Qwen architectures and some other families; the exact GGUF architecture must be checked. Gemma4's RustingStrata code path is greedy-only/CPU-attention, so sampler tuning may need another runtime. KoboldCpp remains the general-purpose engine for current supported models.
+
+RustingStrata documents POST /api/load and /api/unload plus per-model prompt-cache files. A single long-lived server may eventually support unload/load of different models at pipeline stage boundaries, avoiding repeated process startup. This has not been implemented or tested locally. Keep the current per-model lifecycle until the Qwen3.6 smoke and API benchmark are stable. The orchestrator may change only future unstarted stages using completed stage evidence; it must never mutate a running generation.
+
+### Qwen benchmark order
+
+The first matched Qwen3.6/Qwen4 suite is four existing scenes: BM-CHRON-001, BM-SYNTH-001, BM-WRITE-001, BM-SEMANTIC-001. Each model receives its thinking baseline plus three compound multi-parameter sampler presets, three fresh repetitions per scene/preset, 48 semantic generations per model. Qwen3.6 first; Qwen4 after its separate read-only PLE-disk/runtime/API qualification. Context4096 and scene output caps remain fixed during the first sampler comparison. Older single models retain their own existing evidence-based scene assignments.
+
+After the Qwen batteries, split new all-model work into three data sets: standalone model capability/presets, multi-model pipelines, and controller/orchestrator. Runtime/offload qualification remains separate. Promote single-model launcher starter presets only after repeatable role-specific results and human review; preserve old IDs/settings/rollback.
+
+The detailed Qwen capability supplement also records SenseNova-Decision-4B as a possible discrete decision/ranking/action-validation specialist, not a generative controller replacement; and records the Reddit Qwen4 preheat/cache/MTP/Flash Attention report as hypothesis material only.
