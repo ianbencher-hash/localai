@@ -1,7 +1,7 @@
 {
   "RegistryId": "Qwen35_Inference_Runtime_Registry",
   "SchemaVersion": 1,
-  "CreatedAt": "2026-12-24",
+  "CreatedAt": "2026-12-25",
   "ExecutionPolicy": {
     "ConcurrentGenerations": 1,
     "RuntimeManagerIsolation": true,
@@ -25,6 +25,16 @@
           "QualificationStatus": "UnqualifiedOnTarget",
           "TargetGpu": "AMD Radeon RX 6600M / gfx1032",
           "CandidateRole": "Primary Qwen3.6 runtime candidate; no local compatibility or performance claim"
+        },
+        {
+          "RuntimeId": "RustingStrata-1.8.9-Vulkan",
+          "RuntimeVersion": "1.8.9",
+          "Backend": "Vulkan",
+          "ExecutableRelativePath": "Applications\\Other\\RustingStrata\\v1.8.9\\rustingstrata.exe",
+          "ExpectedSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+          "QualificationStatus": "UnqualifiedOnTarget",
+          "TargetGpu": "AMD Radeon RX 6600M / gfx1032",
+          "CandidateRole": "Preferred Qwen-family runtime candidate pending target preflight and API verification; retain v1.8.8 as the known-good lifecycle baseline."
         },
         {
           "RuntimeId": "llama.cpp-b13515-Vulkan",
@@ -72,9 +82,11 @@
         "CpuThreads": 4,
         "ApiPort": 8081,
         "ApiBind": "127.0.0.1",
-        "Thinking": "Default/on",
+        "Thinking": "Off only for the exact-output technical smoke; enabled for semantic/role tests",
         "SmokeRepetitions": 3,
-        "SmokeMaxTokens": 48
+        "SmokeMaxTokens": 96,
+        "SmokeExpectedFinishReason": "stop",
+        "SmokeRequiresExactVisibleContent": true
       },
       "SemanticEntryProfile": {
         "PresetId": "QWEN36-THINK-BASE",
@@ -135,7 +147,42 @@
         "Thinking": "On",
         "ContextTokens": 8192,
         "Status": "Staged; separate PolyStrata HIP lifecycle required"
-      }
+      },
+      "RuntimeCandidates": [
+        {
+          "RuntimeId": "RustingStrata-1.8.9-Vulkan",
+          "RuntimeVersion": "1.8.9",
+          "Backend": "Vulkan",
+          "ExecutableRelativePath": "Applications\\Other\\RustingStrata\\v1.8.9\\rustingstrata.exe",
+          "ExpectedSha256": "a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6",
+          "ModelArguments": [
+            "--ple",
+            "E:\\RAG\\Qwen4-35B-A3B-ngram-Q8_0.gguf_file",
+            "--ple-rows",
+            "disk",
+            "--ctx",
+            "4096",
+            "--kv",
+            "q8",
+            "--threads",
+            "4",
+            "--addr",
+            "127.0.0.1:8081"
+          ],
+          "QualificationStatus": "UnqualifiedOnTarget",
+          "TargetGpu": "AMD Radeon RX 6600M / gfx1032",
+          "CandidateRole": "Preferred Qwen4 runtime candidate for a read-only external-PLE disk-mode pilot; exact Swift GGUF/PLE pairing and Windows AMD Vulkan load remain unverified."
+        },
+        {
+          "RuntimeId": "PolyStrata-v0.2.20-poly.16-AMD-HIP",
+          "RuntimeVersion": "0.2.20-poly.16",
+          "Backend": "AMD HIP",
+          "QualificationStatus": "UnqualifiedOnTarget",
+          "TargetGpu": "AMD Radeon RX 6600M / gfx1032",
+          "CandidateRole": "Existing staged comparison candidate; do not assume current Windows RDNA2 package covers gfx1032."
+        }
+      ],
+      "RuntimeSelectionNote": "RustingStrata 1.8.9 is the preferred first Qwen4 pilot because it supports Qwen4 and disk-backed PLE rows. PolyStrata remains separately staged; current Windows package architecture coverage must be checked against gfx1032."
     }
   ]
 }
