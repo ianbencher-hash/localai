@@ -646,13 +646,14 @@ function Invoke-PipelineDefinition {
             $record.Stages=@($record.Stages)+@($stageRecord); $record.LastAttemptedStage=[string]$stage.Id
             [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
             try {
-                $result=Invoke-LocalAIChatCompletion -BaseUrl $baseUrl -ModelId $modelId -SystemPrompt $systemPrompt -UserPrompt $userPrompt -Preset $preset -ModelProfile $profile -MaxTokens $maxTokens -ApiKey $apiKey -SafetyMarginTokens $safetyMargin -MinimumOutputTokens $minimumOutput
+                $result=Invoke-LocalAIChatCompletion -BaseUrl $baseUrl -ModelId $modelId -SystemPrompt $systemPrompt -UserPrompt $userPrompt -Preset $preset -ModelProfile $profile -MaxTokens $maxTokens -ApiKey $apiKey -SafetyMarginTokens $safetyMargin -MinimumOutputTokens $minimumOutput -RequireFullOutputBudget:$NonInteractiveBenchmarkRun
             } catch {
                 $failure=$_.Exception
                 $stageRecord.Status='Failed'; $stageRecord.CompletedAt=(Get-Date).ToString('o'); $stageRecord.ErrorMessage=$failure.Message
                 try { if ($failure.Data.Contains('Request')) { $stageRecord.Request=$failure.Data['Request'] } } catch { }
                 try { if ($failure.Data.Contains('HttpStatus')) { $stageRecord.HttpStatus=$failure.Data['HttpStatus'] } } catch { }
                 try { if ($failure.Data.Contains('ResponseBody')) { $stageRecord.ErrorBody=$failure.Data['ResponseBody'] } } catch { }
+                try { if ($failure.Data.Contains('StrictBudgetPreflight')) { $stageRecord.StrictBudgetPreflight=$failure.Data['StrictBudgetPreflight'] } } catch { }
                 try { if ($failure.Data.Contains('PromptTokens')) { $stageRecord.PromptTokens=$failure.Data['PromptTokens'] } } catch { }
                 try { if ($failure.Data.Contains('ContextLimitTokens')) { $stageRecord.ContextLimitTokens=$failure.Data['ContextLimitTokens'] } } catch { }
                 try { if ($failure.Data.Contains('SafetyMarginTokens')) { $stageRecord.SafetyMarginTokens=$failure.Data['SafetyMarginTokens'] } } catch { }
