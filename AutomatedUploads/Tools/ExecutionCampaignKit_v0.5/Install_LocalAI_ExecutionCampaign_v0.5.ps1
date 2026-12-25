@@ -288,6 +288,7 @@ if($preserveStandaloneV017){
     'config/benchmarks/executioncampaign/speculativeevidence/gemma-g0-g5-matched-bm-synth-001.json'=@(
         '4cd4ed80db10c6b23c2b79925134cf0d4ba91072'
     )
+
 }
 # Convert exact Git blob SHA-1 baselines to the equivalent local SHA-256.
 # This supports the previously accepted source snapshots without weakening hash checks.
