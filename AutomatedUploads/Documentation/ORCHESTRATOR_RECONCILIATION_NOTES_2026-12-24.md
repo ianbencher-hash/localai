@@ -414,3 +414,38 @@ These are hypotheses for controlled follow-up, not promotions. Because the 2026-
 The focused post-benchmark handoff is [`EXECUTOR_DELTA_HANDOFF_2026-12-24.md`](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/NextBenchmarkBatch/EXECUTOR_DELTA_HANDOFF_2026-12-24.md). Model-specific parameters and A/B interpretation are in [`PARAMETER_FOLLOWUP_HYPOTHESES_2026-12-24.md`](https://github.com/ianbencher-hash/localai/blob/uploaderworkaround/AutomatedUploads/NextBenchmarkBatch/PARAMETER_FOLLOWUP_HYPOTHESES_2026-12-24.md). The complete campaign design and the three new candidate scenes remain under `AutomatedUploads/NextBenchmarkBatch/`.
 
 The existing pipeline work is already recorded in Section 4 and the v0.14.1/v0.15.0 review documents. It is evidence of operationally completed and failed-quality pipelines, not a qualified end-to-end pipeline winner. The next executor should not spend its next task re-running old pipeline topology. Implement and qualify Qwen runtimes/model lifecycle as a distinct gated engine track first; then build the corresponding short role/technical benchmarks. Keep the broader campaign orchestrator separate until engine adapters and their stop/recovery behavior are proven. Reconcile the runtime/benchmark evidence with the orchestrator before any Qwen pipeline qualification.
+
+---
+
+## Qwen-family handoff update — 2026-12-25 (v0.2.5)
+
+Use [QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.5.md](QWEN35_EXECUTOR_DELTA_HANDOFF_2026-12-25_v0.2.5.md) as the latest Qwen executor handoff. It supersedes Qwen handoff v0.2.4.
+
+Important target evidence correction:
+- RustingStrata 1.8.8 Qwen3.6 server lifecycle passed: correct API model ID, explicit API unload acknowledgement, ownership revalidation and exact PID stop.
+- The three API smoke calls did not return a visible answer. They all finished with finish_reason=length, empty message.content and partial reasoning_content.
+- The prior SmokeStatus=Passed was a controller classification false positive. The old smoke accepted reasoning_content alone.
+- v0.2.8 fixes this and requires three exact visible completions with finish_reason=stop. This new smoke has not yet been run on target hardware.
+
+Current code/docs:
+- v0.2.8 code stages RustingStrata 1.8.9 side-by-side; v1.8.8 is preserved.
+- New options 17-21 download, preflight, start/smoke, stop and optionally benchmark 1.8.9.
+- The package workflow and regression suite exist, but CI and target installation must be verified before claiming release readiness.
+- No runtime binary was installed on the user's machine by the GitHub source/documentation updates.
+
+Project runtime decision:
+- RustingStrata is the preferred Qwen-family runtime candidate, subject to target validation.
+- KoboldCpp remains the established general-purpose runtime/launcher; do not replace or reconfigure it.
+- llama.cpp remains an optional comparison/fallback.
+- PolyStrata stays experimental due unresolved gfx1032 Windows support.
+- RustingStrata 1.8.9 is the preferred first Qwen4 PLE-disk feasibility candidate; no Qwen4 runtime lifecycle is yet exposed or target-qualified.
+- Gemma remains a possible specialist on RustingStrata only if its exact model/runtime and role quality earn qualification.
+
+Benchmark policy reaffirmed:
+- The goal is reliable, correct, complete task and pipeline output, not maximum tokens/sec. Long processing times are acceptable when quality and completion are good.
+- The existing EXECUTION_CAMPAIGN_SPEC_2026-12-24_v0.2 remains authoritative for its already-defined baseline queue.
+- Suitable later campaigns must include the unchanged baseline plus a notable set of speculative compound parameter bundles (multiple related settings changed together), followed by refinement of promising bundles. One-factor tests may diagnose bundles but must not replace that established compound exploration.
+- Qwen-family capability/parameter supplement: [QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md](QWEN35_CAPABILITY_AND_SPECULATIVE_PRESETS_2026-12-25_v0.1.md).
+- BM-CODE-001 has been added as a later coding-role scene. It is not part of the approved first Qwen entry battery.
+
+Do not launch semantic Qwen benchmark queues until the corrected visible API smoke and clean unload/stop pass for the exact model/runtime version.
