@@ -1371,7 +1371,12 @@ function Test-ECQwen36PilotReleaseUnitReadiness {
         if([string]::IsNullOrWhiteSpace([string]$record.VisibleOutput)){[void]$errors.Add('Pilot visible output is empty.')}
         if(@($record.Warnings).Count -ne 0){[void]$errors.Add('Pilot evidence contains warnings.')}
         if([int]$record.PreflightInputTokens -lt 1 -or [int]$record.ActualPromptTokens -ne [int]$record.PreflightInputTokens -or $record.PromptCountParityPassed -ne $true){[void]$errors.Add('Rendered prompt preflight/post-generation token-count parity failed.')}
-        if($record.ContextFitConfirmed -ne $true -or [int]$record.ContextTokens -ne 4096 -or [int]$record.RequestedMaxTokens -ne [int](@($PilotDefinition.BaselineScenes|Where-Object {$_.ToString() -eq $job.SceneId}).Count -ge 0 ? $record.RequestedMaxTokens : $record.RequestedMaxTokens)){[void]$errors.Add('Pilot context-fit evidence is not confirmed at 4096 with its unchanged output budget.')}
+        $sceneDefinitions=@($script:ECManifest.QwenScenes|Where-Object {$_.BenchmarkId -ceq [string]$job.SceneId})
+        if($sceneDefinitions.Count -ne 1){[void]$errors.Add('Pilot scene is not uniquely registered in the unchanged Qwen scene manifest.')}
+        elseif([int]$record.RequestedMaxTokens -ne [int]$sceneDefinitions[0].MaxTokens){[void]$errors.Add('Pilot requested output budget differs from the scene manifest.')}
+        if($record.ContextFitConfirmed -ne $true -or [int]$record.ContextTokens -ne 4096){[void]$errors.Add('Pilot context fit is not confirmed at the sole qualified 4096 tier.')}
+        if([int]$record.TemplateReserveTokens -ne [int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens -or [int]$record.SafetyMarginTokens -ne [int]$script:ECManifest.ContextPlanner.SafetyMarginTokens){[void]$errors.Add('Pilot record does not retain the exact configured 384/192 reserves.')}
+        if([int]$record.RequiredContextTokens -gt 4096){[void]$errors.Add('Pilot required context exceeds the sole qualified 4096 tier.')}
         if($record.RenderedPromptHashAvailable -ne $false -or $null -ne $record.RenderedPromptSHA256){[void]$errors.Add('Literal rendered-prompt hash must remain unavailable, not fabricated.')}
     }
     $review=Get-ECQwen36HumanReviewEvidence -Job $job
