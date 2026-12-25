@@ -51,3 +51,39 @@ CURRENT LIMITS
 This is a single-instance runtime controller. It does not yet coordinate model
 swaps automatically inside pipeline stages. That will be introduced only after
 this manual load/switch/unload path has been tested on the target Windows system.
+
+FUTURE MULTI-RUNTIME ADAPTER DESIGN (2026-12-25)
+================================================
+
+The current Runtime Manager remains KoboldCpp-only. Do not alter the existing
+KoboldCpp lifecycle while Qwen/RustingStrata is being qualified.
+
+Project pipelines may eventually switch models and engines between stages. The
+orchestrator must do so only at a stage boundary after the active generation has
+finished or has been checkpointed and explicitly stopped. A new completed result
+may change the route for future, unstarted stages; it may not silently change a
+running request's model or preset.
+
+A future runtime-adapter contract should include:
+- exact runtime executable path, version and SHA-256;
+- exact model path, architecture/quantization and SHA-256 where appropriate;
+- unique server-host identity and separately tracked active model identity;
+- port ownership, PID, executable, command line, process start time and API model ID;
+- health, active/queued request count and request-drain behaviour;
+- load/unload API confirmation, timeout and exact failure phase;
+- graceful/recovery stop of the owned process only;
+- crash/timeout recovery without killing unknown processes;
+- stage input/output checkpoint, provenance and resumable state;
+- serialized execution and one active inference process unless explicitly qualified.
+
+RustingStrata documentation currently describes POST /api/load and /api/unload
+within a long-lived server, along with per-model prompt-cache files. This may
+allow a future RustingStrata adapter to switch models without restarting the
+server executable at each pipeline stage. This has not been implemented or
+tested on the target. Do not generalize the Qwen3.6-specific server-state record
+into a multi-model router until the fixed Qwen start/smoke/unload/stop lifecycle
+and API semantic benchmark are reliable.
+
+For other engines (KoboldCpp, llama.cpp), use distinct adapters with their own
+verified lifecycle and recovery logic. Do not add generic process-name termination
+or port-reuse shortcuts.
