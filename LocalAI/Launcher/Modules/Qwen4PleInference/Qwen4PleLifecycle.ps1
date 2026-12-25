@@ -18,9 +18,9 @@ function Get-Qwen4ProcessIdentity([int]$ProcessId){
     try{
         $p=Get-CimInstance -ClassName Win32_Process -Filter ('ProcessId='+$ProcessId) -ErrorAction Stop
         if($null -eq $p){return $null}
-        $started=$null
-        try{$started=(Get-Process -Id $ProcessId -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')}catch{}
-        return [pscustomobject]@{ProcessId=[int]$p.ProcessId;ExecutablePath=[string]$p.ExecutablePath;CommandLine=[string]$p.CommandLine;StartedAtUtc=$started}
+        $started=$null;$workingSet=$null;$privateBytes=$null
+        try{$proc=Get-Process -Id $ProcessId -ErrorAction Stop;$started=$proc.StartTime.ToUniversalTime().ToString('o');$workingSet=[long]$proc.WorkingSet64;$privateBytes=[long]$proc.PrivateMemorySize64}catch{}
+        return [pscustomobject]@{ProcessId=[int]$p.ProcessId;ExecutablePath=[string]$p.ExecutablePath;CommandLine=[string]$p.CommandLine;StartedAtUtc=$started;WorkingSetBytes=$workingSet;PrivateBytes=$privateBytes}
     }catch{return $null}
 }
 function Test-Qwen4OwnedProcess($State){
@@ -46,12 +46,13 @@ function Test-Qwen4OwnedProcess($State){
 function Get-Qwen4SystemMemorySnapshot {
     $os=$null
     try{$os=Get-CimInstance Win32_OperatingSystem -ErrorAction Stop}catch{}
-    $total=$null;$available=$null;$commit=$null;$commitLimit=$null;$commitPct=$null
+    $total=$null;$available=$null;$commit=$null;$commitLimit=$null;$commitPct=$null;$pageFileTotal=$null;$pageFileUsed=$null;$pageFileFree=$null
     if($os){$total=[long]$os.TotalVisibleMemorySize*1024;$available=[long]$os.FreePhysicalMemory*1024}
+    try{$pageFiles=@(Get-CimInstance -ClassName Win32_PageFileUsage -ErrorAction Stop);if($pageFiles.Count){$pageFileTotal=[long](($pageFiles|Measure-Object -Property AllocatedBaseSize -Sum).Sum)*1MB;$pageFileUsed=[long](($pageFiles|Measure-Object -Property CurrentUsage -Sum).Sum)*1MB;$pageFileFree=[Math]::Max(0,$pageFileTotal-$pageFileUsed)}}catch{}
     try{$commit=(Get-Counter '\Memory\Committed Bytes' -ErrorAction Stop).CounterSamples[0].CookedValue;$commit=[long]$commit}catch{}
     try{$commitLimit=(Get-Counter '\Memory\Commit Limit' -ErrorAction Stop).CounterSamples[0].CookedValue;$commitLimit=[long]$commitLimit}catch{}
     if($null -ne $commit -and $null -ne $commitLimit -and $commitLimit -gt 0){$commitPct=[Math]::Round(($commit/$commitLimit)*100,2)}
-    return [pscustomobject]@{TotalPhysicalBytes=$total;AvailablePhysicalBytes=$available;CommitBytes=$commit;CommitLimitBytes=$commitLimit;CommitPercent=$commitPct;TimestampUtc=[DateTime]::UtcNow.ToString('o')}
+    return [pscustomobject]@{TotalPhysicalBytes=$total;AvailablePhysicalBytes=$available;CommitBytes=$commit;CommitLimitBytes=$commitLimit;CommitPercent=$commitPct;PageFileAllocatedBytes=$pageFileTotal;PageFileUsedBytes=$pageFileUsed;PageFileFreeBytes=$pageFileFree;TimestampUtc=[DateTime]::UtcNow.ToString('o')}
 }
 function Get-Qwen4GpuSnapshot {
     $dedicatedUsed=$null;$dedicatedLimit=$null;$shared=$null;$util=$null
