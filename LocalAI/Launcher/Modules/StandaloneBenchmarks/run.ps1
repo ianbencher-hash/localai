@@ -506,8 +506,15 @@ function Invoke-StandaloneQueueJob {
         $run.ThermalPacingDecision = Get-LocalAIThermalPacingDecision -GenerationSeconds ([double]$run.GenerationDurationSeconds) -PromptTokens ([int]$run.PromptTokens) -CompletionTokens ([int]$run.CompletionTokens) -ConsecutiveHeavyRuns $ConsecutiveHeavyRuns -RequestedIdleMinimumSeconds $requestedMinimum
         $run.PostRunIdleSeconds = [int]$run.ThermalPacingDecision.EffectiveIdleSeconds
     } else {
-        $run.ThermalPacingDecision = [pscustomobject]@{PolicyId='WorkloadAwareThermalPacing_v1';WorkloadClass='NoCompletedGeneration';EffectiveIdleSeconds=[int]$Job.RequestedPostRunIdleSeconds;TelemetryStatus='Unavailable_TimerFallback';Reason='No completed generation metrics were available.'}
-        $run.PostRunIdleSeconds = [int]$Job.RequestedPostRunIdleSeconds
+        $failureSeconds=0.0
+        if ($null -ne $run.DurationSeconds) { $failureSeconds=[double]$run.DurationSeconds }
+        $requestedMinimum=[int]$Job.RequestedPostRunIdleSeconds
+        if ([string]$Job.PostRunIdlePolicy -eq 'LegacyFixedMinimum') { $requestedMinimum=[int]$Job.PostRunIdleSeconds }
+        $run.ThermalPacingDecision = Get-LocalAIThermalPacingDecision -GenerationSeconds $failureSeconds -PromptTokens 0 -CompletionTokens 0 -ConsecutiveHeavyRuns $ConsecutiveHeavyRuns -RequestedIdleMinimumSeconds $requestedMinimum
+        if ($run.ThermalPacingDecision.WorkloadClass -eq 'Light') { $run.ThermalPacingDecision.WorkloadClass='FailedOrAbortedLight' }
+        else { $run.ThermalPacingDecision.WorkloadClass='FailedOrAborted_'+[string]$run.ThermalPacingDecision.WorkloadClass }
+        $run.ThermalPacingDecision | Add-Member -NotePropertyName MetricSource -NotePropertyValue 'Elapsed attempt duration only; generation token counts unavailable'
+        $run.PostRunIdleSeconds = [int]$run.ThermalPacingDecision.EffectiveIdleSeconds
     }
     $saved = Save-StandaloneRunFiles -RunRecord $run
     return [pscustomobject]@{Run=$run;JsonPath=$saved.JsonPath;DurationSeconds=$run.DurationSeconds;Status=$run.Status;ErrorMessage=$run.ErrorMessage}
