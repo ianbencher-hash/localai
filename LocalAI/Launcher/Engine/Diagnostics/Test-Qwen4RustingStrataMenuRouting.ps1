@@ -319,7 +319,7 @@ try {
     Assert-Qwen4Menu ([string]$startedState.ModelId -ceq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS') 'synthetic Qwen4 state has the wrong model identity'
     Assert-Qwen4Menu ([string]$startedState.RuntimeId -ceq 'RustingStrata-1.8.9-Vulkan') 'synthetic Qwen4 state has the wrong runtime identity'
     Assert-Qwen4Menu ([int]$startedState.ContextTokens -eq 4096) 'Qwen4 context is not pinned to 4096'
-    Assert-Qwen4Menu ([string]$script:syntheticCommandLine -match '--ple.*--ple-rows disk.*--ctx 4096.*--kv q8.*--threads 4.*--parallel 1.*--backend vulkan.*--gpu') 'synthetic Qwen4 start did not retain the disk-ple/Q8/4096/four-thread/one-slot Vulkan arguments'
+    Assert-Qwen4Menu ([string]$script:syntheticCommandLine -match '--gpu.*--backend vulkan.*--ctx 4096.*--kv q8.*--threads 4.*--parallel 1.*--ple.*--ple-rows disk') 'synthetic Qwen4 start did not retain the GPU/Vulkan/4096/Q8/four-thread/one-slot/disk-PLE arguments in the adapter command line'
     Assert-Qwen4Menu ($script:syntheticCommandLine.Contains($plePath)) 'synthetic Qwen4 start did not use the fixture-local PLE placeholder'
     Assert-Qwen4Menu ($script:syntheticCommandLine.Contains($firstShardPath)) 'synthetic Qwen4 start did not use the fixture-local Swift Qwen4 first shard'
     Assert-Qwen4Menu ($script:syntheticChatCalls -eq 0) 'synthetic Qwen4 lifecycle start unexpectedly ran inference'
