@@ -17,7 +17,7 @@ if (-not (Test-Path -LiteralPath $selectedModelConfigurationPath -PathType Leaf)
 $thermalPacingPath=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ThermalPacing.ps1'
 if (-not (Test-Path -LiteralPath $thermalPacingPath -PathType Leaf)) { throw 'Workload-aware thermal pacing engine is missing.' }
 . $thermalPacingPath
-if ($null -eq $script:ThermalConsecutiveHeavyRuns) { $script:ThermalConsecutiveHeavyRuns=0 }
+if ($null -eq (Get-Variable -Name 'ThermalConsecutiveHeavyRuns' -Scope Script -ErrorAction SilentlyContinue)) { $script:ThermalConsecutiveHeavyRuns=0 }
 $outputValidatorPath=Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineOutputValidator.ps1'
 if (Test-Path -LiteralPath $outputValidatorPath -PathType Leaf) { . $outputValidatorPath }
 $config=Get-LocalAIJsonFile -Path $launcherConfigPath
