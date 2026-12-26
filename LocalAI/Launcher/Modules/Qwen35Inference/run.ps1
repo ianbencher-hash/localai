@@ -234,17 +234,26 @@ function Start-RustingStrata189Qwen36 {
 
     $operationFailure = $null
     $cleanupFailure = $null
-    $startAttempted = $false
+    $startCompleted = $false
     try {
-        $startAttempted = $true
         [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot -QualifiedSmokeRecordPath $smokePath -WaiveHistoricalEnvironmentMatch)
+        $startCompleted = $true
     } catch {
         $operationFailure = $_
     } finally {
-        # Once the start adapter is invoked, always hand off to the stop adapter.
-        # It is a no-op when no state exists, and otherwise retains all exact-owner
-        # PID/process-start/API safeguards. Pre-launch cancellation returns above.
-        if ($startAttempted) {
+        # A successful start always invokes cleanup. After a failed start/validation,
+        # attempt cleanup only if the lifecycle state was written, meaning a process
+        # may have been created. Do not stop a pre-existing server when startup rejects
+        # an already-live state before creating a new lifecycle record.
+        $cleanupRequired = $startCompleted
+        if (-not $cleanupRequired) {
+            try {
+                $cleanupRequired = Test-Path -LiteralPath $release189StatePath -PathType Leaf -ErrorAction Stop
+            } catch {
+                $cleanupFailure = $_
+            }
+        }
+        if ($cleanupRequired) {
             try {
                 Stop-Qwen36Server -StatePath $release189StatePath
             } catch {
