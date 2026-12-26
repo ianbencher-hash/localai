@@ -27,6 +27,9 @@ $lifecyclePath = Join-Path $ModuleRoot 'RustingStrataLifecycle.ps1'
 $hashWorkerScript = Join-Path $ModuleRoot 'Hash_Qwen36Model.ps1'
 if (-not (Test-Path -LiteralPath $lifecyclePath -PathType Leaf)) { throw ('Required Qwen3.6 lifecycle adapter is missing: ' + $lifecyclePath) }
 . $lifecyclePath
+$qwen4LifecyclePath = Join-Path $ModuleRoot 'Qwen4RustingStrataLifecycle.ps1'
+if (-not (Test-Path -LiteralPath $qwen4LifecyclePath -PathType Leaf)) { throw ('Required Qwen4 RustingStrata lifecycle adapter is missing: ' + $qwen4LifecyclePath) }
+. $qwen4LifecyclePath
 $stateRoot = Join-Path $WorkspaceRoot 'Launcher\State'
 if (-not (Test-Path -LiteralPath $stateRoot -PathType Container)) { New-Item -ItemType Directory -Path $stateRoot -Force | Out-Null }
 $gatePath = Join-Path $stateRoot 'Qwen36RustingStrataGate.json'
@@ -35,6 +38,9 @@ $experimentalGatePath = Join-Path $stateRoot 'Qwen36RustingStrataExperimentalGat
 $experimentalStatePath = Join-Path $stateRoot 'Qwen36RustingStrataExperimentalServer.json'
 $release189GatePath = Join-Path $stateRoot 'Qwen36RustingStrata189Gate.json'
 $release189StatePath = Join-Path $stateRoot 'Qwen36RustingStrata189Server.json'
+$qwen4GatePath = Join-Path $stateRoot 'Qwen4RustingStrata189Gate.json'
+$qwen4StatePath = Join-Path $stateRoot 'Qwen4RustingStrata189Server.json'
+$qwen4RunRoot = Join-Path $runRoot 'Qwen4RustingStrata189'
 $experimentalBuildScript = Join-Path $WorkspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 
 function Get-ModelRootPath {
@@ -188,6 +194,59 @@ function Resolve-SwiftQwen4Model {
     $model = Get-RegistryModel -ModelId 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'
     $path = Get-ModelFile -Model $model -Prompt 'Full path to Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf'
     return [pscustomobject]@{Definition=$model;Path=$path}
+}
+function Get-RustingStrata189Qwen4ModelDefinition {
+    $campaignManifestPath = Join-Path $WorkspaceRoot 'Config\Benchmarks\ExecutionCampaign\ExecutionCampaign_v0.5.json'
+    if (-not (Test-Path -LiteralPath $campaignManifestPath -PathType Leaf)) { throw ('Qwen4 campaign manifest is missing: ' + $campaignManifestPath) }
+    $campaign = Get-Content -LiteralPath $campaignManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $modelMatches = @($campaign.QwenModels | Where-Object { [string]$_.ModelId -ceq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS' })
+    if ($modelMatches.Count -ne 1) { throw ('Expected exactly one Swift Qwen4 campaign definition; found ' + $modelMatches.Count + '.') }
+    $definition = $modelMatches[0]
+
+    $registryModel = Get-RegistryModel -ModelId 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'
+    $runtimeId = [string]$registryModel.PreferredRuntimeId
+    if ($runtimeId -cne 'RustingStrata-1.8.9-Vulkan') { throw ('The Qwen4 preferred RustingStrata runtime identity is unexpected: ' + $runtimeId) }
+    $runtimeMatches = @($registryModel.RuntimeCandidates | Where-Object { [string]$_.RuntimeId -ceq $runtimeId })
+    if ($runtimeMatches.Count -ne 1) { throw ('Expected exactly one preferred Qwen4 RustingStrata runtime candidate; found ' + $runtimeMatches.Count + '.') }
+    $runtime = $runtimeMatches[0]
+
+    if ([string]$definition.RuntimeId -cne $runtimeId) { throw ('Qwen4 campaign/runtime identity mismatch. Campaign={0}; preferred registry runtime={1}.' -f [string]$definition.RuntimeId,$runtimeId) }
+    if ([string]$definition.RuntimeRelativePath -ine [string]$runtime.ExecutableRelativePath -or [string]$definition.RuntimeSha256 -ine [string]$runtime.ExpectedSha256) {
+        throw 'Qwen4 campaign runtime path/hash does not match the preferred RustingStrata 1.8.9 registry candidate.'
+    }
+    if ([string]$definition.ExpectedFirstShard -cne [string]$registryModel.ExpectedFirstShard -or
+        [string]$definition.ExpectedSecondShard -cne [string]$registryModel.ExpectedSecondShardLink -or
+        [Int64]$definition.FirstShardBytes -ne [Int64]$registryModel.KnownFirstShardSizeBytes -or
+        [string]$definition.FirstShardSha256 -ine [string]$registryModel.KnownFirstShardSha256) {
+        throw 'Qwen4 campaign split-GGUF identity does not match the existing runtime registry model definition.'
+    }
+    if ([string]$definition.PlePath -ine [string]$registryModel.PleSourcePath -or
+        [string]$definition.PlePath -ine [string]$registryModel.InitialPilotProfile.PlePath -or
+        [Int64]$definition.PleBytes -ne [Int64]$registryModel.PleSizeBytes -or
+        [string]$definition.PleSha256 -ine [string]$registryModel.PleSha256) {
+        throw 'Qwen4 campaign PLE path/size/hash does not match the existing read-only runtime registry profile.'
+    }
+    $profile = $registryModel.InitialPilotProfile
+    if ([int]$definition.InitialContextTokens -ne [int]$profile.ContextTokens -or
+        [string]$definition.KvCache -ine [string]$profile.KvCache -or
+        [int]$definition.CpuThreads -ne [int]$profile.CpuThreads -or
+        [int]$definition.ParallelRequests -ne [int]$profile.ParallelRequests -or
+        [string]$definition.PleRows -ine [string]$profile.PleRows -or
+        [int]$definition.Port -ne 8081) {
+        throw 'Qwen4 campaign technical profile does not match the pinned 4096/Q8/four-thread/one-slot/disk-PLE RustingStrata profile.'
+    }
+    return $definition
+}
+function Qualify-RustingStrata189Qwen4 {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Swift Qwen4 RustingStrata 1.8.9 technical qualification cancelled.' -ForegroundColor Yellow; return }
+    $modelDefinition = Get-RustingStrata189Qwen4ModelDefinition
+    Write-Host 'Swift Qwen4 + RustingStrata 1.8.9 is UNQUALIFIED ON TARGET. This qualification loads the exact model, sends three technical API smoke requests, then unloads and stops its exact owned process.' -ForegroundColor Yellow
+    [void](Invoke-Qwen4TechnicalQualification -WorkspaceRoot $WorkspaceRoot -ModelDefinition $modelDefinition -GatePath $qwen4GatePath -StatePath $qwen4StatePath -RunRoot $qwen4RunRoot)
+}
+function Stop-RustingStrata189Qwen4 {
+    $result = Stop-Qwen4Server -StatePath $qwen4StatePath
+    Write-Host ('Swift Qwen4 RustingStrata 1.8.9 recovery: {0} - {1}' -f [string]$result.Status,[string]$result.Message) -ForegroundColor Cyan
+    return $result
 }
 function Confirm-BenchmarkEnvironment {
     Write-Host ''
@@ -505,6 +564,7 @@ function Show-RuntimeStatus {
         @{Name='llama.cpp b13515';Path=(Join-Path $runtimeRoot 'llama.cpp\b13515-vulkan')},
         @{Name='llama.cpp b13604';Path=(Join-Path $runtimeRoot 'llama.cpp\b13604-vulkan')},
         @{Name='RustingStrata 1.8.8 stable';Path=(Join-Path $runtimeRoot 'RustingStrata\v1.8.8\rustingstrata.exe')},
+        @{Name='RustingStrata 1.8.9 Qwen4 preferred candidate';Path=(Join-Path $runtimeRoot 'RustingStrata\v1.8.9\rustingstrata.exe')},
         @{Name='RustingStrata experimental build';Path=(Join-Path $runtimeRoot 'RustingStrata\Experimental\main-1b0149cd\rustingstrata.exe')},
         @{Name='llama.cpp b13689 optional';Path=(Join-Path $runtimeRoot 'llama.cpp\b13689-vulkan\llama-bench.exe')},
         @{Name='PolyStrata v0.2.20-poly.16';Path=(Join-Path $runtimeRoot 'PolyStrata\v0.2.20-poly.16\START-HERE.bat')}
@@ -553,6 +613,16 @@ function Show-RuntimeStatus {
     Write-Host ('  Qwen3.6 RustingStrata 1.8.9 gate: {0}' -f $release189GateStatus)
     $release189LifecycleStatus=Get-Qwen36Status -StatePath $release189StatePath
     Write-Host ('  Qwen3.6 RustingStrata 1.8.9 lifecycle: {0} - {1}' -f $release189LifecycleStatus.Status,$release189LifecycleStatus.Message)
+    $qwen4GateStatus='NotQualified'
+    if (Test-Path -LiteralPath $qwen4GatePath -PathType Leaf) {
+        try { $qwen4Gate = Get-Content -LiteralPath $qwen4GatePath -Raw -Encoding UTF8 | ConvertFrom-Json; $qwen4GateStatus=[string]$qwen4Gate.Status } catch { $qwen4GateStatus='UnreadableGateRecord' }
+    }
+    Write-Host ('  Swift Qwen4 RustingStrata 1.8.9 local technical gate: {0}' -f $qwen4GateStatus)
+    $qwen4LifecycleStatus='NoState'
+    if (Test-Path -LiteralPath $qwen4StatePath -PathType Leaf) {
+        try { $qwen4State=Get-Content -LiteralPath $qwen4StatePath -Raw -Encoding UTF8 | ConvertFrom-Json; $qwen4LifecycleStatus=[string]$qwen4State.Status } catch { $qwen4LifecycleStatus='UnreadableStateRecord' }
+    }
+    Write-Host ('  Swift Qwen4 RustingStrata 1.8.9 lifecycle: {0}; target qualification remains UnqualifiedOnTarget' -f $qwen4LifecycleStatus) -ForegroundColor Yellow
     $experimentalGateStatus='NotQualified'
     if (Test-Path -LiteralPath $experimentalGatePath -PathType Leaf) {
         try { $experimentalGate = Get-Content -LiteralPath $experimentalGatePath -Raw -Encoding UTF8 | ConvertFrom-Json; $experimentalGateStatus=[string]$experimentalGate.Status } catch { $experimentalGateStatus='UnreadableGateRecord' }
@@ -575,7 +645,7 @@ while ($true) {
     Write-Host '============================================================' -ForegroundColor DarkCyan
     Write-Host '       QWEN 35B INFERENCE AND RUNTIME BENCHMARKS' -ForegroundColor Cyan
     Write-Host '============================================================' -ForegroundColor DarkCyan
-    Write-Host 'Qwen3.6 first | one runtime at a time | no KoboldCpp Runtime Manager changes'
+    Write-Host 'Qwen3.6 and Swift Qwen4 are separate routes | one runtime at a time | no KoboldCpp Runtime Manager changes'
     Write-Host ''
     Write-Host '  1. Show Qwen3.6/runtime/model status'
     Write-Host '  2. Download RustingStrata v1.8.8 only (about 39 MB; no other engines)'
@@ -598,6 +668,10 @@ while ($true) {
     Write-Host ' 19. Start Qwen3.6 on RustingStrata v1.8.9; reuse accepted smoke (no inference)'
     Write-Host ' 20. Unload Qwen3.6 and stop the exact owned RustingStrata 1.8.9 process'
     Write-Host ' 21. Run short RustingStrata 1.8.9 technical benchmark'
+    Write-Host ' 22. Qualify Swift Qwen4 + RustingStrata 1.8.9 (model load + 3 technical smokes + auto-unload; UNQUALIFIED)'
+    Write-Host ' 23. Recover/stop Swift Qwen4 + RustingStrata 1.8.9 exact-owned server'
+    Write-Host ' 24. Prepare PolyStrata v0.2.20-poly.16 Swift Qwen4 staged comparison (separate AMD HIP route)'
+    Write-Host ' 25. Run PolyStrata Swift Qwen4 staged comparison benchmark (separate comparison candidate)'
     Write-Host '  0. Return to main launcher'
     Write-Host ''
     $choice = Read-Host 'Select an option'
@@ -624,6 +698,10 @@ while ($true) {
             '19' { Start-RustingStrata189Qwen36; [void](Read-Host 'Press Enter to return') }
             '20' { Stop-RustingStrata189Qwen36; [void](Read-Host 'Press Enter to return') }
             '21' { Run-RustingStrata189TechnicalBenchmark; [void](Read-Host 'Press Enter to return') }
+            '22' { Qualify-RustingStrata189Qwen4; [void](Read-Host 'Press Enter to return') }
+            '23' { Stop-RustingStrata189Qwen4; [void](Read-Host 'Press Enter to return') }
+            '24' { Install-SwiftQwen4PolyStrata; [void](Read-Host 'Press Enter to return') }
+            '25' { Run-PolyStrataBenchmark; [void](Read-Host 'Press Enter to return') }
             '0' { return }
             default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 }
         }
