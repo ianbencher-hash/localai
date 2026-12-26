@@ -17,4 +17,4 @@ Write-Host 'Matched Multi-Scenario Support-Model Pilot' -ForegroundColor White
 Write-Host '18 matched pipeline jobs | 51 serial model-stage generations' -ForegroundColor Green
 Write-Host 'This is the current pipeline campaign. Qwen semantic batteries are separate and are not included here.' -ForegroundColor DarkGray
 Write-Host ''
-& $pipelineRunner -WorkspaceRoot $WorkspaceRoot -ModuleRoot $pipelineModuleRoot -OpenBenchmarkCampaign
+& $pipelineRunner -WorkspaceRoot $WorkspaceRoot -ModuleRoot $pipelineModuleRoot -CampaignOnly

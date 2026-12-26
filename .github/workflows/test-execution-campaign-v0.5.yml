@@ -114,6 +114,14 @@ jobs:
           & ".\LocalAI\Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
           if ($LASTEXITCODE -ne 0) { throw "v0.6 campaign integration diagnostics failed with exit code $LASTEXITCODE." }
 
+      - name: Exercise Benchmark Campaigns wrapper dispatch with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-BenchmarkCampaignEntryPoint.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+
       - name: Test standalone thermal-contract AST classification with Windows PowerShell 5.1
         shell: powershell
         run: |
