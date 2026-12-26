@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-26 (latest Executioner handover checkpoint; live GitHub state verified)  
+**Last updated:** 2026-12-26 (Phase One Audit Report (2) formally issued; live GitHub state verified)  
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -36,7 +36,7 @@ The following is the last live snapshot available to this record; re-check befor
 
 **Candidate work order:** “Preserve the Legacy Workbench Menu Suppression” (full text supplied by the user in the PM conversation on 2026-12-26).
 
-**Status at this snapshot:** The order is labelled **Proposed for PM issuance**. The Executioner was reported as awaiting a PM order. Do not assume it has been issued merely because its text is present. PM must explicitly issue it or record a later user decision superseding it.
+**Status at this snapshot:** The order remains **Proposed for PM issuance / NOT ISSUED**. The Executioner has instead now received the separate read-only order **Phase One Audit Report (2)** (Issue #5 comment `8098159874`). Do not begin menu-suppression implementation until a later explicit PM issuance.
 
 **Purpose:** Promote the verified user-local launcher behavior that hides the legacy Standalone Model Benchmark Workbench from ordinary launcher discovery while preserving installed files and evidence.
 
@@ -148,6 +148,19 @@ The five-file report confirms:
 
 The uploaded wrapper ZIP cited in the report has SHA-256 `ab4476cf4468324f17625be85c7ceb557d1919fdc3a0d177b66170b27ba11187`. The work-order handout package cited separately has SHA-256 `6cc0ace3607c50ac8f499b822d56af583f3980045efa98b7f33188f7cc4c6e50`. Do not confuse these two archives.
 
+## Current issued Executioner order — Phase One Audit Report (2)
+
+**Status: ISSUED on 2026-12-26.** The controlling order is Issue #5 comment [8098159874](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098159874). The next Executioner tab is expected to be named **Phase One Audit Report (2)**.
+
+This assignment is read-only. It independently audits:
+- current live main / PR #7 / PR #8 / PR #9 identities and divergence;
+- the Phase One P0 recovery repairs: Benchmark Campaigns option #4 wrapper dispatch, shared JSON utility dependency/load order, legacy option #9 independence from Qwen PilotReviews, exact historical installer compatibility baselines and negative fail-closed coverage, and exact Workbench v0.17.0 pair preservation;
+- CI #110 and #116 exact-head / artifact evidence;
+- the distinction between source/CI acceptance and target installation, runtime, inference and semantic qualification;
+- the remaining Phase 2–4 recovery tasks and their dependencies, without implementing them.
+
+**Strictly not authorized:** source edits, tests or workflow changes, branch/PR changes, target install, BAT execution, reboot, runtime start/stop, model load, inference, benchmark, queue release, semantic pilot, matrix, preset promotion, merge, E:\\RAG access/write or machine-setting changes. It must not alter PR #7/#8/#9. It must stop after publishing the report and concise PM checkpoint. The full order is the linked Issue #5 comment.
+
 ### Next chat sequence — corrected distinction (2026-12-26)
 
 There are two separate chat tracks. Do not conflate them:
@@ -158,9 +171,10 @@ Its startup procedure:
 1. Read this `PM_STATE.md` first, then `CONTINUITY_CONTEXT.md`.
 2. Verify live `main`, PR #7/#8/#9, relevant branch heads, PR comments/diffs and exact source blobs.
 3. Reconcile the user's opening instructions and latest synopsis against the saved handover. Do not assume older assistant proposals were adopted.
-4. Determine the next controlling PM action from the current instructions and evidence. Do not revive the stale Phase 2A proposal.
-5. Continue updating this PM record after every materially relevant response, and verify each GitHub write succeeded before reporting it.
+4. Review the Phase One Audit Report (2) if it has been delivered. The PM then chooses and issues the next implementation order based on its findings; do not pre-authorize a target/runtime task.
+5. Do not revive the stale Phase 2A proposal.
+6. Continue updating this PM record after every materially relevant response, and verify each GitHub write succeeded before reporting it.
 
-**Next Executioner tab:** `Phase One Audit Report (2)`. This is not the next continuity chat. It is the next Executioner task/tab, and will be opened from a new continuity chat only after that continuity chat has reviewed the current project state and prepared/issued the next controlling Executioner order. Do not start this Executioner order from this handover alone; the incoming `Review project overview (4)` chat must determine the exact scope and authorization first.
+**Next Executioner tab:** `Phase One Audit Report (2)`. This is not the next continuity chat. It has now been formally ordered as a read-only audit. The user will open it from the continuity workflow.
 
-The legacy Workbench menu-suppression order remains **proposed / awaiting PM issuance** unless the incoming continuity chat or a later explicit user/PM decision issues, supersedes or cancels it.
+The legacy Workbench menu-suppression order remains **proposed / awaiting PM issuance** as a separate implementation candidate. It is not part of the Phase One audit and is not authorized by that audit.
