@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-26 (Phase One Audit Report (2) formally issued; live GitHub state verified)  
+**Last updated:** 2026-12-26 (Phase One audit reviewed; exact-pair preserve-only regression order issued)  
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -29,7 +29,7 @@ The following is the last live snapshot available to this record; re-check befor
 - Default `main` at the latest live check: `3315fc1c6925b48257605dc89e6c93b48e67915c`. This supersedes the earlier recorded `7e4764ae7cb26f31debb9ca440d52af37dd91248` as the current main HEAD; the latter remains the merge base for the open PR branches below.
 - PR #7: open, unmerged, currently reported mergeable; head `8d164b4fb2d58fef83e7d5c836360f0c6932871d`, base SHA `7e4764ae7cb26f31debb9ca440d52af37dd91248`.
 - PR #8: open, unmerged, currently reported mergeable; head `64e15eebab04608872ad076198a9189541f9000f`, base PR #7 head `8d164b4fb2d58fef83e7d5c836360f0c6932871d`. Its validated executable/test/workflow head is `89e7873abf1674c20df976b6f0329fd51e1074a7`; later PR head adds documentation only. CI run #116 completed successfully, with 244 installer lifecycle assertions, 43 payload hashes, historical upgrade coverage, unknown-variant fail-closed rejection, Workbench preservation, clean install/idempotence and rollback. Artifact SHA-256: `b0fcee024be105fcc2774d8221a6b3a461b807240e82c6b75addc7be623e62cf`.
-- PR #9: draft, documentation-only continuity-context PR; branch `project-continuity-context-2026-12-26`, live head `0dcf018be9216905abb793838a48611bea56ebe3`, base SHA `7e4764ae7cb26f31debb9ca440d52af37dd91248`. Latest comparison against current `main` is `diverged`, with the continuity branch 3 commits ahead and 1 behind; the merge base is `7e4764ae7cb26f31debb9ca440d52af37dd91248`. Its exact changed-file list is only `Projects/LocalAI_MainProject/CONTINUITY_CONTEXT.md` and `Projects/LocalAI_MainProject/PM_STATE.md`. It remains draft; do not merge or rebase it without explicit review/authorization.
+- PR #9: draft, documentation-only continuity-context PR; branch `project-continuity-context-2026-12-26`, live head `5e22f840553e114a285b525812142ebfb43a06ca`, base SHA `7e4764ae7cb26f31debb9ca440d52af37dd91248`. It remains draft; do not merge or rebase it without explicit review/authorization. Its changed-file list remains only `CONTINUITY_CONTEXT.md` and `PM_STATE.md`.
 - PR #7 and #8 must not be merged, closed or rewritten without explicit authorization.
 
 ## Controlling immediate task: legacy Workbench menu suppression
@@ -98,9 +98,29 @@ Important boundaries from that programme:
 
 These items are inherited from the prior PM handover and must be revalidated against the newest PM synopsis / GitHub evidence before being treated as current actionable tasks.
 
-## Next unresolved PM decision
+## Current issued Executioner order — exact-pair preserve-only installer regression
 
-Determine whether to formally issue the supplied legacy Workbench menu-suppression work order as written, or whether a later PM decision in the latest project-overview synopsis supersedes it. Until resolved, Executioner remains on hold for this task. Do not invent a new Phase 2A or other work order from older context.
+**Status: ISSUED on 2026-12-26.** The controlling PM order is Issue #5 comment [8098385408](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098385408).
+
+Purpose: close the one remaining Phase One P0 qualification gap by exercising the actual extracted Execution Campaign v0.5 installer apply path in a disposable Windows PowerShell 5.1 workspace seeded with the authentic exact Standalone Workbench v0.17.0 pair.
+
+**Authentic pair independently verified from GitHub:**
+- Source commit: `uploaderworkaround@8dc2dd4d38faecaee1ab1bc4836ce5dbe08cba35`.
+- `AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/run.ps1`: SHA-256 `2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d`; Git blob `a407879711c0019b28fa79eb25b0820b6845c693`.
+- `AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/module.json`: SHA-256 `c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad`; Git blob `c6a30cc7a43d9c602811b26ff336d4ed86aa3a4b`.
+- Both expected SHA-256 values were recomputed from the fetched GitHub contents and matched. The exact Git blob IDs were also checked at the pinned source commit.
+
+**Execution constraints:**
+- Create a new follow-up branch from freshly verified PR #8 head; do not commit to or alter PR #8. The stacked PR must target the PR #8 branch. At order issuance PR #8 head was `64e15eebab04608872ad076198a9189541f9000f`; re-fetch before branch creation.
+- Add exact pair as labelled test fixtures or retrieve from pinned commit; never add them to production payload or substitute the repository mirror.
+- Extend the current installer lifecycle suite to run the real installer apply in a disposable workspace containing the exact pair. Prove all other 41/43 payload entries install correctly while the pair stays present with unchanged hashes, lengths and timestamps and is not backed up/replaced.
+- Add actual installer negative transaction with one pair member altered: installer must reject before apply and leave every workspace file path/hash unchanged.
+- Keep existing direct selection, historical upgrade, unknown-variant, clean install, idempotence and rollback tests.
+- Windows PowerShell 5.1 exact-head CI must pass. Report branch/base/head, changed files, fixture provenance/hashes, CI run and assertion count; then stop for PM review.
+
+**Strict exclusions:** no production installer changes under this test order; no target install, BAT, reboot, runtime, inference, benchmark, queue, semantic pilot, matrix, preset promotion or merge; no edits to PR #7/#8/#9; no Workbench production files, PipelineRunner manifest/runner, installer baselines or payload modifications; no `E:\RAG` or machine-setting changes. If the production installer fails the positive or negative transaction, stop and report the exact failure for a separate PM decision.
+
+The full issued scope and acceptance criteria are in Issue #5 comment 8098385408. This order does not declare Phase One closed in advance.
 
 
 ## Latest Executioner handover checkpoint (2026-12-26)
@@ -148,18 +168,20 @@ The five-file report confirms:
 
 The uploaded wrapper ZIP cited in the report has SHA-256 `ab4476cf4468324f17625be85c7ceb557d1919fdc3a0d177b66170b27ba11187`. The work-order handout package cited separately has SHA-256 `6cc0ace3607c50ac8f499b822d56af583f3980045efa98b7f33188f7cc4c6e50`. Do not confuse these two archives.
 
-## Current issued Executioner order — Phase One Audit Report (2)
+## Completed Executioner audit — Phase One Audit Report (2)
 
-**Status: ISSUED on 2026-12-26.** The controlling order is Issue #5 comment [8098159874](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098159874). The next Executioner tab is expected to be named **Phase One Audit Report (2)**.
+**Status: DONE+VERIFIED as a published read-only audit.** Report: Issue #5 comment [8098327420](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098327420). Controlling audit order: comment [8098159874](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098159874).
 
-This assignment is read-only. It independently audits:
-- current live main / PR #7 / PR #8 / PR #9 identities and divergence;
-- the Phase One P0 recovery repairs: Benchmark Campaigns option #4 wrapper dispatch, shared JSON utility dependency/load order, legacy option #9 independence from Qwen PilotReviews, exact historical installer compatibility baselines and negative fail-closed coverage, and exact Workbench v0.17.0 pair preservation;
-- CI #110 and #116 exact-head / artifact evidence;
-- the distinction between source/CI acceptance and target installation, runtime, inference and semantic qualification;
-- the remaining Phase 2–4 recovery tasks and their dependencies, without implementing them.
+Audit disposition:
+- Benchmark Campaigns option #4 wrapper dispatch: DONE+VERIFIED at source/CI.
+- Shared JSON dependency/load order: DONE+VERIFIED at source/CI.
+- Legacy 42-request option #9 independence from Qwen PilotReviews: DONE+VERIFIED at source/CI.
+- Historical installer compatibility and altered-variant negative fail-closed test: DONE+VERIFIED at source/CI.
+- Exact Workbench v0.17.0 preservation: HELD_FOR_REVIEW. Exact pair recognition/filtering is implemented and unit-tested, but a complete real installer apply transaction against a disposable workspace seeded with the authentic exact pair was not evidenced.
+- CI #110 and #116 are successful exact-head Windows PowerShell 5.1 CI runs, not target installation or runtime proof. CI #116 validated code/test/workflow head 89e7873abf1674c20df976b6f0329fd51e1074a7 with 244 lifecycle assertions and artifact SHA-256 b0fcee024be105fcc2774d8221a6b3a461b807240e82c6b75addc7be623e62cf. The current PR #8 head 64e15e... is a documentation-only follow-on.
+- Phase 2 target lifecycle remains unverified; Qwen semantic pilots/matrices remain held. Phase 3 active-path thermal reconciliation remains required; timer fallback is not temperature telemetry. Phase 4 menu deferral remains deferred. The separate Workbench menu-suppression proposal is still not issued.
 
-**Strictly not authorized:** source edits, tests or workflow changes, branch/PR changes, target install, BAT execution, reboot, runtime start/stop, model load, inference, benchmark, queue release, semantic pilot, matrix, preset promotion, merge, E:\\RAG access/write or machine-setting changes. It must not alter PR #7/#8/#9. It must stop after publishing the report and concise PM checkpoint. The full order is the linked Issue #5 comment.
+The audit's recommended next task was accepted by the PM. This report does not authorize target activity or close Phase One until the preserve-only regression is completed and reviewed.
 
 ### Next chat sequence — corrected distinction (2026-12-26)
 
