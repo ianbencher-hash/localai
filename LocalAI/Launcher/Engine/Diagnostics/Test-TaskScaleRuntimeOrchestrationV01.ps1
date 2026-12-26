@@ -163,6 +163,7 @@ try {
 
     $modelPath = Join-Path $script:MockWorkspace 'Models\GGUF\fixture.gguf'
     [System.IO.File]::WriteAllBytes($modelPath,[byte[]](1,2,3,4))
+    [System.IO.File]::WriteAllBytes((Join-Path $script:MockWorkspace 'Models\GGUF\wrong.gguf'),[byte[]](5,6,7,8))
     [System.IO.File]::WriteAllBytes((Join-Path $script:MockWorkspace 'Applications\KoboldCpp\koboldcpp-nocuda.exe'),[byte[]](77,90,0,0))
 
     $launchProfile = [ordered]@{
@@ -356,6 +357,7 @@ $state | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $statePath -Encodin
     function Invoke-TaskScaleLadder {
         param($Target)
         Add-TaskScaleEvent 'TaskScale'
+        $null = Assert-TaskScaleRuntimeStable -Target $Target -Label 'Synthetic Task Scale ladder'
         $run = New-SyntheticTaskScaleRun -Target $Target -Kind 'TaskScale'
         [void]$run.TaskScaleCases.Add([pscustomobject]@{ CaseId='SYNTHETIC'; Status='Pass' })
         $script:TaskScaleCurrentRun = $run
