@@ -403,7 +403,7 @@ function Invoke-StandaloneQueueJob {
         LastCompletedStage=$null;LastAttemptedStage='standalone_model_benchmark';FinalOutputStageId='standalone_model_benchmark';FinalOutput=$null;ErrorMessage=$null
         StageSuccess=$null;SchemaSuccess='NotEvaluated';SchemaValidation=$null;SemanticScore='PendingHumanReview';PipelineSuccess='NotApplicable';TaskSuccess='NotScored';OutputIntegrityStatus='NotEvaluated'
         RuntimeBackend='KoboldCpp';RuntimePort=$apiPort;RuntimeVersion=$null;RuntimeProcessId=$null;RuntimeStatePath=$null;RuntimeProcessDetails=$null;RuntimeSettings=$null;RuntimeSettingsPath=$null;RuntimeSettingsSHA256=$null;ModelLoadDurationSeconds=$null
-        PromptTokens=$null;CompletionTokens=$null;ContextLimitTokens=$null;SafetyMarginTokens=$null;RequestedMaxTokens=$null;AppliedMaxTokens=$null;FinishReason=$null;WasTruncated=$null;StrictBudgetPreflight=$null
+        PromptTokens=$null;CompletionTokens=$null;PromptTokenSource='Unavailable';CompletionTokenSource='Unavailable';TokenUsageStatus='Unavailable';ContextLimitTokens=$null;SafetyMarginTokens=$null;RequestedMaxTokens=$null;AppliedMaxTokens=$null;FinishReason=$null;WasTruncated=$null;StrictBudgetPreflight=$null
         GenerationDurationSeconds=$null;DurationSeconds=$null;TimeToFirstTokenSeconds=$null;TimeToFirstTokenStatus='Unavailable: non-streaming request path';ThermalPacingDecision=$null;ThermalPacingWait=$null
         ReferenceFilesLoaded=@();Stages=@();RunJsonPath=$null;RunTextPath=$null
     }
@@ -476,13 +476,13 @@ function Invoke-StandaloneQueueJob {
         $run.CompletedAt = (Get-Date).ToString('o'); $run.DurationSeconds = [math]::Round(((Get-Date) - $start).TotalSeconds,2)
         $run.GenerationDurationSeconds=$generationDuration
         if (-not [string]::IsNullOrWhiteSpace([string]$result.ReasoningText) -or [string]$result.Text -match '(?is)<think>') { $run.ReasoningOutputObserved='Observed' } else { $run.ReasoningOutputObserved='NotObserved' }
-        $run.PromptTokens = [int]$result.PromptTokens; $run.CompletionTokens = [int]$result.CompletionTokens; $run.ContextLimitTokens=[int]$result.ContextLimitTokens; $run.SafetyMarginTokens=[int]$result.SafetyMarginTokens
+        $run.PromptTokens = $result.PromptTokens; $run.CompletionTokens = $result.CompletionTokens; $run.PromptTokenSource=[string]$result.PromptTokenSource; $run.CompletionTokenSource=[string]$result.CompletionTokenSource; $run.TokenUsageStatus=if($null -ne $result.PromptTokens -and $null -ne $result.CompletionTokens){'Complete'}elseif($null -ne $result.PromptTokens -or $null -ne $result.CompletionTokens){'Partial'}else{'Unavailable'}; $run.ContextLimitTokens=[int]$result.ContextLimitTokens; $run.SafetyMarginTokens=[int]$result.SafetyMarginTokens
         $run.AppliedMaxTokens = [int]$result.AppliedMaxTokens; $run.FinishReason = [string]$result.FinishReason; $run.WasTruncated = [bool]$result.WasTruncated; $run.FinalOutput = [string]$result.Text
         $run.OutputIntegrityStatus=$integrity
         $run.Stages = @([pscustomobject]@{
             Id='standalone_model_benchmark';Name=[string]$benchmark.Scene.Title;Status='Completed';Preset=[string]$preset.Name;PresetStatus=[string]$preset.Status;PresetProvenance=[string]$preset.Provenance;ThinkingModeRequested=[string]$run.ThinkingModeRequested;ThinkingModeControlStatus=[string]$run.ThinkingModeControlStatus
             StartedAt=$generationStart.ToString('o');CompletedAt=$run.CompletedAt;DurationSeconds=$generationDuration;Request=$result.Request;Response=$result.Response;Reasoning=[string]$result.ReasoningText;ReasoningSource=[string]$result.ReasoningSource;Output=[string]$result.Text
-            PromptTokens=[int]$result.PromptTokens;CompletionTokens=[int]$result.CompletionTokens;ContextLimitTokens=[int]$result.ContextLimitTokens;SafetyMarginTokens=[int]$result.SafetyMarginTokens;RequestedMaxTokens=[int]$result.RequestedMaxTokens;AppliedMaxTokens=[int]$result.AppliedMaxTokens
+            PromptTokens=$result.PromptTokens;CompletionTokens=$result.CompletionTokens;PromptTokenSource=[string]$result.PromptTokenSource;CompletionTokenSource=[string]$result.CompletionTokenSource;TokenUsageStatus=$run.TokenUsageStatus;ContextLimitTokens=[int]$result.ContextLimitTokens;SafetyMarginTokens=[int]$result.SafetyMarginTokens;RequestedMaxTokens=[int]$result.RequestedMaxTokens;AppliedMaxTokens=[int]$result.AppliedMaxTokens
             FinishReason=[string]$result.FinishReason;WasTruncated=[bool]$result.WasTruncated;OutputIntegrityStatus=$integrity;PossibleLoop=[bool]$loop
             StageSuccess='Completed';SchemaSuccess=[string]$schema.Status;SchemaValidation=$schema;SemanticScore='PendingHumanReview';TaskSuccess='NotScored';Warnings=@($warnings)
         })
@@ -504,14 +504,14 @@ function Invoke-StandaloneQueueJob {
     if ($run.Status -ne 'Failed' -and $null -ne $run.GenerationDurationSeconds) {
         $requestedMinimum = [int]$Job.RequestedPostRunIdleSeconds
         if ([string]$Job.PostRunIdlePolicy -eq 'LegacyFixedMinimum') { $requestedMinimum = [int]$Job.RequestedPostRunIdleSeconds }
-        $run.ThermalPacingDecision = Get-LocalAIThermalPacingDecision -GenerationSeconds ([double]$run.GenerationDurationSeconds) -PromptTokens ([int]$run.PromptTokens) -CompletionTokens ([int]$run.CompletionTokens) -ConsecutiveHeavyRuns $ConsecutiveHeavyRuns -RequestedIdleMinimumSeconds $requestedMinimum
+        $run.ThermalPacingDecision = Get-LocalAIThermalPacingDecision -GenerationSeconds ([double]$run.GenerationDurationSeconds) -PromptTokens $run.PromptTokens -CompletionTokens $run.CompletionTokens -ConsecutiveHeavyRuns $ConsecutiveHeavyRuns -RequestedIdleMinimumSeconds $requestedMinimum
         $run.PostRunIdleSeconds = [int]$run.ThermalPacingDecision.EffectiveIdleSeconds
     } else {
         $failureSeconds=0.0
         if ($null -ne $run.DurationSeconds) { $failureSeconds=[double]$run.DurationSeconds }
         $requestedMinimum=[int]$Job.RequestedPostRunIdleSeconds
         if ([string]$Job.PostRunIdlePolicy -eq 'LegacyFixedMinimum') { $requestedMinimum=[int]$Job.RequestedPostRunIdleSeconds }
-        $run.ThermalPacingDecision = Get-LocalAIThermalPacingDecision -GenerationSeconds $failureSeconds -PromptTokens 0 -CompletionTokens 0 -ConsecutiveHeavyRuns $ConsecutiveHeavyRuns -RequestedIdleMinimumSeconds $requestedMinimum
+        $run.ThermalPacingDecision = Get-LocalAIThermalPacingDecision -GenerationSeconds $failureSeconds -PromptTokens $run.PromptTokens -CompletionTokens $run.CompletionTokens -ConsecutiveHeavyRuns $ConsecutiveHeavyRuns -RequestedIdleMinimumSeconds $requestedMinimum
         if ($run.ThermalPacingDecision.WorkloadClass -eq 'Light') { $run.ThermalPacingDecision.WorkloadClass='FailedOrAbortedLight' }
         else { $run.ThermalPacingDecision.WorkloadClass='FailedOrAborted_'+[string]$run.ThermalPacingDecision.WorkloadClass }
         $run.ThermalPacingDecision | Add-Member -NotePropertyName MetricSource -NotePropertyValue 'Elapsed attempt duration only; generation token counts unavailable'
