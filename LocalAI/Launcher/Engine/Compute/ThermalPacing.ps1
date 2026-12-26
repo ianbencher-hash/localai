@@ -65,20 +65,26 @@ function Get-LocalAIThermalPacingDecision {
         $workAssessment = 'MeasuredDurationAndTokenUsage'
     } else {
         # Missing token usage must never be silently converted to zero and then
-        # called Light. Keep the existing policy intervals and thresholds, but
-        # conservatively use duration alone: Moderate below 60s, VeryHeavy at
-        # or above 60s because the token bound for a Heavy classification is unknown.
-        $weightedTokens = $null
+        # called Light. Use the measured fields as a lower bound, without filling
+        # the missing fields. Because an unknown field could raise total work,
+        # sub-60s incomplete records cannot be classified Light; at 60s or more
+        # they cannot prove the <8000-token condition required for Heavy.
+        $knownWeightedLowerBound = 0.0
+        if ($promptKnown) { $knownWeightedLowerBound += [double]$PromptTokens * 0.25 }
+        if ($completionKnown) { $knownWeightedLowerBound += [double]$CompletionTokens }
         $timeUnits = [double]($GenerationSeconds / 75.0)
-        $workIndex = $timeUnits
-        $workloadIndexBasis = 'GenerationDurationOnly'
-        if ($GenerationSeconds -lt 60) {
-            $workloadClass = 'Moderate'; $baseSeconds = 12
-        } else {
+        $knownTokenUnits = [double]($knownWeightedLowerBound / 1800.0)
+        $workIndex = [Math]::Max($timeUnits,$knownTokenUnits)
+        $workloadIndexBasis = if ($tokenUsageStatus -eq 'Unavailable') { 'GenerationDurationOnly' } else { 'GenerationDurationAndKnownTokenLowerBound' }
+        if ($GenerationSeconds -ge 60 -or $knownWeightedLowerBound -ge 8000) {
             $workloadClass = 'VeryHeavy'; $baseSeconds = 38
+        } elseif ($knownWeightedLowerBound -ge 3000) {
+            $workloadClass = 'Heavy'; $baseSeconds = 25
+        } else {
+            $workloadClass = 'Moderate'; $baseSeconds = 12
         }
-        $reason = ('Token usage {0}; conservative duration-only classification' -f $tokenUsageStatus)
-        $workAssessment = 'DurationOnlyConservative'
+        $reason = ('Token usage {0}; conservative classification using duration and any known token lower bound' -f $tokenUsageStatus)
+        $workAssessment = if ($tokenUsageStatus -eq 'Unavailable') { 'DurationOnlyConservative' } else { 'DurationAndKnownTokenLowerBoundConservative' }
     }
 
     # A run of heavy jobs needs progressively longer transitions, but the timer
@@ -119,6 +125,7 @@ function Get-LocalAIThermalPacingDecision {
         CompletionTokens = if ($completionKnown) { [int]$CompletionTokens } else { $null }
         TokenUsageStatus = $tokenUsageStatus
         WeightedTokenWork = if ($tokenUsageStatus -eq 'Complete') { [Math]::Round($weightedTokens,1) } else { $null }
+        KnownWeightedTokenLowerBound = if ($tokenUsageStatus -eq 'Complete') { [Math]::Round($weightedTokens,1) } elseif ($tokenUsageStatus -eq 'Partial') { [Math]::Round($knownWeightedLowerBound,1) } else { $null }
         ConsecutiveHeavyRunsBeforeThisRun = $ConsecutiveHeavyRuns
         BaseIntervalSeconds = $baseSeconds
         ConsecutiveHeavyAdditionSeconds = $streakSeconds
