@@ -146,6 +146,10 @@ try {
     $registryModelMatches = @($registry.Models | Where-Object { [string]$_.ModelId -ceq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS' })
     Assert-Qwen4Menu ($registryModelMatches.Count -eq 1) 'source runtime registry must have exactly one Swift Qwen4 definition'
     $registryModel = $registryModelMatches[0]
+    $registryModel.ExpectedFirstShard = $firstShardName
+    $registryModel.ExpectedSecondShardLink = $secondShardName
+    $registryModel.KnownFirstShardSizeBytes = $firstSnapshot.Length
+    $registryModel.KnownFirstShardSha256 = $firstSnapshot.Sha256
     $registryModel.PleSourcePath = $plePath
     $registryModel.PleSizeBytes = $pleSnapshot.Length
     $registryModel.PleSha256 = $pleSnapshot.Sha256
