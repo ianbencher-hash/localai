@@ -29,7 +29,7 @@ The following is the last live snapshot available to this record; re-check befor
 - Default `main` at the latest live check: `3315fc1c6925b48257605dc89e6c93b48e67915c`. This supersedes the earlier recorded `7e4764ae7cb26f31debb9ca440d52af37dd91248` as the current main HEAD; the latter remains the merge base for the open PR branches below.
 - PR #7: open, unmerged, currently reported mergeable; head `8d164b4fb2d58fef83e7d5c836360f0c6932871d`, base SHA `7e4764ae7cb26f31debb9ca440d52af37dd91248`.
 - PR #8: open, unmerged, currently reported mergeable; head `64e15eebab04608872ad076198a9189541f9000f`, base PR #7 head `8d164b4fb2d58fef83e7d5c836360f0c6932871d`. Its validated executable/test/workflow head is `89e7873abf1674c20df976b6f0329fd51e1074a7`; later PR head adds documentation only. CI run #116 completed successfully, with 244 installer lifecycle assertions, 43 payload hashes, historical upgrade coverage, unknown-variant fail-closed rejection, Workbench preservation, clean install/idempotence and rollback. Artifact SHA-256: `b0fcee024be105fcc2774d8221a6b3a461b807240e82c6b75addc7be623e62cf`.
-- PR #9: draft, documentation-only continuity-context PR; branch `project-continuity-context-2026-12-26`, live head `5e22f840553e114a285b525812142ebfb43a06ca`, base SHA `7e4764ae7cb26f31debb9ca440d52af37dd91248`. It remains draft; do not merge or rebase it without explicit review/authorization. Its changed-file list remains only `CONTINUITY_CONTEXT.md` and `PM_STATE.md`.
+- PR #9: open/draft, documentation-only continuity-context PR; branch `project-continuity-context-2026-12-26`, base SHA `7e4764ae7cb26f31debb9ca440d52af37dd91248`. Its changed-file list remains `CONTINUITY_CONTEXT.md` and `PM_STATE.md`. Its head advances with each PM_STATE update; re-fetch live PR metadata rather than retaining a supposedly current head SHA.
 - PR #7 and #8 must not be merged, closed or rewritten without explicit authorization.
 
 ## Separate proposed task: legacy Workbench menu suppression (not the current Executioner assignment)
@@ -193,11 +193,11 @@ Its startup procedure:
 1. Read this `PM_STATE.md` first, then `CONTINUITY_CONTEXT.md`.
 2. Verify live `main`, PR #7/#8/#9, relevant branch heads, PR comments/diffs and exact source blobs.
 3. Reconcile the user's opening instructions and latest synopsis against the saved handover. Do not assume older assistant proposals were adopted.
-4. The Phase One Audit Report (2) is delivered and reviewed. The current issued Executioner assignment is the exact-pair Workbench v0.17.0 preserve-only installer regression. Verify its live status and branch/PR state; do not pre-authorize any target/runtime task.
+4. The exact-pair Workbench v0.17.0 preserve-only installer regression is accepted at source/CI level. The current issued Executioner assignment is Phase 2.1 Qwen3.6/RustingStrata 1.8.9 automatic cleanup under Issue #5 comment `8100855701`; verify live refs and scope before acting. Do not authorize target/runtime execution.
 5. Do not revive the stale Phase 2A proposal.
 6. Continue updating this PM record after every materially relevant response, and verify each GitHub write succeeded before reporting it.
 
-**Next Executioner tab:** `Exact-Pair Workbench v0.17.0 Preserve-Only Installer Regression` under Issue #5 comment `8098385408`. This is separate from the continuity chat; it is a source/test/CI-only assignment with no target installation or runtime activity. The user will open it from the continuity workflow.
+**Next Executioner assignment:** Phase 2.1 Qwen3.6/RustingStrata 1.8.9 automatic cleanup, issued under Issue #5 comment `8100855701`. This is an implementation/test/CI task on a follow-up branch stacked on the current PR #8 head. No target runtime or inference activity is authorized.
 
 The legacy Workbench menu-suppression order remains **proposed / awaiting PM issuance** as a separate implementation candidate. It is not part of the Phase One audit and is not authorized by that audit.
 
@@ -241,9 +241,9 @@ Independently re-fetched exact-head CI and job logs:
 
 This closes the fifth and final listed Phase One P0 criterion at source/CI level. Combined with the four previously accepted items, all five Phase One P0 acceptance criteria are DONE+VERIFIED at source/CI. It does **not** establish target-machine installation, runtime lifecycle, inference, semantic qualification or benchmark readiness. PR #10 remains unmerged and open; Phase 2 runtime lifecycle, Phase 3 thermal reconciliation and Phase 4 menu deferral remain separate. No target/queue/runtime activity or merge was performed.
 
-## Current Executioner continuity order — explicit PM-state locators and separate ownership
+## Completed Executioner continuity order — explicit PM-state locators and separate ownership
 
-**Status: ISSUED on 2026-12-26.** Controlling order: Issue #5 comment [8100303014](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100303014).
+**Status: DONE+VERIFIED on 2026-12-26.** Controlling order: Issue #5 comment [8100303014](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100303014).
 
 Purpose: clarify the already-created Executioner continuity record and prevent another round of 404/path ambiguity. This is a documentation-only amendment to the existing PR #11, not a request to create another Markdown file.
 
@@ -256,7 +256,7 @@ The PM files currently live on the PR #9 continuity branch, not the default `mai
 
 Required future startup order: read the existing `EXECUTIONER_STATE.md` from `executioner-state-continuity`; read PM_STATE and CONTINUITY_CONTEXT from `project-continuity-context-2026-12-26` using the exact paths above; then re-fetch latest controlling Issue #5 comments and verify live PR/branch/CI state. Update only the Executioner-owned file on its existing branch/PR, using the current fetched blob SHA and verifying the result. The order also calls for consolidating the duplicated Update discipline heading in the current file.
 
-Live PR #11 at order issuance: open and unmerged; head `f6de67fdbc248bbb8443095275721e7b62d152e7`; base PR #10 branch at `5e7c421f187f6e30abb4954e206c1718923e72b6`. Its only changed path remains `EXECUTIONER_STATE.md`. The branch is behind the advanced PR #10 base relative to common ancestor `1fe46b62a1ef4135fa695111964483b28e3e5869`; do not rebase, force-push, retarget or merge under this documentation-only order. Stop after updating and verifying PR #11 for PM review.
+Live PR #11 at order issuance: open and unmerged; head `f6de67fdbc248bbb8443095275721e7b62d152e7`; base PR #10 branch at `5e7c421f187f6e30abb4954e206c1718923e72b6`. Its only changed path remains `EXECUTIONER_STATE.md`. The branch is behind the advanced PR #10 base relative to common ancestor `1fe46b62a1ef4135fa695111964483b28e3e5869`; do not rebase, force-push, retarget or merge under this documentation-only order. The Executioner completed the requested update and verification; PM acceptance is recorded below. PR #11 remains open/unmerged for the user's integration decision.
 
 ## Current PR snapshot — 2026-12-26
 
@@ -267,17 +267,36 @@ Live PR #11 at order issuance: open and unmerged; head `f6de67fdbc248bbb84430952
 - PR #11 open/unmerged/non-draft: head `73b39b9d338f102037ec83d6fc08f83586c15008`, base PR #10 at `5e7c421f187f6e30abb4954e206c1718923e72b6`, one changed file (`EXECUTIONER_STATE.md`); PM review requested one correction to a stale embedded head SHA. The existing branch divergence is intentionally preserved.
 
 
-## PM review — Executioner continuity PR #11 (2026-12-26)
 
-**Disposition: HELD_FOR_REVIEW; one documentation correction requested.** PR #11 is the existing Executioner-owned continuity-document PR. Live metadata independently verified:
-- PR #11 is open, unmerged and non-draft; head branch `executioner-state-continuity`, exact head `73b39b9d338f102037ec83d6fc08f83586c15008`.
-- Base branch remains `workbench-v017-preserve-only-regression-v0.1` at `5e7c421f187f6e30abb4954e206c1718923e72b6`.
-- The PR changes exactly one file: repository-root `EXECUTIONER_STATE.md`.
-- Compare result: diverged, four commits ahead and two behind the base; merge base `1fe46b62a1ef4135fa695111964483b28e3e5869`. This is the previously disclosed stacked-branch shape. No rebase, force-push, retarget or merge was performed or requested.
-- Live file blob fetched from `executioner-state-continuity`: `02e3b223d5dbe42f43cc6debd79050380bbdfb13`.
-- The file contains the required explicit PM document paths and branch ref, the strict three-way ownership boundary, the required startup sequence, and exactly one `## Update discipline` heading. The old ambiguous “locate/read PM_STATE.md” wording is absent.
-- No `pull_request` workflow runs were returned for head `73b39b9d338f102037ec83d6fc08f83586c15008`; this documentation-only PR has no reported CI evidence from that query.
+## PM acceptance — Executioner continuity PR #11 (2026-12-26)
 
-**Review finding:** the “Current stop point” in the file describes PR #11 as “now at head” `688a40775c9dea2599fce3f1fd46e51a03c0eeff`, but the live PR head is `73b39b9d338f102037ec83d6fc08f83586c15008`. This is a stale operational statement in the continuity record. A PM review comment was posted on PR #11, anchored to the current head, asking only that the earlier SHA be labelled as a prior checkpoint, the update commit be identified accurately, and future readers be told to re-fetch live PR state. GitHub did not permit a formal REQUEST_CHANGES review because the connected account owns the PR; the finding was therefore recorded as a non-blocking COMMENT review. No other edits are requested.
+**Disposition: DONE+VERIFIED.** Controlling documentation maintenance order: Issue #5 comment [8100303014](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100303014). PM acceptance comment: PR #11 comment [8100855148](https://github.com/ianbencher-hash/localai/pull/11#issuecomment-8100855148).
 
-PR #11 remains open and unmerged. The Executioner owns any correction to `EXECUTIONER_STATE.md`; the PM has not edited the Executioner branch. PR #10 and PR #9 remain unchanged. No target-machine, runtime, inference, benchmark, queue, `E:\\RAG`, or machine-configuration work was performed or authorized.
+Verified live PR #11:
+- Open, unmerged and non-draft; head `e097c6165901cb77e4a7cbef592c9910df8c7b07`.
+- Updated `EXECUTIONER_STATE.md` blob: `fd32f3611745d66c9903e29bc965c06661d7c890`.
+- The correction commit changed exactly one line in the requested paragraph relative to `73b39b9d338f102037ec83d6fc08f83586c15008`: `688a407…` is now labelled as a prior verified checkpoint, `73b39b9…` is identified as the subsequent continuity update, and future sessions are told to fetch live branch/PR state.
+- The PR's base remains `workbench-v017-preserve-only-regression-v0.1` at `5e7c421f187f6e30abb4954e206c1718923e72b6`; changed files remain exactly `EXECUTIONER_STATE.md`.
+- Compared with the PR #10 base, PR #11 remains intentionally diverged: five commits ahead, two behind; merge base `1fe46b62a1ef4135fa695111964483b28e3e5869`. No rebase, force-push, retarget or merge occurred.
+- The required explicit PM file paths/ref, ownership boundaries, startup sequence and single Update discipline heading remain present. PR #11 is not merged; PM acceptance is not merge authorization.
+
+**Priority decision:** Documentation maintenance is complete. No further Executioner documentation assignment is open. The next work returns to actual LocalAI defects, following the existing recovery order rather than inventing a new programme.
+
+## Current Executioner order — Phase 2.1 Qwen3.6/RustingStrata automatic cleanup
+
+**Status: ISSUED.** Controlling source programme: Phase 2 item 4 in Issue #5's recovery-order comment [8083978967](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8083978967). Exact current assignment: Issue #5 comment [8100855701](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100855701).
+
+Purpose: fix the reported lifecycle defect where the Qwen3.6/RustingStrata 1.8.9 accepted-smoke/start path leaves the server running until a separate manual unload/stop selection. The operator's manual unload is only a workaround; the requested behaviour is automatic cleanup.
+
+At order issuance:
+- PR #8 is open/unmerged at `64e15eebab04608872ad076198a9189541f9000f`, based on PR #7 head `8d164b4fb2d58fef83e7d5c836360f0c6932871d`.
+- `LocalAI/Launcher/Modules/Qwen35Inference/run.ps1` at PR #8 has blob `0c222d3ae5af5adda98f5c108aeb03e0aac072c9`.
+- `LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1` at PR #8 has blob `4f597c656ad7f2f5200605161d8c20335f1069f2`.
+- `Start-RustingStrata189Qwen36` starts Qwen3.6 through `Start-Qwen36Server` using accepted smoke RunId `20261225_064253_897_debbbe0a`; it returns without invoking `Stop-Qwen36Server`. Menu option 20 remains a separate manual stop.
+- The existing stop adapter performs the API unload handshake, exact-owner checks and post-unload process/port verification. The new wrapper must preserve PID plus process-start identity checks and must never kill by process name, guessed PID or port occupancy alone.
+
+Implementation is limited to automatic cleanup around the 1.8.9 accepted-smoke/start wrapper, with a disposable Windows PowerShell 5.1 regression. Success and post-launch failure paths must attempt the exact release-1.8.9 stop adapter; cancellation before launch must perform no lifecycle action; primary and cleanup failures must both remain visible; failed ownership validation must preserve state and refuse foreign/reused process termination. Reuse the accepted smoke record; do not repeat inference. Keep the explicit manual stop menu option for recovery. The one-shot CLI technical benchmark and thermal policy are outside this order.
+
+Branch/PR requirements: re-fetch PR #8 before branching; start a separate follow-up branch from its exact then-current head and target a new PR at the PR #8 branch. At issuance, the suggested branch is `qwen36-rustingstrata-auto-cleanup-v0.1`. If PR #8 or its base moved, stop and report rather than silently rebase/retarget. Do not modify PR #7/#8 or PR #11. Stop after exact-head source/test/CI evidence for PM review.
+
+**Not authorized:** target installation/update, runtime start/stop, model load, inference, semantic pilot, benchmarks, queue/lane release, preset promotion, BAT execution, `E:\\RAG`, OMEN/GPU driver/fan/BIOS/power changes, merge, or Phase 2.2/2.3 work.
