@@ -1,0 +1,1253 @@
+{
+  "schema_version": 1,
+  "scene_id": "TASK-SCALE-LADDER-001",
+  "description": "Four fixed, independently executed workload tiers. Record count and number of distinct extraction, filtering, sorting and aggregation obligations increase by tier.",
+  "cases": [
+    {
+      "case_id": "S1-Small",
+      "fact_count": 6,
+      "constraint_count": 4,
+      "records": [
+        {
+          "id": "F01",
+          "owner": "Dalen",
+          "status": "Confirmed",
+          "quantity": 8,
+          "compartment": "C04",
+          "reference_code": "R020"
+        },
+        {
+          "id": "F02",
+          "owner": "Mara",
+          "status": "Unverified",
+          "quantity": 15,
+          "compartment": "C02",
+          "reference_code": "R037"
+        },
+        {
+          "id": "F03",
+          "owner": "Sella",
+          "status": "Contradicted",
+          "quantity": 3,
+          "compartment": "C05",
+          "reference_code": "R054"
+        },
+        {
+          "id": "F04",
+          "owner": "StationLog",
+          "status": "Confirmed",
+          "quantity": 10,
+          "compartment": "C03",
+          "reference_code": "R071"
+        },
+        {
+          "id": "F05",
+          "owner": "Dalen",
+          "status": "Unverified",
+          "quantity": 17,
+          "compartment": "C01",
+          "reference_code": "R088"
+        },
+        {
+          "id": "F06",
+          "owner": "Mara",
+          "status": "Contradicted",
+          "quantity": 5,
+          "compartment": "C04",
+          "reference_code": "R105"
+        }
+      ],
+      "constraints": [
+        {
+          "id": "C01",
+          "output_field": "all_fact_ids",
+          "rule": "Return every fact ID exactly once in source order."
+        },
+        {
+          "id": "C02",
+          "output_field": "confirmed_ids",
+          "rule": "Return IDs with status Confirmed only."
+        },
+        {
+          "id": "C03",
+          "output_field": "unverified_ids",
+          "rule": "Return IDs with status Unverified only."
+        },
+        {
+          "id": "C04",
+          "output_field": "contradicted_ids",
+          "rule": "Return IDs with status Contradicted only."
+        }
+      ],
+      "expected": {
+        "case_id": "S1-Small",
+        "record_count": 6,
+        "all_fact_ids": [
+          "F01",
+          "F02",
+          "F03",
+          "F04",
+          "F05",
+          "F06"
+        ],
+        "confirmed_ids": [
+          "F01",
+          "F04"
+        ],
+        "unverified_ids": [
+          "F02",
+          "F05"
+        ],
+        "contradicted_ids": [
+          "F03",
+          "F06"
+        ]
+      }
+    },
+    {
+      "case_id": "S2-Medium",
+      "fact_count": 12,
+      "constraint_count": 8,
+      "records": [
+        {
+          "id": "F01",
+          "owner": "Dalen",
+          "status": "Confirmed",
+          "quantity": 8,
+          "compartment": "C04",
+          "reference_code": "R020"
+        },
+        {
+          "id": "F02",
+          "owner": "Mara",
+          "status": "Unverified",
+          "quantity": 15,
+          "compartment": "C02",
+          "reference_code": "R037"
+        },
+        {
+          "id": "F03",
+          "owner": "Sella",
+          "status": "Contradicted",
+          "quantity": 3,
+          "compartment": "C05",
+          "reference_code": "R054"
+        },
+        {
+          "id": "F04",
+          "owner": "StationLog",
+          "status": "Confirmed",
+          "quantity": 10,
+          "compartment": "C03",
+          "reference_code": "R071"
+        },
+        {
+          "id": "F05",
+          "owner": "Dalen",
+          "status": "Unverified",
+          "quantity": 17,
+          "compartment": "C01",
+          "reference_code": "R088"
+        },
+        {
+          "id": "F06",
+          "owner": "Mara",
+          "status": "Contradicted",
+          "quantity": 5,
+          "compartment": "C04",
+          "reference_code": "R105"
+        },
+        {
+          "id": "F07",
+          "owner": "Sella",
+          "status": "Confirmed",
+          "quantity": 12,
+          "compartment": "C02",
+          "reference_code": "R122"
+        },
+        {
+          "id": "F08",
+          "owner": "StationLog",
+          "status": "Unverified",
+          "quantity": 19,
+          "compartment": "C05",
+          "reference_code": "R139"
+        },
+        {
+          "id": "F09",
+          "owner": "Dalen",
+          "status": "Contradicted",
+          "quantity": 7,
+          "compartment": "C03",
+          "reference_code": "R156"
+        },
+        {
+          "id": "F10",
+          "owner": "Mara",
+          "status": "Confirmed",
+          "quantity": 14,
+          "compartment": "C01",
+          "reference_code": "R173"
+        },
+        {
+          "id": "F11",
+          "owner": "Sella",
+          "status": "Unverified",
+          "quantity": 2,
+          "compartment": "C04",
+          "reference_code": "R190"
+        },
+        {
+          "id": "F12",
+          "owner": "StationLog",
+          "status": "Contradicted",
+          "quantity": 9,
+          "compartment": "C02",
+          "reference_code": "R207"
+        }
+      ],
+      "constraints": [
+        {
+          "id": "C01",
+          "output_field": "all_fact_ids",
+          "rule": "Return every fact ID exactly once in source order."
+        },
+        {
+          "id": "C02",
+          "output_field": "confirmed_ids",
+          "rule": "Return IDs with status Confirmed only."
+        },
+        {
+          "id": "C03",
+          "output_field": "unverified_ids",
+          "rule": "Return IDs with status Unverified only."
+        },
+        {
+          "id": "C04",
+          "output_field": "contradicted_ids",
+          "rule": "Return IDs with status Contradicted only."
+        },
+        {
+          "id": "C05",
+          "output_field": "dalen_confirmed_ids",
+          "rule": "Return IDs owned by Dalen and marked Confirmed."
+        },
+        {
+          "id": "C06",
+          "output_field": "mara_fact_ids",
+          "rule": "Return every ID whose owner is Mara, regardless of status."
+        },
+        {
+          "id": "C07",
+          "output_field": "sella_fact_ids",
+          "rule": "Return every ID whose owner is Sella, regardless of status."
+        },
+        {
+          "id": "C08",
+          "output_field": "all_fact_ids_desc",
+          "rule": "Return every fact ID in descending numeric order."
+        }
+      ],
+      "expected": {
+        "case_id": "S2-Medium",
+        "record_count": 12,
+        "all_fact_ids": [
+          "F01",
+          "F02",
+          "F03",
+          "F04",
+          "F05",
+          "F06",
+          "F07",
+          "F08",
+          "F09",
+          "F10",
+          "F11",
+          "F12"
+        ],
+        "confirmed_ids": [
+          "F01",
+          "F04",
+          "F07",
+          "F10"
+        ],
+        "unverified_ids": [
+          "F02",
+          "F05",
+          "F08",
+          "F11"
+        ],
+        "contradicted_ids": [
+          "F03",
+          "F06",
+          "F09",
+          "F12"
+        ],
+        "dalen_confirmed_ids": [
+          "F01"
+        ],
+        "mara_fact_ids": [
+          "F02",
+          "F06",
+          "F10"
+        ],
+        "sella_fact_ids": [
+          "F03",
+          "F07",
+          "F11"
+        ],
+        "all_fact_ids_desc": [
+          "F12",
+          "F11",
+          "F10",
+          "F09",
+          "F08",
+          "F07",
+          "F06",
+          "F05",
+          "F04",
+          "F03",
+          "F02",
+          "F01"
+        ]
+      }
+    },
+    {
+      "case_id": "S3-Large",
+      "fact_count": 20,
+      "constraint_count": 12,
+      "records": [
+        {
+          "id": "F01",
+          "owner": "Dalen",
+          "status": "Confirmed",
+          "quantity": 8,
+          "compartment": "C04",
+          "reference_code": "R020"
+        },
+        {
+          "id": "F02",
+          "owner": "Mara",
+          "status": "Unverified",
+          "quantity": 15,
+          "compartment": "C02",
+          "reference_code": "R037"
+        },
+        {
+          "id": "F03",
+          "owner": "Sella",
+          "status": "Contradicted",
+          "quantity": 3,
+          "compartment": "C05",
+          "reference_code": "R054"
+        },
+        {
+          "id": "F04",
+          "owner": "StationLog",
+          "status": "Confirmed",
+          "quantity": 10,
+          "compartment": "C03",
+          "reference_code": "R071"
+        },
+        {
+          "id": "F05",
+          "owner": "Dalen",
+          "status": "Unverified",
+          "quantity": 17,
+          "compartment": "C01",
+          "reference_code": "R088"
+        },
+        {
+          "id": "F06",
+          "owner": "Mara",
+          "status": "Contradicted",
+          "quantity": 5,
+          "compartment": "C04",
+          "reference_code": "R105"
+        },
+        {
+          "id": "F07",
+          "owner": "Sella",
+          "status": "Confirmed",
+          "quantity": 12,
+          "compartment": "C02",
+          "reference_code": "R122"
+        },
+        {
+          "id": "F08",
+          "owner": "StationLog",
+          "status": "Unverified",
+          "quantity": 19,
+          "compartment": "C05",
+          "reference_code": "R139"
+        },
+        {
+          "id": "F09",
+          "owner": "Dalen",
+          "status": "Contradicted",
+          "quantity": 7,
+          "compartment": "C03",
+          "reference_code": "R156"
+        },
+        {
+          "id": "F10",
+          "owner": "Mara",
+          "status": "Confirmed",
+          "quantity": 14,
+          "compartment": "C01",
+          "reference_code": "R173"
+        },
+        {
+          "id": "F11",
+          "owner": "Sella",
+          "status": "Unverified",
+          "quantity": 2,
+          "compartment": "C04",
+          "reference_code": "R190"
+        },
+        {
+          "id": "F12",
+          "owner": "StationLog",
+          "status": "Contradicted",
+          "quantity": 9,
+          "compartment": "C02",
+          "reference_code": "R207"
+        },
+        {
+          "id": "F13",
+          "owner": "Dalen",
+          "status": "Confirmed",
+          "quantity": 16,
+          "compartment": "C05",
+          "reference_code": "R224"
+        },
+        {
+          "id": "F14",
+          "owner": "Mara",
+          "status": "Unverified",
+          "quantity": 4,
+          "compartment": "C03",
+          "reference_code": "R241"
+        },
+        {
+          "id": "F15",
+          "owner": "Sella",
+          "status": "Contradicted",
+          "quantity": 11,
+          "compartment": "C01",
+          "reference_code": "R258"
+        },
+        {
+          "id": "F16",
+          "owner": "StationLog",
+          "status": "Confirmed",
+          "quantity": 18,
+          "compartment": "C04",
+          "reference_code": "R275"
+        },
+        {
+          "id": "F17",
+          "owner": "Dalen",
+          "status": "Unverified",
+          "quantity": 6,
+          "compartment": "C02",
+          "reference_code": "R292"
+        },
+        {
+          "id": "F18",
+          "owner": "Mara",
+          "status": "Contradicted",
+          "quantity": 13,
+          "compartment": "C05",
+          "reference_code": "R309"
+        },
+        {
+          "id": "F19",
+          "owner": "Sella",
+          "status": "Confirmed",
+          "quantity": 1,
+          "compartment": "C03",
+          "reference_code": "R326"
+        },
+        {
+          "id": "F20",
+          "owner": "StationLog",
+          "status": "Unverified",
+          "quantity": 8,
+          "compartment": "C01",
+          "reference_code": "R343"
+        }
+      ],
+      "constraints": [
+        {
+          "id": "C01",
+          "output_field": "all_fact_ids",
+          "rule": "Return every fact ID exactly once in source order."
+        },
+        {
+          "id": "C02",
+          "output_field": "confirmed_ids",
+          "rule": "Return IDs with status Confirmed only."
+        },
+        {
+          "id": "C03",
+          "output_field": "unverified_ids",
+          "rule": "Return IDs with status Unverified only."
+        },
+        {
+          "id": "C04",
+          "output_field": "contradicted_ids",
+          "rule": "Return IDs with status Contradicted only."
+        },
+        {
+          "id": "C05",
+          "output_field": "dalen_confirmed_ids",
+          "rule": "Return IDs owned by Dalen and marked Confirmed."
+        },
+        {
+          "id": "C06",
+          "output_field": "mara_fact_ids",
+          "rule": "Return every ID whose owner is Mara, regardless of status."
+        },
+        {
+          "id": "C07",
+          "output_field": "sella_fact_ids",
+          "rule": "Return every ID whose owner is Sella, regardless of status."
+        },
+        {
+          "id": "C08",
+          "output_field": "all_fact_ids_desc",
+          "rule": "Return every fact ID in descending numeric order."
+        },
+        {
+          "id": "C09",
+          "output_field": "compartment_c02_ids",
+          "rule": "Return IDs assigned to compartment C02."
+        },
+        {
+          "id": "C10",
+          "output_field": "odd_quantity_ids",
+          "rule": "Return IDs whose quantity is odd."
+        },
+        {
+          "id": "C11",
+          "output_field": "even_quantity_ids",
+          "rule": "Return IDs whose quantity is even."
+        },
+        {
+          "id": "C12",
+          "output_field": "highest_quantity_ids",
+          "rule": "Return all IDs tied for the greatest quantity, ordered by ID."
+        }
+      ],
+      "expected": {
+        "case_id": "S3-Large",
+        "record_count": 20,
+        "all_fact_ids": [
+          "F01",
+          "F02",
+          "F03",
+          "F04",
+          "F05",
+          "F06",
+          "F07",
+          "F08",
+          "F09",
+          "F10",
+          "F11",
+          "F12",
+          "F13",
+          "F14",
+          "F15",
+          "F16",
+          "F17",
+          "F18",
+          "F19",
+          "F20"
+        ],
+        "confirmed_ids": [
+          "F01",
+          "F04",
+          "F07",
+          "F10",
+          "F13",
+          "F16",
+          "F19"
+        ],
+        "unverified_ids": [
+          "F02",
+          "F05",
+          "F08",
+          "F11",
+          "F14",
+          "F17",
+          "F20"
+        ],
+        "contradicted_ids": [
+          "F03",
+          "F06",
+          "F09",
+          "F12",
+          "F15",
+          "F18"
+        ],
+        "dalen_confirmed_ids": [
+          "F01",
+          "F13"
+        ],
+        "mara_fact_ids": [
+          "F02",
+          "F06",
+          "F10",
+          "F14",
+          "F18"
+        ],
+        "sella_fact_ids": [
+          "F03",
+          "F07",
+          "F11",
+          "F15",
+          "F19"
+        ],
+        "all_fact_ids_desc": [
+          "F20",
+          "F19",
+          "F18",
+          "F17",
+          "F16",
+          "F15",
+          "F14",
+          "F13",
+          "F12",
+          "F11",
+          "F10",
+          "F09",
+          "F08",
+          "F07",
+          "F06",
+          "F05",
+          "F04",
+          "F03",
+          "F02",
+          "F01"
+        ],
+        "compartment_c02_ids": [
+          "F02",
+          "F07",
+          "F12",
+          "F17"
+        ],
+        "odd_quantity_ids": [
+          "F02",
+          "F03",
+          "F05",
+          "F06",
+          "F08",
+          "F09",
+          "F12",
+          "F15",
+          "F18",
+          "F19"
+        ],
+        "even_quantity_ids": [
+          "F01",
+          "F04",
+          "F07",
+          "F10",
+          "F11",
+          "F13",
+          "F14",
+          "F16",
+          "F17",
+          "F20"
+        ],
+        "highest_quantity_ids": [
+          "F08"
+        ]
+      }
+    },
+    {
+      "case_id": "S4-Extended",
+      "fact_count": 32,
+      "constraint_count": 18,
+      "records": [
+        {
+          "id": "F01",
+          "owner": "Dalen",
+          "status": "Confirmed",
+          "quantity": 8,
+          "compartment": "C04",
+          "reference_code": "R020"
+        },
+        {
+          "id": "F02",
+          "owner": "Mara",
+          "status": "Unverified",
+          "quantity": 15,
+          "compartment": "C02",
+          "reference_code": "R037"
+        },
+        {
+          "id": "F03",
+          "owner": "Sella",
+          "status": "Contradicted",
+          "quantity": 3,
+          "compartment": "C05",
+          "reference_code": "R054"
+        },
+        {
+          "id": "F04",
+          "owner": "StationLog",
+          "status": "Confirmed",
+          "quantity": 10,
+          "compartment": "C03",
+          "reference_code": "R071"
+        },
+        {
+          "id": "F05",
+          "owner": "Dalen",
+          "status": "Unverified",
+          "quantity": 17,
+          "compartment": "C01",
+          "reference_code": "R088"
+        },
+        {
+          "id": "F06",
+          "owner": "Mara",
+          "status": "Contradicted",
+          "quantity": 5,
+          "compartment": "C04",
+          "reference_code": "R105"
+        },
+        {
+          "id": "F07",
+          "owner": "Sella",
+          "status": "Confirmed",
+          "quantity": 12,
+          "compartment": "C02",
+          "reference_code": "R122"
+        },
+        {
+          "id": "F08",
+          "owner": "StationLog",
+          "status": "Unverified",
+          "quantity": 19,
+          "compartment": "C05",
+          "reference_code": "R139"
+        },
+        {
+          "id": "F09",
+          "owner": "Dalen",
+          "status": "Contradicted",
+          "quantity": 7,
+          "compartment": "C03",
+          "reference_code": "R156"
+        },
+        {
+          "id": "F10",
+          "owner": "Mara",
+          "status": "Confirmed",
+          "quantity": 14,
+          "compartment": "C01",
+          "reference_code": "R173"
+        },
+        {
+          "id": "F11",
+          "owner": "Sella",
+          "status": "Unverified",
+          "quantity": 2,
+          "compartment": "C04",
+          "reference_code": "R190"
+        },
+        {
+          "id": "F12",
+          "owner": "StationLog",
+          "status": "Contradicted",
+          "quantity": 9,
+          "compartment": "C02",
+          "reference_code": "R207"
+        },
+        {
+          "id": "F13",
+          "owner": "Dalen",
+          "status": "Confirmed",
+          "quantity": 16,
+          "compartment": "C05",
+          "reference_code": "R224"
+        },
+        {
+          "id": "F14",
+          "owner": "Mara",
+          "status": "Unverified",
+          "quantity": 4,
+          "compartment": "C03",
+          "reference_code": "R241"
+        },
+        {
+          "id": "F15",
+          "owner": "Sella",
+          "status": "Contradicted",
+          "quantity": 11,
+          "compartment": "C01",
+          "reference_code": "R258"
+        },
+        {
+          "id": "F16",
+          "owner": "StationLog",
+          "status": "Confirmed",
+          "quantity": 18,
+          "compartment": "C04",
+          "reference_code": "R275"
+        },
+        {
+          "id": "F17",
+          "owner": "Dalen",
+          "status": "Unverified",
+          "quantity": 6,
+          "compartment": "C02",
+          "reference_code": "R292"
+        },
+        {
+          "id": "F18",
+          "owner": "Mara",
+          "status": "Contradicted",
+          "quantity": 13,
+          "compartment": "C05",
+          "reference_code": "R309"
+        },
+        {
+          "id": "F19",
+          "owner": "Sella",
+          "status": "Confirmed",
+          "quantity": 1,
+          "compartment": "C03",
+          "reference_code": "R326"
+        },
+        {
+          "id": "F20",
+          "owner": "StationLog",
+          "status": "Unverified",
+          "quantity": 8,
+          "compartment": "C01",
+          "reference_code": "R343"
+        },
+        {
+          "id": "F21",
+          "owner": "Dalen",
+          "status": "Contradicted",
+          "quantity": 15,
+          "compartment": "C04",
+          "reference_code": "R360"
+        },
+        {
+          "id": "F22",
+          "owner": "Mara",
+          "status": "Confirmed",
+          "quantity": 3,
+          "compartment": "C02",
+          "reference_code": "R377"
+        },
+        {
+          "id": "F23",
+          "owner": "Sella",
+          "status": "Unverified",
+          "quantity": 10,
+          "compartment": "C05",
+          "reference_code": "R394"
+        },
+        {
+          "id": "F24",
+          "owner": "StationLog",
+          "status": "Contradicted",
+          "quantity": 17,
+          "compartment": "C03",
+          "reference_code": "R411"
+        },
+        {
+          "id": "F25",
+          "owner": "Dalen",
+          "status": "Confirmed",
+          "quantity": 5,
+          "compartment": "C01",
+          "reference_code": "R428"
+        },
+        {
+          "id": "F26",
+          "owner": "Mara",
+          "status": "Unverified",
+          "quantity": 12,
+          "compartment": "C04",
+          "reference_code": "R445"
+        },
+        {
+          "id": "F27",
+          "owner": "Sella",
+          "status": "Contradicted",
+          "quantity": 19,
+          "compartment": "C02",
+          "reference_code": "R462"
+        },
+        {
+          "id": "F28",
+          "owner": "StationLog",
+          "status": "Confirmed",
+          "quantity": 7,
+          "compartment": "C05",
+          "reference_code": "R479"
+        },
+        {
+          "id": "F29",
+          "owner": "Dalen",
+          "status": "Unverified",
+          "quantity": 14,
+          "compartment": "C03",
+          "reference_code": "R496"
+        },
+        {
+          "id": "F30",
+          "owner": "Mara",
+          "status": "Contradicted",
+          "quantity": 2,
+          "compartment": "C01",
+          "reference_code": "R513"
+        },
+        {
+          "id": "F31",
+          "owner": "Sella",
+          "status": "Confirmed",
+          "quantity": 9,
+          "compartment": "C04",
+          "reference_code": "R530"
+        },
+        {
+          "id": "F32",
+          "owner": "StationLog",
+          "status": "Unverified",
+          "quantity": 16,
+          "compartment": "C02",
+          "reference_code": "R547"
+        }
+      ],
+      "constraints": [
+        {
+          "id": "C01",
+          "output_field": "all_fact_ids",
+          "rule": "Return every fact ID exactly once in source order."
+        },
+        {
+          "id": "C02",
+          "output_field": "confirmed_ids",
+          "rule": "Return IDs with status Confirmed only."
+        },
+        {
+          "id": "C03",
+          "output_field": "unverified_ids",
+          "rule": "Return IDs with status Unverified only."
+        },
+        {
+          "id": "C04",
+          "output_field": "contradicted_ids",
+          "rule": "Return IDs with status Contradicted only."
+        },
+        {
+          "id": "C05",
+          "output_field": "dalen_confirmed_ids",
+          "rule": "Return IDs owned by Dalen and marked Confirmed."
+        },
+        {
+          "id": "C06",
+          "output_field": "mara_fact_ids",
+          "rule": "Return every ID whose owner is Mara, regardless of status."
+        },
+        {
+          "id": "C07",
+          "output_field": "sella_fact_ids",
+          "rule": "Return every ID whose owner is Sella, regardless of status."
+        },
+        {
+          "id": "C08",
+          "output_field": "all_fact_ids_desc",
+          "rule": "Return every fact ID in descending numeric order."
+        },
+        {
+          "id": "C09",
+          "output_field": "compartment_c02_ids",
+          "rule": "Return IDs assigned to compartment C02."
+        },
+        {
+          "id": "C10",
+          "output_field": "odd_quantity_ids",
+          "rule": "Return IDs whose quantity is odd."
+        },
+        {
+          "id": "C11",
+          "output_field": "even_quantity_ids",
+          "rule": "Return IDs whose quantity is even."
+        },
+        {
+          "id": "C12",
+          "output_field": "highest_quantity_ids",
+          "rule": "Return all IDs tied for the greatest quantity, ordered by ID."
+        },
+        {
+          "id": "C13",
+          "output_field": "confirmed_quantity_total",
+          "rule": "Return the sum of quantities for Confirmed records."
+        },
+        {
+          "id": "C14",
+          "output_field": "unverified_quantity_total",
+          "rule": "Return the sum of quantities for Unverified records."
+        },
+        {
+          "id": "C15",
+          "output_field": "odd_reference_ids",
+          "rule": "Return IDs whose numeric reference-code suffix is odd."
+        },
+        {
+          "id": "C16",
+          "output_field": "compartment_c05_ids",
+          "rule": "Return IDs assigned to compartment C05."
+        },
+        {
+          "id": "C17",
+          "output_field": "owner_counts",
+          "rule": "Return one string per owner in the form OWNER=COUNT, sorted by owner."
+        },
+        {
+          "id": "C18",
+          "output_field": "dalen_fact_ids",
+          "rule": "Return every record owned by Dalen, regardless of status."
+        }
+      ],
+      "expected": {
+        "case_id": "S4-Extended",
+        "record_count": 32,
+        "all_fact_ids": [
+          "F01",
+          "F02",
+          "F03",
+          "F04",
+          "F05",
+          "F06",
+          "F07",
+          "F08",
+          "F09",
+          "F10",
+          "F11",
+          "F12",
+          "F13",
+          "F14",
+          "F15",
+          "F16",
+          "F17",
+          "F18",
+          "F19",
+          "F20",
+          "F21",
+          "F22",
+          "F23",
+          "F24",
+          "F25",
+          "F26",
+          "F27",
+          "F28",
+          "F29",
+          "F30",
+          "F31",
+          "F32"
+        ],
+        "confirmed_ids": [
+          "F01",
+          "F04",
+          "F07",
+          "F10",
+          "F13",
+          "F16",
+          "F19",
+          "F22",
+          "F25",
+          "F28",
+          "F31"
+        ],
+        "unverified_ids": [
+          "F02",
+          "F05",
+          "F08",
+          "F11",
+          "F14",
+          "F17",
+          "F20",
+          "F23",
+          "F26",
+          "F29",
+          "F32"
+        ],
+        "contradicted_ids": [
+          "F03",
+          "F06",
+          "F09",
+          "F12",
+          "F15",
+          "F18",
+          "F21",
+          "F24",
+          "F27",
+          "F30"
+        ],
+        "dalen_confirmed_ids": [
+          "F01",
+          "F13",
+          "F25"
+        ],
+        "mara_fact_ids": [
+          "F02",
+          "F06",
+          "F10",
+          "F14",
+          "F18",
+          "F22",
+          "F26",
+          "F30"
+        ],
+        "sella_fact_ids": [
+          "F03",
+          "F07",
+          "F11",
+          "F15",
+          "F19",
+          "F23",
+          "F27",
+          "F31"
+        ],
+        "all_fact_ids_desc": [
+          "F32",
+          "F31",
+          "F30",
+          "F29",
+          "F28",
+          "F27",
+          "F26",
+          "F25",
+          "F24",
+          "F23",
+          "F22",
+          "F21",
+          "F20",
+          "F19",
+          "F18",
+          "F17",
+          "F16",
+          "F15",
+          "F14",
+          "F13",
+          "F12",
+          "F11",
+          "F10",
+          "F09",
+          "F08",
+          "F07",
+          "F06",
+          "F05",
+          "F04",
+          "F03",
+          "F02",
+          "F01"
+        ],
+        "compartment_c02_ids": [
+          "F02",
+          "F07",
+          "F12",
+          "F17",
+          "F22",
+          "F27",
+          "F32"
+        ],
+        "odd_quantity_ids": [
+          "F02",
+          "F03",
+          "F05",
+          "F06",
+          "F08",
+          "F09",
+          "F12",
+          "F15",
+          "F18",
+          "F19",
+          "F21",
+          "F22",
+          "F24",
+          "F25",
+          "F27",
+          "F28",
+          "F31"
+        ],
+        "even_quantity_ids": [
+          "F01",
+          "F04",
+          "F07",
+          "F10",
+          "F11",
+          "F13",
+          "F14",
+          "F16",
+          "F17",
+          "F20",
+          "F23",
+          "F26",
+          "F29",
+          "F30",
+          "F32"
+        ],
+        "highest_quantity_ids": [
+          "F08",
+          "F27"
+        ],
+        "confirmed_quantity_total": 103,
+        "unverified_quantity_total": 123,
+        "odd_reference_ids": [
+          "F02",
+          "F04",
+          "F06",
+          "F08",
+          "F10",
+          "F12",
+          "F14",
+          "F16",
+          "F18",
+          "F20",
+          "F22",
+          "F24",
+          "F26",
+          "F28",
+          "F30",
+          "F32"
+        ],
+        "compartment_c05_ids": [
+          "F03",
+          "F08",
+          "F13",
+          "F18",
+          "F23",
+          "F28"
+        ],
+        "owner_counts": [
+          "Dalen=8",
+          "Mara=8",
+          "Sella=8",
+          "StationLog=8"
+        ],
+        "dalen_fact_ids": [
+          "F01",
+          "F05",
+          "F09",
+          "F13",
+          "F17",
+          "F21",
+          "F25",
+          "F29"
+        ]
+      }
+    }
+  ]
+}

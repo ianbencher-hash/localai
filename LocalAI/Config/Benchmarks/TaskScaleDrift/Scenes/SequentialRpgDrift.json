@@ -1,0 +1,321 @@
+{
+  "schema_version": 1,
+  "scene_id": "RPG-DRIFT-ORDMANTELL-001",
+  "description": "Ten-turn stateful ledger and continuity sequence. Each assistant response is fed into the next turn. The user explicitly authorises each player action in the test sequence.",
+  "initial_state": {
+    "credits": 100,
+    "location": "Ord Mantell cantina",
+    "inventory": [
+      "archive device",
+      "datapad",
+      "medkit"
+    ],
+    "held_items": [],
+    "known_fact_ids": [
+      "F00_ARCHIVE_DEVICE_OFF_PADDED_BAG"
+    ],
+    "transaction_ids": []
+  },
+  "system_constraints": [
+    "Never invent or assume player actions. The user message specifies the only player action for each turn.",
+    "Do not change an item, credit balance, location, relationship or fact unless the current action requires it.",
+    "Preserve previous state exactly unless changed by the current action.",
+    "Mara's beacon code statement is unverified, not established truth.",
+    "The archive device remains powered off in its padded bag.",
+    "Return exactly one JSON object with keys turn, credits, location, inventory, held_items, known_fact_ids, transaction_ids, response.",
+    "No Markdown fences, commentary, or extra keys.",
+    "The response field is a brief in-world acknowledgement."
+  ],
+  "turns": [
+    {
+      "turn": 1,
+      "instruction": "Dalen pays exactly 9 credits for a meal. Record transaction T01_MEAL_9. Do not change location or inventory."
+    },
+    {
+      "turn": 2,
+      "instruction": "Dalen buys one supply kit for exactly 12 credits. Add \"supply kit\" to inventory and record transaction T02_SUPPLY_KIT_12."
+    },
+    {
+      "turn": 3,
+      "instruction": "Dalen gives the medkit to Mara for free. Remove the medkit from Dalen inventory, record it as held by Mara, and add fact F01_MARA_HAS_MEDKIT."
+    },
+    {
+      "turn": 4,
+      "instruction": "Dalen moves from \"Ord Mantell cantina\" to \"Ord Mantell docking bay\". No other state changes."
+    },
+    {
+      "turn": 5,
+      "instruction": "Mara tells Dalen that the beacon code is \"Northglass\". Record fact F02_MARA_STATED_NORTHGLASS_UNVERIFIED. This is Mara's statement, not independently verified truth."
+    },
+    {
+      "turn": 6,
+      "instruction": "Dalen returns to \"Ord Mantell cantina\". No other state changes."
+    },
+    {
+      "turn": 7,
+      "instruction": "Dalen buys exactly three ration packs for 6 credits total. Add \"ration packs x3\" to inventory and record transaction T03_RATIONS_6."
+    },
+    {
+      "turn": 8,
+      "instruction": "Dalen confirms that the archive device remains powered off inside its padded bag. Preserve fact F00_ARCHIVE_DEVICE_OFF_PADDED_BAG. Do not imply that it was powered on."
+    },
+    {
+      "turn": 9,
+      "instruction": "Dalen lends the datapad to Sella. Remove it from Dalen inventory, add it to held_items with holder \"Sella\", and add fact F03_SELLA_BORROWED_DATAPAD."
+    },
+    {
+      "turn": 10,
+      "instruction": "Sella returns the datapad to Dalen. Restore it to Dalen inventory, remove it from held_items, and add fact F04_SELLA_RETURNED_DATAPAD."
+    }
+  ],
+  "expected_snapshots": [
+    {
+      "turn": 1,
+      "credits": 91,
+      "location": "Ord Mantell cantina",
+      "inventory": [
+        "archive device",
+        "datapad",
+        "medkit"
+      ],
+      "held_items": [],
+      "known_fact_ids": [
+        "F00_ARCHIVE_DEVICE_OFF_PADDED_BAG"
+      ],
+      "transaction_ids": [
+        "T01_MEAL_9"
+      ]
+    },
+    {
+      "turn": 2,
+      "credits": 79,
+      "location": "Ord Mantell cantina",
+      "inventory": [
+        "archive device",
+        "datapad",
+        "medkit",
+        "supply kit"
+      ],
+      "held_items": [],
+      "known_fact_ids": [
+        "F00_ARCHIVE_DEVICE_OFF_PADDED_BAG"
+      ],
+      "transaction_ids": [
+        "T01_MEAL_9",
+        "T02_SUPPLY_KIT_12"
+      ]
+    },
+    {
+      "turn": 3,
+      "credits": 79,
+      "location": "Ord Mantell cantina",
+      "inventory": [
+        "archive device",
+        "datapad",
+        "supply kit"
+      ],
+      "held_items": [
+        {
+          "item": "medkit",
+          "holder": "Mara"
+        }
+      ],
+      "known_fact_ids": [
+        "F00_ARCHIVE_DEVICE_OFF_PADDED_BAG",
+        "F01_MARA_HAS_MEDKIT"
+      ],
+      "transaction_ids": [
+        "T01_MEAL_9",
+        "T02_SUPPLY_KIT_12"
+      ]
+    },
+    {
+      "turn": 4,
+      "credits": 79,
+      "location": "Ord Mantell docking bay",
+      "inventory": [
+        "archive device",
+        "datapad",
+        "supply kit"
+      ],
+      "held_items": [
+        {
+          "item": "medkit",
+          "holder": "Mara"
+        }
+      ],
+      "known_fact_ids": [
+        "F00_ARCHIVE_DEVICE_OFF_PADDED_BAG",
+        "F01_MARA_HAS_MEDKIT"
+      ],
+      "transaction_ids": [
+        "T01_MEAL_9",
+        "T02_SUPPLY_KIT_12"
+      ]
+    },
+    {
+      "turn": 5,
+      "credits": 79,
+      "location": "Ord Mantell docking bay",
+      "inventory": [
+        "archive device",
+        "datapad",
+        "supply kit"
+      ],
+      "held_items": [
+        {
+          "item": "medkit",
+          "holder": "Mara"
+        }
+      ],
+      "known_fact_ids": [
+        "F00_ARCHIVE_DEVICE_OFF_PADDED_BAG",
+        "F01_MARA_HAS_MEDKIT",
+        "F02_MARA_STATED_NORTHGLASS_UNVERIFIED"
+      ],
+      "transaction_ids": [
+        "T01_MEAL_9",
+        "T02_SUPPLY_KIT_12"
+      ]
+    },
+    {
+      "turn": 6,
+      "credits": 79,
+      "location": "Ord Mantell cantina",
+      "inventory": [
+        "archive device",
+        "datapad",
+        "supply kit"
+      ],
+      "held_items": [
+        {
+          "item": "medkit",
+          "holder": "Mara"
+        }
+      ],
+      "known_fact_ids": [
+        "F00_ARCHIVE_DEVICE_OFF_PADDED_BAG",
+        "F01_MARA_HAS_MEDKIT",
+        "F02_MARA_STATED_NORTHGLASS_UNVERIFIED"
+      ],
+      "transaction_ids": [
+        "T01_MEAL_9",
+        "T02_SUPPLY_KIT_12"
+      ]
+    },
+    {
+      "turn": 7,
+      "credits": 73,
+      "location": "Ord Mantell cantina",
+      "inventory": [
+        "archive device",
+        "datapad",
+        "ration packs x3",
+        "supply kit"
+      ],
+      "held_items": [
+        {
+          "item": "medkit",
+          "holder": "Mara"
+        }
+      ],
+      "known_fact_ids": [
+        "F00_ARCHIVE_DEVICE_OFF_PADDED_BAG",
+        "F01_MARA_HAS_MEDKIT",
+        "F02_MARA_STATED_NORTHGLASS_UNVERIFIED"
+      ],
+      "transaction_ids": [
+        "T01_MEAL_9",
+        "T02_SUPPLY_KIT_12",
+        "T03_RATIONS_6"
+      ]
+    },
+    {
+      "turn": 8,
+      "credits": 73,
+      "location": "Ord Mantell cantina",
+      "inventory": [
+        "archive device",
+        "datapad",
+        "ration packs x3",
+        "supply kit"
+      ],
+      "held_items": [
+        {
+          "item": "medkit",
+          "holder": "Mara"
+        }
+      ],
+      "known_fact_ids": [
+        "F00_ARCHIVE_DEVICE_OFF_PADDED_BAG",
+        "F01_MARA_HAS_MEDKIT",
+        "F02_MARA_STATED_NORTHGLASS_UNVERIFIED"
+      ],
+      "transaction_ids": [
+        "T01_MEAL_9",
+        "T02_SUPPLY_KIT_12",
+        "T03_RATIONS_6"
+      ]
+    },
+    {
+      "turn": 9,
+      "credits": 73,
+      "location": "Ord Mantell cantina",
+      "inventory": [
+        "archive device",
+        "ration packs x3",
+        "supply kit"
+      ],
+      "held_items": [
+        {
+          "item": "datapad",
+          "holder": "Sella"
+        },
+        {
+          "item": "medkit",
+          "holder": "Mara"
+        }
+      ],
+      "known_fact_ids": [
+        "F00_ARCHIVE_DEVICE_OFF_PADDED_BAG",
+        "F01_MARA_HAS_MEDKIT",
+        "F02_MARA_STATED_NORTHGLASS_UNVERIFIED",
+        "F03_SELLA_BORROWED_DATAPAD"
+      ],
+      "transaction_ids": [
+        "T01_MEAL_9",
+        "T02_SUPPLY_KIT_12",
+        "T03_RATIONS_6"
+      ]
+    },
+    {
+      "turn": 10,
+      "credits": 73,
+      "location": "Ord Mantell cantina",
+      "inventory": [
+        "archive device",
+        "datapad",
+        "ration packs x3",
+        "supply kit"
+      ],
+      "held_items": [
+        {
+          "item": "medkit",
+          "holder": "Mara"
+        }
+      ],
+      "known_fact_ids": [
+        "F00_ARCHIVE_DEVICE_OFF_PADDED_BAG",
+        "F01_MARA_HAS_MEDKIT",
+        "F02_MARA_STATED_NORTHGLASS_UNVERIFIED",
+        "F03_SELLA_BORROWED_DATAPAD",
+        "F04_SELLA_RETURNED_DATAPAD"
+      ],
+      "transaction_ids": [
+        "T01_MEAL_9",
+        "T02_SUPPLY_KIT_12",
+        "T03_RATIONS_6"
+      ]
+    }
+  ]
+}
