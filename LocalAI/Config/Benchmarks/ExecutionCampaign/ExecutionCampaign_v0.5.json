@@ -120,7 +120,7 @@
     },
     {
       "ModelId": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS",
-      "RuntimeId": "RustingStrata-1.8.9-Vulkan-PLE-Disk",
+      "RuntimeId": "RustingStrata-1.8.9-Vulkan",
       "ExpectedFirstShard": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
       "ExpectedSecondShard": "Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
       "FirstShardBytes": 15537914080,
