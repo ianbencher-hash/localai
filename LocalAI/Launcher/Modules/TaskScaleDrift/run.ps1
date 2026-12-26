@@ -348,7 +348,15 @@ function Save-TaskScaleRun {
     if(@($index.records|Where-Object{[string]$_.run_id -eq [string]$Record.RunId}).Count -gt 0){throw ('Task Scale/Drift index already contains this RunId; refusing duplicate append: '+$Record.RunId)}
     $index.records=@($index.records)+@([pscustomobject]@{run_id=[string]$Record.RunId;kind=[string]$Record.Kind;qualification_key=[string]$Record.QualificationKey;model_file=[string]$Record.ModelFile;model_profile_id=[string]$Record.ModelProfileId;preset_id=[string]$Record.PresetId;runtime_backend=[string]$Record.RuntimeBackend;runtime_version=[string]$Record.RuntimeVersion;status=[string]$Record.Status;qualifier_status=[string]$Record.QualifierStatus;tags=@($Record.QualificationTags);evidence_json=$jsonPath;created_at=(Get-Date).ToString('o')})
     Write-TaskScaleJsonAtomically -Path $indexPath -InputObject $index -Depth 30
-    if($Record.CheckpointJsonPath -and (Test-Path -LiteralPath ([string]$Record.CheckpointJsonPath) -PathType Leaf)){Remove-Item -LiteralPath ([string]$Record.CheckpointJsonPath) -Force -ErrorAction SilentlyContinue}
+    $checkpointJsonPath=''
+    if($Record -is [System.Collections.IDictionary]){
+        if($Record.Contains('CheckpointJsonPath')){$checkpointJsonPath=[string]$Record['CheckpointJsonPath']}
+    }elseif($Record.PSObject.Properties.Name -contains 'CheckpointJsonPath'){
+        $checkpointJsonPath=[string]$Record.CheckpointJsonPath
+    }
+    if(-not [string]::IsNullOrWhiteSpace($checkpointJsonPath) -and (Test-Path -LiteralPath $checkpointJsonPath -PathType Leaf)){
+        Remove-Item -LiteralPath $checkpointJsonPath -Force -ErrorAction SilentlyContinue
+    }
     return [pscustomobject]@{JsonPath=$jsonPath;TextPath=$textPath;IndexPath=$indexPath}
 }
 function Invoke-TaskScaleLadder {
