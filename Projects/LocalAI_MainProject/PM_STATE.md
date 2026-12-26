@@ -148,14 +148,19 @@ The five-file report confirms:
 
 The uploaded wrapper ZIP cited in the report has SHA-256 `ab4476cf4468324f17625be85c7ceb557d1919fdc3a0d177b66170b27ba11187`. The work-order handout package cited separately has SHA-256 `6cc0ace3607c50ac8f499b822d56af583f3980045efa98b7f33188f7cc4c6e50`. Do not confuse these two archives.
 
-### Next continuity-session instruction
+### Next chat sequence — corrected distinction (2026-12-26)
 
-The user expects the next continuity PM task/order to begin with the exact label **“Phase One Audit Report (2)”**, contingent on this handover succeeding. Treat that as the next session/task label, not proof that the menu-suppression work order has been issued or that a new programme phase is already complete.
+There are two separate chat tracks. Do not conflate them:
 
-On opening that next chat:
+**Next continuity / PM chat:** `Review project overview (4)` (the series is currently at `Review project overview (3)`, with (4) expected next). This is the next chat that should read this GitHub synchronization record.
+
+Its startup procedure:
 1. Read this `PM_STATE.md` first, then `CONTINUITY_CONTEXT.md`.
-2. Read the user's new opening instruction for **Phase One Audit Report (2)** and reconcile it with this checkpoint before proposing or issuing any order.
-3. Verify live `main`, PR #7/#8/#9, relevant branch heads and exact source blobs. Current main has advanced since the previous PM-state snapshot.
-4. Do not revive the stale Phase 2A proposal or invent another workstream from old handovers.
-5. Keep the legacy Workbench suppression work order **proposed / awaiting PM issuance** unless the new user instruction or controlling PM decision explicitly issues, supersedes or cancels it.
-6. Continue updating this PM record after every materially relevant response, and verify each GitHub write succeeded before reporting it.
+2. Verify live `main`, PR #7/#8/#9, relevant branch heads, PR comments/diffs and exact source blobs.
+3. Reconcile the user's opening instructions and latest synopsis against the saved handover. Do not assume older assistant proposals were adopted.
+4. Determine the next controlling PM action from the current instructions and evidence. Do not revive the stale Phase 2A proposal.
+5. Continue updating this PM record after every materially relevant response, and verify each GitHub write succeeded before reporting it.
+
+**Next Executioner tab:** `Phase One Audit Report (2)`. This is not the next continuity chat. It is the next Executioner task/tab, and will be opened from a new continuity chat only after that continuity chat has reviewed the current project state and prepared/issued the next controlling Executioner order. Do not start this Executioner order from this handover alone; the incoming `Review project overview (4)` chat must determine the exact scope and authorization first.
+
+The legacy Workbench menu-suppression order remains **proposed / awaiting PM issuance** unless the incoming continuity chat or a later explicit user/PM decision issues, supersedes or cancels it.
