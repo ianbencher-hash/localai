@@ -256,6 +256,8 @@ $baselineHashes=@{
     )
     'launcher/engine/diagnostics/test-benchmarkcampaignv0160.ps1'=@(
         'ebc3e9e9b49a88a555d8ce50bd3cff70d60a51fe174d203800a7b3967021fea3'
+        # Exact SHA-256 from the previously delivered LocalAI_BenchmarkMenu_v0.7 package.
+        'd971e96acffc25d5b97a4c0b71c7b8ef787517ff621ad8f2152da0b3de3c6c3f'
     )
 
 }
