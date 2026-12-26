@@ -1079,7 +1079,12 @@ function Invoke-ECQwenJob {
     if([string]::IsNullOrWhiteSpace($visible)){[void]$warnings.Add('Visible assistant content is empty.')}
     $status='Completed';if($warnings.Count -gt 0){$status='CompletedWithWarnings'}
     $generationSeconds=((Get-Date)-$start).TotalSeconds
-    $pacingDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds $generationSeconds -PromptTokens $(if($null -ne $actualPrompt){[int]$actualPrompt}else{[int]$tokenCount}) -CompletionTokens $(if($null -ne $completion){[int]$completion}else{0}) -ConsecutiveHeavyRuns $script:ECConsecutiveHeavyRuns -TelemetryStatus 'Unavailable_TimerFallback'
+    $pacingPromptTokens=$tokenCount;$pacingPromptTokenSource='PreflightTokenCount'
+    if($null -ne $actualPrompt){$pacingPromptTokens=[int]$actualPrompt;$pacingPromptTokenSource='ResponseUsage'}
+    $pacingCompletionTokens=$null;$pacingCompletionTokenSource='Unavailable'
+    if($null -ne $completion){$pacingCompletionTokens=$completion;$pacingCompletionTokenSource='ResponseUsage'}
+    $pacingTokenUsageStatus=if($null -ne $pacingPromptTokens -and $null -ne $pacingCompletionTokens){'Complete'}elseif($null -ne $pacingPromptTokens -or $null -ne $pacingCompletionTokens){'Partial'}else{'Unavailable'}
+    $pacingDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds $generationSeconds -PromptTokens $pacingPromptTokens -CompletionTokens $pacingCompletionTokens -ConsecutiveHeavyRuns $script:ECConsecutiveHeavyRuns -TelemetryStatus 'Unavailable_TimerFallback'
     if($pacingDecision.WorkloadClass -in @('Heavy','VeryHeavy')){$script:ECConsecutiveHeavyRuns++}else{$script:ECConsecutiveHeavyRuns=0}
     $pacingWait=Wait-LocalAIThermalPacing -Decision $pacingDecision -Label ($Job.ModelId+'/'+$Job.SceneId)
     $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
@@ -1113,6 +1118,7 @@ function Invoke-ECQwenJob {
         TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
         QualifiedContextTiers=@($plan.SupportedContextTiers);ApiContextTokens=$Runtime.ApiContextTokens;ApiIdentityVerifiedAt=$Runtime.ApiIdentityVerifiedAt
         ActualPromptTokens=$actualPrompt;PromptCountParityPassed=[bool]$promptCountParityPassed;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
+        PacingPromptTokens=$pacingPromptTokens;PacingPromptTokenSource=$pacingPromptTokenSource;PacingCompletionTokens=$pacingCompletionTokens;PacingCompletionTokenSource=$pacingCompletionTokenSource;PacingTokenUsageStatus=$pacingTokenUsageStatus
         Request=$body;RequestJSON=$requestJson;RequestSHA256=$requestSha;RequestContractSHA256=$requestSha;Response=$response
         TemplateIdentitySHA256=$templateIdentity
         RuntimeBuildInfo=$runtimeBuildInfo;RuntimeBuildInfoSHA256=$runtimeBuildInfoSha
