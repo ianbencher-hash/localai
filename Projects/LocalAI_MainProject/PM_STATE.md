@@ -264,4 +264,20 @@ Live PR #11 at order issuance: open and unmerged; head `f6de67fdbc248bbb84430952
 - PR #8 open/unmerged: head `64e15eebab04608872ad076198a9189541f9000f`, based on PR #7.
 - PR #9 open/draft: head `6473c706e06c48258a546bdff59fdfb8d6cfe22f`, branch holds PM_STATE and CONTINUITY_CONTEXT.
 - PR #10 open/unmerged: head `5e7c421f187f6e30abb4954e206c1718923e72b6`, Phase One P0 preserve-only regression source/CI accepted.
-- PR #11 open/unmerged: head `f6de67fdbc248bbb8443095275721e7b62d152e7`, Executioner continuity document only; maintenance order 8100303014 is current.
+- PR #11 open/unmerged/non-draft: head `73b39b9d338f102037ec83d6fc08f83586c15008`, base PR #10 at `5e7c421f187f6e30abb4954e206c1718923e72b6`, one changed file (`EXECUTIONER_STATE.md`); PM review requested one correction to a stale embedded head SHA. The existing branch divergence is intentionally preserved.
+
+
+## PM review — Executioner continuity PR #11 (2026-12-26)
+
+**Disposition: HELD_FOR_REVIEW; one documentation correction requested.** PR #11 is the existing Executioner-owned continuity-document PR. Live metadata independently verified:
+- PR #11 is open, unmerged and non-draft; head branch `executioner-state-continuity`, exact head `73b39b9d338f102037ec83d6fc08f83586c15008`.
+- Base branch remains `workbench-v017-preserve-only-regression-v0.1` at `5e7c421f187f6e30abb4954e206c1718923e72b6`.
+- The PR changes exactly one file: repository-root `EXECUTIONER_STATE.md`.
+- Compare result: diverged, four commits ahead and two behind the base; merge base `1fe46b62a1ef4135fa695111964483b28e3e5869`. This is the previously disclosed stacked-branch shape. No rebase, force-push, retarget or merge was performed or requested.
+- Live file blob fetched from `executioner-state-continuity`: `02e3b223d5dbe42f43cc6debd79050380bbdfb13`.
+- The file contains the required explicit PM document paths and branch ref, the strict three-way ownership boundary, the required startup sequence, and exactly one `## Update discipline` heading. The old ambiguous “locate/read PM_STATE.md” wording is absent.
+- No `pull_request` workflow runs were returned for head `73b39b9d338f102037ec83d6fc08f83586c15008`; this documentation-only PR has no reported CI evidence from that query.
+
+**Review finding:** the “Current stop point” in the file describes PR #11 as “now at head” `688a40775c9dea2599fce3f1fd46e51a03c0eeff`, but the live PR head is `73b39b9d338f102037ec83d6fc08f83586c15008`. This is a stale operational statement in the continuity record. A PM review comment was posted on PR #11, anchored to the current head, asking only that the earlier SHA be labelled as a prior checkpoint, the update commit be identified accurately, and future readers be told to re-fetch live PR state. GitHub did not permit a formal REQUEST_CHANGES review because the connected account owns the PR; the finding was therefore recorded as a non-blocking COMMENT review. No other edits are requested.
+
+PR #11 remains open and unmerged. The Executioner owns any correction to `EXECUTIONER_STATE.md`; the PM has not edited the Executioner branch. PR #10 and PR #9 remain unchanged. No target-machine, runtime, inference, benchmark, queue, `E:\\RAG`, or machine-configuration work was performed or authorized.
