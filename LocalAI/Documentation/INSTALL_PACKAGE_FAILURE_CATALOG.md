@@ -132,3 +132,21 @@ For each new incident record: ID; date; package/tool version; exact observed err
 - **Regression required:** Add separate CI cases for exact package source acceptance, any subsequently proven historical variant acceptance, and rejection of these still-unreviewed variants with byte-for-byte unchanged workspace state. Do not stage package files over the unknown fixtures and call that proof of local compatibility.
 - **Safety/governance:** No target files were modified by either reported attempt. Do not rerun installation until the two variants are individually traced and reconciled. PR #8 remains open/unmerged; PR #7 remains untouched.
 - **Recurrence status:** OPEN — do not weaken fail-closed hash validation. See [the full incident report](EXECUTION_CAMPAIGN_SOURCE_PROVENANCE_INCIDENT_2026-12-26.md).
+
+
+#### IP-009 evidence update — exact historical source pair identified (2026-12-26)
+
+The supplied local files have now been matched to **the same exact repository tree**, commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08`:
+
+- Engine Git blob: `281487d1d0374e0b439e5598e30d6d43a5097a08`.
+- Execution Campaign module runner Git blob: `bcf1a9686f44297115ffc21aeb8acce434a19071`.
+
+The subsequent approved changes are narrow and identifiable:
+- `b4e0d8465ad98081f15e98b5c77e670978eab69d` adds the shared JSON utility import/validation to the engine.
+- `32f6331d79a98cf460cd8bbecd19c4912506c4f3` removes the Qwen3.6 approval dependency from legacy option 9.
+
+This resolves provenance for these two files and shows they are a consistent pre-fix source pair, not arbitrary chat fragments. The wider interrupted-chat hypothesis remains unverified and may concern other workspace files.
+
+**Pending PM assessment:** Add the two exact historical Git blob IDs as path-scoped compatibility baselines only after approval. Replace the previous test that copied package files over the staged target with a true historical-upgrade fixture using the exact `ee71e65` source pair. Retain a negative unknown-variant test proving the installer still fails closed without changing any target bytes. Full details are in `EXECUTION_CAMPAIGN_SOURCE_PROVENANCE_INCIDENT_2026-12-26.md`.
+
+**Current status:** Provenance RESOLVED for these two paths; compatibility-policy acceptance and corrected regression AWAIT PM REVIEW. No target retry authorized.
