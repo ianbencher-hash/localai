@@ -214,8 +214,17 @@ function Get-RustingStrata189Qwen4ModelDefinition {
     if ([string]$definition.RuntimeRelativePath -ine [string]$runtime.ExecutableRelativePath -or [string]$definition.RuntimeSha256 -ine [string]$runtime.ExpectedSha256) {
         throw 'Qwen4 campaign runtime path/hash does not match the preferred RustingStrata 1.8.9 registry candidate.'
     }
-    if ([string]$definition.PlePath -ine [string]$registryModel.PleSourcePath -or [string]$definition.PlePath -ine [string]$registryModel.InitialPilotProfile.PlePath) {
-        throw 'Qwen4 campaign PLE path does not match the existing read-only runtime registry profile.'
+    if ([string]$definition.ExpectedFirstShard -cne [string]$registryModel.ExpectedFirstShard -or
+        [string]$definition.ExpectedSecondShard -cne [string]$registryModel.ExpectedSecondShardLink -or
+        [Int64]$definition.FirstShardBytes -ne [Int64]$registryModel.KnownFirstShardSizeBytes -or
+        [string]$definition.FirstShardSha256 -ine [string]$registryModel.KnownFirstShardSha256) {
+        throw 'Qwen4 campaign split-GGUF identity does not match the existing runtime registry model definition.'
+    }
+    if ([string]$definition.PlePath -ine [string]$registryModel.PleSourcePath -or
+        [string]$definition.PlePath -ine [string]$registryModel.InitialPilotProfile.PlePath -or
+        [Int64]$definition.PleBytes -ne [Int64]$registryModel.PleSizeBytes -or
+        [string]$definition.PleSha256 -ine [string]$registryModel.PleSha256) {
+        throw 'Qwen4 campaign PLE path/size/hash does not match the existing read-only runtime registry profile.'
     }
     $profile = $registryModel.InitialPilotProfile
     if ([int]$definition.InitialContextTokens -ne [int]$profile.ContextTokens -or
