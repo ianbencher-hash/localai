@@ -63,6 +63,7 @@ function Reset-TaskScaleScenario {
     $global:MockStopFailure = $false
     $global:MockForeignAtCleanup = $false
     $global:MockQualificationFailure = $false
+    $global:MockAllowSleep = $false
     $global:MockStartCalls = 0
     $global:MockLaunchCalls = 0
     $global:MockStopCalls = 0
@@ -80,6 +81,7 @@ function New-TaskScaleExistingRuntime {
     $global:MockPid = 42111
     $global:MockPortOwnerPid = if ($ForeignListener) { 49999 } else { $global:MockPid }
     $global:MockProcessCreatedAt = [DateTime]::UtcNow
+    $global:MockCommandLine = ('"{0}" --model "{1}"' -f $global:MockExePath,(Join-Path $script:MockWorkspace 'Models\GGUF\fixture.gguf'))
     $global:MockManagerApiModelId = 'fixture-api-model'
     $global:MockPipelineApiModelId = 'fixture-api-model'
     $fullModel = Join-Path $script:MockWorkspace 'Models\GGUF\fixture.gguf'
@@ -269,6 +271,7 @@ $state | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $statePath -Encodin
         }
     }
     function Get-Process {
+        [CmdletBinding()]
         param([int]$Id)
         if (-not $global:MockAlive -or [int]$Id -ne [int]$global:MockPid) { return $null }
         return [pscustomobject]@{
