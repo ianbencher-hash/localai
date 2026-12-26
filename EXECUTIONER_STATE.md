@@ -140,42 +140,49 @@ PM formally accepted the preserve-only installer regression at source/CI level i
 - The current Executioner order is Issue #5 comment [8100303014](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100303014), a documentation-only continuity maintenance task. This update completes that assignment's requested file changes and verification. Stop for PM review.
 - No target installation, runtime, inference, semantic benchmark, queue/lane release, preset promotion, `E:\\RAG` operation, machine-setting change, or PR merge is authorized by this documentation order. Phase 2/3/4 implementation remains outside its scope.
 
-## Current Phase 2.3 checkpoint — 2026-12-26
+## Current Phase 2.3 checkpoint — accepted at source/CI level (2026-12-26)
 
-**Executioner status: source implementation and exact-head synthetic CI gates complete; PR #14 is open for PM review. This is not PM acceptance and grants no target-operation authority.** This entry supersedes the earlier Phase 2.3 HOLD report at Issue #5 comment [8104976075](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8104976075), which accurately described the then-current startup failure.
+**PM disposition: ACCEPTED (DONE+VERIFIED) for repository source and synthetic CI only.** This supersedes the interim Phase 2.3 HOLD at Issue #5 comment [8104976075](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8104976075) and the Executioner handoff at [8105507026](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8105507026). The PM acceptance is recorded at [Issue #5 comment 8105615036](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8105615036) and in [PR #14's PM review comment](https://github.com/ianbencher-hash/localai/pull/14#issuecomment-8105614410).
 
 ### Source and implementation
 
 - Assigned feature branch: `koboldcpp-taskscale-runtimemanager-v0.1`.
-- Final verified source head: `33e64c7f977efaa61a9c301a954614da1c122264`.
-- Exact PR #8 controlling base: `64e15eebab04608872ad076198a9189541f9000f`; compare is **29 commits ahead, 0 behind**.
-- The first PM-identified blocker was repaired narrowly: TaskScale now reuses the host, port and executable already resolved by the PR #8 RuntimeManager, verifies configured Launcher.json host/port consistency, and only then records its configured endpoint identity. It does not create a second runtime supervisor or independently choose a different endpoint.
-- Synthetic execution exposed and corrected additional real implementation/test issues: PowerShell single-item model-ID array unrolling; optional checkpoint metadata/cleanup handling; and fixture coverage for refusal cases and PID creation-time mismatch. Production lifecycle continues to use PR #8 `Start-OrSwitchModel` and `Stop-CurrentManagedRuntime`.
+- Accepted feature head: `33e64c7f977efaa61a9c301a954614da1c122264`.
+- Exact PR #8 controlling base: `64e15eebab04608872ad076198a9189541f9000f`; compare is **29 commits ahead, 0 behind**, with ten changed files inside the assigned scope.
+- The startup defect was repaired: TaskScale reuses the host, port and executable already resolved by the PR #8 RuntimeManager, verifies configured Launcher.json host/port consistency, then records its configured endpoint identity. It does not create a second runtime supervisor or independently select a different endpoint.
+- The runner validates exact model, API identity/context, launch and generation profiles, PID, process executable/command line, process creation time and listener ownership. Sequential Drift retains one runtime through its turns; combined execution verifies release before restarting the same model/profile/preset/context tuple; cleanup failures cannot be represented as successful qualification.
+- Production lifecycle uses PR #8 `Start-OrSwitchModel` and `Stop-CurrentManagedRuntime`.
 - Current source blob identities: TaskScale runner `d02005d421a7d007c273513bd0ca02dfa40d7a02`; synthetic regression `86ddaa7eb94544bddb0dd338c2396e3c3674333c`; workflow `59b94db43c36c90cb4de47ac8f849c64282bf638`.
-- The ten-file feature diff is limited to the TaskScale module/manifest, three scene files, execution policy, TaskScale utility, shared cooldown gate, synthetic test and workflow. The alternate self-consistent v0.1.3 ZIP variant was not mixed into the installed-fingerprint-matched runner, manifest, utility or 30-second execution policy. Phase 3 thermal-policy reconciliation remains separate.
+- The ten-file feature diff retains the installed-fingerprint-matched TaskScale v0.1.3 runner/manifest/utility/policy lineage. The separate self-consistent v0.1.3 ZIP variant was not blended into it; the 30-second timer policy remains intact. Phase 3 thermal reconciliation is separate.
 
-### Exact-head Windows CI
+### Exact-head Windows CI and PM review
 
-Both CI events passed on the same exact feature head `33e64c7f977efaa61a9c301a954614da1c122264`:
+Both runs succeeded on the same exact source head `33e64c7f977efaa61a9c301a954614da1c122264`:
 
-- Push run #18 / [52020629979](https://github.com/ianbencher-hash/localai/actions/runs/52020629979): completed, conclusion **success**.
-- Pull-request run #19 / [52020808378](https://github.com/ianbencher-hash/localai/actions/runs/52020808378): completed, conclusion **success**.
-- Runner: Windows PowerShell `5.1.26100.34029`.
-- All seven PowerShell parser checks passed.
-- TaskScale / Sequential Drift RuntimeManager synthetic suite: **56 assertions passed**.
-- Existing Execution Campaign regressions passed, including the JSON utility/dependency checks and legacy-core independence check.
-- Both workflow jobs and overall runs completed successfully on the same head; this satisfies the assigned push-and-PR exact-head CI gate.
+- Push run #18 / [52020629979](https://github.com/ianbencher-hash/localai/actions/runs/52020629979): **success**.
+- Pull-request run #19 / [52020808378](https://github.com/ianbencher-hash/localai/actions/runs/52020808378): **success**.
+- Windows PowerShell `5.1.26100.34029`; all seven parser checks passed.
+- TaskScale / Sequential Drift synthetic orchestration suite: **56 assertions passed**.
+- Execution Campaign v0.5 diagnostics: **109 passed, 0 failed**.
+- JSON dependency and legacy-core independence regressions passed.
+- PM independently reviewed the source and actual Windows job logs and accepted Phase 2.3 at repository source/CI level.
 
-The harness uses a disposable temporary workspace, placeholder GGUF/executable files, a synthetic CoordinatorMode launcher, and mocked process/CIM, listener and HTTP/API boundaries. It does not launch a real KoboldCpp process, read model contents, call a real API, generate tokens, run a benchmark or alter target evidence.
+**Validation boundary:** the 56 assertions exercise the actual menu dispatcher and RuntimeManager orchestration, but use synthetic replacements for the inner Task Scale, Sequential Drift and Refusal Calibration scene-generation workers, plus mocked process/CIM/listener/API boundaries. No real model load, API request, inference, scene execution, benchmark outcome, target installation or target-machine menu discovery was tested. Do not present these results as actual model generation, end-to-end benchmark results, target qualification or target-side verification.
 
-### Pull request and current handoff
+### PM continuity and repository disposition
 
-- Phase 2.3 PR: [#14 — Phase 2.3: KoboldCpp TaskScale and Sequential Drift RuntimeManager orchestration](https://github.com/ianbencher-hash/localai/pull/14).
-- PR #14 is open and unmerged; head `33e64c7f977efaa61a9c301a954614da1c122264`; base branch `qwen36-semantic-pilot-readiness-v0.1` at `64e15eebab04608872ad076198a9189541f9000f`; ten changed files.
-- PR #8 remains open/unmerged at `64e15eebab04608872ad076198a9189541f9000f`. PR #13 remains open/unmerged at `bf647bfa046b952e49e5148ef8d02050da124521`. Neither was modified or merged.
-- PR #11 remains this separate Executioner continuity-document PR, still based on `workbench-v017-preserve-only-regression-v0.1` at `5e7c421f187f6e30abb4954e206c1718923e72b6`; only this root `EXECUTIONER_STATE.md` is changed by the documentation update.
+- PM-owned rolling state was committed and independently verified: `Projects/LocalAI_MainProject/PM_STATE.md`, ref `project-continuity-context-2026-12-26`, commit `951e5a15a4ac001785c9653a82517151ca6e419a`, blob `f184b509fd8e687d47ba87e0e38da662ffb059b2`. PM-owned `CONTINUITY_CONTEXT.md` remains on that same continuity ref. Executioner must read these records but must not edit them.
+- PR #14: **accepted at source/CI level; keep open and unmerged** pending the user's integration decision and final consolidated delivery plan.
+- PR #8 remains open/unmerged at `64e15eebab04608872ad076198a9189541f9000f`; PR #13 remains open/unmerged at `bf647bfa046b952e49e5148ef8d02050da124521`. Neither was modified or merged.
+- PR #11 remains the separate Executioner continuity-document PR, based on `workbench-v017-preserve-only-regression-v0.1` at `5e7c421f187f6e30abb4954e206c1718923e72b6`; this update must continue changing only repository-root `EXECUTIONER_STATE.md`.
 
-**Stop for PM source/CI review of PR #14.** Do not merge PR #14 or modify PM-owned `PM_STATE.md` / `CONTINUITY_CONTEXT.md`. No target installation or runtime, real model/API/inference, benchmark/qualification/matrix, queue release, preset promotion, `E:\\RAG` operation, machine/fan/power/BIOS/Gaming Hub change, or Phase 3/4 activity occurred or is authorized by this source/CI handoff. Phase 3 and Phase 4 remain blocked pending PM review and subsequent explicit orders.
+### Next phase and consolidated delivery constraint
+
+- Phase 3, workload-aware thermal pacing, is the next scheduled phase, but **has not started and is not authorized by Phase 2.3 acceptance**. It requires its own scoped PM order. Do not begin Phase 3 source changes until that order is issued and read. Phase 4 menu decluttering remains later and blocked behind Phase 3.
+- Preserve the user's consolidated-update requirement: **do not issue an interim installer or update for PR #14**. After all scheduled bug-fix phases are complete and accepted, prepare one consolidated functioning update/package plus a short practical Windows software checklist.
+- The eventual consolidated verification must include actual menu visibility/selectability and dispatch, working intended benchmark-entrypoint tests (launch, completion and expected records), cleanup/return/error/owner-release verification, and clear separation between CI evidence and target/user checks. CI acceptance alone is not target qualification or software-delivery verification.
+
+**Current stop point: wait for a separate scoped PM order for Phase 3.** Do not merge PR #14 or modify PM-owned documents. No target installation/runtime, real model/API/inference, benchmark/qualification/matrix, queue release, preset promotion, `E:\\RAG` operation, machine/fan/power/BIOS/Gaming Hub change or Phase 4 work occurred or is authorized by this acceptance.
 
 ## Startup sequence for every new Executioner continuity session
 
