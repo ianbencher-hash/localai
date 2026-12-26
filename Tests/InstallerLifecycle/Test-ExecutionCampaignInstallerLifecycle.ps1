@@ -182,15 +182,21 @@ try{
     # Four additional Workbench v0.17.0 dependencies are pinned fixture-only inputs.
     # They are never added to the production package or canonical-main checkout.
     $supportFixtureFiles=@(
-        [pscustomobject]@{RelativePath='Launcher/Engine/Compute/ThermalCooldownGate.ps1';GitBlob='5eae7cc9abaf16c81641aacefd96746194e85378';Bytes=3992},
-        [pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/NightlyQualification.ps1';GitBlob='40083634eaccad1143dd9eb3650dd2328dd91f69';Bytes=87354},
-        [pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1';GitBlob='9491591d1813b31ea12ee0157febaec3ac7ff5cf';Bytes=2324},
-        [pscustomobject]@{RelativePath='Config/Benchmarks/Standalone/NightlyExperimentPlan.json';GitBlob='630479163cbb3d5fc432bfb314a2b5522e82c6f9';Bytes=18524}
+        [pscustomobject]@{RelativePath='Launcher/Engine/Compute/ThermalCooldownGate.ps1';GitBlob='5eae7cc9abaf16c81641aacefd96746194e85378';Sha256='07c24e2d8af53727e03e4b0f5623f4e036928b1f027ec3093182b7f780e5d513';Bytes=3992},
+        [pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/NightlyQualification.ps1';GitBlob='40083634eaccad1143dd9eb3650dd2328dd91f69';Sha256='df827f70d4d13f131c435a416ce66d90a0de68ef7450e3d3a51bc84d026e7f95';Bytes=87354},
+        [pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1';GitBlob='9491591d1813b31ea12ee0157febaec3ac7ff5cf';Sha256='078ce013db9cc528e406cd4c491ede3e9b5bbc1e5be20dd1adb942f654d23696';Bytes=2324},
+        [pscustomobject]@{RelativePath='Config/Benchmarks/Standalone/NightlyExperimentPlan.json';GitBlob='630479163cbb3d5fc432bfb314a2b5522e82c6f9';Sha256='365394493514efae89ec3eeb5a947811b2a5f4c15c4108a937660bc7c69fc67b';Bytes=18524}
     )
     foreach($fixture in $supportFixtureFiles){
         $fixturePath=Join-Path $VerifiedWorkbenchSupportFixtureRoot (([string]$fixture.RelativePath).Replace('/','\'))
         Assert-Lifecycle (Test-Path -LiteralPath $fixturePath -PathType Leaf) ('Pinned Workbench support fixture exists: '+[string]$fixture.RelativePath)
-        Assert-Lifecycle ((Get-GitBlobSha1 -Path $fixturePath) -ceq [string]$fixture.GitBlob) ('Pinned Workbench support fixture matches Git blob: '+[string]$fixture.RelativePath)
+        # The installer's Get-GitBlobSha1 helper normalizes CRLF for Windows checkout comparisons.
+        # These fixtures are raw Git blobs, and NightlyExperimentPlan.json intentionally stores CRLF;
+        # use git hash-object --no-filters so the identity check covers the exact extracted bytes.
+        $actualFixtureBlob=(& git hash-object --no-filters $fixturePath).Trim()
+        if($LASTEXITCODE -ne 0){throw ('Could not calculate raw Git blob identity for '+[string]$fixture.RelativePath)}
+        Assert-Lifecycle ($actualFixtureBlob -ceq [string]$fixture.GitBlob) ('Pinned Workbench support fixture matches raw Git blob: '+[string]$fixture.RelativePath)
+        Assert-Lifecycle ((Get-Sha256 $fixturePath) -ceq [string]$fixture.Sha256) ('Pinned Workbench support fixture matches raw-byte SHA-256: '+[string]$fixture.RelativePath)
         $fixtureInfo=Get-Item -LiteralPath $fixturePath
         Assert-Lifecycle ([long]$fixtureInfo.Length -eq [long]$fixture.Bytes) ('Pinned Workbench support fixture has exact byte length: '+[string]$fixture.RelativePath)
         Write-Host ('WORKBENCH_SUPPORT_FIXTURE_SHA256 '+[string]$fixture.RelativePath+' '+(Get-Sha256 $fixturePath)+' bytes='+[string]$fixtureInfo.Length+' git_blob='+[string]$fixture.GitBlob) -ForegroundColor Cyan
