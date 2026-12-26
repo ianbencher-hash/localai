@@ -1,6 +1,6 @@
 # Execution Campaign workspace source-provenance incident — 2026-12-26
 
-**Status: PM-APPROVED IMPLEMENTATION — exact historical provenance identified; path-scoped compatibility and corrected lifecycle regression authorized; exact-head CI pending.**  
+**Status: PM-APPROVED AND CI-VALIDATED — exact historical provenance, path-scoped compatibility, and historical/negative installer lifecycle regressions passed Windows PowerShell 5.1 run #116 (244 lifecycle assertions). Target installation and merge remain unauthorized.**  
 **Affected package:** `LocalAI_ExecutionCampaign_v0.5`  
 **Affected workspace paths:**
 - `Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1`
@@ -138,3 +138,16 @@ The operator's estimate of 10–20 affected chats remains an operator hypothesis
 - [Installer and evidence-upload failure catalog](INSTALL_PACKAGE_FAILURE_CATALOG.md)
 - [PR #8](https://github.com/ianbencher-hash/localai/pull/8)
 - [CI run #114](https://github.com/ianbencher-hash/localai/actions/runs/51918085484)
+
+
+## 2026-12-26 implementation and CI completion update
+
+PM approval was recorded in [PR #8 decision comment 8094851807](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8094851807). The two exact historical Git blob identities are now present only in their corresponding path-specific installer compatibility arrays. The existing fail-closed SHA validation and Git-blob-to-local-SHA256 mapping remain intact.
+
+The lifecycle regression now uses the real source files from commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08`, checks both historical blob identities before invoking the installer, and verifies all 43 payload hashes after installation into a disposable canonical-main workspace. Its negative case deliberately modifies the historical engine and confirms the installer rejects it before APPLY, with every workspace file path and SHA-256 unchanged.
+
+**Validation:** GitHub Actions run [#116](https://github.com/ianbencher-hash/localai/actions/runs/51960517907) completed with conclusion `success` on executable/test/workflow head `89e7873abf1674c20df976b6f0329fd51e1074a7`. The Windows PowerShell 5.1 lifecycle suite reported **244 passing assertions**. All other workflow steps, including parse checks, campaign diagnostics, thermal tests, installer build/preflight, and artifact upload, also passed.
+
+Published installer artifact: `LocalAI_ExecutionCampaign_v0.5`, artifact ID `17916582864`, SHA-256 `b0fcee024be105fcc2774d8221a6b3a461b807240e82c6b75addc7be623e62cf`.
+
+This completion note is documentation-only and does not change the executable, workflow, or test files validated by run #116. No target installation, whole-directory replacement, or PR merge was performed or authorized. PR #8 remains open and unmerged; PR #7 remains untouched.
