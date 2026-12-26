@@ -393,3 +393,73 @@ Planned role, subject to later user approval:
 
 This is only a future planning note. It does not start Phase 4 early or alter the established order: finish Phase 2.3, then Phase 3 thermal reconciliation, then Phase 4 decluttering, and only then final integration/one-update delivery with design input in context.
 
+## Phase 2.3 source-reconciliation checkpoint — interrupted Executioner handover (2026-12-26)
+
+**Status: SOURCE RECONCILIATION IN PROGRESS. No implementation is accepted or evidenced.** The user supplied the interrupted Executioner chat's activity summary. It contains claims of implementation and test construction but ended before a final report, exact commit, file list or CI evidence. Independent live GitHub verification shows no committed Phase 2.3 change:
+- Branch `koboldcpp-taskscale-runtimemanager-v0.1` exists but currently points to the unchanged PR #8 base `64e15eebab04608872ad076198a9189541f9000f`.
+- No Phase 2.3 PR exists. PR #8 remains open/unmerged at that same head.
+- No source changes, test blobs, CI runs or runtime test results are accepted on the strength of the interrupted chat transcript.
+- The replacement Executioner should re-fetch these references at startup. Reuse the already-existing feature branch only if it is still exactly at the current PR #8 head; do not create a duplicate branch. If PR #8 moves, stop as required by the controlling order.
+
+Controlling Phase 2.3 order remains Issue #5 comment [8102157167](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8102157167), under recovery-order item 6 [8083978967](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8083978967). The first required task is still provenance/source reconciliation, before code changes.
+
+### Verified TaskScale/Drift source candidates
+
+**Canonical PR #8 tree:** recursive tree at `64e15eebab04608872ad076198a9189541f9000f` has 862 entries and no tracked TaskScaleDrift module, TaskScaleDrift utility, TaskScale config or Sequential Drift qualification asset. It does contain the current RuntimeManager, KoboldCpp, PipelineRunner, StandaloneBenchmarks and ExecutionCampaignEngine.
+
+**Intake branch:** `benchmark-review/2026-12-25` contains uploaded TaskScale material under `AutomatedUploads`, not in the corresponding `LocalAI` working tree. Its `LocalAI/Launcher/Modules` tree has no TaskScaleDrift module. This branch is an intake/source candidate, not an approved canonical implementation base.
+
+Verified intake source objects:
+- `AutomatedUploads/Launcher/Modules/TaskScaleDrift/module.json`: blob `b2661937307ab1e624d80b4f45e90882630ab413`, 991 bytes; declares module Version `0.1.3`.
+- `AutomatedUploads/Launcher/Modules/TaskScaleDrift/run.ps1`: blob `c154d4f489b7f5b395a432c26758a6b37ab8f7c2`, 35,800 bytes.
+- `AutomatedUploads/Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1`: blob `e15eb6a7a37d5dc5e6d4aa20aff4bdb950f7b1b8`, 19,947 bytes.
+- `AutomatedUploads/Documentation/TASK_SCALE_DRIFT_QUALIFICATION_v0.1.2.txt`: blob `8c74039dc9ecdbc12cd6b1bb4ff40796ac9ab91d`, 7,168 bytes.
+- `AutomatedUploads/Documentation/TASK_SCALE_DRIFT_QUALIFICATION_v0.1.3.txt`: blob `800db04867b0ee70686fd42b4d299c58799c04e8`, 7,894 bytes.
+- TaskScale package v0.1.1 tree: `8731910abae1701d863cd2b90178871bcb422f67`; manifest blob `55a717b0da5d6a09f479c49e004551057f2c3187`.
+- TaskScale package v0.1.2 tree: `5dcd9f43a4c011ce0a61c79b59f7fb2988469d20`; manifest blob `39ab845b89290295639c658e568c7edd3d467490`.
+- v0.1.2 package module manifest blob `2f4e1d7edcd99c5bd7cc050ec816b4a724649868`, 858 bytes; declares Version `0.1.2`.
+- v0.1.2 package runner blob `c85ca788a97d2696ec35b9077aaf488dcd5dbe82`, 29,571 bytes.
+- v0.1.2 package shared utility blob `829b2b0ffa5b4eb5cc867113387c1987da6e6667`, 15,159 bytes. The v0.1.1 package uses the same shared utility blob.
+- v0.1.2 package documentation is `TASK_SCALE_DRIFT_QUALIFICATION_v0.1.2.txt`, blob `8c74039dc9ecdbc12cd6b1bb4ff40796ac9ab91d`.
+- Intake top-level upload runner and v0.1.2 package runner are different objects/content lengths. The top-level utility and package utility are also different objects/content lengths. Do not silently mix module, utility, policy, docs or manifest files from these variants.
+
+**Library qualification ZIPs:** Both `LocalAI_SingleModelLaunchQualification_v0.1.0.zip` and `LocalAI_SingleModelLaunchQualification_v0.1.0_BOMFIX1.zip` have been materialized and inspected. Their SHA-256 values are:
+- Original: `aef9e07d245f29325cd670cc7f6b2c9b025927c8181f6bcad841ca6bcb3d7b20`.
+- BOMFIX1: `2ae3c0729f2bdae07d0493431ce07bf06eb469a64b5e142f44539895bf100dd9`.
+
+The TaskScale payload entries in those two ZIPs are byte-identical to each other. Relevant entry SHA-256 values:
+- `Payload/Launcher/Modules/TaskScaleDrift/module.json`: `18e269dfb672a2d6d3f896aab024514953e62ec06313ebd0975d3089bebd3f46`, 991 bytes, Version `0.1.3`.
+- `Payload/Launcher/Modules/TaskScaleDrift/run.ps1`: `4d1e9f8c73a7490454fccf5baa5b13c7a4c90b7955d50ad75c0cc1477bb7df31`, 35,800 bytes.
+- `Payload/Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1`: `ad5b69bc0faabb935344fbdc5f6269ff0800e9d7189bbb83be55ddf2e4bdb4ca`, 19,947 bytes.
+- `Payload/Documentation/TASK_SCALE_DRIFT_QUALIFICATION_v0.1.3.txt`: `331e22c7b615408994b523b4db46dd17689861442a5cc7edc87397cf36868d32`, 7,894 bytes.
+- Three scene/config files are shared across these package copies: refusal scene `2f3b1a23cbb67985b8e0db4a75da1fcfb4fff50175880eaaf8982424690290ee`; sequential RPG scene `b0c8da82391a4b38c4a5ba591f869224f715f840c11170e147bf38a3fef67908`; task-scale ladder `93b15c535c8fd9665a411a45da4f002bd0d420c097c2737b143b5559ea2afb22`. The ZIP also contains the 100-row `ExactRunMatrix.csv/json` nightly plan; it is separate from the TaskScale ladder scenes and must not be executed or changed under Phase 2.3.
+
+**Important package-integrity discrepancy:** The embedded `Installer/TaskScaleV012UpdateManifest.json` claims PackageId `LocalAI_TaskScaleDriftQualification_v0.1.2` and expected file lengths/hashes for a different v0.1.2 payload. The actual ZIP carries a Version `0.1.3` TaskScale module and docs, with the larger v0.1.3 runner and utility. For example, the manifest expects runner 29,571 bytes/SHA-256 `61232e919c2cceedc758dd2678a9e1fde335c7929cd6f7372db1558c298f2b97`, but the actual ZIP entry is 35,800 bytes/SHA-256 `4d1e9f8c73a7490454fccf5baa5b13c7a4c90b7955d50ad75c0cc1477bb7df31`; the manifest expects utility 15,159 bytes/SHA-256 `2e037c0b8f7692e0d05de30006c07c2f66cda6f3f056977e37126ff8ebc58b0b`, but the actual ZIP entry is 19,947 bytes/SHA-256 `ad5b69bc0faabb935344fbdc5f6269ff0800e9d7189bbb83be55ddf2e4bdb4ca`. The module and documentation entries likewise differ from the v0.1.2 manifest. Do not treat this ZIP as a self-consistent install package or authoritative package proof. Reconcile the package lineage and installer manifest before choosing its source files.
+
+### Runtime orchestration findings
+
+The old TaskScale module variants examined dot-source RuntimeManager using `-LibraryMode`, but this is not the same as orchestrating the runtime:
+- Their target-resolution path calls `Get-CurrentRuntime` and requires an already-running `ApiReady`, `SafeToManage` runtime with state. It then resolves the active model context and prompts for a preset.
+- The examined TaskScale runner variants use `Get-CurrentRuntime` / runtime stability checks, but do not call `Start-OrSwitchModel` or `Stop-CurrentManagedRuntime`.
+- Their qualification docs explicitly say the module does not launch, stop or switch models and requires the model to be loaded first.
+- In contrast, PR #8's current RuntimeManager already exposes `Start-OrSwitchModel` and `Stop-CurrentManagedRuntime` in library mode. Current PR #8 blobs: RuntimeManager `14537d8c049a6fd95fc7479bf2e9000b49b52ce8c`; KoboldCpp `145148c991f81e47abaa35d4bd87b4f19b5e7b01`. Its start adapter invokes the existing KoboldCpp module's exact-target CoordinatorMode path and its stop adapter performs owner-verified process-tree and port-release checks.
+- Intake-copy RuntimeManager and KoboldCpp are different blobs (`a6f7a01cf0a45db4f384a6648a5f03b0187cac7a` and `5cd00665f4864db38222494bc164149caf2d8681` respectively). Do not transplant these over PR #8's current RuntimeManager/KoboldCpp implementations.
+
+The source gap and likely lifecycle mismatch are therefore now concrete: an installed/archived TaskScale entry path relies on a manually preloaded model, while the Phase 2.3 order requires entrypoints to orchestrate model start/validation and safe release through the current PR #8 RuntimeManager. Exact source authority, exact intended entrypoint version and the semantic timing of cleanup must still be decided from the complete evidence before implementation. Do not assume a separate Sequential Drift module exists; the verified candidates are one TaskScaleDrift module with distinct Task Scale and Sequential Drift menu functions.
+
+### Required replacement Executioner startup / continuation
+
+A replacement Executioner chat should:
+1. Load current `PM_STATE.md` and `CONTINUITY_CONTEXT.md` by exact path and ref `project-continuity-context-2026-12-26`, then re-fetch Issue #5 order 8102157167, PR #8, PR #13 and the existing feature branch.
+2. Search the live GitHub repository for any commit/PR/files the interrupted chat may have created. The branch currently points to the PR #8 base and no Phase 2.3 PR exists; only reuse work that can be fetched by exact path and SHA. Treat the interrupted transcript's verbs ("implemented", "created") as unverified activity notes, not deliverables.
+3. Resume the existing branch if it still points exactly to the current PR #8 head. Do not create a duplicate branch, force-push, or silently rebase.
+4. Complete the version/source/package/installer reconciliation across the v0.1.1 package, v0.1.2 package, top-level v0.1.3 intake assets, v0.1.0 qualification ZIPs and installed-target evidence if present. Pick no version by filename alone. Recompute or verify exact SHA-256 for candidate files, compare package manifests to the bytes actually carried, verify RequiredPaths, associated scene/config and the 100-row nightly matrix provenance. Distinguish exact package payload from source upload and installed copy.
+5. Map the TaskScale task ladder and Sequential Drift function boundaries, model/preset selection and desired lifecycle handoff. Do not stop on every individual drift turn unless the approved design requires it; preserve the continuity conversation across turns. Clarify what a TaskScale "run" and a Sequential Drift "handoff" mean from the source and order, not guesswork.
+6. Use the current PR #8 RuntimeManager and KoboldCpp source as the only runtime-management implementation. Do not import the intake branch copies of RuntimeManager/KoboldCpp. Existing TaskScale variants already dot-source RuntimeManager in library mode but merely require a loaded instance; close the gap by using its established exact-target start/switch and safe stop functions, not by adding another process supervisor.
+7. Keep source analysis separate from implementation. If exact authoritative source/entrypoint cannot be justified, stop and report. If proceeding, make smallest changes to the actual TaskScale caller plus tests/workflow.
+8. Add robust Windows PowerShell 5.1 synthetic tests for actual menu-entry dispatch, model/profile exactness, API identity/context, start, sequential handoff, stop/release, unmanaged/foreign listener refusal, PID/start-time mismatch, launch timeout/failure, cleanup refusal/failure, false-completion prevention; all OS/process/CIM/API interactions stubbed.
+9. No actual model, runtime, API, inference, benchmark, qualification, matrix or queue; no target installation, no BAT, no E:RAG, no OMEN changes, no merge. Keep PRs #7/#8/#12/#13 unchanged. Phase 3 and 4 held.
+10. Push and PR CI on exact final head under Windows PowerShell 5.1 and report exact logs/counts, files/blobs, base/head, package provenance, source decisions and limits; stop for PM review.
+
+This checkpoint does not accept the interrupted Executioner work or alter Phase 2.3 scope. It supplements the existing order only with verified provenance findings and branch disposition.
+
