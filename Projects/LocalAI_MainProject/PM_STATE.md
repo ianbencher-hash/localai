@@ -525,3 +525,90 @@ The three restored commits therefore constitute dependency restoration only. The
 **HOLD. Phase 2.3 is not implementation-complete and is not accepted.** Do not open a PR or report acceptance yet.
 
 Continue on the same assigned branch and exact PR #8 base. Restore the three exact scene files and execution policy from verified source objects; complete the v0.1.3 runner using only the existing PR #8 RuntimeManager for lifecycle ownership; implement synthetic Windows PowerShell 5.1 regressions for real menu dispatch, Task Scale cleanup, Sequential Drift same-runtime multi-turn continuity and lifecycle handoffs; then demonstrate passing Windows push/PR CI on the exact final head. No target runtime, model, API, inference, benchmark, qualification, queue, installer or workstation operation is authorized. Do not change the Phase 2.3 order or advance to Phase 3/4.
+
+
+## Phase 2.3 implementation review and exact-head CI failure — 2026-12-26
+
+**PM disposition: HOLD.** The previously missing implementation files have now been restored and the RuntimeManager orchestration source is present on the assigned feature branch. This is meaningful implementation progress, but the first exact-head Windows PowerShell 5.1 run failed before the synthetic regression scenarios executed. No Phase 2.3 acceptance or PR submission is authorized yet.
+
+### Live source state
+
+Assigned branch: `koboldcpp-taskscale-runtimemanager-v0.1`
+
+- Current head: `8e179efdd2d784d4654fc1a0daabc0f201e08e59`.
+- Controlling base: PR #8 head `64e15eebab04608872ad076198a9189541f9000f`.
+- Compare: 15 commits ahead, 0 behind.
+- Base-to-head diff: exactly ten added files; no modifications to the PR #8 RuntimeManager/KoboldCpp or other base files.
+
+| Added file | Git blob at current head |
+|---|---|
+| `.github/workflows/test-taskscale-runtime-orchestration-v0.1.yml` | `59b94db43c36c90cb4de47ac8f849c64282bf638` |
+| `LocalAI/Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json` | `9ab3af8a47211069efcd517b789bd996c28814e0` |
+| `LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json` | `5eda7eda7eb3982dd0b650bbb5c02df127c49a10` |
+| `LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json` | `d9b3e1c08f5a35654e9875c47cfb3f26f64f0430` |
+| `LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json` | `b9f508479540024a6cbb786c3d68cc136ebbec70` |
+| `LocalAI/Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1` | `e15eb6a7a37d5dc5e6d4aa20aff4bdb950f7b1b8` |
+| `LocalAI/Launcher/Engine/Compute/ThermalCooldownGate.ps1` | `5eae7cc9abaf16c81641aacefd96746194e85378` |
+| `LocalAI/Launcher/Engine/Diagnostics/Test-TaskScaleRuntimeOrchestrationV01.ps1` | `a495884731a8b7a2a494fe3d44f1b2c908858d15` |
+| `LocalAI/Launcher/Modules/TaskScaleDrift/module.json` | `b2661937307ab1e624d80b4f45e90882630ab413` |
+| `LocalAI/Launcher/Modules/TaskScaleDrift/run.ps1` | `da9c3e86eae3551aedab8b6e917630ae43dbc0fe` |
+
+### Static orchestration review
+
+The current runner is the installed-fingerprint-matched v0.1.3 behaviour baseline with RuntimeManager orchestration added. Static inspection shows:
+
+- Menu choices 1–4 dispatch to managed Task Scale, Sequential Drift, both, or Refusal Calibration paths.
+- Model start uses the PR #8 `Start-OrSwitchModel`; target validation checks managed state, API model identity, listener owner, exact model file, launch profile, generation profile and preset.
+- Sequential Drift uses one target and retains its messages array across turns; the same runtime identity is checked after each generation. Cleanup occurs at the sequence boundary, not each turn.
+- The combined option releases the Task Scale run, restarts the model and validates the original model/profile/preset/context tuple before starting Sequential Drift.
+- Cleanup uses PR #8 `Stop-CurrentManagedRuntime` and verifies API/listener release; failed cleanup changes the evidence to a non-promotable failure state.
+
+This is source review only. The failed regression run means these behaviours have not yet passed executable tests. The PR #8 RuntimeManager source remains blob `14537d8c049a6fd95fc7479bf2e9000b49b52ce8c`; no alternate RuntimeManager/KoboldCpp implementation was transplanted.
+
+### Exact-head Windows CI result
+
+Push workflow run: [52017292424](https://github.com/ianbencher-hash/localai/actions/runs/52017292424)  
+Job: `160833194805`, “Windows PowerShell 5.1 synthetic orchestration regressions”  
+Exact checked-out head: `8e179efdd2d784d4654fc1a0daabc0f201e08e59`  
+Result: **FAILURE**.
+
+- Windows PowerShell `5.1.26100.34029` was detected successfully.
+- Parser validation passed for all seven PowerShell files in the workflow.
+- The synthetic regression step aborted at `Test-TaskScaleRuntimeOrchestrationV01.ps1:248`, while dot-sourcing the runner: `The variable '$apiHost' cannot be retrieved because it has not been set.`
+- Root cause from current source inspection: the runner snapshots `$apiHost` into `$script:TaskScaleConfiguredHost` before initializing `$apiHost`. The current RuntimeManager defines `$hostAddress`, `$port` and `$exePath`, but does not define `$apiHost`. The original 35,800-byte installed-lineage runner initialized `$apiHost` before using it; the new orchestration edit moved the snapshot ahead of the initialization.
+- This is an actual runner initialization defect exposed by the test harness, not evidence of a Windows runner or parser problem. The scenario assertions did not execute; assertion count is therefore **not established**.
+- The existing Execution Campaign regression step was skipped after the synthetic suite failed.
+- The workflow has both push and pull_request triggers, with the PR trigger targeting `qwen36-semantic-pilot-readiness-v0.1`. There is no Phase 2.3 PR yet, so no PR-triggered CI run exists. The exact-head combined status endpoint returned no separate status records.
+
+Do not describe this as a passing Windows regression suite. The immediate repair is to initialize the runner's host value from the configured/RuntimeManager host before taking the identity snapshot, then rerun the workflow on the new exact head. Preserve the existing loopback-only policy and configured port/executable consistency.
+
+### Additional v0.1.3 archive reconciliation
+
+The Library contains `LocalAI_TaskScaleDriftQualification_v0.1.3.zip` (31,927 bytes). Its embedded v0.1.3 package manifest is internally consistent: all nine declared payload files were checked against the archive, and **9/9** lengths and SHA-256 values match.
+
+It is nevertheless a distinct v0.1.3 implementation variant, not the installed-fingerprint-matched variant:
+
+| Asset | Installed-fingerprint variant | Separate self-consistent v0.1.3 ZIP |
+|---|---:|---:|
+| Runner | 35,800 bytes | 29,810 bytes |
+| Module manifest | 991 bytes | 843 bytes |
+| Shared TaskScale utility | 19,947 bytes | 15,906 bytes |
+| Execution policy | 675 bytes | 705 bytes |
+
+The three scene JSON files are byte-identical across the variants and match the scene blobs restored to the feature branch. The remaining files are not interchangeable by version label alone. In particular, the newer archive policy has `CooldownAfterEveryInferenceSeconds = 0`; the 675-byte policy currently on the feature branch has 30 seconds. The newer archive policy SHA-256 is `d15bba60a224c863d1759195e5a50dbbd2b20d7abbcd8393172e327cc05cdc2a` (source Git blob `565c9ec4fde94855b88b5b2841651110f968ac62`); the branch policy is blob `9ab3af8a47211069efcd517b789bd996c28814e0`. The installed target inventory does not include Config, so it cannot establish which policy was installed.
+
+Keep the installed-fingerprint-matched runner/manifest/utility as the behaviour baseline. Reuse the three scene files because byte identity has been established. Do not silently swap the execution policy, module manifest, utility, runner or thermal helper from the second archive. Leave thermal-pacing reconciliation to Phase 3; no Phase 3 work is authorized by this checkpoint. The older SingleModel qualification ZIPs still carry a stale embedded v0.1.2 installer manifest and cannot certify their mixed v0.1.3 payload.
+
+### Repository, PR and safety disposition
+
+- PR #8 remains open and unmerged at `64e15eebab04608872ad076198a9189541f9000f`.
+- PR #13 remains open and unmerged at `bf647bfa046b952e49e5148ef8d02050da124521`.
+- PR #9 remains open/draft; this PM-state file is on its dedicated continuity branch.
+- No Phase 2.3 PR exists. Do not open one until exact-head Windows push CI passes and its logs/assertion count are reviewed. After that, open the Phase 2.3 PR against `qwen36-semantic-pilot-readiness-v0.1`, verify PR CI on the exact implementation head, and stop for PM review.
+- The Executioner reports no target-machine operation, real KoboldCpp process, model/API/inference, qualification/benchmark/matrix/queue execution, target evidence modification, merge or workstation setting change. Treat this as executioner-reported safety status; the PM review itself used GitHub and Library metadata/source only.
+- No merge, target operation, real runtime/model/API activity, benchmark/qualification, queue release, `E:\RAG` operation, or OMEN/power/fan/BIOS/Gaming Hub change was performed or authorized here.
+- Phase 2.3 remains **HOLD**. Phase 3 thermal pacing and Phase 4 menu decluttering remain blocked until the complete Phase 2 acceptance and subsequent PM review.
+
+### Continuity document locator clarification
+
+The PM-owned operational record is `Projects/LocalAI_MainProject/PM_STATE.md` on ref `project-continuity-context-2026-12-26`, together with `CONTINUITY_CONTEXT.md` on that same ref. No separate `PR_STATE.md` was found in the repository tree or GitHub code search. PR #9 contains only those two PM-owned files. The root `EXECUTIONER_STATE.md` remains a separate Executioner-owned record on ref `executioner-state-continuity` / PR #11; it is not a substitute for PM authorization.
