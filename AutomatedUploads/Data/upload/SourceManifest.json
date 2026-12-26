@@ -1,0 +1,60 @@
+﻿{
+    "SchemaVersion":  1,
+    "CreatedAt":  "2026-12-26T02:10:19.1524536+01:00",
+    "WorkspaceRoot":  "C:\\LocalAI",
+    "ReadOnlyCollection":  true,
+    "Files":  [
+                  {
+                      "RelativePath":  "Launcher/Engine/PipelineEngine.ps1",
+                      "SourcePath":  "C:\\LocalAI\\Launcher\\Engine\\PipelineEngine.ps1",
+                      "LengthBytes":  67449,
+                      "LastWriteTimeUtc":  "2026-12-25T11:56:28.0724492Z",
+                      "Sha256":  "7aa79d8f297a5fa32d7dfcddcfbd5715cfece8e4f24620c62e17283588850461",
+                      "Utf8Bom":  false
+                  },
+                  {
+                      "RelativePath":  "Launcher/Engine/Diagnostics/Test-MatchedPipelinePilot.ps1",
+                      "SourcePath":  "C:\\LocalAI\\Launcher\\Engine\\Diagnostics\\Test-MatchedPipelinePilot.ps1",
+                      "LengthBytes":  7682,
+                      "LastWriteTimeUtc":  "2026-12-25T11:56:28.2073162Z",
+                      "Sha256":  "bb3d835ad99ae121c0bef577b21df474287043792739d232a589e3ffdf2910fd",
+                      "Utf8Bom":  false
+                  },
+                  {
+                      "RelativePath":  "Launcher/Modules/RuntimeManager/run.ps1",
+                      "SourcePath":  "C:\\LocalAI\\Launcher\\Modules\\RuntimeManager\\run.ps1",
+                      "LengthBytes":  44549,
+                      "LastWriteTimeUtc":  "2026-12-23T06:56:40.5983533Z",
+                      "Sha256":  "de35bf364a1714818661174f34e8b4be4cb6ffb74989c5a664626cf2790ff967",
+                      "Utf8Bom":  false
+                  },
+                  {
+                      "RelativePath":  "Tools/Qwen35RuntimeKit/README_Qwen35_RuntimeKit.txt",
+                      "SourcePath":  "C:\\LocalAI\\Tools\\Qwen35RuntimeKit\\README_Qwen35_RuntimeKit.txt",
+                      "LengthBytes":  36707,
+                      "LastWriteTimeUtc":  "2026-12-25T05:37:54.6123168Z",
+                      "Sha256":  "5c16b11f592ff9cb11a89919aab2615e735e3b533537117950ba7a81f62a6abb",
+                      "Utf8Bom":  false
+                  },
+                  {
+                      "RelativePath":  "Launcher/Modules/KoboldCpp/run.ps1",
+                      "SourcePath":  "C:\\LocalAI\\Launcher\\Modules\\KoboldCpp\\run.ps1",
+                      "LengthBytes":  30719,
+                      "LastWriteTimeUtc":  "2026-12-23T06:01:26.0417098Z",
+                      "Sha256":  "c6aa79e6c0b90b595f4947762c5dadad1bba81b750b935d9f8c076e46efbfc96",
+                      "Utf8Bom":  false
+                  },
+                  {
+                      "RelativePath":  "Launcher/Modules/PipelineRunner/run.ps1",
+                      "SourcePath":  "C:\\LocalAI\\Launcher\\Modules\\PipelineRunner\\run.ps1",
+                      "LengthBytes":  122258,
+                      "LastWriteTimeUtc":  "2026-12-25T13:09:08.6010523Z",
+                      "Sha256":  "b21495e218735f8440682bf4c19ee44411565ddffb06dc12f25cff4e9d7d1f5b",
+                      "Utf8Bom":  false
+                  }
+              ],
+    "MissingFiles":  [
+
+                     ],
+    "Note":  "Source files were copied byte-for-byte. The LocalAI workspace was not modified. No process, model, queue or benchmark was started."
+}
