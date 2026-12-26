@@ -1,6 +1,6 @@
 # Execution Campaign workspace source-provenance incident — 2026-12-26
 
-**Status: OPEN — provenance and recovery of two local source variants remain unresolved.**  
+**Status: PARTIALLY RESOLVED — exact historical provenance identified; PM decision on compatibility acceptance and corrected regression remains open.**  
 **Affected package:** `LocalAI_ExecutionCampaign_v0.5`  
 **Affected workspace paths:**
 - `Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1`
@@ -14,11 +14,11 @@ The v0.5 installer has been run twice against the user's existing `C:\LocalAI` w
 
 The second attempt used the corrected package, which now recognises the exact Execution Campaign source revisions on PR #8. It still rejected the two files in the user's workspace. The attached archive `LocalAI-Blocked-Source-Files.zip` supplied the exact bytes from those paths. Their SHA-256 values and Git blob identities were independently recalculated.
 
-**Finding:** the local files are content-distinct source variants. They are not merely the PR #8 files checked out with Windows CRLF line endings. The installer is correctly failing closed because their provenance and semantic differences have not yet been established.
+**Finding:** the local files are content-distinct from the current PR #8 payload, but their exact historical provenance has now been established: both are present together in the Git tree at commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08`. They are the exact pre-fix source pair from that repository snapshot.
 
 This also exposed an inadequate earlier regression: it staged the package's own source files into a disposable workspace before running the installer. That proved that the installer accepted the package's current files; it did not prove acceptance or safe reconciliation of the two actual user-local files.
 
-The operator's working hypothesis is that these files contain accumulated partial progress from roughly 10–20 interrupted or truncated chat sessions, with later sessions continuing work left by earlier ones. Repository history independently confirms repeated truncation/orphan-fragment repairs in the same campaign engine during the Qwen3.6 development sequence. It does **not** establish the number of chats or prove which chat/session produced the supplied files.
+The operator's working hypothesis is that the wider workspace may contain accumulated work from roughly 10–20 interrupted or truncated chat sessions. Repository history confirms repeated truncation/orphan-fragment repairs in the same engine. However, these **two supplied files specifically** are exact matches to one clean historical repository tree, not evidence of truncation. The wider hypothesis remains unverified for other files.
 
 ## Exact evidence from the supplied workspace files
 
@@ -46,7 +46,13 @@ At PR #8 head `41c8fd4ccc00fdf0e509144b4df33d7c44704623`:
 
 The `execution-campaign-v0.5-integrated` branch head was also checked. Its engine and module runner blobs are respectively `1a728e1dff5860b158c40236f6b1d8120e1792c7` and `f90ba5e1b778c37bd8797bcf299b0ce0f8fba5b1`; neither matches the supplied local files.
 
-These checks establish that the supplied files do not match the PR #8 head or the integrated branch head snapshots checked here. They do **not** exhaustively search every historical commit, branch, old installer archive, or local uncommitted chat-generated copy. The original source lineage remains unresolved.
+These checks establish that the supplied files do not match the PR #8 head or the integrated branch head snapshots checked here. Exact historical lookup subsequently resolved their lineage: both normalized local Git blobs match the same commit tree, `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08`.
+
+The later changes are narrow and identifiable:
+- Commit `b4e0d8465ad98081f15e98b5c77e670978eab69d` adds the four missing JSON utility import/validation lines to the engine.
+- Commit `32f6331d79a98cf460cd8bbecd19c4912506c4f3` removes the Qwen3.6 pilot-approval prerequisite from legacy option 9.
+
+Both exact local blob identities were fetched independently at `ee71e65`; they are an internally consistent historical pair, not two unrelated source versions.
 
 ## Installer attempts and why the first correction was insufficient
 
@@ -103,22 +109,20 @@ The operator's estimate of 10–20 affected chats is recorded as an operator ass
 
 ## Current root-cause statement
 
-**Confirmed immediate cause:** the two source files in the user's workspace are distinct from all accepted source snapshots currently recorded for those paths. The installer rejects them before modifying the workspace.
+**Confirmed immediate cause:** the workspace contains the exact pre-fix source pair from commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08`. Those two historical hashes were missing from the installer's accepted path-specific baselines, so it rejected the files before modifying the workspace.
 
-**Likely contributing process issue:** repeated interrupted work and handoffs may have left multiple source variants in the workspace, while subsequent sessions continued from different snapshots. This is consistent with the repository's truncation/orphan cleanup history, but not proven for the exact supplied file bytes.
+**Confirmed code delta:** the current package adds the shared JSON utility import/validation to the engine and removes the Qwen pilot-review gate from legacy option 9. These are the two approved changes introduced later in PR #8.
 
-**Not established:** whether the local versions are newer, older, partially completed, or a useful combination of changes; whether they came from a different branch, chat continuation, manual edit, or earlier package; and which code changes should be preserved.
+**Not established:** whether other workspace files contain accumulated work from interrupted sessions. The two supplied files do not demonstrate such truncation.
 
 ## Required recovery procedure
 
-1. **Preserve the supplied files as immutable evidence.** Do not overwrite, normalize in place, or discard them. The two SHA-256 values in this report identify the received bytes.
-2. **Trace provenance separately for each file.** Search known branch heads, relevant commit history, prior installer/package artifacts and uploaded snapshots for the normalized Git blob IDs and distinctive code blocks. Do not assume both files share the same origin.
-3. **Diff against the closest verified ancestors.** Identify additions, removals, and changed behavior by function and feature. Pay particular attention to the Qwen3.6 pilot functions, Qwen4 isolation, legacy core dispatch, JSON journal dependency, thermal/processor ceiling handling, review gates, and menu routing.
-4. **Classify each delta.** Record whether it is already represented in PR #8, a valid later change that should be recovered, obsolete code, a partial/truncated insertion, or an unresolved conflict.
-5. **Reconcile intentionally.** Preserve legitimate user-local work by applying reviewed changes to the canonical source. Do not replace the whole file merely because one revision has a newer timestamp or a higher line count.
-6. **Update installer compatibility only after review.** If an exact local snapshot is intentionally retained or safely superseded, add its path-scoped fingerprint with a provenance note and a regression that exercises that exact variant. Otherwise leave the fail-closed rejection in place.
-7. **Strengthen regression coverage.** A future test must distinguish: (a) exact PR/package source acceptance; (b) exact known historical variant upgrade; and (c) unknown/unreviewed variant rejection with byte-for-byte unchanged target state. A fixture made by copying the package's own source over the target path is not a substitute for (b).
-8. **Retry the target installer only after the PM-approved recovery state and package have been revalidated.** No target operation is authorized by this incident record.
+1. **Preserve the supplied files as immutable evidence.** Their byte hashes and exact Git tree provenance are recorded above.
+2. **Obtain PM assessment.** Decide whether the two exact pre-fix Git blob identities from commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08` should be added as path-scoped installer compatibility baselines.
+3. **Correct the regression.** Reproduce the exact historical `ee71e65` source pair in a disposable workspace, then run the installer and verify that the current payload replaces them correctly. Do not overwrite the historical fixture with package files before the compatibility check.
+4. **Retain a negative test.** An unknown content variant must still be rejected before any file changes. Verify byte-for-byte state preservation.
+5. **Run Windows PowerShell 5.1 CI** for the historical upgrade, normal install/idempotence, rollback, and unknown-variant rejection.
+6. **Retry the target installer only after PM approval and exact-head CI success.** No target operation is authorized by this incident record.
 
 ## Current governance and safety state
 
