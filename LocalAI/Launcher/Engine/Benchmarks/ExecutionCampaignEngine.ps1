@@ -659,7 +659,7 @@ function Invoke-ECLegacyJob {
     if($result.WasTruncated -or [string]$result.FinishReason -ne 'stop'){$status='CompletedWithWarnings';$failure='Generation did not finish with finish_reason=stop.'}
     if([string]$Job.ModelId -eq 'DeepSeek-R1-Distill-Llama-8B-Uncensored' -and $traceSource -ne 'API message reasoning_content field'){$status='CompletedWithWarnings';$failure='DeepSeek reasoning_content field absent; ordinary assistant text is not an acceptable substitute.'}
     $generationSeconds=((Get-Date)-$start).TotalSeconds
-    $pacingDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds $generationSeconds -PromptTokens ([int]$result.PromptTokens) -CompletionTokens ([int]$result.CompletionTokens) -ConsecutiveHeavyRuns $script:ECConsecutiveHeavyRuns -TelemetryStatus 'Unavailable_TimerFallback'
+    $pacingDecision=Get-LocalAIThermalPacingDecision -GenerationSeconds $generationSeconds -PromptTokens $result.PromptTokens -CompletionTokens $result.CompletionTokens -ConsecutiveHeavyRuns $script:ECConsecutiveHeavyRuns -TelemetryStatus 'Unavailable_TimerFallback'
     if($pacingDecision.WorkloadClass -in @('Heavy','VeryHeavy')){$script:ECConsecutiveHeavyRuns++}else{$script:ECConsecutiveHeavyRuns=0}
     $pacingWait=Wait-LocalAIThermalPacing -Decision $pacingDecision -Label ($Job.ModelId+'/'+$Job.SceneId)
     $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
@@ -671,8 +671,8 @@ function Invoke-ECLegacyJob {
         RuntimeId='KoboldCpp';RuntimeExecutable=(Join-Path $script:ECWorkspace ([string]$script:ECConfig.KoboldCppExecutable));RuntimeSHA256=(Get-ECSha256 -Path (Join-Path $script:ECWorkspace ([string]$script:ECConfig.KoboldCppExecutable)));ApiModelId=$runtimeContext.ModelId;SceneId=$Job.SceneId;ScenePath=$sceneInfo.Path;SceneSHA256=$sceneInfo.SHA256
         PromptSHA256=$plan.PromptSHA256;PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;PresetApplicationStatus='Serialized in API request; runtime effect not independently confirmed'
         Repetition=$Job.Repetition;ContextPlan=$plan;ContextTokens=$plan.ContextTokens;Request=$result.Request;Response=$result.Response
-        RequestSHA256=(Get-ECHashText -Text (ConvertTo-ECJson -Object $result.Request));PromptTokens=$result.PromptTokens;RequestedMaxTokens=$result.RequestedMaxTokens
-        AppliedMaxTokens=$result.AppliedMaxTokens;CompletionTokens=$result.CompletionTokens;FinishReason=$result.FinishReason;WasTruncated=[bool]$result.WasTruncated
+        RequestSHA256=(Get-ECHashText -Text (ConvertTo-ECJson -Object $result.Request));PromptTokens=$result.PromptTokens;PromptTokenSource=[string]$result.PromptTokenSource;RequestedMaxTokens=$result.RequestedMaxTokens
+        AppliedMaxTokens=$result.AppliedMaxTokens;CompletionTokens=$result.CompletionTokens;CompletionTokenSource=[string]$result.CompletionTokenSource;TokenUsageStatus=if($null -ne $result.PromptTokens -and $null -ne $result.CompletionTokens){'Complete'}elseif($null -ne $result.PromptTokens -or $null -ne $result.CompletionTokens){'Partial'}else{'Unavailable'};FinishReason=$result.FinishReason;WasTruncated=[bool]$result.WasTruncated
         VisibleOutput=$result.Text;ReasoningContent=$(if($traceSource -eq 'API message reasoning_content field'){[string]$trace}else{''});ReasoningSource=$traceSource
         Status=$status;Failure=$failure;StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o');DurationSeconds=[math]::Round($generationSeconds,2)
         ThermalPacing=$pacingDecision;PacingWait=$pacingWait;RunnerSHA256=$script:ECRunnerHash;HumanReview='Pending';CreatedAt=(Get-Date).ToString('o')
