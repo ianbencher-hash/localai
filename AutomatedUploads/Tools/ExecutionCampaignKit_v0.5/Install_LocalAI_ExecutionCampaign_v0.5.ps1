@@ -375,6 +375,10 @@ if($preserveStandaloneV017){
         'edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52'
     )
 
+    # Exact prior v0.6 campaign diagnostic payload hash.
+    'launcher/engine/diagnostics/test-benchmarkcampaignv0160.ps1'=@(
+        'ebc3e9e9b49a88a555d8ce50bd3cff70d60a51fe174d203800a7b3967021fea3'
+    )
 }
 # Convert exact Git blob SHA-1 baselines to the equivalent local SHA-256.
 # This supports the previously accepted source snapshots without weakening hash checks.
