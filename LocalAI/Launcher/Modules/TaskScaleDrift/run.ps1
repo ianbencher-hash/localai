@@ -51,7 +51,20 @@ $safetyMargin=[int]$executionPolicy.SafetyMarginTokens
 $minimumOutput=[int]$executionPolicy.MinimumOutputTokens
 if($baseCooldown -lt 0 -or $baseCooldown -gt 3600 -or $longThreshold -lt 1 -or $longThreshold -gt 3600 -or $longCooldown -lt 0 -or $longCooldown -gt 3600 -or $safetyMargin -lt 0 -or $safetyMargin -gt 8192 -or $minimumOutput -lt 1 -or $minimumOutput -gt 4096){throw 'Task Scale/Drift execution policy contains out-of-range settings.'}
 function Wait-TaskScalePostRunCooldown { param([double]$GenerationSeconds,[string]$Label) $decision=Get-LocalAIThermalCooldownDecision -GenerationSeconds $GenerationSeconds -ComputeHeavy $false -RequestedIdleSeconds $baseCooldown -FallbackSeconds $longCooldown -LongGenerationThresholdSeconds $longThreshold; $wait=Wait-LocalAIThermalCooldown -Decision $decision -Label $Label; return [pscustomobject]@{Decision=$decision;Wait=$wait} }
-function Save-TaskScaleCheckpoint { param($Record) $folder=Join-Path $runRoot 'Checkpoints';if(-not(Test-Path -LiteralPath $folder -PathType Container)){New-Item -ItemType Directory -Path $folder -Force|Out-Null};$path=Join-Path $folder ($Record.RunId+'.checkpoint.json');$Record['CheckpointJsonPath']=$path;$Record['LastCheckpointAt']=(Get-Date).ToString('o');Write-TaskScaleJsonAtomically -Path $path -InputObject $Record -Depth 50 }
+function Save-TaskScaleCheckpoint {
+    param($Record)
+    $folder=Join-Path $runRoot 'Checkpoints'
+    if(-not(Test-Path -LiteralPath $folder -PathType Container)){New-Item -ItemType Directory -Path $folder -Force|Out-Null}
+    $path=Join-Path $folder ($Record.RunId+'.checkpoint.json')
+    if($Record -is [System.Collections.IDictionary]){
+        $Record['CheckpointJsonPath']=$path
+        $Record['LastCheckpointAt']=(Get-Date).ToString('o')
+    }else{
+        $Record | Add-Member -MemberType NoteProperty -Name CheckpointJsonPath -Value $path -Force
+        $Record | Add-Member -MemberType NoteProperty -Name LastCheckpointAt -Value (Get-Date).ToString('o') -Force
+    }
+    Write-TaskScaleJsonAtomically -Path $path -InputObject $Record -Depth 50
+}
 
 function Select-TaskScaleModelFile {
     param([string]$RequestedModelFile = '')
