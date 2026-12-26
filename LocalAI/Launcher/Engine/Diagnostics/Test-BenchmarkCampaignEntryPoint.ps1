@@ -134,7 +134,7 @@ try {
     $testRunnerPath = Join-Path $testPipelineModuleRoot 'run.ps1'
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($testRunnerPath,$instrumentedRunner,$utf8NoBom)
-    [System.IO.File]::WriteAllText((Join-Path $testConfigRoot 'Launcher.json'),'{}',$utf8NoBom)
+    [System.IO.File]::WriteAllText((Join-Path $testConfigRoot 'Launcher.json'),'{"KoboldCppHost":"127.0.0.1","KoboldCppPort":5001,"KoboldCppApiKey":""}',$utf8NoBom)
 
     [Environment]::SetEnvironmentVariable($markerVariable,$markerPath,'Process')
     Set-Item -Path 'Function:\Read-Host' -Value {
