@@ -217,3 +217,25 @@ The user advised that they intend to consult the PM about whether a rollout step
 This possible intermediate rollout does **not** itself hold up or add a new prerequisite to the start of Phase 3. It concerns the transition between Phase 3 and Phase 4, not whether Phase 3 remains the next scheduled phase. Do not interpret this clarification as a Phase 3 authorization: the existing requirement remains unchanged that a separate, scoped PM order for Phase 3 must be issued and read before implementation begins.
 
 Until that PM order is received, the Executioner remains stopped. This user clarification is not a PM order, and no PM-owned continuity document was changed.
+
+## Phase 3 authorization and branch start — 2026-12-27
+
+**Phase 3 is formally ISSUED.** Controlling PM order: [Issue #5 comment 8106074256](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106074256). This supersedes the previous Phase 3 stop point. The authorization is limited to bounded repository source reconciliation and Windows PowerShell 5.1 push/PR CI. It does not authorize target installation/execution, runtime/model/API/inference, benchmarks/qualification/matrices/queues, preset promotion, installer delivery, workstation/power/fan/BIOS/Gaming Hub changes, E:\RAG access, merge, Phase 4 or next-batch implementation.
+
+### Branch provenance
+
+- PR #14 was freshly re-fetched open and unmerged at exact head `33e64c7f977efaa61a9c301a954614da1c122264`, branch `koboldcpp-taskscale-runtimemanager-v0.1`.
+- Confirmed no existing branch with the assigned Phase 3 name, then created `workload-aware-thermal-pacing-v0.1` directly from that exact head.
+- Newly created branch ref currently resolves to `33e64c7f977efaa61a9c301a954614da1c122264`.
+- The new work must target PR #14's branch, remain scoped to Phase 3, and must not commit to or alter PRs #8, #13 or #14.
+- PR #11 and this Executioner-owned continuity file remain separate from implementation work. PM-owned continuity documents remain read-only to the Executioner.
+
+### Revised programme sequence
+
+Phase 4 is deferred until after a separately authorized controlled TaskScale/Sequential Drift benchmark-and-analysis stage and after the next major benchmark batch's approved requirements/entrypoints are defined from those results. Phase 4 menu cleanup and next-batch engine/configuration implementation are to remain distinct scoped PRs and separate acceptance gates, coordinated in design/timing. Neither the benchmark stage nor next batch nor Phase 4 is authorized by the Phase 3 order.
+
+### Phase 3 active-path reconciliation in progress
+
+The assigned order requires reconciliation of TaskScale/Sequential Drift with the shared `ThermalPacing.ps1` decision/wait contract, and review of PipelineRunner benchmark and Standalone Workbench pacing paths. It also requires explicit missing-token-usage handling, preservation of saved queue minimum intervals/interrupted pacing recovery, and synthetic regression coverage of the temporary processor-ceiling transaction. The existing timer-only status must remain explicit; no temperature/fan/GPU telemetry may be claimed.
+
+The shared policy and named active source baselines have been fetched for review. Implementation and exact-head CI are not yet complete. Stop for PM review only after the new Phase 3 PR has passing exact-head Windows PowerShell 5.1 push and PR CI.
