@@ -116,8 +116,11 @@ jobs:
           if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
             throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
           }
-          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ExecutionCampaignJsonDependency.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
-          if ($LASTEXITCODE -ne 0) { throw "Execution Campaign JSON dependency regression failed with exit code $LASTEXITCODE." }
+          try {
+            & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ExecutionCampaignJsonDependency.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          } catch {
+            throw ("Execution Campaign JSON dependency regression failed: {0}" -f $_.Exception.Message)
+          }
 
       - name: Run legacy 42-request option-9 independence regression with Windows PowerShell 5.1
         shell: powershell
@@ -125,8 +128,11 @@ jobs:
           if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
             throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
           }
-          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ExecutionCampaignLegacyCoreIndependence.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
-          if ($LASTEXITCODE -ne 0) { throw "Legacy 42-request independence regression failed with exit code $LASTEXITCODE." }
+          try {
+            & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ExecutionCampaignLegacyCoreIndependence.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          } catch {
+            throw ("Legacy 42-request independence regression failed: {0}" -f $_.Exception.Message)
+          }
 
       - name: Run v0.6 campaign integration diagnostics
         shell: powershell
