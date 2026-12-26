@@ -169,7 +169,9 @@ $baselineHashes=@{
         '62cf6ea88e1e34b682e61333d649b94cc618ab05',
         '1a728e1dff5860b158c40236f6b1d8120e1792c7',
         # Exact current Execution Campaign engine source approved in PR #8.
-        '08d5736e3e25530adc030a01ae0b34806af7bcf4'
+        '08d5736e3e25530adc030a01ae0b34806af7bcf4',
+        # PM-approved exact historical source from commit ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08 (2026-12-26).
+        '281487d1d0374e0b439e5598e30d6d43a5097a08'
     )
     'launcher/engine/diagnostics/test-executioncampaignv05.ps1'=@(
         '975434e814300672448802b61c01103f3ad4f7db',
@@ -194,7 +196,9 @@ $baselineHashes=@{
         '3bcba731746e7102b0936ce15c97ef39cfa08550',
         'f90ba5e1b778c37bd8797bcf299b0ce0f8fba5b1',
         # Exact current Execution Campaign module source approved in PR #8.
-        '0c2c75f90efc87261d94c8e5a5f4aef262897d4f'
+        '0c2c75f90efc87261d94c8e5a5f4aef262897d4f',
+        # PM-approved exact historical source from commit ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08 (2026-12-26).
+        'bcf1a9686f44297115ffc21aeb8acce434a19071'
     )
     'config/benchmarks/executioncampaign/executioncampaign_v0.5.json'=@(
         '00d7e9faef3015fc60f2660580242a66117def37',

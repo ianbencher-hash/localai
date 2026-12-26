@@ -38,6 +38,13 @@ jobs:
           path: baseline-main
           persist-credentials: false
 
+      - name: Check out exact historical Execution Campaign sources for installer lifecycle tests
+        uses: actions/checkout@v4
+        with:
+          ref: ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08
+          path: historical-ee71e65
+          persist-credentials: false
+
       - name: Parse and test execution campaign installer source with Windows PowerShell 5.1
         shell: powershell
         run: |
@@ -324,8 +331,9 @@ jobs:
           $powershellExe = Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe"
           $testScript = Join-Path $PWD "Tests\InstallerLifecycle\Test-ExecutionCampaignInstallerLifecycle.ps1"
           $baselineWorkspace = Join-Path $PWD "baseline-main\LocalAI"
+          $historicalWorkspace = Join-Path $PWD "historical-ee71e65\LocalAI"
           $packageZip = Join-Path $PWD "dist\LocalAI_ExecutionCampaign_v0.5_install.zip"
-          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -PackageZip $packageZip
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip
           if ($LASTEXITCODE -ne 0) { throw ("Installer lifecycle tests failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload integrated execution campaign installer

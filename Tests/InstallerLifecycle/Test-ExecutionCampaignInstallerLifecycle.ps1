@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$BaselineWorkspaceRoot,
+    [Parameter(Mandatory=$true)][string]$HistoricalWorkspaceRoot,
     [Parameter(Mandatory=$true)][string]$PackageZip
 )
 Set-StrictMode -Version 2.0
@@ -9,9 +10,11 @@ if($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne
     throw ('This lifecycle suite must run under Windows PowerShell 5.1. Current version: '+$PSVersionTable.PSVersion)
 }
 $BaselineWorkspaceRoot=[System.IO.Path]::GetFullPath($BaselineWorkspaceRoot)
+$HistoricalWorkspaceRoot=[System.IO.Path]::GetFullPath($HistoricalWorkspaceRoot)
 $PackageZip=[System.IO.Path]::GetFullPath($PackageZip)
 if(-not(Test-Path -LiteralPath $BaselineWorkspaceRoot -PathType Container)){throw ('Canonical main workspace is missing: '+$BaselineWorkspaceRoot)}
-if(-not(Test-Path -LiteralPath $PackageZip -PathType Leaf)){throw ('Installer package ZIP is missing: '+$PackageZip)}
+if(-not(Test-Path -LiteralPath $HistoricalWorkspaceRoot -PathType Container)){throw ('Historical ee71e65 workspace is missing: '+$HistoricalWorkspaceRoot)}
+if(-not(Test-Path -LiteralPath $PackageZip -PathType Leaf)){throw ('Package ZIP is missing: '+$PackageZip)}
 $script:Pass=0
 function Assert-Lifecycle([bool]$Condition,[string]$Message){
     if(-not $Condition){throw ('FAIL: '+$Message)}
@@ -35,6 +38,15 @@ function Copy-WorkspaceFixture([string]$Source,[string]$Destination){
     Get-ChildItem -LiteralPath $Source -Force | ForEach-Object {
         Copy-Item -LiteralPath $_.FullName -Destination $Destination -Recurse -Force
     }
+}
+function Get-WorkspaceFileState([string]$Root){
+    $state=@{}
+    $fullRoot=[System.IO.Path]::GetFullPath($Root).TrimEnd('\')+'\'
+    foreach($file in Get-ChildItem -LiteralPath $Root -File -Recurse -Force){
+        $relative=$file.FullName.Substring($fullRoot.Length).Replace('\','/').ToLowerInvariant()
+        $state[$relative]=Get-Sha256 $file.FullName
+    }
+    return $state
 }
 function Invoke-InstallerProcess([string]$InstallerPath,[string]$TargetRoot,[int]$InterruptAfter=0){
     $powershellExe=Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -89,25 +101,51 @@ try{
     $manifestFiles=@($manifest.Files)
     Assert-Lifecycle ($manifestFiles.Count -eq 43) 'The package contains the fixed 43-file installer payload.'
 
-    # Reproduce the reported upgrade shape: an existing workspace already contains
-    # the two exact Execution Campaign source revisions carried by this package.
-    $currentSourceTarget=Join-Path $testRoot 'current-campaign-source-target'
-    Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $currentSourceTarget
-    $currentEngine=Join-Path $currentSourceTarget 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
-    $currentRunner=Join-Path $currentSourceTarget 'Launcher\Modules\ExecutionCampaign\run.ps1'
-    foreach($destination in @($currentEngine,$currentRunner)){
-        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+    # Reproduce the user's exact historical source pair from commit ee71e65.
+    # Start from canonical main, then place only the two files from the historical checkout.
+    $historicalTarget=Join-Path $testRoot 'historical-campaign-source-target'
+    Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $historicalTarget
+    $historicalEngineSource=Join-Path $HistoricalWorkspaceRoot 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
+    $historicalRunnerSource=Join-Path $HistoricalWorkspaceRoot 'Launcher\Modules\ExecutionCampaign\run.ps1'
+    foreach($sourcePath in @($historicalEngineSource,$historicalRunnerSource)){
+        if(-not(Test-Path -LiteralPath $sourcePath -PathType Leaf)){throw ('Required historical source file is missing: '+$sourcePath)}
     }
-    Copy-Item -LiteralPath (Join-Path $payload 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1') -Destination $currentEngine -Force
-    Copy-Item -LiteralPath (Join-Path $payload 'Launcher\Modules\ExecutionCampaign\run.ps1') -Destination $currentRunner -Force
-    Assert-Lifecycle ((Get-GitBlobSha1 -Path $currentEngine) -eq '08d5736e3e25530adc030a01ae0b34806af7bcf4') 'Current Execution Campaign engine source matches the approved Git blob baseline.'
-    Assert-Lifecycle ((Get-GitBlobSha1 -Path $currentRunner) -eq '0c2c75f90efc87261d94c8e5a5f4aef262897d4f') 'Current Execution Campaign module source matches the approved Git blob baseline.'
-    $currentSourceExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $currentSourceTarget
-    Assert-Lifecycle ($currentSourceExit -eq 0) ('Upgrade accepts the two current Execution Campaign source revisions (exit '+$currentSourceExit+').')
+    $historicalEngine=Join-Path $historicalTarget 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
+    $historicalRunner=Join-Path $historicalTarget 'Launcher\Modules\ExecutionCampaign\run.ps1'
+    Copy-Item -LiteralPath $historicalEngineSource -Destination $historicalEngine -Force
+    Copy-Item -LiteralPath $historicalRunnerSource -Destination $historicalRunner -Force
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $historicalEngine) -eq '281487d1d0374e0b439e5598e30d6d43a5097a08') 'Historical Execution Campaign engine fixture matches ee71e65 Git blob.'
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $historicalRunner) -eq 'bcf1a9686f44297115ffc21aeb8acce434a19071') 'Historical Execution Campaign module fixture matches ee71e65 Git blob.'
+    $historicalUpgradeExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $historicalTarget
+    Assert-Lifecycle ($historicalUpgradeExit -eq 0) ('Upgrade accepts the exact ee71e65 historical pair (exit '+$historicalUpgradeExit+').')
     foreach($entry in $manifestFiles){
         $relative=([string]$entry.Path).Replace('/','\')
-        Assert-Lifecycle ((Get-Sha256 (Join-Path $currentSourceTarget $relative)) -eq ([string]$entry.Sha256).ToLowerInvariant()) ('Upgrade payload hash: '+$relative)
+        Assert-Lifecycle ((Get-Sha256 (Join-Path $historicalTarget $relative)) -eq ([string]$entry.Sha256).ToLowerInvariant()) ('Historical upgrade installs package hash: '+$relative)
     }
+
+    # A modified file must not inherit compatibility from the historical baseline.
+    $unknownTarget=Join-Path $testRoot 'unknown-campaign-source-target'
+    Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $unknownTarget
+    $unknownEngine=Join-Path $unknownTarget 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
+    $unknownRunner=Join-Path $unknownTarget 'Launcher\Modules\ExecutionCampaign\run.ps1'
+    Copy-Item -LiteralPath $historicalEngineSource -Destination $unknownEngine -Force
+    Copy-Item -LiteralPath $historicalRunnerSource -Destination $unknownRunner -Force
+    [System.IO.File]::AppendAllText($unknownEngine,"`r`n# Unknown modification for fail-closed installer regression.`r`n",[System.Text.Encoding]::ASCII)
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $unknownEngine) -ne '281487d1d0374e0b439e5598e30d6d43a5097a08') 'Modified historical engine no longer matches the approved Git blob.'
+    $unknownBefore=Get-WorkspaceFileState -Root $unknownTarget
+    $unknownExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $unknownTarget
+    Assert-Lifecycle ($unknownExit -ne 0) 'Installer rejects an unknown historical-source modification before APPLY.'
+    $unknownAfter=Get-WorkspaceFileState -Root $unknownTarget
+    $unknownUnchanged=($unknownBefore.Count -eq $unknownAfter.Count)
+    if($unknownUnchanged){
+        foreach($key in $unknownBefore.Keys){
+            if(-not $unknownAfter.ContainsKey($key) -or $unknownBefore[$key] -cne $unknownAfter[$key]){
+                $unknownUnchanged=$false
+                break
+            }
+        }
+    }
+    Assert-Lifecycle $unknownUnchanged 'Rejected unknown variant leaves every workspace file path and SHA-256 unchanged.'
     $preserveExcludedPaths=@(
         'launcher/modules/standalonebenchmarks/run.ps1',
         'launcher/modules/standalonebenchmarks/module.json'
