@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-26 (after PM amendment and completed PR #10 CI)
 
-This file is the Executioner-side continuity record for the LocalAI repository. It is intentionally separate from `PM_STATE.md`. Read `PM_STATE.md` for authoritative project/PM state when needed, but do not edit it from the Executioner role.
+This file is the Executioner-side continuity record for the LocalAI repository. It is intentionally separate from both PM-owned continuity documents. Read `PM_STATE.md` for authoritative operational state and `CONTINUITY_CONTEXT.md` for stable project architecture/rationale; the Executioner must never edit either PM-owned file.
 
 ## Role and operating boundaries
 
@@ -14,7 +14,28 @@ This file is the Executioner-side continuity record for the LocalAI repository. 
 - CI success is not target-machine readiness.
 - Do not modify `PM_STATE.md`; this file is Executioner-owned.
 
-## Current task: Workbench v0.17.0 preserve-only installer regression
+## PM continuity documents and ownership
+
+The PM-owned continuity documents currently live on the PR #9 continuity branch, not on default `main`, PR #10's implementation branch, or this Executioner branch. A lookup using the default branch may therefore return 404 until PR #9 is integrated. Always supply the explicit ref `project-continuity-context-2026-12-26`; do not infer that either file has been merged into `main`.
+
+- **PM operational state:** [`Projects/LocalAI_MainProject/PM_STATE.md`](https://github.com/ianbencher-hash/localai/blob/project-continuity-context-2026-12-26/Projects/LocalAI_MainProject/PM_STATE.md)  
+  Repository path: `Projects/LocalAI_MainProject/PM_STATE.md`  
+  Ref: `project-continuity-context-2026-12-26`  
+  Owner: PM. This is the authoritative rolling operational state, current orders, priority and authorization record. The Executioner reads it but never edits it.
+- **Stable project context:** [`Projects/LocalAI_MainProject/CONTINUITY_CONTEXT.md`](https://github.com/ianbencher-hash/localai/blob/project-continuity-context-2026-12-26/Projects/LocalAI_MainProject/CONTINUITY_CONTEXT.md)  
+  Repository path: `Projects/LocalAI_MainProject/CONTINUITY_CONTEXT.md`  
+  Ref: `project-continuity-context-2026-12-26`  
+  Owner: PM. This is the stable architecture, rationale, governance and provenance reference. The Executioner reads it but never edits it.
+- **Executioner handover:** [`EXECUTIONER_STATE.md`](https://github.com/ianbencher-hash/localai/blob/executioner-state-continuity/EXECUTIONER_STATE.md)  
+  Repository path: `EXECUTIONER_STATE.md`  
+  Ref: `executioner-state-continuity`  
+  Owner: Executioner. This is the rolling handover for Executioner-specific role boundaries, assigned task, evidence, results and stop point. The Executioner maintains this file only.
+
+PR #9 is the PM continuity-document PR. At the latest check for this update it remained open and draft, with branch head `4a3124d31ccf2c2e4df4d84963ce80747e8c0899`. Latest fetched PM document identities on that branch were `PM_STATE.md` blob `673a69751d30e7c51329f7ded7bb8fd38b542b5a` and `CONTINUITY_CONTEXT.md` blob `64efc64f9cc94885bb929d9d13fa57745ec59966`. The PM issuance comment [8100303014](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100303014) recorded an earlier issuance-time PM_STATE blob; use the live explicit-ref fetch rather than treating that earlier blob as the current file identity.
+
+The three ownership boundaries are strict: PM owns and writes the first two documents; Executioner reads both and writes only its own root `EXECUTIONER_STATE.md`.
+
+## Completed execution: Workbench v0.17.0 preserve-only installer regression
 
 Controlling PM amendment: Issue #5 comment 8098955312:
 https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098955312
@@ -22,7 +43,7 @@ https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098955312
 Prior order: Issue #5 comment 8098385408:
 https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098385408
 
-The amendment authorizes PR #10 to resume and supplies the four missing fixture sources at immutable commit `c77ad4d450c90c1aee0bde65f6fdce3dfbdbd7ac`. It requires raw Git-blob extraction and verification, fixture-only staging in disposable workspaces, preserving canonical-main files, executing both actual installer transactions, leaving production installer logic and payload untouched, and stopping for PM review after exact-head CI. The actual transactions have now passed in CI. Phase One remains open pending PM review; this is not target-machine qualification.
+The amendment authorized PR #10 to resume and supplied the four missing fixture sources at immutable commit `c77ad4d450c90c1aee0bde65f6fdce3dfbdbd7ac`. It required raw Git-blob extraction and verification, fixture-only staging in disposable workspaces, preservation of canonical-main files, execution of both actual installer transactions, no changes to production installer logic or payload, and a stop for PM review after exact-head CI. Both actual transactions passed in CI. PM formally accepted the preserve-only regression evidence in Issue #5 comment [8100298348](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100298348): the final outstanding Phase One P0 source/CI criterion is DONE+VERIFIED, and all five listed Phase One P0 criteria are accepted at source/CI level. This is not target-machine qualification, does not merge PR #10, and does not authorize runtime/target/queue activity.
 
 ### Relevant PR and branch state at last verified checkpoint
 
@@ -114,16 +135,14 @@ Historical-upgrade, unknown-variant, clean-install, idempotence, and rollback te
 
 PR #10 remains open and unmerged at the PM-reported head above. Stop for PM review as ordered. Do not merge, do not declare Phase One closed, and do not perform target installation/runtime/inference/benchmark/queue work. Re-fetch live PR state before any future action.
 
-## Continuity workflow for future turns
+## Startup sequence for every new Executioner continuity session
 
-1. Read this `EXECUTIONER_STATE.md` first, then locate/read `PM_STATE.md` for authoritative PM context. Never edit `PM_STATE.md`.
-2. Re-fetch the controlling Issue #5 order/amendments and live PR/branch/CI state before acting; the records here are checkpoints, not live truth.
-3. After each materially relevant Executioner response, update this file on `executioner-state-continuity`, using the current fetched blob SHA. Verify the new commit/blob/content after writing.
-4. Keep Executioner state separate from PM state and implementation PRs. Do not silently add continuity documentation to PR #10.
-5. When a required uploaded file is missing, state its presumed intended destination path in the request so the user can locate it efficiently.
-6. Preserve exact hashes, blob IDs, run IDs, and source paths. Label reports as verified, reported, inferred, or pending as appropriate.
+1. Read repository-root `EXECUTIONER_STATE.md` using ref `executioner-state-continuity`.
+2. Read `Projects/LocalAI_MainProject/PM_STATE.md` using ref `project-continuity-context-2026-12-26`.
+3. Read `Projects/LocalAI_MainProject/CONTINUITY_CONTEXT.md` using the same explicit ref, `project-continuity-context-2026-12-26`.
+4. Re-fetch the latest controlling Issue #5 orders and verify live PR, branch and CI state before acting. These Markdown records are continuity aids, not substitutes for live authorization or status.
 
-Never write to `PM_STATE.md`.
+The two PM files are currently on PR #9's continuity branch, not `main`, PR #10, or PR #11. Always provide the explicit ref and exact nested path. A 404 from a default-branch lookup does not mean the PM documents are missing. Never create duplicate PM-state/context files or edit either PM-owned document.
 
 ## Last published checkpoint
 
@@ -134,16 +153,10 @@ That checkpoint reported CI #120's pre-installer fixture failure and asked PM fo
 
 ## Update discipline
 
-- Update this file on its own Executioner continuity branch/PR, not in `PM_STATE.md` and not by silently expanding the active implementation PR.
-- Before every update, fetch the current file and use its live blob SHA for replacement.
-- Record only durable or operationally relevant changes, including temporary blockers/results that a continuity session needs.
-- Keep dated live status separate from stable role boundaries and rationale.
-- After writing, re-fetch and verify the commit/blob and contents.
-
-
-## Update discipline
-
-- Update this file on its own Executioner continuity branch/PR, not in `PM_STATE.md` and not by silently expanding the active implementation PR.
-- Before every update, fetch the current file and use its live blob SHA for replacement.
-- Record operationally relevant temporary blockers and outcomes, not only permanent architecture.
-- After writing, re-fetch and verify the commit/blob and contents.
+- Update only this existing repository-root `EXECUTIONER_STATE.md` on branch `executioner-state-continuity`, through existing PR #11. Do not create another Markdown file, branch or PR.
+- Before every update, fetch the latest file from that explicit ref and use its live blob SHA for the replacement. Stop rather than overwrite if the branch head or file has moved unexpectedly.
+- Keep this Executioner-owned record separate from PM-owned `PM_STATE.md` and `CONTINUITY_CONTEXT.md`; read them using the explicit PR #9 branch ref, but never write to them.
+- Keep PR #11's existing base/head structure unchanged. Do not rebase, force-push, retarget or merge it merely because PR #10 advances. Keep its changed-file list limited to `EXECUTIONER_STATE.md`.
+- Record durable or operationally relevant task changes, decisions, blockers, evidence and outcomes. Keep stable role boundaries distinct from dated live status; label claims verified, PM-reported, inferred, planned, untested or superseded as appropriate.
+- Preserve exact hashes, blob IDs, run IDs, paths and provenance. When requesting a missing uploaded file, include its presumed intended destination directory.
+- After writing, re-fetch and verify the branch head, commit SHA, file blob SHA, full file contents and PR #11 changed-file list. Do not claim an update succeeded until those checks pass.
