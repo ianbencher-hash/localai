@@ -231,7 +231,66 @@ function Start-RustingStrata189Qwen36 {
     $smokeRunId=Get-Qwen36AcceptedTechnicalSmokeRunId
     $smokePath=Resolve-Qwen36AcceptedSmokeRecordPath -WorkspaceRoot $WorkspaceRoot -RunId $smokeRunId
     Write-Host ('Reusing accepted technical smoke '+$smokeRunId+'; no completion request will be sent.') -ForegroundColor Green
-    [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot -QualifiedSmokeRecordPath $smokePath -WaiveHistoricalEnvironmentMatch)
+
+    $operationFailure = $null
+    $cleanupFailure = $null
+    $startCompleted = $false
+    $stateExistedBeforeStart = $false
+    $stateContentBeforeStart = $null
+    $stateSnapshotCaptured = $false
+    try {
+        $stateExistedBeforeStart = Test-Path -LiteralPath $release189StatePath -PathType Leaf -ErrorAction Stop
+        if ($stateExistedBeforeStart) {
+            $stateContentBeforeStart = [System.IO.File]::ReadAllText($release189StatePath)
+        }
+        $stateSnapshotCaptured = $true
+        [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot -QualifiedSmokeRecordPath $smokePath -WaiveHistoricalEnvironmentMatch)
+        $startCompleted = $true
+    } catch {
+        $operationFailure = $_
+    } finally {
+        # A successful start always invokes cleanup. After a failed start/validation,
+        # clean up only a newly-created or changed state record (evidence that this
+        # attempt may have created a process). An unchanged pre-existing live state
+        # must not be stopped just because the start adapter rejected duplicate start.
+        $cleanupRequired = $startCompleted
+        if (-not $cleanupRequired -and $stateSnapshotCaptured) {
+            try {
+                if (Test-Path -LiteralPath $release189StatePath -PathType Leaf -ErrorAction Stop) {
+                    if (-not $stateExistedBeforeStart) {
+                        $cleanupRequired = $true
+                    } else {
+                        $stateContentAfterStart = [System.IO.File]::ReadAllText($release189StatePath)
+                        $cleanupRequired = -not [string]::Equals(
+                            [string]$stateContentBeforeStart,
+                            [string]$stateContentAfterStart,
+                            [System.StringComparison]::Ordinal
+                        )
+                    }
+                }
+            } catch {
+                $cleanupFailure = $_
+            }
+        }
+        if ($cleanupRequired) {
+            try {
+                Stop-Qwen36Server -StatePath $release189StatePath
+            } catch {
+                $cleanupFailure = $_
+            }
+        }
+    }
+
+    if ($null -ne $operationFailure -and $null -ne $cleanupFailure) {
+        $operationMessage = [string]$operationFailure.Exception.Message
+        $cleanupMessage = [string]$cleanupFailure.Exception.Message
+        $combinedMessage = 'RustingStrata 1.8.9 start/accepted-smoke operation failed: ' + $operationMessage +
+            ' Automatic cleanup also failed: ' + $cleanupMessage
+        $innerExceptions = [System.Exception[]]@($operationFailure.Exception,$cleanupFailure.Exception)
+        throw [System.AggregateException]::new($combinedMessage,$innerExceptions)
+    }
+    if ($null -ne $operationFailure) { throw $operationFailure }
+    if ($null -ne $cleanupFailure) { throw $cleanupFailure }
 }
 function Stop-RustingStrata189Qwen36 {
     Stop-Qwen36Server -StatePath $release189StatePath
