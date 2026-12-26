@@ -144,7 +144,12 @@ try {
     Assert-Qwen36Cleanup ($null -ne $combinedFailure) 'combined start/cleanup failure was not surfaced'
     Assert-Qwen36Cleanup ($combinedFailure -is [System.AggregateException]) 'combined failures were not represented by AggregateException'
     Assert-Qwen36Cleanup ($combinedFailure.InnerExceptions.Count -eq 2) 'combined failure did not retain both inner exceptions'
-    Assert-Qwen36Cleanup ($combinedFailure.Message -like '*synthetic accepted-smoke validation failure*' -and $combinedFailure.Message -like '*synthetic cleanup refusal*') 'combined failure message omitted the primary or cleanup error'
+    $primaryInnerMessage = [string]$combinedFailure.InnerExceptions[0].Message
+    $cleanupInnerMessage = [string]$combinedFailure.InnerExceptions[1].Message
+    Write-Host ('Primary operation failure retained: ' + $primaryInnerMessage) -ForegroundColor Yellow
+    Write-Host ('Automatic cleanup failure retained: ' + $cleanupInnerMessage) -ForegroundColor Yellow
+    Assert-Qwen36Cleanup ($primaryInnerMessage -like '*synthetic accepted-smoke validation failure*') 'combined failure lost the original startup/validation exception'
+    Assert-Qwen36Cleanup ($cleanupInnerMessage -like '*synthetic cleanup refusal*') 'combined failure lost the automatic-cleanup exception'
     Assert-Qwen36Cleanup ($script:startCallCount -eq 1 -and $script:stopCallCount -eq 1) 'combined failure did not attempt cleanup exactly once'
     Assert-Qwen36Cleanup ((Test-Path -LiteralPath $script:release189StatePath -PathType Leaf)) 'cleanup refusal deleted the synthetic state needed for recovery'
     Remove-Item -LiteralPath $script:release189StatePath -Force
