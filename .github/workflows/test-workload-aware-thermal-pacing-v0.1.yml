@@ -9,6 +9,7 @@ on:
       - 'LocalAI/Launcher/Engine/Compute/TemporaryProcessorCeiling.ps1'
       - 'LocalAI/Launcher/Engine/PipelineEngine.ps1'
       - 'LocalAI/Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1'
+      - 'LocalAI/Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1'
       - 'LocalAI/Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1'
       - 'LocalAI/Launcher/Modules/TaskScaleDrift/**'
       - 'LocalAI/Launcher/Modules/PipelineRunner/**'
@@ -66,6 +67,7 @@ jobs:
             'LocalAI\Launcher\Engine\Compute\TemporaryProcessorCeiling.ps1',
             'LocalAI\Launcher\Engine\PipelineEngine.ps1',
             'LocalAI\Launcher\Engine\Benchmarks\TaskScaleDriftUtilities.ps1',
+            'LocalAI\Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1',
             'LocalAI\Launcher\Engine\Benchmarks\StandaloneBenchmarkUtilities.ps1',
             'LocalAI\Launcher\Modules\TaskScaleDrift\run.ps1',
             'LocalAI\Launcher\Modules\PipelineRunner\run.ps1',
