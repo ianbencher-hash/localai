@@ -68,7 +68,6 @@ function Reset-TaskScaleScenario {
     $global:MockLaunchCalls = 0
     $global:MockStopCalls = 0
     $global:MockTurnPids = New-Object System.Collections.ArrayList
-    $global:MockExePath = Join-Path $script:MockWorkspace 'Applications\KoboldCpp\koboldcpp-nocuda.exe'
     $script:TaskScaleRuntimeStartAttempted = $false
     $script:TaskScaleCurrentRun = $null
     Set-TaskScaleInput -Values $Inputs
@@ -81,6 +80,7 @@ function New-TaskScaleExistingRuntime {
     $global:MockPid = 42111
     $global:MockPortOwnerPid = if ($ForeignListener) { 49999 } else { $global:MockPid }
     $global:MockProcessCreatedAt = [DateTime]::UtcNow
+    $global:MockExePath = Join-Path $script:MockWorkspace 'Applications\KoboldCpp\koboldcpp-nocuda.exe'
     $global:MockCommandLine = ('"{0}" --model "{1}"' -f $global:MockExePath,(Join-Path $script:MockWorkspace 'Models\GGUF\fixture.gguf'))
     $global:MockManagerApiModelId = 'fixture-api-model'
     $global:MockPipelineApiModelId = 'fixture-api-model'
