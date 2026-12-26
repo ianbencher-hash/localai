@@ -62,10 +62,10 @@ try {
     Assert-Qwen4Menu ($requiredAdapterMatches.Count -eq 1) 'module.json RequiredPaths must contain the existing Qwen4 RustingStrata lifecycle adapter exactly once'
 
     $runnerText = Get-Content -LiteralPath $sourceRunnerPath -Raw -Encoding UTF8
-    Assert-Qwen4Menu ($runnerText.Contains("$qwen4LifecyclePath = Join-Path $ModuleRoot 'Qwen4RustingStrataLifecycle.ps1'")) 'runner does not resolve the Qwen4 lifecycle adapter from ModuleRoot'
+    Assert-Qwen4Menu ($runnerText.Contains('$qwen4LifecyclePath = Join-Path $ModuleRoot ''Qwen4RustingStrataLifecycle.ps1''')) 'runner does not resolve the Qwen4 lifecycle adapter from ModuleRoot'
     Assert-Qwen4Menu ($runnerText.Contains('. $qwen4LifecyclePath')) 'runner does not dot-source the Qwen4 lifecycle adapter'
-    Assert-Qwen4Menu ($runnerText.Contains("$qwen4GatePath = Join-Path $stateRoot 'Qwen4RustingStrata189Gate.json'")) 'Qwen4 does not have an independent gate path'
-    Assert-Qwen4Menu ($runnerText.Contains("$qwen4StatePath = Join-Path $stateRoot 'Qwen4RustingStrata189Server.json'")) 'Qwen4 does not have an independent server-state path'
+    Assert-Qwen4Menu ($runnerText.Contains('$qwen4GatePath = Join-Path $stateRoot ''Qwen4RustingStrata189Gate.json''')) 'Qwen4 does not have an independent gate path'
+    Assert-Qwen4Menu ($runnerText.Contains('$qwen4StatePath = Join-Path $stateRoot ''Qwen4RustingStrata189Server.json''')) 'Qwen4 does not have an independent server-state path'
 
     $switchCandidates = @($runnerAst.FindAll({
         param($node)
