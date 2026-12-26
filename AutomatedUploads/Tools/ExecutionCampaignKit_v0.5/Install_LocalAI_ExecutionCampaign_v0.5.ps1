@@ -79,7 +79,7 @@ $baselineHashes=@{
         'a34b9d03990655ad7672f4e8172036cd571204af2e09e93edcfde61c65323290',
         'c9c867c46ea2a3193b3fff9da9949447a8a34d85'
         # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
-        '7aa79d8f297a5fa32d7dfcddcfbd5715cfece8e4f24620c62e17283588850461',
+        '7aa79d8f297a5fa32d7dfcddcfbd5715cfece8e4f24620c62e17283588850461'
     )
     'launcher/modules/standalonebenchmarks/run.ps1'=@(
         '75dd3925f7ea7629e9aa212b105acfe05d9a08862e2de0877f7231458a77fd2a',
@@ -106,18 +106,18 @@ $baselineHashes=@{
         'fe1fe9718418e0f3e59691eb8c7aab53a646a7f6',
         'fd1263277428be3d3031586f3304b32995aff27f'
         # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
-        'b21495e218735f8440682bf4c19ee44411565ddffb06dc12f25cff4e9d7d1f5b',
+        'b21495e218735f8440682bf4c19ee44411565ddffb06dc12f25cff4e9d7d1f5b'
     )
     'launcher/modules/runtimemanager/run.ps1'=@(
         'f779e33e215e78d660cfef96b22e46131c4a8734',
         '14537d8c049a6fd95fc7479bf2e900b49b52ce8c'
         # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
-        'de35bf364a1714818661174f34e8b4be4cb6ffb74989c5a664626cf2790ff967',
+        'de35bf364a1714818661174f34e8b4be4cb6ffb74989c5a664626cf2790ff967'
     )
     'launcher/modules/koboldcpp/run.ps1'=@(
         '9e50ed7c1dcb5d9a095fb543b5197ee8f5d41c43'
         # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
-        'c6aa79e6c0b90b595f4947762c5dadad1bba81b750b935d9f8c076e46efbfc96',
+        'c6aa79e6c0b90b595f4947762c5dadad1bba81b750b935d9f8c076e46efbfc96'
     )
     'launcher/modules/qwen35inference/module.json'=@(
         'ece49e7f298f9d0d0c688458ee3c2268a2ea204b'
@@ -150,13 +150,13 @@ $baselineHashes=@{
     'tools/qwen35runtimekit/readme_qwen35_runtimekit.txt'=@(
         '9274419aa7f3fefb4fd56e7adeb204e32fae5b48'
         # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
-        '5c16b11f592ff9cb11a89919aab2615e735e3b533537117950ba7a81f62a6abb',
+        '5c16b11f592ff9cb11a89919aab2615e735e3b533537117950ba7a81f62a6abb'
     )
     'launcher/engine/diagnostics/test-matchedpipelinepilot.ps1'=@(
         '8a54b7440463838613956b57201158e51063a29a',
         'd73a6388b0e0dbf2155225910df449ba4ac24492'
         # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
-        'bb3d835ad99ae121c0bef577b21df474287043792739d232a589e3ffdf2910fd',
+        'bb3d835ad99ae121c0bef577b21df474287043792739d232a589e3ffdf2910fd'
     )
     'launcher/engine/benchmarks/executioncampaignengine.ps1'=@(
         '326d93cbee16911379ceac8cab886d0199962778',
