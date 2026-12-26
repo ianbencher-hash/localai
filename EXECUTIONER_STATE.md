@@ -1,0 +1,167 @@
+# Executioner State
+
+Last updated: 2026-12-26 (after PM amendment and completed PR #10 CI)
+
+This file is the Executioner-side continuity record for the LocalAI repository. It is intentionally separate from both PM-owned continuity documents. Read `PM_STATE.md` for authoritative operational state and `CONTINUITY_CONTEXT.md` for stable project architecture/rationale; the Executioner must never edit either PM-owned file.
+
+## Role and operating boundaries
+
+- This conversation is the Executioner implementation tier.
+- PM controls scope, authorization, priority, and acceptance.
+- Preserve exact provenance: distinguish verified repository facts, test results, assumptions, and claims.
+- Keep changes narrowly scoped to the current PM order.
+- Do not merge PRs, install on the target machine, run inference/runtime/benchmarks/queues/presets, or touch `E:\\RAG` unless the PM explicitly authorizes it.
+- CI success is not target-machine readiness.
+- Do not modify `PM_STATE.md`; this file is Executioner-owned.
+
+## PM continuity documents and ownership
+
+The PM-owned continuity documents currently live on the PR #9 continuity branch, not on default `main`, PR #10's implementation branch, or this Executioner branch. A lookup using the default branch may therefore return 404 until PR #9 is integrated. Always supply the explicit ref `project-continuity-context-2026-12-26`; do not infer that either file has been merged into `main`.
+
+- **PM operational state:** [`Projects/LocalAI_MainProject/PM_STATE.md`](https://github.com/ianbencher-hash/localai/blob/project-continuity-context-2026-12-26/Projects/LocalAI_MainProject/PM_STATE.md)  
+  Repository path: `Projects/LocalAI_MainProject/PM_STATE.md`  
+  Ref: `project-continuity-context-2026-12-26`  
+  Owner: PM. This is the authoritative rolling operational state, current orders, priority and authorization record. The Executioner reads it but never edits it.
+- **Stable project context:** [`Projects/LocalAI_MainProject/CONTINUITY_CONTEXT.md`](https://github.com/ianbencher-hash/localai/blob/project-continuity-context-2026-12-26/Projects/LocalAI_MainProject/CONTINUITY_CONTEXT.md)  
+  Repository path: `Projects/LocalAI_MainProject/CONTINUITY_CONTEXT.md`  
+  Ref: `project-continuity-context-2026-12-26`  
+  Owner: PM. This is the stable architecture, rationale, governance and provenance reference. The Executioner reads it but never edits it.
+- **Executioner handover:** [`EXECUTIONER_STATE.md`](https://github.com/ianbencher-hash/localai/blob/executioner-state-continuity/EXECUTIONER_STATE.md)  
+  Repository path: `EXECUTIONER_STATE.md`  
+  Ref: `executioner-state-continuity`  
+  Owner: Executioner. This is the rolling handover for Executioner-specific role boundaries, assigned task, evidence, results and stop point. The Executioner maintains this file only.
+
+PR #9 is the PM continuity-document PR. At the latest check for this update it remained open and draft, with branch head `4a3124d31ccf2c2e4df4d84963ce80747e8c0899`. Latest fetched PM document identities on that branch were `PM_STATE.md` blob `673a69751d30e7c51329f7ded7bb8fd38b542b5a` and `CONTINUITY_CONTEXT.md` blob `64efc64f9cc94885bb929d9d13fa57745ec59966`. The PM issuance comment [8100303014](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100303014) recorded an earlier issuance-time PM_STATE blob; use the live explicit-ref fetch rather than treating that earlier blob as the current file identity.
+
+The three ownership boundaries are strict: PM owns and writes the first two documents; Executioner reads both and writes only its own root `EXECUTIONER_STATE.md`.
+
+## Completed execution: Workbench v0.17.0 preserve-only installer regression
+
+Controlling PM amendment: Issue #5 comment 8098955312:
+https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098955312
+
+Prior order: Issue #5 comment 8098385408:
+https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098385408
+
+The amendment authorized PR #10 to resume and supplied the four missing fixture sources at immutable commit `c77ad4d450c90c1aee0bde65f6fdce3dfbdbd7ac`. It required raw Git-blob extraction and verification, fixture-only staging in disposable workspaces, preservation of canonical-main files, execution of both actual installer transactions, no changes to production installer logic or payload, and a stop for PM review after exact-head CI. Both actual transactions passed in CI. PM formally accepted the preserve-only regression evidence in Issue #5 comment [8100298348](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100298348): the final outstanding Phase One P0 source/CI criterion is DONE+VERIFIED, and all five listed Phase One P0 criteria are accepted at source/CI level. This is not target-machine qualification, does not merge PR #10, and does not authorize runtime/target/queue activity.
+
+### Relevant PR and branch state at last verified checkpoint
+
+- PR #10: https://github.com/ianbencher-hash/localai/pull/10
+- Feature branch: `workbench-v017-preserve-only-regression-v0.1`
+- PR #10 head after completed test work: `5e7c421f187f6e30abb4954e206c1718923e72b6` (re-fetch live refs before relying on status)
+- PR #10 stacked base: `qwen36-semantic-pilot-readiness-v0.1`
+- Base SHA at last checkpoint: `64e15eebab04608872ad076198a9189541f9000f`
+- PR #10 was open, unmerged, non-draft at last verification.
+- Its diff contained only:
+  - `.github/workflows/test-execution-campaign-v0.5.yml`
+  - `Tests/InstallerLifecycle/Test-ExecutionCampaignInstallerLifecycle.ps1`
+- No production installer, baseline, package payload, or production Workbench files were changed.
+- PRs #7, #8, and #9 were open and unmerged at last verification. Re-fetch live state before relying on any of these statuses.
+
+This continuity file is being added on a separate branch, `executioner-state-continuity`, based on the then-current PR #10 head. It is not intended to alter PR #10's test diff.
+
+## Authentic Workbench v0.17.0 pair
+
+Pinned source commit: `uploaderworkaround@8dc2dd4d38faecaee1ab1bc4836ce5dbe08cba35`
+
+- `AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/run.ps1`
+  - SHA-256: `2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d`
+  - Git blob: `a407879711c0019b28fa79eb25b0820b6845c693`
+- `AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/module.json`
+  - SHA-256: `c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad`
+  - Git blob: `c6a30cc7a43d9c602811b26ff336d4ed86aa3a4b`
+
+Manifest identity: Id `standalone-model-benchmarks`, Name `Standalone Model Benchmark Workbench`, Version `0.17.0`, EntryPoint `run.ps1`, Enabled true, Order 22.
+
+## Newly authorized disposable fixture dependencies
+
+The PM amendment identifies these exact Git blobs:
+
+| File | Git blob |
+|---|---|
+| `ThermalCooldownGate.ps1` | `5eae7cc9abaf16c81641aacefd96746194e85378` |
+| `NightlyQualification.ps1` | `40083634eaccad1143dd9eb3650dd2328dd91f69` |
+| `StandaloneBatchDisposition.ps1` | `9491591d1813b31ea12ee0157febaec3ac7ff5cf` |
+| `NightlyExperimentPlan.json` | `630479163cbb3d5fc432bfb314a2b5522e82c6f9` |
+
+Known intended destination paths in the disposable LocalAI workspace:
+
+- `Launcher\\Engine\\Compute\\ThermalCooldownGate.ps1`
+- `Launcher\\Engine\\Benchmarks\\NightlyQualification.ps1`
+- `Launcher\\Engine\\Benchmarks\\StandaloneBatchDisposition.ps1`
+- `Config\\Benchmarks\\Standalone\\NightlyExperimentPlan.json`
+
+The Nightly plan's upload archive path is:
+`AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/NightlyExperimentPlan.json`.
+The archive prefix is upload storage only; the intended LocalAI path is the destination above.
+
+The user clarified these files were uploaded after the earlier dependency search. Their absence in the earlier search was not an Executioner oversight. When asking for a missing uploaded file in future, include its presumed intended directory in the request to reduce back-and-forth.
+
+## Previous CI results
+
+- CI #118: run `51979647032`, prior head `027ec59d7829d917609153418663b8f68c156611`. Failed because Windows checkout line-ending normalization changed fixture bytes. Corrected by extracting raw Git blobs using `git cat-file blob`.
+- CI #120: run `51979852148`, head `1fe46b62a1ef4135fa695111964483b28e3e5869`. Exact pair raw-byte SHA checks passed; earlier parse/build/preflight checks passed. Lifecycle suite stopped before invoking the installer because the canonical-main disposable fixture lacked `Launcher\\Engine\\Compute\\ThermalCooldownGate.ps1`. This was a fixture-completeness failure, not an installer transaction failure.
+- The four-file fixture amendment was executed successfully. Exact raw-byte SHA-256 values are recorded below.
+
+## Completed execution and acceptance evidence
+
+PM's completion report is Issue #5 comment 8099175520:
+https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8099175520
+
+PR #10 final reported head: `5e7c421f187f6e30abb4954e206c1718923e72b6`, stacked on `qwen36-semantic-pilot-readiness-v0.1` at `64e15eebab04608872ad076198a9189541f9000f`. Exact changed files remain the workflow and lifecycle test only.
+
+Pinned support fixture commit: `c77ad4d450c90c1aee0bde65f6fdce3dfbdbd7ac`.
+
+| Disposable destination | Git blob | Raw-byte SHA-256 | Bytes |
+|---|---|---|---:|
+| `Launcher/Engine/Compute/ThermalCooldownGate.ps1` | `5eae7cc9abaf16c81641aacefd96746194e85378` | `07c24e2d8af53727e03e4b0f5623f4e036928b1f027ec3093182b7f780e5d513` | 3,992 |
+| `Launcher/Engine/Benchmarks/NightlyQualification.ps1` | `40083634eaccad1143dd9eb3650dd2328dd91f69` | `df827f70d4d13f131c435a416ce66d90a0de68ef7450e3d3a51bc84d026e7f95` | 87,354 |
+| `Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1` | `9491591d1813b31ea12ee0157febaec3ac7ff5cf` | `078ce013db9cc528e406cd4c491ede3e9b5bbc1e5be20dd1adb942f654d23696` | 2,324 |
+| `Config/Benchmarks/Standalone/NightlyExperimentPlan.json` | `630479163cbb3d5fc432bfb314a2b5522e82c6f9` | `365394493514efae89ec3eeb5a947811b2a5f4c15c4108a937660bc7c69fc67b` | 18,524 |
+
+Exact-head Windows PowerShell 5.1 CI:
+- Push run #124: `51983289164`, job `160724497979`, success.
+- PR run #125: `51983293939`, job `160724515396`, success.
+- Each lifecycle suite reported 345 assertions passed.
+
+Positive actual installer transaction: apply mode, exit 0; all 41 non-protected payload files matched package SHA-256; authentic Workbench pair retained SHA-256, lengths, and `LastWriteTimeUtc`; neither protected file backed up; v0.17.0 identity and all expected support files retained in disposable workspace. Canonical-main Registry, Scenes, TemporaryProcessorCeiling, and StandaloneBenchmarkUtilities remained unchanged.
+
+Negative actual installer transaction: exactly one runner byte altered; actual installer rejected before apply with exit 1; complete disposable workspace path/hash inventory unchanged.
+
+Historical-upgrade, unknown-variant, clean-install, idempotence, and rollback tests passed. No production installer, baseline, package payload, manifest, Workbench production file, or canonical-main file changed. No target installation, runtime, inference, benchmark/queue release, E:\\RAG operation, or merge occurred.
+
+## Current stop point
+
+PM formally accepted the preserve-only installer regression at source/CI level in Issue #5 comment [8100298348](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100298348). All five listed Phase One P0 criteria are accepted as DONE+VERIFIED at source/CI level. This does not by itself declare the entire Phase One closed or establish target-machine installation, runtime launch/stop, inference, semantic qualification, benchmark readiness, or user-local safety.
+
+- PR #10 remains open, unmerged and non-draft. Latest live check: head `5e7c421f187f6e30abb4954e206c1718923e72b6` on `workbench-v017-preserve-only-regression-v0.1`, targeting `qwen36-semantic-pilot-readiness-v0.1` at base SHA `64e15eebab04608872ad076198a9189541f9000f`. PM holds PR #10 open for the user's integration decision; do not merge it under the current order.
+- PR #11 remains the separate Executioner continuity-document PR. At the previous verified checkpoint its head was `688a40775c9dea2599fce3f1fd46e51a03c0eeff`; the subsequent continuity update was committed as `73b39b9d338f102037ec83d6fc08f83586c15008`. These are historical checkpoint/update identities, not a claim about the current live head. Re-fetch PR #11 and branch `executioner-state-continuity` before relying on the current head or status. Its base remains `workbench-v017-preserve-only-regression-v0.1` at `5e7c421f187f6e30abb4954e206c1718923e72b6`; its only changed file is repository-root `EXECUTIONER_STATE.md`.
+- The current Executioner order is Issue #5 comment [8100303014](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100303014), a documentation-only continuity maintenance task. This update completes that assignment's requested file changes and verification. Stop for PM review.
+- No target installation, runtime, inference, semantic benchmark, queue/lane release, preset promotion, `E:\\RAG` operation, machine-setting change, or PR merge is authorized by this documentation order. Phase 2/3/4 implementation remains outside its scope.
+
+## Startup sequence for every new Executioner continuity session
+
+1. Read repository-root `EXECUTIONER_STATE.md` using ref `executioner-state-continuity`.
+2. Read `Projects/LocalAI_MainProject/PM_STATE.md` using ref `project-continuity-context-2026-12-26`.
+3. Read `Projects/LocalAI_MainProject/CONTINUITY_CONTEXT.md` using the same explicit ref, `project-continuity-context-2026-12-26`.
+4. Re-fetch the latest controlling Issue #5 orders and verify live PR, branch and CI state before acting. These Markdown records are continuity aids, not substitutes for live authorization or status.
+
+The two PM files are currently on PR #9's continuity branch, not `main`, PR #10, or PR #11. Always provide the explicit ref and exact nested path. A 404 from a default-branch lookup does not mean the PM documents are missing. Never create duplicate PM-state/context files or edit either PM-owned document.
+
+## Last published checkpoint
+
+Issue #5 comment 8098570709:
+https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098570709
+
+That checkpoint reported CI #120's pre-installer fixture failure and asked PM for provenance. It is superseded by the amendment comment 8098955312, which supplies the four exact blob identities and authorizes continuation.
+
+## Update discipline
+
+- Update only this existing repository-root `EXECUTIONER_STATE.md` on branch `executioner-state-continuity`, through existing PR #11. Do not create another Markdown file, branch or PR.
+- Before every update, fetch the latest file from that explicit ref and use its live blob SHA for the replacement. Stop rather than overwrite if the branch head or file has moved unexpectedly.
+- Keep this Executioner-owned record separate from PM-owned `PM_STATE.md` and `CONTINUITY_CONTEXT.md`; read them using the explicit PR #9 branch ref, but never write to them.
+- Keep PR #11's existing base/head structure unchanged. Do not rebase, force-push, retarget or merge it merely because PR #10 advances. Keep its changed-file list limited to `EXECUTIONER_STATE.md`.
+- Record durable or operationally relevant task changes, decisions, blockers, evidence and outcomes. Keep stable role boundaries distinct from dated live status; label claims verified, PM-reported, inferred, planned, untested or superseded as appropriate.
+- Preserve exact hashes, blob IDs, run IDs, paths and provenance. When requesting a missing uploaded file, include its presumed intended destination directory.
+- After writing, re-fetch and verify the branch head, commit SHA, file blob SHA, full file contents and PR #11 changed-file list. Do not claim an update succeeded until those checks pass.
