@@ -200,3 +200,22 @@ Its startup procedure:
 **Next Executioner tab:** `Exact-Pair Workbench v0.17.0 Preserve-Only Installer Regression` under Issue #5 comment `8098385408`. This is separate from the continuity chat; it is a source/test/CI-only assignment with no target installation or runtime activity. The user will open it from the continuity workflow.
 
 The legacy Workbench menu-suppression order remains **proposed / awaiting PM issuance** as a separate implementation candidate. It is not part of the Phase One audit and is not authorized by that audit.
+
+
+## Fixture-source decision — exact-pair Workbench installer regression (2026-12-26)
+
+**Status: APPROVED / controlling amendment published.** The fixture-source blocker from Issue #5 comment [8098570709](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098570709) is resolved. PM decision/amendment: [Issue #5 comment 8098955312](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098955312).
+
+Pinned support-fixture source: `uploaderworkaround@c77ad4d450c90c1aee0bde65f6fdce3dfbdbd7ac`. Verified tree blob identities:
+- `AutomatedUploads/Launcher/Engine/Compute/ThermalCooldownGate.ps1` → workspace `Launcher/Engine/Compute/ThermalCooldownGate.ps1`; blob `5eae7cc9abaf16c81641aacefd96746194e85378`, 3,992 bytes.
+- `AutomatedUploads/Launcher/Engine/Benchmarks/NightlyQualification.ps1` → workspace `Launcher/Engine/Benchmarks/NightlyQualification.ps1`; blob `40083634eaccad1143dd9eb3650dd2328dd91f69`, 87,354 bytes.
+- `AutomatedUploads/Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1` → workspace `Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1`; blob `9491591d1813b31ea12ee0157febaec3ac7ff5cf`, 2,324 bytes.
+- `AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/NightlyExperimentPlan.json` → workspace `Config/Benchmarks/Standalone/NightlyExperimentPlan.json`; blob `630479163cbb3d5fc432bfb314a2b5522e82c6f9`, 18,524 bytes.
+
+The plan parses as valid JSON: SchemaVersion 1, PlanId `Nightly_SingleModel_Launch_Qualification_v2_80_TraceSeparated`, TargetRunCount 80, four ordinary model conditions (Phi-4-mini-instruct, Nemotron-3-Nano-4B, Gemma-4-26B-A4B, L3-8B-Stheno-v3.2), and a separate DeepSeek reasoning-trace-only policy. The active NightlyQualification script's configured paths match these destinations.
+
+The order amendment requires checking out the exact pinned commit, verifying all four Git blob IDs, extracting raw blob bytes to avoid Windows line-ending conversion, and computing SHA-256 from those extracted bytes. Stage the four files only into each disposable positive/negative target after copying canonical main. Do not modify canonical baseline. Preserve baseline Registry, Scenes, TemporaryProcessorCeiling and StandaloneBenchmarkUtilities; specifically do not substitute archived StandaloneBenchmarkUtilities blob `e4ba5dd530b0dd492f085a820b3dda563bb964d5` for canonical baseline blob `4e75a7de153a998c44c3967e577c90d4e0f2a7a5`.
+
+These files are fixture-only: no production payload/manifest/source/module additions, no NightlyQualification execution, queue release, runtime, model job or benchmark. Resume existing PR #10/branch only after re-fetching refs. All original CI, positive/negative transaction, changed-file, no-merge and stop-for-PM acceptance requirements remain. If either PR #10 or PR #8 head moved, stop rather than silently rebase/retarget. If actual installer behavior fails after the completed fixture is staged, stop for a separate PM decision; no production installer edit is authorized.
+
+PR #10 at decision time: head `1fe46b62a1ef4135fa695111964483b28e3e5869`, base PR #8 branch at `64e15eebab04608872ad076198a9189541f9000f`. PR #7/#8/#9 remain unchanged at the last verification. Phase One is not closed.
