@@ -46,13 +46,19 @@ A GitHub service-load issue or the execution chat's truncation may have contribu
 
 ## Follow-up installer result — separate from hash compatibility
 
-In the subsequent user-machine run, the installer proceeded through the listed file installations, detected the exact v0.17.0 pair, and passed the pair-preservation and cooldown/nightly-marker checks. It then failed this separate diagnostic:
+The first user-machine attempt passed hash validation, detected the exact v0.17.0 pair, and passed the pair-preservation and cooldown/nightly-marker checks. It failed a separate diagnostic:
 
 `v0.6 adaptive pacing is not layered over the v0.17.0 cooldown gate`
 
-The diagnostic implements that assertion using raw text checks for the presence of `Get-LocalAIThermalPacingDecision` and `Wait-StandalonePostRunCooldown`. The failed assertion means one or both strings were found in the exact runner that the pair detector had just recognized. That text-only result does not by itself prove that adaptive pacing is actively layered into the v0.17.0 execution path; it may be an over-broad marker assertion. This is a separate diagnostic/behavior question and must not be “fixed” by adding more hashes or weakening file-integrity checks.
+Inspection of the exact protected runner (SHA-256 `2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d`) established the cause. It defines and calls `Wait-StandalonePostRunCooldown` as part of its own saved cooldown workflow and calls `Get-LocalAIThermalCooldownDecision` from the cooldown engine. The v0.6 helper `Get-LocalAIThermalPacingDecision` is not called. The old diagnostic incorrectly treated the expected legacy `Wait-StandalonePostRunCooldown` function name as proof of a v0.6 adaptive overlay.
 
-The installer reported that it was attempting rollback of only the files changed by that attempt. The supplied console excerpt does not include the final rollback verification, so the post-failure workspace state remains unconfirmed from that excerpt.
+**Correction:** The diagnostic now parses the runner with the PowerShell AST. It checks that the legacy cooldown function is defined and called, that the legacy cooldown-decision helper is called, and that the adaptive pacing command is not called. Comments containing a helper name do not count as executable calls. The v0.17.0 runner itself remains unchanged and byte-for-byte protected.
+
+The installer now accepts the exact previous v2 diagnostic payload hash `8f43340ef394c0758f9178deb9b3ca8ab9a70f799ac82be5dbd6e898c94d8987` as a path-scoped compatibility baseline while replacing it with the corrected diagnostic.
+
+**Verification:** GitHub Actions run #100 (`51885242401`) completed successfully at commit `a5f8895512a927aa8a4ef07bdcec0810f4898624`. Windows PowerShell 5.1 parsed the scripts, the campaign/pipeline/thermal diagnostics passed, the AST regression fixtures verified both legacy and adaptive command paths, and the installer lifecycle suite passed clean install, idempotent second install, and rollback-after-interruption. The resulting 43-file payload matched its manifest with no hash/length failures. The corrected packaged diagnostic SHA-256 is `b9b3de2109fe22a07ade8d9413d43a059d5afcd1af6296cb0ab91ea0963d39bd`.
+
+The user-machine installer has **not** yet been rerun with this corrected package. The previous console excerpt ended after rollback was attempted and did not include final rollback verification; do not claim that the earlier attempt's final target state was independently confirmed.
 
 ## Rules for future compatibility additions
 
