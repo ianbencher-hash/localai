@@ -98,9 +98,9 @@ Important boundaries from that programme:
 
 These items are inherited from the prior PM handover and must be revalidated against the newest PM synopsis / GitHub evidence before being treated as current actionable tasks.
 
-## Current issued Executioner order — exact-pair preserve-only installer regression
+## Completed Executioner order — exact-pair preserve-only installer regression
 
-**Status: ISSUED on 2026-12-26.** The controlling PM order is Issue #5 comment [8098385408](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098385408).
+**Status: DONE+VERIFIED at source/CI level on 2026-12-26.** The controlling PM order is Issue #5 comment [8098385408](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8098385408).
 
 Purpose: close the one remaining Phase One P0 qualification gap by exercising the actual extracted Execution Campaign v0.5 installer apply path in a disposable Windows PowerShell 5.1 workspace seeded with the authentic exact Standalone Workbench v0.17.0 pair.
 
@@ -219,3 +219,49 @@ The order amendment requires checking out the exact pinned commit, verifying all
 These files are fixture-only: no production payload/manifest/source/module additions, no NightlyQualification execution, queue release, runtime, model job or benchmark. Resume existing PR #10/branch only after re-fetching refs. All original CI, positive/negative transaction, changed-file, no-merge and stop-for-PM acceptance requirements remain. If either PR #10 or PR #8 head moved, stop rather than silently rebase/retarget. If actual installer behavior fails after the completed fixture is staged, stop for a separate PM decision; no production installer edit is authorized.
 
 PR #10 at decision time: head `1fe46b62a1ef4135fa695111964483b28e3e5869`, base PR #8 branch at `64e15eebab04608872ad076198a9189541f9000f`. PR #7/#8/#9 remain unchanged at the last verification. Phase One is not closed.
+
+
+## PM acceptance — exact Workbench v0.17.0 preserve-only installer regression
+
+**Status: DONE+VERIFIED for Phase One P0 source/CI acceptance.** PM review: Issue #5 comment [8100298348](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100298348). The completed Executioner report is Issue #5 comment [8099175520](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8099175520).
+
+Verified live PR #10:
+- Branch `workbench-v017-preserve-only-regression-v0.1`, head `5e7c421f187f6e30abb4954e206c1718923e72b6`.
+- Base branch `qwen36-semantic-pilot-readiness-v0.1`, base SHA `64e15eebab04608872ad076198a9189541f9000f`.
+- Open, unmerged, non-draft; exactly two changed files: the integrated installer test workflow and `Tests/InstallerLifecycle/Test-ExecutionCampaignInstallerLifecycle.ps1`.
+- No production installer, baseline, package payload/manifest, Workbench production file, canonical main file, or PR #7/#8/#9 changes in its diff.
+
+Independently re-fetched exact-head CI and job logs:
+- Push run #124: `51983289164`, job `160724497979`, success.
+- PR run #125: `51983293939`, job `160724515396`, success.
+- Both Windows PowerShell 5.1 lifecycle suites ended with 345 assertions passed.
+- Positive actual installer apply: exit 0; all 41 remaining manifest payload entries individually matched SHA-256; authentic pair remained byte-identical and was not backed up.
+- Negative actual installer transaction: one-byte partial pair rejected before apply, exit 1; full disposable workspace path/hash inventory unchanged.
+- Historical upgrade, unknown variant, clean install, idempotence and rollback retained and passed.
+
+This closes the fifth and final listed Phase One P0 criterion at source/CI level. Combined with the four previously accepted items, all five Phase One P0 acceptance criteria are DONE+VERIFIED at source/CI. It does **not** establish target-machine installation, runtime lifecycle, inference, semantic qualification or benchmark readiness. PR #10 remains unmerged and open; Phase 2 runtime lifecycle, Phase 3 thermal reconciliation and Phase 4 menu deferral remain separate. No target/queue/runtime activity or merge was performed.
+
+## Current Executioner continuity order — explicit PM-state locators and separate ownership
+
+**Status: ISSUED on 2026-12-26.** Controlling order: Issue #5 comment [8100303014](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100303014).
+
+Purpose: clarify the already-created Executioner continuity record and prevent another round of 404/path ambiguity. This is a documentation-only amendment to the existing PR #11, not a request to create another Markdown file.
+
+Authoritative current locations:
+- Executioner-owned record: repository-root `EXECUTIONER_STATE.md`, branch `executioner-state-continuity`, current head at issuance `f6de67fdbc248bbb8443095275721e7b62d152e7`, file blob `3ebcbaacad40ea28aea3c7930af1387f3c5d1921`, PR #11.
+- PM-owned rolling state: `Projects/LocalAI_MainProject/PM_STATE.md`, branch/ref `project-continuity-context-2026-12-26`, current file blob `794e0264db972220f085cd733f742998b18f15a2`.
+- PM-owned stable reference: `Projects/LocalAI_MainProject/CONTINUITY_CONTEXT.md`, same PM branch/ref, current file blob `64efc64f9cc94885bb929d9d13fa57745ec59966`.
+
+The PM files currently live on the PR #9 continuity branch, not the default `main` branch, PR #10 branch or Executioner branch. Default-branch fetches and lookups against other branches may return 404; the correct retrieval must specify both the nested path and ref. PR #9 is still open/draft. Do not duplicate either PM document and never edit them from the Executioner role.
+
+Required future startup order: read the existing `EXECUTIONER_STATE.md` from `executioner-state-continuity`; read PM_STATE and CONTINUITY_CONTEXT from `project-continuity-context-2026-12-26` using the exact paths above; then re-fetch latest controlling Issue #5 comments and verify live PR/branch/CI state. Update only the Executioner-owned file on its existing branch/PR, using the current fetched blob SHA and verifying the result. The order also calls for consolidating the duplicated Update discipline heading in the current file.
+
+Live PR #11 at order issuance: open and unmerged; head `f6de67fdbc248bbb8443095275721e7b62d152e7`; base PR #10 branch at `5e7c421f187f6e30abb4954e206c1718923e72b6`. Its only changed path remains `EXECUTIONER_STATE.md`. The branch is behind the advanced PR #10 base relative to common ancestor `1fe46b62a1ef4135fa695111964483b28e3e5869`; do not rebase, force-push, retarget or merge under this documentation-only order. Stop after updating and verifying PR #11 for PM review.
+
+## Current PR snapshot — 2026-12-26
+
+- PR #7 open/unmerged: head `8d164b4fb2d58fef83e7d5c836360f0c6932871d`, base main at `7e4764ae7cb26f31debb9ca440d52af37dd91248`.
+- PR #8 open/unmerged: head `64e15eebab04608872ad076198a9189541f9000f`, based on PR #7.
+- PR #9 open/draft: head `6473c706e06c48258a546bdff59fdfb8d6cfe22f`, branch holds PM_STATE and CONTINUITY_CONTEXT.
+- PR #10 open/unmerged: head `5e7c421f187f6e30abb4954e206c1718923e72b6`, Phase One P0 preserve-only regression source/CI accepted.
+- PR #11 open/unmerged: head `f6de67fdbc248bbb8443095275721e7b62d152e7`, Executioner continuity document only; maintenance order 8100303014 is current.
