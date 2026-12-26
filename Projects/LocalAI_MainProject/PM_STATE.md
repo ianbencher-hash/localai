@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (Phase 3 reviewed; narrow Refusal Calibration provenance correction requested; Phase 4 deferred)
+**Last updated:** 2026-12-27 (Phase 3 accepted at source/CI level; target benchmark stage still requires separate authorization; Phase 4 deferred)
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -327,7 +327,7 @@ The current known sequence, derived from recovery order [8083978967](https://git
 2. **Phase 2.2 — Qwen4/RustingStrata route:** ISSUED under Issue #5 comment [8101323965](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8101323965). It wires the already-present Qwen4-owned lifecycle adapter into a distinct visible menu route; no Qwen4 runtime or inference is authorized.
 3. **Phase 2.3 — KoboldCpp orchestration:** next after Phase 2.2, from recovery order item 6. Task Scale and Sequential Drift Qualification must use RuntimeManager for verified start/port ownership/clean stop, without conflating KoboldCpp and RustingStrata.
 4. **Phase 2 item 7 — legacy 42-request option-9 isolation:** already accepted at source/CI in PR #8 under PM acceptance [8087927534](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8087927534); do not reopen absent contradictory evidence.
-5. **Phase 3 — workload-aware thermal pacing:** **IN REVIEW; NARROW REVISION REQUESTED** under Issue #5 PM review comment [8106591816](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106591816) and PR #15 PM review comment [8106591267](https://github.com/ianbencher-hash/localai/pull/15#issuecomment-8106591267). The original source/CI-only order is [8106074256](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106074256). Phase 3 is not accepted yet.
+5. **Phase 3 — workload-aware thermal pacing:** **ACCEPTED at source/CI level only** under PR #15 PM re-review comment [8106759840](https://github.com/ianbencher-hash/localai/pull/15#issuecomment-8106759840) and Issue #5 PM re-review comment [8106760394](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106760394). The original source/CI-only order is [8106074256](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106074256). PR #15 remains open and unmerged; no merge authorization is given. The controlled target benchmark/analysis stage remains a separate gate below.
 6. **Controlled TaskScale / Sequential Drift benchmark and analysis gate:** after Phase 3 source/CI acceptance, but only after a separate PM/user decision on the permitted target-side validation and release boundary. No target benchmark is authorized by the Phase 3 order. Analyse those results before defining the next major batch.
 7. **Next major benchmark batch — definition and implementation:** derive the workload, evidence and acceptance requirements from the preceding benchmark analysis; issue a separate PM order. Keep benchmark engine/configuration implementation separate from menu cleanup, while ensuring the approved entrypoints and user-visible actions are known before the menu pass.
 8. **Phase 4 — menu decluttering:** **DEFERRED** until after the controlled benchmark/analysis gate and definition of the next batch's approved entrypoints. Coordinate the menu inventory and navigation design with the approved next-batch routes to avoid an immediate second menu rewrite. Keep menu cleanup as a separate implementation/PR from benchmark-engine changes; verify actual visibility, selectability and dispatch without launching workloads.
@@ -735,7 +735,7 @@ The current order does not authorize the controlled benchmark stage, next batch 
 
 ## PM review — Phase 3 workload-aware thermal pacing (2026-12-27)
 
-**Disposition: NOT YET ACCEPTED; one narrow evidence/provenance correction requested.** PM reviewed PR #15 and its exact-head Windows CI. The implementation is substantially within scope and the required CI runs passed, but the Refusal Calibration case record has an inconsistent token provenance contract.
+**Historical disposition at the first review checkpoint: NOT YET ACCEPTED; one narrow evidence/provenance correction requested.** This status was superseded by the subsequent PM re-review and source/CI acceptance recorded in the final section below.
 
 ### PR, branch and exact source
 - PR: [#15 — Phase 3: Reconcile workload-aware thermal pacing](https://github.com/ianbencher-hash/localai/pull/15).
@@ -809,6 +809,83 @@ PR PM comment: [8106591267](https://github.com/ianbencher-hash/localai/pull/15#i
 
 This is a narrow revision request, not authorization to expand the implementation. Do not alter the retained external CLI waits under this correction unless a new PM decision is issued. Keep production `TemporaryProcessorCeiling.ps1` unchanged. Do not install, run a target workload, start a runtime, load a model, call a real API, generate inference, execute a benchmark/queue, build an installer, change workstation settings, touch `E:\RAG`, merge, start Phase 4 or implement the next benchmark batch.
 
-Phase 3 remains **IN REVIEW / NOT ACCEPTED** until the narrow record-provenance correction and both exact-head CI runs pass, followed by PM re-review. The controlled TaskScale/Sequential Drift benchmark-and-analysis stage remains separately unauthorized. The next major batch remains not authorized. Phase 4 remains deferred until after that benchmark analysis and definition of the next batch's approved entrypoints; its menu PR must remain separate from benchmark-engine implementation.
+At that earlier checkpoint, Phase 3 remained **IN REVIEW / NOT ACCEPTED** pending the narrow record-provenance correction and both CI runs; the fix and PM re-review have since been completed as recorded below. The controlled TaskScale/Sequential Drift benchmark-and-analysis stage remains separately unauthorized. The next major batch remains not authorized. Phase 4 remains deferred until after that benchmark analysis and definition of the next batch's approved entrypoints; its menu PR must remain separate from benchmark-engine implementation.
 
-PR #11 Executioner continuity remains separate and open/unmerged at head `5c95a54cd9c90887fbe8cbda6dc531843b672b62`, blob `64755cb6385892c5e2591cf739e248d24918d9db`, with only `EXECUTIONER_STATE.md` changed. The Executioner must continue to write only that file; PM_STATE remains PM-owned.
+PR #11 Executioner continuity remains separate and open/unmerged at head `6967551000b404dc7379709f3ae57394f0dd4dd6`, blob `6fcb470842ffc4024e8cb2c3a39fe39d8c4b40a0`, with only `EXECUTIONER_STATE.md` changed. Re-fetch live PR state before relying on these locators. The Executioner must continue to write only that file; PM_STATE remains PM-owned.
+
+
+## PM re-review — Phase 3 workload-aware thermal pacing accepted (2026-12-27)
+
+**Disposition: ACCEPTED at source/CI level only.** The narrow Refusal Calibration provenance defect found in the first review is corrected, its actual function path has a synthetic regression, and both required Windows PowerShell 5.1 workflow runs succeeded. This supersedes the earlier “not accepted / narrow correction requested” checkpoint above.
+
+### PR, branch and exact head
+
+- PR: [#15 — Phase 3: Reconcile workload-aware thermal pacing](https://github.com/ianbencher-hash/localai/pull/15).
+- Branch: `workload-aware-thermal-pacing-v0.1`.
+- Exact feature head: `39a9327913d68a7ea1d84dd148940df992f24d3d`.
+- Base: PR #14 / `koboldcpp-taskscale-runtimemanager-v0.1` at `33e64c7f977efaa61a9c301a954614da1c122264`.
+- Compare: **27 ahead, 0 behind**; exactly **15 changed paths**.
+- PR #15 remains open, non-draft, unmerged and mergeable at re-review. PM acceptance does not authorize merge.
+
+### Final Phase 3 source blob identities
+
+| Path | Current blob |
+|---|---|
+| `.github/workflows/test-workload-aware-thermal-pacing-v0.1.yml` | `2462a6048d9f8dd340f054d00f782af339e10889` |
+| `LocalAI/Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json` | `aa2829f2285705563464ad13ffaff894bc0b559b` |
+| `LocalAI/Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1` | `eb83e4e1e9550c01c5246dfa10004a6ed2a8a06e` |
+| `LocalAI/Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1` | `f1a7196f988ac86097911abf835cda69de01e249` |
+| `LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1` | `cdd5e75a91f6b5ccff8ba557075af85aec4edbd3` |
+| `LocalAI/Launcher/Engine/Diagnostics/Test-TaskScaleRuntimeOrchestrationV01.ps1` | `cebd7d64c119bf3a06ad3fe1292ac6c2eab37d44` |
+| `LocalAI/Launcher/Engine/Diagnostics/Test-TaskScaleThermalPacingV01.ps1` | `7e32a38a71e325be19dde2c9cf9cfd05c9d8f874` |
+| `LocalAI/Launcher/Engine/Diagnostics/Test-TemporaryProcessorCeilingTransactionV01.ps1` | `90a1f8cdffd7115855d43e4ea2d8ccf276525912` |
+| `LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1` | `c368dbbfec6e17d36b75fee1f1c1bc8d2eafaade` |
+| `LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacingCallerContractsV01.ps1` | `fe73e695af55e0a66ebd9a432405c30c2bdaeee9` |
+| `LocalAI/Launcher/Engine/PipelineEngine.ps1` | `6259a777ffdb7e073d5593e6fd391ee27d1e9112` |
+| `LocalAI/Launcher/Modules/PipelineRunner/run.ps1` | `fbba9dbefec2f4ddc9751efb11bd009d60e170cf` |
+| `LocalAI/Launcher/Modules/StandaloneBenchmarks/run.ps1` | `672633e149384e72056e2292ac0de63ff3d73076` |
+| `LocalAI/Launcher/Modules/TaskScaleDrift/module.json` | `2493ec03ad0935ab0ea794fa29902c620dd1c3ca` |
+| `LocalAI/Launcher/Modules/TaskScaleDrift/run.ps1` | `a3645d3733389840e37c44daa7329c976104b9fc` |
+
+The narrow source fix is commit `416a189729f09283d2d97d9b8c3cf604a3ce489e`. It copies `PromptTokenSource` and `CompletionTokenSource` from the completion result and derives Complete/Partial/Unavailable using null-sensitive checks. Absent token counts remain null, never zero. The final regression addition is commit `39a9327913d68a7ea1d84dd148940df992f24d3d`.
+
+### Refusal Calibration synthetic regression
+
+The updated TaskScale pacing diagnostic dot-sources the runner in TestOnly mode and invokes the actual `Invoke-RefusalCalibration` function with a temporary three-case synthetic scene. Completion, runtime-stability, checkpoint and wait boundaries are stubbed. The four new assertions cover:
+1. Complete counts and both source labels agree with the case record and pacing decision.
+2. Partial usage preserves the missing completion count as null, records its unavailable source, and agrees with the pacing decision.
+3. Unavailable usage preserves both counts as null and remains Unavailable in the record and decision.
+4. All three cases use the stubbed pacing path; no real waits or benchmark evidence are produced.
+
+Current diagnostic blob: `7e32a38a71e325be19dde2c9cf9cfd05c9d8f874`. No real API, model or runtime is contacted by this regression.
+
+### Exact-head Windows PowerShell 5.1 CI
+
+Both workflow runs completed successfully on attempt 1. Run metadata identifies feature head `39a9327913d68a7ea1d84dd148940df992f24d3d`, branch `workload-aware-thermal-pacing-v0.1`, and PowerShell `5.1.26100.34029`.
+
+- Push [run 52026760895](https://github.com/ianbencher-hash/localai/actions/runs/52026760895), job `160863448876`: checked out the feature commit itself.
+- Pull request [run 52026765709](https://github.com/ianbencher-hash/localai/actions/runs/52026765709), job `160863464742`: checked out GitHub's synthetic merge commit `438e13c57733efc0af37f76f6e78974a4b1a0eb2` combining the same feature head with base `33e64c7f977efaa61a9c301a954614da1c122264`. This is normal pull_request merge-ref behavior; the two checked-out trees are not described as identical.
+
+Both jobs passed all steps. Logs show 14 declared PowerShell parser targets succeeded and:
+- Shared workload policy: **16 passed, 0 failed**.
+- TaskScale pacing/checkpoints, including the four Refusal Calibration assertions: **15 passed, 0 failed**.
+- PipelineRunner / Standalone / ExecutionCampaign caller contracts: **14 passed, 0 failed**.
+- Temporary processor-ceiling synthetic transactions: **9 passed, 0 failed**.
+- Existing TaskScale / Sequential Drift RuntimeManager orchestration: **56 assertions passed**.
+- Existing Execution Campaign v0.5: **109 passed, 0 failed**.
+- Total: **219 passed, 0 failed** in each run.
+
+### Acceptance boundary and next programme gate
+
+Phase 3 is complete and accepted at **source/CI level only**. This does not establish actual target thermal behaviour, temperature/fan/GPU telemetry, real Windows power-plan operations, target runtime/model/API/inference, benchmark outcomes or queue qualification. The processor-ceiling transaction remains a synthetic test with a stubbed native API; production `TemporaryProcessorCeiling.ps1` is unchanged.
+
+No target installation/update, runtime start/stop, real model/API/inference, benchmark/qualification/matrix, queue build/edit/release, preset promotion, installer/package delivery, workstation/fan/power/BIOS/Gaming Hub change, `E:\\RAG` operation or merge was performed.
+
+The next controlled TaskScale / Sequential Drift benchmark-and-analysis stage remains **NOT AUTHORIZED** pending a separate explicit PM/user decision on permitted target-side validation and release boundary, preserving the no-interim-installer / consolidated-update requirement. The next major benchmark batch remains **NOT AUTHORIZED** and requires its own scoped order based on those results. Phase 4 menu decluttering remains **DEFERRED** until after the benchmark analysis and definition of the next batch's approved entrypoints. Keep menu cleanup separate from benchmark-engine implementation.
+
+### Current continuity locators
+
+- PM_STATE remains PM-owned at `Projects/LocalAI_MainProject/PM_STATE.md` on branch `project-continuity-context-2026-12-26`; verify live PR #9 and blob after this update.
+- PR #9 remains the PM-owned two-file continuity PR; this update changes PM_STATE only, not CONTINUITY_CONTEXT.md.
+- PR #11 Executioner continuity is separate, open and unmerged at head `6967551000b404dc7379709f3ae57394f0dd4dd6`, with exactly one changed file, `EXECUTIONER_STATE.md`, currently blob `6fcb470842ffc4024e8cb2c3a39fe39d8c4b40a0`. The Executioner owns that file; PM did not edit it.
+- PR #15 remains open and unmerged; no merge authorization is implied.
