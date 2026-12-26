@@ -112,6 +112,9 @@ try{
     }
     $historicalEngine=Join-Path $historicalTarget 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
     $historicalRunner=Join-Path $historicalTarget 'Launcher\Modules\ExecutionCampaign\run.ps1'
+    foreach($destination in @($historicalEngine,$historicalRunner)){
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+    }
     Copy-Item -LiteralPath $historicalEngineSource -Destination $historicalEngine -Force
     Copy-Item -LiteralPath $historicalRunnerSource -Destination $historicalRunner -Force
     Assert-Lifecycle ((Get-GitBlobSha1 -Path $historicalEngine) -eq '281487d1d0374e0b439e5598e30d6d43a5097a08') 'Historical Execution Campaign engine fixture matches ee71e65 Git blob.'
@@ -128,6 +131,9 @@ try{
     Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $unknownTarget
     $unknownEngine=Join-Path $unknownTarget 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
     $unknownRunner=Join-Path $unknownTarget 'Launcher\Modules\ExecutionCampaign\run.ps1'
+    foreach($destination in @($unknownEngine,$unknownRunner)){
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+    }
     Copy-Item -LiteralPath $historicalEngineSource -Destination $unknownEngine -Force
     Copy-Item -LiteralPath $historicalRunnerSource -Destination $unknownRunner -Force
     [System.IO.File]::AppendAllText($unknownEngine,"`r`n# Unknown modification for fail-closed installer regression.`r`n",[System.Text.Encoding]::ASCII)
