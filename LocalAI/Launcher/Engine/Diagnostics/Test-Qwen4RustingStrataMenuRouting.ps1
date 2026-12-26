@@ -336,7 +336,16 @@ try {
     Assert-Qwen4Menu ([int]$startedState.ApiContextTokens -eq 4096) 'Qwen4 state did not persist the API-confirmed 4096 context'
     Assert-Qwen4Menu ([int]$startedState.ApiTotalSlots -eq 1) 'Qwen4 state did not persist the API-confirmed single slot'
     Assert-Qwen4Menu ([string]$script:syntheticCommandLine -match '--gpu.*--backend vulkan.*--ctx 4096.*--kv q8.*--threads 4.*--parallel 1.*--ple.*--ple-rows disk') 'synthetic Qwen4 start did not retain the GPU/Vulkan/4096/Q8/four-thread/one-slot/disk-PLE arguments in the adapter command line'
-    Assert-Qwen4Menu ($script:syntheticCommandLine.Contains($plePath)) 'synthetic Qwen4 start did not use the fixture-local PLE placeholder'
+    $pleArgumentMatch = [regex]::Match([string]$script:syntheticCommandLine,'--ple\s+(?:"(?<quoted>[^"]+)"|(?<plain>\S+))\s+--ple-rows')
+    Assert-Qwen4Menu $pleArgumentMatch.Success ('synthetic Qwen4 start did not include a parseable --ple argument: ' + [string]$script:syntheticCommandLine)
+    $capturedPlePath = if ($pleArgumentMatch.Groups['quoted'].Success) { $pleArgumentMatch.Groups['quoted'].Value } else { $pleArgumentMatch.Groups['plain'].Value }
+    $expectedPlePath = [System.IO.Path]::GetFullPath($plePath)
+    $capturedPlePath = [System.IO.Path]::GetFullPath($capturedPlePath)
+    if (-not [string]::Equals($capturedPlePath,$expectedPlePath,[System.StringComparison]::OrdinalIgnoreCase)) {
+        Write-Host ('Captured synthetic PLE path: ' + $capturedPlePath) -ForegroundColor Yellow
+        Write-Host ('Expected synthetic PLE path: ' + $expectedPlePath) -ForegroundColor Yellow
+    }
+    Assert-Qwen4Menu ([string]::Equals($capturedPlePath,$expectedPlePath,[System.StringComparison]::OrdinalIgnoreCase)) 'synthetic Qwen4 start did not use the fixture-local PLE placeholder'
     Assert-Qwen4Menu ($script:syntheticCommandLine.Contains($firstShardPath)) 'synthetic Qwen4 start did not use the fixture-local Swift Qwen4 first shard'
     Assert-Qwen4Menu ($script:syntheticChatCalls -eq 0) 'synthetic Qwen4 lifecycle start unexpectedly ran inference'
 
