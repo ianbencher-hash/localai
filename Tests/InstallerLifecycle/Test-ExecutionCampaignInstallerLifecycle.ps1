@@ -88,6 +88,23 @@ try{
     $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $manifestFiles=@($manifest.Files)
     Assert-Lifecycle ($manifestFiles.Count -eq 43) 'The package contains the fixed 43-file installer payload.'
+
+    # Reproduce the reported upgrade shape: an existing workspace already contains
+    # the two exact Execution Campaign source revisions carried by this package.
+    $currentSourceTarget=Join-Path $testRoot 'current-campaign-source-target'
+    Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $currentSourceTarget
+    $currentEngine=Join-Path $currentSourceTarget 'Launcher\\Engine\\Benchmarks\\ExecutionCampaignEngine.ps1'
+    $currentRunner=Join-Path $currentSourceTarget 'Launcher\\Modules\\ExecutionCampaign\\run.ps1'
+    Copy-Item -LiteralPath (Join-Path $payload 'Launcher\\Engine\\Benchmarks\\ExecutionCampaignEngine.ps1') -Destination $currentEngine -Force
+    Copy-Item -LiteralPath (Join-Path $payload 'Launcher\\Modules\\ExecutionCampaign\\run.ps1') -Destination $currentRunner -Force
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $currentEngine) -eq '08d5736e3e25530adc030a01ae0b34806af7bcf4') 'Current Execution Campaign engine source matches the approved Git blob baseline.'
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $currentRunner) -eq '0c2c75f90efc87261d94c8e5a5f4aef262897d4f') 'Current Execution Campaign module source matches the approved Git blob baseline.'
+    $currentSourceExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $currentSourceTarget
+    Assert-Lifecycle ($currentSourceExit -eq 0) ('Upgrade accepts the two current Execution Campaign source revisions (exit '+$currentSourceExit+').')
+    foreach($entry in $manifestFiles){
+        $relative=([string]$entry.Path).Replace('/','\\')
+        Assert-Lifecycle ((Get-Sha256 (Join-Path $currentSourceTarget $relative)) -eq ([string]$entry.Sha256).ToLowerInvariant()) ('Upgrade payload hash: '+$relative)
+    }
     $preserveExcludedPaths=@(
         'launcher/modules/standalonebenchmarks/run.ps1',
         'launcher/modules/standalonebenchmarks/module.json'
