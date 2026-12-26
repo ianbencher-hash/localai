@@ -209,3 +209,11 @@ That checkpoint reported CI #120's pre-installer fixture failure and asked PM fo
 - Record durable or operationally relevant task changes, decisions, blockers, evidence and outcomes. Keep stable role boundaries distinct from dated live status; label claims verified, PM-reported, inferred, planned, untested or superseded as appropriate.
 - Preserve exact hashes, blob IDs, run IDs, paths and provenance. When requesting a missing uploaded file, include its presumed intended destination directory.
 - After writing, re-fetch and verify the branch head, commit SHA, file blob SHA, full file contents and PR #11 changed-file list. Do not claim an update succeeded until those checks pass.
+
+## User clarification — Phase 3 start and possible Phase 3/4 rollout (2026-12-27)
+
+The user advised that they intend to consult the PM about whether a rollout step should be placed between Phase 3 and Phase 4. That sequencing decision is open and may or may not change.
+
+This possible intermediate rollout does **not** itself hold up or add a new prerequisite to the start of Phase 3. It concerns the transition between Phase 3 and Phase 4, not whether Phase 3 remains the next scheduled phase. Do not interpret this clarification as a Phase 3 authorization: the existing requirement remains unchanged that a separate, scoped PM order for Phase 3 must be issued and read before implementation begins.
+
+Until that PM order is received, the Executioner remains stopped. This user clarification is not a PM order, and no PM-owned continuity document was changed.
