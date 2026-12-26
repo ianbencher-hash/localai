@@ -255,9 +255,11 @@ $baselineHashes=@{
         'edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52'
     )
     'launcher/engine/diagnostics/test-benchmarkcampaignv0160.ps1'=@(
-        'ebc3e9e9b49a88a555d8ce50bd3cff70d60a51fe174d203800a7b3967021fea3'
+        'ebc3e9e9b49a88a555d8ce50bd3cff70d60a51fe174d203800a7b3967021fea3',
         # Exact SHA-256 from the previously delivered LocalAI_BenchmarkMenu_v0.7 package.
-        'd971e96acffc25d5b97a4c0b71c7b8ef787517ff621ad8f2152da0b3de3c6c3f'
+        'd971e96acffc25d5b97a4c0b71c7b8ef787517ff621ad8f2152da0b3de3c6c3f',
+        # Exact SHA-256 of the diagnostic in LocalAI_ExecutionCampaign_v0.5 installer v2.
+        '8f43340ef394c0758f9178deb9b3ca8ab9a70f799ac82be5dbd6e898c94d8987'
     )
 
 }
