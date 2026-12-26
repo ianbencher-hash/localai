@@ -50,6 +50,7 @@ function Reset-TaskScaleScenario {
     $global:MockAlive = $false
     $global:MockApiReady = $false
     $global:MockPortOwnerPid = 0
+    $global:MockExePath = Join-Path $script:MockWorkspace 'Applications\KoboldCpp\koboldcpp-nocuda.exe'
     $global:MockManagerApiModelId = 'fixture-api-model'
     $global:MockPipelineApiModelId = 'fixture-api-model'
     $global:MockApiContextSize = 4096
