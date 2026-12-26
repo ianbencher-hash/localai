@@ -73,3 +73,23 @@ The user-machine installer has **not** yet been rerun with this corrected packag
 ## Validation reference
 
 GitHub Actions run `51884242817` (run #95) completed successfully for the installer source at commit `d72d88119d66ff9fb80134123c4ea8d6ff20ab20`. That CI result covered the Windows PowerShell 5.1 installer/lifecycle and the configured static/runtime diagnostics. It did not execute the user's local v0.17.0 runner on the OMEN; the later user-machine result above is separate evidence.
+
+
+## Unresolved local Execution Campaign source variants — 2026-12-26
+
+The user supplied `LocalAI-Blocked-Source-Files.zip` containing the current files from `C:\LocalAI` for the two paths below. These are **not accepted compatibility snapshots**. They are recorded here to prevent another chat or installer revision from mistaking them for the PR #8 package files.
+
+| Workspace-relative path | Size | Local SHA-256 | Git blob SHA-1 after CRLF normalization | PR #8 head Git blob SHA-1 |
+|---|---:|---|---|---|
+| `Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1` | 211,053 bytes | `bd459e3727fca0e07eb98372ab2dc38dee8b2c35ecd0620eca6eec184da9b1d5` | `281487d1d0374e0b439e5598e30d6d43a5097a08` | `08d5736e3e25530adc030a01ae0b34806af7bcf4` |
+| `Launcher/Modules/ExecutionCampaign/run.ps1` | 12,741 bytes | `a28abfd5a12c41a031f7011d3e7b2b8494bd5432a4266ea8def449e7dfcf1b34` | `bcf1a9686f44297115ffc21aeb8acce434a19071` | `0c2c75f90efc87261d94c8e5a5f4aef262897d4f` |
+
+The files are ASCII, have no UTF-8 BOM, and use CRLF line endings. Git blob identities were recalculated after the exact CRLF-to-LF normalization used by installer function `Get-GitBlobSha1`. The local identities still differ from PR #8, so this is not a line-ending-only mismatch.
+
+The `execution-campaign-v0.5-integrated` branch head was also checked: its corresponding blob identities are `1a728e1dff5860b158c40236f6b1d8120e1792c7` and `f90ba5e1b778c37bd8797bcf299b0ce0f8fba5b1`. Neither matches. A complete historical-branch/package search has not yet been performed; lineage is unresolved.
+
+**Do not add these hashes to the installer's accepted baseline yet.** Their contents must first be diffed against known ancestors and reviewed for valid changes, partial/truncated code, obsolete behavior, and conflicts. The installer correctly rejected both files without modifying the workspace on the two reported attempts.
+
+The operator suspects these are accumulated source variants from a series of interrupted/truncated chat sessions and handoffs (estimated by the operator at roughly 10–20 chats). Commit history for the same engine does contain explicit truncation/orphan-fragment repairs on 2026-12-25 (see the incident report), but this does not prove the number of chat sessions or identify these exact file origins.
+
+See [Execution Campaign source-provenance incident](EXECUTION_CAMPAIGN_SOURCE_PROVENANCE_INCIDENT_2026-12-26.md) for the full evidence, repository-history context, the regression gap, and the required recovery procedure.
