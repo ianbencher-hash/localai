@@ -1,0 +1,14 @@
+{
+  "Id": "pipeline-runner",
+  "Name": "Pipeline Workbench and Model Presets",
+  "Description": "Run ordinary serial and multi-model pipelines, send model-preset requests, and manage profiles. The current matched benchmark pilot has a separate Benchmark Campaign Center entry.",
+  "EntryPoint": "run.ps1",
+  "Enabled": true,
+  "Order": 20,
+  "RequiredPaths": [
+    "Config\\GenerationProfiles\\KoboldCpp",
+    "Launcher\\Engine\\PipelineEngine.ps1",
+    "Launcher\\Modules\\RuntimeManager\\run.ps1",
+    "Launcher\\Modules\\KoboldCpp\\run.ps1"
+  ]
+}

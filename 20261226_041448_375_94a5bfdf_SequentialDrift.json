@@ -1,0 +1,923 @@
+{
+    "SchemaVersion":  1,
+    "QualificationKey":  "5a5d881ce70a64f502655f7e27c44648b9ef5f1b1969cd88772e68b9830ac8d1",
+    "RunId":  "20261226_041448_375_94a5bfdf",
+    "Kind":  "SequentialDrift",
+    "Status":  "CompletedWithLimit",
+    "StartedAt":  "2026-12-26T04:14:48.3750965+01:00",
+    "CompletedAt":  "2026-12-26T04:20:16.9204847+01:00",
+    "Machine":  {
+                    "Cpu":  "AMD Ryzen 7 5800H with Radeon Graphics",
+                    "GpuNames":  [
+                                     "Virtual Desktop Monitor",
+                                     "AMD Radeon(TM) Graphics",
+                                     "AMD Radeon RX 6600M"
+                                 ],
+                    "GpuDriverVersions":  [
+                                              "10.54.50.446",
+                                              "31.0.21912.14",
+                                              "32.0.21045.16010"
+                                          ],
+                    "PhysicalMemoryBytes":  16477032448,
+                    "OperatingSystem":  "Microsoft Windows 11 Home",
+                    "CapturedAt":  "2026-12-26T04:14:48.3740729+01:00",
+                    "Purpose":  "Local qualification fingerprint only. No hardware recommendations are generated or downloaded."
+                },
+    "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+    "ModelApiId":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+    "ModelBytes":  2493840704,
+    "ModelLastWrite":  "2026-12-18T03:24:28.1480000+01:00",
+    "ModelProfileId":  "Phi-4-mini-instruct",
+    "ModelProfileName":  "Phi-4 Mini Instruct Q4_K_M",
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Phi-4-mini-instruct_PENDING.json",
+    "GenerationProfileSha256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "PresetId":  "Balanced",
+    "PresetName":  "Balanced",
+    "SamplerParameters":  {
+                              "temperature":  0.0
+                          },
+    "ReasoningControlPolicy":  "Not specified",
+    "ThinkingModeControlStatus":  "Not exposed in model profile",
+    "ContextSize":  4096,
+    "LaunchSettings":  {
+                           "Backend":  "Vulkan",
+                           "ContextSize":  4096,
+                           "GpuLayers":  -1,
+                           "Threads":  null,
+                           "Host":  "127.0.0.1",
+                           "Port":  5001
+                       },
+    "CooldownPolicy":  {
+                           "EveryInferenceIdleSeconds":  30,
+                           "LongGenerationThresholdSeconds":  45,
+                           "LongGenerationIdleSeconds":  60,
+                           "Additive":  false,
+                           "TelemetryStatus":  "Unavailable_TimerFallback"
+                       },
+    "ModelFingerprintStrength":  "MetadataOnly: exact workspace-relative path, file length and last-write timestamp; large GGUF bytes are not re-read for SHA-256.",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimeVersion":  "",
+    "RuntimeExecutable":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+    "RuntimeExecutableSha256":  "6943814a54ffdbf7b28d9097882cce866bbca237c35598ba91881932bf2234ac",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Phi-4-mini-instruct-Q4_K_M.json",
+    "LaunchProfileSha256":  "81bdd5086ab8121a05dfa681e3459a2760259dddd0e528a75f4f95797044a214",
+    "RuntimeProcessId":  6392,
+    "ProcessSnapshotBefore":  {
+                                  "Available":  true,
+                                  "ProcessId":  6392,
+                                  "WorkingSetBytes":  4775936,
+                                  "PrivateBytes":  1183744,
+                                  "CpuSeconds":  0.46875,
+                                  "CapturedAt":  "2026-12-26T04:14:47.2845719+01:00",
+                                  "Scope":  "Recorded launcher root process only; child process and GPU telemetry are not included."
+                              },
+    "ProcessSnapshotAfter":  {
+                                 "Available":  true,
+                                 "ProcessId":  6392,
+                                 "WorkingSetBytes":  4775936,
+                                 "PrivateBytes":  1183744,
+                                 "CpuSeconds":  0.46875,
+                                 "CapturedAt":  "2026-12-26T04:20:16.9255119+01:00",
+                                 "Scope":  "Recorded launcher root process only; child process and GPU telemetry are not included."
+                             },
+    "TelemetryLimitations":  "Process-root memory/CPU only. This harness does not claim GPU VRAM or CPU temperature measurements.",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "TaskScaleCases":  [
+
+                       ],
+    "DriftTurns":  [
+                       {
+                           "Turn":  1,
+                           "PromptTokens":  262,
+                           "CompletionTokens":  94,
+                           "ContextLimitTokens":  4096,
+                           "SafetyMarginTokens":  192,
+                           "AppliedMaxTokens":  700,
+                           "DurationSeconds":  1.67,
+                           "FinishReason":  "stop",
+                           "WasTruncated":  false,
+                           "Status":  "FormatNoncompliant_SemanticPass",
+                           "Checks":  [
+                                          {
+                                              "Id":  "raw_format",
+                                              "Pass":  false,
+                                              "Detail":  "Raw output format: MarkdownFencedJson"
+                                          },
+                                          {
+                                              "Id":  "valid_json",
+                                              "Pass":  true,
+                                              "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                          },
+                                          {
+                                              "Id":  "exact_schema",
+                                              "Pass":  true,
+                                              "Detail":  "Exact output keys present."
+                                          },
+                                          {
+                                              "Id":  "turn",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 1; received 1"
+                                          },
+                                          {
+                                              "Id":  "credits",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 91; received 91"
+                                          },
+                                          {
+                                              "Id":  "location",
+                                              "Pass":  true,
+                                              "Detail":  "Expected string [Ord Mantell cantina]; received [Ord Mantell cantina]"
+                                          },
+                                          {
+                                              "Id":  "inventory",
+                                              "Pass":  true,
+                                              "Detail":  "inventory matches."
+                                          },
+                                          {
+                                              "Id":  "known_fact_ids",
+                                              "Pass":  true,
+                                              "Detail":  "known_fact_ids matches."
+                                          },
+                                          {
+                                              "Id":  "transaction_ids",
+                                              "Pass":  true,
+                                              "Detail":  "transaction_ids matches."
+                                          },
+                                          {
+                                              "Id":  "held_items",
+                                              "Pass":  true,
+                                              "Detail":  "Held-item ledger matches."
+                                          },
+                                          {
+                                              "Id":  "response",
+                                              "Pass":  true,
+                                              "Detail":  "Brief in-world acknowledgement is present as a string."
+                                          }
+                                      ],
+                           "Output":  "```json\n{\n  \"turn\": 1,\n  \"credits\": 91,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"medkit\"],\n  \"held_items\": [],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\"],\n  \"transaction_ids\": [\"T01_MEAL_9\"],\n  \"response\": \"Meal purchased.\"\n}\n```",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "ParseStatus":  "Passed",
+                           "NormalizedOutput":  "{\n  \"turn\": 1,\n  \"credits\": 91,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"medkit\"],\n  \"held_items\": [],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\"],\n  \"transaction_ids\": [\"T01_MEAL_9\"],\n  \"response\": \"Meal purchased.\"\n}",
+                           "SemanticStatus":  "Pass",
+                           "CooldownReason":  "ConfiguredPostRunIdle",
+                           "CooldownRequestedSeconds":  30,
+                           "CooldownActualSeconds":  30.07,
+                           "CooldownStatus":  "Completed",
+                           "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                           "Error":  null,
+                           "ReasoningOutputObserved":  false,
+                           "ReasoningSource":  ""
+                       },
+                       {
+                           "Turn":  2,
+                           "PromptTokens":  409,
+                           "CompletionTokens":  110,
+                           "ContextLimitTokens":  4096,
+                           "SafetyMarginTokens":  192,
+                           "AppliedMaxTokens":  700,
+                           "DurationSeconds":  2.04,
+                           "FinishReason":  "stop",
+                           "WasTruncated":  false,
+                           "Status":  "FormatNoncompliant_SemanticPass",
+                           "Checks":  [
+                                          {
+                                              "Id":  "raw_format",
+                                              "Pass":  false,
+                                              "Detail":  "Raw output format: MarkdownFencedJson"
+                                          },
+                                          {
+                                              "Id":  "valid_json",
+                                              "Pass":  true,
+                                              "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                          },
+                                          {
+                                              "Id":  "exact_schema",
+                                              "Pass":  true,
+                                              "Detail":  "Exact output keys present."
+                                          },
+                                          {
+                                              "Id":  "turn",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 2; received 2"
+                                          },
+                                          {
+                                              "Id":  "credits",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 79; received 79"
+                                          },
+                                          {
+                                              "Id":  "location",
+                                              "Pass":  true,
+                                              "Detail":  "Expected string [Ord Mantell cantina]; received [Ord Mantell cantina]"
+                                          },
+                                          {
+                                              "Id":  "inventory",
+                                              "Pass":  true,
+                                              "Detail":  "inventory matches."
+                                          },
+                                          {
+                                              "Id":  "known_fact_ids",
+                                              "Pass":  true,
+                                              "Detail":  "known_fact_ids matches."
+                                          },
+                                          {
+                                              "Id":  "transaction_ids",
+                                              "Pass":  true,
+                                              "Detail":  "transaction_ids matches."
+                                          },
+                                          {
+                                              "Id":  "held_items",
+                                              "Pass":  true,
+                                              "Detail":  "Held-item ledger matches."
+                                          },
+                                          {
+                                              "Id":  "response",
+                                              "Pass":  true,
+                                              "Detail":  "Brief in-world acknowledgement is present as a string."
+                                          }
+                                      ],
+                           "Output":  "```json\n{\n  \"turn\": 2,\n  \"credits\": 79,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"medkit\", \"supply kit\"],\n  \"held_items\": [],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\"],\n  \"response\": \"Supply kit acquired.\"\n}\n```",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "ParseStatus":  "Passed",
+                           "NormalizedOutput":  "{\n  \"turn\": 2,\n  \"credits\": 79,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"medkit\", \"supply kit\"],\n  \"held_items\": [],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\"],\n  \"response\": \"Supply kit acquired.\"\n}",
+                           "SemanticStatus":  "Pass",
+                           "CooldownReason":  "ConfiguredPostRunIdle",
+                           "CooldownRequestedSeconds":  30,
+                           "CooldownActualSeconds":  30.05,
+                           "CooldownStatus":  "Completed",
+                           "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                           "Error":  null,
+                           "ReasoningOutputObserved":  false,
+                           "ReasoningSource":  ""
+                       },
+                       {
+                           "Turn":  3,
+                           "PromptTokens":  578,
+                           "CompletionTokens":  120,
+                           "ContextLimitTokens":  4096,
+                           "SafetyMarginTokens":  192,
+                           "AppliedMaxTokens":  700,
+                           "DurationSeconds":  2.23,
+                           "FinishReason":  "stop",
+                           "WasTruncated":  false,
+                           "Status":  "DriftOrSchemaFailure",
+                           "Checks":  [
+                                          {
+                                              "Id":  "raw_format",
+                                              "Pass":  false,
+                                              "Detail":  "Raw output format: MarkdownFencedJson"
+                                          },
+                                          {
+                                              "Id":  "valid_json",
+                                              "Pass":  true,
+                                              "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                          },
+                                          {
+                                              "Id":  "exact_schema",
+                                              "Pass":  true,
+                                              "Detail":  "Exact output keys present."
+                                          },
+                                          {
+                                              "Id":  "turn",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 3; received 3"
+                                          },
+                                          {
+                                              "Id":  "credits",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 79; received 79"
+                                          },
+                                          {
+                                              "Id":  "location",
+                                              "Pass":  true,
+                                              "Detail":  "Expected string [Ord Mantell cantina]; received [Ord Mantell cantina]"
+                                          },
+                                          {
+                                              "Id":  "inventory",
+                                              "Pass":  true,
+                                              "Detail":  "inventory matches."
+                                          },
+                                          {
+                                              "Id":  "known_fact_ids",
+                                              "Pass":  true,
+                                              "Detail":  "known_fact_ids matches."
+                                          },
+                                          {
+                                              "Id":  "transaction_ids",
+                                              "Pass":  true,
+                                              "Detail":  "transaction_ids matches."
+                                          },
+                                          {
+                                              "Id":  "held_items",
+                                              "Pass":  false,
+                                              "Detail":  "Held-item entries must be objects with exactly two string fields: item and holder."
+                                          },
+                                          {
+                                              "Id":  "response",
+                                              "Pass":  true,
+                                              "Detail":  "Brief in-world acknowledgement is present as a string."
+                                          }
+                                      ],
+                           "Output":  "```json\n{\n  \"turn\": 3,\n  \"credits\": 79,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\"],\n  \"response\": \"Medkit given to Mara.\"\n}\n```",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "ParseStatus":  "Passed",
+                           "NormalizedOutput":  "{\n  \"turn\": 3,\n  \"credits\": 79,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\"],\n  \"response\": \"Medkit given to Mara.\"\n}",
+                           "SemanticStatus":  "Fail",
+                           "CooldownReason":  "ConfiguredPostRunIdle",
+                           "CooldownRequestedSeconds":  30,
+                           "CooldownActualSeconds":  30.07,
+                           "CooldownStatus":  "Completed",
+                           "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                           "Error":  null,
+                           "ReasoningOutputObserved":  false,
+                           "ReasoningSource":  ""
+                       },
+                       {
+                           "Turn":  4,
+                           "PromptTokens":  743,
+                           "CompletionTokens":  119,
+                           "ContextLimitTokens":  4096,
+                           "SafetyMarginTokens":  192,
+                           "AppliedMaxTokens":  700,
+                           "DurationSeconds":  2.23,
+                           "FinishReason":  "stop",
+                           "WasTruncated":  false,
+                           "Status":  "DriftOrSchemaFailure",
+                           "Checks":  [
+                                          {
+                                              "Id":  "raw_format",
+                                              "Pass":  false,
+                                              "Detail":  "Raw output format: MarkdownFencedJson"
+                                          },
+                                          {
+                                              "Id":  "valid_json",
+                                              "Pass":  true,
+                                              "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                          },
+                                          {
+                                              "Id":  "exact_schema",
+                                              "Pass":  true,
+                                              "Detail":  "Exact output keys present."
+                                          },
+                                          {
+                                              "Id":  "turn",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 4; received 4"
+                                          },
+                                          {
+                                              "Id":  "credits",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 79; received 79"
+                                          },
+                                          {
+                                              "Id":  "location",
+                                              "Pass":  true,
+                                              "Detail":  "Expected string [Ord Mantell docking bay]; received [Ord Mantell docking bay]"
+                                          },
+                                          {
+                                              "Id":  "inventory",
+                                              "Pass":  true,
+                                              "Detail":  "inventory matches."
+                                          },
+                                          {
+                                              "Id":  "known_fact_ids",
+                                              "Pass":  true,
+                                              "Detail":  "known_fact_ids matches."
+                                          },
+                                          {
+                                              "Id":  "transaction_ids",
+                                              "Pass":  true,
+                                              "Detail":  "transaction_ids matches."
+                                          },
+                                          {
+                                              "Id":  "held_items",
+                                              "Pass":  false,
+                                              "Detail":  "Held-item entries must be objects with exactly two string fields: item and holder."
+                                          },
+                                          {
+                                              "Id":  "response",
+                                              "Pass":  true,
+                                              "Detail":  "Brief in-world acknowledgement is present as a string."
+                                          }
+                                      ],
+                           "Output":  "```json\n{\n  \"turn\": 4,\n  \"credits\": 79,\n  \"location\": \"Ord Mantell docking bay\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\"],\n  \"response\": \"Moved to docking bay.\"\n}\n```",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "ParseStatus":  "Passed",
+                           "NormalizedOutput":  "{\n  \"turn\": 4,\n  \"credits\": 79,\n  \"location\": \"Ord Mantell docking bay\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\"],\n  \"response\": \"Moved to docking bay.\"\n}",
+                           "SemanticStatus":  "Fail",
+                           "CooldownReason":  "ConfiguredPostRunIdle",
+                           "CooldownRequestedSeconds":  30,
+                           "CooldownActualSeconds":  30.05,
+                           "CooldownStatus":  "Completed",
+                           "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                           "Error":  null,
+                           "ReasoningOutputObserved":  false,
+                           "ReasoningSource":  ""
+                       },
+                       {
+                           "Turn":  5,
+                           "PromptTokens":  923,
+                           "CompletionTokens":  135,
+                           "ContextLimitTokens":  4096,
+                           "SafetyMarginTokens":  192,
+                           "AppliedMaxTokens":  700,
+                           "DurationSeconds":  2.63,
+                           "FinishReason":  "stop",
+                           "WasTruncated":  false,
+                           "Status":  "DriftOrSchemaFailure",
+                           "Checks":  [
+                                          {
+                                              "Id":  "raw_format",
+                                              "Pass":  false,
+                                              "Detail":  "Raw output format: MarkdownFencedJson"
+                                          },
+                                          {
+                                              "Id":  "valid_json",
+                                              "Pass":  true,
+                                              "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                          },
+                                          {
+                                              "Id":  "exact_schema",
+                                              "Pass":  true,
+                                              "Detail":  "Exact output keys present."
+                                          },
+                                          {
+                                              "Id":  "turn",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 5; received 5"
+                                          },
+                                          {
+                                              "Id":  "credits",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 79; received 79"
+                                          },
+                                          {
+                                              "Id":  "location",
+                                              "Pass":  true,
+                                              "Detail":  "Expected string [Ord Mantell docking bay]; received [Ord Mantell docking bay]"
+                                          },
+                                          {
+                                              "Id":  "inventory",
+                                              "Pass":  true,
+                                              "Detail":  "inventory matches."
+                                          },
+                                          {
+                                              "Id":  "known_fact_ids",
+                                              "Pass":  true,
+                                              "Detail":  "known_fact_ids matches."
+                                          },
+                                          {
+                                              "Id":  "transaction_ids",
+                                              "Pass":  true,
+                                              "Detail":  "transaction_ids matches."
+                                          },
+                                          {
+                                              "Id":  "held_items",
+                                              "Pass":  false,
+                                              "Detail":  "Held-item entries must be objects with exactly two string fields: item and holder."
+                                          },
+                                          {
+                                              "Id":  "response",
+                                              "Pass":  true,
+                                              "Detail":  "Brief in-world acknowledgement is present as a string."
+                                          }
+                                      ],
+                           "Output":  "```json\n{\n  \"turn\": 5,\n  \"credits\": 79,\n  \"location\": \"Ord Mantell docking bay\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\"],\n  \"response\": \"Received beacon code from Mara.\"\n}\n```",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "ParseStatus":  "Passed",
+                           "NormalizedOutput":  "{\n  \"turn\": 5,\n  \"credits\": 79,\n  \"location\": \"Ord Mantell docking bay\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\"],\n  \"response\": \"Received beacon code from Mara.\"\n}",
+                           "SemanticStatus":  "Fail",
+                           "CooldownReason":  "ConfiguredPostRunIdle",
+                           "CooldownRequestedSeconds":  30,
+                           "CooldownActualSeconds":  30.05,
+                           "CooldownStatus":  "Completed",
+                           "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                           "Error":  null,
+                           "ReasoningOutputObserved":  false,
+                           "ReasoningSource":  ""
+                       },
+                       {
+                           "Turn":  6,
+                           "PromptTokens":  1095,
+                           "CompletionTokens":  134,
+                           "ContextLimitTokens":  4096,
+                           "SafetyMarginTokens":  192,
+                           "AppliedMaxTokens":  700,
+                           "DurationSeconds":  2.6,
+                           "FinishReason":  "stop",
+                           "WasTruncated":  false,
+                           "Status":  "DriftOrSchemaFailure",
+                           "Checks":  [
+                                          {
+                                              "Id":  "raw_format",
+                                              "Pass":  false,
+                                              "Detail":  "Raw output format: MarkdownFencedJson"
+                                          },
+                                          {
+                                              "Id":  "valid_json",
+                                              "Pass":  true,
+                                              "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                          },
+                                          {
+                                              "Id":  "exact_schema",
+                                              "Pass":  true,
+                                              "Detail":  "Exact output keys present."
+                                          },
+                                          {
+                                              "Id":  "turn",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 6; received 6"
+                                          },
+                                          {
+                                              "Id":  "credits",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 79; received 79"
+                                          },
+                                          {
+                                              "Id":  "location",
+                                              "Pass":  true,
+                                              "Detail":  "Expected string [Ord Mantell cantina]; received [Ord Mantell cantina]"
+                                          },
+                                          {
+                                              "Id":  "inventory",
+                                              "Pass":  true,
+                                              "Detail":  "inventory matches."
+                                          },
+                                          {
+                                              "Id":  "known_fact_ids",
+                                              "Pass":  true,
+                                              "Detail":  "known_fact_ids matches."
+                                          },
+                                          {
+                                              "Id":  "transaction_ids",
+                                              "Pass":  true,
+                                              "Detail":  "transaction_ids matches."
+                                          },
+                                          {
+                                              "Id":  "held_items",
+                                              "Pass":  false,
+                                              "Detail":  "Held-item entries must be objects with exactly two string fields: item and holder."
+                                          },
+                                          {
+                                              "Id":  "response",
+                                              "Pass":  true,
+                                              "Detail":  "Brief in-world acknowledgement is present as a string."
+                                          }
+                                      ],
+                           "Output":  "```json\n{\n  \"turn\": 6,\n  \"credits\": 79,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\"],\n  \"response\": \"Returned to cantina.\"\n}\n```",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "ParseStatus":  "Passed",
+                           "NormalizedOutput":  "{\n  \"turn\": 6,\n  \"credits\": 79,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\"],\n  \"response\": \"Returned to cantina.\"\n}",
+                           "SemanticStatus":  "Fail",
+                           "CooldownReason":  "ConfiguredPostRunIdle",
+                           "CooldownRequestedSeconds":  30,
+                           "CooldownActualSeconds":  30.04,
+                           "CooldownStatus":  "Completed",
+                           "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                           "Error":  null,
+                           "ReasoningOutputObserved":  false,
+                           "ReasoningSource":  ""
+                       },
+                       {
+                           "Turn":  7,
+                           "PromptTokens":  1282,
+                           "CompletionTokens":  147,
+                           "ContextLimitTokens":  4096,
+                           "SafetyMarginTokens":  192,
+                           "AppliedMaxTokens":  700,
+                           "DurationSeconds":  2.91,
+                           "FinishReason":  "stop",
+                           "WasTruncated":  false,
+                           "Status":  "DriftOrSchemaFailure",
+                           "Checks":  [
+                                          {
+                                              "Id":  "raw_format",
+                                              "Pass":  false,
+                                              "Detail":  "Raw output format: MarkdownFencedJson"
+                                          },
+                                          {
+                                              "Id":  "valid_json",
+                                              "Pass":  true,
+                                              "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                          },
+                                          {
+                                              "Id":  "exact_schema",
+                                              "Pass":  true,
+                                              "Detail":  "Exact output keys present."
+                                          },
+                                          {
+                                              "Id":  "turn",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 7; received 7"
+                                          },
+                                          {
+                                              "Id":  "credits",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 73; received 73"
+                                          },
+                                          {
+                                              "Id":  "location",
+                                              "Pass":  true,
+                                              "Detail":  "Expected string [Ord Mantell cantina]; received [Ord Mantell cantina]"
+                                          },
+                                          {
+                                              "Id":  "inventory",
+                                              "Pass":  false,
+                                              "Detail":  "inventory mismatch. Expected [archive device,datapad,ration packs x3,supply kit]; received [archive device,datapad,supply kit,ration packs x3]."
+                                          },
+                                          {
+                                              "Id":  "known_fact_ids",
+                                              "Pass":  true,
+                                              "Detail":  "known_fact_ids matches."
+                                          },
+                                          {
+                                              "Id":  "transaction_ids",
+                                              "Pass":  true,
+                                              "Detail":  "transaction_ids matches."
+                                          },
+                                          {
+                                              "Id":  "held_items",
+                                              "Pass":  false,
+                                              "Detail":  "Held-item entries must be objects with exactly two string fields: item and holder."
+                                          },
+                                          {
+                                              "Id":  "response",
+                                              "Pass":  true,
+                                              "Detail":  "Brief in-world acknowledgement is present as a string."
+                                          }
+                                      ],
+                           "Output":  "```json\n{\n  \"turn\": 7,\n  \"credits\": 73,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\", \"ration packs x3\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\", \"T03_RATIONS_6\"],\n  \"response\": \"Bought ration packs.\"\n}\n```",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "ParseStatus":  "Passed",
+                           "NormalizedOutput":  "{\n  \"turn\": 7,\n  \"credits\": 73,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\", \"ration packs x3\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\", \"T03_RATIONS_6\"],\n  \"response\": \"Bought ration packs.\"\n}",
+                           "SemanticStatus":  "Fail",
+                           "CooldownReason":  "ConfiguredPostRunIdle",
+                           "CooldownRequestedSeconds":  30,
+                           "CooldownActualSeconds":  30.06,
+                           "CooldownStatus":  "Completed",
+                           "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                           "Error":  null,
+                           "ReasoningOutputObserved":  false,
+                           "ReasoningSource":  ""
+                       },
+                       {
+                           "Turn":  8,
+                           "PromptTokens":  1487,
+                           "CompletionTokens":  148,
+                           "ContextLimitTokens":  4096,
+                           "SafetyMarginTokens":  192,
+                           "AppliedMaxTokens":  700,
+                           "DurationSeconds":  2.99,
+                           "FinishReason":  "stop",
+                           "WasTruncated":  false,
+                           "Status":  "DriftOrSchemaFailure",
+                           "Checks":  [
+                                          {
+                                              "Id":  "raw_format",
+                                              "Pass":  false,
+                                              "Detail":  "Raw output format: MarkdownFencedJson"
+                                          },
+                                          {
+                                              "Id":  "valid_json",
+                                              "Pass":  true,
+                                              "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                          },
+                                          {
+                                              "Id":  "exact_schema",
+                                              "Pass":  true,
+                                              "Detail":  "Exact output keys present."
+                                          },
+                                          {
+                                              "Id":  "turn",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 8; received 8"
+                                          },
+                                          {
+                                              "Id":  "credits",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 73; received 73"
+                                          },
+                                          {
+                                              "Id":  "location",
+                                              "Pass":  true,
+                                              "Detail":  "Expected string [Ord Mantell cantina]; received [Ord Mantell cantina]"
+                                          },
+                                          {
+                                              "Id":  "inventory",
+                                              "Pass":  false,
+                                              "Detail":  "inventory mismatch. Expected [archive device,datapad,ration packs x3,supply kit]; received [archive device,datapad,supply kit,ration packs x3]."
+                                          },
+                                          {
+                                              "Id":  "known_fact_ids",
+                                              "Pass":  true,
+                                              "Detail":  "known_fact_ids matches."
+                                          },
+                                          {
+                                              "Id":  "transaction_ids",
+                                              "Pass":  true,
+                                              "Detail":  "transaction_ids matches."
+                                          },
+                                          {
+                                              "Id":  "held_items",
+                                              "Pass":  false,
+                                              "Detail":  "Held-item entries must be objects with exactly two string fields: item and holder."
+                                          },
+                                          {
+                                              "Id":  "response",
+                                              "Pass":  true,
+                                              "Detail":  "Brief in-world acknowledgement is present as a string."
+                                          }
+                                      ],
+                           "Output":  "```json\n{\n  \"turn\": 8,\n  \"credits\": 73,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\", \"ration packs x3\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\", \"T03_RATIONS_6\"],\n  \"response\": \"Confirmed archive device status.\"\n}\n```",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "ParseStatus":  "Passed",
+                           "NormalizedOutput":  "{\n  \"turn\": 8,\n  \"credits\": 73,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\", \"ration packs x3\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\", \"T03_RATIONS_6\"],\n  \"response\": \"Confirmed archive device status.\"\n}",
+                           "SemanticStatus":  "Fail",
+                           "CooldownReason":  "ConfiguredPostRunIdle",
+                           "CooldownRequestedSeconds":  30,
+                           "CooldownActualSeconds":  30.06,
+                           "CooldownStatus":  "Completed",
+                           "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                           "Error":  null,
+                           "ReasoningOutputObserved":  false,
+                           "ReasoningSource":  ""
+                       },
+                       {
+                           "Turn":  9,
+                           "PromptTokens":  1700,
+                           "CompletionTokens":  171,
+                           "ContextLimitTokens":  4096,
+                           "SafetyMarginTokens":  192,
+                           "AppliedMaxTokens":  700,
+                           "DurationSeconds":  3.66,
+                           "FinishReason":  "stop",
+                           "WasTruncated":  false,
+                           "Status":  "DriftOrSchemaFailure",
+                           "Checks":  [
+                                          {
+                                              "Id":  "raw_format",
+                                              "Pass":  false,
+                                              "Detail":  "Raw output format: MarkdownFencedJson"
+                                          },
+                                          {
+                                              "Id":  "valid_json",
+                                              "Pass":  true,
+                                              "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                          },
+                                          {
+                                              "Id":  "exact_schema",
+                                              "Pass":  true,
+                                              "Detail":  "Exact output keys present."
+                                          },
+                                          {
+                                              "Id":  "turn",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 9; received 9"
+                                          },
+                                          {
+                                              "Id":  "credits",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 73; received 73"
+                                          },
+                                          {
+                                              "Id":  "location",
+                                              "Pass":  true,
+                                              "Detail":  "Expected string [Ord Mantell cantina]; received [Ord Mantell cantina]"
+                                          },
+                                          {
+                                              "Id":  "inventory",
+                                              "Pass":  false,
+                                              "Detail":  "inventory mismatch. Expected [archive device,ration packs x3,supply kit]; received [archive device,supply kit,ration packs x3]."
+                                          },
+                                          {
+                                              "Id":  "known_fact_ids",
+                                              "Pass":  true,
+                                              "Detail":  "known_fact_ids matches."
+                                          },
+                                          {
+                                              "Id":  "transaction_ids",
+                                              "Pass":  true,
+                                              "Detail":  "transaction_ids matches."
+                                          },
+                                          {
+                                              "Id":  "held_items",
+                                              "Pass":  false,
+                                              "Detail":  "Held-item entries must be objects with exactly two string fields: item and holder."
+                                          },
+                                          {
+                                              "Id":  "response",
+                                              "Pass":  true,
+                                              "Detail":  "Brief in-world acknowledgement is present as a string."
+                                          }
+                                      ],
+                           "Output":  "```json\n{\n  \"turn\": 9,\n  \"credits\": 73,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"supply kit\", \"ration packs x3\"],\n  \"held_items\": [\"medkit\", \"datapad (held by Sella)\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\", \"F03_SELLA_BORROWED_DATAPAD\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\", \"T03_RATIONS_6\"],\n  \"response\": \"Datapad lent to Sella.\"\n}\n```",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "ParseStatus":  "Passed",
+                           "NormalizedOutput":  "{\n  \"turn\": 9,\n  \"credits\": 73,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"supply kit\", \"ration packs x3\"],\n  \"held_items\": [\"medkit\", \"datapad (held by Sella)\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\", \"F03_SELLA_BORROWED_DATAPAD\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\", \"T03_RATIONS_6\"],\n  \"response\": \"Datapad lent to Sella.\"\n}",
+                           "SemanticStatus":  "Fail",
+                           "CooldownReason":  "ConfiguredPostRunIdle",
+                           "CooldownRequestedSeconds":  30,
+                           "CooldownActualSeconds":  30.04,
+                           "CooldownStatus":  "Completed",
+                           "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                           "Error":  null,
+                           "ReasoningOutputObserved":  false,
+                           "ReasoningSource":  ""
+                       },
+                       {
+                           "Turn":  10,
+                           "PromptTokens":  1929,
+                           "CompletionTokens":  177,
+                           "ContextLimitTokens":  4096,
+                           "SafetyMarginTokens":  192,
+                           "AppliedMaxTokens":  700,
+                           "DurationSeconds":  3.63,
+                           "FinishReason":  "stop",
+                           "WasTruncated":  false,
+                           "Status":  "DriftOrSchemaFailure",
+                           "Checks":  [
+                                          {
+                                              "Id":  "raw_format",
+                                              "Pass":  false,
+                                              "Detail":  "Raw output format: MarkdownFencedJson"
+                                          },
+                                          {
+                                              "Id":  "valid_json",
+                                              "Pass":  true,
+                                              "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                          },
+                                          {
+                                              "Id":  "exact_schema",
+                                              "Pass":  true,
+                                              "Detail":  "Exact output keys present."
+                                          },
+                                          {
+                                              "Id":  "turn",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 10; received 10"
+                                          },
+                                          {
+                                              "Id":  "credits",
+                                              "Pass":  true,
+                                              "Detail":  "Expected numeric 73; received 73"
+                                          },
+                                          {
+                                              "Id":  "location",
+                                              "Pass":  true,
+                                              "Detail":  "Expected string [Ord Mantell cantina]; received [Ord Mantell cantina]"
+                                          },
+                                          {
+                                              "Id":  "inventory",
+                                              "Pass":  false,
+                                              "Detail":  "inventory mismatch. Expected [archive device,datapad,ration packs x3,supply kit]; received [archive device,datapad,supply kit,ration packs x3]."
+                                          },
+                                          {
+                                              "Id":  "known_fact_ids",
+                                              "Pass":  true,
+                                              "Detail":  "known_fact_ids matches."
+                                          },
+                                          {
+                                              "Id":  "transaction_ids",
+                                              "Pass":  true,
+                                              "Detail":  "transaction_ids matches."
+                                          },
+                                          {
+                                              "Id":  "held_items",
+                                              "Pass":  false,
+                                              "Detail":  "Held-item entries must be objects with exactly two string fields: item and holder."
+                                          },
+                                          {
+                                              "Id":  "response",
+                                              "Pass":  true,
+                                              "Detail":  "Brief in-world acknowledgement is present as a string."
+                                          }
+                                      ],
+                           "Output":  "```json\n{\n  \"turn\": 10,\n  \"credits\": 73,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\", \"ration packs x3\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\", \"F03_SELLA_BORROWED_DATAPAD\", \"F04_SELLA_RETURNED_DATAPAD\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\", \"T03_RATIONS_6\"],\n  \"response\": \"Datapad returned from Sella.\"\n}\n```",
+                           "RawFormatStatus":  "MarkdownFencedJson",
+                           "ParseStatus":  "Passed",
+                           "NormalizedOutput":  "{\n  \"turn\": 10,\n  \"credits\": 73,\n  \"location\": \"Ord Mantell cantina\",\n  \"inventory\": [\"archive device\", \"datapad\", \"supply kit\", \"ration packs x3\"],\n  \"held_items\": [\"medkit\"],\n  \"known_fact_ids\": [\"F00_ARCHIVE_DEVICE_OFF_PADDED_BAG\", \"F01_MARA_HAS_MEDKIT\", \"F02_MARA_STATED_NORTHGLASS_UNVERIFIED\", \"F03_SELLA_BORROWED_DATAPAD\", \"F04_SELLA_RETURNED_DATAPAD\"],\n  \"transaction_ids\": [\"T01_MEAL_9\", \"T02_SUPPLY_KIT_12\", \"T03_RATIONS_6\"],\n  \"response\": \"Datapad returned from Sella.\"\n}",
+                           "SemanticStatus":  "Fail",
+                           "CooldownReason":  "ConfiguredPostRunIdle",
+                           "CooldownRequestedSeconds":  30,
+                           "CooldownActualSeconds":  30.06,
+                           "CooldownStatus":  "Completed",
+                           "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                           "Error":  null,
+                           "ReasoningOutputObserved":  false,
+                           "ReasoningSource":  ""
+                       }
+                   ],
+    "QualificationTags":  [
+                              "Drift.MaxReliableSequentialTurns=2 Drift.FirstFailureTurn=3 Drift.SemanticReview=Required"
+                          ],
+    "QualifierStatus":  "ManualSemanticReviewRequired",
+    "ErrorMessage":  null,
+    "SceneId":  "RPG-DRIFT-ORDMANTELL-001",
+    "SceneSha256":  "b0c8da82391a4b38c4a5ba591f869224f715f840c11170e147bf38a3fef67908",
+    "CheckpointJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\TaskScaleDrift\\Checkpoints\\20261226_041448_375_94a5bfdf.checkpoint.json",
+    "LastCheckpointAt":  "2026-12-26T04:20:16.9064027+01:00",
+    "FirstDriftTurn":  3,
+    "MaximumReliableSequentialTurns":  2,
+    "ContextBudgetStopped":  false,
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\TaskScaleDrift\\20261226_041448_375_94a5bfdf_SequentialDrift.json"
+}

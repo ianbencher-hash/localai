@@ -1,0 +1,10 @@
+[23:05:33] listening on http://127.0.0.1:8081/ (models folder: C:\Users\horst\AppData\Local\rusting_strata\models)
+[23:05:33] loading C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf
+[23:05:33] sampling defaults from the GGUF: temp=1 top_k=20 top_p=0.95
+[23:05:33] chat template: Xml
+[23:05:34] vulkan device 0: AMD Radeon RX 6600M
+[23:05:34] vulkan: queue family 1 (COMPUTE | TRANSFER | SPARSE_BINDING)
+[23:05:34] vulkan: AMD Radeon RX 6600M (AMD proprietary driver 26.10.1 (AMD proprietary shader compiler)), device-coherent memory yes, cooperative matrix f16 no int8 no, int8 dot product yes, conditional rendering yes, maxComputeSharedMemorySize 49152
+[23:05:34] vulkan: prefill attention: tiled (no cooperative matrices)
+[23:05:34] note: not calibrated on this machine, the defaults are used. Run `rustingstrata calibrate --model C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` once to tune them.
+[23:05:34] vulkan: shared-memory preflight: 81 (kernel, specialization) pairs checked, largest 49152 bytes (gemmi_dp) of 49152 allowed, 2.2 ms

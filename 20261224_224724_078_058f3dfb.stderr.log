@@ -1,0 +1,86 @@
+[22:47:24] vulkan device 0: AMD Radeon RX 6600M
+[22:47:24] vulkan: queue family 1 (COMPUTE | TRANSFER | SPARSE_BINDING)
+[22:47:24] vulkan: AMD Radeon RX 6600M (AMD proprietary driver 26.10.1 (AMD proprietary shader compiler)), device-coherent memory yes, cooperative matrix f16 no int8 no, int8 dot product yes, conditional rendering yes, maxComputeSharedMemorySize 49152
+[22:47:24] vulkan: prefill attention: tiled (no cooperative matrices)
+[22:47:24] vulkan: preflight gemmi_dp [0, 13, 176, 79167488, 3]: 40960 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 13, 176, 79167488, 3, 1]: 48 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 13, 176, 79167488, 3, 2]: 80 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 13, 176, 79167488, 3, 3]: 112 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 13, 176, 79167488, 3, 4]: 144 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 13, 176, 79167488, 3, 1]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 13, 176, 79167488, 3, 4]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 13, 176, 79167488, 3, 8]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 13, 176, 79167488, 3, 17]: 96 bytes
+[22:47:24] vulkan: preflight dequant [0, 13, 176, 79167488, 3]: 0 bytes
+[22:47:24] vulkan: preflight gemm_f_dp [0, 0, 1024, 79167488, 3]: 27660 bytes
+[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 1, 32]: 0 bytes
+[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 1, 256]: 0 bytes
+[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 2, 32]: 0 bytes
+[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 2, 256]: 0 bytes
+[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 3, 32]: 0 bytes
+[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 3, 256]: 0 bytes
+[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 4, 32]: 0 bytes
+[22:47:24] vulkan: preflight gemv_f [0, 0, 1024, 79167488, 3, 4, 256]: 0 bytes
+[22:47:24] vulkan: preflight moe_gemv_f [0, 0, 1024, 79167488, 3]: 0 bytes
+[22:47:24] vulkan: preflight gemmi_dp [0, 18, 98, 79167488, 3]: 40960 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 18, 98, 79167488, 3, 1]: 1068 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 18, 98, 79167488, 3, 2]: 1100 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 18, 98, 79167488, 3, 3]: 1132 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 18, 98, 79167488, 3, 4]: 1164 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 18, 98, 79167488, 3, 1]: 1116 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 18, 98, 79167488, 3, 4]: 1116 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 18, 98, 79167488, 3, 8]: 1116 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 18, 98, 79167488, 3, 17]: 1116 bytes
+[22:47:24] vulkan: preflight dequant [0, 18, 98, 79167488, 3]: 0 bytes
+[22:47:24] vulkan: preflight gemmi_dp [0, 14, 210, 79167488, 3]: 49152 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 14, 210, 79167488, 3, 1]: 48 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 14, 210, 79167488, 3, 2]: 80 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 14, 210, 79167488, 3, 3]: 112 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 14, 210, 79167488, 3, 4]: 144 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 14, 210, 79167488, 3, 1]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 14, 210, 79167488, 3, 4]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 14, 210, 79167488, 3, 8]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 14, 210, 79167488, 3, 17]: 96 bytes
+[22:47:24] vulkan: preflight dequant [0, 14, 210, 79167488, 3]: 0 bytes
+[22:47:24] vulkan: preflight gemm_f_dp [0, 17, 74, 79167488, 3]: 27660 bytes
+[22:47:24] vulkan: preflight gemmi_dp [0, 17, 74, 79167488, 3]: 49152 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 17, 74, 79167488, 3, 1]: 48 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 17, 74, 79167488, 3, 2]: 80 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 17, 74, 79167488, 3, 3]: 112 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 17, 74, 79167488, 3, 4]: 144 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 17, 74, 79167488, 3, 1]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 17, 74, 79167488, 3, 4]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 17, 74, 79167488, 3, 8]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 17, 74, 79167488, 3, 17]: 96 bytes
+[22:47:24] vulkan: preflight dequant [0, 17, 74, 79167488, 3]: 0 bytes
+[22:47:24] vulkan: preflight gemmi_dp [0, 23, 136, 79167488, 3]: 40960 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 23, 136, 79167488, 3, 1]: 1068 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 23, 136, 79167488, 3, 2]: 1100 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 23, 136, 79167488, 3, 3]: 1132 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 23, 136, 79167488, 3, 4]: 1164 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 23, 136, 79167488, 3, 1]: 1116 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 23, 136, 79167488, 3, 4]: 1116 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 23, 136, 79167488, 3, 8]: 1116 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 23, 136, 79167488, 3, 17]: 1116 bytes
+[22:47:24] vulkan: preflight dequant [0, 23, 136, 79167488, 3]: 0 bytes
+[22:47:24] vulkan: preflight gemmi_dp [0, 8, 272, 79167488, 3]: 40960 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 8, 272, 79167488, 3, 1]: 48 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 8, 272, 79167488, 3, 2]: 80 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 8, 272, 79167488, 3, 3]: 112 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 8, 272, 79167488, 3, 4]: 144 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 8, 272, 79167488, 3, 1]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 8, 272, 79167488, 3, 4]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 8, 272, 79167488, 3, 8]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 8, 272, 79167488, 3, 17]: 96 bytes
+[22:47:24] vulkan: preflight dequant [0, 8, 272, 79167488, 3]: 0 bytes
+[22:47:24] vulkan: preflight gemmi_dp [0, 12, 144, 79167488, 3]: 40960 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 12, 144, 79167488, 3, 1]: 48 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 12, 144, 79167488, 3, 2]: 80 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 12, 144, 79167488, 3, 3]: 112 bytes
+[22:47:24] vulkan: preflight gemv_q [0, 12, 144, 79167488, 3, 4]: 144 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 12, 144, 79167488, 3, 1]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 12, 144, 79167488, 3, 4]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 12, 144, 79167488, 3, 8]: 96 bytes
+[22:47:24] vulkan: preflight moe_gemv_q [0, 12, 144, 79167488, 3, 17]: 96 bytes
+[22:47:24] vulkan: preflight dequant [0, 12, 144, 79167488, 3]: 0 bytes
+[22:47:24] vulkan: shared-memory preflight: 81 (kernel, specialization) pairs checked, largest 49152 bytes (gemmi_dp) of 49152 allowed, 24.1 ms

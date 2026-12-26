@@ -1,0 +1,2 @@
+pp    512: prefill 44.5 (44.4-44.5) tok/s | tg 128: decode 49.1 (47.6-50.5) tok/s
+pp   2048: prefill 71.1 (71.1-71.1) tok/s | tg 128: decode 46.7 (44.2-49.1) tok/s

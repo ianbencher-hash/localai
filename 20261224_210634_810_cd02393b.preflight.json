@@ -1,0 +1,100 @@
+﻿{
+    "SchemaVersion":  1,
+    "RunId":  "20261224_210634_810_cd02393b",
+    "Status":  "StartingVulkanCheck",
+    "Phase":  "VulkanModelCheck",
+    "ModelPath":  "C:\\LocalAI\\Models\\GGUF\\Qwen3.6-35B-A3B-UD-Q2_K_XL\\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
+    "ModelBytes":  12290628576,
+    "ExpectedModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "RuntimeId":  "RustingStrata-1.8.8-Vulkan",
+    "RuntimeExecutable":  "C:\\LocalAI\\Applications\\Other\\RustingStrata\\v1.8.8\\rustingstrata.exe",
+    "SystemBeforeHash":  {
+                             "ComputerName":  "COVEVE",
+                             "OsCaption":  "Microsoft Windows 11 Home",
+                             "OsVersion":  "10.0.22631",
+                             "GpuNames":  [
+                                              "Virtual Desktop Monitor",
+                                              "AMD Radeon(TM) Graphics",
+                                              "AMD Radeon RX 6600M"
+                                          ],
+                             "GpuDriverVersions":  [
+                                                       "10.54.50.446",
+                                                       "31.0.21912.14",
+                                                       "32.0.21045.16010"
+                                                   ],
+                             "Is64BitOperatingSystem":  true,
+                             "Is64BitPowerShellProcess":  true,
+                             "PowerShellVersion":  "5.1.22621.4391",
+                             "PowerShellProcessId":  7628,
+                             "TotalPhysicalMemoryBytes":  16477032448,
+                             "FreePhysicalMemoryBytes":  10960994304,
+                             "TotalVirtualMemoryBytes":  27214450688,
+                             "FreeVirtualMemoryBytes":  19820040192,
+                             "PowerShellWorkingSetBytes":  108670976,
+                             "PowerShellPrivateBytes":  94687232,
+                             "PowerShellVirtualBytes":  2204053794816,
+                             "PageFileUsage":  [
+                                                   {
+                                                       "Name":  "C:\\pagefile.sys",
+                                                       "AllocatedBaseSizeBytes":  10737418240,
+                                                       "CurrentUsageBytes":  6291456,
+                                                       "PeakUsageBytes":  6291456
+                                                   }
+                                               ],
+                             "LogicalProcessors":  16,
+                             "CpuTemperature":  "Not measured",
+                             "DedicatedGpuMemory":  "Not measured"
+                         },
+    "StartedAt":  "2026-12-24T21:06:34.8164756+01:00",
+    "HashMethod":  "SHA256 over asynchronous sequential FileStream reads; fixed 1 MiB buffer",
+    "Scope":  "Integrity verification only; no model weights uploaded and no inference started",
+    "HashWorkerProcessId":  10984,
+    "HashWorkerResultPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-24\\20261224_210634_910_53ed2fcc.hash-worker.json",
+    "HashSupervisorRecordPath":  "C:\\LocalAI\\Logs\\Benchmarks\\InferenceRuntimes\\2026-12-24\\20261224_210634_910_53ed2fcc.hash-supervisor.json",
+    "SystemAfterHashWorker":  {
+                                  "ComputerName":  "COVEVE",
+                                  "OsCaption":  "Microsoft Windows 11 Home",
+                                  "OsVersion":  "10.0.22631",
+                                  "GpuNames":  [
+                                                   "Virtual Desktop Monitor",
+                                                   "AMD Radeon(TM) Graphics",
+                                                   "AMD Radeon RX 6600M"
+                                               ],
+                                  "GpuDriverVersions":  [
+                                                            "10.54.50.446",
+                                                            "31.0.21912.14",
+                                                            "32.0.21045.16010"
+                                                        ],
+                                  "Is64BitOperatingSystem":  true,
+                                  "Is64BitPowerShellProcess":  true,
+                                  "PowerShellVersion":  "5.1.22621.4391",
+                                  "PowerShellProcessId":  7628,
+                                  "TotalPhysicalMemoryBytes":  16477032448,
+                                  "FreePhysicalMemoryBytes":  10994581504,
+                                  "TotalVirtualMemoryBytes":  27214450688,
+                                  "FreeVirtualMemoryBytes":  19836477440,
+                                  "PowerShellWorkingSetBytes":  110309376,
+                                  "PowerShellPrivateBytes":  95256576,
+                                  "PowerShellVirtualBytes":  2204054065152,
+                                  "PageFileUsage":  [
+                                                        {
+                                                            "Name":  "C:\\pagefile.sys",
+                                                            "AllocatedBaseSizeBytes":  10737418240,
+                                                            "CurrentUsageBytes":  6291456,
+                                                            "PeakUsageBytes":  6291456
+                                                        }
+                                                    ],
+                                  "LogicalProcessors":  16,
+                                  "CpuTemperature":  "Not measured",
+                                  "DedicatedGpuMemory":  "Not measured"
+                              },
+    "ActualModelSha256":  "96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7",
+    "ModelHashCompletedAt":  "2026-12-24T21:06:51.0248063+01:00",
+    "ActualRuntimeSha256":  "7f9540076886255edeb8fc82a15295bb688ce1fd23b2cc4015673e353f1d4e5a",
+    "GateStatus":  "",
+    "GateReason":  "",
+    "FailureType":  "",
+    "Failure":  "",
+    "SystemAfterFailure":  null,
+    "CompletedAt":  ""
+}

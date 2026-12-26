@@ -1,0 +1,29 @@
+LocalAI Task Scale / Drift Qualification
+Run ID: 
+20261226_040552_391_ee701073
+Qualification key: 
+5a5d881ce70a64f502655f7e27c44648b9ef5f1b1969cd88772e68b9830ac8d1
+Kind: 
+TaskScale
+Status: 
+CompletedWithLimit
+Model: 
+Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf
+Preset: 
+Balanced
+Runtime: 
+KoboldCpp
+ 
+
+Started: 
+2026-12-26T04:05:52.3913151+01:00
+Completed: 
+2026-12-26T04:08:33.8748712+01:00
+
+QUALIFICATION TAGS
+TaskScale.MaxReliableTier=None TaskScale.MaxReliablePromptTokens=0 TaskScale.SemanticReview=Required
+
+Telemetry: 
+Process-root memory/CPU only. This harness does not claim GPU VRAM or CPU temperature measurements.
+JSON evidence: 
+C:\LocalAI\Logs\Benchmarks\TaskScaleDrift\20261226_040552_391_ee701073_TaskScale.json

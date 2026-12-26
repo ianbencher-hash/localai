@@ -1,0 +1,21 @@
+[03:51:28] listening on http://127.0.0.1:8081/ (models folder: C:\Users\horst\AppData\Local\rusting_strata\models)
+[03:51:28] loading C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf
+[03:51:28] sampling defaults from the GGUF: temp=1 top_k=20 top_p=0.95
+[03:51:29] chat template: Xml
+[03:51:29] vulkan device 0: AMD Radeon RX 6600M
+[03:51:29] vulkan: queue family 1 (COMPUTE | TRANSFER | SPARSE_BINDING)
+[03:51:29] vulkan: AMD Radeon RX 6600M (AMD proprietary driver 26.10.1 (AMD proprietary shader compiler)), device-coherent memory yes, cooperative matrix f16 no int8 no, int8 dot product yes, conditional rendering yes, maxComputeSharedMemorySize 49152
+[03:51:29] vulkan: prefill attention: tiled (no cooperative matrices)
+[03:51:29] note: not calibrated on this machine, the defaults are used. Run `rustingstrata calibrate --model C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` once to tune them.
+[03:51:29] vulkan: shared-memory preflight: 81 (kernel, specialization) pairs checked, largest 49152 bytes (gemmi_dp) of 49152 allowed, 2.9 ms
+[03:51:31] expert profile: C:\Users\horst\AppData\Local\rusting_strata\profile-qwen35moe-40x256-733.f32
+[03:51:33] GPU memory: 2057 MB for weights and state (KV 80 MB for 4096 tokens, prefill 512 MB); plus 4760 of 10240 experts on the GPU in 4667 MB
+[03:51:33] expert traffic: 10.4 MB per layer active set (top-8), 313.8 MB per token over 40 MoE layers
+[03:51:34] settings: ctx 4096, kv f16, chunk 4096 (default), mtp 0 (default), short 32 (default), threads 4 (flag), cache-ram 4096 MB
+[03:51:45] reset: slot 0 drops 0 saved ids and its stash
+[03:51:45] warm-up: 512 tokens in 11.3 s
+[03:51:45] loaded Qwen3.6-35B-A3B-UD-Q2_K_XL
+[03:52:13] expert hit rate 84.4% (399 misses), cache swaps 3
+[03:52:13] worker busy 15556.9 µs/token, worker stalls 0
+[03:52:13] mailbox traffic: 40 GPU writes, 320 host routing reads (fast path off, 4760/10240 experts resident)
+[03:52:14] unloaded Qwen3.6-35B-A3B-UD-Q2_K_XL on request

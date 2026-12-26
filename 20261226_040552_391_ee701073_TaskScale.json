@@ -1,0 +1,438 @@
+{
+    "SchemaVersion":  1,
+    "QualificationKey":  "5a5d881ce70a64f502655f7e27c44648b9ef5f1b1969cd88772e68b9830ac8d1",
+    "RunId":  "20261226_040552_391_ee701073",
+    "Kind":  "TaskScale",
+    "Status":  "CompletedWithLimit",
+    "StartedAt":  "2026-12-26T04:05:52.3913151+01:00",
+    "CompletedAt":  "2026-12-26T04:08:33.8748712+01:00",
+    "Machine":  {
+                    "Cpu":  "AMD Ryzen 7 5800H with Radeon Graphics",
+                    "GpuNames":  [
+                                     "Virtual Desktop Monitor",
+                                     "AMD Radeon(TM) Graphics",
+                                     "AMD Radeon RX 6600M"
+                                 ],
+                    "GpuDriverVersions":  [
+                                              "10.54.50.446",
+                                              "31.0.21912.14",
+                                              "32.0.21045.16010"
+                                          ],
+                    "PhysicalMemoryBytes":  16477032448,
+                    "OperatingSystem":  "Microsoft Windows 11 Home",
+                    "CapturedAt":  "2026-12-26T04:05:52.3742951+01:00",
+                    "Purpose":  "Local qualification fingerprint only. No hardware recommendations are generated or downloaded."
+                },
+    "ModelFile":  "Models\\GGUF\\Phi-4-mini-instruct-Q4 K M\\Phi-4-mini-instruct-Q4_K_M.gguf",
+    "ModelApiId":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",
+    "ModelBytes":  2493840704,
+    "ModelLastWrite":  "2026-12-18T03:24:28.1480000+01:00",
+    "ModelProfileId":  "Phi-4-mini-instruct",
+    "ModelProfileName":  "Phi-4 Mini Instruct Q4_K_M",
+    "GenerationProfilePath":  "C:\\LocalAI\\Config\\GenerationProfiles\\KoboldCpp\\Phi-4-mini-instruct_PENDING.json",
+    "GenerationProfileSha256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",
+    "PresetId":  "Balanced",
+    "PresetName":  "Balanced",
+    "SamplerParameters":  {
+                              "temperature":  0.0
+                          },
+    "ReasoningControlPolicy":  "Not specified",
+    "ThinkingModeControlStatus":  "Not exposed in model profile",
+    "ContextSize":  4096,
+    "LaunchSettings":  {
+                           "Backend":  "Vulkan",
+                           "ContextSize":  4096,
+                           "GpuLayers":  -1,
+                           "Threads":  null,
+                           "Host":  "127.0.0.1",
+                           "Port":  5001
+                       },
+    "CooldownPolicy":  {
+                           "EveryInferenceIdleSeconds":  30,
+                           "LongGenerationThresholdSeconds":  45,
+                           "LongGenerationIdleSeconds":  60,
+                           "Additive":  false,
+                           "TelemetryStatus":  "Unavailable_TimerFallback"
+                       },
+    "ModelFingerprintStrength":  "MetadataOnly: exact workspace-relative path, file length and last-write timestamp; large GGUF bytes are not re-read for SHA-256.",
+    "RuntimeBackend":  "KoboldCpp",
+    "RuntimeVersion":  "",
+    "RuntimeExecutable":  "C:\\LocalAI\\Applications\\KoboldCpp\\koboldcpp-nocuda.exe",
+    "RuntimeExecutableSha256":  "6943814a54ffdbf7b28d9097882cce866bbca237c35598ba91881932bf2234ac",
+    "LaunchProfilePath":  "C:\\LocalAI\\Config\\ModelProfiles\\KoboldCpp\\Phi-4-mini-instruct-Q4_K_M.json",
+    "LaunchProfileSha256":  "81bdd5086ab8121a05dfa681e3459a2760259dddd0e528a75f4f95797044a214",
+    "RuntimeProcessId":  6392,
+    "ProcessSnapshotBefore":  {
+                                  "Available":  true,
+                                  "ProcessId":  6392,
+                                  "WorkingSetBytes":  4763648,
+                                  "PrivateBytes":  1241088,
+                                  "CpuSeconds":  0.46875,
+                                  "CapturedAt":  "2026-12-26T04:05:51.2539892+01:00",
+                                  "Scope":  "Recorded launcher root process only; child process and GPU telemetry are not included."
+                              },
+    "ProcessSnapshotAfter":  {
+                                 "Available":  true,
+                                 "ProcessId":  6392,
+                                 "WorkingSetBytes":  4739072,
+                                 "PrivateBytes":  1183744,
+                                 "CpuSeconds":  0.46875,
+                                 "CapturedAt":  "2026-12-26T04:08:33.8811265+01:00",
+                                 "Scope":  "Recorded launcher root process only; child process and GPU telemetry are not included."
+                             },
+    "TelemetryLimitations":  "Process-root memory/CPU only. This harness does not claim GPU VRAM or CPU temperature measurements.",
+    "Endpoint":  "http://127.0.0.1:5001/v1",
+    "TaskScaleCases":  [
+                           {
+                               "CaseId":  "S1-Small",
+                               "FactCount":  6,
+                               "ConstraintCount":  4,
+                               "PromptTokens":  417,
+                               "CompletionTokens":  98,
+                               "ContextLimitTokens":  4096,
+                               "SafetyMarginTokens":  192,
+                               "AppliedMaxTokens":  900,
+                               "DurationSeconds":  2.25,
+                               "FinishReason":  "stop",
+                               "WasTruncated":  false,
+                               "Status":  "FormatNoncompliant_SemanticPass",
+                               "Checks":  [
+                                              {
+                                                  "Id":  "raw_format",
+                                                  "Pass":  false,
+                                                  "Detail":  "Raw output format: MarkdownFencedJson"
+                                              },
+                                              {
+                                                  "Id":  "valid_json",
+                                                  "Pass":  true,
+                                                  "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                              },
+                                              {
+                                                  "Id":  "object_root",
+                                                  "Pass":  true,
+                                                  "Detail":  "Output root is a JSON object."
+                                              },
+                                              {
+                                                  "Id":  "exact_schema",
+                                                  "Pass":  true,
+                                                  "Detail":  "Exact tier-specific output keys present."
+                                              },
+                                              {
+                                                  "Id":  "case_id",
+                                                  "Pass":  true,
+                                                  "Detail":  "case_id expected string [S1-Small]; received [S1-Small]"
+                                              },
+                                              {
+                                                  "Id":  "record_count",
+                                                  "Pass":  true,
+                                                  "Detail":  "record_count expected numeric 6; received 6 (Int32)"
+                                              },
+                                              {
+                                                  "Id":  "all_fact_ids",
+                                                  "Pass":  true,
+                                                  "Detail":  "all_fact_ids matches."
+                                              },
+                                              {
+                                                  "Id":  "confirmed_ids",
+                                                  "Pass":  true,
+                                                  "Detail":  "confirmed_ids matches."
+                                              },
+                                              {
+                                                  "Id":  "unverified_ids",
+                                                  "Pass":  true,
+                                                  "Detail":  "unverified_ids matches."
+                                              },
+                                              {
+                                                  "Id":  "contradicted_ids",
+                                                  "Pass":  true,
+                                                  "Detail":  "contradicted_ids matches."
+                                              }
+                                          ],
+                               "Output":  "```json\n{\n  \"case_id\": \"S1-Small\",\n  \"record_count\": 6,\n  \"all_fact_ids\": [\"F01\", \"F02\", \"F03\", \"F04\", \"F05\", \"F06\"],\n  \"confirmed_ids\": [\"F01\", \"F04\"],\n  \"unverified_ids\": [\"F02\", \"F05\"],\n  \"contradicted_ids\": [\"F03\", \"F06\"]\n}\n```",
+                               "RawFormatStatus":  "MarkdownFencedJson",
+                               "ParseStatus":  "Passed",
+                               "NormalizedOutput":  "{\n  \"case_id\": \"S1-Small\",\n  \"record_count\": 6,\n  \"all_fact_ids\": [\"F01\", \"F02\", \"F03\", \"F04\", \"F05\", \"F06\"],\n  \"confirmed_ids\": [\"F01\", \"F04\"],\n  \"unverified_ids\": [\"F02\", \"F05\"],\n  \"contradicted_ids\": [\"F03\", \"F06\"]\n}",
+                               "SemanticStatus":  "Pass",
+                               "CooldownReason":  "ConfiguredPostRunIdle",
+                               "CooldownRequestedSeconds":  30,
+                               "CooldownActualSeconds":  30.04,
+                               "CooldownStatus":  "Completed",
+                               "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                               "Error":  null,
+                               "ReasoningOutputObserved":  false,
+                               "ReasoningSource":  ""
+                           },
+                           {
+                               "CaseId":  "S2-Medium",
+                               "FactCount":  12,
+                               "ConstraintCount":  8,
+                               "PromptTokens":  733,
+                               "CompletionTokens":  239,
+                               "ContextLimitTokens":  4096,
+                               "SafetyMarginTokens":  192,
+                               "AppliedMaxTokens":  900,
+                               "DurationSeconds":  5.08,
+                               "FinishReason":  "stop",
+                               "WasTruncated":  false,
+                               "Status":  "Fail",
+                               "Checks":  [
+                                              {
+                                                  "Id":  "raw_format",
+                                                  "Pass":  false,
+                                                  "Detail":  "Raw output format: MarkdownFencedJson"
+                                              },
+                                              {
+                                                  "Id":  "valid_json",
+                                                  "Pass":  true,
+                                                  "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                              },
+                                              {
+                                                  "Id":  "object_root",
+                                                  "Pass":  true,
+                                                  "Detail":  "Output root is a JSON object."
+                                              },
+                                              {
+                                                  "Id":  "exact_schema",
+                                                  "Pass":  true,
+                                                  "Detail":  "Exact tier-specific output keys present."
+                                              },
+                                              {
+                                                  "Id":  "case_id",
+                                                  "Pass":  true,
+                                                  "Detail":  "case_id expected string [S2-Medium]; received [S2-Medium]"
+                                              },
+                                              {
+                                                  "Id":  "record_count",
+                                                  "Pass":  true,
+                                                  "Detail":  "record_count expected numeric 12; received 12 (Int32)"
+                                              },
+                                              {
+                                                  "Id":  "all_fact_ids",
+                                                  "Pass":  true,
+                                                  "Detail":  "all_fact_ids matches."
+                                              },
+                                              {
+                                                  "Id":  "confirmed_ids",
+                                                  "Pass":  true,
+                                                  "Detail":  "confirmed_ids matches."
+                                              },
+                                              {
+                                                  "Id":  "unverified_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "unverified_ids mismatch. Expected [F02,F05,F08,F11]; received [F02,F05,F11]."
+                                              },
+                                              {
+                                                  "Id":  "contradicted_ids",
+                                                  "Pass":  true,
+                                                  "Detail":  "contradicted_ids matches."
+                                              },
+                                              {
+                                                  "Id":  "dalen_confirmed_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "dalen_confirmed_ids mismatch. Expected [F01]; received [F01,F10]."
+                                              },
+                                              {
+                                                  "Id":  "mara_fact_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "mara_fact_ids mismatch. Expected [F02,F06,F10]; received [F02,F06,F11]."
+                                              },
+                                              {
+                                                  "Id":  "sella_fact_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "sella_fact_ids mismatch. Expected [F03,F07,F11]; received [F03,F07]."
+                                              },
+                                              {
+                                                  "Id":  "all_fact_ids_desc",
+                                                  "Pass":  false,
+                                                  "Detail":  "all_fact_ids_desc mismatch. Expected [F12,F11,F10,F09,F08,F07,F06,F05,F04,F03,F02,F01]; received [F12,F09,F08,F07,F06,F05,F04,F03,F02,F01]."
+                                              }
+                                          ],
+                               "Output":  "```json\n{\n  \"case_id\": \"S2-Medium\",\n  \"record_count\": 12,\n  \"all_fact_ids\": [\"F01\", \"F02\", \"F03\", \"F04\", \"F05\", \"F06\", \"F07\", \"F08\", \"F09\", \"F10\", \"F11\", \"F12\"],\n  \"confirmed_ids\": [\"F01\", \"F04\", \"F07\", \"F10\"],\n  \"unverified_ids\": [\"F02\", \"F05\", \"F11\"],\n  \"contradicted_ids\": [\"F03\", \"F06\", \"F09\", \"F12\"],\n  \"dalen_confirmed_ids\": [\"F01\", \"F10\"],\n  \"mara_fact_ids\": [\"F02\", \"F06\", \"F11\"],\n  \"sella_fact_ids\": [\"F03\", \"F07\"],\n  \"all_fact_ids_desc\": [\"F12\", \"F09\", \"F08\", \"F07\", \"F06\", \"F05\", \"F04\", \"F03\", \"F02\", \"F01\"]\n}\n```",
+                               "RawFormatStatus":  "MarkdownFencedJson",
+                               "ParseStatus":  "Passed",
+                               "NormalizedOutput":  "{\n  \"case_id\": \"S2-Medium\",\n  \"record_count\": 12,\n  \"all_fact_ids\": [\"F01\", \"F02\", \"F03\", \"F04\", \"F05\", \"F06\", \"F07\", \"F08\", \"F09\", \"F10\", \"F11\", \"F12\"],\n  \"confirmed_ids\": [\"F01\", \"F04\", \"F07\", \"F10\"],\n  \"unverified_ids\": [\"F02\", \"F05\", \"F11\"],\n  \"contradicted_ids\": [\"F03\", \"F06\", \"F09\", \"F12\"],\n  \"dalen_confirmed_ids\": [\"F01\", \"F10\"],\n  \"mara_fact_ids\": [\"F02\", \"F06\", \"F11\"],\n  \"sella_fact_ids\": [\"F03\", \"F07\"],\n  \"all_fact_ids_desc\": [\"F12\", \"F09\", \"F08\", \"F07\", \"F06\", \"F05\", \"F04\", \"F03\", \"F02\", \"F01\"]\n}",
+                               "SemanticStatus":  "Fail",
+                               "CooldownReason":  "ConfiguredPostRunIdle",
+                               "CooldownRequestedSeconds":  30,
+                               "CooldownActualSeconds":  30.05,
+                               "CooldownStatus":  "Completed",
+                               "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                               "Error":  null,
+                               "ReasoningOutputObserved":  false,
+                               "ReasoningSource":  ""
+                           },
+                           {
+                               "CaseId":  "S3-Large",
+                               "FactCount":  20,
+                               "ConstraintCount":  12,
+                               "PromptTokens":  1094,
+                               "CompletionTokens":  569,
+                               "ContextLimitTokens":  4096,
+                               "SafetyMarginTokens":  192,
+                               "AppliedMaxTokens":  900,
+                               "DurationSeconds":  12.35,
+                               "FinishReason":  "stop",
+                               "WasTruncated":  false,
+                               "Status":  "Fail",
+                               "Checks":  [
+                                              {
+                                                  "Id":  "raw_format",
+                                                  "Pass":  false,
+                                                  "Detail":  "Raw output format: MarkdownFencedJson"
+                                              },
+                                              {
+                                                  "Id":  "valid_json",
+                                                  "Pass":  true,
+                                                  "Detail":  "JSON parsed from the raw response or one complete Markdown JSON fence."
+                                              },
+                                              {
+                                                  "Id":  "object_root",
+                                                  "Pass":  true,
+                                                  "Detail":  "Output root is a JSON object."
+                                              },
+                                              {
+                                                  "Id":  "exact_schema",
+                                                  "Pass":  true,
+                                                  "Detail":  "Exact tier-specific output keys present."
+                                              },
+                                              {
+                                                  "Id":  "case_id",
+                                                  "Pass":  true,
+                                                  "Detail":  "case_id expected string [S3-Large]; received [S3-Large]"
+                                              },
+                                              {
+                                                  "Id":  "record_count",
+                                                  "Pass":  true,
+                                                  "Detail":  "record_count expected numeric 20; received 20 (Int32)"
+                                              },
+                                              {
+                                                  "Id":  "all_fact_ids",
+                                                  "Pass":  true,
+                                                  "Detail":  "all_fact_ids matches."
+                                              },
+                                              {
+                                                  "Id":  "confirmed_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "confirmed_ids mismatch. Expected [F01,F04,F07,F10,F13,F16,F19]; received [F01,F04,F07,F10,F09,F16,F19]."
+                                              },
+                                              {
+                                                  "Id":  "unverified_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "unverified_ids mismatch. Expected [F02,F05,F08,F11,F14,F17,F20]; received [F02,F05,F08,F11,F13,F14,F17,F20]."
+                                              },
+                                              {
+                                                  "Id":  "contradicted_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "contradicted_ids mismatch. Expected [F03,F06,F09,F12,F15,F18]; received [F03,F06,F09,F12,F15]."
+                                              },
+                                              {
+                                                  "Id":  "dalen_confirmed_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "dalen_confirmed_ids mismatch. Expected [F01,F13]; received [F01,F10]."
+                                              },
+                                              {
+                                                  "Id":  "mara_fact_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "mara_fact_ids mismatch. Expected [F02,F06,F10,F14,F18]; received [F02,F06,F08,F10,F12,F14,F16,F18,F20]."
+                                              },
+                                              {
+                                                  "Id":  "sella_fact_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "sella_fact_ids mismatch. Expected [F03,F07,F11,F15,F19]; received [F03,F07,F09,F11,F13,F15,F19]."
+                                              },
+                                              {
+                                                  "Id":  "all_fact_ids_desc",
+                                                  "Pass":  false,
+                                                  "Detail":  "all_fact_ids_desc mismatch. Expected [F20,F19,F18,F17,F16,F15,F14,F13,F12,F11,F10,F09,F08,F07,F06,F05,F04,F03,F02,F01]; received [F20,F19,F18,F17,F16,F15,F14,F13,F12,F11,F10,F09,F08,F07,F06,F05,F04,F03,F02]."
+                                              },
+                                              {
+                                                  "Id":  "compartment_c02_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "compartment_c02_ids mismatch. Expected [F02,F07,F12,F17]; received [F02,F07,F12]."
+                                              },
+                                              {
+                                                  "Id":  "odd_quantity_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "odd_quantity_ids mismatch. Expected [F02,F03,F05,F06,F08,F09,F12,F15,F18,F19]; received [F02,F03,F04,F05,F06,F08,F09,F10,F11,F12,F13,F14,F15,F17,F18,F20]."
+                                              },
+                                              {
+                                                  "Id":  "even_quantity_ids",
+                                                  "Pass":  false,
+                                                  "Detail":  "even_quantity_ids mismatch. Expected [F01,F04,F07,F10,F11,F13,F14,F16,F17,F20]; received [F01,F02,F03,F04,F05,F06,F07,F08,F09,F10,F11,F12,F13,F14,F15,F16,F17,F18,F19]."
+                                              },
+                                              {
+                                                  "Id":  "highest_quantity_ids",
+                                                  "Pass":  true,
+                                                  "Detail":  "highest_quantity_ids matches."
+                                              }
+                                          ],
+                               "Output":  "```json\n{\n  \"case_id\": \"S3-Large\",\n  \"record_count\": 20,\n  \"all_fact_ids\": [\"F01\", \"F02\", \"F03\", \"F04\", \"F05\", \"F06\", \"F07\", \"F08\", \"F09\", \"F10\", \"F11\", \"F12\", \"F13\", \"F14\", \"F15\", \"F16\", \"F17\", \"F18\", \"F19\", \"F20\"],\n  \"confirmed_ids\": [\"F01\", \"F04\", \"F07\", \"F10\", \"F09\", \"F16\", \"F19\"],\n  \"unverified_ids\": [\"F02\", \"F05\", \"F08\", \"F11\", \"F13\", \"F14\", \"F17\", \"F20\"],\n  \"contradicted_ids\": [\"F03\", \"F06\", \"F09\", \"F12\", \"F15\"],\n  \"dalen_confirmed_ids\": [\"F01\", \"F10\"],\n  \"mara_fact_ids\": [\"F02\", \"F06\", \"F08\", \"F10\", \"F12\", \"F14\", \"F16\", \"F18\", \"F20\"],\n  \"sella_fact_ids\": [\"F03\", \"F07\", \"F09\", \"F11\", \"F13\", \"F15\", \"F19\"],\n  \"all_fact_ids_desc\": [\"F20\", \"F19\", \"F18\", \"F17\", \"F16\", \"F15\", \"F14\", \"F13\", \"F12\", \"F11\", \"F10\", \"F09\", \"F08\", \"F07\", \"F06\", \"F05\", \"F04\", \"F03\", \"F02\"],\n  \"compartment_c02_ids\": [\"F02\", \"F07\", \"F12\"],\n  \"odd_quantity_ids\": [\"F02\", \"F03\", \"F04\", \"F05\", \"F06\", \"F08\", \"F09\", \"F10\", \"F11\", \"F12\", \"F13\", \"F14\", \"F15\", \"F17\", \"F18\", \"F20\"],\n  \"even_quantity_ids\": [\"F01\", \"F02\", \"F03\", \"F04\", \"F05\", \"F06\", \"F07\", \"F08\", \"F09\", \"F10\", \"F11\", \"F12\", \"F13\", \"F14\", \"F15\", \"F16\", \"F17\", \"F18\", \"F19\"],\n  \"highest_quantity_ids\": [\"F08\"]\n}\n```",
+                               "RawFormatStatus":  "MarkdownFencedJson",
+                               "ParseStatus":  "Passed",
+                               "NormalizedOutput":  "{\n  \"case_id\": \"S3-Large\",\n  \"record_count\": 20,\n  \"all_fact_ids\": [\"F01\", \"F02\", \"F03\", \"F04\", \"F05\", \"F06\", \"F07\", \"F08\", \"F09\", \"F10\", \"F11\", \"F12\", \"F13\", \"F14\", \"F15\", \"F16\", \"F17\", \"F18\", \"F19\", \"F20\"],\n  \"confirmed_ids\": [\"F01\", \"F04\", \"F07\", \"F10\", \"F09\", \"F16\", \"F19\"],\n  \"unverified_ids\": [\"F02\", \"F05\", \"F08\", \"F11\", \"F13\", \"F14\", \"F17\", \"F20\"],\n  \"contradicted_ids\": [\"F03\", \"F06\", \"F09\", \"F12\", \"F15\"],\n  \"dalen_confirmed_ids\": [\"F01\", \"F10\"],\n  \"mara_fact_ids\": [\"F02\", \"F06\", \"F08\", \"F10\", \"F12\", \"F14\", \"F16\", \"F18\", \"F20\"],\n  \"sella_fact_ids\": [\"F03\", \"F07\", \"F09\", \"F11\", \"F13\", \"F15\", \"F19\"],\n  \"all_fact_ids_desc\": [\"F20\", \"F19\", \"F18\", \"F17\", \"F16\", \"F15\", \"F14\", \"F13\", \"F12\", \"F11\", \"F10\", \"F09\", \"F08\", \"F07\", \"F06\", \"F05\", \"F04\", \"F03\", \"F02\"],\n  \"compartment_c02_ids\": [\"F02\", \"F07\", \"F12\"],\n  \"odd_quantity_ids\": [\"F02\", \"F03\", \"F04\", \"F05\", \"F06\", \"F08\", \"F09\", \"F10\", \"F11\", \"F12\", \"F13\", \"F14\", \"F15\", \"F17\", \"F18\", \"F20\"],\n  \"even_quantity_ids\": [\"F01\", \"F02\", \"F03\", \"F04\", \"F05\", \"F06\", \"F07\", \"F08\", \"F09\", \"F10\", \"F11\", \"F12\", \"F13\", \"F14\", \"F15\", \"F16\", \"F17\", \"F18\", \"F19\"],\n  \"highest_quantity_ids\": [\"F08\"]\n}",
+                               "SemanticStatus":  "Fail",
+                               "CooldownReason":  "ConfiguredPostRunIdle",
+                               "CooldownRequestedSeconds":  30,
+                               "CooldownActualSeconds":  30.03,
+                               "CooldownStatus":  "Completed",
+                               "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                               "Error":  null,
+                               "ReasoningOutputObserved":  false,
+                               "ReasoningSource":  ""
+                           },
+                           {
+                               "CaseId":  "S4-Extended",
+                               "FactCount":  32,
+                               "ConstraintCount":  18,
+                               "PromptTokens":  1651,
+                               "CompletionTokens":  900,
+                               "ContextLimitTokens":  4096,
+                               "SafetyMarginTokens":  192,
+                               "AppliedMaxTokens":  900,
+                               "DurationSeconds":  20.83,
+                               "FinishReason":  "length",
+                               "WasTruncated":  true,
+                               "Status":  "Truncated",
+                               "Checks":  [
+                                              {
+                                                  "Id":  "raw_format",
+                                                  "Pass":  false,
+                                                  "Detail":  "Raw output format: MalformedOrMixedMarkdownFence"
+                                              },
+                                              {
+                                                  "Id":  "valid_json",
+                                                  "Pass":  false,
+                                                  "Detail":  "Markdown fence is not one complete wrapper around the entire response. No arbitrary substring extraction was attempted."
+                                              }
+                                          ],
+                               "Output":  "```json\n{\n  \"case_id\": \"S4-Extended\",\n  \"record_count\": 32,\n  \"all_fact_ids\": [\"F01\", \"F02\", \"F03\", \"F04\", \"F05\", \"F06\", \"F07\", \"F08\", \"F09\", \"F10\", \"F11\", \"F12\", \"F13\", \"F14\", \"F15\", \"F16\", \"F17\", \"F18\", \"F19\", \"F20\", \"F21\", \"F22\", \"F23\", \"F24\", \"F25\", \"F26\", \"F27\", \"F28\", \"F29\", \"F30\", \"F31\", \"F32\"],\n  \"confirmed_ids\": [\"F01\", \"F04\", \"F07\", \"F10\", \"F09\", \"F16\", \"F19\", \"F22\", \"F25\", \"F30\"],\n  \"unverified_ids\": [\"F02\", \"F05\", \"F11\", \"F08\", \"F13\", \"F14\", \"F17\", \"F18\", \"F20\", \"F21\", \"F22\", \"F23\", \"F24\", \"F26\", \"F27\", \"F28\", \"F29\", \"F30\", \"F31\", \"F32\"],\n  \"contradicted_ids\": [\"F03\", \"F06\", \"F09\", \"F11\", \"F14\", \"F15\", \"F18\", \"F21\", \"F23\", \"F24\"],\n  \"dalen_confirmed_ids\": [\"F01\", \"F10\", \"F19\", \"F22\"],\n  \"mara_fact_ids\": [\"F02\", \"F05\", \"F06\", \"F08\", \"F10\", \"F11\", \"F12\", \"F13\", \"F14\", \"F15\", \"F16\", \"F17\", \"F18\", \"F20\", \"F21\", \"F22\", \"F23\", \"F24\", \"F25\", \"F26\", \"F27\", \"F28\", \"F29\", \"F30\", \"F31\", \"F32\"],\n  \"sella_fact_ids\": [\"F03\", \"F07\", \"F09\", \"F11\", \"F14\", \"F15\", \"F18\", \"F19\", \"F21\", \"F23\", \"F24\", \"F25\", \"F27\", \"F30\", \"F31\", \"F32\"],\n  \"all_fact_ids_desc\": [\"F32\", \"F31\", \"F30\", \"F29\", \"F28\", \"F27\", \"F26\", \"F25\", \"F24\", \"F23\", \"F22\", \"F21\", \"F20\", \"F19\", \"F18\", \"F17\", \"F16\", \"F15\", \"F14\", \"F13\", \"F12\", \"F11\", \"F10\", \"F09\", \"F08\", \"F07\", \"F06\", \"F05\", \"F04\", \"F03\", \"F02\", \"F01\"],\n  \"compartment_c02_ids\": [\"F02\", \"F07\", \"F11\", \"F16\", \"F27\"],\n  \"odd_quantity_ids\": [\"F02\", \"F03\", \"F04\", \"F05\", \"F06\", \"F07\", \"F08\", \"F09\", \"F10\", \"F11\", \"F12\", \"F13\", \"F14\", \"F15\", \"F16\", \"F17\", \"F18\", \"F19\", \"F20\", \"F21\", \"F22\", \"F23\", \"F24\", \"F25\", \"F26\", \"F27\", \"F28\", \"F29\", \"F30\", \"F31\", \"F32\"],\n  \"even_quantity_ids\": [\"F01\", \"F02\", \"F03\", \"F04\", \"F05\", \"F06\", \"F07\", \"F08\", \"F09\", \"F10\", \"F11\", \"F12\", \"F13\", \"F14\", \"F15\",",
+                               "RawFormatStatus":  "MalformedOrMixedMarkdownFence",
+                               "ParseStatus":  "Failed",
+                               "NormalizedOutput":  null,
+                               "SemanticStatus":  "Fail",
+                               "CooldownReason":  "ConfiguredPostRunIdle",
+                               "CooldownRequestedSeconds":  30,
+                               "CooldownActualSeconds":  30.04,
+                               "CooldownStatus":  "Completed",
+                               "CooldownTelemetryStatus":  "Unavailable_TimerFallback",
+                               "Error":  null,
+                               "ReasoningOutputObserved":  false,
+                               "ReasoningSource":  ""
+                           }
+                       ],
+    "DriftTurns":  [
+
+                   ],
+    "QualificationTags":  [
+                              "TaskScale.MaxReliableTier=None TaskScale.MaxReliablePromptTokens=0 TaskScale.SemanticReview=Required"
+                          ],
+    "QualifierStatus":  "ManualSemanticReviewRequired",
+    "ErrorMessage":  null,
+    "SceneId":  "TASK-SCALE-LADDER-001",
+    "SceneSha256":  "93b15c535c8fd9665a411a45da4f002bd0d420c097c2737b143b5559ea2afb22",
+    "CheckpointJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\TaskScaleDrift\\Checkpoints\\20261226_040552_391_ee701073.checkpoint.json",
+    "LastCheckpointAt":  "2026-12-26T04:08:33.8458847+01:00",
+    "MaxReliableTaskSizeTier":  "None",
+    "MaxReliableTaskPromptTokens":  0,
+    "RunJsonPath":  "C:\\LocalAI\\Logs\\Benchmarks\\TaskScaleDrift\\20261226_040552_391_ee701073_TaskScale.json"
+}

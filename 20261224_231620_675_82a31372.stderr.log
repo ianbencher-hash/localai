@@ -1,0 +1,26 @@
+[23:16:21] vulkan device 0: AMD Radeon RX 6600M
+[23:16:21] vulkan: queue family 1 (COMPUTE | TRANSFER | SPARSE_BINDING)
+[23:16:21] vulkan: AMD Radeon RX 6600M (AMD proprietary driver 26.10.1 (AMD proprietary shader compiler)), device-coherent memory yes, cooperative matrix f16 no int8 no, int8 dot product yes, conditional rendering yes, maxComputeSharedMemorySize 49152
+[23:16:21] vulkan: prefill attention: tiled (no cooperative matrices)
+[23:16:21] note: not calibrated on this machine, the defaults are used. Run `rustingstrata calibrate --model C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` once to tune them.
+[23:16:21] vulkan: shared-memory preflight: 81 (kernel, specialization) pairs checked, largest 49152 bytes (gemmi_dp) of 49152 allowed, 2.3 ms
+[23:16:22] expert profile: C:\Users\horst\AppData\Local\rusting_strata\profile-qwen35moe-40x256-733.f32
+[23:16:25] GPU memory: 2057 MB for weights and state (KV 80 MB for 4096 tokens, prefill 512 MB); plus 4760 of 10240 experts on the GPU in 4667 MB
+[23:16:25] expert traffic: 10.4 MB per layer active set (top-8), 313.8 MB per token over 40 MoE layers
+[23:16:26] settings: ctx 4096, kv f16, chunk 4096 (default), mtp 0 (default), short 32 (default), threads 4 (flag), cache-ram 4096 MB
+[23:16:26] reset: slot 0 drops 0 saved ids and its stash
+[23:16:38] reset: slot 0 drops 0 saved ids and its stash
+[23:16:53] reply cache: not kept (prompt 0, fed 128, pos 640)
+[23:16:53] reset: slot 0 drops 0 saved ids and its stash
+[23:17:08] reply cache: not kept (prompt 0, fed 128, pos 640)
+[23:17:08] expert traffic: 313.8 MB/token -> 12.6 GB/s at 38.3 tok/s
+[23:17:08] reset: slot 0 drops 0 saved ids and its stash
+[23:17:39] reply cache: not kept (prompt 0, fed 128, pos 2176)
+[23:17:39] reset: slot 0 drops 0 saved ids and its stash
+[23:18:11] reply cache: not kept (prompt 0, fed 128, pos 2176)
+[23:18:11] expert traffic: 313.8 MB/token -> 16.0 GB/s at 48.6 tok/s
+[23:18:11] expert hit rate 91.8% (13387 misses), cache swaps 3081
+[23:18:11] worker busy 9520.8 µs/token, worker stalls 0
+[23:18:11] mailbox traffic: 80 GPU writes, 20480 host routing reads (fast path off, 4760/10240 experts resident)
+
+RustingStrata 1.8.8

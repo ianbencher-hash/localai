@@ -1,0 +1,46 @@
+[01:46:46] listening on http://127.0.0.1:8081/ (models folder: C:\Users\horst\AppData\Local\rusting_strata\models)
+[01:46:46] loading C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf
+[01:46:46] sampling defaults from the GGUF: temp=1 top_k=20 top_p=0.95
+[01:46:46] chat template: Xml
+[01:46:47] vulkan device 0: AMD Radeon RX 6600M
+[01:46:47] vulkan: queue family 1 (COMPUTE | TRANSFER | SPARSE_BINDING)
+[01:46:47] vulkan: AMD Radeon RX 6600M (AMD proprietary driver 26.10.1 (AMD proprietary shader compiler)), device-coherent memory yes, cooperative matrix f16 no int8 no, int8 dot product yes, conditional rendering yes, maxComputeSharedMemorySize 49152
+[01:46:47] vulkan: prefill attention: tiled (no cooperative matrices)
+[01:46:47] note: not calibrated on this machine, the defaults are used. Run `rustingstrata calibrate --model C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` once to tune them.
+[01:46:47] vulkan: shared-memory preflight: 81 (kernel, specialization) pairs checked, largest 49152 bytes (gemmi_dp) of 49152 allowed, 2.6 ms
+[01:46:49] expert profile: C:\Users\horst\AppData\Local\rusting_strata\profile-qwen35moe-40x256-733.f32
+[01:46:52] GPU memory: 2057 MB for weights and state (KV 80 MB for 4096 tokens, prefill 512 MB); plus 4760 of 10240 experts on the GPU in 4667 MB
+[01:46:52] expert traffic: 10.4 MB per layer active set (top-8), 313.8 MB per token over 40 MoE layers
+[01:46:53] settings: ctx 4096, kv f16, chunk 4096 (default), mtp 0 (default), short 32 (default), threads 4 (flag), cache-ram 4096 MB
+[01:47:04] reset: slot 0 drops 0 saved ids and its stash
+[01:47:04] warm-up: 512 tokens in 11.1 s
+[01:47:04] loaded Qwen3.6-35B-A3B-UD-Q2_K_XL
+[01:47:08] request 6: POST /v1/chat/completions key=open model=Qwen3.6-35B-A3B-UD-Q2_K_XL prompt=23 tok stream=false tools=0
+[01:47:08] sampling: temp=1 think_temp=None answer_temp=None top_k=20 top_p=0.95 min_p=0 presence=0 frequency=0 repeat=1/64 dry=0/1.75/2
+[01:47:08] cache_begin: keep 18 of 23 windowed false | saved 0 (owner 0 vs 0) | stash 0 (owner 0 vs 0) | parked 0 []
+[01:47:08] park: nothing to park (0 saved ids at position 0, windowed false)
+[01:47:08] reset: slot 0 drops 0 saved ids and its stash
+[01:47:08] cache_begin: reused 0 of keep 18
+[01:47:09] prompt cache: 0 of 23 tokens reused, history 18
+[01:47:10] decode: 16.6 tok/s, 35 tok
+[01:47:10] reply cache: kept 71 tokens (48 of reply)
+[01:47:10] done: key=open model=Qwen3.6-35B-A3B-UD-Q2_K_XL prompt=23 tok (0 cached) -> 48 tok in 1.75 s, decode 27.4 tok/s, prefill 23.6 tok/s, expert hit rate 78.5%, finish=length
+[01:47:10] request 7: POST /v1/chat/completions key=open model=Qwen3.6-35B-A3B-UD-Q2_K_XL prompt=23 tok stream=false tools=0
+[01:47:10] sampling: temp=1 think_temp=None answer_temp=None top_k=20 top_p=0.95 min_p=0 presence=0 frequency=0 repeat=1/64 dry=0/1.75/2
+[01:47:10] cache_begin: keep 18 of 23 windowed false | saved 71 (owner 0 vs 0) | stash 18 (owner 0 vs 0) | parked 0 []
+[01:47:10] cache_begin: reused 18 of keep 18
+[01:47:11] prompt cache: 18 of 23 tokens reused, history 18
+[01:47:12] decode: 29.9 tok/s, 46 tok
+[01:47:12] reply cache: kept 71 tokens (48 of reply)
+[01:47:12] done: key=open model=Qwen3.6-35B-A3B-UD-Q2_K_XL prompt=23 tok (18 cached) -> 48 tok in 1.47 s, decode 32.6 tok/s, prefill 38.8 tok/s, expert hit rate 84.8%, finish=length
+[01:47:12] request 8: POST /v1/chat/completions key=open model=Qwen3.6-35B-A3B-UD-Q2_K_XL prompt=23 tok stream=false tools=0
+[01:47:12] sampling: temp=1 think_temp=None answer_temp=None top_k=20 top_p=0.95 min_p=0 presence=0 frequency=0 repeat=1/64 dry=0/1.75/2
+[01:47:12] cache_begin: keep 18 of 23 windowed false | saved 71 (owner 0 vs 0) | stash 18 (owner 0 vs 0) | parked 0 []
+[01:47:12] cache_begin: reused 18 of keep 18
+[01:47:12] prompt cache: 18 of 23 tokens reused, history 18
+[01:47:13] reply cache: kept 71 tokens (48 of reply)
+[01:47:13] done: key=open model=Qwen3.6-35B-A3B-UD-Q2_K_XL prompt=23 tok (18 cached) -> 48 tok in 1.29 s, decode 37.2 tok/s, prefill 43.4 tok/s, expert hit rate 89.7%, finish=length
+[01:47:31] expert hit rate 83.7% (9218 misses), cache swaps 620
+[01:47:31] worker busy 16635.4 µs/token, worker stalls 0
+[01:47:31] mailbox traffic: 40 GPU writes, 7080 host routing reads (fast path off, 4760/10240 experts resident)
+[01:47:32] unloaded Qwen3.6-35B-A3B-UD-Q2_K_XL on request
