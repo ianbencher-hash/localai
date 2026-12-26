@@ -481,3 +481,47 @@ These are pre-existing target evidence, not results of the interrupted Phase 2.3
 
 **Lineage resolution from exact installed inventory blob IDs:** The inventory's `git_blob_sha` values for the installed TaskScale module manifest, runner and shared utility exactly match the corresponding three `AutomatedUploads` source objects on `benchmark-review/2026-12-25` (`b266193...`, `c154d4...`, `e15eb6...`). The installed TaskScale source lineage is therefore identified as the v0.1.3 variant for behaviour/source baseline. This is stronger than merely matching file lengths. It does **not** rehabilitate the mismatched embedded v0.1.2 installer manifest in the SingleModel ZIP, and it does not imply that the intake branch's differing RuntimeManager/KoboldCpp copies are authoritative. For Phase 2.3, use the exact v0.1.3 TaskScale objects as the installed behaviour baseline, verify the complete set of required scene/policy/dependency files, and integrate them against PR #8's current RuntimeManager/KoboldCpp only.
 
+
+
+## Phase 2.3 dependency-restoration checkpoint — 2026-12-26
+
+The latest Executioner HOLD report has been reconciled against the live GitHub branch, recursive tree, commit diffs, pull-request list and Actions status.
+
+### Verified feature-branch state
+
+Assigned branch: `koboldcpp-taskscale-runtimemanager-v0.1`
+
+- Exact base: PR #8 head `64e15eebab04608872ad076198a9189541f9000f`.
+- Current head: `afa42115f02666ea6313f8792ae78bf9bd528847`.
+- Compare result: 3 commits ahead, 0 behind; the complete diff from the base contains exactly three newly added files.
+- Commit sequence:
+  - `c5027b19e6d7169799897a3b2666adc9324846d4` adds `LocalAI/Launcher/Modules/TaskScaleDrift/module.json`, blob `b2661937307ab1e624d80b4f45e90882630ab413`.
+  - `d52ed2534f4eecb96ce2622fbc34d126b6ba08ff` adds `LocalAI/Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1`, blob `e15eb6a7a37d5dc5e6d4aa20aff4bdb950f7b1b8`.
+  - `afa42115f02666ea6313f8792ae78bf9bd528847` adds `LocalAI/Launcher/Engine/Compute/ThermalCooldownGate.ps1`, blob `5eae7cc9abaf16c81641aacefd96746194e85378`.
+
+### Required-path audit
+
+The branch's non-truncated recursive tree contains the three dependency files above. It also contains the expected current PR #8 `PipelineEngine.ps1` (blob `c9c867c46ea2a3193b3fff9da9949447a8a34d85`) and the unchanged PR #8 `RuntimeManager/run.ps1` (blob `14537d8c049a6fd95fc7479bf2e9000b49b52ce8c`).
+
+The following manifest-required Phase 2.3 files are absent from the branch tree:
+- `LocalAI/Launcher/Modules/TaskScaleDrift/run.ps1`.
+- `LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json`.
+- `LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json`.
+- `LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json`.
+- `LocalAI/Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json`.
+
+The three restored commits therefore constitute dependency restoration only. They do not complete the module's RequiredPaths or provide the runner/orchestration implementation. Other standalone benchmark scene files are not replacements for these exact TaskScale assets.
+
+### CI, PR and safety status
+
+- GitHub returned no Actions workflow runs for the current head for either `push` or `pull_request`; the combined commit status has no reported checks. Push/PR CI is not demonstrated.
+- The complete open-PR listing contains no Phase 2.3 PR.
+- PR #8 remains open/unmerged at its prior head `64e15eebab04608872ad076198a9189541f9000f`; PR #13 remains open/unmerged at `bf647bfa046b952e49e5148ef8d02050da124521`.
+- The Executioner reports that its environment has neither `powershell.exe` nor `pwsh`; Windows PowerShell 5.1 test execution must therefore be evidenced by an actual Windows CI runner, not inferred from static inspection.
+- The Executioner reports no target-machine operation, runtime/model/API/benchmark/qualification execution, target evidence modification, merge, or PM-owned documentation edit. These remain prohibited for Phase 2.3 implementation work.
+
+### Disposition and next gate
+
+**HOLD. Phase 2.3 is not implementation-complete and is not accepted.** Do not open a PR or report acceptance yet.
+
+Continue on the same assigned branch and exact PR #8 base. Restore the three exact scene files and execution policy from verified source objects; complete the v0.1.3 runner using only the existing PR #8 RuntimeManager for lifecycle ownership; implement synthetic Windows PowerShell 5.1 regressions for real menu dispatch, Task Scale cleanup, Sequential Drift same-runtime multi-turn continuity and lifecycle handoffs; then demonstrate passing Windows push/PR CI on the exact final head. No target runtime, model, API, inference, benchmark, qualification, queue, installer or workstation operation is authorized. Do not change the Phase 2.3 order or advance to Phase 3/4.
