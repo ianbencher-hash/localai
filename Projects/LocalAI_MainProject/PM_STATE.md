@@ -463,3 +463,19 @@ A replacement Executioner chat should:
 
 This checkpoint does not accept the interrupted Executioner work or alter Phase 2.3 scope. It supplements the existing order only with verified provenance findings and branch disposition.
 
+### Installed-target inventory cross-check — TaskScale lineage and prior evidence
+
+A separate Library inventory snapshot, `inventory_20261226_150510_336371.json`, records the target workspace's TaskScale-related installed files and existing logs. Its TaskScale records are marked `not-compared`, so these are exact target-inventory fingerprints, not an assertion that those files match accepted Git source. Nevertheless, they identify the installed candidate version:
+- Installed `Launcher/Modules/TaskScaleDrift/module.json`: 991 bytes, SHA-256 `18e269dfb672a2d6d3f896aab024514953e62ec06313ebd0975d3089bebd3f46`.
+- Installed `Launcher/Modules/TaskScaleDrift/run.ps1`: 35,800 bytes, SHA-256 `4d1e9f8c73a7490454fccf5baa5b13c7a4c90b7955d50ad75c0cc1477bb7df31`.
+- Installed `Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1`: 19,947 bytes, SHA-256 `ad5b69bc0faabb935344fbdc5f6269ff0800e9d7189bbb83be55ddf2e4bdb4ca`.
+
+These exact hashes/lengths match the v0.1.3 TaskScale candidate assets identified in the Library qualification ZIPs and `benchmark-review/2026-12-25/AutomatedUploads` branch. Thus, the recorded target copy is the v0.1.3-sized source variant, not the separately inventoried v0.1.2 package runner (29,571 bytes / SHA-256 `61232e919c2cceedc758dd2678a9e1fde335c7929cd6f7372db1558c298f2b97`). Still distinguish exact installed snapshot identity from a package that can be safely rebuilt/installed: the v0.1.0 ZIP's embedded v0.1.2 manifest is stale relative to its actual v0.1.3 payload.
+
+The same inventory includes prior existing TaskScale and Sequential Drift output records:
+- Task Scale RunId `20261226_040552_391_ee701073` (JSON SHA-256 `4ac05997722ce650187bb11bcef570764babe23b6af32484dfc815c736b35725`).
+- Sequential Drift RunId `20261226_040835_024_da2f2627` (JSON SHA-256 `ac872e0936c9644bd676b3311d19037dccd5fce551fbb596af926fb360dde355`).
+- Sequential Drift RunId `20261226_041448_375_94a5bfdf` (JSON SHA-256 `ddeadbc92dc22d98cb82c13dbe27d5526b283dae42b40b5434f6005968fcd2d2`).
+
+These are pre-existing target evidence, not results of the interrupted Phase 2.3 engineering work. Preserve them; do not rerun, overwrite, or use them as synthetic test fixtures. The 100-row `ExactRunMatrix` in the qualification ZIP is a separate nightly plan and remains outside this order.
+
