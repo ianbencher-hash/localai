@@ -7,6 +7,7 @@ on:
       - execution-campaign-v0.5-integrated
       - execution-campaign-v0.5-clean-main
       - qwen36-semantic-pilot-readiness-v0.1
+      - workbench-v017-preserve-only-regression-v0.1
     paths:
       - "LocalAI/Launcher/**"
       - "LocalAI/Config/Benchmarks/**"
@@ -20,6 +21,7 @@ on:
     branches:
       - main
       - uploaderworkaround
+      - qwen36-semantic-pilot-readiness-v0.1
 
 permissions:
   contents: read
@@ -44,6 +46,37 @@ jobs:
           ref: ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08
           path: historical-ee71e65
           persist-credentials: false
+
+      - name: Check out authentic Standalone Workbench v0.17.0 pair from pinned source commit
+        uses: actions/checkout@v4
+        with:
+          ref: 8dc2dd4d38faecaee1ab1bc4836ce5dbe08cba35
+          path: authentic-workbench-v017
+          sparse-checkout: |
+            AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/run.ps1
+            AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/module.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Verify pinned authentic Workbench fixture commit and Git blob identities
+        shell: powershell
+        run: |
+          $fixtureRoot = Join-Path $PWD "authentic-workbench-v017"
+          $expectedCommit = "8dc2dd4d38faecaee1ab1bc4836ce5dbe08cba35"
+          $actualCommit = (& git -C $fixtureRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("Authentic Workbench fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $runnerBlob = (& git -C $fixtureRoot rev-parse "HEAD:AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/run.ps1").Trim()
+          if ($LASTEXITCODE -ne 0 -or $runnerBlob -ne "a407879711c0019b28fa79eb25b0820b6845c693") {
+            throw ("Authentic Workbench run.ps1 Git blob mismatch: {0}" -f $runnerBlob)
+          }
+          $moduleBlob = (& git -C $fixtureRoot rev-parse "HEAD:AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/module.json").Trim()
+          if ($LASTEXITCODE -ne 0 -or $moduleBlob -ne "c6a30cc7a43d9c602811b26ff336d4ed86aa3a4b") {
+            throw ("Authentic Workbench module.json Git blob mismatch: {0}" -f $moduleBlob)
+          }
+          Write-Host "PASS: authentic fixture source commit and both exact Git blob identities verified." -ForegroundColor Green
+
 
       - name: Parse and test execution campaign installer source with Windows PowerShell 5.1
         shell: powershell
@@ -333,7 +366,8 @@ jobs:
           $baselineWorkspace = Join-Path $PWD "baseline-main\LocalAI"
           $historicalWorkspace = Join-Path $PWD "historical-ee71e65\LocalAI"
           $packageZip = Join-Path $PWD "dist\LocalAI_ExecutionCampaign_v0.5_install.zip"
-          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip
+          $authenticWorkbenchRoot = Join-Path $PWD "authentic-workbench-v017\AutomatedUploads\Launcher\Modules\StandaloneBenchmarks"
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip -AuthenticWorkbenchFixtureRoot $authenticWorkbenchRoot
           if ($LASTEXITCODE -ne 0) { throw ("Installer lifecycle tests failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload integrated execution campaign installer
