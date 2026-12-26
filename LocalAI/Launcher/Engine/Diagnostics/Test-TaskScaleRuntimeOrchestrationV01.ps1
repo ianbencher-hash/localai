@@ -493,7 +493,7 @@ $state | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $statePath -Encodin
     Assert-TaskScaleTest (-not ($global:MockEvents -contains 'TaskScale')) 'PID mismatch is rejected before qualification'
     Assert-TaskScaleEqual $global:MockStopCalls 1 'PID mismatch on an owned runtime triggers safe cleanup'
 
-    Reset-TaskScaleScenario -Inputs @('1','1','','0')
+    Reset-TaskScaleScenario -Inputs @('1','1','1','','0')
     $global:MockCreationSkewSeconds = -180
     Show-TaskScaleMenu
     Assert-TaskScaleTest (-not ($global:MockEvents -contains 'TaskScale')) 'Process creation-time mismatch is rejected before qualification'
