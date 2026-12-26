@@ -346,7 +346,16 @@ try {
         Write-Host ('Expected synthetic PLE path: ' + $expectedPlePath) -ForegroundColor Yellow
     }
     Assert-Qwen4Menu ([string]::Equals($capturedPlePath,$expectedPlePath,[System.StringComparison]::OrdinalIgnoreCase)) 'synthetic Qwen4 start did not use the fixture-local PLE placeholder'
-    Assert-Qwen4Menu ($script:syntheticCommandLine.Contains($firstShardPath)) 'synthetic Qwen4 start did not use the fixture-local Swift Qwen4 first shard'
+    $modelArgumentMatch = [regex]::Match([string]$script:syntheticCommandLine,'--model\s+(?:"(?<quoted>[^"]+)"|(?<plain>\S+))\s+--gpu')
+    Assert-Qwen4Menu $modelArgumentMatch.Success ('synthetic Qwen4 start did not include a parseable --model argument: ' + [string]$script:syntheticCommandLine)
+    $capturedModelPath = if ($modelArgumentMatch.Groups['quoted'].Success) { $modelArgumentMatch.Groups['quoted'].Value } else { $modelArgumentMatch.Groups['plain'].Value }
+    $expectedModelPath = [System.IO.Path]::GetFullPath($firstShardPath)
+    $capturedModelPath = [System.IO.Path]::GetFullPath($capturedModelPath)
+    if (-not [string]::Equals($capturedModelPath,$expectedModelPath,[System.StringComparison]::OrdinalIgnoreCase)) {
+        Write-Host ('Captured synthetic model path: ' + $capturedModelPath) -ForegroundColor Yellow
+        Write-Host ('Expected synthetic model path: ' + $expectedModelPath) -ForegroundColor Yellow
+    }
+    Assert-Qwen4Menu ([string]::Equals($capturedModelPath,$expectedModelPath,[System.StringComparison]::OrdinalIgnoreCase)) 'synthetic Qwen4 start did not use the fixture-local Swift Qwen4 first shard'
     Assert-Qwen4Menu ($script:syntheticChatCalls -eq 0) 'synthetic Qwen4 lifecycle start unexpectedly ran inference'
 
     $stopResult = Stop-Qwen4Server -StatePath $script:qwen4StatePath
