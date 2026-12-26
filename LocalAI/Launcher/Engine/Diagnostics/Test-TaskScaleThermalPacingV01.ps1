@@ -13,6 +13,16 @@ function Add-Check([string]$Name,[bool]$Passed,[string]$Detail='') {
     if (-not $Passed) { Write-Host ('[FAIL] '+$Name+' - '+$Detail) -ForegroundColor Red }
     else { Write-Host ('[PASS] '+$Name) -ForegroundColor Green }
 }
+
+$root=[System.IO.Path]::GetFullPath($RepositoryRoot)
+$workspace=Join-Path $root 'LocalAI'
+$runner=Join-Path $workspace 'Launcher\Modules\TaskScaleDrift\run.ps1'
+if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) { throw ('TaskScale runner not found: '+$runner) }
+
+# Dot-source in TestOnly mode. It loads source functions and configuration only;
+# it does not discover, start, stop, or contact a model/runtime/API endpoint.
+. $runner -WorkspaceRoot $workspace -ModuleRoot (Split-Path -Parent $runner) -TestOnly
+
 function Save-TaskScaleCheckpoint {
     param($Record)
     [void]$script:Events.Add('Checkpoint')
@@ -32,14 +42,6 @@ function Wait-LocalAIThermalPacing {
     return [pscustomobject]@{RequestedSeconds=[int]$Decision.EffectiveIdleSeconds;ActualSeconds=[double]$Decision.EffectiveIdleSeconds;Status='Completed';StartedAt='2026-12-27T00:00:00Z';CompletedAt='2026-12-27T00:00:01Z';TestOnly=$true;Label=$Label}
 }
 
-$root=[System.IO.Path]::GetFullPath($RepositoryRoot)
-$workspace=Join-Path $root 'LocalAI'
-$runner=Join-Path $workspace 'Launcher\Modules\TaskScaleDrift\run.ps1'
-if (-not (Test-Path -LiteralPath $runner -PathType Leaf)) { throw ('TaskScale runner not found: '+$runner) }
-
-# Dot-source in TestOnly mode. It loads source functions and configuration only;
-# it does not discover, start, stop, or contact a model/runtime/API endpoint.
-. $runner -WorkspaceRoot $workspace -ModuleRoot (Split-Path -Parent $runner) -TestOnly
 
 $run=[ordered]@{
     RunId='THERMAL-TEST'
