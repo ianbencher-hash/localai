@@ -357,6 +357,7 @@ $state | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $statePath -Encodin
         $run.QualifierStatus = 'ManualSemanticReviewRequired'
         $run.QualificationTags = @('SyntheticOrchestrationRegression')
         $run.ProcessSnapshotAfter = Get-TaskScaleProcessSnapshot -ProcessId $Target.ProcessId
+        $run.RefusalCases = New-Object System.Collections.ArrayList
         return $run
     }
     function Invoke-TaskScaleLadder {
