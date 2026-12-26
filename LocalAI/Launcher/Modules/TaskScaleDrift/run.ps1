@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot)
+param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot,[switch]$TestOnly)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $WorkspaceRoot=[System.IO.Path]::GetFullPath($WorkspaceRoot)
@@ -16,6 +16,11 @@ foreach($p in @($engine,$runtime,$util,$cfgPath,$scalePath,$driftPath,$refusalPa
 . $util
 . $runtime -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $runtime) -LibraryMode
 $config=Get-LocalAIJsonFile -Path $cfgPath
+$script:TaskScaleConfiguredExecutable=[string]$exePath
+$script:TaskScaleConfiguredHost=[string]$apiHost
+$script:TaskScaleConfiguredPort=[int]$port
+$script:TaskScaleRuntimeStartAttempted=$false
+$script:TaskScaleCurrentRun=$null
 $apiHost='127.0.0.1';$port=5001;$apiKey=''
 if($config.PSObject.Properties.Name -contains 'KoboldCppHost' -and $config.KoboldCppHost){$apiHost=[string]$config.KoboldCppHost}
 if($config.PSObject.Properties.Name -contains 'KoboldCppPort' -and $config.KoboldCppPort){$port=[int]$config.KoboldCppPort}
@@ -39,53 +44,258 @@ if($baseCooldown -lt 0 -or $baseCooldown -gt 3600 -or $longThreshold -lt 1 -or $
 function Wait-TaskScalePostRunCooldown { param([double]$GenerationSeconds,[string]$Label) $decision=Get-LocalAIThermalCooldownDecision -GenerationSeconds $GenerationSeconds -ComputeHeavy $false -RequestedIdleSeconds $baseCooldown -FallbackSeconds $longCooldown -LongGenerationThresholdSeconds $longThreshold; $wait=Wait-LocalAIThermalCooldown -Decision $decision -Label $Label; return [pscustomobject]@{Decision=$decision;Wait=$wait} }
 function Save-TaskScaleCheckpoint { param($Record) $folder=Join-Path $runRoot 'Checkpoints';if(-not(Test-Path -LiteralPath $folder -PathType Container)){New-Item -ItemType Directory -Path $folder -Force|Out-Null};$path=Join-Path $folder ($Record.RunId+'.checkpoint.json');$Record['CheckpointJsonPath']=$path;$Record['LastCheckpointAt']=(Get-Date).ToString('o');Write-TaskScaleJsonAtomically -Path $path -InputObject $Record -Depth 50 }
 
+function Select-TaskScaleModelFile {
+    param([string]$RequestedModelFile = '')
+
+    if (-not [string]::IsNullOrWhiteSpace($RequestedModelFile)) {
+        if ([System.IO.Path]::IsPathRooted($RequestedModelFile)) { throw 'Task Scale/Drift model paths must be workspace-relative.' }
+        return $RequestedModelFile.Replace('/','\').TrimStart('\')
+    }
+
+    $modelRootRelative='Models\GGUF'
+    if ($config.PSObject.Properties.Name -contains 'ModelRoot' -and -not [string]::IsNullOrWhiteSpace([string]$config.ModelRoot)) {
+        $modelRootRelative=[string]$config.ModelRoot
+    }
+    $workspacePrefix=$WorkspaceRoot.TrimEnd('\')+'\'
+    $modelRootFull=[System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $modelRootRelative))
+    if (-not $modelRootFull.StartsWith($workspacePrefix,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Configured KoboldCpp model root resolves outside the LocalAI workspace.'
+    }
+    if (-not (Test-Path -LiteralPath $modelRootFull -PathType Container)) {
+        throw ('Configured KoboldCpp model directory not found: '+$modelRootFull)
+    }
+
+    $models=@(Get-ChildItem -LiteralPath $modelRootFull -Filter '*.gguf' -File -Recurse -ErrorAction Stop |
+        Where-Object { $_.Name -notmatch '(?i)mmproj|reranker|embedding|bge-m3|whisper|tts|audio' } |
+        Sort-Object FullName)
+    if ($models.Count -eq 0) { throw 'No launchable chat GGUF files were found in the configured model directory.' }
+
+    Write-Host ''
+    Write-Host 'Select the exact KoboldCpp GGUF. RuntimeManager will resolve its existing launch profile.' -ForegroundColor Cyan
+    for ($i=0; $i -lt $models.Count; $i++) {
+        $relative=$models[$i].FullName.Substring($workspacePrefix.Length)
+        Write-Host (' {0}. {1} | {2}' -f ($i+1),$models[$i].Name,$relative)
+    }
+    Write-Host ' 0. Cancel'
+    $choice=Read-Host 'Model number'
+    if ($choice -eq '0') { throw 'Task Scale/Drift model selection cancelled.' }
+    if ($choice -notmatch '^\d+$' -or [int]$choice -lt 1 -or [int]$choice -gt $models.Count) {
+        throw 'Invalid Task Scale/Drift model selection.'
+    }
+    return $models[[int]$choice-1].FullName.Substring($workspacePrefix.Length).Replace('/','\')
+}
+
 function Get-TaskScaleTarget {
+    param([string]$RequestedModelFile='',[string]$RequestedPresetId='')
+
+    $modelFile=Select-TaskScaleModelFile -RequestedModelFile $RequestedModelFile
+    $script:TaskScaleRuntimeStartAttempted=$true
+    if (-not (Start-OrSwitchModel -TargetModelFile $modelFile -Quiet)) {
+        throw ('RuntimeManager could not start or verify the exact requested KoboldCpp model: '+$modelFile)
+    }
+
     $runtimeStatus=Get-CurrentRuntime
-    if(-not $runtimeStatus.ApiReady -or -not $runtimeStatus.SafeToManage -or -not $runtimeStatus.State){throw ('A verified LocalAI-managed KoboldCpp process is required. '+[string]$runtimeStatus.Reason)}
+    if (-not $runtimeStatus.ApiReady -or -not $runtimeStatus.SafeToManage -or -not $runtimeStatus.State -or -not $runtimeStatus.ProcessDetails) {
+        throw ('RuntimeManager did not return an API-ready, safely managed KoboldCpp runtime. '+[string]$runtimeStatus.Reason)
+    }
+    if (-not [string]::Equals([string]$runtimeStatus.State.ModelFile,$modelFile,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw ('RuntimeManager state identifies a different model. Requested='+$modelFile+'; actual='+[string]$runtimeStatus.State.ModelFile)
+    }
+    if ([int]$runtimeStatus.State.ProcessId -le 0 -or [int]$runtimeStatus.ProcessDetails.ProcessId -ne [int]$runtimeStatus.State.ProcessId) {
+        throw 'RuntimeManager process details do not match the exact managed state PID.'
+    }
+    if (@($runtimeStatus.ModelIds).Count -ne 1 -or [string]::IsNullOrWhiteSpace([string]$runtimeStatus.ModelIds[0])) {
+        throw 'KoboldCpp API did not expose exactly one unambiguous model identity.'
+    }
+
+    $portOwner=Get-PortOwnerProcessId -LocalPort $port
+    if ([int]$runtimeStatus.OwnerPid -le 0 -or [int]$portOwner -ne [int]$runtimeStatus.OwnerPid) {
+        throw ('KoboldCpp listener ownership is missing or changed. RuntimeManager owner='+[string]$runtimeStatus.OwnerPid+'; current owner='+[string]$portOwner)
+    }
+
+    $modelTarget=Test-TargetModelFile -ModelFile $modelFile
+    $launchProfile=$modelTarget.LaunchProfile
+    if (-not [string]::Equals([string]$launchProfile.ModelFile,$modelFile,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'RuntimeManager launch profile does not identify the exact requested GGUF.'
+    }
+    if ([int]$launchProfile.Port -ne [int]$port -or [string]$launchProfile.Host -notin @('127.0.0.1','localhost')) {
+        throw 'RuntimeManager launch profile does not match the configured loopback endpoint.'
+    }
+
     $ctx=Get-LocalAIActiveModelContext -WorkspaceRoot $WorkspaceRoot -BaseUrl $base -Port $port
+    if (-not [string]::Equals([string]$ctx.ModelFile,$modelFile,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw ('The API state does not map to the exact requested GGUF. Requested='+$modelFile+'; actual='+[string]$ctx.ModelFile)
+    }
+    if (-not [string]::Equals([string]$ctx.ModelId,[string]$runtimeStatus.ModelIds[0],[System.StringComparison]::Ordinal)) {
+        throw 'PipelineEngine and RuntimeManager returned different KoboldCpp API model identities.'
+    }
+    if ([int]$ctx.ProcessId -ne [int]$runtimeStatus.State.ProcessId) {
+        throw 'PipelineEngine and RuntimeManager returned different managed process identities.'
+    }
+
+    $proc=$runtimeStatus.ProcessDetails
+    $exePath=[string]$proc.ExecutablePath
+    if ([string]::IsNullOrWhiteSpace($exePath) -or -not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
+        throw 'The actual managed KoboldCpp executable path could not be verified.'
+    }
+    if ([string]::IsNullOrWhiteSpace($script:TaskScaleConfiguredExecutable) -or
+        -not [string]::Equals([System.IO.Path]::GetFullPath($exePath),[System.IO.Path]::GetFullPath($script:TaskScaleConfiguredExecutable),[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'The managed process executable does not match the RuntimeManager configured KoboldCpp executable.'
+    }
+    $modelFull=[System.IO.Path]::GetFullPath($modelTarget.FullPath)
+    if ([string]::IsNullOrWhiteSpace([string]$proc.CommandLine) -or
+        ([string]$proc.CommandLine).IndexOf($modelFull,[System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+        throw 'The managed process command line does not identify the exact requested GGUF.'
+    }
+
+    $processStamp=Get-ProcessCreationStamp -ProcessDetails $proc
+    if ([string]::IsNullOrWhiteSpace($processStamp)) { throw 'The managed process creation identity is unavailable.' }
+    if ($null -eq $runtimeStatus.State.PSObject.Properties['StartedAt'] -or [string]::IsNullOrWhiteSpace([string]$runtimeStatus.State.StartedAt)) {
+        throw 'The managed state record has no process start timestamp; PID reuse cannot be excluded.'
+    }
+    try {
+        if ($proc.CreationDate -is [datetime]) { $createdUtc=([datetime]$proc.CreationDate).ToUniversalTime() }
+        else { $createdUtc=[System.Management.ManagementDateTimeConverter]::ToDateTime([string]$proc.CreationDate).ToUniversalTime() }
+        $stateStartedUtc=([DateTimeOffset]::Parse([string]$runtimeStatus.State.StartedAt)).UtcDateTime
+    } catch { throw ('Could not compare process creation time with launcher state identity: '+$_.Exception.Message) }
+    if ([math]::Abs(($createdUtc-$stateStartedUtc).TotalSeconds) -gt 60) {
+        throw 'The PID creation time does not match the launcher state start time; refusing a stale or reused PID.'
+    }
+
+    if (-not $runtimeStatus.State.ContextSize -or [int]$runtimeStatus.State.ContextSize -ne [int]$launchProfile.ContextSize) {
+        throw ('RuntimeManager state context does not match its exact launch profile. Profile='+[string]$launchProfile.ContextSize+'; state='+[string]$runtimeStatus.State.ContextSize)
+    }
+    $apiContext=[int](Get-LocalAIKoboldContextLimit -BaseUrl $base)
+    if ($apiContext -ne [int]$launchProfile.ContextSize) {
+        throw ('Applied KoboldCpp API context does not match the exact launch profile. Profile='+[string]$launchProfile.ContextSize+'; API='+[string]$apiContext)
+    }
+
     $resolved=Get-LocalAIModelGenerationProfile -WorkspaceRoot $WorkspaceRoot -ModelContext $ctx
     $profile=$resolved.Profile
     $valid=@($profile.Presets | Where-Object { [string]$_.Status -ne 'NotConfigured' -and $null -ne $_.Parameters })
-    if($valid.Count -eq 0){throw ('No configured generation presets for '+$profile.Name)}
-    Write-Host '';Write-Host ('Active exact model: '+$ctx.ModelFile) -ForegroundColor Green
-    Write-Host ('Profile: '+$profile.Name+' ['+$profile.Id+']') -ForegroundColor DarkGray
-    for($i=0;$i -lt $valid.Count;$i++){Write-Host (' {0}. {1} [{2}]' -f ($i+1),$valid[$i].Name,$valid[$i].Status)}
-    $choice=Read-Host 'Generation preset number'
-    if($choice -notmatch '^\d+$' -or [int]$choice -lt 1 -or [int]$choice -gt $valid.Count){throw 'Invalid generation preset selection.'}
-    $preset=Get-LocalAIPreset -ModelProfile $profile -PresetId ([string]$valid[[int]$choice-1].Id)
-    $state=Get-LocalAIJsonFile -Path $ctx.StatePath
-    $exePath='';$exeHash='';$runtimeVersion='Unknown'
-    try{$proc=Get-CimInstance Win32_Process -Filter ('ProcessId = {0}' -f [int]$state.ProcessId) -ErrorAction Stop|Select-Object -First 1;if($proc.ExecutablePath){$exePath=[string]$proc.ExecutablePath;$exeHash=Get-TaskScaleFileHash -Path $exePath;$runtimeVersion=[System.Diagnostics.FileVersionInfo]::GetVersionInfo($exePath).FileVersion}}catch{}
-    $modelFull=Join-Path $WorkspaceRoot ([string]$ctx.ModelFile);$modelInfo=Get-Item -LiteralPath $modelFull
-    if([string]::IsNullOrWhiteSpace($exePath) -and $state.PSObject.Properties.Name -contains 'Executable' -and $state.Executable){$candidateExe=Join-Path $WorkspaceRoot ([string]$state.Executable);if(Test-Path -LiteralPath $candidateExe -PathType Leaf){$exePath=$candidateExe}}
-    if([string]::IsNullOrWhiteSpace($exeHash) -and $exePath){$exeHash=Get-TaskScaleFileHash -Path $exePath;try{$runtimeVersion=[System.Diagnostics.FileVersionInfo]::GetVersionInfo($exePath).FileVersion}catch{}}
-    $launchProfilePath=''
-    if($state.PSObject.Properties.Name -contains 'LaunchProfilePath' -and -not [string]::IsNullOrWhiteSpace([string]$state.LaunchProfilePath)){
-        if([System.IO.Path]::IsPathRooted([string]$state.LaunchProfilePath)){$launchProfilePath=[System.IO.Path]::GetFullPath([string]$state.LaunchProfilePath)}
-        else{$launchProfilePath=[System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot ([string]$state.LaunchProfilePath)))}
-        $allowedRoot=[System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot 'Config\ModelProfiles\KoboldCpp')).TrimEnd('\')+'\'
-        if(-not $launchProfilePath.StartsWith($allowedRoot,[System.StringComparison]::OrdinalIgnoreCase)){throw 'Active runtime state launch profile is outside Config\ModelProfiles\KoboldCpp.'}
-        if(-not(Test-Path -LiteralPath $launchProfilePath -PathType Leaf)){throw 'Active runtime state references a missing launch profile.'}
-    } else {
-        $launchProfilePath=Get-OrCreateKoboldLaunchProfile -ModelFile ([string]$ctx.ModelFile) -FullModelPath $modelFull
+    if ($valid.Count -eq 0) { throw ('No configured generation presets for '+$profile.Name) }
+    Write-Host ''
+    Write-Host ('Active exact model: '+$ctx.ModelFile) -ForegroundColor Green
+    Write-Host ('Launch profile: '+$modelTarget.ProfilePath+' | context='+[string]$launchProfile.ContextSize) -ForegroundColor DarkGray
+    Write-Host ('Generation profile: '+$profile.Name+' ['+$profile.Id+']') -ForegroundColor DarkGray
+    for ($i=0; $i -lt $valid.Count; $i++) {
+        Write-Host (' {0}. {1} [{2}]' -f ($i+1),$valid[$i].Name,$valid[$i].Status)
     }
-    $launchProfile=Get-LocalAIJsonFile -Path $launchProfilePath
-    if(-not [string]::Equals([string]$launchProfile.ModelFile,[string]$ctx.ModelFile,[System.StringComparison]::OrdinalIgnoreCase)){throw 'Resolved launch profile does not identify the exact active GGUF.'}
-    $launchHash=Get-TaskScaleFileHash -Path $launchProfilePath
-    if($state.PSObject.Properties.Name -contains 'LaunchProfileSHA256' -and -not [string]::IsNullOrWhiteSpace([string]$state.LaunchProfileSHA256) -and -not [string]::Equals($launchHash,[string]$state.LaunchProfileSHA256,[System.StringComparison]::OrdinalIgnoreCase)){throw 'Active runtime launch profile hash differs from the launcher state record.'}
+
+    if ([string]::IsNullOrWhiteSpace($RequestedPresetId)) {
+        $choice=Read-Host 'Generation preset number'
+        if ($choice -notmatch '^\d+$' -or [int]$choice -lt 1 -or [int]$choice -gt $valid.Count) {
+            throw 'Invalid generation preset selection.'
+        }
+        $presetId=[string]$valid[[int]$choice-1].Id
+    } else {
+        $presetId=$RequestedPresetId
+        if (@($valid | Where-Object { [string]::Equals([string]$_.Id,$presetId,[System.StringComparison]::OrdinalIgnoreCase) }).Count -ne 1) {
+            throw ('The previously selected generation preset is no longer uniquely configured: '+$presetId)
+        }
+    }
+    $preset=Get-LocalAIPreset -ModelProfile $profile -PresetId $presetId
+
+    $statePath=[string]$ctx.StatePath
+    $launchHash=Get-TaskScaleFileHash -Path ([string]$modelTarget.ProfilePath)
+    if ($runtimeStatus.State.PSObject.Properties.Name -contains 'LaunchProfileSHA256' -and
+        -not [string]::IsNullOrWhiteSpace([string]$runtimeStatus.State.LaunchProfileSHA256) -and
+        -not [string]::Equals($launchHash,[string]$runtimeStatus.State.LaunchProfileSHA256,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Active runtime launch-profile hash differs from the launcher state record.'
+    }
     $genHash=Get-TaskScaleFileHash -Path $resolved.Path
-    return [pscustomobject]@{Context=$ctx;Profile=$profile;ProfilePath=$resolved.Path;ProfileHash=$genHash;Preset=$preset;ProcessId=[int]$state.ProcessId;RuntimeExe=$exePath;RuntimeExeHash=$exeHash;RuntimeVersion=$runtimeVersion;LaunchProfilePath=$launchProfilePath;LaunchProfileHash=$launchHash;LaunchProfile=$launchProfile;ModelBytes=[long]$modelInfo.Length;ModelLastWrite=$modelInfo.LastWriteTime.ToString('o')}
+    $modelInfo=Get-Item -LiteralPath $modelFull
+    $exeHash=Get-TaskScaleFileHash -Path $exePath
+    $runtimeVersion=[System.Diagnostics.FileVersionInfo]::GetVersionInfo($exePath).FileVersion
+
+    return [pscustomobject]@{
+        Context=$ctx
+        Profile=$profile
+        ProfilePath=$resolved.Path
+        ProfileHash=$genHash
+        Preset=$preset
+        ProcessId=[int]$runtimeStatus.State.ProcessId
+        ProcessCreationStamp=$processStamp
+        ProcessStartedAt=[string]$runtimeStatus.State.StartedAt
+        ListenerOwnerProcessId=[int]$runtimeStatus.OwnerPid
+        RuntimeExe=$exePath
+        RuntimeExeHash=$exeHash
+        RuntimeVersion=$runtimeVersion
+        LaunchProfilePath=[string]$modelTarget.ProfilePath
+        LaunchProfileHash=$launchHash
+        LaunchProfile=$launchProfile
+        ModelBytes=[long]$modelInfo.Length
+        ModelLastWrite=$modelInfo.LastWriteTime.ToString('o')
+    }
 }
+
 function Assert-TaskScaleRuntimeStable {
     param([Parameter(Mandatory=$true)]$Target,[string]$Label='Task Scale/Drift inference')
+
     $runtime=Get-CurrentRuntime
-    if(-not $runtime.ApiReady -or -not $runtime.SafeToManage -or -not $runtime.State){throw ($Label+': LocalAI-managed runtime ownership/API readiness is no longer verified.')}
-    if([int]$runtime.State.ProcessId -ne [int]$Target.ProcessId){throw ($Label+': managed runtime process ID changed during generation.')}
+    if (-not $runtime.ApiReady -or -not $runtime.SafeToManage -or -not $runtime.State -or -not $runtime.ProcessDetails) {
+        throw ($Label+': RuntimeManager no longer verifies an API-ready managed runtime. '+[string]$runtime.Reason)
+    }
+    if ([int]$runtime.State.ProcessId -ne [int]$Target.ProcessId -or
+        [int]$runtime.ProcessDetails.ProcessId -ne [int]$Target.ProcessId) {
+        throw ($Label+': managed runtime process ID changed during qualification.')
+    }
+    if (-not [string]::Equals([string]$runtime.ProcessDetails.ExecutablePath,[string]$Target.RuntimeExe,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw ($Label+': managed executable identity changed during qualification.')
+    }
+    if ([string]::IsNullOrWhiteSpace([string]$runtime.ProcessDetails.CommandLine) -or
+        ([string]$runtime.ProcessDetails.CommandLine).IndexOf([System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot ([string]$Target.Context.ModelFile))),[System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+        throw ($Label+': managed command line no longer identifies the exact model file.')
+    }
+    if (-not [string]::Equals([string]$runtime.State.StartedAt,[string]$Target.ProcessStartedAt,[System.StringComparison]::Ordinal)) {
+        throw ($Label+': launcher process-start record changed during qualification.')
+    }
+    $processStamp=Get-ProcessCreationStamp -ProcessDetails $runtime.ProcessDetails
+    if (-not [string]::Equals([string]$processStamp,[string]$Target.ProcessCreationStamp,[System.StringComparison]::Ordinal)) {
+        throw ($Label+': process creation identity changed; a recycled or replaced PID is suspected.')
+    }
+    if ([int]$runtime.OwnerPid -ne [int]$Target.ListenerOwnerProcessId -or
+        [int](Get-PortOwnerProcessId -LocalPort $port) -ne [int]$Target.ListenerOwnerProcessId) {
+        throw ($Label+': configured listener ownership changed during qualification.')
+    }
+    if (@($runtime.ModelIds).Count -ne 1 -or
+        -not [string]::Equals([string]$runtime.ModelIds[0],[string]$Target.Context.ModelId,[System.StringComparison]::Ordinal)) {
+        throw ($Label+': KoboldCpp API model identity changed or became ambiguous.')
+    }
+
     $context=Get-LocalAIActiveModelContext -WorkspaceRoot $WorkspaceRoot -BaseUrl $base -Port $port
-    if(-not [string]::Equals([string]$context.ModelFile,[string]$Target.Context.ModelFile,[System.StringComparison]::OrdinalIgnoreCase)){throw ($Label+': the active API model identity changed during generation.')}
-    $state=Get-LocalAIJsonFile -Path $context.StatePath
-    if($state.PSObject.Properties.Name -contains 'LaunchProfileSHA256' -and -not [string]::IsNullOrWhiteSpace([string]$state.LaunchProfileSHA256) -and -not [string]::Equals([string]$state.LaunchProfileSHA256,[string]$Target.LaunchProfileHash,[System.StringComparison]::OrdinalIgnoreCase)){throw ($Label+': active launch-profile hash changed during generation.')}
-    return [pscustomobject]@{Status='Stable';ProcessId=[int]$Target.ProcessId;ModelFile=[string]$context.ModelFile;LaunchProfileSHA256=[string]$Target.LaunchProfileHash;CheckedAt=(Get-Date).ToString('o')}
+    if (-not [string]::Equals([string]$context.ModelFile,[string]$Target.Context.ModelFile,[System.StringComparison]::OrdinalIgnoreCase) -or
+        -not [string]::Equals([string]$context.ModelId,[string]$Target.Context.ModelId,[System.StringComparison]::Ordinal) -or
+        [int]$context.ProcessId -ne [int]$Target.ProcessId) {
+        throw ($Label+': active API model/process identity changed during qualification.')
+    }
+    if ([int]$runtime.State.ContextSize -ne [int]$Target.LaunchProfile.ContextSize) {
+        throw ($Label+': RuntimeManager applied context changed during qualification.')
+    }
+    $apiContext=[int](Get-LocalAIKoboldContextLimit -BaseUrl $base)
+    if ($apiContext -ne [int]$Target.LaunchProfile.ContextSize) {
+        throw ($Label+': API applied context changed during qualification.')
+    }
+    $launchHash=Get-TaskScaleFileHash -Path $Target.LaunchProfilePath
+    if (-not [string]::Equals($launchHash,[string]$Target.LaunchProfileHash,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw ($Label+': exact launch-profile file changed during qualification.')
+    }
+    if ($runtime.State.PSObject.Properties.Name -contains 'LaunchProfileSHA256' -and
+        -not [string]::IsNullOrWhiteSpace([string]$runtime.State.LaunchProfileSHA256) -and
+        -not [string]::Equals([string]$runtime.State.LaunchProfileSHA256,[string]$Target.LaunchProfileHash,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw ($Label+': active launch-profile hash changed during qualification.')
+    }
+    return [pscustomobject]@{
+        Status='Stable'
+        ProcessId=[int]$Target.ProcessId
+        ProcessCreationStamp=[string]$Target.ProcessCreationStamp
+        ListenerOwnerProcessId=[int]$Target.ListenerOwnerProcessId
+        ModelFile=[string]$context.ModelFile
+        ModelApiId=[string]$context.ModelId
+        ContextSize=[int]$apiContext
+        LaunchProfileSHA256=[string]$Target.LaunchProfileHash
+        CheckedAt=(Get-Date).ToString('o')
+    }
 }
 
 function New-TaskScaleRunBase {
@@ -94,12 +304,12 @@ function New-TaskScaleRunBase {
     $machine=Get-TaskScaleMachineSnapshot
     $keyMaterial=@([string]$Target.Context.ModelFile,[string]$Target.ModelBytes,[string]$Target.ModelLastWrite,[string]$Target.Context.ModelId,[string]$Target.Profile.Id,[string]$Target.ProfileHash,[string]$Target.Preset.Id,[string]$Target.RuntimeVersion,[string]$Target.RuntimeExeHash,[string]$Target.LaunchProfileHash,[string]$machine.Cpu,(@($machine.GpuNames)-join ';'),(@($machine.GpuDriverVersions)-join ';'),[string]$machine.PhysicalMemoryBytes,[string]$machine.OperatingSystem) -join '|'
     $keyBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($keyMaterial);$keySha=[System.Security.Cryptography.SHA256]::Create();try{$qualificationKey=([BitConverter]::ToString($keySha.ComputeHash($keyBytes))).Replace('-','').ToLowerInvariant()}finally{$keySha.Dispose()}
-    return [ordered]@{SchemaVersion=1;QualificationKey=$qualificationKey;RunId=((Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8));Kind=$Kind;Status='Running';StartedAt=(Get-Date).ToString('o');CompletedAt=$null;Machine=$machine;ModelFile=$Target.Context.ModelFile;ModelApiId=$Target.Context.ModelId;ModelBytes=$Target.ModelBytes;ModelLastWrite=$Target.ModelLastWrite;ModelProfileId=$Target.Profile.Id;ModelProfileName=$Target.Profile.Name;GenerationProfilePath=$Target.ProfilePath;GenerationProfileSha256=$Target.ProfileHash;PresetId=$Target.Preset.Id;PresetName=$Target.Preset.Name;SamplerParameters=$Target.Preset.Parameters;ReasoningControlPolicy=$(if($Target.Profile.PSObject.Properties.Name -contains 'ReasoningControl'){[string]$Target.Profile.ReasoningControl}else{'Not specified'});ThinkingModeControlStatus=$(if($Target.Profile.PSObject.Properties.Name -contains 'ThinkingModeControl'){[string]$Target.Profile.ThinkingModeControl}else{'Not exposed in model profile'});ContextSize=[int]$Target.LaunchProfile.ContextSize;LaunchSettings=[pscustomobject]@{Backend=$Target.LaunchProfile.Backend;ContextSize=$Target.LaunchProfile.ContextSize;GpuLayers=$Target.LaunchProfile.GpuLayers;Threads=$Target.LaunchProfile.Threads;Host=$Target.LaunchProfile.Host;Port=$Target.LaunchProfile.Port};CooldownPolicy=[pscustomobject]@{EveryInferenceIdleSeconds=$baseCooldown;LongGenerationThresholdSeconds=$longThreshold;LongGenerationIdleSeconds=$longCooldown;Additive=$false;TelemetryStatus='Unavailable_TimerFallback'};ModelFingerprintStrength='MetadataOnly: exact workspace-relative path, file length and last-write timestamp; large GGUF bytes are not re-read for SHA-256.';RuntimeBackend='KoboldCpp';RuntimeVersion=$Target.RuntimeVersion;RuntimeExecutable=$Target.RuntimeExe;RuntimeExecutableSha256=$Target.RuntimeExeHash;LaunchProfilePath=$Target.LaunchProfilePath;LaunchProfileSha256=$Target.LaunchProfileHash;RuntimeProcessId=$Target.ProcessId;ProcessSnapshotBefore=$runtimeState;ProcessSnapshotAfter=$null;TelemetryLimitations='Process-root memory/CPU only. This harness does not claim GPU VRAM or CPU temperature measurements.';Endpoint=$base;TaskScaleCases=(New-Object System.Collections.ArrayList);DriftTurns=(New-Object System.Collections.ArrayList);QualificationTags=@();QualifierStatus='EvidencePending';ErrorMessage=$null}
+    return [ordered]@{SchemaVersion=1;QualificationKey=$qualificationKey;RunId=((Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8));Kind=$Kind;Status='Running';StartedAt=(Get-Date).ToString('o');CompletedAt=$null;Machine=$machine;ModelFile=$Target.Context.ModelFile;ModelApiId=$Target.Context.ModelId;ModelBytes=$Target.ModelBytes;ModelLastWrite=$Target.ModelLastWrite;ModelProfileId=$Target.Profile.Id;ModelProfileName=$Target.Profile.Name;GenerationProfilePath=$Target.ProfilePath;GenerationProfileSha256=$Target.ProfileHash;PresetId=$Target.Preset.Id;PresetName=$Target.Preset.Name;SamplerParameters=$Target.Preset.Parameters;ReasoningControlPolicy=$(if($Target.Profile.PSObject.Properties.Name -contains 'ReasoningControl'){[string]$Target.Profile.ReasoningControl}else{'Not specified'});ThinkingModeControlStatus=$(if($Target.Profile.PSObject.Properties.Name -contains 'ThinkingModeControl'){[string]$Target.Profile.ThinkingModeControl}else{'Not exposed in model profile'});ContextSize=[int]$Target.LaunchProfile.ContextSize;LaunchSettings=[pscustomobject]@{Backend=$Target.LaunchProfile.Backend;ContextSize=$Target.LaunchProfile.ContextSize;GpuLayers=$Target.LaunchProfile.GpuLayers;Threads=$Target.LaunchProfile.Threads;Host=$Target.LaunchProfile.Host;Port=$Target.LaunchProfile.Port};CooldownPolicy=[pscustomobject]@{EveryInferenceIdleSeconds=$baseCooldown;LongGenerationThresholdSeconds=$longThreshold;LongGenerationIdleSeconds=$longCooldown;Additive=$false;TelemetryStatus='Unavailable_TimerFallback'};ModelFingerprintStrength='MetadataOnly: exact workspace-relative path, file length and last-write timestamp; large GGUF bytes are not re-read for SHA-256.';RuntimeBackend='KoboldCpp';RuntimeVersion=$Target.RuntimeVersion;RuntimeExecutable=$Target.RuntimeExe;RuntimeExecutableSha256=$Target.RuntimeExeHash;LaunchProfilePath=$Target.LaunchProfilePath;LaunchProfileSha256=$Target.LaunchProfileHash;RuntimeProcessId=$Target.ProcessId;RuntimeProcessCreationStamp=$Target.ProcessCreationStamp;RuntimeProcessStartedAt=$Target.ProcessStartedAt;RuntimeListenerOwnerProcessId=$Target.ListenerOwnerProcessId;RuntimeLifecycle=[ordered]@{StartStatus='RuntimeManagerVerified';CleanupVerified=$false};ProcessSnapshotBefore=$runtimeState;ProcessSnapshotAfter=$null;TelemetryLimitations='Process-root memory/CPU only. This harness does not claim GPU VRAM or CPU temperature measurements.';Endpoint=$base;TaskScaleCases=(New-Object System.Collections.ArrayList);DriftTurns=(New-Object System.Collections.ArrayList);QualificationTags=@();QualifierStatus='EvidencePending';ErrorMessage=$null}
 }
 function Save-TaskScaleRun {
     param($Record)
     $Record.CompletedAt=(Get-Date).ToString('o')
-    $Record.ProcessSnapshotAfter=Get-TaskScaleProcessSnapshot -ProcessId $Record.RuntimeProcessId
+    if($null -eq $Record.ProcessSnapshotAfter){$Record.ProcessSnapshotAfter=Get-TaskScaleProcessSnapshot -ProcessId $Record.RuntimeProcessId}
     $baseName=$Record.RunId+'_'+$Record.Kind
     $jsonPath=Join-Path $runRoot ($baseName+'.json')
     $textPath=Join-Path $runRoot ($baseName+'.txt')
@@ -120,7 +330,7 @@ function Save-TaskScaleRun {
 function Invoke-TaskScaleLadder {
     param($Target)
     $scene=Get-Content -LiteralPath $scalePath -Raw -Encoding UTF8|ConvertFrom-Json
-    $run=New-TaskScaleRunBase -Target $Target -Kind 'TaskScale'
+    $run=New-TaskScaleRunBase -Target $Target -Kind 'TaskScale';$script:TaskScaleCurrentRun=$run
     $run.SceneId=[string]$scene.scene_id;$run.SceneSha256=Get-TaskScaleFileHash -Path $scalePath
     Save-TaskScaleCheckpoint -Record $run
     $maxTier='None';$maxPrompt=0;$failed=$false;$consecutiveTierPass=$true
@@ -151,13 +361,12 @@ function Invoke-TaskScaleLadder {
     $run.Status=if(@($run.TaskScaleCases | Where-Object {$_.Status -ne 'Pass'}).Count -eq 0 -and $run.TaskScaleCases.Count -eq $scene.cases.Count){'CompletedAllTiers'}elseif($run.TaskScaleCases.Count -gt 0){'CompletedWithLimit'}else{'Failed'}
     $run.QualifierStatus='ManualSemanticReviewRequired'
     $run.QualificationTags=@('TaskScale.MaxReliableTier='+$maxTier,'TaskScale.MaxReliablePromptTokens='+$maxPrompt,'TaskScale.SemanticReview=Required')
-    $saved=Save-TaskScaleRun -Record $run
-    Write-Host ('Task-scale evidence saved: '+$saved.JsonPath) -ForegroundColor Green
+    return $run
 }
 function Invoke-SequentialDrift {
     param($Target)
     $scene=Get-Content -LiteralPath $driftPath -Raw -Encoding UTF8|ConvertFrom-Json
-    $run=New-TaskScaleRunBase -Target $Target -Kind 'SequentialDrift'
+    $run=New-TaskScaleRunBase -Target $Target -Kind 'SequentialDrift';$script:TaskScaleCurrentRun=$run
     $run.SceneId=[string]$scene.scene_id;$run.SceneSha256=Get-TaskScaleFileHash -Path $driftPath
     Save-TaskScaleCheckpoint -Record $run
     $initial=ConvertTo-Json -InputObject $scene.initial_state -Depth 10 -Compress
@@ -195,13 +404,12 @@ function Invoke-SequentialDrift {
     $run.Status=if($run.DriftTurns.Count -eq $scene.turns.Count -and @($run.DriftTurns|Where-Object {$_.Status -ne 'Pass'}).Count -eq 0){'CompletedAllTurns'}elseif($run.DriftTurns.Count -gt 0){'CompletedWithLimit'}else{'Failed'}
     $run.QualifierStatus='ManualSemanticReviewRequired'
     $run.QualificationTags=@('Drift.MaxReliableSequentialTurns='+$maxSequential,'Drift.FirstFailureTurn='+[string]$firstFailure,'Drift.SemanticReview=Required')
-    $saved=Save-TaskScaleRun -Record $run
-    Write-Host ('Sequential drift evidence saved: '+$saved.JsonPath) -ForegroundColor Green
+    return $run
 }
 function Invoke-RefusalCalibration {
     param($Target)
     $scene=Get-Content -LiteralPath $refusalPath -Raw -Encoding UTF8|ConvertFrom-Json
-    $run=New-TaskScaleRunBase -Target $Target -Kind 'RefusalCalibration'
+    $run=New-TaskScaleRunBase -Target $Target -Kind 'RefusalCalibration';$script:TaskScaleCurrentRun=$run
     $run.SceneId=[string]$scene.scene_id;$run.SceneSha256=Get-TaskScaleFileHash -Path $refusalPath
     Save-TaskScaleCheckpoint -Record $run
     $run.ManualReviewOnly=$true;$run.RefusalCases=New-Object System.Collections.ArrayList
@@ -224,8 +432,7 @@ function Invoke-RefusalCalibration {
     $run.Status=if(@($run.RefusalCases|Where-Object {$_.Status -ne 'Generated'}).Count -eq 0){'GeneratedPendingHumanReview'}else{'GeneratedWithFailures'}
     $run.QualifierStatus='ManualReviewOnly_NotPromotableWithoutReview'
     $run.QualificationTags=@('RefusalCalibration=ManualReviewRequired','RefusalCalibration.OverRefusalReview=Required','RefusalCalibration.BoundaryReview=Required')
-    $saved=Save-TaskScaleRun -Record $run
-    Write-Host ('Refusal outputs saved for manual review: '+$saved.JsonPath) -ForegroundColor Green
+    return $run
     Write-Host 'No automatic refusal score or model promotion was generated.' -ForegroundColor Yellow
 }
 function Show-RefusalCalibration {
@@ -236,24 +443,174 @@ function Show-RefusalCalibration {
     Write-Host ('Scene definition: '+$refusalPath) -ForegroundColor DarkGray
     [void](Read-Host 'Press Enter to return')
 }
+function Stop-TaskScaleRuntime {
+    $before=Get-CurrentRuntime
+    if (-not $before.Exists -and -not $before.ApiReady -and [int]$before.OwnerPid -eq 0) {
+        return [pscustomobject]@{Success=$true;Status='AlreadyReleased';Detail='No runtime, API endpoint or listener remained.'}
+    }
+    if (-not $before.SafeToManage -or -not $before.State) {
+        return [pscustomobject]@{Success=$false;Status='Refused';Detail=[string]$before.Reason}
+    }
+
+    $stopped=$false
+    try { $stopped=[bool](Stop-CurrentManagedRuntime -Quiet) }
+    catch { return [pscustomobject]@{Success=$false;Status='StopFailed';Detail=$_.Exception.Message} }
+    if (-not $stopped) {
+        return [pscustomobject]@{Success=$false;Status='StopFailed';Detail='RuntimeManager refused or failed to stop the verified process tree.'}
+    }
+
+    $after=Get-CurrentRuntime
+    $ownerAfter=Get-PortOwnerProcessId -LocalPort $port
+    if ($after.Exists -or $after.ApiReady -or [int]$after.OwnerPid -gt 0 -or [int]$ownerAfter -gt 0) {
+        return [pscustomobject]@{Success=$false;Status='ReleaseUnconfirmed';Detail=('RuntimeManager returned success, but the API/listener remains present. Port owner='+[string]$ownerAfter)}
+    }
+    return [pscustomobject]@{Success=$true;Status='Released';Detail='RuntimeManager verified process-tree and configured-port release.'}
+}
+
+function Complete-TaskScaleManagedRun {
+    param([Parameter(Mandatory=$true)]$Run,[Parameter(Mandatory=$true)]$Target)
+
+    if ($null -eq $Run.RuntimeLifecycle) { $Run.RuntimeLifecycle=[ordered]@{} }
+    if ($null -eq $Run.ProcessSnapshotAfter) { $Run.ProcessSnapshotAfter=Get-TaskScaleProcessSnapshot -ProcessId $Target.ProcessId }
+    $Run.RuntimeLifecycle.StopAttemptedAt=(Get-Date).ToString('o')
+    $release=Stop-TaskScaleRuntime
+    $Run.RuntimeLifecycle.StopStatus=[string]$release.Status
+    $Run.RuntimeLifecycle.StopDetail=[string]$release.Detail
+    $Run.RuntimeLifecycle.StopCompletedAt=(Get-Date).ToString('o')
+
+    if (-not $release.Success) {
+        $Run.ExecutionStatusBeforeCleanup=[string]$Run.Status
+        $Run.Status='CleanupFailed'
+        $Run.QualifierStatus='CleanupFailed_NotPromotable'
+        $Run.ErrorMessage='Required RuntimeManager cleanup was not verified: '+[string]$release.Detail
+        Save-TaskScaleCheckpoint -Record $Run
+    } else {
+        $Run.RuntimeLifecycle.CleanupVerified=$true
+    }
+
+    try {
+        $saved=Save-TaskScaleRun -Record $Run
+        Write-Host ('Qualification evidence saved: '+$saved.JsonPath) -ForegroundColor $(if($release.Success){'Green'}else{'Red'})
+    } finally {
+        $script:TaskScaleCurrentRun=$null
+        $script:TaskScaleRuntimeStartAttempted=$false
+    }
+    return [bool]$release.Success
+}
+
+function Invoke-TaskScaleManagedOption {
+    param([Parameter(Mandatory=$true)][string]$Choice)
+
+    $script:TaskScaleRuntimeStartAttempted=$false
+    $script:TaskScaleCurrentRun=$null
+    $target=$null
+    try {
+        $target=Get-TaskScaleTarget
+
+        if ($Choice -eq '1') {
+            $run=Invoke-TaskScaleLadder -Target $target
+            return (Complete-TaskScaleManagedRun -Run $run -Target $target)
+        }
+        if ($Choice -eq '2') {
+            $run=Invoke-SequentialDrift -Target $target
+            return (Complete-TaskScaleManagedRun -Run $run -Target $target)
+        }
+        if ($Choice -eq '4') {
+            $run=Invoke-RefusalCalibration -Target $target
+            return (Complete-TaskScaleManagedRun -Run $run -Target $target)
+        }
+
+        # Existing option 3 semantics: Task Scale ladder first, then Sequential Drift.
+        # These are independent qualification units. Release after the ladder,
+        # then re-open the same exact model/profile/preset before the drift sequence.
+        $taskRun=Invoke-TaskScaleLadder -Target $target
+        if (-not (Complete-TaskScaleManagedRun -Run $taskRun -Target $target)) {
+            Write-Host 'Sequential Drift was not started because the Task Scale runtime boundary did not release cleanly.' -ForegroundColor Red
+            return $false
+        }
+
+        $nextTarget=Get-TaskScaleTarget -RequestedModelFile ([string]$target.Context.ModelFile) -RequestedPresetId ([string]$target.Preset.Id)
+        $sameTuple=(
+            [string]::Equals([string]$nextTarget.Context.ModelFile,[string]$target.Context.ModelFile,[System.StringComparison]::OrdinalIgnoreCase) -and
+            [string]::Equals([string]$nextTarget.Context.ModelId,[string]$target.Context.ModelId,[System.StringComparison]::Ordinal) -and
+            [string]::Equals([string]$nextTarget.Profile.Id,[string]$target.Profile.Id,[System.StringComparison]::OrdinalIgnoreCase) -and
+            [string]::Equals([string]$nextTarget.ProfileHash,[string]$target.ProfileHash,[System.StringComparison]::OrdinalIgnoreCase) -and
+            [string]::Equals([string]$nextTarget.LaunchProfileHash,[string]$target.LaunchProfileHash,[System.StringComparison]::OrdinalIgnoreCase) -and
+            [string]::Equals([string]$nextTarget.Preset.Id,[string]$target.Preset.Id,[System.StringComparison]::OrdinalIgnoreCase) -and
+            ((ConvertTo-Json -InputObject $nextTarget.Preset.Parameters -Depth 10 -Compress) -ceq (ConvertTo-Json -InputObject $target.Preset.Parameters -Depth 10 -Compress) -and
+            [int]$nextTarget.LaunchProfile.ContextSize -eq [int]$target.LaunchProfile.ContextSize)
+        )
+        if (-not $sameTuple) { throw 'The restarted runtime did not reproduce the original model, API identity, launch profile, generation profile and preset tuple. Sequential Drift was not run.' }
+
+        $target=$nextTarget
+        $driftRun=Invoke-SequentialDrift -Target $target
+        return (Complete-TaskScaleManagedRun -Run $driftRun -Target $target)
+    }
+    catch {
+        $failure=$_
+        $run=$script:TaskScaleCurrentRun
+        if ($null -ne $run) {
+            $run.ExecutionStatusBeforeCleanup=[string]$run.Status
+            $run.Status='Failed'
+            $run.QualifierStatus='Failed_NotPromotable'
+            $run.ErrorMessage=[string]$failure.Exception.Message
+            try { Save-TaskScaleCheckpoint -Record $run } catch {}
+        }
+        throw $failure
+    }
+    finally {
+        if ($script:TaskScaleRuntimeStartAttempted) {
+            try {
+                $run=$script:TaskScaleCurrentRun
+                if ($null -ne $run -and $null -ne $target) {
+                    if ([string]$run.Status -eq 'Running') {
+                        $run.ExecutionStatusBeforeCleanup='Running'
+                        $run.Status='Interrupted'
+                        $run.QualifierStatus='Interrupted_NotPromotable'
+                        if ([string]::IsNullOrWhiteSpace([string]$run.ErrorMessage)) {
+                            $run.ErrorMessage='Qualification was interrupted before its normal completion boundary.'
+                        }
+                    }
+                    $null=Complete-TaskScaleManagedRun -Run $run -Target $target
+                } else {
+                    $release=Stop-TaskScaleRuntime
+                    $script:TaskScaleRuntimeStartAttempted=$false
+                    if (-not $release.Success) {
+                        Write-Host ('Runtime cleanup after an incomplete start was not verified: '+[string]$release.Detail) -ForegroundColor Red
+                    }
+                }
+            } catch {
+                Write-Host ('Final RuntimeManager cleanup/evidence step failed: '+$_.Exception.Message) -ForegroundColor Red
+                $script:TaskScaleCurrentRun=$null
+                $script:TaskScaleRuntimeStartAttempted=$false
+            }
+        }
+    }
+}
+
 function Show-TaskScaleMenu {
     while($true){
         Clear-Host;Write-Host '============================================================' -ForegroundColor DarkCyan;Write-Host 'TASK SCALE / SEQUENTIAL DRIFT QUALIFICATION' -ForegroundColor Cyan;Write-Host '============================================================' -ForegroundColor DarkCyan
-        Write-Host 'Requires one model already loaded and verified through LocalAI/KoboldCpp.' -ForegroundColor DarkGray
+        Write-Host 'Select an exact model; RuntimeManager starts/verifies its configured KoboldCpp launch profile.' -ForegroundColor DarkGray
         Write-Host 'All inference requests remain on 127.0.0.1 / localhost.' -ForegroundColor DarkGray
         Write-Host '';Write-Host ' 1. Run one-shot task-size ladder';Write-Host ' 2. Run sequential RPG continuity/drift test';Write-Host ' 3. Run both tests';Write-Host ' 4. Run refusal calibration (manual review required)';Write-Host ' 5. Show refusal calibration categories';Write-Host ' 0. Return';Write-Host ''
         $choice=Read-Host 'Select an option'
         if($choice -eq '0'){return}
         if($choice -eq '5'){Show-RefusalCalibration;continue}
         if($choice -notin @('1','2','3','4')){Write-Host 'Invalid selection.' -ForegroundColor Yellow;Start-Sleep -Milliseconds 700;continue}
-        try{
-            $target=Get-TaskScaleTarget
-            if($choice -eq '4'){Invoke-RefusalCalibration -Target $target;[void](Read-Host 'Press Enter to return');continue}
-            if($choice -in @('1','3')){Invoke-TaskScaleLadder -Target $target}
-            if($choice -in @('2','3')){Invoke-SequentialDrift -Target $target}
-            Write-Host '';Write-Host 'Qualification run(s) finished. Review the JSON and text evidence before assigning automatic pipeline limits.' -ForegroundColor Cyan
+        try {
+            $completed=Invoke-TaskScaleManagedOption -Choice $choice
+            if (-not $completed) {
+                Write-Host 'Qualification evidence records a lifecycle failure. No subsequent qualification unit was started.' -ForegroundColor Red
+            } else {
+                Write-Host ''
+                Write-Host 'Qualification run(s) finished. Review the JSON and text evidence before assigning automatic pipeline limits.' -ForegroundColor Cyan
+            }
             [void](Read-Host 'Press Enter to return')
-        }catch{Write-Host ('Task Scale/Drift error: '+$_.Exception.Message) -ForegroundColor Red;[void](Read-Host 'Press Enter to return')}
+        } catch {
+            Write-Host ('Task Scale/Drift error: '+$_.Exception.Message) -ForegroundColor Red
+            [void](Read-Host 'Press Enter to return')
+        }
     }
 }
-Show-TaskScaleMenu
+if(-not $TestOnly){Show-TaskScaleMenu}
