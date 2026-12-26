@@ -75,7 +75,25 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $moduleBlob -ne "c6a30cc7a43d9c602811b26ff336d4ed86aa3a4b") {
             throw ("Authentic Workbench module.json Git blob mismatch: {0}" -f $moduleBlob)
           }
-          Write-Host "PASS: authentic fixture source commit and both exact Git blob identities verified." -ForegroundColor Green
+          $exactFixtureRoot = Join-Path $PWD "authentic-workbench-v017-exact-bytes"
+          New-Item -ItemType Directory -Path $exactFixtureRoot -Force | Out-Null
+          $exactRunnerPath = Join-Path $exactFixtureRoot "run.ps1"
+          $exactModulePath = Join-Path $exactFixtureRoot "module.json"
+          $runnerExtractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $fixtureRoot,$runnerBlob,$exactRunnerPath
+          & $env:ComSpec /d /c $runnerExtractCommand
+          if ($LASTEXITCODE -ne 0) { throw "Could not extract raw Workbench run.ps1 Git blob bytes." }
+          $moduleExtractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $fixtureRoot,$moduleBlob,$exactModulePath
+          & $env:ComSpec /d /c $moduleExtractCommand
+          if ($LASTEXITCODE -ne 0) { throw "Could not extract raw Workbench module.json Git blob bytes." }
+          $runnerSha256 = (Get-FileHash -LiteralPath $exactRunnerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $moduleSha256 = (Get-FileHash -LiteralPath $exactModulePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($runnerSha256 -ne "2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d") {
+            throw ("Raw Workbench run.ps1 SHA-256 mismatch after Git blob extraction: {0}" -f $runnerSha256)
+          }
+          if ($moduleSha256 -ne "c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad") {
+            throw ("Raw Workbench module.json SHA-256 mismatch after Git blob extraction: {0}" -f $moduleSha256)
+          }
+          Write-Host "PASS: pinned source commit, both Git blob IDs and both raw-byte SHA-256 values verified." -ForegroundColor Green
 
 
       - name: Parse and test execution campaign installer source with Windows PowerShell 5.1
@@ -366,7 +384,7 @@ jobs:
           $baselineWorkspace = Join-Path $PWD "baseline-main\LocalAI"
           $historicalWorkspace = Join-Path $PWD "historical-ee71e65\LocalAI"
           $packageZip = Join-Path $PWD "dist\LocalAI_ExecutionCampaign_v0.5_install.zip"
-          $authenticWorkbenchRoot = Join-Path $PWD "authentic-workbench-v017\AutomatedUploads\Launcher\Modules\StandaloneBenchmarks"
+          $authenticWorkbenchRoot = Join-Path $PWD "authentic-workbench-v017-exact-bytes"
           & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip -AuthenticWorkbenchFixtureRoot $authenticWorkbenchRoot
           if ($LASTEXITCODE -ne 0) { throw ("Installer lifecycle tests failed with exit code {0}." -f $LASTEXITCODE) }
 
