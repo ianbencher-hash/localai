@@ -282,7 +282,7 @@ $state | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $statePath -Encodin
             CPU = 1.0
         }
     }
-    function Get-LocalAIActiveModelContext {
+    function script:Get-LocalAIActiveModelContext {
         param([string]$WorkspaceRoot,[string]$BaseUrl,[int]$Port)
         $statePath = Join-Path $WorkspaceRoot ('Launcher\State\koboldcpp-port-{0}.json' -f $Port)
         if (-not (Test-Path -LiteralPath $statePath -PathType Leaf)) {
@@ -297,7 +297,7 @@ $state | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $statePath -Encodin
             Port = [int]$Port
         }
     }
-    function Get-LocalAIKoboldContextLimit {
+    function script:Get-LocalAIKoboldContextLimit {
         param([string]$BaseUrl)
         return [int]$global:MockApiContextSize
     }
