@@ -24,11 +24,13 @@ $minimum=Get-LocalAIThermalPacingDecision -GenerationSeconds 5 -PromptTokens 100
 Add-Check 'User-supplied interval is a floor, not an additive wait' ($minimum.EffectiveIdleSeconds -eq 20) ($minimum | ConvertTo-Json -Compress)
 $missing=Get-LocalAIThermalPacingDecision -GenerationSeconds 5
 $partial=Get-LocalAIThermalPacingDecision -GenerationSeconds 5 -PromptTokens 100
+$partialHeavy=Get-LocalAIThermalPacingDecision -GenerationSeconds 5 -PromptTokens 20000
 $durationHeavy=Get-LocalAIThermalPacingDecision -GenerationSeconds 75
 $measuredZero=Get-LocalAIThermalPacingDecision -GenerationSeconds 5 -PromptTokens 0 -CompletionTokens 0
 Add-Check 'Missing token usage is not misclassified as light work' ($missing.TokenUsageStatus -eq 'Unavailable' -and $missing.WorkloadClass -eq 'Moderate' -and $missing.EffectiveIdleSeconds -eq 12) ($missing | ConvertTo-Json -Compress)
 Add-Check 'Unavailable token counts remain null, not zero' ($null -eq $missing.PromptTokens -and $null -eq $missing.CompletionTokens -and $null -eq $missing.WeightedTokenWork -and $missing.WorkloadIndexBasis -eq 'GenerationDurationOnly') ($missing | ConvertTo-Json -Compress)
-Add-Check 'Partial token usage remains explicit and uses duration-only fallback' ($partial.TokenUsageStatus -eq 'Partial' -and $partial.WorkloadClass -eq 'Moderate' -and $null -eq $partial.WeightedTokenWork) ($partial | ConvertTo-Json -Compress)
+Add-Check 'Partial token usage remains explicit and records its known lower bound' ($partial.TokenUsageStatus -eq 'Partial' -and $partial.WorkloadClass -eq 'Moderate' -and $null -eq $partial.WeightedTokenWork -and $partial.KnownWeightedTokenLowerBound -eq 25) ($partial | ConvertTo-Json -Compress)
+Add-Check 'Known partial token work still raises the workload class' ($partialHeavy.TokenUsageStatus -eq 'Partial' -and $partialHeavy.WorkloadClass -eq 'Heavy' -and $partialHeavy.EffectiveIdleSeconds -eq 25 -and $partialHeavy.KnownWeightedTokenLowerBound -eq 5000) ($partialHeavy | ConvertTo-Json -Compress)
 Add-Check 'Long duration without token counts receives conservative very-heavy pacing' ($durationHeavy.TokenUsageStatus -eq 'Unavailable' -and $durationHeavy.WorkloadClass -eq 'VeryHeavy' -and $durationHeavy.EffectiveIdleSeconds -eq 38) ($durationHeavy | ConvertTo-Json -Compress)
 Add-Check 'Measured zero tokens remain distinguishable from unavailable usage' ($measuredZero.TokenUsageStatus -eq 'Complete' -and $measuredZero.WorkloadClass -eq 'Light' -and $measuredZero.WeightedTokenWork -eq 0) ($measuredZero | ConvertTo-Json -Compress)
 $invalidTokenRejected=$false
