@@ -1,0 +1,3655 @@
+Conversation: Local LLM RAG Setup Guide
+Filename theme: Local LLM RAG Setup Guide
+Conversation ID: 6b21877b-1ba4-83e9-a33b-dd8762448c32
+Created UTC: 2026-12-15T18:31:23.681877Z
+Updated UTC: 2026-12-20T20:41:34.373748Z
+Source member: conversations-001.json
+Mapping nodes: 136; message nodes: 135
+All mapping nodes and raw message content are preserved in the accompanying JSONL files.
+
+==============================================================================
+
+MESSAGE 1
+Role: user
+Node ID: acd8517d-dc4d-4683-b43f-2b2861a3c5c6
+Message ID: acd8517d-dc4d-4683-b43f-2b2861a3c5c6
+Parent node: client-created-root
+Child nodes: 
+Created: 2026-12-15T18:31:57.664000Z
+Content type: text
+Branch: current
+
+hey, my local llm and rag questions are getting a bit out of hand, with me having 3 chats with you on hold, because I'm not yet at the prerequisits required to continue from there, while still needing the context from these particular chats. 
+So now I'm starting the 4th llm-chat and am looking for some peace of mind setting everything up proper. 
+What I'd like to have this time is a .txt file from you, where you give me the step-by-step solution for each of the setups I likely need in one place:
+I'm currently setting up everything for the following models:
+gemma-4-26B-A4B-IQ4 XS
+gemma-4-12b-it-qat-q4 0
+Qwen3VL-4B-Instruct-Q4 K M paired with mmproj-Qwen3VL-4B-Instruct-Q8 0
+Ornith-1 5-9B-Uncensored-Q4 K M
+DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M
+L3-8B-Stheno-v3 2-Q4 K M
+
+already used some of these with koboldccp - you've pointed me to where I can make the settings like temperature and p-min and stuff like that. I've also managed to logically assess how to boot up the gwen 4b instruct model paired with the visual recocnizer. 
+What I'd like is, which settings and parameters are recommended for these models - and which settings you feel like could make sense tempering with, with my given hardware limitations. please give me a hint, where I can find a setting in case said parameter isn't found in the same window where I can also find temperature and these things. 
+Please also give me the information which of these models usually prefer to have a system prompt defining things, which actively don't and other things that are valuable to know booting these up initially, without having much experience yet.
+
+on top of that, I also have installed but not yet tested and set up anythingllm and open webui. the latter one for the rag initially mentioned. 
+My current library folder structure looks as follows:
+"C:\rag" - which includes these folders: library - read only; shared - all llm; "[each model name] - output"
+
+"C:\rag\library - read only" contains a structure like: coding; politics; history; star wars (again subfolders for canon and legends etc.); RPG
+
+all folders for the llm, named after them or "shared" have two folders as of now "rpg output" and "other output". 
+
+Please let me know how I set up open webui with my koboldccp solution and how and where I setup the correct way to handle my file structure for each llm. 
+
+and the last I can think of currently is the alternative: anything different from the setup when it comes to anythingllm, or self-explanatory once I know my way around kobold and webui? 
+
+Keep in mind we've previously discussed things as MoE, aggressive offloading, 4k experts and things like that for a potential 35b model experiment - I don't yet need the setup for llama.ccp or the like, but this and the idea of playing around with giving these models more time to think is what I have in mind regarding optimizing them, as well enabling them to be good and efficient assistants for longer chats with a focus on continuity, via the RAG and prompts to make them make use of it. Just a comprehensive bible with all these "standard questions", that I don't have to return to you multiple times with similar questions, please. if you come to the conclusion a .txt won't cut it, due to whatever limitation, feel free to give me another file format.
+
+------------------------------------------------------------------------------
+
+MESSAGE 2
+Role: assistant
+Node ID: d0a840fb-c3d2-4a9e-8c2f-928686d43793
+Message ID: d0a840fb-c3d2-4a9e-8c2f-928686d43793
+Parent node: acd8517d-dc4d-4683-b43f-2b2861a3c5c6
+Child nodes: 
+Created: 2026-12-15T18:32:03.965059Z
+Content type: text
+Branch: current
+
+I’ll consolidate this into one practical setup guide, using your OMEN’s 8 GB VRAM and 16 GB system RAM as the hard constraint. I’m checking the current model files and the KoboldCpp, Open WebUI, and AnythingLLM integration paths first, then I’ll turn that into a step-by-step reference file with separate model presets and a sane RAG workflow.
+
+------------------------------------------------------------------------------
+
+MESSAGE 4
+Role: assistant
+Node ID: 20e7e884-f56b-46f1-a715-c90e32de427c
+Message ID: 20e7e884-f56b-46f1-a715-c90e32de427c
+Parent node: e1457d37-55fb-452e-b78e-7e812d2433bd
+Child nodes: 
+Created: 2026-12-15T18:32:18.895090Z
+Content type: text
+Branch: current
+
+One important correction is already emerging: the 26B-A4B file you named appears to be a **base** Gemma checkpoint, not the instruction-tuned chat version. That matters more than sampler tweaking: a base model may continue text rather than behave like a reliable assistant, so I’m checking the exact repository and file variant before I make it a recommended daily-chat preset.
+
+------------------------------------------------------------------------------
+
+MESSAGE 7
+Role: assistant
+Node ID: c2cbb2e7-85d3-4255-b41b-3481d4927c93
+Message ID: c2cbb2e7-85d3-4255-b41b-3481d4927c93
+Parent node: 1c3abfea-af42-419b-a9dc-98d1dfe8e5bf
+Child nodes: 
+Created: 2026-12-15T18:33:14.964041Z
+Content type: text
+Branch: current
+
+The model audit is now clearer. Your list contains three different classes of model: instruction/chat models, reasoning models, and at least one base checkpoint that is not a normal chat assistant. I’m separating their settings rather than pretending one universal “good temperature” fixes everything, and I’m also treating the RAG system as a separate layer from the model’s own context window.
+
+------------------------------------------------------------------------------
+
+MESSAGE 21
+Role: assistant
+Node ID: 03a0184b-949b-4c8a-8e6e-b2d5f80dd0cf
+Message ID: 03a0184b-949b-4c8a-8e6e-b2d5f80dd0cf
+Parent node: 50e44fb4-0afc-4c91-9df2-035077791bd5
+Child nodes: 
+Created: 2026-12-15T18:35:30.777161Z
+Content type: text
+Branch: current
+
+The setup should have three distinct layers:
+
+1. **KoboldCpp** loads and runs one model at a time. It handles the model file, GPU offload, context allocation, and API.
+2. **Open WebUI** is the main chat interface, with model-specific defaults, prompts, project folders, and knowledge bases.
+3. **Your `C:\rag` directory** remains the source of truth. The RAG system indexes copies of selected documents; it should not silently rewrite your library or feed every model every output ever produced.
+
+A crucial model correction: `gemma-4-26B-A4B-IQ4 XS`, as named, appears to be a **base** checkpoint rather than an instruction-tuned chat model. The `-it` version is the one to look for if you want a conventional assistant. Also, “A4B” means roughly 4 billion active parameters per token, not that the whole 26B model only needs memory for 4B parameters. That distinction is rather relevant with 8 GB VRAM and 16 GB RAM.  
+
+<row align="center" gap={3}>
+  <box background="surface-secondary" radius="lg" size="52px" align="center" justify="center">
+    <icon name="file-text" size="2xl"/>
+  </box>
+  <box flex="1" gap={1}>
+    **[Download the Local LLM + RAG Setup Bible (.txt)](sandbox:/mnt/data/Local_LLM_RAG_Setup_Bible_Windows_KoboldCpp_OpenWebUI.txt)**
+    <text color="secondary" size="xs">UTF-8 text · 58 KB · 877 lines</text>
+  </box>
+</row>
+
+The guide covers:
+
+- Individual sampler presets and system-prompt advice for all six model entries.
+- KoboldCpp setup, Vulkan, GPU offloading, context, KV cache, vision projectors, MoE settings and saved `.kcpps` configurations.
+- Connecting KoboldCpp to Open WebUI, including separate instructions for native Windows and Docker installations.
+- Your `C:\rag` structure, knowledge-base organization, retrieval settings and continuity-note workflow.
+- AnythingLLM's KoboldCpp connection, workspace approach, embedding and document-sync differences.
+- A staged test plan and troubleshooting reference.
+
+**Three things worth keeping in mind before you start:**
+
+1. For your hardware, begin with 4K context on the larger models and 8K on Qwen3-VL. Increase only after testing.
+2. Open WebUI's RAG needs to be configured properly. In particular, the distinction between Legacy/preloaded retrieval and Native/tool-based retrieval matters for smaller models. The guide explains this using the current documentation. <Cite refs={["turn994460search6","turn274043view3"]}/>
+3. Don't spend time trying to make the 26B-A4B base checkpoint behave like an instruction model. Verify the exact file and look for the `-it` version first. Also, leave MoE expert-count overrides alone; the cache size and expert count are different settings. <Cite refs={["turn307435search7","turn565178search1","turn565178search2"]}/>
+
+I used your previously established laptop specifications for the hardware recommendations. <MemoryCite />
+
+The overall recommendation is to get **one working KoboldCpp + Open WebUI + RAG setup** first, then add the models and AnythingLLM as controlled experiments. No need to construct two competing knowledge-management systems before the first one has successfully retrieved a paragraph.
+
+------------------------------------------------------------------------------
+
+MESSAGE 22
+Role: user
+Node ID: a70c0de0-ddc3-412a-bd4b-df224edb3427
+Message ID: a70c0de0-ddc3-412a-bd4b-df224edb3427
+Parent node: 03a0184b-949b-4c8a-8e6e-b2d5f80dd0cf
+Child nodes: 
+Created: 2026-12-15T18:45:02.470000Z
+Content type: text
+Branch: current
+
+thank you! but now I'm confused about the gemma 26b model - you gave me the huggingface link and said the 13.9gb file with that exact name. 
+The difference was, in that particular chat, I didn't specifically ask for the best "assistant" as here, but the most capable orchestrator for the other bunch and the possible capability to help me where these other llm are effectively useless. 
+Like we did some benchmarks yesterday with the 8b and 9b models, that you created to check out how compatible they are to my/our rpg-style games. they failed miserable. without the rag setup and a benchmark much harder than the initial rpg-setup. but still. I'd hope the right gemma 26b would could it. 
+Can you please provide me the correct link? Now that I've already downloaded half the model...
+
+------------------------------------------------------------------------------
+
+MESSAGE 31
+Role: assistant
+Node ID: 22d50253-7954-4282-88ed-0fb10773f240
+Message ID: 22d50253-7954-4282-88ed-0fb10773f240
+Parent node: 2a1e4bf3-2454-4851-9407-7ba056284469
+Child nodes: 
+Created: 2026-12-15T18:45:44.598605Z
+Content type: text
+Branch: current
+
+You're right to question this. I made a mistake in the original recommendation, and the confusion is mine, not yours.
+
+I went back and checked the actual model repositories and, importantly, the individual GGUF files.
+
+## The correct model for your intended purpose
+
+<box border radius="lg" padding={3} gap={2}>
+  <badge color="success">Recommended download</badge>
+  **Gemma 4 26B A4B IT · IQ4_XS · imatrix**
+
+  <title size="xl" color="success" tabularNums>13.9 GB</title>
+  <text color="secondary" size="xs">Exact file size shown by Hugging Face</text>
+  **[Download the exact IQ4_XS file](https://huggingface.co/mradermacher/gemma-4-26B-A4B-it-i1-GGUF/resolve/main/gemma-4-26B-A4B-it.i1-IQ4_XS.gguf?download=true)**
+
+  [Open the complete Hugging Face repository](https://huggingface.co/mradermacher/gemma-4-26B-A4B-it-i1-GGUF/tree/main)
+
+  Filename:
+  `gemma-4-26B-A4B-it.i1-IQ4_XS.gguf`
+</box>
+
+This is the instruction-tuned version of Gemma 4 26B-A4B. The `i1` identifies the imatrix quantization variant. It is the one I'd choose for your intended use. <Cite refs={["turn140242view0","turn721482search0"]}/>
+
+## What went wrong?
+
+There are three things worth distinguishing:
+
+| Model | Intended function |
+|---|---|
+| `gemma-4-26B-A4B` | Base pretrained model |
+| `gemma-4-26B-A4B-it` | Instruction-tuned conversational and reasoning model |
+| `gemma-4-26B-A4B-it-assistant` | Small speculative-decoding draft model, NOT a standalone assistant |
+
+The official documentation confirms that the `-it` variant is the instruction-tuned model. It also supports configurable thinking mode and native system prompts. <Cite refs={["turn547750search1","turn557167search1","turn557167search2"]}/>
+
+That last distinction is particularly important: the `-assistant` suffix sounds like precisely what we're after, but it actually refers to a separate model used to accelerate speculative decoding. Human naming conventions remain undefeated.
+
+## What I'd do with your existing download
+
+If the partially downloaded file is indeed the base `IQ4_XS` version, stop that download and start the one linked above.
+
+You can keep the base version for experiments with raw text continuation, but I wouldn't use it as your main RPG orchestrator.
+
+The two files happen to have virtually identical sizes. They are nevertheless different weights, so the existing partial download cannot simply be continued as the instruction-tuned model.
+
+## And why this particular model?
+
+Your objective isn't merely to have a decent conversational assistant.
+
+You want a model that can:
+
+- Manage complex RPG situations with strict continuity.
+- Understand long, complicated instructions and distinguish facts from assumptions.
+- Reason through conflicting information instead of immediately inventing a resolution.
+- Act as a higher-level analytical partner to your smaller models.
+- Help with coding, model configuration and RAG architecture.
+- Benefit from extended thinking time rather than being optimized exclusively for fast responses.
+
+The instruction-tuned Gemma 4 26B-A4B is the appropriate candidate to test for that role. Its built-in reasoning mode is particularly interesting for your intended setup.
+
+**One final recommendation:** Don't judge it using the same short RPG benchmark that defeated the 8B and 9B models. Give it your harder continuity benchmark, first without RAG and then with RAG. That will tell us whether the additional model capacity actually solves the problems we're trying to solve, rather than merely producing more convincing mistakes.
+
+------------------------------------------------------------------------------
+
+MESSAGE 32
+Role: user
+Node ID: a6b10f3b-9925-4678-b83d-23b52b47c8a6
+Message ID: a6b10f3b-9925-4678-b83d-23b52b47c8a6
+Parent node: 22d50253-7954-4282-88ed-0fb10773f240
+Child nodes: 
+Created: 2026-12-15T19:27:44.942000Z
+Content type: text
+Branch: current
+
+I don't know if I share your overall confidence in any of these smaller models anymore. some tuning may help to some degree, but without they seem to do worse than I had anticipated. that being said: that was indeed without the RAG, but I do fear they can't hold enough context and do the thinking part while considering that context through and through... Anyhow, is there another Model you'd like to point me towards, where you think that'd be the one missing link? the 4b qwen is what you point out? I only gave it one picture and asked for what it perceived. good analysis, but with the 4b I'm now also worried if it can read, contextualize and assess entire ebooks. 
+oh - and keep in mind: I'm still on a data limit. I should be able to dedicate like 80gb for the rest of the month into all downloads combined for AI and knowledge for the RAG. 
+
+And another question here: I'm still downloading the plain text offline wikipedia with roughly 12gb. english. 
+Now I'm wondering if it'd help me as much as I hope, if I add to that a dump of german, french, spanish articles in plain text - ideally for topics that are much better covered in these languages. 
+additional information. 
+Would you agree with me here? 
+But how'd I get the best possible bulk download? I'd expect we'd have to go the api-route this time, over a .zip dump in plain text? then maybe the 1 mio. top articles in that language or something like that?
+
+------------------------------------------------------------------------------
+
+MESSAGE 38
+Role: assistant
+Node ID: c44d7600-09f3-43dd-abd9-106edc8dcc8d
+Message ID: c44d7600-09f3-43dd-abd9-106edc8dcc8d
+Parent node: b16e53d9-2b8a-43f4-b463-91189a3fba31
+Child nodes: 
+Created: 2026-12-15T19:28:37.133054Z
+Content type: text
+Branch: current
+
+Your concern about the 4B Qwen is justified, but it is doing a different job from the main orchestrator. A good image captioning result does not demonstrate that a 4B model can reliably digest and reason across an ebook. I would not assign it that job. For the “one stronger local brain” question, I’ve found a more interesting candidate than simply jumping to a 35B model: **gpt-oss-20b**. I’m checking whether its actual memory and runtime trade-offs make sense on your laptop before recommending another large download.
+
+------------------------------------------------------------------------------
+
+MESSAGE 52
+Role: assistant
+Node ID: 1953b17a-c785-43c9-9626-02535781b906
+Message ID: 1953b17a-c785-43c9-9626-02535781b906
+Parent node: cadbd5aa-8634-445a-a85a-48e974492295
+Child nodes: 
+Created: 2026-12-15T19:33:40.418524Z
+Content type: text
+Branch: current
+
+I think your skepticism is justified. The results from your 8B and 9B benchmarks are worth taking seriously. I wouldn't dismiss them as merely bad sampler settings.
+
+There is a fairly important distinction here: **RAG can improve what a model knows at the moment it answers. It cannot automatically improve how well the model reasons about what it retrieves.** An 8B model with an excellent library can still misunderstand relationships, forget constraints, invent connections and mishandle complex instructions.
+
+And no amount of temperature adjustment turns an 8B model into a 30B model. Sadly, the settings menu does not contain that particular miracle.
+
+I have two recommendations, one of which involves another download.
+
+## 1. The model I'd consider adding: GPT-OSS-20B
+
+<box border radius="lg" padding={3} gap={3}>
+  <row align="center" justify="between">
+    **<Entity value="GPT-OSS-20B" category="software" disambig="OpenAI open-weight reasoning language model"/>**
+    <badge color="success">Worth testing</badge>
+  </row>
+  <title size="2xl" color="success" tabularNums>12.3 GB</title>
+  <text color="secondary" size="xs">IQ4_XS GGUF file</text>
+  <row align="center" gap={2}>
+    <box flex="1" background="surface-secondary" radius="md" padding={2}>
+      **21B**
+
+      <text color="secondary" size="xs">Total parameters</text>
+    </box>
+    <box flex="1" background="surface-secondary" radius="md" padding={2}>
+      **3.6B**
+
+      <text color="secondary" size="xs">Active parameters</text>
+    </box>
+    <box flex="1" background="surface-secondary" radius="md" padding={2}>
+      **128K**
+
+      <text color="secondary" size="xs">Context window</text>
+    </box>
+  </row>
+  Designed around reasoning, agentic tasks and local deployment. It has configurable reasoning effort: low, medium and high. <Cite refs={["turn240586view0","turn127964view0","turn542415view4"]}/>
+  **Downloads:**
+
+  [GPT-OSS-20B IQ4_XS direct download](https://huggingface.co/mradermacher/gpt-oss-20b-GGUF/resolve/main/gpt-oss-20b.IQ4_XS.gguf?download=true)
+
+  [Complete Hugging Face repository and other quantizations](https://huggingface.co/mradermacher/gpt-oss-20b-GGUF)
+</box>
+
+Why this one?
+
+It's a mixture-of-experts model, just like Gemma 26B A4B. It has 21 billion parameters in total, while activating roughly 3.6 billion for each token. Its architecture was specifically developed with reasoning and agentic use cases in mind.
+
+More importantly, OpenAI explicitly describes the 20B version as a model intended to run within 16 GB of memory in its native MXFP4 form. That makes it an interesting candidate for your hardware, although a third-party GGUF quantization is not identical to the native release. <Cite refs={["turn346623view0","turn127964view0"]}/>
+
+**Which quantization?**
+
+I'd use IQ4_XS at approximately 12.3 GB. The Q4_K_M version is approximately 15.9 GB. With your 16 GB system RAM, I'd rather not make the latter the starting point. <Cite refs={["turn853482view1"]}/>
+
+There is one caveat: KoboldCpp's current documentation includes an OpenAI Harmony adapter and automatic detection for GPT-OSS, but the documentation's own test status is still marked as untested. Use a recent KoboldCpp version, check that the Harmony formatting works, and use its `--reasoningeffort` setting to experiment with reasoning depth. <Cite refs={["turn853482view2","turn542415view5"]}/>
+
+I'd start at 4K or 8K context, with partial GPU offloading, and see how it behaves before raising the context. Your 8 GB VRAM and 16 GB RAM are not one magical 24 GB memory pool. Avoid relying on Windows paging to SSD to make a model fit.
+
+### How does it compare to Gemma 26B?
+
+Your corrected Gemma 4 26B A4B IT remains my first model to test.
+
+Google's published results for Gemma 4 26B A4B are quite interesting: 82.6% on MMLU Pro, 88.3% on AIME 2026, and 77.1% on LiveCodeBench v6. Its advertised context window is 256K tokens. These are publisher-reported results, not guarantees for your quantized GGUF. <Cite refs={["turn240586view1"]}/>
+
+One detail I find particularly relevant: its MRCR v2 eight-needle retrieval result at 128K was 44.1%. That's a useful reminder that even a considerably capable model with a huge advertised context window isn't necessarily going to retrieve and reason over everything in that context perfectly. <Cite refs={["turn240586view1"]}/>
+
+My recommendation is therefore:
+
+1. Test Gemma 26B A4B IT properly.
+2. Test GPT-OSS-20B as an independent alternative.
+3. Compare both using exactly the same difficult RPG benchmark, first without RAG and then with RAG.
+
+I wouldn't download five more models hoping one eventually behaves like a competent continuity manager.
+
+### What about the 35B experiment?
+
+There is another interesting candidate: Qwen3.6-35B-A3B.
+
+<text color="secondary" size="xs">Future experiment, not my recommendation for your next download.</text>
+
+Its Q4_K_M GGUF is approximately 20.5 GB. Despite the low active parameter count, all the expert weights still need to be available to the inference system. With your 8 GB GPU and 16 GB system RAM, it would be a much tighter experiment, especially once context and runtime overhead are included. <Cite refs={["turn972521search0","turn972521search2","turn972521search6"]}/>
+
+I'd keep it on the list for later, perhaps with an IQ3 quantization experiment, but I wouldn't spend your current bandwidth on it.
+
+---
+
+## 2. What to do with Qwen3-VL-4B and entire ebooks
+
+No, I wouldn't use Qwen3-VL-4B as your main ebook analyst.
+
+It has a surprisingly capable vision system, and its model card advertises a native 256K context window, OCR in 32 languages and long-document structure parsing. <Cite refs={["turn127964view2"]}/>
+
+But there are two different questions:
+
+- Can it accept a large document?
+- Can it understand, critically assess and synthesize that document reliably?
+
+The first is a context-window and input-processing question. The second is substantially a model-capability question.
+
+A 4B model can be very good at recognizing what's in a picture, extracting text, identifying a diagram or processing a page layout. That doesn't make it a dependable analyst of a 300-page novel.
+
+I'd assign it the following role:
+
+<box gap={2}>
+  <row align="center" gap={3}>
+    <AsyncImage query="photograph of an old printed book page with handwritten marginal notes" aspectRatio="1:1" maxWidth="88px"/>
+    <box flex="1" gap={1}>
+      **Qwen3-VL-4B**
+
+      OCR, image interpretation, diagrams, charts, scanned documents, page-level extraction.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align="center" gap={3}>
+    <AsyncImage query="open science book with highlighted paragraphs and handwritten annotations" aspectRatio="1:1" maxWidth="88px"/>
+    <box flex="1" gap={1}>
+      **Gemma 4 12B / 26B or GPT-OSS-20B**
+
+      Chapter summaries, argument analysis, comparing sources, evaluating claims, book-wide synthesis.
+    </box>
+  </row>
+</box>
+
+For ebooks, I'd actually build a workflow that doesn't depend on putting the entire book into one prompt.
+
+For each book:
+
+1. Extract the text, preserving chapter headings and page references.
+2. Divide it into manageable sections, approximately 700–1,000 tokens each, with some overlap.
+3. Generate chapter summaries, character/entity lists, chronology and important arguments.
+4. Store those as separate retrievable documents alongside the original text.
+5. When you ask a question, retrieve the appropriate summaries and original passages together.
+
+This is especially important for your writing projects. You don't just need a model that can tell you what happens in chapter 14. You need one that can establish whether chapter 14 contradicts something established in chapter 3, distinguish an intentional mystery from an oversight, and identify which details are actually supported by the source.
+
+That requires structured information and good retrieval as well as reasoning.
+
+---
+
+## 3. Multilingual Wikipedia: I agree with your idea
+
+This is one of the more worthwhile additions to your RAG project.
+
+English Wikipedia is generally the largest and most comprehensive edition overall, but the language editions are not simply translations of one another.
+
+Research comparing language editions has demonstrated significant differences in both topic coverage and depth. Other research has found that a substantial portion of the culturally specific content in language editions is unique to its original language. <Cite refs={["turn966827search1","turn966827search5"]}/>
+
+That gives you something English Wikipedia cannot provide by itself.
+
+For example:
+
+| Language | Particularly useful additional material |
+|---|---|
+| German | German-speaking regional history, institutions, political movements, local geography, cultural history |
+| French | French history, Francophone Africa, Quebec, French overseas territories, local institutions and culture |
+| Spanish | Latin American history, regional politics, institutions, cultural history, local geography |
+
+This isn't an argument that French Wikipedia knows more about every French-related scientific topic, or that Spanish Wikipedia is universally better on politics. It's an argument for getting access to information that may be thinner or absent in English.
+
+For your RPG use case, that could be particularly valuable. Historical institutions, regional political movements, lesser-known people, cultural references and local historical details are precisely the sort of things that can enrich a fictional setting.
+
+### Which downloads?
+
+I checked the current Kiwix catalogue. There are three particularly interesting options.
+
+<box border radius="lg" padding={3} gap={3}>
+  **Option A: Full text of a selected collection**
+
+  <badge color="success">My recommendation</badge>
+  <title size="2xl" color="success" tabularNums>3.7 GB</title>
+  <text color="secondary" size="xs">Combined German, French and Spanish</text>
+  | Language | File | Size |
+  |---|---|---:|
+  | German | `de_top_nopic_2026-10` | 1.2 GB |
+  | French | `fr_top_nopic_2026-10` | 1.4 GB |
+  | Spanish | `es_top_nopic_2026-10` | 1.1 GB |
+
+  These contain full articles, without images, from Kiwix's selected `top` collection.
+
+  Downloads:
+
+  - [German top_nopic](https://download.kiwix.org/zim/wikipedia/wikipedia_de_top_nopic_2026-10.zim)
+  - [French top_nopic](https://download.kiwix.org/zim/wikipedia/wikipedia_fr_top_nopic_2026-10.zim)
+  - [Spanish top_nopic](https://download.kiwix.org/zim/wikipedia/wikipedia_es_top_nopic_2026-10.zim)
+
+  <Cite refs={["turn346623view7","turn346623view8","turn346623view9"]}/>
+  <divider color="subtle"/>
+  **Option B: Every article, but only its introduction and infobox**
+
+  <title size="2xl" tabularNums>14.5 GB</title>
+  <text color="secondary" size="xs">Combined German, French and Spanish</text>
+
+  | Language | File | Size |
+  |---|---|---:|
+  | German | `de_all_mini_2026-12` | 5.4 GB |
+  | French | `fr_all_mini_2026-11` | 5.3 GB |
+  | Spanish | `es_all_mini_2026-10` | 3.8 GB |
+
+  Downloads:
+
+  - [German all_mini](https://download.kiwix.org/zim/wikipedia/wikipedia_de_all_mini_2026-12.zim)
+  - [French all_mini](https://download.kiwix.org/zim/wikipedia/wikipedia_fr_all_mini_2026-11.zim)
+  - [Spanish all_mini](https://download.kiwix.org/zim/wikipedia/wikipedia_es_all_mini_2026-10.zim)
+
+  The important catch: `mini` does not contain complete articles. It contains introductions and infoboxes only. It's useful for broad coverage, but not the collection I'd choose for serious historical or political research. <Cite refs={["turn853482view8","turn853482view5","turn853482view6","turn853482view7"]}/>
+  <divider color="subtle"/>
+  **Option C: Every article, without pictures**
+
+  <title size="2xl" tabularNums>41 GB</title>
+  <text color="secondary" size="xs">Combined German, French and Spanish</text>
+
+  | Language | Size |
+  |---|---:|
+  | German | 17 GB |
+  | French | 12 GB |
+  | Spanish | 12 GB |
+
+  This is the actual full-content collection, but it would consume a substantial amount of your remaining bandwidth. <Cite refs={["turn853482view5","turn853482view6","turn853482view7"]}/>
+</box>
+
+**I'd download Option A first.** It is a good cost-to-information ratio. You can later decide whether the broader `all_mini` collection is worth another 14.5 GB.
+
+### What about one million articles per language?
+
+This is where I'd slightly change your proposed approach.
+
+Kiwix currently lists an English `top1m_nopic` collection at approximately 22 GB. I couldn't find equivalent German, French or Spanish `top1m` collections in the current catalogue. <Cite refs={["turn127964view5","turn853482view4"]}/>
+
+The `top` collections above are selected collections, not one million articles each.
+
+You could build custom one-million-article collections yourself, but I wouldn't use the MediaWiki API to download a million individual pages. Wikimedia provides bulk XML dumps containing complete page content, and its API has usage limits intended to protect its infrastructure. Bulk dumps are the more appropriate starting point. <Cite refs={["turn127964view3","turn127964view4"]}/>
+
+For a custom collection, I'd use:
+
+- The language-specific XML article dump.
+- A local popularity ranking based on page views.
+- Additional topic/category selection for the subjects that interest you.
+- A local extraction process to turn the XML into clean text.
+
+There is another important point: selecting a million articles by popularity alone may not be the best way to capture the information you're interested in. You could end up with huge numbers of internationally popular subjects while missing some relatively obscure but historically important regional material.
+
+I'd rather have one intelligently selected regional-history collection than another million generic celebrity and sports biographies.
+
+---
+
+## 4. One RAG setting I would change before importing multilingual documents
+
+This is important enough that I'd make it a prerequisite.
+
+Open WebUI's documented default embedding model is:
+
+`sentence-transformers/all-MiniLM-L6-v2`
+
+I wouldn't leave that as your embedding model for a library containing English, German, French and Spanish. <Cite refs={["turn240586view3"]}/>
+
+I'd use:
+
+<box border radius="lg" padding={3} gap={2}>
+  <badge color="success">Recommended embedding model</badge>
+  **<Entity value="BAAI/bge-m3" category="software" disambig="Multilingual text embedding model"/>**
+
+  <title size="xl" tabularNums>2.27 GB</title>
+  <text color="secondary" size="xs">Published model weights file</text>
+  [Download from Hugging Face](https://huggingface.co/BAAI/bge-m3)
+
+  BGE-M3 is multilingual and supports dense retrieval, lexical weighting and multi-vector retrieval. Its documented sequence length is 8,192 tokens. <Cite refs={["turn542415view0","turn127964view1","turn972521search7"]}/>
+</box>
+
+Why does that matter?
+
+Imagine you ask your model in English:
+
+"Tell me about the political history of a particular Spanish region."
+
+The relevant information may exist predominantly in Spanish.
+
+Your embedding model needs to be capable of relating the English query to Spanish passages. Otherwise, the retrieval system may simply fail to surface the best material, regardless of how intelligent the actual LLM happens to be.
+
+Set `BAAI/bge-m3` under:
+
+**Open WebUI → Admin Settings → Documents → Embedding Model**
+
+Then reindex your existing documents. Changing the embedding model alone does not automatically regenerate the vectors for documents already indexed. <Cite refs={["turn240586view3"]}/>
+
+For your library, I'd also retain the original language as document metadata. Something like:
+
+```text
+C:\rag\library\wikipedia\
+    en\
+    de\
+    fr\
+    es\
+```
+
+Do not combine everything into anonymous text files. Preserve the article title, source language, original URL and revision date wherever possible.
+
+---
+
+## 5. How I'd allocate your remaining 80 GB
+
+Here is the download budget I'd work with, assuming the Gemma replacement still needs downloading.
+
+| Item | Approximate download |
+|---|---:|
+| Gemma 26B A4B IT IQ4_XS | 14–15 GB |
+| GPT-OSS-20B IQ4_XS | 12.3 GB |
+| BGE-M3 | 2.27 GB |
+| DE/FR/ES top_nopic | 3.7 GB |
+| **Total** | **32–33 GB** |
+
+That leaves roughly 47 GB for your other outstanding model downloads, the English Wikipedia file and later additions, provided those aren't already counted in the 80 GB.
+
+Adding all three `all_mini` collections would cost another 14.5 GB, bringing the above package to approximately 47–48 GB.
+
+I would not download all three full `all_nopic` archives. They are too expensive relative to the likely additional benefit at this stage.
+
+## 6. My actual recommended order
+
+<list connector="solid" marker="number" gap={2}>
+  <list-item>
+    **Finish the correct Gemma 26B A4B IT download.**
+
+    This is your first serious test of whether the larger model capacity gives you the reasoning and continuity improvements you need.
+  </list-item>
+  <list-item>
+    **Get the multilingual embedding model working.**
+
+    BGE-M3 should be configured before indexing your multilingual collection. Otherwise, you may end up indexing everything twice.
+  </list-item>
+  <list-item>
+    **Download the three `top_nopic` Wikipedia collections.**
+
+    3.7 GB is a relatively small investment for three additional knowledge sources.
+  </list-item>
+  <list-item>
+    **Benchmark Gemma with and without RAG.**
+
+    Use the same hard RPG benchmark, and explicitly test contradictions, character knowledge, chronology, inventory and the difference between established facts and assumptions.
+  </list-item>
+  <list-item>
+    **Only then download GPT-OSS-20B.**
+
+    It is the independent comparison I'd choose, rather than buying into another collection of small models on the strength of a leaderboard.
+  </list-item>
+</list>
+
+My main conclusion is that your project probably needs fewer models, but a better division of labour between them.
+
+Gemma 26B or GPT-OSS-20B should be given the difficult analytical work. Qwen3-VL should handle visual input. Smaller models can still perform useful extraction, categorization, summarization and routine tasks. And RAG should provide evidence and continuity rather than being expected to compensate for a model's reasoning limitations.
+
+The multilingual Wikipedia idea is sound. I'd just spend the bandwidth on the full-text selected collections rather than thousands of megabytes of introductions that your assistant already knows how to produce.
+
+------------------------------------------------------------------------------
+
+MESSAGE 53
+Role: user
+Node ID: 56bf5bee-5425-4030-be20-616b1b643be9
+Message ID: 56bf5bee-5425-4030-be20-616b1b643be9
+Parent node: 1953b17a-c785-43c9-9626-02535781b906
+Child nodes: 
+Created: 2026-12-15T19:55:54.537000Z
+Content type: text
+Branch: current
+
+gpt oss is now ranked low on my download list - you kept considering it below the qwen 35b version there too, when I pointed you towards a user with a weaker nvidia laptop config than mine and custom offloading. Not yet sure which one I'd give a try first, but yeah, now very likely one of those two. 
+you also keep pointing out qwen 4b's multi-language support. 
+could you please give me another .txt file as for which role in detail all these models are best to use? Like which do I use for a book analysis in english? which one in spanish? I also have linguistic sources in the library, to possibly extend their language knowledge for particular languages. 
+so far you've scratched the surface with use this model for that. I'd like a detailed breakdown, ideally with the best fall back option. another example: translation into x. how good and reliable are they? which ones to use? and please add one detailed example-prompt that I can easily edit - something that anticipates where the particular model would likely drift (you already gave me prepared prompts for some models in general, like system prompts and such). 
+
+and can you do the multi-language wikipedia downloads again, but without .zim archives? I still have some already downloaded, but that's a project for a few months in - the extracting is what this particular user would consider a pain in the... 
+and feel free to add what you'd consider most practical in the sense of languages. doesn't have to be confined to those 3 languages. maybe portuguese is worthwile too, maybe mandarin? Tho I'd prefer to not have 5x10+gb. ideally I'd consider it an additional on-top library to the english one with some languages in the higher single gb, some in the lower single gb and some only having a few hundred mb. feel free to suggest me something better, if you come to a different conclusion in regards of practicality and later quality. 
+
+**BAAI/bge-m3** added to my list - please give me a setup in .txt for that as well. 
+
+and for your assesment: 80ish gb is what I dedicate solely towards this entire thing - that's not all the remaining traffic I have left for the month. I'll still be able to use everything I want and need to. albeit: I really hate wasting a 6gb download on a model I may never use again. let alone a 22gb model that may barely run and only with considerable vulkan-work. If I make such a download, it needs to have an impact I can feel.
+
+------------------------------------------------------------------------------
+
+MESSAGE 55
+Role: assistant
+Node ID: cd0755ca-cd7b-4ac0-82c2-0be9e33607f4
+Message ID: cd0755ca-cd7b-4ac0-82c2-0be9e33607f4
+Parent node: 3dc5029b-f4f2-48e8-bc9c-73901d1c7be2
+Child nodes: 
+Created: 2026-12-15T19:56:09.298246Z
+Content type: text
+Branch: current
+
+I’ll make this a more useful field manual rather than another generic “model A for coding, model B for chat” list. I’m going to cover every model already on your list, plus the two larger contenders you’re weighing, and distinguish what’s actually demonstrated from what’s only a reasonable role to test. For the multilingual library, I’ll look specifically for plain-text or directly usable text-dataset downloads, not another pile of ZIM files that merely relocates the extraction headache.
+
+------------------------------------------------------------------------------
+
+MESSAGE 64
+Role: assistant
+Node ID: 7737b2f3-4efe-409d-b7ee-7350fb903938
+Message ID: 7737b2f3-4efe-409d-b7ee-7350fb903938
+Parent node: 635facec-78ac-4699-91b6-865fccef0aa7
+Child nodes: 
+Created: 2026-12-15T19:58:15.592888Z
+Content type: text
+Branch: current
+
+Two things have changed my recommendations while checking the current documentation.
+
+First, I would give **Qwen3.6-35B-A3B a higher priority than GPT-OSS-20B for your particular experiments**. It has 35B total parameters, 3B active parameters, multimodal input and a 262K native context window. Its Q4_K_M GGUF is approximately 20.5 GB. It is a substantially more ambitious experiment than your current models, but its full expert weights still need to reside in GPU and system memory. Your 16 GB RAM makes this a serious constraint, not a minor inconvenience. <Cite refs={["turn153893search5","turn153893search6","turn653011search1"]}/>
+
+Second, I've found a much better source for your multilingual Wikipedia project than the ZIM collections:
+
+**<Entity value="FineWiki" category="other" disambig="HuggingFace multilingual Wikipedia text dataset"/> by HuggingFaceFW.**
+
+It is already cleaned and structured as Parquet data, based on Wikipedia's enterprise HTML dumps. It preserves headings, tables, mathematical content, infoboxes and metadata. There are 325 language subsets, so we can select individual languages without downloading the whole collection. <Cite refs={["turn889924search5","turn889924search6","turn474411search7"]}/>
+
+A few relevant full-dataset sizes:
+
+| Language | Download size |
+|---|---:|
+| Spanish | 8.5 GB |
+| Portuguese | 4.3 GB |
+| Chinese | 5.1 GB |
+| Arabic | 3.4 GB |
+| Russian | 10.7 GB |
+| Italian | 7.4 GB |
+| Dutch | 3.5 GB |
+| Polish | 4.4 GB |
+| Swedish | 2.9 GB |
+| Turkish | 1.6 GB |
+| Finnish | 1.5 GB |
+| Greek | 1.2 GB |
+
+These are the dataset's published sizes, not guaranteed final extracted-text sizes. <Cite refs={["turn889924search6"]}/>
+
+One qualification: FineWiki is not a directory of ready-made `.txt` files. It uses Parquet, but its text is already extracted. A small conversion step is still necessary. I would rather use that than make you repeat the ZIM extraction exercise.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" gap={2}>
+    <icon name="file-text" size="2xl"/>
+    **Your new reference guide**
+    <spacer/>
+    <badge color="success">Ready</badge>
+  </row>
+  **[Download: Local LLM Model Roles & Multilingual RAG Guide (.txt)](sandbox:/mnt/data/Local_LLM_Model_Role_and_Multilingual_RAG_Guide.txt)**
+
+  <text color="secondary" size="xs">54 KB · 1,048 lines · UTF-8</text>
+</box>
+
+It includes:
+
+- All six existing models, with individual roles, language suitability, limitations and fallbacks.
+- Qwen3.6-35B-A3B and GPT-OSS-20B as future candidates, with your hardware constraints.
+- Separate recommendations for English, German, French, Spanish, Portuguese and Chinese book analysis.
+- Translation recommendations and reliability pitfalls.
+- An editable, detailed book-analysis prompt and translation prompt.
+- Model-specific system-prompt and sampler instructions.
+- BGE-M3 installation and Open WebUI configuration.
+- FineWiki multilingual downloads, language sizes, command-line instructions and conversion guidance.
+- A proposed 80 GB download budget and benchmark methodology.
+
+**Three recommendations I'd particularly emphasize:**
+
+1. Don't index millions of Wikipedia articles immediately. Your vector database, processing time and storage requirements can become considerably larger than the source dataset.
+2. Don't expect linguistic books in RAG to compensate for a model's weak language proficiency. Use them for terminology, grammar references and consistency.
+3. Keep Gemma 26B as your known comparison point. Qwen3.6 is the more ambitious experiment, but published estimates put its CPU-resident weights alone above your available system RAM. Those estimates are not measured on your machine, so runtime testing is essential. <Cite refs={["turn653011search1","turn122503search8"]}/>
+
+One final detail: BGE-M3 really is a sensible addition here. Its multilingual retrieval capability is a much more direct improvement to your library than downloading another small general-purpose chat model. <Cite refs={["turn122503search9","turn383179view3","turn566363view2"]}/>
+
+The guide uses your existing hardware and directory structure as its baseline. <MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 65
+Role: user
+Node ID: 3d857b1b-b729-470b-a723-35d19412acc7
+Message ID: 3d857b1b-b729-470b-a723-35d19412acc7
+Parent node: 7737b2f3-4efe-409d-b7ee-7350fb903938
+Child nodes: 
+Created: 2026-12-15T20:43:41.418000Z
+Content type: text
+Branch: current
+
+that wikipedia solution still isn't it. anything else? ideally something with a direct download that I can unpack without having another software installed for it but max 7zip or something?&#x20;
+
+
+
+and I can't find the particular downloadlink for&#x20;
+
+# [BAAI](https://huggingface.co/BAAI) &#x20;
+
+/
+
+[bge-m3](https://huggingface.co/BAAI/bge-m3) .
+
+------------------------------------------------------------------------------
+
+MESSAGE 71
+Role: assistant
+Node ID: a4ef8537-f793-4b01-a344-31776572fcd8
+Message ID: a4ef8537-f793-4b01-a344-31776572fcd8
+Parent node: 3eabea55-802b-4fa2-b094-154ecceea62f
+Child nodes: 
+Created: 2026-12-15T20:44:27.404163Z
+Content type: text
+Branch: current
+
+I found a much closer match to what you were asking for: a maintainer has published **cleaned Wikipedia articles as individual `.txt.gz` shards**. These are ordinary gzip-compressed text files, so 7-Zip can unpack them directly; no ZIM reader, Parquet conversion, XML parser or extra extraction tool is required. I’m checking which languages are actually available and their real archive sizes now, because my previous FineWiki recommendation did not meet your “download, unpack, use” requirement.
+
+------------------------------------------------------------------------------
+
+MESSAGE 83
+Role: assistant
+Node ID: dc229b45-bf09-451f-b613-9b0813b08b06
+Message ID: dc229b45-bf09-451f-b613-9b0813b08b06
+Parent node: 966a5921-757b-4804-804f-f8f0f025f76a
+Child nodes: 
+Created: 2026-12-15T20:46:22.451749Z
+Content type: text
+Branch: current
+
+Yes. I found something that fits your requirements considerably better than FineWiki. And this time, it really is downloadable as ordinary text archives.
+
+## 1. Plain-text Wikipedia, already extracted
+
+The project is called **PlainTextWikipedia**, maintained by `ffatty` on Hugging Face.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" justify="between">
+    **<Entity value="PlainTextWikipedia" category="other" disambig="Multilingual plain-text Wikipedia archive collection"/>**
+    <badge color="success">7-Zip compatible</badge>
+  </row>
+  [Browse all 218 language collections](https://huggingface.co/collections/ffatty/plaintextwikipedia-multilingual-wikipedia-corpora)
+
+  The archives are `.txt.gz` files. Each contains UTF-8 text, already extracted from Wikipedia, with article titles and bodies. The compressed archives can be unpacked directly with 7-Zip. No ZIM reader, Python, Parquet converter or XML extraction required. <Cite refs={["turn630219view1","turn630219view2","turn126520search0"]}/>
+</box>
+
+There is one small distinction: each archive contains a large text shard with many articles, not one file per Wikipedia article. Each article is represented by its title, body and a blank separator. That is perfectly workable for RAG, provided the ingestion process preserves those boundaries.
+
+### The languages I'd actually download
+
+| Language | Compressed text size | Coverage |
+|---|---:|---|
+| Portuguese | **1.41 GB** | Complete, 8/8 shards |
+| Turkish | **488 MB** | Complete, 4/4 shards |
+| Spanish | **2.83 GB** | 9 published shards; one overlapping shard excluded |
+| German | Browse archive folder | Complete, 13/13 roots |
+| Chinese | 9.61 GB | Complete, but relatively expensive |
+| French | 16.4 GB repository | Not a good first addition |
+
+The Portuguese and Turkish collections are particularly attractive. Spanish is also worth considering, with the coverage qualification above. <Cite refs={["turn770455view0","turn770455view2","turn770455view3","turn630219view1","turn630219view2"]}/>
+
+### Direct download pages
+
+These links open the actual archive folders, not the general dataset viewer.
+
+<box gap={3}>
+  <row align="center" gap={3}>
+    <box flex="1" gap={1}>
+      **Portuguese**
+      <text color="secondary" size="xs">1.41 GB · 8 archives</text>
+      [Open all download files](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-portuguese/tree/main/data)
+      <text color="secondary" size="xs">[Download first archive](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-portuguese/resolve/main/data/ptwiki_01_of_08.txt.gz?download=true)</text>
+    </box>
+    <badge color="success">Complete</badge>
+  </row>
+  <divider color="subtle"/>
+  <row align="center" gap={3}>
+    <box flex="1" gap={1}>
+      **Turkish**
+      <text color="secondary" size="xs">488 MB · 4 archives</text>
+      [Open all download files](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-turkish/tree/main/data)
+      <text color="secondary" size="xs">[Download first archive](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-turkish/resolve/main/data/trwiki_01_of_04.txt.gz?download=true)</text>
+    </box>
+    <badge color="success">Complete</badge>
+  </row>
+  <divider color="subtle"/>
+  <row align="center" gap={3}>
+    <box flex="1" gap={1}>
+      **Spanish**
+      <text color="secondary" size="xs">2.83 GB · 9 published archives</text>
+      [Open all download files](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-spanish/tree/main/data)
+      <text color="secondary" size="xs">[Download first archive](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-spanish/resolve/main/data/eswiki_01_of_10.txt.gz?download=true)</text>
+    </box>
+    <badge color="warning">Check coverage</badge>
+  </row>
+  <divider color="subtle"/>
+  <row align="center" gap={3}>
+    <box flex="1" gap={1}>
+      **German**
+      <text color="secondary" size="xs">13 archive roots, all recovered</text>
+      [Open dataset and its files](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-german)
+      [Open data folder](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-german/tree/main/data)
+    </box>
+    <badge color="success">Complete</badge>
+  </row>
+</box>
+
+For comparison, the English collection has eight complete archives totalling 11.2 GB:
+
+[English Wikipedia plain-text download folder](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-english/tree/main/data). <Cite refs={["turn126520search0","turn126520search12"]}/>
+
+### How to download and unpack
+
+1. Open one of the data-folder links above.
+2. Download every `.txt.gz` archive for that language. Also download the tiny `build-manifest.json` file when available.
+3. Put them in a folder such as `C:\rag\staging\wikipedia\pt\compressed`.
+4. Select the archives in Windows Explorer, right-click, choose **7-Zip → Extract Here**, or extract them into a separate folder.
+5. You get ordinary `.txt` files.
+
+You don't need to download `articles.parquet`, `structured` or anything else in those repositories. Those are additional formats, not what you're after.
+
+The archive format and three-line article structure are documented by the maintainer. <Cite refs={["turn630219view1","turn630219view2"]}/>
+
+One caveat: these are cleaned text extractions, not professionally edited documents. Some wiki formatting remnants can remain. I'd test one extracted shard before committing to a large collection.
+
+My preferred small addition would be **Portuguese + Turkish**, approximately 1.9 GB together. Add Spanish for another 2.83 GB, accepting its coverage caveat. German is a sensible addition too, especially given your interest in German-language sources.
+
+---
+
+## 2. The actual BGE-M3 download link
+
+This is the direct link to the main model weights:
+
+<box border radius="lg" padding={3} gap={2}>
+  **BAAI / BGE-M3**
+
+  <title size="xl" tabularNums>2.27 GB</title>
+  <badge color="success">Direct model weights</badge>
+  [Download model.safetensors](https://huggingface.co/BAAI/bge-m3/resolve/89f985cb2fe1bfbb76fd16333196e4593a048dbd/model.safetensors?download=true)
+
+  [Open the complete repository file listing](https://huggingface.co/BAAI/bge-m3/tree/main)
+  <text color="secondary" size="xs">SHA256: 993b2248881724788dcab8c644a91dfd63584b6e5604ff2037cb5541e1e38e7e</text>
+  <Cite refs={["turn264022search0","turn630219view0"]}/>
+</box>
+
+There is a small trap here. `model.safetensors` is the weight file, not the complete model package.
+
+For a manual installation, you also need the configuration, tokenizer and pooling files. Download these from the repository:
+
+| File | Purpose |
+|---|---|
+| `config.json` | Model configuration |
+| `config_sentence_transformers.json` | Sentence Transformers configuration |
+| `modules.json` | Model components |
+| `sentence_bert_config.json` | Sentence embedding settings |
+| `sentencepiece.bpe.model` | Tokenizer data |
+| `special_tokens_map.json` | Tokenizer special tokens |
+| `tokenizer.json` | Tokenizer |
+| `tokenizer_config.json` | Tokenizer configuration |
+| `1_Pooling/config.json` | Pooling configuration |
+
+The repository also contains `pytorch_model.bin`, another 2.27 GB set of weights. **Do not download both weight files.** The `model.safetensors` version is sufficient for the normal Sentence Transformers setup. <Cite refs={["turn238573view0","turn238573view1","turn686983view0"]}/>
+
+### The easier method for your Open WebUI setup
+
+You don't actually need to download the files manually.
+
+In Open WebUI:
+
+1. Open **Admin Settings**.
+2. Open **Documents**.
+3. Find **Embedding Model**.
+4. Select the SentenceTransformers engine.
+5. Enter `BAAI/bge-m3`.
+6. Apply the setting and allow it to download the model.
+
+That is the method I'd use while you still have an internet connection. Open WebUI handles the model download and its supporting files. Once downloaded, it can be used locally. The model is an embedding model, not a KoboldCpp chat model. <Cite refs={["turn630219view0","turn238573view0"]}/>
+
+**My recommendation:** Use the PlainTextWikipedia `.txt.gz` archives for your multilingual library and BGE-M3 for retrieval. This is finally a setup that doesn't require you to become a part-time data engineer just to acquire some encyclopaedia articles.
+
+------------------------------------------------------------------------------
+
+MESSAGE 84
+Role: user
+Node ID: 3307d327-71e1-4d9c-b5aa-737be799d670
+Message ID: 3307d327-71e1-4d9c-b5aa-737be799d670
+Parent node: dc229b45-bf09-451f-b613-9b0813b08b06
+Child nodes: 
+Created: 2026-12-15T21:14:03.779000Z
+Content type: text
+Branch: current
+
+that's what I've been looking for. But huggingface is driving me just as nuts as github... I do see the download links to the 4 languages you've linked here - they all work, I get to the .gz files for download. 
+But when I want to browse those 218 languages, and choose say hebrew, I can't for the sake of it reach the .gz files. I eventual click on files, the exact same button where your links lead me to, but I only get these datasets and its files with .json and stuff. What's easier or quicker? navigating me through huggingface, or me telling you all the other languages I'd consider? would also give me a possibility for having them assessed in usefulness. whatever you deem better. 
+
+and that bge-m3 is no .gguf, eh? and really works out of the box launched from within open webui, while I'm already running a model? if so, or similar enough - can you give me another .txt on how to set it up step by step, so that I don't have to return to you with that?
+
+------------------------------------------------------------------------------
+
+MESSAGE 90
+Role: assistant
+Node ID: 12fd12af-1fdc-4607-b874-b8aea9a0262a
+Message ID: 12fd12af-1fdc-4607-b874-b8aea9a0262a
+Parent node: 61a7d90c-07d4-4ae3-baeb-77cc72b5c4f7
+Child nodes: 
+Created: 2026-12-15T21:14:47.627348Z
+Content type: text
+Branch: current
+
+For Hebrew specifically, I cannot currently verify a matching `ffatty/plaintext-wikipedia-full-hebrew` plain-text archive repository, so I don't want to invent a download link. The collection has 218 entries, but that does **not** mean every language has a complete `.txt.gz` release. In the repositories that do have the text shards, the route is usually: open the language dataset → **Files and versions** → open the `data` folder → download the `.txt.gz` files. If `data` contains only manifests or no `.txt.gz` files, that language isn't available in this format there.
+
+For choosing other languages, sending me a shortlist is easier than making you fight your way through 218 Hugging Face pages. I'll verify the actual archive files, completeness and sizes for each candidate, then rank them by likely value to your research and RPG library.
+
+------------------------------------------------------------------------------
+
+MESSAGE 94
+Role: assistant
+Node ID: 9948360c-0a9a-4a1e-ad9c-74eaef8c1bba
+Message ID: 9948360c-0a9a-4a1e-ad9c-74eaef8c1bba
+Parent node: 83139aec-cc08-4391-8c61-f8176891e43d
+Child nodes: 
+Created: 2026-12-15T21:15:37.657308Z
+Content type: text
+Branch: current
+
+I'd choose **you giving me a shortlist of languages**. That's considerably quicker than making you navigate 218 Hugging Face repositories, each apparently designed by someone who considers folders an advanced user interface.
+
+### 1. Why you can't find the Hebrew archives
+
+The collection and individual datasets are two different things.
+
+For languages with the expected archive layout, the route is:
+
+1. Open the language's dataset page.
+2. Select **Files and versions**.
+3. Open the `data` folder.
+4. Look for the `.txt.gz` shards and `build-manifest.json`.
+
+The root directory can contain `README.md`, `articles.parquet`, `structured` and other files. The actual text archives are nested under `data`. <Cite refs={["turn880125search0","turn880125search1"]}/>
+
+For Hebrew, I haven't been able to verify a corresponding `ffatty/plaintext-wikipedia-full-hebrew` repository. I wouldn't send you on another treasure hunt for a file that might not exist.
+
+The alternative Hebrew datasets I found have different formats, including sentence-level datasets and Parquet, neither of which meets your preferred extraction method. <Cite refs={["turn501488search2","turn961638search6"]}/>
+
+**Send me the languages you're considering.** I'd suggest giving me up to 15 candidates. I'll produce a table with:
+
+- Direct repository and individual archive links.
+- Actual compressed download size.
+- Number of archives and completeness.
+- Whether 7-Zip can unpack them directly.
+- Their particular value for history, politics, culture, geography and realistic RPG settings.
+- My recommendation: download, optional or skip.
+
+That way we don't waste bandwidth on languages that offer little additional value.
+
+### 2. BGE-M3: yes, no GGUF required
+
+<badge color="success">Works independently of KoboldCpp</badge>
+
+You're correct: it isn't a GGUF model.
+
+It is a Safetensors/PyTorch model. Open WebUI can load it through its built-in SentenceTransformers embedding engine. You don't need to run another chat model or install Ollama.
+
+The process looks like this:
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" gap={2}>
+    <icon name="brain-circuit" size="xl"/>
+    **KoboldCpp**
+    <spacer/>
+    <badge>Chat inference</badge>
+  </row>
+  Runs Gemma, Qwen, Stheno, etc.
+  <divider color="subtle"/>
+  <row align="center" gap={2}>
+    <icon name="database" size="xl"/>
+    **Open WebUI + BGE-M3**
+    <spacer/>
+    <badge>RAG retrieval</badge>
+  </row>
+  Embeds documents and search queries, finds relevant passages and passes them to KoboldCpp.
+</box>
+
+They can run concurrently. However, BGE-M3 uses additional system memory and CPU resources. Open WebUI's default embedding engine is local and CPU-based. With your 16 GB RAM, I'd avoid indexing a huge library while a heavily CPU-offloaded 26B or 35B model is running. <Cite refs={["turn179662search3","turn387612search5"]}/>
+
+### 3. Your BGE-M3 installation guide
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" gap={2}>
+    <icon name="file-text" size="2xl"/>
+    **BGE-M3 + Open WebUI: Setup Guide**
+    <spacer/>
+    <badge color="success">Created</badge>
+  </row>
+  [Download the complete step-by-step .txt guide](sandbox:/mnt/data/BGE-M3_OpenWebUI_Setup_Guide.txt)
+
+  <text color="secondary" size="xs">UTF-8 · 21 KB · 365 lines</text>
+</box>
+
+It covers installation, the correct Open WebUI settings, memory management, indexing, multilingual testing, offline operation and troubleshooting.
+
+**The easiest installation route:**
+
+Open WebUI → Admin Settings → Documents → Embedding Model Engine → `Default (SentenceTransformers)`.
+
+Then enter:
+
+```text
+BAAI/bge-m3
+```
+
+Use the download/update control beside the field. Open WebUI fetches the necessary files itself. You don't need to manually download the 2.27 GB `model.safetensors` file separately. <Cite refs={["turn387612search0","turn498895view4"]}/>
+
+One warning: if you cannot find the Default SentenceTransformers engine, check whether you installed the slim Open WebUI build. That build does not include this local embedding option. <Cite refs={["turn387612search0","turn387612search4"]}/>
+
+I'd install BGE-M3 before importing your multilingual library, test it with three small documents, and only then start indexing. That avoids having to rebuild the entire vector database because we changed the embedding model halfway through.
+
+------------------------------------------------------------------------------
+
+MESSAGE 95
+Role: user
+Node ID: a091ca6f-8206-4fd0-9434-3d858a414b16
+Message ID: a091ca6f-8206-4fd0-9434-3d858a414b16
+Parent node: 9948360c-0a9a-4a1e-ad9c-74eaef8c1bba
+Child nodes: 
+Created: 2026-12-15T21:36:55.594000Z
+Content type: text
+Branch: current
+
+"Then enter:
+```plaintext
+BAAI/bge-m3
+```
+
+Use the download/update control beside the field. Open WebUI fetches the necessary files itself. You don't need to manually download the 2.27 GB `model.safetensors` file separately."
+
+I suppose all of this and whatever to feed into webui that it knows I want that particular model is included in the .txt? if so, no further need than confirmation, else please give me an updated .txt file with the exact same filename.&#x20;
+
+
+
+languages I'd be interested in with my thought process of what I expect to value in there:
+
+well, hebrew for once... extended history for europe from medieval times to the end of ww2, adding to knowledge from english and german in particular.&#x20;
+
+finnish - geography, climate data for finland, history, metal.&#x20;
+
+chinese - expecting it to fill a massive void for parts of asia in all fields, albeit possibly heavily leaning towards a pro-chinese narrative in political questions.
+
+korean - probably adding a lot towards anything historical/politcal when it comes to anything regarding north/south division.&#x20;
+
+punjabi - similar to chinese, filling a void - albeit much, much smaller due to english being very much present in india. but also much more depth for any philosophy or question in relation to buddhism or hinduism.&#x20;
+
+
+
+I feel like those, plus german, spanish, portuguese and english would form a strong library in many parts that interest me - but feel free to suggest other ones, or outright reject some, if you disagree on the verdict.
+
+------------------------------------------------------------------------------
+
+MESSAGE 107
+Role: assistant
+Node ID: 0db60136-a084-4d18-9b11-81d27d7f5992
+Message ID: 0db60136-a084-4d18-9b11-81d27d7f5992
+Parent node: 3944cd8c-1c3c-448b-9e12-fac3a077895a
+Child nodes: 
+Created: 2026-12-15T21:38:59.317579Z
+Content type: text
+Branch: current
+
+Yes. I checked the actual file contents of the guide. **You don't need an updated version.**
+
+It includes the exact model ID `BAAI/bge-m3`, the SentenceTransformers engine selection, the button that triggers the download, the automatic retrieval of supporting model files, and the distinction between the embedding model and KoboldCpp. It also explains what to do when the SentenceTransformers option is missing.
+
+You can follow it without manually feeding Open WebUI any additional model configuration.
+
+---
+
+## My assessment of your language choices
+
+I think your selection is good. I'd make one significant addition, though: **Polish**. It offers particularly useful complementary coverage for the European history you're interested in.
+
+Here is what I found in the actual archive repositories.
+
+<box border radius="lg" gap={0}>
+  <row padding={3} align="center" gap={3}>
+    <box flex="1" gap={1}>
+      **Chinese**
+      <badge color="success">High priority</badge>
+      <title size="xl" tabularNums>1.67 GB</title>
+      <text color="secondary" size="xs">10 complete text archives</text>
+      [Open direct download folder](https://huggingface.co/datasets/oldmaize/plaintext-wikipedia-full-chinese/tree/main/data)
+    </box>
+    <AsyncImage query="Chinese traditional calligraphy historical Chinese architecture Great Wall" aspectRatio="1:1" maxWidth="88px"/>
+  </row>
+  <divider color="subtle"/>
+  <row padding={3} align="center" gap={3}>
+    <box flex="1" gap={1}>
+      **Korean**
+      <badge color="success">High priority</badge>
+      <title size="xl" tabularNums>838 MB</title>
+      <text color="secondary" size="xs">7 complete text archives</text>
+      [Open direct download folder](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-korean/tree/main/data)
+    </box>
+    <AsyncImage query="Seoul South Korea traditional palace modern skyline" aspectRatio="1:1" maxWidth="88px"/>
+  </row>
+  <divider color="subtle"/>
+  <row padding={3} align="center" gap={3}>
+    <box flex="1" gap={1}>
+      **Punjabi**
+      <badge color="warning">Specialist addition</badge>
+      <title size="xl" tabularNums>62 MB</title>
+      <text color="secondary" size="xs">2 complete archive shards</text>
+      [Open direct download folder](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-punjabi/tree/main/data)
+    </box>
+    <AsyncImage query="Golden Temple Amritsar Punjab India" aspectRatio="1:1" maxWidth="88px"/>
+  </row>
+  <divider color="subtle"/>
+  <row padding={3} align="center" gap={3}>
+    <box flex="1" gap={1}>
+      **Polish**
+      <badge color="success">My additional recommendation</badge>
+      <title size="xl" tabularNums>1.39 GB</title>
+      <text color="secondary" size="xs">7 complete text archives</text>
+      [Open direct download folder](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-polish/tree/main/data)
+    </box>
+    <AsyncImage query="Krakow medieval old town Wawel Castle Poland" aspectRatio="1:1" maxWidth="88px"/>
+  </row>
+  <divider color="subtle"/>
+  <row padding={3} align="center" gap={3}>
+    <box flex="1" gap={1}>
+      **Hebrew**
+      <badge color="success">Worthwhile</badge>
+      <title size="xl" tabularNums>~1.60 GB</title>
+      <text color="secondary" size="xs">Reported archive collection size</text>
+      [Open repository data folder](https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-hebrew/tree/main/data)
+    </box>
+    <AsyncImage query="Jerusalem old city historical stone architecture" aspectRatio="1:1" maxWidth="88px"/>
+  </row>
+  <divider color="subtle"/>
+  <row padding={3} align="center" gap={3}>
+    <box flex="1" gap={1}>
+      **Finnish**
+      <badge color="success">Worthwhile niche addition</badge>
+      <title size="xl" tabularNums>496 MB</title>
+      <text color="secondary" size="xs">One ZIP archive, JSON article dataset</text>
+      [Download dataset.zip directly](https://huggingface.co/datasets/EkBass/fiwiki-20250220-pages-articles/resolve/main/dataset.zip?download=true)
+    </box>
+    <AsyncImage query="Finnish Lapland forest lake winter landscape" aspectRatio="1:1" maxWidth="88px"/>
+  </row>
+</box>
+
+The Chinese, Korean, Punjabi and Polish sizes are verified against their actual data folders. The Hebrew figure comes from a secondary catalogue listing the maintainer's release, so I would check the archive manifest before treating it as a confirmed complete download. <Cite refs={["turn894222view2","turn894222view1","turn894222view0","turn382822view0","turn851044search1"]}/>
+
+### What each language actually contributes
+
+**Chinese**
+
+This is probably your most important Asian addition.
+
+One correction to your expectation: Chinese Wikipedia is not equivalent to a state-controlled PRC encyclopedia. It is a community-edited Wikimedia project. Its contributor ecosystem has substantial Taiwanese, Hong Kong and overseas participation, and its political articles can have their own biases. It is not necessarily going to provide the pro-Beijing perspective you're anticipating. <Cite refs={["turn241045search1","turn241045search2"]}/>
+
+I would use it for Chinese history, philosophy, geography, science, technology, local institutions and East Asian history. Cross-check contested political claims against separate Mainland Chinese sources.
+
+**Korean**
+
+Your reasoning is particularly good here.
+
+The most valuable areas are:
+- Korean War and subsequent division.
+- North and South Korean political history.
+- Japanese occupation and colonial history.
+- Korean culture, historical figures and geography.
+- Relations with China, Japan and Russia.
+
+One caveat: Korean Wikipedia is not a substitute for North Korean primary sources. Expect a predominantly South Korean editorial perspective.
+
+At 838 MB, it's an exceptionally attractive addition.
+
+**Hebrew**
+
+I would keep this.
+
+Its most distinctive contribution isn't general European history. It's the Jewish dimension of European history.
+
+Think medieval Jewish communities, expulsions, religious scholarship, antisemitism, pogroms, Jewish participation in European society, the Holocaust and early Zionism.
+
+It should complement German and English particularly well. Polish would provide another valuable regional perspective.
+
+**Finnish**
+
+I'd actually keep this despite the niche interest.
+
+Your metal example is a good reason to acquire a Finnish source corpus. You'll potentially get more detailed coverage of Finnish bands, musicians, albums, festivals and local music history.
+
+For geography, climate and history, it also adds local terminology and regional detail.
+
+There is an alternative to the plain-text archive here: the 496 MB ZIP linked above contains an extracted Finnish Wikipedia dataset with approximately 585,000 article records, including titles and text. Its snapshot is from February 20, 2025. It is JSON rather than the `.txt.gz` format, but 7-Zip can unpack it. <Cite refs={["turn676775view0","turn282279view0"]}/>
+
+For actual climate statistics, I would eventually supplement Wikipedia with Finnish Meteorological Institute data. Encyclopaedia articles are not a reliable substitute for climate-normal datasets.
+
+**Punjabi**
+
+This is where I'd adjust your expectations.
+
+The archive is tiny, making it an easy addition. But there are two Punjabi Wikipedia editions:
+
+- Eastern Punjabi: Gurmukhi script, used primarily in India.
+- Western Punjabi: Shahmukhi script, used primarily in Pakistan.
+
+The available `pa` archive is the Eastern Punjabi edition. It does not cover both sides equally. <Cite refs={["turn241045search3","turn241045search70"]}/>
+
+For your purposes, it's particularly interesting for Sikhism, Punjab's regional history, culture and literature.
+
+However, I wouldn't choose Punjabi as a major source for Hindu or Buddhist philosophy. Hindi and Sanskrit would be more useful for Hindu philosophical traditions; Sanskrit and Pali are particularly important for historical Buddhist source material, while Chinese and Tibetan traditions are valuable for Mahayana scholarship.
+
+Punjabi is worth the 62 MB. Just don't expect it to fill the entire Indian philosophical knowledge gap.
+
+---
+
+## Why I'd add Polish
+
+<AsyncImageGroup query={["Polish medieval historical castle Malbork","Warsaw historic architecture reconstructed old town","Gdansk historic port architecture Poland"]} aspectRatio="5:4" layout="carousel"/>
+
+For your particular historical interests, Polish is arguably the most useful addition after Chinese.
+
+English and German provide significant coverage of European history already. But Polish adds regional perspectives on:
+
+- The Polish-Lithuanian Commonwealth.
+- Medieval Central and Eastern Europe.
+- The partitions of Poland.
+- German, Russian and Austrian relations with Poland.
+- The Second World War and occupation.
+- Polish resistance, underground movements and the Holocaust.
+- The history of Jewish communities in Poland.
+
+The actual archive is only 1.39 GB, split into seven complete `.txt.gz` files. <Cite refs={["turn382822view0"]}/>
+
+I'd choose it over another large generic European information collection.
+
+---
+
+## My final proposed collection
+
+<box border radius="lg" padding={3} gap={2}>
+  <title size="2xl" color="success" tabularNums>~6.1 GB</title>
+  <text color="secondary" size="xs">Six additional language collections, approximate compressed download sizes</text>
+  <Chart content={{"chartType":"bar","meta":{"description":"Approximate download sizes in GB."},"xKey":"language","series":[{"dataKey":"size","label":"Download size","valueSuffix":" GB"}],"data":[{"language":"Chinese","size":1.67},{"language":"Korean","size":0.838},{"language":"Punjabi","size":0.062},{"language":"Polish","size":1.39},{"language":"Hebrew","size":1.60},{"language":"Finnish","size":0.496}]}}/>
+  <divider color="subtle"/>
+  | Language | Decision |
+  |---|---|
+  | English | Existing foundation |
+  | German | Existing foundation |
+  | Spanish | Keep |
+  | Portuguese | Keep |
+  | Chinese | Add |
+  | Korean | Add |
+  | Polish | Add |
+  | Hebrew | Add |
+  | Finnish | Add |
+  | Punjabi | Optional, but cheap |
+</box>
+
+I would not increase the list dramatically just yet. You already have a good spread of linguistic and regional coverage.
+
+The one future addition I'd keep in mind is **Russian**, particularly for Soviet history, Eastern Europe, Central Asia and Russian-language historical sources. But I'd assess it separately rather than immediately downloading another enormous corpus.
+
+One final practical recommendation: keep the multilingual archives as separate knowledge collections in Open WebUI, not one gigantic multilingual Wikipedia knowledge base. That lets you select Chinese, Hebrew or Polish sources deliberately, while still allowing cross-language retrieval when you need it. It also makes it much easier to identify which source language contributed a particular claim.
+
+Your collection is starting to look considerably more useful as a research library rather than merely a large pile of encyclopaedia articles.
+
+------------------------------------------------------------------------------
+
+MESSAGE 108
+Role: user
+Node ID: 4a32615c-9465-406b-a968-c11d15ad4617
+Message ID: 4a32615c-9465-406b-a968-c11d15ad4617
+Parent node: 0db60136-a084-4d18-9b11-81d27d7f5992
+Child nodes: 
+Created: 2026-12-15T22:08:38.990000Z
+Content type: text
+Branch: current
+
+Also: right now I constantly see you "using container tool" - I'd suppose that's the kinda agentic use of a temporary cache for the knowledge base you've just retrieved and are storing away in relevant chunks so that you can ultimate assess and weight those against each other? Is there a better way than my current thinking for an RAG to utilize that on a local llm? Would also make it easier to use the analytical or thinking strength of one model and the "comprehension" and memory strength of another one!? Like a group session possibly, with them arguing. won't fix every problem, but interesting to see maybe. Ideally with a automatically generated log-file containing the thinking and arguing, without that being an extra thing the model has to keep in mind. That being said: I'd expect them all to run out of context pretty quickly with that kind of approach - is there any way to outsource the KV-cache for that part onto the ssd? ram would already help as well - generation time wouldn't matter much, if the outcome was notably better. 
+If I'm onto something here, please let me also know with which parameters to tinker for the local models.
+
+------------------------------------------------------------------------------
+
+MESSAGE 114
+Role: assistant
+Node ID: 551a25d7-8b3b-47d9-8372-e5406f76cee1
+Message ID: 551a25d7-8b3b-47d9-8372-e5406f76cee1
+Parent node: c463b86f-fa9b-4dac-84c2-c3bc5c7a4717
+Child nodes: 
+Created: 2026-12-15T22:09:51.360070Z
+Content type: text
+Branch: current
+
+You're onto something quite substantial here. In fact, I think this is potentially a more worthwhile direction for your setup than trying to squeeze another 5 billion parameters into the laptop.
+
+What you're describing is essentially a **local multi-model research and reasoning system**: one model retrieves and organizes evidence, another analyses it, a third challenges the analysis, and a final model produces the result. An external controller manages the discussion, records everything and maintains the long-term state.
+
+There are a few important distinctions, though. And one of your ideas, moving the KV cache to an SSD, is technically possible to approximate through other memory mechanisms, but not in the convenient way you're imagining.
+
+## 1. First, what the container tool actually does
+
+Your interpretation is understandable, but no, the container I'm using isn't a temporary RAG database.
+
+When you see me using it, I'm using an execution workspace for things like processing files, running scripts, inspecting data and creating downloadable documents.
+
+It doesn't automatically:
+- Index everything I've retrieved.
+- Convert the information into semantic chunks.
+- Maintain a persistent source library.
+- Store evidence in a way that my next conversation automatically remembers.
+- Assign competing sources relevance scores and maintain those scores as long-term knowledge.
+
+I can use the contents of files and other retrieved information when they're made available to me, but the execution workspace isn't a hidden memory system.
+
+What you're proposing for your local setup is more deliberate: an actual retrieval and orchestration architecture. And that's a considerably better way to approach continuity.
+
+---
+
+## 2. The architecture I'd build
+
+I'd separate the system into four responsibilities.
+
+<box border radius="lg" padding={3} gap={3}>
+  <title size="lg">Proposed local research system</title>
+  <box background="surface-secondary" radius="md" padding={3} gap={1}>
+    <row align="center">
+      <icon name="database" size="lg"/>
+      **1. Knowledge and evidence layer**
+    </row>
+    BGE-M3, hybrid search, source metadata, original documents, chapter summaries and continuity records.
+    <text color="secondary" size="xs">Persistent storage outside the LLM context.</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box background="surface-secondary" radius="md" padding={3} gap={1}>
+    <row align="center">
+      <icon name="search" size="lg"/>
+      **2. Researcher / evidence clerk**
+    </row>
+    Finds relevant passages, checks source boundaries, extracts quotations, dates, entities and contradictions.
+    <text color="secondary" size="xs">Does not make the final judgement.</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box gap={2}>
+    <grid columns={2} gap={2}>
+      <grid-item>
+        <box background="rgba(50,130,90,0.10)" radius="md" padding={2} gap={1}>
+          **3A. Analyst**
+
+          <text size="sm">Builds the interpretation and reasoning.</text>
+        </box>
+      </grid-item>
+      <grid-item>
+        <box background="rgba(190,140,60,0.10)" radius="md" padding={2} gap={1}>
+          **3B. Critic**
+
+          <text size="sm">Finds weaknesses, contradictions and missing evidence.</text>
+        </box>
+      </grid-item>
+    </grid>
+    <box align="center">
+      <icon name="arrow-down" color="secondary" size="lg"/>
+    </box>
+    <box background="surface-secondary" radius="md" padding={3} gap={1}>
+      <row align="center">
+        <icon name="scale" size="lg"/>
+        **4. Chief analyst / synthesizer**
+      </row>
+      Evaluates both contributions against the original evidence. Resolves disagreements or explicitly leaves them unresolved.
+    </box>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box border radius="md" padding={3} gap={1}>
+    <row align="center">
+      <icon name="file-text" size="lg"/>
+      **External audit log and memory**
+    </row>
+    Automatically records the prompt, retrieved sources, model responses, challenges, decisions and final result.
+    <text color="secondary" size="xs">Stored on disk, not continuously carried inside every model's context.</text>
+  </box>
+</box>
+
+The interesting aspect is that none of these jobs necessarily requires the same model.
+
+For example:
+
+| Responsibility | Candidate |
+|---|---|
+| Evidence extraction | Gemma 12B |
+| Image/PDF interpretation | Qwen3-VL 4B |
+| Main reasoning | Gemma 26B |
+| Independent critic | Qwen3.6 35B, if operational |
+| Final synthesis | Strongest available model |
+
+I'd actually avoid making Qwen3-VL the primary text comprehension model. It's valuable when visual material is involved, but your main book-analysis workflow should rely on a stronger text model.
+
+**The important distinction:** your system's long-term memory doesn't need to reside in any one of these models. It resides in the external knowledge base and its structured records.
+
+That means even a 4B model can participate in a large research project without having to carry the entire history of that project in its context.
+
+---
+
+## 3. How I'd make the models argue
+
+This is probably the most interesting part of your proposal.
+
+I would not simply give three models the same prompt and ask them to debate each other indefinitely. That tends to produce a peculiar kind of artificial agreement, with increasingly elaborate explanations for conclusions that might have been wrong from the beginning.
+
+Instead, I'd use a controlled debate.
+
+**Round 1: Independent assessment**
+
+Gemma 26B receives the original question and a shared evidence packet. It produces its interpretation.
+
+The second model receives the same question and evidence, but does not see Gemma's answer yet. This prevents it from simply adopting the first model's assumptions.
+
+**Round 2: Adversarial review**
+
+The critic receives both the evidence and the first model's answer. Its job is to find:
+
+- Unsupported assertions.
+- Misinterpreted passages.
+- Forgotten constraints.
+- Contradictions.
+- Alternative explanations.
+- Missing information.
+
+It should not invent counterarguments merely to appear independent.
+
+**Round 3: Synthesis**
+
+The strongest available model receives both assessments, the criticism and the original evidence.
+
+It must decide:
+- Which claims are supported.
+- Which objections are valid.
+- Which disagreements remain unresolved.
+- Whether another retrieval round is necessary.
+
+It should not simply select whichever model sounds more confident.
+
+**Round 4: Evidence verification**
+
+A final pass checks whether the source references actually support the conclusions.
+
+This is particularly useful for your RPG continuity. Imagine asking:
+
+"Does the character actually know that Rennik is connected to the other archives, or are we accidentally treating the player's suspicion as an established fact?"
+
+One model constructs the knowledge timeline, another challenges it, and the synthesizer checks the original records. That is a much better division of work than asking one model to remember everything.
+
+## 4. The automatic log is entirely achievable
+
+And I agree with your instinct here: the logging should be the responsibility of the orchestration layer, not another instruction that every model has to remember.
+
+A controller can record every stage as soon as it happens.
+
+I'd use a structure like this:
+
+```text
+C:\rag\shared\other output\
+    research sessions\
+        2026-12-15_001\
+            00_original_request.md
+            01_retrieved_sources.jsonl
+            02_evidence_clerk.md
+            03_gemma_analysis.md
+            04_qwen_critique.md
+            05_followup_retrieval.jsonl
+            06_final_synthesis.md
+            session_manifest.json
+```
+
+The manifest would identify:
+- Model and quantization used.
+- Sampler and reasoning settings.
+- Context size.
+- Retrieved document IDs and passages.
+- Retrieval scores.
+- Execution order and timestamps.
+- Final result.
+
+The controller writes the outputs to disk immediately. They don't have to remain in the conversation.
+
+One qualification: I would log the models' **visible explanations, evidence, assumptions and objections**, rather than trying to extract their private internal reasoning traces. You can get an auditable reasoning record without requiring access to hidden chain-of-thought.
+
+This is particularly valuable for your RPG. You could revisit a discussion months later and establish exactly why a particular piece of information was accepted, rejected or left unresolved.
+
+## 5. Open WebUI already has part of this functionality
+
+There are two features worth investigating.
+
+**Multi-Model Chat**
+
+Open WebUI supports parallel model responses and a subsequent Merge Responses operation. The latter sends the responses and original prompt to a synthesizer model, implementing a basic Mixture of Agents workflow. <Cite refs={["turn155490search2"]}/>
+
+Documentation: <Link url="https://docs.openwebui.com/features/chat-conversations/multi-model-chats/" title="Open WebUI Multi-Model Chats"/>.
+
+There is a limitation in your case: this requires the different models to be accessible as separate model endpoints. Your usual single KoboldCpp instance has one model loaded. Running several large instances simultaneously would be impractical with your memory.
+
+**Custom Pipes**
+
+This is more interesting for the system you're imagining.
+
+Open WebUI's Python Pipe functions can:
+- Appear as a separate model in the model selector.
+- Make multiple sequential model calls.
+- Implement multi-step agent workflows.
+- Process and log information between model calls.
+
+The documentation explicitly identifies multi-step agents as a use case for Pipes. <Cite refs={["turn155490view0"]}/>
+
+Documentation: <Link url="https://docs.openwebui.com/features/functions/" title="Open WebUI Functions and Pipes"/>.
+
+A custom Pipe could eventually be called something like `Research Orchestrator`. You send it a question; it manages the stages and returns the final synthesis.
+
+However, a Pipe doesn't magically solve model loading. It needs access to the individual model endpoints. We would need to design how models are loaded and switched, particularly if you want to keep only one large model resident at a time.
+
+Also, Open WebUI Functions execute with considerable access to their host. Only install code you have inspected. Don't blindly import a community function because its description sounds promising.
+
+### A particularly useful RAG improvement
+
+There's another current Open WebUI feature worth knowing about: `kb_exec`.
+
+When enabled, it gives capable models a filesystem-style interface to their knowledge bases, including:
+
+- `ls` to inspect available documents.
+- `grep` to find exact phrases.
+- `cat` to read files.
+- `head` and `tail` to inspect sections.
+- Line-based reading and searching.
+
+It can make multi-step source investigation much more effective than simply returning the top five semantic search results. It's currently experimental and requires native function calling. I'd test it with Gemma 26B or your eventual Qwen35B, rather than expecting the 8B models to use it reliably. <Cite refs={["turn653268search0","turn653268search4","turn653268search5"]}/>
+
+Documentation: <Link url="https://docs.openwebui.com/features/knowledge/knowledge-bases/" title="Open WebUI Knowledge Bases"/>.
+
+For smaller models, I'd retain direct retrieval with passages inserted into the prompt. Don't make a weak model perform an elaborate series of retrieval tool calls merely to obtain the evidence it needs.
+
+Open WebUI also supports hybrid retrieval: semantic vector search combined with BM25 keyword search and optional cross-encoder reranking. That combination is particularly interesting for your library because proper names, historical dates and terminology can be just as important as semantic similarity. <Cite refs={["turn797817search3","turn653268search3"]}/>
+
+---
+
+## 6. The KV-cache question: RAM versus SSD
+
+This is where I need to correct one assumption.
+
+<badge color="warning">Important hardware limitation</badge>
+
+**KoboldCpp has a way to move the KV cache from VRAM to system RAM, but not a normal, supported setting to use your SSD as a live KV-cache extension.**
+
+The distinction matters.
+
+The KV cache contains the model's accumulated attention state for the current context. It's what allows the model to continue processing a long conversation without recalculating everything from scratch.
+
+It grows with the context length. In one of KoboldCpp's documented Radeon tests, a Qwen3-VL-8B used approximately:
+
+| Context | KV cache, F16 |
+|---|---:|
+| 8K | 1.16 GB |
+| 16K | 2.28 GB |
+| 32K | 4.53 GB |
+
+These are measurements on a different Radeon card and model configuration, not predictions for your exact setup. <Cite refs={["turn797817search0","turn653268view2"]}/>
+
+### The four settings I'd experiment with
+
+<box border radius="lg" padding={3} gap={3}>
+  **1. KV-cache quantization**
+
+  <badge color="success">First thing to try</badge>
+
+  KoboldCpp → Context → Quantize KV Cache
+
+  | Setting | Approx. size relative to F16 |
+  |---|---:|
+  | F16 | 100% |
+  | Q8_0 | 53% |
+  | Q5_1 | 38% |
+  | Q4_0 | 28% |
+
+  I'd start with `q8_0`, then test `q5_1` if memory remains a problem. Reserve `q4_0` for situations where you genuinely need the additional reduction.
+
+  The documentation notes that Flash Attention is required for the full benefits. Keep it enabled. <Cite refs={["turn653268view0","turn653268view1"]}/>
+
+  <divider color="subtle"/>
+  **2. No KV Offload / Low VRAM**
+
+  KoboldCpp → Hardware → No KV Offload
+
+  CLI equivalent:
+
+  ```text
+  --lowvram
+  ```
+
+  This keeps the KV cache in system RAM instead of offloading it to VRAM.
+
+  It can help when GPU memory is the bottleneck, but it makes inference considerably slower. And with 16 GB system RAM, you have to be careful: the CPU-resident model weights, KV cache, Windows and Open WebUI all compete for the same memory. <Cite refs={["turn797817search7"]}/>
+
+  <divider color="subtle"/>
+  **3. Context size**
+
+  KoboldCpp → Context → Context Size
+
+  ```text
+  --contextsize 4096
+  ```
+
+  or:
+
+  ```text
+  --contextsize 8192
+  ```
+
+  I'd start with 4K for your larger, heavily offloaded experiments and 8K where memory permits.
+
+  Don't confuse this with the model's advertised maximum. The configured context includes the system prompt, retrieved passages, conversation and generated response.
+
+  <divider color="subtle"/>
+  **4. SmartCache**
+
+  KoboldCpp → Context → Use SmartCache
+
+  ```text
+  --smartcache 2
+  ```
+
+  This is particularly interesting for your workflow. It keeps snapshots of recent contexts in RAM, allowing you to switch between recent conversations without necessarily processing their entire prompts again.
+
+  But it is not a persistent SSD memory system, and it actually consumes additional RAM. I'd leave it disabled until your basic configuration works reliably. <Cite refs={["turn797817search4","turn797817search6"]}/>
+</box>
+
+### What about SSD offloading?
+
+There are several technologies that sound like what you want but solve different problems.
+
+| Technology | What it actually does |
+|---|---|
+| Memory mapping (mmap) | Maps model-weight files into virtual memory, allowing disk-backed loading. |
+| Windows page file | Allows Windows to page RAM to disk under memory pressure. |
+| KV-cache quantization | Reduces the memory required for context. |
+| KV offload to RAM | Keeps context outside GPU memory. |
+| SmartCache | Stores reusable context snapshots in RAM. |
+
+The llama.cpp project also has KV-cache offload and K/V quantization controls, but its `--kv-offload` option refers to GPU offloading, not a general SSD-backed context cache. Its memory-mapping options concern model loading rather than turning an SSD into an efficient extension of the live KV cache. <Cite refs={["turn297197search0","turn297197search1"]}/>
+
+Windows paging can technically allow an overcommitted process to continue operating, but it isn't an effective way to build a large-context reasoning system. The performance penalty can become brutal, and the process can become unstable.
+
+**My preference would be additional RAM over SSD paging, every time.** If you eventually move to a 32 GB or larger system, the benefits for CPU-resident MoE experts, KV cache and general multitasking could be substantial. Check the laptop's supported memory configuration before buying anything.
+
+---
+
+## 7. Parameters for your actual models
+
+I'd divide the settings into three groups rather than trying to optimize everything simultaneously.
+
+| Parameter | What I'd do | Why |
+|---|---|---|
+| Context size | 4K–8K initial test | Keeps KV allocation manageable |
+| KV cache | Q8_0 initially | Good memory reduction |
+| Flash Attention | ON | Important for quantized KV |
+| GPU layers | Maximum that fits reliably | Avoids unnecessary CPU execution |
+| MoE CPU layers | Experiment with | Moves expert weights to system RAM |
+| Batch size | Reduce if memory pressure occurs | Reduces prompt-processing memory |
+| Physical batch size | Reduce if necessary | Helps control peak allocation |
+| SmartCache | OFF initially | Additional RAM usage |
+| FastForwarding | ON | Reuses unchanged prompt sections |
+| ContextShift | Leave default | Useful on supported models, but can discard older conversation content |
+| No KV Offload | Test only when GPU memory is the bottleneck | Uses system RAM instead |
+
+These are KoboldCpp settings, not sampler settings. The current documentation explains their locations and effects. <Cite refs={["turn797817search4","turn797817search5","turn797817search6","turn797817search7"]}/>
+
+One particularly important distinction: ContextShift isn't a replacement for long-term memory. It removes older material when context is full. Your RAG and structured records must preserve anything that still matters.
+
+For the actual reasoning behaviour, I'd use separate model-specific sampler configurations for your analyst, critic and creative model. Keep the earlier Gemma and DeepSeek presets as starting points. Don't apply Stheno's creative temperature to a factual research workflow.
+
+I would also set a relatively modest generation allowance for each debate participant, perhaps 1,000–1,500 tokens initially. Ask for evidence and objections, not a lengthy essay about every possible interpretation.
+
+More reasoning isn't automatically better reasoning. A model can spend another 5,000 tokens defending a mistaken premise.
+
+---
+
+## 8. The workflow I would actually implement first
+
+I wouldn't begin by building a fully automated multi-agent framework. I'd test the architecture manually, without adding another runtime or a pile of dependencies.
+
+Here's the first experiment:
+
+<box border radius="lg" padding={3} gap={3}>
+  **Example: RPG continuity investigation**
+
+  <text color="secondary" size="xs">One research question, three model passes, one external record.</text>
+  <list connector="solid" marker="number" gap={2}>
+    <list-item>
+      **Research request**
+
+      "Establish what Dalen knows about Rennik's connections, distinguishing established facts from suspicions."
+    </list-item>
+    <list-item>
+      **Evidence retrieval**
+
+      BGE-M3 / Open WebUI retrieves relevant RPG records, including original passages and session summaries.
+    </list-item>
+    <list-item>
+      **Gemma 26B**
+
+      Builds a knowledge timeline and assesses the evidence.
+    </list-item>
+    <list-item>
+      **Qwen3.6-35B, if available**
+
+      Independently evaluates the same evidence. It doesn't see Gemma's assessment yet.
+    </list-item>
+    <list-item>
+      **Gemma 26B again**
+
+      Receives both assessments and identifies which conclusions survive scrutiny.
+    </list-item>
+    <list-item>
+      **External logger**
+
+      Saves the original request, retrieved sources, both reports and final synthesis.
+    </list-item>
+  </list>
+  <divider color="subtle"/>
+  <text color="secondary" size="xs">The complete debate transcript stays outside the active context unless a particular section is needed again.</text>
+</box>
+
+Notice that we're not asking both models to read the entire campaign history repeatedly.
+
+They're reading an evidence packet relevant to the immediate question. The external records retain everything else.
+
+Afterwards, you decide which conclusions should be promoted into the canonical RPG library. A generated hypothesis should never silently become an established campaign fact.
+
+## 9. My recommendation: build towards this in stages
+
+I would prioritize the following:
+
+**Stage 1: Improve retrieval.**
+
+Get BGE-M3 working, configure hybrid search and establish separate knowledge bases for RPG, writing projects, technical references and general research.
+
+**Stage 2: Create structured memory.**
+
+Introduce externally stored chapter summaries, event histories, character-knowledge records, inventories and unresolved questions.
+
+**Stage 3: Test controlled model collaboration.**
+
+Begin with independent analysis and a single critique pass. Use Open WebUI's multi-model comparison where multiple endpoints are available, or switch models manually and retain the reports.
+
+**Stage 4: Automate.**
+
+Build a custom Open WebUI Pipe or external controller that handles retrieval, model calls, log writing and synthesis. This is where you get the automatic logs and the ability to run sequential models without relying on you to copy and paste every intermediate report.
+
+**Stage 5: Optimize memory.**
+
+Only after the workflow is working, experiment with Q8/Q5 KV caches, RAM allocation, MoE expert placement and potentially larger contexts.
+
+---
+
+**My main conclusion:** I wouldn't spend your next hardware or download budget trying to obtain a model that somehow has perfect memory. I'd spend it building a system in which memory is external, retrieval is verifiable, reasoning is divided into independent tasks, and disagreements are recorded.
+
+That would let your Gemma 26B remain useful even when a future model replaces it. And it would give Qwen3.6 a chance to demonstrate whether its additional reasoning capacity actually improves your results, rather than relying on another benchmark score.
+
+The idea is not to create a committee of models that all agree with one another. It's to create a system in which one model's mistakes have a reasonable chance of being caught before they become part of your library.
+
+------------------------------------------------------------------------------
+
+MESSAGE 115
+Role: user
+Node ID: d90b49f1-253d-4cd8-8e39-d62fed0c6f0c
+Message ID: d90b49f1-253d-4cd8-8e39-d62fed0c6f0c
+Parent node: 551a25d7-8b3b-47d9-8372-e5406f76cee1
+Child nodes: 
+Created: 2026-12-15T22:28:35.472000Z
+Content type: text
+Branch: current
+
+shouldn't I give each of the arguing models at least one opportunity to revise their original conclusion, after being argued, if there was a disagreement? state would chance between 1 and 0 only - changed outcome, or same outcome. 
+still downloading all the more capable models atm - any merit in testing this with the 8 and 9b versions? Possibly still three idiots discussing metaphysics, before being hit by a hammer, but who knows... if there's merit - feel free to produce another benchmark and benchmark setup in a .txt. still have to reboot the laptop, before the benchmark orgy, but I haven't forgotten that. and on top of that - please give me another .txt on how to set up all of this discussed here - including the automatic log of the arguing and thinking. and what to tinker with and what to download and install - or which code to inject to magically make it work... ;) Didn't expect I was onto something that worthwile, else I'd have asked you for that 101 initially. 
+
+and how common is a setup like that for local llm users? I suppose I'm far from being the first to consider this - especially since you responded "oh yeah, that's something like a ....". Did it take the experts working on AI initially at least years to get to that idea, or was that even their starting point?
+
+------------------------------------------------------------------------------
+
+MESSAGE 117
+Role: assistant
+Node ID: 0d3cf3d9-f933-46ee-b227-88290330e09a
+Message ID: 0d3cf3d9-f933-46ee-b227-88290330e09a
+Parent node: 85f4ba0f-92e6-4bb5-aedb-1bdd633bb533
+Child nodes: 
+Created: 2026-12-15T22:28:45.344794Z
+Content type: text
+Branch: current
+
+Yes: each participant should get a **right of reply**. Otherwise you're measuring whether a model can criticise another, not whether it can reconsider its own conclusion when shown counter-evidence. I'd make the debate symmetrical: independent first answers, cross-examination, each model's revision, then a final evidence-based adjudication. I'll build the benchmark around that, including your binary changed/not-changed measure, while keeping track of whether a change was actually justified. I’m also checking the least fragile way to automate this on Windows with KoboldCpp, rather than handing you a Python contraption that assumes you have three models loaded into 16 GB of RAM.
+
+------------------------------------------------------------------------------
+
+MESSAGE 121
+Role: assistant
+Node ID: b5facb36-f4db-4b3b-a754-cba9530debf3
+Message ID: b5facb36-f4db-4b3b-a754-cba9530debf3
+Parent node: b5918f0a-75e6-4f19-a127-f3ecd76873cf
+Child nodes: 
+Created: 2026-12-15T22:30:04.677701Z
+Content type: text
+Branch: current
+
+## The crucial discovery: KoboldCpp can do the model switching
+
+I found a feature in KoboldCpp that changes my preferred implementation quite substantially: **Router Mode**.
+
+It allows KoboldCpp to switch between different saved model configurations through a single API endpoint, without restarting the application. The request specifies which `.kcpps` configuration it wants, KoboldCpp unloads or switches the model, loads the requested one and then processes the request. <Cite refs={["turn181122search0","turn181122search3"]}/>
+
+That is almost exactly what your hardware needs.
+
+<box border radius="lg" padding={3} gap={2}>
+  **One server, several models, sequential inference**
+  <row align="center" gap={2}>
+    <box flex="1" background="surface-secondary" padding={2} radius="md">
+      **DeepSeek 8B**
+      <text color="secondary" size="xs">Load → answer → unload</text>
+    </box>
+    <icon name="arrow-left-right" color="secondary"/>
+    <box flex="1" background="surface-secondary" padding={2} radius="md">
+      **Ornith 9B**
+      <text color="secondary" size="xs">Load → answer → unload</text>
+    </box>
+  </row>
+  <row align="center" justify="center">
+    <icon name="arrow-down" color="secondary"/>
+  </row>
+  <box background="surface" border radius="md" padding={3} align="center">
+    **External debate controller**
+
+    <text color="secondary" size="xs">Schedules the calls, retains the transcript, compares verdicts and writes logs.</text>
+  </box>
+  <row align="center" justify="center">
+    <icon name="arrow-down" color="secondary"/>
+  </row>
+  <box background="surface-secondary" padding={3} radius="md" align="center">
+    **Persistent session record**
+
+    <text color="secondary" size="xs">Saved directly to your C:\rag output folders.</text>
+  </box>
+</box>
+
+You don't need three models sitting in memory simultaneously. You also don't need to give up the sampler settings saved in each model's configuration.
+
+This is considerably better suited to your laptop than running three independent KoboldCpp instances.
+
+## The right-of-reply protocol
+
+I'd absolutely implement your revision stage. In fact, I'd make it mandatory.
+
+Each participant gets an independent first answer, then sees the opposing argument, then gets one opportunity to revise its own conclusion.
+
+For every proposition, the controller records:
+
+- Initial position.
+- Opponent's criticism.
+- Revised position.
+- `CHANGED = 1` if the position changed.
+- `CHANGED = 0` if it remained the same.
+- Whether the revision improved, worsened or preserved correctness against the available evidence.
+
+That last distinction is essential. A model changing its mind is not inherently a sign of intelligence. Sometimes it has simply been persuaded by a particularly confident idiot.
+
+I'd also retain a solo self-review control in the benchmark. Otherwise, we wouldn't know whether the improvement came from actual disagreement or simply from giving the model another opportunity to think.
+
+## Should you use the 8B and 9B models?
+
+Yes. Absolutely worth testing.
+
+They may fail miserably as independent long-term continuity managers, but that isn't the same task as being useful participants in a controlled review.
+
+The models could have complementary weaknesses:
+
+- DeepSeek-R1-Distill-Llama may notice a logical inconsistency.
+- Ornith may offer an alternative interpretation that the first model overlooked.
+- Stheno may provide a different creative interpretation, although I wouldn't trust it as a factual adjudicator.
+
+The benchmark will tell us whether their interaction produces measurable improvements.
+
+I would start with DeepSeek 8B and Ornith 9B. Add Stheno as a separate experiment rather than assuming three participants are automatically better than two.
+
+## 1. Your files
+
+I've created three files. The third is executable PowerShell, not just instructions describing code somebody should write someday.
+
+<box border radius="lg" padding={3} gap={3}>
+  <row align="center" gap={2}>
+    <icon name="file-text" size="xl"/>
+    <box flex="1" gap={0}>
+      **1. Multi-Model Debate Benchmark**
+      <text color="secondary" size="xs">15 KB · TXT</text>
+    </box>
+    <badge color="success">Ready</badge>
+  </row>
+  [Download benchmark](sandbox:/mnt/data/Local_Multi_Model_Debate_Benchmark.txt)
+
+  Five detailed tests covering character knowledge, chronology, inventory, contradictory evidence and hallucination resistance. Includes expected answers and scoring.
+  <divider color="subtle"/>
+  <row align="center" gap={2}>
+    <icon name="file-text" size="xl"/>
+    <box flex="1" gap={0}>
+      **2. Multi-Model Debate & Orchestration Setup**
+      <text color="secondary" size="xs">24 KB · TXT</text>
+    </box>
+    <badge color="success">Ready</badge>
+  </row>
+  [Download setup guide](sandbox:/mnt/data/Local_Multi_Model_Debate_and_Orchestration_Setup.txt)
+
+  The complete architecture, KoboldCpp Router Mode, model configuration, Open WebUI integration plan, settings, logging, troubleshooting and development stages.
+  <divider color="subtle"/>
+  <row align="center" gap={2}>
+    <icon name="code" size="xl"/>
+    <box flex="1" gap={0}>
+      **3. LocalDebateRunner.ps1**
+      <text color="secondary" size="xs">19 KB · PowerShell source</text>
+    </box>
+    <badge color="success">Ready</badge>
+  </row>
+  [Download the actual controller script](sandbox:/mnt/data/LocalDebateRunner.ps1)
+
+  Runs the debate, switches configurations through KoboldCpp Router Mode, calculates `CHANGED=1/0`, and writes transcripts and JSONL logs automatically.
+</box>
+
+A qualification: I've prepared the PowerShell script, but haven't executed it against your particular Windows/KoboldCpp installation. Treat the first run as a small integration test, not a guarantee that every runtime detail is already verified.
+
+**The first implementation has automatic debate logging, but manual RAG handoff:** you save the relevant retrieved passages into an evidence `.md` or `.txt` file. The controller handles everything after that. The guide explains the later Open WebUI Pipe integration, which can automate the handoff.
+
+## 2. How I'd run your first experiment
+
+I'd avoid involving all six models initially.
+
+| Role | Model |
+|---|---|
+| Participant A | DeepSeek-R1-Distill-Llama-8B |
+| Participant B | Ornith-1.5-9B |
+| Moderator | None initially |
+
+Use the original sampler configurations for your first run. For DeepSeek, respect its no-system-prompt preference.
+
+Start with benchmark tests 1, 3 and 5.
+
+The controller's order is deliberately optimized to reduce model reloads:
+
+1. A initial answer.
+2. B initial answer.
+3. B critiques A.
+4. A revises.
+5. A critiques B.
+6. B revises.
+
+That's three model switches rather than reloading a different model after every single contribution.
+
+I'd subsequently compare this with a solo self-review, using the same second-pass token budget. This is necessary to establish whether the debate itself helps.
+
+## 3. How common is this?
+
+You're not inventing a new field, but you're also not doing the standard local LLM enthusiast setup.
+
+There are three relevant levels:
+
+**Multi-agent systems:** These predate modern LLMs by decades. Distributed AI and multi-agent research developed through the 1980s and 1990s. The idea of different autonomous agents exchanging information and coordinating decisions wasn't invented for ChatGPT. <Cite refs={["turn596306view3"]}/>
+
+**LLM debate:** This became a distinct research direction much more recently. Yilun Du and colleagues published *Improving Factuality and Reasoning in Language Models through Multiagent Debate* at ICML 2024. Their experiments demonstrated improvements in mathematical reasoning, strategic reasoning and factual validity through multiple rounds of model discussion. <Cite refs={["turn596306view4"]}/>
+
+**Local implementations:** Frameworks such as <Entity value="Microsoft AutoGen" category="software" disambig="Multi-agent application framework"/> and <Entity value="Open WebUI" category="software" disambig="Self-hosted LLM interface"/> already support multi-agent or multi-step workflows. AutoGen documents sequential group chats, while Open WebUI specifically offers Pipes for multi-step agents. <Cite refs={["turn133232view3","turn925441view1"]}/>
+
+I don't know of a reliable survey quantifying how many local LLM users run these architectures. My assessment is that single-model chat with RAG is much more common among ordinary local users. Multi-model orchestration is more of an enthusiast, developer and research-oriented approach.
+
+There is also a reason it hasn't become the default.
+
+A 2025 ACL study specifically investigated sycophancy between debating models: agents can reinforce one another rather than critically challenge one another. Additional computation does not automatically produce additional intelligence. <Cite refs={["turn133232search0","turn133232search1"]}/>
+
+That's precisely why your revision stage, binary change tracking and correctness scoring are useful.
+
+## 4. One thought I'd like you to keep for later
+
+I wouldn't stop at debating individual answers.
+
+Eventually, I would give your system a persistent **disagreement register**.
+
+For example:
+
+```text
+PROJECT: RPG
+
+QUESTION:
+Does Dalen know Rennik's true affiliation?
+
+MODEL A:
+Probably yes.
+
+MODEL B:
+No evidence establishes this.
+
+REVISION:
+A changes to UNRESOLVED.
+B retains UNRESOLVED.
+
+SOURCE CHECK:
+No explicit disclosure recorded.
+
+STATUS:
+UNRESOLVED
+
+REVISIT WHEN:
+A new source or event establishes disclosure.
+```
+
+This is quite different from a normal chat history. You're retaining not just what the models concluded, but what they disagreed about, what evidence changed their conclusions and what remains open.
+
+For your continuity-heavy RPG and writing projects, that could become exceptionally useful.
+
+And crucially, the register doesn't need to occupy either model's context until its contents become relevant again.
+
+**My verdict:** test the little models. Not because I expect three small models to magically outperform Gemma 26B, but because this architecture gives you a measurable way of extracting more useful work from the models you already have.
+
+You may find that one is better at noticing contradictions, another at challenging interpretations, and another at preserving the final state. That's a much more interesting result than another leaderboard ranking.
+
+------------------------------------------------------------------------------
+
+MESSAGE 122
+Role: user
+Node ID: e0de0aeb-3f4a-4086-b819-913af06a58cd
+Message ID: e0de0aeb-3f4a-4086-b819-913af06a58cd
+Parent node: b5facb36-f4db-4b3b-a754-cba9530debf3
+Child nodes: 
+Created: 2026-12-15T23:20:22.248000Z
+Content type: text
+Branch: current
+
+is there a way to give me that runtime script as a .bat file? If there'd be a wrong assumption on written in a way that I can read and edit it in the .bat, I may not require you to re-edit a specific part that I can take care of myself. tho I assume that code would be written in the runtime within the .bat and therefore not accesible to me. 
+
+I'm also thinking about a pipeline that has deepseek and ornith argue and feed the agreed result towards stheno to hand the final literary output to me, with the clear instruction to not hallucinate anything but the given facts. Is there a way you can write me how to set that up? a file would be appreciated. including the file retreavel for the continuity check before each argument, combined with the full last response and the player response. 
+
+which also leads me to the question: are there other - very small local llm that could support such a pipeline meaningfully? or rather wait for the bigger models to finish and let them take care of it? But in the sense of a real specialist that may come in handy here and there? 
+
+A 2025 ACL study specifically investigated sycophancy between debating models: agents can reinforce one another rather than critically challenge one another. Additional computation does not automatically produce additional intelligence. - wouldn't it be helpful to use a particularly trained abbreviated version for that case? like there was a case where I may be mixing up a lot of things, but in the end one model only responded with "IhateyouIhateyou...." and so on. my takeaway is they can be quite... arguing apparently, in some versions. the right fine tune setup could hit the right spot. 
+
+"PROJECT: RPG
+
+QUESTION:
+Does Dalen know Rennik's true affiliation?
+
+MODEL A:
+Probably yes.
+
+MODEL B:
+No evidence establishes this.
+
+REVISION:
+A changes to UNRESOLVED.
+B retains UNRESOLVED.
+
+SOURCE CHECK:
+No explicit disclosure recorded.
+
+STATUS:
+UNRESOLVED
+
+REVISIT WHEN:
+A new source or event establishes disclosure." I suppose something like that is included in one of the .txt? Feel free to add it to the one requested in this prompt. Absolutely helpful.
+
+------------------------------------------------------------------------------
+
+MESSAGE 124
+Role: assistant
+Node ID: 48808525-37ea-41a1-83e5-3038c1ecd024
+Message ID: 48808525-37ea-41a1-83e5-3038c1ecd024
+Parent node: 46c4a8aa-bff9-4885-b4af-efe1de55c885
+Child nodes: 
+Created: 2026-12-15T23:20:31.581101Z
+Content type: text
+Branch: current
+
+A `.bat` can launch this, but it can't comfortably do the actual JSON/API orchestration by itself. The cleanest single-file option is a **self-extracting `.bat`**: its editable PowerShell section is visible in Notepad, and the batch wrapper extracts that section to a temporary `.ps1` when run. So the logic is not hidden or compiled. I'm also checking the current Router Mode request format and Open WebUI retrieval API before I prescribe the continuity pipeline, because the earlier controller should not be treated as production-ready without testing those integration details.
+
+------------------------------------------------------------------------------
+
+MESSAGE 130
+Role: assistant
+Node ID: 44ac528d-4841-49d5-90f1-d7b56d9e4ecb
+Message ID: 44ac528d-4841-49d5-90f1-d7b56d9e4ecb
+Parent node: fb341100-15ff-4665-8120-7d0606eedda0
+Child nodes: 
+Created: 2026-12-15T23:22:30.543084Z
+Content type: text
+Branch: current
+
+I found the exact APIs needed to make the RPG version more than a manual copy-and-paste exercise. Open WebUI exposes a direct knowledge-base retrieval endpoint, and KoboldCpp Router Mode selects `.kcpps` configurations by the `model` field in each chat request. The important credential distinction: **Open WebUI API key, KoboldCpp generation password, and KoboldCpp Admin Password are three separate things**. The earlier runner blurred the last two; the replacement will keep them separate. <Cite refs={["turn730282view5","turn907843view0","turn907843view3","turn198409search3"]}/>
+
+------------------------------------------------------------------------------
+
+MESSAGE 132
+Role: assistant
+Node ID: 8adc73fa-0a6b-46ef-ac28-8c3cb9e3116b
+Message ID: 8adc73fa-0a6b-46ef-ac28-8c3cb9e3116b
+Parent node: 7f997eb3-4bec-4d30-8cbe-fa9aae812f3f
+Child nodes: 
+Created: 2026-12-15T23:24:05.120497Z
+Content type: text
+Branch: current
+
+It seems like I can’t do more advanced data analysis right now. Please try again later.
+
+------------------------------------------------------------------------------
+
+MESSAGE 133
+Role: user
+Node ID: bad7a309-602b-421b-bd3a-6ff478277dd1
+Message ID: bad7a309-602b-421b-bd3a-6ff478277dd1
+Parent node: 8adc73fa-0a6b-46ef-ac28-8c3cb9e3116b
+Child nodes: 
+Created: 2026-12-18T20:43:27.085000Z
+Content type: text
+Branch: current
+
+alright, one short reminder prompt with thinking disabled: I've seen a bit of you're thinking process - enough to know that you got the link but couldn't retrieve the file from there. That's not too bad, because we need to wait anyways: another data analysis hit. I don't yet see for how long, but we'll sit that out. however, I don't know if you can access your saved thinking from the interrupted prompt after these 24-48 presumed hours, so I copy it here: 
+from pathlib import Path
+
+bat_payload = r'''@echo off
+setlocal
+set "DEBATE_BAT=%~f0"
+set "DEBATE_PS1=%TEMP%\RPG_Debate_%RANDOM%_%RANDOM%.ps1"
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$s=[System.IO.File]::ReadAllText($env:DEBATE_BAT); $m='### BEGIN POWERSHELL PAYLOAD ###'; $i=$s.IndexOf($m); if($i -lt 0){Write-Error 'Embedded PowerShell section not found.'; exit 2}; $p=$s.Substring($i+$m.Length); if($p.StartsWith([char]13+[char]10)){$p=$p.Substring(2)} elseif($p.StartsWith([char]10)){$p=$p.Substring(1)}; [System.IO.File]::WriteAllText($env:DEBATE_PS1,$p,(New-Object System.Text.UTF8Encoding($false)))"
+if errorlevel 1 (
+    echo Could not extract the embedded PowerShell code.
+    pause
+    exit /b 1
+)
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%DEBATE_PS1%"
+set "RUN_RESULT=%ERRORLEVEL%"
+
+del "%DEBATE_PS1%" >nul 2>&1
+echo.
+if not "%RUN_RESULT%"=="0" (
+    echo The RPG debate pipeline ended with an error. Check the message above.
+) else (
+    echo RPG debate pipeline completed.
+)
+pause
+exit /b %RUN_RESULT%
+
+### BEGIN POWERSHELL PAYLOAD ###
+# ============================================================================
+# EDITABLE CONFIGURATION
+# This entire file is a .BAT. The PowerShell code below this line is embedded
+# as readable text. Open this .bat in Notepad to change the settings.
+# ============================================================================
+
+# Local URLs. Open WebUI commonly uses 3000 or 8080; change if yours differs.
+$KoboldBaseUrl = 'http://127.0.0.1:5001'
+$OpenWebUIBaseUrl = 'http://127.0.0.1:3000'
+
+# Model configuration names must match the IDs returned by:
+# http://127.0.0.1:5001/v1/models
+$DefaultAnalystA = 'deepseek8b.kcpps'
+$DefaultAnalystB = 'ornith9b.kcpps'
+$DefaultNarrator = 'stheno8b.kcpps'
+
+# RPG paths. Keep source library read-only.
+$RpgOutputRoot = 'C:\rag\shared\rpg output'
+$DefaultLastNarration = Join-Path $RpgOutputRoot 'LATEST_STHENO_RESPONSE.txt'
+$DefaultPlayerResponse = Join-Path $RpgOutputRoot 'NEXT_PLAYER_RESPONSE.txt'
+$SessionOutputRoot = Join-Path $RpgOutputRoot 'debate sessions'
+$DisagreementRegister = Join-Path $RpgOutputRoot 'DISAGREEMENT_REGISTER.md'
+
+# Retrieval and context controls.
+$RetrievalTopK = 6
+$UseHybridRetrieval = $true
+$AllowNoRetrieval = $false
+$MaxRetrievedCharactersPerStage = 16000
+$RequestTimeoutSeconds = 1800
+
+# Output budgets. Increase only if a response is being cut off.
+$AnalystMaxTokens = 700
+$CritiqueMaxTokens = 500
+$RevisionMaxTokens = 600
+$NarratorMaxTokens = 1300
+
+# RPG behaviour.
+$PlayerCharacterName = 'Dalen'
+$ProjectName = 'Star Wars RPG'
+
+# ============================================================================
+# SCRIPT FUNCTIONS - normally no need to edit below this point
+# ============================================================================
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+function Read-SecretText {
+    param([string]$Prompt, [switch]$AllowBlank)
+    $secure = Read-Host -Prompt $Prompt -AsSecureString
+    $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try {
+        $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+        if (-not $AllowBlank -and [string]::IsNullOrWhiteSpace($plain)) {
+            throw 'A required secret was left blank.'
+        }
+        return $plain
+    }
+    finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+    }
+}
+
+function Add-Jsonl {
+    param([hashtable]$Record)
+    $line = $Record | ConvertTo-Json -Depth 40 -Compress
+    Add-Content -LiteralPath $script:JsonlPath -Value $line -Encoding UTF8
+}
+
+function Write-StageFile {
+    param([string]$FileName, [string]$Heading, [string]$Body)
+    $content = "# $Heading`r`n`r`n$Body`r`n"
+    Set-Content -LiteralPath (Join-Path $script:SessionDir $FileName) -Value $content -Encoding UTF8
+    Add-Content -LiteralPath $script:TranscriptPath -Value $content -Encoding UTF8
+    Add-Content -LiteralPath $script:TranscriptPath -Value "`r`n---`r`n" -Encoding UTF8
+}
+
+function Get-PropertyValue {
+    param($Object, [string]$Name, [string]$Fallback = '')
+    if ($null -eq $Object) { return $Fallback }
+    $prop = $Object.PSObject.Properties[$Name]
+    if ($null -ne $prop -and $null -ne $prop.Value) {
+        return [string]$prop.Value
+    }
+    return $Fallback
+}
+
+function Get-KnowledgeBases {
+    $all = @()
+    $page = 1
+    do {
+        $uri = "$script:OpenWebUIBaseUrl/api/v1/knowledge/?page=$page"
+        $response = Invoke-RestMethod -Uri $uri -Headers $script:OWUIHeaders -Method Get -TimeoutSec 30
+        $items = @($response.items)
+        $all += $items
+        $total = 0
+        if ($null -ne $response.total) { $total = [int]$response.total }
+        $page++
+    } while ($all.Count -lt $total -and $items.Count -gt 0)
+    return $all
+}
+
+function Select-KnowledgeBase {
+    $bases = @(Get-KnowledgeBases)
+    if ($bases.Count -eq 0) {
+        throw 'Open WebUI returned no readable Knowledge bases. Check the API key and create/index the RPG Knowledge base first.'
+    }
+
+    Write-Host ''
+    Write-Host 'Knowledge bases available to this Open WebUI API key:' -ForegroundColor Cyan
+    for ($i = 0; $i -lt $bases.Count; $i++) {
+        $name = Get-PropertyValue -Object $bases[$i] -Name 'name' -Fallback '(unnamed)'
+        $id = Get-PropertyValue -Object $bases[$i] -Name 'id' -Fallback ''
+        Write-Host ("[{0}] {1}  |  ID: {2}" -f ($i + 1), $name, $id)
+    }
+
+    $choice = Read-Host 'Choose the RPG Knowledge base number'
+    $n = 0
+    if (-not [int]::TryParse($choice, [ref]$n) -or $n -lt 1 -or $n -gt $bases.Count) {
+        throw 'Invalid Knowledge base selection.'
+    }
+
+    $selected = $bases[$n - 1]
+    $selectedId = Get-PropertyValue -Object $selected -Name 'id' -Fallback ''
+    if ([string]::IsNullOrWhiteSpace($selectedId)) {
+        throw 'Selected Knowledge base did not return an ID.'
+    }
+    return [pscustomobject]@{
+        Id = $selectedId
+        Name = (Get-PropertyValue -Object $selected -Name 'name' -Fallback 'RPG Knowledge')
+    }
+}
+
+function Get-RetrievedEvidence {
+    param([string]$Stage, [string]$StageFocus)
+
+    # Include the complete prior Stheno output and complete player turn in the
+    # retrieval query. They are also included without truncation in every model
+    # prompt below. BGE-M3's own input limit and Open WebUI's retrieval settings
+    # still apply to the embedding/query stage.
+    $query = @"
+PROJECT: $script:ProjectName
+PLAYER CHARACTER: $PlayerCharacterName
+STAGE: $Stage
+FOCUS: $StageFocus
+
+FULL PREVIOUS NARRATOR RESPONSE:
+$script:LastNarration
+
+FULL PLAYER RESPONSE:
+$script:PlayerResponse
+"@
+
+    $payload = @{
+        collection_names = @($script:KnowledgeBase.Id)
+        query = $query
+        k = $RetrievalTopK
+        hybrid = $UseHybridRetrieval
+    }
+
+    $json = $payload | ConvertTo-Json -Depth 20 -Compress
+    $uri = "$OpenWebUIBaseUrl/api/v1/retrieval/query/collection"
+
+    Write-Host "Retrieving continuity evidence for $Stage ..." -ForegroundColor DarkCyan
+    try {
+        $result = Invoke-RestMethod -Uri $uri -Method Post -Headers $script:OWUIHeaders `
+            -ContentType 'application/json' -Body $json -TimeoutSec 180
+    }
+    catch {
+        throw "Open WebUI retrieval failed during $Stage. Check the Open WebUI URL, API key, Knowledge base permissions and retrieval endpoint. Details: $($_.Exception.Message)"
+    }
+
+    $docs = @()
+    $metas = @()
+    $distances = @()
+
+    if ($null -ne $result.documents -and @($result.documents).Count -gt 0) {
+        $docs = @($result.documents[0])
+    }
+    if ($null -ne $result.metadatas -and @($result.metadatas).Count -gt 0) {
+        $metas = @($result.metadatas[0])
+    }
+    if ($null -ne $result.distances -and @($result.distances).Count -gt 0) {
+        $distances = @($result.distances[0])
+    }
+
+    $blocks = @()
+    $sourceRows = @()
+    for ($i = 0; $i -lt $docs.Count; $i++) {
+        $docText = [string]$docs[$i]
+        if ([string]::IsNullOrWhiteSpace($docText)) { continue }
+
+        $meta = $null
+        if ($i -lt $metas.Count) { $meta = $metas[$i] }
+
+        $sourceName = Get-PropertyValue -Object $meta -Name 'name' -Fallback ''
+        if (-not $sourceName) { $sourceName = Get-PropertyValue -Object $meta -Name 'source' -Fallback '' }
+        if (-not $sourceName) { $sourceName = Get-PropertyValue -Object $meta -Name 'filename' -Fallback 'Source not named in metadata' }
+
+        $fileId = Get-PropertyValue -Object $meta -Name 'file_id' -Fallback ''
+        $page = Get-PropertyValue -Object $meta -Name 'page' -Fallback ''
+        $distance = ''
+        if ($i -lt $distances.Count -and $null -ne $distances[$i]) {
+            $distance = [string]$distances[$i]
+        }
+
+        $metaText = '{}'
+        if ($null -ne $meta) { $metaText = $meta | ConvertTo-Json -Depth 15 -Compress }
+
+        $blocks += @"
+[SOURCE HIT $($i + 1)]
+Name: $sourceName
+File ID: $fileId
+Page/section: $page
+Distance/score: $distance
+Metadata: $metaText
+Passage:
+$docText
+"@
+        $sourceRows += [pscustomobject]@{
+            name = $sourceName
+            file_id = $fileId
+            page = $page
+            distance = $distance
+            metadata = $meta
+            text = $docText
+        }
+    }
+
+    if ($sourceRows.Count -eq 0) {
+        $msg = "No passages were returned for $Stage."
+        Add-Jsonl -Record @{
+            timestamp = (Get-Date).ToString('o')
+            stage = $Stage
+            retrieval_query = $query
+            retrieved_count = 0
+            warning = $msg
+        }
+        if (-not $AllowNoRetrieval) {
+            $answer = Read-Host "$msg Continue without retrieved continuity evidence? Type YES to override, anything else stops"
+            if ($answer -cne 'YES') { throw 'Stopped because the continuity retrieval returned no passages.' }
+        }
+        $evidenceText = '[NO RETRIEVED PASSAGES. The user explicitly allowed continuation or AllowNoRetrieval was enabled.]'
+    }
+    else {
+        $evidenceText = ($blocks -join "`r`n`r`n")
+    }
+
+    if ($evidenceText.Length -gt $MaxRetrievedCharactersPerStage) {
+        $evidenceText = $evidenceText.Substring(0, $MaxRetrievedCharactersPerStage) +
+            "`r`n[Retrieved text truncated by controller at MaxRetrievedCharactersPerStage. Consult the saved full retrieval JSON.]"
+    }
+
+    $safeStage = $Stage -replace '[^A-Za-z0-9_-]', '_'
+    $retrievalRecord = @{
+        timestamp = (Get-Date).ToString('o')
+        stage = $Stage
+        knowledge_base = $script:KnowledgeBase.Name
+        knowledge_base_id = $script:KnowledgeBase.Id
+        retrieval_query = $query
+        retrieved_count = $sourceRows.Count
+        hits = $sourceRows
+    }
+
+    $retrievalRecord | ConvertTo-Json -Depth 40 |
+        Set-Content -LiteralPath (Join-Path $script:SessionDir ("retrieval_{0}.json" -f $safeStage)) -Encoding UTF8
+
+    $retrievalMarkdown = @"
+# Retrieval for $Stage
+
+Knowledge base: $($script:KnowledgeBase.Name)
+Knowledge base ID: $($script:KnowledgeBase.Id)
+Retrieved passages: $($sourceRows.Count)
+
+## Exact retrieval query
+
+$query
+
+## Retrieved passages
+
+$evidenceText
+"@
+    Set-Content -LiteralPath (Join-Path $script:SessionDir ("retrieval_{0}.md" -f $safeStage)) -Value $retrievalMarkdown -Encoding UTF8
+
+    Add-Jsonl -Record @{
+        timestamp = (Get-Date).ToString('o')
+        stage = $Stage
+        retrieval_query = $query
+        retrieved_count = $sourceRows.Count
+        hits = $sourceRows
+    }
+
+    return [pscustomobject]@{
+        Text = $evidenceText
+        Hits = $sourceRows
+        Query = $query
+    }
+}
+
+function Get-Position {
+    param([string]$Text)
+    $m = [regex]::Match($Text, '(?im)^\s*POSITION\s*:\s*(YES|NO|UNRESOLVED)\b')
+    if ($m.Success) { return $m.Groups[1].Value.ToUpperInvariant() }
+    return ''
+}
+
+function Get-ContinuityStatus {
+    param([string]$Text)
+    $m = [regex]::Match($Text, '(?im)^\s*OVERALL CONTINUITY STATUS\s*:\s*(CLEAR|CONDITIONAL|CONFLICT)\b')
+    if ($m.Success) { return $m.Groups[1].Value.ToUpperInvariant() }
+    return 'UNPARSED'
+}
+
+function Get-Changed {
+    param([string]$Before, [string]$After)
+    if (-not $Before -or -not $After) { return 'UNKNOWN' }
+    if ($Before -eq $After) { return '0' }
+    return '1'
+}
+
+function Get-ModelResponse {
+    param(
+        [string]$Stage,
+        [string]$ModelConfig,
+        [string]$SystemText,
+        [string]$UserText,
+        [bool]$NoSystemPrompt,
+        [int]$MaxTokens
+    )
+
+    $freshEvidence = Get-RetrievedEvidence -Stage $Stage -StageFocus $Stage
+    $messages = @()
+
+    if ($NoSystemPrompt) {
+        $messages = @(
+            @{
+                role = 'user'
+                content = ($SystemText + "`r`n`r`n" + $UserText + "`r`n`r`nFRESH RETRIEVED CONTINUITY EVIDENCE:`r`n" + $freshEvidence.Text)
+            }
+        )
+    }
+    else {
+        $messages = @(
+            @{ role = 'system'; content = $SystemText },
+            @{
+                role = 'user'
+                content = ($UserText + "`r`n`r`nFRESH RETRIEVED CONTINUITY EVIDENCE:`r`n" + $freshEvidence.Text)
+            }
+        )
+    }
+
+    $body = @{
+        model = $ModelConfig
+        messages = $messages
+        max_tokens = $MaxTokens
+        stream = $false
+    }
+
+    $headers = @{}
+    if (-not [string]::IsNullOrWhiteSpace($script:KoboldNetworkPassword)) {
+        $headers.Authorization = "Bearer $script:KoboldNetworkPassword"
+    }
+
+    $json = $body | ConvertTo-Json -Depth 40 -Compress
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    Write-Host "Calling $ModelConfig for $Stage ..." -ForegroundColor Cyan
+
+    try {
+        $response = Invoke-RestMethod -Uri "$KoboldBaseUrl/v1/chat/completions" -Method Post `
+            -Headers $headers -ContentType 'application/json' -Body $json `
+            -TimeoutSec $RequestTimeoutSeconds
+    }
+    catch {
+        throw "KoboldCpp request failed at $Stage using $ModelConfig. Verify Router Mode, the exact .kcpps ID, the optional Network Password and model compatibility. Details: $($_.Exception.Message)"
+    }
+    finally {
+        $timer.Stop()
+    }
+
+    $answer = [string]$response.choices[0].message.content
+    if ([string]::IsNullOrWhiteSpace($answer)) {
+        throw "Model $ModelConfig returned no normal message content at $Stage. The script does not save a separate hidden reasoning_content field as an answer."
+    }
+
+    $safeStage = $Stage -replace '[^A-Za-z0-9_-]', '_'
+    $stageFile = Join-Path $script:SessionDir ("{0}.md" -f $safeStage)
+    $promptDump = ($messages | ConvertTo-Json -Depth 30)
+    $stageContent = @"
+# $Stage
+
+Model config: $ModelConfig
+Elapsed seconds: $([math]::Round($timer.Elapsed.TotalSeconds, 2))
+
+## Messages sent
+
+$promptDump
+
+## Visible model response
+
+$answer
+"@
+    Set-Content -LiteralPath $stageFile -Value $stageContent -Encoding UTF8
+    Add-Content -LiteralPath $script:TranscriptPath -Value $stageContent -Encoding UTF8
+    Add-Content -LiteralPath $script:TranscriptPath -Value "`r`n---`r`n" -Encoding UTF8
+
+    Add-Jsonl -Record @{
+        timestamp = (Get-Date).ToString('o')
+        stage = $Stage
+        model_config = $ModelConfig
+        elapsed_seconds = [math]::Round($timer.Elapsed.TotalSeconds, 2)
+        messages = $messages
+        visible_response = $answer
+        position = (Get-Position -Text $answer)
+        continuity_status = (Get-ContinuityStatus -Text $answer)
+        retrieval_count = $freshEvidence.Hits.Count
+    }
+
+    return $answer
+}
+
+function Read-TextFileOrPrompt {
+    param([string]$DefaultPath, [string]$Prompt, [switch]$AllowMissing)
+    $path = Read-Host "$Prompt [$DefaultPath]"
+    if ([string]::IsNullOrWhiteSpace($path)) { $path = $DefaultPath }
+
+    if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        if ($AllowMissing) { return [pscustomobject]@{ Path = ''; Text = '' } }
+        throw "Input file not found: $path"
+    }
+
+    return [pscustomobject]@{
+        Path = $path
+        Text = (Get-Content -LiteralPath $path -Raw -Encoding UTF8)
+    }
+}
+
+# ============================================================================
+# START
+# ============================================================================
+
+try {
+    Write-Host ''
+    Write-Host 'RPG MULTI-MODEL CONTINUITY + NARRATION PIPELINE' -ForegroundColor Green
+    Write-Host 'Requires KoboldCpp Router Mode and an indexed RPG Knowledge base in Open WebUI.'
+    Write-Host ''
+
+    $OpenWebUIKey = Read-SecretText -Prompt 'Open WebUI API key (sk-...)'
+    $script:OWUIHeaders = @{ Authorization = "Bearer $OpenWebUIKey" }
+
+    $useKoboldPassword = Read-Host 'Did you set a KoboldCpp NETWORK Password (--password) for generation requests? Y/N'
+    if ($useKoboldPassword -match '^(?i)y(es)?$') {
+        $script:KoboldNetworkPassword = Read-SecretText -Prompt 'KoboldCpp NETWORK Password'
+    }
+    else {
+        $script:KoboldNetworkPassword = ''
+    }
+    # NOTE: KoboldCpp Admin Password is NOT entered here. It protects admin
+    # functions; it is not the normal generation API password.
+
+    Write-Host ''
+    Write-Host 'Reading available KoboldCpp Router Mode model/config IDs...'
+    $modelList = Invoke-RestMethod -Uri "$KoboldBaseUrl/v1/models" -Method Get -TimeoutSec 30
+    $modelIds = @()
+    if ($modelList.data) { $modelIds = @($modelList.data | ForEach-Object { [string]$_.id }) }
+
+    if ($modelIds.Count -gt 0) {
+        Write-Host 'Router Mode IDs:'
+        $modelIds | ForEach-Object { Write-Host " - $_" }
+    }
+    else {
+        Write-Warning 'Could not read config IDs from /v1/models. You can still enter the exact filenames from the KoboldCpp Config Directory.'
+    }
+
+    $AnalystA = Read-Host "Analyst A .kcpps ID [$DefaultAnalystA]"
+    if ([string]::IsNullOrWhiteSpace($AnalystA)) { $AnalystA = $DefaultAnalystA }
+    $AnalystB = Read-Host "Analyst B .kcpps ID [$DefaultAnalystB]"
+    if ([string]::IsNullOrWhiteSpace($AnalystB)) { $AnalystB = $DefaultAnalystB }
+    $Narrator = Read-Host "Stheno narrator .kcpps ID [$DefaultNarrator]"
+    if ([string]::IsNullOrWhiteSpace($Narrator)) { $Narrator = $DefaultNarrator }
+
+    foreach ($chosen in @($AnalystA, $AnalystB, $Narrator)) {
+        if ($modelIds.Count -gt 0 -and $modelIds -notcontains $chosen) {
+            throw "Model/config ID '$chosen' was not returned by /v1/models. Use the exact ID shown above, including .kcpps."
+        }
+    }
+
+    $script:KnowledgeBase = Select-KnowledgeBase
+
+    $last = Read-TextFileOrPrompt -DefaultPath $DefaultLastNarration -Prompt 'Full previous Stheno response file (blank if this is the first turn)' -AllowMissing
+    $player = Read-TextFileOrPrompt -DefaultPath $DefaultPlayerResponse -Prompt 'Current player response file'
+    $script:LastNarration = $last.Text
+    $script:PlayerResponse = $player.Text
+
+    if ([string]::IsNullOrWhiteSpace($script:PlayerResponse)) {
+        throw 'The player response file is empty. Put the complete player turn into NEXT_PLAYER_RESPONSE.txt first.'
+    }
+
+    $sceneFocus = Read-Host 'Optional scene focus / GM instruction (press Enter for standard continuity-safe continuation)'
+    if ([string]::IsNullOrWhiteSpace($sceneFocus)) {
+        $sceneFocus = 'Continue the RPG from the exact current state. Resolve the player response without taking control of the player character.'
+    }
+
+    New-Item -ItemType Directory -Path $SessionOutputRoot -Force | Out-Null
+    $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+    $script:SessionDir = Join-Path $SessionOutputRoot $stamp
+    New-Item -ItemType Directory -Path $script:SessionDir -Force | Out-Null
+    $script:JsonlPath = Join-Path $script:SessionDir 'session.jsonl'
+    $script:TranscriptPath = Join-Path $script:SessionDir 'FULL_TRANSCRIPT.md'
+
+    $inputSnapshot = @"
+# RPG turn input
+
+Previous Stheno response file: $($last.Path)
+Player response file: $($player.Path)
+Knowledge base: $($script:KnowledgeBase.Name)
+Knowledge base ID: $($script:KnowledgeBase.Id)
+Analyst A: $AnalystA
+Analyst B: $AnalystB
+Narrator: $Narrator
+
+## FULL PREVIOUS STHENO RESPONSE
+
+$script:LastNarration
+
+## FULL PLAYER RESPONSE
+
+$script:PlayerResponse
+
+## SCENE FOCUS
+
+$sceneFocus
+"@
+    Set-Content -LiteralPath (Join-Path $script:SessionDir '00_INPUTS.md') -Value $inputSnapshot -Encoding UTF8
+    Set-Content -LiteralPath $script:TranscriptPath -Value "# Full RPG Pipeline Transcript - $stamp`r`n" -Encoding UTF8
+
+    $rpgSystem = @"
+You are an independent continuity analyst for a persistent Star Wars RPG.
+Do not narrate the final scene. Analyse the current turn and prepare a source-grounded continuity report.
+Never take control of the player character $PlayerCharacterName: do not invent their speech, actions, thoughts, decisions, feelings or intentions.
+Distinguish:
+- ESTABLISHED FACT: directly supported by a retrieved record or the supplied previous response/player response.
+- INFERENCE: plausible but not explicit.
+- UNRESOLVED: not established or disputed.
+- PROHIBITED: contradicts an established fact or exceeds player agency.
+Do not make up prices, credits, inventory, NPC knowledge, locations, chronology, communications, relationships, motives, clues or events.
+An NPC may only know information that was communicated to them or that they plausibly witnessed.
+If a continuity issue cannot be resolved from the evidence, flag it. Do not repair it silently.
+Return the exact headings requested in the task.
+"@
+
+    $round1Instructions = @"
+Review the current RPG turn. Return a concise structured report, not prose fiction.
+Use the complete last narrator response and player response as immediate conversation context, then check the newly retrieved continuity passages.
+Use exact source filenames, record names, page/section labels or metadata where available.
+Required headings:
+OVERALL CONTINUITY STATUS: CLEAR / CONDITIONAL / CONFLICT
+PLAYER RESPONSE UNDERSTOOD AS:
+ESTABLISHED FACTS:
+INFERENCES (NOT CANON):
+PLAYER-CHARACTER AGENCY BOUNDARIES:
+NPC KNOWLEDGE BOUNDARIES:
+STATE CHANGES REQUIRED (TIME / LOCATION / MONEY / INVENTORY / OBJECTS):
+SAFE GM RESPONSE OPTIONS:
+FORBIDDEN OR UNSUPPORTED MOVES:
+UNRESOLVED QUESTIONS:
+Do not force agreement with any other model; this is your independent first assessment.
+"@
+
+    $baseTurn = @"
+PROJECT: $ProjectName
+PLAYER CHARACTER: $PlayerCharacterName
+
+SCENE FOCUS:
+$sceneFocus
+
+FULL PREVIOUS STHENO RESPONSE:
+$script:LastNarration
+
+FULL PLAYER RESPONSE:
+$script:PlayerResponse
+
+Prepare your independent continuity assessment for the next GM response.
+"@
+
+    # ROUND 1: independent reports
+    $A1 = Get-ModelResponse -Stage 'A_INITIAL' -ModelConfig $AnalystA -SystemText $rpgSystem -UserText ($round1Instructions + "`r`n`r`n" + $baseTurn) -NoSystemPrompt ($AnalystA -match '(?i)deepseek.*r1|r1.*deepseek') -MaxTokens $AnalystMaxTokens
+    $B1 = Get-ModelResponse -Stage 'B_INITIAL' -ModelConfig $AnalystB -SystemText $rpgSystem -UserText ($round1Instructions + "`r`n`r`n" + $baseTurn) -NoSystemPrompt ($AnalystB -match '(?i)deepseek.*r1|r1.*deepseek') -MaxTokens $AnalystMaxTokens
+
+    # ROUND 2: critique; each receives the other's initial report and fresh retrieval.
+    $critiqueInstructions = @"
+You are the critical reviewer in a continuity audit.
+Do not disagree merely to perform a role. Identify real errors, overlooked records, chronology conflicts, knowledge leaks, unsupported state changes and player-agency violations.
+For each important objection, cite a retrieved source or say that the evidence is absent.
+Also state which parts of the other report are correct and should be retained.
+Return:
+OVERALL CONTINUITY STATUS: CLEAR / CONDITIONAL / CONFLICT
+VALID POINTS:
+MATERIAL OBJECTIONS:
+MISSED EVIDENCE:
+PLAYER-AGENCY OR STATE ERRORS:
+RECOMMENDED CORRECTIONS:
+STILL UNRESOLVED:
+"@
+
+    $Acrit = Get-ModelResponse -Stage 'A_CRITIQUE_B' -ModelConfig $AnalystA -SystemText $rpgSystem -UserText @"
+$critiqueInstructions
+
+CURRENT TURN:
+$baseTurn
+
+YOUR TASK:
+Critique Analyst B's initial report. Use the fresh retrieved evidence supplied after this message.
+
+ANALYST B INITIAL REPORT:
+$B1
+"@ -NoSystemPrompt ($AnalystA -match '(?i)deepseek.*r1|r1.*deepseek') -MaxTokens $CritiqueMaxTokens
+
+    $Bcrit = Get-ModelResponse -Stage 'B_CRITIQUE_A' -ModelConfig $AnalystB -SystemText $rpgSystem -UserText @"
+$critiqueInstructions
+
+CURRENT TURN:
+$baseTurn
+
+YOUR TASK:
+Critique Analyst A's initial report. Use the fresh retrieved evidence supplied after this message.
+
+ANALYST A INITIAL REPORT:
+$A1
+"@ -NoSystemPrompt ($AnalystB -match '(?i)deepseek.*r1|r1.*deepseek') -MaxTokens $CritiqueMaxTokens
+
+    # ROUND 3: right of reply. Each model sees the critique addressed to itself.
+    $revisionInstructions = @"
+This is your right of reply. Re-evaluate your own initial report using the critique directed at you and the freshly retrieved sources.
+You may revise, partially revise, or retain your earlier assessment. Do not change merely to agree. Do not defend an error merely to preserve consistency.
+Keep facts and inferences separate.
+Return:
+OVERALL CONTINUITY STATUS: CLEAR / CONDITIONAL / CONFLICT
+WHAT I RETAIN:
+WHAT I CHANGE:
+WHY I CHANGE OR RETAIN IT:
+ESTABLISHED FACTS WITH SOURCE REFERENCES:
+INFERENCES (NOT CANON):
+PLAYER-CHARACTER AGENCY BOUNDARIES:
+NPC KNOWLEDGE BOUNDARIES:
+STATE CHANGES REQUIRED:
+SAFE GM RESPONSE OPTIONS:
+FORBIDDEN OR UNSUPPORTED MOVES:
+UNRESOLVED DISAGREEMENTS:
+"@
+
+    $A2 = Get-ModelResponse -Stage 'A_REVISION' -ModelConfig $AnalystA -SystemText $rpgSystem -UserText @"
+$revisionInstructions
+
+CURRENT TURN:
+$baseTurn
+
+YOUR ORIGINAL REPORT:
+$A1
+
+ANALYST B'S CRITIQUE OF YOUR REPORT:
+$Bcrit
+
+ANALYST B'S INITIAL REPORT:
+$B1
+"@ -NoSystemPrompt ($AnalystA -match '(?i)deepseek.*r1|r1.*deepseek') -MaxTokens $RevisionMaxTokens
+
+    $B2 = Get-ModelResponse -Stage 'B_REVISION' -ModelConfig $AnalystB -SystemText $rpgSystem -UserText @"
+$revisionInstructions
+
+CURRENT TURN:
+$baseTurn
+
+YOUR ORIGINAL REPORT:
+$B1
+
+ANALYST A'S CRITIQUE OF YOUR REPORT:
+$Acrit
+
+ANALYST A'S INITIAL REPORT:
+$A1
+"@ -NoSystemPrompt ($AnalystB -match '(?i)deepseek.*r1|r1.*deepseek') -MaxTokens $RevisionMaxTokens
+
+    $statusA1 = Get-ContinuityStatus -Text $A1
+    $statusA2 = Get-ContinuityStatus -Text $A2
+    $statusB1 = Get-ContinuityStatus -Text $B1
+    $statusB2 = Get-ContinuityStatus -Text $B2
+    $changedA = Get-Changed -Before $statusA1 -After $statusA2
+    $changedB = Get-Changed -Before $statusB1 -After $statusB2
+
+    if ($statusA2 -eq 'CONFLICT' -or $statusB2 -eq 'CONFLICT') {
+        $jointStatus = 'CONFLICT - USER REVIEW REQUIRED'
+    }
+    elseif ($statusA2 -eq 'CONDITIONAL' -or $statusB2 -eq 'CONDITIONAL') {
+        $jointStatus = 'CONDITIONAL - PRESERVE THE CAVEATS'
+    }
+    elseif ($statusA2 -eq 'CLEAR' -and $statusB2 -eq 'CLEAR') {
+        $jointStatus = 'BOTH REPORT CLEAR - SOURCE CHECK STILL REQUIRED'
+    }
+    else {
+        $jointStatus = 'UNPARSED / DISAGREEMENT - MANUAL REVIEW REQUIRED'
+    }
+
+    $debateHandoff = @"
+# Debate handoff for Stheno
+
+This packet contains the two revised reports. It is NOT a new canon source.
+A statement does not become a fact merely because both models repeat it.
+Treat as established only what is directly supported by the fresh retrieved records or supplied turn text.
+If the two reports disagree, preserve the disagreement as unresolved. Do not silently choose a side.
+
+Joint status: $jointStatus
+
+Analyst A initial status: $statusA1
+Analyst A revised status: $statusA2
+Analyst A status changed: $changedA
+
+Analyst B initial status: $statusB1
+Analyst B revised status: $statusB2
+Analyst B status changed: $changedB
+
+## Analyst A revised report
+
+$A2
+
+## Analyst B revised report
+
+$B2
+
+## Player character boundary
+
+Never write $PlayerCharacterName's next action, dialogue, thoughts, decisions or feelings. The player controls that character.
+"@
+    Set-Content -LiteralPath (Join-Path $script:SessionDir '07_DEBATE_HANDOFF_FOR_STHENO.md') -Value $debateHandoff -Encoding UTF8
+
+    # Final Stheno narrative stage, with another fresh RAG retrieval.
+    $sthSystem = @"
+You are the literary narrator and GM for a persistent Star Wars roleplaying game.
+Your task is to write the next in-world response using the supplied player turn, previous narration, retrieved continuity evidence and debate handoff.
+
+HARD CONTINUITY RULES:
+- Never invent or alter established canon, chronology, locations, money, inventory, objects, communications, relationships, identities, motives or character knowledge.
+- Never silently promote an inference or unresolved disagreement into fact.
+- Never let an NPC know something they have not learned or witnessed.
+- Never write the player character $PlayerCharacterName's actions, speech, thoughts, intentions, feelings or decisions. The player owns that character.
+- Do not decide what the player does next.
+- Do not omit consequences explicitly required by the supplied facts.
+- Do not invent prices or debit/credit transactions.
+- Do not introduce new clues, people, locations, devices or revelations unless the debate handoff explicitly marks that kind of GM invention as permitted.
+- If the continuity reports disagree, avoid the disputed fact or preserve the uncertainty in the scene.
+
+LITERARY FREEDOM:
+You may write natural prose, dialogue for NPCs and modest sensory description, but only in ways consistent with the evidence and the approved response options.
+You may not use literary embellishment to smuggle in a new factual event.
+Keep the scene immersive, grounded and appropriately paced.
+Do not show the internal debate to the player.
+Do not include a meta-analysis unless the player explicitly asked for one.
+"@
+
+    $sthUser = @"
+Write the next RPG response.
+
+PROJECT:
+$ProjectName
+
+SCENE FOCUS:
+$sceneFocus
+
+FULL PREVIOUS NARRATOR RESPONSE:
+$script:LastNarration
+
+FULL PLAYER RESPONSE:
+$script:PlayerResponse
+
+DEBATE HANDOFF:
+$debateHandoff
+
+IMPORTANT:
+The two reports are advice, not canon. Verify every asserted fact against the retrieved passages supplied below.
+Use only the shared, source-supported conclusions. Keep unresolved disputes unresolved.
+Do not take control of $PlayerCharacterName.
+Write the literary scene only. Stop at a natural point where the player can decide their next action.
+"@
+
+    $sthAnswer = Get-ModelResponse -Stage 'STHENO_FINAL' -ModelConfig $Narrator -SystemText $sthSystem -UserText $sthUser -NoSystemPrompt $false -MaxTokens $NarratorMaxTokens
+
+    Write-StageFile -FileName '08_FINAL_Sth eno_RESPONSE.md' -Heading 'Final Stheno narration' -Body $sthAnswer
+
+    # Store the latest complete Stheno output for the next turn.
+    New-Item -ItemType Directory -Path $RpgOutputRoot -Force | Out-Null
+    $latestPath = Join-Path $RpgOutputRoot 'LATEST_STHENO_RESPONSE.txt'
+    Set-Content -LiteralPath $latestPath -Value $sthAnswer -Encoding UTF8
+
+    # Human-readable disagreement register. It is never promoted to source canon.
+    $registerEntry = @"
+
+---
+
+PROJECT: $ProjectName
+SESSION: $stamp
+
+QUESTION:
+Respond to the latest player turn while preserving RPG continuity.
+
+MODEL A:
+$AnalystA
+Initial status: $statusA1
+Revised status: $statusA2
+Status changed (1/0): $changedA
+
+MODEL B:
+$AnalystB
+Initial status: $statusB1
+Revised status: $statusB2
+Status changed (1/0): $changedB
+
+SOURCE CHECK:
+Open WebUI knowledge base: $($script:KnowledgeBase.Name)
+Knowledge base ID: $($script:KnowledgeBase.Id)
+Per-stage retrieval records: retrieval_*.json and retrieval_*.md in this session folder.
+
+STATUS:
+$jointStatus
+
+REVISIT WHEN:
+- A new player response changes the situation.
+- A new source establishes or contradicts a disputed fact.
+- A later event supplies missing character knowledge or state information.
+
+IMPORTANT:
+This is a review record, not canonical RPG state. Do not treat model-generated claims as facts without checking the linked source passages.
+
+SESSION FOLDER:
+$script:SessionDir
+
+FINAL NARRATION:
+$latestPath
+"@
+    Add-Content -LiteralPath $DisagreementRegister -Value $registerEntry -Encoding UTF8
+
+    Add-Jsonl -Record @{
+        timestamp = (Get-Date).ToString('o')
+        stage = 'SESSION_COMPLETE'
+        analyst_a = $AnalystA
+        analyst_b = $AnalystB
+        narrator = $Narrator
+        analyst_a_initial_status = $statusA1
+        analyst_a_revised_status = $statusA2
+        analyst_a_status_changed = $changedA
+        analyst_b_initial_status = $statusB1
+        analyst_b_revised_status = $statusB2
+        analyst_b_status_changed = $changedB
+        joint_status = $jointStatus
+        final_narration_file = $latestPath
+    }
+
+    Write-Host ''
+    Write-Host 'RPG pipeline completed.' -ForegroundColor Green
+    Write-Host "Final Stheno narration: $latestPath"
+    Write-Host "Session audit folder: $script:SessionDir"
+    Write-Host "Disagreement register: $DisagreementRegister"
+    Write-Host ''
+    Write-Host 'Read the final scene and the disagreement register before treating anything as canonical.'
+}
+catch {
+    Write-Host ''
+    Write-Host "PIPELINE ERROR: $($_.Exception.Message)" -ForegroundColor Red
+    if ($script:SessionDir) {
+        Add-Content -LiteralPath (Join-Path $script:SessionDir 'ERROR.txt') -Value $_.Exception.ToString() -Encoding UTF8
+        Write-Host "Partial logs, if any, remain in: $script:SessionDir"
+    }
+    exit 1
+}
+finally {
+    $OpenWebUIKey = $null
+    $script:KoboldNetworkPassword = $null
+    $script:OWUIHeaders = $null
+}
+'''
+
+setup = r"""RPG MULTI-MODEL DEBATE + STHENO NARRATION PIPELINE
+Windows / KoboldCpp Router Mode / Open WebUI RAG
+Version 1.0 | December 2026
+
+WHAT THIS PACKAGE DOES
+The companion BAT file is a single-file launcher with readable, embedded PowerShell. You can open it in Notepad and edit the configuration block at the top of the PowerShell section.
+
+The pipeline:
+1. Reads the complete previous Stheno response.
+2. Reads the complete new player response.
+3. Queries your RPG Knowledge base through Open WebUI before every model stage.
+4. Sends the retrieved continuity material, full prior narration and full player response to DeepSeek and Ornith.
+5. Gets independent assessments.
+6. Has the models critique each other.
+7. Gives each model one right-of-reply / revision.
+8. Passes both revised reports and their unresolved disagreements to Stheno.
+9. Retrieves continuity again before Stheno writes.
+10. Saves the complete visible debate, retrieval results and final narration.
+11. Updates LATEST_STHENO_RESPONSE.txt for the next turn.
+12. Appends a human-readable Disagreement Register.
+
+The initial version uses two analysts and one Stheno narrator. It runs models sequentially through one KoboldCpp Router Mode server. It does not keep all three models resident simultaneously.
+
+IMPORTANT LIMITATION
+This is a first working integration design, not a promise that every possible KoboldCpp/Open WebUI installation has identical endpoint behaviour. The script must be tested against your exact versions and local URLs. It fails loudly when the knowledge retrieval endpoint returns no passages unless you explicitly override that safeguard.
+
+======================================================================
+PART 1 - FILES AND FOLDER STRUCTURE
+======================================================================
+
+Put the downloaded .bat somewhere convenient, e.g.:
+
+C:\rag\tools\RPG_Debate_Orchestrator.bat
+
+Use your existing folders:
+
+C:\rag\
+    library - read only\
+        RPG\
+            canon\
+            legends\
+            ...
+    shared\
+        rpg output\
+            LATEST_STHENO_RESPONSE.txt
+            NEXT_PLAYER_RESPONSE.txt
+            DISAGREEMENT_REGISTER.md
+            debate sessions\
+                [one folder per run]
+
+The source library remains read-only. The script writes only to the shared RPG output area.
+
+Create these two text files yourself:
+
+1. C:\rag\shared\rpg output\NEXT_PLAYER_RESPONSE.txt
+   Put the player's complete next response here. Overwrite it for every new turn.
+
+2. C:\rag\shared\rpg output\LATEST_STHENO_RESPONSE.txt
+   On the first run, this may not exist. The script allows an empty previous response.
+   After a successful run, the script writes Stheno's complete final narration here.
+
+Do not put generated model analysis into the read-only RPG source library. Debate transcripts and disagreement records belong in output.
+
+======================================================================
+PART 2 - REQUIREMENTS
+======================================================================
+
+Required:
+- KoboldCpp with Router Mode.
+- A .kcpps configuration for DeepSeek-R1-Distill-Llama-8B.
+- A .kcpps configuration for Ornith-1.5-9B.
+- A .kcpps configuration for Stheno v3.2.
+- Open WebUI with an indexed RPG Knowledge base.
+- BGE-M3 or another working embedding model in Open WebUI.
+- Windows PowerShell 5.1 or PowerShell 7.
+- The supplied RPG_Debate_Orchestrator.bat.
+
+No separate Python runtime, AutoGen, CrewAI, LangGraph, Ollama or second vector database is needed for this first version.
+
+======================================================================
+PART 3 - IMPORTANT CREDENTIAL DISTINCTION
+======================================================================
+
+There are THREE distinct credentials. Do not confuse them.
+
+A. Open WebUI API key
+- Used by the BAT script to query the RPG Knowledge base.
+- Usually begins with sk-.
+- Create it in Open WebUI: Settings > Authentication (admin) > enable API keys.
+- Then Profile > API keys > Create new secret key.
+- Use this when the BAT script asks for the Open WebUI API key.
+
+B. KoboldCpp Network Password
+- This is the ordinary generation/API password, configured in KoboldCpp's Network settings or by --password.
+- It protects generation requests such as POST /v1/chat/completions.
+- The script asks for it only if you have configured it.
+- If you have not configured a KoboldCpp Network Password, answer NO.
+
+C. KoboldCpp Admin Password
+- Protects administration functions in Admin Mode.
+- It is not the same thing as the normal generation API password.
+- Do NOT enter the Admin Password when the BAT script asks for the Network Password.
+- The script does not need the Admin Password for ordinary Router Mode chat-completion requests.
+
+This distinction corrects a conflation in the earlier basic runner. Keep the credentials separate.
+
+If Open WebUI API Endpoint Restrictions are enabled, make sure the key is allowed to access:
+- GET /api/v1/knowledge/
+- POST /api/v1/retrieval/query/collection
+
+======================================================================
+PART 4 - KOBOLDCPP ROUTER MODE
+======================================================================
+
+1. Create a configuration folder, for example:
+   C:\rag\kobold-model-configs
+
+2. Put the saved .kcpps configuration files in that folder.
+   They can be saved copies of your existing model configurations; the .kcpps files point to the model files.
+
+3. Prepare these three configurations:
+   deepseek8b.kcpps
+   ornith9b.kcpps
+   stheno8b.kcpps
+
+   The exact names can differ. The BAT asks for the actual IDs and shows the IDs returned by KoboldCpp.
+
+4. Test each configuration by loading it normally first. Confirm the model, chat template, context size and sampler work.
+
+5. Open the KoboldCpp launcher > Admin tab:
+   - Enable Model Administration: ON
+   - Admin Password: set a password
+   - Config Directory: C:\rag\kobold-model-configs
+   - Router Mode: ON
+   - Request Timeout: 1800 seconds is a reasonable initial allowance for slow model swaps
+   - Auto Unload Timeout: leave 0 for the first tests
+
+6. Keep the normal local API port at 5001 unless you deliberately use another port.
+
+7. Launch KoboldCpp.
+
+8. Open:
+   http://127.0.0.1:5001/v1/models
+
+   The response should list the model/config IDs. The .kcpps extension is part of the model identifier.
+
+9. The script sends:
+   POST http://127.0.0.1:5001/v1/chat/completions
+   with the selected config filename in the request's model field.
+
+Router Mode selects a different config/model for each generation request. It waits for the new model to load and then returns the answer. This is suitable for the laptop because only one large model needs to be loaded at a time.
+
+Do not enable Remote Tunnel or expose port 5001 to the public internet. Keep the service bound to localhost / your trusted local machine. Admin Mode should have a password.
+
+======================================================================
+PART 5 - OPEN WEBUI RPG KNOWLEDGE BASE
+======================================================================
+
+Before running the pipeline:
+1. Open Open WebUI.
+2. Create or select a Knowledge base for RPG continuity.
+3. Add your established RPG records, summaries and canonical state documents.
+4. Ensure processing completed successfully.
+5. Configure the embedding model under Admin Settings > Documents.
+6. BGE-M3 is a suitable multilingual embedding model.
+7. Enable Hybrid Search if you want semantic vector retrieval combined with BM25 keyword search.
+8. Test the knowledge base manually with queries for names, dates, inventory, locations and prior events.
+
+The script asks Open WebUI for the Knowledge base list and lets you select the RPG one by name/number. It uses the returned ID for each retrieval.
+
+Open WebUI retrieval endpoint:
+POST /api/v1/retrieval/query/collection
+
+Body:
+{
+  "collection_names": ["YOUR_RPG_KNOWLEDGE_ID"],
+  "query": "the continuity question and current turn",
+  "k": 6,
+  "hybrid": true
+}
+
+The response includes retrieved document text and metadata. The script saves every retrieval result as JSON and Markdown before using it in the model prompt.
+
+The script makes a fresh retrieval call before:
+- DeepSeek initial assessment;
+- Ornith initial assessment;
+- DeepSeek critique;
+- Ornith critique;
+- DeepSeek revision;
+- Ornith revision;
+- Stheno final narration.
+
+This means later stages can retrieve facts relevant to the specific argument or criticism, not merely reuse one stale retrieval snapshot.
+
+The retrieval query contains the full previous Stheno response and full player response plus a stage-specific focus. Each model prompt also receives the complete previous response and complete player response. The full source text is preserved in the session input snapshot.
+
+If the previous narration becomes extremely long, check that it fits within the embedding model's input capacity and the chat model's context budget. The full text is never intentionally shortened by the BAT script, but the embedding model itself has a finite input limit.
+
+======================================================================
+PART 6 - PREPARE EACH MODEL CONFIG
+======================================================================
+
+A. DEEPSEEK-R1-DISTILL-LLAMA-8B
+- The official R1 guidance recommends avoiding a system prompt.
+- The BAT detects a config name containing "deepseek" and sends the instructions in the user message.
+- Start with temperature around 0.6 and top_p around 0.95.
+- The exact third-party uncensored derivative may behave differently from the official model.
+- Use a factual debate configuration, not a creative roleplay configuration.
+
+B. ORNITH-1.5-9B
+- Use a clear system prompt for the continuity-review role.
+- Create a separate factual/debate .kcpps configuration.
+- A starting temperature experiment around 0.7-0.85 and top_p 0.9-0.95 is reasonable, but test it.
+- Do not confuse reduced refusal behaviour with factual reliability.
+
+C. STHENO V3.2
+- Use a separate narration configuration.
+- Its normal creative preset may be too unconstrained for continuity-sensitive GM output.
+- Set a moderate creative temperature and keep the system prompt strict.
+- The final Stheno prompt allows prose and NPC dialogue, but forbids new durable facts, unapproved state changes and taking control of Dalen.
+- The script sends the debate reports to Stheno as guidance, not as canonical truth.
+
+The script sends the model identifier, chat messages, max_tokens and stream=false. It does not override sampler parameters in the HTTP request. Use the settings saved in each model's .kcpps configuration / KoboldCpp setup. Confirm that your chosen KoboldCpp build actually applies the intended model-specific defaults after each Router Mode switch.
+
+======================================================================
+PART 7 - RUN THE BAT
+======================================================================
+
+1. Ensure KoboldCpp Router Mode is running.
+2. Ensure Open WebUI is running.
+3. Make sure NEXT_PLAYER_RESPONSE.txt contains the new player turn.
+4. If this is not the first turn, ensure LATEST_STHENO_RESPONSE.txt contains the complete previous Stheno output.
+5. Double-click RPG_Debate_Orchestrator.bat.
+
+The script asks for:
+- Open WebUI API key.
+- Whether a KoboldCpp Network Password is configured.
+- Analyst A config ID.
+- Analyst B config ID.
+- Stheno narrator config ID.
+- RPG Knowledge base.
+- Previous Stheno response file.
+- Player response file.
+- Optional scene focus.
+
+The PowerShell code is embedded visibly in the BAT. Open it in Notepad and edit the configuration block near the top if your paths, model names or ports differ.
+
+The script extracts its own embedded PowerShell section to a temporary .ps1 in %TEMP%, runs it, and deletes the temporary copy when finished. The code is not compiled or hidden.
+
+======================================================================
+PART 8 - PIPELINE STAGES
+======================================================================
+
+STAGE 1 - INDEPENDENT ANALYSIS
+DeepSeek and Ornith each receive:
+- full previous Stheno response;
+- full player response;
+- fresh retrieved continuity evidence;
+- task focus.
+
+They do not see each other's initial report.
+
+Each report must include:
+- overall continuity status: CLEAR / CONDITIONAL / CONFLICT;
+- what the player actually did or said;
+- established facts;
+- inferences, clearly not canon;
+- player-character agency boundaries;
+- NPC knowledge boundaries;
+- state changes required;
+- safe GM response options;
+- forbidden or unsupported moves;
+- unresolved questions.
+
+STAGE 2 - CRITIQUE
+Each model receives the other's initial report and fresh RAG retrieval.
+It identifies real errors, omissions, knowledge leaks, chronology issues, unsupported assumptions and player-agency violations.
+
+STAGE 3 - RIGHT OF REPLY
+Each model sees the critique directed at its own answer and gets one opportunity to revise or retain its original assessment.
+It must identify what it changed and why.
+
+STAGE 4 - HANDOFF
+The controller saves both revised reports and their statuses.
+It does not pretend to algorithmically understand every semantic claim or force a false consensus.
+
+Stheno is instructed:
+- use only source-supported facts;
+- preserve disagreements;
+- do not treat model agreement as proof;
+- leave unsupported claims unresolved.
+
+STAGE 5 - FINAL LITERARY RESPONSE
+Stheno receives:
+- complete previous narration;
+- complete player response;
+- fresh continuity retrieval;
+- both revised analyst reports;
+- debate handoff;
+- strict player-agency and canon rules.
+
+It writes the final scene and stops at a natural point for the player.
+
+======================================================================
+PART 9 - FULL LAST RESPONSE AND PLAYER RESPONSE
+======================================================================
+
+This is deliberate.
+
+The last assistant/narrator response may contain:
+- NPC actions and knowledge;
+- current location and time;
+- items handed over or moved;
+- commitments or promises;
+- events that have happened but have not yet been added to summaries.
+
+The new player response may:
+- change the situation;
+- reveal player intent;
+- introduce dialogue;
+- trigger an action;
+- correct an assumption.
+
+The full text of BOTH is sent to every model stage. The script also uses both as part of each fresh retrieval query.
+
+Do not replace the full previous narration with a short summary if a small detail could matter. The RAG library supplies older continuity; the full previous response captures the immediate state transition.
+
+The script preserves the input text in 00_INPUTS.md for later auditing.
+
+======================================================================
+PART 10 - DISAGREEMENT REGISTER
+======================================================================
+
+The controller appends a record to:
+
+C:\rag\shared\rpg output\DISAGREEMENT_REGISTER.md
+
+Example:
+
+PROJECT: RPG
+
+QUESTION:
+Does Dalen know Rennik's true affiliation?
+
+MODEL A:
+Probably yes.
+
+MODEL B:
+No evidence establishes this.
+
+REVISION:
+A changes to UNRESOLVED.
+B retains UNRESOLVED.
+
+SOURCE CHECK:
+No explicit disclosure recorded.
+
+STATUS:
+UNRESOLVED
+
+REVISIT WHEN:
+A new source or event establishes disclosure.
+
+In the actual run, the register also stores:
+- model/config names;
+- initial and revised continuity statuses;
+- whether the status changed (1/0);
+- Open WebUI Knowledge base name and ID;
+- session folder containing the retrieved source records.
+
+The status logic is intentionally conservative:
+- If either revised model reports CONFLICT, the register says user review is required.
+- If either reports CONDITIONAL, caveats must be preserved.
+- Only if both report CLEAR does it say both report clear, with source checking still required.
+- If status parsing fails, the register says manual review is required.
+
+This is not a canonical state update. It is a review record. Do not automatically promote model-generated claims into the RPG library.
+
+======================================================================
+PART 11 - WHERE THE LOGS GO
+======================================================================
+
+Each run creates a timestamped folder:
+
+C:\rag\shared\rpg output\debate sessions\YYYYMMDD_HHMMSS\
+
+It contains:
+- 00_INPUTS.md
+- retrieval_A_INITIAL.json / .md
+- retrieval_B_INITIAL.json / .md
+- retrieval_A_CRITIQUE_B.json / .md
+- retrieval_B_CRITIQUE_A.json / .md
+- retrieval_A_REVISION.json / .md
+- retrieval_B_REVISION.json / .md
+- retrieval_STHENO_FINAL.json / .md
+- stage outputs with full visible prompts and model responses
+- 07_DEBATE_HANDOFF_FOR_STHENO.md
+- 08_FINAL_STHENO_RESPONSE.md
+- FULL_TRANSCRIPT.md
+- session.jsonl
+- ERROR.txt if the run fails after the session begins
+
+The JSONL file is intended for later automated analysis, such as counting how often DeepSeek changes its status, whether revisions improve continuity, how often the models disagree, and which sources appear repeatedly.
+
+The script logs visible model answers, prompts and retrieved source text. It does not capture hidden internal chain-of-thought or a private reasoning trace. The useful audit trail is the evidence, explicit reasons, objections, revisions and decision.
+
+======================================================================
+PART 12 - SETTINGS FOR YOUR HARDWARE
+======================================================================
+
+Your HP OMEN has 8 GB VRAM and 16 GB system RAM. Sequential model swapping is preferable to multiple resident instances.
+
+Initial recommendations:
+- Context per analyst config: start at 4K-8K depending on how large the last response and player response are.
+- Use Q8_0 KV cache where supported and Flash Attention is enabled.
+- Reduce prompt/batch sizes if memory spikes during prompt ingestion.
+- Keep only one model loaded at a time.
+- Avoid having Open WebUI index huge corpora during a CPU-heavy debate run.
+- Do not treat Windows pagefile use as a substitute for RAM.
+- The complete previous response and player turn are sent to every stage. If those alone exceed the context, the model cannot reliably obey the pipeline. Reduce unrelated verbosity or increase context only if memory allows.
+- Output limits are 700/500/600/1300 tokens by default in the BAT. Increase if the model is truncated; each extra token adds time and context pressure.
+
+The retrieval database is external to the chat model. The source documents and session logs do not remain inside the KV cache.
+
+======================================================================
+PART 13 - TEST BEFORE USING IN A LIVE RPG
+======================================================================
+
+Use a short test turn first.
+
+1. Put a short previous Stheno response in LATEST_STHENO_RESPONSE.txt.
+2. Put a short harmless player response in NEXT_PLAYER_RESPONSE.txt.
+3. Confirm the RPG Knowledge base contains at least a few relevant records.
+4. Run the BAT.
+5. Check each stage's retrieval_*.md file.
+6. Verify the model actually received the full prior response and full player reply.
+7. Verify the model names in session logs.
+8. Verify that Stheno's output was written to LATEST_STHENO_RESPONSE.txt.
+9. Verify the disagreement register appended a new entry.
+10. Inspect all outputs before continuing the actual campaign.
+
+If retrieval returns no results, the script stops by default. This is intentional: a "continuity check" that quietly ran without continuity evidence is worse than an obvious failure.
+
+If you intentionally want to test a model without retrieval, change:
+$AllowNoRetrieval = $true
+near the top of the BAT. Change it back to false for normal RPG use.
+
+======================================================================
+PART 14 - SECURITY AND FAILURE MODES
+======================================================================
+
+- Keep KoboldCpp and Open WebUI bound to localhost or a trusted LAN only.
+- Do not put API keys directly into the BAT file.
+- The script asks for API keys securely at runtime.
+- Do not share the session folder publicly; it contains your RPG content and API-request logs.
+- Keep the Admin Password and Network Password distinct.
+- Update Open WebUI and KoboldCpp before relying on API automation.
+- If Open WebUI API endpoint restrictions are enabled, permit the exact required paths.
+- If a model ID is not listed by /v1/models, the script stops rather than guessing.
+- If no passages are retrieved, it stops unless you type the explicit override.
+- If one analyst says CONFLICT, the output is marked for user review.
+- If a model returns malformed headings, the status becomes UNPARSED / manual review.
+- If a model crashes or the request times out, the session folder retains completed stages and an error record.
+
+======================================================================
+PART 15 - WHY THIS IS BETTER THAN A SIMPLE GROUP CHAT
+======================================================================
+
+The agents are not just chatting.
+- Retrieval is fresh before every argument.
+- The full immediate scene history is preserved.
+- The player-character boundary is explicit.
+- Initial assessments are independent.
+- Critiques are symmetrical.
+- Each participant gets one right of reply.
+- Stheno receives both revised reports, not an unexamined consensus.
+- The controller writes the audit record without asking the model to remember to log.
+- Unresolved questions remain in an external register.
+
+This gives you a persistent, inspectable record of why a response was considered safe to narrate.
+
+The system still cannot guarantee correctness. Both models can share blind spots, and an incorrect source summary can mislead both. Always inspect contradictions and retain original evidence.
+
+======================================================================
+REFERENCES
+======================================================================
+
+KoboldCpp Router Mode / Admin:
+https://koboldcpp.net/docs/settings/admin-mode/
+
+KoboldCpp API overview:
+https://koboldcpp.net/docs/api/overview/
+
+KoboldCpp API endpoints:
+https://koboldcpp.net/docs/api/endpoints/
+
+Open WebUI API quickstart:
+https://docs.openwebui.com/reference/api/
+
+Open WebUI API keys:
+https://docs.openwebui.com/features/authentication-access/api-keys/
+
+Open WebUI Files and Knowledge API:
+https://docs.openwebui.com/reference/api/files-and-knowledge/
+
+Open WebUI Chat Completions with knowledge:
+https://docs.openwebui.com/reference/api/completions/
+
+END OF GUIDE
+"""
+
+out = Path("/mnt/data")
+bat_path = out / "RPG_Debate_Orchestrator.bat"
+guide_path = out / "RPG_Debate_Orchestrator_Setup.txt"
+
+bat_path.write_text(bat_payload, encoding="utf-8")
+guide_path.write_text(setup, encoding="utf-8")
+
+print("Created:")
+for p in (bat_path, guide_path):
+    print(f"- {p.name}: {p.stat().st_size:,} bytes; {len(p.read_text(encoding='utf-8').splitlines()):,} lines")
+
+------------------------------------------------------------------------------
+
+MESSAGE 135
+Role: assistant
+Node ID: 366da93e-f561-4ff4-bfac-025f350daa58
+Message ID: 366da93e-f561-4ff4-bfac-025f350daa58
+Parent node: bf929681-5e70-48fa-84f7-f9e77a6af836
+Child nodes: 
+Created: 2026-12-18T20:43:36.155508Z
+Content type: text
+Branch: current
+
+The handover is now in this conversation. I have the complete BAT payload, the setup guide, the intended folder structure and the pipeline design.
+
+A few important points are preserved:
+
+- DeepSeek 8B and Ornith 9B work as independent analysts.
+- Both critique each other and get one opportunity to revise.
+- Every stage performs a fresh continuity retrieval through Open WebUI.
+- The complete previous Stheno response and player response are included.
+- Stheno receives the revised reports and produces the final literary response.
+- Logs, retrieval evidence, revisions and disagreements are saved automatically.
+- The disagreement register is separate from canonical RPG records.
+
+**One thing before treating the supplied code as finished:** I can already spot a filename typo in the final-output logging section. I'd also want to validate the Open WebUI retrieval endpoint and response handling against your installed version before calling this a working pipeline.
+
+I don't need the interrupted session's hidden reasoning. Your pasted material is sufficient to reconstruct the work and continue from the actual implementation.
+
+And importantly, I won't mistake a generated script for a tested script. We've had enough adventures with software already.
+
+------------------------------------------------------------------------------
+

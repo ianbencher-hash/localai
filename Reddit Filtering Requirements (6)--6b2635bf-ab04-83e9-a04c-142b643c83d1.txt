@@ -1,0 +1,2181 @@
+Conversation: Reddit Filtering Requirements (6)
+Filename theme: Reddit Filtering Requirements (6)
+Conversation ID: 6b2635bf-ab04-83e9-a04c-142b643c83d1
+Created UTC: 2026-12-19T07:44:02.518248Z
+Updated UTC: 2026-12-20T20:41:00.353222Z
+Source member: conversations-001.json
+Mapping nodes: 159; message nodes: 158
+All mapping nodes and raw message content are preserved in the accompanying JSONL files.
+
+==============================================================================
+
+MESSAGE 1
+Role: assistant
+Node ID: 1291331a-f02c-481b-be3e-972d6e0b9c21
+Message ID: 1291331a-f02c-481b-be3e-972d6e0b9c21
+Parent node: 033ad507-6887-48ed-bdd8-a43ebc4d9b6d
+Child nodes: 
+Created: 2026-12-19T07:40:50.441676Z
+Content type: text
+Branch: current
+
+Understood. There are two separate issues here, and I conflated them in my previous response.
+
+**The chronology is:**
+
+1. The v0.13.1 output-contract diagnostic fix ran successfully.
+2. You selected the new specialist Kestrel pipeline.
+3. The runner rejected its unsupported `SchemaVersion`.
+4. No model was loaded and no benchmark generation was attempted.
+
+That schema error is a pipeline-definition compatibility problem. It is not evidence of a model failure.
+
+## The 8 PASS / 7 FAIL report
+
+I inspected the v0.10.2.5 diagnostic source. The seven failures are explained by an important mismatch: **that diagnostic still expects the original Kestrel pipeline to exist in the active pipeline folder.**
+
+Our v0.13.2 lifecycle patch deliberately archived it.
+
+| Failed test | Why the old diagnostic now fails |
+|---|---|
+| 04 Pipeline Definition Validation | Expects the original Kestrel JSON among five active definitions. |
+| 09 Stage Model Preflight | Attempts to inspect the original Kestrel definition at its former location. |
+| 10 DeepSeek Reasoning Handoff | Expects the old DeepSeek → Ornith Kestrel chain. |
+| 11 Calculation Integration | Looks for the original Kestrel definition and its calculation plan declaration. |
+| 12 Literary Integration | Expects the old five-stage Ornith pipeline. |
+| 15 Input Binding | Looks for the old pipeline's default input declaration. |
+| 16 Compact Audit Reference | Expects the old Ornith audit stage and reference configuration. |
+
+These are obsolete diagnostic assumptions, not seven independent failures in the current engine.
+
+The original Kestrel lifecycle change explains the discrepancy: the old definitions were removed from the active menu, while the Gemma quality-gated control and specialist experiment replaced them. <FileCite ref_id="turn24file9" /> <FileCite ref_id="turn16file0" />
+
+The eight passing tests are still useful evidence: engine loading, token budgeting, UTF-8 serialization, recovery integration, chain awareness, recovery storage and installer transaction tests passed.
+
+## One correction I owe you
+
+I previously gave an expected result of 22 PASS and 0 FAIL for the reliability diagnostics after v0.13.2.
+
+That expectation was wrong. The v0.13.2 package did not replace the old v0.10.2.5 reliability diagnostic, so it could not have removed those seven stale checks.
+
+We should not reintroduce the retired pipelines just to make an outdated test suite turn green. That would be remarkably backwards engineering.
+
+## What needs to happen next
+
+The reliability suite itself needs a lifecycle-aware update:
+
+- Validate all currently active pipeline definitions dynamically.
+- Check the Gemma quality-gated control and the specialist decomposition pipeline separately.
+- Verify their respective model roles, references, handoffs, calculation plans and output gates.
+- Confirm that the two superseded Kestrel definitions exist in the archive and are absent from the active menu.
+- Retain the existing recovery, tokenizer, encoding and installer tests.
+- Report archived pipelines as archived, not failed.
+
+The new suite should also distinguish **a diagnostic that cannot test an archived component** from an actual regression.
+
+For now, don't interpret the seven failures as reasons to change the models or their presets. And don't start another Kestrel generation until the v0.13.2 schema correction has been installed and the active pipeline has passed preflight.
+
+The next patch should update the diagnostics alongside the active benchmark definitions, rather than leaving the old test suite behind again.
+
+------------------------------------------------------------------------------
+
+MESSAGE 2
+Role: user
+Node ID: c240d4c0-369a-4533-9e5a-b7d00d5ae160
+Message ID: c240d4c0-369a-4533-9e5a-b7d00d5ae160
+Parent node: 1291331a-f02c-481b-be3e-972d6e0b9c21
+Child nodes: 
+Created: 2026-12-19T07:45:59.734000Z
+Content type: text
+Branch: current
+
+your last full response follows below - what confused me was that you didn't yet provide a hotfix and at the same time wrote I shouldn't proceed with the benchmarks. I suppose I'm waiting for your next update or hotfix (just clarification: hotfix I'd expect the diagnostic fix only - possibly more or less a waste of compute? update: the hotfix, as well as the implementation of the next implementation in line - as the benchmarking of the pipelines can happen simultaniously, as long as there isn't a big assessment or change in the pipeline necessary. ?):
+
+Understood. There are two separate issues here, and I conflated them in my previous response.
+
+
+
+**The chronology is:**
+
+1. The v0.13.1 output-contract diagnostic fix ran successfully.
+2. You selected the new specialist Kestrel pipeline.
+3. The runner rejected its unsupported `SchemaVersion`.
+4. No model was loaded and no benchmark generation was attempted.
+
+That schema error is a pipeline-definition compatibility problem. It is not evidence of a model failure.
+
+## **The 8 PASS / 7 FAIL report**
+
+I inspected the v0.10.2.5 diagnostic source. The seven failures are explained by an important mismatch: **that diagnostic still expects the original Kestrel pipeline to exist in the active pipeline folder.**
+
+
+
+Our v0.13.2 lifecycle patch deliberately archived it.
+
+| Failed test                       | Why the old diagnostic now fails                                                |
+| --------------------------------- | ------------------------------------------------------------------------------- |
+| 04 Pipeline Definition Validation | Expects the original Kestrel JSON among five active definitions.                |
+| 09 Stage Model Preflight          | Attempts to inspect the original Kestrel definition at its former location.     |
+| 10 DeepSeek Reasoning Handoff     | Expects the old DeepSeek → Ornith Kestrel chain.                                |
+| 11 Calculation Integration        | Looks for the original Kestrel definition and its calculation plan declaration. |
+| 12 Literary Integration           | Expects the old five-stage Ornith pipeline.                                     |
+| 15 Input Binding                  | Looks for the old pipeline's default input declaration.                         |
+| 16 Compact Audit Reference        | Expects the old Ornith audit stage and reference configuration.                 |
+
+These are obsolete diagnostic assumptions, not seven independent failures in the current engine.
+
+
+
+The original Kestrel lifecycle change explains the discrepancy: the old definitions were removed from the active menu, while the Gemma quality-gated control and specialist experiment replaced them.&#x20;
+
+README_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.txt
+
+LocalAI_Architecture_and_Generation_Presets_v0.1.md
+
+
+
+The eight passing tests are still useful evidence: engine loading, token budgeting, UTF-8 serialization, recovery integration, chain awareness, recovery storage and installer transaction tests passed.
+
+## **One correction I owe you**
+
+I previously gave an expected result of 22 PASS and 0 FAIL for the reliability diagnostics after v0.13.2.
+
+
+
+That expectation was wrong. The v0.13.2 package did not replace the old v0.10.2.5 reliability diagnostic, so it could not have removed those seven stale checks.
+
+
+
+We should not reintroduce the retired pipelines just to make an outdated test suite turn green. That would be remarkably backwards engineering.
+
+## **What needs to happen next**
+
+The reliability suite itself needs a lifecycle-aware update:
+
+- Validate all currently active pipeline definitions dynamically.
+- Check the Gemma quality-gated control and the specialist decomposition pipeline separately.
+- Verify their respective model roles, references, handoffs, calculation plans and output gates.
+- Confirm that the two superseded Kestrel definitions exist in the archive and are absent from the active menu.
+- Retain the existing recovery, tokenizer, encoding and installer tests.
+- Report archived pipelines as archived, not failed.
+
+The new suite should also distinguish **a diagnostic that cannot test an archived component** from an actual regression.
+
+
+
+For now, don't interpret the seven failures as reasons to change the models or their presets. And don't start another Kestrel generation until the v0.13.2 schema correction has been installed and the active pipeline has passed preflight.
+
+
+
+The next patch should update the diagnostics alongside the active benchmark definitions, rather than leaving the old test suite behind again.
+
+------------------------------------------------------------------------------
+
+MESSAGE 3
+Role: assistant
+Node ID: 7d3e695c-4509-4f74-96c0-d79db7375c7c
+Message ID: 7d3e695c-4509-4f74-96c0-d79db7375c7c
+Parent node: c240d4c0-369a-4533-9e5a-b7d00d5ae160
+Child nodes: 
+Created: 2026-12-19T07:46:02.371853Z
+Content type: text
+Branch: current
+
+I’ll treat this as one combined increment: fix the stale reliability diagnostics and schema mismatch, then make the next small architecture step without changing the benchmark’s substantive model workload. I’ll first inspect the packages and manifests currently available, then build and validate a single installable update.
+
+------------------------------------------------------------------------------
+
+MESSAGE 8
+Role: assistant
+Node ID: 7c41c40f-81ab-4ddc-83c1-f725a99678d8
+Message ID: 7c41c40f-81ab-4ddc-83c1-f725a99678d8
+Parent node: deede2a4-4052-45a2-b4ff-df15e55b9691
+Child nodes: 
+Created: 2026-12-19T07:46:21.244436Z
+Content type: text
+Branch: current
+
+I found the actual v0.13.2 and earlier packages in your Library, so I can work from their real contents rather than reconstructing paths from the chat. One key correction is already visible: the v0.13.2 package updates the output-contract diagnostic, but it does not update the older Pipeline Reliability suite that produced your 8/7 report. I’m aligning both suites with the current active/archived pipeline set.
+
+------------------------------------------------------------------------------
+
+MESSAGE 16
+Role: assistant
+Node ID: 513de987-e3ba-4e8e-bf6a-f4a7e113ccdc
+Message ID: 513de987-e3ba-4e8e-bf6a-f4a7e113ccdc
+Parent node: 85781520-fa5b-4038-8aed-8bf311f4035d
+Child nodes: 
+Created: 2026-12-19T07:53:30.605305Z
+Content type: text
+Branch: current
+
+A further compatibility issue surfaced while reviewing the old pipeline runner: it supports both stage-specific models and pipelines that inherit the currently loaded model. The replacement diagnostic must recognise both modes. I’m adjusting the preflight so it checks explicit model assignments strictly, but records inherited-model stages as runtime-dependent instead of falsely flagging them as broken.
+
+------------------------------------------------------------------------------
+
+MESSAGE 27
+Role: assistant
+Node ID: 36d49e21-b7b0-4f10-9750-cfc7b7fce0d1
+Message ID: 36d49e21-b7b0-4f10-9750-cfc7b7fce0d1
+Parent node: 9728d7ff-b8a9-4c48-a7ed-4086bab1f180
+Child nodes: 
+Created: 2026-12-19T07:48:41.175183Z
+Content type: text
+Branch: current
+
+I’ve confirmed both root causes from the actual packages:
+
+- The seven reliability failures come from checks hard-coded to the retired five-pipeline/Ornith Kestrel layout. They need to inspect the active pipeline set, not demand that archived definitions still exist.
+- The v0.13.1 specialist definition really did contain `SchemaVersion: 3`; the v0.13.2 copy contains `SchemaVersion: 1`, which the runner accepts. The new installer will repair the old file if it matches the known v0.13.1 version, accept the corrected version, and refuse to overwrite an unrecognised local modification.
+
+The next implementation will be the first reusable task-graph foundation: a formal task/obligation/dependency schema and deterministic validator. It will not yet dispatch models or alter the Kestrel experiment, so it won't interfere with the pipeline comparison. 
+
+Yes. This is the combined update you were expecting. **The diagnostic repair and the next architectural increment are in the same package.** You do not need another Kestrel redesign before continuing the benchmark.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" justify="between">
+    **LocalAI v0.14.0**
+    <badge color="success">Package built and verified</badge>
+  </row>
+  [Download the combined update](sandbox:/mnt/data/localai_v014/LocalAI_TaskGraphFoundation_PipelineDiagnostics_v0.14.0_Update.zip)
+
+  <text color="secondary" size="xs">SHA-256</text>
+  `20ac114fc075d6c3a7b711ed2041bb980e10b114d92453c45d04fd9ed22cfbf6`
+
+  Also saved in your Library:
+
+  `/LocalAI_TaskGraphFoundation_PipelineDiagnostics_v0.14.0_Update.zip`
+</box>
+
+## What's included
+
+**1. Pipeline Reliability diagnostic repair**
+
+The old tests expected retired Kestrel definitions to remain active. The replacement discovers the actual top-level active pipeline definitions and checks them without requiring the archived versions.
+
+It also:
+- Supports both pipeline model-binding modes.
+- Checks the current Gemma control and specialist candidate.
+- Verifies model files, generation profiles and presets.
+- Checks the old Kestrel definitions are archived and absent from the menu.
+- Adds task-graph validation to the reliability suite.
+- Fixes a PowerShell array-enumeration issue I caught during the final review.
+
+Expected result:
+
+<row align="center" gap={2}>
+  <title color="success" size="xl" tabularNums>17</title>
+  <text color="secondary" size="sm">PASS</text>
+  <title color="success" size="xl" tabularNums>0</title>
+  <text color="secondary" size="sm">FAIL</text>
+  <title size="xl" tabularNums>2</title>
+  <text color="secondary" size="sm">INFO</text>
+</row>
+
+There are 19 checks in total. This is a lightweight diagnostic, not another model benchmark. It does not load models, generate text, index BGE-M3 or test GPU fit. It does run the small deterministic calculation plan and inspect local files and profiles.
+
+**2. Specialist pipeline schema correction**
+
+The six-stage Gemma specialist pipeline is installed with `SchemaVersion: 1`, compatible with your current Runner.
+
+The installer accepts the exact known defective v0.13.1 definition or the already corrected version. It refuses to overwrite an unrecognised local modification.
+
+**3. First task-graph implementation**
+
+The package adds a reusable task-graph definition and deterministic PowerShell validator.
+
+It now defines and checks:
+- Exactly one immutable original-prompt source.
+- Complete coverage of user obligations.
+- Narrow model or deterministic tasks.
+- Typed inputs and outputs.
+- Dependencies and cycles.
+- Per-task model assignments and token budgets.
+- A bounded planning and repair policy.
+- One model task at a time, matching the current runtime constraints.
+
+The example graph contains five tasks: prompt-obligation extraction, source-claim extraction, deterministic numerical verification, evidence adjudication and final synthesis.
+
+This is deliberately the foundation, not yet the automatic planner or executor. We haven't connected a model to live prompt decomposition yet.
+
+## Pipeline disposition
+
+| Pipeline | v0.14.0 decision |
+|---|---|
+| Original Ornith Kestrel | Archive from menu |
+| Original broad Gemma Kestrel | Archive from menu |
+| Validated broad Gemma Kestrel | Retain as regression control |
+| Gemma specialist decomposition | Keep active as optimization candidate |
+
+Historical run logs, calculations, source files and benchmark evidence remain untouched.
+
+The package also formally records the requirement that every substantive future patch reviews existing benchmark pipelines, preserves the baseline, attempts an optimization and measures the result.
+
+## Installation
+
+1. Stop active pipelines and close LocalAI.
+2. Extract the ZIP directly into `C:\LocalAI`, preserving the directory structure.
+3. Run the preflight:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_TaskGraphFoundation_v0.14.0.ps1 -PreflightOnly
+```
+
+4. When preflight passes, run:
+
+```text
+Apply_LocalAI_TaskGraphFoundation_v0.14.0.bat
+```
+
+5. Restart LocalAI and run Pipeline Runner option 10.
+
+I verified all nine payload files against their manifest hashes, JSON parsing, the corrected pipeline schema, archived file identities, ZIP integrity and seven deliberately malformed task-graph examples rejected by an independent validation mirror.
+
+I could not execute Windows PowerShell 5.1 in this build environment. The actual target-runtime validation therefore remains the preflight and diagnostic on your machine.
+
+## What to benchmark next
+
+Once option 10 reports no failures, proceed with the **six-stage Gemma specialist Kestrel candidate**.
+
+Use the same Kestrel input and references, and opt into `Kestrel_Model_Comparison`.
+
+No control rerun is needed. No Ornith Kestrel rerun is needed. No sampler changes are being mixed into this experiment.
+
+The new task-graph foundation doesn't alter the candidate's prompts, roles, presets, budgets or topology, so it won't contaminate the comparison.
+
+The next major implementation after this should be the actual automatic prompt-obligation extractor and bounded task planner. That will let us test whether dynamic decomposition can outperform manually designed fixed pipelines, which is the more interesting architectural question.
+
+------------------------------------------------------------------------------
+
+MESSAGE 28
+Role: user
+Node ID: cf219fcf-0ac0-4d37-bf8a-4beeb5fa6c45
+Message ID: cf219fcf-0ac0-4d37-bf8a-4beeb5fa6c45
+Parent node: 36d49e21-b7b0-4f10-9750-cfc7b7fce0d1
+Child nodes: 
+Created: 2026-12-19T08:06:36.466000Z
+Content type: text
+Branch: current
+
+LOCALAI PIPELINE RELIABILITY v0.14.0 - SUMMARY
+Completed: 2026-12-19T09:05:10.4200894+01:00
+PASS: 14 | FAIL: 3 | INFO: 2
+Individual reports: C:\LocalAI\Logs\Diagnostics\PipelineReliability_v0.14.0\20261219_090508_855
+
+PASS  01_Engine_Load_And_Core_Functions.txt - Engine load and required functions
+PASS  02_Token_Budget_Unit_Tests.txt - Token-budget unit tests
+PASS  03_UTF8_Encoding_Unit_Test.txt - UTF-8 request-body encoding test
+FAIL  04_Pipeline_Definition_Validation.txt - Active pipeline definition and handoff validation
+PASS  05_Recovery_Council_Integration.txt - Recovery Council configuration and runner wiring
+PASS  08_Chain_Awareness_And_Handoff_Validation.txt - Chain-aware stage instructions and lean handoffs
+PASS  06_Recovery_Case_Storage_Roundtrip.txt - Recovery-case storage round-trip
+PASS  09_Stage_Model_Preflight_Inventory.txt - Active pipeline model and generation-profile preflight
+INFO  07_Existing_Compute_And_Calculator_Compatibility.txt - Existing compute policy and calculator compatibility
+PASS  10_DeepSeek_Reasoning_Only_Handoff.txt - Active reasoning-only handoff and enforcement
+FAIL  11_Kestrel_Deterministic_Calculation_Integration.txt - Active deterministic calculation-plan integration
+PASS  12_Kestrel_Literary_Integration_Validation.txt - Current Kestrel control and specialist integration validation
+INFO  13_Qwen3_Reranker_Runtime_Readiness.txt - Qwen3-Reranker file and runtime readiness inspection
+PASS  14_Installer_Preflight_Regression_Test.txt - Installer optional-property and file-transaction regression test
+FAIL  15_Pipeline_Input_Binding_Regression_Test.txt - Active pipeline input binding and default benchmark sources
+PASS  16_Kestrel_Compact_Audit_Reference.txt - Active Kestrel source-reference and handoff regression
+PASS  17_Recovery_Council_Compact_Packet.txt - Recovery Council compact packet and source-preservation regression
+PASS  18_Benchmark_Pipeline_Lifecycle_Audit.txt - Active, control, experimental and archived benchmark-pipeline disposition
+PASS  19_Task_Graph_Foundation_Validation.txt - Task-graph schema, obligation coverage and dependency validation
+
+LIVE TESTS NOT PERFORMED BY THIS LOCAL DIAGNOSTIC:
+- KoboldCpp live Unicode tokenizer requests. Use Pipeline Runner option 8 with a model loaded.
+- Actual model loading/switching, GPU/VRAM fit, model quality and end-to-end generation.
+- Thermal response under BGE indexing or CPU-offloaded model inference.
+This diagnostic does not perform embeddings, OCR, actual reranking endpoint calls, or chat model generation. It runs deterministic calculation verification, pipeline configuration checks and disposable task-graph/recovery-file tests.
+
+*
+LocalAI Pipeline Output Contracts v0.13.2 diagnostics
+Timestamp: 2026-12-19T09:05:10.7378361+01:00
+PASS: 21 | FAIL: 1
+
+PASS: Unicode-aware word counter - Counts Unicode letters and numbers, including apostrophe-connected terms.
+PASS: Valid word-count contract passes - Status=PASS; words=540.
+PASS: Short output fails minimum - Status=FAIL; words=3.
+PASS: Overlong output fails maximum - Status=FAIL; words=540.
+PASS: Required terms checked - Missing required NPC name is a deterministic failure.
+PASS: Opening pattern checked - Expected Leena-first opening is checked deterministically.
+PASS: Invalid contract rejected - Min/max inversion is rejected during preflight.
+PASS: Validator returns ordinary arrays - Checks=System.Object[]; FailedChecks=System.Object[].
+PASS: Auditor PASS overruled after hard failure - Downstream handoff becomes an explicit mechanical correction packet.
+PASS: Template supports validation report bindings - Validation reports can be injected into later stages.
+PASS: Runner records raw and effective handoffs - Raw model output remains in Output; an overridden handoff is separately recorded.
+PASS: Runner can stop on final contract failure - Final non-compliant output is archived as failed, not presented as completed.
+PASS: Validated Kestrel variant has draft and final gates - Original Gemma control pipeline is left untouched.
+PASS: Gemma handoff expanded - Configured allowance=780.
+PASS: Project-wide benchmark mirror - Opted-in runs retain their dataset copy and are mirrored into the shared engineering benchmark.
+PASS: Specialist decomposition pipeline structure - Stages=6; specialist timeline, NPC knowledge, Gemma adjudication, writer, auditor and final integrator.
+PASS: Specialist pipeline uses runner-supported schema - Pipeline SchemaVersion=1; runner explicitly requires version 1.
+FAIL: Runner discovers active pipelines non-recursively - Only top-level pipeline JSON files appear in the selectable menu; archived nested definitions stay hidden.
+PASS: Superseded original Kestrel definitions removed from active menu - Superseded active definitions absent: 2/2.
+PASS: Superseded Kestrel definitions preserved in archive - Archived definitions present: 2/2; benchmark run records are not modified.
+PASS: Benchmark pipeline disposition policy installed - Pipeline retention decisions and future review criteria are documented.
+PASS: Specialist pipeline retains output gates - Draft validation, mechanical auditor gate and final validation are enabled.
+
+These checks exercise deterministic validation functions and static integration contracts. They do not generate text, load a model, verify Windows PowerShell parser/runtime compatibility, or prove that a model will follow its prompt.
+
+------------------------------------------------------------------------------
+
+MESSAGE 30
+Role: assistant
+Node ID: 3926de5e-5483-442a-932c-5eade9caae41
+Message ID: 3926de5e-5483-442a-932c-5eade9caae41
+Parent node: 9b890636-2e9b-41f9-815e-403c1db3f1a4
+Child nodes: 
+Created: 2026-12-19T08:06:43.510389Z
+Content type: text
+Branch: current
+
+The reports narrow this down considerably. Two apparent failures are diagnostic defects rather than product defects: the output-contract test is incorrectly treating the intended non-recursive menu scan as a failure, and the reliability suite has three checks that still need to be aligned with the active Kestrel definitions. I’m inspecting the installed v0.14 package now so the next update fixes the actual declarations as well as the tests, rather than merely changing the expected PASS count.
+
+------------------------------------------------------------------------------
+
+MESSAGE 38
+Role: assistant
+Node ID: 947fad59-9cb0-4121-b398-100622164d85
+Message ID: 947fad59-9cb0-4121-b398-100622164d85
+Parent node: 41286904-910a-4974-916a-32bd198b5769
+Child nodes: 
+Created: 2026-12-19T08:11:42.114003Z
+Content type: text
+Branch: current
+
+I found the likely common cause of the three reliability failures: the diagnostic was running under `StrictMode` but directly reading optional fields that older supported pipeline definitions do not have. I’ve changed those checks to use safe property lookup, preserving strict validation when a field is actually declared. I also found the exact Output Contracts bug: PowerShell expanded `$pipelineRoot` inside a double-quoted test string, so the diagnostic searched for the workspace path instead of the literal variable in the runner source.
+
+------------------------------------------------------------------------------
+
+MESSAGE 40
+Role: assistant
+Node ID: 85fd1fc8-daa8-4037-a455-07b8421d106e
+Message ID: 85fd1fc8-daa8-4037-a455-07b8421d106e
+Parent node: 30a49f7c-2124-46c3-a2f4-a856bf5a588c
+Child nodes: 
+Created: 2026-12-19T08:12:03.934967Z
+Content type: text
+Branch: current
+
+The combined update now has two distinct effects. First, it repairs the diagnostic assumptions without changing either active Kestrel pipeline. Second, it adds the next task-planning building block: a Phi-oriented obligation-extraction contract whose quoted source spans are checked deterministically. It explicitly does **not** claim that valid quotations prove complete extraction; that requires a separate coverage audit.
+
+------------------------------------------------------------------------------
+
+MESSAGE 45
+Role: assistant
+Node ID: 57661ba8-9ee0-416f-9476-f8de53315649
+Message ID: 57661ba8-9ee0-416f-9476-f8de53315649
+Parent node: 7ddba119-392f-4bdd-8895-24f186c85f62
+Child nodes: 
+Created: 2026-12-19T08:12:58.266258Z
+Content type: text
+Branch: current
+
+The reports exposed four diagnostic defects. I've corrected them and combined the repair with the next task-decomposition implementation.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" justify="between">
+    **LocalAI v0.14.1**
+    <badge color="success">Built and verified</badge>
+  </row>
+  [Download the combined v0.14.1 update](sandbox:/mnt/data/localai_v014/LocalAI_TaskGraphFoundation_PipelineDiagnostics_v0.14.1_Update.zip)
+
+  <text color="secondary" size="xs">SHA-256</text>
+  `b22045c6841df89692f6c9052494dd8f5fa5b9f81a2f2b6652b45de68e9b6739`
+
+  Also saved in your Library:
+
+  `/LocalAI_TaskGraphFoundation_PipelineDiagnostics_v0.14.1_Update.zip`
+</box>
+
+## 1. What the diagnostics got wrong
+
+The three reliability failures had a common cause: the diagnostic used PowerShell `StrictMode` but directly accessed optional properties on pipeline definitions.
+
+| Failed check | Correction |
+|---|---|
+| 04 Pipeline Definition | Optional `ReferenceFiles` now uses safe property lookup. Missing `ModelBinding` defaults to the supported legacy binding. |
+| 11 Calculation Integration | Missing `CalculationPlanPath` properties are now handled correctly when discovering which pipelines declare calculations. |
+| 15 Input Binding | Missing `DefaultInputFile` properties no longer break discovery of pipelines that do declare default inputs. |
+
+I also added phase information to checks 11 and 15, so a genuine failure should identify which operation or path failed rather than leaving us to interpret a generic error.
+
+The separate Output Contracts failure was simpler: its diagnostic accidentally expanded `$pipelineRoot` while constructing a string to search in the runner's source code. It searched for the actual workspace path instead of the literal variable name.
+
+That assertion now uses a literal search. The non-recursive menu discovery is intentional, because archived pipelines must remain invisible to the selectable menu.
+
+## 2. Next implementation: prompt-obligation extraction
+
+The package adds:
+
+- `PromptObligationValidator.ps1`
+- A JSON example of a structured extraction result.
+- A Phi-4-mini prompt template for extracting requests, questions, constraints, prohibitions, preferences and deliverables.
+
+The validator checks unique obligation IDs, supported categories, actionable instructions, Boolean requirements and exact source quotations.
+
+Crucially, it does **not** claim that a valid extraction is complete. A model can quote four real instructions and still omit the fifth. The separate coverage audit against the immutable original prompt remains mandatory.
+
+This is the next foundation for automatic task planning, not yet an automatic model dispatcher.
+
+## 3. Kestrel remains unchanged
+
+I have not altered either active Kestrel definition, their prompts, model roles, generation presets, token budgets or output gates.
+
+| Pipeline | Decision |
+|---|---|
+| Validated Gemma Kestrel | Retain as control |
+| Gemma specialist decomposition | Keep as optimization candidate |
+| Original Ornith Kestrel definitions | Remain archived |
+
+The new prompt-obligation implementation is a planning optimization. It is not a claimed improvement in generated literary quality. We should not modify the Kestrel candidate before obtaining its first completed result.
+
+## 4. Installation and expected results
+
+Extract into `C:\LocalAI`, preserving directory structure.
+
+Run the preflight:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_TaskGraphFoundation_v0.14.1.ps1 -PreflightOnly
+```
+
+Then run:
+
+```text
+Apply_LocalAI_TaskGraphFoundation_v0.14.1.bat
+```
+
+Restart LocalAI and run Pipeline Runner option 10.
+
+<box border radius="lg" padding={3} gap={3}>
+  **Expected diagnostic results**
+
+  <row align="center" justify="between">
+    Pipeline Reliability v0.14.1
+    <badge color="success">18 PASS · 0 FAIL</badge>
+  </row>
+  <text color="secondary" size="xs">20 results total, including 2 INFO.</text>
+  <divider color="subtle"/>
+  <row align="center" justify="between">
+    Pipeline Output Contracts v0.14.1
+    <badge color="success">22 PASS · 0 FAIL</badge>
+  </row>
+  <text color="secondary" size="xs">No model loading or text generation required.</text>
+</box>
+
+The package passed ZIP integrity, manifest hash verification, static integration checks and independent tests of the obligation validator's valid and invalid cases. Its PowerShell files also passed lexical delimiter checks.
+
+I could not run Windows PowerShell 5.1 here, so those expected diagnostic results still need confirmation on your machine.
+
+**Once both suites are clean, you can proceed directly with the six-stage Gemma specialist Kestrel benchmark.** No control rerun, old Kestrel rerun or additional model test is needed first.
+
+This update also preserves the benchmark evidence and keeps the laptop's model workload out of the diagnostic repair. No need to make the GPU participate in a spelling test.
+
+------------------------------------------------------------------------------
+
+MESSAGE 46
+Role: user
+Node ID: f79b9b6e-e2ba-48b9-92bc-ca99450f714b
+Message ID: f79b9b6e-e2ba-48b9-92bc-ca99450f714b
+Parent node: 57661ba8-9ee0-416f-9476-f8de53315649
+Child nodes: 
+Created: 2026-12-19T08:24:25.771000Z
+Content type: text
+Branch: current
+
+diagnostics good. benchmark ran into council and was then eventually capped. deepseek.
+
+------------------------------------------------------------------------------
+
+MESSAGE 47
+Role: assistant
+Node ID: e534b0e2-cb52-4b00-b64d-bcdd2c9ec544
+Message ID: e534b0e2-cb52-4b00-b64d-bcdd2c9ec544
+Parent node: f79b9b6e-e2ba-48b9-92bc-ca99450f714b
+Child nodes: 
+Created: 2026-12-19T08:24:29.201179Z
+Content type: text
+Branch: current
+
+I’ll inspect the uploaded benchmark archive and reconstruct the exact stage sequence, including where DeepSeek hit its cap, what the runner recorded as the failure reason, and whether the Council recovery path behaved correctly. Then I’ll identify the most useful next pipeline change without disturbing the successful diagnostics or the saved benchmark evidence.
+
+------------------------------------------------------------------------------
+
+MESSAGE 60
+Role: assistant
+Node ID: 2d9f57b8-0e68-46b8-8adc-997813d04215
+Message ID: 2d9f57b8-0e68-46b8-8adc-997813d04215
+Parent node: 47a002b1-fbd1-4ae7-a7ff-85259d588773
+Child nodes: 
+Created: 2026-12-19T08:32:53.899507Z
+Content type: text
+Branch: current
+
+The evidence supports a narrower optimization than the first draft of my patch. I’m keeping the existing Phi NPC-knowledge specialist exactly as it was, including its prompt and output budget. The only substantive Kestrel change will be replacing the failed DeepSeek chronology stage with a concise Phi chronology stage and changing Gemma’s corresponding input from a reasoning trace to normal validated text. That gives us a cleaner experiment instead of changing two specialists at once.
+
+------------------------------------------------------------------------------
+
+MESSAGE 65
+Role: assistant
+Node ID: f6c93abc-960a-4c5c-a566-883f4f086ca9
+Message ID: f6c93abc-960a-4c5c-a566-883f4f086ca9
+Parent node: a9d241f0-4e92-439e-bbd2-446466918e60
+Child nodes: 
+Created: 2026-12-19T08:25:21.635556Z
+Content type: text
+Branch: current
+
+## Benchmark diagnosis: both DeepSeek stages exhausted their output budgets
+
+The uploaded archive contains the failed specialist benchmark, its Recovery Council run and the runner error log. The sequence is clear:
+
+<list connector="solid" marker="number" gap={2}>
+  <list-item>
+    **09:17:53: Specialist Kestrel started.**
+
+    The seven deterministic calculations were verified successfully. The benchmark was logged in `Kestrel_Model_Comparison` and the engineering experiment mirror.
+  </list-item>
+  <list-item>
+    **09:18:09: DeepSeek timeline specialist started.**
+
+    It received a 1,706-token prompt and a 950-token output allowance. It consumed all 950 tokens and returned `finish_reason=length`. No stage completed successfully, so Phi and Gemma were never reached.
+  </list-item>
+  <list-item>
+    **09:19:17: Recovery Council started.**
+
+    It used DeepSeek again, this time with 1,675 prompt tokens and an 1,100-token output allowance. It also consumed the full allowance and was truncated.
+  </list-item>
+</list>
+
+This is not a 4,096-token context-window failure. Both prompts fit comfortably. The model hit the **generation-token ceiling**, not the context ceiling.
+
+The runner behaved correctly by refusing to hand an incomplete specialist report to Gemma. The deterministic calculation stage, benchmark archive and recovery-case creation also worked.
+
+## 1. What the benchmark actually established
+
+This is a fairly useful negative result. DeepSeek failed in two different roles:
+
+**As a chronology specialist:** it was supposed to extract a concise timeline. Instead, its exposed reasoning repeatedly re-examined the entire scenario, wandered outside the assigned role and exhausted its budget. Its ordinary response contained little more than a heading.
+
+**As a failure diagnostician:** it repeated the same behaviour. Worse, its partial report asserted that the previous identical stage had succeeded, although the failure packet did not establish that. It also recommended restarting and rerunning despite explicit instructions not to do so.
+
+The important distinction is that the model did identify some facts correctly. Its problem was turning those facts into a bounded, complete and usable handoff.
+
+The Recovery Council design made this worse: it called the same model that had just failed, in the same reasoning-oriented mode, and put Ornith and Phi behind it. Neither of those reviewers ever got an opportunity to contribute.
+
+So the conclusions are:
+
+- DeepSeek's reasoning-only mode is a poor fit for this particular short, bounded extraction task.
+- Reusing DeepSeek as the first recovery diagnostician is a structural mistake.
+- We have **no evidence yet** about how Gemma, Stheno or the downstream Phi auditor would have performed in the specialist pipeline.
+- We have not tested whether more generous DeepSeek output budgets solve anything. I would not spend another benchmark run finding out. More room for the same wandering is not necessarily progress.
+
+## 2. The next optimization: v0.15.0
+
+<badge color="success">Package built, verified and saved to Library</badge>
+
+[Download LocalAI Kestrel Phi Specialists and Recovery Council v0.15.0](sandbox:/mnt/data/localai_v0150/LocalAI_KestrelPhiSpecialists_RecoveryCouncil_v0.15.0_Update.zip)
+
+SHA-256:
+
+`a43fa20582dd570094bd73fd37009d31b9499f61d65ac8c5aaccab8b04d053b7`
+
+This is the next matched experiment, not a redesign of the entire Kestrel pipeline.
+
+### The new specialist pipeline
+
+| Stage | Role | Change |
+|---|---|---|
+| 1. Phi | Chronology extraction | Replaces DeepSeek reasoning-only output |
+| 2. Phi | NPC knowledge and player agency | Unchanged |
+| 3. Gemma | Adjudication | Receives ordinary Phi outputs |
+| 4. Stheno | Scene draft | Unchanged |
+| 5. Phi | Scene audit | Unchanged |
+| 6. Stheno | Final integration | Unchanged |
+
+The new chronology stage has a 420-token output ceiling, a 90-token minimum, and a 35–180-word contract. It must distinguish the recorded controller time, its accuracy, Miro's approximate corrected observation and the absence of reliable synchronization between them.
+
+I deliberately left the existing NPC-knowledge stage unchanged: same prompt, Phi model, preset, 650-token maximum, 200-token minimum and handoff limit.
+
+The Gemma stage keeps its existing model, preset and 1,450-token allowance. Its timeline input changes from DeepSeek's exposed reasoning to Phi's ordinary response.
+
+The downstream Stheno and Phi stages are unchanged.
+
+That gives us a cleaner experiment: **does a small model produce a better result when given a narrow extraction task with a concise output requirement, rather than being asked to expose an extended reasoning trace?**
+
+### Recovery Council replacement
+
+The old DeepSeek → Ornith → Phi chain is archived.
+
+The active Recovery Council now uses one Phi-4-mini-instruct diagnostic stage:
+
+- 560-token maximum.
+- Normal assistant output, no reasoning-only handoff.
+- Explicit classification of output-cap exhaustion versus context pressure.
+- Maximum three safe checks.
+- No automatic rerun, process termination or configuration changes.
+
+This is intentionally a compact diagnostic rather than another miniature research council. The exact failure metadata already contains much of the information needed to classify a truncation.
+
+## 3. Benchmark lifecycle decisions
+
+| Pipeline | v0.15.0 disposition |
+|---|---|
+| Validated broad Gemma Kestrel | Keep active as control |
+| Failed DeepSeek/Phi specialist Kestrel | Archive from menu |
+| New Phi/Phi specialist Kestrel | Keep active as experiment |
+| Original Ornith Kestrel definitions | Remain archived |
+| Old DeepSeek/Ornith Recovery Council | Archive |
+| New Phi Recovery Council | Active |
+
+The old definitions and all previous runs, benchmark records and recovery evidence are preserved. The package does not delete historical benchmark data.
+
+The experiment continues using the same Kestrel input, calculation plan and dataset. It does not introduce RAG, reranking or external information.
+
+## 4. Installation and next run
+
+Extract the ZIP into `C:\LocalAI`, preserving folders.
+
+Run the preflight:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_KestrelPhiSpecialists_v0.15.0.ps1 -PreflightOnly
+```
+
+Then run:
+
+```text
+Apply_LocalAI_KestrelPhiSpecialists_v0.15.0.bat
+```
+
+Restart LocalAI and run Pipeline Runner option 10. Both updated diagnostic suites should report zero failures.
+
+Then select:
+
+**Kestrel Shelf Benchmark: Gemma + Phi narrow specialist decomposition**
+
+Use the same `Kestrel_Model_Comparison` dataset and opt into the engineering benchmark.
+
+Don't rerun the broad Gemma control or the failed DeepSeek specialist version. The comparison evidence already exists.
+
+The package passed archive integrity, manifest hashes, JSON validation, stage-reference checks and a comparison confirming that the NPC specialist and all downstream stages are unchanged. The PowerShell scripts are ASCII-safe and have been statically inspected. Windows PowerShell 5.1 and live model execution have not been tested in this build environment.
+
+---
+
+## 5. What I would tackle after this run
+
+There is another improvement worth pursuing, and the Recovery Council failure makes it more obvious.
+
+**Some failure classes should not need a language model to diagnose them at all.**
+
+For example, the combination of:
+
+- `finish_reason=length`
+- completion tokens equal to applied `max_tokens`
+- prompt tokens comfortably below the context limit
+
+is enough to classify this particular failure as output-budget exhaustion.
+
+We should eventually have a deterministic failure classifier in the runner before the Recovery Council is invoked. It could directly identify known failure classes, retain the evidence and only send genuinely ambiguous cases to a model.
+
+That would reduce unnecessary model calls and prevent another model from inventing an elaborate explanation for an error whose relevant numbers are already sitting in the log.
+
+For now, the Phi specialist experiment comes first. It tests the more fundamental question: whether dividing work into small, source-bound assignments lets the existing models perform substantially better without increasing their reasoning burden.
+
+------------------------------------------------------------------------------
+
+MESSAGE 66
+Role: user
+Node ID: 8231d9de-75eb-44dc-9d31-716db0b499a4
+Message ID: 8231d9de-75eb-44dc-9d31-716db0b499a4
+Parent node: f6c93abc-960a-4c5c-a566-883f4f086ca9
+Child nodes: 
+Created: 2026-12-19T08:44:54.464000Z
+Content type: text
+Branch: current
+
+we could also test out nemotron 4b's behaviour in the pipeline. 
+That being said: I'd head to bed now and leave the laptop running anyways, with you in the foreground. I'd suppose that particular bugfix would be done rather quickly, compared to some of the heavy lifting you already did. maybe you can add either your suggested implementation of the deterministic failure classifier, or one or two more, more experimental, benchmark setups, if you have something in mind you'd find worth pursuing on paper or as a concept. that thought comes from the upload restriction. copy & pasting the inside of a 400kb .json file and hoping it doesn't crash the browser and/or doesn't get recocnized as file attachment, could be better used with me uploading one zip file with the results from 3 distinctive benchmarks. anyhow, your decision. don't overwork yourself and nighty night. 
+
+*
+LOCALAI PIPELINE RELIABILITY v0.15.0 - SUMMARY
+Completed: 2026-12-19T09:35:55.0490168+01:00
+PASS: 16 | FAIL: 2 | INFO: 2
+Individual reports: C:\LocalAI\Logs\Diagnostics\PipelineReliability_v0.15.0\20261219_093553_467
+
+PASS  01_Engine_Load_And_Core_Functions.txt - Engine load and required functions
+PASS  02_Token_Budget_Unit_Tests.txt - Token-budget unit tests
+PASS  03_UTF8_Encoding_Unit_Test.txt - UTF-8 request-body encoding test
+PASS  04_Pipeline_Definition_Validation.txt - Active pipeline definition and handoff validation
+FAIL  05_Recovery_Council_Integration.txt - Recovery Council configuration and runner wiring
+PASS  08_Chain_Awareness_And_Handoff_Validation.txt - Chain-aware stage instructions and lean handoffs
+PASS  06_Recovery_Case_Storage_Roundtrip.txt - Recovery-case storage round-trip
+PASS  09_Stage_Model_Preflight_Inventory.txt - Active pipeline model and generation-profile preflight
+INFO  07_Existing_Compute_And_Calculator_Compatibility.txt - Existing compute policy and calculator compatibility
+PASS  10_DeepSeek_Reasoning_Only_Handoff.txt - Active reasoning-only handoff and enforcement
+PASS  11_Kestrel_Deterministic_Calculation_Integration.txt - Active deterministic calculation-plan integration
+FAIL  12_Kestrel_Literary_Integration_Validation.txt - Current Kestrel control and specialist integration validation
+INFO  13_Qwen3_Reranker_Runtime_Readiness.txt - Qwen3-Reranker file and runtime readiness inspection
+PASS  14_Installer_Preflight_Regression_Test.txt - Installer optional-property and file-transaction regression test
+PASS  15_Pipeline_Input_Binding_Regression_Test.txt - Active pipeline input binding and default benchmark sources
+PASS  16_Kestrel_Compact_Audit_Reference.txt - Active Kestrel source-reference and handoff regression
+PASS  17_Recovery_Council_Compact_Packet.txt - Recovery Council compact packet and source-preservation regression
+PASS  18_Benchmark_Pipeline_Lifecycle_Audit.txt - Active, control, experimental and archived benchmark-pipeline disposition
+PASS  19_Task_Graph_Foundation_Validation.txt - Task-graph schema, obligation coverage and dependency validation
+PASS  20_Prompt_Obligation_Extraction_Validation.txt - Prompt-obligation plan schema and exact source-quote validation
+
+LIVE TESTS NOT PERFORMED BY THIS LOCAL DIAGNOSTIC:
+- KoboldCpp live Unicode tokenizer requests. Use Pipeline Runner option 8 with a model loaded.
+- Actual model loading/switching, GPU/VRAM fit, model quality and end-to-end generation.
+- Thermal response under BGE indexing or CPU-offloaded model inference.
+This diagnostic does not perform embeddings, OCR, actual reranking endpoint calls, or chat model generation. It runs deterministic calculation verification, pipeline configuration checks, task-graph validation, prompt-obligation source anchoring and disposable recovery-file tests.
+
+*
+LocalAI Pipeline Output Contracts v0.15.0 diagnostics
+Timestamp: 2026-12-19T09:37:57.6082484+01:00
+PASS: 23 | FAIL: 1
+
+PASS: Unicode-aware word counter - Counts Unicode letters and numbers, including apostrophe-connected terms.
+PASS: Valid word-count contract passes - Status=PASS; words=540.
+PASS: Short output fails minimum - Status=FAIL; words=3.
+PASS: Overlong output fails maximum - Status=FAIL; words=540.
+PASS: Required terms checked - Missing required NPC name is a deterministic failure.
+PASS: Opening pattern checked - Expected Leena-first opening is checked deterministically.
+PASS: Invalid contract rejected - Min/max inversion is rejected during preflight.
+PASS: Validator returns ordinary arrays - Checks=System.Object[]; FailedChecks=System.Object[].
+PASS: Auditor PASS overruled after hard failure - Downstream handoff becomes an explicit mechanical correction packet.
+PASS: Template supports validation report bindings - Validation reports can be injected into later stages.
+PASS: Runner records raw and effective handoffs - Raw model output remains in Output; an overridden handoff is separately recorded.
+PASS: Runner can stop on final contract failure - Final non-compliant output is archived as failed, not presented as completed.
+PASS: Validated Kestrel variant has draft and final gates - Original Gemma control pipeline is left untouched.
+PASS: Gemma handoff expanded - Configured allowance=780.
+PASS: Project-wide benchmark mirror - Opted-in runs retain their dataset copy and are mirrored into the shared engineering benchmark.
+PASS: Phi specialist decomposition pipeline structure - Stages=6; Phi timeline and NPC knowledge specialists, Gemma adjudication, writer, auditor and final integrator.
+PASS: Specialist pipeline uses runner-supported schema - Pipeline SchemaVersion=1; runner explicitly requires version 1.
+PASS: Runner discovers active pipelines non-recursively - Only top-level pipeline JSON files appear in the selectable menu; archived nested definitions stay hidden.
+PASS: Superseded original Kestrel definitions removed from active menu - Superseded active definitions absent: 2/2.
+PASS: Superseded Kestrel definitions preserved in archive - Archived definitions present: 2/2; benchmark run records are not modified.
+PASS: Benchmark pipeline disposition policy installed - Pipeline retention decisions and future review criteria are documented.
+FAIL: Recovery Council avoids same-model DeepSeek self-diagnosis - Die Eigenschaft "ReasoningHandoffOnly" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+PASS: Failed DeepSeek specialist baseline archived - Failed baseline definition preserved outside the active menu; historical run JSON remains untouched.
+PASS: Specialist pipeline retains output gates - Draft validation, mechanical auditor gate and final validation are enabled.
+
+These checks exercise deterministic validation functions and static integration contracts. They do not generate text, load a model, verify Windows PowerShell parser/runtime compatibility, or prove that a model will follow its prompt.
+
+------------------------------------------------------------------------------
+
+MESSAGE 75
+Role: assistant
+Node ID: a44f7e85-3049-454b-aaa9-745455e7f605
+Message ID: a44f7e85-3049-454b-aaa9-745455e7f605
+Parent node: 7fcef278-30d4-4997-b30a-d091696504da
+Child nodes: 
+Created: 2026-12-19T08:47:52.911910Z
+Content type: text
+Branch: current
+
+One useful discovery: the pipeline engine already had a coarse failure-class label, but it never used the measured completion-token count and remaining context to distinguish a true output-cap hit from context pressure. I’m extending that existing classifier instead of bolting on a duplicate subsystem. For a failure like this one, it can conclude from the recorded numbers that the output cap was reached with 1,184 tokens of context headroom, then skip an unnecessary model council call. Ambiguous failures will still be eligible for the Phi review.
+
+------------------------------------------------------------------------------
+
+MESSAGE 83
+Role: assistant
+Node ID: 541f9426-0ebd-425d-84e4-5ea45f930e94
+Message ID: 541f9426-0ebd-425d-84e4-5ea45f930e94
+Parent node: 39bed4a6-82da-4de7-b1c1-f5d4a32ec19f
+Child nodes: 
+Created: 2026-12-19T08:51:08.320909Z
+Content type: text
+Branch: current
+
+The next experiment should test whether Nemotron can do these narrow jobs more reliably than Phi, not whether it can imitate DeepSeek's extended reasoning. I've prepared two Nemotron variants, alongside the existing Phi/Phi version as the control.
+
+I've also included the deterministic failure classifier and the three diagnostic repairs.
+
+## LocalAI v0.15.1
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" justify="between">
+    **Combined update**
+    <badge color="success">Built and ZIP-verified</badge>
+  </row>
+  [Download LocalAI v0.15.1](sandbox:/mnt/data/localai_v0151/LocalAI_KestrelNemotronFailureClassifier_v0.15.1_Update.zip)
+
+  <text color="secondary" size="xs">SHA-256</text>
+  `b2d5a10061828e918b6669c3b21961c6b9f6b2dfcf5b673092879077f652887a`
+
+  Saved in your Library:
+
+  `/LocalAI_KestrelNemotronFailureClassifier_v0.15.1_Update.zip`
+</box>
+
+### 1. Deterministic failure classifier
+
+This is the immediate engineering improvement.
+
+The classifier examines the recorded failure metadata before deciding whether to involve a model.
+
+| Failure category | Handling |
+|---|---|
+| Confirmed output-budget exhaustion | Deterministic diagnosis; skip automatic Council |
+| Context pressure | Flag for further assessment |
+| Tokenizer service failure | Deterministic diagnosis |
+| Backend HTTP failure | Deterministic diagnosis |
+| Model/runtime resolution failure | Deterministic diagnosis |
+| Pipeline definition/validation failure | Deterministic diagnosis |
+| Ambiguous failure | Offer Phi Recovery Council |
+
+It writes the classification, confidence, measurements and suggested safe checks into the recovery case and run record.
+
+Importantly, skipping the automatic Council does not remove the manual option 9. You can still request a second opinion.
+
+This should prevent another 2,000-token DeepSeek investigation into a failure that the recorded numbers already explain.
+
+### 2. Three matched specialist experiments
+
+<box border radius="lg" padding={3} gap={3}>
+  **Experiment A: Phi/Phi control**
+  <badge color="success">Existing candidate</badge>
+  <row align="center" gap={2}>
+    <box flex="1" background="surface-secondary" padding={2} radius="md">
+      **Phi 4B**
+
+      <text color="secondary" size="xs">Chronology</text>
+    </box>
+    <icon name="arrow-right" color="secondary"/>
+    <box flex="1" background="surface-secondary" padding={2} radius="md">
+      **Phi 4B**
+
+      <text color="secondary" size="xs">NPC knowledge</text>
+    </box>
+  </row>
+  The control for both Nemotron experiments.
+
+  <divider color="subtle"/>
+  **Experiment B: Nemotron/Phi**
+  <badge color="info">New mixed experiment</badge>
+  <row align="center" gap={2}>
+    <box flex="1" background="surface-secondary" padding={2} radius="md">
+      **Nemotron 4B**
+
+      <text color="secondary" size="xs">Chronology</text>
+    </box>
+    <icon name="arrow-right" color="secondary"/>
+    <box flex="1" background="surface-secondary" padding={2} radius="md">
+      **Phi 4B**
+
+      <text color="secondary" size="xs">NPC knowledge</text>
+    </box>
+  </row>
+  Tests whether Nemotron offers an advantage for temporal extraction without changing the second specialist.
+
+  <divider color="subtle"/>
+  **Experiment C: Nemotron/Nemotron**
+  <badge color="info">New dual-specialist experiment</badge>
+  <row align="center" gap={2}>
+    <box flex="1" background="surface-secondary" padding={2} radius="md">
+      **Nemotron 4B**
+
+      <text color="secondary" size="xs">Chronology</text>
+    </box>
+    <icon name="arrow-right" color="secondary"/>
+    <box flex="1" background="surface-secondary" padding={2} radius="md">
+      **Nemotron 4B**
+
+      <text color="secondary" size="xs">NPC knowledge</text>
+    </box>
+  </row>
+  Tests whether the model handles both roles adequately, or whether role-specific specialization matters.
+</box>
+
+All three keep the same Kestrel input, calculation plan, evidence reference, Gemma adjudicator, Stheno writer/finalizer, Phi literary auditor and output gates.
+
+No sampler changes are mixed into this comparison. All variants use their model-specific `Analytical-Conservative` preset.
+
+**The only experimental variable is the model assigned to the narrow specialist tasks.**
+
+### 3. Nemotron profile requirement
+
+The package references the existing `Nemotron-3-Nano-4B` generation profile. It does not create or overwrite a profile automatically.
+
+The installer checks whether exactly one matching profile exists. If it does not, it warns you. Pipeline preflight must then resolve a ready profile and a unique GGUF before any model switching occurs.
+
+This avoids quietly giving Nemotron someone else's sampler settings.
+
+## Installation
+
+When you're back at the laptop:
+
+1. Extract the ZIP into `C:\LocalAI`, preserving folders.
+2. Run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.1.ps1 -PreflightOnly
+```
+
+3. Run `Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.1.bat`.
+4. Restart LocalAI and run Pipeline Runner option 10.
+
+The two outstanding Reliability diagnostic failures and the one Output Contracts failure from v0.15.0 are addressed. The updated suites should report zero failures.
+
+## Recommended benchmark order
+
+1. Phi/Phi control.
+2. Nemotron timeline / Phi NPC.
+3. Nemotron dual specialists.
+
+Save all three runs in `Kestrel_Model_Comparison`, then upload their JSON records together in one ZIP. That will make a useful comparison of model capability, specialist-role fit, token consumption, completion reliability and overall downstream quality.
+
+The package passed static validation, ZIP integrity, manifest hashes, JSON checks and benchmark-equivalence checks. Windows PowerShell 5.1 execution, actual Nemotron model loading and live generation remain untested.
+
+One final point: you don't need to leave the laptop running for me. I cannot operate it or continue background work after this response. The update is built and ready for your next session. No overnight compute job is running. 
+
+Good night.
+
+------------------------------------------------------------------------------
+
+MESSAGE 84
+Role: user
+Node ID: 071ad580-9299-4143-8783-9fbd6aa09a95
+Message ID: 071ad580-9299-4143-8783-9fbd6aa09a95
+Parent node: 541f9426-0ebd-425d-84e4-5ea45f930e94
+Child nodes: 
+Created: 2026-12-19T14:46:07.210000Z
+Content type: text
+Branch: current
+
+well... that sucks... can't upload anything for another 14 hours now... 
+I named the .zip I'm going to send you "multi-benchmarks 1". 
+from what I can tell after a short look at any of them: None seem to have been successful. truncation seems to be the most common result. 
+*
+diagnosis was fine
+*
+I'll copy you the pipeline error log here anyways, maybe that's useful already to prepare the next set of benchmarks and the very next additional implementation:
+last one (nemotron-nemotron?): 
+2026-12-18 03:46:47 | Runtime Manager could not safely load/verify target model for stage analytical_review: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:118 | throw ('Runtime Manager could not safely load/verify target model for stage {0}: {1}' -f $stage.Id,$targetModelFile)
+2026-12-18 05:29:19 | KoboldCpp launch profile not found for target model: C:\LocalAI\Config\ModelProfiles\KoboldCpp\Phi-4-mini-instruct-Q4_K_M.json | C:\LocalAI\Launcher\Modules\RuntimeManager\run.ps1:469 | if (-not (Test-Path -LiteralPath $launchProfilePath -PathType Leaf)) { throw ('KoboldCpp launch profile not found for target model: {0}' -f $launchProfilePath) }
+2026-12-18 05:32:20 | KoboldCpp launch profile not found for target model: C:\LocalAI\Config\ModelProfiles\KoboldCpp\Phi-4-mini-instruct-Q4_K_M.json | C:\LocalAI\Launcher\Modules\RuntimeManager\run.ps1:469 | if (-not (Test-Path -LiteralPath $launchProfilePath -PathType Leaf)) { throw ('KoboldCpp launch profile not found for target model: {0}' -f $launchProfilePath) }
+2026-12-18 05:57:06 | Chat completion request failed at http://127.0.0.1:5001/v1/chat/completions: Der Remoteserver hat einen Fehler zurückgegeben: (500) Interner Serverfehler. | C:\LocalAI\Launcher\Engine\PipelineEngine.ps1:138 | catch { throw ('Chat completion request failed at {0}: {1}' -f $uri,$_.Exception.Message) }
+2026-12-18 06:23:58 | Stage deepseek_analysis was truncated by KoboldCpp (finish_reason=length; prompt=1828/4096; requested output=1500; applied output=1500). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:185 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-18 06:34:57 | KoboldCpp tokenizer request failed: Der Remoteserver hat einen Fehler zurückgegeben: (400) Ungültige Anforderung. | C:\LocalAI\Launcher\Engine\PipelineEngine.ps1:246 | catch { throw ('KoboldCpp tokenizer request failed: {0}' -f $_.Exception.Message) }
+2026-12-18 06:46:45 | Cannot query KoboldCpp at http://127.0.0.1:5001/v1/models. Start the model server first. Details: Die Verbindung mit dem Remoteserver kann nicht hergestellt werden. | C:\LocalAI\Launcher\Engine\PipelineEngine.ps1:13 | catch { throw ('Cannot query KoboldCpp at {0}. Start the model server first. Details: {1}' -f $uri,$_.Exception.Message) }
+2026-12-18 06:50:24 | Stage ornith_independent_review was truncated by KoboldCpp (finish_reason=length; prompt=2792/4096; requested output=1100; applied output=1100). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:185 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-18 20:26:41 | The supplied pipeline input override is empty. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:158 | if ($null -ne $InputTextOverride) { $inputText=[string]$InputTextOverride; if ([string]::IsNullOrWhiteSpace($inputText)) { throw 'The supplied pipeline input override is empty.' } }
+2026-12-18 20:35:55 | Stage ornith_kestrel_audit was truncated by KoboldCpp (finish_reason=length; prompt=2439/4096; requested output=1050; applied output=1050). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:308 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 02:55:40 | Stage ornith_red_team was truncated by KoboldCpp (finish_reason=length; prompt=1699/4096; requested output=1800; applied output=1800). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:329 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 08:30:26 | Unsupported pipeline SchemaVersion. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:345 | if ([int]$definition.SchemaVersion -ne 1) { throw 'Unsupported pipeline SchemaVersion.' }
+2026-12-19 09:19:56 | Stage deepseek_timeline_specialist was truncated by KoboldCpp (finish_reason=length; prompt=1706/4096; requested output=950; applied output=950). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:597 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 15:18:20 | Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3126/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:597 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 15:25:50 | Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=2760/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:597 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 15:32:10 | Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:635 | throw ('Output contract failed for stage {0}. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.' -f $stage.Id)
+
+*
+and I just discovered that, due it always being the very same name and no archival after that, I only have that error-log one particular time - the very last run. still, I'll keep the benchmark results in the zip for now.
+
+------------------------------------------------------------------------------
+
+MESSAGE 86
+Role: assistant
+Node ID: e25bd08e-8324-42a9-b57f-976d4f18d430
+Message ID: e25bd08e-8324-42a9-b57f-976d4f18d430
+Parent node: 2d1f4899-39d5-42a9-b488-4141303827a6
+Child nodes: 
+Created: 2026-12-19T14:46:18.152980Z
+Content type: text
+Branch: current
+
+The pasted log is already useful; we don't need the 400 KB archive to identify the next engineering work. The recurring truncations are real output-budget failures, but this log also exposes a separate operational problem: `pipeline_runner_errors.log` is a single overwritten/append-only troubleshooting file with no run-linked rotation. That destroyed most of the historical error trail. I’m going to make that the next infrastructure fix, while preserving the distinction between actual generation failures and setup/API failures.
+
+------------------------------------------------------------------------------
+
+MESSAGE 98
+Role: assistant
+Node ID: c0e3c659-e6eb-47b6-8122-6b7f9016685a
+Message ID: c0e3c659-e6eb-47b6-8122-6b7f9016685a
+Parent node: 21bf8197-f666-484d-8383-35e3c62a371a
+Child nodes: 
+Created: 2026-12-19T14:51:30.165223Z
+Content type: text
+Branch: current
+
+That is irritating, particularly because the upload restriction makes the most useful evidence temporarily inaccessible. But the pasted error log is already enough to identify several worthwhile improvements. We don't need to make you paste a 400 KB JSON into the chat and then watch the browser have an existential crisis.
+
+## 1. What the error history tells us
+
+I count **16 separate error events** in the log you pasted.
+
+They fall into distinct categories:
+
+| Failure type | Events | Interpretation |
+|---|---:|---|
+| Output truncation | 7 | Model did not finish within its output allowance |
+| Model/launch-profile resolution | 3 | Runtime registration or model-switching problem |
+| HTTP 500 | 1 | KoboldCpp backend failure |
+| Tokenizer HTTP 400 | 1 | Tokenizer API/request problem |
+| Server unavailable | 1 | No active KoboldCpp endpoint |
+| Empty input override | 1 | Runner/input handling |
+| Unsupported schema | 1 | Pipeline definition incompatibility |
+| Final output contract | 1 | Generated result failed deterministic validation |
+
+This distinction matters. We have seven genuine generation-budget failures, but several of the other failures occurred before a model could meaningfully perform its assigned task.
+
+### The truncations are particularly revealing
+
+| Stage | Prompt | Output cap | Remaining context before safety margin |
+|---|---:|---:|---:|
+| DeepSeek analysis | 1,828 | 1,500 | 768 |
+| Ornith independent review | 2,792 | 1,100 | 204 |
+| Ornith Kestrel audit | 2,439 | 1,050 | 607 |
+| Ornith red-team | 1,699 | 1,800 | 597 |
+| DeepSeek timeline | 1,706 | 950 | 1,440 |
+| Phi scene audit | 3,126 | 700 | 270 |
+| Phi scene audit | 2,760 | 700 | 636 |
+
+The figures are remaining context before the safety margin, not remaining output tokens.
+
+Two conclusions stand out.
+
+First, DeepSeek and Ornith sometimes exhausted their output ceilings despite having substantial context available. Simply increasing the context size would not solve that.
+
+Second, the Phi audit received a particularly large prompt. The 3,126-token version had only 270 tokens of context headroom before accounting for the safety margin. That is a strong reason to investigate prompt composition and handoff reduction, rather than simply giving Phi more work.
+
+The final Stheno contract failure is different again. We need its `Stage.OutputValidation` record to know whether it failed the word count, required terms or opening pattern. The error log alone doesn't tell us.
+
+## 2. Next implementation: v0.15.2
+
+I've built the next small engineering increment. It does not alter the three Nemotron/Phi benchmark configurations. I don't want to contaminate those comparisons before seeing their actual JSON records.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" justify="between">
+    **LocalAI v0.15.2**
+    <badge color="success">Built and verified</badge>
+  </row>
+  [Download the Error Archive and Preflight Update](sandbox:/mnt/data/localai_v0152/LocalAI_KestrelNemotronErrorArchive_v0.15.2_Update.zip)
+
+  <text color="secondary" size="xs">SHA-256</text>
+  `ebd76328f72f9f1537021cb07c35448163fe851f4a404f57fdd2216b0247f82f`
+
+  Saved in your Library:
+
+  `/LocalAI_KestrelNemotronErrorArchive_v0.15.2_Update.zip`
+</box>
+
+**A. Individual error-event archives**
+
+Every future failed pipeline run, single request or standalone Runner error now gets a separate JSON and TXT record:
+
+```text
+C:\LocalAI\Logs\Pipelines\ErrorArchive\
+    2026-12-19\
+        <timestamp>_<pipeline>_<runid>_<eventid>.json
+        <timestamp>_<pipeline>_<runid>_<eventid>.txt
+```
+
+Each record retains the useful diagnostic information: model, stage, preset, output budget, completion tokens, context headroom, finish reason, classification and links to the original run and recovery files.
+
+It deliberately does not duplicate the entire original prompt or model response. Those remain in the immutable run archive.
+
+The existing `pipeline_runner_errors.log` is retained as a chronological index, now with links to the separate event records.
+
+This cannot recover historical logs that were already lost. It prevents the same loss from recurring.
+
+**B. Launch-profile preflight**
+
+A missing or mismatched model launch profile is now reported explicitly during preflight, before model switching and generation.
+
+The error message also explains how to register the exact GGUF through LocalAI. If Runtime Manager already supports automatic creation of a valid starter profile, that existing mechanism remains intact.
+
+**C. Two new diagnostic tests**
+
+The reliability suite now tests that two identical synthetic errors produce two different archives, that stage/token information survives, and that original prompt text is not copied into the event record.
+
+It also checks the ordering of launch-profile validation before model switching.
+
+The classifier itself is unchanged. You reported that its diagnosis was fine, and there is no reason to modify a component that is already doing its job.
+
+### Installation
+
+Extract into `C:\LocalAI`, preserving folders.
+
+Run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.2.ps1 -PreflightOnly
+```
+
+Then:
+
+```text
+Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.2.bat
+```
+
+Restart LocalAI and run Pipeline Runner option 10. The reliability suite gains two additional checks. The existing output-contract diagnostic is unchanged.
+
+The ZIP, manifest hashes, payload allowlist, JSON and static integration checks passed. Windows PowerShell 5.1 execution remains unverified here.
+
+## 3. What I would do with the next benchmark set
+
+I would **not create another three full six-stage pipelines yet**.
+
+The three v0.15.1 variants already give us a useful matched comparison:
+
+- Phi chronology + Phi NPC specialist.
+- Nemotron chronology + Phi NPC specialist.
+- Nemotron chronology + Nemotron NPC specialist.
+
+Before adding another model or sampler variable, we need to determine precisely where each one failed and how much useful work it actually completed.
+
+There is a potentially better experiment after that:
+
+**Isolated specialist evaluation.**
+
+Run the timeline and NPC-knowledge tasks independently, without loading Gemma or Stheno. That tells us whether the small specialists can actually complete their assignments. We then test the best-performing combination in the full pipeline.
+
+This avoids spending several model switches and substantial CPU time on a six-stage chain when the first two stages are already the bottleneck.
+
+We should also examine whether the Phi audit prompt contains too much duplicated source material. A short, structured correction packet may be substantially more effective than a 700-token prose audit.
+
+## 4. About `multi-benchmarks 1`
+
+Keep the ZIP as named. When the upload restriction clears, upload that one archive rather than copying individual JSON files.
+
+I want to examine the complete run records, not just the final outputs. In particular:
+
+- Exact prompt and completion token counts for every stage.
+- Actual model identity and sampler parameters.
+- Finish reasons and completion-token usage.
+- The first failed stage in each variant.
+- Gemma's handoffs, if reached.
+- Stheno's draft and final validation results.
+- Whether any of the three runs actually produced usable specialist findings despite failing later.
+
+**My current recommendation is to hold the model and sampler settings steady.** We have enough evidence to justify better error preservation and stricter preflight, but not enough to declare Phi or Nemotron the better specialist.
+
+The next serious optimization should reduce the amount of work each model must do, not give every struggling model another thousand tokens to fill. That experiment deserves the consolidated benchmark evidence first.
+
+------------------------------------------------------------------------------
+
+MESSAGE 99
+Role: user
+Node ID: 23c5e282-8a4e-43be-a898-3c0dbd5ff2ba
+Message ID: 23c5e282-8a4e-43be-a898-3c0dbd5ff2ba
+Parent node: c0e3c659-e6eb-47b6-8122-6b7f9016685a
+Child nodes: 
+Created: 2026-12-19T15:05:05.557000Z
+Content type: text
+Branch: current
+
+C:\LocalAI\Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.2.ps1 : Die Eigenschaft "Sha256" wurde für dieses
+Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+    + CategoryInfo          : NotSpecified: (:) [Apply_LocalAI_K...ier_v0.15.2.ps1], PropertyNotFoundException
+    + FullyQualifiedErrorId : PropertyNotFoundStrict,Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.2.ps1
+
+*
+forgot I saved those two in the zip for you:
+2026-12-18 03:46:47 | Runtime Manager could not safely load/verify target model for stage analytical_review: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:118 | throw ('Runtime Manager could not safely load/verify target model for stage {0}: {1}' -f $stage.Id,$targetModelFile)
+2026-12-18 05:29:19 | KoboldCpp launch profile not found for target model: C:\LocalAI\Config\ModelProfiles\KoboldCpp\Phi-4-mini-instruct-Q4_K_M.json | C:\LocalAI\Launcher\Modules\RuntimeManager\run.ps1:469 | if (-not (Test-Path -LiteralPath $launchProfilePath -PathType Leaf)) { throw ('KoboldCpp launch profile not found for target model: {0}' -f $launchProfilePath) }
+2026-12-18 05:32:20 | KoboldCpp launch profile not found for target model: C:\LocalAI\Config\ModelProfiles\KoboldCpp\Phi-4-mini-instruct-Q4_K_M.json | C:\LocalAI\Launcher\Modules\RuntimeManager\run.ps1:469 | if (-not (Test-Path -LiteralPath $launchProfilePath -PathType Leaf)) { throw ('KoboldCpp launch profile not found for target model: {0}' -f $launchProfilePath) }
+2026-12-18 05:57:06 | Chat completion request failed at http://127.0.0.1:5001/v1/chat/completions: Der Remoteserver hat einen Fehler zurückgegeben: (500) Interner Serverfehler. | C:\LocalAI\Launcher\Engine\PipelineEngine.ps1:138 | catch { throw ('Chat completion request failed at {0}: {1}' -f $uri,$_.Exception.Message) }
+2026-12-18 06:23:58 | Stage deepseek_analysis was truncated by KoboldCpp (finish_reason=length; prompt=1828/4096; requested output=1500; applied output=1500). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:185 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-18 06:34:57 | KoboldCpp tokenizer request failed: Der Remoteserver hat einen Fehler zurückgegeben: (400) Ungültige Anforderung. | C:\LocalAI\Launcher\Engine\PipelineEngine.ps1:246 | catch { throw ('KoboldCpp tokenizer request failed: {0}' -f $_.Exception.Message) }
+2026-12-18 06:46:45 | Cannot query KoboldCpp at http://127.0.0.1:5001/v1/models. Start the model server first. Details: Die Verbindung mit dem Remoteserver kann nicht hergestellt werden. | C:\LocalAI\Launcher\Engine\PipelineEngine.ps1:13 | catch { throw ('Cannot query KoboldCpp at {0}. Start the model server first. Details: {1}' -f $uri,$_.Exception.Message) }
+2026-12-18 06:50:24 | Stage ornith_independent_review was truncated by KoboldCpp (finish_reason=length; prompt=2792/4096; requested output=1100; applied output=1100). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:185 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-18 20:26:41 | The supplied pipeline input override is empty. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:158 | if ($null -ne $InputTextOverride) { $inputText=[string]$InputTextOverride; if ([string]::IsNullOrWhiteSpace($inputText)) { throw 'The supplied pipeline input override is empty.' } }
+2026-12-18 20:35:55 | Stage ornith_kestrel_audit was truncated by KoboldCpp (finish_reason=length; prompt=2439/4096; requested output=1050; applied output=1050). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:308 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 02:55:40 | Stage ornith_red_team was truncated by KoboldCpp (finish_reason=length; prompt=1699/4096; requested output=1800; applied output=1800). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:329 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 08:30:26 | Unsupported pipeline SchemaVersion. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:345 | if ([int]$definition.SchemaVersion -ne 1) { throw 'Unsupported pipeline SchemaVersion.' }
+2026-12-19 09:19:56 | Stage deepseek_timeline_specialist was truncated by KoboldCpp (finish_reason=length; prompt=1706/4096; requested output=950; applied output=950). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:597 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 15:18:20 | Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3126/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:597 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 15:25:50 | Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=2760/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:597 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+-I believe phi-phi
+and
+2026-12-18 03:46:47 | Runtime Manager could not safely load/verify target model for stage analytical_review: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:118 | throw ('Runtime Manager could not safely load/verify target model for stage {0}: {1}' -f $stage.Id,$targetModelFile)
+2026-12-18 05:29:19 | KoboldCpp launch profile not found for target model: C:\LocalAI\Config\ModelProfiles\KoboldCpp\Phi-4-mini-instruct-Q4_K_M.json | C:\LocalAI\Launcher\Modules\RuntimeManager\run.ps1:469 | if (-not (Test-Path -LiteralPath $launchProfilePath -PathType Leaf)) { throw ('KoboldCpp launch profile not found for target model: {0}' -f $launchProfilePath) }
+2026-12-18 05:32:20 | KoboldCpp launch profile not found for target model: C:\LocalAI\Config\ModelProfiles\KoboldCpp\Phi-4-mini-instruct-Q4_K_M.json | C:\LocalAI\Launcher\Modules\RuntimeManager\run.ps1:469 | if (-not (Test-Path -LiteralPath $launchProfilePath -PathType Leaf)) { throw ('KoboldCpp launch profile not found for target model: {0}' -f $launchProfilePath) }
+2026-12-18 05:57:06 | Chat completion request failed at http://127.0.0.1:5001/v1/chat/completions: Der Remoteserver hat einen Fehler zurückgegeben: (500) Interner Serverfehler. | C:\LocalAI\Launcher\Engine\PipelineEngine.ps1:138 | catch { throw ('Chat completion request failed at {0}: {1}' -f $uri,$_.Exception.Message) }
+2026-12-18 06:23:58 | Stage deepseek_analysis was truncated by KoboldCpp (finish_reason=length; prompt=1828/4096; requested output=1500; applied output=1500). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:185 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-18 06:34:57 | KoboldCpp tokenizer request failed: Der Remoteserver hat einen Fehler zurückgegeben: (400) Ungültige Anforderung. | C:\LocalAI\Launcher\Engine\PipelineEngine.ps1:246 | catch { throw ('KoboldCpp tokenizer request failed: {0}' -f $_.Exception.Message) }
+2026-12-18 06:46:45 | Cannot query KoboldCpp at http://127.0.0.1:5001/v1/models. Start the model server first. Details: Die Verbindung mit dem Remoteserver kann nicht hergestellt werden. | C:\LocalAI\Launcher\Engine\PipelineEngine.ps1:13 | catch { throw ('Cannot query KoboldCpp at {0}. Start the model server first. Details: {1}' -f $uri,$_.Exception.Message) }
+2026-12-18 06:50:24 | Stage ornith_independent_review was truncated by KoboldCpp (finish_reason=length; prompt=2792/4096; requested output=1100; applied output=1100). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:185 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-18 20:26:41 | The supplied pipeline input override is empty. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:158 | if ($null -ne $InputTextOverride) { $inputText=[string]$InputTextOverride; if ([string]::IsNullOrWhiteSpace($inputText)) { throw 'The supplied pipeline input override is empty.' } }
+2026-12-18 20:35:55 | Stage ornith_kestrel_audit was truncated by KoboldCpp (finish_reason=length; prompt=2439/4096; requested output=1050; applied output=1050). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:308 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 02:55:40 | Stage ornith_red_team was truncated by KoboldCpp (finish_reason=length; prompt=1699/4096; requested output=1800; applied output=1800). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:329 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 08:30:26 | Unsupported pipeline SchemaVersion. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:345 | if ([int]$definition.SchemaVersion -ne 1) { throw 'Unsupported pipeline SchemaVersion.' }
+2026-12-19 09:19:56 | Stage deepseek_timeline_specialist was truncated by KoboldCpp (finish_reason=length; prompt=1706/4096; requested output=950; applied output=950). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:597 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+2026-12-19 15:18:20 | Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3126/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:597 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+I believe gemma-phi? 
+
+*
+Individual tests with the llm alone will follow.
+
+------------------------------------------------------------------------------
+
+MESSAGE 100
+Role: assistant
+Node ID: 2f8987e2-5a75-4e19-a22b-8a79a63ca50a
+Message ID: 2f8987e2-5a75-4e19-a22b-8a79a63ca50a
+Parent node: 23c5e282-8a4e-43be-a898-3c0dbd5ff2ba
+Child nodes: 
+Created: 2026-12-19T15:05:10.065074Z
+Content type: text
+Branch: current
+
+That installer error is mine: under `StrictMode`, the script assumes every manifest entry exposes a `Sha256` property, but at least one entry does not. I’ll inspect the exact v0.15.2 installer and repair it with safe property checks and a regression test. I’ll also keep your benchmark attributions provisional: the repeated log is the same historical error list, not enough to identify which variant produced every event.
+
+------------------------------------------------------------------------------
+
+MESSAGE 107
+Role: assistant
+Node ID: 96ee7f4c-b357-4a9d-9b6d-42e397571088
+Message ID: 96ee7f4c-b357-4a9d-9b6d-42e397571088
+Parent node: 4b5bbb8b-0dd8-4c6d-9ddb-ae67d4618e2e
+Child nodes: 
+Created: 2026-12-19T15:07:01.010040Z
+Content type: text
+Branch: current
+
+Found it. This is a packaging/installer bug, not a problem with your LocalAI installation.
+
+## Root cause
+
+The v0.15.2 installer checked the two Nemotron benchmark pipeline files by looking them up in the manifest's `Files` collection.
+
+Those files were deliberately excluded from `Files` because they were reference copies, not files to install. The lookup therefore returned `$null`, and PowerShell 5.1 StrictMode threw the missing `Sha256` property error.
+
+A fairly avoidable bit of administrative comedy.
+
+## v0.15.3 installer hotfix
+
+<badge color="success">Built and verified</badge>
+
+[Download LocalAI v0.15.3 Installer Hotfix](sandbox:/mnt/data/localai_v0153/LocalAI_KestrelNemotronInstallerManifestHotfix_v0.15.3_Update.zip)
+
+SHA-256:
+
+`dd43a484fbdd51f16125f5123d5d66e984f250a7c51b35f84033e9e47e4712f1`
+
+The correction:
+
+- Separates four installable files from two reference-only pipeline definitions in the manifest.
+- Validates `Path`, `Length` and `Sha256` before accessing them.
+- Uses a verified path-to-hash lookup rather than dereferencing potentially missing objects.
+- Confirms that the installed Nemotron pipelines match the reference copies.
+- Does not overwrite either benchmark pipeline definition.
+
+The four v0.15.2 implementation files are unchanged. No model profiles, presets, benchmark results or recovery records are modified.
+
+**Library upload was blocked by the current upload limit**, so the download link above is the available copy.
+
+### Installation
+
+Extract into `C:\LocalAI`, preserving folders.
+
+Run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.3.ps1 -PreflightOnly
+```
+
+After successful preflight, run:
+
+`Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.3.bat`
+
+Then run Pipeline Runner option 10.
+
+The package passed all six payload hash/length checks, JSON validation, manifest-section checks, static installer assertions and ZIP integrity verification. Windows PowerShell 5.1 execution remains unverified here.
+
+## About the benchmark attribution
+
+I'll treat your labels as provisional:
+
+- Phi/Phi
+- Gemma/Phi
+
+The pasted error list does not contain pipeline IDs or run IDs, so I cannot reliably assign its older failures to those variants. The two `phi_specialist_scene_audit` truncations could belong to separate runs, but they don't establish which upstream specialist combination produced them.
+
+The individual model tests will be useful here. In particular, I want to distinguish whether Phi and Nemotron fail because of reasoning quality, output verbosity, or simply an unsuitable output contract.
+
+For now, **don't change their sampler settings based on this error list**. We have a confirmed installer defect to fix, but not yet enough matched evidence to tune the models.
+
+------------------------------------------------------------------------------
+
+MESSAGE 108
+Role: user
+Node ID: 54cfc1e4-a285-43e5-93ba-8fe2710442b1
+Message ID: 54cfc1e4-a285-43e5-93ba-8fe2710442b1
+Parent node: 96ee7f4c-b357-4a9d-9b6d-42e397571088
+Child nodes: 
+Created: 2026-12-19T15:09:41.304000Z
+Content type: text
+Branch: current
+
+oh - can you please give me 3 presets you'd want me to select manually for each of the individual test-runs? and possible a set prompt-benchmark scene to best expose what you're looking for? keep their roles in mind. 
+*
+Update manifest identity/schema mismatch.
+In C:\LocalAI\Apply_LocalAI_KestrelNemotronFailureClassifier_v0.15.3.ps1:34 Zeichen:5
++     throw 'Update manifest identity/schema mismatch.'
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Update manifest...chema mismatch.:String) [], RuntimeException
+    + FullyQualifiedErrorId : Update manifest identity/schema mismatch.
+
+------------------------------------------------------------------------------
+
+MESSAGE 110
+Role: assistant
+Node ID: 884a5a38-0bdc-499f-8346-343dee794627
+Message ID: 884a5a38-0bdc-499f-8346-343dee794627
+Parent node: dbe33f63-7e10-4695-a8fa-1cec989301c0
+Child nodes: 
+Created: 2026-12-19T15:09:48.158228Z
+Content type: text
+Branch: current
+
+I'll fix the v0.15.3 installer first, then give you a controlled standalone test pack: three sampler presets per model role and one shared scene prompt that can test extraction, chronology, knowledge boundaries and concise structured output. I’ll keep the prompt identical across models, while separating each model's role-specific task so we don't confuse model capability with a different assignment.
+
+------------------------------------------------------------------------------
+
+MESSAGE 124
+Role: assistant
+Node ID: f11c2a3e-ad28-410c-b680-1b48da32fe0b
+Message ID: f11c2a3e-ad28-410c-b680-1b48da32fe0b
+Parent node: dc2deba0-bb4d-460d-983e-72c996cc7935
+Child nodes: 
+Created: 2026-12-19T15:14:10.440286Z
+Content type: text
+Branch: current
+
+The important thing is to separate two questions: **which model performs the specialist task best, and which generation settings help it do that reliably?**
+
+I've prepared three settings for each model, plus a shared benchmark scene with two role-specific prompts.
+
+## 1. First, the v0.15.3 installer failure
+
+I found the exact mismatch.
+
+The installer expected:
+
+`LocalAI_KestrelNemotronFailureClassifier_v0.15.3`
+
+But its embedded manifest still declared:
+
+`LocalAI_KestrelNemotronFailureClassifier_v0.15.2`
+
+The identity check correctly rejected it. The failure happened before installation or file replacement, so v0.15.3 should not have changed your workspace.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row justify="between" align="center">
+    **LocalAI v0.15.4**
+    <badge color="success">Built and verified</badge>
+  </row>
+  [Download v0.15.4 installer hotfix + benchmark kit](sandbox:/mnt/data/localai_v0154/LocalAI_KestrelNemotronInstallerManifestHotfix_BenchmarkKit_v0.15.4_Update.zip)
+
+  <text color="secondary" size="xs">SHA-256</text>
+  `5d92bfbe613aab0e214231c5c7dee7d59e3e5ea45ef29088bfa3705f2f08da71`
+</box>
+
+The manifest identity and version now match the installer. The original v0.15.2 payload, Nemotron pipeline references and installation checks remain unchanged.
+
+The ZIP also contains the standalone benchmark kit described below.
+
+## 2. Manual sampler presets
+
+Use the same 900-token generation limit for every run. Keep Top-K, Min-P, repetition penalty, presence penalty and frequency penalty at their existing defaults unless specified.
+
+### Phi-4-mini-instruct Q4_K_M
+
+Microsoft's official inference example uses temperature 0.0 with sampling disabled. That makes a useful baseline. <Cite refs={["turn603560view0"]}/>
+
+| Preset | Temperature | Other settings |
+|---|---:|---|
+| **Phi P1: deterministic baseline** | **0.0** | Leave unchanged |
+| Phi P2: low-temperature experiment | 0.2 | Leave unchanged |
+| Phi P3: moderate-temperature experiment | 0.4 | Leave unchanged |
+
+Only temperature changes. That means we can actually attribute a difference to temperature instead of changing five sampler settings simultaneously.
+
+### Nemotron-3-Nano-4B Q8_0
+
+There is a minor documentation discrepancy worth testing: NVIDIA's NGC reasoning example uses temperature 1.0 / top-p 1.0, while its Hugging Face model card recommends temperature 1.0 / top-p 0.95 for reasoning. <Cite refs={["turn294298search2","turn294298search0"]}/>
+
+| Preset | Temperature | Top-P | Jinja Thinking |
+|---|---:|---:|---|
+| **Nemotron N1: existing reasoning baseline** | **1.0** | **1.0** | ON |
+| Nemotron N2: alternate NVIDIA setting | 1.0 | 0.95 | ON |
+| Nemotron N3: no-thinking experiment | 1.0 | 1.0 | OFF |
+
+This gives us three useful comparisons:
+
+- N1 versus N2 tests the Top-P difference.
+- N1 versus N3 tests the effect of reasoning mode while retaining the same sampler.
+- The resulting output lengths tell us whether reasoning is consuming a disproportionate share of the generation budget.
+
+NVIDIA documents that disabling thinking can reduce accuracy on harder reasoning tasks. Here we're deliberately testing relatively narrow extraction tasks, where the trade-off might be worthwhile. <Cite refs={["turn441958view0"]}/>
+
+Only use N3 if KoboldCpp's Jinja Thinking control actually works with the loaded model. Record whether the output still contains a visible `<think>` section.
+
+## 3. The benchmark scene
+
+<badge color="success">Included in the v0.15.4 package</badge>
+
+[Open the standalone benchmark kit](sandbox:/mnt/data/localai_v0154/work/Standalone_Specialist_Benchmark_Kit_v0.1.txt)
+
+I designed a fictional incident called **Boreal Water Station: Incident File 17**.
+
+<box gap={2}>
+  <title size="lg">What the scene tests</title>
+  <grid columns={2} gap={2}>
+    <grid-item>
+      <box background="surface-secondary" radius="md" padding={3} gap={1}>
+        <icon name="clock" size="xl"/>
+        **Timeline reconstruction**
+        <text size="xs" color="secondary">Four clocks, different offsets, one-point calibrations and uncertain event ordering.</text>
+      </box>
+    </grid-item>
+    <grid-item>
+      <box background="surface-secondary" radius="md" padding={3} gap={1}>
+        <icon name="users" size="xl"/>
+        **NPC knowledge**
+        <text size="xs" color="secondary">Four characters with different evidence access and explicit knowledge limits.</text>
+      </box>
+    </grid-item>
+    <grid-item>
+      <box background="surface-secondary" radius="md" padding={3} gap={1}>
+        <icon name="file-check" size="xl"/>
+        **Source fidelity**
+        <text size="xs" color="secondary">Evidence IDs and short exact quotations required.</text>
+      </box>
+    </grid-item>
+    <grid-item>
+      <box background="surface-secondary" radius="md" padding={3} gap={1}>
+        <icon name="shield-check" size="xl"/>
+        **Uncertainty and agency**
+        <text size="xs" color="secondary">No invented causes, identities, suspicions or player actions.</text>
+      </box>
+    </grid-item>
+  </grid>
+</box>
+
+The same source scene is used for both tests, but the model receives a different assignment.
+
+**Role A: Timeline specialist**
+
+The model must extract the controller log, dispatch entry, camera still, Rin's sighting and Mara's observation.
+
+It must keep the clocks separate, provide approximate corrections where justified, and explicitly identify ordering limitations.
+
+**Role B: NPC knowledge and player-agency specialist**
+
+The model must extract what Rin, Mara, Ilya and Tamsin actually know, what they explicitly did not see, and what isn't established.
+
+It must not transfer evidence between characters or decide what the player does next.
+
+Both prompts request compact JSON, making it easy to compare their structural reliability as well as their factual performance.
+
+## 4. Recommended test order
+
+This is a 12-generation experiment:
+
+| Order | Model | Runs |
+|---|---|---|
+| 1 | Phi | P1 on both roles |
+| 2 | Nemotron | N1 on both roles |
+| 3 | Phi | P2 and P3 on both roles |
+| 4 | Nemotron | N2 and N3 on both roles |
+
+Use a completely fresh conversation for every run. Keep the scene, role prompt, context size and 900-token output limit identical.
+
+The first four runs are the essential baseline comparison. The remaining eight establish whether sampler or reasoning-mode changes improve either model.
+
+## 5. How I want the results evaluated
+
+The benchmark kit includes a scoring rubric. Each response receives 0–2 points in five categories:
+
+| Criterion | What matters |
+|---|---|
+| Completeness | Did it capture all required events or characters? |
+| Source fidelity | Are claims tied to actual evidence? |
+| Precision | Did it preserve clock and knowledge boundaries? |
+| Uncertainty | Did it leave unknowns unresolved? |
+| Scope discipline | Did it avoid inventing actions, causes or motives? |
+
+Maximum 10 points per response.
+
+Also record valid JSON, finish reason, input and output tokens, exact sampler values, and duration.
+
+**Do not rerun a bad response just because it failed.** A failed response is data. A retry is another experiment and needs its own record.
+
+My main interest is whether Nemotron can outperform Phi at these narrow assignments without spending most of its generation budget thinking about how to perform them. If it can, that is a genuine architectural improvement: a compact specialist doing a predictable job, rather than another model trying to become the entire committee.
+
+------------------------------------------------------------------------------
+
+MESSAGE 125
+Role: user
+Node ID: 2d9b4b49-f0a2-4b22-ab19-e72a8bb23f6a
+Message ID: 2d9b4b49-f0a2-4b22-ab19-e72a8bb23f6a
+Parent node: f11c2a3e-ad28-410c-b680-1b48da32fe0b
+Child nodes: 
+Created: 2026-12-19T16:55:02.005000Z
+Content type: text
+Branch: current
+
+thank you - installed, but not yet diagnosed. 
+My irl-schedule changed a bit - I'll possibly have access to a wifi-network with 11mb/s downstream. 
+Which qwen 35b model in particular is our best candidate to get running smooth as possible? consider lower quantisized versions, if they're still somewhat promising. please provide me with a direct download-link. 
+Also: how about downloading llama.cpp and rustedstrate? I believe they are not direct downloads? possible to do with a .bat? can you give me the right one with the correct links and it being downloaded into our correct directory immediately? 
+Also: Any other software or model you'd like me to download, given our roadmap and what may be ahead.
+
+------------------------------------------------------------------------------
+
+MESSAGE 127
+Role: assistant
+Node ID: 4d473b3b-076f-42e7-b4e4-41d84f2a945b
+Message ID: 4d473b3b-076f-42e7-b4e4-41d84f2a945b
+Parent node: c62f7487-32a0-4bb0-9677-f10f2abf7d44
+Child nodes: 
+Created: 2026-12-19T16:55:40.253529Z
+Content type: text
+Branch: current
+
+I’ll check the exact Qwen 35B family and available GGUF quants against your 8 GB VRAM / 16 GB RAM limit, then verify the current Windows builds for llama.cpp and the Strata runtime you mentioned. I’ll also make the download script place files under the existing `C:\LocalAI` structure, rather than scattering runtimes and model files wherever Windows feels like today.
+
+------------------------------------------------------------------------------
+
+MESSAGE 138
+Role: assistant
+Node ID: 6891e79b-068f-4ce7-8019-bb305d3e3a2f
+Message ID: 6891e79b-068f-4ce7-8019-bb305d3e3a2f
+Parent node: d9ea58d6-989d-43b8-a8d7-8c388105c4f8
+Child nodes: 
+Created: 2026-12-19T16:58:37.131493Z
+Content type: text
+Branch: current
+
+I’ve checked the current model and runtime docs. My pick is **Qwen3.6-35B-A3B UD-Q2_K_XL**, not Qwen4-35B-A3B: the former has a much more realistic footprint and has a RustingStrata benchmark; the latter’s documented Qwen4 build keeps a 14.3 GiB n-gram table in system RAM, which is a poor match for 16 GB total RAM. The UD-Q2_K_XL is still a low-bit quant, but it is substantially more promising than the even smaller IQ2_XXS option. I’m preparing a downloader that saves the two runtimes and, with confirmation, the model into your existing workspace folders.
+
+------------------------------------------------------------------------------
+
+MESSAGE 143
+Role: assistant
+Node ID: 112f2e51-0e35-43af-84b4-f7b90c5a481c
+Message ID: 112f2e51-0e35-43af-84b4-f7b90c5a481c
+Parent node: b324f82d-b989-47da-ade4-4302c6c5f9c8
+Child nodes: 
+Created: 2026-12-19T17:00:17.770106Z
+Content type: text
+Branch: current
+
+My recommendation is **Qwen3.6-35B-A3B UD-Q2_K_XL**, running through RustingStrata first, with llama.cpp as the comparison engine.
+
+I would not choose Qwen4-35B-A3B for this laptop. There is a more promising 35B candidate for the memory we have.
+
+## 1. The Qwen 35B model
+
+<box gap={2}>
+  <row align="center" gap={3}>
+    <AsyncImage query="Qwen3.6 Qwen AI model logo" aspectRatio="1:1" maxWidth="76px"/>
+    <box flex="1" gap={1}>
+      **<Entity value="Qwen3.6-35B-A3B" category="software" disambig="Mixture-of-experts large language model"/>**
+      <badge color="success">Recommended candidate</badge>
+      <text color="secondary" size="xs">35B total parameters · 3B active parameters</text>
+    </box>
+  </row>
+  | Property | Value |
+  |---|---:|
+  | Quantization | UD-Q2_K_XL |
+  | Download size | 12.3 GB |
+  | Memory footprint | Approximately 11.7 GiB |
+  | Model license | Apache 2.0 |
+  | SHA-256 | `96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7` |
+  <text color="secondary" size="xs">Source: Unsloth's GGUF distribution and RustingStrata's model benchmarks. <Cite refs={["turn434410search0","turn755701search3"]}/></text>
+  <button block onClick={() => GenUI.openUrl("https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/main/Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf")}> <icon name="download" size="sm"/> Download the GGUF directly </button>
+  <text color="secondary" size="xs">Direct Hugging Face download, approximately 12.3 GB.</text>
+</box>
+
+### Why this quantization?
+
+RustingStrata has benchmarked this exact quantization. Its published results include approximately 113 tokens/sec decoding after a 4K prompt on an RTX 3060 12GB system, and 98–99% greedy top-token agreement with llama.cpp over a small test set. <Cite refs={["turn755701search3","turn755701search2"]}/>
+
+There is also a simulated 8GB VRAM result, but that simulation used the same 32GB-RAM test machine. It is not evidence that your 16GB-RAM laptop will achieve comparable performance.
+
+I'd choose this over IQ2_XXS, which is smaller at about 10.68GB but is classified as very low quality. The extra 1.6GB for UD-Q2_K_XL seems worthwhile. <Cite refs={["turn848795view0","turn755701search3"]}/>
+
+**Why not Qwen4?** Its documented RustingStrata Q5 configuration uses a second shard containing a 14.3 GiB n-gram table that stays in system RAM. That is a poor match for 16GB total system memory. <Cite refs={["turn349307view2","turn755701search6"]}/>
+
+## 2. The two runtimes
+
+<box border radius="lg" padding={3} gap={2}>
+  **<Entity value="RustingStrata" category="software" disambig="Pure Rust GGUF inference engine"/>**
+  <badge color="success">Primary experiment</badge>
+  <AsyncImage query="RustingStrata local LLM inference engine GitHub application interface" aspectRatio="16:9" width="100%"/>
+  RustingStrata is designed to run MoE models larger than available VRAM. It can run experts on the CPU while using the GPU for other expert computations. It also supports Qwen3.6 and provides an OpenAI-compatible server. <Cite refs={["turn827807view2","turn916478view2"]}/>
+
+  Current release: **1.8.6**, dated December 17, 2026. <Cite refs={["turn349307view0"]}/>
+
+  <Link url="https://github.com/RustingStudio/RustingStrata/releases/latest" title="Official releases"/> · <Link url="https://github.com/RustingStudio/RustingStrata" title="GitHub project"/>
+
+  <divider color="subtle"/>
+  **<Entity value="llama.cpp" category="software" disambig="GGUF large language model inference engine"/>**
+  <badge color="info">Comparison engine</badge>
+  <AsyncImage query="llama.cpp server terminal GGUF inference project" aspectRatio="16:9" width="100%"/>
+  Download the Windows x64 Vulkan build, specifically for your AMD GPU. I selected build **b13515**, released December 19. It is marked pre-release, and includes recent Vulkan work for AMD RDNA GPUs. <Cite refs={["turn763017view1","turn369671view0"]}/>
+
+  <Link url="https://github.com/ggml-org/llama.cpp/releases/tag/b13515" title="Release notes"/> · <Link url="https://github.com/ggml-org/llama.cpp" title="GitHub project"/>
+</box>
+
+### An important AMD caveat
+
+RustingStrata's documentation is unusually candid here: its Windows Vulkan evidence on AMD is limited to user reports involving an RX 9070 XT. It does not explicitly list the RX 6600M as tested. It also says `VK_AMD_device_coherent_memory` should be reported as available for efficient CPU/GPU expert placement. <Cite refs={["turn104559view0","turn104559view1"]}/>
+
+So my intended arrangement is:
+
+- RustingStrata: first attempt at running Qwen3.6.
+- llama.cpp: independent comparison and fallback.
+- KoboldCpp: leave untouched. No reason to replace a working runtime.
+
+We should inspect RustingStrata's startup diagnostics before considering it integrated into LocalAI.
+
+## 3. Download kit for C:\LocalAI
+
+I've made a small downloader package. It downloads both runtimes and optionally the model, placing them directly into the existing workspace structure.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" justify="between">
+    **LocalAI Qwen 35B Runtime Download Kit**
+    <badge color="success">Built and verified</badge>
+  </row>
+  [Download the complete ZIP](sandbox:/mnt/data/LocalAI_Qwen35B_Runtimes_DownloadKit.zip)
+
+  <text color="secondary" size="xs">SHA-256</text>
+  `188b001869e2693929611648d60f6f3df2c2d79cea4884b5fc5c0c8ae1b8c18b`
+
+  Individual files:
+  - [BAT downloader](sandbox:/mnt/data/localai_qwen35b_kit/Download_LocalAI_Qwen35B_Runtimes.bat)
+  - [PowerShell download engine](sandbox:/mnt/data/localai_qwen35b_kit/Download_LocalAI_Qwen35B_Runtimes.ps1)
+  - [README](sandbox:/mnt/data/localai_qwen35b_kit/README_Qwen35B_Runtimes.txt)
+</box>
+
+The BAT and PS1 must remain together.
+
+**Expected download locations:**
+
+| Component | Destination |
+|---|---|
+| llama.cpp b13515 | `C:\LocalAI\Applications\Other\llama.cpp\b13515` |
+| RustingStrata | `C:\LocalAI\Applications\Strata\rustingstrata.exe` |
+| Qwen3.6 GGUF | `C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL` |
+| Download logs | `C:\LocalAI\Logs\Downloads` |
+
+The script uses Windows' built-in `curl.exe`, supports interrupted-download resumption, and verifies the model's SHA-256 before accepting the completed file. It does not change PATH, registry settings, GPU drivers, Omen Gaming Hub, KoboldCpp or Open WebUI.
+
+After extracting the ZIP, run `Download_LocalAI_Qwen35B_Runtimes.bat`. It downloads the two runtimes first, then asks before starting the approximately 12.3GB model download.
+
+It also creates a model starter:
+
+`C:\LocalAI\Applications\Strata\Start_RustingStrata_Qwen3.6-35B-A3B.bat`
+
+That starts a local-only server on port **8081**, deliberately avoiding Open WebUI's existing port 8080. It uses Vulkan, a conservative 4096-token context and verbose GPU diagnostics.
+
+## 4. Download time
+
+Your reported 11mb/s has one important ambiguity:
+
+| Connection speed | Approximate time for 12.3GB |
+|---|---:|
+| 11 Mbps (megabits/sec) | 2.5 hours |
+| 11 MB/s (megabytes/sec) | 19 minutes |
+
+The downloader can resume an interrupted model download, so the laptop doesn't need to be treated as a sacred, uninterrupted download appliance.
+
+## 5. Anything else to download?
+
+**Nothing else right now.**
+
+We already have the important components:
+
+- KoboldCpp for the existing AMD baseline.
+- llama.cpp for the comparison runtime.
+- RustingStrata for MoE CPU/GPU offloading experiments.
+- BGE-M3 for hybrid retrieval.
+- Qwen3-Reranker for future retrieval ranking, subject to runtime verification.
+- Phi, Nemotron, DeepSeek, Gemma and Stheno for pipeline comparisons.
+- Qwen3-VL for visual tasks.
+
+Adding another model now would make our benchmark collection less focused. The 35B candidate and two runtimes are already a substantial experiment.
+
+**My recommendation:** download the two runtimes and Qwen3.6 UD-Q2_K_XL, then test RustingStrata's actual AMD Vulkan support before doing any lengthy benchmark. Watch RAM, VRAM and CPU temperature during the first load. If it cannot use device-coherent memory or Windows begins paging heavily, stop and use llama.cpp as the comparison rather than trying to force it.
+
+I have verified the download kit's ZIP integrity, script contents, paths, direct URLs and model checksum declaration. I have not run the script under Windows PowerShell 5.1 or downloaded the 12.3GB model myself.
+
+------------------------------------------------------------------------------
+
+MESSAGE 144
+Role: user
+Node ID: f7b6bd64-6e84-409a-956f-b75b07bdd39b
+Message ID: f7b6bd64-6e84-409a-956f-b75b07bdd39b
+Parent node: 112f2e51-0e35-43af-84b4-f7b90c5a481c
+Child nodes: 
+Created: 2026-12-19T17:09:55.003958Z
+Content type: text
+Branch: current
+
+and one thing I'd like to write down, before I forget it and the implications it may have: I'm migrating the RAG to E: today. starting right now, to have enough space on the disk for the downloads. 
+However, E: is an external ssd. couple years old and been written to full capacity a couple of times. maybe we can build a buffer-time for that writing process, to not overheat it. like having a 1 minute cooldown every 5gb or so? - and clarification: I don't mean the copy process, but the indexing - I suppose that still causes i/o? 
+*
+oh - and can you please give me the jdownloader-compatible link please for the hindi wikipedia from ffatty or something like that? and aside from wikipedia - is there anything other relevant knowledge base in plaintext available on huggingface? -thinking disabled for this prompt. no immediate coding, only light research.
+
+------------------------------------------------------------------------------
+
+MESSAGE 147
+Role: assistant
+Node ID: e2f1a8db-8fff-4a02-9be8-769882b6ec43
+Message ID: e2f1a8db-8fff-4a02-9be8-769882b6ec43
+Parent node: cf201814-8913-466c-ba28-a997a15cb8c5
+Child nodes: 
+Created: 2026-12-19T17:11:40.467023Z
+Content type: text
+Branch: current
+
+Recorded as a LocalAI design consideration: **the RAG library is moving to E: on December 19, 2026, and E: is an older external SSD.** Future indexing work should account for its temperature and write load, rather than assuming an internal drive can be hammered indefinitely.
+
+## 1. Indexing does create disk I/O
+
+Your distinction is correct. Indexing is not just reading the library.
+
+A typical BGE-M3/FTS5 indexing pass does roughly this:
+
+1. **Read:** Open source documents, decompress them if necessary, and read their contents from E:.
+2. **Process:** Clean text, split it into chunks, generate embeddings. This is primarily CPU/GPU and memory work.
+3. **Write:** Store chunks, metadata and embedding vectors in the dense index, then update the full-text index. SQLite may also write journal/WAL data and temporary files.
+
+That last stage is the relevant one for SSD write endurance. Source-file reads generate I/O and some heat, but do not count as NAND writes. The distinction matters: processing 5 GB of source documents does not mean the SSD has received 5 GB of writes. <Cite refs={["turn808824search4","turn808824search1"]}/>
+
+**My proposed future indexing policy:**
+
+- Make the cooldown configurable, initially using your suggested **60 seconds per 5 GB written** as a conservative starting point.
+- Count actual or estimated writes to E:, not just the amount of source data processed.
+- Pause only at safe batch boundaries, never halfway through an unfinished database transaction.
+- Prefer temperature-aware throttling when the drive exposes reliable temperature data. Fall back to timed pauses if its USB enclosure does not pass that information through.
+- Log bytes processed, estimated bytes written, pause time and any available temperature readings.
+
+The fixed cooldown is a reasonable first safety measure, but temperature-based pacing is more meaningful. SSDs and their USB enclosure controllers can heat up under sustained workloads and throttle themselves; a minute's rest does not guarantee that they have cooled sufficiently. <Cite refs={["turn808824search3"]}/>
+
+One reassuring detail: writing the equivalent of the drive's capacity twice over its lifetime is not normally a frightening amount of SSD wear. Endurance is measured in TBW, total bytes written, and mainstream drives commonly have ratings in the hundreds of terabytes. The actual rating varies by model and workload, though, so the drive's model and SMART health would be needed to make a proper assessment. <Cite refs={["turn808824search0","turn808824search1"]}/>
+
+## 2. Hindi Wikipedia: direct JDownloader links
+
+The name you remembered was right, but the language was wrong. The `ffatty` repository I found is **English-only**. It contains cleaned Wikipedia article text, including compressed text archives, but it does not appear to be the Hindi edition. <Cite refs={["turn751303view1","turn497642view2"]}/>
+
+The better match is Wikimedia's official Hugging Face dataset, snapshot **November 1, 2023**. It is split into two Parquet files, 135 MB and 103 MB, for a total of about 238 MB. These are direct Hugging Face `resolve` URLs, suitable for adding to JDownloader. <Cite refs={["turn751303view0","turn497642view0","turn497642view1"]}/>
+
+<box border radius="lg" padding={3} gap={3}>
+  **Hindi Wikipedia, shard 1**
+  <row align="center" justify="between">
+    <text color="secondary" size="sm">135 MB · Parquet</text>
+    <badge color="success">Direct link</badge>
+  </row>
+  <Link url="https://huggingface.co/datasets/wikimedia/wikipedia/resolve/c295f8620cf6f3f220912b7d6de0f98f4dc4696d/20231101.hi/train-00000-of-00002.parquet" title="Download shard 1"/>
+  <button block size="sm" variant="outline" onClick={() => GenUI.copy("https://huggingface.co/datasets/wikimedia/wikipedia/resolve/c295f8620cf6f3f220912b7d6de0f98f4dc4696d/20231101.hi/train-00000-of-00002.parquet")}>
+    <icon name="copy" size="xs"/> Copy direct URL
+  </button>
+  <divider color="subtle"/>
+  **Hindi Wikipedia, shard 2**
+  <row align="center" justify="between">
+    <text color="secondary" size="sm">103 MB · Parquet</text>
+    <badge color="success">Direct link</badge>
+  </row>
+  <Link url="https://huggingface.co/datasets/wikimedia/wikipedia/resolve/c295f8620cf6f3f220912b7d6de0f98f4dc4696d/20231101.hi/train-00001-of-00002.parquet" title="Download shard 2"/>
+  <button block size="sm" variant="outline" onClick={() => GenUI.copy("https://huggingface.co/datasets/wikimedia/wikipedia/resolve/c295f8620cf6f3f220912b7d6de0f98f4dc4696d/20231101.hi/train-00001-of-00002.parquet")}>
+    <icon name="copy" size="xs"/> Copy direct URL
+  </button>
+</box>
+
+One caveat: these are Parquet data files, not ready-to-ingest `.txt` files. They contain structured Wikipedia records, so we'll need to extract the article text and titles into ordinary UTF-8 documents before feeding them into the existing RAG ingestion pipeline. The dataset is licensed under CC BY-SA 3.0 and GFDL, so retain attribution and licensing information. <Cite refs={["turn497642view0","turn497642view1"]}/>
+
+## 3. Other useful text knowledge bases on Hugging Face
+
+There are some genuinely interesting options. The trick is distinguishing a useful reference library from a 17-terabyte pile of material intended to train a language model. Those are not the same thing.
+
+### PleIAs Common Corpus
+
+<badge color="success">Most interesting broad collection</badge>
+
+<Link url="https://huggingface.co/datasets/PleIAs/common_corpus" title="PleIAs/Common Corpus on Hugging Face"/>
+
+This is probably the most interesting discovery in this search. It contains several distinct collections:
+
+| Collection | Contents |
+|---|---|
+| OpenCulture | Public-domain books, newspapers, Wikisource and Gutenberg |
+| OpenGovernment | Legal, financial and administrative documents |
+| OpenScience | Academic literature and research |
+| OpenWeb | Wikipedia, YouTube Commons and Stack Exchange |
+| OpenSource | Open-source code |
+| OpenSemantic | Wikidata facts expressed as natural-language statements |
+
+The full corpus is advertised as 2.27 trillion tokens. Importantly, its documents have metadata such as title, creator, language, date, license and source, alongside a full-text field. Its newer development also expands coverage into Hindi, Chinese, Japanese, Arabic and Korean. <Cite refs={["turn497642view3","turn341417view3","turn341417view4"]}/>
+
+For LocalAI, the attractive part isn't the enormous total size. It's the possibility of selecting **specific collections and source domains**. OpenSemantic is particularly interesting: Wikidata's structured relationships are converted into natural-language statements in more than 300 languages. That could complement Wikipedia nicely, especially for cross-language entity and relationship retrieval.
+
+### UONLP CulturaX
+
+<Link url="https://huggingface.co/datasets/uonlp/CulturaX" title="UONLP/CulturaX on Hugging Face"/>
+
+A cleaned and deduplicated multilingual web-text collection covering 167 languages. It includes Hindi, German, French, Spanish, Chinese, Korean and many others. Its Hindi section alone is listed at about 16.8 billion tokens.
+
+The catch is its size: approximately 17.5 TB of Parquet files. It's built from mC4 and OSCAR web corpora, so it is broader and noisier than a curated encyclopedia. The dataset authors also warn that personal or sensitive information may remain in the underlying web material. <Cite refs={["turn341417view0","turn341417view1","turn751303view2"]}/>
+
+This is a useful future source for targeted multilingual expansion, not something I'd put on today's download list.
+
+### arXiv Complete
+
+<Link url="https://huggingface.co/datasets/secemp9/arxiv-complete" title="secemp9/arxiv-complete on Hugging Face"/>
+
+A collection of full scientific papers, with Parquet shards containing extracted paper text. The inspected shards are around 1.3–1.55 GB each. It is potentially useful for physics, engineering, computing, mathematics and scientific research. The licensing is mixed, following the individual authors' licenses, so it needs filtering and provenance handling. <Cite refs={["turn408361search7","turn408361search0"]}/>
+
+This would be a specialist library rather than a general knowledge base.
+
+## 4. What I'd actually prioritise
+
+For the existing LocalAI roadmap, I'd rank the sources this way:
+
+| Source | Recommendation |
+|---|---|
+| Hindi Wikipedia | Download now; relatively small and directly useful |
+| Common Corpus | Investigate selectively; potentially valuable across several planned domains |
+| arXiv Complete | Keep as a future specialist science library |
+| CulturaX | Defer; enormous and more appropriate for carefully filtered language-corpus extraction |
+| ffatty English Wikipedia | Useful English plaintext source, but not the Hindi corpus you were looking for |
+
+The most promising implication is that **Common Corpus could eventually supply several libraries from one source family**, rather than requiring us to assemble completely unrelated datasets for books, science, law, web knowledge, code and multilingual semantic facts.
+
+I'd keep those as separate source collections in the RAG architecture, though. An LLM asking about medieval Hebrew history doesn't need to retrieve a Stack Exchange answer about a broken graphics driver. We have enough opportunities for that sort of confusion already.
+
+------------------------------------------------------------------------------
+
+MESSAGE 148
+Role: user
+Node ID: 491a96d5-e5b0-428e-9ece-2197bf1ea92b
+Message ID: 491a96d5-e5b0-428e-9ece-2197bf1ea92b
+Parent node: e2f1a8db-8fff-4a02-9be8-769882b6ec43
+Child nodes: 
+Created: 2026-12-19T21:13:04.045000Z
+Content type: text
+Branch: current
+
+&#x20;alright, sitting here with that 11 mb/s download availability. Please give [https://www.reddit.com/r/LowEndLocalAI/comments/1ylh9m6/how_can_i_run_qwen435ba3b_faster_on_a_lowspec_pc/](https://www.reddit.com/r/LowEndLocalAI/comments/1ylh9m6/how_can_i_run_qwen435ba3b_faster_on_a_lowspec_pc/) a read - it's not the threat that I hoped I had saved, but there some infrmation here. 
+Aside from that: once again: specification about the broader goal here: I want to be able to have a reliable result with compartmentalized and delegated work. It may take very long. like a .bat you work 10 minutes on? I don't care if it runs over night, as long as the result is acceptable. 
+
+also, that being said: general design: when the cache is full, too many tokens to continue to a proper result, there always needs to be a log and distillation with the continuing log and so on - we've discussed that. But there must also be a solution to what happens, when even that distilled information get's too big to complete a certain given task. council, new loop with automated departmentalization before that, or whatever. and those checks, for example, when a council is necessary, the y/n - at long sessions, that already run like 30+ min., we should assume it's an overnight task - meaning no user input necessary to continue, but with a failsafe, if it's just gibberish at some point. 
+
+how about physical design? anything I can contribute to make it work better? like a designated external ssd for the offloading? only used for that and very narrowly? or something that allows our pipelines a better "tool-usage?" that we haven't yet considered? 
+
+that all being said - please give me the downloadable link for the qwen 4 35b model, that you see most promising - there are some. In another chat I've pointed you to someone running it on a worse laptop than me. 5600, ti 1650. 16gb ram. you've read that link and then said: alright... sounds doable. I want to use those 11 mb/s
+
+------------------------------------------------------------------------------
+
+MESSAGE 149
+Role: assistant
+Node ID: fd9a50ac-0140-4adf-8043-d7ae469bdea3
+Message ID: fd9a50ac-0140-4adf-8043-d7ae469bdea3
+Parent node: 491a96d5-e5b0-428e-9ece-2197bf1ea92b
+Child nodes: 
+Created: 2026-12-19T21:13:10.984211Z
+Content type: text
+Branch: current
+
+I’ll inspect the Reddit thread first, then check the actual Qwen4-35B-A3B GGUF options and runtime requirements. I’ll also translate your broader requirement into concrete pipeline rules: long-running unattended execution, bounded recovery, automatic task splitting, and a clear stop condition when a model starts producing garbage.
+
+------------------------------------------------------------------------------
+
+MESSAGE 158
+Role: assistant
+Node ID: 0a5a6d75-0025-4a22-af0c-5ec4ec0e49c8
+Message ID: 0a5a6d75-0025-4a22-af0c-5ec4ec0e49c8
+Parent node: 85e38738-9a4b-4f6d-9395-2f39c56c9c46
+Child nodes: 
+Created: 2026-12-19T21:13:20.334465Z
+Content type: text
+Branch: current
+
+I’ve read the thread. The useful part is that **Qwen4-35B-A3B can be made to run on hardware with only 16 GB system RAM and a small GPU**, by exploiting its mixture-of-experts design and carefully controlling what stays in VRAM, RAM and disk.
+
+The post's author has an i7-7700HQ, GTX 1050 Ti 4 GB and 16 GB RAM. The suggested llama.cpp configuration keeps the active experts on the GPU, limits the MoE cache, uses memory mapping and lazy loading, and places the expert-routing/engram data on disk. The suggested 32k context is probably too ambitious for your machine; I'd start at 8k or 16k. The commenter also warns that the GPU's own desktop workload reduces the VRAM available to the model. <Cite refs={["turn674659view0","turn333900view0"]}/>
+
+That is a meaningful lead, but not proof that the model will run well on your OMEN. In particular, **a model loading successfully is not the same as completing a long delegated task without memory pressure, paging or thermal trouble**. That's the test we should care about.
+
+I found a particularly relevant piece of evidence beyond the linked thread: a PolyStrata community benchmark reports **Qwen4-35B-A3B running on an RX 6600 8 GB, Ryzen 5 5600 and 16 GB RAM**. It reports roughly 25–31 tokens/s, depending on task, using a specialised runtime and an IQ3_XXS build. That is much closer to your hardware than the original post. Your RX 6600M is not identical to the desktop RX 6600, so I would expect lower performance, but this makes the idea considerably less speculative. <Cite refs={["turn709398search1"]}/>
+
+The important discovery is that the runtime and memory-management method may matter more than choosing the smallest possible quant. We should not automatically settle for the 2-bit IQ2_XXS just because it fits on paper.The other thread you remembered is real. I found it, and it gives us a much better comparison than the one you originally linked.
+
+The hardware-specific thread is [Ryzen 5600H, GTX 1650 4 GB, 16 GB RAM](https://www.reddit.com/r/LowEndLocalAI/comments/1yjrp4q/ryzen_5600h_gtx_1650_4gb_mobile_16gb_tips_on/). Its author uses Qwen4-35B-A3B GSQ-RCO IQ2_S with PolyStrata on Windows, with a 49K context, memory-mapped PLE, and a Windows pagefile. The thread does not publish a measured generation speed, but it establishes that this configuration can be loaded and used. <Cite refs={["turn832604view0","turn419921view1"]}/>
+
+There is also a separate [GTX 1650 4 GB, 3-bit Qwen4 benchmark](https://www.reddit.com/r/LowEndLocalAI/comments/1yelk7d/qwen435ba3b_3bit_on_a_4_gb_gtx_1650_gpu_116_toks/). That test used 24 GB RAM and Linux, reporting around 31 tokens/s on a particular 3-bit build. It is a speed test, not a quality test. <Cite refs={["turn832604view2","turn912956view1"]}/>
+
+Most interestingly, the PolyStrata benchmark repository now has a result for a desktop **RX 6600 8 GB, Ryzen 5 5600, 16 GB RAM, Windows 11**. With Qwen4-35B-A3B GSQ-RCO IQ3_XXS it reports 25–31 tokens/s, depending on the task and context. That is very close to your hardware configuration, although your mobile GPU has a lower power budget. <Cite refs={["turn844113view0"]}/>
+
+So, yes: this is now a realistic experiment, not just an entertaining theoretical possibility.
+
+## The Qwen4 model I'd download
+
+<badge color="success">My pick</badge> **Swift Qwen4-35B-A3B GSQ-RCO IQ3_XXS**
+
+I favour this over the original thread's IQ2_S and IQ2_XXS variants.
+
+It is a reasoning-efficient derivative of Qwen4. Its developers report fewer thinking tokens and improvements on several agentic, coding and reasoning benchmarks. Those are developer-published BF16 results, not independent tests of the quantized GGUF, so I would treat them as promising rather than established facts. Its IQ3_XXS quantization is also based on ISTA's GSQ-RCO allocation, the family used in the closely matched RX 6600 benchmark. <Cite refs={["turn419921view0","turn527502view1","turn844113view0"]}/>
+
+**JDownloader links: download both files.**
+
+<box border radius="lg" padding={3} gap={3}>
+  **1. Model weights**
+  <row align="center" justify="between">
+    <text color="secondary" size="sm">15.5 GB · IQ3_XXS</text>
+    <badge color="success">Required</badge>
+  </row>
+  <Link url="https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" title="Download model weights"/>
+  <text color="secondary" size="xs">SHA-256: `f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c`</text>
+  <divider color="subtle"/>
+  **2. Q8_0 PLE / n-gram table**
+  <row align="center" justify="between">
+    <text color="secondary" size="sm">21.8 GB · memory-mapped lookup table</text>
+    <badge color="success">Required</badge>
+  </row>
+  <Link url="https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf_file" title="Download Q8_0 PLE table"/>
+  <text color="secondary" size="xs">SHA-256: `537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e`</text>
+  <divider color="subtle"/>
+  <row justify="between">
+    **Total download**
+    <title size="xl" tabularNums>37.3 GB</title>
+  </row>
+</box>
+
+Important: **do not download the 41 GB BF16 second shard as well.** The Q8_0 PLE file is the smaller alternative. The model documentation explains how to use it as an external PLE file with `--ple`, rather than downloading the much larger bundled BF16 table. <Cite refs={["turn527502view1","turn896862view2","turn896862view3"]}/>
+
+At a genuine 11 MB/s, this should take roughly **57 minutes**, excluding any speed variation. If you meant 11 megabits/s rather than megabytes/s, it is closer to 7.5 hours.
+
+## What this says about the pipeline architecture
+
+I agree with your priority: **reliable completion matters more than token speed**. A pipeline that produces a correct result after three hours is better than one that produces nonsense in thirty seconds. The model is only one part of the problem.
+
+I'd design the next generation of LocalAI around the following principles.
+
+### 1. Departmentalization before compression
+
+The process should not keep trying to squeeze an expanding task into smaller and smaller summaries.
+
+<box border radius="lg" padding={3} gap={2} align="center">
+  <box background="rgba(59,130,246,0.10)" radius="md" padding={3} width="100%" align="center">
+    **Original request and source material**
+    <text color="secondary" size="xs">Immutable, preserved with provenance</text>
+  </box>
+  <icon name="arrow-down" color="secondary" size="lg"/>
+  <box background="rgba(59,130,246,0.10)" radius="md" padding={3} width="100%" align="center">
+    **Obligation extraction and task planning**
+    <text color="secondary" size="xs">Every requirement receives an ID and coverage check</text>
+  </box>
+  <icon name="arrow-down" color="secondary" size="lg"/>
+  <box border radius="md" padding={3} width="100%" align="center">
+    **Automatic departmentalization**
+    <grid columns={2} gap={2}>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Specialist A</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Specialist B</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Specialist C</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Specialist D</grid-item>
+    </grid>
+    <text color="secondary" size="xs">Separate contexts, scoped evidence, explicit dependencies</text>
+  </box>
+  <icon name="arrow-down" color="secondary" size="lg"/>
+  <box background="rgba(59,130,246,0.10)" radius="md" padding={3} width="100%" align="center">
+    **Integration and consistency verification**
+    <text color="secondary" size="xs">Combine structured results, revisit original evidence where needed</text>
+  </box>
+  <icon name="arrow-down" color="secondary" size="lg"/>
+  <box background="rgba(34,197,94,0.10)" radius="md" padding={3} width="100%" align="center">
+    **Final deliverable**
+    <text color="secondary" size="xs">Verified coverage, unresolved issues disclosed</text>
+  </box>
+</box>
+
+When a task becomes too large, the system splits it into smaller tasks. When a department's work becomes too large, it splits again, subject to a maximum depth and task count. Each child receives only the relevant evidence and obligations.
+
+The parent doesn't receive every conversation and every log. It receives structured results and references to the underlying evidence. This is the important distinction: **the full history stays on disk, while the active model context stays small.**
+
+There should be a coverage check against the original prompt after planning and another before final delivery. Otherwise, automatic decomposition risks creating a beautifully organised set of subtasks that collectively forgets half the original request. Humans have managed that without automation for centuries, so we needn't reproduce the tradition.
+
+### 2. Councils should be conditional
+
+I would not use a council as the default response to context overflow.
+
+The preferred order:
+
+1. Distil and checkpoint.
+2. Split the task if the distilled state is still too large.
+3. Run the independent departments.
+4. Integrate their results.
+5. Invoke a council only when there is a real reason: conflicting findings, important unsupported claims, failed verification, or significant uncertainty.
+
+A council should challenge specific claims or decisions, not redo the entire task. That keeps it useful instead of turning it into a committee of models repeating one another.
+
+### 3. Unattended execution and failure containment
+
+Your 30-minute rule makes sense as a change in operating mode.
+
+Once a job passes that threshold, the default should be **unattended execution**. Ordinary workflow decisions should be resolved by policy, not by stopping to ask you Y/N questions. For ambiguous but non-destructive choices, the system should take a conservative route and log the assumption. Destructive operations or external actions can still be approval-gated.
+
+The failure detection needs several layers:
+
+- Repetition and looping detection.
+- Empty, truncated, malformed or incomplete outputs.
+- Required fields missing from structured responses.
+- A model claiming `PASS` without actually meeting the acceptance criteria.
+- API errors, stalled generation and runtime failures.
+
+A sensible recovery sequence is one retry with a fresh context, potentially using another model or preset. If it fails again, quarantine that branch. Independent branches can continue; dependent work must not quietly accept the failure. At the end, deliver the completed portions and a precise list of what could not be completed.
+
+This also means a job must be restartable after an interruption. The launcher should write checkpoints after every stage and tool call, retain append-only event logs, and restore its last valid state after a crash or reboot.
+
+The `.bat` remains the simple launch mechanism. The durable orchestration and recovery logic should live underneath it.
+
+### 4. Better tool usage
+
+This is a worthwhile area to expand.
+
+I'd build a constrained **Tool Broker** between the models and the system. Rather than letting every model invent shell commands, give it a catalogue of well-defined operations:
+
+| Tool | Purpose |
+|---|---|
+| RAG retrieval | Search selected libraries and return source references |
+| File reader | Read specific files or document sections |
+| Calculator | Exact arithmetic and deterministic transformations |
+| Validator | Check JSON, schemas, word counts and required fields |
+| Diff and consistency checker | Compare versions, facts and state records |
+| Test runner | Execute approved benchmark and regression tests |
+| Artifact writer | Save outputs and structured task results |
+
+The model requests an operation with structured arguments. The broker validates the request, enforces its permissions, executes it, and records the result. Models should not have unrestricted filesystem or shell access merely because they have become confident.
+
+That would be a more meaningful improvement to tool-use reliability than installing a dozen new agents.
+
+## Physical design: SSD, RAM and offloading
+
+The PLE table makes a dedicated SSD interesting, because it is **read-heavy and memory-mapped**. It is not the same workload as indexing a RAG collection, which generates database and embedding writes.
+
+For your existing E: drive, this means:
+
+- The indexing process is the main source of sustained writes.
+- The Qwen4 PLE table is primarily read from storage, with frequently accessed pages held in the operating system's cache.
+- Running indexing and Qwen inference simultaneously could create competing I/O, so schedule them separately initially.
+
+A separate external NVMe SSD could eventually be useful for model offloading, especially if the RAG index is being updated heavily. Ideally it would use a good USB 3.2 Gen 2 or USB4 enclosure with adequate cooling. But I would **not buy another drive yet**. Test the existing E: drive first. The external connection's latency and random-read performance may matter more than its advertised sequential speed.
+
+There is another potential hardware improvement: **32 GB system RAM**. Subject to compatibility with the exact OMEN configuration, this would likely benefit expert residency, model staging and the general orchestration process more than another SSD. The RX6600M's 8 GB VRAM is already a useful resource; we need to make better use of it before assuming the machine needs more hardware.
+
+One runtime complication remains. The closest AMD benchmark used PolyStrata with HIP. The documentation still marks some `gfx1032` support paths as unvalidated, even though community RX6600 results exist. Your RX6600M therefore needs a proper compatibility test. The PolyStrata benchmark should not be assumed to describe the performance of the RustingStrata or llama.cpp binaries from the earlier download kit. <Cite refs={["turn844113view0","turn844113view2","turn844113view3"]}/>
+
+**My recommendation:** download the two Swift Qwen4 files above. Keep the existing llama.cpp and RustingStrata installs as comparison engines, and add PolyStrata as a candidate for the AMD-specific benchmark. Then measure the actual pipeline on your machine before tuning the architecture around any one engine.
+
+The central design principle is now clear: LocalAI should behave like a durable task-execution system with model workers, evidence storage, deterministic tools, automatic decomposition and recovery, rather than a succession of chat completions hoping the final one remembers everything.
+
+------------------------------------------------------------------------------
+

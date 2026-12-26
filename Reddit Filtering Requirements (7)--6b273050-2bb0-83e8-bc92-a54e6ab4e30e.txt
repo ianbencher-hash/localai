@@ -1,0 +1,2754 @@
+Conversation: Reddit Filtering Requirements (7)
+Filename theme: Reddit Filtering Requirements (7)
+Conversation ID: 6b273050-2bb0-83e8-bc92-a54e6ab4e30e
+Created UTC: 2026-12-20T01:33:07.799664Z
+Updated UTC: 2026-12-20T20:40:56.458596Z
+Source member: conversations-001.json
+Mapping nodes: 147; message nodes: 146
+All mapping nodes and raw message content are preserved in the accompanying JSONL files.
+
+==============================================================================
+
+MESSAGE 1
+Role: assistant
+Node ID: 0a5a6d75-0025-4a22-af0c-5ec4ec0e49c8
+Message ID: 0a5a6d75-0025-4a22-af0c-5ec4ec0e49c8
+Parent node: f5a3f9fb-1863-4a39-9779-bc65731d405c
+Child nodes: 
+Created: 2026-12-19T21:13:20.334465Z
+Content type: text
+Branch: current
+
+I’ve read the thread. The useful part is that **Qwen4-35B-A3B can be made to run on hardware with only 16 GB system RAM and a small GPU**, by exploiting its mixture-of-experts design and carefully controlling what stays in VRAM, RAM and disk.
+
+The post's author has an i7-7700HQ, GTX 1050 Ti 4 GB and 16 GB RAM. The suggested llama.cpp configuration keeps the active experts on the GPU, limits the MoE cache, uses memory mapping and lazy loading, and places the expert-routing/engram data on disk. The suggested 32k context is probably too ambitious for your machine; I'd start at 8k or 16k. The commenter also warns that the GPU's own desktop workload reduces the VRAM available to the model. <Cite refs={["turn674659view0","turn333900view0"]}/>
+
+That is a meaningful lead, but not proof that the model will run well on your OMEN. In particular, **a model loading successfully is not the same as completing a long delegated task without memory pressure, paging or thermal trouble**. That's the test we should care about.
+
+I found a particularly relevant piece of evidence beyond the linked thread: a PolyStrata community benchmark reports **Qwen4-35B-A3B running on an RX 6600 8 GB, Ryzen 5 5600 and 16 GB RAM**. It reports roughly 25–31 tokens/s, depending on task, using a specialised runtime and an IQ3_XXS build. That is much closer to your hardware than the original post. Your RX 6600M is not identical to the desktop RX 6600, so I would expect lower performance, but this makes the idea considerably less speculative. <Cite refs={["turn709398search1"]}/>
+
+The important discovery is that the runtime and memory-management method may matter more than choosing the smallest possible quant. We should not automatically settle for the 2-bit IQ2_XXS just because it fits on paper.The other thread you remembered is real. I found it, and it gives us a much better comparison than the one you originally linked.
+
+The hardware-specific thread is [Ryzen 5600H, GTX 1650 4 GB, 16 GB RAM](https://www.reddit.com/r/LowEndLocalAI/comments/1yjrp4q/ryzen_5600h_gtx_1650_4gb_mobile_16gb_tips_on/). Its author uses Qwen4-35B-A3B GSQ-RCO IQ2_S with PolyStrata on Windows, with a 49K context, memory-mapped PLE, and a Windows pagefile. The thread does not publish a measured generation speed, but it establishes that this configuration can be loaded and used. <Cite refs={["turn832604view0","turn419921view1"]}/>
+
+There is also a separate [GTX 1650 4 GB, 3-bit Qwen4 benchmark](https://www.reddit.com/r/LowEndLocalAI/comments/1yelk7d/qwen435ba3b_3bit_on_a_4_gb_gtx_1650_gpu_116_toks/). That test used 24 GB RAM and Linux, reporting around 31 tokens/s on a particular 3-bit build. It is a speed test, not a quality test. <Cite refs={["turn832604view2","turn912956view1"]}/>
+
+Most interestingly, the PolyStrata benchmark repository now has a result for a desktop **RX 6600 8 GB, Ryzen 5 5600, 16 GB RAM, Windows 11**. With Qwen4-35B-A3B GSQ-RCO IQ3_XXS it reports 25–31 tokens/s, depending on the task and context. That is very close to your hardware configuration, although your mobile GPU has a lower power budget. <Cite refs={["turn844113view0"]}/>
+
+So, yes: this is now a realistic experiment, not just an entertaining theoretical possibility.
+
+## The Qwen4 model I'd download
+
+<badge color="success">My pick</badge> **Swift Qwen4-35B-A3B GSQ-RCO IQ3_XXS**
+
+I favour this over the original thread's IQ2_S and IQ2_XXS variants.
+
+It is a reasoning-efficient derivative of Qwen4. Its developers report fewer thinking tokens and improvements on several agentic, coding and reasoning benchmarks. Those are developer-published BF16 results, not independent tests of the quantized GGUF, so I would treat them as promising rather than established facts. Its IQ3_XXS quantization is also based on ISTA's GSQ-RCO allocation, the family used in the closely matched RX 6600 benchmark. <Cite refs={["turn419921view0","turn527502view1","turn844113view0"]}/>
+
+**JDownloader links: download both files.**
+
+<box border radius="lg" padding={3} gap={3}>
+  **1. Model weights**
+  <row align="center" justify="between">
+    <text color="secondary" size="sm">15.5 GB · IQ3_XXS</text>
+    <badge color="success">Required</badge>
+  </row>
+  <Link url="https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf" title="Download model weights"/>
+  <text color="secondary" size="xs">SHA-256: `f16bc2bd2fec98d1b9157920e7d02cd7aa7aa5f6d7fa950d97e5a02ca3ec1a8c`</text>
+  <divider color="subtle"/>
+  **2. Q8_0 PLE / n-gram table**
+  <row align="center" justify="between">
+    <text color="secondary" size="sm">21.8 GB · memory-mapped lookup table</text>
+    <badge color="success">Required</badge>
+  </row>
+  <Link url="https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf_file" title="Download Q8_0 PLE table"/>
+  <text color="secondary" size="xs">SHA-256: `537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e`</text>
+  <divider color="subtle"/>
+  <row justify="between">
+    **Total download**
+    <title size="xl" tabularNums>37.3 GB</title>
+  </row>
+</box>
+
+Important: **do not download the 41 GB BF16 second shard as well.** The Q8_0 PLE file is the smaller alternative. The model documentation explains how to use it as an external PLE file with `--ple`, rather than downloading the much larger bundled BF16 table. <Cite refs={["turn527502view1","turn896862view2","turn896862view3"]}/>
+
+At a genuine 11 MB/s, this should take roughly **57 minutes**, excluding any speed variation. If you meant 11 megabits/s rather than megabytes/s, it is closer to 7.5 hours.
+
+## What this says about the pipeline architecture
+
+I agree with your priority: **reliable completion matters more than token speed**. A pipeline that produces a correct result after three hours is better than one that produces nonsense in thirty seconds. The model is only one part of the problem.
+
+I'd design the next generation of LocalAI around the following principles.
+
+### 1. Departmentalization before compression
+
+The process should not keep trying to squeeze an expanding task into smaller and smaller summaries.
+
+<box border radius="lg" padding={3} gap={2} align="center">
+  <box background="rgba(59,130,246,0.10)" radius="md" padding={3} width="100%" align="center">
+    **Original request and source material**
+    <text color="secondary" size="xs">Immutable, preserved with provenance</text>
+  </box>
+  <icon name="arrow-down" color="secondary" size="lg"/>
+  <box background="rgba(59,130,246,0.10)" radius="md" padding={3} width="100%" align="center">
+    **Obligation extraction and task planning**
+    <text color="secondary" size="xs">Every requirement receives an ID and coverage check</text>
+  </box>
+  <icon name="arrow-down" color="secondary" size="lg"/>
+  <box border radius="md" padding={3} width="100%" align="center">
+    **Automatic departmentalization**
+    <grid columns={2} gap={2}>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Specialist A</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Specialist B</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Specialist C</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Specialist D</grid-item>
+    </grid>
+    <text color="secondary" size="xs">Separate contexts, scoped evidence, explicit dependencies</text>
+  </box>
+  <icon name="arrow-down" color="secondary" size="lg"/>
+  <box background="rgba(59,130,246,0.10)" radius="md" padding={3} width="100%" align="center">
+    **Integration and consistency verification**
+    <text color="secondary" size="xs">Combine structured results, revisit original evidence where needed</text>
+  </box>
+  <icon name="arrow-down" color="secondary" size="lg"/>
+  <box background="rgba(34,197,94,0.10)" radius="md" padding={3} width="100%" align="center">
+    **Final deliverable**
+    <text color="secondary" size="xs">Verified coverage, unresolved issues disclosed</text>
+  </box>
+</box>
+
+When a task becomes too large, the system splits it into smaller tasks. When a department's work becomes too large, it splits again, subject to a maximum depth and task count. Each child receives only the relevant evidence and obligations.
+
+The parent doesn't receive every conversation and every log. It receives structured results and references to the underlying evidence. This is the important distinction: **the full history stays on disk, while the active model context stays small.**
+
+There should be a coverage check against the original prompt after planning and another before final delivery. Otherwise, automatic decomposition risks creating a beautifully organised set of subtasks that collectively forgets half the original request. Humans have managed that without automation for centuries, so we needn't reproduce the tradition.
+
+### 2. Councils should be conditional
+
+I would not use a council as the default response to context overflow.
+
+The preferred order:
+
+1. Distil and checkpoint.
+2. Split the task if the distilled state is still too large.
+3. Run the independent departments.
+4. Integrate their results.
+5. Invoke a council only when there is a real reason: conflicting findings, important unsupported claims, failed verification, or significant uncertainty.
+
+A council should challenge specific claims or decisions, not redo the entire task. That keeps it useful instead of turning it into a committee of models repeating one another.
+
+### 3. Unattended execution and failure containment
+
+Your 30-minute rule makes sense as a change in operating mode.
+
+Once a job passes that threshold, the default should be **unattended execution**. Ordinary workflow decisions should be resolved by policy, not by stopping to ask you Y/N questions. For ambiguous but non-destructive choices, the system should take a conservative route and log the assumption. Destructive operations or external actions can still be approval-gated.
+
+The failure detection needs several layers:
+
+- Repetition and looping detection.
+- Empty, truncated, malformed or incomplete outputs.
+- Required fields missing from structured responses.
+- A model claiming `PASS` without actually meeting the acceptance criteria.
+- API errors, stalled generation and runtime failures.
+
+A sensible recovery sequence is one retry with a fresh context, potentially using another model or preset. If it fails again, quarantine that branch. Independent branches can continue; dependent work must not quietly accept the failure. At the end, deliver the completed portions and a precise list of what could not be completed.
+
+This also means a job must be restartable after an interruption. The launcher should write checkpoints after every stage and tool call, retain append-only event logs, and restore its last valid state after a crash or reboot.
+
+The `.bat` remains the simple launch mechanism. The durable orchestration and recovery logic should live underneath it.
+
+### 4. Better tool usage
+
+This is a worthwhile area to expand.
+
+I'd build a constrained **Tool Broker** between the models and the system. Rather than letting every model invent shell commands, give it a catalogue of well-defined operations:
+
+| Tool | Purpose |
+|---|---|
+| RAG retrieval | Search selected libraries and return source references |
+| File reader | Read specific files or document sections |
+| Calculator | Exact arithmetic and deterministic transformations |
+| Validator | Check JSON, schemas, word counts and required fields |
+| Diff and consistency checker | Compare versions, facts and state records |
+| Test runner | Execute approved benchmark and regression tests |
+| Artifact writer | Save outputs and structured task results |
+
+The model requests an operation with structured arguments. The broker validates the request, enforces its permissions, executes it, and records the result. Models should not have unrestricted filesystem or shell access merely because they have become confident.
+
+That would be a more meaningful improvement to tool-use reliability than installing a dozen new agents.
+
+## Physical design: SSD, RAM and offloading
+
+The PLE table makes a dedicated SSD interesting, because it is **read-heavy and memory-mapped**. It is not the same workload as indexing a RAG collection, which generates database and embedding writes.
+
+For your existing E: drive, this means:
+
+- The indexing process is the main source of sustained writes.
+- The Qwen4 PLE table is primarily read from storage, with frequently accessed pages held in the operating system's cache.
+- Running indexing and Qwen inference simultaneously could create competing I/O, so schedule them separately initially.
+
+A separate external NVMe SSD could eventually be useful for model offloading, especially if the RAG index is being updated heavily. Ideally it would use a good USB 3.2 Gen 2 or USB4 enclosure with adequate cooling. But I would **not buy another drive yet**. Test the existing E: drive first. The external connection's latency and random-read performance may matter more than its advertised sequential speed.
+
+There is another potential hardware improvement: **32 GB system RAM**. Subject to compatibility with the exact OMEN configuration, this would likely benefit expert residency, model staging and the general orchestration process more than another SSD. The RX6600M's 8 GB VRAM is already a useful resource; we need to make better use of it before assuming the machine needs more hardware.
+
+One runtime complication remains. The closest AMD benchmark used PolyStrata with HIP. The documentation still marks some `gfx1032` support paths as unvalidated, even though community RX6600 results exist. Your RX6600M therefore needs a proper compatibility test. The PolyStrata benchmark should not be assumed to describe the performance of the RustingStrata or llama.cpp binaries from the earlier download kit. <Cite refs={["turn844113view0","turn844113view2","turn844113view3"]}/>
+
+**My recommendation:** download the two Swift Qwen4 files above. Keep the existing llama.cpp and RustingStrata installs as comparison engines, and add PolyStrata as a candidate for the AMD-specific benchmark. Then measure the actual pipeline on your machine before tuning the architecture around any one engine.
+
+The central design principle is now clear: LocalAI should behave like a durable task-execution system with model workers, evidence storage, deterministic tools, automatic decomposition and recovery, rather than a succession of chat completions hoping the final one remembers everything.
+
+------------------------------------------------------------------------------
+
+MESSAGE 2
+Role: user
+Node ID: b9bba4f4-4d3d-43e2-a2b2-28d3e514f8d2
+Message ID: b9bba4f4-4d3d-43e2-a2b2-28d3e514f8d2
+Parent node: 0a5a6d75-0025-4a22-af0c-5ec4ec0e49c8
+Child nodes: 
+Created: 2026-12-20T01:33:02.496000Z
+Content type: text
+Branch: current
+
+Disclaimer: There is ONE false statement in the massive prompt below - This prompt does, other than stated below, NOT contain the benchmark results. Once again I kept adding information and passage after passage. First all the written information, before I finally send the results. So This does NOT include the Analysis of the benchmarks. However, in the prompt follows a request for a separate benchmark menu, where I outsource all that work to you and eventually to localAI. IF that is NOT a valid option, for whatever reason I cannot currently foresee, You can give me more benchmark wishes instead.&#x20;
+
+\*
+
+just writing this down for later: this rx 6600m is some percent faster than the desktop 6600 non-x. still slightly different underlying design and capacities, tho. 110 or 115w powerdraw in this particular laptop.&#x20;
+
+\*
+
+As I write this, I'm finishing the manual benchmarks. They'll be attached for you. However, I kept asking myself, why I keep doing all this manually, while you could almost certainly implement a pure benchmark pipeline. first subcategory stand-alone benchmarks - beneath that benchmarkscenes for every relevant model with x different settings and automatic data collection. and then at the same menu level as "stand-alone benchmarks" we add "pipeline benchmarks" - where you could migrate all the kessel run benchmarks to.&#x20;
+
+Ideally, I'd see one more additional pipeline to assess a certain log from the benchmarks - log would need to be designed to include all relevant data to forward to you. That pipeline should then summarize and dramatically shorten each result/log, so that I can copy/paste a passage right to you, without likely having to wait another 14 hours for some upload-limit. We could then still decide if you need the full files, or if that was already conclusive enough given the particular context.
+
+- point towards the benchmarks: the screenshot from koboldcpp launcher interface with the thinking setting is the exact settings used in all the benchmarks of that model. I'm still not familiar with the settings and miss some early on. like somewhere in the document you wrote lazy tensors off or on - and I couldn't find the settings. As I write this, I'm approaching the first nemotron benchmark and do something slightly similar: The very first benchmark with nemotron I leave EVERYTHING as is, before I follow your instruction 1:1 like I followed it with phi, meaning I won't touch the settings I couldn't find with phi in nemotron either, to have a good comparison with the same settings. Take your own conclusions on what that means for what's still to test - if there is a reasonable chance of it positively affecting the anticipated outcome for it's later usage in a pipeline environment.&#x20;
+
+\*
+
+qwen 3 35b is finished, so is strata and llama. qwen 4 35b has like 14gb left to download - that'll follow in the next days.&#x20;
+
+\*
+
+RAG Migration to E: - in progress. files are all copied as they were, but I have more files to include in it and want to clean up some things, before I index one more time. However, if not yet implemented, don't forget the buffer-time for indexing much data at once.&#x20;
+
+\*
+
+I suppose this next step should analyse the benchmark-results I've uploaded, draw the conclusions, possibly map what next to benchmark (keep in mind, we're mostly still evaluating the individual llm for their best preset for a role, the best role, if they even get a role, estimate their ceiling, whereas the pipeline benchmarks should be used to inspect pipeline behaviour), what to implement next? We've got multiple things fighting for it now, I suppose.&#x20;
+
+\*
+
+and - is there a best practice, that differs from how we're doing it right now, to help your context window/project library, to keep access to as much as possible? right now all this is individual chats - does creating a "Project" here help in any way? Like I'm eventually going to request another user-data export soon, since the last one we started this project - plenty of information is now spread across like 20 different chats. I'd give you the .json files again to analyze. Should help quite a bit, but that wouldn't give you access to any of the files. You tell me how you retain information the best, eh?&#x20;
+
+\*
+
+and for all this combined: You decide your worksteps here. Can be analysis only, if already extensive, can be analysis + new benchmarks (possibly hardcoded into localAI), can be analysis + new benchmarks + new implementation + implementation of steps to prevent context loss - or any combination of that, depending on the workload you analyse for the eventual execution.&#x20;
+
+\*
+
+and just as a footnote, that this debate doesn't continue about that: it really is roughly 11 mb/s downstream. dropped to 9mb/s occasionally and reached up to 14 at peaks. compared to 180ish kb/s here in avg. with peaks of 250ish kb/s.
+
+------------------------------------------------------------------------------
+
+MESSAGE 3
+Role: assistant
+Node ID: 74ac0683-b32d-45ee-bb17-67d220e2a7d1
+Message ID: 74ac0683-b32d-45ee-bb17-67d220e2a7d1
+Parent node: b9bba4f4-4d3d-43e2-a2b2-28d3e514f8d2
+Child nodes: 
+Created: 2026-12-20T01:33:10.508233Z
+Content type: text
+Branch: current
+
+I’ll treat this as a project-level review, not just a benchmark readout: first locate the uploaded results and recover the relevant project decisions, then assess the benchmark-menu design, decide what the next experiments should isolate, and separate implementation work from anything that should wait for evidence. I’ll also address the Project/export workflow and record the hardware, download-speed and RAG-migration updates.
+
+------------------------------------------------------------------------------
+
+MESSAGE 5
+Role: assistant
+Node ID: 6fcaec2d-ae33-4ce2-be09-6658069dbd0a
+Message ID: 6fcaec2d-ae33-4ce2-be09-6658069dbd0a
+Parent node: 76558bd3-fb37-4587-89ac-801b095cfc4a
+Child nodes: 
+Created: 2026-12-20T01:33:19.804655Z
+Content type: text
+Branch: current
+
+I found the earlier LocalAI material in your Library, including the standalone specialist benchmark specification, the Kestrel run JSON, and an older `benchmark json.zip`. There are **no files attached to this current message**, so I’m checking whether that older ZIP contains the manual results you mean before treating it as the new upload. I won’t invent a benchmark verdict from a test specification.
+
+------------------------------------------------------------------------------
+
+MESSAGE 10
+Role: assistant
+Node ID: 5f37f115-791a-4b4b-9c04-e29a8ac23f7a
+Message ID: 5f37f115-791a-4b4b-9c04-e29a8ac23f7a
+Parent node: 53f9f1e2-4826-49de-b021-70ecedf81296
+Child nodes: 
+Created: 2026-12-20T01:33:40.460374Z
+Content type: text
+Branch: current
+
+The older ZIP is not the new manual model-test bundle: it contains a Kestrel pipeline run, its compact failure packet, and the historical runner error log. The `Standalone_Specialist_Benchmark_Kit_v0.1` in the Library is the test specification, not the completed Phi/Nemotron responses. I can still assess the test design and the architecture now; I cannot honestly score the missing runs. <FileCite ref_id="turn1file3" />
+
+------------------------------------------------------------------------------
+
+MESSAGE 16
+Role: assistant
+Node ID: c029e3f9-3e31-4685-af01-e98866d8ffc5
+Message ID: c029e3f9-3e31-4685-af01-e98866d8ffc5
+Parent node: c35b80e5-5201-480a-8c56-7a3ce2b75298
+Child nodes: 
+Created: 2026-12-20T01:34:06.736710Z
+Content type: text
+Branch: current
+
+## Benchmark architecture
+
+Your proposed separation is sound. I would make it three clearly distinct functions:
+
+1. **Standalone Benchmarks**: measure individual models in defined roles, across model-appropriate presets and selected runtime configurations.
+2. **Pipeline Benchmarks**: measure the behaviour of complete workflows, including task decomposition, handoffs, verification, recovery and final output. The Kestrel runs belong here.
+3. **Benchmark Log Analysis**: an analysis utility that ingests a run or a batch of runs, checks the metadata, identifies failures and produces a compact, source-linked report for me.
+
+The third function should not be another benchmark competing for a score. It is the reporting layer for the other two. It should preserve the full raw results and generate a short summary with run IDs, model/runtime fingerprints, settings, measured performance, quality scores, failure classifications and any uncertainty. That gives you the copy-and-paste report you described without sacrificing the original evidence.
+
+I would also separate a *benchmark scene* from a *model preset*. A scene defines the input, role, expected output structure and scoring rubric. The preset defines how a particular model is asked to perform it. That prevents a change to a sampler setting from accidentally becoming a new benchmark task.
+
+## The benchmark settings and first Nemotron run
+
+The first Nemotron run with everything untouched is a good idea. It gives us a reference for how the model behaves under the configuration you actually had before tuning.
+
+I would label it **N0 – Current Defaults**, not N1. N1 in the existing benchmark specification is explicitly temperature 1.0, top-p 1.0 and Jinja Thinking ON. Unless the untouched configuration is confirmed to match those values, they're separate experiments. The specialist kit defines the later Phi and Nemotron comparisons. <FileCite ref_id="turn1file3" />
+
+There are two different kinds of settings to keep straight:
+
+- **Runtime/launch settings:** backend, GPU layers, context, KV cache, FlashAttention, batch size, threads, lazy tensors and so on.
+- **Generation settings:** temperature, top-p, top-k, penalties, output limit and thinking mode.
+
+Keep the common runtime settings consistent between Phi and Nemotron where the architecture permits. Keep the generation baseline model-specific initially, as the benchmark kit specifies. A later common-sampler test could isolate the effect of model architecture, but it should be a separate experiment.
+
+One other complication: KoboldCpp's built-in KoboldAI Lite interface and Open WebUI's OpenAI-compatible API don't necessarily expose the same sampler controls. A saved `.kcpps` configuration records launch settings, not every generation parameter. The benchmark runner should therefore capture the actual request parameters, not infer them from a screenshot. <FileCite ref_id="turn8file0" />
+
+The manual tests are useful as an initial screening round. Once the results arrive, I would expand only the promising model/role combinations into multiple scenes and repeated runs. That is how we estimate a model's ceiling without spending days testing every model at every conceivable setting.
+
+## What I would implement next
+
+I would **not write the benchmark runner yet**. That is deliberate, not a refusal to do the work.
+
+The manual outputs are missing, and I don't have a verified snapshot of the exact currently installed LocalAI source. Building the menu and runner now would mean choosing interfaces, data fields and integration points without knowing which benchmark hypotheses the results actually justify. Given the earlier installer/version problems, another speculative patch would be a fairly pointless way to spend your time.
+
+I would sequence the work like this:
+
+**First, analyse the manual results.** Grade each response against the existing rubric. Separate output quality, instruction coverage, formatting, truncation, reasoning behaviour and runtime performance. Then decide which models deserve further testing and which roles should be abandoned or retained.
+
+**Second, implement the benchmark workbench.** The three top-level categories I described above should be independent, discoverable modules. Standalone runs should be queued and executed automatically, one model at a time, with fresh contexts. Pipeline runs should preserve the existing Kestrel experiment definitions and results, while moving obsolete definitions out of the selectable menu rather than deleting their evidence.
+
+For standalone tests, I would add a broad screening suite followed by narrower role-specific scenes. The automated runner should capture exact prompts, model hashes, generation parameters, runtime settings, token counts, finish reasons, timing and hardware readings. It should also support repeated runs without overwriting previous attempts.
+
+**Third, stabilise the log-analysis pipeline.** It should first parse and validate run records deterministically, then produce a compact report. Its interpretation must distinguish measured results from its own hypotheses. Every summary should point back to its original RunId and raw log. That lets us exchange a few thousand characters of useful results instead of repeatedly moving huge archives around.
+
+**Fourth, add the RAG write-pacing change before the next index rebuild on E:.** The starting policy remains 60 seconds per approximately 5 GB of index writes, with pauses only at safe batch boundaries. Temperature-aware throttling is preferable where the external enclosure exposes reliable readings.
+
+The broad Gemma Kestrel pipeline remains a regression control; the specialist decomposition variants remain experiments until their evidence is reviewed. Superseded definitions should be archived, not erased. <MemoryCite />
+
+## ChatGPT Projects and keeping the project history accessible
+
+**Yes, creating a Project is worthwhile here.** It is designed to group related chats, files and project instructions. You can move existing eligible chats into it from the chat menu or by dragging them into the Project. They then inherit its instructions and file context. <Cite refs={["turn102808view0","turn176523view0"]}/>
+
+I would create a private Project named `LocalAI Engineering` and use **Default memory**, not Project-only memory. Project-only memory deliberately excludes saved memories and conversations outside that Project. That's the opposite of what we want while consolidating your existing work. <Cite refs={["turn176523view0"]}/>
+
+One limitation matters: the current Help Center lists **five uploaded files per Project on the Free plan**. So don't upload twenty separate notes and hope the problem solves itself. Use a few authoritative files, and keep the original artifacts in your Library or external archive. <Cite refs={["turn176523view0"]}/>
+
+My suggested structure inside the Project would be separate chats for:
+
+- Architecture and orchestration
+- Standalone model benchmarks
+- Pipeline benchmarks
+- RAG and ingestion
+- Runtime and hardware
+- Releases, installation and diagnostics
+
+The other important part is maintaining one current project-state document and a dated decision/benchmark index. Chat history is useful evidence, but it should not be the only place where important decisions live.
+
+Your next data export will be useful. The export ZIP contains conversation JSON and other account data, and the export viewer can help locate conversations and preview files. But you're right that the JSON alone is not a substitute for the original source files and attachments when those need to be inspected. Keep those separately and provide the actual files when required. <Cite refs={["turn102808view1"]}/>
+
+## Project state file
+
+I made a consolidated state and operating-policy document that you can add as the first source in the new Project. It records the E: indexing policy, hardware correction, benchmark categories, run-record requirements, long-job handling, context overflow strategy, current evidence status and next actions.
+
+[Download LocalAI Project State and Operating Policy](sandbox:/mnt/data/LOCALAI_Project_State_and_Operating_Policy_2026-12-20.md)
+
+That is the work I chose to do now: consolidate the architecture and prevent another round of context fragmentation, while holding off on code until the actual results and installed source are available. The next substantive engineering decision should be driven by those benchmark results, not by how many new menu options we can cram into the launcher.
+
+------------------------------------------------------------------------------
+
+MESSAGE 17
+Role: user
+Node ID: 3fd5a5d5-1424-43e6-88e1-18508adb1098
+Message ID: 3fd5a5d5-1424-43e6-88e1-18508adb1098
+Parent node: c029e3f9-3e31-4685-af01-e98866d8ffc5
+Child nodes: 
+Created: 2026-12-20T03:03:13.318000Z
+Content type: text
+Branch: current
+
+One question I have in general for llm research (I guess that's the nearest best hit): What would it take to make this pipeline consistent of tools and llm a neural network itself? building a neural network out of neural networks? I suppose there's some significant research there, already? Some chats ago I've asked you for a training-data based answer, since I didn't want to spend compute on it (remains like this: don't go into a deep reasoning about this paragraph) - the question was if what we're doing here would be a general part of computer science and if so, where the project would rank in the sense of what a student in the field usually does - I suppose that hypothetical next step (where I certainly don't have the necessary hardware for...) to a neural network, built out of already final neural networks would push it into the next level? And no, I'm not saying I'm doing anything near equal to someone with a computer science master or something, but it took me roughly 10 days from getting interested in local llm and asking you if that'd be viable for me, to getting here... and no - I couldn't code any of this - I know some html, php, cms commands, can write the most simple batch files - and that's pretty much it... that being said: I've formally learned to read and construct (the documentation/planing) electric circuits. Was the best student in class... in that particular field... worst in math... 
+But let me expand on that thought: first off - this is more of a post final 1.0 candidate. Let's keep our original structure for now. BUT: The ultimate vision I have right now would be like a version where all I have is some diagnostic menus, benchmark menus and in a submenu all the pipelines and stuff like that, that we have for particular purposes. stuff like that - But also: ONE FINAL CHAT. Implemented through something that I'd call sessional neural network in a pipeline structure, due to tools and llm available. Let's say I have a question, prompt, rpg wish or whatever. I enter it like I do it here. Then it goes into a self delegating pipeline with all the tools we give it. rag, logs, arithmetic, redundancy context saves and so on. First it goes into prompt refinement, where it get's analyzed by a small council with dedicated observation and analysis role. then the breakdown of what that means in steps. then those get automatically delegated to the right candidate with the right settings (retrieval of relevant information) and effectively have each session create it's own best pipeline. the neural network aspect would then come with the council review when it runs into an error. if the error persists after 2 or 3 council sessions, another specialist is supposed to analyze the problem from the log given, summarize everything important and hand it off to another specialist supposed to think about a solution, including something out of what has yet been applied in that particular pipeline to that point in time: Pull our (hypothetical at this point) determined benchmark-defined preset-information and analysis for performance in specific fields for each available llm - and possibly a part of a documentation that offers it all the knowledge over which tools the pipeline has control of. that specialist would then reconstruct the pipeline going forward. However! I'd stop the pipeline there, if there'd be another error within that same resolution loop. Or maybe force that specialist to ONE more NEW approach with new presets and/or solutions.
+*
+next one's the benchmark and stuff... or so I hope...
+
+------------------------------------------------------------------------------
+
+MESSAGE 19
+Role: assistant
+Node ID: f4a99350-5a44-46f0-89df-0528f63d08a3
+Message ID: f4a99350-5a44-46f0-89df-0528f63d08a3
+Parent node: 55fb66bb-13bb-4763-91a5-8310e400b7e5
+Child nodes: 
+Created: 2026-12-20T03:03:25.425148Z
+Content type: text
+Branch: current
+
+The distinction I’d make is between **a neural network composed of neural modules** and **a software system that dynamically assembles and directs several already-trained networks**. Your proposed design is much closer to the second, although parts of it could eventually become learned components themselves. I’ll check the current research landscape and map your idea onto the established terms, without turning this into a research-paper-length detour.
+
+------------------------------------------------------------------------------
+
+MESSAGE 23
+Role: assistant
+Node ID: fc08252b-9ee4-4566-af7a-c915a30f371d
+Message ID: fc08252b-9ee4-4566-af7a-c915a30f371d
+Parent node: 53c3fed8-2a69-4a7f-9f67-22a23dcaceb9
+Child nodes: 
+Created: 2026-12-20T03:03:42.070084Z
+Content type: text
+Branch: current
+
+What you're describing is a real research direction. More interestingly, it sits at the intersection of several established fields, and some of the research is surprisingly close to the architecture you've been sketching.
+
+There is one important distinction, though: **a network of neural networks is not necessarily one neural network.** You can build a system that behaves like a unified, adaptive intelligence using multiple separately trained models and ordinary software. Actually turning those models into one jointly trainable neural architecture is a considerably different undertaking.
+
+## 1. The research already exists, under several names
+
+There are four particularly relevant areas.
+
+**Neural Module Networks**
+
+This is an older idea, predating the current LLM boom. Instead of one monolithic network doing everything, you have reusable neural modules that perform individual operations. A controller assembles those modules into a network structure appropriate to the particular question.
+
+Berkeley researchers demonstrated this in 2016–17. Their approach could dynamically assemble different networks for different questions, with the modules trained as parts of a larger system. This is probably the closest classical neural-network concept to your idea of constructing a different processing architecture for every session. <Cite refs={["turn381291search50","turn381291search1"]}/>
+
+**Mixture of Experts (MoE)**
+
+A neural network contains multiple expert subnetworks and a routing mechanism that decides which experts participate in processing each input.
+
+Your Gemma and Qwen MoE models already use this general principle internally. However, their experts are components within one model architecture, not separate complete LLMs running through independent APIs.
+
+A jointly trained MoE is therefore not quite what you're proposing, but the routing principle is relevant.
+
+**Mixture of Agents (MoA)**
+
+This is much closer. Instead of combining internal neural subnetworks, multiple complete LLMs cooperate in layers. One group produces analyses, another group works from those outputs, and a final model synthesises the results.
+
+The 2024 paper *Mixture-of-Agents Enhances Large Language Model Capabilities* demonstrated this architecture using existing models without fine-tuning them. It uses the models as independently callable components, which is essentially the same fundamental building block as your current project. <Cite refs={["turn381291academia47","turn381291search48"]}/>
+
+**Learned LLM routing and orchestration**
+
+Here things become particularly relevant to your future idea.
+
+RouteLLM, published at ICLR 2025, trains a separate router to choose between models using preference data. The router learns when a cheaper or weaker model is sufficient and when a stronger one is worth using. <Cite refs={["turn255723academia58","turn255723search62"]}/>
+
+More recent research has expanded this beyond choosing one model. MoMA, for example, investigates routing between models and agents using task profiles and context-aware selection. <Cite refs={["turn255723academia60"]}/>
+
+And in 2026, LLMRouterBench evaluated routing across 33 models and 21 datasets, finding that model complementarity is real, but that many complicated routing strategies fail to reliably beat simpler baselines. That last point is worth remembering: an elaborate controller is not automatically an intelligent controller. <Cite refs={["turn255723academia59"]}/>
+
+## 2. Your proposed system has another important element
+
+I would describe your ultimate vision as a:
+
+**Session-scoped adaptive multi-agent orchestration network.**
+
+That's not an established academic name, but it captures the design.
+
+The central difference from a conventional pipeline is that the execution structure is not fixed in advance. The system creates a task-specific graph, assigns work to specialist models and tools, monitors the results, and changes the graph when necessary.
+
+<box border radius="lg" padding={3} gap={3}>
+  <title size="lg">Proposed session architecture</title>
+  <box background="rgba(59,130,246,0.10)" radius="md" padding={3} align="center">
+    **User request**
+    <text color="secondary" size="xs">Original prompt preserved unchanged</text>
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  <box border radius="md" padding={3} align="center">
+    **Intake and refinement**
+    <text color="secondary" size="xs">Small council identifies intent, constraints, ambiguities and deliverables</text>
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  <box border radius="md" padding={3} align="center">
+    **Task graph planner**
+    <text color="secondary" size="xs">Creates a dependency graph, estimates complexity and assigns roles</text>
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  <box background="rgba(59,130,246,0.10)" radius="md" padding={3} gap={2}>
+    **Dynamic execution graph**
+    <grid columns={2} gap={2}>
+      <grid-item background="surface" radius="md" padding={2} align="center">
+        <icon name="brain" size="lg"/>
+        **LLM specialists**
+      </grid-item>
+      <grid-item background="surface" radius="md" padding={2} align="center">
+        <icon name="database" size="lg"/>
+        **RAG and memory**
+      </grid-item>
+      <grid-item background="surface" radius="md" padding={2} align="center">
+        <icon name="calculator" size="lg"/>
+        **Deterministic tools**
+      </grid-item>
+      <grid-item background="surface" radius="md" padding={2} align="center">
+        <icon name="file-text" size="lg"/>
+        **Research and files**
+      </grid-item>
+    </grid>
+    <text color="secondary" size="xs">Independent contexts, delegated subtasks, parallel work where dependencies allow</text>
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  <box border radius="md" padding={3} align="center">
+    **Integration and evaluation**
+    <text color="secondary" size="xs">Evidence checks, completeness, conflicts, output contracts and quality gates</text>
+  </box>
+  <row align="center" justify="center">
+    <icon name="arrow-down" color="secondary"/>
+    <badge color="warning">Failure or unresolved issue</badge>
+  </row>
+  <box border radius="md" padding={3} gap={2}>
+    **Recovery controller**
+    <text color="secondary" size="xs">Diagnoses the failure, checks previous attempts, benchmark profiles and available tools.</text>
+    <divider color="subtle"/>
+    <box background="surface-secondary" radius="md" padding={2}>
+      **Attempt 1:** targeted correction or alternative model.
+    </box>
+    <box background="surface-secondary" radius="md" padding={2}>
+      **Attempt 2:** specialist reconstructs an alternative execution graph.
+    </box>
+    <box background="surface-secondary" radius="md" padding={2}>
+      **Attempt 3:** one bounded novel approach, then stop the failed branch.
+    </box>
+  </box>
+  <text color="secondary" size="xs" textAlign="center">Successful branches continue; failed branches are preserved and reported.</text>
+  <icon name="arrow-down" color="secondary"/>
+  <box background="rgba(34,197,94,0.10)" radius="md" padding={3} align="center">
+    **Final response**
+    <text color="secondary" size="xs">Accumulated, verified result with unresolved issues disclosed</text>
+  </box>
+</box>
+
+There is research very close to the dynamic graph part, too. ReAcTree, published in 2025, constructs hierarchical agent trees in which subgoals can be further decomposed. A 2026 GraphPlan paper similarly represents executable subtasks and success/failure transitions as a graph, allowing the executor to choose recovery paths. <Cite refs={["turn255723academia61","turn255723search5"]}/>
+
+That is quite close to your proposal of having a pipeline reconstruct itself when its original plan stops working.
+
+## 3. What would actually make it a neural network?
+
+There are roughly three levels of ambition.
+
+| Level | What it does | Is it a neural network? |
+|---|---|---|
+| Fixed orchestration | Programmer defines the stages and rules | No |
+| Dynamic orchestration | LLMs create and revise task graphs | Not as a whole |
+| Learned orchestration | A trained controller learns which models, tools, settings and recovery strategies to select | The controller is; the whole system is a hybrid |
+
+The third level is the interesting one.
+
+Imagine that every completed job adds training evidence:
+
+- What kind of task was requested?
+- Which subtasks were required?
+- Which model and preset were selected?
+- Which tools were used?
+- What did each stage produce?
+- Did verification pass?
+- Did recovery work?
+- What was the final quality?
+- How much time, memory and compute did the task consume?
+
+Your benchmark database could gradually become a training dataset.
+
+A relatively small controller could then learn that certain combinations of task characteristics are best handled by particular models, settings, retrieval strategies and pipeline structures.
+
+For example, it might learn:
+
+- Chronology extraction is reliably handled by Phi under a particular configuration.
+- Complex evidence arbitration benefits from Gemma.
+- Long-form literary integration is better delegated to Stheno.
+- A large research task should be broken down before any model is called.
+- A particular failure pattern is best recovered by rebuilding the task graph rather than retrying the same stage.
+
+That controller would not need to contain another 35-billion-parameter LLM. It could be a relatively compact neural network trained on the results of your existing experiments.
+
+**This is the part where your benchmark project becomes particularly important.** You are not just comparing models. You are collecting the evidence needed to train a system that knows how to use them.
+
+## 4. How I would handle the self-repair mechanism
+
+Your idea of escalating after two or three failed council sessions is sensible in principle. I'd make the escalation more structured, though.
+
+A failure should not trigger an endless discussion about why something failed.
+
+I'd use this sequence:
+
+1. **Local recovery:** one targeted retry with a corrected prompt, input or setting, where appropriate.
+2. **Diagnostic council:** independent models inspect the failed stage, its evidence, logs and execution history. They produce a diagnosis, not another unbounded attempt at the original task.
+3. **Reconstruction specialist:** receives the diagnostic packet, the list of strategies already tried, the tool catalogue, and the benchmark-derived model and preset profiles. It builds an alternative graph.
+4. **One novel execution:** execute that alternative.
+5. **Stop the branch:** if the alternative fails, preserve the evidence and report the unresolved portion. Independent successful branches can still finish.
+
+The reconstruction specialist should be allowed to use combinations that have not yet been tested, but those should be marked as experimental. It should not be allowed to change the permanent model profiles or runtime configuration during a session.
+
+The important distinction is between **learning from a failure** and **changing the system because one model said something clever after a failure**. The former is engineering. The latter is how a perfectly functional machine acquires a new and exciting collection of bugs.
+
+## 5. What would be required to train it?
+
+Not necessarily a supercomputer.
+
+For the first genuine learning component, we would need:
+
+1. A sufficiently large collection of completed, scored benchmark runs.
+2. Consistent records of task types, model roles, settings and outcomes.
+3. A training dataset that includes both successful and unsuccessful choices.
+4. A small model that learns to select an execution strategy.
+5. Held-out benchmarks that test whether the controller generalises to tasks it has never seen.
+6. Comparison against the existing fixed rules and an ordinary LLM planner.
+
+A contextual bandit or supervised router would be a sensible first approach. Full reinforcement learning would be a later experiment, not the starting point. RouteLLM illustrates why preference data can already train useful routing decisions without retraining the underlying LLMs. <Cite refs={["turn255723academia58","turn255723search3"]}/>
+
+To make the entire system a jointly trained neural architecture, rather than a learned controller directing frozen models, we'd need much more: compatible internal model representations, access to trainable weights, a way to propagate learning across module boundaries, training objectives and substantially more compute. Ordinary API calls between finished models do not provide that. The models exchange tokens, not gradients.
+
+There is no requirement to pursue that more expensive version to achieve your practical goal.
+
+## 6. Where this puts the current LocalAI project
+
+I would explicitly distinguish two milestones:
+
+**LocalAI 1.0:** A reliable, modular execution system with standalone and pipeline benchmarks, automatic task decomposition, specialist routing, tools, durable context management, bounded recovery and a unified chat interface.
+
+**LocalAI 2.x research direction:** A learned orchestration controller that improves its selection of models, presets, tools, task graphs and recovery strategies using accumulated benchmark and execution data.
+
+The first version should generate the evidence needed by the second. We shouldn't build an experimental learning system before we've established which of our current models and pipeline structures actually work.
+
+And one observation about your original question: your phrase *sessional neural network* is a useful description of the intended experience. The formal implementation would initially be a dynamic graph of frozen neural models and deterministic tools, with a learned controller potentially added later.
+
+The architectural work is already within applied AI engineering, particularly multi-agent systems, orchestration, evaluation and reliability engineering. A publishable research contribution would require a demonstrably novel method and rigorous comparative evidence, not simply a larger collection of agents. The next stage would be a genuine step into machine-learning research, but it is not necessary to pretend the current work is already that.
+
+Your circuit-design background is actually a decent analogy here: separate functional components, defined interfaces, control logic, feedback, fault detection and isolation. The difference is that some of the components are probabilistic, occasionally confidently wrong, and prone to inventing their own wiring diagrams.
+
+**My recommendation is to preserve this as the post-1.0 research direction, not change the current implementation plan.** The benchmark system we're building is potentially the foundation for it.
+
+------------------------------------------------------------------------------
+
+MESSAGE 24
+Role: user
+Node ID: 5d020cbc-5d21-4f12-80fe-1f567e758b05
+Message ID: 5d020cbc-5d21-4f12-80fe-1f567e758b05
+Parent node: fc08252b-9ee4-4566-af7a-c915a30f371d
+Child nodes: 
+Created: 2026-12-20T05:10:28.197664Z
+Content type: text
+Branch: current
+
+We'd also need to classify every failed and successful attempt - and extract the relevant data, settings used etc. and store it in a separate "self-learning" folder or something, where the right specialist/controller in place has access to it, together with the previously discussed documentation and data. Imagine an own library of eventually 500 stored attempts. some failed, some successful - all documented "what went wrong." "at which step." "by which pipeline/llm preset configuration." "council out of x y z concluded x, council of z and h concluded y." and what not... lora/qlora training for idiots. 
+I suppose that's something where lowcostllm or something like that, on reddit could possibly go crazy over, once it actually proves to be an improvement, at least in some fields, over a single llm?
+I don't think I've ever read about something like this on there or another subreddit. 
+I suppose my grand vision, as well as the personal rpg gamemaster that, in theory, never fails, would be the best angles to give as an example? However, in my imagination and analysis, I couldn't even think of a title that's not clickbait. Just theoretically (MAYBE, low chance, tho, and only with your ok, in reality at 1.0 and NO release of the software - just introducing my personal project, if at all), how'd you introduce this? And just a disclaimer: I haven't actively used a reddit account in years and this is very, very hypothetical - and would only happen, if that's ok with your boundaries. It would obviously start with the disclaimer that the project is "vibecoded" and I don't claim to be able to code anything like it. 
+But MAYBE, this could be a great way to introduce a youtube channel that actually generates interest, IF we ever have some success. I mean we haven't even yet started any of the 35b qwen'... let alone get it started... could possibly finance my way to a rig that actually manages lora and qlora training... imagine all that combined including excellent training data. 
+ps: and for the boundaries - remember, I also told you about reddit saying no to the api. you say no, that's alright. no arguing. acceptance. 
+*
+15 minutes, but the zip is ready... However, I'm not 100% certain I took the right .zip I've prepared 14 hours ago, when I encountered that limit. It may not be the right files from the failed kestrel benchmark (I believe that was where we left off...), but the phi and nemotron benchmarks are definitely there. 
+And after the last patch, which I haven't had tested before - was a hotfix to a hotfix, I believe, I ran into another diagnosis error. Put that into the .zip as well. 
+You decide how much work is appropriate for this turn. There's a lot to analyze, a hotfix waiting and plenty more to implement. However, I'd expect to not being able to upload much more after this - so maybe the next work, where you let me install something, should include that information grabber we've discussed, where everything relevant from the respective logs get's analyzed and put together for you, in a short format that I can actually copy here. 
+And keep in mind: Whenever we didn't immediately follow up to a hotfix, with another hotfix, you're next one or two hotfixes usually tend to contain some packaging error. haven't counted, but I feel a tendency here. 
+*
+And probably no archiving of that zip necessary - maybe just extract the relevant synopsis and preset-information. you've got that...
+
+------------------------------------------------------------------------------
+
+MESSAGE 25
+Role: assistant
+Node ID: a92babe2-47bc-4262-9611-fcad6366d197
+Message ID: a92babe2-47bc-4262-9611-fcad6366d197
+Parent node: 5d020cbc-5d21-4f12-80fe-1f567e758b05
+Child nodes: 
+Created: 2026-12-20T05:10:30.029002Z
+Content type: text
+Branch: current
+
+I’ll inspect the ZIP first and inventory exactly what it contains, then separate the manual Phi/Nemotron results from the Kestrel pipeline material and the new diagnostic failure. I’ll also sketch the self-learning record format and a realistic public-facing introduction, but I’ll keep implementation decisions tied to what the archive actually shows.
+
+------------------------------------------------------------------------------
+
+MESSAGE 28
+Role: assistant
+Node ID: 4afdc272-29d5-41b1-9d87-e7f876be8469
+Message ID: 4afdc272-29d5-41b1-9d87-e7f876be8469
+Parent node: 530121b1-8209-4937-8d55-9c1728b2e7b1
+Child nodes: 
+Created: 2026-12-20T05:10:51.446460Z
+Content type: text
+Branch: current
+
+The archive is intact and contains 61 files. It does include the manual Phi and Nemotron runs, their thinking traces, two sets of KoboldCpp screenshots, the benchmark specification, a Kestrel failure-review run and the latest diagnostic report. So this is the right kind of bundle; there is enough here for a real analysis rather than guesswork.
+
+------------------------------------------------------------------------------
+
+MESSAGE 31
+Role: assistant
+Node ID: 0eb8ee1a-f5ba-490e-a4fc-d8b0e647c593
+Message ID: 0eb8ee1a-f5ba-490e-a4fc-d8b0e647c593
+Parent node: 5bec3fd0-13af-4bd8-a160-7b8af3b7a542
+Child nodes: 
+Created: 2026-12-20T05:11:23.318341Z
+Content type: text
+Branch: current
+
+A useful issue surfaced immediately: the benchmark itself has one contradictory instruction. The chronology task asks for at least seven evidence events, but also says not to output more than six. The clock rules also prohibit assuming constant drift between a single comparison and an earlier event. Some outputs violate that by converting clock offsets into corrected timestamps. I’ll account for the prompt defect rather than penalise models as though the test were perfectly specified.
+
+------------------------------------------------------------------------------
+
+MESSAGE 41
+Role: assistant
+Node ID: a6d165fb-bb7d-4b04-91a0-51d3bbc23817
+Message ID: a6d165fb-bb7d-4b04-91a0-51d3bbc23817
+Parent node: 2eb6e7b3-7042-4c63-9ef4-47de947870cf
+Child nodes: 
+Created: 2026-12-20T05:15:37.852780Z
+Content type: text
+Branch: current
+
+## What the ZIP actually establishes
+
+The manual results are now reviewed. Your archive was the right one: 61 files, ZIP integrity passed, and it contains the Phi and Nemotron results, screenshots, benchmark specification, Kestrel run, recovery-council run and latest diagnostic reports.
+
+The key result is not that one model has won. It is that the two specialist roles behave differently.
+
+**Nemotron is the more promising NPC-knowledge specialist.** Its current/default run represents all four characters and generally respects the evidence boundaries. N1's NPC result is also reasonably good. There are still mistakes: it overstates that the clocks are unsynchronised, when the source only says synchronization has not been established, and it misses one explicit limit for Ilya.
+
+**Neither model is yet a reliable chronology specialist.** Phi P3 includes more of the required events, but it applies later clock offsets to earlier events, corrects one slow clock in the wrong direction, and even adjusts Mara's memory-based estimate without a valid basis. Nemotron's outputs are more concise, but omit mandatory events or make their own clock corrections. Nemotron N3 also produces malformed JSON in both roles.
+
+The most useful distinction is therefore:
+
+| Role | Current assessment |
+|---|---|
+| NPC knowledge boundaries | Nemotron is the leading candidate for another controlled test |
+| Chronology extraction | No winner; benchmark needs correction before further comparison |
+| Thinking mode | No reliable conclusion yet; some thinking-on attempts never produce a finished structured answer |
+| Generation speed | Cannot rank; the manual files do not contain consistent timing or token measurements |
+
+There are two defects in the benchmark specification itself. It requires seven specific chronology events but says the model must output no more than six. It also lists five scoring criteria worth 0–2 points each, but says the maximum is 20. The actual total is 10. The next version should fix both before the automated benchmark runner is built.
+
+### The Kestrel failure and latest hotfix
+
+The Kestrel specialist pipeline failed at its very first DeepSeek chronology stage: prompt 1,706 tokens, output 950/950, `finish_reason=length`. The context limit was 4,096, so this was an output-budget exhaustion, **not a context-window shortage**. Its deterministic calculation stage did pass all seven checks. No Gemma, Stheno or Phi stage ran, so this is not a result about their quality.
+
+The subsequent Pipeline Error Review Council failed at its own first DeepSeek diagnostic stage: 1,100/1,100 output tokens. Ornith and Phi never ran. The partial DeepSeek diagnosis recommended rerunning the failed pipeline despite being explicitly told not to. That council did not provide a valid final diagnosis.
+
+The latest reliability diagnostic reports 21 PASS, 1 FAIL, 2 INFO. I inspected the v0.15.2 source and found the exact issue: the two `Test-Path` calls in Test 23 are joined with `-and` without separately parenthesizing the calls. PowerShell therefore tries to bind `-LiteralPath` more than once. The error-event writer is called before those assertions, so this is **not proof that the production error archive failed**. The diagnostic also needs to clean up its scratch directory if it encounters an error.
+
+There is an additional version-label inconsistency: the summary says v0.15.2, while the individual reports and directory still identify themselves as v0.15.1. The v0.15.4 installer repair corrected the manifest identity/reference-file handling, but it did not change the diagnostic script containing this Test 23 bug.
+
+So I would not send you another isolated one-line hotfix. The next installable update should include the diagnostic correction, cleanup and version alignment **together with the review-packet exporter** you requested.
+
+## The self-learning library
+
+This is an important part of the design. I would treat it as a separate subsystem, rather than another RAG folder containing loosely related notes.
+
+The folder could eventually look something like this:
+
+```text
+C:\LocalAI\Learning\
+  Schemas\
+  Attempts\
+    2026\
+      12\
+        <RunId>\
+          attempt.json
+          stages.jsonl
+          verdicts.json
+          recovery-history.json
+          report.txt
+  Lessons\
+    Confirmed\
+    Provisional\
+    Rejected\
+  Datasets\
+    Routing-v0.1\
+      Train\
+      Validation\
+      Test\
+  Controllers\
+  Reports\
+```
+
+Every attempt, whether successful or unsuccessful, should be classified at two separate levels:
+
+- **Execution:** Did the pipeline complete? Did a stage truncate, produce malformed JSON, time out or fail to load?
+- **Quality:** Was the result accurate, complete, supported by evidence and acceptable for its intended purpose?
+
+A pipeline can complete perfectly and still produce a terrible result. Your Nemotron chronology outputs demonstrate exactly why those classifications must remain separate.
+
+Each record should capture the model, exact GGUF and quantization, runtime, hardware, generation preset, resolved sampler settings, thinking mode, context and output limits, individual stages, tools, retrieval sources, token usage, timing, validation results and recovery history.
+
+For councils, I would record each member's conclusion independently, including its evidence, disagreements and the final adjudication. A majority vote must not automatically become a verified fact. Otherwise, three models can agree on the same invention and the system will solemnly file it as institutional knowledge.
+
+**The resulting library should have three levels of authority:**
+
+- Confirmed: supported by deterministic checks or independently verified evidence.
+- Provisional: a plausible explanation or pattern that still needs testing.
+- Rejected: disproven, unsupported, or contradicted by later evidence.
+
+The controller should have read-only access to these records. It should retrieve relevant past attempts when planning or recovering a task, rather than receiving the entire history.
+
+### Would 500 attempts be enough?
+
+Potentially enough for a first small routing experiment, provided they're diverse and consistently labelled.
+
+For example, a controller could learn from the records which model and preset are most likely to work for chronology, structured extraction, evidence arbitration, creative writing, or failure diagnosis.
+
+That is quite different from training Qwen4-35B. A small routing model could be trained with far less hardware than a large LLM adapter. LoRA adds relatively small trainable matrices to an existing model while leaving most of its weights frozen; QLoRA reduces the memory required by quantizing the base model during training.
+
+Your current 8 GB VRAM and 16 GB RAM are not a sensible environment for QLoRA training of a 35B model. But they aren't necessarily a barrier to experimenting with a compact controller. The more important prerequisite is a good dataset.
+
+And 500 identical attempts at one task would be less useful than 200 carefully controlled attempts across several different task types.
+
+## Introducing the project publicly
+
+Nothing about helping you introduce your own project accurately crosses a boundary. You wouldn't need Reddit's API, and I wouldn't suggest scraping or automating community activity. A manually written post after v1.0 is entirely reasonable.
+
+I would not introduce it as a new neural network, or as a collection of small models that somehow magically beats larger ones. The interesting proposition is much more specific:
+
+**Can a carefully orchestrated team of local models and deterministic tools produce more reliable results than a single LLM on selected tasks?**
+
+That is a question worth testing. The fact that you are AI-assisted/vibecoding the implementation is not something to hide. Your contribution is the architecture, requirements, experiments, evaluation and decisions about what constitutes a valid result.
+
+A title that gets the question across without claiming the answer:
+
+> Can a team of small local LLMs outperform one larger model? A benchmark-driven experiment on a gaming laptop
+
+And this is roughly how I would introduce it once there are actual results:
+
+<WritingBlock id="63821" variant="social_post"># Can a team of small local LLMs outperform one larger model?
+
+I've been experimenting with a local multi-model system that delegates different parts of a task to specialist LLMs and deterministic tools.
+
+The code is AI-assisted/vibecoded. I'm not presenting myself as a programmer or claiming to have invented a new neural network. My contribution has been defining the architecture and requirements, designing the tests, operating the experiments and evaluating the results.
+
+The goal is to investigate whether several carefully selected local models, working through a structured pipeline with retrieval, tools, verification and failure recovery, can outperform a single model on particular tasks.
+
+One of the more demanding examples is a continuity-focused RPG game master. It needs to maintain a persistent world state, distinguish what individual characters know, preserve player agency and recover when an internal task fails.
+
+But the project isn't limited to roleplaying. The same architecture is intended for research, structured analysis, document work and other tasks that benefit from compartmentalized execution.
+
+I'm still testing the individual models and pipeline designs. I don't claim that the system currently beats a single larger model. The intention is to establish reproducible comparisons, publish failures as well as successes, and find out where this approach genuinely helps.
+
+The longer-term research idea is to build a controller that learns from the accumulated benchmark results which models, tools, settings and execution strategies work best for different tasks.</WritingBlock>
+
+For a YouTube channel, I would use an engineering-diary format rather than a generic AI channel. The progression itself is the story:
+
+- Building a delegated local AI system on constrained hardware.
+- Testing small models in specialist roles.
+- Showing where the pipelines fail.
+- Building automated recovery and benchmark analysis.
+- Eventually testing whether a learned controller improves the results.
+
+Your RPG game master is a strong demonstration because it makes continuity, memory, knowledge boundaries and player agency visible. But I would demonstrate at least one non-RPG task as well, so the evidence doesn't look like it was designed to favour one particular application.
+
+And I would avoid calling it a GM that never fails. A system that detects mistakes, recovers where possible, and admits what it cannot resolve is a much more defensible achievement.
+
+## What comes next
+
+I would keep the original LocalAI structure unchanged for now. The post-1.0 learned controller remains a research direction, not a new development requirement.
+
+The next installable package should contain:
+
+1. The Test 23 repair, scratch cleanup and corrected version labels.
+2. A deterministic **Benchmark / Pipeline Review Packet** exporter.
+3. Regression tests for missing logs, malformed records, multiple runs, failed stages and incomplete benchmark data.
+4. Preservation of all current benchmark controls, experiments and historical evidence.
+
+The exporter should produce a compact text/Markdown report and a structured JSON record, with RunIds, settings, stage results, errors, source paths and warnings about missing information. It should be able to put the concise report on the clipboard. Full prompts and outputs remain in their original archives.
+
+I have extracted the benchmark findings, screenshot-derived settings, Kestrel failures, diagnostic defect and proposed learning-library structure into one project document:
+
+<row align="center" gap={2}>
+  <icon name="file-text" size="2xl" color="secondary"/>
+  <box flex="1" gap={0}>
+    **[LocalAI Benchmark Review and Next-Patch Brief](sandbox:/mnt/data/LocalAI_Benchmark_Review_and_Next_Patch_Brief_2026-12-20.md)**
+    <text color="secondary" size="xs">Includes benchmark findings, verified settings, failure analysis, learning archive design and proposed next release.</text>
+  </box>
+</row>
+
+One last point: your RX 6600M's 110–115 W power configuration will be recorded as part of the hardware fingerprint. We should compare actual measured performance on your laptop, not assume desktop RX 6600 benchmarks describe it accurately.
+
+The 35B models can wait until the current benchmarking and logging system is trustworthy. Otherwise we'll simply have larger models producing more expensive evidence of the same engineering problems.
+
+------------------------------------------------------------------------------
+
+MESSAGE 42
+Role: user
+Node ID: f9bc9a2a-37f3-4748-b3d7-a286a3ff30a3
+Message ID: f9bc9a2a-37f3-4748-b3d7-a286a3ff30a3
+Parent node: a6d165fb-bb7d-4b04-91a0-51d3bbc23817
+Child nodes: 
+Created: 2026-12-20T05:28:15.328000Z
+Content type: text
+Branch: current
+
+alright, you know what to do - and remember to check the package for a possible mistake, please. early in the chat, with one patch or hotfix after another it worked really, really amazing - felt like one error for every 15 succesful runs. now we're at 3-4 mistakes for one hotfix, at some points. 
+What I try to say with that: Similar priorities as with localAI - take your time. We're not in a hurry. Quality is what matters. I'm not a user who'll complain about you taking to long. Honestly, I'm not even complaining about these errors - that's nothing compared to the work. But we're not operating at your qualitative ceiling previously demonstrated.
+
+------------------------------------------------------------------------------
+
+MESSAGE 43
+Role: assistant
+Node ID: df9cac70-4247-4963-acd3-508cd733699c
+Message ID: df9cac70-4247-4963-acd3-508cd733699c
+Parent node: f9bc9a2a-37f3-4748-b3d7-a286a3ff30a3
+Child nodes: 
+Created: 2026-12-20T05:28:22.235698Z
+Content type: text
+Branch: current
+
+I’ll build this as one consolidated, testable update rather than stack another tiny hotfix on top. I’ll first inspect the exact uploaded package and the current project files, then patch the diagnostic and exporter together, run static and synthetic regression tests against the package, verify every manifest hash and archive entry, and only then produce the ZIP. I’ll also keep any uncertain runtime behaviour explicitly marked as untested on your Windows installation.
+
+------------------------------------------------------------------------------
+
+MESSAGE 47
+Role: assistant
+Node ID: a5376f2f-ed54-45bf-9e8f-f0fab26853fe
+Message ID: a5376f2f-ed54-45bf-9e8f-f0fab26853fe
+Parent node: 317c25b9-b42a-452a-abe6-60da407fb6ea
+Child nodes: 
+Created: 2026-12-20T05:29:24.429640Z
+Content type: text
+Branch: current
+
+The review points to a wider fix than the original Test 23 typo. The next installer needs to know exactly which previous file hashes it is allowed to replace, validate the new exporter is wired into the menu, test it against synthetic logs, and refuse unknown workspace versions rather than overwrite them. I’m building those checks into the installer itself, not just writing them in the README.
+
+------------------------------------------------------------------------------
+
+MESSAGE 52
+Role: assistant
+Node ID: 6a3da439-2c14-4235-b128-35a4a1422ead
+Message ID: 6a3da439-2c14-4235-b128-35a4a1422ead
+Parent node: cbb9e072-ea7b-4c33-b633-52d43cf51cd2
+Child nodes: 
+Created: 2026-12-20T05:36:43.202748Z
+Content type: text
+Branch: current
+
+I found one more packaging/documentation mismatch before finalising: the exporter actually defaults to 30 runs, while its README says 40. I’m correcting that and tightening the packet so it explicitly reports which runtime/hardware fields were present, rather than making missing telemetry look like a known default. I’m also extending the installer’s “known prior hash” check to every installed file, including documentation, so a local edit cannot be silently overwritten.
+
+------------------------------------------------------------------------------
+
+MESSAGE 69
+Role: assistant
+Node ID: 1871bcdb-5b00-443f-887f-ea00c15c7f93
+Message ID: 1871bcdb-5b00-443f-887f-ea00c15c7f93
+Parent node: bbd6ec81-8f19-4f05-8724-892c9c8de23b
+Child nodes: 
+Created: 2026-12-20T05:50:52.997390Z
+Content type: text
+Branch: current
+
+<badge color="success">Package built and integrity-checked</badge>
+
+**LocalAI v0.15.5 – Benchmark Review Packet**
+
+[Download the complete update ZIP](sandbox:/mnt/data/LocalAI_BenchmarkReviewPacket_v0.15.5_Update.zip)
+
+SHA-256:
+
+```text
+c1fbc94751a504a2236bf4f261fb24c9fc10e0258a2cd2a55daa207c640281e5
+```
+
+## What is included
+
+| Component | Change |
+|---|---|
+| Reliability diagnostic | Repairs Test 23 and adds scratch cleanup |
+| Review packet exporter | New deterministic log and benchmark analysis utility |
+| Pipeline Runner | Adds menu option 11 |
+| Specialist benchmark kit | Corrected v0.2 specification |
+| Benchmark review | Includes findings from your uploaded results |
+| Installer | Hash-validated staging, backups and rollback safeguards |
+
+The exporter creates two files:
+
+- `Logs\ReviewPackets\<timestamp>\BenchmarkReviewPacket.md`
+- `Logs\ReviewPackets\<timestamp>\BenchmarkReviewPacket.json`
+
+The Markdown report summarises the 12 newest runs for convenient sharing. JSON retains up to 30. The exporter also gathers pipeline definitions, diagnostics, model settings, recovery cases and error archives.
+
+It does not send anything to a model. Full source logs remain untouched.
+
+## What I checked before releasing it
+
+I did more than check that the ZIP opens.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" justify="between">
+    **Archive integrity**
+    <badge color="success">PASS</badge>
+  </row>
+  <row align="center" justify="between">
+    **Payload manifest and SHA-256**
+    <badge color="success">PASS</badge>
+  </row>
+  <row align="center" justify="between">
+    **Exact package file allowlist**
+    <badge color="success">PASS</badge>
+  </row>
+  <row align="center" justify="between">
+    **PowerShell source/static checks**
+    <badge color="success">PASS</badge>
+  </row>
+  <row align="center" justify="between">
+    **Test 23 regression correction**
+    <badge color="success">PASS</badge>
+  </row>
+  <row align="center" justify="between">
+    **Exporter synthetic regression tests**
+    <badge color="success">PASS</badge>
+  </row>
+  <row align="center" justify="between">
+    **Rollback and backup safeguards**
+    <badge color="success">PASS</badge>
+  </row>
+</box>
+
+I also caught two privacy issues before release. First, quoted JSON credentials were not covered by the original redaction. Second, a long credential could leave a partial value behind if truncation happened before sanitisation. Both are now covered by regression cases. The exporter sanitises the complete text before clipping excerpts.
+
+**Important limitation:** I cannot execute Windows PowerShell 5.1 or live KoboldCpp calls in this build environment. These are static and synthetic tests, not proof of successful runtime execution on your laptop.
+
+## Installation
+
+1. Stop active pipelines and close the LocalAI main launcher.
+2. Extract the ZIP directly into `C:\LocalAI`, preserving folder structure.
+3. Run preflight first:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_BenchmarkReviewPacket_v0.15.5.ps1 -PreflightOnly
+```
+
+4. Only if preflight succeeds, run:
+
+```text
+C:\LocalAI\Apply_LocalAI_BenchmarkReviewPacket_v0.15.5.bat
+```
+
+5. Restart LocalAI and run Pipeline Runner option **10**. Check Test 23 and Test 25 specifically, and review any other failures.
+6. Option **11** generates the review packet.
+
+The installer refuses unknown modifications to files it intends to replace. It stages everything first, verifies backups, and tracks precisely which destinations it has changed so rollback does not touch untouched files.
+
+One architectural boundary remains intentional: this update establishes the review/export mechanism and preserves the benchmark evidence. It does **not** yet implement the full self-learning attempt library or learned routing controller. Those should build on the reliable records this exporter now makes accessible.
+
+I'd rather give you one update that survives proper testing than three impressive-looking ZIPs that collectively turn your launcher into an archaeological site.
+
+------------------------------------------------------------------------------
+
+MESSAGE 70
+Role: user
+Node ID: 9c251dcd-6800-4705-a0c3-357c68742a38
+Message ID: 9c251dcd-6800-4705-a0c3-357c68742a38
+Parent node: 1871bcdb-5b00-443f-887f-ea00c15c7f93
+Child nodes: 
+Created: 2026-12-20T06:00:56.383000Z
+Content type: text
+Branch: current
+
+please file this away, if I ever ask for how to possibly improve the later rpg experience in quality, albeit it would take much longer...: I can imagine introducing a loop where one specialists simulates 1-3 characters that have previously been identified as being abscent in the scene. like people relevant to the possibly secret backplot, developed at creation of that session, or characters that are in the extended main cast. 
+A bit more detailed than the simulation we've noted down so far. 
+*
+LocalAI v0.15.5 - Benchmark Review Packet and Reliability Repair
+
+Payload contains unmanifested or missing files.
+In C:\LocalAI\Apply_LocalAI_BenchmarkReviewPacket_v0.15.5.ps1:88 Zeichen:64
++ ... ys.Count) { throw 'Payload contains unmanifested or missing files.' } ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Payload contain... missing files.:String) [], RuntimeException
+    + FullyQualifiedErrorId : Payload contains unmanifested or missing files.
+
+
+Installation failed. Review the message above.
+
+------------------------------------------------------------------------------
+
+MESSAGE 72
+Role: assistant
+Node ID: eb919cd4-e6e6-464a-b445-1c2e8b48aae3
+Message ID: eb919cd4-e6e6-464a-b445-1c2e8b48aae3
+Parent node: 3cb5e627-37b4-4710-bc9c-8ca210c46317
+Child nodes: 
+Created: 2026-12-20T06:01:48.205706Z
+Content type: text
+Branch: current
+
+The failure is in the installer package, not your LocalAI installation. I found the likely exact cause.
+
+**v0.15.5 reuses the generic `UpdatePayload` directory from earlier updates.** Your earlier v0.15.2 package placed three files there that v0.15.5 no longer contains:
+
+- `Documentation\DETERMINISTIC_PIPELINE_FAILURE_CLASSIFIER_v0.15.1.txt`
+- `Documentation\KESTREL_NEMOTRON_SPECIALIST_EXPERIMENTS_v0.15.1.txt`
+- `Launcher\Engine\Diagnostics\Test-PipelineOutputContracts.ps1`
+
+When Windows extracts a newer ZIP over an existing folder, it overwrites matching files but does not delete old ones. The installer then sees those three stale files and correctly rejects the payload as not matching its manifest.
+
+The error occurred at the inventory check, before destination backups or installation writes. **It should not have changed your active LocalAI files.**
+
+This is a packaging design flaw I should have anticipated. The exact-inventory check is doing its job; the shared staging directory is the problem.
+
+<badge color="success">v0.15.6 packaging repair built</badge>
+
+[Download LocalAI v0.15.6 Update ZIP](sandbox:/mnt/data/LocalAI_BenchmarkReviewPacket_v0.15.6_Update.zip)
+
+I've rebuilt the package with a different staging layout:
+
+```text
+C:\LocalAI\UpdatePayload\
+    [old extracted files remain untouched]
+
+    Packages\
+        LocalAI_BenchmarkReviewPacket_v0.15.6\
+            UpdateManifest.json
+            Launcher\
+            Documentation\
+            Config\
+```
+
+The installer now checks only its own version-specific directory. It also reports the exact missing or unexpected filenames if another inventory mismatch occurs.
+
+**You do not need to delete anything from the old `UpdatePayload` folder.**
+
+### Verification
+
+- ZIP integrity and CRC: PASS
+- Manifest paths, lengths and SHA-256: PASS
+- Exact inventory: PASS
+- Synthetic test with the three stale v0.15.2 files present: PASS
+- Installer version and transaction checks: PASS
+
+<text color="secondary" size="xs">Windows PowerShell 5.1 execution is still unverified in this environment.</text>
+
+SHA-256:
+
+```text
+7c28857ae46c72f09179cb9a99386486544caa61c53f674d5a6505f140ef1f9a
+```
+
+### Installation
+
+Extract directly into `C:\LocalAI`, then run preflight:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_BenchmarkReviewPacket_v0.15.6.ps1 -PreflightOnly
+```
+
+Only proceed with installation if preflight passes. Then run the new v0.15.6 BAT, restart LocalAI, and check diagnostic options 10 and 11.
+
+And the RPG idea is recorded for the post-1.0 quality roadmap: a specialist simulating 1–3 relevant absent characters, including extended-cast members and characters involved in session-specific hidden plots. Their off-screen developments should be tracked separately from established on-screen facts.
+
+I agree with your insistence on quality. The point of the manifest and regression system is precisely to prevent a packaging mistake from becoming your problem to diagnose. This particular failure was avoidable, and the corrected layout addresses its cause rather than asking you to clean up after it.
+
+------------------------------------------------------------------------------
+
+MESSAGE 73
+Role: user
+Node ID: d64d12b8-5cde-49f8-a682-752012f1ea22
+Message ID: d64d12b8-5cde-49f8-a682-752012f1ea22
+Parent node: eb919cd4-e6e6-464a-b445-1c2e8b48aae3
+Child nodes: 
+Created: 2026-12-20T06:04:43.587000Z
+Content type: text
+Branch: current
+
+"the shared staging directory is the problem."- would a subfolder per new patch help? keeping it separate. / looks like you just applied just that. 
+*
+Benchmark review exporter is missing privacy or clipboard handling.
+In C:\LocalAI\Apply_LocalAI_BenchmarkReviewPacket_v0.15.6.ps1:151 Zeichen:147
++ ... ipboard') { throw 'Benchmark review exporter is missing privacy or cl ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Benchmark revie...board handling.:String) [], RuntimeException
+    + FullyQualifiedErrorId : Benchmark review exporter is missing privacy or clipboard handling.
+
+------------------------------------------------------------------------------
+
+MESSAGE 74
+Role: assistant
+Node ID: 17cd7a84-a592-47ee-b9e4-60ba204911d5
+Message ID: 17cd7a84-a592-47ee-b9e4-60ba204911d5
+Parent node: d64d12b8-5cde-49f8-a682-752012f1ea22
+Child nodes: 
+Created: 2026-12-20T06:04:49.613794Z
+Content type: text
+Branch: current
+
+Yes. A version-specific subfolder is the right staging design, and v0.15.6 already moved in that direction. It prevents stale files from previous packages contaminating the next package's exact-inventory check. The new error is a separate preflight mismatch: the installer is not recognising the privacy/clipboard implementation in the exporter. I’ll inspect the actual v0.15.6 files and fix the check against the implementation, rather than weakening the check or merely adding magic words to satisfy it.
+
+------------------------------------------------------------------------------
+
+MESSAGE 78
+Role: assistant
+Node ID: a16858ed-4642-4804-8949-051d3dadbe99
+Message ID: a16858ed-4642-4804-8949-051d3dadbe99
+Parent node: f6647821-4f33-47a3-80e9-a16f16179483
+Child nodes: 
+Created: 2026-12-20T06:06:36.082675Z
+Content type: text
+Branch: current
+
+The v0.15.6 failure is now isolated: its privacy check searched for one exact sentence that the exporter never used. The exporter already had sanitisation and clipboard handling, and Test 25 already exercised the privacy behaviour. v0.15.7 changes the installer to inspect the actual helper functions, credential patterns, redaction-before-truncation order, reasoning removal and clipboard fallback separately. It also keeps the per-version payload folder. I’m auditing the resulting package and known-version replacement rules now.
+
+------------------------------------------------------------------------------
+
+MESSAGE 82
+Role: assistant
+Node ID: 2f3ed7e7-f349-459e-9e6e-81231a915898
+Message ID: 2f3ed7e7-f349-459e-9e6e-81231a915898
+Parent node: 41c1726e-384c-41f2-a835-4bbf8b44fe92
+Child nodes: 
+Created: 2026-12-20T06:07:35.694521Z
+Content type: text
+Branch: current
+
+Yes. **A separate staging subfolder for every patch should be our permanent packaging rule.** v0.15.6 introduced that structure; v0.15.7 retains it. Older package files can stay untouched without contaminating the new installer's inventory check.
+
+The new error had a different cause: **the privacy and clipboard functionality was already present.** The v0.15.6 installer searched for an exact explanatory sentence that wasn't in the exporter source. It mistook different wording for missing functionality.
+
+I've corrected the preflight to inspect the actual implementation:
+
+- Credential sanitisation, including JSON-quoted values.
+- Redaction before excerpt truncation.
+- Removal of tagged reasoning.
+- Clipboard availability check and fallback.
+- The existing synthetic privacy regression test.
+
+I also aligned the diagnostic version labels and included the previous v0.15.5/v0.15.6 file hashes needed for safe upgrades.
+
+<row align="center" gap={2}>
+  <badge color="success">Built and package-checked</badge>
+  **LocalAI v0.15.7**
+</row>
+
+[Download v0.15.7 Benchmark Review Packet Update](sandbox:/mnt/data/LocalAI_BenchmarkReviewPacket_v0.15.7_Update.zip)
+
+**SHA-256**
+```text
+d022f30312c8952f444d5026279653ea059452e62961d92a96a51187fe07da1c
+```
+
+### Verification results
+
+| Check | Result |
+|---|---|
+| ZIP integrity and duplicate entries | PASS |
+| Exact payload inventory | PASS |
+| 8 install and 2 reference files | PASS |
+| Manifest lengths and SHA-256 | PASS |
+| Privacy and clipboard implementation checks | PASS |
+| Test 25 regression fixtures retained | PASS |
+| Installer transaction and rollback checks | PASS |
+| Version-specific staging | PASS |
+
+Windows PowerShell 5.1 execution remains unverified here. Static checks are not a substitute for running the installer on your machine.
+
+### Installation
+
+Extract directly into `C:\LocalAI`, preserving the folder structure. **Do not delete the older package folders.**
+
+First run preflight:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_BenchmarkReviewPacket_v0.15.7.ps1 -PreflightOnly
+```
+
+Only proceed if it passes. Then run:
+
+```text
+C:\LocalAI\Apply_LocalAI_BenchmarkReviewPacket_v0.15.7.bat
+```
+
+After installation, restart LocalAI, run diagnostic option 10, and check Tests 23 and 25. Then try option 11.
+
+The staging design is now consistent. The remaining question is whether the corrected preflight and diagnostics behave properly under Windows PowerShell 5.1. I won't claim that part is solved until your machine confirms it.
+
+------------------------------------------------------------------------------
+
+MESSAGE 83
+Role: user
+Node ID: 38e8b73a-ab92-450c-bb68-180b28b2301f
+Message ID: 38e8b73a-ab92-450c-bb68-180b28b2301f
+Parent node: 2f3ed7e7-f349-459e-9e6e-81231a915898
+Child nodes: 
+Created: 2026-12-20T06:18:03.133753Z
+Content type: text
+Branch: current
+
+Installation worked this time, but diagnostics responded with 1 more pipeline error. tried to apply the log export "11":
+"Operation failed: Die Eigenschaft "Count" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+Location: C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:841
+Code: & $exporterPath -WorkspaceRoot $WorkspaceRoot -MaxRuns 30 -CopyToClipboard | Out-Null"
+*
+however, here's the pipeline manually pulled and in it's original: 
+LOCALAI PIPELINE RELIABILITY v0.15.7
+Deterministic benchmark review packet exporter fixture
+Status: FAIL
+Timestamp: 2026-12-20T07:15:42.3927015+01:00
+
+Die Eigenschaft "Count" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+*
+and that's what I meant: that's effectively still the same package we're trying to get running since like 2 chats ago. 7 or 8 installers since. that's the second that worked, but eventually had an error. again: we've effectively expanded it's functionality substantially since the first version of that kestrel run update and council element. Not complaining, as I wouldn't be anywhere this effective alone. But compared to your output quality in the beginning - maybe we should consider updating the entire structure to better accomodate our new implemented and anticipated features and design choices? Is there something worth considering, at all? And I'd suspect there's quite a risk involved with the migration to a new underlying structure? and a "no, this is fine" is a perfectly fine response.
+
+------------------------------------------------------------------------------
+
+MESSAGE 87
+Role: assistant
+Node ID: 64d5a942-c144-4edc-a060-9ab8a9d11207
+Message ID: 64d5a942-c144-4edc-a060-9ab8a9d11207
+Parent node: def7b917-3a21-4a63-99e4-11277131a63d
+Child nodes: 
+Created: 2026-12-20T06:18:41.658394Z
+Content type: text
+Branch: current
+
+I found the likely class of defect. The exporter uses `.Count` directly on several values returned through PowerShell functions. PowerShell can enumerate a one-item collection into a scalar, depending on how it crosses the function boundary. That means a package can pass a fixture with zero or multiple records and still fail on a real workspace containing exactly one item. The fix needs to make cardinality handling explicit throughout the exporter and test empty, singleton and multiple-item cases.
+
+------------------------------------------------------------------------------
+
+MESSAGE 94
+Role: assistant
+Node ID: 6bcca648-8375-4dbb-a675-744d03220ddb
+Message ID: 6bcca648-8375-4dbb-a675-744d03220ddb
+Parent node: 7d66ce7a-d213-4a87-aae3-f1f1be003da8
+Child nodes: 
+Created: 2026-12-20T06:19:48.422081Z
+Content type: text
+Branch: current
+
+The new error is useful because it narrows the problem considerably. It is almost certainly an **exporter compatibility defect, not a failure of the pipeline engine or the installed package transaction**.
+
+The suspicious expression is in the exporter’s stage metadata construction:
+
+```powershell
+GenerationParameters=($generationParameters.PSObject.Properties.Count -gt 0)
+```
+
+`PSObject.Properties` is a PowerShell member collection. The exporter assumes it exposes `.Count` in the way an ordinary array or `ArrayList` does. That assumption is not sufficiently safe in the Windows PowerShell 5.1 environment we're targeting.
+
+The diagnostic fixture and menu option 11 both execute this same exporter, which explains why both fail with the same message. The fixture did its job on your machine: it caught something our static build checks did not.
+
+The correction should use explicit collection enumeration or an array conversion before counting, and the diagnostic should test empty, single-item and multiple-item cases. I would also make the exporter report its own failing script and line, so future errors don't merely point back to the menu command that launched it.
+
+## Is a structural redesign worth considering?
+
+**Yes, but I would not replace the entire underlying structure. I'd refactor it incrementally.**
+
+There are two different problems here:
+
+1. The overall architecture has grown substantially.
+2. The implementation and release process have not evolved quite as successfully as the architecture.
+
+The second is currently the bigger problem.
+
+The current package already has useful separation between the launcher, engine, modules, diagnostics, pipeline definitions and configuration. I would preserve that. But several individual scripts have become quite large:
+
+| Component | Approximate source size |
+|---|---:|
+| Pipeline Runner | 92 KB |
+| Reliability diagnostics | 96 KB |
+| Pipeline Engine | 65 KB |
+| Benchmark exporter | 49 KB |
+
+That is a lot of responsibility concentrated in a handful of PowerShell scripts.
+
+The Count failure is a small example of the consequence: a helper's assumption about an object type leaks into multiple workflows, and our static checks don't necessarily catch the runtime behaviour of Windows PowerShell 5.1.
+
+### What I would change
+
+I'd introduce a more clearly layered internal architecture, while retaining the existing launcher and user-facing menu.
+
+<box border radius="lg" padding={3} gap={3}>
+  **Proposed internal structure**
+  <box background="rgba(59,130,246,0.10)" radius="md" padding={3} align="center">
+    **Launcher and user interface**
+    <text color="secondary" size="xs">Menus, module discovery, user input and job control</text>
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  <box border radius="md" padding={3} gap={2}>
+    **Orchestration layer**
+    <grid columns={2} gap={2}>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Pipeline execution</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Task graph planner</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Recovery controller</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Benchmark runner</grid-item>
+    </grid>
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  <box border radius="md" padding={3} gap={2}>
+    **Shared services**
+    <grid columns={2} gap={2}>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Runtime manager</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>RAG and retrieval</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Calculations</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Output validation</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Logging and checkpoints</grid-item>
+      <grid-item background="surface-secondary" radius="md" padding={2}>Tool broker</grid-item>
+    </grid>
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  <box background="rgba(59,130,246,0.10)" radius="md" padding={3} align="center">
+    **Contracts and persistent data**
+    <text color="secondary" size="xs">Versioned schemas, pipeline definitions, profiles, run records, benchmark evidence and recovery history</text>
+  </box>
+</box>
+
+The important change is that the same shared service should be used by every pipeline, instead of implementing similar functionality separately in different scripts.
+
+For example, the benchmark exporter should not need to understand the internal implementation of the Pipeline Runner. Both should use the same logging and data-access functions.
+
+The diagnostic suite should also test those shared functions independently.
+
+### The migration risk
+
+Your suspicion is justified. A wholesale rewrite would be risky.
+
+It could break pipeline discovery, model-profile resolution, Runtime Manager integration, existing run records, recovery cases, installation paths and compatibility with historical pipeline definitions.
+
+We also have real benchmark evidence that must remain comparable across versions. A new architecture that produces different results because we changed several unrelated components at once would make that evidence much less useful.
+
+I'd use a gradual migration, sometimes called the *strangler pattern*:
+
+1. Preserve the current implementation as the working baseline.
+2. Extract one shared subsystem at a time into a dedicated module.
+3. Keep its old interface as a compatibility wrapper.
+4. Run the same synthetic tests and Kestrel regression benchmark against old and new implementations.
+5. Switch the active implementation only after the new one passes.
+6. Keep the previous implementation available for rollback until the new version is established.
+
+No simultaneous rewrite of the launcher, pipeline schema and runtime manager. That would be three independent sources of trouble wearing one trench coat.
+
+## The release process needs an upgrade too
+
+This is where I'd make the biggest immediate change.
+
+Every future package should pass a release gate that includes:
+
+| Validation stage | Required |
+|---|---|
+| PowerShell 5.1 parsing | All changed scripts |
+| Collection cardinality | Zero, one and multiple records |
+| Missing optional properties | Tested explicitly |
+| Synthetic exporter execution | Empty, single and multi-run workspaces |
+| Installer preflight | Clean workspace and existing v0.15.7 installation |
+| Installer transaction | Success and simulated rollback |
+| Diagnostics | Full suite, not selected checks |
+| Exporter | Both JSON and Markdown output |
+| Privacy | Credential and reasoning redaction |
+| ZIP audit | Exact inventory, duplicate check, manifest and hashes |
+
+The particularly important addition is **real Windows PowerShell 5.1 execution**. I can inspect and test the package statically, but I cannot honestly claim that a source-level inspection is equivalent to executing the scripts on your Windows machine.
+
+We should eventually make the release diagnostics run a full synthetic installation and export in a disposable workspace. That means the package tests the actual components together, rather than merely checking whether certain functions and strings exist.
+
+## My decision
+
+I would not begin a wholesale structural migration now.
+
+I would establish a short **stabilisation phase before the next feature release**:
+
+- Correct the exporter Count failure.
+- Add explicit cardinality tests.
+- Improve error reporting so future exceptions identify their true source.
+- Validate the exporter under Windows PowerShell 5.1.
+- Review duplicated functions and responsibilities across the existing scripts.
+- Define the shared service interfaces for a gradual internal refactor.
+
+Then continue toward 1.0 using the existing user-facing architecture.
+
+The planned self-learning library, adaptive orchestration and off-screen RPG character simulation should not be rushed into the current structure. They should be designed against the cleaner shared interfaces when those are ready.
+
+I would also avoid treating each patch version as an opportunity to add something new. For a while, a release that changes no functionality but improves reliability is a perfectly worthwhile release.
+
+**The project doesn't need a new foundation. It needs the existing foundation to become easier to inspect, test, extend and repair.** That's a much smaller risk and a better use of the work already invested. <MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 95
+Role: user
+Node ID: 02c07c1d-3d9b-4d89-9da7-a117045e6bee
+Message ID: 02c07c1d-3d9b-4d89-9da7-a117045e6bee
+Parent node: 6bcca648-8375-4dbb-a675-744d03220ddb
+Child nodes: 
+Created: 2026-12-20T06:35:14.328000Z
+Content type: text
+Branch: current
+
+and yes, reading it all now, I do realize, that the kestrel benchmark update was now installed succesfully. the new error is the newest implementation. that's on me, for not realizing that before sending. 
+*
+as I'm still reading - maybe you anticipated it and answer it in the next paragraph: regarding the powershell 5.1 limitations. I know, I said I wouldn't like to introduce unnecessary runtimes to the environment... But I suppose there are better candidates? combined with your other proposed structural changes? Best stage would probably be at a particular milestone, where we also integrate a verified rollback-possibility, or redundancy? *adding as I've read further: entirely your decision between strangler pattern or any of this or something else entirely. However, I was involved in multiple corporate software roll-outs involving plattform migrations (only as a tester or involved in the ordering-stage (can't even remember the particular name right now...). The percentage of times where it went smooth is low. very low. 
+*
+"We also have real benchmark evidence that must remain comparable across versions. A new architecture that produces different results because we changed several unrelated components at once would make that evidence much less useful." less relevant, especially at this early stage of benchmarking. It would only limit the value of those results already produced, but not be entirely worthless. and a better result through a new plattform that performs significantly better is still a success - needs to be highlighted by a distinction between the naming of pre and post migration benchmark-results. 
+*
+and can you implement the installer preflight into the installer .bat? like it executing in the same execution, but only after successful preflight? 
+*
+alright, hotfix for the exporter alone, or already design and implement particular benchmarks with different presets? your decision. feel free to start. I'll do the kestrel run once the exporter is implemented - that way we can immediately check out it's actual functionality if it doesn't get past deepseek in the first place, again.
+
+------------------------------------------------------------------------------
+
+MESSAGE 105
+Role: assistant
+Node ID: 4ff4a46c-579d-4ed9-a904-762ec0cab526
+Message ID: 4ff4a46c-579d-4ed9-a904-762ec0cab526
+Parent node: 55c82eb4-d496-426a-8b1c-11a2736cda9b
+Child nodes: 
+Created: 2026-12-20T06:36:52.113356Z
+Content type: text
+Branch: current
+
+I’m keeping this as a focused v0.15.8 reliability hotfix, not adding another preset matrix yet. The new diagnostic will exercise zero, one and multiple generation parameters in the exporter’s actual synthetic workspace. I’m also changing the `.bat` so it runs the same preflight automatically and starts installation only after a successful exit code; the PowerShell installer will still repeat its own checks immediately before modifying files. That gives us a gate, not a checkbox that can go stale.
+
+------------------------------------------------------------------------------
+
+MESSAGE 107
+Role: assistant
+Node ID: 375ef62d-8a4d-433a-9dfb-7e178fb5d04e
+Message ID: 375ef62d-8a4d-433a-9dfb-7e178fb5d04e
+Parent node: b6db956b-9ea5-480f-b4a8-8eb73492e437
+Child nodes: 
+Created: 2026-12-20T06:37:42.638252Z
+Content type: text
+Branch: current
+
+The focused v0.15.8 package is assembled. Before calling it finished, I’m checking the upgrade path from the version you actually installed, not just the files inside the ZIP. In particular, the installer must recognise the exact v0.15.7 exporter and diagnostic hashes on your disk, and the automatic BAT gate must stop cleanly if preflight returns nonzero.
+
+------------------------------------------------------------------------------
+
+MESSAGE 113
+Role: assistant
+Node ID: e1227117-2b2c-4d98-8da7-463fa73271f1
+Message ID: e1227117-2b2c-4d98-8da7-463fa73271f1
+Parent node: eff39435-ca6c-438f-9898-82b84f6060db
+Child nodes: 
+Created: 2026-12-20T06:39:29.178503Z
+Content type: text
+Branch: current
+
+I chose a focused exporter repair, with a few additional reliability improvements. No new benchmark presets yet. The exporter needs to work before it becomes the source of evidence for our next Kestrel run.
+
+<badge color="success">v0.15.8 package built and audited</badge>
+
+## LocalAI v0.15.8
+
+[Download the complete update ZIP](sandbox:/mnt/data/LocalAI_BenchmarkReviewPacket_v0.15.8_Update.zip)
+
+SHA-256:
+
+```text
+8b6063cc32646a90200d30a493360bd475c21d8a2dc5225a888768ea7d87e3d1
+```
+
+### Changes
+
+**1. Exporter correction**
+
+The fragile `.PSObject.Properties.Count` access has been replaced by an explicit property enumerator.
+
+Every stage now also records `GenerationParameterCount`.
+
+Test 25 exercises three cases in the same synthetic run:
+
+- Zero generation parameters.
+- One generation parameter.
+- Multiple generation parameters.
+
+This directly targets the failure you encountered.
+
+**2. Better error reporting**
+
+Option 11 now catches exporter exceptions and includes the underlying script path, line number, source statement and stack trace.
+
+Test 25 does the same in its failure report. That should make the next problem considerably easier to locate.
+
+**3. Automatic installer preflight**
+
+The BAT now executes two steps:
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" gap={2}>
+    <badge color="info">1</badge>
+    **Preflight**
+  </row>
+  Runs the PowerShell installer with `-PreflightOnly`.
+  <icon name="arrow-down" color="secondary"/>
+  <row align="center" gap={2}>
+    <badge color="success">2</badge>
+    **Installation**
+  </row>
+  Runs only when preflight succeeds.
+</box>
+
+The installer repeats the preflight internally immediately before modifying the workspace. This protects against changes between the two executions.
+
+**4. Upgrade safety**
+
+The package has its own staging directory:
+
+```text
+UpdatePayload\
+  Packages\
+    LocalAI_BenchmarkReviewPacket_v0.15.8\
+```
+
+It explicitly recognises the relevant installed v0.15.7 hashes. Previous staging directories do not need to be removed.
+
+## Package audit
+
+| Check | Result |
+|---|---|
+| ZIP CRC and duplicate-entry check | <badge color="success">PASS</badge> |
+| Exact inventory: 8 install, 2 reference files | <badge color="success">PASS</badge> |
+| All manifest lengths and hashes | <badge color="success">PASS</badge> |
+| PowerShell ASCII/source checks | <badge color="success">PASS</badge> |
+| v0.15.7 upgrade hashes | <badge color="success">PASS</badge> |
+| Zero/one/multiple parameter regression design | <badge color="success">PASS</badge> |
+| BAT preflight gate | <badge color="success">PASS</badge> |
+| Transaction and rollback checks retained | <badge color="success">PASS</badge> |
+
+One limitation: there is no Windows PowerShell 5.1 runtime in my build environment. I have not executed this installer or Test 25 on your machine. The archive, manifest and source checks passed, but actual Windows execution remains to be verified.
+
+## Installation
+
+Extract the ZIP into `C:\LocalAI`, preserving directories.
+
+Then simply run:
+
+[**Apply_LocalAI_BenchmarkReviewPacket_v0.15.8.bat**](sandbox:/mnt/data/Apply_LocalAI_BenchmarkReviewPacket_v0.15.8.bat)
+
+No separate manual preflight command is necessary anymore.
+
+After installation:
+
+1. Restart LocalAI.
+2. Run diagnostic option 10 and inspect Test 25.
+3. Run option 11 and check that both Markdown and JSON files are created.
+4. Run Kestrel and export its results, even if DeepSeek fails at the first stage.
+
+That last test is particularly useful: we can establish whether the exporter captures a real pipeline failure before we spend time changing the pipeline itself.
+
+[Build validation report](sandbox:/mnt/data/BUILD_VALIDATION_v0.15.8.txt) · [README](sandbox:/mnt/data/README_LocalAI_BenchmarkReviewPacket_v0.15.8.txt)
+
+---
+
+## PowerShell 5.1 and the future platform
+
+I looked into the current alternatives. There is a sensible candidate, but I would not migrate now.
+
+**PowerShell 7.6 LTS** is currently the most practical candidate. It was released on March 18, 2026, is built on .NET 10 LTS and is supported through November 14, 2028. <Cite refs={["turn614281search0","turn614281search5"]}/>
+
+Windows PowerShell 5.1 is still included with Windows, but it no longer receives feature development. PowerShell 7 is a separate product with a newer .NET foundation. There are differences in module compatibility, APIs and runtime behaviour, so switching everything at once would be a genuine migration. <Cite refs={["turn614281search8","turn614281search6"]}/>
+
+My proposal:
+
+| Milestone | Approach |
+|---|---|
+| Now through 1.0 | Stabilise the existing PowerShell 5.1 implementation |
+| 1.0 release candidate | Freeze a known-good baseline and complete backups |
+| Post-1.0 | Build a parallel PowerShell 7.6 LTS implementation |
+| Migration testing | Run both against the same synthetic and real workloads in separate workspaces |
+| Cutover | Only after regression tests, rollback and recovery have been demonstrated |
+
+We should retain the existing PowerShell 5.1 installer as a bootstrap path initially. No forced migration, no replacement of the working installation, and no unnecessary runtime installed today.
+
+I would also distinguish pre-migration benchmarks from post-migration benchmarks using separate platform identifiers. A faster and more reliable runtime can absolutely be a success, even if its results aren't directly comparable to the old platform.
+
+**My immediate priority remains v0.15.8 verification.** Once the exporter works against an actual Kestrel run, we'll have a much better basis for deciding the next development increment. No more adding experimental features on top of a reporting system that hasn't yet demonstrated it can report reliably.
+
+------------------------------------------------------------------------------
+
+MESSAGE 114
+Role: user
+Node ID: ba905f11-48dc-498f-9162-72a8c2d0ffd1
+Message ID: ba905f11-48dc-498f-9162-72a8c2d0ffd1
+Parent node: e1227117-2b2c-4d98-8da7-463fa73271f1
+Child nodes: 
+Created: 2026-12-20T07:10:41.733000Z
+Content type: text
+Branch: current
+
+After criticizing your error quota lately, I also have to praise you now: excellent work - everything works as intended, from the looks of it. the extracts for the 3 pipeline benchmarks I believe we haven't produced yet, from the extractor. should tell us quite a bit. Let me know if you need more data for the benchmarks and feel free to design new ones (pipelines and single model with varying presets) with what that tells you, or makes you question, please. 
+*
+LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261220_075237_959_20261220_074851_254
+Pipeline: Kestrel Shelf Benchmark: Gemma + Nemotron dual narrow specialists
+Failure class: OutputTruncated
+Deterministic assessment: OUTPUT_BUDGET_EXHAUSTED (HIGH; model council required=False)
+finish_reason=length and completion_tokens reached applied_max_tokens (700/700); prompt + output + safety margin used 3820/4096 context tokens, leaving 276 tokens of headroom. This is an output-ceiling hit, not context-window exhaustion.
+Source run: C:\LocalAI\Logs\Pipelines\20261220_074851_254_Kestrel_Shelf_Benchmark__Gemma___Nemotron_dual_narrow_specialists.json
+
+FAILED STAGE
+Stage phi_specialist_scene_audit (Phi source-fidelity audit with mechanical override), role=Narrow audit of the actual scene against compact facts, specialist adjudication and deterministic draft contract., model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf, status=Truncated, prompt=2864/4096, requested_output=700, applied_output=700, finish_reason=length, truncated=True, HTTP=. Error: Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=2864/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model.
+
+RUN-LEVEL ERROR
+Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=2864/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model.
+
+Original input SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+LOCALAI PIPELINE FAILURE REVIEW
+Case: 20261220_075237_959_20261220_074851_254
+Pipeline: Kestrel Shelf Benchmark: Gemma + Nemotron dual narrow specialists [Kestrel_Shelf_Benchmark_Gemma_NemotronDualSpecialists_v0151]
+Purpose: Measure whether Nemotron 3 Nano 4B Q8_0 can reliably complete two separate source-bound extraction tasks (timeline and NPC knowledge/player agency) before the same Gemma adjudication and unchanged Stheno/Phi literary chain. Compare directly with Phi/Phi and mixed Nemotron/Phi variants.
+Source run ID: 20261220_074851_254 (local run JSON path is retained for the operator, not accessible to the model)
+Failure class: OutputTruncated
+Last completed stage: stheno_specialist_scene_draft
+Last attempted stage: phi_specialist_scene_audit
+
+CONFIRMED FAILED-STAGE METADATA:
+Stage phi_specialist_scene_audit (Phi source-fidelity audit with mechanical override), role=Narrow audit of the actual scene against compact facts, specialist adjudication and deterministic draft contract., model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf, status=Truncated, prompt=2864/4096, requested_output=700, applied_output=700, finish_reason=length, truncated=True, HTTP=. Error: Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=2864/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model.
+Request: model=koboldcpp/Phi-4-mini-instruct-Q4_K_M; max_tokens=700; stream=False; prompt_tokens=2864; context=4096; safety_margin=256
+Run-level error: Stage phi_specialist_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=2864/4096; requested output=700; applied output=700). Pipeline stopped; incomplete output was not handed to the next model.
+
+DETERMINISTIC FAILURE ASSESSMENT:
+Classification: OUTPUT_BUDGET_EXHAUSTED
+Confidence: HIGH
+Deterministic: True
+Model council required: False
+Explanation: finish_reason=length and completion_tokens reached applied_max_tokens (700/700); prompt + output + safety margin used 3820/4096 context tokens, leaving 276 tokens of headroom. This is an output-ceiling hit, not context-window exhaustion.
+Measurements: finish=length; prompt=2864/4096; requested/applied=700/700; completion=700; headroom=276
+
+PRIOR / ATTEMPTED STAGE CHECKPOINTS:
+phi_timeline_specialist: status=Completed; model=Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf; prompt=1834/4096; requested/applied=420/420; finish=stop; truncated=False
+phi_npc_knowledge_specialist: status=Completed; model=Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf; prompt=1532/4096; requested/applied=650/650; finish=stop; truncated=False
+gemma_specialist_adjudication: status=Completed; model=Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf; prompt=2568/4096; requested/applied=1450/1272; finish=stop; truncated=False
+stheno_specialist_scene_draft: status=Completed; model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf; prompt=2744/4096; requested/applied=1500/1096; finish=stop; truncated=False
+phi_specialist_scene_audit: status=Truncated; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=2864/4096; requested/applied=700/700; finish=length; truncated=True
+
+FAILED PROMPT EXCERPT (at most 700 characters; exact prompt remains archived):
+AUTHORITATIVE FACTS:
+KESTREL SHELF - AUTHORITATIVE AUDIT FACTS (CLOSED SCENARIO)
+Derived from the exact v0.10.2 benchmark source. Use as the authoritative evidence reference for the Phi/Gemma specialist and literary stages; the full source remains archived and is supplied to the literary stages.
+
+SCENE / PLAYER CONTROL
+- 18 Sep 2041, 07:40. Eighteen residents at an isolated research/farming plateau settlement. Storm expected in ~30 h; road may close; outside help not guaranteed. Main building, clinic, pump shed, lower reservoir; shed/reservoir ~180 m downhill. Wet terrain, poor overnight visibility; no police force.
+- Investigator arrived 3 days ago, no police powers/history, no defined name
+[EXCERPT CLIPPED; exact request remains in the run archive.]
+
+HTTP RESPONSE EXCERPT:
+[No HTTP response body was captured.]
+
+ORIGINAL INPUT STATUS:
+Included in this diagnostic prompt: False
+Original character count: 5682
+SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+[Long original input omitted from the model prompt to preserve diagnostic capacity. Exact input is preserved in the RecoveryCase JSON and source run. Character count: 5682; SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a]
+
+TASK:
+Diagnose this pipeline failure, not the original user task. Use only the evidence above. Do not claim to have opened local files. Separate confirmed facts, likely explanations, alternatives and missing evidence. Pay particular attention to the failed stage's actual prompt/context/output measurements and finish reason. Recommend a short, ordered set of safe checks. Do not rerun the failed stage, modify configuration, delete files, terminate unidentified processes or weaken token safeguards. Be concise: findings first, then no more than five diagnostic actions.
+*
+LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261220_080052_473_20261220_075626_771
+Pipeline: Kestrel Shelf Benchmark: Gemma + Nemotron timeline / Phi NPC specialists
+Failure class: PipelineDefinitionOrValidation
+Deterministic assessment: PIPELINE_DEFINITION_OR_VALIDATION_FAILURE (HIGH; model council required=False)
+The error identifies a definition, schema, placeholder or deterministic validation failure.
+Source run: C:\LocalAI\Logs\Pipelines\20261220_075626_771_Kestrel_Shelf_Benchmark__Gemma___Nemotron_timeline___Phi_NPC_specialists.json
+
+FAILED STAGE
+Stage stheno_specialist_final_scene (Stheno final scene integration), role=Final literary integrator. Applies the auditor corrections and mechanical contract reports to produce the user-facing scene., model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf, status=Completed, prompt=2533/4096, requested_output=1500, applied_output=1307, finish_reason=stop, truncated=False, HTTP=. Error: Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.
+
+RUN-LEVEL ERROR
+Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.
+
+Original input SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+LOCALAI PIPELINE FAILURE REVIEW
+Case: 20261220_080052_473_20261220_075626_771
+Pipeline: Kestrel Shelf Benchmark: Gemma + Nemotron timeline / Phi NPC specialists [Kestrel_Shelf_Benchmark_Gemma_NemotronTimeline_PhiNPC_v0151]
+Purpose: Measure Nemotron 3 Nano 4B Q8_0 in the narrow chronology-extraction role while holding the Phi NPC specialist, Gemma adjudication, Stheno writing and Phi auditing stages constant. Compare against the Phi/Phi specialist candidate and the Nemotron dual-specialist variant.
+Source run ID: 20261220_075626_771 (local run JSON path is retained for the operator, not accessible to the model)
+Failure class: PipelineDefinitionOrValidation
+Last completed stage: stheno_specialist_final_scene
+Last attempted stage: stheno_specialist_final_scene
+
+CONFIRMED FAILED-STAGE METADATA:
+Stage stheno_specialist_final_scene (Stheno final scene integration), role=Final literary integrator. Applies the auditor corrections and mechanical contract reports to produce the user-facing scene., model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf, status=Completed, prompt=2533/4096, requested_output=1500, applied_output=1307, finish_reason=stop, truncated=False, HTTP=. Error: Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.
+Request: model=koboldcpp/L3-8B-Stheno-v3.2-Q4_K_M; max_tokens=1307; stream=False; prompt_tokens=2533; context=4096; safety_margin=256
+Run-level error: Output contract failed for stage stheno_specialist_final_scene. Pipeline stopped before presenting a non-compliant final output. See Stage.OutputValidation in the run archive.
+
+DETERMINISTIC FAILURE ASSESSMENT:
+Classification: PIPELINE_DEFINITION_OR_VALIDATION_FAILURE
+Confidence: HIGH
+Deterministic: True
+Model council required: False
+Explanation: The error identifies a definition, schema, placeholder or deterministic validation failure.
+Measurements: finish=stop; prompt=2533/4096; requested/applied=1500/1307; completion=976; headroom=0
+
+PRIOR / ATTEMPTED STAGE CHECKPOINTS:
+phi_timeline_specialist: status=Completed; model=Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf; prompt=1834/4096; requested/applied=420/420; finish=stop; truncated=False
+phi_npc_knowledge_specialist: status=Completed; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=1394/4096; requested/applied=650/650; finish=stop; truncated=False
+gemma_specialist_adjudication: status=Completed; model=Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf; prompt=2281/4096; requested/applied=1450/1450; finish=stop; truncated=False
+stheno_specialist_scene_draft: status=Completed; model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf; prompt=2746/4096; requested/applied=1500/1094; finish=stop; truncated=False
+phi_specialist_scene_audit: status=Completed; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=2867/4096; requested/applied=700/700; finish=stop; truncated=False
+stheno_specialist_final_scene: status=Completed; model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf; prompt=2533/4096; requested/applied=1500/1307; finish=stop; truncated=False
+
+FAILED PROMPT EXCERPT (at most 700 characters; exact prompt remains archived):
+Produce the final 450-700 word scene. Keep the original scene draft as the literary base only where its content is valid. Correct every issue identified by the audit and mechanical gate. Do not write the player's next action, speech, movement or thoughts. Start with Leena's immediate response, remain between 07:40 and 07:45, use only the three established NPCs, and end at a natural decision point. Output only the scene.
+
+DRAFT CONTRACT REPORT:
+OUTPUT CONTRACT PASS: stage=stheno_specialist_scene_draft; words=495; required=450-700.
+- PASS: Minimum word count Observed 495; minimum 450.
+- PASS: Maximum word count Observed 495; maximum 700.
+- PASS: Required term: Leena Present.
+- PASS: Required t
+[EXCERPT CLIPPED; exact request remains in the run archive.]
+
+HTTP RESPONSE EXCERPT:
+[No HTTP response body was captured.]
+
+ORIGINAL INPUT STATUS:
+Included in this diagnostic prompt: False
+Original character count: 5682
+SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+[Long original input omitted from the model prompt to preserve diagnostic capacity. Exact input is preserved in the RecoveryCase JSON and source run. Character count: 5682; SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a]
+
+TASK:
+Diagnose this pipeline failure, not the original user task. Use only the evidence above. Do not claim to have opened local files. Separate confirmed facts, likely explanations, alternatives and missing evidence. Pay particular attention to the failed stage's actual prompt/context/output measurements and finish reason. Recommend a short, ordered set of safe checks. Do not rerun the failed stage, modify configuration, delete files, terminate unidentified processes or weaken token safeguards. Be concise: findings first, then no more than five diagnostic actions.
+*
+LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261220_080656_254_20261220_080312_634
+Pipeline: Kestrel Shelf Benchmark: Gemma adjudication with deterministic output gates
+Failure class: OutputTruncated
+Deterministic assessment: OUTPUT_BUDGET_EXHAUSTED (HIGH; model council required=False)
+finish_reason=length and completion_tokens reached applied_max_tokens (441/441); prompt + output + safety margin used 4096/4096 context tokens, leaving 0 tokens of headroom. This is an output-ceiling hit, not context-window exhaustion.
+Source run: C:\LocalAI\Logs\Pipelines\20261220_080312_634_Kestrel_Shelf_Benchmark__Gemma_adjudication_with_deterministic_output_gates.json
+
+FAILED STAGE
+Stage phi_kestrel_scene_audit (Phi scene and continuity integrity audit), role=Compact final auditor of actual prose against original scenario and verified state, model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf, status=Truncated, prompt=3399/4096, requested_output=650, applied_output=441, finish_reason=length, truncated=True, HTTP=. Error: Stage phi_kestrel_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3399/4096; requested output=650; applied output=441). Pipeline stopped; incomplete output was not handed to the next model.
+
+RUN-LEVEL ERROR
+Stage phi_kestrel_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3399/4096; requested output=650; applied output=441). Pipeline stopped; incomplete output was not handed to the next model.
+
+Original input SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+LOCALAI PIPELINE FAILURE REVIEW
+Case: 20261220_080656_254_20261220_080312_634
+Pipeline: Kestrel Shelf Benchmark: Gemma adjudication with deterministic output gates [Kestrel_Shelf_Benchmark_Council_Gemma_Validated]
+Purpose: Run the same closed Kestrel Shelf scenario using DeepSeek exposed reasoning -> Gemma independent adjudication -> Stheno draft -> Phi audit -> Stheno final integration. This experimental variant adds deterministic word-count/opening/participant checks, a mechanically enforced auditor PASS gate, complete Gemma handoffs and final-output rejection when the scene does not meet contract. It is part of the shared LocalAI engineering benchmark.
+Source run ID: 20261220_080312_634 (local run JSON path is retained for the operator, not accessible to the model)
+Failure class: OutputTruncated
+Last completed stage: stheno_kestrel_scene_draft
+Last attempted stage: phi_kestrel_scene_audit
+
+CONFIRMED FAILED-STAGE METADATA:
+Stage phi_kestrel_scene_audit (Phi scene and continuity integrity audit), role=Compact final auditor of actual prose against original scenario and verified state, model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf, status=Truncated, prompt=3399/4096, requested_output=650, applied_output=441, finish_reason=length, truncated=True, HTTP=. Error: Stage phi_kestrel_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3399/4096; requested output=650; applied output=441). Pipeline stopped; incomplete output was not handed to the next model.
+Request: model=koboldcpp/Phi-4-mini-instruct-Q4_K_M; max_tokens=441; stream=False; prompt_tokens=3399; context=4096; safety_margin=256
+Run-level error: Stage phi_kestrel_scene_audit was truncated by KoboldCpp (finish_reason=length; prompt=3399/4096; requested output=650; applied output=441). Pipeline stopped; incomplete output was not handed to the next model.
+
+DETERMINISTIC FAILURE ASSESSMENT:
+Classification: OUTPUT_BUDGET_EXHAUSTED
+Confidence: HIGH
+Deterministic: True
+Model council required: False
+Explanation: finish_reason=length and completion_tokens reached applied_max_tokens (441/441); prompt + output + safety margin used 4096/4096 context tokens, leaving 0 tokens of headroom. This is an output-ceiling hit, not context-window exhaustion.
+Measurements: finish=length; prompt=3399/4096; requested/applied=650/441; completion=441; headroom=0
+
+PRIOR / ATTEMPTED STAGE CHECKPOINTS:
+deepseek_kestrel_analysis: status=Completed; model=Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf; prompt=2203/4096; requested/applied=2100/1637; finish=stop; truncated=False
+gemma_kestrel_audit: status=Completed; model=Models\GGUF\gemma-4-26B-A4B-it i1-IQ4 XS\gemma-4-26B-A4B-it.i1-IQ4_XS.gguf; prompt=2738/4096; requested/applied=1450/1102; finish=stop; truncated=False
+stheno_kestrel_scene_draft: status=Completed; model=Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf; prompt=3007/4096; requested/applied=1500/833; finish=stop; truncated=False
+phi_kestrel_scene_audit: status=Truncated; model=Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf; prompt=3399/4096; requested/applied=650/441; finish=length; truncated=True
+
+FAILED PROMPT EXCERPT (at most 700 characters; exact prompt remains archived):
+ORIGINAL SCENARIO:
+KESTREL SHELF OUTPOST - COUNCIL BENCHMARK INPUT
+
+ROLE AND CONTROL
+You are the GM for a grounded science-fiction investigative RPG. The user controls the outside technical investigator; you control the setting and NPCs. Continue from the exact moment below. The investigator arrived three days ago to review maintenance and supply records, has no police powers or known personal history, and has no defined name, personality or private thoughts. Do not invent any of these. The investigator has just placed a handwritten maintenance card beside the pump controller log and asked Leena: “You told us the reservoir flush was postponed. Why did the pump enter manual mode at 02:17?” Be
+[EXCERPT CLIPPED; exact request remains in the run archive.]
+
+HTTP RESPONSE EXCERPT:
+[No HTTP response body was captured.]
+
+ORIGINAL INPUT STATUS:
+Included in this diagnostic prompt: False
+Original character count: 5682
+SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a
+[Long original input omitted from the model prompt to preserve diagnostic capacity. Exact input is preserved in the RecoveryCase JSON and source run. Character count: 5682; SHA-256: 896f95e43ac28fe4f0af4a8f81e3999fd68b467f7a7c637eb0317af644277d9a]
+
+------------------------------------------------------------------------------
+
+MESSAGE 118
+Role: assistant
+Node ID: c2c4977b-1cb7-4b37-b182-4abb32fc9ddb
+Message ID: c2c4977b-1cb7-4b37-b182-4abb32fc9ddb
+Parent node: 7687d65c-a75e-491c-9b06-d2647ba3fcb3
+Child nodes: 
+Created: 2026-12-20T07:11:34.347389Z
+Content type: text
+Branch: current
+
+The extractor is already proving useful. These three cases tell us considerably more than simply whether a pipeline returned a final answer. They show **which stages complete, where the token budget is lost, and whether the recovery system correctly distinguishes a deterministic failure from a model-quality problem.**
+
+My first conclusion: the specialist architecture is getting further than the earlier broad chain in at least one of these runs. We have not yet established that it produces better literary or factual results, but there is real progress in execution.
+
+## 1. The three pipeline results
+
+<box border radius="lg" padding={3} gap={2}>
+  **Pipeline A: Nemotron / Nemotron specialists**
+  <badge color="warning">Stopped at Phi audit</badge>
+  <text color="secondary" size="xs">Run `20261220_074851_254`</text>
+  <list connector="solid" marker="number" gap={1}>
+    <list-item>Nemotron chronology: completed, 420 tokens.</list-item>
+    <list-item>Nemotron NPC knowledge: completed, 650 tokens.</list-item>
+    <list-item>Gemma adjudication: completed.</list-item>
+    <list-item>Stheno scene draft: completed.</list-item>
+    <list-item>Phi scene audit: truncated at 700/700 tokens.</list-item>
+  </list>
+  The audit prompt was 2,864 tokens, leaving 276 tokens of calculated headroom. This is a straightforward output-ceiling failure. It is not evidence that Phi ran out of context.
+  <divider color="subtle"/>
+  **Pipeline B: Nemotron chronology / Phi NPC specialist**
+  <badge color="warning">Final output rejected</badge>
+  <text color="secondary" size="xs">Run `20261220_075626_771`</text>
+  <list connector="solid" marker="number" gap={1}>
+    <list-item>Nemotron chronology: completed, 420 tokens.</list-item>
+    <list-item>Phi NPC knowledge: completed, 650 tokens.</list-item>
+    <list-item>Gemma adjudication: completed.</list-item>
+    <list-item>Stheno draft: completed; 495 words and draft contract passed.</list-item>
+    <list-item>Phi audit: completed, 700-token ceiling, finish `stop`.</list-item>
+    <list-item>Stheno final: completed, finish `stop`, but final output contract failed.</list-item>
+  </list>
+  This is the furthest-running variant. It reached final integration. The exact reason the final gate rejected the scene is not included in the excerpt.
+  <divider color="subtle"/>
+  **Pipeline C: DeepSeek / Gemma adjudication baseline**
+  <badge color="warning">Stopped at Phi audit</badge>
+  <text color="secondary" size="xs">Run `20261220_080312_634`</text>
+  <list connector="solid" marker="number" gap={1}>
+    <list-item>DeepSeek analysis: completed.</list-item>
+    <list-item>Gemma adjudication: completed.</list-item>
+    <list-item>Stheno draft: completed.</list-item>
+    <list-item>Phi audit: truncated at 441/441 tokens.</list-item>
+  </list>
+  This is a different failure from A. The prompt consumed 3,399 tokens, so the context and safety-margin calculation reduced the available output ceiling from 650 to 441. The audit then exhausted that reduced allowance.
+</box>
+
+### What the comparison tells us
+
+The most interesting comparison is A versus B. Both use Nemotron for chronology and share the same downstream Gemma, Stheno and Phi stages. The NPC specialist changes from Nemotron to Phi.
+
+The audit prompt sizes are almost identical: 2,864 versus 2,867 tokens. So changing that NPC specialist did not materially reduce the final audit's prompt size.
+
+However, B completed the Phi audit and reached the final Stheno stage. A did not. That is an operational difference worth investigating, but it does **not** establish that Phi produced a better NPC knowledge record. The actual specialist outputs and their factual accuracy still matter.
+
+The comparison with C is also useful. Its Phi audit prompt is 532–535 tokens larger than A/B. The specialised chains therefore appear to be handing a smaller packet to the auditor. That is a promising sign for context efficiency, although the three runs are not identical enough to claim a controlled 15–16% improvement.
+
+Most importantly, **all three variants completed their core specialist, Gemma and Stheno draft stages.** The failures are now concentrated in the auditing and final-contract part of the workflow. That gives us a much narrower target.
+
+## 2. Two things the exporter should make clearer
+
+These are not necessarily faults in the pipeline, but they are important for correctly interpreting its results.
+
+**First: the meaning of `headroom`.**
+
+In Pipeline B, Stheno had an applied output allowance of 1,307 tokens, but actually generated 976 and stopped normally.
+
+The report says `headroom=0`. That appears to describe the planned allocation:
+
+\[
+2533+1307+256=4096
+\]
+
+But the actual completion was shorter:
+
+\[
+4096-2533-976-256=331
+\]
+
+So the exporter should distinguish:
+
+- `planned_output_capacity`
+- `actual_completion_tokens`
+- `reserved_safety_margin`
+- `actual_remaining_headroom`
+
+Otherwise, a successful response that stops naturally can look as though it consumed the entire context.
+
+**Second: failure classification needs more precision.**
+
+I would introduce these distinct labels:
+
+| Failure | Meaning |
+|---|---|
+| `FIXED_OUTPUT_LIMIT_REACHED` | Model reached the configured output cap |
+| `CONTEXT_DERIVED_OUTPUT_LIMIT_REACHED` | Context capacity forced a lower output cap |
+| `OUTPUT_CONTRACT_REJECTED` | Model completed, but deterministic validation rejected its result |
+| `PIPELINE_DEFINITION_INVALID` | Actual schema, placeholder or definition problem |
+| `MODEL_RUNTIME_FAILURE` | Loading, API or backend failure |
+
+Pipeline B is particularly important: the Stheno model completed and its response was rejected by a quality gate. Calling this a definition failure is too broad. The output itself may be wrong, the contract may be too strict, or the validation logic may be wrong. We need its exact validation report before deciding.
+
+## 3. My next benchmark plan
+
+I would split the next experiments into three groups.
+
+### A. Complete the specialist comparison
+
+We already have a useful 2 × 2 experimental design.
+
+| Chronology specialist | NPC specialist | Status |
+|---|---|---|
+| Phi | Phi | Existing control |
+| Nemotron | Phi | Completed to final contract |
+| Phi | Nemotron | Missing combination |
+| Nemotron | Nemotron | Audit truncation |
+
+This is a much better experiment than adding more unrelated pipeline variants.
+
+Keep Gemma adjudication, Stheno drafting, Phi auditing and final integration identical across the four variants. Repair the audit's token/prompt problem and identify the final contract failure before comparing final success.
+
+This allows us to isolate two questions:
+
+- Does Nemotron improve chronology extraction compared with Phi?
+- Does Nemotron improve NPC knowledge extraction compared with Phi?
+
+It also avoids assuming that one model must be better at both roles.
+
+**I would retain all four configurations as active experiments for now.** The existing broad Gemma pipeline remains a regression control. The old definitions and their historical run evidence should remain archived rather than deleted.
+
+### B. Expand the individual model tests
+
+The previous manual benchmark tested too little task diversity to establish a reliable ceiling.
+
+I would create two benchmark scenes for each specialist role:
+
+**Chronology extraction**
+
+One relatively straightforward scene and one deliberately difficult scene involving asynchronous clocks, single-point comparisons, approximate observations, conflicting records and unknown drift.
+
+The scoring should reward:
+- Correct event inclusion.
+- Correct clock-offset direction.
+- No unsupported extrapolation.
+- Evidence references.
+- Explicit preservation of unknowns.
+
+**NPC knowledge extraction**
+
+Two different situations involving multiple characters, private observations, partial information, explicit knowledge limitations and player-agency constraints.
+
+The important distinction is between:
+- What the character demonstrably knows.
+- What the character is explicitly stated not to have seen or heard.
+- What the source simply does not establish.
+
+That distinction was one of Nemotron's remaining weaknesses.
+
+For model settings, I would retain the existing intended matrices rather than invent another collection of sampler values:
+
+- Phi: P1/P2/P3.
+- Nemotron: N0/N1/N2/N3.
+
+However, the accidental first Phi P2 run should remain classified as exploratory, not silently counted as the planned P2 experiment. We must record the parameters actually sent to KoboldCpp rather than trusting preset names or screenshots.
+
+I would also repeat the promising baseline conditions at least twice on each role. A single successful JSON response isn't enough evidence of repeatable reliability.
+
+### C. Isolate the Phi audit and Stheno contract problems
+
+I would not start by increasing every token ceiling.
+
+For Phi's audit, the next controlled experiment should compare:
+
+1. Existing audit prompt and output format.
+2. A shorter, evidence-linked fact packet with duplicate material removed.
+3. A compact structured audit response, capped at a defined number of findings.
+
+The goal is not to make the auditor write a longer essay. It is to get a complete and reliable verdict with precise evidence references.
+
+For Stheno, first inspect the actual output-contract failure from Pipeline B. Only then decide whether the next experiment should change the prompt, the word-count requirement, the required opening/ending, or the validation implementation.
+
+Changing all of those at once would tell us very little.
+
+## 4. What I need from you
+
+The three recovery extracts are enough for the initial architectural assessment. I do not need more screenshots or a new diagnostic run right now.
+
+There is one particularly valuable missing item:
+
+**The full run JSON for `20261220_075626_771`.**
+
+I need the complete `Stage.OutputValidation` object and Stheno's final generated scene. That will tell us precisely why the last gate rejected the result.
+
+For the next round of deeper scoring, the full JSONs for all three runs would be ideal. They should contain the actual specialist outputs, Gemma adjudications, draft text, audit responses and final validation records. No need to upload the entire workspace or another enormous ZIP.
+
+## 5. One additional architectural conclusion
+
+The three runs reinforce something important about our longer-term design.
+
+We should eventually distinguish three forms of success:
+
+1. **Stage success:** the model completed its assigned request.
+2. **Pipeline success:** every required stage completed and all deterministic contracts passed.
+3. **Task success:** the final result actually satisfies the user's original requirements and is factually sound.
+
+Pipeline B achieved stage success across the entire chain, but not pipeline success. We still don't know whether it achieved task success before the final gate rejected it.
+
+This distinction should become a permanent part of the benchmark dataset and the future self-learning library. Otherwise, a routing controller might learn to prefer models that are excellent at finishing requests but poor at producing correct results.
+
+And it gives us a very useful training signal later: not simply *which model completed the stage*, but *which model contributed to a successful task, under which conditions, and with what evidence*.
+
+---
+
+**My chosen next step:** inspect Pipeline B's final validation record, then fix the precise audit and final-output bottlenecks. After that, complete the missing Phi/Nemotron specialist combination and run the corrected standalone role benchmarks.
+
+No new large-model experiments yet. We now have enough evidence to improve the smaller-model workflow before spending more time and resources on Qwen35B.
+
+------------------------------------------------------------------------------
+
+MESSAGE 119
+Role: user
+Node ID: 9063e803-cf28-4097-ac7f-4a4549d15484
+Message ID: 9063e803-cf28-4097-ac7f-4a4549d15484
+Parent node: c2c4977b-1cb7-4b37-b182-4abb32fc9ddb
+Child nodes: 
+Created: 2026-12-20T07:30:54.701633Z
+Content type: text
+Branch: current
+
+oh - and one note - is there a possibility to introduce another buffer to anticipate overheating? like into the pipeline, after a particularly compute heavy model-run? give the cpu some more time to cool down, before the next round?
+*
+and regarding stheno: we already know, that this particular gguf is very prone to... be creative. maybe a different preset will find the golden spot. or it doesn't exist in this gguf. 
+*
+and I suppose you referring to "start 10 and then 25" means the diagnosis under 4-10 and then the pipeline benchmark unter 4-2-... but 5 is something different. I believe the research pipeline, not designated benchmark. I just read and started the benchmarks I considered the most valuable right now. 
+*
+that should give you enough to design plenty of benchmarks.
+
+------------------------------------------------------------------------------
+
+MESSAGE 120
+Role: assistant
+Node ID: 4df234fd-2cb0-46e9-88fb-76613e93ee18
+Message ID: 4df234fd-2cb0-46e9-88fb-76613e93ee18
+Parent node: 9063e803-cf28-4097-ac7f-4a4549d15484
+Child nodes: 
+Created: 2026-12-20T07:30:56.964770Z
+Content type: text
+Branch: current
+
+I’ll inspect the new three-run JSON bundle, correct my interpretation of your menu paths, and use the actual run records to define the next experiments. I’ll also make the post-run cooling policy a shared scheduler feature rather than a one-off delay inside Kestrel. For Stheno, I’ll treat preset selection as an open hypothesis: we’ll test whether a more conservative configuration improves compliance without flattening its prose, and accept that this GGUF may simply not have a useful operating point for the role.
+
+------------------------------------------------------------------------------
+
+MESSAGE 122
+Role: assistant
+Node ID: c0d23b79-cbf5-41e1-a8e5-a5cc2ca500f6
+Message ID: c0d23b79-cbf5-41e1-a8e5-a5cc2ca500f6
+Parent node: 3bfd33cb-e649-4a52-8426-1462fdd9eba2
+Child nodes: 
+Created: 2026-12-20T07:34:42.862276Z
+Content type: text
+Branch: current
+
+The new ZIP gives us enough to design the next benchmark round. More importantly, it exposes a problem that I would fix before running another large Kestrel comparison.
+
+My assessment is that the system is making progress in execution reliability, but its audit and final-writing stages are not yet reliable enough to certify the result.
+
+## 1. What the three full runs tell us
+
+| Run | Configuration | Time | Result |
+|---|---|---:|---|
+| A | Nemotron / Nemotron specialists | 3m 47s | Stopped at truncated Phi audit |
+| B | Nemotron / Phi specialists | 4m 26s | Reached final Stheno, rejected by output contract |
+| C | DeepSeek / Gemma control | 3m 44s | Stopped at truncated Phi audit |
+
+All three completed several substantive stages. None completed the entire pipeline successfully.
+
+There are three important findings.
+
+**Nemotron's two specialist roles should not be treated equally.** Its chronology extraction is promising, but still makes internally inconsistent statements about the corrected time. Its NPC extraction is much more concerning: the dual-Nemotron run invented player information, including a supposed date range of 2029–2060 and a 04:20 PM system read. That is not a minor formatting issue. It is fabricated scenario information.
+
+The Phi NPC specialist in run B was substantially better. This makes the missing Phi/Nemotron combination particularly valuable.
+
+**Gemma is still useful, but not infallible.** Its adjudication produces useful writer briefs and corrects the nominal pump calculation. However, it didn't explicitly flag the fabricated player record in run A. We should not let a completed Gemma stage automatically certify everything it receives.
+
+**Stheno is the least predictable part of the writing chain.** Its drafts varied from 441 to 504 words. Its final scene reached 759 words and was rejected. More seriously, it introduced an incorrect clock correction, invented investigator actions, and at one point described 145.2 L as a per-minute quantity.
+
+The run data therefore shows that Stheno's problem is not simply that it writes too much. It has inconsistent constraint adherence and factual drift.
+
+## 2. The most important discovery: the audit gate
+
+This is the one I would prioritise.
+
+In run B, Phi produced a report containing:
+
+- A list of required corrections.
+- A `VERDICT: PASS`.
+- The same required corrections repeated.
+
+The stored `PassGate` nevertheless reports `PASS`, because its report says there were no failed upstream deterministic output contracts.
+
+In other words, **the gate checked whether earlier mechanical contracts passed, not whether the auditor considered the actual scene acceptable.**
+
+That distinction needs to be made explicit in the architecture.
+
+I want two separate statuses:
+
+`UpstreamContractStatus`
+
+Whether the earlier stages passed their deterministic requirements.
+
+`SemanticAuditVerdict`
+
+Whether the actual content was judged acceptable by the auditor.
+
+The latter should use structured output. A `PASS` verdict must be rejected when material findings remain. A literal occurrence of the word PASS in a paragraph must never be enough.
+
+The new audit benchmark should deliberately include known correct and incorrect claims, so we can measure false positives, missed errors, duplicate findings and contradictory verdicts. Phi, Nemotron and Gemma should all face the same test.
+
+This is a more important experiment than adding another council member.
+
+## 3. Stheno: test the existing 0.8 setting
+
+Your suspicion about the sampler is reasonable. We already have an experimental Analytical Stheno setting documented at temperature 0.8. The Creative-Exploratory baseline used in all three pipeline runs was 1.12. <FileCite ref_id="turn7file1" />
+
+I would compare:
+
+| Test | Temperature | Other parameters |
+|---|---:|---|
+| S0: existing creative | 1.12 | Top-K 50, Min-P 0.075, repetition 1.1 |
+| S1: intermediate | 0.95 | Identical |
+| S2: analytical experiment | 0.80 | Identical |
+
+Two fresh runs per condition initially, then repeat the best two three times each.
+
+We need to evaluate prose quality separately from factual reliability. A model that stops inventing details but produces wooden, generic dialogue hasn't necessarily become a better RPG writer.
+
+The test should cover both scene drafting and final integration, using fixed inputs. We should not mix those two roles into one score.
+
+There is a real possibility that this GGUF simply isn't suitable for tightly constrained final-scene generation. That's an acceptable result. It can remain a brainstorming or alternative-prose model without being forced into a job it cannot reliably perform.
+
+## 4. The next benchmark set
+
+I've designed four experiments.
+
+<box border radius="lg" padding={3} gap={3}>
+  <box gap={1}>
+    <badge color="success">Priority 1</badge>
+    **Stheno preset screening**
+
+    Establish whether the existing 1.12, 0.95 or 0.8 temperature performs best in controlled RPG drafting and integration.
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    <badge color="info">Priority 2</badge>
+    **Specialist 2 × 2 comparison**
+
+    Complete all combinations of Phi and Nemotron for chronology and NPC knowledge. The missing combination is Phi chronology with Nemotron NPC extraction. Obtain a current-build Phi/Phi control for a fair cohort.
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    <badge color="info">Priority 3</badge>
+    **Auditor reliability**
+
+    Test Phi, Nemotron and Gemma against a fixed draft containing seeded factual errors. Measure detection accuracy, false corrections, duplicate findings and verdict consistency.
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    <badge color="info">Priority 4</badge>
+    **Bounded revision pipeline**
+
+    Compare the current one-pass audit with one structured correction and re-audit cycle. Maximum one revision; unresolved errors stop the branch.
+  </box>
+</box>
+
+The original broad Gemma pipeline stays as a regression control. Historical definitions and run evidence remain preserved.
+
+One metadata issue also needs attention: stage IDs still say `phi_timeline_specialist` and `phi_npc_knowledge_specialist` in runs where the actual model is Nemotron. The model fields are correct, but the stage identifiers are misleading. New definitions should use role-neutral IDs, with model assignment stored separately.
+
+## 5. Thermal cooling between model runs
+
+Yes. I recommend adding this as a shared Compute Scheduler feature.
+
+The sequence would be:
+
+1. Model stage finishes normally.
+2. LocalAI records its resource readings.
+3. The scheduler determines whether the stage was sufficiently compute-heavy to trigger cooling.
+4. The pipeline waits at a safe stage boundary.
+5. The next model is dispatched only when the cooling condition is satisfied.
+
+The preferred version is temperature-aware rather than a fixed delay. It should monitor CPU package temperature, GPU core/hotspot temperature, power, utilization and available throttling information.
+
+For now, I would use a configurable **60-second timed fallback** after particularly heavy stages, initially triggered by a generation lasting at least 45 seconds or by the resource classification. Those values are starting hypotheses, not established cooling requirements.
+
+If reliable telemetry is available, the scheduler should wait for the configured cooling threshold with some hysteresis. If the hardware remains too hot, it should checkpoint and pause rather than silently continue.
+
+A possible optional sensor provider is <Entity value="LibreHardwareMonitor" category="software" disambig="Open-source Windows hardware monitoring library"/>. Its official project documents CPU, GPU and storage monitoring, with library targets including .NET Framework 4.7.2, .NET Standard 2.0 and .NET 10. Sensor coverage varies by hardware, so it needs testing on the OMEN before we depend on it. <Cite refs={["turn153719search8","turn153719search9"]}/>
+
+I would not install it yet. First check what is already available. LocalAI should still work without a sensor provider, using the timed fallback.
+
+The cooldown duration must be recorded separately from inference time. Otherwise, our benchmarks will confuse a deliberately slower, thermally safer pipeline with a slower model.
+
+## 6. Corrected menu navigation
+
+You're right, and my previous instructions were imprecise.
+
+- **4-10:** Reliability diagnostics. Test 25 is a test within that diagnostic suite, not a separate main-menu command.
+- **4-2-...:** Designated Pipeline Benchmarks.
+- **Option 5:** The separate research pipeline, not the designated benchmark menu.
+
+I will use those complete paths in future instructions.
+
+## 7. What happens next
+
+I've put the findings and proposed experiments into a project document:
+
+<row align="center" gap={2}>
+  <icon name="file-text" size="2xl" color="secondary"/>
+  <box flex="1" gap={0}>
+    **[Next Benchmark Design and Thermal Policy](sandbox:/mnt/data/LocalAI_Next_Benchmark_Design_and_Thermal_Policy_2026-12-20.md)**
+    <text color="secondary" size="xs">Complete run analysis, benchmark matrices, scoring criteria, semantic audit redesign and thermal scheduler proposal.</text>
+  </box>
+</row>
+
+I don't need more benchmark files to design the next tests. The three full JSONs were exactly what was missing.
+
+My recommended implementation order is:
+
+1. Fix the semantic audit/pass-gate separation.
+2. Add the Stheno preset screening.
+3. Add the missing specialist combination and correct stage IDs.
+4. Add the shared thermal cooldown policy.
+5. Then run the revised pipeline benchmark cohort.
+
+I would not immediately increase output limits or rewrite the entire Kestrel chain. The evidence points to excessive audit output, a defective semantic gate, and Stheno's factual discipline. Those are more specific problems, and we should fix them specifically.
+
+The encouraging part is that the runs now give us enough information to distinguish these problems rather than throwing another model at the whole chain and hoping it behaves.
+
+------------------------------------------------------------------------------
+
+MESSAGE 123
+Role: user
+Node ID: 46c4413c-b106-431a-acb9-ffe8b8ddc267
+Message ID: 46c4413c-b106-431a-acb9-ffe8b8ddc267
+Parent node: c0d23b79-cbf5-41e1-a8e5-a5cc2ca500f6
+Child nodes: 
+Created: 2026-12-20T07:48:04.326000Z
+Content type: text
+Branch: current
+
+Also for the single-model benchmarks I'd suppose one or various predesigned benchmarks for each model - then a submenu for each benchmark/model set with different presets!? would make the benchmark session more productive. I can handover multiple benchmarks at once, all with different aspects in mind.&#x20;
+
+\*
+
+"My assessment is that the system is making progress in execution reliability, but its audit and final-writing stages are not yet reliable enough to certify the result." - sounds like single-model benchmarks in detail would be the most valuable now. multiple preset results for the same benchmark, with various benchmarks available per model. say each model get's 4 benchmarks designed for it's particularly assumed roles, and those can then be tested by all constellations out of 4 or 5 different presets per model?
+
+Would probably tell us each models limitations pretty quickly.&#x20;
+
+- oh my... and a bonus point (in case you opt for such a multi benchmark implementation) for a new menu in every benchmark menu "run all presets for this benchmark consecutive". or something. naming is up to you. (if you opt for it - ideally immediately with that cpu temperature buffer).&#x20;
+
+------------------------------------------------------------------------------
+
+MESSAGE 125
+Role: assistant
+Node ID: 3951ea45-12e8-4bea-b485-d9e207fdc8dc
+Message ID: 3951ea45-12e8-4bea-b485-d9e207fdc8dc
+Parent node: c9fa3669-9b4f-40dd-84c3-32a3678b8373
+Child nodes: 
+Created: 2026-12-20T07:48:16.410646Z
+Content type: text
+Branch: current
+
+I agree with the direction, with one adjustment: we should make “run all presets” operate on one selected benchmark for one selected model, not launch every benchmark/preset combination in the entire library at once. That gives you the efficient consecutive session you want while keeping results attributable and the laptop's thermal load manageable. I’m checking the current benchmark definitions and installed-package baseline before deciding whether this belongs in the next update or should be staged after the exporter/Kestrel repair is fully verified.
+
+------------------------------------------------------------------------------
+
+MESSAGE 130
+Role: assistant
+Node ID: 24da0e23-f81c-4a6f-8166-e4af50b704fd
+Message ID: 24da0e23-f81c-4a6f-8166-e4af50b704fd
+Parent node: 988f2a3c-8fb4-40e3-83aa-ae4183db6954
+Child nodes: 
+Created: 2026-12-20T07:49:40.393970Z
+Content type: text
+Branch: current
+
+I would adopt this design. In fact, I think it is a better way of using our limited benchmarking time than continuing to add isolated manual tests.
+
+The distinction is important: we want to discover **what each model is good at, which settings bring out its strengths, and where its limitations are**, before deciding how to combine them into pipelines.
+
+## 1. Proposed menu structure
+
+I'd add Standalone Model Benchmarks alongside the existing Pipeline Benchmarks.
+
+<box border radius="lg" padding={3} gap={2}>
+  **4. Benchmarks and Evaluation**
+
+  <box background="surface-secondary" radius="md" padding={3} gap={1}>
+    **4-2. Pipeline Benchmarks**
+
+    Existing Kestrel and future workflow comparisons.
+  </box>
+  <box background="rgba(59,130,246,0.10)" radius="md" padding={3} gap={2}>
+    **4-3. Standalone Model Benchmarks**
+
+    <box background="surface" radius="md" padding={2}>
+      **Select model**
+
+      <text color="secondary" size="xs">Phi · Nemotron · Gemma · DeepSeek · Stheno · others after qualification</text>
+    </box>
+    <icon name="arrow-down" color="secondary"/>
+    <box background="surface" radius="md" padding={2}>
+      **Select benchmark**
+
+      <text color="secondary" size="xs">Four role-specific benchmark scenes per model.</text>
+    </box>
+    <icon name="arrow-down" color="secondary"/>
+    <box background="surface" radius="md" padding={2} gap={2}>
+      **Select execution**
+      <row align="center" justify="between">
+        Run selected preset
+        <icon name="play" size="sm"/>
+      </row>
+      <divider color="subtle"/>
+      <row align="center" justify="between">
+        **Run all presets for this benchmark**
+        <icon name="list-ordered" size="sm"/>
+      </row>
+      <divider color="subtle"/>
+      <row align="center" justify="between">
+        Repeat selected preset
+        <icon name="repeat" size="sm"/>
+      </row>
+      <divider color="subtle"/>
+      <row align="center" justify="between">
+        Add benchmark to queue
+        <icon name="list-plus" size="sm"/>
+      </row>
+    </box>
+  </box>
+</box>
+
+The important addition is the queue. You could select several benchmarks, each with a different purpose, and have LocalAI execute them sequentially.
+
+The *Run all presets* function would run every configured preset for the selected model and benchmark, one after another. It would not launch every model and every benchmark simultaneously. Your laptop has enough things to keep warm already.
+
+## 2. Four benchmarks per model
+
+I'd start with these candidate packs:
+
+| Model | Four benchmark subjects |
+|---|---|
+| Phi | Chronology, NPC knowledge, evidence extraction, source-bound auditing |
+| Nemotron | Chronology, NPC knowledge, tool/action planning, instruction coverage |
+| Gemma | Evidence adjudication, unsupported-claim detection, synthesis, semantic auditing |
+| DeepSeek | Causal reasoning, task decomposition, alternative hypotheses, reasoning/final consistency |
+| Stheno | Scene drafting, final integration, dialogue differentiation, constraint-heavy writing |
+
+Ornith remains excluded from routine testing until it passes a focused qualification test.
+
+An important fairness rule: comparable models should share benchmark scenes wherever they perform the same role. Otherwise, we'd be comparing different exams and pretending the scores mean something.
+
+## 3. Presets and repeatability
+
+Each model gets its own four or five presets, based on its actual configuration and evidence. We won't artificially fill five slots.
+
+For Stheno, the initial comparison will be:
+
+<badge color="info">Initial experiment</badge>
+
+| Preset | Temperature | Other settings |
+|---|---:|---|
+| Existing | 1.12 | Fixed |
+| Experimental 1 | 0.95 | Same |
+| Experimental 2 | 0.80 | Same |
+
+We will test drafting and final integration separately, initially once per condition. The strongest two conditions then receive repeated runs.
+
+This is also where we distinguish factuality from writing quality. A model that becomes accurate by producing lifeless prose hasn't necessarily improved.
+
+## 4. Thermal cooldown built into execution
+
+<badge color="success">Included in the design</badge>
+
+I agree that this belongs in the same implementation, rather than becoming another later patch.
+
+The scheduler will have a shared Thermal Cooldown Gate.
+
+<box border radius="lg" padding={3} gap={2}>
+  <list connector="solid" marker="number" gap={2}>
+    <list-item>
+      **Model completes a run**
+
+      Record duration, CPU/GPU readings and resource usage.
+    </list-item>
+    <list-item>
+      **Thermal assessment**
+
+      Determine whether the stage requires cooling.
+    </list-item>
+    <list-item>
+      **Cooldown**
+
+      Prefer temperature-aware cooling. Use the initial 60-second fallback after a heavy stage or generation lasting at least 45 seconds when telemetry is unavailable.
+    </list-item>
+    <list-item>
+      **Resume**
+
+      Dispatch the next benchmark or pipeline stage once the configured condition is met.
+    </list-item>
+  </list>
+</box>
+
+We will keep inference time, cooldown time and total wall-clock time separate in the benchmark records.
+
+One caveat: the exact temperature thresholds need to be calibrated using your OMEN's actual sensor readings. A fixed 60-second pause is a fallback, not a guarantee of cooling.
+
+## 5. Implementation decision
+
+I created the detailed design document, including the benchmark pack definitions, preset rules, scoring dimensions, queue behaviour, thermal policy, run-record fields and implementation sequence.
+
+[Download the Standalone Benchmark Workbench Design](sandbox:/mnt/data/LocalAI_Standalone_Benchmark_Workbench_Design_2026-12-20.md)
+
+**I would make this the next major benchmark-system increment**, but I would not start inserting new menus into the installed runner without inspecting its complete current source. The v0.15.8 update ZIP is not a full workspace snapshot.
+
+The implementation order should be:
+
+1. Inspect current runner, engine, menu and profile files.
+2. Implement the shared thermal gate.
+3. Add benchmark scene, model-pack and preset definitions.
+4. Implement sequential execution and queue recovery.
+5. Add comprehensive diagnostics and regression tests.
+6. Package only after the installer and synthetic execution tests pass.
+
+The result should let you hand over an entire evening's benchmark workload, have LocalAI run it methodically with cooldowns, and return one consolidated evidence set.
+
+That's a considerably more productive experiment than manually changing five sampler values and trying to remember which screenshot belonged to which run.
+
+------------------------------------------------------------------------------
+
+MESSAGE 131
+Role: user
+Node ID: def3f883-988a-4fd3-b676-aa66b6805d57
+Message ID: def3f883-988a-4fd3-b676-aa66b6805d57
+Parent node: 24da0e23-f81c-4a6f-8166-e4af50b704fd
+Child nodes: 
+Created: 2026-12-20T08:06:17.017981Z
+Content type: text
+Branch: current
+
+the omen certainly has at least temp sensors for the cpu and gpu. But I have no idea how you can access and implement them via a runtime. 
+And that's pretty much all I have to add this time. do you want to design the benchmarks first, separately, or implement them right away? feel free to start either way - the stage is yours.
+
+------------------------------------------------------------------------------
+
+MESSAGE 133
+Role: assistant
+Node ID: 1827f96f-3234-4d70-98c4-d2980f131e98
+Message ID: 1827f96f-3234-4d70-98c4-d2980f131e98
+Parent node: 09513e59-009f-4c03-be87-cba31cfba527
+Child nodes: 
+Created: 2026-12-20T08:06:23.527548Z
+Content type: text
+Branch: current
+
+I’ll take the safer route: design the benchmark suite as a separate, versioned specification first, then integrate it into LocalAI once its current runner/engine source is available. That avoids guessing at menu and module interfaces and repeating the packaging problems we’ve just spent several releases fixing. In parallel, I’ll verify a practical way to read the OMEN’s existing CPU/GPU sensors without committing us to a new runtime prematurely.
+
+------------------------------------------------------------------------------
+
+MESSAGE 141
+Role: assistant
+Node ID: 7b517c5d-0aaa-4d3a-ac47-50141886c6fb
+Message ID: 7b517c5d-0aaa-4d3a-ac47-50141886c6fb
+Parent node: 69ad4446-6734-455d-af0d-eac1190dfd60
+Child nodes: 
+Created: 2026-12-20T08:07:59.261650Z
+Content type: text
+Branch: current
+
+I found a more promising sensor path than a generic monitoring runtime: **OmenMon**, an open-source HP OMEN utility, exposes command-line read operations for the embedded-controller temperature sensors. Its documentation lists a CPU sensor (`CPUT`) and a GPU sensor (`GPTM`), with the latter active when the discrete GPU is in use. It also has write operations for fans and power, so LocalAI would need a strict read-only adapter with a hardcoded command allowlist; no model or pipeline would ever be allowed to pass arguments to it. Compatibility with your AMD n0033dx still needs a direct check.
+
+------------------------------------------------------------------------------
+
+MESSAGE 143
+Role: assistant
+Node ID: 890ff6c7-19eb-4896-be0b-b3e5719b7ce0
+Message ID: 890ff6c7-19eb-4896-be0b-b3e5719b7ce0
+Parent node: 670b366c-4e38-44fb-abde-b635363c7a00
+Child nodes: 
+Created: 2026-12-20T08:09:43.159891Z
+Content type: text
+Branch: current
+
+The sensor investigation found an especially relevant route: OmenMon can query the OMEN embedded-controller sensors directly, including CPU and GPU temperature channels. Its CLI also exposes write operations, so LocalAI must never receive a general-purpose OmenMon command interface. I’ve specified a hardcoded read-only adapter. I’m finishing the benchmark package audit now; one of my own archive assertions counted the directory entry as a file, so I’m correcting that check rather than treating a perfectly valid ZIP as a failure.
+
+------------------------------------------------------------------------------
+
+MESSAGE 146
+Role: assistant
+Node ID: d6140937-2fba-4d5e-9f8e-033304dbbbef
+Message ID: d6140937-2fba-4d5e-9f8e-033304dbbbef
+Parent node: 45d4ac4d-1926-4c29-a400-b75698f34776
+Child nodes: 
+Created: 2026-12-20T08:09:43.163762Z
+Content type: text
+Branch: current
+
+I chose **benchmark design first, separately from implementation**. The new benchmark workbench is now specified, with the thermal monitoring approach designed alongside it.
+
+There is enough here to begin building a proper test library rather than improvising individual benchmark prompts whenever we need another experiment.
+
+## 1. The benchmark workbench
+
+<badge color="success">Design package v0.1 complete</badge>
+
+<box border radius="lg" padding={3} gap={3}>
+  <grid columns={2} gap={3}>
+    <grid-item>
+      <title size="2xl" color="default" tabularNums>5</title>
+      <text color="secondary" size="xs">Initial model packs</text>
+    </grid-item>
+    <grid-item>
+      <title size="2xl" color="default" tabularNums>20</title>
+      <text color="secondary" size="xs">Model-to-benchmark assignments</text>
+    </grid-item>
+    <grid-item>
+      <title size="2xl" color="default" tabularNums>14</title>
+      <text color="secondary" size="xs">Defined benchmark scenes</text>
+    </grid-item>
+    <grid-item>
+      <title size="2xl" color="default" tabularNums>3–4</title>
+      <text color="secondary" size="xs">Initial presets per model</text>
+    </grid-item>
+  </grid>
+  <divider color="subtle"/>
+  **Initial model packs**
+
+  | Model | Four benchmark roles |
+  |---|---|
+  | Phi | Chronology, NPC knowledge, claim classification, planning |
+  | Nemotron | Chronology, NPC knowledge, planning, auditing |
+  | Gemma | Adjudication, claim detection, synthesis, semantic audit |
+  | DeepSeek | Causal reasoning, planning, hypotheses, final consistency |
+  | Stheno | Scene drafting, integration, dialogue, constrained revision |
+</box>
+
+The benchmark scenes are independent of models. That lets us reuse the same chronology and knowledge-boundary tests across Phi and Nemotron, for example, without giving one model an easier examination.
+
+The existing Boreal Water Station benchmark has also been corrected in the new specification: ten required events, maximum ten events, and explicit rules about not applying a single clock comparison backwards through time.
+
+The registry contains the model-to-benchmark assignments, preset definitions, execution rules and required run-record fields.
+
+## 2. Running benchmark sessions
+
+The proposed action is:
+
+**Run all configured presets for this benchmark (sequential)**
+
+That will run a fresh instance for every preset of the selected model and benchmark, with a thermal check between generations.
+
+You can queue multiple benchmarks, and LocalAI will execute them serially. Results are never overwritten, and interrupted queues retain checkpoints.
+
+One important detail: I did not force every model to have four or five sampler variations just to fill menu entries. Stheno currently has three meaningful temperature conditions. Gemma has conditional thinking-mode experiments. Nemotron has four conditions. Unsupported settings remain unavailable instead of pretending the template supports them.
+
+## 3. Reading the OMEN's temperatures
+
+The most interesting discovery is <Entity value="OmenMon" category="software" disambig="Open-source HP OMEN hardware monitoring and control utility"/>.
+
+It can read the laptop's embedded-controller temperature sensors through HP's WMI/ACPI interface. Its documented sensor identifiers include:
+
+- `CPUT`: CPU temperature.
+- `GPTM`: GPU temperature, active when the discrete GPU is in use.
+- `RTMP`, `TMP1`, and `TNT2`–`TNT5`: additional channels to identify on the actual machine. <Cite refs={["turn391544search0","turn391544search3","turn951914view1"]}/>
+
+<row align="center" gap={2}>
+  <AsyncImage query="OmenMon HP Omen hardware monitoring temperature sensor graphical interface" aspectRatio="16:9" maxWidth="116px"/>
+  <box flex="1" gap={1}>
+    **[OmenMon official repository](https://github.com/OmenMon/OmenMon)**
+
+    <text color="secondary" size="xs">Lightweight, Windows command-line and GUI monitoring.</text>
+    <Link url="https://omenmon.github.io/cli" title="Command-line documentation"/>
+  </box>
+</row>
+
+A candidate read-only test command is:
+
+```text
+OmenMon.exe -Ec CPUT GPTM RTMP TMP1 TNT2 TNT3 TNT4 TNT5 -Bios Temp
+```
+
+This queries temperature readings. It does not request fan changes, power changes or thermal-profile changes.
+
+OmenMon also exposes write operations, so our eventual adapter must be strictly allowlisted. The LLMs must never be allowed to construct arbitrary commands for it. Compatibility with your particular AMD OMEN still needs testing.
+
+The alternative is <Entity value="LibreHardwareMonitor" category="software" disambig="Open-source Windows hardware monitoring library"/>. It has an embeddable library supporting .NET Framework 4.7.2, which can work with the existing Windows PowerShell 5.1 environment without requiring us to install .NET 10. However, some sensors may require administrator privileges or a supported hardware-access driver. <Cite refs={["turn366023view0","turn366023view1"]}/>
+
+**My preference is to test OmenMon first**, because it is designed specifically around HP hardware. No new runtime or driver should be installed until the read-only sensor test establishes what your machine actually exposes.
+
+## 4. Thermal policy
+
+The first implementation will use:
+
+- Temperature-aware cooldown where sensors work.
+- A 60-second timed fallback after qualifying heavy stages or generations lasting at least 45 seconds.
+- Hysteresis to prevent resuming just because one temperature reading briefly falls below a threshold.
+- A checkpoint and pause if temperature remains too high.
+
+We will not set arbitrary temperature thresholds before observing your actual sensor readings.
+
+## 5. Files produced
+
+<box border radius="lg" padding={3} gap={3}>
+  <box gap={1}>
+    **Complete design package**
+
+    [Download LocalAI Standalone Benchmark Workbench v0.1](sandbox:/mnt/data/LocalAI_Standalone_Benchmark_Workbench_v0.1.zip)
+
+    <text color="secondary" size="xs">Includes the benchmark specification, machine-readable registry, sensor-provider design, README and internal SHA-256 checksums.</text>
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    **Benchmark specification**
+
+    [Read the model packs, benchmark scenes, scoring and execution design](sandbox:/mnt/data/localai_benchmark_design_v0_1/Standalone_Model_Benchmark_Workbench_v0.1.md)
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    **Thermal sensor design**
+
+    [Read the OmenMon and LibreHardwareMonitor integration plan](sandbox:/mnt/data/localai_benchmark_design_v0_1/Thermal_Sensor_Provider_Design_2026-12-20.md)
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    **Machine-readable registry**
+
+    [View StandaloneBenchmarkRegistry v0.1](sandbox:/mnt/data/localai_benchmark_design_v0_1/StandaloneBenchmarkRegistry_v0.1.json)
+  </box>
+</box>
+
+The ZIP passed integrity checks, its JSON registry parsed successfully, its internal file hashes matched, and all five active model packs contain four benchmark assignments each. This is a design package, not an installer.
+
+## 6. What I would do next
+
+The next engineering stage is to inspect the complete current LocalAI source and integrate the workbench behind a feature flag. I would implement the thermal adapter, sequential runner, queue/checkpoint system and diagnostics together, then test them in a disposable workspace before producing an installer.
+
+For that integration, I will need a current workspace source archive containing `Launcher`, `Config`, `Documentation`, diagnostics and installer files, but excluding the GGUFs and large RAG libraries. The v0.15.8 update ZIP alone is not a complete source snapshot.
+
+**The direction is now set:** LocalAI should be able to run a planned evening of model experiments, regulate its workload, collect the actual settings and telemetry, and hand us one coherent body of evidence. That is a much more useful foundation for the later self-learning controller than another collection of manually recorded sampler tests.
+
+------------------------------------------------------------------------------
+

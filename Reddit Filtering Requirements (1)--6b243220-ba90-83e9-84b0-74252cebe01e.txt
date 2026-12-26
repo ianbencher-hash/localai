@@ -1,0 +1,1956 @@
+Conversation: Reddit Filtering Requirements (1)
+Filename theme: Reddit Filtering Requirements (1)
+Conversation ID: 6b243220-ba90-83e9-84b0-74252cebe01e
+Created UTC: 2026-12-17T19:04:04.498409Z
+Updated UTC: 2026-12-20T20:41:54.942070Z
+Source member: conversations-001.json
+Mapping nodes: 94; message nodes: 93
+All mapping nodes and raw message content are preserved in the accompanying JSONL files.
+
+==============================================================================
+
+MESSAGE 1
+Role: assistant
+Node ID: 05dad137-a173-428d-98ed-fa4c5beb11c9
+Message ID: 05dad137-a173-428d-98ed-fa4c5beb11c9
+Parent node: e29bd81d-e962-4d93-9508-639f96529467
+Child nodes: 
+Created: 2026-12-17T18:50:18.375279Z
+Content type: text
+Branch: current
+
+Excellent. That's exactly the information I needed. No further diagnostic files are necessary at this stage.
+
+Your KoboldCpp executable is confirmed as **v1.126.2**, and its CLI exposes everything necessary for our initial integration.
+
+## 1. What this confirms
+
+| Feature | Available | Launcher relevance |
+|---|---|---|
+| Vulkan backend | <badge color="success">Yes</badge> | AMD GPU acceleration |
+| Automatic GPU fitting | <badge color="success">Yes</badge> | `--gpulayers -1` |
+| Vision projector | <badge color="success">Yes</badge> | Qwen3-VL |
+| CPU MoE offloading | <badge color="success">Yes</badge> | Future larger MoE models |
+| CPU FFN offloading | <badge color="success">Yes</badge> | Memory management |
+| MoE GPU cache | <badge color="success">Yes</badge> | Experimental optimisation |
+| Native configuration files | <badge color="success">Yes</badge> | Individual `.kcpps` profiles |
+| Embedding models | <badge color="success">Yes</badge> | Potential future RAG integration |
+
+The MoE options are particularly interesting:
+
+- `--moecpu`
+- `--ffncpu`
+- `--moe-cache-mib`
+- `--lazy-mode`
+
+They give us additional options for Gemma and Nemotron, and potentially larger MoE models. They do not guarantee that those models will fit or perform acceptably on your hardware.
+
+## 2. Current launcher settings are valid
+
+Our existing profiles use:
+
+```text
+--usevulkan
+--gpulayers -1
+--contextsize 4096
+--host 127.0.0.1
+--port 5001
+--launch
+```
+
+All are supported by your executable.
+
+One useful distinction: `--gpulayers -1` already enables automatic GPU fitting. We don't need to combine it with `--autofit`, which overrides other fitting choices.
+
+The loopback binding is also important. Without `--host 127.0.0.1`, KoboldCpp accepts connections on all routable interfaces by default.
+
+## 3. What I want to test next
+
+<badge color="info">Next practical test</badge>
+
+I'd start with **L3-8B-Stheno**, using its existing profile.
+
+This gives us a relatively straightforward test of the entire process:
+
+1. Model discovery.
+2. Profile loading.
+3. Vulkan device detection.
+4. Automatic GPU fitting.
+5. Model loading.
+6. Local server availability.
+7. Browser launch.
+
+Please pay particular attention to the KoboldCpp console output. We need to establish that Vulkan actually initialises and determine how many layers are placed on the GPU.
+
+We haven't yet demonstrated successful Vulkan inference with this particular executable on your laptop.
+
+## 4. The incoming model inventory
+
+I've also incorporated your four additional model names and approximate download sizes into the planning baseline:
+
+| Model | Download size |
+|---|---:|
+| Gemma 4 26B-A4B IT IQ4_XS | 12.96 GB |
+| Phi-4 Mini Q4_K_M | 2.32 GB |
+| Qwen3 Reranker 4B Q5_K_M | 2.94 GB |
+| Nemotron 3 Nano 4B Q8_0 | 3.94 GB |
+
+<text color="secondary" size="xs">Currently recorded as downloads in progress, not confirmed files in C:\LocalAI.</text>
+
+The reranker will remain separate from ordinary chat models. I won't let the launcher offer it as a conversational model merely because it happens to end in `.gguf`.
+
+---
+
+**One small architectural decision for later:** KoboldCpp supports native `.kcpps` configuration files. We can potentially let you edit a model's settings through KoboldCpp itself, export its configuration, and have our launcher load that configuration. That could make model-specific tuning considerably easier. We don't need to decide this before the first inference test.
+
+For now, the next milestone is simple: get one model running reliably, then build the remaining profiles around actual observed behaviour rather than theoretical settings.
+
+------------------------------------------------------------------------------
+
+MESSAGE 2
+Role: user
+Node ID: 40a49c43-4aeb-4023-a388-3f8a9382221e
+Message ID: 40a49c43-4aeb-4023-a388-3f8a9382221e
+Parent node: 05dad137-a173-428d-98ed-fa4c5beb11c9
+Child nodes: 
+Created: 2026-12-17T19:04:04.716742Z
+Content type: text
+Branch: current
+
+Welcome to KoboldCpp - Version 1.126.2\
+Loading Chat Completions Adapter: C:\Users\horst\AppData\Local\Temp\\\_MEI205322\kcpp_adapters\AutoGuess.json\
+Chat Completions Adapter Loaded\
+Auto Recommended GPU Layers: 33\
+GPU layers is default: Will enable AutoFit for increased estimation accuracy.\
+System: Windows 10.0.22631 AMD64 AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD\
+Detected Available GPU Memory: 7856 MB\
+Detected Available RAM: 7510 MB\
+Initializing dynamic library: koboldcpp_vulkan.dll\
+Loaded shared common library: koboldcpp_common.dll\
+\==========\
+Namespace(admin=False, admindir='', adminpassword=None, adminunloadtimeout=0, agent=False, agent_api_key=None, agent_base_url=None, agent_disable_view_image=False, agentload='', allow_config_onready=False, analyze='', autofit=True, autofitpadding=1024, autoswapmode=False, autoswapthreshold=256, baseconfig='', batchsize=512, beavernetkey='', benchmark=None, blasthreads=0, chatcompletionsadapter='AutoGuess', cli=False, config=None, contextsize=4096, debugmode=0, defaultgenamt=2048, device='', downloaddir='', draftamount=4, draftgpulayers=999, draftgpusplit=None, draftmodel='', embeddingsgpu=False, embeddingsmaxctx=4096, embeddingsmodel='', enableguidance=False, exportconfig='', exporttemplate='', failsafe=False, ffncpu=0, flashattention=False, forceversion=False, foreground=False, gendefaults='', gendefaultsoverwrite=False, genlimit=0, gpulayers=33, highpriority=False, hordeconfig=None, hordegenlen=0, hordekey='', hordemaxctx=0, hordemodelname='', hordeworkername='', host='127.0.0.1', ignoremissing=False, jinja=False, jinja_kwargs='', jinjatemplate='', jinjathink='default', launch=True, lazy_mode='auto', lora=None, loramult=1.0, lowvram=False, maingpu=-1, maxrequestsize=32, mcpfile='', mmproj='', mmprojcpu=False, model=['C:\\\LocalAI\\\Models\\\GGUF\\\L3-8B-Stheno-v3 2-Q4 K M\\\L3-8B-Stheno-v3.2-Q4_K_M.gguf'], model_param='C:\\\LocalAI\\\Models\\\GGUF\\\L3-8B-Stheno-v3 2-Q4 K M\\\L3-8B-Stheno-v3.2-Q4_K_M.gguf', moe_cache_mib=0, moecpu=0, moeexperts=-1, multiplayer=False, multiuser=None, musicdiffusion='', musicembeddings='', musicllm='', musiclowvram=False, musicvae='', no_op_offload=False, noavx2=False, noblas=False, nobostoken=False, nocertify=False, nofastforward=False, noflashattention=False, nommap=False, nommq=False, nomodel=False, nopipelineparallel=False, noshift=False, noswa=False, onready='', overridekv='', overridenativecontext=0, overridetensors='', parallelrequests=1, paralleltotalcontext=0, password=None, pipelineparallel=False, port=5001, port_param=5001, preloadstory='', prompt='', proxy_port=None, quantkv='f16', queuelimit=10, quiet=False, ratelimit=0, reasoningeffort='default', remotetunnel=False, reqtimeout=600, ropeconfig=[0.0, 10000.0], routermode=False, rpccache='', rpcdevice='', rpchost='0.0.0.0', rpcmode='disabled', rpcport=5551, rpctargets='', run_bundled_agent=False, savedatafile='', sdaudiovae='', sdclamped=0, sdclampedsoft=0, sdclip1='', sdclip2='', sdclipdevice=-2, sdclipgpu=False, sdconfig=None, sdconvdirect='off', sdflashattention=False, sdgendefaults=False, sdllm='', sdlora=[], sdloramult=[1.0], sdmaingpu=None, sdmodel='', sdnotile=False, sdoffloadcpu=False, sdphotomaker='', sdquant=0, sdt5xxl=None, sdthreads=0, sdtiledvae=512, sdupscaler='', sdvae='', sdvaeauto=False, sdvaecpu=False, sdvaedevice=-1, sdvramlimit=0, showgui=False, singleinstance=False, skiplauncher=False, smartcache=0, smartcontext=False, splitmode='layer', ssl=None, swapadding=0, tensor_split=None, testmemory=False, threads=7, transcribealigner='', transcribemodel='', ttsdir='', ttsgpu=False, ttsmaxlen=8192, ttsmodel='', ttsthreads=0, ttswavtokenizer='', ubatchsize=-1, unpack='', usecpu=False, usecuda=None, usedirectio=False, usemlock=False, usemmap=False, usemtp=False, useswa=False, usevulkan=[], version=False, visionmaxres=1024, visionmaxtokens=-1, visionmintokens=-1, websearch=False, whispermodel=None)\
+\==========\
+Loading Text Model: C:\LocalAI\Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf\
+\
+The reported GGUF Arch is: llama\
+Arch Category: 1\
+\
+\---\
+Identified as GGUF model.\
+Attempting to Load...\
+\---\
+Using automatic RoPE scaling for GGUF. If the model has custom RoPE settings, they'll be used directly instead!\
+System Info: AVX = 1 | AVX_VNNI = 0 | AVX2 = 1 | AVX512 = 0 | AVX512_VBMI = 0 | AVX512_VNNI = 0 | AVX512_BF16 = 0 | AMX_INT8 = 0 | FMA = 1 | NEON = 0 | SVE = 0 | ARM_FMA = 0 | F16C = 1 | FP16_VA = 0 | RISCV_VECT = 0 | WASM_SIMD = 0 | SSE3 = 1 | SSSE3 = 1 | VSX = 0 | MATMUL_INT8 = 0 | LLAMAFILE = 1 |\
+ggml_vulkan: Found 2 Vulkan devices:\
+ggml_vulkan: 0 = AMD Radeon(TM) Graphics (AMD proprietary driver) | uma: 1 | rebar: 0 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 64 | shared memory: 32768 | int dot: 0 | matrix cores: none\
+ggml_vulkan: 1 = AMD Radeon RX 6600M (AMD proprietary driver) | uma: 0 | rebar: 1 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 32768 | int dot: 1 | matrix cores: none\
+Number of Backends: 3\
+Backend 0: Vulkan\
+Backend 1: RPC\
+Backend 2: CPU\
+\
+Attempting to use llama.cpp's automating fitting code. This will override all your layer configs, may or may not work!\
+Autofit Reserve Space: 1024 MB\
+Autofit Success: 1, Autofit Result: -c 4224 -ngl -1\
+llama_model_loader: loaded meta data with 26 key-value pairs and 291 tensors from C:\LocalAI\Models\GGUF\L3-8B-Stheno-v3 2-Q4 K M\L3-8B-Stheno-v3.2-Q4_K_M.gguf (version GGUF V3 (latest))\
+print_info: file format = GGUF V3 (latest)\
+print_info: file type   = all F32\
+print_info: file size   = 4.58 GiB (4.89 BPW)\
+llama_prepare_model_devices: using device Vulkan1 (AMD Radeon RX 6600M) (unknown id) - 7375 MiB free\
+init_tokenizer: initializing tokenizer for type 2\
+load: 0 unused tokens\
+load: printing all EOG tokens:\
+load:   - 128001 ('<|end_of_text|>')\
+load:   - 128009 ('<|eot_id|>')\
+load: special tokens cache size = 256\
+load: token to piece cache size = 0.8000 MB\
+print_info: arch                  = llama\
+print_info: vocab_only            = 0\
+print_info: no_alloc              = 0\
+print_info: n_ctx_train           = 8192\
+print_info: n_embd_inp            = 4096\
+print_info: n_embd                = 4096\
+print_info: n_embd_out            = 4096\
+print_info: n_layer               = 32\
+print_info: n_layer_all           = 32\
+print_info: n_head                = 32\
+print_info: n_head_kv             = 8\
+print_info: n_rot                 = 128\
+print_info: n_swa                 = 0\
+print_info: is_swa_any            = 0\
+print_info: non_causal_type       = 0\
+print_info: n_embd_head_k         = 128\
+print_info: n_embd_head_v         = 128\
+print_info: n_gqa                 = 4\
+print_info: n_embd_k_gqa          = 1024\
+print_info: n_embd_v_gqa          = 1024\
+print_info: f_norm_eps            = 0.0e+00\
+print_info: f_norm_rms_eps        = 1.0e-05\
+print_info: f_clamp_kqv           = 0.0e+00\
+print_info: f_max_alibi_bias      = 0.0e+00\
+print_info: f_logit_scale         = 0.0e+00\
+print_info: f_attn_scale          = 0.0e+00\
+print_info: f_attn_value_scale    = 0.0000\
+print_info: n_ff                  = 14336\
+print_info: n_expert              = 0\
+print_info: n_expert_used         = 0\
+print_info: n_expert_groups       = 0\
+print_info: n_group_used          = 0\
+print_info: causal attn           = 1\
+print_info: pooling type          = -1\
+print_info: rope type             = 0\
+print_info: rope scaling          = linear\
+print_info: freq_base_train       = 500000.0\
+print_info: freq_scale_train      = 1\
+print_info: n_ctx_orig_yarn       = 8192\
+print_info: rope_yarn_log_mul     = 0.0000\
+print_info: rope_finetuned        = unknown\
+print_info: model type            = 8B\
+print_info: model params          = 8.03 B\
+print_info: general.name          = L3-8B-Stheno-v3.2\
+print_info: vocab type            = BPE\
+print_info: n_vocab               = 128256\
+print_info: n_merges              = 280147\
+print_info: BOS token             = 128000 '<|begin_of_text|>'\
+print_info: EOS token             = 128009 '<|eot_id|>'\
+print_info: EOT token             = 128001 '<|end_of_text|>'\
+print_info: LF token              = 198 '─è'\
+print_info: EOG token             = 128001 '<|end_of_text|>'\
+print_info: EOG token             = 128009 '<|eot_id|>'\
+print_info: max token length      = 256\
+load_tensors: loading model tensors, this can take a while... (load_mode = none)\
+load_tensors: offloading output layer to GPU\
+load_tensors: offloading 31 repeating layers to GPU\
+load_tensors: offloaded 33/33 layers to GPU\
+load_tensors:      Vulkan1 model buffer size =  4403.49 MiB\
+load_tensors:  Vulkan_Host model buffer size =   281.81 MiB\
+load_all_data: using async uploads for device Vulkan1, buffer type Vulkan1, backend Vulkan1\
+.......................................................................................\
+\
+This model does not use SWA\
+Automatic RoPE Scaling: Using (scale:1.000, base:500000.0).\
+llama_context: constructing llama_context\
+llama_context: n_seq_max             = 1\
+llama_context: n_ctx                 = 4352\
+llama_context: n_ctx_seq             = 4352\
+llama_context: n_batch               = 512\
+llama_context: n_ubatch              = 512\
+llama_context: causal_attn           = 1\
+llama_context: flash_attn            = enabled\
+llama_context: kv_unified            = true\
+llama_context: freq_base             = 500000.0\
+llama_context: freq_scale            = 1\
+llama_context: n_rs_seq              = 0\
+llama_context: rs_replay             = false\
+llama_context: n_outputs_max         = 512\
+llama_context: n_outputs_max_per_seq = 1\
+llama_context: n_ctx_seq (4352) < n_ctx_train (8192) -- the full capacity of the model will not be utilized\
+set_abort_callback: call\
+llama_context: Vulkan_Host  output buffer size =     0.49 MiB\
+llama_kv_cache:    Vulkan1 KV buffer size =   544.00 MiB\
+llama_kv_cache: size =  544.00 MiB (  4352 cells,  32 layers,  1/1 seqs), K (f16):  272.00 MiB, V (f16):  272.00 MiB\
+llama_kv_cache: n_rot_k = 0, n_embd_head_k_all = 128\
+llama_kv_cache: n_rot_v = 0, n_embd_head_k_all = 128\
+llama_context: enumerating backends\
+llama_context: backend_ptrs.size() = 2\
+sched_reserve: reserving ...\
+sched_reserve: max_nodes = 2328\
+resolve_fused_ops: Flash Attention over K/V rows enabled\
+resolve_fused_ops: resolving fused DeepSeek V4 HC support:\
+resolve_fused_ops: fused DeepSeek V4 HC pre enabled\
+resolve_fused_ops: fused DeepSeek V4 HC comb enabled\
+resolve_fused_ops: fused DeepSeek V4 HC post enabled\
+sched_reserve:    Vulkan1 compute buffer size =   286.78 MiB\
+sched_reserve: Vulkan_Host compute buffer size =    36.29 MiB\
+sched_reserve: graph: nodes = 1001, splits = 2, input objects = 4, input tensors = 9\
+sched_reserve: reserve took 46.91 ms, sched copies = 1\
+Threadpool set to 7 threads and 7 blasthreads...\
+attach_threadpool: call\
+Starting model warm up, please wait a moment...\
+Load Text Model OK: True\
+Chat completion heuristic: Llama 3.x\
+Embedded KoboldAI Lite loaded.\
+Embedded API docs loaded.\
+Llama.cpp UI loaded.\
+\======\
+Active Modules: TextGeneration\
+Inactive Modules: ImageGeneration VoiceRecognition MultimodalVision MultimodalAudio NetworkMultiplayer ApiKeyPassword WebSearchProxy TextToSpeech VectorEmbeddings AdminControl MCPBridge MusicGen RouterMode\
+Enabled APIs: KoboldCppApi OpenAiApi OllamaApi AnthropicApi\
+Note: For third party Ollama API Emulation, you should set the port to 11434.\
+Starting Kobold API on port 5001 at [http://127.0.0.1:5001/api/](http://127.0.0.1:5001/api/)\
+Starting OpenAI Compatible API on port 5001 at [http://127.0.0.1:5001/v1/](http://127.0.0.1:5001/v1/)\
+Starting llama.cpp secondary WebUI at [http://127.0.0.1:5001/lcpp/](http://127.0.0.1:5001/lcpp/)\
+\======\
+Please connect to custom endpoint at [http://127.0.0.1:5001](http://127.0.0.1:5001)\
+IPv6 Socket Failed to Bind. IPv6 will be unavailable.\
+**\***
+works like a charm - I'm only worried about one thing: It asked me to set up an UI - I fear it may not save that setting, because I ran that model on kobold before. It only asked me the very first time. may indicate that it doesn't currently memorize any old session. or it could be, because I've moved the portable kobold.&#x20;
+aside from that - did you already implement the other-profiles for the .gguf? like some with higher temperature, lower temperature and so on - best each named like "test slower compute, more think" and so, maybe?&#x20;
+and one question thinking a bit ahead?&#x20;
+Best to install open webui now, I guess, since the pipes possible there would be helpful for most following modules? any particular wish as to where to install, or anything else?
+
+------------------------------------------------------------------------------
+
+MESSAGE 4
+Role: assistant
+Node ID: db9947db-c0f4-45ec-b7bb-692662618938
+Message ID: db9947db-c0f4-45ec-b7bb-692662618938
+Parent node: a5e5c8ac-829a-4afe-85a2-955f0680dc24
+Child nodes: 
+Created: 2026-12-17T19:04:09.091167Z
+Content type: text
+Branch: current
+
+The important part is already proven: Vulkan selected the RX 6600M, KoboldCpp offloaded all 33 layers, and the model loaded successfully. The IPv6 bind warning is non-fatal here; the service is listening on `127.0.0.1:5001` over IPv4. I’ll check the UI persistence behaviour and the current Open WebUI installation path before recommending where to put it.
+
+------------------------------------------------------------------------------
+
+MESSAGE 12
+Role: assistant
+Node ID: e7f4dbe2-a15c-47d1-aba0-b9e79034a186
+Message ID: e7f4dbe2-a15c-47d1-aba0-b9e79034a186
+Parent node: 0eebb182-94da-42eb-a381-e88417284887
+Child nodes: 
+Created: 2026-12-17T19:05:06.363786Z
+Content type: text
+Branch: current
+
+## KoboldCpp: the first runtime test passed
+
+This is a successful Vulkan launch, not a partial CPU fallback.
+
+- KoboldCpp detected both AMD GPUs and selected the **RX 6600M** for inference.
+- It offloaded **33/33 layers** to that GPU.
+- The model buffer is about 4.4 GiB, with a 544 MiB KV cache.
+- The server started on `127.0.0.1:5001`, with its OpenAI-compatible API at `/v1`.
+
+The IPv6 warning is harmless in this case. IPv6 binding failed, but the IPv4 loopback server started normally. No need to chase that particular ghost.
+
+### Why Kobold asked you to choose a UI again
+
+That prompt does **not** mean moving `koboldcpp-nocuda.exe` wiped its settings. KoboldAI Lite keeps its preferences in the browser, rather than in the KoboldCpp executable.
+
+One plausible explanation is the address: your new launch opened `http://127.0.0.1:5001`, whereas the KoboldCpp documentation commonly uses `http://localhost:5001`. Browsers treat those as different origins, with separate local storage. So the browser may simply have seen a new, empty set of preferences. Use one address consistently. <Cite refs={["turn331467search3","turn331467search0","turn902927search3"]}/>
+
+## The additional model profiles
+
+No. The current launcher creates a **basic launch profile** for each discovered GGUF, but I have not implemented the alternate sampler presets you describe. I should have made that distinction clearer.
+
+There are really three different things worth keeping separate:
+
+| Profile type | What it changes |
+|---|---|
+| **Runtime** | Vulkan/CPU, GPU offload, context size, threads, vision projector |
+| **Sampler** | Temperature, top-p, top-k, min-p, repetition penalty and related generation settings |
+| **Reasoning test** | Output budget, context available and any model-specific reasoning controls |
+
+I'd avoid calling a high-temperature preset “more thinking”. Temperature changes token selection and variation, not how much compute the model spends reasoning. A lower temperature doesn't magically make a model more accurate either.
+
+A useful initial sampler set would be **Balanced**, **Analytical - conservative**, **Creative - exploratory**, and **Roleplay - expressive**. These should be adjustable and testable rather than treated as universal optimal settings for every model. The runtime profiles should remain separate so a sampler change doesn't accidentally alter GPU allocation.
+
+## Open WebUI: yes, install it now
+
+It is a sensible next component. It gives us a common interface for the models and a place to integrate future tools and orchestration. Your downloaded `open-webui-x64-setup.exe` is the official Open WebUI Desktop installer, version 0.1.4, rather than an unrelated third-party wrapper. <FileCite ref_id="turn1file0" line_range_start={69} line_range_end={85} /> <Cite refs={["turn952106view3","turn364053view3"]}/>
+
+I'd use the existing installer rather than setting up Docker, Python and a separate Open WebUI environment manually. The Desktop app manages its own Open WebUI runtime. It also has optional local-model support, but **we should leave that alone for now**. KoboldCpp is already working, and there's no benefit in installing a second inference backend just to have two programs competing for the same 8 GB of VRAM.
+
+### Where to put its files
+
+Open WebUI Desktop distinguishes between its managed runtime directory and its persistent data directory. The latter contains the database, uploaded files, cache and vector database. These are separate configurable locations. <Cite refs={["turn952106view0","turn952106view2","turn606516search7","turn547098search2"]}/>
+
+I'd organize them like this:
+
+| Purpose | Suggested location |
+|---|---|
+| Desktop installer | Keep the existing file in `C:\LocalAI\Applications\OpenWebUI` |
+| Managed runtime | `C:\LocalAI\Applications\OpenWebUI\Runtime` |
+| Persistent Open WebUI data | `E:\LocalAI\OpenWebUI\Data` |
+
+The last path assumes E: will be a permanently connected drive with enough free space. That is the better location for the database and vector store if we're going to index substantial parts of your reference library later. If E: is removable or not yet ready, use `C:\LocalAI\Data\OpenWebUI` initially and move it before building a large knowledge base.
+
+The separate RAG source library should stay where it belongs. Open WebUI's data directory is for its own database and indexes, not a replacement for your read-only reference collection.
+
+### What to do during first setup
+
+1. Run the existing Desktop installer normally.
+2. Configure the runtime and data locations as above, where the app offers those settings.
+3. Install and start Open WebUI itself.
+4. Skip any optional llama.cpp model installation or model downloads. Keep KoboldCpp as the inference backend.
+5. Leave network exposure disabled. We only need local access for now.
+
+Once it is running, the first connection should be:
+
+<box border radius="lg" padding={3} gap={2}>
+  **KoboldCpp connection**
+
+  <text color="secondary" size="xs">Connection type</text>
+  OpenAI-compatible Chat Completions
+
+  <text color="secondary" size="xs">Base URL</text>
+  <row align="center">
+    `http://127.0.0.1:5001/v1`
+    <spacer/>
+    <button size="sm" variant="ghost" onClick={() => GenUI.copy("http://127.0.0.1:5001/v1")}><icon name="copy" size="xs"/> Copy</button>
+  </row>
+  <text color="secondary" size="xs">API key</text>
+  Leave blank if accepted. If the field requires a value, use a placeholder because KoboldCpp is not password-protected in this launch.
+</box>
+
+Open WebUI supports OpenAI-compatible local servers, and its documentation describes adding these through the admin connection settings. <Cite refs={["turn902927search1","turn902927search3","turn902927search14"]}/>
+
+## One distinction about Pipes
+
+Open WebUI has both **Pipe Functions** and a separate **Pipelines** service. They sound nearly identical because apparently naming things is a competitive sport.
+
+A Pipe Function can present a custom workflow or model router as an entry in the model selector. The separate Pipelines service runs Python components outside the main Open WebUI process, which is useful when a component needs its own dependencies. Tools are different again: they're capabilities a model can call during a conversation. <Cite refs={["turn606516search0","turn606516search1","turn606516search9"]}/>
+
+For the planned multi-model workflows, Pipes and external Pipelines could both be useful. I would not install a collection of community plugins yet, though. These extensions execute Python code, and the project's own documentation warns that they can have substantial access to the server. We'll build or inspect the components rather than blindly importing whatever happens to be popular. <Cite refs={["turn606516search5","turn606516search10"]}/>
+
+**The immediate sequence should therefore be:** install Open WebUI Desktop, get one successful chat through its connection to KoboldCpp, and only then start adding orchestration. That gives us a working baseline before the architecture starts acquiring tentacles.
+
+------------------------------------------------------------------------------
+
+MESSAGE 13
+Role: user
+Node ID: 0dd11753-8094-4cce-a5ac-040d7096aa82
+Message ID: 0dd11753-8094-4cce-a5ac-040d7096aa82
+Parent node: e7f4dbe2-a15c-47d1-aba0-b9e79034a186
+Child nodes: 
+Created: 2026-12-17T19:49:03.227000Z
+Content type: text
+Branch: current
+
+!**Balanced**, **Analytical - conservative**, **Creative - exploratory**, and **Roleplay - expressive**.  " works for me, if you can provide me with a documentation to what these translate in my lingo. I roughly understand the process behind it and know that longer thinking time is very misleading, due to multiple aspects. But I immediately understand the implications from that lingo, because that's how it's established in my mind. Say I run an emulator internally 24/7. 
+
+disclaimer for this paragraph: I haven't read your pipes and pipeline distinction, when I wrote this:
+open webui and the pipes: I have no idea yet on how to implement that, alone from the menu structure, due to cross relevancy, but: I'd dream of us setting up another option, or multiple options, with predesigned pipes and controller for specific user cases, with automated model switching, logging, exporting, importing, distillation and so on. - for rpg and in general, if the llm-council builded would be suitable. and some more designated pipes for rag retrieval non visual, retrieval visual, retrieval multilingual, and so on, including a "hard" mode with a pipe that is designed to maximize the output quality. I have no idea how much of that is achievable, tho. Having it accessible early on however, would probably be a good base in regards for the menu and ongoing modules. 
+Also - even less of an idea of how to implement that, but I'd also dream of that architecture allowing me to design a sophisticated pipe with multi-systems and model-switching myself, without needing you for it. Depending on the scripts used and apps available to edit them, I could probably analyse and edit a baseline candidate for my own purpose - or ask the llm council to code that for me... just to have in mind. 
+
+open webui install pending while I'm doing something outside - assume that works as intended and analyse if there's something useful to add immediately for the grand scheme of things. Only keep compartmentalization in mind - don't attempt something that'd almost certainly excess a free accounts usage - but I'll be afk and you have time, with the browser running in the foreground and only jdownloader doing it's thing and vlc entertaining the critters in the walls. You now have the grand picture of what the perfect user experience would be and we have a very solid starting point, that runs like a charm. maybe we can utilize the time.
+
+------------------------------------------------------------------------------
+
+MESSAGE 15
+Role: assistant
+Node ID: b70cf030-f903-486e-b86a-f537380c68e6
+Message ID: b70cf030-f903-486e-b86a-f537380c68e6
+Parent node: be9acd9a-862c-4ff7-aa17-4b13ae63b636
+Child nodes: 
+Created: 2026-12-17T19:49:09.289871Z
+Content type: text
+Branch: current
+
+I’ll turn the four presets into concrete, testable settings in your terminology, then map the larger design into layers: launcher, model profiles, Open WebUI interface, workflow controller, RAG services and project-specific modules. I’ll check the current Open WebUI extension and API model first, then produce a compact design note that can live in `C:\LocalAI\Documentation` without committing us to a pile of code or extra downloads.
+
+------------------------------------------------------------------------------
+
+MESSAGE 22
+Role: assistant
+Node ID: 3914acc4-dd3b-471c-a46e-6bdcd152534f
+Message ID: 3914acc4-dd3b-471c-a46e-6bdcd152534f
+Parent node: f63679d6-9e4e-4cf6-8d94-d78421b57cdf
+Child nodes: 
+Created: 2026-12-17T19:50:05.941858Z
+Content type: text
+Branch: current
+
+One useful discovery: current Open WebUI supports model-level controls with named options, so the four sampler styles can live behind one **Generation Style** dropdown instead of cluttering the model list with four copies of every model. A single model can expose options such as Balanced and Analytical, each mapped to explicit request parameters. There’s one compatibility detail to test against KoboldCpp before we call those settings finished. <Cite refs={["turn447644search0","turn447644search1"]}/>
+
+------------------------------------------------------------------------------
+
+MESSAGE 28
+Role: assistant
+Node ID: 8b239ee4-5a70-4d87-bca3-7b0faf24f214
+Message ID: 8b239ee4-5a70-4d87-bca3-7b0faf24f214
+Parent node: d5624ddb-028a-4377-8362-5a596d9c5c44
+Child nodes: 
+Created: 2026-12-17T19:52:57.363221Z
+Content type: text
+Branch: current
+
+The broader design is achievable. The important architectural decision is that **Open WebUI should be the front end, not the place where the entire system lives**.
+
+I’ve put the design into a document you can keep with the LocalAI project:
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" gap={2}>
+    <icon name="file-text" size="2xl"/>
+    <box flex="1" gap={0}>
+      **LocalAI Architecture and Generation Presets v0.1**
+      <caption>Markdown · 424 lines · architecture, presets, workflow design and implementation phases</caption>
+    </box>
+  </row>
+  [Download the design document](sandbox:/mnt/data/LocalAI_Architecture_and_Generation_Presets_v0.1.md)
+  <text color="secondary" size="xs">Suggested destination: `C:\LocalAI\Documentation\Architecture\`</text>
+</box>
+
+I haven't changed your launcher or installed any additional services. This is the design baseline, not a disguised installation script.
+
+## 1. The four generation styles
+
+The distinction I would preserve is:
+
+| Name | What it means in your terminology |
+|---|---|
+| **Balanced** | Normal operating behaviour. A sensible default for most tasks. |
+| **Analytical - conservative** | More restrained output selection. Less wandering, fewer adventurous continuations. |
+| **Creative - exploratory** | Wider selection of possible continuations. More unusual ideas, but also more nonsense. |
+| **Roleplay - expressive** | Greater freedom in voice, phrasing and scene expression, without deliberately making the model chaotic. |
+
+The document includes candidate parameter values for all four. They are based around KoboldCpp's normal sampling defaults, with modest changes to temperature and sampling limits. They are starting points, not sacred numbers. <Cite refs={["turn952446view3","turn944766view1"]}/>
+
+One distinction matters for the architecture:
+
+- **Generation style:** how the model chooses its words.
+- **Reasoning mode:** whether the model's particular architecture and prompt template support a thinking mode.
+- **Workflow depth:** how many actual processing steps we run.
+- **Runtime profile:** which model is loaded and what resources it gets.
+
+So an actual *Hard* mode could take considerably longer because it retrieves evidence, generates an answer, asks another model to criticise it, and then revises it. Analytical mode alone cannot do that.
+
+## 2. The architecture I'd build
+
+<box border radius="lg" padding={3} gap={3}>
+  <box background="surface-secondary" radius="md" padding={3} align="center">
+    **Open WebUI**
+
+    <caption>Chat, model selector, files, workflow menu</caption>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+    <caption>Thin workflow adapter (Pipe)</caption>
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box background="rgba(40,130,210,0.09)" border={{size:1,color:"#3985BD"}} radius="md" padding={3} align="center">
+    **LocalAI Controller**
+
+    <caption>Workflow execution, queue, model switching, validation, logging and exports</caption>
+  </box>
+  <grid columns={2} gap={2}>
+    <grid-item>
+      <box background="surface-secondary" radius="md" padding={2} align="center" gap={1}>
+        **Model backends**
+        <caption>KoboldCpp, future runtimes, specialist models</caption>
+      </box>
+    </grid-item>
+    <grid-item>
+      <box background="surface-secondary" radius="md" padding={2} align="center" gap={1}>
+        **Retrieval services**
+        <caption>Text, multilingual, visual and hybrid RAG</caption>
+      </box>
+    </grid-item>
+    <grid-item>
+      <box background="surface-secondary" radius="md" padding={2} align="center" gap={1}>
+        **Workflow definitions**
+        <caption>Editable JSON and prompt files</caption>
+      </box>
+    </grid-item>
+    <grid-item>
+      <box background="surface-secondary" radius="md" padding={2} align="center" gap={1}>
+        **Project data**
+        <caption>Memory, logs, exports and working files</caption>
+      </box>
+    </grid-item>
+  </grid>
+</box>
+
+This division solves a problem that would otherwise become increasingly unpleasant: Open WebUI can change, or even be replaced, without forcing us to rewrite the workflow engine.
+
+### The particularly important part: workflows as editable files
+
+I would make workflows primarily **JSON definitions**, not individually hardcoded Python programs.
+
+A workflow could specify:
+
+- Which models are needed for each stage.
+- Which generation style each stage uses.
+- Whether to retrieve text, images or multilingual material.
+- Whether to run a critic, verifier or second draft.
+- What information should be logged.
+- Where the result should be exported.
+
+The controller understands a fixed set of safe, documented step types. You edit the definition and prompts, run a validator, and execute it.
+
+That means you could eventually ask the LLM Council to design a new workflow, inspect and edit its JSON yourself, and test it without needing me to write another launcher module every time.
+
+I would still keep arbitrary script execution out of ordinary workflow files. A configuration file should not secretly become a command prompt with a superiority complex.
+
+## 3. The Pipes question
+
+The distinction is now useful for your design:
+
+**A Pipe is a front-end entry point.** It can expose a collection of workflows as entries in Open WebUI's model selector.
+
+For example, a single future `LocalAI Workflows` Pipe could expose:
+
+- General Assistant
+- RPG Council
+- Text RAG
+- Multilingual RAG
+- Visual RAG
+- Hard Research
+
+Each entry sends its workflow ID and input to the controller. The controller handles the actual work.
+
+**Pipelines** is a separate execution service for Python components that need their own dependencies or isolation. I would not install that service yet. The controller already provides the separate execution boundary we need. Open WebUI also has Tools, Filters and Actions for narrower jobs. <Cite refs={["turn423929search4","turn423929search5","turn423929search6"]}/>
+
+There is one implementation wrinkle: Open WebUI's model controls support named parameter choices for provider models, but not Pipe Function/router models. That's why the generation-style dropdown should belong to the underlying KoboldCpp model, while the workflow itself chooses and applies the settings for its internal stages. <Cite refs={["turn447644search0","turn240253search0"]}/>
+
+## 4. RAG and the LLM Council
+
+I would keep these as independent workflow families sharing common retrieval and model services.
+
+**Text RAG** should be first. Open WebUI already supports hybrid retrieval using keyword search and vector search, with optional reranking. That makes it a reasonable initial test before we build a more elaborate retrieval system. <Cite refs={["turn915781search11","turn252478view4"]}/>
+
+**Multilingual RAG** adds a multilingual embedding model, language metadata and cross-language retrieval tests. Your planned BGE-M3 and Qwen3 reranker fit into this, but the reranker needs a compatible scoring endpoint. It cannot simply be treated as another chat model. <Cite refs={["turn252478view4","turn252478view5"]}/>
+
+**Visual RAG** needs an image ingestion and indexing path, with Qwen3-VL interpreting retrieved images. Having a vision model does not automatically give us a searchable image index.
+
+**Hard mode** combines retrieval, reranking, evidence checks, drafting, critique and revision. It can become the quality-maximising option, with an LLM Council as an optional branch.
+
+For the Council, I'd use sequential model loading. With your current hardware, trying to keep several large models resident simultaneously is an unnecessary way to turn a promising workflow into a memory-management experiment. Each model does its stage, records its contribution, and hands off to the next. <MemoryCite />
+
+And one naming distinction for later: *memory distillation*, *curating training examples* and *actually distilling or fine-tuning model weights* should be three separate operations. The first two are practical earlier projects. The third is a separate training undertaking.
+
+## 5. What is useful to add immediately?
+
+I would add the following design conventions now, but not another running application:
+
+1. A central **GenerationPresets** folder, separate from runtime model profiles.
+2. A typed **ModelCatalog** distinguishing chat, vision, embeddings and rerankers.
+3. A **Workflows** folder organised by General, RPG, RAG and Research.
+4. A documented workflow schema and eventual validator.
+5. A standard run-log format recording models, settings, stages, retrieval sources and timings.
+
+These establish the structure without introducing new dependencies.
+
+The next actual implementation milestone should remain Open WebUI connected to the already working KoboldCpp. Then we test whether the four sampler choices are genuinely passed through to KoboldCpp, rather than trusting a UI that may happily display settings it has failed to apply.
+
+## 6. One detail about Open WebUI Desktop installation
+
+I checked the Desktop v0.1.4 source. It distinguishes between an `installDir` for its managed runtime and a `dataDir` for its persistent Open WebUI data. Those paths are configurable in its Desktop `config.json`; the installer executable's location does not determine them. <Cite refs={["turn755811view0","turn915781search16"]}/>
+
+My eventual preference remains:
+
+- Runtime: `C:\LocalAI\Applications\OpenWebUI\Runtime`
+- Data: `E:\LocalAI\OpenWebUI\Data`
+
+But don't manually edit or relocate anything yet. First complete the installation, find the actual config file and check available space. We should establish the data location before indexing anything substantial. The read-only `RAG` library must remain separate.
+
+**My recommendation:** install only Open WebUI Desktop next, connect it to KoboldCpp, and verify persistence. No community Pipes, no separate Pipelines service, no Docker, and no mass RAG ingestion yet. We now have a design that can grow in those directions without having to dismantle the working starting point.
+
+------------------------------------------------------------------------------
+
+MESSAGE 29
+Role: user
+Node ID: a8fdb8e8-ae94-448f-8cb6-140e1dbc5fab
+Message ID: a8fdb8e8-ae94-448f-8cb6-140e1dbc5fab
+Parent node: 8b239ee4-5a70-4d87-bca3-7b0faf24f214
+Child nodes: 
+Created: 2026-12-17T22:18:40.320000Z
+Content type: text
+Branch: current
+
+not previously specified, but important enough to spell out: For most "councils" I'd see multiple various pipes. like for example: I'd think of a regular run: a 2 or 3 llm setup receives the original prompt, setting info and such, that was initially given to like deepseek to set up a world with greater schemes that develop elsewhere but are kept track of, those two or 3 llm argue if the output is good and where it needs improvement - that to another control instance and only then given to stheno to write it - and then diverted again to various models with different purpose. one model tracks credits and inventory, one tracks individuals and what they're doing, objectives, where they are and so on - multiple things that are collected separately and yadda yadda. fairly sophisticated and yes, I imagine a run to take multiple minutes. so be it. 
+but that also needs a different run like every 20 or 30 prompts, where I can chose another council, that goes more into detail for proof-reading the distilled chat history and seeing if everything is still ok. and multiple more setups. 
+We can design them together, but you're also free to do that yourself and define roles for the current and future models. and the big caveat I fear is the constant model switching - any chance that could cause trouble with the script? 
+oh - and if we could design it in a way I can switch presets or even models within the pipes, that'd be amazing. 
+Or, since I have no idea how it works: have one very sophisticated and editable rpg pipe like: every 5 rounds a short-term continuity and logic check on the past 5 prompts/responses, every 10 rounds a mid-term continuity and logic check, every 20 rounds a long term check - they all edit different logs that ultimately lead to a hopefully sound working rpg game and universe-master. and we've previously established, in another chat, that for those mid- and longterm checks, the initial arguing models should have exactly one chance to counter, if the other model opposes their logic or assessment. probably only receiving the initial prompt, it's previous criticized flaws and a new chance. 
+and regarding the role assignment for the models, we should treat gemma, reranker and phi as if they're already downloaded. 2.x gb left for gemma, 800mb left for phi. reranker starts automatically after those two. later today and tomorrow finished and available. 
+
+That being said, if we manage to implement the basic rag (I imagine a launch with one model to define what I'm looking for including related tags or something, then processing depending on what it is, reranking and then to another model for assessment and output) and rpg functionality and the presets - and a promising council for some regular writing, I'd be happy to move on to the weather and co. modules, further additions could be in v 0.2? or is there something else I'm forgetting, where the other modules could profit from, if we implement that first? 
+
+open webui is installed - but it won't open right after it's initial installation process. It tries to load something and eventually interrupts. I have to restart again and again. 
+apparently it tries to download something from huggingface - and ends in process exited with code 1 // failed: the operation was aborted.
+
+------------------------------------------------------------------------------
+
+MESSAGE 32
+Role: assistant
+Node ID: 6c58b38a-4fa2-4e64-b08f-0eb0086b7f7a
+Message ID: 6c58b38a-4fa2-4e64-b08f-0eb0086b7f7a
+Parent node: a6dd1331-c8d2-46c8-a1ed-7d9912082545
+Child nodes: 
+Created: 2026-12-17T22:18:59.632226Z
+Content type: text
+Branch: current
+
+The Open WebUI failure has a very close match: a Windows Desktop v0.1.4 issue reports the same first-run Hugging Face download, the same default embedding repository, and the same `Process exited with code 1` / `The operation was aborted` failure. It is downloading `sentence-transformers/all-MiniLM-L6-v2`, roughly 400–500 MB across many files, before the interface finishes starting. So this is likely a network/download timeout, not evidence that the installation itself is corrupt. <Cite refs={["turn883273view0"]}/>
+
+------------------------------------------------------------------------------
+
+MESSAGE 39
+Role: assistant
+Node ID: 949bd420-07fa-453e-935b-12b720f89972
+Message ID: 949bd420-07fa-453e-935b-12b720f89972
+Parent node: b51171d8-b4d6-4ea5-83be-4831d83a3ecc
+Child nodes: 
+Created: 2026-12-17T22:20:16.832517Z
+Content type: text
+Branch: current
+
+There’s also an important correction to my earlier Open WebUI explanation: the separate **Pipelines** project has now been archived and explicitly deprecated by its maintainers. New work should use Open WebUI **Pipe Functions** and **Filters**, or an independent local controller where isolation is useful. A Pipe can expose several selectable entries from one function, which is a good match for your multiple-council menu. <Cite refs={["turn883273view4","turn883273view2","turn754676search6"]}/>
+
+------------------------------------------------------------------------------
+
+MESSAGE 43
+Role: assistant
+Node ID: e3486cda-ed83-4a36-89de-7d7d25625d04
+Message ID: e3486cda-ed83-4a36-89de-7d7d25625d04
+Parent node: a1ea2a54-5fca-4ec0-bd52-7c2a8bb98b4e
+Child nodes: 
+Created: 2026-12-17T22:18:44.053176Z
+Content type: text
+Branch: current
+
+This changes the RPG design in a meaningful way. You're describing something closer to a **turn-based simulation engine with several independent specialist systems**, not a chat prompt that happens to ask three models for opinions.
+
+I would make that distinction explicit in the architecture. The RPG workflow should be able to run a substantial sequence of model calls, maintain separate state records, and perform scheduled audits without requiring you to manually launch a different Pipe for every stage.
+
+The key design principle: **one RPG session, several specialised workflows, one shared controller, and distinct persistent records.** The controller decides which workflow stages run on a given turn. Individual Pipes can still expose separate entry points for manual audits, world planning, recovery, or other council operations.
+
+## 1. The RPG should have a proper multi-stage turn engine
+
+I'd structure the standard RPG turn like this:
+
+<box border radius="lg" padding={3} gap={2}>
+  <box background="surface-secondary" radius="md" padding={3}>
+    **1. Input and current state**
+
+    Player action, campaign rules, recent exchanges, character state, world state, objectives and relevant canon.
+  </box>
+  <box align="center"><icon name="arrow-down" color="secondary"/></box>
+  <grid columns={2} gap={2}>
+    <grid-item>
+      <box background="rgba(40,130,210,0.09)" radius="md" padding={2}>
+        **2. World planner**
+
+        DeepSeek: proposed events, consequences, NPC activities and scene structure.
+      </box>
+    </grid-item>
+    <grid-item>
+      <box background="rgba(40,130,210,0.09)" radius="md" padding={2}>
+        **3. Independent critic**
+
+        Ornith: logic, causality, chronology, character knowledge and continuity.
+      </box>
+    </grid-item>
+  </grid>
+  <box align="center"><icon name="arrow-down" color="secondary"/></box>
+  <box background="surface-secondary" radius="md" padding={3}>
+    **4. One counter opportunity**
+
+    The challenged model gets one chance to answer specific objections. No endless debate.
+  </box>
+  <box align="center"><icon name="arrow-down" color="secondary"/></box>
+  <box background="rgba(40,130,210,0.09)" radius="md" padding={3}>
+    **5. Arbiter**
+
+    Gemma: decide which objections are valid, resolve disagreements and produce an approved scene specification.
+  </box>
+  <box align="center"><icon name="arrow-down" color="secondary"/></box>
+  <box background="rgba(40,130,210,0.09)" radius="md" padding={3}>
+    **6. Prose writer**
+
+    Stheno: turn the approved scene into the actual RPG response, preserving the intended style and player agency.
+  </box>
+  <box align="center"><icon name="arrow-down" color="secondary"/></box>
+  **7. Separate state extraction jobs**
+  <grid columns={2} gap={2}>
+    {#each [{t:"Inventory and credits",d:"Items, ownership, payments and balances."},{t:"Characters",d:"Locations, objectives, knowledge and relationships."},{t:"Timeline",d:"Events, movement, elapsed time and chronology."},{t:"World simulation",d:"Off-screen events, NPC plans and faction activity."},{t:"Objectives",d:"Open threads, blockers and progress."},{t:"Canon",d:"Confirmed facts, suspicions and unresolved conflicts."}] as item}
+      <grid-item>
+        <box background="surface-secondary" radius="md" padding={2} gap={1}>
+          **{item.t}**
+          <caption>{item.d}</caption>
+        </box>
+      </grid-item>
+    {/each}
+  </grid>
+  <box align="center"><icon name="arrow-down" color="secondary"/></box>
+  <box border radius="md" padding={3}>
+    **8. Validation and commit**
+
+    Check structured outputs against existing state. Preserve source turn references. Only accepted changes become canonical.
+  </box>
+</box>
+
+The distinction between the models' jobs matters. The planner proposes; the critic challenges; the arbiter decides; Stheno writes; the extractors record. Stheno should not be responsible for maintaining the campaign's financial records, just as the inventory model should not decide whether an NPC has a convincing personality.
+
+### The scheduled audits
+
+I would implement the 5/10/20 cadence exactly as you described.
+
+| Every | Scope | Main purpose |
+|---:|---|---|
+| 5 rounds | Last 5 committed exchanges | Short-term continuity, immediate logic and state changes |
+| 10 rounds | Last 10 exchanges plus prior summary | Mid-term arcs, objectives, NPC motivations and chronology |
+| 20 rounds | Last 20 exchanges plus long-term summaries | Campaign canon, world simulation, long-term consequences and unresolved threads |
+
+At round 20, the checks run in order: short, mid, then long. The mid-term audit can use the short-term findings, and the long-term audit can use the mid-term findings. That avoids three councils independently trying to correct the same event.
+
+The mid-term and long-term councils will have two independent initial assessments, a single counter opportunity for a challenged model, and then an arbiter. The counter is limited to the original audit brief, the model's previous assessment and the specific objections. No fresh worldbuilding or conveniently invented evidence during the rebuttal.
+
+Manual entries should also be available: RPG Short Audit, RPG Mid Audit, RPG Long Audit, World Planner, Canon Repair and Session Recovery. So the automatic schedule handles routine maintenance, while you can run a separate council whenever something deserves scrutiny.
+
+One detail I'll make explicit in the implementation: a *round* is one committed player message and its resulting assistant continuation. Internal model calls, retries and audit jobs do not increment the counter.
+
+## 2. Model switching: manageable, provided the controller owns it
+
+I would not try to keep DeepSeek, Ornith, Gemma, Stheno and Phi loaded simultaneously. Your hardware has already demonstrated that it can load Stheno entirely onto the RX 6600M. That is a good baseline, not a reason to ask Windows to juggle five large models at once.
+
+The controller should behave like a single-worker job queue:
+
+1. Check which model is currently running.
+2. Reuse it if the next stage needs the same model and compatible settings.
+3. Otherwise stop the managed KoboldCpp process.
+4. Wait for the process to exit and the port to become free.
+5. Start the next model.
+6. Verify that the correct model has loaded and the API is ready.
+7. Execute the stage, record its output and continue.
+
+Every stage needs a timeout, an error state and a recovery point. If Gemma fails to load during an audit, the controller must not pretend that the audit succeeded or proceed to Stheno with an incomplete approval.
+
+The most important protection is **checkpoint and resume**. If a five-stage workflow fails at stage four, it should resume at stage four rather than repeat all completed stages and accidentally commit the same inventory change twice.
+
+There are ways to reduce the switching overhead, too. Different logical jobs can use the same physical model. Phi could run three separate extraction prompts for inventory, character state and unresolved objectives without being unloaded between every prompt. They remain separate jobs with separate schemas and output records.
+
+A full RPG turn might involve five or six model stages, followed by additional checks at the scheduled intervals. That is entirely reasonable as a workflow. It may take minutes rather than seconds, but that is a deliberate quality/performance trade-off.
+
+One caveat about Gemma: the 26B-A4B model has around 3.8B active parameters per token, but its quantized file is still approximately 13 GB. Active parameter count describes computation, not the total storage and memory needed for its weights. It is a promising arbiter candidate, but we'll need to benchmark actual loading and offload behaviour before making it indispensable. <Cite refs={["turn850447search0","turn850447search5"]}/>
+
+## 3. Provisional model assignments
+
+I'd start with these roles and change them only when actual tests justify doing so.
+
+| Model | Proposed role |
+|---|---|
+| **DeepSeek R1 Distill 8B** | Strategic planner, world simulation and first proposal |
+| **Ornith 1.5 9B** | Adversarial critic, alternative interpretation and continuity challenges |
+| **Gemma 4 26B-A4B** | Arbiter, complex synthesis, mid/long-term audits and difficult evidence assessment |
+| **Stheno 8B** | Final prose, dialogue, scene writing and roleplay expression |
+| **Phi-4-mini** | Structured state extraction, short audits, logic/checklist support |
+| **Nemotron 3 Nano 4B** | Candidate tool-use and compact workflow/game-logic assistant |
+| **Qwen3-VL 4B** | Visual evidence interpretation and visual RAG |
+| **Qwen3-Reranker 4B** | Retrieval ranking, not chat and not embeddings |
+| **BGE-M3** | Embedding generation, particularly multilingual retrieval |
+
+Phi is a sensible candidate for schema-oriented extraction because Microsoft positions it as a compact model with strong reasoning and mathematical ability, but its limited factual capacity means we should require evidence references for any state change. <Cite refs={["turn850447search1","turn850447search6"]}/>
+
+Nemotron is worth testing for tool-oriented tasks. NVIDIA describes the 4B model as efficient for local agentic use and highlights instruction following and tool-use performance. Still, the exact GGUF and KoboldCpp compatibility must be tested before we assign it a critical job. <Cite refs={["turn850447search2","turn850447search10"]}/>
+
+The reranker is a different category altogether. Its purpose is to score how relevant candidate documents are to a query. It should never appear as a normal conversational model in the launcher. <Cite refs={["turn850447search12"]}/>
+
+## 4. Model and preset switching inside a Pipe
+
+This is one of the features I'd consider fundamental, not a luxury.
+
+Each stage should refer to a model *role*, not a fixed GGUF path. For example:
+
+```json
+{
+  "stage": "world_planner",
+  "model_role": "strategic_planner",
+  "generation_preset": "Analytical-Conservative",
+  "allow_model_override": true,
+  "allow_preset_override": true
+}
+```
+
+The model catalogue resolves `strategic_planner` to DeepSeek by default. You can change it to Gemma, Nemotron or another future model without rewriting the workflow.
+
+The generation preset is independent. You could use Analytical-Conservative for the critic, Balanced for the arbiter, and Roleplay-Expressive for Stheno.
+
+For the Open WebUI menu, a single Pipe Function can expose multiple named entries. Each entry can point to a different workflow definition. That gives you the experience of several different Pipes without maintaining a separate Python implementation for every council. <Cite refs={["turn883273view2","turn754676search4"]}/>
+
+I would still make the workflow definitions and prompt files editable in ordinary files. The Open WebUI extension should be a thin interface, not a locked box containing the entire project.
+
+## 5. Basic RAG and writing council
+
+Your proposed RAG pipeline makes sense:
+
+<box border radius="lg" padding={3} gap={2}>
+  **Query interpretation**
+  <caption>Identify the subject, intent, language, related terms, tags and useful search expansions.</caption>
+  <icon name="arrow-down" color="secondary"/>
+  **Retrieval**
+  <caption>Lexical search + BGE-M3 vector search, then merge and deduplicate.</caption>
+  <icon name="arrow-down" color="secondary"/>
+  **Qwen3 reranker**
+  <caption>Rank candidate passages against the original question.</caption>
+  <icon name="arrow-down" color="secondary"/>
+  **Evidence assessment**
+  <caption>Check whether the retrieved sources actually support an answer, identify gaps and contradictions.</caption>
+  <icon name="arrow-down" color="secondary"/>
+  **Final response**
+  <caption>Answer with source references and clearly marked uncertainty.</caption>
+</box>
+
+The same architecture can support separate Text RAG, Multilingual RAG, Visual RAG and Hard Research entries. Visual RAG adds Qwen3-VL and image/frame metadata. Multilingual RAG adds language-aware query expansion and cross-language retrieval.
+
+For ordinary writing, I'd make a different council: planner, independent editorial critic, author, final editor. The raw draft, criticism, revision and final review remain separate artifacts. No RPG-style inventory tracking, naturally. The prose would have enough bureaucratic supervision already.
+
+## 6. What should be built before weather and the other modules?
+
+There are a few foundational pieces worth implementing first because virtually every later module benefits from them.
+
+| Shared component | Why it matters later |
+|---|---|
+| Model/runtime manager | RPG councils, writing, RAG and any model-driven data processing |
+| Queue and checkpoint/resume | Long jobs, scheduled audits and future imports |
+| Versioned schemas and validator | Safe editing and reliable data exchange |
+| Run logs and provenance | RPG state, RAG citations, weather revisions and RSS history |
+| Import/export and backups | Moving projects, preserving state and sharing workflows |
+| Data-source adapter | Weather, RSS, community monitoring and future information services |
+| Central storage/path policy | Separates read-only sources, writable state and indexes |
+
+Weather and RSS should not need to reinvent model management, logging, source provenance or storage. They should plug into the shared core.
+
+Weather should still keep its own deterministic forecast processing. Not every module needs an LLM, and forcing one into every operation would be an expensive way to make a calculator less reliable.
+
+This is why I agree with your proposed milestone: once we have stable basic RAG, RPG, generation presets and a useful writing council, moving on to weather and the other information modules is a sensible boundary. We don't need to build every possible feature before the first useful version.
+
+---
+
+## 7. The Open WebUI startup failure
+
+Your description matches a reported issue for **Open WebUI Desktop v0.1.4** almost exactly. During initial startup it attempts to download the default embedding model, `sentence-transformers/all-MiniLM-L6-v2`, from Hugging Face. The reported download consists of around 30 files and totals roughly 400–500 MB. The issue reports the same `Process exited with code 1` and `[Failed: The operation was aborted]` message. <Cite refs={["turn883273view0","turn302995search0"]}/>
+
+So I would **not reinstall Open WebUI**. The app is probably failing during the initial embedding-model download, not because the desktop installation is broken.
+
+There are two routes.
+
+**Route A: let the default download finish.** Close the app completely through its tray icon, then retry when you have a stable connection. The simplest solution, provided the network cooperates. Keep the partial cache rather than deleting it.
+
+**Route B: bypass the default model and use our planned local embedding endpoint.** This is the more interesting route for the long-term setup. KoboldCpp supports a separate GGUF embedding model through `--embeddingsmodel` and exposes an OpenAI-compatible `/v1/embeddings` endpoint. Its own documentation specifically lists BGE-M3 as a suitable choice. <Cite refs={["turn260300view3","turn278281search1"]}/>
+
+That means we can avoid installing Ollama just to satisfy Open WebUI's initial embedding requirement.
+
+To bypass the Hugging Face download, Desktop can read a `.env` file in its embedded Python environment. The documented path for this Desktop setup is `%APPDATA%\open-webui-desktop\python\Lib\.env`. Exit the Desktop app fully before editing it. <Cite refs={["turn260300view0","turn260300view2"]}/>
+
+The proposed contents are:
+
+```ini
+RAG_EMBEDDING_ENGINE=openai
+RAG_EMBEDDING_MODEL=bge-m3
+RAG_OPENAI_API_BASE_URL=http://127.0.0.1:5001/v1
+RAG_OPENAI_API_KEY=local-koboldcpp
+RESET_CONFIG_ON_START=True
+```
+
+`RESET_CONFIG_ON_START=True` is a one-time configuration reset so the environment settings can be applied on this fresh installation. Remove that line once Open WebUI starts successfully. It should not be left active for routine launches.
+
+The API key is only a non-empty placeholder for this local endpoint. KoboldCpp does not require a password unless one has been configured.
+
+**Important limitation:** your current Stheno launch has no embedding model loaded. The endpoint will not produce meaningful vectors until BGE-M3 is actually loaded with `--embeddingsmodel`. Don't ingest your RAG library or trust retrieval results until we've tested that `/v1/embeddings` returns a non-empty vector.
+
+This approach lets Open WebUI start without downloading the default model, while keeping the eventual RAG architecture local. We can verify the exact model path and server profile when BGE-M3 is available.
+
+One more correction to my earlier installation advice: the Desktop installer manages its embedded Python/runtime under the Windows user profile. The installer file being inside `C:\LocalAI\Applications\OpenWebUI` does not make the whole runtime portable there. We can configure the persistent data directory separately once the app starts, and move that data to E: before any large indexing operation. <Cite refs={["turn883273view1","turn302995search11"]}/>
+
+---
+
+## 8. Updated architecture document
+
+I've recorded the expanded design as a separate draft. It includes the RPG turn engine, the 5/10/20 audit schedule, model-role assignments, workflow editing, model-switching safeguards, RAG stages, common infrastructure and the Open WebUI startup workaround.
+
+[Download LocalAI Architecture Addendum v0.2 Draft](sandbox:/mnt/data/LocalAI_Architecture_Addendum_v0.2_Draft.md)
+
+Suggested location: `C:\LocalAI\Documentation\Architecture\`
+
+**My recommended next milestone remains modest:** get Open WebUI reliably started, connect it to the proven KoboldCpp endpoint, then build the model/runtime manager and workflow foundation. That gives every later council and module the same dependable machinery instead of turning each new feature into another independent project.
+
+------------------------------------------------------------------------------
+
+MESSAGE 44
+Role: user
+Node ID: 8ed46f2f-64e3-4388-8c8e-ed5d28b5078c
+Message ID: 8ed46f2f-64e3-4388-8c8e-ed5d28b5078c
+Parent node: e3486cda-ed83-4a36-89de-7d7d25625d04
+Child nodes: 
+Created: 2026-12-17T22:52:57.052000Z
+Content type: text
+Branch: current
+
+rpg llm council wise we'd also need to distinguish between starting a new rpg and continuing a saved session - for the first on the pipe structure would have the first round drop of to the council with things like hidden background stories and grand schemes - and an argument and check council for that.
+also: I'd want every regular rpg turn to still consult a council - just a tiny council, including a state check for inventory, credits, characters nearby the current scene and such things. 
+
+and important, since we're at this planning stage now: your previous benchmark revealed to you, that deepseek's logic and thinking are strong - it just can't apply it, when it gets tougher. Which led us to conclude that we may want to consider collecting it's log file for thinking and handing that to a different model, togehter with the relevant context. I like the log file idea in general, since it's no additional compute on the llm'
+
+indeed. 521mb download - it loads until approx. 18 mb and then stops every time. doesn't keep it in it's cache either - every attempt it starts new at 0. connection is stable - apparently it just considers it too slow... and from what I chose: ollama shouldn't download via open webui. however one caveat: I wasn't able to chose the install path for open webui, like you pointed out. it's still sitting in it's standard folder. 
+
+and C:\Users\horst\AppData\Local\Programs\open-webui - doesn't have a python folder.
+
+------------------------------------------------------------------------------
+
+MESSAGE 45
+Role: assistant
+Node ID: c1ca17a6-3960-43ec-a929-3ec78ff00723
+Message ID: c1ca17a6-3960-43ec-a929-3ec78ff00723
+Parent node: 8ed46f2f-64e3-4388-8c8e-ed5d28b5078c
+Child nodes: 
+Created: 2026-12-17T22:52:59.669681Z
+Content type: text
+Branch: current
+
+Two RPG requirements are now clear: **new campaign creation** must have a separate world-design and adversarial approval phase, while **every ordinary turn** still gets a small live-state council before the prose is written. I’d also treat DeepSeek’s reasoning trace as a first-class workflow artifact, not as disposable debugging output. I’m checking the Desktop app’s actual configuration layout before suggesting any file edits; my earlier `%APPDATA%...python\Lib\.env` path plainly does not match the installation you have.
+
+------------------------------------------------------------------------------
+
+MESSAGE 54
+Role: assistant
+Node ID: 75f1b38f-126b-4455-832a-32a10bc3ea53
+Message ID: 75f1b38f-126b-4455-832a-32a10bc3ea53
+Parent node: cbaa6465-356f-4b95-b506-8a8b4106c91d
+Child nodes: 
+Created: 2026-12-17T22:54:05.331433Z
+Content type: text
+Branch: current
+
+I found the actual v0.1.4 source, so we can be more precise than the earlier workaround: the Desktop app stores its own config under its Electron user-data folder, and that config already has a supported `envVars` field. Its **Advanced** settings also contain a managed-runtime install-location field, but it is not the same thing as the folder holding the desktop executable. We can configure the embedding backend without installing Ollama or touching the executable installation. <Cite refs={["turn747261view0","turn250639view0","turn860630view0"]}/>
+
+------------------------------------------------------------------------------
+
+MESSAGE 61
+Role: assistant
+Node ID: 91212fa9-c1ae-4cb7-a908-01d8357ccf6f
+Message ID: 91212fa9-c1ae-4cb7-a908-01d8357ccf6f
+Parent node: 82836e2c-4089-4a2c-b83b-5cc98680673f
+Child nodes: 
+Created: 2026-12-17T22:55:37.749646Z
+Content type: text
+Branch: current
+
+There are two important additions here. One concerns the RPG workflow itself, and the other is a correction to my earlier Open WebUI instructions. The latter is my mistake: I gave you the right general idea but did not distinguish the Desktop executable directory from its managed runtime directory.
+
+## 1. RPG: new campaign and continuing campaign must be separate workflows
+
+I would make them two distinct choices in the RPG menu.
+
+<box border radius="lg" padding={3} gap={3}>
+  **New RPG / Create campaign**
+
+  <list connector="solid" marker="number" gap={2}>
+    <list-item>
+      **Campaign brief**
+
+      Your setting, premise, character, tone, constraints and gameplay rules.
+    </list-item>
+    <list-item>
+      **World-building council**
+
+      DeepSeek develops the wider world, hidden history, factions, independent actors, grand schemes and off-screen developments.
+    </list-item>
+    <list-item>
+      **Adversarial review**
+
+      Ornith challenges the proposal. The challenged model gets exactly one counter opportunity.
+    </list-item>
+    <list-item>
+      **Arbitration and world-state creation**
+
+      Gemma resolves disagreements and establishes the accepted world foundation, including a distinction between facts, uncertainties and hidden information.
+    </list-item>
+    <list-item>
+      **Opening scene**
+
+      Stheno receives the player-facing information and writes the opening. It does not receive permission to reveal secrets that the player's character cannot know.
+    </list-item>
+    <list-item>
+      **Initial commit**
+
+      Create campaign records, state ledgers, hidden world records, timeline, campaign manifest and initial snapshot.
+    </list-item>
+  </list>
+  <divider color="subtle"/>
+  **Continue saved RPG**
+
+  <list connector="solid" marker="number" gap={2}>
+    <list-item>Load the campaign manifest and previous state snapshot.</list-item>
+    <list-item>Restore raw transcript, distilled history, recent events and unresolved issues.</list-item>
+    <list-item>Retrieve the relevant characters, locations, inventory, credits and objectives.</list-item>
+    <list-item>Run a recovery and consistency check.</list-item>
+    <list-item>Prepare the current-scene context for the regular turn council.</list-item>
+  </list>
+</box>
+
+The second path must never quietly regenerate the world. It restores the existing campaign, including its hidden schemes and established history.
+
+## 2. Every regular turn gets its own small council
+
+I agree. The 5/10/20-round audits should be additional layers, not substitutes for everyday continuity checks.
+
+My proposed regular-turn sequence:
+
+| Stage | Model | Responsibility |
+|---|---|---|
+| State audit | Phi-4-mini | Check inventory, credits, nearby characters, locations, knowledge and current objectives |
+| Scene planning | DeepSeek | Interpret the player's action and propose consequences, character actions and scene development |
+| Independent review | Ornith | Check the proposal against the actual state and challenge inconsistencies |
+| Arbitration | Gemma, when needed | Resolve material disagreements |
+| Prose | Stheno | Produce the final player-facing response |
+| State extraction | Phi-4-mini | Extract candidate changes from the completed turn |
+| Validation | Controller + model where needed | Validate and commit the changes |
+
+This is already a meaningful amount of work per turn. There is no reason to load Gemma for every routine decision if DeepSeek and Ornith agree and the state audit is clean.
+
+The important detail is that the state audit and state extraction are separate jobs. The first establishes what is true before the turn. The second identifies what changed after it.
+
+The controller should retain the state before and after each committed turn, with source references. If an NPC moves, an item changes owner, or a payment occurs, the system should be able to identify which player action and which approved event caused that change.
+
+The scheduled audits remain:
+
+- Every 5 rounds: immediate continuity and recent state.
+- Every 10 rounds: mid-term arcs, motivations, character knowledge and objectives.
+- Every 20 rounds: long-term canon, world simulation, faction developments and causal consistency.
+
+The mid- and long-term audits retain the exact one-counter rule we previously established. The long audit can use accepted short- and mid-term findings without losing its own independent assessment.
+
+## 3. DeepSeek's reasoning trace should be preserved
+
+This is particularly worthwhile.
+
+The architecture should distinguish three things:
+
+1. **Raw model response:** everything the API actually returns.
+2. **Final answer:** the content selected for the next workflow stage.
+3. **Reasoning trace:** any reasoning text exposed by the model, whether it is in a separate `reasoning_content` field or inside the response itself as a `<think>` section.
+
+KoboldCpp's compatible API can expose reasoning text separately from ordinary response content, depending on the model and response format. <Cite refs={["turn256343search2","turn256343search1"]}/>
+
+I would save the complete raw request and response before the controller extracts the final answer. That way we are not dependent on whether a particular adapter happens to preserve the reasoning field.
+
+<box border radius="lg" padding={3} gap={2}>
+  **DeepSeek reasoning review**
+
+  <box background="surface-secondary" radius="md" padding={2}>
+    **DeepSeek**
+
+    Original context → reasoning trace → final proposal
+  </box>
+  <box align="center"><icon name="arrow-down" color="secondary"/></box>
+  <box background="rgba(40,130,210,0.08)" radius="md" padding={2}>
+    **Ornith**
+
+    Receives the trace, the final proposal, the relevant context and canonical records.
+  </box>
+  <box align="center"><icon name="arrow-down" color="secondary"/></box>
+  **Comparison**
+
+  Did DeepSeek reach a valid conclusion in its reasoning but fail to apply it in the final answer? Did it overlook a contradiction? Did it base its conclusion on a false assumption?
+  <box align="center"><icon name="arrow-down" color="secondary"/></box>
+  **Corrected assessment passed to the arbiter**
+</box>
+
+The logging itself requires no additional inference. It adds storage and file operations, not model compute. The subsequent review does require an additional model call, but we can incorporate it into Ornith's ordinary critic stage.
+
+One qualification: this captures the reasoning text the model actually returns. It cannot recover internal computation that the model or API never exposes. And the trace is not automatically correct just because it looks thoughtful. We must still check it against campaign facts and source evidence.
+
+I would use append-only JSONL records, with separate files for raw conversations, reasoning traces, model runs, state changes and audit reports. That also gives us the ability to replay a failed workflow and understand precisely where it went wrong.
+
+---
+
+## 4. Open WebUI: you were looking in the wrong directory
+
+The Desktop executable and its managed Python installation are separate.
+
+For Open WebUI Desktop v0.1.4, the expected Windows layout is:
+
+<box border radius="lg" padding={3} gap={2}>
+  **Desktop executable**
+  <text color="secondary" size="xs">The location you found</text>
+  `C:\Users\horst\AppData\Local\Programs\open-webui\`
+
+  <divider color="subtle"/>
+  **Desktop user-data directory**
+  <text color="secondary" size="xs">The location to inspect next</text>
+  `C:\Users\horst\AppData\Roaming\open-webui-desktop\`
+
+  Typical contents:
+
+  ```text
+  open-webui-desktop\
+    config.json
+    python\
+      python.exe
+      Lib\
+        .env
+    logs\
+    data\
+  ```
+</box>
+
+The important distinction is that `%APPDATA%` means `AppData\Roaming`, not `AppData\Local`. The Desktop source confirms that its Python installation is placed inside its managed `installDir`, which defaults to the Electron user-data directory unless configured otherwise. <Cite refs={["turn250639view1","turn250639view2","turn517732view3"]}/>
+
+**Try this first:**
+
+Press `Win + R` and enter:
+
+```text
+%APPDATA%\open-webui-desktop
+```
+
+That should open the directory containing `config.json`. The Python directory, when using the default installation location, should be inside that directory.
+
+If `installDir` has been set to another location, its value in `config.json` tells us where the Python directory belongs.
+
+The v0.1.4 application also has a setting for the managed installation location and an environment-variable editor under Settings → General → Advanced. The installer itself does not offer that location selection during its initial installation. <Cite refs={["turn860630view0","turn747261view0"]}/>
+
+## 5. Why the 521 MB download starts over every time
+
+The failure matches a currently reported Open WebUI Desktop issue.
+
+The default embedding model is `sentence-transformers/all-MiniLM-L6-v2`. Open WebUI attempts to download its Hugging Face repository before the server finishes starting. The reported repository contains roughly 30 files and totals around 400–500 MB. <Cite refs={["turn517732view0","turn897653search5"]}/>
+
+I checked the Desktop v0.1.4 download implementation. It writes into a temporary file and, when the operation fails or is aborted, explicitly deletes that temporary file. That explains why every attempt can begin again at zero rather than resume from the previous 18 MB. <Cite refs={["turn747261view0"]}/>
+
+So this isn't an Ollama download. It's Open WebUI's own default Hugging Face embedding download.
+
+### The workaround I'd use
+
+We can configure Open WebUI to use KoboldCpp's OpenAI-compatible embedding endpoint instead of its default SentenceTransformers backend.
+
+That avoids installing Ollama and avoids downloading the default model.
+
+First, fully close Open WebUI, including its tray process. Then open:
+
+```text
+%APPDATA%\open-webui-desktop\config.json
+```
+
+Back up that file before editing it.
+
+Find the existing `envVars` property. Add the following entries to that object, preserving any other existing settings:
+
+```json
+{
+  "RESET_CONFIG_ON_START": "True",
+  "RAG_EMBEDDING_ENGINE": "openai",
+  "RAG_EMBEDDING_MODEL": "bge-m3",
+  "RAG_OPENAI_API_BASE_URL": "http://127.0.0.1:5001/v1",
+  "RAG_OPENAI_API_KEY": "local-koboldcpp"
+}
+```
+
+These are environment-variable entries, not a replacement for the entire configuration file.
+
+The temporary `RESET_CONFIG_ON_START=True` is important. Open WebUI stores certain configuration values in its database and may otherwise prefer previously saved defaults over later environment changes. The reset flag clears the saved settings and repopulates them from the supplied environment. <Cite refs={["turn749246search0","turn158159search0"]}/>
+
+<badge color="warning">Remove after first successful startup</badge>
+
+Once Open WebUI starts successfully, close it again and remove **only** the `RESET_CONFIG_ON_START` entry. Leave the embedding settings in place. Do not leave the reset flag active, because it would reset saved configuration every time the application starts.
+
+The OpenAI-compatible embedding endpoint is supported by KoboldCpp through `/v1/embeddings`, using its `--embeddingsmodel` option. <Cite refs={["turn256343search0","turn256343search1"]}/>
+
+One limitation: this establishes the future BGE-M3 connection. You have to load the actual BGE-M3 GGUF into KoboldCpp with `--embeddingsmodel` before any real document embeddings can be generated. Until then, don't ingest the RAG library. We must test that the endpoint returns a non-empty vector first.
+
+---
+
+## 6. Updated architecture draft
+
+I've consolidated the new requirements into v0.3. It now includes separate new/continue RPG entry paths, a mandatory normal-turn council, scheduled audits, DeepSeek reasoning-trace preservation and review, model switching, candidate roles, RAG workflows and the shared infrastructure for future modules.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" gap={2}>
+    <icon name="file-text" size="2xl"/>
+    <box flex="1" gap={0}>
+      **LocalAI Architecture Addendum v0.3**
+      <caption>Markdown · Design draft · 28 KB</caption>
+    </box>
+  </row>
+  [Download v0.3 architecture draft](sandbox:/mnt/data/LocalAI_Architecture_Addendum_v0.3_Draft.md)
+  <caption>Suggested destination: `C:\LocalAI\Documentation\Architecture\`</caption>
+</box>
+
+I would not add another software component at this point. We already have the important architectural pieces identified. The immediate technical priority is getting Open WebUI to start, then building the shared controller and runtime manager. Once those work, the RPG and RAG workflows become configurations and modules built on top of functioning infrastructure, rather than separate applications all trying to manage models independently.
+
+------------------------------------------------------------------------------
+
+MESSAGE 62
+Role: user
+Node ID: a19776f4-b3e6-450f-a57f-818d024a2809
+Message ID: a19776f4-b3e6-450f-a57f-818d024a2809
+Parent node: 91212fa9-c1ae-4cb7-a908-01d8357ccf6f
+Child nodes: 
+Created: 2026-12-17T23:05:28.896000Z
+Content type: text
+Branch: current
+
+isn't there a way for me to download that 521mb thing directly from huggingface? then extracting it into the existing open webui folder structure? I'm downloading 30gb models from them after all - successfully. It's just that, apparently, open webui has a x minute timer for the 521mb download to be finished. When I happen to have 18mb. No patience these kids... 
+
+and no - that appdata directory cannot be found.
+
+------------------------------------------------------------------------------
+
+MESSAGE 70
+Role: assistant
+Node ID: 214e4cdc-c5aa-4664-911b-38c77c934b55
+Message ID: 214e4cdc-c5aa-4664-911b-38c77c934b55
+Parent node: 5b17d6e7-cd4f-4261-909e-437d52350a3b
+Child nodes: 
+Created: 2026-12-17T23:06:41.884656Z
+Content type: text
+Branch: current
+
+Yes. And this is probably the better solution. We can download the model files directly from Hugging Face, assemble the model locally and tell Open WebUI to use that directory. No timeout, no repeated download, no need to install Ollama.
+
+There is an additional advantage: **we don't need the entire 521 MB download.**
+
+## 1. Download only the files Open WebUI needs
+
+The current Hugging Face repository for <Entity value="all-MiniLM-L6-v2" category="software" disambig="Sentence Transformers text embedding model"/> lists about 977 MB in total. That includes several alternative model formats: PyTorch, TensorFlow, ONNX and OpenVINO. We don't need those duplicates. <Cite refs={["turn746420search1","turn540123search7"]}/>
+
+The standard Sentence Transformers model can use the 90.9 MB Safetensors weights plus its configuration, tokenizer and pooling files. <Cite refs={["turn540123search5","turn540123search6"]}/>
+
+I'd download these ten files using JDownloader. They're all direct Hugging Face download links.
+
+<box border radius="lg" padding={3} gap={3}>
+  **Model files**
+
+  <row align="center" justify="between">
+    **Main model weights**
+    <badge color="success">90.9 MB</badge>
+  </row>
+  <Link url="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/model.safetensors" title="model.safetensors"/>
+
+  <divider color="subtle"/>
+  **Root configuration and tokenizer files**
+
+  {#each ["config.json","config_sentence_transformers.json","modules.json","sentence_bert_config.json","special_tokens_map.json","tokenizer.json","tokenizer_config.json","vocab.txt"] as f}
+    <row align="center" justify="between">
+      <text size="sm">{f}</text>
+      <Link url={"https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/"+f} title="Download"/>
+    </row>
+  {/each}
+  <divider color="subtle"/>
+  **Pooling configuration**
+
+  <Link url="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/1_Pooling/config.json" title="1_Pooling/config.json"/>
+
+  <text color="secondary" size="xs">The weights are the only substantial file. The rest are small configuration and tokenizer files.</text>
+</box>
+
+No need for `pytorch_model.bin`, `tf_model.h5`, `rust_model.ot`, the ONNX folder or the OpenVINO files.
+
+## 2. Assemble the folder
+
+I'd put it here:
+
+```text
+C:\LocalAI\Models\Embeddings\
+└── all-MiniLM-L6-v2\
+    ├── config.json
+    ├── config_sentence_transformers.json
+    ├── modules.json
+    ├── model.safetensors
+    ├── sentence_bert_config.json
+    ├── special_tokens_map.json
+    ├── tokenizer.json
+    ├── tokenizer_config.json
+    ├── vocab.txt
+    └── 1_Pooling\
+        └── config.json
+```
+
+The subfolder is important. `modules.json` describes the Transformer, Pooling and Normalize components. The pooling configuration tells Sentence Transformers how to turn token representations into the final 384-dimensional embedding. <Cite refs={["turn540123search2","turn540123search8"]}/>
+
+This is a normal local Sentence Transformers model directory, not an arbitrary collection of downloaded weights.
+
+## 3. Tell Open WebUI to use the local directory
+
+I need to correct two things from my earlier instructions.
+
+First, I gave you an incorrect default directory name. The Desktop v0.1.4 package identifies itself as `open-webui`, not `open-webui-desktop`. Its Electron user-data folder is normally:
+
+```text
+C:\Users\horst\AppData\Roaming\open-webui
+```
+
+The source confirms that the configuration file is called `config.json` and lives in Electron's user-data directory. <Cite refs={["turn977549view0","turn977549view1","turn977549view2"]}/>
+
+Second, the earlier `.env` path inside the Python installation was wrong. We should use the Desktop application's own `config.json`, which has a supported `envVars` property. No need to edit its embedded Python installation.
+
+**Let's locate that file first.**
+
+Press `Win + R` and enter:
+
+```text
+%APPDATA%
+```
+
+That opens the actual roaming application-data directory, regardless of its location.
+
+Look for `open-webui` rather than `open-webui-desktop`.
+
+If it still isn't visible, open PowerShell and paste:
+
+```powershell
+Write-Host "APPDATA: $env:APPDATA"
+Write-Host "LOCALAPPDATA: $env:LOCALAPPDATA"
+
+$roots = @($env:APPDATA, $env:LOCALAPPDATA)
+
+foreach ($root in $roots) {
+    Write-Host "`nSearching: $root"
+
+    Get-ChildItem $root -Directory -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match 'open|webui' } |
+        Select-Object -ExpandProperty FullName
+}
+```
+
+That will show the actual matching directories instead of us playing guessing games with Microsoft's folder naming.
+
+## 4. The configuration we will use
+
+Once we've located `config.json`, back it up and add these entries to its existing `envVars` object:
+
+```json
+"envVars": {
+  "RAG_EMBEDDING_MODEL": "C:\\LocalAI\\Models\\Embeddings\\all-MiniLM-L6-v2",
+  "RAG_EMBEDDING_MODEL_AUTO_UPDATE": "False"
+}
+```
+
+If `envVars` already has entries, add these two rather than replacing them.
+
+This tells Open WebUI to load the local directory and disables automatic model updating. The backend supports an existing local model directory as the model path. <Cite refs={["turn540123search3","turn746420search11"]}/>
+
+**Do not add the earlier `RESET_CONFIG_ON_START=True` setting.** I don't want to risk resetting your saved configuration. Also disregard the earlier suggestion to switch to the OpenAI-compatible embedding engine for this particular route.
+
+## 5. One final detail about the missing Python folder
+
+The Desktop source confirms that the embedded Python runtime is installed under:
+
+```text
+<installDir>\python\
+```
+
+The `installDir` can be changed independently in Desktop settings, and its default is the user-data directory. <Cite refs={["turn977549view2","turn563059view0"]}/>
+
+So the missing `python` folder under your `Local\Programs\open-webui` installation is perfectly consistent with how this application is designed. It doesn't belong there.
+
+---
+
+**I'd do this in two stages:** download and assemble the roughly 92 MB model first, then locate the actual Desktop `config.json`. Once we have the latter, we can configure it precisely without guessing paths or disturbing the rest of the installation.
+
+------------------------------------------------------------------------------
+
+MESSAGE 71
+Role: user
+Node ID: d95d7081-124b-47d3-adb5-9f4fc4c69dcb
+Message ID: d95d7081-124b-47d3-adb5-9f4fc4c69dcb
+Parent node: 214e4cdc-c5aa-4664-911b-38c77c934b55
+Child nodes: 
+Created: 2026-12-17T23:32:30.262000Z
+Content type: text
+Branch: current
+
+one more to define: the llm council for the rpg cannot use a predefined "credit" tracker - else it's way less immersive for a real world, lotr setting or otherwise constellations, where the money isn't credits. same goes for other things - which brings me to one additional layer to possibly implement somehow: I'd like to feed the entire thing initially with what the appropriate council deems relevant from the library. wookiepedia offline and other things like that and possibly .md files, srt files, or whatever. and only then it goes into the initial world building council for a fresh start. also immensly helpful for any crossover. of characters and franchises. 
+
+open webui:
+download completed, copied into the new folder structure, where I've only created all-MiniLM-L6-v2, and in there: 1_Pooling, config.json and the safetensors. 
+In 1_Pooling is another config.json - both these I have filled with the code from the huggingface config you've linked above. 
+However, I still don't know where to find the config.json you initially referred to, where I can change the directory - because the app won't let me get that far. I'd first need to start open webui, before it let's me change that in the settings - but it won't start due to the download. 
+Please tell me what to do next from here.
+
+------------------------------------------------------------------------------
+
+MESSAGE 76
+Role: assistant
+Node ID: 6b5d60c8-4c29-4e9a-a428-b2348e94d224
+Message ID: 6b5d60c8-4c29-4e9a-a428-b2348e94d224
+Parent node: 6a9fb3f7-e07d-4562-8e10-4f3b93a24224
+Child nodes: 
+Created: 2026-12-17T23:33:32.813057Z
+Content type: text
+Branch: current
+
+Two separate things to sort out here. First, the RPG architecture needs a setting-dependent world model rather than hardcoded game mechanics. Second, your Open WebUI embedding model is almost ready, but the folder is currently incomplete.
+
+## 1. RPG: make the campaign define its own rules and records
+
+Agreed. There should be no universal credit tracker, currency field, or fixed inventory assumptions.
+
+I'd make the RPG controller use a **campaign-specific schema**, generated and approved during campaign creation.
+
+For example:
+
+| Campaign | Economy and inventory |
+|---|---|
+| Star Wars | Galactic credits, local currencies, debts, ship ownership, equipment |
+| Middle-earth | Copper, silver and gold denominations where applicable, barter, provisions, equipment |
+| Modern setting | National currencies, bank accounts, cash, possessions |
+| Original science fiction | Whatever economic system the setting actually establishes |
+
+The underlying records remain generic. Each asset has an owner, quantity, location, condition, provenance and relevant properties. A currency is simply a type of economic asset with campaign-defined denominations and conversion rules.
+
+The initial council establishes which fields are relevant. It can also define entirely new record types, such as Force-sensitive abilities, magical artifacts, starship fuel, political influence or relationships between factions.
+
+### Library preparation before worldbuilding
+
+I'd add a separate stage before the new-campaign council:
+
+<box border radius="lg" padding={3} gap={2}>
+  **New campaign preparation**
+  <box background="surface-secondary" radius="md" padding={3}>
+    **1. Campaign brief**
+
+    Setting, franchises, crossover requirements, characters, tone and desired canon fidelity.
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  <box background="surface-secondary" radius="md" padding={3}>
+    **2. Library research council**
+
+    Identify relevant sources, expand search terms, retrieve material and identify conflicts.
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  <box background="surface-secondary" radius="md" padding={3}>
+    **3. Source preparation**
+
+    Extract useful facts, timelines, character profiles, locations, terminology and setting rules. Retain references to original files and passages.
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  <box background="surface-secondary" radius="md" padding={3}>
+    **4. Campaign schema and canon policy**
+
+    Establish the economy, units, inventory, chronology, factions, knowledge rules and source precedence.
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  <box background="rgba(40,130,210,0.09)" radius="md" padding={3}>
+    **5. Initial worldbuilding council**
+
+    DeepSeek and Ornith develop and challenge the world. Gemma arbitrates and approves the foundations.
+  </box>
+  <icon name="arrow-down" color="secondary"/>
+  **6. Campaign initialization and opening scene**
+</box>
+
+This is especially useful for crossovers. Imagine a Star Wars / Lord of the Rings campaign. We should not simply retrieve two encyclopedias and throw them into one context. The preparation council needs to identify overlapping concepts, contradictory assumptions, incompatible timelines and the rules that the crossover must establish.
+
+It should support `.txt`, `.md`, `.json`, `.srt`, EPUB and other useful formats. Subtitles can be particularly valuable for dialogue, events and character behaviour, provided timestamps and episode references survive extraction.
+
+One thing I would add is a **source hierarchy**. Official source material, your own campaign documents, reference wikis, fan theories and previous model-generated material must not silently become equally authoritative. The campaign's setup council decides how these are weighted.
+
+This becomes a reusable Library Preparation service. RAG, writing research and even future information-monitoring modules can benefit from the same file parsing, metadata extraction and source tracking.
+
+---
+
+## 2. Open WebUI: your model folder needs seven more files
+
+The good news is that the three files you already have are the important large components:
+
+- `model.safetensors` contains the model weights.
+- The root `config.json` describes the Transformer.
+- `1_Pooling/config.json` describes the pooling operation.
+
+The two configuration files must contain their respective, different Hugging Face contents. They are not interchangeable.
+
+The repository's `modules.json` describes the sequence of Transformer, Pooling and Normalize modules. The tokenizer files are also needed for actual embedding inference. <Cite refs={["turn416554search0","turn416554search1","turn416554search3"]}/>
+
+Download these seven remaining files into their corresponding locations:
+
+<box border radius="lg" padding={3} gap={3}>
+  **Remaining files for all-MiniLM-L6-v2**
+
+  {#each [{name:"modules.json",url:"https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json",dest:"Model root"},{name:"config_sentence_transformers.json",url:"https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/config_sentence_transformers.json",dest:"Model root"},{name:"sentence_bert_config.json",url:"https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/sentence_bert_config.json",dest:"Model root"},{name:"special_tokens_map.json",url:"https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/special_tokens_map.json",dest:"Model root"},{name:"tokenizer.json",url:"https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer.json",dest:"Model root"},{name:"tokenizer_config.json",url:"https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json",dest:"Model root"},{name:"vocab.txt",url:"https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/vocab.txt",dest:"Model root"}] as f}
+    <row align="center">
+      <box flex="1" gap={0}>
+        **{f.name}**
+        <caption>{f.dest}</caption>
+      </box>
+      <button size="sm" variant="outline" onClick={()=>GenUI.openUrl(f.url)}>Download <icon name="download" size="xs"/></button>
+    </row>
+  {/each}
+</box>
+
+The completed structure should be:
+
+```text
+C:\LocalAI\Models\Embeddings\all-MiniLM-L6-v2\
+    config.json
+    config_sentence_transformers.json
+    modules.json
+    model.safetensors
+    sentence_bert_config.json
+    special_tokens_map.json
+    tokenizer.json
+    tokenizer_config.json
+    vocab.txt
+    1_Pooling\
+        config.json
+```
+
+No ONNX, TensorFlow, OpenVINO or duplicate PyTorch weights are needed.
+
+## 3. Find the correct Desktop configuration directory
+
+I made a mistake with the earlier folder names. The official Desktop packaging identifies the product as `Open WebUI`, with a space. Electron uses the application name to construct its default Windows user-data directory. <Cite refs={["turn995159search0","turn995159search1"]}/>
+
+The expected location is therefore:
+
+```text
+%APPDATA%\Open WebUI\config.json
+```
+
+Try this in `Win + R`:
+
+```text
+%APPDATA%\Open WebUI
+```
+
+It should open the Desktop application's user-data directory, not the `Local\Programs` installation folder.
+
+If it does not exist, run this in PowerShell. This time we will inspect the actual Windows environment rather than inventing another directory name.
+
+```powershell
+Write-Host "Roaming AppData:" $env:APPDATA
+Write-Host "Local AppData:" $env:LOCALAPPDATA
+
+Write-Host "`nChecking expected folder:"
+$expected = Join-Path $env:APPDATA "Open WebUI"
+Write-Host $expected
+Write-Host "Exists:" (Test-Path $expected)
+
+Write-Host "`nMatching application folders:"
+foreach ($root in @($env:APPDATA, $env:LOCALAPPDATA)) {
+    if (Test-Path $root) {
+        Get-ChildItem -LiteralPath $root -Directory -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match "open|webui" } |
+            Select-Object -ExpandProperty FullName
+    }
+}
+```
+
+The Desktop source confirms that its `config.json` lives in Electron's user-data directory and supports an `envVars` property. <Cite refs={["turn248848view3","turn248848view2"]}/>
+
+## 4. Configure Open WebUI to use your local model
+
+Once we have the correct `config.json`, we can bypass Hugging Face downloads completely.
+
+The Open WebUI backend supports loading a Sentence Transformers model from an existing local directory. Its model-path resolution checks whether the supplied path already exists before attempting a repository lookup. <Cite refs={["turn231341search3","turn723082view1"]}/>
+
+The settings we need are:
+
+```json
+"envVars": {
+    "RAG_EMBEDDING_MODEL": "C:\\LocalAI\\Models\\Embeddings\\all-MiniLM-L6-v2",
+    "RAG_EMBEDDING_MODEL_AUTO_UPDATE": "False",
+    "RESET_CONFIG_ON_START": "True"
+}
+```
+
+These are strings because the Desktop application's environment-variable editor stores key/value pairs as strings.
+
+**Important:** merge these entries into the existing `envVars` section. Do not replace the entire configuration file if it already contains other properties.
+
+`RESET_CONFIG_ON_START=True` is temporary. Open WebUI saves embedding configuration in its database, which can override environment variables. This one-time reset clears previously saved defaults and reapplies our local model configuration. Since you haven't completed the initial setup, there should not be meaningful settings to lose. <Cite refs={["turn200731view2","turn723082view0"]}/>
+
+After the first successful startup:
+
+1. Close Open WebUI.
+2. Remove `RESET_CONFIG_ON_START` from `envVars`.
+3. Keep the other two entries.
+
+We deliberately leave `RAG_EMBEDDING_ENGINE` unset. That keeps Open WebUI on its built-in Sentence Transformers backend. No Ollama, no second inference service and no unnecessary new installation.
+
+<badge color="success">Expected result</badge> Open WebUI loads the local model directory and no longer needs to download the default embedding repository at startup.
+
+---
+
+**What I recommend doing now:** finish the seven small downloads, then try `%APPDATA%\Open WebUI`. If that directory is still absent, paste the PowerShell output here before creating or editing any configuration file. That will let me identify the exact path instead of sending you on another tour of Windows' increasingly imaginative folder conventions.
+
+------------------------------------------------------------------------------
+
+MESSAGE 77
+Role: user
+Node ID: 35d64812-0153-4f37-b6f1-abfa9303fb62
+Message ID: 35d64812-0153-4f37-b6f1-abfa9303fb62
+Parent node: 6b5d60c8-4c29-4e9a-a428-b2348e94d224
+Child nodes: 
+Created: 2026-12-17T23:46:19.770000Z
+Content type: text
+Branch: current
+
+alright, that clears up a miscommunication from one response further above: you didn't correctly link the huggingface links. only the pooling/config.json and the safetensors where actual links - I supposed config.json = config.json - so now I have both filled with the content that belongs into one specific one. can you please give me the entire linklist with all the .json files again, please? that I way I won't further mix things up.
+
+------------------------------------------------------------------------------
+
+MESSAGE 82
+Role: assistant
+Node ID: 5912e54a-8edd-4f0b-9116-1703edac1bf7
+Message ID: 5912e54a-8edd-4f0b-9116-1703edac1bf7
+Parent node: 2e7ce01f-ced6-47a0-b851-ce3ea1e48aec
+Child nodes: 
+Created: 2026-12-17T23:46:35.263071Z
+Content type: text
+Branch: current
+
+You're right. I made that unnecessarily confusing by giving you links that weren't consistently rendered. Let's make this unambiguous. Below are the **direct Hugging Face download links**, with the exact destination for every file.
+
+Repository: [sentence-transformers/all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/main). <Cite refs={["turn621142search1"]}/>
+
+## 1. Root directory JSON files
+
+All these belong directly inside:
+
+`C:\LocalAI\Models\Embeddings\all-MiniLM-L6-v2\`
+
+| File | Direct download |
+|---|---|
+| `config.json` | [DOWNLOAD config.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/config.json) |
+| `config_sentence_transformers.json` | [DOWNLOAD config_sentence_transformers.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/config_sentence_transformers.json) |
+| `modules.json` | [DOWNLOAD modules.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/modules.json) |
+| `sentence_bert_config.json` | [DOWNLOAD sentence_bert_config.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/sentence_bert_config.json) |
+| `special_tokens_map.json` | [DOWNLOAD special_tokens_map.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/special_tokens_map.json) |
+| `tokenizer.json` | [DOWNLOAD tokenizer.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer.json) |
+| `tokenizer_config.json` | [DOWNLOAD tokenizer_config.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/tokenizer_config.json) |
+| `data_config.json` | [DOWNLOAD data_config.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/data_config.json) |
+
+`data_config.json` is included for completeness, but isn't needed for ordinary inference.
+
+## 2. Pooling directory JSON file
+
+This one belongs in the subdirectory:
+
+`C:\LocalAI\Models\Embeddings\all-MiniLM-L6-v2\1_Pooling\`
+
+| File | Direct download |
+|---|---|
+| `config.json` | [DOWNLOAD 1_Pooling/config.json](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/1_Pooling/config.json) |
+
+This is a different file from the root `config.json`. Same filename, completely different contents. Because apparently one filename per purpose would have been too convenient.
+
+## 3. Important: correct the two files you already created
+
+<box border radius="lg" padding={3} gap={3}>
+  <box gap={1}>
+    <badge color="info">Root directory</badge>
+    **`all-MiniLM-L6-v2\config.json`**
+
+    Must contain the BERT architecture configuration.
+
+    Look for entries such as:
+
+    ```json
+    "architectures": ["BertModel"],
+    "hidden_size": 384,
+    "model_type": "bert"
+    ```
+
+    Download the root `config.json` above and replace your current file with it.
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    <badge color="info">Pooling directory</badge>
+    **`all-MiniLM-L6-v2\1_Pooling\config.json`**
+
+    Must contain the pooling configuration.
+
+    Its distinctive entries are:
+
+    ```json
+    "word_embedding_dimension": 384,
+    "pooling_mode_mean_tokens": true,
+    "pooling_mode_cls_token": false
+    ```
+
+    Download the nested `1_Pooling/config.json` above and replace your current file with it.
+  </box>
+</box>
+
+## 4. Final folder checklist
+
+You already have `model.safetensors`. Your finished directory should look like this:
+
+```text
+all-MiniLM-L6-v2\
+│
+├── config.json
+├── config_sentence_transformers.json
+├── data_config.json
+├── modules.json
+├── model.safetensors
+├── sentence_bert_config.json
+├── special_tokens_map.json
+├── tokenizer.json
+├── tokenizer_config.json
+├── vocab.txt
+│
+└── 1_Pooling\
+    └── config.json
+```
+
+The only optional file in that list is `data_config.json`.
+
+**Do not download another model or replace the Safetensors file.** Just correct the two configurations and collect the remaining small JSON and tokenizer files. Then we can verify the folder before touching Open WebUI's configuration.
+
+------------------------------------------------------------------------------
+
+MESSAGE 83
+Role: user
+Node ID: 9f747510-f7fa-4199-a367-9cc825e8c6aa
+Message ID: 9f747510-f7fa-4199-a367-9cc825e8c6aa
+Parent node: 5912e54a-8edd-4f0b-9116-1703edac1bf7
+Child nodes: 
+Created: 2026-12-17T23:58:59.976000Z
+Content type: text
+Branch: current
+
+C:\Users\horst\AppData\Roaming\open-webui
+C:\Users\horst\AppData\Local\open-webui-updater
+C:\Users\horst\AppData\Local\openvr
+which one please - I'm starting to lose any focus right now.
+
+------------------------------------------------------------------------------
+
+MESSAGE 84
+Role: assistant
+Node ID: ca89e112-b558-4304-aac4-8969b03a80cf
+Message ID: ca89e112-b558-4304-aac4-8969b03a80cf
+Parent node: 9f747510-f7fa-4199-a367-9cc825e8c6aa
+Child nodes: 
+Created: 2026-12-17T23:59:03.317336Z
+Content type: text
+Branch: current
+
+The first one:
+
+`C:\Users\horst\AppData\Roaming\open-webui`
+
+<badge color="success">Use this folder</badge>
+
+Open it and look for `config.json`.
+
+Ignore the other two. `open-webui-updater` is the updater, and `openvr` is unrelated.
+
+One step at a time. No more folder archaeology today.
+
+------------------------------------------------------------------------------
+
+MESSAGE 85
+Role: user
+Node ID: e9121d44-ba96-44de-b5c7-05393af17ba9
+Message ID: e9121d44-ba96-44de-b5c7-05393af17ba9
+Parent node: ca89e112-b558-4304-aac4-8969b03a80cf
+Child nodes: 
+Created: 2026-12-18T00:00:29.939000Z
+Content type: text
+Branch: current
+
+{
+  "version": 1,
+  "automaticUpdates": false,
+  "runInBackground": true,
+  "startMinimized": false,
+  "showMenuBarIcon": true,
+  "globalShortcut": "CommandOrControl+Shift+O",
+  "installDir": "",
+  "dataDir": "",
+  "localServer": {
+    "port": 8080,
+    "serveOnLocalNetwork": false,
+    "autoUpdate": false
+  },
+  "llamaCpp": {
+    "enabled": false,
+    "version": "latest",
+    "variant": "cpu",
+    "extraArgs": []
+  },
+  "envVars": {},
+  "windowBounds": {
+    "x": 127,
+    "y": 31,
+    "width": 1290,
+    "height": 813
+  },
+  "windowMaximized": false
+}
+
+------------------------------------------------------------------------------
+
+MESSAGE 86
+Role: assistant
+Node ID: c4993d78-a8c8-4971-8a15-f1345a2fb8d9
+Message ID: c4993d78-a8c8-4971-8a15-f1345a2fb8d9
+Parent node: e9121d44-ba96-44de-b5c7-05393af17ba9
+Child nodes: 
+Created: 2026-12-18T00:00:31.837287Z
+Content type: text
+Branch: current
+
+Good. This confirms the Desktop configuration has an `envVars` section, so we can add the settings without disturbing the rest of the file.
+
+Replace this:
+
+```json
+"envVars": {},
+```
+
+with:
+
+```json
+"envVars": {
+  "RAG_EMBEDDING_MODEL": "C:\\LocalAI\\Models\\Embeddings\\all-MiniLM-L6-v2",
+  "RAG_EMBEDDING_MODEL_AUTO_UPDATE": "False"
+},
+```
+
+Leave everything else unchanged.
+
+**One correction to my earlier instructions:** don't add `RESET_CONFIG_ON_START` yet. We should avoid resetting more of Open WebUI's configuration than necessary.
+
+Save the file, then start Open WebUI. If it still tries downloading the embedding model, or reports a model-loading error, capture the relevant log output. That will tell us whether it accepted the local model path or whether this Desktop version uses a different configuration mechanism.
+
+------------------------------------------------------------------------------
+
+MESSAGE 87
+Role: user
+Node ID: 0a4936d4-c26d-494f-9946-e90be1357bef
+Message ID: 0a4936d4-c26d-494f-9946-e90be1357bef
+Parent node: c4993d78-a8c8-4971-8a15-f1345a2fb8d9
+Child nodes: 
+Created: 2026-12-18T00:04:44.358000Z
+Content type: text
+Branch: current
+
+[No readable text; structured content is preserved in selected_messages.jsonl.]
+
+------------------------------------------------------------------------------
+
+MESSAGE 93
+Role: assistant
+Node ID: 916d48f9-9952-4a63-afc4-6b0344bb270d
+Message ID: 916d48f9-9952-4a63-afc4-6b0344bb270d
+Parent node: 1eb396e7-6dd8-466c-b992-bf815f85e925
+Child nodes: 
+Created: 2026-12-18T00:04:52.608119Z
+Content type: text
+Branch: current
+
+The log confirms that our configuration change was **partially successful**: Open WebUI recognises the path you supplied:
+
+`C:\LocalAI\Models\Embeddings\all-MiniLM-L6-v2`
+
+But it is still trying to load the Hugging Face repository ID `sentence-transformers/all-MiniLM-L6-v2`, rather than loading directly from that local folder. That's the important discrepancy.
+
+The initial error says its Hugging Face cache is incomplete. Later, it starts downloading `model.safetensors`, reaches about 16.6 MB, and then the process is aborted. So we haven't yet confirmed that the local model itself is faulty. <FileCite ref_id="turn0file0" line_range_start={18} line_range_end={20} /> <FileCite ref_id="turn0file0" line_range_start={75} line_range_end={75} /> <FileCite ref_id="turn0file0" line_range_start={458} line_range_end={466} />
+
+The likely cause is that Open WebUI has a **persisted embedding setting** in its database. The environment variable supplies a default, but a previously saved setting can take precedence. Open WebUI documents that the embedding model is stored under `rag.embedding_model`. <Cite refs={["turn107380search0","turn107380search5"]}/>
+
+**Next step:**
+
+1. Start Open WebUI and try opening `http://127.0.0.1:8080`.
+2. If the interface opens, go to **Admin Settings → Documents**.
+3. Find the Embedding Model field and replace its contents with:
+
+   `C:\LocalAI\Models\Embeddings\all-MiniLM-L6-v2`
+
+4. Apply/update the embedding model.
+
+That should make Sentence Transformers load from your local directory instead of looking for the Hugging Face repository. Open WebUI supports local model paths. <Cite refs={["turn107380search6","turn107380search10"]}/>
+
+Don't download anything else or alter the model files yet. The log suggests we have a configuration-precedence problem, not evidence of a broken model. The CORS and Windows symlink warnings are not the cause of this failure.
+
+------------------------------------------------------------------------------
+

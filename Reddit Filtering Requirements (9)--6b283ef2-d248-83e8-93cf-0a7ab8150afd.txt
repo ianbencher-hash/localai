@@ -1,0 +1,479 @@
+Conversation: Reddit Filtering Requirements (9)
+Filename theme: Reddit Filtering Requirements (9)
+Conversation ID: 6b283ef2-d248-83e8-93cf-0a7ab8150afd
+Created UTC: 2026-12-20T20:47:50.882714Z
+Updated UTC: 2026-12-20T21:17:30.531492Z
+Source member: conversations-001.json
+Mapping nodes: 14; message nodes: 13
+All mapping nodes and raw message content are preserved in the accompanying JSONL files.
+
+==============================================================================
+
+MESSAGE 1
+Role: assistant
+Node ID: c0a309e5-0082-46d9-ae4e-4619eded478c
+Message ID: c0a309e5-0082-46d9-ae4e-4619eded478c
+Parent node: 491a5f2d-79b6-46b9-a733-f1720c748df4
+Child nodes: 
+Created: 2026-12-20T20:12:32.574612Z
+Content type: text
+Branch: current
+
+**GitHub works.** The repository is public and accessible without signing in. The ZIP is present, and GitHub reports its size as **574 KB**. <Cite refs={["turn675308view0","turn675308view1"]}/>
+
+The remaining obstacle is downloading the actual binary. I can read the repository page and its metadata, but the web reader rejects GitHub's raw ZIP response. I haven't retrieved the archive itself yet.
+
+I've found another route: the **GitHub integration** can access repository files directly. I've surfaced the connection option in the chat.
+
+Once you connect it, I can retrieve:
+
+`ianbencher-hash/localai`
+ 
+`60 first StandaloneModel Benchmark batch.zip`
+
+Then I'll inspect the archive, verify its contents and hashes, and begin the benchmark analysis we discussed.
+
+No WordPress, message board or elaborate document gymnastics required. GitHub was the right idea.
+
+------------------------------------------------------------------------------
+
+MESSAGE 2
+Role: user
+Node ID: 44fcbdf4-11bc-42d3-9686-97cfaab96cd9
+Message ID: 44fcbdf4-11bc-42d3-9686-97cfaab96cd9
+Parent node: c0a309e5-0082-46d9-ae4e-4619eded478c
+Child nodes: 
+Created: 2026-12-20T20:48:03.531000Z
+Content type: text
+Branch: current
+
+Disclaimer: The previous chat ended because of context window full. The moment I wanted to start a new chat, I decided this may as well be the time, where I can sort the relevant chats into the project-management here, which we've previously discussed. So far so good. But the old continuity chat-window was replaced with the project view and after accessing the old end of the chat again and choosing the new chat there, I cannot enable "think" right now!? greyed out. while a completely new chat on the front page would let me enable "think"? 
+*
+just for future necessities: I can easily re-upload, with or without zip package. or upload the entire localai-folder without the gguf and stuff like that. and: that "connect" button immediately failed. like it didn't even try to establish a connection on this very slow internet, that I experience right now - no idea, if that affected anything. upload is faster than download for me. 
+*
+you know what I'm thinking while reading your analysis? we should also separate deepseeks thinking from it's response. maybe we find a sweetspot, where its thinking can be used. 
+*
+nemotron's weakness regarding invalid certainty values could maybe be further decompartmentalized within a pipeline to become less destructive?
+*
+And what I'd like you to do now, is the next update, with newly designed benchmarks that build on these results, including some benchmarks per model with highly speculative values. This update should also make sure, that the old benchmarks are not visible anymore, but still archived. and speaking of archive: I'd like you to add another thing to this next patch: The flagged and searchable results of these benchmarks, so that we have a starting data-base for the later controller/llm automation. feel free to argue the steps, but next thing should be the next benchmarks, as previously established.
+
+------------------------------------------------------------------------------
+
+MESSAGE 7
+Role: assistant
+Node ID: b59b90c4-fbd4-430a-aaf6-8fc78583c7da
+Message ID: b59b90c4-fbd4-430a-aaf6-8fc78583c7da
+Parent node: 62d78c45-e810-4f6a-bc87-a01b356c1e7d
+Child nodes: 
+Created: 2026-12-20T20:48:05.567243Z
+Content type: text
+Branch: current
+
+There are three worthwhile changes in your proposal, and I agree with the direction. I would, however, make one adjustment to the order: **the next benchmark round should be designed from the actual results, not merely from the current preset registry.** That means preserving the old evidence, identifying what it failed to answer, and then designing tests that discriminate between competing explanations.
+
+Your two model observations are particularly important:
+
+- **DeepSeek:** we should capture its reasoning and final response as separate outputs, score them independently, and measure consistency between them. A useful reasoning trace that produces an incorrect final answer is not a successful result. We should test whether a separate extraction/integration stage can recover the useful reasoning without inheriting its final-answer weaknesses.
+- **Nemotron:** invalid certainty values should be treated as a local output-contract failure, not automatically as a failure of the entire reasoning task. We should test a constrained normalization/validation stage that can repair only permitted fields, preserve the original output, and reject repairs that change substantive meaning. It must never silently turn uncertainty into certainty.
+
+These become explicit benchmark families in the next round rather than assumptions about how the models will behave.
+
+## 1. The disabled Think button
+
+I found something unusually relevant: OpenAI has acknowledged this exact behaviour.
+
+A November 2026 support response in the OpenAI Developer Community confirms that, on **Free and Go accounts using ChatGPT on the web, Think can be disabled inside Projects even when usage remains available**. The same feature works in ordinary chats. OpenAI suggested trying the mobile app as a workaround. <Cite refs={["turn580721search2","turn580721search1"]}/>
+
+That matches your description almost exactly. It is not evidence that your old conversation is corrupted or that its context window caused the problem.
+
+For now, the practical workaround is to conduct particularly demanding analysis outside the Project, then bring the conclusions and documents back into it. Annoying, but at least we have an explanation.
+
+## 2. The GitHub benchmark archive
+
+I successfully accessed the repository and retrieved the ZIP through the GitHub connection.
+
+There is one remaining limitation: I haven't yet obtained the archive as a local file that I can unpack and analyse. The repository integration can expose its encoded contents, but that isn't equivalent to having the ZIP available to my file-analysis tools.
+
+I can already see that it contains a substantial set of benchmark records, including chronology, knowledge, planning, auditing, synthesis, causal reasoning, hypotheses, consistency, writing, integration, dialogue and revision tests.
+
+So the repository itself is working. The remaining issue is transferring the archive into an analysable form.
+
+**When your upload limit resets, please attach the ZIP directly here.** That is the cleanest route. You don't need to publish it elsewhere again.
+
+## 3. What the next benchmark round should investigate
+
+I would add the following test families to the next round.
+
+<box border radius="lg" padding={3} gap={3}>
+  **DeepSeek: reasoning extraction and consistency**
+
+  <badge color="success">High priority</badge>
+  - Capture reasoning and final response separately.
+  - Score reasoning quality independently from final-answer quality.
+  - Test whether a separate extractor can recover useful conclusions.
+  - Compare direct final answers against externally reconstructed answers.
+  - Test whether increased reasoning budget actually improves task outcomes.
+
+  **Nemotron: uncertainty and schema compartmentalisation**
+
+  <badge color="success">High priority</badge>
+  - Deliberately seed invalid certainty values.
+  - Separate substantive extraction from schema normalization.
+  - Test a deterministic validator and a constrained repair stage.
+  - Preserve the original response alongside any repaired version.
+  - Reject semantic changes disguised as formatting repairs.
+
+  **Cross-model: handoff and error containment**
+
+  <badge color="success">High priority</badge>
+  - Test whether a second model can detect unsupported certainty.
+  - Test whether specialist outputs can be integrated without losing uncertainty.
+  - Measure whether a failed specialist corrupts otherwise valid work.
+  - Test independent verification against the original evidence.
+</box>
+
+I would retain the existing four-preset philosophy where useful, but not force every model into the same sampler experiment. The next presets should answer specific questions raised by the first results.
+
+### Speculative presets
+
+I agree with your proposal for one or two speculative combinations per model. They should be explicitly marked `SPECULATIVE`, with a short hypothesis explaining why the combination might work.
+
+One precaution: these should not replace controlled tests. Otherwise, we end up with an interesting result and no idea which change produced it.
+
+## 4. Historical benchmark cleanup and searchable evidence
+
+The next patch should make three distinct changes:
+
+1. **Archive old benchmark definitions:** remove them from normal selection menus, preserve their IDs, prompts, scoring rules and historical results.
+2. **Introduce the next benchmark registry:** new versioned scenes, presets and scoring criteria, with stable baseline tests.
+3. **Create the local evidence database:** searchable records pairing benchmark results with exact model, sampler, runtime, resource and thermal settings.
+
+For the evidence database, I recommend JSONL as the authoritative storage format, with a small indexed catalogue for searching. It should support queries such as:
+
+- Which Nemotron settings produced invalid certainty values?
+- Which DeepSeek runs had strong reasoning but poor final answers?
+- Which models completed chronology tasks without unsupported time corrections?
+- Which configurations repeatedly failed under the same context limit?
+- Which speculative presets improved results enough to justify pipeline testing?
+
+The controller should eventually be able to retrieve the underlying run IDs and evidence, not merely a summary written by another model.
+
+I would not put the raw benchmark outputs into the persistent Library. LocalAI should own that history. Our project documentation should retain the architecture, findings, decisions, known limitations and implementation roadmap.
+
+## 5. What I need before building v0.17
+
+There are two different inputs, and they serve different purposes:
+
+- **Benchmark archive ZIP:** the results we need to analyse and use to design the next test round.
+- **Current LocalAI workspace source:** the actual files needed to implement the new registry, archive behaviour, evidence database and benchmark runner.
+
+The benchmark ZIP is not a substitute for the full workspace source. The v0.16.4 hotfix package is not a complete source snapshot either.
+
+When uploading the workspace, exclude:
+- GGUF models and other large model files.
+- RAG libraries and indexes.
+- Embedding databases.
+- Download caches and unrelated application packages.
+
+Keep the launcher, engine, modules, configuration, profiles, benchmark definitions, validators, resource management, logs relevant to implementation, and documentation.
+
+**My preferred sequence remains:**
+
+1. Retrieve and analyse the first benchmark batch.
+2. Produce the evidence catalogue and documented findings.
+3. Design the next benchmark round from the remaining uncertainties.
+4. Build v0.17 with archived old benchmarks and the searchable local evidence database.
+5. Run the new standalone tests.
+6. Only then evaluate pipeline combinations.
+
+I would not move to the larger models just yet. We have enough unanswered questions about the smaller models that testing them in better-defined roles is likely to produce more useful information first.
+
+And one roadmap addition: the reasoning/final-answer separation and uncertainty-normalization experiments should become reusable pipeline capabilities if they pass testing. They shouldn't remain isolated benchmark tricks.
+
+------------------------------------------------------------------------------
+
+MESSAGE 8
+Role: user
+Node ID: a3d8992f-db59-47d9-a34e-e0670db0bdf6
+Message ID: a3d8992f-db59-47d9-a34e-e0670db0bdf6
+Parent node: b59b90c4-fbd4-430a-aaf6-8fc78583c7da
+Child nodes: 
+Created: 2026-12-20T21:16:24.312000Z
+Content type: text
+Branch: current
+
+so what's the best recovery from all this? That means this project is dead, because the one massive chat, where you have all this archived as much as possible doesn't allow any thinking anymore, permanently? Having you code a hotfix in a separate chat, where you have no knowledge about what you're doing doesn't sound particularly promising. 
+Do I have to give you tasks on the phone now and then refresh the browser on this laptop to work with your response, before returning to the phone to prompt again, in the hopes that thinking in this very chat still works on the phone? 
+And do another assessment of your project library, please. I need to know which files to pack for you in x hours, so that you possibly have everything you need - IF there is any recovery from this.
+
+------------------------------------------------------------------------------
+
+MESSAGE 13
+Role: assistant
+Node ID: 423494b4-7c0f-46d6-81a7-9919f89aa326
+Message ID: 423494b4-7c0f-46d6-81a7-9919f89aa326
+Parent node: 67383ee3-6010-4b1b-b52c-b6fa61df41f3
+Child nodes: 
+Created: 2026-12-20T21:16:36.230608Z
+Content type: text
+Branch: current
+
+No. **The LocalAI project is not dead, and you do not need to turn your phone into a remote control for a browser that has apparently misplaced its reasoning button.**
+
+There are two separate problems here:
+
+1. **The Think restriction is a ChatGPT interface/account limitation**, not damage to the conversation or its archived material. The issue we found was acknowledged for Free/Go users on the web app inside Projects. I cannot promise when OpenAI will fix it, or that using the phone will work indefinitely. But there is no evidence that the restriction permanently disables reasoning in the conversation itself.
+2. **The LocalAI work is recoverable independently of that chat.** The important decisions, benchmark analysis, design documents, release packages and operating constraints are already represented in the Library. What is missing is a reliable, inspectable snapshot of the *current installed source tree* and the latest runtime evidence.
+
+A separate chat would not have to start from ignorance. It would need a proper handover bundle and the relevant Library documents. That is a much better recovery mechanism than shuttling prompts between devices and hoping the app behaves.
+
+My recommendation is to stop treating the giant chat as the only place where the project exists. Keep it as historical context, but make the source snapshot, evidence archive and a compact project-state document the authoritative handover.
+
+## 1. The recovery route I recommend
+
+Use the laptop, not a phone relay.
+
+1. Keep this conversation intact. It remains a useful historical record, even if its Project interface currently refuses to offer Think.
+2. Create a normal chat outside the Project on the laptop. That is where you can use the reasoning option that is currently available to you.
+3. Give that chat the handover bundle described below, plus the relevant existing Library documents. The new chat should first reconstruct the project state and inspect the actual installed source. It should **not** immediately start writing a hotfix.
+4. Once the source and failure are understood, make a narrow repair, with preflight, rollback and regression checks. Then return the work products and updated project-state document to the Project.
+
+The phone is useful for one thing: testing whether Think happens to be available in the mobile app for this conversation. That is optional troubleshooting, not a workflow requirement. If it works, it is a temporary workaround. It does not establish that the restriction is fixed or that it will remain available.
+
+The key distinction: **the new chat does not need to remember the whole conversation if we give it the actual project evidence.** In fact, a clean source snapshot and a concise, verified handover are safer than relying on a huge conversation history.
+
+## 2. What I found in the Project Library
+
+I checked the available Library records. There are no files currently listed as attached Project conversation files in the Files view, but there is a substantial collection in the personal Library. It is not empty, and the important work is not lost.
+
+The Library contains several generations of LocalAI update packages, benchmark archives, design documents and validation reports. The problem is that it is an **archive of deliverables**, not a live copy of your current `C:\LocalAI` installation.
+
+The most useful material falls into these groups:
+
+| Library file | What it gives us | Priority |
+|---|---|---|
+| `LocalAI_Standalone_Benchmark_Batch_1_Analysis_2026-12-20.md` | Analysis of the 75-run standalone batch, model findings, reliability issues and next experiments | Essential |
+| `LOCALAI_Project_State_and_Operating_Policy_2026-12-20.md` | Architecture, operating constraints, roadmap and project rules | Essential |
+| `LocalAI_Benchmark_Review_and_Next_Patch_Brief_2026-12-20.md` | Earlier benchmark findings, Kestrel failures, diagnostic defects and learning-library design | Essential |
+| `LocalAI_Next_Benchmark_Design_and_Thermal_Policy_2026-12-20.md` | Three pipeline failures, semantic-gate defect, next experiments and cooldown design | Essential |
+| `Standalone_Model_Benchmark_Workbench_v0.1.md` | Original workbench design and benchmark structure | Important |
+| `StandaloneBenchmarkRegistry_v0.1.json` | Benchmark registry and assignments | Important |
+| `Thermal_Sensor_Provider_Design_2026-12-20.md` | Sensor-provider research and thermal monitoring approach | Important |
+| `README_LocalAI_BenchmarkReviewPacket_v0.15.8.txt` and `BUILD_VALIDATION_v0.15.8.txt` | Known earlier packaging and validation behaviour | Reference |
+| `LocalAI_Benchmark_Collection_Exporter.bat` | Exporter that collects benchmark records, selected source, configuration and documentation | Essential for the next export |
+
+The newest benchmark analysis is particularly useful. It records 75 run packets, 69 generated outputs, ten truncated outputs, and no production-role pass. It identifies Gemma as the strongest adjudication candidate, Nemotron N1 as a chronology candidate, Phi P1 as an NPC-knowledge candidate, and DeepSeek D1 as a causal-analysis candidate. Those are candidates for retesting, not settled assignments.
+
+The earlier pipeline review also documents a serious distinction that must survive the handover: **a pipeline's mechanical output-contract pass is not the same as a semantic auditor's approval.** The existing pass-gate behaviour allowed those to be conflated. That needs to remain on the repair list.
+
+### The package history
+
+The Library also contains:
+
+- `LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.4_PostRunIdle.zip`
+- `LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.3_BatchQueueBuilder_InstallerFix.zip`
+- Earlier v0.16.3, v0.16.2 and v0.16.1 packages
+- The v0.16.0 workbench package
+- Older Kestrel and pipeline-reliability updates, including v0.15.8 and earlier
+
+These are useful as historical references. They are **not** substitutes for the currently installed source. In particular, the v0.16.3 installer-fix package was built around reference files expected to exist in the installed v0.16.2 workspace. The later preflight failure involving `TemporaryProcessorCeiling.ps1` shows why we must inspect the actual destination tree and package staging paths rather than trust the package's intended layout.
+
+I would not upload every old patch ZIP again. That would mostly give the next chat several versions of the same code and increase the chance of treating an obsolete file as current.
+
+## 3. The most important existing tool: the benchmark exporter
+
+The Library contains `LocalAI_Benchmark_Collection_Exporter.bat`, with a companion ZIP package.
+
+Its intended output is one text file containing:
+
+- Benchmark JSON/TXT records and queue archives under `Logs\Benchmarks`
+- Current queue and selected runtime state
+- Standalone benchmark definitions and presets
+- Model and generation profiles
+- Compute settings and selected compute source
+- Selected launcher, pipeline and benchmark source files
+- Active and archived pipeline definitions
+- Relevant documentation and current workbench validation files
+- File metadata and SHA-256 hashes, plus an automatically extracted run index
+
+It excludes GGUFs, RAG libraries and indexes, executables, databases and caches. That is the right general direction.
+
+There is one important limitation: **the exporter is not a complete source-tree exporter.** It includes a carefully selected set of source files, all text files in the standalone benchmark module and benchmark engine folders, and selected pipeline/compute files. It does not capture every PowerShell module and helper throughout the entire `Launcher` tree. That is why I want a separate source snapshot as well.
+
+The exporter also has a 50 MiB per-file content limit and redacts obvious secret-like strings. Redaction patterns are not a guarantee that every credential will be caught. Inspect the resulting export before uploading it.
+
+## 4. What I want you to package when the upload limit resets
+
+I would prepare **three main files**, plus a small reference-document bundle. That gives us enough to reconstruct the situation without making you upload the entire LocalAI installation, model files and RAG collection.
+
+### File 1: Benchmark and configuration export
+
+<badge color="success">Highest priority</badge>
+
+Run the existing `LocalAI_Benchmark_Collection_Exporter.bat`.
+
+If it is not already in `C:\LocalAI`, copy it there from the Library first. Run it from the workspace root and accept `C:\LocalAI` when it asks for the workspace path.
+
+It should produce something similar to:
+
+```text
+C:\LocalAI\Logs\BenchmarkExports\
+    LocalAI_Benchmark_Collection_YYYYMMDD_HHMMSS.txt
+```
+
+Package that TXT into a ZIP using 7-Zip. Upload the ZIP, but retain the original TXT locally.
+
+This is the most useful single export because it combines the run evidence with the relevant configuration and selected source code.
+
+**Do not assume it collected everything.** Its completion summary should tell us how many files it selected, how many benchmark runs it indexed, whether any files were omitted, and which optional components were missing.
+
+### File 2: Complete current source snapshot
+
+<badge color="success">Essential for safe repair</badge>
+
+Create a separate ZIP of the current `C:\LocalAI` source and configuration tree.
+
+Include:
+
+```text
+C:\LocalAI\
+    Launcher\
+    Config\
+    Documentation\
+    UpdatePayload\
+    [root-level scripts, manifests and release documentation]
+```
+
+Include all current PowerShell, BAT/CMD, Python, JSON, Markdown, TXT and configuration files, including module manifests and installer scripts.
+
+The important part is to retain the complete directory structure. In particular, include:
+
+- All of `Launcher`, not just the benchmark module.
+- All current compute and thermal helpers.
+- The full installer and update-payload structure.
+- Current and archived pipeline definitions.
+- The current benchmark workbench implementation.
+- The package manifests, preflight scripts and rollback code.
+
+Exclude:
+
+- `Models` and all GGUF/MMProj files.
+- RAG source libraries and indexes.
+- Databases, caches and temporary files.
+- Downloaded runtimes and other large binaries.
+- General runtime logs already represented in the benchmark export.
+
+If the current installation contains both v0.16.3 and v0.16.4 package material, retain the relevant package directories. Do not clean up or rearrange anything before making the snapshot.
+
+Give the ZIP a clear name, for example:
+
+```text
+LocalAI_Current_Source_Snapshot_2026-12-20.zip
+```
+
+Also include a short `SOURCE_SNAPSHOT_MANIFEST.txt` with the date, workspace version if known, included top-level folders and any excluded directories. This prevents us from mistaking a partial export for a complete source tree.
+
+### File 3: The actual v0.16.3/v0.16.4 failure evidence
+
+The preflight failure needs to be preserved separately.
+
+Include:
+
+- The complete preflight error output, not just the final error line.
+- Any generated installer or preflight log.
+- The relevant `BUILD_VALIDATION_v0.16.x.txt` and README files.
+- The exact update ZIP you attempted to install.
+- A note stating whether v0.16.3 or v0.16.4 is currently installed, if you can establish that.
+
+The known failure was that the installer expected:
+
+```text
+Launcher\Engine\Compute\TemporaryProcessorCeiling.ps1
+```
+
+inside a version-specific package directory and could not find it. Preflight stopped the operation before workspace changes. We need to establish whether the file is missing from the installed workspace, the update payload, or both, and why the installer expected that particular location.
+
+Do not try another installer repair before we have inspected this. The preflight did its job; let's not defeat the safety mechanism to get past an error.
+
+### File 4: Reference documents
+
+These four Library documents should accompany the handover if the new ordinary chat cannot access the Project Library directly:
+
+1. `LOCALAI_Project_State_and_Operating_Policy_2026-12-20.md`
+2. `LocalAI_Standalone_Benchmark_Batch_1_Analysis_2026-12-20.md`
+3. `LocalAI_Benchmark_Review_and_Next_Patch_Brief_2026-12-20.md`
+4. `LocalAI_Next_Benchmark_Design_and_Thermal_Policy_2026-12-20.md`
+
+I would also include:
+
+- `Standalone_Model_Benchmark_Workbench_v0.1.md`
+- `StandaloneBenchmarkRegistry_v0.1.json`
+- `Thermal_Sensor_Provider_Design_2026-12-20.md`
+
+Those can go in a small `LocalAI_Reference_Documents.zip`.
+
+The first four are the core continuity material. The others provide more detailed specifications and design history.
+
+## 5. What you do not need to upload again
+
+There are already detailed reviews of the earlier benchmark archives:
+
+- The 61-entry manual Phi/Nemotron and pipeline evidence archive was reviewed.
+- The 157-entry standalone batch archive containing 75 run packets was reviewed.
+- The three full Kestrel pipeline failures were analysed.
+- The v0.15.8 validation history is documented.
+- The standalone workbench design and thermal policy are documented.
+
+If the current benchmark exporter includes the original run records, we do not need to upload those old ZIPs again. If it reports missing benchmark folders or you have run additional tests since the last analysis, those additional records should be included.
+
+The older v0.16.1 and v0.16.2 packages are not a priority. We have enough historical package information to know that multiple installer repairs have already happened. What we need now is the actual current source and the exact failure evidence.
+
+## 6. How the recovery work should proceed
+
+I would enforce this sequence in the new chat:
+
+<list connector="solid" marker="number" gap={2}>
+  <list-item>
+    **Reconstruct the current state**
+
+    Read the handover documents, benchmark export and source snapshot. Establish which version and files are actually installed.
+  </list-item>
+  <list-item>
+    **Audit the source and package structure**
+
+    Trace the installer preflight, payload staging, manifest paths, reference-file handling, backups and rollback. Compare the expected file paths with the actual source tree.
+  </list-item>
+  <list-item>
+    **Reproduce the failure statically**
+
+    Inspect the failing path logic and construct tests for missing files, correct files, wrong package paths and version mismatches. Do not change the installed workspace.
+  </list-item>
+  <list-item>
+    **Build a narrowly scoped repair**
+
+    Preserve the existing workbench, benchmark history and queue behaviour. Do not combine this repair with unrelated feature work.
+  </list-item>
+  <list-item>
+    **Validate the package**
+
+    Inspect the archive inventory, manifest, hashes, PowerShell 5.1 compatibility, preflight and rollback paths. Run synthetic regression tests. Clearly distinguish these from actual Windows runtime tests.
+  </list-item>
+  <list-item>
+    **Install and test on your laptop**
+
+    Only after the package passes those checks. Verify the queue, cooldown, CPU ceiling restoration and existing benchmark records.
+  </list-item>
+</list>
+
+The first objective is not to add more features. It is to restore a trustworthy development baseline.
+
+After that, we return to the benchmark programme: the Gemma adjudication retests, Nemotron chronology, Phi knowledge boundaries, DeepSeek causal analysis and the Stheno writing experiments. The self-learning evidence library and searchable benchmark index remain part of the plan.
+
+---
+
+**My assessment:** this is recoverable. The current obstacle is not that the project has lost its history. It is that the latest package state and installed source tree have not yet been reconciled. The Library already contains enough design and analysis material to avoid repeating most of the work.
+
+The three main files above are what will make the next chat technically competent rather than merely well-briefed. And no, I would not let it touch your installation until it has demonstrated that it understands the source and the failure. We have already spent enough time discovering what happens when an installer and its assumptions disagree. <MemoryCite />
+
+------------------------------------------------------------------------------
+

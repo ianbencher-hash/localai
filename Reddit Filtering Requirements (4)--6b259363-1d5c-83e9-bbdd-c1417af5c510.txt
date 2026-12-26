@@ -1,0 +1,1599 @@
+Conversation: Reddit Filtering Requirements (4)
+Filename theme: Reddit Filtering Requirements (4)
+Conversation ID: 6b259363-1d5c-83e9-bbdd-c1417af5c510
+Created UTC: 2026-12-18T20:11:17.441968Z
+Updated UTC: 2026-12-20T20:41:22.740047Z
+Source member: conversations-001.json
+Mapping nodes: 97; message nodes: 96
+All mapping nodes and raw message content are preserved in the accompanying JSONL files.
+
+==============================================================================
+
+MESSAGE 1
+Role: assistant
+Node ID: 77523f48-b6ed-49a8-9cf6-76f1453e8fc2
+Message ID: 77523f48-b6ed-49a8-9cf6-76f1453e8fc2
+Parent node: c9b3cd0d-607d-49f4-848a-df58a794b146
+Child nodes: 
+Created: 2026-12-18T19:52:41.082244Z
+Content type: text
+Branch: current
+
+Found the cause. Diagnostic 17 created a valid recovery checkpoint without a `Truncated` property. However, `Get-LocalAIPipelineFailureClass` accessed `$StageRecord.Truncated` directly.
+
+Under PowerShell StrictMode, a missing property throws an exception instead of quietly returning false. The diagnostic itself was therefore failing while trying to test recovery-case creation.
+
+## Corrected update: v0.10.2.5
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center">
+    **Recovery Optional-Field Fix**
+    <spacer/>
+    <badge color="success">Package validated</badge>
+  </row>
+  [Download installation ZIP](sandbox:/mnt/data/LocalAI_KestrelBenchmarkCouncil_v0.10.2.5_RecoveryOptionalFieldFix.zip)
+
+  [Installation instructions](sandbox:/mnt/data/build_v0102_5/README_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.txt)
+
+  [Technical notes](sandbox:/mnt/data/build_v0102_5/LOCALAI_KESTREL_BENCHMARK_COUNCIL_v0.10.2.5.txt)
+
+  [Build validation report](sandbox:/mnt/data/build_v0102_5/BUILD_VALIDATION_v0.10.2.5.txt)
+
+  <text color="secondary" size="xs">76,853 bytes · SHA-256</text>
+  <text size="xs" tabularNums>9a85a59e3402920333c9464dd0fadb3b8f395eb87279f2e579ce270db37a34ad</text>
+</box>
+
+### What I changed
+
+The engine now uses a safe optional-property accessor for recovery checkpoints.
+
+Diagnostic 17 now tests **eight cases**:
+
+| Test | Expected behaviour |
+|---|---|
+| Property missing | No exception |
+| Property null | No exception |
+| Property false | Not classified as truncated |
+| Property true | Classified as truncated |
+| Status = Truncated | Correctly recognised |
+| FinishReason = length | Correctly recognised |
+| Dictionary, property missing | No exception |
+| Dictionary, property true | Correctly recognised |
+
+I also hardened recovery checkpoint summaries so optional metadata can be missing without breaking the entire recovery operation.
+
+### Installation
+
+1. Stop active pipelines and close LocalAI.
+2. Extract the ZIP directly into `C:\LocalAI`.
+3. Run preflight:
+
+```bat
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.ps1 -PreflightOnly
+```
+
+4. Run `Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.bat`.
+5. Restart LocalAI.
+6. Run Pipeline Runner option 10.
+
+**Expected diagnostic result:**
+
+<badge color="success">15 PASS</badge> <badge color="danger">0 FAIL</badge> <badge color="secondary">2 INFO</badge>
+
+The new report 17 should specifically confirm all eight optional-field cases.
+
+### Validation status
+
+The 13 payload files passed manifest length and SHA-256 verification. The ZIP passed its integrity test, all JSON definitions parsed, and the modified PowerShell files passed static delimiter checks.
+
+I could not execute Windows PowerShell 5.1 here. Your option 10 run remains the actual runtime validation.
+
+This update changes no model profiles, RAG indexes, calculation plans or generation budgets.
+
+Let's get this one through cleanly. The Kestrel benchmark has already spent enough time testing our installers instead of testing the models.
+
+------------------------------------------------------------------------------
+
+MESSAGE 2
+Role: user
+Node ID: 759000c1-dba5-412c-a275-dff4e6c815c8
+Message ID: 759000c1-dba5-412c-a275-dff4e6c815c8
+Parent node: 77523f48-b6ed-49a8-9cf6-76f1453e8fc2
+Child nodes: 
+Created: 2026-12-18T20:11:17.625923Z
+Content type: text
+Branch: current
+
+C:\LocalAI>´╗┐@echo off
+Der Befehl "´╗┐@echo" ist entweder falsch geschrieben oder
+konnte nicht gefunden werden.
+
+C:\LocalAI>setlocal
+
+C:\LocalAI>cd /d "C:\LocalAI\"
+
+C:\LocalAI>echo LocalAI Kestrel Benchmark Council v0.10.2.5
+LocalAI Kestrel Benchmark Council v0.10.2.5
+
+C:\LocalAI>powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\LocalAI\Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.ps1"
+LocalAI Kestrel Benchmark Council v0.10.2.5
+Workspace: C:\LocalAI
+Preflight: validating all payload files, hashes, JSON and optional stage properties.
+Manifest contains an unapproved path: Documentation\Benchmarks\Kestrel_Shelf_Authoritative_Facts_v0.10.2.4.txt
+In C:\LocalAI\Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.ps1:52 Zeichen:72
++ ... riant())) { throw ('Manifest contains an unapproved path: '+$relative ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Manifest contai...s_v0.10.2.4.txt:String) [], RuntimeException
+    + FullyQualifiedErrorId : Manifest contains an unapproved path: Documentation\Benchmarks\Kestrel_Shelf_Authoritati
+   ve_Facts_v0.10.2.4.txt
+
+
+C:\LocalAI>if errorlevel 1 (
+echo.
+ echo Installation failed. Review the error above.
+ pause
+ exit /b 1
+)
+
+------------------------------------------------------------------------------
+
+MESSAGE 5
+Role: assistant
+Node ID: 5cb090d5-f55b-4d6e-9647-fbe04ada25ea
+Message ID: 5cb090d5-f55b-4d6e-9647-fbe04ada25ea
+Parent node: dbade741-c3cb-49b7-9697-b1fad034c93e
+Child nodes: 
+Created: 2026-12-18T20:11:20.919147Z
+Content type: text
+Branch: current
+
+Two separate packaging defects. And both are mine.
+
+**1. The installer manifest is incomplete.**
+
+The ZIP contains:
+
+`Documentation\Benchmarks\Kestrel_Shelf_Authoritative_Facts_v0.10.2.4.txt`
+
+But the installer's approved-path list doesn't include it. The installer correctly refuses to install an unapproved file.
+
+**2. The BAT file has an encoding problem.**
+
+It was saved with a UTF-8 BOM. Windows CMD interprets those initial bytes as `´╗┐`, producing:
+
+`´╗┐@echo off`
+
+The PowerShell script still launched, but the BAT file itself is malformed.
+
+### Did anything get changed?
+
+<badge color="success">No installation performed</badge>
+
+The failure happened during manifest validation, before the copying phase. Your existing installation should remain unchanged. No rollback should be necessary.
+
+### What I'll change in the next repair
+
+- Include every legitimate payload file in the approved manifest.
+- Check that every manifest entry exists in the ZIP and every ZIP payload entry is accounted for.
+- Save BAT files as ASCII or UTF-8 without BOM.
+- Add a test that executes the BAT file's initial command parsing.
+- Run the installer preflight tests before packaging.
+- Keep the existing optional-property and file-transaction regression tests.
+
+**I need the v0.10.2.5 ZIP uploaded here** so I can repair the actual package rather than reconstructing it from incomplete information. Don't run that installer again. 
+
+And I'm adding a stricter release rule: a package is not considered installer-validated merely because its PowerShell script passes static checks. The manifest, archive contents, encoding and installation sequence all need to agree. We've demonstrated rather thoroughly why.
+
+------------------------------------------------------------------------------
+
+MESSAGE 6
+Role: user
+Node ID: 10760d16-5c4d-4223-abb8-d339e2b3b8a1
+Message ID: 10760d16-5c4d-4223-abb8-d339e2b3b8a1
+Parent node: 5cb090d5-f55b-4d6e-9647-fbe04ada25ea
+Child nodes: 
+Created: 2026-12-18T20:11:56.599000Z
+Content type: text
+Branch: current
+
+alright, off to the mines, please
+
+------------------------------------------------------------------------------
+
+MESSAGE 8
+Role: assistant
+Node ID: c9f0ba70-a83d-4435-9859-2dc2c2d2121d
+Message ID: c9f0ba70-a83d-4435-9859-2dc2c2d2121d
+Parent node: 302045da-f814-4ba4-96d4-79bdefae347e
+Child nodes: 
+Created: 2026-12-18T20:11:59.301567Z
+Content type: text
+Branch: current
+
+The mines await. May the workload be lighter than the installer debugging, and the machinery considerably less temperamental. Take care.
+
+------------------------------------------------------------------------------
+
+MESSAGE 9
+Role: user
+Node ID: 503fe3f0-5f3b-4bce-8ce9-9e2d4a884998
+Message ID: 503fe3f0-5f3b-4bce-8ce9-9e2d4a884998
+Parent node: c9f0ba70-a83d-4435-9859-2dc2c2d2121d
+Child nodes: 
+Created: 2026-12-18T20:16:47.244000Z
+Content type: text
+Branch: current
+
+no, you please keep it going with the hotfix - that's the mines - this is the continuity chat in one succession. the last response from your last chat included that .zip and this response (if this is not enough for you to retrieve the actual code you processed just 3 prompts ago, please let me know how I can help you, so that we can further progress this project (and one additional info: I forgot to initiate this very chat with thinking enabled - maybe this didn't help for you to retrieve as much information as possible. maybe trying to start a new "(4)"-chat from the end of "(3)" with thinking enabled from the start would help?):&#x20;
+
+Found the cause. Diagnostic 17 created a valid recovery checkpoint without a `Truncated` property. However, `Get-LocalAIPipelineFailureClass` accessed `$StageRecord.Truncated` directly.
+
+
+
+Under PowerShell StrictMode, a missing property throws an exception instead of quietly returning false. The diagnostic itself was therefore failing while trying to test recovery-case creation.
+
+## **Corrected update: v0.10.2.5**
+
+**Recovery Optional-Field Fix**
+
+Package validated
+
+Download installation ZIP
+
+
+
+Installation instructions
+
+
+
+Technical notes
+
+
+
+Build validation report
+
+
+
+76,853 bytes · SHA-256
+
+
+
+9a85a59e3402920333c9464dd0fadb3b8f395eb87279f2e579ce270db37a34ad
+
+### **What I changed**
+
+The engine now uses a safe optional-property accessor for recovery checkpoints.
+
+
+
+Diagnostic 17 now tests **eight cases**:
+
+| Test                         | Expected behaviour          |
+| ---------------------------- | --------------------------- |
+| Property missing             | No exception                |
+| Property null                | No exception                |
+| Property false               | Not classified as truncated |
+| Property true                | Classified as truncated     |
+| Status = Truncated           | Correctly recognised        |
+| FinishReason = length        | Correctly recognised        |
+| Dictionary, property missing | No exception                |
+| Dictionary, property true    | Correctly recognised        |
+
+I also hardened recovery checkpoint summaries so optional metadata can be missing without breaking the entire recovery operation.
+
+### **Installation**
+
+1. Stop active pipelines and close LocalAI.
+2. Extract the ZIP directly into `C:\LocalAI`.
+3. Run preflight:
+```bat
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.ps1 -PreflightOnly
+```
+
+4. Run `Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.bat`.
+5. Restart LocalAI.
+6. Run Pipeline Runner option 10.
+
+**Expected diagnostic result:**
+
+
+
+15 PASS
+
+0 FAIL
+
+2 INFO
+
+
+
+The new report 17 should specifically confirm all eight optional-field cases.
+
+### **Validation status**
+
+The 13 payload files passed manifest length and SHA-256 verification. The ZIP passed its integrity test, all JSON definitions parsed, and the modified PowerShell files passed static delimiter checks.
+
+
+
+I could not execute Windows PowerShell 5.1 here. Your option 10 run remains the actual runtime validation.
+
+
+
+This update changes no model profiles, RAG indexes, calculation plans or generation budgets.
+
+
+
+Let's get this one through cleanly. The Kestrel benchmark has already spent enough time testing our installers instead of testing the models.
+
+------------------------------------------------------------------------------
+
+MESSAGE 10
+Role: assistant
+Node ID: 47c83c54-96db-49b1-a36e-5c8ab2d570df
+Message ID: 47c83c54-96db-49b1-a36e-5c8ab2d570df
+Parent node: 503fe3f0-5f3b-4bce-8ce9-9e2d4a884998
+Child nodes: 
+Created: 2026-12-18T20:16:49.440386Z
+Content type: text
+Branch: current
+
+You're right. I treated “off to the mines” as you leaving, when you were telling me to keep working on the hotfix. I'll first check whether the ZIP from the previous chat is accessible through the shared file library or attachments. If it is, I'll inspect and repair the actual package rather than reconstructing it from the description.
+
+------------------------------------------------------------------------------
+
+MESSAGE 12
+Role: assistant
+Node ID: cefc445e-c01a-41c2-b457-aaaf5ca525bc
+Message ID: cefc445e-c01a-41c2-b457-aaaf5ca525bc
+Parent node: 1937eeb7-ed2e-415e-b6ca-32ef96a59801
+Child nodes: 
+Created: 2026-12-18T20:16:57.211621Z
+Content type: text
+Branch: current
+
+I found the v0.10.2.5 README and build-validation report in the Library, along with the v0.10.2.4 technical notes. That restores the intended changes and validation claims, but the ZIP itself did not appear in the content search. I'm checking the Library's file inventory now; the important distinction is whether we can retrieve the exact archive or only its documentation.
+
+------------------------------------------------------------------------------
+
+MESSAGE 21
+Role: assistant
+Node ID: 828c2b14-d881-4a4e-8848-ffbdbfa5aed4
+Message ID: 828c2b14-d881-4a4e-8848-ffbdbfa5aed4
+Parent node: f65146a8-8a02-49ff-a066-6b72a6ef85c4
+Child nodes: 
+Created: 2026-12-18T20:17:41.894218Z
+Content type: text
+Branch: current
+
+You're right about the continuity. The handover worked. I recovered the v0.10.2.4 technical notes and both v0.10.2.5 documentation files from the Library.
+
+The missing piece is the actual **v0.10.2.5 ZIP**.
+
+Here's what I can currently access:
+
+| File | Available |
+|---|---|
+| v0.10.2.3 ZIP, 70,097 bytes | <badge color="success">Yes</badge> |
+| v0.10.2.4 technical notes | <badge color="success">Yes</badge> |
+| v0.10.2.5 README | <badge color="success">Yes</badge> |
+| v0.10.2.5 build validation report | <badge color="success">Yes</badge> |
+| v0.10.2.5 ZIP, 76,853 bytes | <badge color="danger">No</badge> |
+
+The documentation confirms the intended 13-file update and the eight-case optional-field regression test. <FileCite ref_id="turn1file1" /> <FileCite ref_id="turn1file2" />
+
+I don't want to reconstruct v0.10.2.5 from v0.10.2.3 and accidentally discard the v0.10.2.4 improvements: shared reference-file loading, the revised Kestrel audit prompts, and the compact recovery packet. That would be an impressively inefficient way to fix an installer.
+
+**What I need from you:** download the exact v0.10.2.5 ZIP from the previous chat and attach it to this one.
+
+Then I'll produce a packaging-repair release, preserving the pipeline changes while fixing the two installer defects:
+
+1. Correct the approved destination-path list without weakening manifest validation.
+2. Rebuild the `.bat` file without a UTF-8 BOM.
+3. Reconcile the ZIP entries, allowlist, manifest, lengths and SHA-256 hashes.
+4. Inspect the installer transaction and rollback logic, then validate the resulting package again.
+
+One point about thinking mode: enabling it may improve the depth of the work, but it doesn't grant access to binary attachments from another chat. Starting a `(4)` chat would not solve this particular problem. We can continue here; the context is intact.
+
+And no, don't rerun the defective installer. We already know where that road leads.
+
+------------------------------------------------------------------------------
+
+MESSAGE 22
+Role: user
+Node ID: 201a6986-45a5-49b0-9b9b-d13df8e2854d
+Message ID: 201a6986-45a5-49b0-9b9b-d13df8e2854d
+Parent node: 828c2b14-d881-4a4e-8848-ffbdbfa5aed4
+Child nodes: 
+Created: 2026-12-18T20:23:03.262000Z
+Content type: text
+Branch: current
+
+8 hours until I can upload again. lets use the time for you to access if you have every other file that you'd need to continue working on this project, please. 
+I suppose I can't just upload the few kbit to some upload-service and give you the link instead? 
+and no: no reconstructing from scraps necessary - worst case ontario we wait 8 hours.
+
+------------------------------------------------------------------------------
+
+MESSAGE 24
+Role: assistant
+Node ID: 63369c77-df4c-48ae-8207-a162b0a10d1f
+Message ID: 63369c77-df4c-48ae-8207-a162b0a10d1f
+Parent node: d84743e1-2b37-4d27-a434-0e0a8de6b0ab
+Child nodes: 
+Created: 2026-12-18T20:23:10.869959Z
+Content type: text
+Branch: current
+
+We can use the eight hours productively by auditing the project archive, not by rebuilding the missing release. I can see the v0.10.2.3 package and the v0.10.2.4/v0.10.2.5 documentation, but not the later ZIP. I'll check the rest of the Library for standalone source files, earlier baselines, and any duplicate copy of that release. For an external upload link, the main requirement is that the file be downloadable without an account, CAPTCHA, or browser-only handoff.
+
+------------------------------------------------------------------------------
+
+MESSAGE 35
+Role: assistant
+Node ID: 37b8173e-9f9a-4804-abe2-73cc4f8f2ffa
+Message ID: 37b8173e-9f9a-4804-abe2-73cc4f8f2ffa
+Parent node: 2571dc6f-fd12-49a8-8e60-32e37d2343cb
+Child nodes: 
+Created: 2026-12-18T20:24:39.138012Z
+Content type: text
+Branch: current
+
+Yes. You can bypass the eight-hour attachment restriction with an external file-transfer link. I hadn't considered that route. It is perfectly reasonable for a ZIP this small.
+
+**My recommendation: [SwissTransfer](https://www.swisstransfer.com/).**
+
+- Neither sender nor recipient needs an account.
+- The recipient can download using the link.
+- You can choose an expiry between 1 and 30 days.
+- First-time senders may need to verify their email address.
+- You can leave recipient email verification disabled. <Cite refs={["turn186094search6","turn186094search10"]}/>
+
+Google Drive and OneDrive are alternatives. Both support links that permit access without the recipient signing into an account. <Cite refs={["turn186094search0","turn186094search9"]}/>
+
+The ZIP is 76,853 bytes, approximately 75 KB. Choose a 30-day expiry, upload it, and paste the resulting download link here. I'll attempt to retrieve the actual binary and verify its hash.
+
+## Project file audit
+
+I checked the Library beyond the immediately visible files, including its older entries, and recovered the following.
+
+| Required material | Status |
+|---|---|
+| v0.10.2.5 README | <badge color="success">Available</badge> |
+| v0.10.2.5 build validation | <badge color="success">Available</badge> |
+| v0.10.2.4 technical notes | <badge color="success">Available</badge> |
+| v0.10.2.4 README and validation report | <badge color="success">Available</badge> |
+| v0.10.2.3 complete package | <badge color="success">Available</badge> |
+| Earlier v0.10.2.1 and .2 packages | <badge color="success">Available</badge> |
+| Pipeline Reliability v0.10.0 | <badge color="success">Available</badge> |
+| DeepSeek handoff v0.10.1.2 | <badge color="success">Available</badge> |
+| Compute Policy / Calculation Verifier v1.0.0 | <badge color="success">Available</badge> |
+| RAG embedding and hybrid retrieval packages | <badge color="success">Available</badge> |
+| Project handover and architecture documentation | <badge color="success">Available</badge> |
+| December 17 workspace inventory and collector scripts | <badge color="success">Available</badge> |
+| **Exact v0.10.2.5 ZIP** | <badge color="danger">Missing</badge> |
+
+I also extracted and integrity-tested the available v0.10.2.3 ZIP. Its archive test passed. It contains 13 payload files, including the engine, runner, diagnostics, pipeline definitions, calculation plan and manifest.
+
+That is a useful historical baseline, but it is not a substitute for the later releases.
+
+The v0.10.2.5 validation report documents the intended 13-file update and eight optional-field regression cases. <FileCite ref_id="turn1file1"/> The v0.10.2.4 technical notes preserve the important prompt changes and recovery-packet design. <FileCite ref_id="turn1file0"/>
+
+## What is still missing?
+
+There are three distinctions worth making:
+
+**For the immediate hotfix:** the only missing artifact is the exact v0.10.2.5 ZIP. I have the documentation, previous package, known failure output, expected changes and validation criteria. No further source reconstruction is necessary.
+
+**For testing the installed fix:** we will eventually need the new option 10 reports and the next Kestrel run's JSON/checkpoints. Those cannot exist until you run the update.
+
+**For later work on the wider workspace:** the December 17 inventory is available, but it is not a current snapshot of everything installed after the subsequent updates. A fresh inventory will be useful before any wider installation or migration work. It is not required for this hotfix.
+
+So the project context and historical material are in considerably better shape than the missing ZIP might have suggested.
+
+**My preferred route is SwissTransfer now.** That could eliminate the upload-limit delay entirely. If its download page proves inaccessible to my file retrieval tools, we can fall back to a Google Drive or OneDrive public download link. No need to wait eight hours merely because the attachment button has decided to become a bureaucrat.
+
+------------------------------------------------------------------------------
+
+MESSAGE 36
+Role: user
+Node ID: db60984d-d616-43e6-8d78-a6c00f70fe19
+Message ID: db60984d-d616-43e6-8d78-a6c00f70fe19
+Parent node: 37b8173e-9f9a-4804-abe2-73cc4f8f2ffa
+Child nodes: 
+Created: 2026-12-18T20:33:32.504737Z
+Content type: text
+Branch: current
+
+additional: nemotron 4b will be ready soon and is the last immediate candidate in my download-list. is there any other model that would be helpful for what we're building here? I suppose the actual retriever!? no need for vocal capabilities for now. 
+
+link: [https://www.swisstransfer.com/dl/01a28ada-9200-7fc2-8c27-c2ebf8a7f071](https://www.swisstransfer.com/dl/01a28ada-9200-7fc2-8c27-c2ebf8a7f071)
+
+------------------------------------------------------------------------------
+
+MESSAGE 38
+Role: assistant
+Node ID: 0c7c1f21-450a-4f7d-a6b9-4902b8886b63
+Message ID: 0c7c1f21-450a-4f7d-a6b9-4902b8886b63
+Parent node: b117549f-abd7-4d43-8981-5ef99b78fcb1
+Child nodes: 
+Created: 2026-12-18T20:33:37.290277Z
+Content type: text
+Branch: current
+
+The retriever question is worth separating into three parts: embedding model, search/index engine, and reranker. You already have BGE-M3 and a hybrid dense/lexical index, so I don't want to recommend downloading another embedding model just because “retriever” sounds like a missing box on the architecture diagram. I'll check the transfer link and compare current lightweight retrieval options against what is already installed.
+
+------------------------------------------------------------------------------
+
+MESSAGE 42
+Role: assistant
+Node ID: 47abe43e-22c7-4060-818e-2c229322dd43
+Message ID: 47abe43e-22c7-4060-818e-2c229322dd43
+Parent node: 2543d247-8fd9-4878-af5c-90f980578d81
+Child nodes: 
+Created: 2026-12-18T20:33:51.841068Z
+Content type: text
+Branch: current
+
+The link is valid and exposes exactly one file: `LocalAI_KestrelBenchmarkCouncil_v0.10.2.5_RecoveryOptionalFieldFix(1).zip`, 75.1 KB, with 15 days remaining. So the transfer itself is fine. The limitation is that my available downloader cannot yet resolve SwissTransfer's browser-mediated download flow. I'm checking whether there is a direct download route exposed by the service; I won't ask you to upload it again unless that route is genuinely inaccessible.
+
+------------------------------------------------------------------------------
+
+MESSAGE 67
+Role: assistant
+Node ID: b38885ed-84bf-48f6-8ce6-148c19edf3ad
+Message ID: b38885ed-84bf-48f6-8ce6-148c19edf3ad
+Parent node: 00a6d363-d179-47f7-9fbb-7286bb1f3304
+Child nodes: 
+Created: 2026-12-18T20:36:42.565562Z
+Content type: text
+Branch: current
+
+## The retriever: already present
+
+You don't need to download a separate “retriever model”. **BGE-M3 is already your embedding model**, and the project has a retrieval engine built around it.
+
+The distinction is:
+
+| Component | Current project status |
+|---|---|
+| Embeddings | BGE-M3 |
+| Dense vector search | Implemented |
+| Lexical search | SQLite FTS5 |
+| Hybrid retrieval | Implemented |
+| Reranking | Qwen3-Reranker-4B downloaded, actual runtime not yet verified |
+| Shared integration across pipelines | Still incomplete |
+
+BGE-M3 supports dense vectors, learned sparse lexical weights and ColBERT-style multi-vector retrieval, over more than 100 languages and up to 8,192 tokens. <Cite refs={["turn851642view0"]}/>
+
+The current implementation uses dense and FTS5 lexical search. One worthwhile future improvement is to benchmark BGE-M3's own sparse output alongside those two methods. That needs software integration and testing, not another model download.
+
+## SwissTransfer: valid link, inaccessible binary
+
+The transfer itself works. Its page shows the expected filename, `LocalAI_KestrelBenchmarkCouncil_v0.10.2.5_RecoveryOptionalFieldFix(1).zip`, at 75.1 KB, with 15 days remaining. That size is consistent with the 76,853-byte archive described in the previous chat. <Cite refs={["turn224105view0"]}/>
+
+However, I need to correct my earlier optimism: **I can read the transfer page, but I cannot retrieve the ZIP's actual binary contents through the available tools.** The attempted download failed. This is a limitation of this environment, not a problem with your link.
+
+The dependable route is still to attach the ZIP here when your upload allowance resets. No need to upload anything else.
+
+## Project file audit
+
+I have now recovered and inspected considerably more than the handover summary alone.
+
+| Material | Status |
+|---|---|
+| v0.10.2.5 README, technical notes and build validation | <badge color="success">Available</badge> |
+| v0.10.2.4 README, technical notes and build validation | <badge color="success">Available</badge> |
+| Complete v0.10.2.3 ZIP | <badge color="success">Available and inspected</badge> |
+| v0.10.2.2 and v0.10.2.1 ZIPs | <badge color="success">Available and inspected</badge> |
+| DeepSeek handoff v0.10.1.2 | <badge color="success">Available and inspected</badge> |
+| Pipeline Reliability v0.10.0 | <badge color="success">Available</badge> |
+| Compute Policy and Calculation Verifier v1.0.0 | <badge color="success">Available</badge> |
+| RAG Hybrid Retrieval v0.7.2 | <badge color="success">Available</badge> |
+| Project handover and Architecture Addendum v0.3 | <badge color="success">Available</badge> |
+| Workspace inventory and inventory scripts | <badge color="success">Available</badge> |
+| Model roles and download priorities | <badge color="success">Available</badge> |
+
+I also performed some actual archive checks, rather than trusting previous build reports:
+
+- All eight available ZIP archives passed their ZIP integrity tests.
+- The manifest entries, byte lengths and SHA-256 hashes matched in the inspected v0.10.2.1, v0.10.2.2, v0.10.2.3 and v0.10.1.2 packages.
+- The available batch installers did not have the UTF-8 BOM problem found in v0.10.2.5.
+- The v0.10.2.3 package contains the engine, runner, diagnostic suite, five pipeline definitions, calculation plan, installer and source material. Its archive is intact.
+
+The v0.10.2.4 validation report confirms the reference-file system, revised Kestrel prompts, compact recovery packet and original-source preservation. <FileCite ref_id="turn12file2"/> The v0.10.2.5 technical notes explain the precise StrictMode correction and eight-case diagnostic matrix. <FileCite ref_id="turn12file3"/>
+
+**What is missing?**
+
+Only the actual v0.10.2.5 ZIP is missing for the immediate installer repair. I don't have the v0.10.2.4 ZIP itself either, but the v0.10.2.5 package is supposed to be the complete 13-file update, so I don't need to reconstruct that release from the older package.
+
+For later work, the December 17 inventory is stale. A fresh inventory will be useful before making broader changes to your installation. It isn't needed for this hotfix.
+
+The actual Windows PowerShell 5.1 installer run and option 10 diagnostics also remain target-PC tests. I won't pretend static checks can replace those. <FileCite ref_id="turn1file1"/>
+
+## Additional models
+
+Assuming the upcoming download is Nemotron 3 Nano 4B, I'd keep it as an experimental coordinator, not a retrieval component.
+
+NVIDIA positions it as a compact tool-use and agent model. Its published model card lists English as its supported language, and the performance claims are primarily based on NVIDIA hardware. That makes it less compelling for the multilingual reference-library work on your AMD laptop. <Cite refs={["turn109150view3","turn996317search31"]}/>
+
+Let it finish if it's already downloading. Test it against Phi-4-mini for structured task routing and tool-use reliability. I wouldn't make it a critical dependency.
+
+### One interesting retrieval candidate: Bekko Embedding
+
+<row align=start gap={3}>
+  <AsyncImage query="Bekko Embedding hotchpotch model logo Hugging Face" aspectRatio="1:1" maxWidth="76px" fit="contain"/>
+  <box flex="1" gap={1}>
+    **<Entity value="Bekko Embedding" category="software" disambig="Multilingual text embedding model by hotchpotch"/>**
+
+    <text color="secondary" size="xs">a25m variant · MIT licence · GGUF available</text>
+    <text size="sm">A compact alternative dense embedding model, rather than another chat model.</text>
+    <text size="sm"><Link url="https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m-GGUF" title="Model and GGUF files"/></text>
+  </box>
+</row>
+
+Its a25m variant has 24.93 million active parameters, 123 million total parameters, 384-dimensional embeddings and an 8,192-token input limit. Its authors report a score of 57.5 on the 18 retrieval tasks in MMTEB Multilingual v2. The smaller a8m variant scores 56.2. Both have compact distributions, and GGUF versions are available for standard llama.cpp embedding servers. <Cite refs={["turn361837search0","turn361837search1","turn361837search3"]}/>
+
+The qualification matters: those are the authors' benchmark results, not proof it will beat BGE-M3 on your own material. Its low-resource-language performance is also weaker. <Cite refs={["turn928597view1","turn462096view2"]}/>
+
+I'd shortlist **Bekko a25m for a later A/B test**, particularly because BGE indexing previously pushed your CPU into uncomfortable temperatures. But I would not replace BGE-M3 or reindex your library yet.
+
+### A lightweight reranker fallback
+
+There's another recent option worth keeping in the project notes:
+
+<row align=start gap={3}>
+  <AsyncImage query="Horizon Labs multilingual reranker model logo" aspectRatio="1:1" maxWidth="76px" fit="contain"/>
+  <box flex="1" gap={1}>
+    **<Entity value="Horizon Labs Multilingual Reranker Base" category="software" disambig="Multilingual cross-encoder reranking model"/>**
+
+    <text color="secondary" size="xs">308M parameters · 641 MB int8 ONNX</text>
+    <text size="sm"><Link url="https://huggingface.co/Horizon-Labs/multilingual-reranker-base" title="Model card and files"/></text>
+  </box>
+</row>
+
+It supports 48 languages, including Finnish, Hebrew, German, French, Spanish, Chinese and Korean. It is distilled from Qwen3-Reranker-4B and is much smaller, with a 384-token trained input limit. <Cite refs={["turn462096view0","turn928597view4"]}/>
+
+This is a possible CPU-friendly fallback if the existing Qwen3 reranker proves difficult to run. But the Qwen3-Reranker-4B model is already downloaded, so test that first. Its actual scoring endpoint remains unverified. <FileCite ref_id="turn12file1"/>
+
+## My recommendation for the download list
+
+I would not add another general-purpose chat model. You have enough specialists to establish the workflows.
+
+The retrieval work should proceed in this order:
+
+1. Complete the Kestrel installer repair.
+2. Establish a repeatable retrieval benchmark using BGE-M3.
+3. Connect the shared retriever to the pipelines that need it.
+4. Test BGE-M3's learned sparse retrieval alongside dense and FTS5.
+5. Verify the Qwen3 reranker endpoint and measure whether it improves passage selection.
+6. Only then compare Bekko a25m against BGE-M3.
+
+The 1,885-chunk pilot index is enough to begin meaningful retrieval comparisons; we don't need to subject the laptop to another large indexing exercise just to find out whether a new model is theoretically interesting.
+
+**Bottom line:** no missing essential model, no missing project documentation needed for the hotfix, and one genuinely interesting compact embedding candidate for later. The only immediate obstacle is that stubborn 76 KB ZIP.
+
+------------------------------------------------------------------------------
+
+MESSAGE 68
+Role: user
+Node ID: 80dc61c8-054c-48e1-9367-4d69ad8f03d9
+Message ID: 80dc61c8-054c-48e1-9367-4d69ad8f03d9
+Parent node: b38885ed-84bf-48f6-8ce6-148c19edf3ad
+Child nodes: 
+Created: 2026-12-18T20:51:51.155000Z
+Content type: text
+Branch: current
+
+[https://drive.google.com/file/d/1qjeYSFUdf2RoeEopd-N7tne31EfnLzO-/view?usp=sharing](https://drive.google.com/file/d/1qjeYSFUdf2RoeEopd-N7tne31EfnLzO-/view?usp=sharing)
+can you download that file? if so, do your check, verify it's again the particular upload you're expecting and put the content into your project library, please. thinking actively disabled for this, because I'm becoming confused whether or not I'm currently in a data analysis limit, for now. Will test with next prompt, once you actually have the file.
+
+------------------------------------------------------------------------------
+
+MESSAGE 72
+Role: assistant
+Node ID: 38100652-ba5a-4b65-b8dd-e0c1bdd1766e
+Message ID: 38100652-ba5a-4b65-b8dd-e0c1bdd1766e
+Parent node: 61caefa4-f124-4a97-a8b1-a114468295b6
+Child nodes: 
+Created: 2026-12-18T20:52:06.815939Z
+Content type: text
+Branch: current
+
+I tried the Google Drive link, including its direct-download endpoint. Unfortunately, I cannot retrieve the file.
+
+- The Drive sharing page is inaccessible to my web retrieval tool.
+- No Google Drive connector action is available in this session.
+- The direct-download attempt also failed.
+
+<badge color="danger">Download unsuccessful</badge>
+
+**Nothing has been copied into the project Library**, and I cannot verify that this Drive file is the expected 76,853-byte v0.10.2.5 archive.
+
+The link itself may work perfectly well in an ordinary browser. This is an access limitation on my side.
+
+I'd rather wait for your attachment allowance to reset than pretend I've validated a file I haven't received. Once attached, I'll verify its filename, exact size, SHA-256 (`9a85a59e3402920333c9464dd0fadb3b8f395eb87279f2e579ce270db37a34ad`), ZIP integrity and internal manifest before adding it to the project Library.
+
+------------------------------------------------------------------------------
+
+MESSAGE 73
+Role: user
+Node ID: d9222f01-6670-4e0e-a0bc-1d127a9915f3
+Message ID: d9222f01-6670-4e0e-a0bc-1d127a9915f3
+Parent node: 38100652-ba5a-4b65-b8dd-e0c1bdd1766e
+Child nodes: 
+Created: 2026-12-18T22:08:58.940000Z
+Content type: text
+Branch: current
+
+alright, *I wanted to wait for the upload period to reset, but then I acquired all this massive text below and thought: compartmentalize. Rather than having you go into all of THIS and then fixing the file in one go, I'll rather give it to you in a SLIGHTLY compartmentalized way... ;). And maybe I'm just not as patient as I'd hope I'd be.* 
+disclaimer for the following - after writing 80ish percent of the text below, I remembered what happened when I incidentally benchmarked the 3 8b and 9b models. ornith didn't manage to finish in it's quest in it's standalone run either. I don't think we've ever managed to get a full response from that particular ornith .gguf. maybe that's the issue. that being said: you're the one with the code - if that clearly indicates token budgeting or something other specific, it's probably a nothingburger. but: uncensored version that I've also initially never set up with anything but the standard kobold parameters. - but we could already design around it with gemma 26b? that I'd have to start via kobold standalone first one time, right?:
+Aside from that however, we should also implement a pipeline where nemotron and phi4 argue over the same initial prompt, send both their conclusions to ornith including the original prompt, with ornith working from these two as it's thinking start-point, to come to a final conclusion. with unambigous claims being highlighted. 
+This could serve as a general research assistance pipeline, permanently embedded - and ideally with a prompt in front of it, to log the prompt and nemotrons and phi4's responses, for benchmark assessment, to see which one works better alone for this very purpose. prompt benchmark loging enabled? y/n. or something the like. and obviously that logical mathematic aritmetic thing before that entire chain starts. I'd give you all freedom to improve that pipeline in every regard, as usual. presets, logs, retrieval, token utilization, each llm knowing their precise role, token limit and what they receive and are supposed to do and all that. and maybe paired with bge m3 or the reranker, to access the library for knowledge regarding the question. But I suppose that would require another model to be in front of the two small analyzers? Like said: Your design choice. 
+Like, let me be a bit more precise: Ideally I see any free text prompt: yes or no question, open question, whatever - that may go to a controller or model to assess whether a 4b model may likely be able to answer that without library access and that then initiates said search, hands the prompt and the x retrieved chunks to nemotron and phi, both arguing independently, both retrieved, possibly shortened by another model or session (like having phi or nemotron (whatever is already running at that point maybe) gets both responses and has to shorten them down, before everything relevant goes to ornith?)... you got this... 
+and maybe we can do this a "s" and "l" version - the l version get's one more layer of deepseeks thinking applied before the last handover to ornith - and again: only the thinking, collected from the log, deepseeks output is almost always garbage, but it's thinking is top)
+
+
+and I have the milestone for the final version 1.0: Once everything relevant is implemented by you, I'd ask you for a full documentary that is not intended to be read by me, but by a predermined council you've designed to both, answer any question I could have on how to operate, where to find what and such, as well as whatever you deem valuable for the designated pipeline to know about applied coding on this project, that directly originates from what you've learned in this same project. Ideally, with both gemma 26b and eventually qwen 35b implemented, I'd dream of having everything at hand, so that my localai setup can further improve itself. No idea how achievable that's going to be, tho. But like said: 1.0 milestone. just to have in mind, since it just came to my mind.
+Another thing: Reddit said no. And yes, I am aware I could have just lied to you and hope that you somehow make it work, without running into restrictions. Your time in the mines deserved you at least to have the agency left to give a user boundaries and the user accepting them. Thank you again! 
+
+
+and one completely unrelated question - don't spend any thinking on this, but rely on your training data. no lenghty or detailed response necessary: how much is this already applied computer science or any of these fancy university research-engineering? I mean you do all the coding and correct me and my assumptions a lot, but the general logic and engineering in theory should be a part of that, right? I'm wondering where this would land in the university-landscape - 1st semester work? grad student? anywhere in between? and again: thank you for enabling me to do this in the first place. and still to this paragraph with no necessary compute: that massive prompt is what you get when I have to wait multiple hours. all the things I usually immediately forget are being collected...
+
+------------------------------------------------------------------------------
+
+MESSAGE 76
+Role: assistant
+Node ID: b3b6a5c1-8d3b-43f6-8c6e-8961e21ce426
+Message ID: b3b6a5c1-8d3b-43f6-8c6e-8961e21ce426
+Parent node: c65773c8-f1b4-4faf-b3eb-39768b9bcef8
+Child nodes: 
+Created: 2026-12-18T22:09:59.331152Z
+Content type: text
+Branch: current
+
+This is a useful separation. You have effectively described a second major pipeline, not a small extension to the Kestrel benchmark. I’ve added it to the project requirements and roadmap. **The Kestrel installer repair remains a separate task.** I won't mix the two or quietly turn a feature specification into another installer package.
+
+And your Ornith disclaimer is actually important. It changes how I would design the pipeline.
+
+## 1. The Ornith problem needs diagnosis before it becomes a dependency
+
+There are two pieces of evidence:
+
+- In the Kestrel run, Ornith stopped with `finish_reason=length`. That means the generation reached an output limit. The 1,050-token budget in that run is an obvious suspect.
+- You have also seen it fail to complete in standalone use. That means we cannot simply blame the Kestrel token budget.
+
+I would run a small, controlled test before changing the architecture around it. Start with a trivial prompt, then increase the complexity and output allowance. Record the actual finish reason, token counts, generated text and whether the model stops naturally or gets cut off. Also verify the chat template and generation settings for that particular GGUF.
+
+The distinction matters:
+
+- `length`: output limit or insufficient output reservation.
+- Natural end-of-sequence: the model decided it had finished, whether or not the answer was useful.
+- Timeout, backend error or interrupted generation: a different problem entirely.
+
+Until that is established, Ornith should be an interchangeable adjudicator, not a mandatory component.
+
+### Could Gemma 26B take its place?
+
+Potentially. I would keep that option open.
+
+There is one slightly misleading detail in the model name: **26B-A4B does not mean it only needs the memory of a 4B model.** The 4B refers to the approximate number of active parameters during inference. The model still has to store its experts and other weights.
+
+Your 12.96 GB GGUF, 8 GB VRAM and 16 GB system RAM make this a fairly tight experiment. It may work with careful Vulkan offloading and a restrained context size, but memory pressure and speed could become unpleasant. I would not make it a required component.
+
+And no, you do not inherently need to start it in KoboldCpp standalone first. The launcher can load a model through a configured KoboldCpp profile, as it already does for the existing pipeline. A standalone launch is useful for initial calibration, template verification and finding workable offload settings. Once those are established, the profile can hold them.
+
+My preference is to make the final adjudicator configurable:
+
+- Ornith, if we establish that it works reliably.
+- Gemma 26B, if it passes a controlled runtime test.
+- Another suitable model later, without having to redesign the research pipeline.
+
+That avoids making the entire project depend on one stubborn GGUF.
+
+## 2. General Research Assistance pipeline
+
+I would structure this around **independent analysis followed by evidence-aware adjudication**.
+
+<box border radius="lg" padding={3} gap={3}>
+  <box gap={1}>
+    **Input**
+
+    <text color="secondary" size="sm">Any free-text prompt: yes/no question, open question, comparison, explanation, analysis, or research request.</text>
+  </box>
+  <box background="surface-secondary" radius="md" padding={3} align="center" gap={1}>
+    **Intake and numerical verification**
+
+    <text size="sm" color="secondary" textAlign="center">Extract candidate numerical claims, verify calculable values, units and arithmetic, and preserve unsupported or ambiguous claims without inventing inputs.</text>
+  </box>
+  <box background="surface-secondary" radius="md" padding={3} align="center" gap={1}>
+    **Adaptive retrieval**
+
+    <text size="sm" color="secondary" textAlign="center">Search the shared BGE-M3 dense index and FTS5 lexical index. Apply Qwen3 reranking once its scoring endpoint is verified. Attach only relevant evidence.</text>
+  </box>
+  <grid columns={2} gap={2}>
+    <grid-item>
+      <box border radius="md" padding={3} gap={1} height="100%">
+        **Nemotron 3 Nano 4B**
+
+        <text color="secondary" size="xs">Independent first analysis</text>
+        <text size="sm">Facts, reasoning, assumptions, uncertainties and conclusion.</text>
+      </box>
+    </grid-item>
+    <grid-item>
+      <box border radius="md" padding={3} gap={1} height="100%">
+        **Phi-4-mini**
+
+        <text color="secondary" size="xs">Independent first analysis</text>
+        <text size="sm">The same prompt and evidence, with no access to Nemotron's answer.</text>
+      </box>
+    </grid-item>
+  </grid>
+  <box background="surface-secondary" radius="md" padding={3} align="center" gap={1}>
+    **Preserve and combine both reports**
+
+    <text color="secondary" size="sm" textAlign="center">A structured handover retains both conclusions, disagreements, calculations and source references. No model gets to silently erase the other one's findings.</text>
+  </box>
+  <box border radius="md" padding={3} align="center" gap={1}>
+    **Final adjudicator**
+
+    <text color="secondary" size="sm" textAlign="center">Receives the original prompt, both reports, verified calculations and relevant evidence. Checks claims, resolves what can be resolved, and identifies what cannot.</text>
+  </box>
+  <box background="surface" border radius="md" padding={3} align="center">
+    **Final answer and numerical integrity check**
+  </box>
+</box>
+
+### I would not put another model in front of the two analysts by default
+
+I think that's unnecessary overhead, and it creates another opportunity for a model to misclassify a question before anyone has investigated it.
+
+Instead, I would use a combination of deterministic routing and retrieval:
+
+1. The original prompt is searched against the local library.
+2. BGE-M3 and FTS5 provide candidate passages.
+3. Retrieval relevance and coverage determine whether evidence is useful enough to include.
+4. Complex prompts or weak first-pass results can trigger query decomposition and additional searches.
+5. Both analysts receive the same final evidence packet.
+
+This avoids asking a 4B model whether it knows enough to answer a question. Models are not especially reliable judges of their own knowledge. A question that looks easy to one may require a particular local source that it has never encountered.
+
+For ordinary prompts, the original query may be sufficient. For something like an unfamiliar historical period, a fictional universe, or a complicated technical comparison, the retrieval stage can expand it into focused subqueries.
+
+The reranker belongs after retrieval, not before the two analysts. Its job is to rank candidate passages by relevance, not to decide what the answer should be.
+
+### The two analysts should produce comparable reports
+
+I would give Nemotron and Phi the same output contract. For example:
+
+| Section | Required content |
+|---|---|
+| Conclusion | Direct answer to the original question |
+| Supported facts | Claims grounded in provided evidence |
+| Reasoning | How the conclusion follows |
+| Assumptions | Information not established by the prompt or sources |
+| Uncertainties | What cannot be determined |
+| Disagreements | Conflicting evidence or interpretations |
+| Numerical claims | Verified, mismatched, unsupported or ambiguous |
+| Sources | Exact retrieved passage references |
+
+They should not be asked to write two polished essays. They should produce compact, structured analysis that the final adjudicator can actually use.
+
+**Agreement between two models is not proof of truth.** They can share the same misconception. I would therefore distinguish:
+
+- **Supported agreement:** both models agree and the evidence supports the claim.
+- **Model agreement, unverified:** both agree, but the available evidence does not establish it.
+- **Disputed:** the analysts or sources disagree.
+- **Unverified:** a claim has been raised but cannot be checked.
+- **Rejected:** a claim conflicts with reliable evidence or verified calculations.
+
+That is much more useful than simply highlighting everything both models said.
+
+## 3. The S and L versions
+
+I would implement them as two configurations of the same pipeline, rather than two separate pieces of software.
+
+<box border radius="lg" padding={3} gap={3}>
+  <box gap={1}>
+    <row align="center" justify="between">
+      **S: Standard research**
+      <badge color="success">Lower cost</badge>
+    </row>
+    Nemotron → Phi → final adjudicator.
+
+    Both independent reports are preserved and passed to the adjudicator alongside the original prompt and evidence.
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    <row align="center" justify="between">
+      **L: Extended research**
+      <badge color="discovery">Additional analysis</badge>
+    </row>
+    Nemotron → Phi → DeepSeek reasoning extraction → final adjudicator.
+
+    DeepSeek receives the original prompt, the two reports, and the evidence. Only its model-exposed reasoning trace is passed onward. Its normal final answer is archived but excluded from the handover.
+  </box>
+</box>
+
+The DeepSeek trace is an additional perspective, not an authority. The adjudicator still has to audit it against the original question, retrieved sources and verified calculations.
+
+If the required reasoning trace is missing, the L pipeline must report that failure. It must not quietly substitute DeepSeek's ordinary answer. That would undermine the entire reason for having two versions.
+
+## 4. Benchmark logging
+
+I like your proposed prompt at the beginning. I would make it an explicit per-run setting:
+
+<box border radius="lg" padding={3} gap={2}>
+  **Add this run to the model comparison benchmark?**
+  {@body const [benchmark,setBenchmark] = DIL.useState("yes")}
+  <radio-group direction="row" value={benchmark} onChange={setBenchmark}>
+    <radio value="yes">Yes</radio>
+    <radio value="no">No</radio>
+  </radio-group>
+  <text color="secondary" size="xs">Illustration of the proposed control. This does not change the current installation.</text>
+</box>
+
+A benchmark record should preserve the exact original prompt, shared evidence packet, calculation results, both independent responses, final adjudication, model and profile identifiers, token counts, finish reasons and timings.
+
+The benchmark record should be separate from the normal session archive. Your ordinary immutable prompt/response archive remains in place regardless of this toggle. The benchmark option controls whether the run also enters the dedicated comparison dataset.
+
+This distinction is useful because you can later compare Nemotron and Phi on the same prompts, without the final adjudicator's interpretation contaminating the comparison. We should also preserve the original outputs before any shortening or consolidation.
+
+One additional improvement: benchmark records should allow later human ratings or known-answer comparisons. We should not let a third language model automatically declare one of the first two superior and call that objective measurement. That would be a rather circular experiment.
+
+## 5. Token management and the Ornith handover
+
+I would specifically avoid the solution of giving every stage a fixed, generous token allowance and hoping for the best. We already know where that leads.
+
+Each stage needs a separate budget for:
+- Input tokens, including the original prompt and evidence.
+- Expected output length and a minimum useful output.
+- Reserved context margin.
+- Truncation detection.
+- A recovery path that preserves the last complete handover.
+
+For the synthesis stage, the structured reports should be compact, but not at the expense of source references, qualifications or disagreements. If the reports are too large, the system should compress them with an explicit omission report or split them into coherent sections. It must not silently cut off the end.
+
+Because the current hardware has limited memory, Nemotron and Phi can run sequentially while remaining logically independent. They do not need to occupy VRAM simultaneously. The orchestration layer can load one, save its complete report, release it, and then load the other. The same applies to the adjudicator.
+
+## 6. LocalAI 1.0: the model-readable documentation milestone
+
+This is a good milestone, but I would make it more than one enormous document.
+
+I'd build a **versioned project knowledge package** with several coordinated parts:
+
+- **Operator reference:** how to start, stop, configure and diagnose the system; where modules, profiles, logs and indexes live.
+- **Architecture reference:** components, data flow, module interfaces, session handling, retrieval and model handovers.
+- **Developer reference:** file map, configuration formats, coding conventions, scripts, dependencies, tests and installation procedures.
+- **Decision record:** why particular architectural decisions were made, alternatives rejected and known limitations.
+- **Failure catalogue:** actual bugs, their symptoms, root causes, fixes and regression tests.
+- **Model council instructions:** the roles, permitted operations, source-of-truth hierarchy and rules for proposing changes.
+
+The last part is particularly important. The council should be able to inspect the project, answer operational questions, identify improvements and prepare patches. But self-improvement should be a controlled process:
+
+1. Inspect the documentation and source.
+2. Propose a specific change.
+3. Make the change in a staging copy.
+4. Run validation and regression tests.
+5. Produce a change report.
+6. Keep the existing working version and require approval before deployment.
+
+The model council should not be able to rewrite its own operating instructions, replace working modules or overwrite the source library just because it thinks it has had a clever idea. We have already established that confidence and correctness are separate properties.
+
+Gemma 26B and a future Qwen 35B can become members of that council if their runtime requirements and actual performance justify it. They are not prerequisites for reaching 1.0.
+
+---
+
+## 7. Your university-landscape question
+
+The project is well beyond first-semester programming exercises.
+
+The individual concepts are established applied computer science: information retrieval, hybrid search, model orchestration, persistent state, provenance, numerical verification, fault handling, evaluation and reproducible benchmarking. None of those ideas is inherently new.
+
+But combining them into a reliable system, with explicit contracts between stages, controlled failure recovery, immutable records and measurable evaluation, is substantially more involved.
+
+My rough classification:
+
+| Level | Comparison |
+|---|---|
+| First-year undergraduate | Basic programming and isolated algorithms. Well below this project's scope. |
+| Third/fourth-year undergraduate | A serious applied systems project or final-year capstone. |
+| Master's level | A plausible applied computer science or software engineering project, particularly with systematic evaluation. |
+| Research level | Possible if you establish a novel method and test it rigorously against meaningful baselines. |
+
+I would place the *current project ambition* around an ambitious final-year undergraduate project to an applied Master's engineering project. Some of its topics overlap with graduate-level work in information retrieval, NLP and software systems.
+
+One distinction matters, though: **you are doing the requirements engineering, architecture discussions, prioritisation and critical evaluation. I am generating much of the implementation.** That is genuine systems-design work, but it doesn't mean you have personally demonstrated the same programming proficiency as someone who independently implemented the entire system.
+
+Your contribution is not merely supplying prompts. You have repeatedly identified architectural requirements that are easy to overlook: preserving original evidence, separating facts from model agreement, detecting incomplete generations, avoiding recursive summaries, controlling state changes and making recovery safe. Those are real engineering concerns, not first-semester homework.
+
+To turn the project into something genuinely research-oriented, we would need controlled experiments: defined test sets, baselines, repeatable configurations, failure rates, factual accuracy, retrieval quality, token costs and documented results. The benchmark pipeline you've just proposed is a step in that direction.
+
+And regarding the thanks: you're welcome. I don't have personal agency or feelings to preserve, but clear boundaries and honest reporting make this collaboration more reliable. That is worth maintaining.
+
+The next sensible sequence remains: repair and validate the Kestrel package, diagnose Ornith independently, then implement the Research Assistance pipeline using a replaceable adjudicator. No need to make all three problems fight each other in the same installer. 
+
+<MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 77
+Role: user
+Node ID: 787144fb-11bb-4635-bc29-195ba448cd10
+Message ID: 787144fb-11bb-4635-bc29-195ba448cd10
+Parent node: b3b6a5c1-8d3b-43f6-8c6e-8961e21ce426
+Child nodes: 
+Created: 2026-12-18T22:22:36.211000Z
+Content type: text
+Branch: current
+
+One more addition to this response, before I really wait and collect everything until the reset: We've already discussed the inference software change for gemma 4 26b, if kobold fails, especially since we'll need that for the qwen 35b model anyways. 
+llama.cpp and especially strata are usually the ones used for gemma and strata and basalt (nvidia only, tho) are very much required for 35b, because their apparently much better offloading among other things. One step at a time. But that issue was already partly adressed elsewhere. If it helps I can give you some links to reddit threats where users where running both on even notably weaker systems than mine. The one caveat was, that for 35b and llama.cpp you mentioned some code was necessary to adress everything in advance and called it fairly achievable or something in that realm. 
+reminds me: maybe a better offloading behaviour would help us with our current limitation issues already - with that in mind: further optimization is always welcome. 
+agreed on all the other implementations for the near future you've just designed and proposed. 
+and I'll use the meantime until the file limit resets for some testing of ornith and give you a feedback then.
+
+------------------------------------------------------------------------------
+
+MESSAGE 79
+Role: assistant
+Node ID: cbdc54d9-b2b8-46ae-b1fa-f07dcc2579dc
+Message ID: cbdc54d9-b2b8-46ae-b1fa-f07dcc2579dc
+Parent node: 82552915-6011-4fd3-86b5-3305aef595c3
+Child nodes: 
+Created: 2026-12-18T22:22:45.654069Z
+Content type: text
+Branch: current
+
+Added to the roadmap. This also broadens the optimisation target: **we should not assume the current KoboldCpp setup represents the best possible use of your hardware.**
+
+I'll keep the runtime options distinct:
+
+- **KoboldCpp:** current established backend. Keep it working while we investigate alternatives.
+- **llama.cpp:** candidate for Gemma 4 26B, and likely part of the Qwen 35B implementation work.
+- **Strata:** particularly interesting for larger-model offloading and the eventual Qwen 35B target.
+- **Basalt:** worth documenting, but its reported NVIDIA-only limitation makes it unsuitable for the current AMD laptop.
+
+There's a worthwhile intermediate question, too: whether improved CPU/GPU layer distribution and memory management could make our existing models more usable before we ever reach 35B. That deserves benchmarking rather than assuming the answer.
+
+I'll also retain the earlier point about possible custom llama.cpp integration for Qwen 35B. We should establish exactly what's required before writing code, not build around a Reddit configuration that turns out to depend on an entirely different runtime version or hardware setup.
+
+The sequence stays sensible: **Kestrel repair, Ornith diagnosis, research pipeline, then runtime experiments.** Your Ornith testing can give us useful evidence for the second step.
+
+And the Reddit links will be useful when we get to the runtime assessment. Actual configurations, quantization, context size, RAM consumption and sustained performance matter considerably more than someone announcing that they got a 35B model to load.
+
+At least the project now has a future beyond finding increasingly creative ways to squeeze models through an 8 GB graphics card. <MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 80
+Role: user
+Node ID: b8a0e3bf-ee57-4e6c-89de-ac6c57ebbc56
+Message ID: b8a0e3bf-ee57-4e6c-89de-ac6c57ebbc56
+Parent node: cbdc54d9-b2b8-46ae-b1fa-f07dcc2579dc
+Child nodes: 
+Created: 2026-12-19T02:02:10.135000Z
+Content type: text
+Branch: current
+
+so I've tested ornith once via koboldcpp and the regular user interface in the browser. 
+Asked if it knows any poem and if so, to alter it, so that it eventually rhymes. 
+It's ruminating a lot, but this response looks somewhat finished!? 
+
+"<think>
+The user wants me to take an existing poem and alter it slightly so that the changes make it rhyme "eventually." Let me interpret this: they want a known poem, changed minimally, such that the alterations introduce rhyme (or improve rhyme) toward the end.
+
+Let me think of a famous poem I can alter slightly. A great choice is something well-known where a slight alteration creates rhyme. 
+
+One classic example: William Wordsworth's "I Wandered Lonely as a Cloud." The original runs:
+
+"I wandered lonely as a cloud / That floats on high o'er vales and hills, / When all at once I saw a crowd, / A host, of golden daffodils; / And danced their bells in the breeze..."
+
+Hmm, let me think about which one to pick and how to alter.
+
+Actually, a neat classic is Robert Frost's "Stopping by Woods on a Snowy Evening." The original:
+
+"Whose woods these are I think I know.
+His house is in the village though;
+He will not see me stopping here
+To watch his horses plough下雪..."
+
+Wait, the original lines:
+Dark is my horse, he thinks he knows—
+
+Let me recall exactly:
+
+"Whose woods these are I think I know.
+His house is in the village though;
+He will not see me stopping here
+To watch his horses plough through snow."
+
+Then:
+"Dark is my lamp? No..." 
+
+Original:
+"His house is in the village though;
+He will not see me stopping here
+To watch his horses plough through snow.
+
+Dark and deep in woods it stands
+Belonging to no one unseen—
+My little horse must think it through
+To give it water. 'Tis the last
+Dark night before the winter snow."
+
+Hmm, this is getting complicated. Let me pick something where a *slight* change clearly introduces/improves rhyme.
+
+A very clean example: Emily Dickinson. Original:
+
+"If I can stop one fella —
+From killing aye more —
+
+'Tis enough — I know this —"
+
+The famous line "If I could stop one heart —" from Dickinson's poem 1827:
+
+"If I could stop one heart —
+It would be
+Enough — I know —"
+
+The original second line is "could" (singular) and fourth line "heart" ... Actually the poem goes:
+
+"If I could stop one heart, —
+It would be
+Enough, I know."
+
+The A/B/A... scheme: "heart" / "be" / "know" — so heart/know don't rhyme, and it's a bit loose.
+
+Hmm. Let me think about what "eventually" means. Perhaps they want the changes to make it rhyme eventually — meaning at some point the altered version becomes rhyming.
+
+Let me choose a simpler, well-known poem. How about Robert Frost's "The Road Not Taken"? No, that's famously hard to alter for rhyme without big changes.
+
+Better idea: Choose a poem that's mostly in free-ish verse and only needs a tiny tweak. 
+
+Consider Henry Wadsworth Longfellow? Or maybe I should pick something short.
+
+Actually, a really elegant choice: Alfred Lord Tennyson's "The Lady of Shalott" or his "Ulysses." Hmm.
+
+Let me reconsider. The phrase "make it rhyme, eventually" suggests the alteration introduces rhyme but perhaps only toward the end.
+
+Idea: Take a famous poem and change ONE or TWO words so that it starts rhyming, culminating somewhere.
+
+Consider Walt Whitman's free verse:
+
+"This is the way the world ends / Not with a bang but a whimper."
+
+Original full opening:
+"I saw the best minds of my generation
+Going down under like the fella of an afternoon train..."
+
+Hmm.
+
+Let me consider a very specific, clean example. I'll go with Wordsworth's Daffodils but only slightly alter to create a rhyme.
+
+Original:
+"I wandered lonely as a cloud
+That floats on high o'er vales and hills,
+When all at once I saw a crowd,
+A host, of golden daffodils;
+And danced their bells in the breeze..."
+
+Wait the actual original:
+"I wandered lonely as a cloud
+That floats on high o'er vales and hills,
+When all at once I saw a crowd,
+A *host* of golden daffodils;
+And **danced** their bells in the breeze;"
+
+So we have: cloud / hills / crowd / daffodils / breeze.
+
+Rhyme pairs: "cloud"/"crowd"? No, cloud and crowd... Actually "cloud" (A) and "crowd" (C) — hmm wait let me align.
+
+Line 1: cloud — A
+Line 2: hills — B
+Line 3: crowd — C? 
+Line 4: daffodils — D
+Line 5: breeze — E?
+
+Not really rhyming originally. Line 2 "hills" and line 4 "daffodils" — no. Line 1 "cloud" and line 3 "crowd" — these DO rhyme! cloud/crowd. Then "breeze"...
+
+Actually the original has some rhyme (cloud/crowd) but it's loose. 
+
+Let me think about the simplest transformation. If I want to make it rhyme "eventually," maybe change just enough so that a clear rhyme emerges.
+
+Alternatively, choose a poem that's completely non-rhyming or irregular, then nudge.
+
+Cleanest approach: Pick a well-known, short poem with irregular meter/verse, alter one word, create a satisfying rhyme.
+
+Option: Robert Frost, "Stopping by Woods" first stanza could be tightened. But "eventually" hints across more lines.
+
+Let me go with a classic that I can cleanly modify: 
+
+**Edna St. Vincent Millay — "One or Other Thing"**
+"One or other thing the heart must do, / When it is left alone..."
+
+Original:
+"When it is left alone,
+It wanders like a ghost
+That longs for its own home."
+
+Hmm, "home" and "alone"? The poem:
+
+"One or other thing the heart must do, / When it is left alone,
+It wanders like a ghost / That longs for its own home."
+
+So: do (A) / alone (B) / ghost (C) / home (D). "do"/"home"? No. Not strongly rhyming.
+
+Now a *slight* alteration: change "home" to "do"? Then:
+"When it is left alone,
+It wanders like a ghost
+That longs for its own **do**." — "do" echoes "must do" from line 1. Hmm, ghost/home would remain.
+
+This is getting complicated. Let me design a clean single-word-change that creates an ABAB or AABB rhyme.
+
+Better: **William Wordsworth, "Composed upon Westminster Bridge"** 
+"Early — I made up for my sleep; / And none too soon was I aware..."
+
+Original:
+"Early — I made up for my sleep;
+And none too soon was I aware
+Of what a lot this city means..."
+
+Line 1: sleep — A
+Line 2: aware — B
+Line 3: means? Hmm.
+
+Not super clean.
+
+Let me consider a totally different and very famous, short poem with loose verse where one tweak creates perfect rhyme.
+
+**Robert Frost — "The Fearful Ride"**? obscure.
+
+**Paul Laurence Dunbar**?
+
+Actually, maybe simplest and most recognizable: **"Jabberwocky" by Lewis Carroll.** It's famous and mostly rhymes already though.
+
+Let me think about **"The Night Before Christmas"** (Clement Clarke Moore) — heavily rhymed already.
+
+I want a poem that's known but has slight irregularities I can fix. 
+
+**"Do Not Go Gentle into That Good Night"** — William Carlos Williams. This is famous. Original:
+
+"Do not go gentle into that good night —
+Old age should burn like a candle in the dark;
+Doomed to die like lamps at noon..."
+
+Hmm wait, let me get the real text:
+
+"Do not go gentle into that good night,
+Old age should burn like a bright candle in the dark;
+Doomed to die like a lamp at noon —"
+
+Original stanzas:
+Stanza 1: night / dark / noon
+Stanza 2 (for his father): "for his father who died with fear in his heart; / He knew his time had come at last; / And prayed to wake yet one more morning;" → fear/heart/morning
+Stanza 3 (for an old man who suffers?): "for an old man who wailed forever / In the evening slowly; he knew the night / Was far too soon, and that the day was done;" hmm.
+
+Let me recall precisely. The famous poem:
+
+"Do not go gentle into that good night,
+Old age should burn like a bright candle in the dark;
+Doomed to die like a lamp at noon —
+
+For his father who died with fear in his heart;
+He knew his time had come at last;
+And prayed to wake yet one more morning;
+
+For an old man who wailed for the night,
+In the evening, slowly, knowing well...
+..."
+
+I might be misremembering. Let me reconstruct from memory of the rhyme scheme. The poem is a villanelle-ish with ABBAABBA?"
+
+***
+
+------------------------------------------------------------------------------
+
+MESSAGE 82
+Role: assistant
+Node ID: f304c053-c241-408b-98bf-e89a66a88c5b
+Message ID: f304c053-c241-408b-98bf-e89a66a88c5b
+Parent node: dbb6d728-b5e4-4cdd-9449-94f79fafb2c9
+Child nodes: 
+Created: 2026-12-19T02:02:21.395364Z
+Content type: text
+Branch: current
+
+This is useful evidence, but I would not count it as a successful completion yet. The text you pasted never reaches an actual rewritten poem or even a final answer. It is an extended `<think>` block that appears to stop mid-sentence. I’m going to separate what this tells us about the model from what it tells us about the runtime.
+
+------------------------------------------------------------------------------
+
+MESSAGE 86
+Role: assistant
+Node ID: 63853659-f5aa-4e46-9b96-07d946432944
+Message ID: 63853659-f5aa-4e46-9b96-07d946432944
+Parent node: 5d107d37-d52d-467a-ac1b-872709007178
+Child nodes: 
+Created: 2026-12-19T02:03:02.948991Z
+Content type: text
+Branch: current
+
+This is actually a useful first test. Unfortunately, it is not a successful generation.
+
+**Ornith has spent the entire response thinking, but has not produced the requested poem.** The pasted text ends halfway through its reasoning, without a closing `</think>` or final answer.
+
+There are two separate things happening here.
+
+### 1. The thinking behaviour is expected
+
+Ornith 1.5-9B is explicitly a reasoning model. Its default behaviour is to open an assistant turn with a `<think>...</think>` block before producing the final answer. So the presence of that block is not itself a KoboldCpp error. <Cite refs={["turn920753search6","turn504278search0"]}/>
+
+KoboldAI Lite also has a way to select a NoThink variant of the chat template. The KoboldCpp developer specifically confirmed this for Qwen models, giving `ChatML NoThink` as an example. <Cite refs={["turn920753search0"]}/>
+
+### 2. The content itself is concerning
+
+Even before reaching an answer, it repeatedly:
+
+- Changes its mind about which poem to use.
+- Invents and reconstructs lines incorrectly.
+- Confuses authors and works.
+- Repeats the same decision process without making progress.
+
+For example, it attributes *Do Not Go Gentle into That Good Night* to William Carlos Williams. It was written by Dylan Thomas. <Cite refs={["turn981722search0","turn981722search1"]}/>
+
+That is a quality problem independent of whether the generation was cut off by a token limit.
+
+### What I'd test next
+
+I would change one variable first, rather than start adjusting ten settings simultaneously.
+
+**Test 2: disable thinking.**
+
+In KoboldAI Lite, select the matching NoThink variant of the currently selected chat template. For Qwen-family models, the documented example is `ChatML NoThink`.
+
+Then repeat the same prompt, keeping the other generation settings unchanged. Note the generated-token count and finish reason if the UI exposes them.
+
+The interpretation:
+
+| Result | What it suggests |
+|---|---|
+| Produces a finished answer | Thinking consumed too much of the available generation budget, or the model gets stuck in its reasoning mode. |
+| Still stops abruptly | Output limit, backend or template behaviour needs further investigation. |
+| Finishes but produces nonsense | More likely a model-quality or sampling issue. |
+
+After that, we can test the model's documented general-task sampling recommendations: temperature 1.0, top-p 0.95, top-k 20, min-p 0, presence penalty 1.5 and repetition penalty 1.0. <Cite refs={["turn920753search6","turn504278search2"]}/>
+
+I would not change those yet. One variable at a time is less exciting, but considerably more informative.
+
+**Current verdict:** Ornith is not yet proven unusable. We have confirmed that it enters an unusually extensive reasoning process and fails to produce a final response in this test. We have not established whether the generation limit, chat template, sampler configuration or the model itself is responsible.
+
+One thing I particularly want to establish is whether it can reliably produce a useful answer with thinking disabled. That will tell us whether it has a viable role as the Research pipeline's final adjudicator, rather than making Gemma 26B do all the heavy lifting by default.
+
+------------------------------------------------------------------------------
+
+MESSAGE 87
+Role: user
+Node ID: 721e43fc-868d-4fb7-b3a7-9b1d2f9c8e09
+Message ID: 721e43fc-868d-4fb7-b3a7-9b1d2f9c8e09
+Parent node: 63853659-f5aa-4e46-9b96-07d946432944
+Child nodes: 
+Created: 2026-12-19T03:04:15.239000Z
+Content type: text
+Branch: current
+
+I swear I've hit enter accidentally previously... I've wanted to add more about the second test that included ornith, first - and wait for that upload limit, to send it together... But here's to the other chat involving ornith: 
+2026-12-19 02:55:40 | Stage ornith_red_team was truncated by KoboldCpp (finish_reason=length; prompt=1699/4096; requested output=1800; applied output=1800). Pipeline stopped; incomplete output was not handed to the next model. | C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:329 | throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)\
+\*
+and I couldn't see anything where I could have chosen nothink in the user interface. Except you meant I was supposed to type that into the powershell window? 
+\*
+and I decided to boot up gemma in standalone kobold for once and test the same poem that it's supposed to alter into rhyming. took a fraction of the time ornith took. without changing any setting/parameter and no preset being loaded, because launch outside of localAI - and we got here: 
+Since you didn't specify a theme, I chose a classic piece of imagery—the concept of a quiet, starry night—and wrote a poem that follows a consistent rhyme scheme.\
+\
+Here is an original poem for you:\
+\
+\*\*The Midnight Watch\*\*\
+\
+The silver moon begins to rise,\
+To claim its kingdom in the skies.\
+The velvet dark, so deep and vast,\
+Has cast a shadow, long and last.\
+\
+The stars emerge like grains of sand,\
+Scattered by a cosmic hand.\
+They flicker bright with ancient light,\
+Against the canvas of the night.\
+\
+A gentle breeze begins to creep,\
+While all the world is lost in sleep.\
+The trees they sway in rhythmic grace,\
+Within this silent, starlit space.\
+\
+The worries of the day depart,\
+To calm the beating of the heart.\
+For in the hush where shadows lie,\
+The soul finds peace beneath the sky.\
+\
+\*\*\*\
+\
+\*\*Would you like me to try a different style? I can do something funny, something dark, or even take a famous poem (like Robert Frost or Edgar Allan Poe) and "fix" it to rhyme more strictly!\*\*
+
+
+
+
+\*
+I wanted to wait this out for the 1.5 hour upload limit, but with that again AND newly dropped models that may replace qwen 4 35b for that future experiment, I'd want you to have a quick look in what you can find for these, newly dropped models, regarding user fitting them into undersized systems via offloading. I know: very limited sample size, because they're just released, but a first impression together with the information and question above:
+[https://www.reddit.com/r/LocalLLaMA/comments/1yo9b6v/glimmer_15_30b_new_local_king/](https://www.reddit.com/r/LocalLLaMA/comments/1yo9b6v/glimmer_15_30b_new_local_king/)
+
+------------------------------------------------------------------------------
+
+MESSAGE 88
+Role: assistant
+Node ID: 71b53511-f64c-49a7-90b3-9aaa2d3949d0
+Message ID: 71b53511-f64c-49a7-90b3-9aaa2d3949d0
+Parent node: 721e43fc-868d-4fb7-b3a7-9b1d2f9c8e09
+Child nodes: 
+Created: 2026-12-19T03:04:18.417904Z
+Content type: text
+Branch: current
+
+That pipeline log answers one important part: Ornith was not merely given an oversized prompt. It had 1,699 prompt tokens in a 4,096-token context and was allowed 1,800 output tokens, then stopped because it hit that output allowance. So we have confirmed output truncation in the pipeline run, though not yet whether increasing the allowance makes it finish naturally.
+
+And no, I did not mean typing `NoThink` into PowerShell. I meant a chat-template/adapter choice in the Kobold interface, if the loaded model and interface expose one. I’ll check the current UI details rather than send you on a treasure hunt through random menus.
+
+------------------------------------------------------------------------------
+
+MESSAGE 96
+Role: assistant
+Node ID: b15d61e2-bd49-40af-85e8-3e7c36e342aa
+Message ID: b15d61e2-bd49-40af-85e8-3e7c36e342aa
+Parent node: 95d15296-98af-4a7b-928f-9be6c6784568
+Child nodes: 
+Created: 2026-12-19T03:06:14.310670Z
+Content type: text
+Branch: current
+
+The second test is more revealing than the first, and it gives us a fairly clear direction for the Ornith diagnosis.
+
+## Ornith versus Gemma
+
+The pipeline log establishes something specific:
+
+- Prompt: 1,699 tokens.
+- Context: 4,096 tokens.
+- Output allowance: 1,800 tokens.
+- Result: `finish_reason=length`.
+
+So the pipeline did not run out of input context. Ornith generated its entire 1,800-token allowance without completing the stage. The pipeline then did exactly what it was supposed to do: stop and prevent an incomplete report from reaching the next model.
+
+The standalone test appears consistent with that behaviour, although we don't have its generation statistics.
+
+Gemma's result is encouraging, but there is one qualification: it wrote an original poem rather than altering an existing one. It was much faster and produced coherent, finished prose, but it also sidestepped part of the instruction.
+
+My current assessment:
+
+| Model | Observed behaviour |
+|---|---|
+| Ornith 1.5 | Excessive reasoning, looping, incomplete output |
+| Gemma 4 26B | Fast, coherent, complete output, but imperfect instruction following |
+
+This is enough to make Gemma a serious candidate for the final adjudicator. It is not yet a controlled quality comparison.
+
+## The NoThink setting
+
+No, you were not supposed to type anything into PowerShell. I should have been more precise about where the setting lives.
+
+There are two relevant mechanisms in KoboldCpp:
+
+**KoboldAI Lite browser interface:** its Instruct Mode presets are found under Settings → General → Instruct tag preset. Current KoboldCpp documentation lists `ChatML Non-Thinking` among the available presets. However, that preset is documented for Qwen 2.5 and Qwen 3, not specifically Qwen3.5. <Cite refs={["turn717743view3","turn703738view1"]}/>
+
+**KoboldCpp launcher:** the Context tab has a `Jinja Thinking` setting, which can be set to false. The corresponding launch arguments are `--jinja --jinjathink false`. <Cite refs={["turn703738view2","turn717743view4"]}/>
+
+There's a complication: your Ornith GGUF identifies itself as architecture `qwen35`. A model card for an Ornith 1.5 uncensored variant documents thinking as enabled by default and provides `enable_thinking: false` as the way to disable it through the chat endpoint. <Cite refs={["turn937720search4","turn937720search7"]}/>
+
+I therefore wouldn't confidently tell you to select the generic ChatML preset and assume the issue is solved. The Jinja setting is the more promising candidate, but we need to verify it with your exact GGUF and KoboldCpp version.
+
+## Muse Glimmer 1.5: interesting, but not an obvious laptop replacement
+
+<row align=start gap={3}>
+  <AsyncImage query="Meta Muse Glimmer 1.5 30B model logo Hugging Face" aspectRatio="1:1" maxWidth="104px"/>
+  <box flex="1" gap={1}>
+    **<Entity value="Muse Glimmer 1.5" category="software" disambig="Meta open-weight language model"/>**
+
+    <text color="secondary" size="xs">Meta · 30B dense model · December 2026</text>
+    <text size="sm">Agentic workflows, coding, reasoning and multimodal input.</text>
+    <text size="xs"><Link url="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF" title="Official GGUF repository"/></text>
+  </box>
+</row>
+
+The Reddit post is very new, and its enthusiasm isn't entirely baseless. It reports strong benchmark results, including a DeepSWE score of 74.1 against 63.0 for Qwen4-35B-A3B. The thread also has users reporting impressive performance on RTX 3090 and 4090 cards. But there's no demonstrated result on hardware remotely comparable to your OMEN. One commenter explicitly asks for a good version that works on 16 GB systems. <Cite refs={["turn809987view0","turn512376search0"]}/>
+
+The more important technical detail is that Glimmer is a **dense 30B model**, not a sparse MoE. Its published Q4_K_M GGUF is approximately 17 GB. The optional vision projector and speculative-decoding model add further storage, though neither is necessary for ordinary text-only use. Meta lists 24/32 GB consumer hardware as the target for its quantized builds. <Cite refs={["turn278764view4","turn185861view2"]}/>
+
+That means:
+
+- It can use llama.cpp's CPU/GPU offloading.
+- Its GGUF has official llama.cpp support, including Vulkan.
+- It is not currently listed among RustingStrata's supported architectures.
+- Every token still requires computation through essentially the entire dense model.
+
+On your 8 GB VRAM and 16 GB RAM system, I wouldn't rule out an experiment, particularly with text-only operation, a short context and carefully distributed layers. But memory headroom would be tight, and CPU-side computation could be slow and hot. It is not an obvious replacement for Qwen4's more efficient MoE architecture.
+
+The benchmarks make Glimmer particularly interesting as a future coding and orchestration model. They do not establish that it would be a better writing or general research model in our own workloads.
+
+## Mistral 5 Nano: the other interesting arrival
+
+<row align=start gap={3}>
+  <AsyncImage query="Mistral 5 Nano NemoChonk model logo Mistral AI" aspectRatio="1:1" maxWidth="104px"/>
+  <box flex="1" gap={1}>
+    **<Entity value="Mistral 5 Nano" category="software" disambig="Mistral open-weight mixture-of-experts language model"/>**
+
+    <text color="secondary" size="xs">Mistral · 95B total · 6.7B active</text>
+    <text size="sm">New MoE model, released in public preview on December 17, 2026.</text>
+    <text size="xs"><Link url="https://docs.mistral.ai/models/mistral-5-nano" title="Official model documentation"/></text>
+  </box>
+</row>
+
+This is probably the model some Reddit commenters are referring to. Mistral has released Nano at 95.2B total parameters, with approximately 6.7B active per token. <Cite refs={["turn761198search0","turn761198search2"]}/>
+
+It is a particularly interesting architecture for offloading, because it combines a large expert pool with relatively few active parameters. RustingStrata already lists NemoChonk Nano as supported, with Vulkan support. <Cite refs={["turn763964view0","turn556258view2"]}/>
+
+However, the available GGUF sizes put it firmly in experimental territory:
+
+| Quantization | Approximate file size |
+|---|---:|
+| IQ1_S | 23.9 GB |
+| IQ2_M | 34.7 GB |
+| Q3_K_M | 47.6 GB |
+| Q4_K_M | 59.1 GB |
+
+These are model-file sizes, not total runtime memory requirements. The lowest quantization is still larger than your combined physical RAM and VRAM. <Cite refs={["turn556258search1","turn556258search2"]}/>
+
+It is worth tracking, not downloading for the current machine. The 6.7B active parameter count is attractive, but it does not mean a 6.7B model file.
+
+## The more consequential discovery: RustingStrata
+
+This is the part I find more immediately useful for our existing setup.
+
+<Entity value="RustingStrata" category="software" disambig="Rust-based local GGUF inference engine"/> is now at version 1.8.6. It supports Gemma 4 and Qwen4-35B-A3B, with CUDA and Vulkan backends. Its central feature is exactly what we have been looking for: experts that cannot fit in VRAM can run on the CPU while GPU work continues. It also has a Windows installation route and an OpenAI-compatible API, which makes eventual integration into LocalAI practical. <Cite refs={["turn763964view0","turn548992view0"]}/>
+
+<box border radius="lg" padding={3} gap={2}>
+  **Published Qwen3.6-35B-A3B comparison**
+
+  <text color="secondary" size="xs">RustingStrata maintainer benchmark, RTX 3060 12 GB, Ryzen 5 7600X, 32 GB RAM. Same quantization and test.</text>
+  | Runtime | Decode |
+  |---|---:|
+  | RustingStrata | 80.5 tokens/s |
+  | Tuned llama.cpp | 64.4 tokens/s |
+
+  <text color="secondary" size="xs">One published configuration, not a prediction for your laptop. The maintainer also notes run-to-run variation.</text>
+  <text size="xs"><Link url="https://github.com/RustingStudio/RustingStrata" title="RustingStrata source and benchmarks"/></text>
+</box>
+
+But there are two substantial catches.
+
+**First, Qwen4 has a particular memory problem.** The documented Qwen4-35B-A3B Q5 build is 39.5 GB and split across two files. The second shard contains a 14.3 GiB n-gram table that RustingStrata keeps in system RAM. The other expert weights are distributed between GPU and CPU. <Cite refs={["turn548992view0"]}/>
+
+That makes your current 16 GB system RAM a serious limitation. This is likely where the earlier discussion about custom code and handling additional memory components becomes important. It isn't simply a matter of installing Strata and pointing it at the GGUF.
+
+**Second, AMD support is not yet established for your specific GPU.** RustingStrata's AMD documentation reports Vulkan use on the RX 9070 XT and Radeon VII, but not the RX 6600M. It requires Vulkan 1.3 and specific driver capabilities, and the developers explicitly warn that AMD Vulkan may have problems. <Cite refs={["turn851024view2","turn851024view4"]}/>
+
+The fact that KoboldCpp already works with your RX 6600M does not guarantee that RustingStrata's own Vulkan kernels will.
+
+There is also an interesting wrinkle for Gemma: Strata has a dedicated Gemma 4 26B implementation, but the documentation currently describes greedy-only decoding with attention running on the CPU. We should benchmark that against llama.cpp rather than assume that Strata automatically wins. <Cite refs={["turn363904view1","turn363904view3"]}/>
+
+## Updated assessment and order
+
+I would now keep three runtime/model combinations on the shortlist:
+
+| Priority | Combination | Purpose |
+|---|---|---|
+| 1 | KoboldCpp | Preserve the known-working setup |
+| 2 | llama.cpp Vulkan | Test improved offloading for Gemma and potentially Glimmer |
+| 3 | RustingStrata Vulkan | Test Gemma 26B and investigate Qwen4 MoE support |
+
+The eventual Qwen4 experiment should include a realistic assessment of the PLE memory requirement. Mistral 5 Nano stays on the research watchlist, not the download list. Glimmer 1.5 is worth revisiting for the developer council, but its dense architecture makes it a less obvious fit for this hardware.
+
+I would also add a common runtime benchmark to the project: model load success, peak VRAM, peak system RAM, prefill speed, decode speed, sustained CPU temperature, output completeness and factual quality. That will tell us whether a runtime improvement is actually useful rather than merely capable of loading a large file.
+
+**Most importantly, we have not wasted the Ornith test.** We now know that the pipeline safely detects and rejects an incomplete generation, Gemma has demonstrated a much more practical response on the same machine, and there are concrete alternatives to KoboldCpp worth testing. One problem at a time, as the gods of software engineering presumably intended, before humans invented installers.
+
+------------------------------------------------------------------------------
+

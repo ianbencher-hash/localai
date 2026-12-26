@@ -1,0 +1,3207 @@
+Conversation: Start Star Wars RPG (8)
+Filename theme: Start Star Wars RPG (8)
+Conversation ID: 6b235477-c148-83ea-a407-a83555bf17b8
+Created UTC: 2026-12-17T03:18:22.169513Z
+Updated UTC: 2026-12-20T20:42:03.699008Z
+Source member: conversations-001.json
+Mapping nodes: 136; message nodes: 135
+All mapping nodes and raw message content are preserved in the accompanying JSONL files.
+
+==============================================================================
+
+MESSAGE 1
+Role: assistant
+Node ID: 74d42dc1-641d-4a4d-a34c-bb3f78146314
+Message ID: 74d42dc1-641d-4a4d-a34c-bb3f78146314
+Parent node: 560b709e-b452-4091-b676-75c52a1d7362
+Child nodes: 
+Created: 2026-12-17T02:45:41.575808Z
+Content type: text
+Branch: current
+
+Your compartmentalisation plan is sensible. And I think the future RPG council is actually one of the more interesting things you've described. The distinction between a model that maintains continuity, one that checks facts, one that tracks physical state, and one that writes the actual scene is much more promising than expecting one model to remember everything indefinitely.
+
+I'll leave that architecture parked for now. We have two questions worth addressing here.
+
+## 1. Qwen3-VL-4B: yes, it can analyse video, with an important distinction
+
+<row align="center" gap={3}>
+  <AsyncImage query="Qwen3 VL multimodal vision language model video frame understanding diagram" aspectRatio="5:4" maxWidth="116px"/>
+  <box flex="1" gap={1}>
+    **Qwen3-VL-4B-Instruct**
+
+    <badge color="success">Video-capable architecture</badge>
+    <text color="secondary" size="xs">4 billion parameters, plus matching visual projector</text>
+  </box>
+</row>
+
+Your understanding was partly correct: it is a vision-language model, not a conventional video editor or video-processing application.
+
+The underlying Qwen3-VL architecture supports video input. Its video processor can decode an MP4, sample frames at specified intervals and send those frames to the model in their original chronological order. <Cite refs={["turn290752search1","turn290752search5"]}/>
+
+It can therefore work with material originating from:
+
+- `.mkv`
+- `.mp4`
+- `.avi`
+- `.mov`
+- Other formats supported by the video decoder.
+
+But there's a distinction between the model's capabilities and the software you're using to run it.
+
+**Your current GGUF + mmproj + KoboldCpp setup does not automatically mean you can upload an entire video file.** KoboldCpp's documented vision interface accepts images, with up to 64 images per request. It doesn't document a general-purpose video upload interface. <Cite refs={["turn290752search0","turn290752search5"]}/>
+
+That doesn't prevent us from analysing video. We simply extract the frames first.
+
+### How I would process an episode
+
+<box border radius="lg" padding={3} gap={2}>
+  <box align="center" background="surface-secondary" radius="md" padding={3}>
+    <icon name="film" size="xl"/>
+    **Original video**
+    <text color="secondary" size="xs">MKV / MP4 / AVI</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box align="center" background="surface-secondary" radius="md" padding={3}>
+    **FFmpeg**
+    <text color="secondary" size="xs">Extract frames at selected intervals or scene changes</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box align="center" background="surface-secondary" radius="md" padding={3}>
+    **Qwen3-VL-4B**
+    <text color="secondary" size="xs">Analyse ordered frames, identify events and visual details</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box align="center" background="surface" border radius="md" padding={3}>
+    **Timestamped observations**
+    <text color="secondary" size="xs">Characters, locations, props, actions, visual continuity</text>
+  </box>
+</box>
+
+The model does not have to process the entire video at its original playback speed.
+
+For example, imagine a 40-minute episode:
+
+| Sampling rate | Frames |
+|---|---:|
+| 1 frame every 30 seconds | 80 |
+| 1 frame every 10 seconds | 240 |
+| 1 frame every 5 seconds | 480 |
+| 1 frame every second | 2,400 |
+
+Those are just examples; we can also use scene-change detection to extract more frames around important transitions.
+
+The actual analysis time depends on the number and resolution of frames, the vision projector, context length and GPU offloading.
+
+**I would start at one frame every 5–10 seconds**, with additional frames around detected scene changes. This gives a reasonable first pass without feeding the model thousands of images.
+
+### What can it actually identify?
+
+Potentially quite a lot:
+
+- Which characters are present.
+- Their positions and movements.
+- Clothing, equipment and weapons.
+- Changes in locations and environments.
+- Objects being picked up, dropped or exchanged.
+- Visible injuries and changes in appearance.
+- Vehicles, architecture and background details.
+- Actions and interactions that aren't explained in dialogue.
+
+For instance, it might identify that a character places a data cylinder on a table, another character subsequently takes it, and the cylinder is no longer visible in later frames.
+
+That is useful for continuity analysis.
+
+But there are limitations.
+
+A single frame every ten seconds can miss an event lasting two seconds. A model can mistake a visually similar prop for the same prop. It can infer an intention that the image doesn't establish.
+
+I would therefore give the output three separate evidence categories:
+
+1. **Direct observation:** what is visibly present.
+2. **Interpretation:** what the model believes happened.
+3. **Uncertain:** what cannot be established from the available frames.
+
+And every observation should retain its timestamp.
+
+### Does 4B leave enough room for context?
+
+Yes, relatively speaking.
+
+Your Qwen3-VL-4B is much smaller than the 8B and 9B models you've been using. That leaves more room for the visual projector and context, although the projector itself also consumes VRAM. KoboldCpp explicitly documents this additional memory requirement. <Cite refs={["turn290752search0"]}/>
+
+The 4B parameter count doesn't mean the model has unlimited room for video frames. Images themselves become visual tokens, and many frames can consume context surprisingly quickly.
+
+I'd use it in batches:
+
+- Analyse a scene or a short segment.
+- Produce timestamped observations.
+- Save the observations.
+- Move to the next segment.
+- Consolidate the results into an episode report.
+
+This also gives you a way to recover from interrupted processing.
+
+### The missing second opinion
+
+Your concern here is justified. A 4B vision model is not something I'd trust to produce a definitive account of a 40-minute episode without verification.
+
+You don't necessarily need another vision model for every task, though.
+
+You could combine:
+
+- Qwen3-VL visual observations.
+- Subtitle or dialogue extraction, where lawfully available.
+- Existing episode summaries.
+- A separate text model checking chronology, contradictions and unsupported conclusions.
+
+Your Ornith or DeepSeek could perform the latter. They cannot independently verify what was actually visible, but they can identify logical inconsistencies and distinguish observation from interpretation.
+
+For important scenes, you could also have Qwen3-VL inspect the same frames again with a more narrowly defined question. That isn't independent verification, but it can expose mistakes made during the initial broad analysis.
+
+**My recommendation:** retain Qwen3-VL as a visual evidence extractor, not as the final authority on what happened in an episode.
+
+---
+
+## 2. Fine-tuning: can we reduce memory consumption enough?
+
+Yes. There are several ways to reduce it substantially. Unfortunately, your particular hardware has a more fundamental problem than memory.
+
+First, let's distinguish the methods.
+
+| Method | Purpose |
+|---|---|
+| LoRA | Train small additional adapter weights instead of the entire model |
+| QLoRA | Quantise the base model to reduce memory during adapter training |
+| Gradient checkpointing | Recalculate intermediate activations instead of retaining them all |
+| Small microbatch | Process fewer examples simultaneously |
+| Shorter sequence length | Reduce activation and attention memory |
+| 8-bit optimizer | Reduce optimizer-state memory |
+| CPU offloading | Move selected training components from VRAM into system RAM |
+
+These are genuine memory-saving techniques. LLaMA-Factory supports several of them, including LoRA, QLoRA and gradient checkpointing. <Cite refs={["turn290752search13","turn647959search5"]}/>
+
+### What would I configure?
+
+For a hypothetical small-model experiment:
+
+| Parameter | Starting configuration |
+|---|---|
+| Training method | QLoRA |
+| Base quantisation | 4-bit |
+| LoRA rank | 4 or 8 |
+| Microbatch | 1 |
+| Gradient accumulation | 8–16 |
+| Sequence length | 512–1,024 |
+| Gradient checkpointing | Enabled |
+| Optimizer | 8-bit, if supported |
+| CPU offloading | Where supported |
+| Adapter | Separate, base model unchanged |
+
+That would be an intentionally conservative configuration.
+
+You could train on a small dataset and add examples later. However, I would not recommend restarting training after every single JSON addition. The better approach is to accumulate examples, periodically train an adapter from the unchanged base model, and evaluate it against your regression set.
+
+Otherwise, you risk overfitting to the latest examples.
+
+### The actual problem with your OMEN
+
+Your machine:
+
+- Ryzen 7 5800H
+- Radeon RX 6600M, 8 GB VRAM
+- 16 GB system RAM
+- Windows
+
+The RX 6600M is RDNA2. AMD's current ROCm documentation explicitly excludes mobile Radeon GPUs from official support and lists no ML training support in its Windows PyTorch limitations. <Cite refs={["turn290752search12","turn290752search3"]}/>
+
+That is the problem.
+
+There are experimental community configurations and evolving support in software such as LLaMA-Factory, but I would not confuse those with a dependable, supported training environment.
+
+Even if we reduce the training memory requirements, we still need a functioning backend that can perform the backward pass and optimizer updates on your GPU.
+
+### What about CPU-only training?
+
+Technically possible for small experiments, but your 16 GB RAM is restrictive.
+
+You could try an extremely small model with CPU-based LoRA training, but:
+
+- It would be slow.
+- Memory pressure would be considerable.
+- Larger context lengths would become difficult.
+- Training 4B–9B models would be an unpleasant experience.
+
+Offloading to an SSD doesn't magically make the memory requirement disappear. It simply turns the process into an exercise in waiting for Windows to retrieve data from storage.
+
+### My revised recommendation
+
+<badge color="success">Worth preparing now</badge>
+
+Keep LLaMA-Factory as the eventual training environment, but don't install a complicated training stack on your current Windows laptop just yet.
+
+Instead, prepare the datasets and evaluation framework.
+
+Your eventual training collection could look like this:
+
+```text
+training\
+    positive\
+        continuity.json
+        prose_style.json
+        reasoning.json
+
+    preference\
+        chosen_rejected.json
+
+    retention\
+        multilingual.json
+        factual_accuracy.json
+        instruction_following.json
+
+    evaluation\
+        benchmark.json
+```
+
+The retention folder is particularly important.
+
+You don't want to train a model to become a better RPG continuity manager only to discover that it has become worse at understanding German, calculating distances or writing natural dialogue.
+
+Keep the base model. Train separate adapters. Test each adapter against the original model.
+
+And don't assume that negative examples alone will preserve capabilities. Preference training needs carefully constructed comparisons, while retention examples need to cover the behaviours you actually want to keep.
+
+**I still think adapter training has real merit for your project.** It could teach a model your preferred RPG GM behaviour, evidence standards, continuity discipline and writing constraints without having to repeat enormous system prompts every time.
+
+But I would rather have you collect 500 excellent training examples than spend several days getting a questionable 4B training run working on unsupported hardware.
+
+---
+
+## 3. Regarding the next media research prompt
+
+Yes, I'd strongly prefer that as a separate prompt, before we create any API retrieval scripts.
+
+And I've updated the scope of that project:
+
+- **Star Wars:** Wookieepedia plaintext is already downloaded. Cross it off the acquisition list.
+- **Andor and Skeleton Crew:** still interesting for deeper episode-level material, but first establish which sources provide the best detail.
+- **LOTR films:** look for plot descriptions, adaptation details, production information and lawful transcripts/subtitles where available.
+- **Other television and films:** evaluate sources individually rather than assume one API covers everything.
+
+I would separate the work into three deliverables:
+
+1. Research and compare the best sources, including access restrictions, formats, API availability, completeness and level of narrative detail.
+2. Design the local media-library structure and metadata schema.
+3. Only after that, create the `.bat` and PowerShell retrieval scripts.
+
+That prevents us from writing an automated downloader around a source that turns out to be incomplete, unreliable or unsuitable.
+
+And one last thing: I don't think you're wrong to have high expectations of the eventual council. The real challenge isn't making one model remember hundreds of RPG sessions. It's building a system where the relevant information is retrieved, checked, updated and attributed correctly, while the models have narrowly defined responsibilities.
+
+That's a much more tractable engineering problem than trying to create one omniscient RPG model. <MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 2
+Role: user
+Node ID: d9f55854-539c-4f83-ba62-b8e9f91dafae
+Message ID: d9f55854-539c-4f83-ba62-b8e9f91dafae
+Parent node: 74d42dc1-641d-4a4d-a34c-bb3f78146314
+Child nodes: 
+Created: 2026-12-17T03:18:22.372101Z
+Content type: text
+Branch: current
+
+But I would rather have you collect 500 excellent training examples than spend several days getting a questionable 4B training run working on unsupported hardware. - I'd have almost that... The training data I had in mind and the ways I was planning to use it: let's say 400-450 excellent training examples - with the plan you converting them to .json for the specific purpose and up to 8 stati (?) in small batches. That's why I'm so particularly interested in that fine-tuning. 
+If we're lucky it may coincide with a pattern I've observed in our MoE discussions and that I've found online as a highly exaggerated opinion towards the big webbased frontier model operators: You don't assume and immediately start looking for evidence that the technical landscape has changed. for example: you've ignored MoE in every chat I didn't explicitly mention it - keep to 8b and 9b models, maybe a 12b model, if you feel lucky... sorta. only after providing you multiple examples of how people are running it - with restrictions in certain areas - where you helping me in that direction. Can you please take a look at what the most modern chat in these regards is with people doing fine tuning on rdna2? If there genuinely is nothing promising, I'll put that on ice and we consider that topic done for now. 
+
+for the tv shows and movies: everything star wars and lotr; firefly and serenity; marvel cinematic universe; simpsons; futurama - those are the shows I'd prefer to have as much info as possible. 
+for others where I'll be happy with much, much less detail but often a detailed, general synopsis or analysis, I'll leave you some room for what you consider helpful to have in my rag. suggestions? only restriction I can think of right now, where I anticipate you to come back to: no anime or manga, please. Except basic Pokemon knowledge, maybe. only first generations are relevant to me, tho. 
+
+and since this is another continuity chat (I swear, I'll eventually start a new one - that being said: the main reason I'm still using this one is because it included my chatgpt history of 130 chats - is there still significant information of that left in your cache? - else we'll sum this up after you've built the batch for the api')
+
+------------------------------------------------------------------------------
+
+MESSAGE 3
+Role: assistant
+Node ID: 5a2f7a13-3289-4961-98a9-9aa2662f9262
+Message ID: 5a2f7a13-3289-4961-98a9-9aa2662f9262
+Parent node: d9f55854-539c-4f83-ba62-b8e9f91dafae
+Child nodes: 
+Created: 2026-12-17T03:18:24.690916Z
+Content type: text
+Branch: current
+
+I’ll check the recent RDNA2 fine-tuning reports against actual software support, especially Windows versus Linux and whether anyone has made LoRA/QLoRA practical on 8 GB cards. I’ll also turn your franchise list into a sensible media-library scope, then separate what I can still see from what would need the original chat export.
+
+------------------------------------------------------------------------------
+
+MESSAGE 6
+Role: assistant
+Node ID: 9bc238cb-c777-4f1d-9eff-674645144a17
+Message ID: 9bc238cb-c777-4f1d-9eff-674645144a17
+Parent node: f228ac30-d11d-4e47-8b22-a40fc05b2bb5
+Child nodes: 
+Created: 2026-12-17T03:19:01.927984Z
+Content type: text
+Branch: current
+
+The picture is more nuanced than either “supported” or “unsupported.” AMD’s newer TheRock ROCm development line now marks `gfx1032` as release-ready on both Linux and Windows, and the current BitsAndBytes docs publish Windows wheels for that architecture. But Unsloth’s own AMD support table still limits RDNA2 training to `gfx1030` on Linux, while the RX 6600 family is `gfx1032`. So the broad stack has advanced, but the turnkey route for your exact GPU is still not established. <Cite refs={["turn326949view1","turn315710search0","turn320573search1"]}/>
+
+------------------------------------------------------------------------------
+
+MESSAGE 13
+Role: assistant
+Node ID: 29179534-c304-488c-80dd-a4a4eaa4dd27
+Message ID: 29179534-c304-488c-80dd-a4a4eaa4dd27
+Parent node: 3f00506d-3313-4927-b116-39a552bac5b6
+Child nodes: 
+Created: 2026-12-17T03:18:33.077413Z
+Content type: text
+Branch: current
+
+## 1. RDNA2 fine-tuning: there is a development worth taking seriously
+
+Your objection was fair. I had treated the supported software landscape as more static than it is, and that was too conservative.
+
+I’ve found a recent AMD-focused Unsloth development that explicitly lists the **RX 6600 and RX 6600 XT, 8 GB, gfx1032** as supported for LoRA and QLoRA. It specifies newer BitsAndBytes support for 4-bit training and says RDNA2 falls back to PyTorch SDPA because Flash Attention 2 is unavailable. It also lists Qwen 3, Llama 3, Gemma and DeepSeek distill models among the supported model families. That is much closer to your intended use than the older situation I described. <Cite refs={["turn168585view3","turn168585view4"]}/>
+
+There is an important catch: this is an **AMD-oriented Unsloth fork**, not proof that AMD has officially added the RX 6600M to its supported training hardware. AMD’s current Windows documentation still says ML training is unsupported, and its Windows GPU matrix does not list the 6600M. <Cite refs={["turn769292search2","turn769292search7"]}/>
+
+So the answer is not “nothing has changed.” Something material has changed in the community software. I’m checking how credible and reproducible that route is before deciding whether it is worth building around.### What the current RDNA2 evidence actually establishes
+
+The important detail is that your RX 6600M is a Navi 23 GPU, identified as **gfx1032**. That is not the same target as the RX 6800 family, which is gfx1030. Some software support tables treat all RDNA2 cards as though they were interchangeable. They aren't. <Cite refs={["turn123340search3","turn374759search4"]}/>
+
+There are three developments worth separating:
+
+1. **TheRock, AMD's newer ROCm development and release system:** its current support matrix marks gfx1032 as release-ready on both Windows and Linux. That is a genuine improvement over the older ROCm situation. Its definition of release-ready includes testing, not merely producing an installable package. <Cite refs={["turn326949view1","turn326949view2"]}/>
+
+2. **BitsAndBytes:** its current documentation lists Windows and Linux packages targeting gfx1032, including ROCm 7.14.0. That matters because BitsAndBytes provides the quantization needed for QLoRA. <Cite refs={["turn824012view7"]}/>
+
+3. **Actual community results:** a developer has demonstrated native Windows PyTorch and vLLM operation on an RX 6750 XT, with an RX 6800 also confirmed. That is useful evidence that the newer stack can work on RDNA2 without WSL or an HSA architecture override. There are also community installation projects that explicitly include the RX 6600M in their gfx1032 hardware support. But these are runtime and inference demonstrations, not successful fine-tuning demonstrations on your GPU. <Cite refs={["turn468096view2","turn123340search1"]}/>
+
+The remaining problem is the training framework. AMD's July 2026 Unsloth announcement describes full support for newer Radeon families, but its own hardware table restricts RDNA2 to gfx1030 on Linux. That leaves your gfx1032 outside its stated supported training configuration. The AMD-oriented Unsloth fork I found claims broader RDNA2 support, including the RX 6600, but its installation guidance is based on an older ROCm stack. I would not build your project around that fork merely because its support table looks encouraging. <Cite refs={["turn320573search1","turn168585view4","turn575197view4"]}/>
+
+There is another less encouraging detail: AMD's own fine-tuning playbook, last validated in October 2026, recommends at least 16 GB of GPU memory and 32 GB of system RAM for its LoRA/QLoRA workflows. It explicitly says its Linux training workflow does not spill into shared GPU memory when VRAM runs out. Those are the requirements of its documented workflow, not a universal law that every tiny QLoRA experiment needs exactly that much. But your 8 GB VRAM and 16 GB RAM are well below the documented configuration. <Cite refs={["turn468096view1"]}/>
+
+And even the newer Radeon generations are not entirely trouble-free: TheRock has a verified issue involving GPU resets and crashes during PyTorch training and fine-tuning on some newer Radeon cards. <Cite refs={["turn824012view6"]}/>
+
+**My assessment:** I would not abandon fine-tuning. I would postpone the full installation and training attempt, but retain it as an active possibility. There is now a plausible technical route, especially through TheRock, PyTorch and BitsAndBytes. There is not yet enough evidence to promise that QLoRA on an RX 6600M with 16 GB system RAM will work reliably.
+
+The sensible next experiment is a small, isolated feasibility test, not a multi-day Unsloth installation. First verify that the current PyTorch build detects the GPU and completes a basic backward pass. Then test BitsAndBytes 4-bit model loading and a single QLoRA update using a very small model. Only after those steps should we try a 3B–4B model. I would not start with an 8B model.
+
+### The training data is still worth preparing
+
+I think the term you're looking for is **epochs**. One epoch means that the model has gone through the entire training dataset once.
+
+Your proposed 400–450 carefully selected examples are a reasonable starting dataset for a narrowly defined behavioural improvement. In fact, I would rather have those than thousands of mediocre synthetic examples.
+
+The structure matters:
+
+- **SFT examples:** prompt plus the desired answer. These teach the model what good behaviour looks like.
+- **Preference examples:** prompt, preferred answer and rejected answer. These teach the model to favour one response over another, using a preference-training method such as DPO or ORPO.
+- **Retention examples:** representative tasks that test capabilities we don't want to damage, such as language handling, instruction following, analytical reasoning and factual discipline.
+
+One trap worth avoiding: putting a bad answer into an ordinary SFT dataset and labelling it as a negative example does not automatically teach the model to reject it. In SFT, the model is generally trained to reproduce the target answer. A rejected answer belongs in a properly constructed preference pair.
+
+For a first experiment, I would reserve roughly 10–15% of the examples for validation. Then evaluate the adapter after 1, 2, 4, 6 and 8 epochs. Eight should be the maximum to test, not a target that must be reached. With a small dataset, overfitting is a real possibility.
+
+For memory-constrained training, a microbatch of 1 and gradient accumulation of perhaps 4–8 are reasonable settings to investigate. Gradient accumulation lets the model process small batches while approximating a larger effective batch. It does not magically reduce the memory needed for the model itself, but it can reduce activation memory.
+
+I would also keep one distinction central to the entire project:
+
+**RAG should teach the model what it can look up. Fine-tuning should teach it how to behave.**
+
+The media library should not be encoded into an adapter. It belongs in your read-only knowledge base. Your training examples should focus on things like continuity discipline, distinguishing facts from suspicions, not inventing missing information, following task-specific rules, and correcting its own mistakes.
+
+One more point on MoE, since this has been an oversight in my earlier recommendations: an A4B or A3B model is not a 4B or 3B model in terms of storage. The active expert count reduces computation per token, but the complete set of experts still has to be stored or offloaded. The AMD-oriented Unsloth fork also explicitly says its MoE kernels have not been validated on AMD and may fail or run slowly. So I would separate the MoE question for inference from the initial fine-tuning target. <Cite refs={["turn468096view0"]}/>
+
+---
+
+## 2. Media-library scope
+
+Your main list makes sense. I'd treat these as the high-detail collections, with separate continuity labels and no mixing adaptations with source material.
+
+<box gap={3}>
+  <row align=start gap={3}>
+    <AsyncImage query="Star Wars Andor Rogue One original trilogy cinematic franchise collage" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **Star Wars**
+
+      All eras and media, with Canon and Legends kept distinct. Wookieepedia is already downloaded, so that acquisition is crossed off. The additional value will come from episode and film recaps, official material, adaptation differences, chronology, and better-structured character and event relationships.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="The Lord of the Rings films Middle earth landscape fellowship" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **The Lord of the Rings / Middle-earth**
+
+      Book lore, appendices, film versions, extended editions, The Hobbit films and television adaptations. Keep Tolkien's written continuity separate from film and television adaptations.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="Firefly Serenity television series crew spaceship promotional still" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **Firefly and Serenity**
+
+      Full episode and film recaps, character development, relationships, chronology, the political setting, technology, and the differences between the series and film. This is a relatively small collection, so it is worth going deep.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="Marvel Cinematic Universe Avengers Infinity War Endgame film collage" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **Marvel Cinematic Universe**
+
+      Films and television series, character arcs, factions, artefacts, events, post-credit scenes, timeline and multiverse rules. Keep MCU continuity separate from the comics unless a specific comparison is useful.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="The Simpsons Springfield characters animated series" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **The Simpsons**
+
+      Episode summaries, character histories, recurring jokes and references, relationships, important one-off characters, Springfield locations and social satire. Detailed summaries are more useful than trying to preserve every line of dialogue.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="Futurama Planet Express crew animated series" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **Futurama**
+
+      Episode recaps, characters, relationships, recurring concepts, technology, chronology, worldbuilding, running jokes and scientific or philosophical references.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="Pokemon Red Blue original generation one 151 Pokemon artwork" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **Pokémon, Generation I only**
+
+      The original 151 Pokémon, types, evolutions, moves, locations, characters, factions and basic world knowledge. No later generations, and no general anime or manga collection.
+    </box>
+  </row>
+</box>
+
+For those collections, I'd aim for several kinds of material rather than simply downloading the longest possible synopsis:
+
+- Detailed episode or film summaries, ideally in chronological order.
+- Character profiles, relationships, affiliations, and changes over time.
+- Setting, technology, geography, organisations, species and recurring objects.
+- Continuity and chronology references.
+- Themes, narrative structure, production context and adaptation differences.
+
+For *The Simpsons* and *Futurama*, episode-level recaps plus character and reference information should be sufficient. For *Star Wars*, Tolkien, Firefly and the MCU, deeper event-level continuity is worth the additional work.
+
+## 3. Other additions I'd recommend
+
+I'd keep these at a lower level of detail: a substantial series overview, a good episode or film synopsis, important characters, the setting, themes and major narrative developments. No need to recreate another encyclopaedia.
+
+<box gap={3}>
+  <row align=start gap={3}>
+    <AsyncImage query="The Expanse television series Rocinante crew spaceship" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **<Entity value="The Expanse" category="tv_show"/>**
+
+      My highest-priority addition. Political factions, realistic-feeling technology, cultural differences, competing interests, and a setting that changes as the story develops. Excellent material for grounded science fiction.
+    </box>
+  </row>
+  <row align=start gap={3}>
+    <AsyncImage query="Babylon 5 television series space station" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **<Entity value="Babylon 5" category="tv_show"/>**
+
+      Long-form political storytelling, diplomacy, institutional conflict, religious and cultural differences, and carefully developed consequences. Particularly valuable for understanding how to construct a large narrative over several seasons.
+    </box>
+  </row>
+  <row align=start gap={3}>
+    <AsyncImage query="Battlestar Galactica 2004 television series Galactica fleet" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **<Entity value="Battlestar Galactica" category="tv_show" disambig="2004 science fiction television series"/>**
+
+      Paranoia, survival, political collapse, identity, AI, institutional distrust and moral compromises. A strong source for darker speculative fiction.
+    </box>
+  </row>
+  <row align=start gap={3}>
+    <AsyncImage query="Star Trek Deep Space Nine television series space station cast" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **<Entity value="Star Trek: Deep Space Nine" category="tv_show"/> and <Entity value="Star Trek: The Next Generation" category="tv_show"/>**
+
+      Institutions, diplomacy, ethics, science fiction premises, alien cultures and long-running character relationships. I'd start with these rather than attempting the entirety of Star Trek at once.
+    </box>
+  </row>
+  <row align=start gap={3}>
+    <AsyncImage query="Stargate SG-1 television series Stargate team" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **<Entity value="Stargate SG-1" category="tv_show"/> and <Entity value="Stargate Atlantis" category="tv_show"/>**
+
+      Ancient civilisations, exploration, technology, military and scientific problem-solving, alien societies and recurring factions. Very useful adventure and worldbuilding reference material.
+    </box>
+  </row>
+  <row align=start gap={3}>
+    <AsyncImage query="Red Dwarf television series crew spaceship" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **<Entity value="Red Dwarf" category="tv_show"/>**
+
+      British science-fiction comedy, absurd situations, flawed characters and social satire. A good addition alongside Futurama, but with a very different comedic sensibility.
+    </box>
+  </row>
+  <row align=start gap={3}>
+    <AsyncImage query="Black Mirror television series anthology promotional artwork" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **<Entity value="Black Mirror" category="tv_show"/> and <Entity value="The Twilight Zone" category="tv_show"/>**
+
+      Standalone speculative premises, social commentary, psychological horror, technology and unexpected consequences. A relatively compact way to add a lot of different narrative ideas.
+    </box>
+  </row>
+  <row align=start gap={3}>
+    <AsyncImage query="Alien 1979 science fiction horror xenomorph film still" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **<Entity value="Alien" category="movie franchise"/> and <Entity value="Blade Runner" category="movie franchise"/>**
+
+      The first for industrial science-fiction horror, isolation and alien biology. The second for artificial life, identity, memory and the boundaries between human and machine.
+    </box>
+  </row>
+  <row align=start gap={3}>
+    <AsyncImage query="Severance Apple TV television series Lumon office" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **<Entity value="Severance" category="tv_show"/>**
+
+      Corporate absurdity, institutional secrecy, identity, unsettling bureaucracy and slow-building paranoia. This is an especially useful source for the intersection of social satire and dread.
+    </box>
+  </row>
+  <row align=start gap={3}>
+    <AsyncImage query="The Good Place television series cast neighborhood" aspectRatio="3:4" maxWidth="92px"/>
+    <box flex="1" gap={1}>
+      **<Entity value="The Good Place" category="tv_show"/>**
+
+      Ethical philosophy, afterlife mechanics, social satire and a surprisingly disciplined long-running narrative. Worth including as a compact thematic reference.
+    </box>
+  </row>
+</box>
+
+I would also consider *The X-Files* and *Fringe* for mystery, conspiracies and unexplained phenomena, but I'd put them below *The Expanse*, *Babylon 5* and *Battlestar Galactica* in priority.
+
+That is already a fairly substantial library. I'd resist adding dozens more franchises just because the storage exists. A well-structured collection of 15–20 universes is more useful than a sprawling folder full of shallow summaries.
+
+---
+
+## 4. How much of the 130-chat history is still available?
+
+There is still a significant amount of useful information, but **not the complete 130-chat history in its original form**.
+
+What remains available to me is a compressed set of notes and continuity summaries. It includes quite a lot of the information relevant to this project:
+
+- Your OMEN's hardware, VRAM and RAM limitations, Windows environment, and preference for editable scripts.
+- Your existing models, including Stheno, Ornith, DeepSeek, Gemma and Qwen3-VL.
+- Your RAG plans, Wikipedia sources, language folders and conversion scripts.
+- The fact that the universal PlaintextWikipedia converter worked.
+- Your intended video-analysis workflow and the distinction between visual evidence and interpretation.
+- The LoRA, QLoRA, preference-training and retention-data discussion.
+- The media-library source research that led to this list.
+
+What I don't have is the complete text of every previous conversation, every detail you mentioned once, or every intermediate decision. The notes preserve the important structure, but not the full archive.
+
+So we don't need to start over or recreate the entire project history. Once the API batch is built, the sensible next step is to create a proper handover document containing the final architecture, dataset conventions, file paths, source priorities, model roles, completed work and unresolved questions. That will give a new chat a much cleaner starting point than trying to keep one enormous continuity thread alive indefinitely.
+
+And the media list is now sufficiently defined for the next source-research stage: deep coverage for your seven priority collections, lighter structured summaries for the additional recommendations, and no anime or manga beyond Generation I Pokémon basics. <MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 14
+Role: user
+Node ID: a9cd7b46-244d-4336-bb1b-5157eceb2585
+Message ID: a9cd7b46-244d-4336-bb1b-5157eceb2585
+Parent node: 29179534-c304-488c-80dd-a4a4eaa4dd27
+Child nodes: 
+Created: 2026-12-17T03:37:48.978461Z
+Content type: text
+Branch: current
+
+"There is another less encouraging detail: AMD's own fine-tuning playbook, last validated in October 2026, recommends at least 16 GB of GPU memory and 32 GB of system RAM for its LoRA/QLoRA workflows. It explicitly says its Linux training workflow does not spill into shared GPU memory when VRAM runs out. Those are the requirements of its documented workflow, not a universal law that every tiny QLoRA experiment needs exactly that much. But your 8 GB VRAM and 16 GB RAM are well below the documented configuration." - if it was that alone, that could possibly be adressed via vulkan, right? like once again using you're coding ability - compartmentalized - and have a custom solution? 
+and yes, the MoE example was only used to demonstrate that you initially where unwilling to look into what you considered already checked - but didn't have the newest data. After the last response I don't think this is the case anymore. There are still serious limitations, but that missing offloading to ram seems to be the key issue here. 
+
+for the media library: full ok from my site to start research where to get what - I'm fine with a mix of api and .gz downloads. or .7zip, or whatever. but preferably no xml and certainly no .zim. 
+BUT: Don't build any api just yet - show me the download-size first; If massive, please tell me what part in particular makes it that big - maybe we can cross some element off the list for that show. however, if not the api but the direct download would be the solution - give me that link immediately. 
+
+additional media: black mirror; the good place; fargo (here especially regarding information and analysis over memorable characters); married with children; x-files; I leave the depth of scope up to you, aside from the definition for fargo.
+I may later come back to that list and ask you for useful additions, but lets not get ahead of ourselves. 
+I'll probably also soon ask you to export some of your still available knowledge, so I can take that immediately to the next related chat. I fear my local llm setup will have me chatting with you some more.
+
+------------------------------------------------------------------------------
+
+MESSAGE 23
+Role: assistant
+Node ID: 6a1ff0c5-71cd-44bc-aeae-77dbaf5c4755
+Message ID: 6a1ff0c5-71cd-44bc-aeae-77dbaf5c4755
+Parent node: fc97788a-616a-4574-82ed-08f97b8013fa
+Child nodes: 
+Created: 2026-12-17T03:38:11.036002Z
+Content type: text
+Branch: current
+
+## Vulkan and RAM offloading
+
+Your instinct about the missing RAM capacity is sound, but I would separate two problems: **where the frozen model weights reside**, and **where the training computation happens**.
+
+Vulkan could be useful for GPU compute in a custom application, but it is not a convenient way to add RAM to an existing PyTorch/ROCm training stack. The widely used Vulkan support in llama.cpp is an inference backend; it doesn't provide the autograd, gradient, optimiser and quantised-training integration required by a QLoRA workflow. Building those components ourselves in Vulkan would be a very large detour, not a small memory-management script.
+
+The more promising route is actually CPU offloading through the training stack:
+
+- Keep the trainable LoRA adapter and the active layer's computation on the GPU.
+- Keep some frozen base weights in system RAM, transferring them to VRAM as needed.
+- Use gradient checkpointing to avoid retaining every intermediate activation.
+- Use short sequences, tiny microbatches and accumulation.
+- Keep optimiser state on the CPU where the framework permits it.
+
+There is a catch: Hugging Face Accelerate's familiar `device_map="auto"` CPU/disk offloading is explicitly **inference-only**, not a ready-made training solution. Its own documentation warns about that. <Cite refs={["turn937599search0","turn937599search1"]}/>
+
+So, yes, a custom, compartmentalised solution might be viable, but I would not start by writing a Vulkan training engine. I'd first test whether the current ROCm/PyTorch/BitsAndBytes stack can train on gfx1032 at all, then add CPU offloading at the layer or optimiser level. There's now evidence that the software ecosystem has moved further than I previously allowed: current BitsAndBytes documentation lists gfx1032 on Windows, and Unsloth's Windows installer was updated to recognise RDNA2 architectures. However, Unsloth's own current AMD support matrix still calls RDNA2 training limited to gfx1030 on Linux, excluding your gfx1032. <Cite refs={["turn578656view6","turn917961view1","turn578656view2"]}/>
+
+That leaves a plausible route outside Unsloth's turnkey setup: a carefully selected PyTorch ROCm build, PEFT/TRL and BitsAndBytes, perhaps with a small custom training loop. The exact RX 6600-class BF16 problem has also been documented, which is why I would explicitly test FP16 rather than let a framework silently select BF16. <Cite refs={["turn586295search7","turn586295search9"]}/>
+
+**My revised position:** don't write off local fine-tuning. The 8 GB VRAM and 16 GB RAM are serious constraints, but they're not proof of impossibility. The architecture-specific kernel support and training-time memory management are the real gates. A 2B–4B QLoRA proof-of-concept is a much more rational first target than immediately trying to fine-tune an 8B model. We'll keep the model and framework unchanged until a minimal test proves the hardware path.
+
+------------------------------------------------------------------------------
+
+MESSAGE 24
+Role: assistant
+Node ID: c4e7a144-d9ef-4117-8bf7-b580b2716242
+Message ID: c4e7a144-d9ef-4117-8bf7-b580b2716242
+Parent node: 6a1ff0c5-71cd-44bc-aeae-77dbaf5c4755
+Child nodes: 
+Created: 2026-12-17T03:39:08.622299Z
+Content type: text
+Branch: current
+
+The RAM/offloading question does not require Vulkan specifically. There are training techniques that move frozen weights or optimiser state between CPU RAM and VRAM, but the common Hugging Face layer-dispatch mechanism is inference-only. The real research question is whether we can get a working gfx1032 training backend first, then apply memory-saving techniques without inventing an entirely new training framework.
+
+On media sources, I’ve found one useful limitation already: the large IMDb `.gz` datasets are mostly global cast/title/episode metadata, not detailed plot summaries. The 2026 snapshot totals about 1.98 GB compressed, with the biggest files being cast/crew/name/title-alternative tables. I would not have you download that whole collection for this project. <Cite refs={["turn672444search0","turn672444search5"]}/>
+
+------------------------------------------------------------------------------
+
+MESSAGE 28
+Role: user
+Node ID: d49b28c0-be9f-42a9-a06a-577ebbfbd921
+Message ID: d49b28c0-be9f-42a9-a06a-577ebbfbd921
+Parent node: b955cf94-7d80-41e3-b696-aa36cd8636e0
+Child nodes: 
+Created: 2026-12-17T03:52:02.318000Z
+Content type: text
+Branch: current
+
+thank you for that long effort! however, only a part of it found it's way into the response. the media part is entirely lacking. you already did some research - and I agree: the imdb data is not relevant.
+
+------------------------------------------------------------------------------
+
+MESSAGE 30
+Role: assistant
+Node ID: f770992a-ff66-4623-8662-d93deab0464e
+Message ID: f770992a-ff66-4623-8662-d93deab0464e
+Parent node: 21cff71d-79c0-41fb-894a-fed5296a8be2
+Child nodes: 
+Created: 2026-12-17T03:52:08.606256Z
+Content type: text
+Branch: current
+
+You're right. I spent the response budget tightening the fine-tuning assessment and left out the part you explicitly asked me to research. I'll correct that now: source by source, with practical download routes, formats, likely sizes, and which parts are worth excluding. I’ll leave API design and batch-file work untouched.
+
+------------------------------------------------------------------------------
+
+MESSAGE 42
+Role: assistant
+Node ID: 65262355-9d33-42be-9be9-e5a070f34f0c
+Message ID: 65262355-9d33-42be-9be9-e5a070f34f0c
+Parent node: 833ec815-7b87-49b8-9b5a-dae790acf9a3
+Child nodes: 
+Created: 2026-12-17T03:55:08.112434Z
+Content type: text
+Branch: current
+
+You're right. I left out the main deliverable. Here's the media-source research, including the practical question that should have come first: **are we talking about megabytes or another collection that will eat the SSD?**
+
+## 1. Download-size estimate first
+
+The good news is that a useful first version of this library should be fairly small. The bad news is that most of the large ready-made franchise dumps are either the wrong material, XML archives, or subject to terms that make automated AI-library extraction inappropriate.
+
+There is no suitable, ready-made `.gz` or `.7z` archive that I found containing detailed plot and character material for all these franchises. The most practical approach is a combination of selective JSON retrieval and a small number of independently published reference pages.
+
+These are planning estimates, **not measured archive sizes**. We have not yet retrieved and packaged the records.
+
+| Collection | Likely size for a selective text collection |
+|---|---:|
+| TV episode metadata and short synopses for the named series | 5–20 MB compressed |
+| *The Simpsons*: episode articles plus selected characters, locations and recurring references | 10–50 MB compressed |
+| *Fargo*: character profiles and selected critical/creator analysis | 2–10 MB compressed |
+| *The Lord of the Rings*: selected lore, character, film and adaptation references | 2–15 MB compressed |
+| Firefly, MCU and Star Wars supplementary material | 5–25 MB compressed |
+| Pokémon Generation I basics, if included | likely under 5 MB |
+
+These ranges overlap: for example, a TVmaze episode summary should not be stored again just because it appears in another reference. A sensible first collection across the whole scope would probably land around **20–80 MB compressed**, depending mostly on how much detailed article text and analysis we include. It should not require gigabytes.
+
+The things that can make this unexpectedly large are not the episode lists. They are:
+
+- Complete wiki dumps rather than selected pages.
+- Full revision histories rather than the latest article versions.
+- Transcripts or subtitles for thousands of episodes.
+- Production, trivia, minor-character and citation pages collected indiscriminately.
+- Images, which I would exclude from this text-first RAG collection.
+
+The IMDb dataset is excluded. Its roughly 1.98 GB compressed size comes largely from cast, title, alternative-title and principal-credit tables, not the detailed narrative information you're after. <Cite refs={["turn692635search0","turn692635search4"]}/>
+
+**My recommendation is to aim for a first pass below 100 MB compressed.** There is no reason to collect every database field and every minor wiki page just because somebody has made them downloadable.
+
+## 2. The best general source: TVmaze
+
+<row align=start gap={3}>
+  <AsyncImage query="TVmaze website logo" aspectRatio="1:1" maxWidth="64px" fit="contain"/>
+  <box flex="1" gap={1}>
+    **<Entity value="TVmaze" category="software"/>**
+
+    <Link url="https://www.tvmaze.com/api" title="API documentation"/> · <Link url="https://www.tvmaze.com" title="Website"/>
+    <badge color="success">Best general episode index</badge>
+  </box>
+</row>
+
+TVmaze is the strongest common source I've found for the episode-level skeleton of the collection. Its API returns JSON, including episode names, season and episode numbers, air dates, runtimes and summaries. It can provide a complete episode list for an individual show. <Cite refs={["turn114588search3","turn792194view0"]}/>
+
+The summaries vary in quality. Some are a single sentence; others are several sentences and describe the central conflict and important developments. They are not full episode recaps, and they don't reliably preserve every important character action or continuity detail. The Firefly examples make that distinction particularly clear. <Cite refs={["turn975953view0"]}/>
+
+TVmaze's API is free and its content is licensed under CC BY-SA. Attribution and the ShareAlike requirements need to be retained when using its material. It has a published rate limit, but a collection of individual shows is comfortably within the intended use when requests are paced properly. <Cite refs={["turn836703view0","turn836703view1"]}/>
+
+I would use TVmaze for:
+
+- Episode lists and numbering.
+- Air dates and runtimes.
+- Short synopses.
+- Cast and basic show metadata.
+- A reliable structure for connecting episode summaries to character and season records.
+
+I would not treat it as the actual knowledge base for detailed story analysis. It is the index and the basic narrative outline.
+
+**Direct episode-guide links:**
+
+| Series | TVmaze reference |
+|---|---|
+| Firefly | [Episode guide](https://www.tvmaze.com/shows/180/firefly/episodeguide) |
+| The Simpsons | [Episode guide](https://www.tvmaze.com/shows/83/the-simpsons/episodeguide) |
+| Futurama | [Episode guide](https://www.tvmaze.com/shows/538/futurama/episodeguide) |
+| The X-Files | [Episode guide](https://www.tvmaze.com/shows/430/the-x-files/episodeguide) |
+| Black Mirror | [Episode guide](https://www.tvmaze.com/shows/305/black-mirror/episodeguide) |
+| The Good Place | [Episode guide](https://www.tvmaze.com/shows/2790/the-good-place/episodeguide) |
+| Fargo | [Episode guide](https://www.tvmaze.com/shows/32/fargo/episodeguide) |
+| Married... with Children | [Episode list](https://www.tvmaze.com/shows/499/married-with-children/episodes) |
+| Andor | [Episode guide](https://www.tvmaze.com/shows/52341/andor/episodeguide) |
+
+These are reference pages, not downloadable archive links. The actual API can return the records as JSON, which we can later convert to compact `.jsonl` files and compress.
+
+## 3. Your high-detail collections
+
+### Star Wars
+
+**Already acquired:** Wookieepedia. No second copy, no attempt to rebuild that collection from scratch.
+
+I'd use it as the main lore, character, species, location, technology and continuity reference. The supplementary material should fill gaps rather than duplicate it.
+
+For *Andor* and *Skeleton Crew*, the official StarWars.com episode guides are useful additions. They provide official short synopses and, in places, production-related articles and creator interviews. They are not detailed transcripts or full recaps. <Cite refs={["turn792194view2","turn836703view6","turn792194view3"]}/>
+
+Links:
+- [Andor official series page](https://www.starwars.com/series/andor)
+- [Skeleton Crew official series page](https://www.starwars.com/series/star-wars-skeleton-crew)
+- [Andor TVmaze episode guide](https://www.tvmaze.com/shows/52341/andor/episodeguide)
+
+**Download requirement:** no new bulk Star Wars download. Your existing Wookieepedia collection is the substantial resource. The official guides and selected production material would be a small supplementary collection, likely only a few megabytes as text.
+
+For the wider Star Wars universe, I'd avoid collecting every official Databank entry merely because it exists. Wookieepedia already covers most of that ground. The higher-value additions are episode-specific material, production commentary, and carefully selected information that explains adaptation choices or otherwise underrepresented subjects.
+
+### The Lord of the Rings / Middle-earth
+
+The best independent reference candidate is <Entity value="Tolkien Gateway" category="other" disambig="Tolkien encyclopedia and reference wiki"/>.
+
+- [Tolkien Gateway](https://tolkiengateway.net/wiki/Main_Page)
+- [The Fellowship of the Ring (film)](https://tolkiengateway.net/wiki/The_Lord_of_the_Rings:_The_Fellowship_of_the_Ring)
+
+It has useful coverage of characters, places, people, chronology, adaptations, books and production. However, the film articles are not uniformly detailed. Some have substantial plot and adaptation material; others are relatively short or need better sourcing. <Cite refs={["turn139157view1","turn991034search7"]}/>
+
+I did not find a ready-made, current plain-text `.gz` or `.7z` Tolkien Gateway corpus. There is a GitHub project intended to convert its articles into Markdown, but it is a repository scaffold rather than a finished, maintained data release. It is not a direct-download solution at present. <Cite refs={["turn539330view0"]}/>
+
+The other obvious candidate, *The One Wiki to Rule Them All*, is hosted on Fandom. Fandom's terms restrict automated extraction and reuse of content for AI/software development without written permission. Its downloadable backups are also XML-based. I would not make it the foundation of your RAG collection. <Cite refs={["turn987469search6","turn991034search0","turn692635search1"]}/>
+
+**Download requirement:** no large archive. I'd estimate 2–15 MB compressed for selected Tolkien Gateway articles and structured notes, depending on how much adaptation and character material we include. That is a selection estimate, not a measured dump size.
+
+I would keep three distinct source categories: Tolkien's written material, Peter Jackson's film adaptations, and other screen adaptations. Otherwise, the RAG will eventually cite a film-only event as though Tolkien wrote it. Which would be rather less useful than the reference library is supposed to be.
+
+### Firefly and Serenity
+
+This has a particularly good small source that is easy to overlook: the archived **FireflyWiki**.
+
+- [FireflyWiki episode guide](https://www.fireflywiki.org/Firefly/EpisodeGuide)
+- [FireflyWiki archived home page](https://www.fireflywiki.org/)
+
+It includes the recommended DVD viewing order, episode synopses, characters, actors, a timeline, factions, medicine, places, planets, ships, technology and weapons. The site is now closed and preserved as a historical archive, but its pages remain accessible. <Cite refs={["turn114588search1","turn114588search4"]}/>
+
+TVmaze also has an episode guide for all 14 listed Firefly episodes, including summaries of the unaired episodes. <Cite refs={["turn114588search6","turn975953view0"]}/>
+
+The FireflyWiki is more useful for setting and terminology; TVmaze provides a clean JSON episode structure. For *Serenity*, the film, your existing English Wikipedia corpus can provide basic coverage, supplemented by selected film and character references.
+
+**Download requirement:** very small. The archived FireflyWiki pages are a handful of reference pages rather than an enormous corpus. The TVmaze episode data is negligible, likely well below 1 MB compressed. I found no useful plain-text `.gz` dump to download directly.
+
+### Marvel Cinematic Universe
+
+This one needs a deliberate scope boundary. The MCU has films, series, specials, shorts, characters, artefacts, organisations and overlapping timelines. A wiki that includes the wider Marvel comics universe will balloon the collection while introducing continuity that you do not necessarily want.
+
+The MCU Wiki on Fandom reports tens of thousands of articles, but it is subject to Fandom's automated extraction and AI-use restrictions. Its size is also a warning that downloading the whole thing would be a poor fit, even if permission were available. <Cite refs={["turn987469search2","turn991034search0"]}/>
+
+My recommended source mix:
+
+- Your existing English Wikipedia corpus for basic film, character and production information.
+- TVmaze for the episode structure and summaries of the TV series it covers.
+- Official Marvel pages for selected character and project information.
+- Carefully selected season and film summaries, keeping the MCU continuity distinct from comic continuity.
+
+[Marvel official website](https://www.marvel.com/) is a useful reference source, but I did not find a public bulk text archive of its MCU content. TMDB is another tempting metadata source, but its published API terms raise a specific issue about using its content in AI applications. I would not put TMDB data into this RAG library without written permission clarifying that use. <Cite refs={["turn371956search0","turn371956search9"]}/>
+
+**Download requirement:** no bulk archive recommended. A selective MCU collection should be relatively modest, but the number of shows and the precise meaning of “MCU” need to be bounded before estimating its final size. I'd prioritise the films and MCU-produced television series, not all Marvel media ever published.
+
+### The Simpsons
+
+<row align=start gap={3}>
+  <AsyncImage query="Wikisimpsons Simpsons Wiki website logo" aspectRatio="1:1" maxWidth="64px" fit="contain"/>
+  <box flex="1" gap={1}>
+    **<Entity value="Wikisimpsons" category="other" disambig="The Simpsons independent fan encyclopedia"/>**
+
+    <Link url="https://simpsonswiki.com/wiki/List_of_episodes" title="Episode list"/> · <Link url="https://simpsonswiki.com/w/api.php?action=help&modules=query" title="API help"/>
+    <badge color="success">Best detailed wiki source found</badge>
+  </box>
+</row>
+
+This is the strongest opportunity for a useful, detailed collection outside your existing Wookieepedia material.
+
+Wikisimpsons currently lists 820 broadcast episodes. It is an independent MediaWiki site, has a query API, and its content is licensed CC BY-SA 3.0. <Cite refs={["turn114588search0","turn794924search0","turn139157view3"]}/>
+
+I would not download its entire wiki. It has more than 50,000 articles, many of which are not useful for the kind of retrieval you want. Instead, target:
+
+- All episode articles, including plot and production information where available.
+- Main and recurring characters, plus memorable one-off characters.
+- Important Springfield locations and organisations.
+- Recurring jokes, fictional media, cultural references and running story elements.
+- Selected crossover and Halloween-special material.
+
+That is a much better match for the show than a database containing only episode titles and a one-sentence description.
+
+**Direct link:** [Wikisimpsons episode list](https://simpsonswiki.com/wiki/List_of_episodes). The API is available at the site, but there is no ready-made `.gz` archive of the selected article set that I could recommend downloading immediately.
+
+**Download requirement:** I would budget approximately 10–50 MB compressed for the full episode collection plus a sensible selection of character and reference pages. The range depends on how much production/trivia material we retain. The episode list alone is tiny.
+
+### Futurama
+
+The Futurama Fandom wiki has a few thousand articles, but the same Fandom terms problem applies. I would not bulk-harvest it. <Cite refs={["turn193292search2","turn991034search0"]}/>
+
+TVmaze provides an episode guide with summaries, and your existing English Wikipedia corpus can supplement the broader series and character information. <Cite refs={["turn478785search0"]}/>
+
+My suggested collection:
+- All episode summaries and numbering.
+- Main and recurring characters.
+- Species, factions, locations and recurring technology.
+- Important recurring concepts, running jokes and major continuity developments.
+
+The TVmaze source is small. A supplementary character-and-worldbuilding set should also be modest if selected carefully. There is no worthwhile direct bulk `.gz` archive that I found.
+
+## 4. The additional series
+
+### Black Mirror
+
+The most efficient combination is TVmaze for the episode catalogue and Netflix's own *Tudum* material for selected recaps and commentary.
+
+- [TVmaze episode guide](https://www.tvmaze.com/shows/305/black-mirror/episodeguide)
+- [Netflix Tudum: Black Mirror](https://www.netflix.com/tudum/black-mirror)
+
+TVmaze provides the basic episode record and synopsis. Netflix Tudum has official recap and editorial material, though it does not provide an equally detailed recap for every episode. <Cite refs={["turn478785search1","turn333652search4","turn333652search11"]}/>
+
+For this series, I'd retain a little more than plot summaries. Each episode has a self-contained premise, so useful fields would include the speculative technology, social mechanism, ethical problem, central character conflict, ending/consequence, and the point the episode appears to be making. Those are the parts an LLM is more likely to need when drawing comparisons between stories.
+
+**Download requirement:** tiny for the episode list. The Tudum additions should remain small, probably a few megabytes compressed if we select rather than mirror the site. No direct bulk archive found.
+
+### The Good Place
+
+- [TVmaze episode guide](https://www.tvmaze.com/shows/2790/the-good-place/episodeguide)
+
+The series has 52 episodes, and TVmaze provides a useful episode index and summaries. <Cite refs={["turn448502search0"]}/>
+
+I'd supplement that with:
+- Character profiles and character development.
+- The rules of the afterlife and how they change.
+- The ethical and philosophical concepts used in each season.
+- Important reveals and the chronology of what the audience and characters know.
+- The main arguments and counterarguments associated with the show's moral philosophy.
+
+The Fandom wiki has episode pages, but its terms make it unsuitable for automated extraction into your RAG without permission. <Cite refs={["turn837452search2","turn837452search6","turn991034search0"]}/>
+
+**Download requirement:** very small. TVmaze's episode material is likely well under 1 MB compressed. The extra character and philosophy notes should not push this into significant storage.
+
+### Fargo
+
+This one deserves a different approach from the others. You specifically want **information and analysis of memorable characters**, not a large pile of episode recaps. That's the right scope for Fargo.
+
+The strongest starting sources are the official FX season pages, which include cast, character descriptions and season information:
+
+- [Season 1](https://www.fxnetworks.com/shows/fargo/year-one)
+- [Season 2](https://www.fxnetworks.com/shows/fargo/year-two)
+- [Season 3](https://www.fxnetworks.com/shows/fargo/year-three)
+- [Season 5 cast and characters](https://www.fxnetworks.com/shows/fargo/year-five/cast)
+- [TVmaze episode guide](https://www.tvmaze.com/shows/32/fargo/episodeguide)
+
+FX has character and season material for multiple years, and the TVmaze guide provides a compact episode-level chronology. <Cite refs={["turn792194view4","turn570452search2","turn171776search0","turn570452search0","turn193292search0"]}/>
+
+For actual character analysis, there is also useful material beyond the show's official promotional descriptions: creator Noah Hawley interviews, actor interviews, critical analysis and academic work. For example, there's a 2025 academic case study of season five, as well as interviews discussing Dot's character and the season's ideas about trauma, redemption and power. <Cite refs={["turn570452search8","turn171776search1","turn171776search2","turn171776search5","turn570452search9","turn570452search11"]}/>
+
+I'd organise the character collection roughly like this:
+
+| Season | Characters worth prioritising |
+|---|---|
+| 1 | Lorne Malvo, Lester Nygaard, Molly Solverson, Gus Grimly, Stavros Milos, Mr. Wrench and Mr. Numbers |
+| 2 | Mike Milligan, Peggy and Ed Blumquist, Lou Solverson, Hanzee Dent, Floyd, Dodd and Bear Gerhardt |
+| 3 | V. M. Varga, Nikki Swango, Gloria Burgle, Emmit and Ray Stussy, Sy Feltz |
+| 4 | Rabbi Milligan, Oraetta Mayflower, Loy Cannon, Josto Fadda, Ethelrida, Odis Weff |
+| 5 | Dot Lyon, Lorraine Lyon, Roy Tillman, Ole Munch, Gator, Witt Farr, Indira and Wayne |
+
+Not every character needs equal treatment. I'd give the most space to characters whose behaviour, psychology or moral trajectory carries the season.
+
+For each substantial character record, I'd want:
+
+- Background, defining traits and motivations.
+- Relationships and power dynamics.
+- Their major decisions and how they change.
+- Their role in the season's themes.
+- Important contradictions between how they see themselves and how other characters see them.
+- What the creator, actor or critics have said, clearly labelled as interpretation rather than objective canon.
+
+This is particularly useful for characters such as Malvo, Lester, Peggy, Mike Milligan, Varga, Nikki, Dot and Ole Munch. A simple plot recap cannot capture why these characters are memorable.
+
+**Download requirement:** approximately 2–10 MB compressed for selected character material and analysis, plus the very small TVmaze episode index. The exact size depends on how much interview and critical material we include. No full-series bulk archive is needed.
+
+### Married... with Children
+
+- [TVmaze episode list](https://www.tvmaze.com/shows/499/married-with-children/episodes)
+- [Official Married... with Children channel](https://www.youtube.com/@MarriedWithChildren)
+
+TVmaze gives a useful episode catalogue and some episode summaries, but its coverage is uneven. It is not a substitute for detailed episode plots. <Cite refs={["turn114588search2","turn114588search5"]}/>
+
+There is one interesting supplementary source: the official YouTube channel has published a video containing a scene from every episode, with episode titles and timestamps in its description. That is an episode index and a visual reference, not a text synopsis or transcript. <Cite refs={["turn114588youtube81"]}/>
+
+I'd target:
+- Every episode's title, season, date and whatever synopsis is available.
+- The Bundy family, their relationships, recurring neighbours and characters.
+- Running jokes, repeated settings, recurring themes and the show's social satire.
+- Selected episode summaries from sources that actually provide them.
+
+**Download requirement:** TVmaze's metadata is tiny. A useful supplementary set should be modest, but I would not promise detailed coverage for every one of the 259 episodes from the sources currently located. There is no suitable downloadable text archive I found. The official scene compilation is not a substitute.
+
+### The X-Files
+
+- [TVmaze episode guide](https://www.tvmaze.com/shows/430/the-x-files/episodeguide)
+
+TVmaze provides a compact index for the episode run, which is useful for basic chronology and episode-level summaries. <Cite refs={["turn448502search4"]}/>
+
+The Fandom X-Files wiki has a much richer structure for episodes, characters and mythology, but again, automated extraction for an AI knowledge base conflicts with Fandom's published terms without written permission. <Cite refs={["turn837452search0","turn837452search3","turn837452search4","turn991034search0"]}/>
+
+For the RAG library, I'd prioritise:
+- Main cast and recurring supporting characters.
+- The mythology arc, its major revelations and changes over time.
+- Syndicate, government, alien and other recurring organisations.
+- Recurring monster-of-the-week concepts and notable stand-alone episodes.
+- The difference between mythology episodes and stand-alone stories.
+- Important unresolved or deliberately ambiguous plot threads.
+
+The last item is particularly important. The show has contradictions, retcons and unresolved mysteries. A useful knowledge base should preserve that uncertainty rather than invent one clean explanation.
+
+**Download requirement:** a complete TVmaze episode index is small. Character and mythology references should remain modest if selected, perhaps a few megabytes compressed. I found no legitimate, suitable plain-text bulk archive.
+
+## 5. Optional Pokémon: Generation I only
+
+I'd keep this genuinely basic: the original 151 Pokémon, their types, evolutions, basic abilities or characteristics, notable moves, and locations from the original games. No anime or manga material, and no later generations.
+
+There is no reason to make this a large collection. A structured record per Pokémon is enough. We can treat it as a small separate JSON dataset rather than mixing it into the television and film knowledge base.
+
+---
+
+## 6. Subtitles and transcripts: the potential source of much more detail
+
+This is the one area where we could substantially increase the narrative detail without collecting hundreds of wiki articles.
+
+A subtitle file can preserve:
+- Dialogue and character interactions.
+- Names and references that may be absent from short summaries.
+- The wording of important reveals.
+- Some sound cues and scene transitions.
+
+But subtitles are not complete transcripts. They usually omit visual action, staging, facial expressions, and other contextual information. They can also contain errors or differ between releases.
+
+**SubDL** has an API that searches for subtitles by show or film identifiers and can return downloadable subtitle files, including ZIP downloads. Its documentation describes season-level searches and direct download links. <Cite refs={["turn258964search2","turn258964search4","turn258964search7"]}/>
+
+Links:
+- [SubDL](https://subdl.com/)
+- [SubDL API documentation](https://subdl.com/api)
+
+There is a rights caveat: SubDL's own terms say subtitle files may remain copyright-protected, and the user is responsible for their use. I would not treat an API key as permission to redistribute or freely build a public corpus from those files. <Cite refs={["turn258964search0","turn258964search1"]}/>
+
+My preference would be to use subtitles extracted from media you are authorised to process, where available. That gives us a known version and avoids relying on arbitrary community uploads.
+
+For the size question, subtitles are small compared with video. A collection of several thousand subtitle files would probably be measured in tens or low hundreds of megabytes, depending on format and language. That is a rough planning estimate, not a measured total. We can decide later whether the extra dialogue detail justifies the additional work.
+
+One important limitation: YouTube's captions API does not provide a general right to download captions from arbitrary public videos. Its download method requires the relevant authorisation from someone permitted to edit those captions. So I would not build the media collection around downloading random YouTube subtitles. <Cite refs={["turn258964search2","turn258964search7"]}/>
+
+## 7. Sources I would actually use
+
+Here's the resulting source plan. This is the distinction between what is technically accessible and what is worth collecting.
+
+| Source | What it contributes | Recommendation |
+|---|---|---|
+| TVmaze API | Episode records, summaries, cast and chronology | **Use across the collection** |
+| Existing Wookieepedia | Star Wars lore and continuity | **Already covered; do not redownload** |
+| StarWars.com | Official episode guides and production material | **Selective additions** |
+| Tolkien Gateway | Middle-earth lore and adaptations | **Selective article collection** |
+| FireflyWiki archive | Firefly setting, characters, terminology and episodes | **Use** |
+| Wikisimpsons | Detailed episode and character material | **Use selectively** |
+| FX official Fargo pages | Character and season descriptions | **Use** |
+| Fargo academic / creator / actor analysis | Interpretation of character arcs and themes | **Use selectively** |
+| Netflix Tudum | Black Mirror recaps and editorial material | **Use selectively** |
+| SubDL | Subtitle files | **Optional, subject to rights and version checks** |
+| IMDb datasets | Mainly metadata and credits | **Exclude** |
+| Full Fandom dumps | XML archives and terms restrictions | **Exclude** |
+| Wikidata dump | Vast structured data, not the needed narrative content | **Exclude** |
+| TMDB API | Useful metadata, but AI-use terms need clarification | **Do not ingest without permission** |
+
+Fandom's restriction is especially worth noting. A Fandom backup can look like an attractive `.7z` download, but the contents are XML, and Fandom's terms restrict automated extraction and using its content for AI/software development without express written consent. It is not simply a matter of choosing not to download XML. <Cite refs={["turn991034search0","turn692635search1"]}/>
+
+## 8. What is immediately downloadable?
+
+I did **not** find a ready-made direct `.gz` or `.7z` archive that meets your requirements for the complete media list. I don't want to hand you a link to a huge metadata database or an XML dump and pretend it solves the problem.
+
+There are, however, useful direct reference links available now:
+
+- [FireflyWiki archived episode guide](https://www.fireflywiki.org/Firefly/EpisodeGuide)
+- [Wikisimpsons episode index](https://simpsonswiki.com/wiki/List_of_episodes)
+- [Tolkien Gateway](https://tolkiengateway.net/wiki/Main_Page)
+- [StarWars.com Andor guide](https://www.starwars.com/series/andor)
+- [StarWars.com Skeleton Crew guide](https://www.starwars.com/series/star-wars-skeleton-crew)
+- [TVmaze API documentation](https://www.tvmaze.com/api)
+- [SubDL API documentation](https://subdl.com/api), for the optional subtitle route
+
+The actual TVmaze API is the better answer than a download archive for most episode data. It supplies JSON directly, avoids the XML issue, and means we can choose exactly what fields to preserve. <Cite refs={["turn114588search3","turn836703view1"]}/>
+
+## 9. My proposed first collection
+
+I'd start with the following scope and not expand it further yet:
+
+<box border radius="lg" gap={3} padding={3}>
+  **High-detail collections**
+
+  - Star Wars: existing Wookieepedia plus selected official supplementary material.
+  - Middle-earth: selected Tolkien Gateway lore and adaptation pages.
+  - Firefly / Serenity: FireflyWiki archive plus TVmaze.
+  - MCU: selected film and series records, official material, character and event references.
+  - The Simpsons: all episode articles plus selected character, location and reference pages from Wikisimpsons.
+  - Futurama: TVmaze episodes plus selected character and worldbuilding material.
+
+  <divider color="subtle"/>
+  **Focused secondary collections**
+
+  - Black Mirror: episode premises, technologies, ethical questions and selected official recaps.
+  - The Good Place: episodes, characters, afterlife rules and philosophical concepts.
+  - Fargo: character-centred analysis across all five seasons, with supporting season chronology.
+  - Married... with Children: episode index, major characters and recurring comedy/satire material.
+  - The X-Files: episode chronology, mythology, characters and notable stand-alone stories.
+
+  <divider color="subtle"/>
+  **Small optional collection**
+
+  - Pokémon: Generation I, original 151 only.
+</box>
+
+I would keep the source files and the cleaned RAG documents separate. Each cleaned record should retain its source URL, source name, date retrieved, licence/attribution information, and whether it is a synopsis, direct factual reference, creator/actor statement, or critical interpretation. That way an LLM can tell the difference between "this happened in the story" and "a critic thinks this is what the story means."
+
+**Expected storage:** comfortably below a gigabyte for the first version, and probably below 100 MB compressed if we stick to the scope above and leave subtitles out initially. The largest variable will be how much detailed Simpsons material and character analysis we preserve, not the episode index.
+
+No API, batch file or download script has been built. The research points to a selective JSON collection as the main route, with the accessible Firefly and Wikisimpsons reference sources as particularly useful additions.
+
+------------------------------------------------------------------------------
+
+MESSAGE 43
+Role: user
+Node ID: c95017b3-ac0f-4f8b-8e75-6dc85c4c1a86
+Message ID: c95017b3-ac0f-4f8b-8e75-6dc85c4c1a86
+Parent node: 65262355-9d33-42be-9be9-e5a070f34f0c
+Child nodes: 
+Created: 2026-12-17T04:19:23.051000Z
+Content type: text
+Branch: current
+
+disclaimer: multiple topics, as usual, however: all but the direct memory extraction is for the prompt/response after this one. 
+The memory of everything relevant to the local llm would be handy as a .txt to safe for later. everything you deem worth to know for a new chat with anything regarding local llm.
+
+before I forget these two things: 
+one for a bit later, only to keep in mind for in a few prompts: I was thinking on how I could use these smaller models to make my life just a little more convenient. The one thing I'd like is something that either sorts/analyses/present me info, or that grabs and then sorts and so on. a mix of rss feeds and api's could cover most data grabbing I suppose. thinking about a 2x daily weather update with specified parameters and templates, presented in a preset style. instead of checking 4 sources, I have it all presorted and presented in one. need help for that later. 
+
+and one for now: please give me everything regarding this very local llm project in the wider scope, that I can transfer to a new chat as background info, that is in your cache. one additional info to that: that 12b model never materialized. dropped further and further down in my download list. 
+
+
+
+the next prompt will be the api batch file to the tvmaze downloads you suggested. I'll try to collect the other information you've linked via .md file. 
+and I'd like you to include a source for the subtitles. As an avid sailer of the high seas, I'm aware of there being plenty of archives of subtitles out there. youtube I'll take care of myself with jdownloader. yeah yeah, I know that may not be ideal by some laws in some near or distant countries. It's not like I'm redistributing anything. I want my offline archive for personal use. 
+and possibly including a list for the secondary tv-shows, where you couldn't retrieve "enough" via api, or anticipate that outcome. I have like 10 tabs open for .md extraction of... quite a lot of pages... good to have a link-list for later, that features only what I'm still missing (the secondary tier)
+no more reminder for more media. If I have something in mind, I'll ask you for an API, if there is one... so... many... .md...
+
+------------------------------------------------------------------------------
+
+MESSAGE 47
+Role: assistant
+Node ID: bddae4de-5427-4802-a2bb-7d0417b0580a
+Message ID: bddae4de-5427-4802-a2bb-7d0417b0580a
+Parent node: 5c43dd03-2588-4e8c-bbc2-17206c4d96a6
+Child nodes: 
+Created: 2026-12-17T04:20:42.913551Z
+Content type: text
+Branch: current
+
+Created the handover document.
+
+<row align=center gap={3}>
+  <box background="surface-secondary" radius="lg" size="44px" align=center justify=center>
+    <icon name="file-text" size="2xl"/>
+  </box>
+  <box flex="1" gap={1}>
+    **Local_LLM_Project_Handover.txt**
+    <text color="secondary" size="xs">36 KB · Plain text · Prepared December 17, 2026</text>
+    [Download the handover file](sandbox:/mnt/data/Local_LLM_Project_Handover.txt)
+  </box>
+</row>
+
+It covers the hardware, model inventory, RAG setup, Wikipedia converters, video analysis, proposed multi-model architecture, RPG and writing workflows, fine-tuning plans, AMD/RDNA2 findings, media-library scope, and outstanding work.
+
+I've explicitly corrected the Gemma 4 12B status: **it was never downloaded**. I've also marked uncertain download statuses rather than presenting them as confirmed.
+
+One limitation: this is an extraction of the relevant information still available in my compressed conversation memory, not a reconstruction of all 130 original chats. It should nevertheless give the next conversation a solid technical and historical starting point.
+
+The weather/RSS assistant idea is preserved as a deferred project note. The API batch, subtitle-source research and secondary-series resource links remain for the next prompt. No more surprise encyclopaedia projects for this response.
+
+------------------------------------------------------------------------------
+
+MESSAGE 48
+Role: user
+Node ID: 94b0fafb-614b-4876-aeeb-ce0195b07fec
+Message ID: 94b0fafb-614b-4876-aeeb-ce0195b07fec
+Parent node: bddae4de-5427-4802-a2bb-7d0417b0580a
+Child nodes: 
+Created: 2026-12-17T04:28:16.998000Z
+Content type: text
+Branch: current
+
+lost my connection after posting this: 
+perfect! and I feel like I've finally established something like a workflow here... what dedicating days to you and local llm does... 
+lets get to the media and api and the .bat file then, before we'll try that .bat and I'll eventually tell you everything I'd like to have presented to me in an automated process and how much of that is realistically achievable and with which model or retrieval method.
+
+------------------------------------------------------------------------------
+
+MESSAGE 50
+Role: assistant
+Node ID: 3745436e-4edb-4146-a3f1-bbba04dd9ffb
+Message ID: 3745436e-4edb-4146-a3f1-bbba04dd9ffb
+Parent node: c5defde0-866d-472b-ac64-a831d9563660
+Child nodes: 
+Created: 2026-12-17T04:29:07.250668Z
+Content type: text
+Branch: current
+
+I’ll make this a practical first-pass downloader rather than a giant scraper: it will fetch show metadata and episode records from TVmaze, save the raw JSON, keep a readable configuration section, and avoid touching your existing Wikipedia folders. I’ll verify the show IDs and current API limits, then add the subtitle-source links and a separate short list of secondary-series material that TVmaze summaries won’t adequately cover.
+
+------------------------------------------------------------------------------
+
+MESSAGE 58
+Role: assistant
+Node ID: 0dbfa8e5-994e-4ec8-a642-50d6a9a5c66c
+Message ID: 0dbfa8e5-994e-4ec8-a642-50d6a9a5c66c
+Parent node: 413b9455-23f2-4e4f-8ec1-ac118e643c68
+Child nodes: 
+Created: 2026-12-17T04:30:20.256208Z
+Content type: text
+Branch: current
+
+The TVmaze batch will cover ten series you named, with no images and no attempt to download full scripts or subtitles. It will save five JSON files per show: show metadata, episodes (including specials), seasons, cast and crew. That is enough for the episode index and basic cast/production relationships; TVmaze summaries are still summaries, not detailed recaps. Its public API allows at least 20 calls per 10 seconds, and the script will deliberately run much slower than that. <Cite refs={["turn796670search0","turn232835search3"]}/>
+
+------------------------------------------------------------------------------
+
+MESSAGE 62
+Role: assistant
+Node ID: eaa9ef13-1ad4-44aa-b7ae-ea9ad6323c07
+Message ID: eaa9ef13-1ad4-44aa-b7ae-ea9ad6323c07
+Parent node: d28c79c5-9359-4840-95c1-2575d3e9c99f
+Child nodes: 
+Created: 2026-12-17T04:32:10.917290Z
+Content type: text
+Branch: current
+
+The downloader and the missing-source list are ready. This is the first executable part of the media workflow, not another proposed architecture with no files attached.
+
+## 1. TVmaze downloader
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align=center gap={2}>
+    <icon name="file-archive" size="2xl"/>
+    **TVmaze media download package**
+    <spacer/>
+    <badge color="success">Ready</badge>
+  </row>
+  [Download complete package (.zip)](sandbox:/mnt/data/TVmaze_Media_Download_Package.zip)
+
+  Individual files:
+
+  - [Windows batch file (.bat)](sandbox:/mnt/data/Download_TVmaze_Media.bat)
+  - [Readme and instructions (.txt)](sandbox:/mnt/data/TVmaze_Download_README.txt)
+  - [Secondary-series and subtitle sources (.txt)](sandbox:/mnt/data/Secondary_TV_Reference_Links.txt)
+</box>
+
+**It covers ten series:**
+
+| Collection | Included |
+|---|---|
+| Firefly | <badge color="success">Yes</badge> |
+| The Simpsons | <badge color="success">Yes</badge> |
+| Futurama | <badge color="success">Yes</badge> |
+| Andor | <badge color="success">Yes</badge> |
+| Skeleton Crew | <badge color="success">Yes</badge> |
+| Black Mirror | <badge color="success">Yes</badge> |
+| The Good Place | <badge color="success">Yes</badge> |
+| Fargo | <badge color="success">Yes</badge> |
+| Married... with Children | <badge color="success">Yes</badge> |
+| The X-Files | <badge color="success">Yes</badge> |
+
+For each series it downloads five JSON files: show information, episode information including specials, seasons, cast and crew.
+
+The data stays in separate folders. The default destination is:
+
+`C:\rag\media\source\tvmaze_raw`
+
+You can change that near the top of the `.bat` file.
+
+**A few important details:**
+
+- It uses Windows' built-in `curl.exe`, with no Python or Node installation.
+- Existing files are skipped, so an interrupted download can be resumed.
+- It waits one second between API calls, comfortably below TVmaze's published rate limit.
+- It retains the raw JSON rather than prematurely converting or discarding information.
+- It creates a source-attribution note in the output folder.
+
+TVmaze's public API provides JSON, complete episode lists and associated cast/crew information. Its published licence is CC BY-SA, so the source attribution and ShareAlike requirement should remain attached to derived records. <Cite refs={["turn796670search0","turn232835search3"]}/>
+
+**Expected size:** modest, likely single-digit megabytes to perhaps low tens of megabytes uncompressed. I could not obtain a reliable live byte count for the complete set, so that is an estimate rather than a measured figure. The Simpsons episode collection will be the largest component. No images, video, transcripts or subtitles are downloaded.
+
+The script has been prepared and inspected, but I haven't executed it under Windows CMD. Run it once and check that the resulting JSON files are present before we build anything on top of them.
+
+## 2. Subtitle sources
+
+I included three providers in the source list.
+
+<box gap={3}>
+  <row align=start gap={3}>
+    <AsyncImage query="SubDL subtitle website logo" aspectRatio="1:1" maxWidth="58px" fit="contain"/>
+    <box flex="1" gap={1}>
+      **<Entity value="SubDL" category="software" disambig="Subtitle search and download service"/>**
+
+      <Link url="https://subdl.com/" title="Website"/> · <Link url="https://subdl.com/developers" title="API documentation"/>
+
+      My preferred option for later automation. It supports SRT downloads and season packs. Its published free tier currently allows 2,000 searches and 50 downloads daily. An API key is required. <Cite refs={["turn822923search1","turn822923search3"]}/>
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="Addic7ed subtitles website logo" aspectRatio="1:1" maxWidth="58px" fit="contain"/>
+    <box flex="1" gap={1}>
+      **<Entity value="Addic7ed" category="software" disambig="Community-submitted television subtitles"/>**
+
+      <Link url="https://www.addic7ed.com/" title="Website"/>
+
+      Particularly useful for television releases. A manual/browser alternative rather than the API route. <Cite refs={["turn822923search0"]}/>
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="OpenSubtitles website logo" aspectRatio="1:1" maxWidth="58px" fit="contain"/>
+    <box flex="1" gap={1}>
+      **<Entity value="OpenSubtitles" category="software" disambig="Subtitle search and download service"/>**
+
+      <Link url="https://www.opensubtitles.com/" title="Website"/> · <Link url="https://ai.opensubtitles.com/api-docs" title="API documentation"/>
+
+      Another API-capable source. It uses an API key and has account-dependent limits. <Cite refs={["turn232835search2"]}/>
+    </box>
+  </row>
+</box>
+
+One practical note: subtitle files are not necessarily licensed for unrestricted reuse just because they are freely downloadable. SubDL explicitly places responsibility for the downloaded files on the user. <Cite refs={["turn796670search1"]}/>
+
+I have kept subtitle retrieval separate from the TVmaze batch. Different authentication, release matching, languages and download limits deserve their own script rather than making the first batch needlessly complicated.
+
+## 3. Secondary-series reference list
+
+The accompanying text file contains the additional sources, including:
+
+| Series | Best supplementary source |
+|---|---|
+| Babylon 5 | Lurker's Guide |
+| Stargate SG-1 / Atlantis | GateWorld |
+| Star Trek TNG / DS9 | TrekCore |
+| Red Dwarf | Official episode guide |
+| The X-Files | EatTheCorn |
+| The Twilight Zone | IntoTheTwilightZone |
+| The Good Place | Still Watching essays |
+| Severance | The Ringer recaps |
+| Fargo | FX character profiles |
+| The Expanse | TVmaze episode guide and supplementary wiki |
+| Battlestar Galactica | Battlestar Wiki, with Fandom restrictions noted |
+
+A few standouts:
+
+- [The Lurker's Guide to Babylon 5](https://www.lysator.liu.se/lurk/www.midwinter.com/lurk/lurker.html) is particularly valuable. It includes episode analysis, unresolved questions and creator commentary. <Cite refs={["turn232835search0","turn232835search13"]}/>
+- [GateWorld](https://www.gateworld.net/) is a strong Stargate source, with episode summaries, production information and analysis. <Cite refs={["turn822923search2","turn490803search6"]}/>
+- [TrekCore's DS9 guide](https://ds9.trekcore.com/episodes/) contains episode plots, trivia, interviews and behind-the-scenes material. <Cite refs={["turn490803search2"]}/>
+- [EatTheCorn](https://www.eatthecorn.com/) is especially useful for X-Files mythology and archived creator interviews. <Cite refs={["turn976120search5"]}/>
+
+I've also explicitly noted where I couldn't find a strong written episode-recap source. In particular, *Married... with Children* remains relatively under-served by the available structured text sources.
+
+---
+
+## 4. What to do next
+
+Run `Download_TVmaze_Media.bat` once. The first useful check is whether all ten folders appear and each has the expected five JSON files.
+
+Don't convert anything yet. Keep the raw API responses untouched. Once we know the download works, we can inspect a few records, decide what information should survive conversion, and build the next stage without accidentally throwing away fields that turn out to be useful.
+
+And then we can move on to the automated information assistant. One carefully bounded project at a time, which is apparently how we have finally managed to get somewhere. <MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 63
+Role: user
+Node ID: 23be5fd9-803f-4851-b60a-3d13c6cb1c9b
+Message ID: 23be5fd9-803f-4851-b60a-3d13c6cb1c9b
+Parent node: eaa9ef13-1ad4-44aa-b7ae-ea9ad6323c07
+Child nodes: 
+Created: 2026-12-17T04:37:30.963000Z
+Content type: text
+Branch: current
+
+it created the folders and then said the files already exist. the folders are empty. script done immediately.
+
+------------------------------------------------------------------------------
+
+MESSAGE 64
+Role: assistant
+Node ID: c84da3e1-5206-4557-9e53-970b9407d5a0
+Message ID: c84da3e1-5206-4557-9e53-970b9407d5a0
+Parent node: 23be5fd9-803f-4851-b60a-3d13c6cb1c9b
+Child nodes: 
+Created: 2026-12-17T04:37:35.880014Z
+Content type: text
+Branch: current
+
+That’s a bug in my batch logic, not something you did. The likely cause is that the script treated the existence of the output folder as proof that the individual JSON files already existed. I’ll inspect the actual `.bat`, correct the skip/resume check so it tests each file separately, and verify the revised script before giving you a replacement.
+
+------------------------------------------------------------------------------
+
+MESSAGE 72
+Role: assistant
+Node ID: b628731c-7e8e-4505-a7fa-ac90204cd9e4
+Message ID: b628731c-7e8e-4505-a7fa-ac90204cd9e4
+Parent node: 80a81207-61d3-4375-888d-e157a467a2f9
+Child nodes: 
+Created: 2026-12-17T04:38:42.777038Z
+Content type: text
+Branch: current
+
+Found the problem area. The original batch used a nested `FOR /F` loop to parse show IDs and folder names, then passed them through several subroutines. That structure was unnecessarily fragile in Windows CMD. The skip logic also wasn't sufficiently defensive.
+
+I've replaced that part entirely.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align=center gap={2}>
+    <icon name="file-archive" size="2xl"/>
+    **Corrected TVmaze downloader**
+    <spacer/>
+    <badge color="success">Replacement ready</badge>
+  </row>
+  [Download the corrected package](sandbox:/mnt/data/TVmaze_Media_Download_Package_FIXED.zip)
+
+  Individual replacement:
+  [Download_TVmaze_Media_FIXED.bat](sandbox:/mnt/data/Download_TVmaze_Media_FIXED.bat)
+
+  [Revised instructions](sandbox:/mnt/data/TVmaze_Download_README_FIXED.txt)
+</box>
+
+### What I changed
+
+- Removed the nested parsing loop. Each of the ten shows now has an explicit call.
+- It skips only files that actually exist and contain data.
+- Empty or incomplete files are deleted and downloaded again.
+- Downloads use temporary `.part` files, renamed only after a successful response.
+- The final report now shows requests attempted, successful downloads and failures.
+
+**You don't need to delete the empty folders.** Run the replacement `.bat` using the same output path. It should populate them.
+
+I inspected the replacement, but cannot execute Windows CMD here. With your currently empty folders, expect approximately 50 API requests. The final report will make it much easier to identify any remaining problem.
+
+And yes, this one is on me. A downloader that successfully downloads absolutely nothing is a rather specialised achievement.
+
+------------------------------------------------------------------------------
+
+MESSAGE 73
+Role: user
+Node ID: 352dc0ce-aee4-4c7c-a2b6-2f793711b071
+Message ID: 352dc0ce-aee4-4c7c-a2b6-2f793711b071
+Parent node: b628731c-7e8e-4505-a7fa-ac90204cd9e4
+Child nodes: 
+Created: 2026-12-17T04:43:47.466000Z
+Content type: text
+Branch: current
+
+alrighty, it's working. thank you! 
+now to the subtitles. 
+I'd prefer original language, since I won't be reading it. else english or whatever is available. For the subtitles I'd like you to search for another tv-show: Familie Heinz Becker. 
+I could grab plenty from youtube, but yeah... more work. I've downloaded plenty of episodes already, but discarded the .srt files... and I'd love to give Heinz a chance to visit Middle Earth at least once. 
+oh my... is it possible to export text messages from an android phone and have that in a format native to open webui? I just see the possibility of having that analyzed and then that persona transferred as a companion. don't spend compute on this, but as a quick observation: yay or nay?
+
+------------------------------------------------------------------------------
+
+MESSAGE 80
+Role: assistant
+Node ID: 7f6d783f-fed4-4e75-a7b3-f6416241ad16
+Message ID: 7f6d783f-fed4-4e75-a7b3-f6416241ad16
+Parent node: 6b8907d7-7f91-4c61-8994-16d63c6e349f
+Child nodes: 
+Created: 2026-12-17T04:44:32.271168Z
+Content type: text
+Branch: current
+
+For the subtitle collection, I'd use this priority:
+
+1. Original-language subtitles.
+2. English subtitles if the original-language ones aren't available.
+3. Any other available language rather than discarding an otherwise useful transcript.
+
+We should preserve the original subtitle file, language code, source and release information. Since you're using these for knowledge extraction rather than reading them, there is little reason to translate everything into English. The original dialogue often contains details that translations flatten.
+
+## 1. Subtitle sources
+
+<box gap={3}>
+  <row align=start gap={3}>
+    <AsyncImage query="SubDL subtitles website logo" aspectRatio="1:1" maxWidth="68px" fit="contain"/>
+    <box flex="1" gap={1}>
+      **<Entity value="SubDL" category="software" disambig="Subtitle search and download service"/>**
+
+      <badge color="success">First choice</badge>
+
+      <Link url="https://subdl.com/" title="Search subtitles"/> · <Link url="https://subdl.com/developers" title="API documentation"/>
+
+      This is especially promising: its current catalogue advertises over six million subtitle files in more than 90 languages, and it explicitly incorporates the legacy Subscene archive. It supports individual files, season packs, and searches by title, IMDb ID or release filename. <Cite refs={["turn756754view2","turn660011search0"]}/>
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="OpenSubtitles website logo" aspectRatio="1:1" maxWidth="68px" fit="contain"/>
+    <box flex="1" gap={1}>
+      **<Entity value="OpenSubtitles" category="software" disambig="Subtitle archive and search service"/>**
+
+      <Link url="https://www.opensubtitles.com/" title="Website"/> · <Link url="https://www.opensubtitles.com/en/search" title="Search"/>
+
+      A useful second source, particularly for established international series and films. It has an API, although I haven't verified a complete subtitle collection for your particular titles.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="Addic7ed subtitles website logo" aspectRatio="1:1" maxWidth="68px" fit="contain"/>
+    <box flex="1" gap={1}>
+      **<Entity value="Addic7ed" category="software" disambig="Community subtitle website"/>**
+
+      <Link url="https://www.addic7ed.com/" title="Website"/>
+
+      Worth checking for English-language television material, but I wouldn't make it a priority for older German productions.
+    </box>
+  </row>
+</box>
+
+SubDL is the one I'd build around later. Its API can search by an actual video filename, which is particularly useful: it can attempt to match the subtitle to the specific release rather than merely finding something with the same episode title. <Cite refs={["turn756754view2"]}/>
+
+## 2. Familie Heinz Becker
+
+<row align=start gap={3}>
+  <AsyncImage query="Familie Heinz Becker Gerd Dudenhoffer Heinz Becker television series" aspectRatio="3:4" maxWidth="104px"/>
+  <box flex="1" gap={1}>
+    **<Entity value="Familie Heinz Becker" category="tv_show"/>**
+
+    1992–2004 · 7 seasons · 42 episodes
+
+    Original language: German, with Saarland dialect.
+  </box>
+</row>
+
+I investigated this separately because it is a relatively obscure title internationally, and the language makes the original subtitles particularly valuable.
+
+**The disappointing discovery:** the commercially released seven-disc DVD collection is listed as having no subtitles. <Cite refs={["turn660011search4"]}/>
+
+I also couldn't verify an existing downloadable SRT collection on the publicly indexed subtitle sites I searched. That doesn't prove no community-uploaded files exist, but I wouldn't count on finding a complete set there.
+
+There is, however, a more interesting alternative.
+
+<box border radius="lg" padding={3} gap={2}>
+  <badge color="success">Verified subtitle availability</badge>
+  **ARD Mediathek**
+
+  At least some episodes have official subtitle tracks. For example:
+
+  - [S03E01 – Einschließlich Heinz](https://www.ardmediathek.de/video/familie-heinz-becker/folge-1-einschliesslich-heinz-s03-e01/one/Y3JpZDovL3dkci5kZS9CZWl0cmFnLXNvcGhvcmEtODk1MzM3OWMtYTVjYy00M2RlLTg2ODUtMjk0MjY5N2U5YzUx) is marked *mit Untertitel* and is listed as available until **January 11, 2027**. <Cite refs={["turn533263search7"]}/>
+
+  - [S01E01 – Der Dia-Abend](https://www.ardmediathek.de/video/familie-heinz-becker/folge-1-der-dia-abend-s01-e01/one/Y3JpZDovL3dkci5kZS9CZWl0cmFnLXNvcGhvcmEtNjljZDU5MDktN2RmYS00MDdkLWIzM2QtZWFkMDQ1MjQzY2Vm) was also marked as having subtitles, although that particular availability period has expired. <Cite refs={["turn533263search8"]}/>
+
+  JustWatch currently lists German subtitles for several streaming versions, including ARD Plus and its associated channels. <Cite refs={["turn533263search0","turn533263search4"]}/>
+</box>
+
+The official YouTube channel [TV-Klassiker](https://www.youtube.com/@TV-Klassiker) also has licensed episodes. I found an example of the first episode, but couldn't verify whether its video has a downloadable subtitle track. <Cite refs={["turn934379youtube61"]}/>
+
+**My recommendation for Heinz:**
+
+First, search SubDL and OpenSubtitles for the exact title and individual episode names. Then check the YouTube and ARD versions for existing German captions. Since you already have many of the videos, the last fallback is generating SRT files from your local copies with speech recognition.
+
+For Heinz specifically, I'd preserve dialect spellings and unusual expressions rather than automatically correcting them into standard German. Those are part of the character's voice. A language model might otherwise helpfully erase half the comedy. 
+
+## 3. Original-language handling in the eventual subtitle downloader
+
+I'd configure the collection around each show's original language, not one universal language setting.
+
+For example:
+
+| Show | Preferred subtitle language |
+|---|---|
+| Familie Heinz Becker | German |
+| The Simpsons | English |
+| Futurama | English |
+| Star Wars | Original language of the production |
+| The Good Place | English |
+| The Expanse | English |
+| Babylon 5 | English |
+| French/German/other productions | Their original language |
+
+The downloader should retain whatever it finds, rather than stopping when it can't find the preferred language. We can also preserve multiple languages for the same episode, provided that we don't accidentally index duplicates as separate episodes.
+
+---
+
+## 4. Android text messages as an Open WebUI companion
+
+<badge color="success">Yes, technically very achievable</badge>
+
+This is a surprisingly interesting idea.
+
+Android SMS/MMS can be exported with tools such as [SMS Backup & Restore](https://synctech.com.au/sms-backup-restore/), which produces an XML backup.
+
+Open WebUI supports importing custom JSON conversations. Its documented format stores messages, roles, timestamps and conversation history. <Cite refs={["turn133155search0","turn133155search1"]}/>
+
+So the conversion pipeline is straightforward in principle:
+
+<box border radius="lg" padding={3} gap={2}>
+  <box background="surface-secondary" radius="md" padding={2} align=center>
+    **Android SMS/MMS export**
+    <text color="secondary" size="xs">XML, timestamps, sender and recipient</text>
+  </box>
+  <icon name="arrow-down" color="secondary" size="lg"/>
+  <box background="surface-secondary" radius="md" padding={2} align=center>
+    **Conversation reconstruction**
+    <text color="secondary" size="xs">Separate contacts, preserve chronology and context</text>
+  </box>
+  <icon name="arrow-down" color="secondary" size="lg"/>
+  <box background="surface-secondary" radius="md" padding={2} align=center>
+    **Persona and memory extraction**
+    <text color="secondary" size="xs">Speech patterns, humour, recurring topics, preferences and relationship context</text>
+  </box>
+  <icon name="arrow-down" color="secondary" size="lg"/>
+  <box background="surface" border radius="md" padding={2} align=center>
+    **Open WebUI JSON conversations + separate persona profile**
+  </box>
+</box>
+
+The distinction I'd make is that this would not literally resurrect someone's personality. It could create a companion modelled on their conversational style, habits, humour, vocabulary and the information they shared with you.
+
+And the data could be kept entirely local. I'd also separate the actual message archive from the extracted persona profile, so the model isn't forced to retrieve an entire lifetime of messages whenever it needs to remember somebody's favourite expression.
+
+One important consideration: messages often contain private information about other people, so I'd keep the source archive read-only and process it locally.
+
+**Verdict:** very much a *yay*. It could be one of the more interesting uses of your local RAG setup, and it doesn't require fine-tuning to get started.
+
+------------------------------------------------------------------------------
+
+MESSAGE 81
+Role: user
+Node ID: fe1adbdc-0747-4165-9a74-db9f2418d3ab
+Message ID: fe1adbdc-0747-4165-9a74-db9f2418d3ab
+Parent node: 7f6d783f-fed4-4e75-a7b3-f6416241ad16
+Child nodes: 
+Created: 2026-12-17T04:51:37.752000Z
+Content type: text
+Branch: current
+
+alright, back into the mines with you then... ;) 
+Please give me another .bat with the downloads to all relevant subtitles you can pull via api - and an additional txt with everything that's lacking, please. 
+and when that's done, we can move on to the weather and co. assistant. 
+and a .bat to extract the .json files I've just downloaded. 
+I'll copy you the first rows from a .json into the next prompt.
+
+------------------------------------------------------------------------------
+
+MESSAGE 83
+Role: assistant
+Node ID: fd278b68-70db-4277-8b52-2d7414ee4bfe
+Message ID: fd278b68-70db-4277-8b52-2d7414ee4bfe
+Parent node: 770e009f-7ef1-4c66-b6ff-aafe8b8f5c8e
+Child nodes: 
+Created: 2026-12-17T04:51:44.579105Z
+Content type: text
+Branch: current
+
+I’ll build two separate tools: a subtitle downloader that queries the available subtitle API for your selected shows, and a JSON-to-readable-text converter for the TVmaze files. I’ll also produce a separate “still missing” list, with Familie Heinz Becker treated as a special German-language case. First I’m checking the current API endpoints and authentication requirements so the batch doesn’t repeat the earlier folder-with-nothing trick.
+
+------------------------------------------------------------------------------
+
+MESSAGE 90
+Role: assistant
+Node ID: 6b455749-9350-4448-b67b-72d4d6b2c764
+Message ID: 6b455749-9350-4448-b67b-72d4d6b2c764
+Parent node: bbacb44e-4a36-47f7-ab85-cc119b6e828b
+Child nodes: 
+Created: 2026-12-17T04:53:37.596391Z
+Content type: text
+Branch: current
+
+The current SubDL API now has a cleaner v2 endpoint than the older v1 examples I found earlier. It supports title resolution, season/episode searches, direct subtitle downloads and an account quota endpoint. The free key allows 2,000 searches and 50 downloads per day, so I’m making the downloader quota-aware and resumable rather than firing off hundreds of requests and discovering the limit halfway through. <Cite refs={["turn383941view0","turn935704view2"]}/>
+
+------------------------------------------------------------------------------
+
+MESSAGE 105
+Role: assistant
+Node ID: caa6a603-9bf8-412f-bb5b-b872e27bf861
+Message ID: caa6a603-9bf8-412f-bb5b-b872e27bf861
+Parent node: ae134625-79f0-4bb7-a2a3-f6a720e3cb5d
+Child nodes: 
+Created: 2026-12-17T05:00:24.136674Z
+Content type: text
+Branch: current
+
+I’ve verified the SubDL v2 endpoints against its current developer documentation, including account usage, season-pack search and ZIP download. The draft uses those current endpoints. I’m doing one final check on whether OpenSubtitles offers a comparably straightforward API fallback; I don’t want to call the package “all API sources” if it only automates one.
+
+------------------------------------------------------------------------------
+
+MESSAGE 109
+Role: assistant
+Node ID: 460a16bc-820c-49a9-8878-84be7765875e
+Message ID: 460a16bc-820c-49a9-8878-84be7765875e
+Parent node: a6c4118b-7e09-4aa8-acb5-c68e70c3f804
+Child nodes: 
+Created: 2026-12-17T04:57:12.771524Z
+Content type: text
+Branch: current
+
+The subtitle downloader will cover the ten TVmaze series, *Familie Heinz Becker*, the major Star Wars and Middle-earth screen productions, the MCU films and series, and the secondary shows we identified.
+
+It prioritises one suitable subtitle per episode or season: original language first, English second, then another available language. It won't download every duplicate release or every translation. The SubDL free quota is 2,000 searches and 50 downloads daily, so the script will stop safely at 45 downloads per run and resume on later days. <Cite refs={["turn383941view0","turn935704view2"]}/>
+
+The complete package is ready. It contains both batch files, their PowerShell helpers, instructions and the separate missing-material list.
+
+<box border radius="lg" padding={3} gap={3}>
+  <row align=center gap={2}>
+    <icon name="package" size="2xl"/>
+    **Local media tools**
+    <spacer/>
+    <badge color="success">Ready</badge>
+  </row>
+  [Download the complete package (.zip)](sandbox:/mnt/data/Local_Media_Subtitles_and_TVmaze_JSON_Tools.zip)
+
+  <divider color="subtle"/>
+  **Individual files**
+
+  <row align=center gap={2}>
+    <icon name="download" color="secondary"/>
+    <box flex="1" gap={0}>
+      [Subtitle downloader (.bat)](sandbox:/mnt/data/Download_SubDL_Subtitles.bat)
+      <text color="secondary" size="xs">Main launcher</text>
+    </box>
+  </row>
+  <row align=center gap={2}>
+    <icon name="file-code" color="secondary"/>
+    <box flex="1" gap={0}>
+      [Subtitle downloader logic (.ps1)](sandbox:/mnt/data/Download_SubDL_Subtitles.ps1)
+      <text color="secondary" size="xs">Required companion file</text>
+    </box>
+  </row>
+  <row align=center gap={2}>
+    <icon name="file-text" color="secondary"/>
+    <box flex="1" gap={0}>
+      [Missing material and source links (.txt)](sandbox:/mnt/data/Subtitles_What_Is_Still_Missing.txt)
+      <text color="secondary" size="xs">Manual recovery, secondary references and known gaps</text>
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=center gap={2}>
+    <icon name="file-code" color="secondary"/>
+    <box flex="1" gap={0}>
+      [TVmaze JSON converter (.bat)](sandbox:/mnt/data/Convert_TVmaze_JSON_to_TXT.bat)
+      <text color="secondary" size="xs">Converts downloaded JSON into RAG-friendly TXT</text>
+    </box>
+  </row>
+  <row align=center gap={2}>
+    <icon name="file-code" color="secondary"/>
+    <box flex="1" gap={0}>
+      [JSON converter logic (.ps1)](sandbox:/mnt/data/Convert_TVmaze_JSON_to_TXT.ps1)
+      <text color="secondary" size="xs">Required companion file</text>
+    </box>
+  </row>
+  <row align=center gap={2}>
+    <icon name="book-open" color="secondary"/>
+    <box flex="1" gap={0}>
+      [Package instructions (.txt)](sandbox:/mnt/data/Subtitles_and_JSON_Conversion_README.txt)
+      <text color="secondary" size="xs">Paths, setup and run order</text>
+    </box>
+  </row>
+</box>
+
+## How to use them
+
+**First, extract the ZIP somewhere convenient.** Keep each `.bat` beside its matching `.ps1`. They are companion files, not optional extras.
+
+**Subtitle downloader**
+
+1. Create a free account at [SubDL](https://subdl.com/).
+2. Generate an API key in your account panel.
+3. Run `Download_SubDL_Subtitles.bat`.
+4. Paste the key into the secure PowerShell prompt.
+
+It checks your available quota, uses a maximum of 45 downloads per run, and resumes from existing archives. SubDL currently documents 2,000 searches and 50 downloads per day on its free tier. <Cite refs={["turn675684view0","turn111146view0"]}/>
+
+The output goes to:
+
+`C:\rag\media\source\subtitles\subdl`
+
+It prioritises the original language, then English, then any available language. It selects one preferred subtitle per season pack or episode, not every duplicate release.
+
+**One clarification about API coverage:** this batch automates SubDL. OpenSubtitles also has an API, but it requires its own API key and user authentication for the higher account download allowance. I've retained it in the missing-sources document as a possible second provider rather than complicating this first downloader. <Cite refs={["turn984817search0","turn984817search1"]}/>
+
+## JSON converter
+
+The converter reads:
+
+`C:\rag\media\source\tvmaze_raw`
+
+And writes:
+
+`C:\rag\media\processed\tvmaze_txt`
+
+It creates series summaries, episode indexes, individual episode documents, season information, cast and crew files. The raw JSON is never altered.
+
+**I'd hold off running the converter until you've pasted the first JSON sample.** I want to verify the actual structure from your downloaded files before we declare the conversion finished. It is a first-pass converter, not a claim that I've tested your particular payloads.
+
+The scripts have been statically inspected, but not executed under your Windows installation. The SubDL downloader also needs your API key before its first live test.
+
+Paste the opening part of one TVmaze JSON file next. Once we've verified the converter, we can finally move on to the weather and information assistant. <MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 110
+Role: user
+Node ID: cbe314a1-fce1-481b-8ea4-dacb2f4a56a4
+Message ID: cbe314a1-fce1-481b-8ea4-dacb2f4a56a4
+Parent node: 460a16bc-820c-49a9-8878-84be7765875e
+Child nodes: 
+Created: 2026-12-17T05:16:50.007000Z
+Content type: text
+Branch: current
+
+I've copied the account and api process into an adjacently stored .txt for tomorrow. If everything works as intended consider that topic done. thank you. 
+
+from crew.json and from episodes incl. specials.json: 
+
+[{"person":{"id":11997,"url":"https://www.tvmaze.com/people/11997/ed-oneill","name":"Ed O'Neill","country":{"name":"United States","code":"US","timezone":"America/New_York"},"birthday":"1946-04-12","deathday":null,"gender":"Male","image":{"medium":"https://static.tvmaze.com/uploads/images/medium_portrait/49/123327.jpg","original":"https://static.tvmaze.com/uploads/images/original_untouched/49/123327.jpg"},"updated":1797084019,"_links":{"self":{"href":"https://api.tvmaze.com/people/11997"}}},"character":{"id":83879,"url":"https://www.tvmaze.com/characters/83879/married-with-children-al-bundy","name":"Al Bundy","image":{"medium":"https://static.tvmaze.com/uploads/images/medium_portrait/4/10312.jpg","original":"https://static.tvmaze.com/uploads/images/original_untouched/4/10312.jpg"},"_links":{"self":{"href":"https://api.tvmaze.com/characters/83879"}}},"self":false,"voice":false},{"person":{"id":14341,"url":"https://www.tvmaze.com/people/14341/david-faustino","name":"David Faustino","country":{"name":"United States","code":"US","timezone":"America/New_York"},"birthday":"1974-03-03","deathday":null,"gender":"Male","image":{"medium":"https://static.tvmaze.com/uploads/images/medium_portrait/463/1158866.jpg","original":"https://static.tvmaze.com/uploads/images/original_untouched/463/1158866.jpg"},"updated":1786880918,"_links":{"self":{"href":"https://api.tvmaze.com/people/14341"}}},"character":{"id":83884,"url":"https://www.tvmaze.com/characters/83884/married-with-children-bud-bundy","name":"Bud Bundy","image":{"medium":"https://static.tvmaze.com/uploads/images/medium_portrait/4/10317.jpg","original":"https://static.tvmaze.com/uploads/images/original_untouched/4/10317.jpg"},"_links":{"self":{"href":"
+
+realize that the shoes have trading value. Meanwhile, Kelly finally gets her masseuse license, but accidentally cripples Bud when trying out her skills on him.</p>","_links":{"self":{"href":"https://api.tvmaze.com/episodes/45581"},"show":{"href":"https://api.tvmaze.com/shows/499","name":"Married... with Children"}}},{"id":1990556,"url":"https://www.tvmaze.com/episodes/1990556/married-with-children-s01-special-unaired-pilot","name":"Unaired Pilot","season":1,"number":null,"type":"insignificant_special","airdate":"1986-12-12","airtime":"12:00","airstamp":"1986-12-12T17:00:00+00:00","runtime":30,"rating":{"average":null},"image":null,"summary":"<p>The original Pilot version taped on December 12, 1986, was different from the broadcasted Pilot. The producers weren't happy with the original child actors Tina Caspary (as Kelly) and Hunter Carson (as Bud). Therefore they reconsidered the casting and finally chose Christina Applegate (as Kelly) and David Faustino (as Bud), so the scenes including the Bundy kids had to be reshot. Because of this, the producers took the opportunity to retape part of the shoe store scene as well with a lot of line changes, as the original version followed the final draft script. Also, actor Ritch Sh
+
+
+
+and for the local assistant, What I'd imagine is a solution for not just weather, but that's almost certainly more of an api solution regarding the data retrieval. 
+other things I see barely possible with my setup: Like certain subreddits. The Api is paid by now, right? so the llm would have to browse the subreddit to collect data. I'm fairly certain no 8b or 9b model support that kind of agentic use? But somewhat close enough: an llm curated rss feed, where it pre-sorts what I'll probably be interested in, regarding a predefined, very specific prompt? 
+regarding weather I'm usually interest in having data from ecwmf, gfs and icon for precip, hpa, temperature, cloud coverage, wind. per hour. in at least two resolutions when it comes to the graphical presentation (like I said: My utopian result. Don't think I can expect that much). ideally with a 3 day forecast and possibly an analysis of an even bigger resolution - and presenting what'd likely be moving towards my area, weather wise. and updated twice a day (doesn't have to be automatic, but I'd like to check once in the morning and once in the evening)
+
+so - run the .bat? yay or nay? 
+and does that kind of assistant sound feasible? what's realistically possible? how and with which models do I set that up? And what other, somewhat similar use could I add to that, that I may not be considering now?
+
+------------------------------------------------------------------------------
+
+MESSAGE 120
+Role: assistant
+Node ID: 3ee77b0d-2044-4392-87d5-8035c8598afd
+Message ID: 3ee77b0d-2044-4392-87d5-8035c8598afd
+Parent node: 0887a37c-15bf-463b-8b0f-461742a8ad96
+Child nodes: 
+Created: 2026-12-17T05:18:20.139627Z
+Content type: text
+Branch: current
+
+## 1. TVmaze converter: yay, run it
+
+The samples confirm that the converter is looking at the right general JSON structures. The episode file is an array of episode objects, and the HTML-formatted `summary` field is handled by the converter.
+
+There is one naming detail worth catching:
+
+**The first sample is a cast record, not a crew record.** Ed O'Neill as Al Bundy, David Faustino as Bud Bundy, and the `character`, `self` and `voice` fields are the structure returned by TVmaze's `cast.json` endpoint.
+
+The actual `crew.json` records should look more like:
+
+```json
+{
+  "person": {
+    "name": "Someone"
+  },
+  "type": "Writer"
+}
+```
+
+The converter handles those separately. So check that the first sample actually came from `cast.json`, rather than `crew.json`.
+
+The special episode in your other example has:
+
+```json
+"season": 1,
+"number": null,
+"type": "insignificant_special"
+```
+
+The existing converter will preserve its title, air date, synopsis and type. It will label the episode `S01E00`, because TVmaze hasn't assigned it a regular episode number. That's cosmetically awkward, but it doesn't discard the special or confuse it with a normal numbered episode.
+
+**My recommendation: run `Convert_TVmaze_JSON_to_TXT.bat`.** The original JSON remains untouched, so we can revise the conversion later without downloading anything again.
+
+---
+
+## 2. The local information assistant: feasible, and not dependent on a powerful model
+
+I would actually avoid making this an autonomous agent. Your idea is better suited to a pipeline in which ordinary scripts collect and prepare information, and the LLM performs the part humans are relatively good at: deciding what matters, identifying patterns, and explaining them.
+
+An 8B or 9B model does not need to browse four websites, operate a browser, remember what it has seen, and work out how to retrieve the next page. That is a lot of opportunities for a small model to get lost in its own shoelaces.
+
+Instead:
+
+<box border radius="lg" padding={3} gap={2}>
+  **Proposed information pipeline**
+  <box background="surface-secondary" radius="md" padding={3} gap={1}>
+    <row align=center gap={2}>
+      <icon name="cloud-download" size="lg"/>
+      **1. Collect**
+    </row>
+    <text color="secondary" size="sm">APIs, RSS, weather services, release feeds, configured websites</text>
+  </box>
+  <box align=center>
+    <icon name="arrow-down" color="secondary"/>
+  </box>
+  <box background="surface-secondary" radius="md" padding={3} gap={1}>
+    <row align=center gap={2}>
+      <icon name="filter" size="lg"/>
+      **2. Clean and organise**
+    </row>
+    <text color="secondary" size="sm">Remove duplicates, normalise dates, identify sources, sort by topic and apply simple rules</text>
+  </box>
+  <box align=center>
+    <icon name="arrow-down" color="secondary"/>
+  </box>
+  <box background="surface-secondary" radius="md" padding={3} gap={1}>
+    <row align=center gap={2}>
+      <icon name="brain" size="lg"/>
+      **3. Local LLM analysis**
+    </row>
+    <text color="secondary" size="sm">Relevance ranking, comparisons, summaries, anomaly detection and explanations</text>
+  </box>
+  <box align=center>
+    <icon name="arrow-down" color="secondary"/>
+  </box>
+  <box background="surface-secondary" radius="md" padding={3} gap={1}>
+    <row align=center gap={2}>
+      <icon name="file-output" size="lg"/>
+      **4. Present**
+    </row>
+    <text color="secondary" size="sm">Consistent report, charts, links to sources and optional history</text>
+  </box>
+</box>
+
+You trigger it manually, perhaps with one `.bat` in the morning and another in the evening. The data collection and calculations run first; the LLM is started only when its analysis is required.
+
+That distinction makes the project considerably easier on your hardware.
+
+## 3. Weather assistant: considerably more achievable than you might expect
+
+I found a particularly useful API for this: <Entity value="Open-Meteo" category="software" disambig="Weather forecast and meteorological data API"/>.
+
+It provides access to all three model families you mentioned, as well as additional models. It also gives you the variables you want in a standard hourly JSON response. No need to download enormous GRIB files just to get a local forecast. <Cite refs={["turn167371view0","turn152985view3","turn152985search2","turn152985search3"]}/>
+
+### The model combination
+
+| Model | Spatial resolution | Native output relevant to your 3-day forecast |
+|---|---:|---|
+| ECMWF IFS HRES | 9 km | Hourly for first 90 hours |
+| NOAA GFS | Approx. 13 km | Hourly for first 120 hours |
+| DWD ICON Global | 13 km | Hourly for first 78 hours |
+| Canadian GEM HRDPS | 2.5 km | Hourly, 48 hours |
+| Canadian GEM RDPS | 10 km | Hourly, 3.5 days |
+
+Sources: <Cite refs={["turn573906search1","turn152985search3","turn152985search2","turn920094search0"]}/>
+
+There is an interesting addition here. **If your forecast location is in Canada, I'd include GEM.** Its HRDPS model offers a 2.5 km grid over Canada and northern parts of the United States, with hourly output for 48 hours. That gives you a genuinely useful high-resolution local forecast alongside the three global models. <Cite refs={["turn920094search0","turn920094search1"]}/>
+
+ICON's higher-resolution D2 and European models are intended for Europe, not North America. ICON Global remains useful for comparing global forecasts, but I wouldn't use it as your local high-resolution model if your configured location is in Canada. <Cite refs={["turn152985search2"]}/>
+
+<text color="secondary" size="xs">One important distinction: an API can interpolate a model's three-hourly output to hourly timestamps. That produces an hourly table, not additional hourly forecast information. The report should retain the native model timestep so the distinction is visible.</text>
+
+### Your requested variables
+
+All of these are available through the forecast APIs:
+
+| Variable | API representation | Display |
+|---|---|---|
+| Temperature | `temperature_2m` | °C |
+| Precipitation | `precipitation` | mm/h |
+| Precipitation probability | `precipitation_probability` | % |
+| Atmospheric pressure | `pressure_msl` | hPa |
+| Cloud cover | `cloud_cover` | % |
+| Wind speed | `wind_speed_10m` | km/h |
+| Wind direction | `wind_direction_10m` | Compass direction |
+| Wind gusts | `wind_gusts_10m` | km/h |
+
+The API also offers low, medium and high cloud cover separately, snowfall, rain, dew point, visibility and upper-air pressure-level data. <Cite refs={["turn152985view0","turn152985view3"]}/>
+
+### What your ideal weather report could look like
+
+<box border radius="lg" padding={3} gap={3}>
+  <row align=center justify=between>
+    **Weather briefing**
+    <badge color="info">Illustrative layout</badge>
+  </row>
+  <text color="secondary" size="xs">Configured location · Latest available model runs · Next 72 hours</text>
+  **Executive overview**
+
+  A concise explanation of the expected weather, important changes and model disagreements.
+
+  <divider color="subtle"/>
+  **Hourly forecast comparison**
+
+  <Chart content={{"chartType":"line","meta":{"description":"Illustrative temperature curves, not real forecast data."},"xKey":"time","series":[{"dataKey":"ecmwf","label":"ECMWF","valueSuffix":"°C"},{"dataKey":"gfs","label":"GFS","valueSuffix":"°C"},{"dataKey":"icon","label":"ICON","valueSuffix":"°C"}],"data":[{"time":"00:00","ecmwf":-4,"gfs":-3,"icon":-5},{"time":"06:00","ecmwf":-3,"gfs":-2,"icon":-3},{"time":"12:00","ecmwf":0,"gfs":1,"icon":-1},{"time":"18:00","ecmwf":1,"gfs":2,"icon":0},{"time":"00:00","ecmwf":-1,"gfs":0,"icon":-2},{"time":"06:00","ecmwf":-2,"gfs":-1,"icon":-3}]}}/>
+  <text color="secondary" size="xs">The actual version would show all 72 hourly values, and the additional GEM model where applicable.</text>
+  <divider color="subtle"/>
+  **Precipitation and wind**
+
+  Hourly precipitation bars, wind direction, speed and gusts, with the timing of important changes clearly marked.
+
+  <divider color="subtle"/>
+  **Model agreement**
+
+  - Temperature agreement: high / moderate / low.
+  - Precipitation timing: agreement or disagreement.
+  - Wind development: agreement or disagreement.
+  - Biggest uncertainty in the coming 72 hours.
+
+  <divider color="subtle"/>
+  **What is approaching?**
+
+  A regional synopsis of pressure systems, precipitation areas and wind patterns moving toward the configured location.
+</box>
+
+The real advantage is that the report doesn't simply average the models together. It tells you when they disagree. For precipitation, for example, a difference of six hours in the predicted arrival of a front can matter more than a small difference in the total rainfall estimate.
+
+### The graphical part: two spatial scales
+
+Your desired presentation is possible, but it needs two different types of data processing.
+
+<grid columns={2} gap={2}>
+  <grid-item>
+    <AsyncImage query="weather forecast local precipitation wind temperature detailed regional meteorological map" aspectRatio="5:4" width="100%"/>
+    **Local forecast**
+
+    <text color="secondary" size="xs">A close-up around your location. High-resolution model where available, hourly precipitation and wind, local temperature development.</text>
+  </grid-item>
+  <grid-item>
+    <AsyncImage query="ECMWF synoptic surface pressure isobars geopotential height weather forecast chart Europe North America" aspectRatio="5:4" width="100%"/>
+    **Synoptic forecast**
+
+    <text color="secondary" size="xs">A larger region, with pressure systems, fronts, upper-air patterns and the direction of approaching weather.</text>
+  </grid-item>
+</grid>
+
+Open-Meteo's point forecast API can supply the data for the local charts. For spatial maps, we would either sample a grid of locations through the API or retrieve gridded model fields and render them locally.
+
+The second route is more sophisticated. It involves GRIB data, potentially ecCodes and additional processing libraries. We do not need to start there.
+
+For detecting weather systems moving toward you, I'd eventually compare maps at several forecast times using:
+- Mean sea-level pressure and pressure tendencies.
+- 500 hPa geopotential height and upper-level winds.
+- 850 hPa temperature and wind.
+- Precipitation fields.
+
+That is how we move from merely telling you what the weather will be at your coordinates to explaining what larger weather systems are developing and approaching.
+
+**My verdict:** the three-day hourly comparison is straightforward. The local high-resolution charts are also realistic. The larger-scale synoptic analysis is a second development stage, but it is achievable without asking your 9B model to become a meteorologist.
+
+### Cost and update frequency
+
+Open-Meteo's free tier currently permits up to 10,000 API calls per day for non-commercial use. It requires CC BY 4.0 attribution. Your two daily updates would be nowhere near the published daily limit in a normal single-location implementation. <Cite refs={["turn152985search0","turn152985search1","turn152985search4"]}/>
+
+I would make the update process manual at first:
+
+`Weather_Update.bat`
+
+It would fetch the latest available runs, calculate model differences, generate the charts and then start the LLM to write the report.
+
+No need to keep a program running all day. You click it in the morning and again in the evening.
+
+---
+
+## 4. Reddit and the curated RSS assistant
+
+There's an important current development here, and unfortunately it makes the Reddit part considerably less straightforward.
+
+**Reddit discontinued official RSS feeds on November 13, 2026.** Its own November changelog says that there is no replacement for RSS feeds outside communities that users moderate. <Cite refs={["turn617279view5","turn690363view0"]}/>
+
+As for the API, your understanding is partly right, but the situation is more complicated than simply making everybody pay.
+
+Reddit still describes both free and paid API access. Approved non-commercial users have historically received up to 100 queries per minute per OAuth client ID. Broader access and commercial use can require fees or a contract. <Cite refs={["turn573906search0","turn617279view4","turn152985view1"]}/>
+
+However, there is a timing problem:
+
+- October 31, 2026: Reddit stopped accepting new public API access requests.
+- January 12, 2027: removal of access for apps that have not registered or responded begins.
+- March 2027: remaining public API access is scheduled to end as the migration to its Developer Platform proceeds. <Cite refs={["turn690363view0"]}/>
+
+So I would not build a new local system around the assumption that we can register an API application today and retrieve arbitrary subreddit posts indefinitely.
+
+That doesn't mean the broader idea is dead. I'd treat Reddit as a special source with fewer automation options, not as the foundation of the system.
+
+### What an 8B or 9B model can actually do
+
+The important thing is that the LLM doesn't need to browse Reddit itself.
+
+Imagine the information you want is defined by a prompt like:
+
+> Find developments in local AI inference, AMD GPU support, GGUF models, practical RAG implementations, and unusual ways people make constrained hardware useful. Ignore generic model announcements, hype, benchmark farming and posts that merely repeat press releases.
+
+A collector retrieves permitted content. A filtering stage identifies likely matches. The LLM then sorts and explains the material.
+
+That is well within reach of your available models.
+
+I'd structure it like this:
+
+| Stage | Method |
+|---|---|
+| Collect posts/articles | RSS and APIs where available |
+| Remove duplicates | Script using URL, ID and content hash |
+| Initial relevance filtering | Keywords and BGE-M3 embeddings |
+| More precise ranking | Qwen3-Reranker-4B |
+| Analysis and grouping | Ornith-1.5-9B |
+| Independent criticism | DeepSeek 8B, optionally |
+| Final presentation | Script + selected model |
+
+The reranker does not write the summary. It decides which retrieved material is most relevant to your query. Ornith then has to work with a much smaller set of promising candidates.
+
+I would not use a browser agent or an elaborate agent framework for this. The models are capable enough for classification, comparison and summarisation, but I would not entrust them with unrestricted multi-site browsing and expect consistent results.
+
+### Sources other than Reddit
+
+There are plenty of ordinary RSS feeds and public APIs that remain useful.
+
+The first version could monitor:
+- Selected technology and science publications.
+- GitHub releases and repository updates.
+- Hugging Face model releases and selected model authors.
+- Official AMD ROCm and PyTorch announcements.
+- Open WebUI and KoboldCpp releases.
+- A selection of YouTube channels, with your JDownloader workflow handling the material you choose to download.
+
+For Reddit specifically, some third-party monitoring services offer keyword alerts or browser-based monitoring. They are not equivalent to an unrestricted official local API. We should evaluate their data access and cost separately rather than build a dependency on an unknown intermediary.
+
+---
+
+## 5. Other useful assistants you could add
+
+I see a few particularly promising applications.
+
+<box gap={3}>
+  <row align=start gap={3}>
+    <AsyncImage query="GitHub software release changelog dashboard" aspectRatio="1:1" maxWidth="76px"/>
+    <box flex="1" gap={1}>
+      **Local AI and software development monitor**
+
+      Track new model releases, quantisations, ROCm developments, inference runtimes, Open WebUI, RAG tools and hardware compatibility. The assistant would distinguish actual improvements from announcements that are largely marketing. This seems especially valuable given how quickly the landscape changes.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="research scientific papers abstract reading desk" aspectRatio="1:1" maxWidth="76px"/>
+    <box flex="1" gap={1}>
+      **Research digest**
+
+      Follow narrowly defined topics using sources such as arXiv, journals and specialist publications. Extract the research question, method, findings, limitations and relevance. It could distinguish a genuine new result from another paper that changes three words in an existing approach.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="mountain weather landscape forecast rain clouds" aspectRatio="1:1" maxWidth="76px"/>
+    <box flex="1" gap={1}>
+      **Local conditions and alert monitor**
+
+      Weather, air quality, severe weather warnings, wildfire alerts, road conditions and other regional notices. A single digest could tell you when something actually requires attention rather than merely reporting that a government agency has published another update.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="books research notes digital personal library organization" aspectRatio="1:1" maxWidth="76px"/>
+    <box flex="1" gap={1}>
+      **Personal research and writing assistant**
+
+      Monitor selected authors, subjects, publications and sources. Sort useful material into your existing writing and worldbuilding knowledge bases, with a source reference and a short explanation of why each item might matter.
+    </box>
+  </row>
+  <divider color="subtle"/>
+  <row align=start gap={3}>
+    <AsyncImage query="software product price comparison monitoring dashboard" aspectRatio="1:1" maxWidth="76px"/>
+    <box flex="1" gap={1}>
+      **Price and availability monitor**
+
+      Track specific hardware, laptops, storage devices or other purchases. APIs and price feeds collect changes; a script checks thresholds and the LLM explains whether the change matters. This is more reliable than asking a small model to shop the internet.
+    </box>
+  </row>
+</box>
+
+---
+
+## 6. Which models would I use?
+
+Given your existing local setup, I'd avoid downloading another general-purpose model just for this.
+
+| Model / tool | Intended role |
+|---|---|
+| Ornith-1.5-9B | Main analysis and report generation |
+| DeepSeek-R1-Distill-Llama-8B | Optional second opinion and inconsistency checking |
+| Stheno 8B | Natural-language presentation where appropriate |
+| BGE-M3 | Semantic retrieval and filtering |
+| Qwen3-Reranker-4B | Ranking retrieved items by relevance |
+| Ordinary PowerShell scripts | Data retrieval, calculations, deduplication and report construction |
+
+The weather assistant doesn't need RAG. It receives a structured, current dataset directly.
+
+The news/RSS assistant benefits much more from retrieval because it has to compare incoming material against an evolving list of interests. BGE-M3 and the reranker are useful there.
+
+And don't overlook the value of a deterministic script. Precipitation totals, model spread, temperature differences and wind maxima should be calculated by code, not improvised by the LLM. The model gets to interpret the results, not invent the arithmetic.
+
+---
+
+## 7. My recommended development order
+
+I'd build this in four stages:
+
+1. **Weather version 1:** Three global models, hourly 72-hour forecast, structured comparison, charts and a fixed report template.
+2. **Weather version 2:** Add GEM high-resolution data where supported, local and regional maps, and synoptic movement analysis.
+3. **RSS assistant:** A configurable source list, relevance profile, duplicate removal, reranking, summarisation and a daily digest.
+4. **Additional monitors:** Software updates, research, local alerts and whatever proves useful after you've actually used the first two.
+
+One shared collection and presentation framework can eventually support all of these. The only part that changes is the source adapter and the analysis prompt.
+
+**The central design choice is settled:** use scripts and APIs to gather reliable data, use the local models to decide what deserves attention, and keep the presentation format consistent. That's a much better match for your hardware than trying to make an 8B model act as an independent research agent.
+
+I would start the next implementation with the weather assistant. It's the cleanest test of the complete pipeline, has excellent data sources, and gives you something immediately useful without first having to negotiate Reddit's increasingly elaborate relationship with the concept of a public feed. 
+
+<MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 121
+Role: user
+Node ID: e17e8666-7fff-432f-b769-365ac65d4293
+Message ID: e17e8666-7fff-432f-b769-365ac65d4293
+Parent node: 3ee77b0d-2044-4392-87d5-8035c8598afd
+Child nodes: 
+Created: 2026-12-17T05:43:22.252835Z
+Content type: text
+Branch: current
+
+One important distinction: an API can interpolate a model's three-hourly output to hourly timestamps. That produces an hourly table, not additional hourly forecast information. The report should retain the native model timestep so the distinction is visible. - ha! I've always wondered about that discrepancy.&#x20;
+
+
+
+"
+
+### **What an 8B or 9B model can actually do**
+
+The important thing is that the LLM doesn't need to browse Reddit itself.
+
+
+
+Imagine the information you want is defined by a prompt like:"
+
+But that only adresses one of my "problems". news and such I can cover from other rss sources - I'll return to that in another prompt - albeit... let's discuss this: ultimately I want a solution to 3+ things. all my weather needs and cravings covered. all my news covered (rss) and eliminate a part of occasional doomscrolling with automization. for the latter part the reddit thing was my only known approach. Like for example: I'd hope for a solution to occasionally scrawl /hockey, /highstrangeness and possibly a dozen other subreddits, where I do find stuff that interests me - but hidden under sooo much garbage, that just invites me to waste my time. having that filtered for me would be amazing.&#x20;
+
+Is this something to approach in one go, or keep it separate with 3+ different solutions?&#x20;
+
+do I give you the ultimate go pack for each thing individual with you supplying me an individual solution, or do we describe and build a one-for-all solution?&#x20;
+
+
+
+I'd then enter the final definition stage with you for each of those. weather needs some more definition, but it's almost perfect already. rss feeds I need to tell you what I want and ask for good additions on feeds.&#x20;
+
+your other additions would basically be covered by my doomscrolling - or the list that would hopefully replace it. the thing there, with what I value from reddit is the community content and the fast availability. for example: a big hockey news - immediately on reddit, often with additional information in the comments. rss feed from some outlet or agency - delayed, if available in the first place.
+
+------------------------------------------------------------------------------
+
+MESSAGE 122
+Role: assistant
+Node ID: e02b406a-be36-46a3-8db1-30690603b375
+Message ID: e02b406a-be36-46a3-8db1-30690603b375
+Parent node: e17e8666-7fff-432f-b769-365ac65d4293
+Child nodes: 
+Created: 2026-12-17T05:43:25.148769Z
+Content type: text
+Branch: current
+
+I’d build one overall assistant, but not one giant script or one model doing everything. The right shape is a shared collection-and-reporting framework with separate weather, RSS/news and Reddit/community modules. I’m going to verify the current Reddit access situation before recommending a collector, because the distinction between “fast community source” and “reliable, permitted way to retrieve posts plus comments” is the part that determines the design.
+
+------------------------------------------------------------------------------
+
+MESSAGE 129
+Role: assistant
+Node ID: fd2734bc-3faa-42f8-b7c9-6629ed91671b
+Message ID: fd2734bc-3faa-42f8-b7c9-6629ed91671b
+Parent node: b5437104-91dc-4ca2-97f7-2ceed1a32cbc
+Child nodes: 
+Created: 2026-12-17T05:44:27.330864Z
+Content type: text
+Branch: current
+
+I think we should build **one personal information assistant with three independent information pipelines**.
+
+Not three unrelated applications, and definitely not one enormous autonomous agent. There's a useful middle ground here.
+
+And your Reddit example changes the requirements quite significantly. You're not merely trying to find news articles. You're trying to capture the things people are discussing, often before traditional outlets have covered them, and then eliminate the 90% of posts that aren't worth your attention.
+
+That's a different job from RSS filtering.
+
+## 1. The architecture I'd choose
+
+<box border radius="lg" padding={3} gap={3}>
+  <title size="lg">Personal information assistant</title>
+  <box gap={1}>
+    <row align=center gap={2}>
+      <icon name="cloud-sun" size="xl"/>
+      **Weather module**
+      <spacer/>
+      <badge color="info">2× daily</badge>
+    </row>
+    <text color="secondary" size="sm">ECMWF, GFS, ICON, GEM where available. Hourly forecasts, model disagreement, local and regional maps.</text>
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    <row align=center gap={2}>
+      <icon name="newspaper" size="xl"/>
+      **News and RSS module**
+      <spacer/>
+      <badge color="info">Periodic</badge>
+    </row>
+    <text color="secondary" size="sm">Selected news outlets, publications, specialist feeds, official announcements and other sources. Categorisation and relevance ranking.</text>
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    <row align=center gap={2}>
+      <icon name="messages-square" size="xl"/>
+      **Community monitoring module**
+      <spacer/>
+      <badge color="success">Frequent</badge>
+    </row>
+    <text color="secondary" size="sm">Selected subreddits, new submissions, relevant comments, emerging discussions and community reactions.</text>
+  </box>
+  <divider color="subtle"/>
+  <box align=center>
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box background="surface-secondary" radius="md" padding={3} gap={2}>
+    **Shared processing and presentation**
+    <grid columns={2} gap={2}>
+      <grid-item>
+        <text weight="medium" size="sm">Deduplication</text>
+        <text color="secondary" size="xs">Remove repeated items</text>
+      </grid-item>
+      <grid-item>
+        <text weight="medium" size="sm">Relevance ranking</text>
+        <text color="secondary" size="xs">Find what matters</text>
+      </grid-item>
+      <grid-item>
+        <text weight="medium" size="sm">LLM analysis</text>
+        <text color="secondary" size="xs">Explain and summarise</text>
+      </grid-item>
+      <grid-item>
+        <text weight="medium" size="sm">Source tracking</text>
+        <text color="secondary" size="xs">Retain links and dates</text>
+      </grid-item>
+    </grid>
+  </box>
+  <box background="surface" border radius="md" padding={3} align=center gap={1}>
+    <icon name="file-text" size="xl"/>
+    **One consistent briefing**
+    <text color="secondary" size="xs">Separate sections, individual reports and optional priority alerts</text>
+  </box>
+</box>
+
+The modules should be independently runnable. If Reddit access breaks, the weather report should still work. If one RSS source disappears, it shouldn't derail the entire process. This is why I wouldn't combine everything into one script with a single enormous prompt.
+
+But they should share the same storage conventions, configuration system, ranking tools and report generator.
+
+## 2. Reddit: I found something important
+
+There are actually two possible ways to approach this, and one is considerably more interesting than I initially suggested.
+
+### Option A: IFTTT's official Reddit integration
+
+<badge color="success">Practical first experiment</badge>
+
+Although Reddit discontinued its RSS feeds on November 13, 2026, its Reddit integration with <Entity value="IFTTT" category="software"/> is still available. IFTTT explicitly documents replacing the old RSS triggers with its Reddit-specific triggers. <Cite refs={["turn510301search4","turn510301search2"]}/>
+
+It currently supports:
+
+| Trigger | What it captures |
+|---|---|
+| Any new post in subreddit | New submissions |
+| New post from search | Submissions matching search terms |
+| New hot post | Posts entering the hot ranking |
+| New top post | Posts entering the top ranking |
+| New comment in subreddit | Individual comments as they're posted |
+
+The comment trigger is particularly interesting. It supplies the comment text, author, subreddit, post title and post URL. The post trigger supplies the title, content, author and submission URL. <Cite refs={["turn111976search0","turn906471search0"]}/>
+
+Polling frequency:
+
+| IFTTT plan | Checking interval |
+|---|---:|
+| Free | 60 minutes |
+| Starter | 15 minutes |
+| Pro / Pro+ | 5 minutes |
+
+<Cite refs={["turn114236search12"]}/>
+
+Five minutes isn't instantaneous, but it is reasonably close to the availability you want.
+
+IFTTT can send the collected information to a webhook. The catch is that the receiving endpoint must be publicly accessible. I wouldn't expose your Windows machine directly to the internet just to receive Reddit notifications. A cloud relay or another supported storage destination would be safer. <Cite refs={["turn111976search1","turn111976search3"]}/>
+
+**The limitation:** IFTTT gives us individual posts and comments, not necessarily a complete, ranked comment tree with all the parent-child relationships and voting data. We can group comments by post URL, analyse them and identify interesting contributions, but it isn't the same as retrieving an entire discussion thread.
+
+Still, this is a very reasonable prototype. It uses the official integration rather than trying to resurrect a discontinued public feed.
+
+### Option B: Redlisten, a third-party Reddit data provider
+
+<badge color="warning">Promising, requires verification</badge>
+
+I found <Entity value="Redlisten" category="software" disambig="Third-party Reddit data API and monitoring service"/>.
+
+Its API claims to provide:
+- New public posts and comments.
+- Individual subreddit feeds.
+- Complete comment trees, including parent-child relationships.
+- Keyword filtering across posts and comments.
+- Cursor-based retrieval, so a collector can resume without missing previously retrieved items.
+- Webhooks and other notification mechanisms.
+
+It claims to deliver new content within seconds. <Cite refs={["turn906471search1","turn906471search2"]}/>
+
+Its advertised plans are:
+
+| Plan | Monthly price | Requests/month |
+|---|---:|---:|
+| Free | $0 | 1,000 |
+| Pro | $29 | 50,000 |
+| Team | $99 | 250,000 |
+
+The annual Pro price is advertised at $24/month. The free tier has three keyword streams and seven days of search history. <Cite refs={["turn906471view3"]}/>
+
+Useful links: [Redlisten documentation](https://redlisten.com/docs) · [Pricing](https://www.redlisten.com/reddit-api-pricing)
+
+However, there's an important caveat. Redlisten says it is not affiliated with Reddit and its documentation says it retains captured text even after posts or comments are deleted. Reddit's own rules prohibit apps from continuing to use or display content deleted by its users, and prohibit scraping without an authorised agreement. <Cite refs={["turn114236search0","turn906471view2"]}/>
+
+I therefore wouldn't build our system around it without first establishing how it obtains the data, whether it has appropriate authorisation, and how it handles deletions. Its technical capabilities are attractive, but the policy question isn't a trivial footnote.
+
+### What I would do
+
+Start with IFTTT as the conservative prototype. Keep the Reddit collector behind a replaceable source adapter.
+
+That way, should we later find a suitable authorised provider with full thread retrieval, we change the collector rather than rebuilding the whole assistant.
+
+One more detail: Reddit has stopped accepting new public API access requests since October 31, 2026. Access removal for unregistered apps begins January 12, 2027, with remaining public API access scheduled to end in March 2027. So I wouldn't plan a new system around the old Reddit API or its `.json` endpoints. <Cite refs={["turn607830search0","turn607830search2"]}/>
+
+## 3. What the Reddit assistant should actually do
+
+I wouldn't simply tell the LLM to sort posts by relevance. That would produce an awful lot of confidently irrelevant material.
+
+I'd use a staged system.
+
+**Stage 1: Collect**
+
+Capture submissions from your chosen subreddits and relevant comments.
+
+For a post, retain:
+
+- Title and body.
+- Submission date.
+- Subreddit and author.
+- Post URL.
+- Available engagement information.
+- Any collected comments and their links.
+
+**Stage 2: Cheap filtering**
+
+Use ordinary rules before involving the LLM. Exclude obvious duplicates, repeated promotional posts, irrelevant flair categories, known spam patterns and content outside your defined interests.
+
+**Stage 3: Relevance ranking**
+
+BGE-M3 and your Qwen reranker can compare posts against several interest profiles.
+
+For example, the same hockey post might be relevant for a breaking trade, irrelevant for a routine game discussion, and moderately relevant for an interesting tactical analysis.
+
+**Stage 4: Analysis**
+
+Ornith-1.5-9B can examine the promising posts and their comments.
+
+This is where the interesting part happens. It could identify:
+
+- A genuinely new development.
+- Information not present in the original submission.
+- Useful first-hand accounts.
+- Community consensus and disagreement.
+- Speculation, jokes, rumours and unsupported claims.
+- An unusually informative comment buried deep in the discussion.
+
+It should distinguish a claim supported by several independent contributors from something one person confidently asserted. Reddit has never suffered from a shortage of confident assertions.
+
+**Stage 5: Present**
+
+Instead of receiving 400 posts, you might get:
+
+<box border radius="lg" padding={3} gap={2}>
+  **Community briefing: Hockey**
+  <row align=center justify=between>
+    <text color="secondary" size="xs">Illustrative output</text>
+    <badge color="success">High relevance</badge>
+  </row>
+  **Major development**
+
+  A significant player movement is being discussed in two tracked communities.
+
+  **What is known**
+
+  The initial report, its source and its current verification status.
+
+  **What the community adds**
+
+  Three useful points from the comments, including one additional piece of information and one disagreement.
+
+  **What remains uncertain**
+
+  Contract details have not been confirmed by an authoritative source.
+
+  [Original discussion](https://www.reddit.com/r/hockey/)
+
+  <divider color="subtle"/>
+  **Other interesting discussions**
+
+  - One tactical analysis worth reading.
+  - One unusual historical discussion.
+  - One developing story that may deserve another look.
+</box>
+
+The assistant should preserve links to the original discussions. It shouldn't attempt to replace the conversations entirely.
+
+For *highstrangeness*, the relevance rules would be quite different. You might value unusual reports, historical cases, original documents and interesting theories, while explicitly excluding recycled stories, low-effort paranormal anecdotes and obvious engagement bait.
+
+We can have separate interest profiles for every subreddit or group of subreddits.
+
+## 4. Do the three modules need different models?
+
+Not really. They need different retrieval and analysis procedures, but most of the actual language work can use the same models.
+
+| Component | Weather | RSS/news | Reddit |
+|---|---|---|---|
+| Data retrieval | Weather API | RSS and APIs | IFTTT / authorised provider |
+| Initial filtering | Rules | Rules and embeddings | Rules and embeddings |
+| Ranking | Model agreement calculations | Qwen reranker | Qwen reranker |
+| Main analysis | Ornith | Ornith | Ornith |
+| Second opinion | Optional | DeepSeek | DeepSeek |
+| Presentation | Charts and report | Digest | Community briefing |
+
+Your 8B/9B models are entirely adequate for the classification and summarisation stages. They don't need to browse the web or operate a browser.
+
+I would use DeepSeek selectively, not on every incoming item. It can help challenge an important analysis, but you've already noticed its tendency to produce conclusions that its final answer doesn't always apply. We won't make it the final authority.
+
+## 5. One project or three projects?
+
+Here's the distinction I'd make:
+
+| Development | How to approach it |
+|---|---|
+| Overall architecture | One shared project |
+| Weather definition and implementation | Separate module |
+| RSS definition and implementation | Separate module |
+| Reddit definition and implementation | Separate module |
+| Shared ranking, storage and presentation | Reused across all three |
+
+So I'd like you to give me the ultimate requirements for each one individually, just as you suggested.
+
+But I'd have all three use a shared format for collected information. Something like JSONL records containing the source, date, title, content, URL, category, retrieval time and relevance metadata. Weather gets its own structured forecast format because model runs, coordinates and hourly values need different treatment.
+
+For storage, we can initially use ordinary folders and JSON/JSONL files. No database server, no Linux service, no elaborate runtime stack. The common launcher can eventually offer:
+
+- Weather briefing.
+- News digest.
+- Community briefing.
+- Full combined briefing.
+
+The modules can also run on different schedules. Weather twice daily, RSS perhaps every 30–60 minutes, and Reddit more frequently for selected communities.
+
+---
+
+## 6. My recommendation for the next steps
+
+I'd define the requirements in this order:
+
+**Weather first.** Your existing definition is already quite developed. We should settle the location, forecast range, model comparison, map resolutions, presentation style and update behaviour.
+
+**RSS second.** You provide your topics, preferred publications and the sort of material you want filtered out. Then we identify suitable feeds and APIs.
+
+**Reddit third.** We define which subreddits matter, what kind of submissions and comments you value, how quickly you want updates, and what deserves an alert rather than a digest. We can test IFTTT's collection capability before committing to a more involved integration.
+
+Then I build the common framework and fit each finished module into it.
+
+I would not write three complete standalone systems and later try to weld them together. That's how perfectly ordinary projects become a collection of scripts that all disagree about where their files live.
+
+**One unified assistant, three independent brains for collecting information, one shared system for deciding what deserves your attention.** That's the design I'd commit to.
+
+------------------------------------------------------------------------------
+
+MESSAGE 130
+Role: user
+Node ID: 2fc1dbcc-5d3b-4f85-a666-8fd869d2df51
+Message ID: 2fc1dbcc-5d3b-4f85-a666-8fd869d2df51
+Parent node: fd2734bc-3faa-42f8-b7c9-6629ed91671b
+Child nodes: 
+Created: 2026-12-17T06:09:14.742000Z
+Content type: text
+Branch: current
+
+first off, since I anticipate you not anticipating this: Let's structure our overall approach first. 
+Do we start this in a new chat, because I do suppose it'll be 3-5 more prompts, before any actual coding from your side would take start? If so, do you want to generate a general introduction prompt for that new chat? Remaining here is absolutely fine for me - whatever works better. 
+and then: do we design one element after another, like one per prompt, or do we design all 3 in one go? - and since I've kept answering and referring to some things: Feel free to incorporate that the way you deem best suited (new chat or same and such)
+
+for example: reddit should also be filtered by: post must at least be 30 min. old and have 2+ comments, else dismiss. additional to redundancy filters and such. 
+Lots of finetuning necessary, before we should let you code this. would be multiple times... 
+and no, I'm absolutely fine with the 1 hour pull request. I don't intend to have that assistant running non-stop. that's the sole point. 
+Take my usual morning: mostly around 10 am I get curious. want to check these 3 things. Next time I look at the clock it's 1pm. I dream of an assistant that I start 2-3 times a day, when I want to check things - and then have everything that likely interests me ready to go. would probably reduce the time spend there to 45-60 minutes. 
+"We can have separate interest profiles for every subreddit or group of subreddits." - absolutely -  and so much more we need to define. 
+And all the organizational decisions are up to you, including choosing the individual solution. It should be manageable to execute from my end, but with your assistance, that should be achievable. 
+
+
+"The modules can also run on different schedules. Weather twice daily, RSS perhaps every 30–60 minutes, and Reddit more frequently for selected communities." - just one more clarification on this: I don't intend to run it non-stop. just starting it up to get everything I need to know in one go. 
+
+first couple additional requirements: 
+**Weather first**: Napadogan, forecast range - 14 days or max (Icon is like 5 days or so), your model recommendation with the ultra high resolution for Canada is very much interesting, presentation style: detailed as possible. 
+RSS: orf, spiegel, the guardian, nyt, wsj, cbc; open for suggestions for world politics, german politics, canadian politics, economy, technology, fringe stuff, entertainment (not the gossip kind), and what other interests you can think of, that I can't right now. 
+reddit: fixed subreddits that are intersting: hockey, highstrangeness, de, tja (that one's gonna be tough to figure out - every title is "tja" only), newbrunswickcanada, lowendlocalai, piracy; and feel free to suggest those that are relevant to my topics. 
+I'd prefer for reddit to have a solution, to click that link to get to the comments themselves - basically the presentation for reddit should be like reddit - suggesting posts. only that they are heavily sorted and prefiltered by our llm solution. as for what needs to be dismissed aside from no comments after x minutes, I'd need some suggestions of meta data to filter for, please.
+
+------------------------------------------------------------------------------
+
+MESSAGE 135
+Role: assistant
+Node ID: 8b6254c1-6001-4032-beca-e2362b588ccc
+Message ID: 8b6254c1-6001-4032-beca-e2362b588ccc
+Parent node: 5acfd229-e5f8-4ac2-a632-3857a3a248df
+Child nodes: 
+Created: 2026-12-17T06:10:08.811824Z
+Content type: text
+Branch: current
+
+I'd start a **new chat for this project**. Not because this one has lost its context, but because we're moving from research and individual tools into a coherent software project. A clean thread with an explicit project brief will make it easier to manage specifications, revisions and eventually implementation.
+
+And I'd make one organisational decision now: **we design the overall system first, then specify the three modules individually.** We do not fully design all three at once.
+
+## 1. The development process
+
+I suggest six stages:
+
+<list connector="solid" marker="number" gap={2}>
+  <list-item>
+    **Overall architecture**
+
+    Decide how the modules communicate, how data is stored, how the assistant is launched, how it remembers previous runs, and how it produces the final report.
+  </list-item>
+  <list-item>
+    **Weather specification**
+
+    Finish the model selection, forecast horizons, variables, charts, regional analysis, report layout and update behaviour.
+  </list-item>
+  <list-item>
+    **RSS specification**
+
+    Define subjects, publications, feeds, relevance criteria, priorities, duplicates and presentation.
+  </list-item>
+  <list-item>
+    **Reddit specification**
+
+    Define subreddit profiles, collection criteria, metadata filters, comment analysis, relevance ranking and Reddit-style presentation.
+  </list-item>
+  <list-item>
+    **Integration and technical validation**
+
+    Check hardware requirements, API access, rate limits, file formats, dependencies and how the modules work together.
+  </list-item>
+  <list-item>
+    **Specification freeze, then implementation**
+
+    Review the complete design, identify missing requirements and resolve ambiguities. Only then start writing the actual scripts.
+  </list-item>
+</list>
+
+I'd expect perhaps 5–8 substantial exchanges, possibly more if a particular module needs several revisions. There's no advantage in pretending we can finish a complicated specification in three prompts.
+
+Each module gets its own detailed design, but we keep a shared specification document that records decisions and changes. That prevents us from designing Reddit in isolation and discovering later that its data format doesn't fit the main assistant.
+
+**No coding until the specifications have been reviewed and explicitly approved.** That includes the shared infrastructure. I don't want to produce a beautiful batch file that implements the wrong idea.
+
+## 2. One important architectural decision: manual execution
+
+I understand the distinction now. You don't want a little computer servant running continuously and occasionally bothering you. You want to start the assistant when you feel like checking things.
+
+The whole system will therefore operate in *on-demand briefing mode*.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align=center justify=between>
+    **Example: morning briefing**
+    <badge color="success">Manual launch</badge>
+  </row>
+  <title size="2xl" color="default">10:00</title>
+  <text color="secondary" size="xs">You start the assistant</text>
+  <divider color="subtle"/>
+  <row align=center gap={2}>
+    <icon name="cloud-sun" color="secondary"/>
+    Weather: retrieve latest available model runs.
+  </row>
+  <row align=center gap={2}>
+    <icon name="newspaper" color="secondary"/>
+    RSS: collect new articles since last successful run.
+  </row>
+  <row align=center gap={2}>
+    <icon name="messages-square" color="secondary"/>
+    Reddit: retrieve eligible new discussions and comments.
+  </row>
+  <row align=center gap={2}>
+    <icon name="brain" color="secondary"/>
+    Local models: rank, compare, analyse and summarise.
+  </row>
+  <divider color="subtle"/>
+  <row align=center gap={2}>
+    <icon name="file-text" color="success"/>
+    **One combined briefing, with separate sections.**
+  </row>
+  <caption color="secondary">No permanently running local agent. No scheduled local jobs. No need to leave KoboldCpp running between sessions.</caption>
+</box>
+
+There will be a shared record of the previous successful retrieval. That matters particularly for Reddit: a post that is only 20 minutes old when you run the assistant shouldn't be permanently discarded merely because it hasn't yet reached your 30-minute threshold. It can remain pending and be reconsidered on the next run.
+
+I'd also use an overlap window when retrieving data, with duplicate detection. That protects against missed items when a previous run failed or you haven't used the assistant for a while.
+
+The system should be able to run each module independently, too. One broken source must not prevent you from getting the other two reports.
+
+---
+
+## 3. Reddit filtering: some initial design decisions
+
+Your two mandatory conditions are clear:
+
+- Submission must be at least **30 minutes old**.
+- Submission must have **at least two comments**.
+
+I would implement those as hard requirements. The rest should be configurable, preferably separately for each subreddit.
+
+Here are the additional metadata fields I'd consider.
+
+| Metadata | Suggested treatment |
+|---|---|
+| Score / upvotes | Ranking factor, not universal exclusion |
+| Upvote ratio | Soft quality indicator |
+| Comment count | Your minimum of two, plus ranking |
+| Number of distinct commenters | Useful discussion-quality measure |
+| Comment depth | Distinguishes discussion from two isolated replies |
+| Post age | Mandatory minimum, configurable maximum |
+| Flair | Subreddit-specific inclusion and exclusion |
+| Author | Detect obvious bots, repetitive spammers |
+| Crosspost status | Detect duplicate material |
+| Link domain | Identify low-quality or repeated source domains |
+| Post type | Text, link, image, video, etc. |
+| Stickied status | Usually deprioritise, but preserve important announcements |
+| NSFW / spoiler flags | Optional filters |
+| Post and comment language | Avoid irrelevant language mismatches |
+
+### I'd avoid a universal minimum upvote score
+
+This is important.
+
+A post with three upvotes and five unusually informative comments might be substantially more interesting than one with 600 upvotes and 200 repetitions of the same joke.
+
+Instead, I'd use a combination of engagement, discussion quality and semantic relevance. Thresholds can be adjusted per community.
+
+For example:
+
+- **r/hockey:** Breaking developments, trades, roster changes, tactical discussion, unusual incidents and reliable community information. News speed matters.
+- **r/HighStrangeness:** Unusual reports, original material, historical cases, interesting theories and compelling documentation. Recycled content and low-effort speculation should be heavily penalised.
+- **r/de:** Important political, economic and social developments, substantial discussions and interesting cultural topics.
+- **r/tja:** Ignore title-based categorisation almost entirely. Analyse the body, linked material, flair and comments. Identical titles must not cause unrelated posts to be deduplicated.
+- **r/newbrunswickcanada:** Local developments, weather, infrastructure, politics, events and useful community information.
+- **r/LowEndLocalAI:** Practical implementations, hardware workarounds, model testing, quantisation and RAG developments.
+- **r/Piracy:** Relevant software, media-access developments, technical discussion, community resources and significant changes.
+
+### The Reddit presentation
+
+I agree with your preference for something that still resembles Reddit, rather than receiving a generic essay about everything people discussed.
+
+I'd aim for this:
+
+<box border radius="lg" padding={3} gap={2}>
+  **r/hockey**
+  <row align=center justify=between>
+    <text color="secondary" size="xs">Example post layout</text>
+    <text color="secondary" size="xs">2h ago</text>
+  </row>
+  **Interesting development involving a major player movement**
+
+  <row wrap="wrap" gap={2}>
+    <badge>Relevant</badge>
+    <text color="secondary" size="xs">243 points · 87 comments</text>
+  </row>
+  <text color="secondary" size="sm">Why it surfaced: Major development, substantial discussion and additional information in the comments.</text>
+  **Useful comment findings**
+
+  - Additional contract detail reported by a community member.
+  - Disagreement about the likely consequences.
+  - One unverified claim, explicitly marked as such.
+
+  <divider color="subtle"/>
+  <row align=center justify=between>
+    <text color="secondary" size="xs">Original post and discussion</text>
+    <text color="default" weight="medium" size="sm">Open Reddit thread ↗</text>
+  </row>
+</box>
+
+Every item should retain the original post URL and, where possible, direct links to particularly useful comments.
+
+The assistant shouldn't try to replace Reddit. Its job is to eliminate the rubbish between you and the interesting discussions.
+
+---
+
+## 4. Your initial requirements are now part of the project brief
+
+These are the starting specifications I'd carry into the new chat.
+
+<box border radius="lg" padding={3} gap={3}>
+  **Weather**
+
+  - Location: Napadogan, New Brunswick.
+  - Forecast: 14 days or the maximum supported horizon per model.
+  - ECMWF, GFS and ICON.
+  - Canadian GEM HRDPS at 2.5 km where available, with RDPS as a longer-range companion.
+  - Temperature, precipitation, pressure, cloud cover, wind, gusts and precipitation probability.
+  - Native model time resolution retained and displayed.
+  - Model comparison, uncertainty and disagreement analysis.
+  - Detailed local and regional presentation.
+  - Morning and evening use, manually launched.
+
+  <divider color="subtle"/>
+  **RSS and news**
+
+  Initial sources:
+  - ORF
+  - Der Spiegel
+  - The Guardian
+  - The New York Times
+  - The Wall Street Journal
+  - CBC
+
+  Areas:
+  - World politics.
+  - German politics.
+  - Canadian politics.
+  - Economy.
+  - Technology.
+  - Fringe subjects and unusual developments.
+  - Entertainment and culture, excluding celebrity gossip.
+
+  Additional source and topic recommendations are part of the RSS specification phase.
+
+  <divider color="subtle"/>
+  **Reddit**
+
+  Initial communities:
+  - r/hockey
+  - r/HighStrangeness
+  - r/de
+  - r/tja
+  - r/newbrunswickcanada
+  - r/LowEndLocalAI
+  - r/Piracy
+
+  Required filtering:
+  - At least 30 minutes old.
+  - At least two comments.
+  - Duplicate/redundancy filtering.
+  - Separate interest profiles by subreddit.
+  - Relevant comment extraction and analysis.
+  - Direct links to the original discussion.
+  - Reddit-like presentation.
+  - Manual retrieval, not a continuously running local service.
+</box>
+
+## 5. New-chat introduction prompt
+
+I've prepared a starting prompt that contains the architecture, workflow, hardware constraints, model inventory, initial requirements and the decisions we've already reached.
+
+Use it to start a new conversation. I've deliberately made it instruct the next chat to begin with architecture rather than immediately generating scripts. Otherwise, we risk having an eager assistant produce 800 lines of PowerShell before we've even decided what the weather report should look like.
+
+<WritingBlock id="73182" variant="document"># Project: Personal Local Information Assistant
+
+I want to design and eventually build a local, manually operated personal information assistant using my Windows laptop and local LLM setup.
+
+This project has three main modules:
+
+1. Detailed weather forecasting and analysis.
+2. Curated RSS/news monitoring.
+3. Curated Reddit/community monitoring.
+
+The goal is to replace much of my repetitive browsing and doomscrolling with a useful, detailed briefing that I launch manually, typically two or three times per day.
+
+## Critical development instruction
+
+Do not start coding yet.
+
+We are currently in the requirements and architecture phase. Expect several conversations involving detailed specifications, revisions, research and technical validation before implementation.
+
+Do not assume that the initial requirements are final. Help me identify missing decisions, limitations, dependencies and useful improvements.
+
+Only begin implementation after the complete architecture and individual module specifications have been reviewed and explicitly approved.
+
+I expect you to take responsibility for organisational and technical decisions. Recommend the most practical implementation, rather than asking me to choose between technologies without explaining the trade-offs.
+
+## 1. Overall architecture
+
+I want one coherent assistant, not three unrelated applications and not one monolithic autonomous agent.
+
+The three modules should be independently executable and independently maintainable, but share:
+
+- Common configuration conventions.
+- Source and retrieval metadata.
+- Deduplication and history management.
+- Relevance-ranking infrastructure.
+- Local LLM inference where appropriate.
+- Report-generation and presentation conventions.
+- Logging and error handling.
+
+The modules are:
+
+**Weather:** independent forecast retrieval and meteorological analysis.
+
+**RSS/news:** collection, filtering, ranking and summarisation of selected publications and feeds.
+
+**Reddit/community:** collection and analysis of selected communities, including relevant comments and discussion context.
+
+The final assistant should provide separate sections in one combined briefing, while also permitting individual modules to run independently.
+
+## 2. Execution model
+
+This is NOT intended to be an always-running local service.
+
+I will manually launch the assistant, normally around two or three times per day, when I want to check the latest information.
+
+The system should:
+
+1. Retrieve new information since the previous successful run, with an overlap/catch-up mechanism.
+2. Clean, deduplicate and organise the information.
+3. Apply relevance filters.
+4. Use local models for analysis where useful.
+5. Generate a detailed, consistently formatted report.
+
+Maintain retrieval history so that failed runs do not silently lose information.
+
+For Reddit in particular, posts that are too young to qualify during one run should be eligible for reconsideration during a later run. Do not permanently discard pending items merely because they have not yet reached the minimum age.
+
+No continuous local polling, background agent or permanent KoboldCpp process is desired.
+
+An ordinary Windows launcher, preferably a readable and editable .bat file with PowerShell helpers, is the preferred implementation style.
+
+## 3. Hardware and software constraints
+
+Main computer:
+
+- HP OMEN 16-n0033dx.
+- AMD Ryzen 7 5800H.
+- AMD Radeon RX 6600M, 8 GB VRAM.
+- 16 GB system RAM.
+- Windows.
+- SSD capacity is limited, so unnecessary duplication and temporary storage should be avoided.
+
+Existing local software and infrastructure include KoboldCpp, Open WebUI and AnythingLLM.
+
+Relevant models and tools already acquired or discussed:
+
+- Ornith-1.5-9B: principal reasoning and analysis model.
+- DeepSeek-R1-Distill-Llama-8B Uncensored: optional second opinion; its final answers sometimes fail to apply its own reasoning.
+- L3-8B-Stheno: narrative and presentation-oriented text.
+- Qwen3-VL-4B: local multimodal model.
+- Qwen3-Reranker-4B: relevance reranking.
+- BGE-M3: multilingual embeddings.
+
+The Gemma 4 12B model discussed previously was never downloaded.
+
+I accept slow processing and overnight work when necessary. I prefer quality and reliability over speed.
+
+Avoid unnecessary additional runtimes, server infrastructure, Linux requirements, Docker and complicated maintenance. Recommend additional dependencies only when they provide a meaningful benefit.
+
+Use deterministic scripts for calculations, retrieval, date handling, filtering and data conversion. Do not make the LLM responsible for arithmetic or reliable data acquisition.
+
+## 4. Weather module: initial requirements
+
+Location: Napadogan, New Brunswick, Canada.
+
+Desired forecast horizon: 14 days, or the maximum genuinely available horizon for each model.
+
+Initial model interests:
+
+- ECMWF.
+- GFS.
+- ICON.
+- Canadian GEM HRDPS (2.5 km, where available).
+- Canadian GEM RDPS as a potentially useful longer-range companion.
+
+Required hourly or native-resolution variables:
+
+- Temperature.
+- Precipitation.
+- Precipitation probability.
+- Atmospheric pressure in hPa.
+- Cloud coverage.
+- Wind speed and direction.
+- Wind gusts.
+
+Important: distinguish genuinely native hourly model output from API-interpolated timestamps. Preserve the original model timestep and label it correctly.
+
+Desired analysis:
+
+- Compare the models.
+- Highlight disagreement and forecast uncertainty.
+- Explain precipitation timing and intensity.
+- Identify important changes in wind and pressure.
+- Present the detailed local forecast.
+- Provide a larger regional/synoptic view of weather systems approaching the area.
+- Provide graphical presentation at more than one spatial scale.
+- Include detailed narrative interpretation.
+
+I value detailed information. Do not reduce the output to a generic weather summary.
+
+The high-resolution Canadian forecast is particularly interesting, even if its forecast horizon is shorter than the global models.
+
+The weather report will be manually generated when I launch the assistant, usually in the morning and evening.
+
+During the weather specification phase, investigate current model availability, native forecast horizons, API limits, spatial coverage, update cycles, variable availability and practical visualisation options.
+
+## 5. RSS/news module: initial requirements
+
+Initial preferred publications:
+
+- ORF.
+- Der Spiegel.
+- The Guardian.
+- The New York Times.
+- The Wall Street Journal.
+- CBC.
+
+Topics of interest:
+
+- World politics.
+- German politics.
+- Canadian politics.
+- Economy.
+- Technology.
+- Fringe subjects and unusual developments.
+- Entertainment and culture, excluding celebrity gossip.
+
+I want recommendations for additional feeds and topics.
+
+The specification should cover:
+
+- RSS feeds versus APIs.
+- Which publications have useful free feeds.
+- Paywall and authentication limitations.
+- Duplicate detection across multiple publications.
+- Article relevance scoring.
+- Topic-specific interest profiles.
+- Breaking news versus longer-form analysis.
+- Source attribution and original links.
+- The presentation and grouping of articles.
+
+This module should help me find relevant information without having to check numerous publications manually.
+
+## 6. Reddit/community module: initial requirements
+
+Fixed initial communities:
+
+- r/hockey
+- r/HighStrangeness
+- r/de
+- r/tja
+- r/newbrunswickcanada
+- r/LowEndLocalAI
+- r/Piracy
+
+Additional relevant subreddit recommendations are welcome.
+
+Each subreddit should have its own configurable relevance profile. Different communities have different kinds of useful content.
+
+Important special case: r/tja commonly has identical or nearly identical post titles. Title-based deduplication and ranking cannot be trusted there. Consider body text, flair, links and comments.
+
+Mandatory post filters:
+
+- The post must be at least 30 minutes old.
+- It must have at least two comments.
+
+Additional metadata worth evaluating:
+
+- Post score/upvotes.
+- Upvote ratio.
+- Comment count.
+- Number of distinct commenters.
+- Comment depth.
+- Comment activity.
+- Flair.
+- Post type.
+- Crosspost status.
+- Duplicate content.
+- Author and obvious bot/spam indicators.
+- External link domain.
+- Language.
+- Stickied status.
+- NSFW and spoiler flags where relevant.
+
+Do not apply universal engagement thresholds blindly. A low-score post with unusually informative comments may be more valuable than a highly upvoted low-effort post.
+
+The Reddit module should analyse relevant comments, not merely the original submission. It should distinguish factual information, first-hand reports, community interpretation, speculation, humour and unsupported claims.
+
+Presentation preference:
+
+I want the output to resemble a heavily curated Reddit feed, not a generic essay.
+
+Each recommendation should show:
+
+- Original post title.
+- Subreddit.
+- Post age.
+- Score and comment count where available.
+- Flair.
+- A short explanation of why it was selected.
+- A concise summary of particularly useful comment findings.
+- Direct link to the original Reddit discussion, preferably with links to important comments.
+
+The purpose is to show me the discussions worth opening, not to eliminate my ability to read the original thread.
+
+### Reddit access and collection
+
+Reddit's recent API and feed policy changes mean the retrieval method needs current verification.
+
+IFTTT's Reddit integration has been identified as a possible conservative collection route. It offers triggers for new posts, comments and popular posts, but may not provide complete comment trees.
+
+A third-party provider called Redlisten was also identified, but its data acquisition authorisation, deletion handling and compliance need investigation before relying on it.
+
+Do not assume the old public Reddit API or subreddit RSS feeds are viable.
+
+The system should retrieve information when manually launched, not run a permanent local monitoring service. Maintain retrieval history and use an overlap/catch-up strategy.
+
+## 7. Shared analysis and model roles
+
+Potential architecture:
+
+- Scripts collect, normalise and store source data.
+- BGE-M3 provides semantic representations for retrieval and initial relevance comparisons.
+- Qwen3-Reranker-4B ranks candidates against the configured interest profiles.
+- Ornith-1.5-9B performs the main analysis and summarisation.
+- DeepSeek may provide an optional independent critique for especially relevant items.
+- Scripts generate charts, calculations, source references and final report structure.
+
+Do not use a local LLM as an unrestricted browser agent. The retrieval stage should be deterministic or use a reliable external source API. Let the LLM analyse already collected material.
+
+Weather calculations and comparisons must be done by code, with the LLM interpreting the results.
+
+## 8. Project organisation and development sequence
+
+Use the following sequence:
+
+1. Define the shared architecture and data flow.
+2. Complete the weather specification.
+3. Complete the RSS specification.
+4. Complete the Reddit specification.
+5. Review shared formats, storage, history, scheduling and presentation.
+6. Validate technical feasibility and external data access.
+7. Produce a complete specification and implementation plan.
+8. Obtain explicit approval.
+9. Build the system incrementally, testing each module before integration.
+
+Keep a living specification and a decision log. Record accepted requirements, rejected approaches, unresolved questions and assumptions.
+
+Do not repeatedly ask me to restate information already provided.
+
+I am happy to work through multiple revisions. Do not rush into coding merely to produce an apparent result.
+
+The system must be manageable for me to operate and maintain, with your assistance.
+
+## 9. First task in this new conversation
+
+Start with the shared architecture and development methodology.
+
+Review the information above, identify the major shared design decisions, and propose a clean project structure.
+
+Do not start the detailed weather, RSS or Reddit specification yet. We will handle those modules individually, beginning with weather.
+
+Do not generate code or batch files at this stage.
+
+The objective is to build one coherent, reliable personal information assistant with three independent information modules, operated manually and suited to my local hardware.</WritingBlock>
+
+I'd attach the earlier local LLM handover file as additional background, too:
+
+[Local LLM project handover (.txt)](sandbox:/mnt/data/Local_LLM_Project_Handover.txt)
+
+## 6. One last decision on the Reddit filters
+
+I would make the 30-minute age and two-comment requirements mandatory, as requested. But I'd leave score, upvote ratio, author history and flair as configurable ranking signals until we've examined examples from each subreddit.
+
+The most important refinement is to measure **discussion quality**, not merely popularity. Number of distinct participants, comment depth, and whether comments introduce genuinely new information may turn out to be more valuable than the submission's score.
+
+That, particularly for r/tja and r/HighStrangeness, deserves its own specification work.
+
+The new chat should begin with the shared architecture, then we'll tackle weather first. No scripts until we've finished arguing with the requirements, which is generally cheaper than arguing with broken scripts.
+
+------------------------------------------------------------------------------
+

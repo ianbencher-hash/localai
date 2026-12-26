@@ -1,0 +1,2517 @@
+Conversation: Reddit Filtering Requirements (5)
+Filename theme: Reddit Filtering Requirements (5)
+Conversation ID: 6b260580-77c4-83ea-8d57-20aa5e3db95f
+Created UTC: 2026-12-19T04:18:09.793253Z
+Updated UTC: 2026-12-20T20:41:18.937529Z
+Source member: conversations-001.json
+Mapping nodes: 164; message nodes: 163
+All mapping nodes and raw message content are preserved in the accompanying JSONL files.
+
+==============================================================================
+
+MESSAGE 1
+Role: assistant
+Node ID: b15d61e2-bd49-40af-85e8-3e7c36e342aa
+Message ID: b15d61e2-bd49-40af-85e8-3e7c36e342aa
+Parent node: c7d61aa3-bdbb-4afc-91e6-817e7224073f
+Child nodes: 
+Created: 2026-12-19T03:06:14.310670Z
+Content type: text
+Branch: current
+
+The second test is more revealing than the first, and it gives us a fairly clear direction for the Ornith diagnosis.
+
+## Ornith versus Gemma
+
+The pipeline log establishes something specific:
+
+- Prompt: 1,699 tokens.
+- Context: 4,096 tokens.
+- Output allowance: 1,800 tokens.
+- Result: `finish_reason=length`.
+
+So the pipeline did not run out of input context. Ornith generated its entire 1,800-token allowance without completing the stage. The pipeline then did exactly what it was supposed to do: stop and prevent an incomplete report from reaching the next model.
+
+The standalone test appears consistent with that behaviour, although we don't have its generation statistics.
+
+Gemma's result is encouraging, but there is one qualification: it wrote an original poem rather than altering an existing one. It was much faster and produced coherent, finished prose, but it also sidestepped part of the instruction.
+
+My current assessment:
+
+| Model | Observed behaviour |
+|---|---|
+| Ornith 1.5 | Excessive reasoning, looping, incomplete output |
+| Gemma 4 26B | Fast, coherent, complete output, but imperfect instruction following |
+
+This is enough to make Gemma a serious candidate for the final adjudicator. It is not yet a controlled quality comparison.
+
+## The NoThink setting
+
+No, you were not supposed to type anything into PowerShell. I should have been more precise about where the setting lives.
+
+There are two relevant mechanisms in KoboldCpp:
+
+**KoboldAI Lite browser interface:** its Instruct Mode presets are found under Settings → General → Instruct tag preset. Current KoboldCpp documentation lists `ChatML Non-Thinking` among the available presets. However, that preset is documented for Qwen 2.5 and Qwen 3, not specifically Qwen3.5. <Cite refs={["turn717743view3","turn703738view1"]}/>
+
+**KoboldCpp launcher:** the Context tab has a `Jinja Thinking` setting, which can be set to false. The corresponding launch arguments are `--jinja --jinjathink false`. <Cite refs={["turn703738view2","turn717743view4"]}/>
+
+There's a complication: your Ornith GGUF identifies itself as architecture `qwen35`. A model card for an Ornith 1.5 uncensored variant documents thinking as enabled by default and provides `enable_thinking: false` as the way to disable it through the chat endpoint. <Cite refs={["turn937720search4","turn937720search7"]}/>
+
+I therefore wouldn't confidently tell you to select the generic ChatML preset and assume the issue is solved. The Jinja setting is the more promising candidate, but we need to verify it with your exact GGUF and KoboldCpp version.
+
+## Muse Glimmer 1.5: interesting, but not an obvious laptop replacement
+
+<row align=start gap={3}>
+  <AsyncImage query="Meta Muse Glimmer 1.5 30B model logo Hugging Face" aspectRatio="1:1" maxWidth="104px"/>
+  <box flex="1" gap={1}>
+    **<Entity value="Muse Glimmer 1.5" category="software" disambig="Meta open-weight language model"/>**
+
+    <text color="secondary" size="xs">Meta · 30B dense model · December 2026</text>
+    <text size="sm">Agentic workflows, coding, reasoning and multimodal input.</text>
+    <text size="xs"><Link url="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF" title="Official GGUF repository"/></text>
+  </box>
+</row>
+
+The Reddit post is very new, and its enthusiasm isn't entirely baseless. It reports strong benchmark results, including a DeepSWE score of 74.1 against 63.0 for Qwen4-35B-A3B. The thread also has users reporting impressive performance on RTX 3090 and 4090 cards. But there's no demonstrated result on hardware remotely comparable to your OMEN. One commenter explicitly asks for a good version that works on 16 GB systems. <Cite refs={["turn809987view0","turn512376search0"]}/>
+
+The more important technical detail is that Glimmer is a **dense 30B model**, not a sparse MoE. Its published Q4_K_M GGUF is approximately 17 GB. The optional vision projector and speculative-decoding model add further storage, though neither is necessary for ordinary text-only use. Meta lists 24/32 GB consumer hardware as the target for its quantized builds. <Cite refs={["turn278764view4","turn185861view2"]}/>
+
+That means:
+
+- It can use llama.cpp's CPU/GPU offloading.
+- Its GGUF has official llama.cpp support, including Vulkan.
+- It is not currently listed among RustingStrata's supported architectures.
+- Every token still requires computation through essentially the entire dense model.
+
+On your 8 GB VRAM and 16 GB RAM system, I wouldn't rule out an experiment, particularly with text-only operation, a short context and carefully distributed layers. But memory headroom would be tight, and CPU-side computation could be slow and hot. It is not an obvious replacement for Qwen4's more efficient MoE architecture.
+
+The benchmarks make Glimmer particularly interesting as a future coding and orchestration model. They do not establish that it would be a better writing or general research model in our own workloads.
+
+## Mistral 5 Nano: the other interesting arrival
+
+<row align=start gap={3}>
+  <AsyncImage query="Mistral 5 Nano NemoChonk model logo Mistral AI" aspectRatio="1:1" maxWidth="104px"/>
+  <box flex="1" gap={1}>
+    **<Entity value="Mistral 5 Nano" category="software" disambig="Mistral open-weight mixture-of-experts language model"/>**
+
+    <text color="secondary" size="xs">Mistral · 95B total · 6.7B active</text>
+    <text size="sm">New MoE model, released in public preview on December 17, 2026.</text>
+    <text size="xs"><Link url="https://docs.mistral.ai/models/mistral-5-nano" title="Official model documentation"/></text>
+  </box>
+</row>
+
+This is probably the model some Reddit commenters are referring to. Mistral has released Nano at 95.2B total parameters, with approximately 6.7B active per token. <Cite refs={["turn761198search0","turn761198search2"]}/>
+
+It is a particularly interesting architecture for offloading, because it combines a large expert pool with relatively few active parameters. RustingStrata already lists NemoChonk Nano as supported, with Vulkan support. <Cite refs={["turn763964view0","turn556258view2"]}/>
+
+However, the available GGUF sizes put it firmly in experimental territory:
+
+| Quantization | Approximate file size |
+|---|---:|
+| IQ1_S | 23.9 GB |
+| IQ2_M | 34.7 GB |
+| Q3_K_M | 47.6 GB |
+| Q4_K_M | 59.1 GB |
+
+These are model-file sizes, not total runtime memory requirements. The lowest quantization is still larger than your combined physical RAM and VRAM. <Cite refs={["turn556258search1","turn556258search2"]}/>
+
+It is worth tracking, not downloading for the current machine. The 6.7B active parameter count is attractive, but it does not mean a 6.7B model file.
+
+## The more consequential discovery: RustingStrata
+
+This is the part I find more immediately useful for our existing setup.
+
+<Entity value="RustingStrata" category="software" disambig="Rust-based local GGUF inference engine"/> is now at version 1.8.6. It supports Gemma 4 and Qwen4-35B-A3B, with CUDA and Vulkan backends. Its central feature is exactly what we have been looking for: experts that cannot fit in VRAM can run on the CPU while GPU work continues. It also has a Windows installation route and an OpenAI-compatible API, which makes eventual integration into LocalAI practical. <Cite refs={["turn763964view0","turn548992view0"]}/>
+
+<box border radius="lg" padding={3} gap={2}>
+  **Published Qwen3.6-35B-A3B comparison**
+
+  <text color="secondary" size="xs">RustingStrata maintainer benchmark, RTX 3060 12 GB, Ryzen 5 7600X, 32 GB RAM. Same quantization and test.</text>
+  | Runtime | Decode |
+  |---|---:|
+  | RustingStrata | 80.5 tokens/s |
+  | Tuned llama.cpp | 64.4 tokens/s |
+
+  <text color="secondary" size="xs">One published configuration, not a prediction for your laptop. The maintainer also notes run-to-run variation.</text>
+  <text size="xs"><Link url="https://github.com/RustingStudio/RustingStrata" title="RustingStrata source and benchmarks"/></text>
+</box>
+
+But there are two substantial catches.
+
+**First, Qwen4 has a particular memory problem.** The documented Qwen4-35B-A3B Q5 build is 39.5 GB and split across two files. The second shard contains a 14.3 GiB n-gram table that RustingStrata keeps in system RAM. The other expert weights are distributed between GPU and CPU. <Cite refs={["turn548992view0"]}/>
+
+That makes your current 16 GB system RAM a serious limitation. This is likely where the earlier discussion about custom code and handling additional memory components becomes important. It isn't simply a matter of installing Strata and pointing it at the GGUF.
+
+**Second, AMD support is not yet established for your specific GPU.** RustingStrata's AMD documentation reports Vulkan use on the RX 9070 XT and Radeon VII, but not the RX 6600M. It requires Vulkan 1.3 and specific driver capabilities, and the developers explicitly warn that AMD Vulkan may have problems. <Cite refs={["turn851024view2","turn851024view4"]}/>
+
+The fact that KoboldCpp already works with your RX 6600M does not guarantee that RustingStrata's own Vulkan kernels will.
+
+There is also an interesting wrinkle for Gemma: Strata has a dedicated Gemma 4 26B implementation, but the documentation currently describes greedy-only decoding with attention running on the CPU. We should benchmark that against llama.cpp rather than assume that Strata automatically wins. <Cite refs={["turn363904view1","turn363904view3"]}/>
+
+## Updated assessment and order
+
+I would now keep three runtime/model combinations on the shortlist:
+
+| Priority | Combination | Purpose |
+|---|---|---|
+| 1 | KoboldCpp | Preserve the known-working setup |
+| 2 | llama.cpp Vulkan | Test improved offloading for Gemma and potentially Glimmer |
+| 3 | RustingStrata Vulkan | Test Gemma 26B and investigate Qwen4 MoE support |
+
+The eventual Qwen4 experiment should include a realistic assessment of the PLE memory requirement. Mistral 5 Nano stays on the research watchlist, not the download list. Glimmer 1.5 is worth revisiting for the developer council, but its dense architecture makes it a less obvious fit for this hardware.
+
+I would also add a common runtime benchmark to the project: model load success, peak VRAM, peak system RAM, prefill speed, decode speed, sustained CPU temperature, output completeness and factual quality. That will tell us whether a runtime improvement is actually useful rather than merely capable of loading a large file.
+
+**Most importantly, we have not wasted the Ornith test.** We now know that the pipeline safely detects and rejects an incomplete generation, Gemma has demonstrated a much more practical response on the same machine, and there are concrete alternatives to KoboldCpp worth testing. One problem at a time, as the gods of software engineering presumably intended, before humans invented installers.
+
+------------------------------------------------------------------------------
+
+MESSAGE 2
+Role: user
+Node ID: 28e02c49-b9ae-40a4-9e4d-45d04b680992
+Message ID: 28e02c49-b9ae-40a4-9e4d-45d04b680992
+Parent node: b15d61e2-bd49-40af-85e8-3e7c36e342aa
+Child nodes: 
+Created: 2026-12-19T04:18:09.953000Z
+Content type: text
+Branch: current
+
+49 minutes left until I can upload again - we've filled one entire continuity chat of this project entirely without coding. You know, you could have just told me that you needed a break... ^^
+
+Anyhow: NEXT prompt is the code, but finally I've got some more done...
+
+\*
+
+orinth's first jinja jinjathink false response to the same poem prompt again - response was pretty much immediately:
+
+Here's a poem about a curious cat, with a twist:\
+\
+\*\*A Cat by Moonlight (Slightly Altered)\*\*\
+\
+\*The original is Lewis Carroll's "Jabberwocky," but I've tweaked the final couplet to make it rhyme:\*\
+\
+\> 'Twas brillig, and the slithy toves\
+\> Did gyre and gimble in the wabe;\
+\> All mimsy were the borogoves,\
+\> And the mome raths outgrabe.\
+\>\
+\> ...\
+\>\
+\> He took his vorpal sword in hand,\
+\> \*\*With left-handedness he began,\*\*\
+\> To see the chump of chump again.\
+\
+\---\
+\
+\*\*What I changed:\*\* In the original Jabberwocky, the famous final line is \*"He took his vorpal sword in hand"\* — which stands alone without a rhyme. I added \*"With left-handedness he began"\* so that it pairs up with the original last line, giving us:\
+\
+\- \*hand\* / \*began\* (a slant rhyme)\
+\- \*again\* (echoing the original's intent)\
+\
+The result keeps Carroll's whimsical nonsense while giving you that satisfying rhyme at the end. 😸\
+\
+Want me to alter it differently, or try another poem entirely?
+
+\*
+
+gemmas 1st solo attempt at the benchmark:
+
+Leena pulled her hands away from the console, her fingers leaving faint, oily smudges on the metal casing. She looked at the handwritten card, then back at the player, her expression hardening into a mask of professional irritation.\
+\
+"I didn't do it," she said, her voice clipped and flat. "I logged the postponement at 17:30 yesterday because we need to focus on the storm prep, not wasting power on a flush we don't need right now. I haven't touched that remote panel since then."\
+\
+She gestured toward the screen showing the 02:17 timestamp. "If someone used the manual override, they did it through my account or bypassed the login, but it wasn't me. And I don't know who wrote that note. It looks like a command, but it's not mine."\
+\
+"It's a mess, Leena," Miro muttered from his position near the doorway. He was leaning against the frame, looking tired and slightly defensive. "I told you, I saw something out there. Around 02:30. A shape, near the reservoir. If someone was messing with the pipes, they weren't doing it from the main building."\
+\
+"You saw a shadow in the dark, Miro," Leena snapped, turning her gaze toward him. "In this weather? That's not evidence. That's just bad visibility."\
+\
+"My watch said 02:30," Miro insisted, his voice rising slightly. "I know it's fast, but it's consistent. Someone was out there."\
+\
+"Regardless of what Miro saw," Tomas interrupted, stepping forward into the light of the pump shed. The medic looked weary, his eyes scanning the room with a clinical, detached sort of concern. "We have a more immediate issue than unidentified silhouettes. I’ve had three reports of nausea since six this morning."\
+\
+Leena frowned, glancing at the medic. "Nausea? From what?"\
+\
+"The evening meal was the same for everyone," Tomas said, his tone cautious. "Two people drank unboiled water from the tap, and one person had tea made with boiled water. I can't draw a definitive line yet, but it's enough to warrant caution."\
+\
+"Are you saying the water is contaminated?" Leena asked, her voice dropping an octave. She looked back at the pump controller, as if expecting the machine to offer an apology.\
+\
+"I am saying we don't know anything," Tomas corrected firmly. "I'm not going to start a panic based on three instances of stomach upset, but I do want a laboratory sample from the reservoir immediately. We need to rule out biological or chemical factors before the storm hits and we're cut off."\
+\
+"The conductivity sensor showed a rise," Leena noted, her eyes darting back to the telemetry data. "A small jump, but it's there. Though that could just be sediment from the rain starting to settle."\
+\
+"Or it's something else," Miro added quietly.\
+\
+The hum of the pump shed felt louder in the sudden silence that followed. Outside, the wind picked up, whistling through the gaps in the door frame, a reminder of the weather moving in to isolate them. The handwritten card sat between the player and the machine, its illegible signature a silent contradiction to the digital logs.
+
+\*
+
+We'll also eventually have to implement a pipeline for projects. something that has one llm collect everything that may later prove relevant and save it into one particular file that is indexed or where the reranker has access to - combined in a loop, where one or two instances have the possibility to request data, if they feel like there's a relevant backstory, where they don't have anything in their cache anymore. And when I think about it, that should also be a general implementation in the rpg pipelines. maybe even with the reranker being able to respond to suddenly arriving lore questions.&#x20;
+
+Tho I'd expect we'd have to have a precise order and explanation for those llm in place, so they don't do that because they suddenly need to know the shade of skincolor of every character.
+
+\*
+
+
+
+just one specification for the future model'list: we never settled on a final gguf for qwen 4 35b. The biggest one you recommended me was around 22gb. and I believe there was even one at 17gb loaded into the ram in total. But you also gave me a link to one version that you where most confident in. Your original plan for that also was via llama.cpp, before we've discussed rustingstrata and another strata in again another chat. and you're right - I ignored the dense-model description.
+
+\*&#x20;
+
+and one more new model reddit is wooing for, however I can't remember if dense or MoE. I believe it was 30b as well:&#x20;
+
+# Nemotron-Cascade-3
+
+------------------------------------------------------------------------------
+
+MESSAGE 4
+Role: assistant
+Node ID: 80c66583-6686-4135-820f-a4fa9a3bf80f
+Message ID: 80c66583-6686-4135-820f-a4fa9a3bf80f
+Parent node: 7a7e436c-14e9-4ac8-b336-0010b923b85c
+Child nodes: 
+Created: 2026-12-19T04:18:14.787943Z
+Content type: text
+Branch: current
+
+The Ornith test gives us a much cleaner diagnosis: disabling Jinja thinking stops the runaway deliberation, but the model still invents source material and mishandles the requested edit. I'll treat that as a model-quality limitation, not just a token-budget defect. I'm checking the new Nemotron release and the Qwen model/quantization trail before updating the future model list.
+
+------------------------------------------------------------------------------
+
+MESSAGE 11
+Role: assistant
+Node ID: 39c19650-cd3d-48fb-9be4-7f181531d885
+Message ID: 39c19650-cd3d-48fb-9be4-7f181531d885
+Parent node: 1abaff46-bab4-4677-a0ce-366c1f158deb
+Child nodes: 
+Created: 2026-12-19T04:19:28.261055Z
+Content type: text
+Branch: current
+
+You have managed to turn the waiting period into a fairly productive requirements session. Still no code, but at least the requirements are becoming less hypothetical.
+
+And the second Ornith test is a particularly useful result.
+
+## 1. Ornith: thinking disabled, nonsense enabled
+
+We now have a much clearer comparison:
+
+| Configuration | Speed | Output behaviour |
+|---|---|---|
+| Jinja thinking enabled | Very slow | Long, repetitive reasoning; frequently truncated |
+| `jinja_think=false` | Almost immediate | Completes, but makes substantial factual and instruction-following errors |
+
+The second answer is not merely a slightly imperfect poem edit. It invents a cat-poem framing, incorrectly presents *Jabberwocky* as its source, attributes lines and structural changes to the wrong parts of the poem, and doesn't actually perform the requested transformation.
+
+That gives us two distinct findings:
+
+1. Thinking mode is a major contributor to the generation-length problem.
+2. Disabling thinking does not establish that the underlying model is competent at the task.
+
+I would no longer spend time increasing Ornith's output allowance as the primary solution. We can test it with supplied source material to distinguish poor source recall from poor editing, but it is currently **not qualified for a critical audit or adjudication stage**.
+
+Gemma 26B becomes a stronger candidate, although its benchmark response still needs instruction-following evaluation. Its poem was coherent, but it didn't fulfil the exact request either. Neither gets a free promotion based on one test.
+
+## 2. Project memory and on-demand retrieval
+
+This is a significant architectural addition. I would make it a shared service rather than a feature exclusive to the RPG or research pipelines.
+
+I would call the underlying component the **Project Memory and Retrieval Service**.
+
+Its architecture should have three distinct layers:
+
+<box border radius="lg" padding={3} gap={2}>
+  **A. Memory collection**
+
+  <text color="secondary" size="sm">A dedicated curator examines completed turns and extracts durable information: decisions, facts, constraints, chronology, unresolved questions, changes and references.</text>
+  <divider color="subtle"/>
+  **B. Persistent project knowledge**
+
+  <text color="secondary" size="sm">Immutable original exchanges, structured event records, topic-based knowledge documents and an index connecting them. Every extracted item retains its source and status.</text>
+  <divider color="subtle"/>
+  **C. On-demand retrieval**
+
+  <text color="secondary" size="sm">Pipeline stages can request missing information through a controlled retrieval interface. BGE-M3 and FTS5 search the library; Qwen reranks candidates when its runtime is verified.</text>
+</box>
+
+One modification to your original idea: I would not make the entire project depend on one giant text file. It becomes increasingly difficult to maintain, retrieve and update accurately.
+
+Instead, the curator maintains a set of indexed, logically divided files and structured records. The original conversation archive remains immutable. New facts append to the project knowledge store, and corrections mark older entries as superseded rather than silently rewriting history.
+
+### The retrieval loop
+
+I agree that an LLM should be able to recognise when it is missing relevant backstory and request it. But we need to constrain the requests.
+
+For example, a GM might submit:
+
+```text
+Purpose: Resolve whether this NPC recognises the player.
+Entities: NPC-014, Player-001
+Scope: Previous encounters, current campaign
+Required information: Prior meetings and explicit recognition evidence
+Exclude: Appearance, clothing, unrelated personal details
+Priority: High
+Maximum retrieval: 1200 tokens
+```
+
+The retrieval broker can then search, rerank and return the relevant records with source references.
+
+This is how we avoid a model deciding that it urgently needs the eye colour, favourite food and entire childhood history of every character merely because a conversation mentioned one of them.
+
+I would impose:
+
+- Stage-specific retrieval permissions.
+- Explicit retrieval purposes and entity/time scopes.
+- Per-request and per-turn token limits.
+- A limited number of retrieval cycles, preventing endless agent loops.
+- Provenance and retrieval logs.
+- A clear distinction between established facts, suspicions and unknowns.
+
+The same service can support project development, general research and RPGs.
+
+One clarification: **the reranker itself cannot answer lore questions.** It scores and reorders passages. The relevant GM or research model receives the retrieved evidence and formulates the answer. We can expose this as a lore-lookup capability to the RPG pipeline, but it is the retrieval service plus an appropriate LLM that performs the work.
+
+This fits directly into the existing session and continuity architecture.
+
+## 3. Qwen4-35B-A3B: quantisation remains open
+
+I checked the current repositories. Your recollection of the approximate memory figures is plausible, but the figures need to be separated carefully.
+
+The official `ggml-org` GGUF repository currently lists:
+
+| Quantisation | Download size |
+|---|---:|
+| Q2_K | 27.9 GB |
+| Q4_K_M | 32.9 GB |
+| Q8_0 | 49 GB |
+
+The model also has a 20B PLE n-gram table, which the current GGUF implementation can lazy-load from disk rather than keeping entirely resident in RAM. It requires a recent llama.cpp build with Qwen4 MoE support. <Cite refs={["turn526881view0"]}/>
+
+There is another useful clue: an earlier repository README lists Q4_K_M at approximately 36 GB on disk but 21.9 GB resident memory. That is very close to the 22 GB figure you remember. <Cite refs={["turn779612search1"]}/>
+
+A separate low-bit community release lists an IQ3_S model file around 16.6 GB, but its PLE table is packaged separately. That means the 17 GB figure cannot automatically be treated as the complete runtime memory requirement. <Cite refs={["turn779612reddit50"]}/>
+
+So I would record the choices as:
+
+- Q4_K_M: likely the higher-quality candidate, with a substantial resident-memory requirement.
+- IQ3_S or comparable lower-bit variants: potential lower-memory alternatives, requiring quality and actual memory testing.
+- Final quantisation: undecided.
+
+**The original intended runtime remains llama.cpp.** RustingStrata is now an additional candidate because its stated supported-model list explicitly includes Qwen4-35B-A3B and Gemma 4. <Cite refs={["turn513065search0"]}/>
+
+We should compare both using the same model quantisation, context, prompt and output settings. No need to commit to a runtime before we've measured it on the RX 6600M.
+
+## 4. Nemotron-Labs Cascade-3-30B-A3B
+
+<row align=start gap={3}>
+  <AsyncImage query="NVIDIA Nemotron Cascade 3 official model logo" aspectRatio="1:1" maxWidth="104px"/>
+  <box flex="1" gap={1}>
+    **<Entity value="Nemotron-Labs Cascade-3-30B-A3B" category="software" disambig="NVIDIA open-weight hybrid mixture-of-experts language model"/>**
+
+    <badge color="success">Worth monitoring</badge>
+    <text color="secondary" size="xs">Released December 18, 2026</text>
+    <text size="sm"><Link url="https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B" title="Official model repository"/></text>
+  </box>
+</row>
+
+This one is more interesting for our hardware than Glimmer 1.5.
+
+It's a 30B MoE model with approximately 3B active parameters. Its architecture contains:
+
+- 23 Mamba layers.
+- 23 MoE layers.
+- 6 attention layers.
+- 128 routed experts, selecting 6 per token, plus a shared expert.
+
+It has a configured context limit of 1M tokens. Its primary target is agentic coding, including software engineering, terminal work, cybersecurity and tool use. <Cite refs={["turn526881view1"]}/>
+
+The architecture is important. Unlike Glimmer's dense 30B model, Cascade-3 activates only a fraction of its parameters for each token. It also lacks Qwen4's additional 20B PLE table, which is an attractive difference for memory-constrained systems.
+
+But there are catches.
+
+**Runtime status:** The official release currently provides BF16 Safetensors, with NVIDIA's tested inference configurations using H100/H200 and GB200 hardware. The current quantisation listing shows early MLX variants, not an established GGUF release ready for our AMD setup. <Cite refs={["turn663467view2","turn810584view0"]}/>
+
+**llama.cpp:** Its current codebase has general Nemotron-H MoE conversion support, but we should not confuse architectural support with a verified Cascade-3 Windows Vulkan implementation.
+
+**RustingStrata:** Cascade-3 is not on its currently stated supported-model list. I would not assume compatibility just because Qwen4 is supported. <Cite refs={["turn355758search1","turn513065search0"]}/>
+
+There is also a Vulkan performance issue reported for another Nemotron-H MoE model on Intel Arc. That doesn't establish a problem on your RX 6600M, but it demonstrates why we should test the architecture instead of assuming that a working dense-model Vulkan backend guarantees good MoE performance. <Cite refs={["turn663467view3"]}/>
+
+### How does Cascade-3 compare with Qwen4?
+
+NVIDIA's own benchmark table shows a mixed picture:
+
+| Benchmark | Cascade-3 | Qwen4-35B-A3B |
+|---|---:|---:|
+| Terminal Bench 2.1 | 85.3 | 85.7 |
+| NL2Repo | 55.6 | 51.7 |
+| DeepSWE v1.1 | 55.4 | 61.8 |
+| Terminal Bench 4.1 | 18.5 | 21.2 |
+
+These are NVIDIA's published results, not independent evaluations. They suggest that Cascade-3 is competitive in some coding tasks, not that it universally replaces Qwen4. <Cite refs={["turn526881view1"]}/>
+
+My current assessment:
+
+<badge color="success">Watchlist priority</badge> **Nemotron Cascade-3**
+
+It could become an attractive alternative to Qwen4 if a good GGUF quantisation appears and AMD Vulkan inference works properly. Its smaller expert architecture and absence of the extra PLE table make it particularly interesting for the laptop.
+
+I would not download its BF16 release or attempt an improvised conversion at this point.
+
+Also, keep this separate from your already-downloading Nemotron 3 Nano 4B. They are very different models with different intended roles.
+
+---
+
+## 5. Updated project roadmap
+
+I have incorporated these additions into the project requirements. The important sequencing is:
+
+| Order | Work |
+|---:|---|
+| 1 | Repair and validate the Kestrel v0.10.2.5 installer when the actual ZIP is available. |
+| 2 | Complete controlled Ornith and Gemma tests. |
+| 3 | Implement the Nemotron/Phi Research Assistance pipeline, with S/L versions and benchmark logging. |
+| 4 | Build the shared Project Memory and Retrieval Service. |
+| 5 | Integrate on-demand retrieval into RPG, research and other relevant pipelines. |
+| 6 | Benchmark llama.cpp and RustingStrata on the actual AMD hardware. |
+| 7 | Re-evaluate Qwen4, Cascade-3 and other candidates after suitable quantisations and runtime support exist. |
+| 8 | Complete the LocalAI 1.0 model-readable documentation and controlled self-improvement council. |
+
+The model list should now distinguish three things: models we already possess, models we intend to test, and models we are merely monitoring. Otherwise the list will become a collection of increasingly expensive download impulses.
+
+And the useful result from today's additions is that the architecture is becoming more reusable. The Research pipeline, RPG continuity system and project-memory system should not each invent their own retrieval, archiving and context reconstruction. They should use common services with different permissions and instructions.
+
+That is exactly the kind of consolidation worth doing before adding more models.
+
+------------------------------------------------------------------------------
+
+MESSAGE 12
+Role: user
+Node ID: 33027f01-3c87-40dc-b135-974f25d87151
+Message ID: 33027f01-3c87-40dc-b135-974f25d87151
+Parent node: 39c19650-cd3d-48fb-9be4-7f181531d885
+Child nodes: 
+Created: 2026-12-19T05:06:12.618000Z
+Content type: text
+Branch: current
+
+jinja also offered different thinking choices. not jinjathink or whatever it was, but thinking mode or so. had highx, high, standard I believe, low, none and 1 or 2 more. maybe there's a sweetspot for ornith. 
+*
+uuuh, I like the idea of having such a memory in every conersation. and maybe for the rpg: How about only the gamemaster and universe roles have access to that, with the information. for the gamemaster however, it's not the final authority - that remains the other source, if there are contradictions, whereas for the universe role, it is the ultimate authority, but the universe role only simulates the universe (what happens to other non present characters, some grand scheme previously developed in the background takes shape, as well as fate/luck - or for star wars: the force. That role should have only "the force" as an outlet to correct. Feels cool in theory. Your opinion?
+*
+I agree that an LLM should be able to recognise when it is missing relevant backstory and request it. But we need to constrain the requests. - agreed. I was honestly expecting you to make that adjustment (similar thing with the force and role descriptions in the idea above - much to consider and put into). 
+*
+the roadmap needs one additional point: optimization of the main chains. Test runs with a specific benchmark that's most revealing for that particular pipeline - over and over again with different presets and configurations. I'd like to have every pipeline ready for tasks as big as possible without running into an error.
+
+------------------------------------------------------------------------------
+
+MESSAGE 14
+Role: assistant
+Node ID: 17eb493b-2fca-4ee9-86a3-ac655afec8e1
+Message ID: 17eb493b-2fca-4ee9-86a3-ac655afec8e1
+Parent node: ec8e22ca-3b39-499b-936d-c8aedf65a301
+Child nodes: 
+Created: 2026-12-19T05:06:16.541973Z
+Content type: text
+Branch: current
+
+The thinking-level menu is worth testing as a separate variable; it may give Ornith a middle ground between runaway reasoning and no reasoning at all. Your RPG role split also makes sense, with one important safeguard: the universe simulator can authoritatively update the simulated world, but it must not rewrite player-controlled facts or override established campaign canon. I’ll formalise that, add main-chain optimization as a roadmap workstream, and inspect the uploaded Kestrel ZIP now rather than leave the long-awaited file sitting unused.
+
+------------------------------------------------------------------------------
+
+MESSAGE 18
+Role: assistant
+Node ID: 37985ae3-ce70-4a1c-9eb3-a7c3b7d83b23
+Message ID: 37985ae3-ce70-4a1c-9eb3-a7c3b7d83b23
+Parent node: 24646e26-2b2b-4865-8f94-84874e2bc952
+Child nodes: 
+Created: 2026-12-19T05:06:46.609807Z
+Content type: text
+Branch: current
+
+The uploaded archive is the exact expected file: 76,853 bytes, with the previously recorded SHA-256, and its ZIP integrity test passes. I found the two defects from the earlier failed attempt: the batch launcher had a UTF-8 BOM, and the installer allowlist expected a `.2.5` facts filename while the actual manifest and pipeline correctly referenced the unchanged `.2.4` facts file. I’ve corrected both without changing the 13 manifested payload files.
+
+------------------------------------------------------------------------------
+
+MESSAGE 25
+Role: assistant
+Node ID: cc749832-bd24-4365-9e04-2763dcfad77e
+Message ID: cc749832-bd24-4365-9e04-2763dcfad77e
+Parent node: 957008c6-ccc8-46b2-aa8b-40da283e8342
+Child nodes: 
+Created: 2026-12-19T05:07:55.889958Z
+Content type: text
+Branch: current
+
+Two useful corrections to the project design, and the Kestrel ZIP has finally made it through the repair process. A rare occasion where the computer actually does what the human expects.
+
+## 1. You remembered the KoboldCpp setting correctly
+
+There are **two separate controls**, and I previously conflated them.
+
+| Setting | Options | What it controls |
+|---|---|---|
+| Jinja Thinking | Default, True, False | Whether the model's Jinja template enables thinking |
+| Think Effort / Reasoning Effort | Default, None, Low, Medium, High, XHigh | How much reasoning effort the model is asked to use |
+
+The current KoboldCpp documentation lists those effort levels. Some earlier builds also exposed `Minimal`. The browser UI has exposed the setting under Settings → Tokens → Thinking → Reasoning Effort; the launcher has it under Context → Think Effort. <Cite refs={["turn479270view0","turn814087view2","turn479270view2","turn479270view3"]}/>
+
+One particularly important detail: **XHigh is documented as having no thinking limit.** It is not necessarily a sensible maximum for our purposes. <Cite refs={["turn479270view2"]}/>
+
+### Ornith test sequence
+
+I would now run the following controlled comparison:
+
+1. Jinja Thinking: Default. Think Effort: Low.
+2. Same prompt, Medium.
+3. Same prompt, High.
+4. Minimal, if your installed version offers it.
+5. Default effort as a baseline.
+
+Keep everything else identical, including the prompt, sampler settings and output allowance.
+
+Record completion, reasoning tokens, total tokens, time, finish reason and factual quality. We already have a no-thinking result, so there is little reason to start by testing XHigh and allowing the model to write its philosophical autobiography again.
+
+One qualification: `Reasoning Effort = None` and `Jinja Thinking = False` are not guaranteed to behave identically. The former sets an effort value; the latter switches off thinking in the template. The KoboldCpp documentation demonstrates that distinction directly. <Cite refs={["turn479270view0","turn479270view3"]}/>
+
+## 2. RPG: the Game Master and Universe Simulator
+
+I like this design. More importantly, it gives the two roles genuinely different responsibilities rather than having two LLMs independently invent the same world.
+
+I'd formalise the authority hierarchy like this:
+
+<box border radius="lg" padding={3} gap={3}>
+  **Established campaign truth**
+
+  <badge color="success">Highest authority for existing facts</badge>
+
+  Structured campaign records, verified events, player actions, chronology, inventory and established canon. Neither the GM nor Universe Simulator can silently rewrite these.
+
+  <divider color="subtle"/>
+  **Universe Simulator**
+
+  <badge color="success">Authority over new world simulation</badge>
+
+  Controls autonomous off-screen events: absent NPCs, faction movements, secret schemes, environmental changes, consequences, chance and fate. It determines what happens in the world, within established constraints.
+
+  <divider color="subtle"/>
+  **Game Master**
+
+  <badge>Narrative authority</badge>
+
+  Retrieves relevant history, consumes verified world-simulation events, determines what the characters can perceive or know, and produces the actual scene. It cannot change the underlying simulation merely because a different result would make a better story.
+</box>
+
+The important distinction is that the Universe Simulator is authoritative about **newly simulated events**, not historical facts.
+
+For example, suppose an absent Imperial officer has been secretly preparing an operation. The Universe Simulator determines whether that operation advances, stalls, succeeds or fails based on established motives, resources, time and events. The GM then incorporates the consequences into the scene without inventing what the officer has been doing.
+
+### The Force as the Universe Simulator's exceptional mechanism
+
+I would formalise your Star Wars idea quite strictly.
+
+The Universe Simulator should not have a generic permission to intervene in the story. It simulates ordinary causality, but the Force can produce exceptional events where the setting and circumstances support them.
+
+A Force event should have a structured explanation:
+
+- Trigger or underlying cause.
+- Entities and events affected.
+- Scale of the intervention.
+- Consequences or cost.
+- Relevant established lore and continuity references.
+
+It must not function as a plot-rescue button. It cannot arbitrarily save Dalen, undo a bad decision or repair an unrelated continuity error.
+
+The Force is part of the universe's causal machinery, not a permission slip to cheat.
+
+For other settings, the Universe Simulator follows their own metaphysical rules. Fate or luck may influence outcomes, but only within the established simulation framework.
+
+### Memory permissions
+
+I would give the two RPG roles access to the project memory service, but not identical permissions.
+
+The Game Master can retrieve campaign history, character relationships, previous scenes, unresolved hooks and relevant facts. Its retrieval results are contextual evidence. Established structured records remain authoritative.
+
+The Universe Simulator can retrieve the wider world history, NPC motivations, background plans, faction states, geography and previously established world rules. It can maintain the off-screen simulation state.
+
+Other RPG stages, such as inventory and finance verification, should not get unrestricted memory retrieval. They receive their relevant structured inputs directly.
+
+That gives us a useful division: **the GM knows what the characters can know; the Universe Simulator knows what the world is doing.**
+
+## 3. Main-chain optimization added to the roadmap
+
+This deserves its own major workstream. Not a final polishing exercise squeezed in at the end.
+
+The aim should be to find the largest reliably completable task each pipeline can handle on the available hardware, while preserving output quality and source fidelity.
+
+For every pipeline, we will create a benchmark designed to reveal its particular weaknesses.
+
+| Pipeline | What its benchmark should expose |
+|---|---|
+| Research | Factual accuracy, disagreements, citations, retrieval coverage |
+| RPG | Continuity, chronology, knowledge boundaries, world simulation |
+| Writing | Instruction compliance, voice preservation, omissions, contradictions |
+| Kestrel | Evidence auditing, calculations, recovery and final literary integration |
+| Prompt Engineer | Completeness, ambiguity, conflicting requirements and prompt quality |
+| Project Memory | Correct extraction, provenance, retrieval relevance and superseded facts |
+
+Then we repeatedly run those benchmarks while changing configurations:
+
+- Model and role assignments.
+- Thinking effort and sampling presets.
+- Input/output token budgets and context size.
+- Retrieval depth, chunk sizes and reranking.
+- Prompt instructions and handover formats.
+- Compression and recovery strategies.
+- CPU/GPU offloading and compute settings.
+
+Each run records quality, completion rate, truncation, failure reasons, token consumption, latency, RAM, VRAM and thermal behaviour.
+
+We should also retain fixed regression cases and a separate holdout set. Otherwise, we risk building pipelines that ace their own test questions while becoming worse at everything else. An embarrassingly common engineering achievement.
+
+**The optimization target is maximum reliable workload, not maximum token count or raw speed.** When a task exceeds safe capacity, the pipeline should detect it, split or compress it appropriately, or stop cleanly. No silent clipping.
+
+This becomes a recurring quality gate whenever a pipeline or model configuration changes.
+
+## 4. Kestrel v0.10.2.5: repaired
+
+<badge color="success">Package validation passed</badge>
+
+The uploaded file was exactly the expected original:
+
+- Original size: 76,853 bytes.
+- Original SHA-256 matched the expected hash.
+- ZIP integrity passed.
+
+I repaired the two actual defects:
+
+1. Removed the UTF-8 BOM from the `.bat` launcher.
+2. Corrected the installer allowlist to use `Kestrel_Shelf_Authoritative_Facts_v0.10.2.4.txt`, matching both the manifest and the Kestrel pipeline. The facts file itself had not changed, so its `.2.4` name was correct.
+
+The 13 manifested payload files remain unchanged. Their lengths and SHA-256 values still match the manifest. All seven JSON files parse, the installer allowlist now matches the manifest exactly, and the repaired archive passes its integrity check.
+
+<box border radius="lg" padding={3} gap={2}>
+  **Repaired installer package**
+
+  <title size="xl" color="success" tabularNums>78,070 bytes</title>
+  <text color="secondary" size="xs">SHA-256</text>
+  <text size="xs" tabularNums> a529598745fff90450aef29327f803777bae33ca0ced335a0454c77a80434531</text>
+  [Download repaired Kestrel v0.10.2.5 ZIP](sandbox:/mnt/data/LocalAI_KestrelBenchmarkCouncil_v0.10.2.5_InstallerRepair.zip)
+
+  <divider color="subtle"/>
+  <row align="center" gap={2}>
+    <icon name="check-circle" color="success" size="lg"/>
+    **Uploaded to your persistent project Library**
+  </row>
+  `/LocalAI_KestrelBenchmarkCouncil_v0.10.2.5_InstallerRepair.zip`
+</box>
+
+**One limitation:** I could perform archive, manifest, hash, JSON and static source validation here, but this environment does not have Windows PowerShell 5.1 or KoboldCpp. The package has not yet passed a real Windows installation test.
+
+Before installing, extract it into `C:\LocalAI`, then run the preflight:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.ps1 -PreflightOnly
+```
+
+Only proceed with the `.bat` installation if that passes. Afterwards, run Pipeline Runner option 10 and check the diagnostics.
+
+---
+
+The roadmap now has three connected architectural pillars: shared project memory, specialised research/world-simulation roles, and systematic benchmark-driven optimization. The Kestrel installer is back on your side of the fence, awaiting its Windows test.
+
+And the next coding session can finally involve actual coding. What a concept. <MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 26
+Role: user
+Node ID: 444b7481-5724-43e2-a828-36c7d90d758e
+Message ID: 444b7481-5724-43e2-a828-36c7d90d758e
+Parent node: cc749832-bd24-4365-9e04-2763dcfad77e
+Child nodes: 
+Created: 2026-12-19T05:24:19.562000Z
+Content type: text
+Branch: current
+
+alright, thank you! I've made a few notes below, but now back to the mines, my boy. you've got a roadmap to follow ;). 
+*
+for the entire rpg pipeline there also needs to be the highlight that questions or remarks by the prompt have to be kept and be responded to, or be adressed by the gamemaster, if approriate. Questions regarding the world, continuity, or remarks where I'm not sure how a world-situation is supposed to be handled because of a conflict between disney and galaxies. 
+*
+Pipeline reliability diagnostics complete.
+PASS: 15 | FAIL: 0 | INFO: 2
+*
+I'll keep it to one orinth benchmark per prompt. this one was jinjathink true and thinking medium. It rambled as much as usually, but actually came to an conclusion for once: 
+<think>The user is asking if I know any poems and wants to hear one "slightly altered, so that it rhymes." This is an interesting request - they want a poem that has been modified/altered in some way so that it rhymes.
+
+This could mean:
+1. A famous poem that's been altered slightly to make it rhyme (like a "Dr. Seuss" style or a tongue-twister version)
+2. A well-known poem with slight alterations to create rhymes
+3. Some kind of playful transformation of a known poem
+
+Let me think about what would be fun here. A classic example is taking a famous poem and altering it slightly. 
+
+One very famous example is "The Night Before Christmas" being slightly altered, or perhaps a Shakespeare sonnet.
+
+Actually, a really classic "slightly altered to make it rhyme" poem would be something like a Dr. Seuss creation based on a real poem, or a tongue twister.
+
+Let me think of a good example. One classic is the "Barbara Ann" tongue twister, but that's more of a tongue twister.
+
+A great example of a "poem slightly altered to make it rhyme" would be a parody/version of a famous poem. Let me create one based on a classic.
+
+Actually, let me consider "Twinkle Twinkle Little Star" - there's a famous altered version. Or maybe I should do a Shakespeare sonnet.
+
+Let me pick something recognizable and alter it slightly. I'll go with a classic that most people know.
+
+I think a fun approach would be to take a well-known poem and present a "slightly altered" rhyming version. Let me use something like "Jabberwocky" by Lewis Carroll, or maybe "Roses are red" type, or actually a genuine famous poem.
+
+Let me go with William Shakespeare's Sonnet 18 "Shall I compare thee to a summer's day?" and offer a slightly altered rhyming version. Actually, that sonnet already rhymes well (ABABCC). 
+
+Hmm, let me think about what "slightly altered so it rhymes" means best. Maybe they want a famous poem where you change a few words to make rhymes work, creating something playful.
+
+A classic example: "How do I know how much I love you? / How do I know? / I know how much I love you, / But not how I know." - This is a known playful poem.
+
+Or maybe the most famous "altered to rhyme" is a version of a lullaby.
+
+Let me just pick a recognizable poem and give a slightly-altered rhyming version. I'll use "Twinkle, Twinkle, Little Star" since it's universally known, and create a slightly altered version.
+
+Actually, let me reconsider. A really good classic for this is the song/poem that's been reworded. Let me do "Mary Had a Little Lamb" - no, too simple.
+
+Let me go with a Shakespeare sonnet but make a slightly-altered version. Or better yet, let me do something with a bit more character.
+
+I'll present "The Night Before Christmas" style or... actually, let me create a nicely crafted slightly-altered version of a famous poem.
+
+Let me use Robert Frost's "Stopping by Woods on a Snowy Evening" - very famous:
+"Whose woods these are I think I know."
+"My family lives up the road."
+"Heets" etc.
+
+Original:
+"Whose woods these are I think I know.
+His house is in the village though;
+He will not see me stopping here
+To watch his woods fill up with snow."
+
+A slightly altered rhyming version could be fun.
+
+Actually, I think I'll go with a cleaner example. Let me use "Twinkle Twinkle Little Star" as it's the most universal, and offer a genuinely "slightly altered" rhyming version that keeps the same structure but changes some words for fun.
+
+Original:
+"Twinkle, twinkle, little star,
+How I wonder what you are!
+Up above the world so high,
+Like a diamond in the sky."
+
+Slightly altered (keeping meter but changing a few words):
+"Twinkle, twinkle, little star,
+How I wonder what you are—
+Up above, so far away,
+Shining like a gem today."
+
+Hmm, that works reasonably. But maybe I should be more playful.
+
+Let me think about offering a couple options or just one good one. I'll give a warm intro and then the poem.
+
+Actually, I want to pick something with a bit more charm. Let me do a slightly altered "Roses, Roses" or a Dr. Seuss-y take. 
+
+Or I could do the classic tongue-twister-ish alteration. Let me go with a well
+(Reasoning budget exceeded)
+Time to respond now.
+</think>
+
+Yes! I know a lot of poems. Here's a classic one, "slightly altered" so the rhymes work out nicely:
+
+**Twinkle, Twinkle, Little Star**
+*(a lightly reworded version)*
+
+> Twinkle, twinkle, little star,
+> How I wonder what you are—
+> Up above, so far away,
+> Shining like a gem today.
+>
+> In your eyes, my heart will fly;
+> High and free, it drifts on high.
+> When the day is done and gone,
+> I'll look up at you all night long.
+
+The melody stays the same, but I swapped in a few words to give it a new rhythm and rhyme scheme.
+
+Want me to try another? I can do:
+- A famous sonnet (Shakespeare, Frost, etc.) tweaked for rhyme
+- Something playful/tongue-twisting
+- Or a brand-new original poem made to rhyme
+
+Just let me know what mood you're going for!
+
+------------------------------------------------------------------------------
+
+MESSAGE 29
+Role: assistant
+Node ID: f0806792-a48e-4f09-a282-3c440cfb9ebc
+Message ID: f0806792-a48e-4f09-a282-3c440cfb9ebc
+Parent node: 320551b8-3a65-414c-ae84-46262060e91c
+Child nodes: 
+Created: 2026-12-19T05:25:00.991774Z
+Content type: text
+Branch: current
+
+Added all three to the project requirements. The RPG prompt-handling point is particularly important: **the GM must not answer the main scene request while silently dropping the other half of the user's prompt.**
+
+### RPG prompt-obligation tracking
+
+I'll make this a general pipeline requirement, not merely a GM prompt instruction.
+
+The pipeline should extract a checklist of:
+
+- Direct questions requiring answers.
+- Requests for clarification or explanation.
+- Remarks expressing uncertainty or concern.
+- Continuity and world-rule questions.
+- Canon conflicts, including Disney canon versus Legends.
+- Explicit instructions and constraints.
+
+Each item must be addressed in the final output, or explicitly marked as unresolved with a reason. The GM should distinguish out-of-character questions from in-character dialogue. It must not interpret a question about canon as something the player character has asked an NPC.
+
+For canon conflicts, the GM should preserve both versions and explain the distinction when relevant. It must not silently merge incompatible material.
+
+### Kestrel diagnostics
+
+<badge color="success">15 PASS · 0 FAIL</badge> <badge color="secondary">2 INFO</badge>
+
+This confirms that the repaired optional-property diagnostics passed on your Windows installation. The specific regression is now resolved in the installed version.
+
+The full five-stage Kestrel inference run is still a separate validation gate. The diagnostics don't establish that Ornith, Stheno and Phi can all complete their actual stages with the configured budgets.
+
+### Ornith: Medium thinking
+
+This is a meaningful improvement in completion behaviour.
+
+The trace reaches `Reasoning budget exceeded`, then proceeds to a final answer. So Medium appears to impose a practical stopping point rather than letting the model deliberate indefinitely.
+
+Quality is still mixed. It chose a poem that already rhymes, added a new rhyming verse, and didn't really demonstrate the requested repair of an existing poem. But it did produce a complete response.
+
+My current interpretation:
+
+- Thinking disabled: fast, weak instruction following.
+- Thinking enabled, unrestricted/default: excessive deliberation and frequent truncation.
+- Thinking enabled, Medium: excessive deliberation, but eventually produces a final answer.
+
+I'd make **Low** the next isolated test, keeping the same prompt and everything else unchanged. That should tell us whether we can retain some reasoning without spending so much of the output budget on it.
+
+### Roadmap status
+
+The main-chain optimization programme is now a major workstream: pipeline-specific benchmarks, repeatable configuration comparisons, regression cases, holdout tests, resource monitoring and maximum reliable workload.
+
+The RPG prompt-obligation register is included in that design. So is the Game Master/Universe Simulator authority split and the shared project-memory retrieval service.
+
+The immediate sequence remains Kestrel end-to-end validation, controlled model testing, then the Research Assistance pipeline and shared memory/retrieval infrastructure. I won't start changing stage budgets blindly when the next actual run can tell us where the bottleneck is.
+
+The roadmap is getting rather substantial. At least the diagnostics have stopped inventing missing properties. <MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 30
+Role: user
+Node ID: 503c94d0-1d00-4681-9b89-aeea71d0086e
+Message ID: 503c94d0-1d00-4681-9b89-aeea71d0086e
+Parent node: f0806792-a48e-4f09-a282-3c440cfb9ebc
+Child nodes: 
+Created: 2026-12-19T05:32:59.203000Z
+Content type: text
+Branch: current
+
+let's keep the kestrel run execution as a side project within this project for now, as I'll keep making some benchmarks and tests with orinth. we can still do the benchmark scene, or edits in the pipeline if needed before, after another unrelated patch. So, whats the next step? If you have one, feel free to start right away. 
+
+*
+and here's the true/low benchmark - possibly relevant true=/default, which is the... default setting. no idea if they have the same value underneath it:
+<think>The user wants me to share a poem, but "slightly altered" so that it rhymes. This means they want me to take a well-known poem (probably) and modify it so the lines rhyme.
+
+Let me think about this. They probably have a famous poem in mind - maybe something like "Twinkle Twinkle Little Star," "Mary Had a Little Lamb," or a famous poem like "If I Had a Flower Pot" by Shel Silverstein, or "A Visit from St. Nicholas" (Twas the Night Before Christmas).
+
+Since they said "slightly altered, so that it rhymes," they likely have a specific poem in mind that they know, perhaps one where the original doesn't rhyme well, and they want me to make an altered version that does rhyme.
+
+Let me pick a classic poem that's famous and provide an "altered" version that rhymes. A good choice would be something like Robert Frost's "The Road Not Taken" or maybe something simpler.
+
+Actually, let me think about what makes a good response here. The phrase "slightly altered, so that it rhymes" suggests they want a familiar poem with minor changes to create rhyme. 
+
+Let me go with a well-known poem. "If I Had a Flower Pot" by Shel Silverstein is a great candidate because it's playful. Or maybe I should do something like "The Lion and the Unicorn" by Lewis Carroll.
+
+Let me pick Robert Frost's "Stopping by Woods on a Snowy Evening" - it already rhymes though. 
+
+Hmm, "slightly altered, so that it rhymes" - maybe they have a poem like "A Visit from St. Nicholas" in mind, or perhaps they're thinking of a simple nursery-type poem.
+
+Let me choose "If I Had a Flower Pot" by Shel Silverstein:
+
+Original:
+"If I had a flower pot
+Where I could put my pot plant,
+I wouldn't keep it on the ground
+For anyone to stomp on."
+
+This already kind of rhymes. Let me create a slightly altered version.
+
+Actually, let me think about which poem would be most satisfying. Let me go with something like "Mary Had a Little Lamb" as an example, or better yet, let me do a classic.
+
+Let me do "Twinkle, Twinkle, Little Star" altered:
+
+Original:
+"Twinkle, twinkle, little star,
+How I wonder what you are!
+
+(Reasoning budget exceeded)
+Time to respond now.
+</think>
+
+Here's one for you — I've taken a classic and given it a slightly altered, rhyming spin:
+
+**"If I Had a Flower Pot"** (after Shel Silverstein)
+
+> If I had a flower pot
+> Where I could put my pot plant,
+> I wouldn't keep it on the ground
+> For anyone to stomp on.
+>
+> It'd grow tall and bright
+> In a sunny window seat,
+> Where nobody would dare
+> To turn its leaves to feet.
+
+And if you have a *particular* poem in mind that you want me to work with — say, one whose original doesn't quite rhyme — just tell me the title and I'll give it an altered, rhyming version. What were you thinking?
+
+------------------------------------------------------------------------------
+
+MESSAGE 47
+Role: assistant
+Node ID: 25f2a300-0075-40ad-9a95-dca49ece7927
+Message ID: 25f2a300-0075-40ad-9a95-dca49ece7927
+Parent node: 58ae4207-574f-4250-b9f6-9effc0991077
+Child nodes: 
+Created: 2026-12-19T05:35:56.411785Z
+Content type: text
+Branch: current
+
+The audit found a useful constraint: the current engine already supports static references, stage-specific model profiles, exact token preflight, reasoning-only handoffs, and a static calculation plan. It does **not** yet support live retrieval requests or a per-run benchmark opt-in. The RAG engine itself already has a CLI that can return a provenance-rich hybrid-search packet, so we can connect that without inventing a second retriever. I’m checking the exact config contract and installer surface before deciding how much to put into the first patch.
+
+------------------------------------------------------------------------------
+
+MESSAGE 58
+Role: assistant
+Node ID: 55f5513f-47fe-4013-8c80-475ea5210fa9
+Message ID: 55f5513f-47fe-4013-8c80-475ea5210fa9
+Parent node: 5c96f236-21c3-4b35-9f50-8eabe4a36690
+Child nodes: 
+Created: 2026-12-19T05:41:42.936426Z
+Content type: text
+Branch: current
+
+The first patch is now built. I caught one integration omission during review: option 10 originally ran only the old reliability suite, so the new foundation checks would otherwise have been installed but never executed. I've wired both suites into the same menu entry and made the new diagnostic return a status instead of risking an `exit` from inside the launcher. Now I'm doing the package and source checks.
+
+------------------------------------------------------------------------------
+
+MESSAGE 62
+Role: assistant
+Node ID: e6529873-ac1e-49b5-9f23-6be2f13aeb16
+Message ID: e6529873-ac1e-49b5-9f23-6be2f13aeb16
+Parent node: dd2b6d0c-2185-4a0a-8ac9-02cdc6cb70de
+Child nodes: 
+Created: 2026-12-19T05:33:04.636858Z
+Content type: text
+Branch: current
+
+Let's move Kestrel's full benchmark run to the **parallel test track**. It stays on the roadmap, but it no longer blocks development. Your Ornith experiments can continue independently, and we can use their results to tune the model profiles later.
+
+### Ornith: Jinja True + Low
+
+This is another completed generation, but not a convincing answer. It still invents a Shel Silverstein poem and attributes fabricated lines to it. The useful result is that it reached a final response after exhausting its reasoning budget.
+
+So far, the pattern is:
+
+- Thinking disabled: quick, poor instruction following.
+- Thinking enabled with Medium: completes after reasoning-budget exhaustion.
+- Thinking enabled with Low: also completes, but still poor task execution.
+
+We cannot yet tell whether `Jinja True` and `Default` are internally identical. For now, I'll record the setting exactly as tested rather than infer equivalence.
+
+### The next development step
+
+I recommend starting the **Research Assistance pipeline**, but first auditing the existing pipeline engine and module contracts. That lets us reuse session handling, numerical verification, reasoning extraction, recovery, logging and shared retrieval instead of building another parallel framework.
+
+The first implementation target should be the pipeline definition and stage orchestration, with Nemotron and Phi running independent analyses and a replaceable adjudicator. The shared project-memory service can follow as a common infrastructure component, rather than delaying the first usable research pipeline until every future feature is finished.
+
+The first development step is ready. I've built **LocalAI Pipeline Research Foundation v0.11.0** and saved it in your project Library.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" justify="between">
+    **Pipeline Research Foundation v0.11.0**
+    <badge color="success">Static QA passed</badge>
+  </row>
+  <title size="2xl" color="success" tabularNums>36 PASS · 0 FAIL</title>
+  <text color="secondary" size="xs">37,337 bytes · SHA-256</text>
+  <text size="xs" tabularNums>df8b74f3b013c1a5e3b2224844aa9e11675c49f596031f054b45ac141edde1b1</text>
+  [Download the update](sandbox:/mnt/data/research_pipeline_audit/LocalAI_PipelineResearchFoundation_v0.11.0_Update.zip)
+  <text color="secondary" size="xs">Also stored at `/LocalAI_PipelineResearchFoundation_v0.11.0_Update.zip` in your Library.</text>
+</box>
+
+### What's implemented
+
+**1. Shared retrieval adapter**
+
+Pipelines can now opt into the existing BGE-M3 + FTS5 hybrid search. Retrieved passages enter model prompts through `{{retrieved_evidence}}`, with source and chunk provenance retained.
+
+It checks index readiness and model files before releasing memory. It only stops a KoboldCpp process when LocalAI can verify that it owns it. No second retrieval engine, no reindexing, and no Qwen reranker activation.
+
+**2. Benchmark logging**
+
+A pipeline can ask at the beginning whether the run should enter a dedicated comparison dataset.
+
+The ordinary run archive is always retained. Opting in additionally copies the complete run record, including failed runs, to the benchmark archive.
+
+**3. Diagnostics**
+
+I also corrected the option 10 integration. It now runs the existing reliability diagnostics and the new 12-check foundation suite. The installer checks that the existing v0.10.2.5 diagnostic dependency is present.
+
+### Installation
+
+1. Stop the LocalAI launcher and any active pipelines.
+2. Extract the ZIP into `C:\LocalAI`, preserving folders.
+3. Run `Apply_LocalAI_PipelineResearchFoundation_v0.11.0.bat`.
+4. Restart LocalAI and run Pipeline Runner option 10.
+
+Expected result: the existing suite should retain its 15 PASS, 0 FAIL, 2 INFO result, followed by 12 PASS, 0 FAIL from the new suite.
+
+**Important limitation:** The 36 checks were static package/source checks, not Windows PowerShell execution. The new retrieval adapter has not yet been tested against your live index.
+
+### What comes next
+
+The next implementation is the **dynamic numerical-claim extractor and calculator integration**. It will extract candidate arithmetic claims from arbitrary prose, preserve their exact source wording, and pass only sufficiently grounded inputs to the deterministic verifier.
+
+After that, we can build the actual Research S/L definitions:
+
+- Nemotron and Phi independent analysis.
+- DeepSeek reasoning-only extension for L.
+- Configurable final adjudicator.
+- Shared retrieval and benchmark logging.
+
+Kestrel remains a parallel testing track. No need to hold the rest of the project hostage to one temperamental poetry critic.
+
+------------------------------------------------------------------------------
+
+MESSAGE 63
+Role: user
+Node ID: e07d4e93-e698-44fd-9f74-9ca08f77f1d4
+Message ID: e07d4e93-e698-44fd-9f74-9ca08f77f1d4
+Parent node: e6529873-ac1e-49b5-9f23-6be2f13aeb16
+Child nodes: 
+Created: 2026-12-19T05:53:30.052006Z
+Content type: text
+Branch: current
+
+can you do your proposed next step and one copy of the kestrel benchmark run but with gemma instead of orinth? better chances of that finishing - and we too have a baseline response from gemma alone (no parameters changed from interface)? would give us a good decision point on which pipeline we should generally prefer to optimize. oh - and can you please give me some one pair of settings you'd like me to test in orinth in particular? like temperature and medium thinking, or whatever else. 
+
+*
+Running existing pipeline reliability diagnostics...
+
+Pipeline reliability diagnostics complete.
+PASS: 15 | FAIL: 0 | INFO: 2
+Reports: C:\LocalAI\Logs\Diagnostics\PipelineReliability_v0.10.2.5\20261219_064741_472
+
+Running Pipeline Research Foundation diagnostics...
+PASS: 12 | FAIL: 0
+
+*
+orinth: default/minimal and lazy tensors off. whatever that last one means...: 
+<think>The user wants me to share a poem, but "slightly altered" so that it rhymes. This is an interesting request - they want a poem that's been modified/paraphrased in a way that creates or enhances rhyming.
+
+Let me think about what kind of poem would work well here. They want something recognizable (a known poem) but altered/slightly changed so it has better rhyming structure.
+
+I could take a famous poem and alter it slightly to make it rhyme. Let me think of some good options.
+
+One classic approach: Take a well-known poem and create a slightly-altered version with a consistent rhyme scheme. This could be a parody-like or reinterpretation of a famous piece.
+
+Let me craft something. A good candidate might be from Shakespeare - like Sonnet 18 ("Shall I compare thee to a summer's day?") - and create a rhyming version. Or maybe I pick a poem and rewrite it with a regular
+(Reasoning budget exceeded)
+Time to respond now.
+</think>
+
+Sure. Here's *Shakespeare's* "Shall I compare thee" ("Shall I compare thee to a summer's day"), with just enough alteration to make every line rhyme while keeping the meaning close:
+
+---
+
+**Shall I compare thee?**
+
+*Shall I compare thee to a summer's day?*
+*Thou art more lovely than the days we see,*
+*Their summer short, and roughness ends today—*
+*Thou art as fair, and much more fair, than they.*
+
+*Rough winds do shake the darling buds of May,*
+*And summer's lease hath all too short a span;*
+*Sometime too hot the eye of heaven shines,*
+*And often is his gold complexion dimmed.*
+
+*And every fair from fair sometime declines,*
+*By chance, or nature's changing course untrimm'd;*
+*But thy eternal summer shall not fade,*
+*Nor lose possession of that beauty made.*
+
+*So long as men can breathe, or eyes can see,*
+*So long lives this, and this gives life to thee.*
+
+---
+
+Want me to try another one? I can do something from *Paradise Lost*, a *Rubáiyát* quatrain, or even a poem by someone less famous.
+
+------------------------------------------------------------------------------
+
+MESSAGE 64
+Role: assistant
+Node ID: 4d80f852-c674-4ca7-aed6-6369b450d8dd
+Message ID: 4d80f852-c674-4ca7-aed6-6369b450d8dd
+Parent node: e07d4e93-e698-44fd-9f74-9ca08f77f1d4
+Child nodes: 
+Created: 2026-12-19T05:53:33.056076Z
+Content type: text
+Branch: current
+
+The diagnostics confirm the v0.11.0 foundation is installed and passing on your machine. I'll take the next two pieces together: add a guarded free-text numerical-claim extraction layer to the shared calculator, then build a Gemma-adjudicator Kestrel variant while preserving the original Ornith version. I'll keep the two variants separately selectable so the comparison is meaningful.
+
+------------------------------------------------------------------------------
+
+MESSAGE 83
+Role: assistant
+Node ID: 343062c4-1964-437c-9ed8-19bb67cd098b
+Message ID: 343062c4-1964-437c-9ed8-19bb67cd098b
+Parent node: 894d4619-ddf8-4cde-806d-28aef94e3157
+Child nodes: 
+Created: 2026-12-19T06:06:09.114651Z
+Content type: text
+Branch: current
+
+The v0.12.0 package is built and in your Library. One important choice in the Gemma variant: I left explicit `<|think|>` off. Your standalone Gemma test completed quickly without it, and the auditor doesn't need to hand off a reasoning trace. Both Kestrel versions now use the same audit output ceiling and minimum, so the model substitution is a cleaner comparison.
+
+------------------------------------------------------------------------------
+
+MESSAGE 85
+Role: assistant
+Node ID: dba2f3f5-d791-4ea5-a34c-96ca2264be69
+Message ID: dba2f3f5-d791-4ea5-a34c-96ca2264be69
+Parent node: 1cafcb26-fcb4-4b45-8c74-bd6864f3e6b1
+Child nodes: 
+Created: 2026-12-19T06:07:13.672953Z
+Content type: text
+Branch: current
+
+I've completed the next implementation step and prepared the Gemma version of Kestrel. There is now a proper comparison package rather than another theoretical proposal.
+
+One distinction first: **I cannot execute inference on your local KoboldCpp instance from here.** The Gemma benchmark variant is built and ready to run on your machine, but I have not fabricated a benchmark result.
+
+## 1. LocalAI v0.12.0
+
+<box border radius="lg" padding={3} gap={2}>
+  <row justify="between" align="center">
+    **Calculation Claim Extraction + Gemma Kestrel**
+    <badge color="success">Package checks passed</badge>
+  </row>
+  <title size="2xl" color="success">v0.12.0</title>
+  <text color="secondary" size="xs">77,911 bytes · SHA-256</text>
+  <text size="xs" tabularNums>5d2a89f2b0a02450093ae29932fafc711aeaf798db663cd11d9f086b80078b5f</text>
+  [Download LocalAI v0.12.0](sandbox:/mnt/data/localai_nextstep/LocalAI_CalculationClaimExtraction_GemmaKestrel_v0.12.0_Update.zip)
+
+  <text color="secondary" size="xs">Also uploaded to your Library: `/LocalAI_CalculationClaimExtraction_GemmaKestrel_v0.12.0_Update.zip`</text>
+</box>
+
+### Dynamic numerical-claim extraction
+
+The shared calculator can now accept an ordinary free-text prompt and identify candidate numerical claims before the model council starts.
+
+The extraction stage must provide exact quotations from the source for the claim and the proposed operation. Numeric operands, units and tolerances must be traceable to those quotations.
+
+The deterministic calculator then checks the arithmetic. It can identify mismatches, unsupported inputs, ambiguous claims and unit errors.
+
+An important limitation is retained: the model may propose that a particular mathematical relationship applies, but the calculator does not independently verify the *meaning* of that relationship. Those results are explicitly labelled `MODEL_PROPOSED_NOT_INDEPENDENTLY_VERIFIED`.
+
+That is preferable to having a model quietly turn an assumption into an apparent mathematical fact.
+
+## 2. Gemma Kestrel comparison
+
+The package adds a second selectable pipeline:
+
+| Stage | Original Kestrel | Gemma variant |
+|---|---|---|
+| Initial analysis | DeepSeek reasoning only | DeepSeek reasoning only |
+| Independent audit | Ornith 1.5 | Gemma 4 26B A4B |
+| Scene draft | Stheno | Stheno |
+| Draft audit | Phi-4-mini | Phi-4-mini |
+| Final literary integration | Stheno | Stheno |
+
+The two versions retain the same benchmark input, authoritative facts, static calculation plan, output budgets and handoff structure. The main difference is the independent auditor.
+
+For the Gemma version, I used its existing Analytical-Conservative profile and deliberately did **not** add the `<|think|>` trigger. Your standalone test suggests it can produce a complete response without spending the audit budget on an extended reasoning trace.
+
+Both versions have the same audit-stage limit: 1,450 output tokens, with a 650-token minimum useful output.
+
+### How to compare them
+
+After installing v0.12.0:
+
+1. Close the LocalAI launcher, active pipelines and any manually started KoboldCpp instance.
+2. Extract the ZIP into `C:\LocalAI`, preserving folders.
+3. Run `Apply_LocalAI_CalculationClaimExtraction_v0.12.0.bat`.
+4. Restart LocalAI and run Pipeline Runner option 10.
+
+The expected diagnostic results are:
+
+| Suite | Expected |
+|---|---:|
+| Pipeline Reliability | 15 PASS, 0 FAIL, 2 INFO |
+| Research Foundation | 12 PASS, 0 FAIL |
+| Calculation Claim Extraction | 15 PASS, 0 FAIL |
+
+These are expected results, not yet confirmed on your machine.
+
+Then run the two Kestrel definitions separately:
+
+- `Kestrel Shelf Benchmark: Reasoning Council and Literary Integration`
+- `Kestrel Shelf Benchmark: Gemma Adjudicator`
+
+Answer **Y** to the benchmark-logging question in both runs. The comparison copies will be stored under:
+
+`C:\LocalAI\Logs\Benchmarks\Kestrel_Model_Comparison\`
+
+The ordinary run archives are retained regardless of that answer.
+
+The runtime manager needs to control model switching, so don't leave your manually launched Gemma server running when starting the pipeline through LocalAI.
+
+The comparison should tell us whether Gemma's audit actually produces better accepted findings and whether that improves Stheno's final scene. A fluent intermediate response alone isn't enough.
+
+## 3. One Ornith configuration to test next
+
+I'd like to test the upstream Ornith 1.5 general-task sampling recommendations, while keeping thinking enabled at Medium. <Cite refs={["turn891054search0"]}/>
+
+<box border radius="lg" padding={3} gap={2}>
+  **Ornith 1.5: controlled test preset**
+
+  | Setting | Value |
+  |---|---:|
+  | Jinja Thinking | True |
+  | Think Effort | Medium |
+  | Temperature | **1.0** |
+  | Top-P | **0.95** |
+  | Top-K | **20** |
+  | Min-P | **0** |
+  | Presence penalty | **1.5** |
+  | Repetition penalty | **1.0** |
+  | Lazy Tensors | Leave Off |
+</box>
+
+The KoboldCpp Jinja Thinking and Think Effort controls are separate, so set both explicitly. <Cite refs={["turn159597search0","turn159597search4"]}/>
+
+The sampling values come from the upstream Ornith 1.5 guidance, not necessarily the ideal settings for your uncensored derivative. Treat this as a controlled starting point, not a universal optimum.
+
+**Lazy Tensors** is unrelated to answer quality. It controls how model tensors are loaded or accessed to manage memory. Leave it Off for this test so we don't change another variable at the same time. We can investigate Auto later if memory pressure warrants it. <Cite refs={["turn891054search4"]}/>
+
+Use the exact same poem prompt and generation allowance again. That gives us a useful comparison against the previous Medium and Low attempts.
+
+---
+
+My preference for the next decision is to compare the Kestrel outputs before making Ornith a permanent component of the research or audit chains. The new calculator is reusable infrastructure; the Gemma comparison gives us evidence about model assignment. Both are more useful than continuing to guess which model deserves a promotion.
+
+------------------------------------------------------------------------------
+
+MESSAGE 86
+Role: user
+Node ID: c1b1bc4c-1c9c-4a48-ad0a-b40b06d40a34
+Message ID: c1b1bc4c-1c9c-4a48-ad0a-b40b06d40a34
+Parent node: dba2f3f5-d791-4ea5-a34c-96ca2264be69
+Child nodes: 
+Created: 2026-12-19T06:24:25.702000Z
+Content type: text
+Branch: current
+
+yeah, we need another hotfix:
+Select an option: 4
+
+Module error: In C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:730 Zeichen:86
++ ... zer test: GrÃ¼ÃŸe, MÃ¼ller, cafÃ©, Ã—, 2 Ã— 3 = 6; ×¢×‘×¨×™×ª; ä¸­æ–‡ ...
++                                                            ~~~~~~
+Unerwartetes Token "×¨×™×ª" in Ausdruck oder Anweisung.
+
+*
+And I don't intend doing another kestrel run with the orinth pipeline yet. we did that multiple times - it always failed due to orinth, which never produced a final response. never. Which is why we're testing orinth for a viable baseline. and now gemma in the orinth pipeline on top of that, to assess if we even need it. if gemma gives us a much better starting point than what orinth promises us as a possible ceiling - why bother? 
+
+*
+below is the orinth output with your exact proposed settings - keep in mind some of them are DRASTICALLY off from the start settings in the separate kobold launcher without your presets present - additionally, please give me your next proposed settings for this, but design them so, that you'd feel like you'd have a good conclusion if you'd only have 5 benchmark runs available and this already was your first.:
+<think>The user wants me to recite a poem they probably know, but "slightly altered" so that it rhymes. This is a classic type of puzzle/joke—where the person knows a famous poem and expects me to quote it exactly, but when given slight alterations (misheard lines or paraphrases), I need to figure out what the original was and present it with proper rhyme.
+
+Let me think about this. The phrasing "do you know any poems? I'd want to hear one, but slightly altered, so that it rhymes" suggests they have some poem in mind, possibly misremembered or slightly changed from the original, and want me to supply the properly rhymed version.
+
+This could be one of those classic jokes where someone asks for a specific well-known poem. Common ones include:
+- "Jabberwocky" by Lewis Carroll
+- "Twinkle Twinkle Little Star"
+- "The Road Not Taken" by Frost
+- Nonsense poems
+
+But "slightly altered, so that it rhymes" makes me think of a specific interactive joke. Let me recall... There's a classic bit where someone says something like "Can you remember the poem 'the road not taken'" but changes a word, and you correct them.
+
+Actually, a famous example involves asking for a specific line and getting a funny answer. But since no specific poem has been named yet, maybe they want me to ask what they're thinking of, OR maybe there's an implied poem.
+
+Wait—maybe this is a setup where the most famous "obvious" poem that people quote is actually expected. Let me consider what "slightly altered, so that it rhymes" implies. Perhaps they're quoting something that doesn't quite rhyme, and want me to fix it.
+
+Let me think about really famous poems that people get slightly wrong. One extremely common one:
+
+"Ay, there's the rub," / "There are more things in heaven and earth, Horatio..." — Hamlet, which does rhyme!
+
+Or maybe it's simpler. A classic response would be to acknowledge the game. Since they haven't specified which poem, I could:
+1. Ask which poem they're thinking of
+2. Give a clever guess
+
+Given the phrasing, I think a fun response might assume a well-known poem. Actually, let me reconsider. "I'd want to hear one, but slightly altered, so that it rhymes" — maybe they have a specific memorable (possibly misheard) line or stanza.
+
+Hmm, one iconic example: The poem could be from children, like Mother Goose. "Roses are red" type thing? Or perhaps a limerick style?
+
+Another thought—there's a very famous riddle/joke interaction with the phrase involving "The Lord is my shepherd."
+
+Let me think about whether there's a canonical version of this exchange. I believe this might relate to asking for a particular poem where the "slight alteration" creates humor. 
+
+Since they say "one" (a single poem) rather than naming it, and mention altering it, maybe they expect me to pick a famous poem. But then how do I know which alteration they want?
+
+Actually, re-reading: "do you know any poems? I'd want to hear one, but slightly altered, so that it rhymes." This sounds like they'll tell me the poem (or a version of it) and want me to deliver it properly rhymed. So I should probably ask what poem they're thinking of, or provide a great example.
+
+But a good conversational answer might demonstrate with a famous poem as an example, showing I understand the game, then invite them to name theirs.
+
+Let me consider giving a punchy, slightly witty response. I could reference a famous poem. Given the ambiguity, maybe I'll note the classic trick and give a demonstration, then ask them what they've got in mind.
+
+Actually, I think the elegant move is to treat this as if they might quote something familiar. Let me offer a couple options and engage.
+
+Let me think of the most likely candidate. If someone says "hear one, but slightly altered so it rhymes," a very famous instance is with Shakespeare's sonnets or poems like:
+
+"Ay, me!" — Romeo and Juliet
+"That is the praise indeed, and worthful praise"
+"I take thee at thy word; aid and conduct this lady to my bed"
+
+Romeo and Juliet actually has famously awkward/non-rhyming lines that people get wrong. For example:
+"My betters I do hope are not unkindly disposed, since thus you still make signs unto her; look."
+
+Or the classic: 
+"She hangs upon his chat... 'Here she comes!'"
+"Dame, here we are at the wood; lay by your handkerchief, and if you bide the way on foot, from hence about a mile may be
+(Reasoning budget exceeded)
+Time to respond now.
+</think>
+
+Yes—I know plenty, and I'm ready for whatever version you have in mind. 
+
+Since you mentioned the poem being "slightly altered, so that it rhymes," I'm guessing you're thinking of one of those classics where someone quotes it with an off-by-one mistake (like saying "the road *not* taken" when it's actually "**took**"). I can absolutely recite any of them correctly, with proper rhyme intact.
+
+Which poem did you have in mind? If you want, tell me the title—or even just misquote one line—and I'll hand you the properly rhymed original.
+
+------------------------------------------------------------------------------
+
+MESSAGE 88
+Role: assistant
+Node ID: 71304010-0c49-4844-ad8c-80bcf30df369
+Message ID: 71304010-0c49-4844-ad8c-80bcf30df369
+Parent node: ac36b643-c700-4005-ba7f-9a0e832227a1
+Child nodes: 
+Created: 2026-12-19T06:24:32.011544Z
+Content type: text
+Branch: current
+
+I understand the distinction now: the immediate target is the **Ornith baseline**, with Gemma tested as a possible replacement or better starting point inside that same evaluation path. Another Kestrel run would answer a different question and would waste a benchmark slot.
+
+The reported error is a PowerShell parse failure in the runner's Unicode self-test string, so the module is failing before it can run a pipeline. I'll inspect the current package/source, fix the encoding issue rather than merely deleting the test, and then lay out a five-run Ornith test sequence where each run changes one interpretable variable.
+
+------------------------------------------------------------------------------
+
+MESSAGE 91
+Role: assistant
+Node ID: 20f647f5-c4c1-4b06-9d09-6d31e709bc1b
+Message ID: 20f647f5-c4c1-4b06-9d09-6d31e709bc1b
+Parent node: deced354-f7a7-45d6-99b5-eae024d1acb9
+Child nodes: 
+Created: 2026-12-19T06:25:01.178564Z
+Content type: text
+Branch: current
+
+I found the defect in the v0.12.0 runner: it contains literal German, Hebrew, Chinese and Korean characters in a PowerShell script saved as UTF-8 **without a BOM**. Windows PowerShell 5.1 can read that as the machine's legacy code page, producing exactly the mojibake in your error. I’m making the diagnostic’s test string ASCII-encoded at source level, so it no longer depends on how PowerShell decodes the script.
+
+------------------------------------------------------------------------------
+
+MESSAGE 100
+Role: assistant
+Node ID: 7b6337e6-8c05-4344-ac62-a7bf95578ca0
+Message ID: 7b6337e6-8c05-4344-ac62-a7bf95578ca0
+Parent node: 0afd1830-3c7d-4d76-8fad-822f63b1cfed
+Child nodes: 
+Created: 2026-12-19T06:26:32.062727Z
+Content type: text
+Branch: current
+
+The next Ornith test should not change the sampler again. The previous run already moved several sampler values at once, so changing them again would produce another result that is hard to interpret. The clean next comparison is to keep that exact sampler and change only **Think Effort: Medium → Default**. The output-token cap and prompt stay fixed. I’ve also confirmed the current Ornith base-model card’s general-task sampler matches the values from the failed run, while the uncensored derivative’s own card lists only temperature, top-p and top-k, not the 1.5 presence penalty. That makes presence penalty a separate variable worth testing later, not something to keep changing casually. <Cite refs={["turn303986view2","turn303986view3","turn303986view0"]} />
+
+------------------------------------------------------------------------------
+
+MESSAGE 105
+Role: assistant
+Node ID: 2bdb8f19-1441-4d77-a90a-26225062c575
+Message ID: 2bdb8f19-1441-4d77-a90a-26225062c575
+Parent node: 8d4e8d1f-3019-4a0a-84d4-45860ce3f527
+Child nodes: 
+Created: 2026-12-19T06:28:17.711191Z
+Content type: text
+Branch: current
+
+You're right. I conflated the Gemma comparison with another Kestrel run. That's not the experiment you're trying to complete.
+
+The sequence is: establish whether Ornith can produce a usable, repeatable baseline; test Gemma in the Ornith pipeline's role; then decide whether Ornith adds enough value to justify keeping it. **No further Kestrel run is needed for this comparison.**
+
+## 1. Pipeline Runner hotfix
+
+<badge color="success">Package built and ZIP verified</badge>
+
+[Download LocalAI Pipeline Runner UTF-8 Hotfix v0.12.1](sandbox:/mnt/data/LocalAI_PipelineRunner_UTF8_Hotfix_v0.12.1_Update.zip)
+
+SHA-256:
+`9e95a502c8535341bfaf446c2a91098f36823d863faf24f2dce30c753957a23f`
+
+The underlying problem was the runner's UTF-8 source encoding without a BOM. Windows PowerShell 5.1 decoded the literal multilingual test characters through the legacy code page, producing the mojibake in your error.
+
+The replacement constructs those characters from explicit character codes instead. It retains the multilingual diagnostic rather than removing it.
+
+**Only this file is replaced:**
+
+`Launcher\Modules\PipelineRunner\run.ps1`
+
+No pipeline definitions, model profiles, RAG files or benchmark data are touched. The installer also checks the installed file's hash, keeps a verified backup and refuses to overwrite an unexpected version.
+
+Installation:
+
+1. Close LocalAI, active pipelines and manually started KoboldCpp.
+2. Extract the ZIP into `C:\LocalAI`, preserving the directory structure.
+3. Optional preflight:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_PipelineRunner_UTF8_Hotfix_v0.12.1.ps1 -PreflightOnly
+```
+
+4. Run `Apply_LocalAI_PipelineRunner_UTF8_Hotfix_v0.12.1.bat`.
+5. Restart LocalAI and try Pipeline Runner option 4 again.
+
+The package passed its static checks and ZIP integrity test. I could not execute the Windows PowerShell 5.1 parser here, so the actual module-load test remains on your machine.
+
+## 2. What the latest Ornith run tells us
+
+This is a clear failure on the benchmark task.
+
+It spent a large amount of output on speculative interpretation, exhausted its reasoning budget, supplied no poem, and then asked you which poem you wanted. It also invented a correction involving *The Road Not Taken* and "the road took", which is not a real correction.
+
+That is more than a failure to rhyme. It demonstrates poor task interpretation, poor factual discipline and poor control over its reasoning process.
+
+One important qualification about my previous sampler recommendation: the settings I gave you match the upstream Ornith 1.5 general-task profile. However, the uncensored derivative's own model card specifically lists temperature, top-p and top-k, without documenting the 1.5 presence penalty. So we should not assume every upstream setting transfers perfectly to your derivative. <Cite refs={["turn303986view2","turn303986view3"]} />
+
+## 3. Next settings: Run 2 of 5
+
+Change **one thing only** from the last run:
+
+<box border radius="lg" padding={3} gap={3}>
+  <title size="lg">Ornith Run 2</title>
+  <badge color="success">One-variable comparison</badge>
+  | Setting | Value |
+  |---|---:|
+  | Jinja | On |
+  | Jinja Thinking | On |
+  | **Think Effort** | **Default** |
+  | Temperature | 1.0 |
+  | Top P | 0.95 |
+  | Top K | 20 |
+  | Min P | 0.0 |
+  | Presence Penalty | 1.5 |
+  | Repetition Penalty | 1.0 |
+  | Lazy Tensors | Off |
+  <divider color="subtle"/>
+  **Everything else stays identical to Run 1**, including the prompt and maximum generation-token budget.
+</box>
+
+Why Default? Run 1 explicitly used Medium and ended with a reasoning-budget-exceeded message. Removing that explicit Medium setting is the cleanest next test. KoboldCpp documents Default, Low and Medium as distinct reasoning-effort options; `xhigh` removes the thinking limit, which is not what I would introduce into a five-run experiment. <Cite refs={["turn303986view0"]} />
+
+## 4. The complete five-run comparison
+
+| Run | Change from the preceding comparison | What it tells us |
+|---|---|---|
+| **1: Done** | Official general-task sampler, Medium effort | Current result: failed |
+| **2: Next** | Medium → Default | Does the explicit Medium setting cause the problem? |
+| **3** | Default → Low | Does reduced reasoning effort produce a more useful final response? |
+| **4** | Best effort from 2–3; presence penalty 1.5 → 0.0 | Is the undocumented penalty hurting this derivative? |
+| **5** | Restore the original, unmodified KoboldCpp launcher sampling values | Is the recommended sampler actually better than the original baseline? |
+
+Keep Jinja Thinking on and Lazy Tensors off throughout. Use a fresh conversation for each run, with the exact same prompt and output-token cap.
+
+For Run 5, restore the original values from your separate KoboldCpp launcher, not values I guess might have been its defaults. This is the control that tells us whether the supposedly improved sampler was actually an improvement.
+
+**Scoring should be strict:** the model needs to produce a complete poem, actually make it rhyme, and avoid invented literary facts. A long reasoning trace followed by a request for clarification is not a successful run of this particular task.
+
+## 5. The Gemma decision
+
+I agree with your underlying logic. Ornith should not get a permanent place in the pipeline simply because it was originally intended to be an independent auditor.
+
+Once we have the best repeatable Ornith configuration from these tests, compare it with Gemma in the same pipeline role, using the same input, available evidence and output limits. If Gemma gives us a substantially better first-pass result than Ornith's best attainable baseline, then Ornith has to demonstrate measurable additional value to justify another stage.
+
+A model that might theoretically improve a result is not the same thing as a model that demonstrably improves it. We have enough hypothetical ceilings already.
+
+------------------------------------------------------------------------------
+
+MESSAGE 106
+Role: user
+Node ID: 68122001-9ef2-4630-85ba-56614707cc7a
+Message ID: 68122001-9ef2-4630-85ba-56614707cc7a
+Parent node: 2bdb8f19-1441-4d77-a90a-26225062c575
+Child nodes: 
+Created: 2026-12-19T06:45:11.723671Z
+Content type: text
+Branch: current
+
+oh - and re-reading my prompt-part with the benchmarks and kestrel run, one more clarification: ALL the benchmarking and testing is effectively ONE massive benchmark or engineering test to collect data that we'll eventually implement into the entire system. We're eventually learning which pipeline structure works best in general, with which settings and presets. what are traps to look out for, what promises even better results, and all those things. 
+*
+uploaded the kestrel benchmark. please analyse in result and how each pipe performed, as well as where there is the most room for immediate improvement. you can edit or setup an entirely new replacement pipeline, if you deem it more promising. 
+*
+poem benchmark is saved aside and will be completed tomorrow. give me your assessment on gemma vs. orinth performance and possible achievable ceiling. 
+*
+Please go ahead with the next progressional step in our roadmap + a possible improvement to the pipeline, if there's room for improvement.
+
+------------------------------------------------------------------------------
+
+MESSAGE 109
+Role: assistant
+Node ID: 5c5966fc-92d3-4776-a042-b1c2f9f5c1f5
+Message ID: 5c5966fc-92d3-4776-a042-b1c2f9f5c1f5
+Parent node: 65ab10f2-9adb-4bcf-8658-aeebb96fcb42
+Child nodes: 
+Created: 2026-12-19T06:45:25.090313Z
+Content type: text
+Branch: current
+
+The run completed technically, but the final scene is a poor result despite every stage reporting success. The biggest finding is not that Gemma failed: Gemma's adjudication is materially better than DeepSeek's trace, but it also introduced an incorrect reading of the task constraints. The bigger engineering failure is downstream: Stheno ignored much of Gemma's useful correction packet, and Phi's `PASS` did not catch obvious violations. That gives us a more useful roadmap target than simply swapping models.
+
+------------------------------------------------------------------------------
+
+MESSAGE 114
+Role: assistant
+Node ID: 2fde7ae6-8735-42ac-a5bc-b21864a5c5ad
+Message ID: 2fde7ae6-8735-42ac-a5bc-b21864a5c5ad
+Parent node: c212a6ac-49d1-422d-9214-0a465fe6d8c4
+Child nodes: 
+Created: 2026-12-19T06:46:04.289303Z
+Content type: text
+Branch: current
+
+The comparison needs one important qualification: I have the completed Gemma Kestrel run, but not a completed, matched Ornith Kestrel run in this upload. Your earlier Ornith attempts failed before producing a usable final scene. So I can compare operational reliability and Gemma's observed adjudication quality against the known Ornith failures, but I cannot honestly assign a numeric head-to-head quality win.
+
+The run also exposes a system-wide trap: **“stage completed” currently means the model returned a non-truncated response, not that it satisfied its role.** The 185-word final scene passed a 450–700-word contract, and Phi approved a draft that violated it. I'll make the next step a reusable output-contract/quality-gate layer, with a corrected experimental Kestrel pipeline to test it.
+
+------------------------------------------------------------------------------
+
+MESSAGE 120
+Role: assistant
+Node ID: ab8655a1-4a2e-48aa-8a47-c4e392154cf2
+Message ID: ab8655a1-4a2e-48aa-8a47-c4e392154cf2
+Parent node: 017515f6-730d-4899-872c-ac395713f6ac
+Child nodes: 
+Created: 2026-12-19T06:48:50.914381Z
+Content type: text
+Branch: current
+
+The next roadmap step is therefore not another model or another sampler tweak. It is **machine-checkable workflow contracts**: models may still produce bad work, but the runner must detect measurable failures, prevent an auditor's unsupported `PASS` from overriding them, preserve the evidence, and refuse to label a defective final response as a successful deliverable.
+
+I'm building this as a new experimental Kestrel variant rather than replacing your existing Gemma pipeline. That keeps the failed run intact as a baseline and makes the improvement itself testable.
+
+------------------------------------------------------------------------------
+
+MESSAGE 132
+Role: assistant
+Node ID: 3baff8a0-f2e1-4589-8a3b-32ccc59ad3c3
+Message ID: 3baff8a0-f2e1-4589-8a3b-32ccc59ad3c3
+Parent node: ceb6793e-d02a-48ca-93f3-dd9cc64091a1
+Child nodes: 
+Created: 2026-12-19T06:48:24.032139Z
+Content type: text
+Branch: current
+
+## Kestrel Gemma run: stage-by-stage assessment
+
+The deterministic calculation stage worked: all seven checks passed. The closed-world design was also appropriate here. This scenario already supplied its authoritative facts, so adding BGE-M3 retrieval or a reranker would have added complexity without solving the observed problems.
+
+| Stage | Result | Assessment |
+|---|---|---|
+| DeepSeek analysis | Completed, 540 tokens | Trace captured correctly, but it made a false time match, overstated pump certainty, and introduced unsupported siphoning theories. |
+| Gemma adjudication | Completed, 689 tokens | The strongest analytical stage. It corrected the time error, restored uncertainty, and produced a useful six-part handoff. It still lost some nuance and overstated one restriction. |
+| Stheno draft | Completed, 397 tokens | Only about 300 words against a 450–700 requirement. It invented physical details, blurred the symptom evidence, omitted important constraints, and moved the NPCs away from the decision point. |
+| Phi audit | Completed, 2 tokens | Returned `PASS` despite the draft being far below the required length and containing obvious unsupported additions. This is a failed audit, not a successful gate. |
+| Stheno final | Completed, 363 tokens | About 269 words. It mostly repeated the defective draft rather than integrating corrections. It still failed the length and player-agency requirements. |
+
+The stages all returned without truncation or API errors. That is why the run was marked completed. But it was **not a successful benchmark output**.
+
+Two technical details explain part of the failure. First, Gemma's handoff to the final Stheno stage was limited to 500 tokens, and the expanded prompt shows that it was clipped. Second, no deterministic mechanism checked the actual word count or overruled Phi's invalid `PASS`. These are system defects, not sampler problems.
+
+That clarification changes how I would organise the project. We should treat this as **one continuing LocalAI engineering benchmark**, with multiple experimental tracks, rather than a collection of unrelated tests. The purpose is to discover which combinations of models, roles, workflow structures, retrieval methods, prompts, sampling settings and verification steps actually improve results.
+
+The Kestrel run is useful precisely because it shows that a pipeline can be technically healthy and still produce a bad result.
+
+## 1. Kestrel benchmark findings
+
+<badge color="warning">Execution complete, quality failed</badge>
+
+The run took approximately four minutes. All five model stages completed, none was truncated, and all seven deterministic calculations passed. The final deliverable nevertheless failed its central requirements. <FileCite ref_id="turn14file0" />
+
+| Stage | Duration | Output | Verdict |
+|---|---:|---:|---|
+| DeepSeek analysis | 27 sec | 540 tokens of reasoning | Useful arithmetic, poor evidence discipline |
+| Gemma adjudication | 52 sec | 389 words | Best analytical stage |
+| Stheno draft | 27 sec | 300 words | Failed length and source fidelity |
+| Phi audit | 13 sec | `PASS` | False approval |
+| Stheno integration | 18 sec | 269 words | Failed final deliverable |
+
+### DeepSeek: successful handoff, unreliable analysis
+
+The reasoning-only handoff mechanism did its job. The separate reasoning field was captured and delivered; the ordinary answer was correctly excluded.
+
+The reasoning itself had several defects:
+
+- It incorrectly moved Miro's corrected observation from approximately 02:22 to 02:17, implying an alignment with the pump event.
+- It treated Leena's lack of knowledge about the handwritten card as evidence she did not write it.
+- It did not adequately distinguish nominal pump output from calibrated actual flow.
+- It introduced unsupported theories about siphoning, personal use and deliberate interference.
+
+This is an important result: **successful extraction of a model's reasoning does not establish that the reasoning is reliable.**
+
+### Gemma: strongest stage in this run
+
+Gemma correctly identified the false time synchronisation, preserved the uncertainty around the pump output, recognised that the shed sensor did not exclude remote access, and challenged DeepSeek's unsupported causal claims.
+
+It also preserved the important numerical distinctions: 145.2 L nominal pump output, a 300 ±50 L recorded decline, approximately 150 L ordinary half-day use, and a conductivity increase of about 5.9% that does not prove contamination.
+
+Its weaknesses were smaller but worth recording. It changed Leena's statement that she did not *knowingly* authorise overnight operation into the stronger assertion that she did not authorise it. It also omitted the important distribution of the nausea reports: all three people shared the meal, two drank unboiled tap water, and one drank boiled tea. Its interpretation that the prompt prohibited discussing specific possible methods was also stricter than the actual instructions required.
+
+Still, this was a genuinely useful adjudication. It is the strongest demonstrated analytical result in the uploaded run.
+
+### Stheno: the immediate writing bottleneck
+
+The first draft used only 397 completion tokens despite having an applied ceiling of 1,187. It produced approximately 300 words where 450–700 were required.
+
+It also invented or altered details: Leena's damp hands from scrubbing equipment, Tomas's datapad, the appearance and condition of the handwritten card, and Miro holding it up. It failed to preserve the corrected approximate observation time and simplified the clinic evidence.
+
+The final Stheno stage did not repair these defects. It produced only 269 words.
+
+The problem was not that the model ran out of output tokens. It stopped well before the available budget. That points to instruction-following and workflow integration, not simply a need for a higher token ceiling.
+
+### Phi: the most damaging failure
+
+Phi received the actual draft and explicit special checks. It returned a two-token `PASS`.
+
+That is plainly wrong. The draft was far too short and contained unsupported details. The auditor missed both.
+
+This is the most important engineering lesson from the run:
+
+**A model-generated `PASS` must never be treated as equivalent to a verified result.**
+
+The old pipeline had no deterministic mechanism to reject an invalid pass. That is why a defective draft was allowed to reach the final stage.
+
+## 2. Gemma versus Ornith
+
+There is no completed, matched Ornith Kestrel run in the evidence supplied with this upload. The earlier Kestrel documentation records an Ornith audit hitting its entire output allowance and ending with `finish_reason=length`. You have also reported repeated attempts that never produced a usable final answer. <FileCite ref_id="turn23file0" /> <FileCite ref_id="turn23file3" />
+
+My assessment is therefore:
+
+| Dimension | Gemma 4 26B-A4B | Ornith 1.5-9B |
+|---|---|---|
+| Kestrel audit completion | Demonstrated | Repeatedly failed in your tests |
+| Useful evidence corrections | Demonstrated | No usable completed audit established |
+| Source-fidelity mistakes | Some | Not adequately assessed in Kestrel |
+| Reliability as current pipeline auditor | Promising | Not demonstrated |
+| Achievable quality ceiling | Not yet established | Not yet established |
+
+Gemma is the better current choice for the evidence-adjudication role. That is a conclusion about observed performance and operational reliability, not a claim that it is universally the more capable model.
+
+**The achievable ceiling for Gemma is still interesting.** It produced a useful 389-word audit with room to spare. The biggest problems in this run occurred after that audit: Stheno's inadequate draft, Phi's false approval, and handoff clipping. Gemma's own work was not the limiting factor.
+
+The old 500-token handoff limit also clipped Gemma's output before the final Stheno stage. That is a preventable loss of information.
+
+I would keep Gemma as the leading auditor candidate, retain Stheno as the literary candidate for now, and stop treating Phi's approval as authoritative. The next experimental run should determine whether those roles work when the runner enforces their contracts.
+
+The separate poem benchmark stays separate for tomorrow. I am not mixing its sampler investigation into this Kestrel pipeline test.
+
+## 3. Next roadmap step: machine-checkable workflow contracts
+
+The architecture plan calls for workflow definitions to be editable data, with validators and dry-run capability, before building a larger controller. <FileCite ref_id="turn16file0" />
+
+The next useful increment is to ensure that a pipeline can distinguish:
+
+- A model successfully returning a response.
+- A response satisfying its declared structural contract.
+- A response satisfying its substantive quality requirements.
+- A final output that is actually suitable for delivery.
+
+The existing reliability layer already handles token preflight, truncation, checkpoints and recovery. The new layer adds deterministic output gates. <FileCite ref_id="turn16file1" />
+
+I built that next increment as **LocalAI Pipeline Output Contracts v0.13.0**.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" justify="between">
+    **LocalAI v0.13.0**
+    <badge color="success">Built and ZIP-verified</badge>
+  </row>
+  [Download Pipeline Output Contracts v0.13.0](sandbox:/mnt/data/localai_v0.13_output_contracts/LocalAI_PipelineOutputContracts_QualityGates_v0.13.0_Update.zip)
+
+  <text color="secondary" size="xs">SHA-256</text>
+  `48f3728aaeeee253ffb314132fca0068a7cd23755337d9362aabd8967b2d8417`
+
+  The package is also saved in your Library at:
+
+  `LocalAI_PipelineOutputContracts_QualityGates_v0.13.0_Update.zip`
+</box>
+
+### What it changes
+
+**A. Deterministic output validation**
+
+Pipeline stages can now declare word-count bounds, required terms and an expected opening pattern.
+
+For this Kestrel experiment, the Stheno draft and final output must contain 450–700 words, name Leena, Tomas and Miro, and begin with Leena's response.
+
+**B. Mechanical auditor pass gate**
+
+When the Stheno draft fails its deterministic contract, Phi cannot clear it simply by returning `PASS`.
+
+The original Phi response remains archived. The runner produces a separate machine-generated correction packet and sends that downstream instead.
+
+**C. Final output rejection**
+
+If the final Stheno output fails its declared contract, the pipeline stops, saves the failed result and creates the normal recovery case. It does not silently present the defective scene as a successful completion.
+
+**D. Complete Gemma handoffs**
+
+The Gemma adjudication handoff allowance is raised to 780 tokens where the previous pipeline allowed only 500. This exceeds the 689-token result observed in this run.
+
+**E. Common engineering benchmark**
+
+Every opted-in Pipeline Runner benchmark run, including failed runs, is now mirrored into:
+
+```text
+C:\LocalAI\Logs\Benchmarks\
+    LocalAI_System_Engineering\
+        <Dataset>\
+            <PipelineId>\
+```
+
+The existing dataset-specific benchmark folders remain intact. The new pipeline also records an experiment ID and hypothesis.
+
+This is an initial common benchmark structure, not yet a universal logger for every standalone KoboldCpp test. Bringing those manual model and sampler experiments into the same record format remains a subsequent task.
+
+### The new experimental pipeline
+
+A new pipeline definition has been added:
+
+`Kestrel Shelf Benchmark: Gemma adjudication with deterministic output gates`
+
+Its five model roles remain unchanged:
+
+1. DeepSeek reasoning trace.
+2. Gemma evidence adjudication.
+3. Stheno scene draft.
+4. Phi scene audit.
+5. Stheno final integration.
+
+The existing Gemma and Ornith pipeline definitions remain untouched. This matters because the old Gemma run is our control, and we should not silently rewrite the baseline after observing its failure.
+
+The validator covers measurable structural requirements. It does **not** prove factual accuracy, prevent every hallucination, or establish good literary quality. Those still need separate evaluation.
+
+## 4. Installation and next test
+
+Install v0.13.0 as follows:
+
+1. Stop active pipelines and close the LocalAI launcher. Close a manually started KoboldCpp instance if the Runtime Manager needs to switch models.
+2. Extract the ZIP directly into `C:\LocalAI`, preserving folders.
+3. Run the optional preflight:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_PipelineOutputContracts_v0.13.0.ps1 -PreflightOnly
+```
+
+4. Run `Apply_LocalAI_PipelineOutputContracts_v0.13.0.bat`.
+5. Restart `Start_LocalAI.bat`.
+6. Run Pipeline Runner option 10.
+
+The new output-contract diagnostic contains 15 checks. Its expected result is 15 PASS and 0 FAIL. This package has passed static checks and ZIP integrity validation, but it has not been executed under Windows PowerShell 5.1 here.
+
+For the next live benchmark, run only the new validated Gemma pipeline, using the same Kestrel input. Opt into `Kestrel_Model_Comparison`.
+
+Do not run the original Gemma pipeline again just to create another control. The uploaded result is already archived. Do not add another Ornith attempt to this particular Kestrel test either.
+
+The important comparison is now:
+
+| Metric | Existing Gemma control | New validated Gemma |
+|---|---|---|
+| Gemma analysis quality | Observed | Same model and role |
+| Gemma handoff | Clipped downstream | Increased allowance |
+| Stheno draft contract | Not enforced | Deterministic check |
+| Phi false `PASS` | Accepted | Mechanically overruled after draft contract failure |
+| Final word count | Not enforced | Enforced |
+| Failed output handling | Completed despite defects | Recovery case on final contract failure |
+| Shared benchmark logging | Dataset folder | Dataset folder plus engineering mirror |
+
+## 5. What this teaches us about the wider system
+
+The strongest finding is that **pipeline topology and enforcement can matter more than adding another model**.
+
+The Gemma stage did its job reasonably well. The workflow then lost information, accepted a bad audit and delivered a defective scene. Adding another reasoning model would not have fixed those failures.
+
+Our next engineering priorities should therefore be:
+
+1. **Workflow contract schema and dry-run.** Extend v0.13's output contracts into a general validator for workflow definitions, stage roles, handoffs, references, model profiles and resource requirements.
+2. **Common experiment registry.** Bring standalone model tests, poem tests, sampler comparisons, pipeline runs and RAG evaluations into one consistent engineering dataset with experiment IDs, hypotheses and measurable outcomes.
+3. **Substantive verification.** Develop separate tests for source fidelity, invented facts, chronology, player agency, evidence handling, task completion and literary quality. Structural compliance alone is insufficient.
+4. **Shared retrieval integration.** Continue with BGE-M3 and lexical retrieval where the task benefits from external reference material. Keep closed-world benchmarks like Kestrel free of unnecessary retrieval.
+5. **Controller architecture.** Once workflow definitions and validation contracts are stable, proceed toward the modular controller and thin UI adapters.
+
+The v0.13 package advances Phase 2 of the architecture roadmap. It does not pretend to finish the workflow schema, dry-run system or controller.
+
+**My recommendation:** install v0.13.0 and use the validated Gemma Kestrel variant as the next engineering experiment. It directly tests the biggest defect uncovered by the last run, while keeping model roles and sampling settings constant. That gives us a much cleaner measurement of whether better orchestration can recover quality from the models we already have.
+
+------------------------------------------------------------------------------
+
+MESSAGE 133
+Role: user
+Node ID: bce308a2-6591-4d97-b164-edd7bfe38eb3
+Message ID: bce308a2-6591-4d97-b164-edd7bfe38eb3
+Parent node: 3baff8a0-f2e1-4589-8a3b-32ccc59ad3c3
+Child nodes: 
+Created: 2026-12-19T07:15:47.189000Z
+Content type: text
+Branch: current
+
+those benchmark results sound to me like we compartmentalized way too little for what these small models likely are capable to. So their role shouldn't be the heavy analysis, but rather support, or the workload of a more complex task being broken down between them and possibly reassessed in some form or another. ? oh - and presets and settings probably too, to some degree. and is there a way to break down the user prompt into multiple conclusive parts with a clear task and delegate that automatically?
+*
+LocalAI Pipeline Output Contracts v0.13.0 diagnostics
+Timestamp: 2026-12-19T08:12:15.2713344+01:00
+PASS: 1 | FAIL: 1
+
+PASS: Unicode-aware word counter - Counts Unicode letters and numbers, including apostrophe-connected terms.
+FAIL: Diagnostic execution - Die Argumenttypen stimmen nicht überein.
+
+These checks exercise deterministic validation functions and static integration contracts. They do not generate text, load a model, verify Windows PowerShell parser/runtime compatibility, or prove that a model will follow its prompt.
+
+*
+I'd also add that every next new implementation should include another pipeline optimization attempt, after a benchmark, until we believe to touch the ceiling.
+
+------------------------------------------------------------------------------
+
+MESSAGE 134
+Role: assistant
+Node ID: 97e0d32e-0394-4f41-8fb6-f6448d50bdd0
+Message ID: 97e0d32e-0394-4f41-8fb6-f6448d50bdd0
+Parent node: bce308a2-6591-4d97-b164-edd7bfe38eb3
+Child nodes: 
+Created: 2026-12-19T07:15:56.719557Z
+Content type: text
+Branch: current
+
+Yes. The Kestrel result suggests we asked several small models to act as broad, general-purpose analysts, then expected later models to reconstruct and obey a large bundle of conclusions. That is an unnecessarily difficult job for 4B–9B models. A better architecture treats them as **bounded specialists**, with the task broken down before generation and the final synthesis reserved for a model that has enough capacity.
+
+I’ll turn that into a concrete design: prompt decomposition into a validated task graph, narrow specialist assignments, selective reassessment, and model-specific presets. I’ll also inspect the v0.13 diagnostic failure and repair it before treating that release as a stable foundation. And I’ll make the benchmark-then-optimize loop a mandatory part of future implementation increments, not an optional afterthought.
+
+------------------------------------------------------------------------------
+
+MESSAGE 136
+Role: assistant
+Node ID: 7e3bff53-d58c-4198-94da-3f51a2898572
+Message ID: 7e3bff53-d58c-4198-94da-3f51a2898572
+Parent node: 51017d47-9def-4289-ad7c-a3be20bb0e3c
+Child nodes: 
+Created: 2026-12-19T07:20:03.109843Z
+Content type: text
+Branch: current
+
+Yes. I think this is a fairly fundamental change to the architecture, and probably a more productive direction than continually adding models to a council.
+
+The distinction is between **asking a small model to solve a complicated problem** and **asking several small models to complete well-defined pieces of a complicated problem**. Those are very different workloads.
+
+A 4B–9B model might be mediocre at independently investigating a complex scenario, maintaining ten competing constraints and producing a coherent conclusion. That doesn't mean it is useless. It may be quite good at extracting a timeline, identifying contradictions in a short passage, checking one NPC's knowledge boundaries or transforming a set of facts into a structured record.
+
+The challenge is to design the work around those capabilities.
+
+## 1. Proposed architecture: task decomposition and specialist execution
+
+I would introduce a new layer before the existing pipeline stages.
+
+<box border radius="lg" padding={3} gap={2}>
+  <title size="lg">Proposed task execution architecture</title>
+  <box background="surface-secondary" radius="md" padding={3} align="center">
+    **Original user prompt**
+
+    <text color="secondary" size="xs">Preserved exactly, never replaced by a summary</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box border radius="md" padding={3} gap={1}>
+    **1. Prompt decomposition**
+
+    Extract requests, questions, constraints, prohibitions, facts and deliverables.
+    <text color="secondary" size="xs">Create an obligation register and task plan.</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box border radius="md" padding={3} gap={2}>
+    **2. Specialist task execution**
+    <grid columns={2} gap={2}>
+      <grid-item>
+        <box background="surface-secondary" radius="md" padding={2}>
+          **Fact extraction**
+
+          <text size="xs" color="secondary">Source-bound facts and claims</text>
+        </box>
+      </grid-item>
+      <grid-item>
+        <box background="surface-secondary" radius="md" padding={2}>
+          **Chronology**
+
+          <text size="xs" color="secondary">Dates, ordering and uncertainty</text>
+        </box>
+      </grid-item>
+      <grid-item>
+        <box background="surface-secondary" radius="md" padding={2}>
+          **Knowledge boundaries**
+
+          <text size="xs" color="secondary">Who knows what and why</text>
+        </box>
+      </grid-item>
+      <grid-item>
+        <box background="surface-secondary" radius="md" padding={2}>
+          **Deterministic tools**
+
+          <text size="xs" color="secondary">Arithmetic, validation and retrieval</text>
+        </box>
+      </grid-item>
+    </grid>
+    <text color="secondary" size="xs">Each task receives its own objective, sources, role, output format and completion criteria.</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box border radius="md" padding={3}>
+    **3. Reassessment and adjudication**
+
+    Check evidence, identify contradictions, challenge uncertain conclusions and reject unsupported claims.
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box border radius="md" padding={3}>
+    **4. Synthesis**
+
+    A writing or response model receives the validated findings and produces the actual requested deliverable.
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box background="surface-secondary" radius="md" padding={3} align="center">
+    **5. Final obligation and quality checks**
+
+    Verify that all original requests were answered and all output contracts were met.
+  </box>
+</box>
+
+The important distinction is that a specialist doesn't get to decide what the entire task means. It gets a bounded assignment and returns a result that can be checked.
+
+### What an individual task should contain
+
+Each task should have a structured record along these lines:
+
+| Field | Purpose |
+|---|---|
+| Task ID | Unique identity |
+| Parent obligations | Which original user instructions it fulfils |
+| Objective | One clearly defined task |
+| Inputs | Relevant source excerpts and references |
+| Dependencies | Which earlier tasks must finish |
+| Role | Extractor, chronology specialist, auditor, writer, etc. |
+| Output schema | Exact fields and expected data types |
+| Evidence requirements | What supports each conclusion |
+| Acceptance criteria | What constitutes completion |
+| Model and preset | Which model configuration performs it |
+| Token budget | Maximum input and output allocation |
+
+This allows the runner to distinguish a completed task from an incomplete or disputed one.
+
+An output might contain:
+
+```json
+{
+  "task_id": "timeline_01",
+  "status": "accepted",
+  "findings": [
+    {
+      "claim": "The silhouette was observed at approximately 02:22",
+      "evidence": "Watch correction: 02:30 minus eight minutes",
+      "certainty": "approximate"
+    }
+  ],
+  "unresolved": [
+    "Identity of the observed person"
+  ]
+}
+```
+
+The important part is that uncertainty and unresolved facts are valid results. Models must not be rewarded for filling every empty field with something they invented.
+
+## 2. Automatic prompt decomposition
+
+Yes, we can make this automatic, and I think it should become a shared LocalAI service rather than something implemented separately in every pipeline.
+
+Consider a prompt containing five different requests:
+
+- Analyse a document.
+- Compare its claims with another source.
+- Check several calculations.
+- Identify contradictions.
+- Produce a written report.
+
+The decomposition layer might create:
+
+| Task | Assigned role | Dependency |
+|---|---|---|
+| Extract relevant statements | Fact extractor | None |
+| Extract comparison source | Fact extractor | None |
+| Verify calculations | Calculator | None |
+| Compare evidence | Evidence auditor | First two |
+| Identify contradictions | Consistency specialist | Evidence comparison |
+| Write final report | Synthesizer | All accepted results |
+
+The coordinator then dispatches the tasks automatically.
+
+**There is one important safeguard:** the planner itself must not be trusted to decide that it has captured everything. We need a separate obligation-coverage check against the original prompt. Every request and constraint must be accounted for, or explicitly flagged as unresolved.
+
+I would also limit recursive decomposition. One planning pass, one bounded correction of an invalid plan, then execution. Otherwise we risk building a committee whose only accomplishment is creating more committees.
+
+## 3. Models and presets need to become role-specific
+
+This is the other major change.
+
+We currently think too much in terms of a model having a general-purpose generation preset. In reality, the same model can behave quite differently depending on whether it is extracting evidence, checking a claim, writing prose or planning a task.
+
+I propose storing model-role configurations separately.
+
+| Role | Candidate behaviour | Candidate generation style |
+|---|---|---|
+| Task planner | Structured, conservative, explicit dependencies | Analytical |
+| Fact extractor | Narrow, literal, source-bound | Analytical |
+| Chronology specialist | Precise, low-variance output | Analytical |
+| Independent critic | Challenges particular claims, not everything | Analytical |
+| Writer | More expressive, maintains voice and continuity | Creative / Roleplay |
+| Final synthesizer | Integrates accepted results without expanding scope | Balanced |
+
+These are starting hypotheses, not universal sampler settings.
+
+For every model-role combination, we should benchmark temperature, top-p, top-k, repetition controls, Min-P, reasoning mode and output budget separately. We also need to verify that KoboldCpp actually receives the intended parameters.
+
+And we must keep four different controls separate:
+
+- Sampling settings determine how tokens are selected.
+- Model-specific thinking settings determine whether and how a model exposes reasoning.
+- Workflow depth determines how much work the system performs.
+- Resource settings determine the runtime and memory cost.
+
+A higher temperature isn't additional reasoning. More agents aren't automatically better analysis. A larger output ceiling doesn't guarantee a more complete answer.
+
+## 4. The Kestrel experiment: an actual first decomposition attempt
+
+I've included a new experimental pipeline in the hotfix package.
+
+<badge color="success">New experimental variant included</badge>
+
+The new six-stage configuration is:
+
+| Stage | Model | Restricted assignment |
+|---|---|---|
+| 1 | DeepSeek 8B | Chronology and temporal uncertainty only |
+| 2 | Phi 4 Mini | NPC knowledge and player-agency extraction only |
+| 3 | Gemma 4 | Cross-checks both specialist reports against source facts |
+| 4 | Stheno 8B | Writes scene from adjudicated brief |
+| 5 | Phi 4 Mini | Audits the actual scene |
+| 6 | Stheno 8B | Final integration |
+
+The two specialist reports are independently checked by Gemma. The writer receives the adjudicated result rather than having to derive the whole analytical picture from scratch.
+
+The existing Gemma control remains untouched.
+
+**Why keep sampler presets unchanged?** Because this experiment should primarily test whether dividing the analytical work improves the result. Changing sampler values at the same time would make it difficult to know what actually helped.
+
+This is our first measured attempt at the proposed structure, not yet the general-purpose dynamic task-graph engine.
+
+## 5. v0.13.1 hotfix and experiment package
+
+Your v0.13.0 diagnostic failed after the Unicode test, before the actual quality-gate tests could complete.
+
+The likely problem is PowerShell 5.1 handling of generic .NET collections used in the validator's return objects and diagnostic harness. I've replaced those paths with ordinary arrays, and the diagnostic now isolates individual tests instead of collapsing everything into one error.
+
+<box border radius="lg" padding={3} gap={2}>
+  **LocalAI Pipeline Output Contracts v0.13.1**
+
+  <badge color="success">Package built and archive verified</badge>
+
+  [Download v0.13.1 and the specialist-decomposition experiment](sandbox:/mnt/data/LocalAI_PipelineOutputContracts_SpecialistDecomposition_v0.13.1_Update.zip)
+
+  <text color="secondary" size="xs">SHA-256</text>
+  `9edae474a054b8caaea8b8bc04345a398c127bdf5e1de83c35670c6e34996875`
+
+  Also saved in your Library:
+
+  `LocalAI_PipelineOutputContracts_SpecialistDecomposition_v0.13.1_Update.zip`
+</box>
+
+The package replaces only the output validator and its diagnostic. It adds the new six-stage Kestrel pipeline and a design note for the future task-graph architecture. The pipeline engine and runner are not replaced.
+
+### Installation
+
+1. Stop running pipelines and close the LocalAI launcher.
+2. Extract the ZIP into `C:\LocalAI`, preserving folders.
+3. Run the optional preflight:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_PipelineOutputContracts_v0.13.1.ps1 -PreflightOnly
+```
+
+4. Run `Apply_LocalAI_PipelineOutputContracts_v0.13.1.bat`.
+5. Restart LocalAI.
+6. Run Pipeline Runner option 10.
+
+The new diagnostic contains **17 checks**. Expected result: 17 PASS, 0 FAIL.
+
+I have verified the package hashes, JSON, stage references, prompts and archive integrity. I cannot execute Windows PowerShell 5.1 here, so I won't pretend the reported error has been locally reproduced or that this hotfix has already passed your runtime test.
+
+After the diagnostic passes, run the new specialist-decomposition Kestrel pipeline using the same benchmark input and opt into `Kestrel_Model_Comparison`.
+
+## 6. How I would evolve the entire engineering project
+
+Your additional requirement about benchmarking every implementation should become a formal development rule.
+
+I would use this cycle:
+
+<list connector="solid" marker="number" gap={2}>
+  <list-item>
+    **Benchmark the current implementation**
+
+    Preserve the baseline output, stage data, settings, resource measurements and failures.
+  </list-item>
+  <list-item>
+    **Identify the largest measurable weakness**
+
+    Don't optimize whichever component looks interesting. Optimize the bottleneck demonstrated by the results.
+  </list-item>
+  <list-item>
+    **Implement one meaningful optimization**
+
+    Change the workflow structure, role assignment, handoff, model configuration, retrieval or verification.
+  </list-item>
+  <list-item>
+    **Benchmark the new version**
+
+    Use the same test input and comparison criteria. Preserve the old definition and results.
+  </list-item>
+  <list-item>
+    **Repeat until returns diminish**
+
+    Stop adding complexity when improvements become small, unreliable or not worth their extra resource cost.
+  </list-item>
+</list>
+
+We should also compare more than final answer quality. We need stage-level accuracy, obligation coverage, unsupported claims, handoff losses, false approvals, token use, model-switch time, total latency, RAM, VRAM and temperatures.
+
+Eventually we can answer questions such as:
+
+- Does splitting a complex task improve accuracy?
+- Which tasks should be handled deterministically rather than by a model?
+- Does a second reviewer actually catch errors?
+- Which model is best for each narrow role?
+- Which model-specific preset gives the best result?
+- How much extra latency does another stage justify?
+- When does additional decomposition stop helping?
+
+The architecture document included in v0.13.1 records the proposed task-graph design, task schema, validation rules and benchmark methodology.
+
+**My main recommendation is to stop designing around a council of models and start designing around a graph of tasks.** Models become interchangeable workers. Their value comes from how well they perform a defined task, not how impressively they can pretend to be a general-purpose investigator. The final model should inherit validated work, not inherit five pages of competing opinions.
+
+------------------------------------------------------------------------------
+
+MESSAGE 137
+Role: user
+Node ID: 978d6606-5642-4da0-aa5c-76ce9ee0395f
+Message ID: 978d6606-5642-4da0-aa5c-76ce9ee0395f
+Parent node: 7e3bff53-d58c-4198-94da-3f51a2898572
+Child nodes: 
+Created: 2026-12-19T07:32:37.885000Z
+Content type: text
+Branch: current
+
+future patches should also adress the existing benchmark pipelines and assess their necessity to remain. the original kestrel runs can now be deleted from the list, as we don't need to return to these particular ones. 
+*
+Pipeline number: 4
+
+Operation failed: Unsupported pipeline SchemaVersion.
+Location: C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:345
+Code: if ([int]$definition.SchemaVersion -ne 1) { throw 'Unsupported pipeline SchemaVersion.' }
+
+------------------------------------------------------------------------------
+
+MESSAGE 139
+Role: assistant
+Node ID: 3ec6ccd7-0bdc-416f-b671-ac3d87807dd5
+Message ID: 3ec6ccd7-0bdc-416f-b671-ac3d87807dd5
+Parent node: 8853d378-f4d9-4dd5-b4e0-018046142c08
+Child nodes: 
+Created: 2026-12-19T07:32:44.681461Z
+Content type: text
+Branch: current
+
+The failure is straightforward: the new specialist pipeline declares a schema version that the currently installed runner does not support. The pipeline isn't failing because of Gemma, DeepSeek or the task decomposition. It is rejected before execution by the runner's schema check.
+
+I'll fix compatibility rather than upgrade the runner unnecessarily. In the same patch, I'll remove the two superseded Kestrel definitions from the selectable pipeline list while preserving their run logs and benchmark records. I’ll also add an explicit review of existing benchmark pipelines to the patching rules, so future releases assess whether each one should remain active, become a regression test, or be retired.
+
+------------------------------------------------------------------------------
+
+MESSAGE 146
+Role: assistant
+Node ID: 6ec26d11-5041-4f13-8e7a-6b0e3892b61f
+Message ID: 6ec26d11-5041-4f13-8e7a-6b0e3892b61f
+Parent node: efce1f4f-f61d-4d90-be70-7f1a11751545
+Child nodes: 
+Created: 2026-12-19T07:34:22.331522Z
+Content type: text
+Branch: current
+
+I found the exact cause: the v0.13.1 specialist JSON was accidentally stamped `SchemaVersion: 3`, even though the installed runner explicitly accepts only version `1`. The other Kestrel definitions in the same release line use version `1`, so this is a packaging mistake, not a need to change the engine's schema support.
+
+I'll keep the broad Gemma quality-gated pipeline as the control, keep the specialist pipeline as the candidate, and archive the two superseded original Kestrel definitions below the active pipeline folder. That removes them from the menu without destroying their definitions or historical benchmark data.
+
+------------------------------------------------------------------------------
+
+MESSAGE 151
+Role: assistant
+Node ID: e00933d8-183f-4145-b7e1-346fc8cf4fd6
+Message ID: e00933d8-183f-4145-b7e1-346fc8cf4fd6
+Parent node: 8f69c3d1-5b4d-4c76-8f6e-b5ff1fc3a62d
+Child nodes: 
+Created: 2026-12-19T07:35:58.896789Z
+Content type: text
+Branch: current
+
+The cause is confirmed: the specialist pipeline was accidentally created with `SchemaVersion: 3`. Your installed Pipeline Runner explicitly accepts `SchemaVersion: 1`. It was rejected before any model was loaded.
+
+I've corrected the definition rather than changing the runner.
+
+## LocalAI v0.13.2
+
+<badge color="success">Package built and ZIP verified</badge>
+
+[Download LocalAI v0.13.2: Schema Fix and Kestrel Pipeline Cleanup](sandbox:/mnt/data/LocalAI_PipelineOutputContracts_KestrelLifecycle_v0.13.2_Update.zip)
+
+SHA-256:
+
+`54ed600470414b4fa6a1520d521c802e742acd9b34eeb70d8b99c468462fffc0`
+
+Also uploaded to your Library:
+
+`LocalAI_PipelineOutputContracts_KestrelLifecycle_v0.13.2_Update.zip`
+
+### What changed
+
+**1. Specialist pipeline compatibility**
+
+The specialist pipeline now declares `SchemaVersion: 1`. Its six stages, models, prompts, sampler settings, token budgets and output gates are unchanged.
+
+**2. Original Kestrel pipelines archived**
+
+I've interpreted your request as removing the two superseded definitions from the selectable Pipeline Runner menu, rather than deleting historical benchmark evidence.
+
+| Pipeline | Decision |
+|---|---|
+| Original Kestrel with Ornith | <badge color="warning">Archive</badge> |
+| Original broad-analysis Kestrel with Gemma | <badge color="warning">Archive</badge> |
+| Gemma with deterministic output gates | <badge color="success">Keep as control</badge> |
+| Gemma specialist decomposition | <badge color="success">Keep as experiment</badge> |
+
+The two archived definitions go under:
+
+```text
+C:\LocalAI\Config\Pipelines\
+    Archive\Superseded_Kestrel_Baselines\
+```
+
+The Runner scans only the top-level pipeline folder, so they disappear from the selectable list.
+
+**Their benchmark runs, logs, calculation reports and original definitions are preserved.** Nothing in the historical engineering evidence is deleted.
+
+The installer verifies the original files' hashes before archiving them. It refuses to archive unexpected local modifications.
+
+**3. Future benchmark-pipeline reviews**
+
+The package includes `BENCHMARK_PIPELINE_DISPOSITION_v0.13.2.txt`, establishing a rule for future patches:
+
+Every existing benchmark pipeline gets an explicit decision: keep active, retain as a regression control, archive from the menu, or remove with approval.
+
+Every substantive implementation must also benchmark its baseline, attempt an optimization motivated by the results, and measure the optimized version. We continue that cycle until improvements become marginal or their complexity and resource cost stop being worthwhile.
+
+## Installation
+
+1. Stop running pipelines and close LocalAI.
+2. Extract the ZIP into `C:\LocalAI`, preserving folders.
+3. Run the preflight:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_PipelineOutputContracts_v0.13.2.ps1 -PreflightOnly
+```
+
+4. Run `Apply_LocalAI_PipelineOutputContracts_v0.13.2.bat`.
+5. Restart `Start_LocalAI.bat`.
+6. Run Pipeline Runner option 10.
+
+<text color="success" weight="medium">Expected diagnostic result: 22 PASS, 0 FAIL.</text>
+
+The updated diagnostics include explicit checks for the schema version, active-menu discovery, archive preservation and benchmark disposition documentation.
+
+I verified the package manifest, file hashes, JSON, six stage definitions, handoff references and ZIP integrity. Windows PowerShell 5.1 execution is still unverified here.
+
+After diagnostics pass, select the pipeline by its name, **Kestrel Shelf Benchmark: Gemma + narrow specialist decomposition**. Its menu number may have changed because the two old entries are gone.
+
+------------------------------------------------------------------------------
+
+MESSAGE 152
+Role: user
+Node ID: c280fbd7-70ef-4c44-bc9d-85d8f9c3342f
+Message ID: c280fbd7-70ef-4c44-bc9d-85d8f9c3342f
+Parent node: e00933d8-183f-4145-b7e1-346fc8cf4fd6
+Child nodes: 
+Created: 2026-12-19T07:39:18.434778Z
+Content type: text
+Branch: current
+
+LOCALAI PIPELINE RELIABILITY v0.10.2.5 - SUMMARY
+Completed: 2026-12-19T08:37:43.0060108+01:00
+PASS: 8 | FAIL: 7 | INFO: 2
+Individual reports: C:\LocalAI\Logs\Diagnostics\PipelineReliability_v0.10.2.5\20261219_083742_348
+
+PASS  01_Engine_Load_And_Core_Functions.txt - Engine load and required functions
+PASS  02_Token_Budget_Unit_Tests.txt - Token-budget unit tests
+PASS  03_UTF8_Encoding_Unit_Test.txt - UTF-8 request-body encoding test
+FAIL  04_Pipeline_Definition_Validation.txt - Pipeline definition and handoff validation
+PASS  05_Recovery_Council_Integration.txt - Recovery Council configuration and runner wiring
+PASS  08_Chain_Awareness_And_Handoff_Validation.txt - Chain-aware stage instructions and lean handoffs
+PASS  06_Recovery_Case_Storage_Roundtrip.txt - Recovery-case storage round-trip
+FAIL  09_Stage_Model_Preflight_Inventory.txt - Stage model and generation-profile preflight
+INFO  07_Existing_Compute_And_Calculator_Compatibility.txt - Existing compute policy and calculator compatibility
+FAIL  10_DeepSeek_Reasoning_Only_Handoff.txt - DeepSeek reasoning-only handoff and auditor enforcement
+FAIL  11_Kestrel_Deterministic_Calculation_Integration.txt - Kestrel deterministic calculation plan and pipeline injection
+FAIL  12_Kestrel_Literary_Integration_Validation.txt - Kestrel stage order, reasoning audit, and final literary integration
+INFO  13_Qwen3_Reranker_Runtime_Readiness.txt - Qwen3-Reranker file and runtime readiness inspection
+PASS  14_Installer_Preflight_Regression_Test.txt - Installer optional-property and file-transaction regression test
+FAIL  15_Pipeline_Input_Binding_Regression_Test.txt - Pipeline input override binding and default benchmark source
+FAIL  16_Kestrel_Compact_Audit_Reference.txt - Kestrel compact audit reference and output-budget regression
+PASS  17_Recovery_Council_Compact_Packet.txt - Recovery Council compact packet and source-preservation regression
+
+LIVE TESTS NOT PERFORMED BY THIS LOCAL DIAGNOSTIC:
+- KoboldCpp live Unicode tokenizer requests. Use Pipeline Runner option 8 with a model loaded.
+- Actual model loading/switching, GPU/VRAM fit, model quality and end-to-end generation.
+- Thermal response under BGE indexing or CPU-offloaded model inference.
+This diagnostic does not perform embeddings, OCR, actual reranking endpoint calls, or chat model generation. It runs only the deterministic Kestrel calculation verifier and disposable local file tests.
+
+*
+diagnostics returned fine with the initial fix - that only returned the error after that and before I attempted to start the benchmark.
+
+------------------------------------------------------------------------------
+
+MESSAGE 154
+Role: assistant
+Node ID: be9b49b0-db1b-41fd-8d3a-398592eca3b4
+Message ID: be9b49b0-db1b-41fd-8d3a-398592eca3b4
+Parent node: 1ab82588-e113-4d49-ad23-57e1f39b04f9
+Child nodes: 
+Created: 2026-12-19T07:39:28.591282Z
+Content type: text
+Branch: current
+
+Understood on the order: the v0.13.1 diagnostic fix passed its own check; the `Unsupported pipeline SchemaVersion` error appeared afterward, when you selected the new pipeline, before any benchmark generation began. So that error is a definition-compatibility fault, not a diagnostic failure and not a model/runtime failure.
+
+The summary you pasted is a separate, older Pipeline Reliability v0.10.2.5 suite. Its seven failures are concentrated in the legacy pipeline definitions and Kestrel-specific regressions. Since v0.13.2 archives two of those definitions, some older checks may now be testing components we deliberately retired. I’ll separate obsolete checks from genuine regressions rather than treating the seven as seven new engine failures.
+
+------------------------------------------------------------------------------
+
+MESSAGE 163
+Role: assistant
+Node ID: 1291331a-f02c-481b-be3e-972d6e0b9c21
+Message ID: 1291331a-f02c-481b-be3e-972d6e0b9c21
+Parent node: 1c4d19d9-90f1-4db8-ac89-80e296bdb431
+Child nodes: 
+Created: 2026-12-19T07:40:50.441676Z
+Content type: text
+Branch: current
+
+Understood. There are two separate issues here, and I conflated them in my previous response.
+
+**The chronology is:**
+
+1. The v0.13.1 output-contract diagnostic fix ran successfully.
+2. You selected the new specialist Kestrel pipeline.
+3. The runner rejected its unsupported `SchemaVersion`.
+4. No model was loaded and no benchmark generation was attempted.
+
+That schema error is a pipeline-definition compatibility problem. It is not evidence of a model failure.
+
+## The 8 PASS / 7 FAIL report
+
+I inspected the v0.10.2.5 diagnostic source. The seven failures are explained by an important mismatch: **that diagnostic still expects the original Kestrel pipeline to exist in the active pipeline folder.**
+
+Our v0.13.2 lifecycle patch deliberately archived it.
+
+| Failed test | Why the old diagnostic now fails |
+|---|---|
+| 04 Pipeline Definition Validation | Expects the original Kestrel JSON among five active definitions. |
+| 09 Stage Model Preflight | Attempts to inspect the original Kestrel definition at its former location. |
+| 10 DeepSeek Reasoning Handoff | Expects the old DeepSeek → Ornith Kestrel chain. |
+| 11 Calculation Integration | Looks for the original Kestrel definition and its calculation plan declaration. |
+| 12 Literary Integration | Expects the old five-stage Ornith pipeline. |
+| 15 Input Binding | Looks for the old pipeline's default input declaration. |
+| 16 Compact Audit Reference | Expects the old Ornith audit stage and reference configuration. |
+
+These are obsolete diagnostic assumptions, not seven independent failures in the current engine.
+
+The original Kestrel lifecycle change explains the discrepancy: the old definitions were removed from the active menu, while the Gemma quality-gated control and specialist experiment replaced them. <FileCite ref_id="turn24file9" /> <FileCite ref_id="turn16file0" />
+
+The eight passing tests are still useful evidence: engine loading, token budgeting, UTF-8 serialization, recovery integration, chain awareness, recovery storage and installer transaction tests passed.
+
+## One correction I owe you
+
+I previously gave an expected result of 22 PASS and 0 FAIL for the reliability diagnostics after v0.13.2.
+
+That expectation was wrong. The v0.13.2 package did not replace the old v0.10.2.5 reliability diagnostic, so it could not have removed those seven stale checks.
+
+We should not reintroduce the retired pipelines just to make an outdated test suite turn green. That would be remarkably backwards engineering.
+
+## What needs to happen next
+
+The reliability suite itself needs a lifecycle-aware update:
+
+- Validate all currently active pipeline definitions dynamically.
+- Check the Gemma quality-gated control and the specialist decomposition pipeline separately.
+- Verify their respective model roles, references, handoffs, calculation plans and output gates.
+- Confirm that the two superseded Kestrel definitions exist in the archive and are absent from the active menu.
+- Retain the existing recovery, tokenizer, encoding and installer tests.
+- Report archived pipelines as archived, not failed.
+
+The new suite should also distinguish **a diagnostic that cannot test an archived component** from an actual regression.
+
+For now, don't interpret the seven failures as reasons to change the models or their presets. And don't start another Kestrel generation until the v0.13.2 schema correction has been installed and the active pipeline has passed preflight.
+
+The next patch should update the diagnostics alongside the active benchmark definitions, rather than leaving the old test suite behind again.
+
+------------------------------------------------------------------------------
+

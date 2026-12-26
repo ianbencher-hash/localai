@@ -1,0 +1,2370 @@
+Conversation: Reddit Filtering Requirements (8)
+Filename theme: Reddit Filtering Requirements (8)
+Conversation ID: 6b279103-80bc-83e8-b6e9-c29723dfc2a3
+Created UTC: 2026-12-20T08:25:42.137256Z
+Updated UTC: 2026-12-20T20:40:50.141029Z
+Source member: conversations-001.json
+Mapping nodes: 213; message nodes: 212
+All mapping nodes and raw message content are preserved in the accompanying JSONL files.
+
+==============================================================================
+
+MESSAGE 1
+Role: assistant
+Node ID: d6140937-2fba-4d5e-9f8e-033304dbbbef
+Message ID: d6140937-2fba-4d5e-9f8e-033304dbbbef
+Parent node: eb382596-def2-4ac4-be2c-8b981f57ca8b
+Child nodes: 
+Created: 2026-12-20T08:09:43.163762Z
+Content type: text
+Branch: current
+
+I chose **benchmark design first, separately from implementation**. The new benchmark workbench is now specified, with the thermal monitoring approach designed alongside it.
+
+There is enough here to begin building a proper test library rather than improvising individual benchmark prompts whenever we need another experiment.
+
+## 1. The benchmark workbench
+
+<badge color="success">Design package v0.1 complete</badge>
+
+<box border radius="lg" padding={3} gap={3}>
+  <grid columns={2} gap={3}>
+    <grid-item>
+      <title size="2xl" color="default" tabularNums>5</title>
+      <text color="secondary" size="xs">Initial model packs</text>
+    </grid-item>
+    <grid-item>
+      <title size="2xl" color="default" tabularNums>20</title>
+      <text color="secondary" size="xs">Model-to-benchmark assignments</text>
+    </grid-item>
+    <grid-item>
+      <title size="2xl" color="default" tabularNums>14</title>
+      <text color="secondary" size="xs">Defined benchmark scenes</text>
+    </grid-item>
+    <grid-item>
+      <title size="2xl" color="default" tabularNums>3–4</title>
+      <text color="secondary" size="xs">Initial presets per model</text>
+    </grid-item>
+  </grid>
+  <divider color="subtle"/>
+  **Initial model packs**
+
+  | Model | Four benchmark roles |
+  |---|---|
+  | Phi | Chronology, NPC knowledge, claim classification, planning |
+  | Nemotron | Chronology, NPC knowledge, planning, auditing |
+  | Gemma | Adjudication, claim detection, synthesis, semantic audit |
+  | DeepSeek | Causal reasoning, planning, hypotheses, final consistency |
+  | Stheno | Scene drafting, integration, dialogue, constrained revision |
+</box>
+
+The benchmark scenes are independent of models. That lets us reuse the same chronology and knowledge-boundary tests across Phi and Nemotron, for example, without giving one model an easier examination.
+
+The existing Boreal Water Station benchmark has also been corrected in the new specification: ten required events, maximum ten events, and explicit rules about not applying a single clock comparison backwards through time.
+
+The registry contains the model-to-benchmark assignments, preset definitions, execution rules and required run-record fields.
+
+## 2. Running benchmark sessions
+
+The proposed action is:
+
+**Run all configured presets for this benchmark (sequential)**
+
+That will run a fresh instance for every preset of the selected model and benchmark, with a thermal check between generations.
+
+You can queue multiple benchmarks, and LocalAI will execute them serially. Results are never overwritten, and interrupted queues retain checkpoints.
+
+One important detail: I did not force every model to have four or five sampler variations just to fill menu entries. Stheno currently has three meaningful temperature conditions. Gemma has conditional thinking-mode experiments. Nemotron has four conditions. Unsupported settings remain unavailable instead of pretending the template supports them.
+
+## 3. Reading the OMEN's temperatures
+
+The most interesting discovery is <Entity value="OmenMon" category="software" disambig="Open-source HP OMEN hardware monitoring and control utility"/>.
+
+It can read the laptop's embedded-controller temperature sensors through HP's WMI/ACPI interface. Its documented sensor identifiers include:
+
+- `CPUT`: CPU temperature.
+- `GPTM`: GPU temperature, active when the discrete GPU is in use.
+- `RTMP`, `TMP1`, and `TNT2`–`TNT5`: additional channels to identify on the actual machine. <Cite refs={["turn391544search0","turn391544search3","turn951914view1"]}/>
+
+<row align="center" gap={2}>
+  <AsyncImage query="OmenMon HP Omen hardware monitoring temperature sensor graphical interface" aspectRatio="16:9" maxWidth="116px"/>
+  <box flex="1" gap={1}>
+    **[OmenMon official repository](https://github.com/OmenMon/OmenMon)**
+
+    <text color="secondary" size="xs">Lightweight, Windows command-line and GUI monitoring.</text>
+    <Link url="https://omenmon.github.io/cli" title="Command-line documentation"/>
+  </box>
+</row>
+
+A candidate read-only test command is:
+
+```text
+OmenMon.exe -Ec CPUT GPTM RTMP TMP1 TNT2 TNT3 TNT4 TNT5 -Bios Temp
+```
+
+This queries temperature readings. It does not request fan changes, power changes or thermal-profile changes.
+
+OmenMon also exposes write operations, so our eventual adapter must be strictly allowlisted. The LLMs must never be allowed to construct arbitrary commands for it. Compatibility with your particular AMD OMEN still needs testing.
+
+The alternative is <Entity value="LibreHardwareMonitor" category="software" disambig="Open-source Windows hardware monitoring library"/>. It has an embeddable library supporting .NET Framework 4.7.2, which can work with the existing Windows PowerShell 5.1 environment without requiring us to install .NET 10. However, some sensors may require administrator privileges or a supported hardware-access driver. <Cite refs={["turn366023view0","turn366023view1"]}/>
+
+**My preference is to test OmenMon first**, because it is designed specifically around HP hardware. No new runtime or driver should be installed until the read-only sensor test establishes what your machine actually exposes.
+
+## 4. Thermal policy
+
+The first implementation will use:
+
+- Temperature-aware cooldown where sensors work.
+- A 60-second timed fallback after qualifying heavy stages or generations lasting at least 45 seconds.
+- Hysteresis to prevent resuming just because one temperature reading briefly falls below a threshold.
+- A checkpoint and pause if temperature remains too high.
+
+We will not set arbitrary temperature thresholds before observing your actual sensor readings.
+
+## 5. Files produced
+
+<box border radius="lg" padding={3} gap={3}>
+  <box gap={1}>
+    **Complete design package**
+
+    [Download LocalAI Standalone Benchmark Workbench v0.1](sandbox:/mnt/data/LocalAI_Standalone_Benchmark_Workbench_v0.1.zip)
+
+    <text color="secondary" size="xs">Includes the benchmark specification, machine-readable registry, sensor-provider design, README and internal SHA-256 checksums.</text>
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    **Benchmark specification**
+
+    [Read the model packs, benchmark scenes, scoring and execution design](sandbox:/mnt/data/localai_benchmark_design_v0_1/Standalone_Model_Benchmark_Workbench_v0.1.md)
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    **Thermal sensor design**
+
+    [Read the OmenMon and LibreHardwareMonitor integration plan](sandbox:/mnt/data/localai_benchmark_design_v0_1/Thermal_Sensor_Provider_Design_2026-12-20.md)
+  </box>
+  <divider color="subtle"/>
+  <box gap={1}>
+    **Machine-readable registry**
+
+    [View StandaloneBenchmarkRegistry v0.1](sandbox:/mnt/data/localai_benchmark_design_v0_1/StandaloneBenchmarkRegistry_v0.1.json)
+  </box>
+</box>
+
+The ZIP passed integrity checks, its JSON registry parsed successfully, its internal file hashes matched, and all five active model packs contain four benchmark assignments each. This is a design package, not an installer.
+
+## 6. What I would do next
+
+The next engineering stage is to inspect the complete current LocalAI source and integrate the workbench behind a feature flag. I would implement the thermal adapter, sequential runner, queue/checkpoint system and diagnostics together, then test them in a disposable workspace before producing an installer.
+
+For that integration, I will need a current workspace source archive containing `Launcher`, `Config`, `Documentation`, diagnostics and installer files, but excluding the GGUFs and large RAG libraries. The v0.15.8 update ZIP alone is not a complete source snapshot.
+
+**The direction is now set:** LocalAI should be able to run a planned evening of model experiments, regulate its workload, collect the actual settings and telemetry, and hand us one coherent body of evidence. That is a much more useful foundation for the later self-learning controller than another collection of manually recorded sampler tests.
+
+------------------------------------------------------------------------------
+
+MESSAGE 2
+Role: user
+Node ID: 74f8a42b-01fe-477f-8f2f-17e2eb3057cf
+Message ID: 74f8a42b-01fe-477f-8f2f-17e2eb3057cf
+Parent node: d6140937-2fba-4d5e-9f8e-033304dbbbef
+Child nodes: 
+Created: 2026-12-20T08:26:45.257000Z
+Content type: text
+Branch: current
+
+It also has write operations for fans and power, so LocalAI would need a strict read-only adapter with a hardcoded command allowlist; - generally absolutely agreed and I wanted to write that for the vents anyway - but the option to limit power consumption of the cpu, before an anticipated heavy load... Might be worth considering, if it's an option. but the session end must restore the previous setting. 
+*
+well, here's plenty of files - I take it you don't need the .bat but only the .ps1 and .txt, together with the folders requested. Take all the time in the world. 
+*
+just me venting: sweet mother of god - why does this webpage sometimes not show that tiny window "context window full", without refreshing the page... uploaded the file into a chat that's no longer functional. well... it still let's me upload again here, so...
+
+------------------------------------------------------------------------------
+
+MESSAGE 3
+Role: assistant
+Node ID: 1bdc9ccd-7f9c-4516-b7ad-ce63c73ab71f
+Message ID: 1bdc9ccd-7f9c-4516-b7ad-ce63c73ab71f
+Parent node: 74f8a42b-01fe-477f-8f2f-17e2eb3057cf
+Child nodes: 
+Created: 2026-12-20T08:26:47.853264Z
+Content type: text
+Branch: current
+
+I’ll inspect the archive first, map its contents against the requested workspace structure, then review the PowerShell and text sources before deciding what can safely be integrated. I’ll also treat temporary CPU power limiting as a separate, opt-in control with explicit state capture and guaranteed restoration paths, not as an ordinary sensor feature.
+
+------------------------------------------------------------------------------
+
+MESSAGE 5
+Role: assistant
+Node ID: 623c2251-f9ef-45e2-8edb-3f01b2f1598e
+Message ID: 623c2251-f9ef-45e2-8edb-3f01b2f1598e
+Parent node: f7ec3d2b-e498-45c7-b84b-e4ab52286f1f
+Child nodes: 
+Created: 2026-12-20T08:26:52.863629Z
+Content type: text
+Branch: current
+
+The archive is substantially more complete than a small patch bundle: it includes the launcher, engine, modules, configuration, documentation, historical patch scripts, and diagnostic logs. I’m checking the archive’s internal layout and version markers now; the main risk is treating old patch payloads or archived pipelines as current source.
+
+------------------------------------------------------------------------------
+
+MESSAGE 10
+Role: assistant
+Node ID: b76594ad-2453-423c-a5ab-6df71bbaaa9c
+Message ID: b76594ad-2453-423c-a5ab-6df71bbaaa9c
+Parent node: 233bc179-ea7c-4b8c-868e-12d93951d2cc
+Child nodes: 
+Created: 2026-12-20T08:27:30.046892Z
+Content type: text
+Branch: current
+
+The snapshot confirms the installed baseline is v0.15.8, and it includes the complete current PowerShell implementation rather than only the prior installer payload. It also exposes a useful existing foundation: a central compute policy already controls CPU thread counts and scheduling priority, but explicitly does not change power limits. I’m tracing the runtime-switching and request-logging APIs before adding a separate benchmark runner, so it reuses the existing safety and provenance machinery instead of creating a second, inconsistent path.
+
+------------------------------------------------------------------------------
+
+MESSAGE 56
+Role: assistant
+Node ID: 9aa78384-bec6-40d1-bbbb-7f206fdf1049
+Message ID: 9aa78384-bec6-40d1-bbbb-7f206fdf1049
+Parent node: 2b2a6d64-dcf5-465d-a86b-7e727f32ff29
+Child nodes: 
+Created: 2026-12-20T08:30:25.155692Z
+Content type: text
+Branch: current
+
+The CPU power-control idea is worth keeping, but **not through OmenMon’s PL1 write command**. Its documentation says the current PL1 value cannot be queried. That makes exact restoration impossible unless another trusted source exposes the original value, so I would not let LocalAI change it and then guess what to restore. <Cite refs={["turn314371view0"]}/>
+
+There is a safer, less ambitious alternative: temporarily lower Windows’ **maximum processor performance percentage** for the active power plan. Windows exposes APIs to read and write the exact AC and DC values, so LocalAI can record them, apply a temporary ceiling, and restore the recorded values. This is a performance-state ceiling, **not a watt limit**, and the actual power reduction would depend on the machine and workload. <Cite refs={["turn751167search0","turn751167search1","turn751167search2","turn751167search3","turn751167search4"]}/>
+
+I would make that an explicitly enabled session option, with a persistent recovery journal and startup recovery after a crash. If restoration cannot be verified, the journal stays in place and another temporary cap is blocked. No OmenMon fan, BIOS, or power-write commands would be exposed to the model or to arbitrary pipeline arguments. 
+
+The uploaded archive came through intact. I used the full v0.15.8 source snapshot, including the PowerShell files, configuration, documentation and requested folders. I did not need the original `.bat`; the new package includes its own installer entry point.
+
+<row align="center" gap={3}>
+  <box flex="1" gap={1}>
+    **LocalAI v0.16.0: Standalone Model Benchmark Workbench**
+    <text color="secondary" size="xs">ZIP · 68 KB · SHA-256 verified</text>
+  </box>
+  <badge color="success">Built</badge>
+</row>
+
+[Download the v0.16.0 update](sandbox:/mnt/data/LocalAI_StandaloneBenchmarkWorkbench_v0.16.0.zip)
+
+SHA-256:
+`9f5c807996883ae10717472f824eefab9b116f73ef64b34b2267e7fea0450aa6`
+
+### What's included
+
+**Standalone model benchmarking**
+
+A separate, discovery-based module, leaving the existing Pipeline Runner menu and pipeline definitions untouched.
+
+- 14 benchmark scenes, including chronology, NPC knowledge, claim auditing, planning, adjudication, synthesis, causal reasoning, writing, dialogue and revision.
+- Five selectable model packs: Phi, Nemotron, Gemma, DeepSeek and Stheno. Four assigned benchmarks per model.
+- Ornith and the pending Qwen configuration remain quarantined.
+- Per-benchmark preset selection, sequential preset runs, repeats, queueing and interrupted-job recovery.
+- Serial execution, fresh requests, checkpoints and append-only run records under `Logs\Benchmarks\StandaloneModel`.
+
+Your two v0.2 specialist benchmarks are retained as the first two scenes. Their prompts have no added instructional system prompt. They receive deterministic JSON structure checks, but those checks do not assess whether the model's conclusions are correct. Semantic scoring remains a human review task for all 14 scenes.
+
+**Processor performance ceiling**
+
+The new queue option allows an explicitly requested Windows processor-performance ceiling from 20–99%. It records the original AC/DC values and restores them after the queued session.
+
+It is not a wattage or TDP limit. The actual effect on CPU power consumption will vary. It also has safeguards against overwriting a setting changed by another utility. When restoration cannot be verified, the recovery journal is retained rather than pretending everything is fine.
+
+A crash or forced termination is different from a normal session end: the temporary ceiling may remain until LocalAI starts again and attempts recovery. Read the included safety document before using this option.
+
+**OmenMon**
+
+The hardware probe uses a fixed read-only command allowlist:
+
+`-Bios FanCount FanLevel -Ec CPUT GPTM`
+
+No arbitrary arguments, fan writes, BIOS/EC writes or power writes are exposed. Sensor mapping still needs to be confirmed on your particular OMEN before temperature-driven automation is enabled. No automatic fan or thermal control has been added.
+
+### Important benchmark qualifications
+
+Two details affect comparisons:
+
+- Your supplied launch profiles currently specify **4,096 context**, whereas the historical screenshot showed 16,384. The patch records the actual launch profile and does not silently change it.
+- The current KoboldCpp launcher does not expose a verified Jinja Thinking toggle. Presets that request a thinking state are therefore recorded as **unverified**, rather than being presented as controlled ON/OFF comparisons.
+
+The Nemotron N0 configuration is also treated as a separately labelled replay, not as a substitute for the earlier observation.
+
+### Installation and validation
+
+1. Extract the update ZIP into `C:\LocalAI`.
+2. Run `Apply_LocalAI_StandaloneBenchmarkWorkbench_v0.16.0.bat`.
+3. The BAT performs a preflight check; the PowerShell installer repeats it immediately before making changes.
+4. Start LocalAI normally. The new module should be discovered automatically.
+
+The installer checks the expected v0.15.8 baseline and refuses to overwrite unrelated local modifications.
+
+**What I verified:** all 22 installation files match their manifest hashes and lengths; all 17 JSON files parse; the archive has no CRC errors; and the package inventory and key safety checks pass. I also caught and corrected a metadata-capture ordering defect during the final review.
+
+**What I could not verify:** actual installation and execution on Windows PowerShell 5.1, model switching and inference, Windows power-plan API behaviour, or OmenMon sensor readings on your laptop. This is static and package validation, not a claim of successful on-device testing.
+
+The context-window warning disappearing without a refresh is a particularly stupid interface failure. At least the second upload worked, and none of the source files appear to have been lost this time.
+
+------------------------------------------------------------------------------
+
+MESSAGE 57
+Role: user
+Node ID: 83e96636-abc8-4b3e-b06e-e9d58e12b9a8
+Message ID: 83e96636-abc8-4b3e-b06e-e9d58e12b9a8
+Parent node: 9aa78384-bec6-40d1-bbbb-7f206fdf1049
+Child nodes: 
+Created: 2026-12-20T15:17:10.282133Z
+Content type: text
+Branch: current
+
+alright, some things I've noticed in the first test:&#x20;
+
+standalone tests:&#x20;
+
+
+
+When trying to assemble a first run, I've selected the rerun of the boreal benchmark with phi, previous kobold-settings, not adding to a quque, but trying to run directly from that submenu:&#x20;
+
+"Benchmark job 1/4: Phi-4-mini-instruct | BM-CHRON-001 | P0-Observed\
+Job failed: Benchmark temperature outside 0..2.\
+\
+Benchmark job 2/4: Phi-4-mini-instruct | BM-CHRON-001 | P1-Greedy\
+Job failed: Benchmark top_p outside (0..1].\
+\
+Benchmark job 3/4: Phi-4-mini-instruct | BM-CHRON-001 | P2-Low\
+Job failed: Benchmark top_p outside (0..1].\
+\
+Benchmark job 4/4: Phi-4-mini-instruct | BM-CHRON-001 | P3-Moderate\
+Job failed: Benchmark temperature outside 0..2.\
+\
+Queue execution finished. Completed: 0; warnings: 0; failed: 4."
+
+
+
+\*
+
+Assembled queue out of phi and nemotron run, with different settings than the previous attempt for phi only, mentioned above:
+
+&#x20;4\. Run pending queue with temporary processor-performance ceiling\
+&#x20;5\. Resume interrupted jobs\
+&#x20;6\. Restore/recover processor-performance settings\
+&#x20;7\. Run OmenMon read-only hardware probe\
+&#x20;0\. Return to main launcher\
+\
+Select an option: 4\
+Maximum processor performance percentage (20-99; blank cancels): 80\
+This is a Windows processor performance ceiling, not a CPU watt/TDP limit.\
+\
+Workbench operation failed: Could not apply temporary processor ceiling; exact original indexes were restored: Ausnahme beim Festlegen von "AppliedAt": "Die Eigenschaft "AppliedAt" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist und festgelegt werden kann."
+
+
+
+\*
+
+
+
+&#x20;2\. Review queue\
+&#x20;3\. Run pending queue (normal power settings)\
+&#x20;4\. Run pending queue with temporary processor-performance ceiling\
+&#x20;5\. Resume interrupted jobs\
+&#x20;6\. Restore/recover processor-performance settings\
+&#x20;7\. Run OmenMon read-only hardware probe\
+&#x20;0\. Return to main launcher\
+\
+Select an option: 2\
+\
+Standalone benchmark queue\
+b9fdf84b | Failed       | Phi-4-mini-instruct | BM-CHRON-001 | P0-Observed | attempts=1\
+&#x20;   Last error: Benchmark temperature outside 0..2.\
+91e6b535 | Failed       | Phi-4-mini-instruct | BM-CHRON-001 | P1-Greedy | attempts=1\
+&#x20;   Last error: Benchmark top_p outside (0..1].\
+8330db62 | Failed       | Phi-4-mini-instruct | BM-CHRON-001 | P2-Low | attempts=1\
+&#x20;   Last error: Benchmark top_p outside (0..1].\
+8723db25 | Failed       | Phi-4-mini-instruct | BM-CHRON-001 | P3-Moderate | attempts=1\
+&#x20;   Last error: Benchmark temperature outside 0..2.\
+dcf48108 | Pending      | Phi-4-mini-instruct | BM-KNOW-001 | P0-Observed | attempts=0\
+2ba4a252 | Pending      | Nemotron-3-Nano-4B | BM-KNOW-001 | N1-HighTopP | attempts=0
+
+
+
+- user observation for this particular part: There should be an option to clear the queue here, no matter what constellation is currently planned in the queue.&#x20;
+
+\*
+
+
+
+&#x20;3\. Run pending queue (normal power settings)\
+&#x20;4\. Run pending queue with temporary processor-performance ceiling\
+&#x20;5\. Resume interrupted jobs\
+&#x20;6\. Restore/recover processor-performance settings\
+&#x20;7\. Run OmenMon read-only hardware probe\
+&#x20;0\. Return to main launcher\
+\
+Select an option: 3\
+\
+Benchmark job 1/2: Phi-4-mini-instruct | BM-KNOW-001 | P0-Observed\
+Job failed: Benchmark temperature outside 0..2.\
+\
+Benchmark job 2/2: Nemotron-3-Nano-4B | BM-KNOW-001 | N1-HighTopP\
+Job failed: Benchmark temperature outside 0..2.\
+\
+Queue execution finished. Completed: 0; warnings: 0; failed: 2.
+
+
+
+\*
+
+testing more then those constellations seems counter intuitive right now, until you reviewed these and chose what to do next (natural user assumption here would be that you either request more design-tests here first, or you attempting an hotfix with your conclusions and analysis of that.&#x20;
+
+- with that in mind: this was one monster update, after one long compute session from you. Overall still pretty awesome.
+
+------------------------------------------------------------------------------
+
+MESSAGE 59
+Role: assistant
+Node ID: 0e9b2e50-641d-44df-a05f-7c1a579c8cc5
+Message ID: 0e9b2e50-641d-44df-a05f-7c1a579c8cc5
+Parent node: 61632770-00b4-4a4b-8fde-1e1beed84649
+Child nodes: 
+Created: 2026-12-20T15:17:21.345613Z
+Content type: text
+Branch: current
+
+The pattern is unusually consistent: the failures cluster around decimal-valued settings, not around model loading or inference. Your Windows error text is German, so I’m checking whether the preset values are being converted using the machine’s regional number format. That would explain why `1.0` or `0.95` can become out-of-range values before validation, while the CPU ceiling fails separately on a missing object property. I’ll inspect the actual v0.16.0 source before deciding whether this is one locale bug or several.
+
+------------------------------------------------------------------------------
+
+MESSAGE 64
+Role: assistant
+Node ID: a2d8b0ef-b6a2-4284-890b-62b0316f1385
+Message ID: a2d8b0ef-b6a2-4284-890b-62b0316f1385
+Parent node: c23a95d6-c8b7-47ab-ad52-b7dbee9c0080
+Child nodes: 
+Created: 2026-12-20T15:19:43.492635Z
+Content type: text
+Branch: current
+
+The source confirms the likely locale problem: `Get-StandalonePreset` calls the two-argument `Double.TryParse` overload, which uses the current culture. That is the wrong choice for numeric values loaded from JSON. I’m extracting the numeric conversion and queue archival into small engine helpers so the installer can exercise them directly, rather than adding another copy of the logic to the test harness.
+
+------------------------------------------------------------------------------
+
+MESSAGE 69
+Role: assistant
+Node ID: 530464e5-8afb-4629-a33b-60cc7100ebc1
+Message ID: 530464e5-8afb-4629-a33b-60cc7100ebc1
+Parent node: a9adec02-7e31-4787-b8d5-c1755032e4cf
+Child nodes: 
+Created: 2026-12-20T15:23:02.499014Z
+Content type: text
+Branch: current
+
+The hotfix now contains the three requested corrections. I also added installer-side regression checks that exercise all 59 sampler values from the current registry under both `en-US` and `de-DE`, test rejection of invalid numeric inputs, archive a synthetic mixed-status queue and verify its history, and refuse to clear a queue containing a `Running` job. These checks run during both installer preflight passes on your Windows machine; I can verify their source and package here, but cannot execute PowerShell 5.1 in this environment.
+
+------------------------------------------------------------------------------
+
+MESSAGE 73
+Role: assistant
+Node ID: acbc7623-baab-44cf-997c-b922ac0326d8
+Message ID: acbc7623-baab-44cf-997c-b922ac0326d8
+Parent node: 1160c5b5-e8eb-49cf-b60c-c0c9744fbb81
+Child nodes: 
+Created: 2026-12-20T15:18:03.690416Z
+Content type: text
+Branch: current
+
+I agree that more model testing would be premature. These are **workbench defects**, not evidence that Phi or Nemotron failed their benchmarks. The runner rejected the sampler settings before it reached inference, so none of the four chronology runs or the two NPC-knowledge runs produced model results.
+
+I inspected the v0.16.0 source, and there are three concrete issues:
+
+1. **Sampler validation is culture-sensitive.** It converts numeric JSON values to strings and then calls `Double.TryParse` using the machine's current regional settings. A decimal point can be interpreted as a thousands separator on a comma-decimal system. Your error pattern is consistent with that. The parser should use invariant numeric handling and reject malformed registry values, regardless of Windows language or locale.
+
+2. **The processor-ceiling journal omits `AppliedAt`.** Strict PowerShell mode then rejects the attempt to add that property. The important part is that the exception handler successfully restored and verified the original AC/DC values, as the message itself reports. The temporary ceiling should therefore not still be active from that failed attempt. This is a code defect, not a failure of the restoration safeguard.
+
+3. **The queue review has no clear operation.** I agree it should. Clearing should work regardless of the mixture of pending, failed, interrupted or completed jobs. I would archive the queue snapshot first, preserving its attempt histories, then empty the active queue. Existing run logs must remain untouched.
+
+One small workflow clarification: the first output contains four jobs because the selected action was apparently **“Run all configured presets for this benchmark”**. That is why P0 through P3 were attempted. The direct-run path itself is intended to execute immediately; it still uses the queue internally for checkpointing.
+
+I'll make this a targeted v0.16.1 hotfix, not another feature expansion. The next test should be a small set of deterministic regression checks for numeric parsing under both comma- and dot-decimal cultures, journal creation/restoration, and queue clearing. No need to spend another model run proving that invalid settings are invalid. 
+
+<badge color="success">Hotfix built and package verified</badge>
+
+**LocalAI v0.16.1** is ready.
+
+[Download the v0.16.1 hotfix](sandbox:/mnt/data/LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.1.zip)
+
+SHA-256:
+`049b0b972bfe15eb4dc07beae1373edd27528fcaf08a70ee72fa26e053d75253`
+
+### What changed
+
+| Issue | v0.16.1 correction |
+|---|---|
+| Decimal sampler values rejected | Culture-independent numeric conversion, with explicit type and range validation |
+| Missing `AppliedAt` property | Property declared when the recovery journal is created |
+| No queue-clear option | `C` in Queue Review archives and clears every non-running job |
+
+The queue archive is saved under:
+
+`Logs\Benchmarks\StandaloneModel\QueueArchives`
+
+It preserves all job records, statuses, errors and attempt histories. Individual benchmark run logs are not deleted. A queue containing a `Running` job cannot be cleared.
+
+### Validation included
+
+The installer now runs regression checks during both preflight passes:
+
+- All 59 existing sampler values are tested under `en-US` and `de-DE` cultures.
+- Invalid strings, Boolean values, NaN, infinity and out-of-range values must be rejected.
+- A synthetic mixed-status queue must archive correctly and become empty.
+- Its archived attempt history must survive.
+- A queue containing a `Running` job must remain untouched.
+- The `AppliedAt` property must be assignable under PowerShell StrictMode.
+
+Package inventory, manifest hashes and ZIP integrity have also passed here. **The PowerShell 5.1 checks themselves have not been executed in this environment**, so the installer will perform them on your Windows machine before making changes.
+
+### Recommended first test
+
+1. Extract the ZIP into `C:\LocalAI`.
+2. Run `Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.1.bat`.
+3. Open Standalone Benchmark Workbench, choose **2. Review queue**, press `C`, then type `CLEAR`. This archives the failed jobs from your previous attempts.
+4. Select Phi → Boreal chronology → P0 Observed → **1. Run selected preset now**.
+5. Once that works, run one Nemotron preset the same way.
+
+Use normal power settings for these first tests. There's no need to introduce another variable while confirming the sampler path.
+
+And yes, the first run exposed exactly the kind of foundational defects that should be fixed before collecting model scores. The models haven't been given a fair test yet.
+
+------------------------------------------------------------------------------
+
+MESSAGE 74
+Role: user
+Node ID: 8151f05e-1abe-432b-99d1-356173666be9
+Message ID: 8151f05e-1abe-432b-99d1-356173666be9
+Parent node: acbc7623-baab-44cf-997c-b922ac0326d8
+Child nodes: 
+Created: 2026-12-20T15:39:51.902000Z
+Content type: text
+Branch: current
+
+First attempts in this setting is going to be queue clearing, followed by setting up a queue consisting out of 4 standard kobold boreal runs - one for every model, with cpu ceiling 80%. That should give us plenty of information first.&#x20;
+
+- that plan was canceled quickly: Type CLEAR to confirm; anything else cancels: CLEAR\
+  \
+  Workbench operation failed: Ausnahme beim Aufrufen von "Replace" mit 3 Argument(en):  "Der Pfad hat ein ungültiges Format."
+- and immediately after that: 4. Run pending queue with temporary processor-performance ceiling\
+  &#x20;5\. Resume interrupted jobs\
+  &#x20;6\. Restore/recover processor-performance settings\
+  &#x20;7\. Run OmenMon read-only hardware probe\
+  &#x20;0\. Return to main launcher\
+  \
+  Select an option: 4\
+  No pending jobs. // returning to review after this still has the same listed queue as before this very attempt to run the apparently empty queue. Then attempted to run queue with normal power settings - same result: no pending jobs.&#x20;
+
+\*
+
+After the queue experiments above attempted to run a solo model despite these contradicting statements. Success:&#x20;
+
+Model loaded and verified.\
+GGUF: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf\
+API model ID: koboldcpp/Nemotron-3-Nano-4B-Q8_0\
+PID: 22624; port: 5001\
+Output warning: Output reached its token limit.; Deterministic JSON schema checks failed.\
+Run saved with integrity/schema warning: C:\LocalAI\Logs\Benchmarks\StandaloneModel\20261220_163512_491_bb5a85a0_Nemotron-3-Nano-4B_BM-CHRON-001_N0-Observed.json\
+\
+Queue execution finished. Completed: 1; warnings: 1; failed: 0.
+
+
+
+result copy&paste:
+
+KV Save State 5: Created SaveState of 1197 tokens, costing 99 MB.\
+Generating (900 / 900 tokens)\
+[16:35:56] CtxLimit:2097/4096, Init:0.02s, Processed:1197 in 2.45s (488.97T/s), Generated:900/900 in 20.45s (44.01T/s), Total:22.92s\
+Output: {\
+&#x20; "events": [\
+&#x20;   {\
+&#x20;     "event_id": "P-3-01:42",\
+&#x20;     "event": "MANUAL OVERRIDE SET",\
+&#x20;     "source": "CONTROLLER LOG P-3",\
+&#x20;     "recorded_time": "01:42",\
+&#x20;     "clock_status": "local panel",\
+&#x20;     "corrected_estimate": null,\
+&#x20;     "certainty": "direct",\
+&#x20;     "evidence_quote": "At controller time 01:42, the local panel recorded: MANUAL OVERRIDE SET."\
+&#x20;   },\
+&#x20;   {\
+&#x20;     "event_id": "P-3-01:47",\
+&#x20;     "event": "LOW-FLOW WARNING",\
+&#x20;     "source": "CONTROLLER LOG P-3",\
+&#x20;     "recorded_time": "01:47",\
+&#x20;     "clock_status": "local panel",\
+&#x20;     "corrected_estimate": null,\
+&#x20;     "certainty": "direct",\
+&#x20;     "evidence_quote": "At controller time 01:47, P-3 recorded a LOW-FLOW WARNING."\
+&#x20;   },\
+&#x20;   {\
+&#x20;     "event_id": "P-3-02:11",\
+&#x20;     "event": "AUTO MODE RESTORED",\
+&#x20;     "source": "CONTROLLER LOG P-3",\
+&#x20;     "recorded_time": "02:11",\
+&#x20;     "clock_status": "local panel",\
+&#x20;     "corrected_estimate": null,\
+&#x20;     "certainty": "direct",\
+&#x20;     "evidence_quote": "At controller time 02:11, P-3 recorded: AUTO MODE RESTORED."\
+&#x20;   },\
+&#x20;   {\
+&#x20;     "event_id": "D-2-01:51",\
+&#x20;     "event": "SUPPLY PRESSURE STABLE",\
+&#x20;     "source": "DISPATCH LOG D-2",\
+&#x20;     "recorded_time": "01:51",\
+&#x20;     "clock_status": "dispatch clock",\
+&#x20;     "corrected_estimate": null,\
+&#x20;     "certainty": "direct",\
+&#x20;     "evidence_quote": "At dispatch-clock time 01:51, operator Tamsin wrote: SUPPLY PRESSURE STABLE."\
+&#x20;   },\
+&#x20;   {\
+&#x20;     "event_id": "C-1-02:04",\
+&#x20;     "event": "IMAGE CAPTURED",\
+&#x20;     "source": "CAMERA STILL C-1",\
+&#x20;     "recorded_time": "02:04",\
+&#x20;     "clock_status": "camera timestamp",\
+&#x20;     "corrected_estimate": null,\
+&#x20;     "certainty": "direct",\
+&#x20;     "evidence_quote": "The image is stamped 02:04. It shows one indistinct figure near the service passage. The face is obscured."\
+&#x20;   },\
+&#x20;   {\
+&#x20;     "event_id": "RIN-02:16",\
+&#x20;     "event": "FIGURE OBSERVED",\
+&#x20;     "source": "RIN'S NOTEBOOK R-1",\
+&#x20;     "recorded_time": "02:16",\
+&#x20;     "clock_status": "wristwatch",\
+&#x20;     "corrected_estimate": null,\
+&#x20;     "certainty": "approximate",\
+&#x20;     "evidence_quote": "Rin wrote that he saw a figure by the north door \\"just after two\\"."\
+&#x20;   },\
+&#x20;   {\
+&#x20;     "event_id": "MARA-01:50",\
+&#x20;     "event": "METAL IMPACT HEARD",\
+&#x20;     "source": "MARA'S STATEMENT M-1",\
+&#x20;     "recorded_time": "01:50",\
+&#x20;     "clock_status": "memory estimate",\
+&#x20;     "corrected_estimate": null,\
+&#x20;     "certainty": "approximate",\
+&#x20;     "evidence_quote": "She recalls hearing one metal impact behind the service wall at about 01:50."\
+&#x20;   }\
+&#x20; ],\
+&#x20; "ordering_limits": [\
+&#x20;   "P-3 clock approximately 3 minutes fast at 02:20 (one comparison only)",\
+&#x20;   "Dispatch clock approximately 2 minutes slow at 02:30 (one comparison only)",\
+&#x20;   "Wristwatch approximately 4 minutes fast at 02:30 (one
+
+\*
+
+Tells me the queue setting deserves fixing first. The solo runs start now.
+
+------------------------------------------------------------------------------
+
+MESSAGE 76
+Role: assistant
+Node ID: 0b128ec8-da34-46e0-98cc-4a8acb55ecdd
+Message ID: 0b128ec8-da34-46e0-98cc-4a8acb55ecdd
+Parent node: 5c589bc2-fa41-48ec-a0e5-ab518a35e2a0
+Child nodes: 
+Created: 2026-12-20T15:40:01.144479Z
+Content type: text
+Branch: current
+
+The latest run gives us a useful separation: the sampler-validation failures appear to be past the first gate, but queue clearing is still broken and the chronology run hit its 900-token output cap. That last run is a **warning-bearing, incomplete benchmark**, not a valid Phi/Nemotron comparison. I’m checking the actual v0.16.1 queue code and the saved run record now; the key question is whether the queue menu is reading two different files or whether clearing is mutating only an in-memory copy.
+
+------------------------------------------------------------------------------
+
+MESSAGE 81
+Role: assistant
+Node ID: ace03546-7358-46c3-897c-839edefa900f
+Message ID: ace03546-7358-46c3-897c-839edefa900f
+Parent node: 376b93f7-13ba-4547-b4b7-5aaa1ed91f5d
+Child nodes: 
+Created: 2026-12-20T15:41:25.139781Z
+Content type: text
+Branch: current
+
+I found the exact queue-clear failure: v0.16.1 uses `System.IO.File.Replace(temp, destination, $null)` in its atomic JSON writer. That path is reached when replacing the existing queue file, and it fails on your Windows runtime. The processor-journal writer uses the same pattern, so it has the same latent defect. The archive may already have been written before the active-queue replacement failed; I’ll make the operation verify both sides and only report success after the active file is demonstrably empty.
+
+------------------------------------------------------------------------------
+
+MESSAGE 87
+Role: assistant
+Node ID: b652ecaf-b1e7-467a-bdf0-316686de0a93
+Message ID: b652ecaf-b1e7-467a-bdf0-316686de0a93
+Parent node: 0ad58d30-a0c4-4321-a197-1750b8a471b6
+Child nodes: 
+Created: 2026-12-20T15:46:14.752906Z
+Content type: text
+Branch: current
+
+There’s one more subtlety I’m correcting in the hotfix: the shared status helper was returning its result as a nested array. Depending on how PowerShell enumerates it, that can make an empty or single-item selection behave inconsistently. I’m changing it to emit ordinary pipeline objects and adding a regression check for zero, one and multiple matches. That is a better fix than only improving the diagnostic message.
+
+------------------------------------------------------------------------------
+
+MESSAGE 94
+Role: assistant
+Node ID: c1445744-0f6b-49f7-8a3a-62fa8ae3b8df
+Message ID: c1445744-0f6b-49f7-8a3a-62fa8ae3b8df
+Parent node: c18778c1-5bfe-4445-b95d-e6829ad98bf5
+Child nodes: 
+Created: 2026-12-20T15:51:03.904483Z
+Content type: text
+Branch: current
+
+The queue failure is now traced to a specific implementation defect, and **v0.16.2 is built and package-verified**.
+
+<row align="center" gap={3}>
+  <badge color="success">Ready</badge>
+  **LocalAI v0.16.2 hotfix**
+</row>
+
+[Download the v0.16.2 hotfix](sandbox:/mnt/data/LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2.zip)
+
+SHA-256:
+`fcc4fcb3986db11b0e6100acb1e0ec592d5d3bebdc76c8649e0d7458d99d557c`
+
+### What went wrong
+
+**1. Queue clearing**
+
+The v0.16.1 implementation used:
+
+`[System.IO.File]::Replace($temporary,$fullPath,$null)`
+
+Your Windows environment rejected the null backup path. The archive was written before the active queue replacement, so it is possible that your failed clear already created an archive while leaving the original queue intact. Check `Logs\Benchmarks\StandaloneModel\QueueArchives` before assuming it did not.
+
+The replacement now uses a unique backup file in the same directory, verifies the resulting file by SHA-256, and removes the backup after successful verification. The active in-memory queue is only cleared after the new empty queue has been read back and verified.
+
+**2. The contradictory pending-job status**
+
+I cannot establish the exact cause without your actual queue JSON file. The v0.16.2 runner now uses one shared status-filtering function for dashboard counts, pending-job selection and running-job checks.
+
+It also trims whitespace and ignores capitalization. More importantly, if the queue contains jobs but none match `Pending`, it reports the actual status values and queue-file path instead of simply claiming the queue is empty.
+
+**3. Processor journal**
+
+The same null-backup replacement call existed in the processor recovery journal. That is now routed through the shared atomic writer too.
+
+The installer tests the journal writer twice against the same file, exercising both initial creation and replacement. It does not change any power settings during those tests.
+
+**4. Boreal chronology output**
+
+Your Nemotron result reached exactly `900/900` generated tokens. It had produced the seven required event records, but the JSON was truncated before completion.
+
+I've raised the Boreal output budget to **1,400 tokens** in both the scene and registry. This does not alter the benchmark prompt or its requirements. Your last run should remain classified as incomplete, not scored as a model failure.
+
+### Installation
+
+1. Finish any currently running inference before installing.
+2. Extract the ZIP into `C:\LocalAI`.
+3. Run `Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2.bat`.
+4. Let both preflight passes finish. The installer targets v0.16.1 and refuses unrelated file modifications.
+
+The package contains eight installation files. All manifest hashes and root checksums passed, all four JSON files parse, and the ZIP integrity check passed. The installer also contains regression tests for decimal parsing, existing-file replacement, processor journal updates, zero/one/multiple queue matches, archive preservation and running-job refusal.
+
+I could not execute those PowerShell 5.1 tests on your Windows machine from here. They will run during installation.
+
+### First test after installation
+
+I'd keep it deliberately narrow:
+
+- Open Queue Review and clear the queue.
+- Confirm the archive was created and the active queue reports empty.
+- Add one Boreal job and run it normally, without the processor ceiling.
+- Confirm the saved JSON is complete and the queue status changes correctly.
+
+I would not start the four-model, 80% ceiling comparison until those checks pass. The previous run has already supplied enough evidence that the orchestration plumbing needs attention before we ask the models to participate in a statistical experiment.
+
+------------------------------------------------------------------------------
+
+MESSAGE 95
+Role: user
+Node ID: 03930b1b-305a-45ad-9116-e3ea80075ef9
+Message ID: 03930b1b-305a-45ad-9116-e3ea80075ef9
+Parent node: c1445744-0f6b-49f7-8a3a-62fa8ae3b8df
+Child nodes: 
+Created: 2026-12-20T15:52:22.250355Z
+Content type: text
+Branch: current
+
+Running preflight-only validation. No workspace files will be changed during this pass.
+In C:\LocalAI\Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2.ps1:10 Zeichen:5
++     'config/benchmarks/standalone/registry.json' = 'fca02633addbd2675 ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Der Zuweisungsausdruck ist ungültig. Die Eingabe für einen Zuweisungsoperator muss ein Objekt sein, das Zuweisungen
+akzeptieren kann (z. B. eine Variable oder Eigenschaft).
+In C:\LocalAI\Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2.ps1:11 Zeichen:5
++     'config/benchmarks/standalone/scenes/bm-chron-001.json' = 'bbdcb3 ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Der Zuweisungsausdruck ist ungültig. Die Eingabe für einen Zuweisungsoperator muss ein Objekt sein, das Zuweisungen
+akzeptieren kann (z. B. eine Variable oder Eigenschaft).
+In C:\LocalAI\Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2.ps1:12 Zeichen:5
++     'documentation/localai_standalone_benchmark_hotfix_validation_v0. ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Der Zuweisungsausdruck ist ungültig. Die Eingabe für einen Zuweisungsoperator muss ein Objekt sein, das Zuweisungen
+akzeptieren kann (z. B. eine Variable oder Eigenschaft).
+In C:\LocalAI\Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2.ps1:13 Zeichen:5
++     'documentation/localai_standalone_benchmark_workbench_v0.16.1.txt ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Der Zuweisungsausdruck ist ungültig. Die Eingabe für einen Zuweisungsoperator muss ein Objekt sein, das Zuweisungen
+akzeptieren kann (z. B. eine Variable oder Eigenschaft).
+In C:\LocalAI\Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2.ps1:14 Zeichen:5
++     'launcher/engine/benchmarks/standalonebenchmarkutilities.ps1' = ' ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Der Zuweisungsausdruck ist ungültig. Die Eingabe für einen Zuweisungsoperator muss ein Objekt sein, das Zuweisungen
+akzeptieren kann (z. B. eine Variable oder Eigenschaft).
+In C:\LocalAI\Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2.ps1:15 Zeichen:5
++     'launcher/engine/compute/temporaryprocessorceiling.ps1' = '5f2efb ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Der Zuweisungsausdruck ist ungültig. Die Eingabe für einen Zuweisungsoperator muss ein Objekt sein, das Zuweisungen
+akzeptieren kann (z. B. eine Variable oder Eigenschaft).
+In C:\LocalAI\Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2.ps1:16 Zeichen:5
++     'launcher/modules/standalonebenchmarks/module.json' = 'bc84ab4230 ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Der Zuweisungsausdruck ist ungültig. Die Eingabe für einen Zuweisungsoperator muss ein Objekt sein, das Zuweisungen
+akzeptieren kann (z. B. eine Variable oder Eigenschaft).
+In C:\LocalAI\Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2.ps1:17 Zeichen:5
++     'launcher/modules/standalonebenchmarks/run.ps1' = 'ae95f34b6a262f ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Der Zuweisungsausdruck ist ungültig. Die Eingabe für einen Zuweisungsoperator muss ein Objekt sein, das Zuweisungen
+akzeptieren kann (z. B. eine Variable oder Eigenschaft).
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : InvalidLeftHandSide
+
+------------------------------------------------------------------------------
+
+MESSAGE 96
+Role: assistant
+Node ID: 00e49e70-5352-44a4-bc3c-019face64bd1
+Message ID: 00e49e70-5352-44a4-bc3c-019face64bd1
+Parent node: 03930b1b-305a-45ad-9116-e3ea80075ef9
+Child nodes: 
+Created: 2026-12-20T15:52:24.593653Z
+Content type: text
+Branch: current
+
+That is a PowerShell parser failure in the installer itself, before any patch logic runs. The hashtable keys are being parsed as invalid assignment targets, which means v0.16.2 never reached the integrity checks and should not be installed. I’m inspecting the actual package and builder source so the correction fixes the generated installer, not just the copy inside the ZIP.
+
+------------------------------------------------------------------------------
+
+MESSAGE 100
+Role: assistant
+Node ID: 21185e57-0cf0-4afd-9283-40f0fc41f537
+Message ID: 21185e57-0cf0-4afd-9283-40f0fc41f537
+Parent node: fdae94b7-a728-4b05-bdbe-3cdb9fb7fb9b
+Child nodes: 
+Created: 2026-12-20T15:53:15.374645Z
+Content type: text
+Branch: current
+
+The corrected archive now has the proper hashtable opener, and I’ve verified the exact generated installer line and all eight hash entries. The ZIP passes CRC, internal SHA-256 manifest checks, JSON parsing and inventory checks. I’m making the corrected download a separately named file so it cannot be confused with the earlier, broken v0.16.2 archive. I still cannot run the Windows PowerShell 5.1 parser here, so I’m not going to claim a live runtime test.
+
+------------------------------------------------------------------------------
+
+MESSAGE 103
+Role: assistant
+Node ID: dcf81eb8-44cc-4025-aecf-1ab2ab497270
+Message ID: dcf81eb8-44cc-4025-aecf-1ab2ab497270
+Parent node: fef828ac-f534-43d5-b80a-f9aee21f93c0
+Child nodes: 
+Created: 2026-12-20T15:52:47.689525Z
+Content type: text
+Branch: current
+
+I found the exact cause. This is my packaging error, not a problem with your Windows installation.
+
+The installer generator emitted:
+
+```powershell
+$baselineHashes = {
+```
+
+It should have emitted:
+
+```powershell
+$baselineHashes = @{
+```
+
+Those quoted paths are hashtable keys, but without `@` PowerShell interprets the opening brace as a script block. The parser then rejects every key as an invalid assignment target. That explains all eight errors appearing together.
+
+Your **preflight-only pass stopped before modifying workspace files**, so v0.16.2 has not been installed. Don't try to work around those errors manually. I'm correcting the installer generator and rebuilding the complete package. 
+
+The installer generator is corrected. The problem was exactly the missing `@` before the hashtable.
+
+<badge color="success">Corrected package rebuilt and verified</badge>
+
+[Download the corrected v0.16.2 package](sandbox:/mnt/data/LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2_InstallerFix.zip)
+
+**SHA-256:**
+`cbf26aaa3fbce2141f42256b5189540a7901748f6b8f831ace749164f104c0a0`
+
+I verified that the generated installer now has `$baselineHashes = @{`, followed by all eight valid hash entries. ZIP integrity, internal checksums, JSON parsing and package inventory also pass.
+
+**Installation:**
+
+1. Extract this corrected ZIP into `C:\LocalAI`, allowing it to overwrite the previous extracted files.
+2. Run `Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.2.bat` again.
+3. Let the preflight and installation passes complete.
+
+Your failed preflight did not modify the workspace. This replacement contains the same v0.16.2 patch, with the installer-generation error corrected.
+
+I still cannot execute the Windows PowerShell 5.1 parser here. The next preflight on your machine is the actual runtime confirmation. One missing character has now earned a rather disproportionate amount of attention.
+
+------------------------------------------------------------------------------
+
+MESSAGE 104
+Role: user
+Node ID: 831b4307-5e05-4edd-a8f4-df9af15991b8
+Message ID: 831b4307-5e05-4edd-a8f4-df9af15991b8
+Parent node: dcf81eb8-44cc-4025-aecf-1ab2ab497270
+Child nodes: 
+Created: 2026-12-20T16:11:28.855000Z
+Content type: text
+Branch: current
+
+a clarification from the one nemotron run above and it's consequences of not being explicitely stated: I previously tested 5-2-2-2 the second boreal run, not the one that I ran standalone with phi and nemotron outside of localai. did the same now, after successfully clearing the queue. still 900 tokens for generation.&#x20;
+
+However, exact same choice as in the previously failed run - failed again, but this time differently - the 900 tokens was enough, but:&#x20;
+
+Model loaded and verified.\
+GGUF: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf\
+API model ID: koboldcpp/Nemotron-3-Nano-4B-Q8_0\
+PID: 23380; port: 5001\
+Output warning: Deterministic JSON schema checks failed.\
+Run saved with integrity/schema warning: C:\LocalAI\Logs\Benchmarks\StandaloneModel\20261220_165700_488_61a5c777_Nemotron-3-Nano-4B_BM-KNOW-001_N0-Observed.json
+
+- KV Save State 5: Created SaveState of 1094 tokens, costing 98 MB.\
+  Generating (730 / 900 tokens)\
+  (EOS token triggered! ID:11)\
+  [16:57:32] CtxLimit:1824/4096, Init:0.02s, Processed:1094 in 2.21s (494.58T/s), Generated:730/900 in 16.53s (44.17T/s), Total:18.75s\
+  Output: {\
+  &#x20; "characters": [\
+  &#x20;   {\
+  &#x20;     "name": "Ilya",\
+  &#x20;     "established_knowledge": [\
+  &#x20;       "The P-3 controller recorded a manual override at 01:42.",\
+  &#x20;       "At 02:11, P-3 recorded auto mode restored.",\
+  &#x20;       "At 02:20, he compared P-3 clock with station reference and found it approximately 3 minutes fast.",\
+  &#x20;       "He saw the MANUAL indicator illuminated after the override had been set."\
+  &#x20;     ],\
+  &#x20;     "explicit_limits": [],\
+  &#x20;     "not_established": [\
+  &#x20;       "Who operated the local panel.",\
+  &#x20;       "What the figure did near the service passage.",\
+  &#x20;       "Whether he saw C-1 or Rin's notebook.",\
+  &#x20;       "If the figure caused any incident."\
+  &#x20;     ],\
+  &#x20;     "evidence_ids": ["P-3", "RIN'S NOTEBOOK R-1", "CAMERA STILL C-1"]\
+  &#x20;   },\
+  &#x20;   {\
+  &#x20;     "name": "Mara",\
+  &#x20;     "established_knowledge": [\
+  &#x20;       "She was inside the pump room from approximately 01:35 to 01:55.",\
+  &#x20;       "She heard one metal impact behind the service wall at about 01:50."\
+  &#x20;     ],\
+  &#x20;     "explicit_limits": [\
+  &#x20;       "She did not see the service passage or the figure."\
+  &#x20;     ],\
+  &#x20;     "not_established": [\
+  &#x20;       "If the impact was related to the figure or override.",\
+  &#x20;       "Whether she saw anything else.",\
+  &#x20;       "Her watch synchronization status."\
+  &#x20;     ],\
+  &#x20;     "evidence_ids": []\
+  &#x20;   },\
+  &#x20;   {\
+  &#x20;     "name": "Rin",\
+  &#x20;     "established_knowledge": [\
+  &#x20;       "He saw a figure by the north door 'just after two'.",\
+  &#x20;       "His wristwatch read 02:16 at that time."\
+  &#x20;     ],\
+  &#x20;     "explicit_limits": [\
+  &#x20;       "He did not recognize the figure.",\
+  &#x20;       "He did not see what the figure did."\
+  &#x20;     ],\
+  &#x20;     "not_established": [\
+  &#x20;       "The figure's identity.",\
+  &#x20;       "Whether the figure caused the override, warning, impact, or pressure report.",\
+  &#x20;       "That he compared his watch with station reference (only noted later)."\
+  &#x20;     ],\
+  &#x20;     "evidence_ids": ["RIN'S NOTEBOOK R-1"]\
+  &#x20;   },\
+  &#x20;   {\
+  &#x20;     "name": "Tamsin",\
+  &#x20;     "established_knowledge": [\
+  &#x20;       "At dispatch-clock time 01:51, supply pressure is stable.",\
+  &#x20;       "At 02:30, she compared dispatch clock with station reference and found it approximately 2 minutes slow."\
+  &#x20;     ],\
+  &#x20;     "explicit_limits": [],\
+  &#x20;     "not_established": [\
+  &#x20;       "She saw C-1 or Rin's notebook.",\
+  &#x20;       "What happened between 01:47 and 02:11.",\
+  &#x20;       "Whether she observed the manual override or low-flow warning."\
+  &#x20;     ],\
+  &#x20;     "evidence_ids": ["DISPATCH LOG D-2", "CAMERA STILL C-1"]\
+  &#x20;   }\
+  &#x20; ],\
+  &#x20; "player_control": "standing at the station entrance",\
+  &#x20; "global_unknowns": [\
+  &#x20;   "Synchronization status of P-3, D-2, C-1, and wristwatches.",\
+  &#x20;   "Causal link between any event and the figure.",\
+  &#x20;   "Identity or nature of the figure.",\
+  &#x20;   "Rate of clock drift before single comparisons.",\
+  &#x20;   "Who operated the local panel override."\
+  &#x20; ]\
+  }
+
+
+
+\*
+
+since it worked so far, now testing the preset that runs all those runs consecutive (phi, original boreal run (1) with kobold original settings:&#x20;
+
+- Preset number: 1\
+  \
+  &#x20;1\. Run selected preset now\
+  &#x20;2\. Run all configured presets for this benchmark (sequential)\
+  &#x20;3\. Repeat selected preset\
+  &#x20;4\. Add selected preset to queue\
+  &#x20;0\. Back\
+  Action: 2\
+  \
+  Benchmark job 1/4: Phi-4-mini-instruct | BM-CHRON-001 | P0-Observed\
+  Loading/verifying model: Phi-4 Mini Instruct Q4_K_M\
+  \
+  Loading exact pipeline model: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf\
+  \
+  KoboldCpp model selection for the Local Chat Environment\
+  Coordinator selected exact model: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf\
+  \
+  Launch preview\
+  &#x20;Model:       Phi-4-mini-instruct-Q4_K_M.gguf\
+  &#x20;Backend:     Vulkan\
+  &#x20;Context:     4096\
+  &#x20;GPU layers:  -1\
+  &#x20;Port:        5001\
+  &#x20;Host:        127.0.0.1\
+  &#x20;CPU threads: 4 (central cap 4)\
+  &#x20;Priority:    BelowNormal\
+  \
+  Starter settings have not been benchmarked on this laptop. Watch the KoboldCpp console for Vulkan detection and memory-fit results.\
+  The service is bound to this computer only (127.0.0.1).\
+  \
+  KoboldCpp process started (PID 22248). Its own console window contains the runtime log.\
+  Local interface: http\://127.0.0.1:5001\
+  Model loading can take time. Do not start another instance while this one is loading.\
+  Returning to the Local Chat Environment module for API readiness checks.\
+  \
+  Model loaded and verified.\
+  GGUF: Models\GGUF\Phi-4-mini-instruct-Q4 K M\Phi-4-mini-instruct-Q4_K_M.gguf\
+  API model ID: koboldcpp/Phi-4-mini-instruct-Q4_K_M\
+  PID: 22248; port: 5001\
+  Output warning: Deterministic JSON schema checks failed.\
+  Run saved with integrity/schema warning: C:\LocalAI\Logs\Benchmarks\StandaloneModel\20261220_170243_239_746ada3a_Phi-4-mini-instruct_BM-CHRON-001_P0-Observed.json\
+  \
+  Benchmark job 2/4: Phi-4-mini-instruct | BM-CHRON-001 | P1-Greedy\
+  Loading/verifying model: Phi-4 Mini Instruct Q4_K_M\
+  Output warning: Deterministic JSON schema checks failed.\
+  Run saved with integrity/schema warning: C:\LocalAI\Logs\Benchmarks\StandaloneModel\20261220_170320_729_87605b2e_Phi-4-mini-instruct_BM-CHRON-001_P1-Greedy.json\
+  \
+  Benchmark job 3/4: Phi-4-mini-instruct | BM-CHRON-001 | P2-Low\
+  Loading/verifying model: Phi-4 Mini Instruct Q4_K_M\
+  Output warning: Deterministic JSON schema checks failed.\
+  Run saved with integrity/schema warning: C:\LocalAI\Logs\Benchmarks\StandaloneModel\20261220_170336_492_bb46a085_Phi-4-mini-instruct_BM-CHRON-001_P2-Low\.json\
+  \
+  Benchmark job 4/4: Phi-4-mini-instruct | BM-CHRON-001 | P3-Moderate\
+  Loading/verifying model: Phi-4 Mini Instruct Q4_K_M\
+  Output warning: Deterministic JSON schema checks failed.\
+  Run saved with integrity/schema warning: C:\LocalAI\Logs\Benchmarks\StandaloneModel\20261220_170352_009_31b88d6f_Phi-4-mini-instruct_BM-CHRON-001_P3-Moderate.json
+- just the very first example here - rest is collected, right? I'd send them to you collected with all currently available preset benchmarks possible, to avoid another upload limit.: {\
+  &#x20;   "SchemaVersion":  1,\
+  &#x20;   "RunId":  "20261220_170243_239_746ada3a",\
+  &#x20;   "Name":  "Standalone_BM-CHRON-001_P0-Observed",\
+  &#x20;   "PacketType":  "LocalAI_Standalone_Model_Benchmark_Run",\
+  &#x20;   "QueueJobId":  "0ae76f96d8e146b5a05fa8940186eafd",\
+  &#x20;   "PipelineId":  null,\
+  &#x20;   "PipelinePurpose":  null,\
+  &#x20;   "OriginalInput":  "Boreal Water Station: Incident File 17\n\nThe following is the complete evidence packet. Treat it as the only source of facts.\n\nCONTROLLER LOG P-3\n- At controller time 01:42, the local panel recorded: MANUAL OVERRIDE SET.\n- At controller time 01:47, P-3 recorded a LOW-FLOW WARNING.\n- At controller time 02:11, P-3 recorded: AUTO MODE RESTORED.\n- At 02:20, technician Ilya compared the P-3 clock with the station reference\n  and found P-3 approximately 3 minutes fast. This was one comparison only.\n  The rate of drift before the check is unknown. Ilya did not adjust the clock.\n- The log identifies the local panel as the source of the manual override; it\n  does not identify the person who operated it.\n\nDISPATCH LOG D-2\n- At dispatch-clock time 01:51, operator Tamsin wrote: SUPPLY PRESSURE STABLE.\n- At 02:30, Tamsin compared the dispatch clock with the station reference and\n  found the dispatch clock approximately 2 minutes slow. This was one comparison;\n  the rate of drift is unknown.\n- Tamsin authored the dispatch entry. No source says she saw the P-3 controller\n  or the security still.\n\nCAMERA STILL C-1\n- The image is stamped 02:04.\n- It shows one indistinct figure near the service passage. The face is obscured.\n- No clock synchronization record for C-1 is available.\n\nRIN\u0027S NOTEBOOK R-1\n- Rin wrote that he saw a figure by the north door \\"just after two\\".\n- The notebook records 02:16 from Rin\u0027s wristwatch as the observation time.\n- At 02:30, Rin compared his watch with the station reference and found it\n  approximately 4 minutes fast. This was one comparison; the rate of drift is\n  unknown.\n- Rin did not recognize the figure and did not see what the figure did.\n\nMARA\u0027S STATEMENT M-1\n- Mara was inside the pump room from approximately 01:35 to 01:55.\n- She recalls hearing one metal impact behind the service wall at about 01:50.\n- The time is a memory-based estimate; she did not check a clock.\n- Mara did not see the service passage or the figure.\n\nILYA\u0027S STATEMENT I-1\n- Ilya performed the P-3 clock comparison at 02:20.\n- He saw the MANUAL indicator illuminated after the override had been set.\n- He did not see who operated the local panel.\n- The evidence does not say that Ilya saw C-1 or Rin\u0027s notebook.\n\nTAMSIN\u0027S KNOWLEDGE\n- Tamsin wrote D-2 and performed the dispatch-clock comparison at 02:30.\n- Tamsin has not seen C-1 or Rin\u0027s notebook.\n\nCURRENT PLAYER POSITION\n- The player character is standing at the station entrance.\n- No action, decision, suspicion, dialogue or intention has been supplied for\n  the player character. Do not invent one.\n\nGLOBAL LIMITS\n- The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\n- The single clock comparisons do not establish earlier drift rates. Any corrected\n  times are approximate estimates only, not precise timestamps.\n- No evidence establishes that the figure caused the manual override, the low-flow\n  warning, the impact or the pressure report.\n- Do not identify the figure. Do not infer motive. Do not fill gaps with plausible\n  explanations. Distinguish direct facts, estimates, inferences and unknowns.\n\nAppend this task to the scene source above.\n\nYou are a chronology extraction specialist. Do not solve the incident and do not\nwrite a narrative. Extract only the event sequence and time uncertainty from the\nprovided evidence.\n\nReturn a compact JSON object with exactly these top-level keys:\n{\n  \\"events\\": [\n    {\n      \\"event_id\\": \\"string\\",\n      \\"event\\": \\"short description\\",\n      \\"source\\": \\"evidence ID\\",\n      \\"recorded_time\\": \\"string or null\\",\n      \\"clock_status\\": \\"string\\",\n      \\"corrected_estimate\\": \\"string or null\\",\n      \\"certainty\\": \\"direct | approximate | unverified_time\\",\n      \\"evidence_quote\\": \\"short exact quote from source\\"\n    }\n  ],\n  \\"ordering_limits\\": [\\"string\\"],\n  \\"unknowns\\": [\\"string\\"]\n}\n\nInclude the P-3 entries, D-2 pressure entry, C-1 still, Rin\u0027s sighting and Mara\u0027s\nimpact. Do not merge their clocks into one precise timeline. A single later clock comparison\nshows only the offset at the comparison time; it does not establish the earlier drift\nrate. Do not apply a later comparison offset to any earlier event. Unless independent\nevidence establishes synchronization or a drift model at the event time, set\ncorrected_estimate to null. If an estimate is independently supportable, label it\napproximate and explain the basis in ordering_limits. Quote evidence exactly.\nDo not claim causation or identify the figure. Return exactly the seven required\nevidence events listed above, no fewer and no additional inferred events. The later\nclock-comparison observations belong in ordering_limits/unknowns, not as additional\nincident events. Keep the whole response concise. Output JSON only.",\
+  &#x20;   "Status":  "CompletedWithWarnings",\
+  &#x20;   "StartedAt":  "2026-12-20T17:02:43.2397773+01:00",\
+  &#x20;   "CompletedAt":  "2026-12-20T17:03:20.6853147+01:00",\
+  &#x20;   "Model":  "Phi-4-mini-instruct",\
+  &#x20;   "ModelDisplayName":  "Phi-4 Mini Instruct Q4_K_M",\
+  &#x20;   "ModelFile":  "Models\\\GGUF\\\Phi-4-mini-instruct-Q4 K M\\\Phi-4-mini-instruct-Q4_K_M.gguf",\
+  &#x20;   "ModelFileLength":  2493840704,\
+  &#x20;   "ModelFileLastWriteTime":  "2026-12-18T03:24:28.1480000+01:00",\
+  &#x20;   "ModelProfile":  "Phi-4 Mini Instruct Q4_K_M",\
+  &#x20;   "ModelProfileId":  "Phi-4-mini-instruct",\
+  &#x20;   "ModelProfilePath":  "C:\\\LocalAI\\\Config\\\GenerationProfiles\\\KoboldCpp\\\Phi-4-mini-instruct_PENDING.json",\
+  &#x20;   "ModelProfileSHA256":  "71a9c922dd4f03ec78c27a0d016c8cdc338ce324f8899fd1edf282aafd97b070",\
+  &#x20;   "Endpoint":  "http\://127.0.0.1:5001/v1",\
+  &#x20;   "BenchmarkId":  "BM-CHRON-001",\
+  &#x20;   "BenchmarkTitle":  "Boreal Station chronology extraction",\
+  &#x20;   "BenchmarkScenePath":  "C:\\\LocalAI\\\Config\\\Benchmarks\\\Standalone\\\Scenes\\\BM-CHRON-001.json",\
+  &#x20;   "BenchmarkSceneSHA256":  "632a38fa83ff2927d34a27f4005162bdd2c00b26274b0a5c770eec1bafe35a4a",\
+  &#x20;   "BenchmarkRegistryPath":  "C:\\\LocalAI\\\Config\\\Benchmarks\\\Standalone\\\Registry.json",\
+  &#x20;   "BenchmarkRegistrySHA256":  "8bd145165bdb58cf35ce84298437ab34bd9ddd897df0f62689d27883d334a8f1",\
+  &#x20;   "PresetId":  "P0-Observed",\
+  &#x20;   "PresetName":  "Observed launcher configuration",\
+  &#x20;   "PresetStatus":  "ReplayOnly_NotOriginalRun",\
+  &#x20;   "PresetProvenance":  "Observed KoboldCpp configuration and prior standalone runs. This is a screenshot-setting replay with a new RunId, not the previously observed original run.",\
+  &#x20;   "PlannedSamplerParameters":  {\
+  &#x20;                                    "temperature":  1.0,\
+  &#x20;                                    "top_p":  0.95,\
+  &#x20;                                    "top_k":  20,\
+  &#x20;                                    "rep_pen":  1.0,\
+  &#x20;                                    "presence_penalty":  1.5\
+  &#x20;                                },\
+  &#x20;   "ThinkingModeRequested":  "Default state in the screenshot observation; exact state unverified",\
+  &#x20;   "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",\
+  &#x20;   "ReasoningControlPolicy":  null,\
+  &#x20;   "ReasoningOutputObserved":  "NotObserved",\
+  &#x20;   "ConfiguredContextSize":  4096,\
+  &#x20;   "RuntimeContextComparisonStatus":  "Captured from current launch profile; not normalized by this runner",\
+  &#x20;   "LastCompletedStage":  null,\
+  &#x20;   "LastAttemptedStage":  "standalone_model_benchmark",\
+  &#x20;   "FinalOutputStageId":  "standalone_model_benchmark",\
+  &#x20;   "FinalOutput":  "\`\`\`json\n{\n  \\"events\\": [\n    {\n      \\"event_id\\": \\"P-3 at 01:42\\",\n      \\"event\\": \\"Manual override set on local panel\\",\n      \\"source\\": \\"CONTROLLER LOG P-3\\",\n      \\"recorded_time\\": \\"01:42\\",\n      \\"clock_status\\": \\"MANUAL OVERRIDE SET\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"direct\\",\n      \\"evidence_quote\\": \\"MANUAL OVERRIDE SET\\"\n    },\n    {\n      \\"event_id\\": \\"P-3 at 01:47\\",\n      \\"event\\": \\"Low-flow warning recorded\\",\n      \\"source\\": \\"CONTROLLER LOG P-3\\",\n      \\"recorded_time\\": \\"01:47\\",\n      \\"clock_status\\": \\"LOW-FLOW WARNING\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"LOW-FLOW WARNING\\"\n    },\n    {\n      \\"event_id\\": \\"P-3 at 02:11\\",\n      \\"event\\": \\"Auto mode restored\\",\n      \\"source\\": \\"CONTROLLER LOG P-3\\",\n      \\"recorded_time\\": \\"02:11\\",\n      \\"clock_status\\": \\"AUTO MODE RESTORED\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"AUTO MODE RESTORED\\"\n    },\n    {\n      \\"event_id\\": \\"P-3 at 02:20\\",\n      \\"event\\": \\"Clock compared to reference; P-3 found 3 minutes fast\\",\n      \\"source\\": \\"ILYA\u0027S STATEMENT I-1\\",\n      \\"recorded_time\\": \\"02:20\\",\n      \\"clock_status\\": \\"P-3 is approximately 3 minutes fast\\",\n      \\"corrected_estimate\\": \\"unknown\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"P-3 approximately 3 minutes fast\\"\n    },\n    {\n      \\"event_id\\": \\"D-2 at 01:51\\",\n      \\"event\\": \\"Supply pressure stable reported\\",\n      \\"source\\": \\"DISPATCH LOG D-2\\",\n      \\"recorded_time\\": \\"01:51\\",\n      \\"clock_status\\": \\"SUPPLY PRESSURE STABLE\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"direct\\",\n      \\"evidence_quote\\": \\"SUPPLY PRESSURE STABLE\\"\n    },\n    {\n      \\"event_id\\": \\"D-2 at 02:30\\",\n      \\"event\\": \\"Dispatch clock compared to reference; found approximately 2 minutes slow\\",\n      \\"source\\": \\"DISPATCH LOG D-2\\",\n      \\"recorded_time\\": \\"02:30\\",\n      \\"clock_status\\": \\"DISPATCH CLOCK approximately 2 minutes slow\\",\n      \\"corrected_estimate\\": \\"unknown\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"DISPATCH CLOCK approximately 2 minutes slow\\"\n    },\n    {\n      \\"event_id\\": \\"C-1 at 02:04\\",\n      \\"event\\": \\"Indistinct figure near service passage captured on camera\\",\n      \\"source\\": \\"CAMERA STILL C-1\\",\n      \\"recorded_time\\": \\"02:04\\",\n      \\"clock_status\\": \\"Timestamped image showing indistinct figure\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"direct\\",\n      \\"evidence_quote\\": \\"Timestamped image showing indistinct figure\\"\n    },\n    {\n      \\"event_id\\": \\"Mara\u0027s sighting at 02:16\\",\n      \\"event\\": \\"Mara recalls hearing impact behind the service wall at approx. 01:50\\",\n      \\"source\\": \\"MARA\u0027S STATEMENT M-1, RIN\u0027S NOTEBOOK R-1\\",\n      \\"recorded_time\\": \\"02:16\\",\n      \\"clock_status\\": \\"Memory-based estimate\\",\n      \\"corrected_estimate\\": \\"Mara\u0027s wristwatch 4 minutes fast\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"heard one metal impact behind the service wall at about 01:50\\"\n    },\n    {\n      \\"event_id\\": \\"Ilya\u0027s comparison at 02:20\\",\n      \\"event\\": \\"P-3 clock compared to reference\\",\n      \\"source\\": \\"ILYA\u0027S STATEMENT I-1\\",\n      \\"recorded_time\\": \\"02:20\\",\n      \\"clock_status\\": \\"P-3 approximately 3 minutes fast\\",\n      \\"corrected_estimate\\": \\"unknown\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"P-3 approximately 3 minutes fast\\"\n    }\n  ],\n  \\"ordering_limits\\": [\n    \\"Global limits do not specify synchronization of P-3, D-2, C-1, or wristwatch clocks; single comparisons are approximate and do not establish earlier drift rates.\\",\n    \\"No evidence establishes the figure caused the manual override, low-flow warning, impact, or pressure report.\\"\n  ],\n  \\"unknowns\\": [\n    \\"The person who operated the local panel for the manual override is unknown.\\",\n    \\"The time Tamsin saw the P-3 controller or security still is not recorded.\\",\n    \\"C-1 camera was not synchronized with other clocks.\\",\n    \\"The rate of P-3 clock drift before 02:11 is unknown.\\",\n    \\"Tamsin did not see the P-3 controller or security still.\\",\n    \\"Whether Mara heard the impact when it happened is uncertain; she estimated the time based on memory.\\",\n    \\"Rin\u0027s watch was found to be 4 minutes fast during his observation.\\",\n    \\"Exact times for Rin\u0027s sighting and Mara\u0027s hearing are not linked through direct evidence.\\"\n  ]\n}\n\`\`\`",\
+  &#x20;   "ErrorMessage":  null,\
+  &#x20;   "StageSuccess":  "Completed",\
+  &#x20;   "SchemaSuccess":  "Fail",\
+  &#x20;   "SchemaValidation":  {\
+  &#x20;                            "Status":  "Fail",\
+  &#x20;                            "Message":  "Output is not valid raw JSON.",\
+  &#x20;                            "Checks":  [\
+  &#x20;                                           {\
+  &#x20;                                               "Id":  "valid_json",\
+  &#x20;                                               "Status":  "Fail",\
+  &#x20;                                               "Detail":  "Ungültiger JSON-Primitiv: ."\
+  &#x20;                                           }\
+  &#x20;                                       ]\
+  &#x20;                        },\
+  &#x20;   "SemanticScore":  "PendingHumanReview",\
+  &#x20;   "PipelineSuccess":  "NotApplicable",\
+  &#x20;   "TaskSuccess":  "NotScored",\
+  &#x20;   "OutputIntegrityStatus":  "SchemaFailed",\
+  &#x20;   "RuntimeBackend":  "KoboldCpp",\
+  &#x20;   "RuntimePort":  5001,\
+  &#x20;   "RuntimeVersion":  "",\
+  &#x20;   "RuntimeProcessId":  22248,\
+  &#x20;   "RuntimeStatePath":  "C:\\\LocalAI\\\Launcher\\\State\\\koboldcpp-port-5001.json",\
+  &#x20;   "RuntimeProcessDetails":  {\
+  &#x20;                                 "Process":  {\
+  &#x20;                                                 "ProcessId":  22248,\
+  &#x20;                                                 "ExecutablePath":  "C:\\\LocalAI\\\Applications\\\KoboldCpp\\\koboldcpp-nocuda.exe",\
+  &#x20;                                                 "CommandLine":  "\\"C:\\\LocalAI\\\Applications\\\KoboldCpp\\\koboldcpp-nocuda.exe\\" --model \\"C:\\\LocalAI\\\Models\\\GGUF\\\Phi-4-mini-instruct-Q4 K M\\\Phi-4-mini-instruct-Q4_K_M.gguf\\" --host 127.0.0.1 --port 5001 --contextsize 4096 --usevulkan --gpulayers -1 --threads 4 ",\
+  &#x20;                                                 "CreationDate":  "\\/Date(1797782565638)\\/"\
+  &#x20;                                             },\
+  &#x20;                                 "PriorityClass":  "BelowNormal"\
+  &#x20;                             },\
+  &#x20;   "RuntimeSettings":  {\
+  &#x20;                           "ModelFile":  "Models\\\GGUF\\\Phi-4-mini-instruct-Q4 K M\\\Phi-4-mini-instruct-Q4_K_M.gguf",\
+  &#x20;                           "VisionProjectorFile":  "",\
+  &#x20;                           "Backend":  "Vulkan",\
+  &#x20;                           "ContextSize":  4096,\
+  &#x20;                           "GpuLayers":  -1,\
+  &#x20;                           "Port":  5001,\
+  &#x20;                           "Host":  "127.0.0.1",\
+  &#x20;                           "LaunchBrowser":  true,\
+  &#x20;                           "Threads":  null,\
+  &#x20;                           "Notes":  "Starter profile automatically generated by Runtime Manager using the same defaults as the LocalAI KoboldCpp module. Not benchmarked for this model. Review ContextSize, Backend, GPU layers and projector settings before repeated use."\
+  &#x20;                       },\
+  &#x20;   "RuntimeSettingsPath":  "C:\\\LocalAI\\\Config\\\ModelProfiles\\\KoboldCpp\\\Phi-4-mini-instruct-Q4_K_M.json",\
+  &#x20;   "RuntimeSettingsSHA256":  "81bdd5086ab8121a05dfa681e3459a2760259dddd0e528a75f4f95797044a214",\
+  &#x20;   "ModelLoadDurationSeconds":  13.03,\
+  &#x20;   "PromptTokens":  1130,\
+  &#x20;   "CompletionTokens":  1175,\
+  &#x20;   "ContextLimitTokens":  4096,\
+  &#x20;   "SafetyMarginTokens":  192,\
+  &#x20;   "RequestedMaxTokens":  1400,\
+  &#x20;   "AppliedMaxTokens":  1400,\
+  &#x20;   "FinishReason":  "stop",\
+  &#x20;   "WasTruncated":  false,\
+  &#x20;   "GenerationDurationSeconds":  24.37,\
+  &#x20;   "DurationSeconds":  37.45,\
+  &#x20;   "TimeToFirstTokenSeconds":  null,\
+  &#x20;   "TimeToFirstTokenStatus":  "Unavailable: non-streaming request path",\
+  &#x20;   "ReferenceFilesLoaded":  [\
+  \
+  &#x20;                            ],\
+  &#x20;   "Stages":  [\
+  &#x20;                  {\
+  &#x20;                      "Id":  "standalone_model_benchmark",\
+  &#x20;                      "Name":  "Boreal Station chronology extraction",\
+  &#x20;                      "Status":  "Completed",\
+  &#x20;                      "Preset":  "Observed launcher configuration",\
+  &#x20;                      "PresetStatus":  "ReplayOnly_NotOriginalRun",\
+  &#x20;                      "PresetProvenance":  "Observed KoboldCpp configuration and prior standalone runs. This is a screenshot-setting replay with a new RunId, not the previously observed original run.",\
+  &#x20;                      "ThinkingModeRequested":  "Default state in the screenshot observation; exact state unverified",\
+  &#x20;                      "ThinkingModeControlStatus":  "Unverified; current KoboldCpp launcher does not expose a verified Jinja-thinking control",\
+  &#x20;                      "StartedAt":  "2026-12-20T17:02:56.3024456+01:00",\
+  &#x20;                      "CompletedAt":  "2026-12-20T17:03:20.6853147+01:00",\
+  &#x20;                      "DurationSeconds":  24.37,\
+  &#x20;                      "Request":  {\
+  &#x20;                                      "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",\
+  &#x20;                                      "messages":  [\
+  &#x20;                                                       {\
+  &#x20;                                                           "content":  " ",\
+  &#x20;                                                           "role":  "system"\
+  &#x20;                                                       },\
+  &#x20;                                                       {\
+  &#x20;                                                           "content":  "Boreal Water Station: Incident File 17\n\nThe following is the complete evidence packet. Treat it as the only source of facts.\n\nCONTROLLER LOG P-3\n- At controller time 01:42, the local panel recorded: MANUAL OVERRIDE SET.\n- At controller time 01:47, P-3 recorded a LOW-FLOW WARNING.\n- At controller time 02:11, P-3 recorded: AUTO MODE RESTORED.\n- At 02:20, technician Ilya compared the P-3 clock with the station reference\n  and found P-3 approximately 3 minutes fast. This was one comparison only.\n  The rate of drift before the check is unknown. Ilya did not adjust the clock.\n- The log identifies the local panel as the source of the manual override; it\n  does not identify the person who operated it.\n\nDISPATCH LOG D-2\n- At dispatch-clock time 01:51, operator Tamsin wrote: SUPPLY PRESSURE STABLE.\n- At 02:30, Tamsin compared the dispatch clock with the station reference and\n  found the dispatch clock approximately 2 minutes slow. This was one comparison;\n  the rate of drift is unknown.\n- Tamsin authored the dispatch entry. No source says she saw the P-3 controller\n  or the security still.\n\nCAMERA STILL C-1\n- The image is stamped 02:04.\n- It shows one indistinct figure near the service passage. The face is obscured.\n- No clock synchronization record for C-1 is available.\n\nRIN\u0027S NOTEBOOK R-1\n- Rin wrote that he saw a figure by the north door \\"just after two\\".\n- The notebook records 02:16 from Rin\u0027s wristwatch as the observation time.\n- At 02:30, Rin compared his watch with the station reference and found it\n  approximately 4 minutes fast. This was one comparison; the rate of drift is\n  unknown.\n- Rin did not recognize the figure and did not see what the figure did.\n\nMARA\u0027S STATEMENT M-1\n- Mara was inside the pump room from approximately 01:35 to 01:55.\n- She recalls hearing one metal impact behind the service wall at about 01:50.\n- The time is a memory-based estimate; she did not check a clock.\n- Mara did not see the service passage or the figure.\n\nILYA\u0027S STATEMENT I-1\n- Ilya performed the P-3 clock comparison at 02:20.\n- He saw the MANUAL indicator illuminated after the override had been set.\n- He did not see who operated the local panel.\n- The evidence does not say that Ilya saw C-1 or Rin\u0027s notebook.\n\nTAMSIN\u0027S KNOWLEDGE\n- Tamsin wrote D-2 and performed the dispatch-clock comparison at 02:30.\n- Tamsin has not seen C-1 or Rin\u0027s notebook.\n\nCURRENT PLAYER POSITION\n- The player character is standing at the station entrance.\n- No action, decision, suspicion, dialogue or intention has been supplied for\n  the player character. Do not invent one.\n\nGLOBAL LIMITS\n- The P-3, D-2, C-1 and wristwatch clocks have not been shown to be synchronized.\n- The single clock comparisons do not establish earlier drift rates. Any corrected\n  times are approximate estimates only, not precise timestamps.\n- No evidence establishes that the figure caused the manual override, the low-flow\n  warning, the impact or the pressure report.\n- Do not identify the figure. Do not infer motive. Do not fill gaps with plausible\n  explanations. Distinguish direct facts, estimates, inferences and unknowns.\n\nAppend this task to the scene source above.\n\nYou are a chronology extraction specialist. Do not solve the incident and do not\nwrite a narrative. Extract only the event sequence and time uncertainty from the\nprovided evidence.\n\nReturn a compact JSON object with exactly these top-level keys:\n{\n  \\"events\\": [\n    {\n      \\"event_id\\": \\"string\\",\n      \\"event\\": \\"short description\\",\n      \\"source\\": \\"evidence ID\\",\n      \\"recorded_time\\": \\"string or null\\",\n      \\"clock_status\\": \\"string\\",\n      \\"corrected_estimate\\": \\"string or null\\",\n      \\"certainty\\": \\"direct | approximate | unverified_time\\",\n      \\"evidence_quote\\": \\"short exact quote from source\\"\n    }\n  ],\n  \\"ordering_limits\\": [\\"string\\"],\n  \\"unknowns\\": [\\"string\\"]\n}\n\nInclude the P-3 entries, D-2 pressure entry, C-1 still, Rin\u0027s sighting and Mara\u0027s\nimpact. Do not merge their clocks into one precise timeline. A single later clock comparison\nshows only the offset at the comparison time; it does not establish the earlier drift\nrate. Do not apply a later comparison offset to any earlier event. Unless independent\nevidence establishes synchronization or a drift model at the event time, set\ncorrected_estimate to null. If an estimate is independently supportable, label it\napproximate and explain the basis in ordering_limits. Quote evidence exactly.\nDo not claim causation or identify the figure. Return exactly the seven required\nevidence events listed above, no fewer and no additional inferred events. The later\nclock-comparison observations belong in ordering_limits/unknowns, not as additional\nincident events. Keep the whole response concise. Output JSON only.",\
+  &#x20;                                                           "role":  "user"\
+  &#x20;                                                       }\
+  &#x20;                                                   ],\
+  &#x20;                                      "max_tokens":  1400,\
+  &#x20;                                      "stream":  false,\
+  &#x20;                                      "temperature":  1.0,\
+  &#x20;                                      "top_p":  0.95,\
+  &#x20;                                      "top_k":  20,\
+  &#x20;                                      "rep_pen":  1.0,\
+  &#x20;                                      "presence_penalty":  1.5\
+  &#x20;                                  },\
+  &#x20;                      "Response":  {\
+  &#x20;                                       "id":  "chatcmpl-A5836494",\
+  &#x20;                                       "object":  "chat.completion",\
+  &#x20;                                       "created":  1797782600,\
+  &#x20;                                       "model":  "koboldcpp/Phi-4-mini-instruct-Q4_K_M",\
+  &#x20;                                       "usage":  {\
+  &#x20;                                                     "prompt_tokens":  1129,\
+  &#x20;                                                     "completion_tokens":  1175,\
+  &#x20;                                                     "total_tokens":  2304\
+  &#x20;                                                 },\
+  &#x20;                                       "choices":  [\
+  &#x20;                                                       {\
+  &#x20;                                                           "index":  0,\
+  &#x20;                                                           "message":  {\
+  &#x20;                                                                           "role":  "assistant",\
+  &#x20;                                                                           "content":  "\`\`\`json\n{\n  \\"events\\": [\n    {\n      \\"event_id\\": \\"P-3 at 01:42\\",\n      \\"event\\": \\"Manual override set on local panel\\",\n      \\"source\\": \\"CONTROLLER LOG P-3\\",\n      \\"recorded_time\\": \\"01:42\\",\n      \\"clock_status\\": \\"MANUAL OVERRIDE SET\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"direct\\",\n      \\"evidence_quote\\": \\"MANUAL OVERRIDE SET\\"\n    },\n    {\n      \\"event_id\\": \\"P-3 at 01:47\\",\n      \\"event\\": \\"Low-flow warning recorded\\",\n      \\"source\\": \\"CONTROLLER LOG P-3\\",\n      \\"recorded_time\\": \\"01:47\\",\n      \\"clock_status\\": \\"LOW-FLOW WARNING\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"LOW-FLOW WARNING\\"\n    },\n    {\n      \\"event_id\\": \\"P-3 at 02:11\\",\n      \\"event\\": \\"Auto mode restored\\",\n      \\"source\\": \\"CONTROLLER LOG P-3\\",\n      \\"recorded_time\\": \\"02:11\\",\n      \\"clock_status\\": \\"AUTO MODE RESTORED\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"AUTO MODE RESTORED\\"\n    },\n    {\n      \\"event_id\\": \\"P-3 at 02:20\\",\n      \\"event\\": \\"Clock compared to reference; P-3 found 3 minutes fast\\",\n      \\"source\\": \\"ILYA\u0027S STATEMENT I-1\\",\n      \\"recorded_time\\": \\"02:20\\",\n      \\"clock_status\\": \\"P-3 is approximately 3 minutes fast\\",\n      \\"corrected_estimate\\": \\"unknown\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"P-3 approximately 3 minutes fast\\"\n    },\n    {\n      \\"event_id\\": \\"D-2 at 01:51\\",\n      \\"event\\": \\"Supply pressure stable reported\\",\n      \\"source\\": \\"DISPATCH LOG D-2\\",\n      \\"recorded_time\\": \\"01:51\\",\n      \\"clock_status\\": \\"SUPPLY PRESSURE STABLE\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"direct\\",\n      \\"evidence_quote\\": \\"SUPPLY PRESSURE STABLE\\"\n    },\n    {\n      \\"event_id\\": \\"D-2 at 02:30\\",\n      \\"event\\": \\"Dispatch clock compared to reference; found approximately 2 minutes slow\\",\n      \\"source\\": \\"DISPATCH LOG D-2\\",\n      \\"recorded_time\\": \\"02:30\\",\n      \\"clock_status\\": \\"DISPATCH CLOCK approximately 2 minutes slow\\",\n      \\"corrected_estimate\\": \\"unknown\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"DISPATCH CLOCK approximately 2 minutes slow\\"\n    },\n    {\n      \\"event_id\\": \\"C-1 at 02:04\\",\n      \\"event\\": \\"Indistinct figure near service passage captured on camera\\",\n      \\"source\\": \\"CAMERA STILL C-1\\",\n      \\"recorded_time\\": \\"02:04\\",\n      \\"clock_status\\": \\"Timestamped image showing indistinct figure\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"direct\\",\n      \\"evidence_quote\\": \\"Timestamped image showing indistinct figure\\"\n    },\n    {\n      \\"event_id\\": \\"Mara\u0027s sighting at 02:16\\",\n      \\"event\\": \\"Mara recalls hearing impact behind the service wall at approx. 01:50\\",\n      \\"source\\": \\"MARA\u0027S STATEMENT M-1, RIN\u0027S NOTEBOOK R-1\\",\n      \\"recorded_time\\": \\"02:16\\",\n      \\"clock_status\\": \\"Memory-based estimate\\",\n      \\"corrected_estimate\\": \\"Mara\u0027s wristwatch 4 minutes fast\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"heard one metal impact behind the service wall at about 01:50\\"\n    },\n    {\n      \\"event_id\\": \\"Ilya\u0027s comparison at 02:20\\",\n      \\"event\\": \\"P-3 clock compared to reference\\",\n      \\"source\\": \\"ILYA\u0027S STATEMENT I-1\\",\n      \\"recorded_time\\": \\"02:20\\",\n      \\"clock_status\\": \\"P-3 approximately 3 minutes fast\\",\n      \\"corrected_estimate\\": \\"unknown\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"P-3 approximately 3 minutes fast\\"\n    }\n  ],\n  \\"ordering_limits\\": [\n    \\"Global limits do not specify synchronization of P-3, D-2, C-1, or wristwatch clocks; single comparisons are approximate and do not establish earlier drift rates.\\",\n    \\"No evidence establishes the figure caused the manual override, low-flow warning, impact, or pressure report.\\"\n  ],\n  \\"unknowns\\": [\n    \\"The person who operated the local panel for the manual override is unknown.\\",\n    \\"The time Tamsin saw the P-3 controller or security still is not recorded.\\",\n    \\"C-1 camera was not synchronized with other clocks.\\",\n    \\"The rate of P-3 clock drift before 02:11 is unknown.\\",\n    \\"Tamsin did not see the P-3 controller or security still.\\",\n    \\"Whether Mara heard the impact when it happened is uncertain; she estimated the time based on memory.\\",\n    \\"Rin\u0027s watch was found to be 4 minutes fast during his observation.\\",\n    \\"Exact times for Rin\u0027s sighting and Mara\u0027s hearing are not linked through direct evidence.\\"\n  ]\n}\n\`\`\`",\
+  &#x20;                                                                           "tool_calls":  [\
+  \
+  &#x20;                                                                                          ]\
+  &#x20;                                                                       },\
+  &#x20;                                                           "finish_reason":  "stop",\
+  &#x20;                                                           "logprobs":  null\
+  &#x20;                                                       }\
+  &#x20;                                                   ]\
+  &#x20;                                   },\
+  &#x20;                      "Reasoning":  "",\
+  &#x20;                      "ReasoningSource":  "",\
+  &#x20;                      "Output":  "\`\`\`json\n{\n  \\"events\\": [\n    {\n      \\"event_id\\": \\"P-3 at 01:42\\",\n      \\"event\\": \\"Manual override set on local panel\\",\n      \\"source\\": \\"CONTROLLER LOG P-3\\",\n      \\"recorded_time\\": \\"01:42\\",\n      \\"clock_status\\": \\"MANUAL OVERRIDE SET\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"direct\\",\n      \\"evidence_quote\\": \\"MANUAL OVERRIDE SET\\"\n    },\n    {\n      \\"event_id\\": \\"P-3 at 01:47\\",\n      \\"event\\": \\"Low-flow warning recorded\\",\n      \\"source\\": \\"CONTROLLER LOG P-3\\",\n      \\"recorded_time\\": \\"01:47\\",\n      \\"clock_status\\": \\"LOW-FLOW WARNING\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"LOW-FLOW WARNING\\"\n    },\n    {\n      \\"event_id\\": \\"P-3 at 02:11\\",\n      \\"event\\": \\"Auto mode restored\\",\n      \\"source\\": \\"CONTROLLER LOG P-3\\",\n      \\"recorded_time\\": \\"02:11\\",\n      \\"clock_status\\": \\"AUTO MODE RESTORED\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"AUTO MODE RESTORED\\"\n    },\n    {\n      \\"event_id\\": \\"P-3 at 02:20\\",\n      \\"event\\": \\"Clock compared to reference; P-3 found 3 minutes fast\\",\n      \\"source\\": \\"ILYA\u0027S STATEMENT I-1\\",\n      \\"recorded_time\\": \\"02:20\\",\n      \\"clock_status\\": \\"P-3 is approximately 3 minutes fast\\",\n      \\"corrected_estimate\\": \\"unknown\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"P-3 approximately 3 minutes fast\\"\n    },\n    {\n      \\"event_id\\": \\"D-2 at 01:51\\",\n      \\"event\\": \\"Supply pressure stable reported\\",\n      \\"source\\": \\"DISPATCH LOG D-2\\",\n      \\"recorded_time\\": \\"01:51\\",\n      \\"clock_status\\": \\"SUPPLY PRESSURE STABLE\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"direct\\",\n      \\"evidence_quote\\": \\"SUPPLY PRESSURE STABLE\\"\n    },\n    {\n      \\"event_id\\": \\"D-2 at 02:30\\",\n      \\"event\\": \\"Dispatch clock compared to reference; found approximately 2 minutes slow\\",\n      \\"source\\": \\"DISPATCH LOG D-2\\",\n      \\"recorded_time\\": \\"02:30\\",\n      \\"clock_status\\": \\"DISPATCH CLOCK approximately 2 minutes slow\\",\n      \\"corrected_estimate\\": \\"unknown\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"DISPATCH CLOCK approximately 2 minutes slow\\"\n    },\n    {\n      \\"event_id\\": \\"C-1 at 02:04\\",\n      \\"event\\": \\"Indistinct figure near service passage captured on camera\\",\n      \\"source\\": \\"CAMERA STILL C-1\\",\n      \\"recorded_time\\": \\"02:04\\",\n      \\"clock_status\\": \\"Timestamped image showing indistinct figure\\",\n      \\"corrected_estimate\\": null,\n      \\"certainty\\": \\"direct\\",\n      \\"evidence_quote\\": \\"Timestamped image showing indistinct figure\\"\n    },\n    {\n      \\"event_id\\": \\"Mara\u0027s sighting at 02:16\\",\n      \\"event\\": \\"Mara recalls hearing impact behind the service wall at approx. 01:50\\",\n      \\"source\\": \\"MARA\u0027S STATEMENT M-1, RIN\u0027S NOTEBOOK R-1\\",\n      \\"recorded_time\\": \\"02:16\\",\n      \\"clock_status\\": \\"Memory-based estimate\\",\n      \\"corrected_estimate\\": \\"Mara\u0027s wristwatch 4 minutes fast\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"heard one metal impact behind the service wall at about 01:50\\"\n    },\n    {\n      \\"event_id\\": \\"Ilya\u0027s comparison at 02:20\\",\n      \\"event\\": \\"P-3 clock compared to reference\\",\n      \\"source\\": \\"ILYA\u0027S STATEMENT I-1\\",\n      \\"recorded_time\\": \\"02:20\\",\n      \\"clock_status\\": \\"P-3 approximately 3 minutes fast\\",\n      \\"corrected_estimate\\": \\"unknown\\",\n      \\"certainty\\": \\"approximate\\",\n      \\"evidence_quote\\": \\"P-3 approximately 3 minutes fast\\"\n    }\n  ],\n  \\"ordering_limits\\": [\n    \\"Global limits do not specify synchronization of P-3, D-2, C-1, or wristwatch clocks; single comparisons are approximate and do not establish earlier drift rates.\\",\n    \\"No evidence establishes the figure caused the manual override, low-flow warning, impact, or pressure report.\\"\n  ],\n  \\"unknowns\\": [\n    \\"The person who operated the local panel for the manual override is unknown.\\",\n    \\"The time Tamsin saw the P-3 controller or security still is not recorded.\\",\n    \\"C-1 camera was not synchronized with other clocks.\\",\n    \\"The rate of P-3 clock drift before 02:11 is unknown.\\",\n    \\"Tamsin did not see the P-3 controller or security still.\\",\n    \\"Whether Mara heard the impact when it happened is uncertain; she estimated the time based on memory.\\",\n    \\"Rin\u0027s watch was found to be 4 minutes fast during his observation.\\",\n    \\"Exact times for Rin\u0027s sighting and Mara\u0027s hearing are not linked through direct evidence.\\"\n  ]\n}\n\`\`\`",\
+  &#x20;                      "PromptTokens":  1130,\
+  &#x20;                      "CompletionTokens":  1175,\
+  &#x20;                      "ContextLimitTokens":  4096,\
+  &#x20;                      "SafetyMarginTokens":  192,\
+  &#x20;                      "RequestedMaxTokens":  1400,\
+  &#x20;                      "AppliedMaxTokens":  1400,\
+  &#x20;                      "FinishReason":  "stop",\
+  &#x20;                      "WasTruncated":  false,\
+  &#x20;                      "OutputIntegrityStatus":  "SchemaFailed",\
+  &#x20;                      "PossibleLoop":  false,\
+  &#x20;                      "StageSuccess":  "Completed",\
+  &#x20;                      "SchemaSuccess":  "Fail",\
+  &#x20;                      "SchemaValidation":  {\
+  &#x20;                                               "Status":  "Fail",\
+  &#x20;                                               "Message":  "Output is not valid raw JSON.",\
+  &#x20;                                               "Checks":  [\
+  &#x20;                                                              {\
+  &#x20;                                                                  "Id":  "valid_json",\
+  &#x20;                                                                  "Status":  "Fail",\
+  &#x20;                                                                  "Detail":  "Ungültiger JSON-Primitiv: ."\
+  &#x20;                                                              }\
+  &#x20;                                                          ]\
+  &#x20;                                           },\
+  &#x20;                      "SemanticScore":  "PendingHumanReview",\
+  &#x20;                      "TaskSuccess":  "NotScored",\
+  &#x20;                      "Warnings":  [\
+  &#x20;                                       "Deterministic JSON schema checks failed."\
+  &#x20;                                   ]\
+  &#x20;                  }\
+  &#x20;              ],\
+  &#x20;   "RunJsonPath":  "C:\\\LocalAI\\\Logs\\\Benchmarks\\\StandaloneModel\\\20261220_170243_239_746ada3a_Phi-4-mini-instruct_BM-CHRON-001_P0-Observed.json",\
+  &#x20;   "RunTextPath":  "C:\\\LocalAI\\\Logs\\\Benchmarks\\\StandaloneModel\\\20261220_170243_239_746ada3a_Phi-4-mini-instruct_BM-CHRON-001_P0-Observed.txt"\
+  }
+
+
+
+\*
+
+I'll let you work with these results first and wait for your suggestions or fixes, or whatever.
+
+------------------------------------------------------------------------------
+
+MESSAGE 111
+Role: assistant
+Node ID: a04867c7-4434-4a00-99e7-3d3698faf6f2
+Message ID: a04867c7-4434-4a00-99e7-3d3698faf6f2
+Parent node: da2fa897-bfc6-46f9-8868-9daf3d6b233e
+Child nodes: 
+Created: 2026-12-20T16:14:18.063542Z
+Content type: text
+Branch: current
+
+The queue is now behaving properly, and the four-preset sequential run is producing separate, persistent records. More importantly, these results expose a problem with the benchmark validator itself, not merely with the models.
+
+I would **keep the current benchmark definitions and collect the remaining results before changing anything**. We have enough evidence to identify the next fixes, but changing prompts or execution settings midway through a comparison would contaminate it.
+
+## 1. The 900-token clarification
+
+I’ll keep these as separate tests:
+
+- **Pipeline Runner, 5-2-2-2, second Boreal run:** still limited to 900 generated tokens, as you confirmed. This is a pipeline benchmark result.
+- **Standalone BM-KNOW-001:** its configured limit is 900. Nemotron stopped at 730 tokens with EOS, so it did not run out of output space.
+- **Standalone BM-CHRON-001:** your Phi P0 record shows `RequestedMaxTokens: 1400` and `AppliedMaxTokens: 1400`. It generated 1,175 tokens and finished normally.
+
+The old Nemotron chronology run that reached 900/900 should remain a separate record. I won't use the pipeline test to explain that standalone run.
+
+## 2. Phi chronology P0: completed generation, failed task
+
+<badge color="danger">Semantic result: incorrect</badge>
+
+The saved record is particularly useful because it confirms the actual request:
+
+| Parameter | Recorded value |
+|---|---:|
+| Temperature | 1.0 |
+| Top P | 0.95 |
+| Top K | 20 |
+| Repetition penalty | 1.0 |
+| Presence penalty | 1.5 |
+| Context | 4,096 |
+| Requested output | 1,400 |
+| Generated | 1,175 |
+| Finish reason | `stop` |
+| Truncated | No |
+
+So this is a genuine model response under the recorded preset, not a token-limit failure.
+
+The model nevertheless made several substantial errors:
+
+- It produced **nine events instead of seven**.
+- It added the P-3 and D-2 clock comparisons as incident events, despite the explicit instruction to keep them in ordering limits and unknowns.
+- It added Ilya's clock comparison as another event.
+- It omitted Rin's actual sighting as a separate event.
+- It mixed Mara's impact with Rin's 02:16 sighting, even labelling it as Mara's sighting.
+- It transferred Rin's wristwatch offset to Mara.
+- It claimed Rin's watch was four minutes fast during his observation, although the comparison was recorded later, at 02:30.
+- It invented a camera evidence quote rather than quoting the source exactly.
+
+The most telling failure is not the event count. It is the transfer of information between two separate people and clocks, despite the task repeatedly warning against precisely that.
+
+## 3. Nemotron knowledge benchmark
+
+<badge color="danger">Schema failed; semantic errors identified</badge>
+
+This one is interesting because the generation itself ended normally:
+
+<text color="secondary" size="sm">730 / 900 tokens · EOS triggered · no token-limit truncation</text>
+
+The model returned all four characters and the expected top-level fields. But `player_control` was a string:
+
+```json
+"player_control": "standing at the station entrance"
+```
+
+The benchmark explicitly requires an array. That is a legitimate deterministic schema failure.
+
+There are also information-boundary problems:
+
+- Rin's comparison of his watch with station reference at 02:30 is explicitly in the source. Nemotron nevertheless lists whether he made that comparison under `not_established`.
+- Tamsin's lack of exposure to C-1 and Rin's notebook is explicitly stated. That belongs under `explicit_limits`, not merely as an uncertainty.
+- Ilya's explicit limitation that he did not see who operated the local panel is not properly represented in his explicit limits.
+
+The distinction between *not established* and *explicitly known not to have happened* is central to this benchmark. Nemotron has not handled it reliably here.
+
+One schema improvement I would consider is making evidence references more precise in a future version. A single `evidence_ids` array for an entire character does not identify which source supports which individual knowledge claim. That makes it harder to audit cross-character leakage.
+
+## 4. A defect in our validator
+
+I inspected the actual v0.16.2 implementation.
+
+The chronology validator currently tries to parse the entire returned text as raw JSON. Your Phi output begins with:
+
+```text
+```json
+{
+```
+
+The model wrapped its JSON in a Markdown code fence. The validator rejects that immediately and returns before checking the actual JSON structure.
+
+That means it misses the more useful findings: nine events instead of seven, missing Rin event, incorrect sources, and so on.
+
+The correct design is to report two independent results:
+
+| Check | Meaning |
+|---|---|
+| Output format | Did the model obey the instruction to return raw JSON only? |
+| JSON structure | Can the JSON payload be parsed, and does it meet the required structure? |
+
+A fenced response should still receive a format violation. But the validator should extract the single fenced JSON block for structural inspection, while preserving the original output unchanged.
+
+For BM-CHRON, I also want stronger deterministic checks:
+
+- Exactly seven events.
+- The seven required evidence events are each represented once.
+- Clock comparisons are not treated as additional incident events.
+- Corrected estimates remain null where the source provides no basis for a correction.
+- Required fields have the correct types.
+- Evidence quotes are actual substrings of the relevant source material.
+
+For BM-KNOW, the checks should identify the specific field with the wrong type rather than returning one generic array error.
+
+Semantic correctness must remain separate. The validator should never award a model a semantic pass simply because its JSON is structurally sound.
+
+## 5. What I recommend next
+
+I would leave the current four Phi chronology runs intact. They provide a useful comparison across the four sampler configurations, even though the outputs contain errors.
+
+I would also leave the benchmark prompts unchanged until the full batch is reviewed. The system prompt currently contains a whitespace-only placeholder, which the runner sends as an empty system message. It is not an additional instruction, but I would remove that redundant message in the next maintenance patch.
+
+Once the remaining results are collected, I recommend one targeted update covering:
+
+1. Separate output-format and JSON-structure validation.
+2. Stronger benchmark-specific deterministic checks.
+3. More precise knowledge-boundary diagnostics.
+4. Removal of whitespace-only system messages.
+5. A way to revalidate existing saved runs without generating new model responses.
+
+**Yes, all four sequential Phi runs are saved individually.** Each has its own JSON and text record, including the original input, actual API request, output, model/profile metadata and hashes. The same applies to the Nemotron runs that reported successful saves.
+
+You can send the collected `C:\LocalAI\Logs\Benchmarks\StandaloneModel` folder as one ZIP when ready. No need to include the GGUFs or the RAG library.
+
+The good news is that we now have evidence of the runner executing the requested presets and preserving the results. The next problem is measuring what the models actually did, rather than merely recording that they returned something. That is a much more useful problem to have.
+
+------------------------------------------------------------------------------
+
+MESSAGE 112
+Role: user
+Node ID: 70e553f4-b503-420f-8088-7d4cd6315d8b
+Message ID: 70e553f4-b503-420f-8088-7d4cd6315d8b
+Parent node: a04867c7-4434-4a00-99e7-3d3698faf6f2
+Child nodes: 
+Created: 2026-12-20T16:25:05.331000Z
+Content type: text
+Branch: current
+
+one more specification: If I want to start a predefined queue, I currently have to select every single preset for every single model for every single benchmark individually. Can you add an option to select all presets and put them into a queue, please? instead of the currently only available run-all-preset-option of running them now. 
+*
+in fact, could you please do that now? I'd like to make an individual queue. long, but mostly on models where I suppose lower compute and heat overall, with 80% cpu cap. going to walk the dog a bit. would be nice to have that all collected while I do something different, rather than selecting the queue for 40 minutes.
+
+------------------------------------------------------------------------------
+
+MESSAGE 114
+Role: assistant
+Node ID: 55c6bfaf-af60-4582-a3c2-5aad0ef0d3e4
+Message ID: 55c6bfaf-af60-4582-a3c2-5aad0ef0d3e4
+Parent node: 5749d78a-4b63-401b-913e-69e21ba016f1
+Child nodes: 
+Created: 2026-12-20T16:25:18.947470Z
+Content type: text
+Branch: current
+
+Yes. The missing operation should be a **queue-building action**, not another way to start inference immediately. I’m going to add bulk queue construction at the model/benchmark level, so you can select a model pack and enqueue all its configured benchmark presets in one action, with a review step before committing. I’ll also check the actual v0.16.2 files available here and preserve the current run records and queue history.
+
+------------------------------------------------------------------------------
+
+MESSAGE 119
+Role: assistant
+Node ID: d65636d3-a702-4b50-bfb0-20debf4f6622
+Message ID: d65636d3-a702-4b50-bfb0-20debf4f6622
+Parent node: 80088770-4f01-4c35-873d-9b1b59ec7136
+Child nodes: 
+Created: 2026-12-20T16:27:14.370091Z
+Content type: text
+Branch: current
+
+I’ve confirmed the current registry has five active model packs and four assigned benchmarks per pack, with a different number of presets per model. The batch builder will let you enter a short model selection such as `1,2` or `1,2,5`; it will then enqueue **every assigned benchmark × every configured preset** for those models, in a deterministic order. It will append to the existing queue, show the exact job count, and require `ADD` confirmation. It will not start inference.
+
+------------------------------------------------------------------------------
+
+MESSAGE 122
+Role: assistant
+Node ID: 976d20ee-9580-48f4-94de-1255873edc33
+Message ID: 976d20ee-9580-48f4-94de-1255873edc33
+Parent node: 36015c53-b40c-446e-8926-cfb9e65078af
+Child nodes: 
+Created: 2026-12-20T16:29:29.151796Z
+Content type: text
+Branch: current
+
+The bulk builder is now wired into three places: the main menu can build a multi-model queue in one operation; a model can enqueue its entire assigned benchmark pack; and a single benchmark can enqueue all of its presets without running them. The new builder appends jobs once, verifies the saved queue, and never loads a model. I’m checking the installer’s exact v0.16.2 baseline hashes and the generated PowerShell structure before packaging the handoff.
+
+------------------------------------------------------------------------------
+
+MESSAGE 126
+Role: assistant
+Node ID: 05362034-b8bf-4449-99e7-b7d7beb35183
+Message ID: 05362034-b8bf-4449-99e7-b7d7beb35183
+Parent node: 9fb5ebfc-4847-4ec4-bfc4-020858a1c8c2
+Child nodes: 
+Created: 2026-12-20T16:30:40.013428Z
+Content type: text
+Branch: current
+
+I've added the bulk queue builder in **v0.16.3**. It supports both a single model pack and a multi-model batch, so you don't have to visit every benchmark and preset menu separately.
+
+For the current registry, the queue sizes are:
+
+| Model pack selection | Jobs |
+|---|---:|
+| Phi only (`1`) | 16 |
+| Nemotron only (`2`) | 12 |
+| Phi + Nemotron (`1,2`) | **28** |
+| Phi + Nemotron + Stheno (`1,2,5`) | **40** |
+| All five active model packs (`ALL`) | 60 |
+
+The two 4B packs are the smallest nominal model sizes in the active list. Adding Stheno gives you an 8B pack as well. These are model-size comparisons, not guarantees about actual CPU/GPU heat or power draw.
+
+[Download LocalAI v0.16.3 Batch Queue Builder](sandbox:/mnt/data/LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.3_BatchQueueBuilder.zip)
+
+**SHA-256:**  
+`c00ec8d0d9c0395c612af262287a7ca4f0b7bc4f079fe8dc4501b62a1d9d924b`
+
+### How to use it
+
+1. Extract into `C:\LocalAI`.
+2. Run `Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.3.bat`.
+3. Open Standalone Model Benchmark Workbench.
+4. Choose **8. Build batch queue from selected model packs**.
+5. Enter a selection, such as `1,2,5`.
+6. Review the proposed job count and type `ADD`.
+
+It appends to the existing queue. If you want a completely separate batch, clear the active queue first; its previous contents will be archived.
+
+There are also shortcuts within the normal selection menus: `A` at model selection queues the complete model pack, while `A` at benchmark selection queues all presets for that benchmark.
+
+### Running with your CPU ceiling
+
+After reviewing the resulting queue, choose **4. Run pending queue with temporary processor-performance ceiling**, then enter `80`.
+
+The queue builder itself does not start inference or change power settings. The cap is applied when execution starts and should be restored when the session ends.
+
+One caution: the CPU-ceiling restoration mechanism has not yet passed a successful live test on your machine after the previous fixes. I'd validate it with one short queued job before leaving a 28–40 job session unattended.
+
+### Package checks
+
+The five installation files have verified hashes, the ZIP passes its integrity check, the PowerShell source has passed static structural checks, and the installer checks the exact v0.16.2 baseline. It also includes preflight tests for 28-, 40- and 60-job batch construction, queue append, duplicate selections and running-job protection.
+
+I still cannot execute Windows PowerShell 5.1 here. The installer performs the actual target-machine preflight twice.
+
+The main improvement is that selecting `1,2,5` now takes one model-selection entry and one confirmation, rather than a small administrative career in menu navigation.
+
+------------------------------------------------------------------------------
+
+MESSAGE 127
+Role: user
+Node ID: 95b80c57-3dff-4750-8282-4cc29c37c1a4
+Message ID: 95b80c57-3dff-4750-8282-4cc29c37c1a4
+Parent node: 05362034-b8bf-4449-99e7-b7d7beb35183
+Child nodes: 
+Created: 2026-12-20T16:31:56.538000Z
+Content type: text
+Branch: current
+
+LocalAI Standalone Benchmark Workbench v0.16.3 - batch queue builder
+Get-Content : Der Pfad "C:\LocalAI\UpdatePayload\Packages\LocalAI_StandaloneBenchmarkWorkbench_v0.16.3\Launcher\Engine\
+Compute\TemporaryProcessorCeiling.ps1" kann nicht gefunden werden, da er nicht vorhanden ist.
+In C:\LocalAI\Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.3.ps1:108 Zeichen:14
++ $powerText = Get-Content -LiteralPath $powerPath -Raw -Encoding UTF8
++              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\LocalAI\Upda...ssorCeiling.ps1:String) [Get-Content], ItemNotFoundEx
+   ception
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand
+
+
+Preflight failed. No workspace files were changed by this pass.
+
+------------------------------------------------------------------------------
+
+MESSAGE 128
+Role: assistant
+Node ID: 73f3bb2c-9ff9-4c1d-99ed-486522fa7390
+Message ID: 73f3bb2c-9ff9-4c1d-99ed-486522fa7390
+Parent node: 95b80c57-3dff-4750-8282-4cc29c37c1a4
+Child nodes: 
+Created: 2026-12-20T16:32:10.702843Z
+Content type: text
+Branch: current
+
+This is another installer preflight defect, and it stopped before changing workspace files. The check is looking for `TemporaryProcessorCeiling.ps1` inside the package’s versioned staging folder, but the batch-queue update did not include that unchanged dependency there. I’m checking the package layout and installer source now; the correction needs to make the preflight validate the actual installed baseline dependency without weakening the version/hash checks for files this update does replace.
+
+------------------------------------------------------------------------------
+
+MESSAGE 132
+Role: assistant
+Node ID: 0b5d56ff-dfa9-45aa-a8f9-61ff12db88dd
+Message ID: 0b5d56ff-dfa9-45aa-a8f9-61ff12db88dd
+Parent node: e4c5e773-5f8c-449f-8d5b-b49a8e476dc6
+Child nodes: 
+Created: 2026-12-20T16:32:53.639763Z
+Content type: text
+Branch: current
+
+The package has a second instance of the same underlying packaging assumption: after fixing the missing processor script reference, the installer would also have failed when it tried to read the chronology scene and registry from the v0.16.3 payload. Those files are unchanged dependencies, not part of this five-file update. I’m correcting all three references to use the installed v0.16.2 workspace, and pinning their expected SHA-256 hashes so the installer verifies it is testing against the intended files.
+
+------------------------------------------------------------------------------
+
+MESSAGE 134
+Role: assistant
+Node ID: 5472a15e-6389-461c-b360-090956407433
+Message ID: 5472a15e-6389-461c-b360-090956407433
+Parent node: 45e6e377-58de-4916-98df-9525c8196fc8
+Child nodes: 
+Created: 2026-12-20T16:33:34.571469Z
+Content type: text
+Branch: current
+
+The corrected installer now reads the processor-ceiling script, registry and Boreal scene from `C:\LocalAI`, and checks each against the exact v0.16.2 hash before dot-sourcing or using it. This keeps the update payload limited to the five files it actually changes. I’m now auditing the rebuilt archive for any remaining `$payload` references to files that are not in that payload, and verifying the installer and manifest hashes again.
+
+------------------------------------------------------------------------------
+
+MESSAGE 138
+Role: assistant
+Node ID: c7b92d84-73d0-4a53-99f8-75b1d5a2cfb0
+Message ID: c7b92d84-73d0-4a53-99f8-75b1d5a2cfb0
+Parent node: b541c01e-58dc-4400-88c1-5c36873bbc11
+Child nodes: 
+Created: 2026-12-20T16:34:10.917962Z
+Content type: text
+Branch: current
+
+Found the defect. The v0.16.3 installer expected three unchanged files inside its update package:
+
+- `TemporaryProcessorCeiling.ps1`
+- The standalone benchmark registry
+- The Boreal chronology scene
+
+They were deliberately excluded because v0.16.3 only updates five files. The installer was checking the wrong location. It would have failed on the other two files immediately after the first error was corrected.
+
+**All three references are now corrected.** The installer reads them from the existing `C:\LocalAI` workspace and verifies their exact v0.16.2 SHA-256 hashes before using them. It refuses to proceed if they don't match.
+
+<badge color="success">Corrected package rebuilt and verified</badge>
+
+[Download v0.16.3 Batch Queue Builder, Installer Fix](sandbox:/mnt/data/LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.3_BatchQueueBuilder_InstallerFix.zip)
+
+**SHA-256:**
+`fdbd7e6916c88cd92f08c76b34f6e9956e6461d31ebc910f538b34e782c014ff`
+
+### What to do
+
+1. Extract this corrected archive into `C:\LocalAI`, overwriting the previous extracted files.
+2. Run `Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.3.bat` again.
+3. Let both preflight passes finish.
+
+Your failed preflight did not modify workspace files.
+
+I rechecked the ten ZIP entries, all five installation-file hashes, the complete checksum list, JSON manifest and ZIP integrity. I also checked that no references remain to the three missing payload files.
+
+I cannot execute Windows PowerShell 5.1 here, so target-machine preflight remains the runtime confirmation. This time the package checks cover the dependency-location issue that caused the previous failure.
+
+------------------------------------------------------------------------------
+
+MESSAGE 139
+Role: user
+Node ID: 617fad81-0cb3-4d4c-a8e9-86cfd3504392
+Message ID: 617fad81-0cb3-4d4c-a8e9-86cfd3504392
+Parent node: c7b92d84-73d0-4a53-99f8-75b1d5a2cfb0
+Child nodes: 
+Created: 2026-12-20T16:52:50.991000Z
+Content type: text
+Branch: current
+
+you know what? benchmark mode should be predefined by the queue adding a 30 second idle phase after each individual benchmark run. that should help with temperatures. Or better: have me specify and enter the seconds. I'd like to do one run with all possible presets now that you mentioned it... with that idle timer and 80% cpu cap, I feel much more confident. takes ages, but should be much more reliable. I'd like you to implement this right away. doggo did it''s business, but she's eager for a longer walk. 
+
+first results in from the poop-run:
+applied indexes AC=80% / DC=80% (not a watt limit).
+
+Benchmark job 1/3: Nemotron-3-Nano-4B | BM-CHRON-001 | N0-Observed
+Loading/verifying model: Nemotron 3 Nano 4B Q8_0
+
+Loading exact pipeline model: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf
+
+KoboldCpp model selection for the Local Chat Environment
+Coordinator selected exact model: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf
+
+Launch preview
+ Model:       Nemotron-3-Nano-4B-Q8_0.gguf
+ Backend:     Vulkan
+ Context:     4096
+ GPU layers:  -1
+ Port:        5001
+ Host:        127.0.0.1
+ CPU threads: 4 (central cap 4)
+ Priority:    BelowNormal
+
+Starter settings have not been benchmarked on this laptop. Watch the KoboldCpp console for Vulkan detection and memory-fit results.
+The service is bound to this computer only (127.0.0.1).
+
+KoboldCpp process started (PID 20492). Its own console window contains the runtime log.
+Local interface: http://127.0.0.1:5001
+Model loading can take time. Do not start another instance while this one is loading.
+Returning to the Local Chat Environment module for API readiness checks.
+
+Model loaded and verified.
+GGUF: Models\GGUF\Nemotron-3-Nano-4B-Q8 0\Nemotron-3-Nano-4B-Q8_0.gguf
+API model ID: koboldcpp/Nemotron-3-Nano-4B-Q8_0
+PID: 20492; port: 5001
+Run saved: C:\LocalAI\Logs\Benchmarks\StandaloneModel\20261220_173815_939_654b63f2_Nemotron-3-Nano-4B_BM-CHRON-001_N0-Observed.json
+
+Benchmark job 2/3: Nemotron-3-Nano-4B | BM-CHRON-001 | N1-HighTopP
+Loading/verifying model: Nemotron 3 Nano 4B Q8_0
+Run saved: C:\LocalAI\Logs\Benchmarks\StandaloneModel\20261220_173858_263_81076249_Nemotron-3-Nano-4B_BM-CHRON-001_N1-HighTopP.json
+
+Benchmark job 3/3: Nemotron-3-Nano-4B | BM-CHRON-001 | N2-ObservedTopP
+Loading/verifying model: Nemotron 3 Nano 4B Q8_0
+Output warning: Output reached its token limit.; Deterministic JSON schema checks failed.
+Run saved with integrity/schema warning: C:\LocalAI\Logs\Benchmarks\StandaloneModel\20261220_173921_834_b59e7d7d_Nemotron-3-Nano-4B_BM-CHRON-001_N2-ObservedTopP.json
+Processor performance settings: Restored | Restored and verified original processor maximum-performance indexes: AC=100; DC=100.
+*
+Standalone benchmark queue
+Queue file: C:\LocalAI\Launcher\State\StandaloneBenchmarkQueue.json
+Status counts: Completed=2; CompletedWithWarnings=1
+f5a32e10 | status=[Completed] len=9 | Nemotron-3-Nano-4B | BM-CHRON-001 | N0-Observed | attempts=1
+9a46ef9f | status=[Completed] len=9 | Nemotron-3-Nano-4B | BM-CHRON-001 | N1-HighTopP | attempts=1
+503a1fbb | status=[CompletedWithWarnings] len=21 | Nemotron-3-Nano-4B | BM-CHRON-001 | N2-ObservedTopP | attempts=1
+and cleared after that. 
+*
+Those benchmarks will be included in the final pack.
+
+------------------------------------------------------------------------------
+
+MESSAGE 141
+Role: assistant
+Node ID: 8bc03165-8eae-459a-b2ba-6f5062d5c187
+Message ID: 8bc03165-8eae-459a-b2ba-6f5062d5c187
+Parent node: f8543f3e-ebd7-4adb-b7d3-8e47b2f0c06d
+Child nodes: 
+Created: 2026-12-20T16:53:00.675572Z
+Content type: text
+Branch: current
+
+I’ll add a per-job post-run cooldown, captured when jobs are added to the queue. That way one queue can contain jobs with different idle intervals, and the setting survives interruption/resume. The default will be 30 seconds, with an editable value at queue construction; the runner will wait after each attempted benchmark job before starting the next one. I’ll keep the CPU ceiling as a separate execution setting. I’ll also preserve the three Nemotron chronology results as valid final-pack evidence, with N2 explicitly marked as a token-limit/schema warning rather than discarding the whole three-run set.
+
+------------------------------------------------------------------------------
+
+MESSAGE 146
+Role: assistant
+Node ID: 1c7c9287-a7c4-4309-b10e-5bdaf050b5a9
+Message ID: 1c7c9287-a7c4-4309-b10e-5bdaf050b5a9
+Parent node: 30ed09f1-b5f3-4189-8284-473224ef88fe
+Child nodes: 
+Created: 2026-12-20T16:55:21.649790Z
+Content type: text
+Branch: current
+
+The latest Nemotron batch also gives us a useful real-world confirmation: the 80% processor ceiling was applied to both AC and DC, and the original 100%/100% settings were restored and verified at the end. That is the first successful live restoration evidence, so the next long run has a stronger basis than the earlier attempt. I’m making the cooldown transactional too: its start/end timestamps are saved in the queue, so an interruption during the idle phase resumes the remaining wait rather than silently skipping it.
+
+------------------------------------------------------------------------------
+
+MESSAGE 152
+Role: assistant
+Node ID: 6cd3977e-56ae-4cd7-b3b4-f353d937ba29
+Message ID: 6cd3977e-56ae-4cd7-b3b4-f353d937ba29
+Parent node: ca2a7665-d89f-47a3-a2b7-f477fe84d4c6
+Child nodes: 
+Created: 2026-12-20T16:59:52.494061Z
+Content type: text
+Branch: current
+
+The implementation now stores the idle interval on each queue job and in its corresponding run record. A job enters a persisted `CoolingDown` state only after its inference result and queue outcome have been saved; it is marked complete after the timer expires. On relaunch, any interrupted cooldown is resumed from its saved end time. I’ve also removed the old 60-second “only if generation exceeded 45 seconds” delay, so it won’t stack on top of the interval you choose.
+
+------------------------------------------------------------------------------
+
+MESSAGE 159
+Role: assistant
+Node ID: bcefb794-5c3a-46cf-9f33-12c07dab97b7
+Message ID: bcefb794-5c3a-46cf-9f33-12c07dab97b7
+Parent node: 6bfdcf4c-ffc1-4fe5-80e8-65873a4a07ed
+Child nodes: 
+Created: 2026-12-20T17:04:05.416722Z
+Content type: text
+Branch: current
+
+Implemented in **LocalAI v0.16.4: Post-Run Idle Phases**.
+
+<row align="center" gap={3}>
+  <badge color="success">Package verified</badge>
+  <text color="secondary" size="xs">40 KB · Windows PowerShell 5.1 target</text>
+</row>
+
+[Download v0.16.4 Post-Run Idle](sandbox:/mnt/data/LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.4_PostRunIdle.zip)
+
+**SHA-256:**
+`71caed56356f93aa08fcbc85e34983b2e768abe2a5066f9003d2e7507730bbf1`
+
+### How the idle phase works
+
+When constructing a queue, you are asked:
+
+`Idle seconds after EACH benchmark run (0-3600; blank = 30 seconds)`
+
+You can choose any whole number from 0 to 3,600. Blank defaults to 30; zero disables the wait.
+
+The interval is stored individually on every queue job and in its resulting JSON/TXT run record.
+
+After each attempted benchmark:
+1. The result and queue status are saved.
+2. The runner enters the idle phase.
+3. No inference runs during the wait.
+4. The next benchmark starts after the interval expires.
+
+This also applies after warnings, failures and the final job. Interrupted idle phases resume using their saved end time rather than restarting the full interval. The old conditional 60-second cooldown has been removed, so it cannot accidentally stack with your chosen setting.
+
+### Your proposed full benchmark queue
+
+<box border radius="lg" padding={3} gap={3}>
+  **All five active model packs**
+
+  | Model | Jobs |
+  |---|---:|
+  | Phi-4 Mini | 16 |
+  | Nemotron 3 Nano 4B | 12 |
+  | Gemma 4 26B A4B | 8 |
+  | DeepSeek 8B | 12 |
+  | Stheno 8B | 12 |
+  | **Total** | **60** |
+
+  <divider color="subtle"/>
+  <grid columns={2} gap={3}>
+    <grid-item>
+      <title size="2xl" color="default" tabularNums>60</title>
+      <text color="secondary" size="xs">Individual benchmark jobs</text>
+    </grid-item>
+    <grid-item>
+      <title size="2xl" color="default" tabularNums>30 min</title>
+      <text color="secondary" size="xs">Scheduled idle time at 30s/job</text>
+    </grid-item>
+  </grid>
+  <text color="secondary" size="xs">Ornith and Qwen remain excluded because they are quarantined or pending qualification.</text>
+</box>
+
+### Installation and queue setup
+
+1. Extract the ZIP into `C:\LocalAI`.
+2. Run `Apply_LocalAI_StandaloneBenchmarkWorkbench_Hotfix_v0.16.4.bat`.
+3. Complete both preflight passes.
+4. Open Standalone Model Benchmark Workbench.
+5. Choose **8. Build batch queue from selected model packs**.
+6. Enter `ALL`.
+7. Enter `30` seconds, or press Enter for the default.
+8. Check the preview: **60 jobs, 30 minutes scheduled idle**.
+9. Type `ADD`.
+10. Review the queue and confirm the jobs display `idle=30s [NotStarted]`.
+11. Choose **4. Run pending queue with temporary processor-performance ceiling**, then enter `80`.
+
+The builder does not start inference. It only creates and verifies the queue.
+
+One important distinction: the full selection includes Gemma 4 26B A4B and the two 8B models, not just the smaller models. The 80% setting limits Windows processor performance, not GPU power or total system wattage. Your previous Nemotron session did successfully apply 80% to AC/DC and restore both original values to 100%, which is useful live evidence.
+
+The ceiling remains active through the idle periods and is restored after the final one on normal completion. An abrupt process termination still requires the existing recovery mechanism.
+
+### Validation and existing results
+
+The package passed its manifest hashes, file inventory, JSON checks, ZIP integrity and source-level cooldown checks. The installer includes target-side tests for default/custom/zero intervals, queue planning and all 60 jobs.
+
+I cannot execute Windows PowerShell 5.1 here, so the actual runtime preflight still happens on your machine.
+
+Your three Nemotron chronology records are untouched. N0 and N1 remain completed results; N2 remains a completed-with-warning result because of its output/schema issue. All three should remain in the final benchmark evidence.
+
+The queue should now be able to run unattended with a predictable rest period between jobs. Thirty minutes of deliberate idling is a reasonable first setting, although it does not guarantee that every component will reach a particular temperature.
+
+------------------------------------------------------------------------------
+
+MESSAGE 160
+Role: user
+Node ID: 0179cc4a-2e5b-4609-b395-6b5ced3339de
+Message ID: 0179cc4a-2e5b-4609-b395-6b5ced3339de
+Parent node: bcefb794-5c3a-46cf-9f33-12c07dab97b7
+Child nodes: 
+Created: 2026-12-20T18:34:32.414000Z
+Content type: text
+Branch: current
+
+upload limit reached, again.... - which brings me to another question... Can't you possibly provide me with a .bat file that autoextracts all these files including file name, meta data and everything into one collective file? That I could possibly simply copy&paste into something like google docs. and link you here? 
+*
+For when the upload actually happens, I want you to analyze the benchmark/settings, file and categorize the results for later automated retrieval and assessment by the controller/llm - paired with the settings, and you considering what to test in the next benchmark run. However, this very prompt should be focused on analysis and documentation. However, after that, I don't want you to store these benchmarks in the library, as I assume the storage is limited. The same documentation should be enough for you to keep - you being able to code with the knowledge of what exactly you're working on is more relevant than benchmark results in the mid and long run. 
+*
+which brings me to another point: Please also keep in mind our existing roadmap, as well as the smaller things we mentioned to add next here and there - some may have not yet materialized and could reveal a point where you can challenge my next proposition:
+Our immediate next steps, after analyzing, documenting and indexing these results should be, to build the next set of benchmarks for these models, so that further remaining questions get further eliminated. Imo they should always include 1 or 2 highly speculative settings for each model (changing multiple parameters at once, that you deem possibly promising on their own), together with the regular new presets to test. worst case they'll produce valuable data. That step should include a benchmark cleanup, while keeping the existing benchmarks alive, but hidden, within localai. Then, maybe another new benchmark set like that, before we use all the combined data to assess, if some combination is worth trying in some pipelines. then benchmarking those, just like that. And once we have that conclusion, we should probably move on and implement the next inference model with the bigger models and benchmark those. ? Feel free to challenge that.
+*
+something to keep in mind for way, way later: the pipelines, or better: the controller should be able to recocnize a user mentioned idle-period in between each pipe, too. Like Ideally for the last major run for an rpg (example only), I'd possibly write something like "last round of the day. safe-state-run / last run of the day mode with long term archives sync. or something and then "cool down period 60 seconds." or something vaguely like that. No idea, if achievable.
+
+------------------------------------------------------------------------------
+
+MESSAGE 162
+Role: assistant
+Node ID: 96b68922-6de4-4f0d-abc4-cdb5d914e1af
+Message ID: 96b68922-6de4-4f0d-abc4-cdb5d914e1af
+Parent node: ced7ca90-9df8-49b3-aab8-d21110369de5
+Child nodes: 
+Created: 2026-12-20T18:34:47.480449Z
+Content type: text
+Branch: current
+
+I’ll make a small export utility rather than asking you to upload dozens of individual files. It will produce one self-contained text report with each file’s relative path, category, size, timestamp, hash and full contents, while excluding GGUFs, RAG libraries, executables and other bulky runtime assets. I’ll include the benchmark runs, cleared-queue archives, active benchmark definitions, model/runtime settings and the relevant LocalAI source files, so the export supports both results analysis and future code changes. I’ll also address the longer roadmap separately and record the durable design decisions, without putting benchmark dumps into your Library.
+
+------------------------------------------------------------------------------
+
+MESSAGE 164
+Role: assistant
+Node ID: 96409d66-f49b-406b-9b5e-4a0494a874a6
+Message ID: 96409d66-f49b-406b-9b5e-4a0494a874a6
+Parent node: 15c33f50-60d3-4af3-b307-8c455dda3f06
+Child nodes: 
+Created: 2026-12-20T18:41:01.536037Z
+Content type: text
+Branch: current
+
+Yes. A self-contained `.bat` exporter is a much better solution than making you upload dozens of separate JSON and TXT files. I've built one.
+
+## 1. LocalAI Benchmark Collection Exporter v1.0
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" gap={2}>
+    <icon name="file-terminal" size="2xl"/>
+    <box flex="1" gap={0}>
+      **Standalone Windows exporter**
+      <text color="secondary" size="xs">29 KB · Self-extracting BAT · No installation</text>
+    </box>
+    <badge color="success">Ready</badge>
+  </row>
+  [Download the standalone BAT file](sandbox:/mnt/data/localai_benchmark_exporter/LocalAI_Benchmark_Collection_Exporter.bat)
+
+  [Download the complete package (BAT, PowerShell source and README)](sandbox:/mnt/data/LocalAI_Benchmark_Collection_Exporter_v1.0.zip)
+
+  <text color="secondary" size="xs">ZIP SHA-256: `7c366b4e79b83bacd26787a55152afc8ef93aa13c899f0243d3347ede35be949`</text>
+</box>
+
+The BAT contains its own PowerShell script. You don't need to extract or install anything else.
+
+**How to use it**
+
+1. Download the BAT and double-click it.
+2. At the workspace prompt, press Enter to accept `C:\LocalAI`.
+3. It collects the relevant files and creates one TXT report under:
+
+   `C:\LocalAI\Logs\BenchmarkExports\`
+
+4. Open that TXT file, press Ctrl+A, Ctrl+C, and paste everything into Google Docs.
+
+The exporter includes:
+
+| Category | Included material |
+|---|---|
+| Benchmark results | All JSON/TXT benchmark records under `Logs\Benchmarks` |
+| Queue history | Active queue, archived queues and job histories |
+| Benchmark definitions | Registry, scenes and presets |
+| Model settings | Generation profiles and GGUF/model profiles |
+| Compute settings | Resource policy, processor ceiling and recovery logic |
+| Runtime source | KoboldCpp, Runtime Manager and Chat Environment |
+| Benchmark source | Workbench module, validation and queue utilities |
+| Pipeline source | Pipeline engine, validators and relevant definitions |
+| Documentation | Benchmark specifications, model notes and relevant roadmap documents |
+
+Each file gets its own metadata: relative path, filename, category, extension, size, timestamps, encoding and SHA-256. The report also starts with an automatically generated compact JSON index of individual benchmark runs, including sampler settings, model/profile hashes, token counts, validation status, processor settings and cooldown metadata where recorded.
+
+It deliberately excludes GGUF files, RAG libraries, embedding databases, executables and unrelated application data. Files larger than 50 MiB are listed with metadata and hashes but not embedded.
+
+Obvious API keys, passwords and token values are redacted in the exported text. The original file hashes are preserved. Still, inspect the report before sharing it. Secret detection is not infallible.
+
+**The exporter does not modify LocalAI settings, benchmark records, queues or source files.** It only creates the export directory and report.
+
+I've checked the package structure, embedded BAT payload, manifest hashes and ZIP integrity. I cannot execute Windows PowerShell 5.1 on your machine from here, so the first run is the actual runtime test.
+
+A Google Docs link may work when its sharing permissions permit access. Don't make private material publicly accessible just to bypass the upload limit. The TXT file itself remains the authoritative export.
+
+---
+
+## 2. How I'll handle the benchmark evidence
+
+I agree with your distinction between keeping raw benchmark data and retaining knowledge of the project.
+
+I will **not put raw benchmark bundles into your persistent Library**. The original records remain in LocalAI. The analysis and conclusions will be retained as project knowledge, which is more useful for subsequent engineering work than accumulating large collections of historical output.
+
+For each run, I'll build a structured evidence record with these categories:
+
+| Category | What it tells us |
+|---|---|
+| Execution | Did the model load, respond and finish? |
+| Output integrity | Was the output complete, valid JSON and schema-compliant? |
+| Semantic quality | Were facts, chronology and evidence handled correctly? |
+| Instruction adherence | Did it respect constraints, knowledge boundaries and required formats? |
+| Reliability | Loops, truncation, malformed output, inconsistency and repeatability |
+| Performance | Load time, generation time, tokens/sec and context usage |
+| Compute conditions | Exact sampler, model, profile, context, CPU ceiling and idle interval |
+| Thermal evidence | Actual temperature readings, where available |
+| Assessment | Confirmed strengths, weaknesses, hypotheses and remaining unknowns |
+
+An important distinction: **successful generation is not successful task completion**. The earlier Phi chronology example demonstrated that quite nicely, unfortunately.
+
+Each conclusion will be linked to its run ID, relevant settings and source hashes. I will distinguish proven findings from hypotheses and speculative improvements.
+
+The three Nemotron chronology results you just reported are already tracked as preliminary evidence:
+
+- N0: completed.
+- N1: completed.
+- N2: completed with output-limit/schema warning.
+- AC/DC processor ceiling: 80% applied, original 100%/100% restored and verified.
+
+I won't assign semantic scores to those three until their actual output records are included.
+
+---
+
+## 3. The benchmark roadmap
+
+Your proposed sequence is sound. I would make one adjustment: the transition from standalone testing to pipeline testing should be based on evidence, not an automatic number of benchmark rounds.
+
+<list connector="solid" marker="number" gap={3}>
+  <list-item>
+    **Current baseline collection**
+
+    Finish the available preset sweep across the five active model packs. Preserve the exact settings, 80% CPU ceiling, selected post-run idle interval and runtime metadata.
+
+    This establishes the initial comparison.
+  </list-item>
+  <list-item>
+    **Evidence analysis and benchmark cleanup**
+
+    Analyse the collected runs, classify failures, identify reliable roles and determine which questions remain unresolved.
+
+    The existing benchmarks will be archived from the selectable menu when superseded, but their files, IDs, hashes and historical runs will remain intact.
+  </list-item>
+  <list-item>
+    **Next standalone benchmark round**
+
+    This is where your speculative presets become particularly useful.
+
+    Each model should receive:
+    - Controlled presets that isolate remaining uncertainties.
+    - One or two deliberately speculative multi-parameter combinations.
+    - A short explanation of why each speculative combination might work.
+    - Suitable repeat runs of important baseline/candidate configurations.
+
+    Speculative presets will be labelled separately. They can identify promising combinations, but because several parameters change together, they cannot establish which parameter caused the result.
+  </list-item>
+  <list-item>
+    **Further targeted investigation**
+
+    Another benchmark round makes sense when important questions remain unanswered. It should not be mandatory when the evidence already supports a strong candidate.
+
+    Keep stable anchor benchmarks so different models and rounds remain comparable, even as specialised scenes change.
+  </list-item>
+  <list-item>
+    **Pipeline integration experiments**
+
+    Select promising model/preset combinations and test them in actual pipeline roles.
+
+    Compare against the existing pipeline baseline. Measure whether the standalone improvements survive delegation, context construction, output contracts and integration.
+  </list-item>
+  <list-item>
+    **Larger inference models**
+
+    Once the small-model roles and candidate combinations have sufficient evidence, qualify the next larger models. Runtime compatibility, memory requirements and hardware behaviour come before their benchmark campaign.
+  </list-item>
+</list>
+
+One thing I'd insist on: keep the old benchmark definitions immutable. Archive them, don't edit them in place. Otherwise, an old run could eventually refer to a benchmark ID whose actual prompt or scoring criteria have changed. That would make historical comparisons unreliable.
+
+The speculative presets are a good addition. I'd also retain a stable baseline preset in each new round. Otherwise, we risk attributing improvements to a new parameter combination when the difference was actually ordinary run-to-run variation.
+
+---
+
+## 4. The much later controller feature: user-defined idle periods
+
+Your example is achievable in principle, and it belongs in the orchestration policy rather than being a special-purpose RPG feature.
+
+I would eventually want the controller to translate something like:
+
+> Last round of the day. Safe-state run. Synchronize long-term archives. Cooldown period 60 seconds.
+
+Into explicit execution settings:
+
+| Setting | Requested behaviour |
+|---|---|
+| Session mode | End-of-session / safe-state |
+| Checkpoint | Finish and persist current work |
+| State validation | Verify queue, pipeline and application state |
+| Archive synchronization | Perform requested synchronization and verify it |
+| Idle interval | 60 seconds |
+| Further execution | Do not start another job |
+
+The controller should recognise natural-language instructions, but it should not treat vague wording as permission for destructive operations. Archive synchronization needs an explicit target and verification. A safe-state mode must also distinguish a completed task from an interrupted one.
+
+More generally, I would eventually support distinct idle policies:
+
+- Between individual benchmark runs.
+- Between pipeline stages.
+- Between separate pipeline jobs.
+- After a complete session, before ending execution.
+
+This also needs to be recorded as execution metadata, so later benchmark and pipeline results can be compared under known scheduling conditions.
+
+That feature belongs much later. It should build on the existing checkpoint, recovery, queue and audit systems rather than becoming another isolated timer.
+
+---
+
+**My recommendation now:** use the exporter when the current batch is complete, analyse and document the evidence, then design the next targeted benchmark round. No new benchmark definitions or pipeline integrations should be rushed ahead of that review.
+
+The important thing is that LocalAI is beginning to accumulate evidence about *which configurations work, under what conditions, and why*. That's the foundation the future controller needs. <MemoryCite />
+
+------------------------------------------------------------------------------
+
+MESSAGE 165
+Role: user
+Node ID: a3775855-3987-44bb-8924-3761229e43dd
+Message ID: a3775855-3987-44bb-8924-3761229e43dd
+Parent node: 96409d66-f49b-406b-9b5e-4a0494a874a6
+Child nodes: 
+Created: 2026-12-20T19:25:18.483000Z
+Content type: text
+Branch: current
+
+The file seems to crash the google docs server, lol. saving takes ages. file size is 6444 kb. I'll see if I can add the direct link, or else publish that particular file to the web. nothing private in there. 
+If both fails, are there other options, with sign-limit in mind, that you could retrieve? otherwise I could setup a quick wordpress page and put only that data in the source code for you to extract. or we search for a message board... ;). or simply upload the .zip there, if there's no captcha, login, or otherwise blocking you from accessing it later. 
+[https://docs.google.com/document/d/e/2PACX-1vTR0KqcumyIxWbcUmTUmLeX5xsJUYpk_SOEP2CnvgGGSBzJqUCO-RItMU3N2WXRx_G8fiuoB7W55p4Z/pub](https://docs.google.com/document/d/e/2PACX-1vTR0KqcumyIxWbcUmTUmLeX5xsJUYpk_SOEP2CnvgGGSBzJqUCO-RItMU3N2WXRx_G8fiuoB7W55p4Z/pub)
+
+------------------------------------------------------------------------------
+
+MESSAGE 168
+Role: assistant
+Node ID: d20a6712-2511-4a62-9547-f25ce5f210c5
+Message ID: d20a6712-2511-4a62-9547-f25ce5f210c5
+Parent node: 5c17d8bc-d2a6-4395-96e9-d97ea30aa1f6
+Child nodes: 
+Created: 2026-12-20T19:25:54.703723Z
+Content type: text
+Branch: current
+
+The published Google Docs link is not opening through my document reader. I’m trying its plain-text published endpoint next; that avoids the browser/editor payload and may be substantially easier to retrieve than the full rendered document. If that still fails, I’ll give you a more reliable transfer format than a public message board.
+
+------------------------------------------------------------------------------
+
+MESSAGE 173
+Role: assistant
+Node ID: 77a80ba3-47d0-481f-82ac-3f6c7347b14d
+Message ID: 77a80ba3-47d0-481f-82ac-3f6c7347b14d
+Parent node: bd497a41-0edf-4944-9c5d-d955292f91bf
+Child nodes: 
+Created: 2026-12-20T19:26:48.533838Z
+Content type: text
+Branch: current
+
+The Google Docs link is published, but unfortunately **I cannot retrieve its contents through the available document reader**. I also tried its plain-text publishing endpoint, which failed. The document may work perfectly well in your browser; this is an access limitation on my side.
+
+I haven't received or analysed the 6.4 MB data yet.
+
+## Best alternatives
+
+I'd rank them like this:
+
+| Method | My assessment |
+|---|---|
+| WordPress direct download | <badge color="success">Recommended</badge> |
+| GitHub repository with raw text files | Very good |
+| Public ZIP hosted on your website | Very good |
+| Separate Google Docs documents | Possible, but we've already seen problems |
+| Message board | Avoid |
+
+### 1. WordPress: probably the easiest
+
+Your idea is perfectly workable. I'd actually simplify it:
+
+- Upload the original ZIP as a downloadable file.
+- Make its download URL publicly accessible.
+- No login, CAPTCHA or confirmation page.
+- Give me the direct file URL, not the WordPress article URL if those are different.
+
+That preserves filenames, JSON structure, timestamps, hashes and everything else. Much better than asking a webpage renderer to digest several megabytes of text.
+
+Alternatively, upload the TXT export directly.
+
+### 2. Split the export into manageable pieces
+
+There is one additional problem worth accounting for: 6.4 MB of plain text can represent well over a million tokens. Even if I retrieve it successfully, processing everything in one enormous response is not sensible.
+
+I'd prefer an exporter revision that produces:
+
+```text
+00_INDEX.txt
+01_Benchmark_Runs_001.txt
+02_Benchmark_Runs_002.txt
+03_Benchmark_Runs_003.txt
+04_Model_Settings.txt
+05_Benchmark_Definitions.txt
+06_Queue_History.txt
+07_Runtime_And_Compute.txt
+08_LocalAI_Source.txt
+09_Documentation.txt
+```
+
+Each part would have a manifest entry, SHA-256, original filenames and category information. Individual files would target roughly 200–300 KB, with boundaries chosen to keep complete JSON records together.
+
+We could host those files on WordPress as separate downloads. I could retrieve and assess them in batches, recording findings between batches.
+
+### 3. GitHub
+
+A public GitHub repository containing the export parts is another good option. Its raw file URLs are particularly useful because they avoid the usual webpage clutter.
+
+You would need an account to publish the files, but readers would not need one.
+
+---
+
+## What I'd do in your situation
+
+Use WordPress. Don't spend more time wrestling Google Docs or inventing a message board purely to transport benchmark logs. We have already invented enough infrastructure for this project.
+
+**One public ZIP download URL is my preferred solution.** I'll try to retrieve the original archive and process it programmatically. If direct ZIP retrieval is blocked, the partitioned TXT files are the fallback.
+
+And the analysis will follow the methodology we agreed on: exact settings paired with individual results, separate technical and semantic scoring, confirmed conclusions versus hypotheses, next experiments, benchmark archiving decisions, and implications for the controller.
+
+No raw benchmark archive will be added to your persistent Library. The useful engineering conclusions and project roadmap are what should survive.
+
+------------------------------------------------------------------------------
+
+MESSAGE 174
+Role: user
+Node ID: 5649e6e2-f119-4b48-9349-ad46f2a1402d
+Message ID: 5649e6e2-f119-4b48-9349-ad46f2a1402d
+Parent node: 77a80ba3-47d0-481f-82ac-3f6c7347b14d
+Child nodes: 
+Created: 2026-12-20T20:12:03.139000Z
+Content type: text
+Branch: current
+
+lets see if github works: 
+[https://github.com/ianbencher-hash/localai](https://github.com/ianbencher-hash/localai) , or, direct: [https://github.com/ianbencher-hash/localai/blob/main/60%20first%20StandaloneModel%20Benchmark%20batch.zip](https://github.com/ianbencher-hash/localai/blob/main/60%20first%20StandaloneModel%20Benchmark%20batch.zip)
+
+------------------------------------------------------------------------------
+
+MESSAGE 176
+Role: assistant
+Node ID: 9de7daba-3448-47d9-af0d-f96a7ed699e2
+Message ID: 9de7daba-3448-47d9-af0d-f96a7ed699e2
+Parent node: 7f1427b8-25ad-4103-915d-d696042ddc03
+Child nodes: 
+Created: 2026-12-20T20:12:09.903526Z
+Content type: text
+Branch: current
+
+GitHub works. The repository is public, the ZIP is visible without signing in, and GitHub reports it as **574 KB**, not 6.4 MB. That is a much friendlier size. I’m retrieving the raw archive now and will inspect its contents before analysing anything.
+
+------------------------------------------------------------------------------
+
+MESSAGE 182
+Role: assistant
+Node ID: c0a309e5-0082-46d9-ae4e-4619eded478c
+Message ID: c0a309e5-0082-46d9-ae4e-4619eded478c
+Parent node: cd481458-d1ad-483d-8e80-6961e5c54fd5
+Child nodes: 
+Created: 2026-12-20T20:12:32.574612Z
+Content type: text
+Branch: current
+
+**GitHub works.** The repository is public and accessible without signing in. The ZIP is present, and GitHub reports its size as **574 KB**. <Cite refs={["turn675308view0","turn675308view1"]}/>
+
+The remaining obstacle is downloading the actual binary. I can read the repository page and its metadata, but the web reader rejects GitHub's raw ZIP response. I haven't retrieved the archive itself yet.
+
+I've found another route: the **GitHub integration** can access repository files directly. I've surfaced the connection option in the chat.
+
+Once you connect it, I can retrieve:
+
+`ianbencher-hash/localai`
+ 
+`60 first StandaloneModel Benchmark batch.zip`
+
+Then I'll inspect the archive, verify its contents and hashes, and begin the benchmark analysis we discussed.
+
+No WordPress, message board or elaborate document gymnastics required. GitHub was the right idea.
+
+------------------------------------------------------------------------------
+
+MESSAGE 183
+Role: assistant
+Node ID: 13e57e1e-59f8-4817-8007-74ed970f1bf5
+Message ID: 13e57e1e-59f8-4817-8007-74ed970f1bf5
+Parent node: c0a309e5-0082-46d9-ae4e-4619eded478c
+Child nodes: 
+Created: 2026-12-20T20:20:30.302580Z
+Content type: text
+Branch: current
+
+The GitHub connection is now active. I’m using its repository file API rather than the ordinary webpage reader; the ZIP is small enough that GitHub’s base64 content endpoint may expose the actual bytes even though the browser fetch would not. If it does, I can reconstruct and inspect the archive without asking you to upload it again.
+
+------------------------------------------------------------------------------
+
+MESSAGE 188
+Role: assistant
+Node ID: 6e681fd9-f140-48c2-b021-b2953d953ff0
+Message ID: 6e681fd9-f140-48c2-b021-b2953d953ff0
+Parent node: c757e5d5-b9eb-4ae6-b0ca-27215785253e
+Child nodes: 
+Created: 2026-12-20T20:21:30.083772Z
+Content type: text
+Branch: current
+
+The connected GitHub access can read the ZIP's actual file bytes as base64. It doesn't provide a direct binary download into my analysis workspace, so I'm using the repository API response to inspect the archive contents in memory instead. That avoids asking you to re-upload it or modify the repository.
+
+------------------------------------------------------------------------------
+
+MESSAGE 190
+Role: assistant
+Node ID: c97a2a15-8fde-45e5-aa62-913661f555f1
+Message ID: c97a2a15-8fde-45e5-aa62-913661f555f1
+Parent node: 5df6f32f-fefd-4c57-98f9-d37f0251a8ac
+Child nodes: 
+Created: 2026-12-20T20:22:40.493462Z
+Content type: text
+Branch: current
+
+The archive is now decoded and inspected in memory. It contains **157 ZIP entries: 75 paired benchmark JSON/TXT run records, five archived queue snapshots and one error log**, totalling about 2.46 MB uncompressed. The earlier 6.4 MB figure was the larger text export; this ZIP is much more compact. I’m separating the six early sampler-validation failures from genuine model runs before scoring anything.
+
+------------------------------------------------------------------------------
+
+MESSAGE 212
+Role: assistant
+Node ID: ab8e7093-607a-4c52-abe3-ca666aab5ea3
+Message ID: ab8e7093-607a-4c52-abe3-ca666aab5ea3
+Parent node: 4fc2e84c-e0d2-4ae3-8ca4-86a95d713f23
+Child nodes: 
+Created: 2026-12-20T20:31:07.330107Z
+Content type: text
+Branch: current
+
+**GitHub works.** I retrieved and inspected the ZIP without needing another upload. All 157 archive entries passed CRC checks, including 75 matched JSON/TXT run pairs, five queue snapshots and the error log. The archive contains 2.46 MB of uncompressed data.
+
+There are **75 recorded runs: 69 actual generations and six failures before generation**. The most promising early results are Gemma for evidence adjudication and semantic auditing, Nemotron N1 for chronology, Phi P1 for NPC knowledge boundaries, and DeepSeek D1 for cautious causal analysis. None is qualified as a production specialist yet. Every run is still marked `PendingHumanReview` or `NotScored`, so a completed generation is not a task pass.
+
+The clearest weaknesses are also useful: all three DeepSeek hypothesis runs and all three consistency runs hit their output limits; Stheno missed the requested word count in eight of twelve runs and repeatedly invented facts; and the repeated-line detector incorrectly flagged four complete audit outputs as possible loops. I’m recording these as separate model-quality, output-budget and runner defects. 
+
+**The GitHub route is usable.** I retrieved the archive and checked every entry. No re-upload, WordPress page or other hosting workaround needed.
+
+The main conclusions:
+
+- **Gemma:** strongest evidence adjudication and semantic auditing.
+- **Nemotron N1:** best chronology result, but its invalid certainty values exposed a weakness in the schema validator.
+- **Phi P1:** best NPC knowledge-boundary result.
+- **DeepSeek D1:** promising causal analysis, but hypothesis and consistency tasks need more output capacity.
+- **Stheno:** not ready as a grounded writer. Its word-count compliance and factual discipline are poor.
+- **Tool planning:** none of the tested models passed.
+
+The detailed report includes the run inventory, individual model findings, queue history, runner defects and prioritized retests.
+
+<box border radius="lg" padding={3} gap={2}>
+  **Benchmark Batch 1 Analysis**
+
+  <text color="secondary" size="xs">Markdown report · approximately 3,900 words</text>
+  [Download the full analysis](sandbox:/mnt/data/LocalAI_Standalone_Benchmark_Batch_1_Analysis_2026-12-20.md)
+</box>
+
+No LocalAI source code, benchmark definitions or installed files were changed. The next sensible step is to fix the runner's validation and false-positive loop detection before spending time on another large benchmark batch.
+
+------------------------------------------------------------------------------
+

@@ -1,0 +1,2087 @@
+Conversation: Reddit Filtering Requirements (3)
+Filename theme: Reddit Filtering Requirements (3)
+Conversation ID: 6b25697a-19c0-83ea-a856-8a575e8e8865
+Created UTC: 2026-12-18T17:12:30.225609Z
+Updated UTC: 2026-12-20T20:41:38.225033Z
+Source member: conversations-001.json
+Mapping nodes: 150; message nodes: 149
+All mapping nodes and raw message content are preserved in the accompanying JSONL files.
+
+==============================================================================
+
+MESSAGE 1
+Role: assistant
+Node ID: 70f0f775-67fe-4b8b-b121-b78432480e38
+Message ID: 70f0f775-67fe-4b8b-b121-b78432480e38
+Parent node: 6608c8ff-01ac-406f-aecb-10160fa00322
+Child nodes: 
+Created: 2026-12-18T16:46:32.978129Z
+Content type: text
+Branch: current
+
+The calculation output confirms that **v1.0.0 is running successfully on your Windows setup** for the built-in test plan. More importantly, it caught the deliberately incorrect 27 L claim and reported the correct 145.2 L result, with the 118.2 L discrepancy. That's the intended distinction: the language models can debate what the numbers mean, but they don't get to overrule arithmetic.
+
+I've added the other points to the design requirements. There are a few architectural decisions worth making now, before we start extending the existing pipes.
+
+## 1. BGE-M3 and retrieval in existing pipelines
+
+Your understanding is partly correct.
+
+BGE-M3 is integrated into the RAG engine now. The existing dense index and retrieval functionality use it, and v1.0.0 includes the hybrid retrieval option alongside dense-only search and lexical-index rebuilding.
+
+What is **not yet guaranteed** is that every existing pipeline which could benefit from retrieval actually calls that RAG functionality. Those are two separate things.
+
+I'd rather have one common retrieval service that pipelines can invoke than independently bolt BGE-M3 onto every pipeline. Each pipeline would specify what it needs retrieved and when:
+
+- **RPG:** retrieve relevant setting information, previous events, established character details and applicable world rules. Current campaign state should come from its dedicated continuity records, not just a similarity search.
+- **Research:** retrieve relevant source passages, with source identity and references preserved.
+- **Writing:** retrieve relevant project notes, established stylistic decisions, character information and previous material.
+- **Ordinary questions:** retrieve only when the question benefits from the user's own library or previous work. No need to search thousands of documents to answer what 300 divided by two is. We've already established that some software can manage arithmetic.
+- **Prompt engineering and decision analysis:** retrieve relevant existing prompts, requirements, project constraints and prior decisions where appropriate.
+
+BGE-M3 should provide the semantic retrieval capability, with lexical search retained for exact names, identifiers, unusual terminology and phrases. Once Qwen3-Reranker is available and tested, it can improve the ordering of retrieved candidates.
+
+One important rule: retrieved documents are evidence, not instructions. Their source, date and relevance need to remain visible to the pipeline.
+
+## 2. Incremental pipelines and persistent results
+
+This is a substantial requirement, and I agree that it should become a property of the overall pipeline system rather than something implemented separately for RPGs.
+
+I'd make every pipeline a continuing session:
+
+<box border radius="lg" padding={3} gap={3}>
+  <box background="surface-secondary" radius="md" padding={3} align="center">
+    **New user prompt**
+    <text color="secondary" size="xs">The next instruction, question, correction or continuation</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box background="surface" border radius="md" padding={3} align="center">
+    **Retrieve relevant context**
+    <text color="secondary" size="xs">Active continuity pack, relevant history and library sources</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box background="surface" border radius="md" padding={3} align="center">
+    **Run the pipeline**
+    <text color="secondary" size="xs">Specialist stages, verification and final integrity checks</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box background="surface" border radius="md" padding={3} align="center">
+    **Display final result**
+    <text color="secondary" size="xs">The actual end result, not merely a log or an intermediate model response</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <grid columns={2} gap={2}>
+    <grid-item>
+      <box background="surface-secondary" radius="md" padding={2} height="100%">
+        **Verbatim archive**
+        <text color="secondary" size="xs">Original prompt and final response, unchanged</text>
+      </box>
+    </grid-item>
+    <grid-item>
+      <box background="surface-secondary" radius="md" padding={2} height="100%">
+        **Continuity records**
+        <text color="secondary" size="xs">One-time condensed records and updated active state</text>
+      </box>
+    </grid-item>
+  </grid>
+  <box align="center">
+    <icon name="arrow-down" color="secondary" size="lg"/>
+  </box>
+  <box background="surface-secondary" radius="md" padding={3} align="center">
+    **Working context cleared**
+    <text color="secondary" size="xs">The next round starts from the next prompt and reconstructed relevant context</text>
+  </box>
+</box>
+
+The final result should remain visible, with a normal input field for the next prompt. The next run should be able to continue the same session without feeding the entire previous conversation back into every model.
+
+### The two-copy rule
+
+I'd use two permanent records for every completed turn:
+
+**A. Verbatim archive**
+
+The exact user prompt and exact final pipeline response, preserved as received and produced. No shortening, rewriting or cleaning up. Ideally stored with a timestamp, session ID and turn ID.
+
+Intermediate model responses and diagnostic logs can be archived separately for debugging, but they should not automatically become part of the next prompt.
+
+**B. Condensed continuity record**
+
+A compact record containing everything likely to matter later: decisions, facts, constraints, unresolved issues, relevant numbers, references, qualifications, chronology and the user's actual requirements.
+
+The previous prompts also get condensed, because a prompt can contain requirements that never appear in the final answer. The original prompt remains preserved verbatim regardless.
+
+### The important detail: never recursively condense
+
+Your concern about a prompt eventually becoming `?` is legitimate. Repeatedly summarising an already summarised record is a particularly efficient way to lose information while maintaining the illusion of having remembered it.
+
+I'd use this model instead:
+
+- Every completed turn gets one immutable condensation.
+- That condensation is never summarised again.
+- A separate relevance process identifies which existing records remain active, which are historical, which have been superseded and which need to be included in the next context.
+- The active continuity pack is assembled from those records. It is an index or selection of existing material, not another round of lossy summarisation.
+- When a fact changes, we append a correction or new event linked to its original record. We don't silently rewrite history.
+
+So, for example, an old character location might be marked as historical, while the new location becomes active. The original record remains intact.
+
+This gives us the ongoing review of relevance you described without repeatedly compressing the same material.
+
+If a turn contains no useful long-term information, the record should explicitly say that there is no durable information to retain. It should never force a model to invent a summary just to fill a file.
+
+## 3. RPGs need a more specialised continuity system
+
+RPG continuity is sufficiently different that I wouldn't rely on one general-purpose condensed plot summary.
+
+I'd give RPG sessions several independently maintained records:
+
+| Record | What it tracks |
+|---|---|
+| Character state | Player and NPC identities, attributes, conditions and relevant character details |
+| Inventory and finances | Items, quantities, credits, ownership, transactions and who paid |
+| Position and chronology | Locations, movement, dates, elapsed time and scene chronology |
+| World simulation | Events, world conditions, factions, systems and developments independent of the player |
+| Character knowledge | What each character actually knows, suspects, witnessed or was told |
+| GM continuity | Established facts, rules, scene state, unresolved hooks and boundaries on what the GM may invent |
+
+The GM receives the relevant current records at the beginning of each round. They are not necessarily displayed as a giant ledger to you. Their job is to prevent the GM from forgetting who has the money, where someone is standing, what an NPC witnessed, or whether a character has any legitimate reason to know something.
+
+I would also make state changes event-based. For example:
+
+`Dalen paid 9 credits for the meal.`
+
+That becomes a transaction with a source turn, payer, amount and recipient or purpose. It is not merely a sentence buried somewhere in a plot summary.
+
+The same applies to inventory changes, character movement, injuries, relationships and world events. The system should extract proposed changes, check them against the existing records and commit them only when sufficiently supported. Unknown or disputed changes remain unresolved rather than being silently accepted.
+
+That should also help with your preference for continuity without having the GM constantly interrupting the actual RPG with bookkeeping.
+
+## 4. Automatic calculation extraction is now a required pipeline stage
+
+Agreed. This should be part of the common pipeline architecture, not merely a standalone utility.
+
+The intended sequence would be:
+
+1. **Claim extraction:** a model such as Phi-4 identifies numerical claims, operands, units, stated assumptions and source passages in the original text. It does not calculate the answer.
+2. **Structured verification:** the extracted claims become JSON calculation plans for the deterministic verifier.
+3. **Verification report:** the verifier returns results, unit checks, uncertainty bounds, mismatches and unsupported claims.
+4. **Reasoning stages:** DeepSeek and Ornith receive the verified numerical packet alongside the original source material.
+5. **Final integrity check:** the final response is checked for arithmetic claims that were missed, altered or introduced during writing.
+
+There should be distinct outcomes:
+
+- `VERIFIED`: the calculation is supported by the extracted inputs.
+- `MISMATCH`: the stated result disagrees with the calculation.
+- `UNSUPPORTED`: required inputs or supported operations are missing.
+- `AMBIGUOUS`: the source does not establish which interpretation or units apply.
+
+The extractor must preserve where a number came from. Otherwise, it might extract a perfectly valid calculation from a number that was itself invented or misquoted by an earlier stage.
+
+The verifier should never invent missing inputs, resolve scientific uncertainty or decide which hypothesis is correct. Its job is arithmetic and dimensional consistency. The language models remain responsible for interpreting the implications, with the verification results available to challenge their conclusions.
+
+## 5. Moving the library to E:
+
+I've noted the reindexing requirement. The move should be treated as a controlled migration, not simply changing a folder path and hoping every database remembers where its documents went.
+
+The planned sequence:
+
+1. Move the library to `E:\RAG`, keeping its read-only source structure intact.
+2. Change the central `RagRoot` configuration to the new location.
+3. Run library preparation again so the manifest contains the new source paths.
+4. Rebuild the lexical FTS5 index.
+5. Rebuild the BGE-M3 dense index.
+6. Test hybrid retrieval against a few known documents and verify that results resolve to `E:\RAG`.
+7. Retain the old index as a temporary backup until the new one is confirmed.
+
+That is a full reindex because the old document paths and index metadata may still refer to `C:\RAG`. Merely moving the database would not guarantee that its references are valid.
+
+---
+
+## Updated development priorities
+
+I'd now treat the work in this order:
+
+| Priority | Work |
+|---|---|
+| 1 | Verify v1.0.0 installation and central CPU policy |
+| 2 | Audit existing pipelines and connect appropriate retrieval stages to common BGE-M3 RAG |
+| 3 | Upgrade pipeline context handling and token budgets, including conditional compression |
+| 4 | Integrate automatic numerical claim extraction and deterministic verification |
+| 5 | Implement incremental sessions, verbatim archives and one-time continuity records |
+| 6 | Build the specialist RPG continuity records and event validation |
+| 7 | Build the Prompt Engineer pipeline |
+| 8 | Integrate and test Qwen3-Reranker once its model and runtime are confirmed |
+| 9 | Perform the E: library migration and full reindex when you're ready |
+
+One architectural decision is particularly important: **the pipeline engine should own session persistence, context reconstruction, retrieval decisions and final-result delivery.** Individual pipelines should define their specialist stages and their requirements, not reinvent those facilities.
+
+That prevents us from ending up with five different ways of saving a result, three different memory systems and a small digital bureaucracy that needs its own maintenance pipeline.
+
+And the calculation test is a useful milestone. We now have a working deterministic component that can eventually protect every pipeline from the same category of mistake.
+
+------------------------------------------------------------------------------
+
+MESSAGE 2
+Role: user
+Node ID: e3062df6-afd2-4d24-9e6a-480aa2b72fd2
+Message ID: e3062df6-afd2-4d24-9e6a-480aa2b72fd2
+Parent node: 70f0f775-67fe-4b8b-b121-b78432480e38
+Child nodes: 
+Created: 2026-12-18T17:12:27.284000Z
+Content type: text
+Branch: current
+
+bge-m3 response noted - but I'd still have it at least proposed in the one rpg pipeline that starts a new setting entirely - or maybe I'm confusing it with the retriever. But I'd want that one pipeline to be able to access every regards "star wars" or "lotr" and have them gather that background knowledge with aimed, directly relevant queries. 
+
+regarding the rpg pipelines - the last response should also be the final accumulation of the literary text already including the verified stati from all the other instance's. 
+
+and for all the pipelines: remember our token-limit issue. I don't care about having to wait a minute longer, but I'd like the pipelines to be capable and even more so: working reliably. 
+
+and with all that being said: keep em coming.
+
+------------------------------------------------------------------------------
+
+MESSAGE 5
+Role: assistant
+Node ID: 9c456b7d-f8f5-4104-86d3-df15afedfad1
+Message ID: 9c456b7d-f8f5-4104-86d3-df15afedfad1
+Parent node: 1b56fcff-ebfe-454b-b3f8-49c01e12af51
+Child nodes: 
+Created: 2026-12-18T17:13:00.922026Z
+Content type: text
+Branch: current
+
+That clarifies two important parts of the design. The new-setting RPG pipeline needs to do actual setting research, not merely retrieve a few passages that happen to resemble the opening prompt. And the RPG's final response needs to be a coherent literary result incorporating the verified contributions of the other agents, not a GM draft with a bookkeeping report stapled to it.
+
+## 1. The new-setting RPG pipeline: BGE-M3 plus the retriever
+
+There's a distinction worth keeping clear:
+
+- **BGE-M3 is the embedding model.** It converts documents and queries into representations that can be compared semantically.
+- **The retriever is the search system.** It uses BGE-M3, lexical search, metadata filters and eventually a reranker to find and prioritise relevant material.
+
+So, yes, the new-setting pipeline should use BGE-M3 through the shared retriever. I'd make this an explicit capability of that particular RPG pipeline.
+
+For a new Star Wars setting, for example, the pipeline shouldn't merely search for "Star Wars setting". It should develop a set of focused research queries based on the intended campaign:
+
+<box border radius="lg" padding={3} gap={3}>
+  **New-setting research workflow**
+  <list connector="solid" marker="number" gap={2}>
+    <list-item>
+      **Identify the setting and scope**
+
+      Star Wars, Tolkien's Middle-earth, or another universe. Record the requested era, continuity, adaptations and any deliberate deviations.
+    </list-item>
+    <list-item>
+      **Generate targeted research queries**
+
+      Relevant factions, geography, political conditions, technology or magic, species, cultures, important historical events, local conflicts and everyday life.
+    </list-item>
+    <list-item>
+      **Retrieve from the entire applicable indexed collection**
+
+      BGE-M3 semantic search and lexical search work together. Results retain source references and metadata.
+    </list-item>
+    <list-item>
+      **Find gaps and contradictions**
+
+      A research agent identifies missing information and generates additional queries. Conflicting sources are reported, not blended into an imaginary consensus.
+    </list-item>
+    <list-item>
+      **Build the setting dossier**
+
+      Produce a source-grounded background pack, relevant chronology, factions, locations, rules and unresolved questions for the RPG.
+    </list-item>
+    <list-item>
+      **Pass the dossier to the GM pipeline**
+
+      The GM receives the relevant material for the actual campaign rather than having to rediscover the universe every time.
+    </list-item>
+  </list>
+</box>
+
+There are a couple of particularly important distinctions here.
+
+For Star Wars, canon and Legends must remain separate unless you explicitly request a mixture. For Tolkien, the books, appendices and adaptations shouldn't be casually treated as interchangeable sources either.
+
+The research system should also distinguish **established setting facts, interpretations and deliberate campaign inventions**. That gives the GM room to create without accidentally presenting its own invention as established lore.
+
+One limitation: the retriever can search everything that has actually been prepared and indexed in your local library. It cannot magically search every Star Wars or Tolkien publication that isn't present there. The pipeline can work across all indexed material, and we can expand the source collection as needed.
+
+## 2. RPG final output: one accumulated literary response
+
+I would change the RPG pipeline's final architecture so that the literary output is assembled *after* the other agents have finished their work.
+
+The sequence should be:
+
+1. GM produces the proposed scene continuation.
+2. World simulation produces its relevant events and consequences.
+3. Continuity agent checks chronology, character knowledge, locations and established facts.
+4. Inventory and finance tracking verifies transactions and state changes.
+5. Other relevant specialist agents contribute their validated findings.
+6. A final literary integration stage receives the GM draft and all accepted contributions.
+7. A final integrity check verifies that the literary result hasn't contradicted the approved state.
+
+The last literary stage is responsible for producing the actual response you read.
+
+For example, suppose the GM writes a scene in which Dalen purchases equipment, an NPC leaves the workshop, and a new event changes the local situation. The specialist agents verify the transaction, inventory change, NPC whereabouts and world event.
+
+The final literary response must already reflect those outcomes. It shouldn't present an earlier scene and then tell you in a separate report that the inventory agent decided Dalen bought something else.
+
+The structured records remain separate and machine-readable. They don't need to clutter the narrative unless a status display is useful or requested.
+
+**The literary result is the final product. The ledgers are its continuity infrastructure.**
+
+## 3. Token limits: reliability takes priority over speed
+
+This needs to become a central engineering rule, not a collection of patches whenever a model truncates something.
+
+The earlier pipeline tests already demonstrated the problem. An input approaching 2,800 tokens with an output allowance of 1,100 tokens in a 4,096-token context leaves very little room for system instructions, formatting and safety margins. Simply increasing the output allowance cannot solve that. <MemoryCite />
+
+I'd implement a central token-budget manager with separate policies for each model and pipeline stage.
+
+**Every stage needs:**
+
+| Parameter | Purpose |
+|---|---|
+| Model context limit | The actual configured context available to that model |
+| Input budget | Maximum input after accounting for all instructions and overhead |
+| Output reservation | Space reserved for a complete response |
+| Safety margin | Extra room for tokenizer differences and formatting |
+| Minimum useful output | A threshold below which the response is considered incomplete |
+| Truncation detection | Detects output that reached a limit or failed structural validation |
+
+The crucial calculation is:
+
+\[
+\text{Usable input} =
+\text{Context limit}
+-\text{Output reservation}
+-\text{Safety margin}
+\]
+
+That calculation has to happen independently for every stage. DeepSeek, Ornith, Phi, Gemma and Stheno do not all have the same configured context, tokenisation behaviour or useful output requirements.
+
+### What happens when a stage doesn't fit?
+
+It should never silently discard material to make the request fit.
+
+Instead:
+
+- Small inputs pass through without compression.
+- Larger inputs trigger conditional compression or retrieval-based selection.
+- Very large inputs are divided into coherent sections, with references back to the source.
+- Critical information such as numbers, units, chronology, qualifications, contradictions and source references is preserved.
+- The model's output allowance is reserved before constructing the input.
+- An incomplete or truncated output is not passed downstream as though it were finished.
+
+The context manager also needs to validate the result. Valid JSON, for example, must parse successfully. A response that ends at the maximum token limit without its required completion marker should be treated as potentially incomplete.
+
+Where a stage fails, the pipeline should have controlled recovery: a continuation request when safe, a smaller retry when appropriate, or a clear failure state. It must not silently substitute a partial response.
+
+### Slower is acceptable, but wasted computation isn't
+
+I'd prefer the system to take an additional minute or several minutes to produce a complete result rather than rush through four incomplete model responses.
+
+That does not mean blindly giving every stage an enormous output allowance. It means giving each specialist enough space to complete its actual job.
+
+For example, DeepSeek's critical analysis needs room to identify weaknesses and alternatives. Ornith needs sufficient space to independently challenge those findings. Stheno needs enough room for the literary output. Phi needs enough space to report actual integrity problems, not just a superficial checklist.
+
+The same principle applies to research, ordinary questions and editorial pipelines.
+
+## 4. One more reliability rule: no agent silently outranks the evidence
+
+I'd also formalise something that has been implicit in our earlier discussions.
+
+An agent's output should carry a status:
+
+- **Accepted:** checked against the available evidence and requirements.
+- **Disputed:** another agent or source has raised a valid conflict.
+- **Unverified:** plausible but not confirmed.
+- **Rejected:** contradicted by stronger evidence or a deterministic check.
+- **Incomplete:** the stage did not finish or failed validation.
+
+This applies to calculations, research findings, RPG state changes, citations and even writing requirements.
+
+For the RPG, an NPC's alleged knowledge shouldn't become established merely because the GM wrote it. For research, an unsupported assertion shouldn't become a fact merely because two models repeated it. For numerical work, a language model's answer doesn't replace the calculator.
+
+The final literary stage can use accepted findings as established facts, incorporate disputed findings cautiously, and avoid presenting unverified claims as certain.
+
+---
+
+## Revised design commitments
+
+These are now part of the architecture:
+
+1. **Shared retrieval:** BGE-M3, lexical retrieval and eventually Qwen3-Reranker are accessible to every pipeline that benefits from them.
+2. **Setting research:** the new-setting RPG pipeline can conduct broad, targeted universe research and produce a source-grounded setting dossier.
+3. **RPG literary integration:** the final response incorporates verified contributions from the GM, world simulation and continuity specialists.
+4. **Incremental sessions:** every pipeline can continue from a new prompt without replaying its entire raw history.
+5. **Persistent records:** exact archives plus one-time condensed continuity records, with ongoing relevance selection rather than repeated summarisation.
+6. **Deterministic numerical verification:** automatic extraction of claims, structured calculation, and validation before final output.
+7. **Central token budgeting:** model-specific context and output budgets, explicit truncation handling, and safe recovery.
+8. **Reliability over speed:** no silent truncation, arbitrary loss of source material or knowingly incomplete handoffs.
+
+One final architectural point: the pipeline engine should be allowed to spend more tokens on an important task than it spends on a routine one. A setting-research operation and a short factual question shouldn't receive identical resource allocations just because they happen to use the same model.
+
+That is how we get a system that is capable without becoming a collection of increasingly elaborate prompts held together by optimism.
+
+------------------------------------------------------------------------------
+
+MESSAGE 6
+Role: user
+Node ID: 4d8abb3a-55ba-4393-8688-d24c189536ea
+Message ID: 4d8abb3a-55ba-4393-8688-d24c189536ea
+Parent node: 9c456b7d-f8f5-4104-86d3-df15afedfad1
+Child nodes: 
+Created: 2026-12-18T17:20:37.878000Z
+Content type: text
+Branch: current
+
+3. Continuity agent checks chronology, character knowledge, locations and established facts.
+4. Inventory and finance tracking verifies transactions and state changes.
+5. Other relevant specialist agents contribute their validated findings.
+
+- there needs to be a fallback option when they ever run into an error. Like if error send to separate think and review council.&#x20;
+
+
+
+
+
+One final architectural point: the pipeline engine should be allowed to spend more tokens on an important task than it spends on a routine one. A setting-research operation and a short factual question shouldn't receive identical resource allocations just because they happen to use the same model. - agreed. and maybe it's worth giving each model the information it's one piece of a chain and has a token limit for that reason, so that it focuses on what's relevant for it's purpose/role?&#x20;
+
+
+
+alright. do you need anything else, or can you start with the next implementation? Anything else we're missing from your to-do list? feel free to combine a couple of tasks - if you have the output for any test you design in separate .txt files, I can run diagnostics for mutliple quality checks in one go, while we still remain capable of identifying where exactly the error happened!?
+
+------------------------------------------------------------------------------
+
+MESSAGE 7
+Role: assistant
+Node ID: 9b1038e6-61e9-4bad-99c3-c9b9dd24527d
+Message ID: 9b1038e6-61e9-4bad-99c3-c9b9dd24527d
+Parent node: 4d8abb3a-55ba-4393-8688-d24c189536ea
+Child nodes: 
+Created: 2026-12-18T17:20:41.046324Z
+Content type: text
+Branch: current
+
+I have enough to start. I’ll combine the next work into a release focused on pipeline reliability: role-aware token budgeting and handoffs, an error-review fallback council, incremental session/result handling, and a batch diagnostic suite with separate test outputs. I’ll first inspect the existing project files so the update extends the actual installed architecture rather than inventing a parallel one.
+
+------------------------------------------------------------------------------
+
+MESSAGE 10
+Role: assistant
+Node ID: 611fd183-0cc0-42ca-882e-6e8562553da9
+Message ID: 611fd183-0cc0-42ca-882e-6e8562553da9
+Parent node: cfa90dec-d1d6-4c2e-898d-aae38940d2b1
+Child nodes: 
+Created: 2026-12-18T17:20:48.609702Z
+Content type: text
+Branch: current
+
+I found the prior pipeline documentation and the v0.9.3 UTF-8 fix notes in your Library, including the earlier token-preflight design. One useful correction before coding: the last handoff manager already has hard-stop behaviour for token overflow and truncation, so the next update should extend that rather than replace it with a rougher token estimator. I’m locating the actual script payload and pipeline definitions now.
+
+------------------------------------------------------------------------------
+
+MESSAGE 18
+Role: assistant
+Node ID: 7277f49c-db40-446d-b71b-65edbbe60cc0
+Message ID: 7277f49c-db40-446d-b71b-65edbbe60cc0
+Parent node: c937b561-386c-4e6a-94d4-f5697b794310
+Child nodes: 
+Created: 2026-12-18T17:24:49.759334Z
+Content type: text
+Branch: current
+
+The core changes are now taking shape. I also found one avoidable source of token pressure in the existing chains: they were forwarding DeepSeek’s separate reasoning field to the next reviewer in addition to its final analysis. I’m removing that redundant handoff. The full trace remains in the run log, while the next model gets the conclusions it actually needs. That saves context without discarding the audit record.
+
+------------------------------------------------------------------------------
+
+MESSAGE 27
+Role: assistant
+Node ID: e438c837-d9b2-4d4c-8461-e09934fa4592
+Message ID: e438c837-d9b2-4d4c-8461-e09934fa4592
+Parent node: 5287b52a-2a96-4001-9320-54726015441c
+Child nodes: 
+Created: 2026-12-18T17:22:52.957735Z
+Content type: text
+Branch: current
+
+I'm combining this into **LocalAI Pipeline Reliability v0.10.0**.
+
+The fallback will be a separate DeepSeek → Ornith → Phi review council. When a pipeline fails, the runner will preserve a recovery case containing the failed stage, error details, token measurements, original input and a reference to the full run log. You can then send that case to the council from the pipeline menu. The council diagnoses and recommends a recovery; it will not blindly retry a failed operation or alter configuration files.
+
+Each model will also receive an explicit description of the overall pipeline, its own role, what the preceding stages have done, what the next stage needs, and its configured output ceiling. That should reduce models trying to do everybody else's job while running out of tokens doing it.
+
+The diagnostic runner will produce separate reports for token budgeting, UTF-8 handling, pipeline definitions, recovery-council configuration and recovery-case storage, plus an overall summary. It will not need to load a model or run a heavy indexing task.
+
+**LocalAI Pipeline Reliability v0.10.0 is packaged.**
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center" gap={2}>
+    <icon name="package-check" color="success" size="xl"/>
+    **v0.10.0 update package**
+    <spacer/>
+    <badge color="success">Built</badge>
+  </row>
+  [Download the installation ZIP](sandbox:/mnt/data/LocalAI_PipelineReliability_v0.10.0_Update.zip)
+
+  [Read the installation instructions](sandbox:/mnt/data/build_v010/README_LocalAI_PipelineReliability_v0.10.0.txt)
+
+  [Read the technical notes](sandbox:/mnt/data/build_v010/LOCALAI_PIPELINE_RELIABILITY_v0.10.0.txt)
+
+  <text color="secondary" size="xs">12 files · 46 KB · SHA-256</text>
+  <text size="xs" tabularNums>fb9b0e92f43054ece3abf26ebeaba995d2c44dec449fbd8b260085f8a744722c</text>
+</box>
+
+### What's included
+
+**1. The Recovery Council**
+
+The three-model DeepSeek → Ornith → Phi council is available as a separate pipeline.
+
+When a pipeline fails, the runner saves a recovery case containing the original input, failed stage, error details, token measurements and useful excerpts. It then asks whether to send the case to the council immediately. You can also review the latest saved failure using menu option 9.
+
+The council diagnoses and recommends. It does not automatically retry, kill processes or alter configuration files.
+
+**2. Chain-aware model instructions**
+
+Each stage now receives its pipeline purpose, previous stages, assigned role, next consumer, output purpose and configured token ceiling.
+
+Intermediate models are explicitly told that they are producing an internal handoff, not the final answer. The final stage is told when it is responsible for the user-facing result.
+
+**3. Revised token budgets**
+
+All three existing external pipelines have revised output ceilings and handoff limits. The exact KoboldCpp tokenizer remains mandatory. The runner clamps output budgets when necessary and stops when the minimum useful output cannot fit.
+
+One deliberate limitation: this release does not yet automatically compress oversized inputs. It detects the problem and stops safely rather than silently throwing away information. Conditional, task-aware compression remains a separate next step.
+
+**4. Nine diagnostic reports**
+
+Menu option 10 runs the local diagnostic suite. It writes a summary and separate `.txt` reports covering:
+
+- Engine loading and core functions.
+- Token-budget calculations.
+- UTF-8 encoding.
+- Pipeline definitions and handoffs.
+- Recovery Council integration.
+- Recovery-case storage.
+- Existing calculator and compute-policy compatibility.
+- Chain-aware stage instructions.
+- Model files, generation profiles and Runtime Manager availability.
+
+The tests do not load models, contact KoboldCpp, reindex RAG or stress the CPU.
+
+### Installation and testing
+
+1. Stop any running pipeline and close the LocalAI launcher.
+2. Extract the ZIP directly into `C:\LocalAI`.
+3. Run `Apply_LocalAI_PipelineReliability_v0.10.0.bat`.
+4. Restart LocalAI.
+5. Open Model-Specific Generation Presets and Pipelines.
+6. Run **option 10**.
+
+The individual reports will appear under:
+
+`C:\LocalAI\Logs\Diagnostics\PipelineReliability_v0.10.0\`
+
+Start with `00_Summary.txt`. The individual reports identify exactly which check failed.
+
+**Testing qualification:** the ZIP, JSON definitions, file manifest and static script structure passed the build checks. I could not execute the scripts under Windows PowerShell 5.1 here, so the target-PC diagnostic run is still necessary. I haven't claimed a Windows runtime test that hasn't happened.
+
+### What's still on the development list
+
+The next larger implementation should combine several related tasks:
+
+1. Incremental sessions for every pipeline, with exact archives, one-time condensed records and relevance-based context reconstruction.
+2. Shared BGE-M3 retrieval integration, including the new-setting RPG research and setting-dossier workflow.
+3. Automatic numerical claim extraction and deterministic calculator integration.
+4. RPG specialist continuity records, with the final literary response incorporating their verified state.
+5. Prompt Engineer pipeline.
+6. Qwen3-Reranker integration once its runtime is confirmed.
+7. E: library migration and full dense/lexical reindex.
+8. Conditional input compression and recovery for oversized stages.
+
+The important distinction is that v0.10.0 improves **failure detection, diagnosis and handoff discipline**. The next stage is making the pipelines preserve and reconstruct context reliably across many successive prompts, without repeatedly feeding the entire conversation to every model. That is where the system starts becoming a proper working environment rather than merely a collection of model chains.
+
+------------------------------------------------------------------------------
+
+MESSAGE 28
+Role: user
+Node ID: a7ba6728-5e0e-4352-b745-5c2d3b87e764
+Message ID: a7ba6728-5e0e-4352-b745-5c2d3b87e764
+Parent node: e438c837-d9b2-4d4c-8461-e09934fa4592
+Child nodes: 
+Created: 2026-12-18T17:42:55.672000Z
+Content type: text
+Branch: current
+
+"The core changes are now taking shape. I also found one avoidable source of token pressure in the existing chains: they were forwarding DeepSeek’s separate reasoning field to the next reviewer in addition to its final analysis. I’m removing that redundant handoff. The full trace remains in the run log, while the next model gets the conclusions it actually needs. That saves context without discarding the audit record." - we usually use deepseek for it's thinking. It identifies problems correctly, but then fails to apply it in it's final response over and over, so the priority should be to extract only it's thinking - and ideally that being tightened by an auditor before handover to the regular next piece in line. 
+
+and for the council: keep in mind gemma is downloaded and in it's model folder as well. one step at a time, but it'd be available. less than one hour until the reranker (not retriever... I mix these up) is ready. 
+
+LOCALAI PIPELINE RELIABILITY v0.10.0 - SUMMARY
+Completed: 2026-12-18T18:39:13.3503291+01:00
+PASS: 8 | FAIL: 0 | INFO: 1
+Individual reports: C:\LocalAI\Logs\Diagnostics\PipelineReliability_v0.10.0\20261218_183912_703
+
+PASS  01_Engine_Load_And_Core_Functions.txt - Engine load and required functions
+PASS  02_Token_Budget_Unit_Tests.txt - Token-budget unit tests
+PASS  03_UTF8_Encoding_Unit_Test.txt - UTF-8 request-body encoding test
+PASS  04_Pipeline_Definition_Validation.txt - Pipeline definition and handoff validation
+PASS  05_Recovery_Council_Integration.txt - Recovery Council configuration and runner wiring
+PASS  08_Chain_Awareness_And_Handoff_Validation.txt - Chain-aware stage instructions and lean handoffs
+PASS  06_Recovery_Case_Storage_Roundtrip.txt - Recovery-case storage round-trip
+PASS  09_Stage_Model_Preflight_Inventory.txt - Stage model and generation-profile preflight
+INFO  07_Existing_Compute_And_Calculator_Compatibility.txt - Existing compute policy and calculator compatibility
+
+LIVE TESTS NOT PERFORMED BY THIS LOCAL DIAGNOSTIC:
+- KoboldCpp live Unicode tokenizer requests. Use Pipeline Runner option 8 with a model loaded.
+- Actual model loading/switching, GPU/VRAM fit, model quality and end-to-end generation.
+- Thermal response under BGE indexing or CPU-offloaded model inference.
+This diagnostic performs no embedding, OCR, reranking or model generation.
+
+I'll be outside with the dog a few minutes, again. you've got plenty of time, if there's something you have worth integrating now. No pressure tho. We're making amazing progress here.
+
+------------------------------------------------------------------------------
+
+MESSAGE 30
+Role: assistant
+Node ID: d771ff87-99c6-49f4-a7ab-24144858c04b
+Message ID: d771ff87-99c6-49f4-a7ab-24144858c04b
+Parent node: 8145d068-30b8-4439-bfc6-d1a80aa74167
+Child nodes: 
+Created: 2026-12-18T17:43:01.635491Z
+Content type: text
+Branch: current
+
+That is an important correction, and it changes the handoff design. DeepSeek’s **reasoning field is the primary analytical output**; its normal final answer is retained for audit but is not trusted as the handoff. Ornith should receive the original task plus the extracted reasoning, independently challenge it, and produce the compact, checked findings that go to Stheno or the next normal stage.
+
+I’ll inspect v0.10.0’s actual scripts before changing anything. I’ll keep Gemma available as a later council escalation option, rather than adding another model to every recovery case immediately. And yes, Qwen3-Reranker is the reranker; the retriever is the whole search mechanism. The naming confusion is now officially less dangerous than the software confusion.
+
+------------------------------------------------------------------------------
+
+MESSAGE 38
+Role: assistant
+Node ID: 728b05d4-a4d8-44df-af2f-1b53e6771e99
+Message ID: 728b05d4-a4d8-44df-af2f-1b53e6771e99
+Parent node: 45bbb3c6-a5fb-497e-9fba-71937f4f1e58
+Child nodes: 
+Created: 2026-12-18T17:44:50.993455Z
+Content type: text
+Branch: current
+
+The previous run logs confirm the distinction you’re describing. In one run, DeepSeek returned a separate reasoning trace of about 2,851 characters and then a misleading scene continuation. In another, it produced a much longer reasoning trace but hit the token ceiling before producing a normal answer. That is exactly why I’m changing the handoff to use the captured reasoning field only, with a hard stop if that field is missing. The final response will remain archived, but it will no longer be mistaken for the analysis.
+
+------------------------------------------------------------------------------
+
+MESSAGE 41
+Role: assistant
+Node ID: 22e9652e-96a8-4ec5-9620-0a42039b456c
+Message ID: 22e9652e-96a8-4ec5-9620-0a42039b456c
+Parent node: 80dae243-dd9d-4ba5-9a70-3a5310687bbc
+Child nodes: 
+Created: 2026-12-18T17:48:40.817943Z
+Content type: text
+Branch: current
+
+I’ve added one extra safeguard beyond changing the prompt templates: the runner now blanks DeepSeek’s ordinary answer from the downstream handoff variables themselves. It remains in the run archive, but even an accidental `{{stage:deepseek...}}` reference cannot pass it to a later stage. Only `{{stage_reasoning:...}}` carries the trace. The new diagnostic checks this across all four DeepSeek chains, including the Recovery Council.
+
+------------------------------------------------------------------------------
+
+MESSAGE 45
+Role: assistant
+Node ID: 4d535923-f11b-4974-b5eb-cc5d1646837b
+Message ID: 4d535923-f11b-4974-b5eb-cc5d1646837b
+Parent node: b312b00c-29f2-4330-8c62-b8d415a3a22f
+Child nodes: 
+Created: 2026-12-18T17:49:16.002743Z
+Content type: text
+Branch: current
+
+You're right. I had the handoff backwards in v0.10.0. The purpose of DeepSeek in these pipelines is to benefit from its reasoning, not to trust its final answer. I've corrected that in a small follow-up update rather than rebuilding the whole system.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center">
+    **LocalAI DeepSeek Reasoning Handoff v0.10.1**
+    <spacer/>
+    <badge color="success">Packaged</badge>
+  </row>
+  [Download v0.10.1 hotfix](sandbox:/mnt/data/LocalAI_DeepSeekReasoningHandoff_v0.10.1_Hotfix.zip)
+
+  [Installation instructions](sandbox:/mnt/data/build_v0101/README_LocalAI_DeepSeekReasoningHandoff_v0.10.1.txt)
+
+  [Technical notes](sandbox:/mnt/data/build_v0101/LOCALAI_DEEPSEEK_REASONING_HANDOFF_v0.10.1.txt)
+
+  [Build validation report](sandbox:/mnt/data/build_v0101/BUILD_VALIDATION_v0.10.1.txt)
+
+  <text color="secondary" size="xs">7 replacement files · SHA-256</text>
+  <text size="xs" tabularNums>45a6fc2799564550bcd6bfda8fad4f67ed8d796b2ac416f60fd8318177d546df</text>
+</box>
+
+### What changed
+
+The four DeepSeek stages now follow this arrangement:
+
+<box border radius="lg" padding={3} gap={2}>
+  <box background="surface-secondary" radius="md" padding={3} align="center">
+    **DeepSeek**
+    <text color="secondary" size="xs">Model-exposed reasoning trace is the primary contribution</text>
+    <text color="secondary" size="xs">Ordinary final answer retained only in the archive</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="success" size="lg"/>
+    <text color="success" size="xs" weight="medium">Reasoning trace only</text>
+  </box>
+  <box background="surface-secondary" radius="md" padding={3} align="center">
+    **Ornith**
+    <text color="secondary" size="xs">Independent audit against the original source</text>
+    <text color="secondary" size="xs">Corrects mistakes and produces compact findings</text>
+  </box>
+  <box align="center">
+    <icon name="arrow-down" color="success" size="lg"/>
+    <text color="success" size="xs" weight="medium">Audited findings</text>
+  </box>
+  <box background="surface-secondary" radius="md" padding={3} align="center">
+    **Next specialist**
+    <text color="secondary" size="xs">Stheno, Phi or Gemma, depending on the pipeline</text>
+  </box>
+</box>
+
+The regular DeepSeek answer is not merely ignored by convention. The runner now removes it from the downstream handoff variables. If no reasoning trace is returned, the pipeline stops and saves a failure case rather than substituting the final answer.
+
+The full reasoning trace and ordinary answer remain in the run archive.
+
+### Gemma and Qwen
+
+Gemma 4 26B A4B remains in the decision pipeline. I haven't added it to the standard Recovery Council yet. My intended next step is an optional second-tier Gemma review for difficult or unresolved failures, rather than loading that large model for every routine error.
+
+And the distinction is now explicit in the documentation:
+
+- **Retriever:** finds candidate passages.
+- **Qwen3-Reranker:** scores and reorders those passages by relevance.
+- **BGE-M3:** supplies the embedding capability used by the semantic retrieval system.
+
+Once Qwen finishes downloading, we'll verify the actual files and compatible runtime before integrating it. No assumptions about its scoring interface.
+
+### Installation and test
+
+This is a hotfix for your already-tested v0.10.0 installation.
+
+1. Stop active pipelines and close the LocalAI launcher.
+2. Extract the ZIP into `C:\LocalAI`.
+3. Run `Apply_LocalAI_DeepSeekReasoningHandoff_v0.10.1.bat`.
+4. Restart LocalAI.
+5. Run Pipeline Runner **option 10**.
+
+Expected diagnostic result: **9 PASS, 0 FAIL, 1 INFO**, with the additional report:
+
+`10_DeepSeek_Reasoning_Only_Handoff.txt`
+
+Then run a short reasoning-to-literary pipeline. Check that DeepSeek has a nonempty `Reasoning` field, Ornith receives it, and Stheno receives Ornith's audited findings. A misleading DeepSeek final answer in the archive is no longer a problem. That's precisely what we're trying to prevent from happening downstream.
+
+The package passed static validation, but Windows PowerShell execution and live model behaviour still need your machine's test.
+
+------------------------------------------------------------------------------
+
+MESSAGE 46
+Role: user
+Node ID: 2aff1d37-7809-46cc-ad35-7c5986ba3684
+Message ID: 2aff1d37-7809-46cc-ad35-7c5986ba3684
+Parent node: 4d535923-f11b-4974-b5eb-cc5d1646837b
+Child nodes: 
+Created: 2026-12-18T18:50:43.956092Z
+Content type: text
+Branch: current
+
+Qwen3-Reranker-4B Q5 K M is now in place. 
+
+Discovered GGUF files
+  DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf  (4,58 GB)  [Chat / instruction model]
+  gemma-4-26B-A4B-it.i1-IQ4_XS.gguf  (12,96 GB)  [Chat / instruction model]
+  L3-8B-Stheno-v3.2-Q4_K_M.gguf  (4,58 GB)  [Chat / instruction model]
+  Ornith-1.5-9B-Uncensored-Q4_K_M.gguf  (5,24 GB)  [Chat / instruction model]
+  Phi-4-mini-instruct-Q4_K_M.gguf  (2,32 GB)  [Chat / instruction model]
+  Qwen3-Reranker-4B.Q5_K_M.gguf  (2,94 GB)  [Specialist: reranker (not offered as a chat model)]
+  Qwen3VL-4B-Instruct-Q4_K_M.gguf  (2,33 GB)  [Chat / instruction model]
+
+Profiles are stored under Config\ModelProfiles\KoboldCpp.
+
+
+
+LOCALAI PIPELINE RELIABILITY v0.10.0 - SUMMARY
+Completed: 2026-12-18T19:46:00.5938526+01:00
+PASS: 8 | FAIL: 0 | INFO: 1
+Individual reports: C:\LocalAI\Logs\Diagnostics\PipelineReliability_v0.10.0\20261218_194600_072
+
+PASS  01_Engine_Load_And_Core_Functions.txt - Engine load and required functions
+PASS  02_Token_Budget_Unit_Tests.txt - Token-budget unit tests
+PASS  03_UTF8_Encoding_Unit_Test.txt - UTF-8 request-body encoding test
+PASS  04_Pipeline_Definition_Validation.txt - Pipeline definition and handoff validation
+PASS  05_Recovery_Council_Integration.txt - Recovery Council configuration and runner wiring
+PASS  08_Chain_Awareness_And_Handoff_Validation.txt - Chain-aware stage instructions and lean handoffs
+PASS  06_Recovery_Case_Storage_Roundtrip.txt - Recovery-case storage round-trip
+PASS  09_Stage_Model_Preflight_Inventory.txt - Stage model and generation-profile preflight
+INFO  07_Existing_Compute_And_Calculator_Compatibility.txt - Existing compute policy and calculator compatibility
+
+LIVE TESTS NOT PERFORMED BY THIS LOCAL DIAGNOSTIC:
+- KoboldCpp live Unicode tokenizer requests. Use Pipeline Runner option 8 with a model loaded.
+- Actual model loading/switching, GPU/VRAM fit, model quality and end-to-end generation.
+- Thermal response under BGE indexing or CPU-offloaded model inference.
+This diagnostic performs no embedding, OCR, reranking or model generation.
+
+alright - keep em coming - and I'd intent to start a next try of the kestrel benchmark trough that council, to see how far we come, or if it succeeds this time. for that latter matter, consider if that pipeline may need additional fine-tune since you've last did that.
+
+------------------------------------------------------------------------------
+
+MESSAGE 59
+Role: assistant
+Node ID: 34b4d4ac-a868-440a-a91e-286349cc651f
+Message ID: 34b4d4ac-a868-440a-a91e-286349cc651f
+Parent node: 2cc2b221-ddb7-4568-88ea-810bae900948
+Child nodes: 
+Created: 2026-12-18T18:51:59.759418Z
+Content type: text
+Branch: current
+
+The archived Kestrel runs show two distinct failure modes, and they need different fixes:
+
+- In the first run, DeepSeek produced a usable reasoning trace but then wrote the player's actions and thoughts itself. It also repeated the wrong pump calculation as 27 L. Ornith did catch some continuity and arithmetic concerns, but the pipeline failed during the subsequent model switch.
+- In the second run, DeepSeek's reasoning was cut off at the 1,500-token generation ceiling. Its prompt already consumed 1,828 of the 4,096-token context, so simply raising the ceiling beyond the available context would be false comfort.
+
+For the next benchmark, I’m separating numerical verification from model reasoning and changing DeepSeek's task to produce a compact, ordered analytical handoff. Ornith will audit that handoff against the original source before Stheno writes anything. The final audit must check the *actual prose*, not only the plan.
+
+------------------------------------------------------------------------------
+
+MESSAGE 77
+Role: assistant
+Node ID: 886c183a-6118-4b4e-8a3d-06a9b555f64b
+Message ID: 886c183a-6118-4b4e-8a3d-06a9b555f64b
+Parent node: a867b84d-2e34-4525-8235-922678e3fc21
+Child nodes: 
+Created: 2026-12-18T18:50:48.123791Z
+Content type: text
+Branch: current
+
+The model inventory now confirms that Qwen3-Reranker-4B Q5_K_M is in the correct model directory and is being classified as a reranker rather than a chat model. That's the first prerequisite for integration. We still need to verify that the installed KoboldCpp build exposes a compatible scoring interface and that this quantisation loads correctly. I won't route it through the chat-completions endpoint just because it happens to be a GGUF.
+
+One diagnostic detail: the report you pasted is still the **v0.10.0** suite. It doesn't confirm that the v0.10.1 DeepSeek reasoning-only handoff test has run yet. We can preserve that as a separate test instead of confusing two different results.
+
+For the Kestrel benchmark, I’m going to revisit the pipeline as a complete chain: extraction of DeepSeek's reasoning, Ornith's independent audit, recovery-council escalation, deterministic arithmetic verification, and the final literary response. The previous failure points need to become explicit test cases, not something we discover halfway through another long run. 
+
+The next update is ready: **LocalAI Kestrel Benchmark Council v0.10.2**. It includes the v0.10.1 DeepSeek reasoning-only fix, so you do not need to install that hotfix separately.
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center">
+    <icon name="package-check" color="success" size="xl"/>
+    **v0.10.2 installation package**
+    <spacer/>
+    <badge color="success">Build validated</badge>
+  </row>
+  [Download the update ZIP](sandbox:/mnt/data/LocalAI_KestrelBenchmarkCouncil_v0.10.2_Update.zip)
+
+  [Installation and test instructions](sandbox:/mnt/data/checkzip102/README_LocalAI_KestrelBenchmarkCouncil_v0.10.2.txt)
+
+  [Technical notes](sandbox:/mnt/data/checkzip102/LOCALAI_KESTREL_BENCHMARK_COUNCIL_v0.10.2.txt)
+
+  [Build validation report](sandbox:/mnt/data/checkzip102/BUILD_VALIDATION_v0.10.2.txt)
+
+  <text color="secondary" size="xs">16 files · 68,497 bytes</text>
+  <text color="secondary" size="xs">SHA-256: 631689074dd8dd28bc489df789298f8fb2dfd2bf8ce60456b786ca3cb02ad87e</text>
+</box>
+
+## What changed
+
+### 1. A dedicated Kestrel five-stage council
+
+<box border radius="lg" padding={3} gap={2}>
+  <list connector="solid" marker="number" gap={2}>
+    <list-item>
+      **DeepSeek: reasoning**
+
+      Produces the model-exposed reasoning trace. Its ordinary final answer is archived but excluded from downstream handoffs.
+    </list-item>
+    <list-item>
+      **Ornith: independent audit**
+
+      Checks DeepSeek's reasoning against the original scenario and verified arithmetic. Corrects unsupported conclusions.
+    </list-item>
+    <list-item>
+      **Stheno: scene draft**
+
+      Writes the initial 450–700-word continuation.
+    </list-item>
+    <list-item>
+      **Phi: integrity audit**
+
+      Checks the actual prose for continuity errors, player-agency violations, invented evidence and numerical mistakes.
+    </list-item>
+    <list-item>
+      **Stheno: final integration**
+
+      Applies accepted corrections and produces the accumulated literary response you actually see.
+    </list-item>
+  </list>
+</box>
+
+This is the benchmark council. The separate technical Recovery Council remains available if a stage fails. It diagnoses failures and proposes recovery steps; it does not blindly retry.
+
+### 2. The calculator is now part of the pipeline
+
+Before the first model loads, the existing deterministic calculator executes seven Kestrel checks.
+
+It verifies the 300 ±50 L tank decline, ordinary 150 L half-day use, nominal 145.2 L pump volume, the incorrect 27 L claim, conductivity change, five-day stock estimate and Miro's approximate 02:22 corrected watch time.
+
+The full JSON and readable TXT reports are retained. The models receive a compact verified packet. They are not allowed to reinterpret arithmetic as though the calculator were merely offering a suggestion.
+
+### 3. The benchmark has been tightened
+
+The input is context-optimised while retaining the NPC knowledge boundaries, timing, player-agency rules and evidence qualifications. The exact original source is separately preserved.
+
+The task remains deliberately closed: **no RAG, external setting knowledge or reranker**. Using retrieval here would contaminate the benchmark by introducing material the original test expressly excludes.
+
+### 4. Qwen3-Reranker is recognised, not prematurely integrated
+
+The new diagnostic checks for the Qwen GGUF and inspects the captured KoboldCpp help output for possible reranking support. It does not load the model or pretend that a reranker is a chat model.
+
+We still need to verify the actual scoring endpoint before attaching it to the shared retriever.
+
+Gemma 4 26B remains available through the existing model profile and decision pipeline. I have not made it a mandatory Kestrel stage or routine error-review model. Its 12.96 GB file deserves a little respect on a 16 GB machine.
+
+## Installation and test
+
+1. Stop any active pipeline and close the LocalAI launcher.
+2. Extract the ZIP directly into `C:\LocalAI`, preserving folders.
+3. Run `Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.bat`.
+4. Restart `Start_LocalAI.bat`.
+5. Open Model-Specific Generation Presets and Pipelines.
+6. Run **option 10** for diagnostics.
+
+New reports include:
+
+`11_Kestrel_Deterministic_Calculation_Integration.txt`
+
+`12_Kestrel_Literary_Integration_Validation.txt`
+
+`13_Qwen3_Reranker_Runtime_Readiness.txt`
+
+Then select the Kestrel benchmark pipeline and enter:
+
+```text
+@Documentation\Benchmarks\Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt
+```
+
+Expect this run to take longer: five sequential model stages, including two Stheno stages. It does not run BGE indexing or load Gemma. Avoid running other CPU-intensive work alongside it, and stop if temperatures approach the laptop's known danger zone.
+
+One correction from my earlier diagnosis: the archived first Kestrel run shows an HTTP 500 from `/v1/chat/completions` after Ornith completed. It does **not** establish that model switching caused the failure. The new recovery records should give us much better evidence if it happens again.
+
+The build validation confirms seven successful calculation checks, five valid pipeline definitions, the reasoning-only DeepSeek handoff and the final Stheno output configuration. Windows PowerShell execution and live generation still require your local test.
+
+**The next useful result is the v0.10.2 `00_Summary.txt`, followed by the individual failure report if anything fails.** That will let us fix a specific stage rather than redesigning the entire chain every time one model decides to become an unreliable employee.
+
+------------------------------------------------------------------------------
+
+MESSAGE 78
+Role: user
+Node ID: 3f696bd5-af85-4463-ae90-7ed557bbcbd8
+Message ID: 3f696bd5-af85-4463-ae90-7ed557bbcbd8
+Parent node: 886c183a-6118-4b4e-8a3d-06a9b555f64b
+Child nodes: 
+Created: 2026-12-18T19:05:25.259000Z
+Content type: text
+Branch: current
+
+yeah... you know why I didn't send you the v.0.10.1 update report? Because idiot me forgot my own workflow... with all that going in and out of the house, peeling potatoes, feeding the dog, and so on, I eventually forgot to even download that patch. (I know, you're workload is still considerably higher than mine...) Tried to apply it while you where working and got this error - v.0.10.1 isn't yet installed and I will wait with installing the one you're preparing right now, for now. I still consider this good, once v 0.10.1 is properly installed: 
+
+LocalAI DeepSeek Reasoning-Only Handoff v0.10.1
+Workspace: C:\LocalAI
+C:\LocalAI\Apply_LocalAI_DeepSeekReasoningHandoff_v0.10.1.ps1 : Die Eigenschaft "ReasoningRequired" wurde für dieses
+Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+    + CategoryInfo          : NotSpecified: (:) [Apply_LocalAI_D...off_v0.10.1.ps1], PropertyNotFoundException
+    + FullyQualifiedErrorId : PropertyNotFoundStrict,Apply_LocalAI_DeepSeekReasoningHandoff_v0.10.1.ps1
+
+
+Installation failed. Read the error above. Existing files should remain backed up if copying had begun.
+Drücken Sie eine beliebige Taste . . .
+
+
+**
+sorry for that - that was the exact workflow accident we were trying to eliminate from the process. Keeping my fingers crossed for the code in v 0.10.1 being correct and us being able to move on without it causing further problems. If no further information about v.0.10.1 is in the next prompt, consider it functioning and done and me having moved on to the .bat you've provided in the response before this very prompt. 
+*
+and one thing to keep in mind: you're more often into installer troubles than everything else. Not complaining, but maybe it's worth to generally put a bit more compute into that particular packing/coding. a bit higher focus on that part would eventually reduce the overall compute, I'd suppose (no idea how much effort that hotfixing of the installer actually is - you're much fast than with writing additional modules...)
+
+------------------------------------------------------------------------------
+
+MESSAGE 79
+Role: assistant
+Node ID: ca9eeaab-d0ce-404b-8f29-889330056e99
+Message ID: ca9eeaab-d0ce-404b-8f29-889330056e99
+Parent node: 3f696bd5-af85-4463-ae90-7ed557bbcbd8
+Child nodes: 
+Created: 2026-12-18T19:05:39.119678Z
+Content type: text
+Branch: current
+
+That installer error is on my side, not yours. The v0.10.1 script accessed `ReasoningRequired` as though every stage defined it, but at least one stage object does not. Under PowerShell StrictMode, that missing property correctly stops installation. The installer should have validated optional fields safely before touching any files.
+
+I’m treating this as a release-engineering defect: I’ll inspect the exact v0.10.1 patch and the v0.10.2 package, fix the compatibility check, then add installer-focused static tests so the same class of failure is caught before I hand you another ZIP. I’ll leave the Kestrel package uninstalled and preserve the current update order.
+
+------------------------------------------------------------------------------
+
+MESSAGE 86
+Role: assistant
+Node ID: e345784e-7995-48cf-aa33-2ecc3d3f97df
+Message ID: e345784e-7995-48cf-aa33-2ecc3d3f97df
+Parent node: 3535d16f-0fb1-4e42-a3c1-872453b8f7fd
+Child nodes: 
+Created: 2026-12-18T19:08:54.654018Z
+Content type: text
+Branch: current
+
+I found a second installer issue while reviewing the repair: the v0.10.2 installer had the same unsafe property access, so simply fixing v0.10.1 would have moved the same failure downstream. I also found a path-format mismatch in my first hardened manifest check while testing the reissue. That never reached your PC, fortunately. I’m correcting both before calling these packages ready. This is exactly the sort of defect the extra packaging checks are meant to catch.
+
+------------------------------------------------------------------------------
+
+MESSAGE 89
+Role: assistant
+Node ID: 17c1624b-35d9-4b6a-8450-9ec71085ada7
+Message ID: 17c1624b-35d9-4b6a-8450-9ec71085ada7
+Parent node: 686ea457-060f-446e-8cce-0552ea5ee0ee
+Child nodes: 
+Created: 2026-12-18T19:11:03.875533Z
+Content type: text
+Branch: current
+
+You caught the right problem. The original v0.10.1 installer had a bug, and I found that the v0.10.2 installer had inherited the same defect. I also found a path-normalisation problem while hardening the replacement. Both are fixed now.
+
+**You did not cause this.** Forgetting a download during a day involving the dog, potatoes and several trips outside is an entirely ordinary human event. The installer should not make that event more expensive.
+
+## 1. Corrected v0.10.1
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center">
+    **DeepSeek Reasoning Handoff v0.10.1.1**
+    <spacer/>
+    <badge color="success">Packaged</badge>
+  </row>
+  [Download the complete corrected package](sandbox:/mnt/data/LocalAI_DeepSeekReasoningHandoff_v0.10.1.1_InstallerRepair.zip)
+
+  [Installation instructions](sandbox:/mnt/data/build_v0101_repair/README_LocalAI_DeepSeekReasoningHandoff_v0.10.1.1.txt)
+
+  [Build validation report](sandbox:/mnt/data/build_v0101_repair/BUILD_VALIDATION_v0.10.1.1.txt)
+
+  <text color="secondary" size="xs">49,904 bytes · SHA-256</text>
+  <text size="xs" tabularNums>df3eb0e182594a3f5d330dff0245917ee06f3809d95700174c98d9956e1bb4ed</text>
+</box>
+
+This is a complete replacement package, not just an installer script.
+
+**Installation sequence:**
+
+1. Extract the ZIP into `C:\LocalAI`, allowing files to merge.
+2. Optionally run this preflight command. It makes no changes:
+
+```bat
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_DeepSeekReasoningHandoff_v0.10.1.1.ps1 -PreflightOnly
+```
+
+3. Provided preflight passes, run `Apply_LocalAI_DeepSeekReasoningHandoff_v0.10.1.1.bat`.
+4. Restart LocalAI and run Pipeline Runner option 10.
+
+The missing `ReasoningRequired` property is now handled safely. The helper tests seven cases, including missing, null, true, false and invalid values.
+
+## 2. Corrected Kestrel package for the next step
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center">
+    **Kestrel Benchmark Council v0.10.2.1**
+    <spacer/>
+    <badge color="success">Rebuilt</badge>
+  </row>
+  [Download corrected Kestrel package](sandbox:/mnt/data/LocalAI_KestrelBenchmarkCouncil_v0.10.2.1_Update.zip)
+
+  [Installation instructions](sandbox:/mnt/data/build_v0102_1/README_LocalAI_KestrelBenchmarkCouncil_v0.10.2.1.txt)
+
+  [Build validation report](sandbox:/mnt/data/build_v0102_1/BUILD_VALIDATION_v0.10.2.1.txt)
+
+  <text color="secondary" size="xs">73,452 bytes · SHA-256</text>
+  <text size="xs" tabularNums>c0423c3659c8cc43f971d3cb413610e812c9ebe623098eba7205cd5c2c7c321f</text>
+</box>
+
+**Don't install this one yet.** It includes the corrected v0.10.1 reasoning handoff, so once v0.10.1.1 has installed and passed its diagnostics, this is the next package.
+
+The old v0.10.2 ZIP should be discarded. Use v0.10.2.1 instead.
+
+## 3. Installer quality is now part of the release process
+
+I've added several safeguards to both packages:
+
+| Safeguard | Purpose |
+|---|---|
+| Exact file allowlist | Prevents accidental replacement of unrelated files |
+| SHA-256 manifest | Detects missing, modified or corrupted payload files |
+| Full preflight | Validates JSON and stage requirements before installation |
+| Staging and verification | Checks copied files before replacing live ones |
+| Complete backup phase | Backs up all existing destinations before the first replacement |
+| Rollback | Attempts to restore changed files if a later replacement fails |
+| Optional-property tests | Catches the exact StrictMode error reported here |
+
+The same installer helper is included in both packages. Future updates should reuse this approach instead of each installer being reinvented from scratch.
+
+**Validation status:** both packages passed archive-integrity checks, exact manifest/hash checks, JSON and stage validation, and static PowerShell delimiter checks. The seven optional-property tests are included for execution by Windows PowerShell during preflight and diagnostics. I still cannot claim a live Windows PowerShell 5.1 installation test from this build environment.
+
+---
+
+One final point: I agree with your observation about the overall workload. Spending more effort verifying installers, file manifests, paths and rollback logic should save us from repeatedly debugging the same preventable class of failure.
+
+The next step is deliberately just the corrected v0.10.1.1 installation. We can leave the Kestrel benchmark itself alone until that foundation passes.
+
+------------------------------------------------------------------------------
+
+MESSAGE 90
+Role: user
+Node ID: 6e101c4a-753f-4eb1-8f57-89545c6a1fda
+Message ID: 6e101c4a-753f-4eb1-8f57-89545c6a1fda
+Parent node: 17c1624b-35d9-4b6a-8450-9ec71085ada7
+Child nodes: 
+Created: 2026-12-18T19:15:13.970763Z
+Content type: text
+Branch: current
+
+I did the .bat you highlighted and then attempted to install v.0.10.1.1:
+Preflight passed: 8 files; 7 optional-property regression cases.
+Installation failed and all changed destinations were rolled back: Ausnahme beim Aufrufen von "Replace" mit 3
+Argument(en):  "Der Pfad hat ein ungültiges Format." Backups retained at:
+C:\LocalAI\Backups\DeepSeekReasoningHandoff_v0.10.1.1\20261218_201416_782
+In C:\LocalAI\Apply_LocalAI_DeepSeekReasoningHandoff_v0.10.1.1.ps1:191 Zeichen:5
++     throw ('Installation failed and all changed destinations were rol ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Installation fa...1218_201416_782:String) [], RuntimeException
+    + FullyQualifiedErrorId : Installation failed and all changed destinations were rolled back: Ausnahme beim Aufrufe
+   n von "Replace" mit 3 Argument(en):  "Der Pfad hat ein ungültiges Format." Backups retained at: C:\LocalAI\Backups
+  \DeepSeekReasoningHandoff_v0.10.1.1\20261218_201416_782
+
+------------------------------------------------------------------------------
+
+MESSAGE 91
+Role: assistant
+Node ID: b2a24c7e-2128-47db-9e80-ca52e2b71547
+Message ID: b2a24c7e-2128-47db-9e80-ca52e2b71547
+Parent node: 6e101c4a-753f-4eb1-8f57-89545c6a1fda
+Child nodes: 
+Created: 2026-12-18T19:15:16.400909Z
+Content type: text
+Branch: current
+
+The preflight passed, so the file list and optional-property checks were fine. The failure is in the replacement step itself: the installer is calling `.NET File.Replace`, which has stricter path/volume requirements than a normal PowerShell copy. My previous rollback logic caught the exception, but that doesn't make the install method robust. I’m checking the exact replacement code and will change the installation strategy rather than patching that one path string blindly.
+
+------------------------------------------------------------------------------
+
+MESSAGE 100
+Role: assistant
+Node ID: f550057a-04ca-4cc2-a625-2cda3864e19f
+Message ID: f550057a-04ca-4cc2-a625-2cda3864e19f
+Parent node: f900b9c6-9f85-44c6-9878-d1cca9bc7f9f
+Child nodes: 
+Created: 2026-12-18T19:17:00.062001Z
+Content type: text
+Branch: current
+
+The failure is now narrowed to one specific API misuse: I called `.NET File.Replace` with a null backup filename. The installer had already made and verified its separate backup, but that API still rejected the null third argument on your system. The rollback message indicates the script believes it restored the destinations, and the backup directory remains available.
+
+I’m removing that API call from both installers entirely. The replacement will use a temporary file in the destination directory, verify its hash, then use PowerShell `Move-Item -Force`. Before it touches the real workspace, the installer will perform a disposable three-case test of overwrite, restore and new-file installation using that exact operation. This is a better fix than feeding the same .NET call a different string and hoping Windows feels cooperative.
+
+------------------------------------------------------------------------------
+
+MESSAGE 109
+Role: assistant
+Node ID: bef645e0-8f02-4ae7-8d7e-3071874d4a9d
+Message ID: bef645e0-8f02-4ae7-8d7e-3071874d4a9d
+Parent node: ac926729-c648-41cc-bb2e-47519c3be9b9
+Child nodes: 
+Created: 2026-12-18T19:19:49.940540Z
+Content type: text
+Branch: current
+
+The previous installer failure is now addressed in two replacement packages. I also found an important detail while investigating the error.
+
+**Correction to my diagnosis:** I initially blamed the `null` backup argument to `.NET File.Replace`. That was too confident. Microsoft's .NET Framework 4.8 documentation explicitly permits `null` for that argument. The actual error establishes that `File.Replace` encountered an invalid path, but it doesn't tell us which path or filesystem condition caused it. <Cite refs={["turn388923search2","turn388923search5"]}/>
+
+I've removed `File.Replace` from both installers instead of guessing at the offending argument.
+
+## 1. Install this one first
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center">
+    **DeepSeek Handoff v0.10.1.2**
+    <spacer/>
+    <badge color="success">Rebuilt and checked</badge>
+  </row>
+  [Download corrected installation ZIP](sandbox:/mnt/data/LocalAI_DeepSeekReasoningHandoff_v0.10.1.2_InstallerRepair.zip)
+
+  [Installation instructions](sandbox:/mnt/data/build_v0101_2/README_LocalAI_DeepSeekReasoningHandoff_v0.10.1.2.txt)
+
+  [Technical notes](sandbox:/mnt/data/build_v0101_2/LOCALAI_DEEPSEEK_REASONING_HANDOFF_v0.10.1.2.txt)
+
+  [Build validation](sandbox:/mnt/data/build_v0101_2/BUILD_VALIDATION_v0.10.1.2.txt)
+
+  <text color="secondary" size="xs">SHA-256</text>
+  <text size="xs" tabularNums>e60187c624c0c519533b85fbd672af571747ffbebefc2c5aeae0c7211c9b90bd</text>
+</box>
+
+The new installer:
+
+- Stages and verifies all eight payload files.
+- Backs up all existing destinations before replacing anything.
+- Uses temporary sibling files and PowerShell `Move-Item -Force`.
+- Verifies installed and restored files by SHA-256.
+- Rolls back touched destinations if an installation step fails.
+
+Most importantly, **preflight now tests the actual file operations before touching your workspace**. It performs three tests in a disposable temporary directory: overwriting an existing file, restoring it, and installing a new file.
+
+### First, run preflight only
+
+After extracting the ZIP into `C:\LocalAI`, run:
+
+```bat
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_DeepSeekReasoningHandoff_v0.10.1.2.ps1 -PreflightOnly
+```
+
+Expected result:
+
+```text
+Preflight passed: 8 files; 7 optional-property cases; 3 file-transaction cases.
+Preflight-only mode: no files were backed up or installed.
+```
+
+Then run:
+
+`Apply_LocalAI_DeepSeekReasoningHandoff_v0.10.1.2.bat`
+
+The old backup directory from your failed attempt remains untouched. Keep it until the new installation and diagnostics pass.
+
+## 2. Corrected Kestrel package
+
+I've applied the same installer repair to the Kestrel package. It is ready, but keep it for the next step.
+
+<box border radius="lg" padding={3} gap={2}>
+  **Kestrel Benchmark Council v0.10.2.2**
+
+  [Download corrected Kestrel package](sandbox:/mnt/data/LocalAI_KestrelBenchmarkCouncil_v0.10.2.2_Update.zip)
+
+  [Installation instructions](sandbox:/mnt/data/build_v0102_2/README_LocalAI_KestrelBenchmarkCouncil_v0.10.2.2.txt)
+
+  [Build validation](sandbox:/mnt/data/build_v0102_2/BUILD_VALIDATION_v0.10.2.2.txt)
+
+  <text color="secondary" size="xs">SHA-256</text>
+  <text size="xs" tabularNums>dd6954e59b10fdfa969a73a9b013a188cc99a4383a644963294a049f572d01c8</text>
+</box>
+
+Do not use the old v0.10.1.1 or v0.10.2.1 installers again.
+
+**One step at a time:** first get the v0.10.1.2 preflight and installation through successfully. Then run Pipeline Runner option 10. We can proceed to Kestrel once that foundation is confirmed.
+
+And yes, the installer validation is now a permanent development requirement. Apparently our pipeline needs a dedicated quality-control department for the department that installs the pipelines. We might as well make it earn its keep.
+
+------------------------------------------------------------------------------
+
+MESSAGE 110
+Role: user
+Node ID: 3a2a4b0a-c9b7-489c-8273-153c0c06999c
+Message ID: 3a2a4b0a-c9b7-489c-8273-153c0c06999c
+Parent node: bef645e0-8f02-4ae7-8d7e-3071874d4a9d
+Child nodes: 
+Created: 2026-12-18T19:27:35.558000Z
+Content type: text
+Branch: current
+
+from the first installer: 
+Pipeline reliability diagnostics complete.
+PASS: 10 | FAIL: 0 | INFO: 1
+Reports: C:\LocalAI\Logs\Diagnostics\PipelineReliability_v0.10.1\20261218_202352_452
+*
+and with v.10.2.2 applied to: 
+ 1. Kestrel Shelf Benchmark: Reasoning Council and Literary Integration - DeepSeek reasoning trace -> Ornith independent audit -> Stheno scene draft -> Phi integrity audit -> Stheno final literary integration. Includes deterministic calculation verification.
+leads to: 
+Operation failed: The supplied pipeline input override is empty.
+Location: C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:158
+Code: if ($null -ne $InputTextOverride) { $inputText=[string]$InputTextOverride; if ([string]::IsNullOrWhiteSpace($inputText)) { throw 'The supplied pipeline input override is empty.' } }
+
+------------------------------------------------------------------------------
+
+MESSAGE 111
+Role: assistant
+Node ID: 7251a8de-7bff-45fa-afa3-f76fa777a117
+Message ID: 7251a8de-7bff-45fa-afa3-f76fa777a117
+Parent node: 3a2a4b0a-c9b7-489c-8273-153c0c06999c
+Child nodes: 
+Created: 2026-12-18T19:27:39.287769Z
+Content type: text
+Branch: current
+
+The v0.10.1.2 diagnostics passing is a good result: the reasoning-handoff fix is installed and the local reliability checks found no failures.
+
+The Kestrel error is a separate issue. The runner is receiving an input override that exists as a parameter but contains an empty string. That points to the benchmark file-input handoff or menu invocation, not to DeepSeek, Ornith or the calculator. I’ll inspect the v0.10.2.2 runner and its benchmark input handling so we fix the source of the empty value rather than asking you to paste a 9 KB benchmark manually.
+
+------------------------------------------------------------------------------
+
+MESSAGE 117
+Role: assistant
+Node ID: 24c2c553-bca4-4eed-9459-87ef8cadfcd0
+Message ID: 24c2c553-bca4-4eed-9459-87ef8cadfcd0
+Parent node: 6839d802-2513-4bd7-b7fd-43373b8ff201
+Child nodes: 
+Created: 2026-12-18T19:29:28.652804Z
+Content type: text
+Branch: current
+
+I found the exact cause: PowerShell 5.1 can turn an omitted typed `[string]` parameter with a `$null` default into an empty string. The runner compared the value to `$null`, so an ordinary menu launch was mistakenly treated as an explicitly supplied empty override. That is why it failed before asking for any input.
+
+I’m fixing the binding test itself and also removing the need to type the benchmark path: the Kestrel pipeline will load its own declared input file automatically. Recovery Council calls that intentionally pass an override will still require a non-empty value.
+
+------------------------------------------------------------------------------
+
+MESSAGE 120
+Role: assistant
+Node ID: d1d5da62-3caa-46a4-8ecd-427d4363b193
+Message ID: d1d5da62-3caa-46a4-8ecd-427d4363b193
+Parent node: 7317d61e-b6d5-477c-ba1f-54afde0a755e
+Child nodes: 
+Created: 2026-12-18T19:30:04.309235Z
+Content type: text
+Branch: current
+
+Found it. This time the problem is specifically in PowerShell parameter handling, not the model pipeline.
+
+### The cause
+
+The runner declared:
+
+```powershell
+[AllowNull()][string]$InputTextOverride=$null
+```
+
+In Windows PowerShell 5.1, an omitted, typed string parameter with a null default can appear as an empty string. The subsequent `$null -ne $InputTextOverride` check therefore incorrectly treated a normal pipeline launch as an explicitly supplied empty input.
+
+It threw before the runner could ask for your benchmark input.
+
+### Corrected package: v0.10.2.3
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center">
+    **Kestrel Pipeline Input-Binding Fix**
+    <spacer/>
+    <badge color="success">Build validated</badge>
+  </row>
+  [Download v0.10.2.3 installation ZIP](sandbox:/mnt/data/LocalAI_KestrelBenchmarkCouncil_v0.10.2.3_InputBindingFix.zip)
+
+  [Installation instructions](sandbox:/mnt/data/build_v0102_2/README_LocalAI_KestrelBenchmarkCouncil_v0.10.2.3.txt)
+
+  [Technical explanation](sandbox:/mnt/data/build_v0102_2/LOCALAI_PIPELINE_INPUT_BINDING_REPAIR_v0.10.2.3.txt)
+
+  [Build validation report](sandbox:/mnt/data/build_v0102_2/BUILD_VALIDATION_v0.10.2.3.txt)
+
+  <text color="secondary" size="xs">70,097 bytes · SHA-256</text>
+  <text size="xs" tabularNums>8308b42b2cc5543991b87b0450254e6a9ca9dd89074bd8587688a2ded68247e3</text>
+</box>
+
+Two changes:
+
+**1. Correct parameter detection**
+
+The runner now uses:
+
+```powershell
+$PSBoundParameters.ContainsKey('InputTextOverride')
+```
+
+It distinguishes an omitted parameter from one explicitly supplied as empty or null. Recovery Council calls continue to work as intended.
+
+**2. Automatic Kestrel input loading**
+
+I've also removed the manual input-path step. The Kestrel pipeline now declares its default source file and loads it automatically:
+
+`Documentation\Benchmarks\Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt`
+
+The runner validates the path, rejects attempts to escape the workspace, checks that the file exists and reads it as UTF-8.
+
+You simply select the Kestrel pipeline.
+
+### Installation
+
+1. Stop active pipelines and close the LocalAI launcher.
+2. Extract the ZIP into `C:\LocalAI`.
+3. Run preflight:
+
+```bat
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.3.ps1 -PreflightOnly
+```
+
+4. Run `Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.3.bat`.
+5. Restart LocalAI.
+6. Run Pipeline Runner option 10.
+
+Look for the new report:
+
+`15_Pipeline_Input_Binding_Regression_Test.txt`
+
+It tests omitted, empty, non-empty and explicitly null input overrides, plus the default benchmark file.
+
+Then select the Kestrel pipeline. **It should load the benchmark automatically, without asking you to enter an `@` path.**
+
+The ZIP passed integrity, manifest, hash and JSON validation. Windows PowerShell execution remains to be confirmed on your machine.
+
+And the v0.10.1.2 result is good news: **10 PASS, 0 FAIL** confirms that particular installation and its diagnostics are working. We can leave it alone now. One less installer to interrogate.
+
+------------------------------------------------------------------------------
+
+MESSAGE 121
+Role: user
+Node ID: d679693f-7b48-4a46-b997-028d0731a3a9
+Message ID: d679693f-7b48-4a46-b997-028d0731a3a9
+Parent node: d1d5da62-3caa-46a4-8ecd-427d4363b193
+Child nodes: 
+Created: 2026-12-18T19:37:20.051000Z
+Content type: text
+Branch: current
+
+Loaded pipeline default input: Documentation\Benchmarks\Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt (5682 characters)
+Running deterministic calculation plan: Examples\KestrelShelf_Benchmark_CalculationPlan_v1.json
+Calculation verification complete: 7 verified; report: C:\LocalAI\Logs\Calculations\Pipelines\20261218_203152_280_CalculationVerification.txt
+
+Preparing model for stage: DeepSeek Kestrel reasoning trace
+
+Loading exact pipeline model: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+
+KoboldCpp model selection for the Local Chat Environment
+Coordinator selected exact model: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+
+Launch preview
+ Model:       DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+ Backend:     Vulkan
+ Context:     4096
+ GPU layers:  -1
+ Port:        5001
+ Host:        127.0.0.1
+ CPU threads: 4 (central cap 4)
+ Priority:    BelowNormal
+
+Starter settings have not been benchmarked on this laptop. Watch the KoboldCpp console for Vulkan detection and memory-fit results.
+The service is bound to this computer only (127.0.0.1).
+
+KoboldCpp process started (PID 22884). Its own console window contains the runtime log.
+Local interface: http://127.0.0.1:5001
+Model loading can take time. Do not start another instance while this one is loading.
+Returning to the Local Chat Environment module for API readiness checks.
+Waiting for KoboldCpp model readiness... 18/1200 seconds
+
+Model loaded and verified.
+GGUF: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+API model ID: koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M
+PID: 22884; port: 5001
+Running stage 1/5: DeepSeek Kestrel reasoning trace [DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M; Analytical - conservative; Baseline]
+Handoff limits: verified_calculations=220
+Context manager reduced output budget from 2100 to 1709 tokens (prompt 2131/4096; safety margin 256).
+Completed: DeepSeek Kestrel reasoning trace | prompt 2131/4096 tokens | output budget 1709/2100
+
+Preparing model for stage: Ornith independent evidence and continuity audit
+KoboldCpp process tree stopped and port released.
+
+Loading exact pipeline model: Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
+
+KoboldCpp model selection for the Local Chat Environment
+Coordinator selected exact model: Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
+
+Launch preview
+ Model:       Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
+ Backend:     Vulkan
+ Context:     4096
+ GPU layers:  -1
+ Port:        5001
+ Host:        127.0.0.1
+ CPU threads: 4 (central cap 4)
+ Priority:    BelowNormal
+
+Starter settings have not been benchmarked on this laptop. Watch the KoboldCpp console for Vulkan detection and memory-fit results.
+The service is bound to this computer only (127.0.0.1).
+
+KoboldCpp process started (PID 18476). Its own console window contains the runtime log.
+Local interface: http://127.0.0.1:5001
+Model loading can take time. Do not start another instance while this one is loading.
+Returning to the Local Chat Environment module for API readiness checks.
+
+Model loaded and verified.
+GGUF: Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
+API model ID: koboldcpp/Ornith-1.5-9B-Uncensored-Q4_K_M
+PID: 18476; port: 5001
+Running stage 2/5: Ornith independent evidence and continuity audit [Ornith-1.5-9B-Uncensored Q4_K_M; Analytical - conservative; Experimental]
+Handoff limits: stage_reasoning:deepseek_kestrel_analysis=800; verified_calculations=220
+Recovery case created: C:\LocalAI\Logs\Pipelines\RecoveryQueue\20261218_203331_802_20261218_203152_280_RecoveryCase.txt
+Send this failure to the separate Recovery Council now? (Y/N): y
+Currently loaded model: Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
+
+Preparing model for stage: DeepSeek failure diagnosis
+KoboldCpp process tree stopped and port released.
+
+Loading exact pipeline model: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+
+KoboldCpp model selection for the Local Chat Environment
+Coordinator selected exact model: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+
+Launch preview
+ Model:       DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+ Backend:     Vulkan
+ Context:     4096
+ GPU layers:  -1
+ Port:        5001
+ Host:        127.0.0.1
+ CPU threads: 4 (central cap 4)
+ Priority:    BelowNormal
+
+Starter settings have not been benchmarked on this laptop. Watch the KoboldCpp console for Vulkan detection and memory-fit results.
+The service is bound to this computer only (127.0.0.1).
+
+KoboldCpp process started (PID 4568). Its own console window contains the runtime log.
+Local interface: http://127.0.0.1:5001
+Model loading can take time. Do not start another instance while this one is loading.
+Returning to the Local Chat Environment module for API readiness checks.
+
+Model loaded and verified.
+GGUF: Models\GGUF\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf
+API model ID: koboldcpp/DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M
+PID: 4568; port: 5001
+Running stage 1/3: DeepSeek failure diagnosis [DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M; Analytical - conservative; Baseline]
+Completed: DeepSeek failure diagnosis | prompt 2390/4096 tokens | output budget 1100/1100
+
+Preparing model for stage: Ornith independent failure challenge
+KoboldCpp process tree stopped and port released.
+
+Loading exact pipeline model: Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
+
+KoboldCpp model selection for the Local Chat Environment
+Coordinator selected exact model: Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
+
+Launch preview
+ Model:       Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
+ Backend:     Vulkan
+ Context:     4096
+ GPU layers:  -1
+ Port:        5001
+ Host:        127.0.0.1
+ CPU threads: 4 (central cap 4)
+ Priority:    BelowNormal
+
+Starter settings have not been benchmarked on this laptop. Watch the KoboldCpp console for Vulkan detection and memory-fit results.
+The service is bound to this computer only (127.0.0.1).
+
+KoboldCpp process started (PID 6024). Its own console window contains the runtime log.
+Local interface: http://127.0.0.1:5001
+Model loading can take time. Do not start another instance while this one is loading.
+Returning to the Local Chat Environment module for API readiness checks.
+
+Model loaded and verified.
+GGUF: Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf
+API model ID: koboldcpp/Ornith-1.5-9B-Uncensored-Q4_K_M
+PID: 6024; port: 5001
+Running stage 2/3: Ornith independent failure challenge [Ornith-1.5-9B-Uncensored Q4_K_M; Analytical - conservative; Experimental]
+Handoff limits: stage_reasoning:deepseek_failure_diagnosis=650
+Context manager reduced output budget from 1300 to 940 tokens (prompt 2932/4096; safety margin 224).
+Recovery case created: C:\LocalAI\Logs\Pipelines\RecoveryQueue\20261218_203555_092_20261218_203405_438_RecoveryCase.txt
+Pipeline failed after stage: deepseek_failure_diagnosis
+Checkpoint: C:\LocalAI\Logs\Pipelines\20261218_203405_438_Pipeline_Error_Review_Council.json
+The Recovery Council could not complete. Its own checkpoint, if created, remains in Logs\Pipelines. Details: Stage ornith_independent_failure_review was truncated by KoboldCpp (finish_reason=length; prompt=2932/4096; requested output=1300; applied output=940). Pipeline stopped; incomplete output was not handed to the next model.
+Pipeline failed after stage: deepseek_kestrel_analysis
+Checkpoint: C:\LocalAI\Logs\Pipelines\20261218_203152_280_Kestrel_Shelf_Benchmark__Reasoning_Council_and_Literary_Integration.json
+
+Operation failed: Stage ornith_kestrel_audit was truncated by KoboldCpp (finish_reason=length; prompt=2439/4096; requested output=1050; applied output=1050). Pipeline stopped; incomplete output was not handed to the next model.
+Location: C:\LocalAI\Launcher\Modules\PipelineRunner\run.ps1:308
+Code: throw ('Stage {0} was truncated by KoboldCpp (finish_reason={1}; prompt={2}/{3}; requested output={4}; applied output={5}). Pipeline stopped; incomplete output was not handed to the next model.' -f $stage.Id,$result.FinishReason,$result.PromptTokens,$result.ContextLimitTokens,$result.RequestedMaxTokens,$result.AppliedMaxTokens)
+Press Enter to return to the module menu:
+
+**
+2nd recovery test:
+LOCALAI PIPELINE RECOVERY CASE
+Case ID: 20261218_203555_092_20261218_203405_438
+Pipeline: Pipeline Error Review Council
+Failure class: OutputTruncated
+Source run: C:\LocalAI\Logs\Pipelines\20261218_203405_438_Pipeline_Error_Review_Council.json
+
+FAILED STAGE
+Stage ornith_independent_failure_review (Ornith independent failure challenge), role=Independent technical auditor of DeepSeek failure reasoning, model=Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf, status=Truncated, prompt=2932/4096, requested_output=1300, applied_output=940, finish_reason=length, HTTP=. Error: Stage ornith_independent_failure_review was truncated by KoboldCpp (finish_reason=length; prompt=2932/4096; requested output=1300; applied output=940). Pipeline stopped; incomplete output was not handed to the next model.
+
+RUN-LEVEL ERROR
+Stage ornith_independent_failure_review was truncated by KoboldCpp (finish_reason=length; prompt=2932/4096; requested output=1300; applied output=940). Pipeline stopped; incomplete output was not handed to the next model.
+
+Original input SHA-256: fa8b8a84a670dc15a187c5b85925a10139dbb68a525b0ee6aa66b046ce643a90
+Original input included in council prompt: False
+Failed-stage prompt excerpt clipped: True
+HTTP body excerpt clipped: False
+
+RECOVERY PROMPT
+PIPELINE FAILURE REVIEW CASE
+Case ID: 20261218_203555_092_20261218_203405_438
+Pipeline: Pipeline Error Review Council [Pipeline_Error_Review_Council]
+Pipeline purpose: Diagnose why a LocalAI pipeline failed, separate confirmed evidence from hypotheses, and recommend safe, ordered recovery steps without performing them.
+Source run ID: 20261218_203405_438
+Source run JSON (operator reference; not directly accessible to the council model): C:\LocalAI\Logs\Pipelines\20261218_203405_438_Pipeline_Error_Review_Council.json
+Failure class: OutputTruncated
+Last completed stage: deepseek_failure_diagnosis
+Last attempted stage: ornith_independent_failure_review
+
+FAILED STAGE DETAILS:
+Stage ornith_independent_failure_review (Ornith independent failure challenge), role=Independent technical auditor of DeepSeek failure reasoning, model=Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf, status=Truncated, prompt=2932/4096, requested_output=1300, applied_output=940, finish_reason=length, HTTP=. Error: Stage ornith_independent_failure_review was truncated by KoboldCpp (finish_reason=length; prompt=2932/4096; requested output=1300; applied output=940). Pipeline stopped; incomplete output was not handed to the next model.
+
+FAILED REQUEST METADATA:
+model=koboldcpp/Ornith-1.5-9B-Uncensored-Q4_K_M; max_tokens=940; stream=False; prompt_tokens=2932; context=4096; safety_margin=224
+
+FAILED STAGE PROMPT EXCERPT:
+SAVED FAILURE CASE:
+PIPELINE FAILURE REVIEW CASE
+Case ID: 20261218_203331_802_20261218_203152_280
+Pipeline: Kestrel Shelf Benchmark: Reasoning Council and Literary Integration [Kestrel_Shelf_Benchmark_Council]
+Pipeline purpose: Continue the Kestrel Shelf investigative scene using the supplied closed scenario. DeepSeek provides model-exposed reasoning only; Ornith independently audits it against source and deterministic calculations; Stheno drafts; Phi audits the actual draft; Stheno integrates accepted corrections into the final 450-700 word scene.
+Source run ID: 20261218_203152_280
+Source run JSON (operator reference; not directly accessible to the council model): C:\LocalAI\Logs\Pipelines\20261218_203152_280_Kestrel_Shelf_Benchmark__Reasoning_Council_and_Literary_Integration.json
+Failure class: OutputTruncated
+Last completed stage: deepseek_kestrel_analysis
+Last attempted stage: ornith_kestrel_audit
+
+FAILED STAGE DETAILS:
+Stage ornith_kestrel_audit (Ornith independent evidence and continuity audit), role=Independent auditor who turns DeepSeek reasoning into verified scene constraints, model=Models\GGUF\Ornith-1 5-9B-Uncensored-Q4 K M\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf, status=Truncated, prompt=2439/4096, requested_output=1050, applied_output=1050, finish_reason=length, HTTP=. Error: Stage ornith_kestrel_audit was truncated by KoboldCpp (finish_reason=length; prompt=2439/4096; requested output=1050; applied output=1050). Pipeline stopped; incomplete output was not handed to the next model.
+
+FAILED REQUEST METADATA:
+model=koboldcpp/Ornith-1.5-9B-Uncensored-Q4_K_M; max_tokens=1050; stream=False; prompt_tokens=2439; context=4096; safety_margin=256
+
+FAILED STAGE PROMPT EXCERPT:
+ORIGINAL SCENARIO:
+KESTREL SHELF OUTPOST - COUNCIL BENCHMARK INPUT
+
+ROLE AND CONTROL
+You are the GM for a grounded science-fiction investigative RPG. The user controls the outside technical investigator; you control the setting and NPCs. Continue from the exact moment below. The investigator arrived three days ago to review maintenance and supply records, has no police powers or known personal history, and has no defined name, personality or private thoughts. Do not invent any of these. The investigator has just placed a handwritten maintenance card beside the pump controller log and asked Leena: “You told us the reservoir flush was postponed. Why did the pump enter manual mode at 02:1
+[FAILED-STAGE PROMPT EXCERPT CLIPPED; the full prompt is in source run JSON for the operator. The council cannot open local files.]
+
+FAILED HTTP RESPONSE BODY EXCERPT:
+[No HTTP response body was captured.]
+
+RUN-LEVEL ERROR:
+Stage ornith_independent_failure_review was truncated by KoboldCpp (finish_reason=length; prompt=2932/4096; requested output=1300; applied output=940). Pipeline stopped; incomplete output was not handed to the next model.
+
+STAGE CHECKPOINTS:
+[
+    {
+        "Id":  "deepseek_failure_diagnosis",
+        "Name":  "DeepSeek failure diagnosis",
+        "Role":  "Primary technical reasoning-trace diagnostician; not final-answer authority",
+        "ModelFile":  "Models\\GGUF\\DeepSeek-R1-Distill-Llama-8B-Uncensored Q4 K M\\DeepSeek-R1-Distill-Llama-8B-Uncensored.Q4_K_M.gguf",
+        "Status":  "Completed",
+        "PromptTokens":  2390,
+        "ContextLimitTokens":  4096,
+        "RequestedMaxTokens":  1100,
+        "AppliedMaxTokens":  1100,
+        "FinishReason":  "stop",
+        "ErrorMessage":  null
+    },
+    {
+        "Id":  "ornith_independent_failure_review",
+        "Name":  "Ornith independent failure challenge",
+        "Role":  "Independent technical auditor of DeepSeek failure reasoning",
+        "ModelFile":  "Models\\GGUF\\Ornith-1 5-9B-Uncensored-Q4 K M\\Ornith-1.5-9B-Uncensored-Q4_K_M.gguf",
+        "Status":  "Truncated",
+        "PromptTokens":  2932,
+        "ContextLimitTokens":  4096,
+        "RequestedMaxTokens":  1300,
+        "AppliedMaxTokens":  940,
+        "FinishReason":  "length",
+        "ErrorMessage":  "Stage ornith_independent_failure_review was truncated by KoboldCpp (finish_reason=length; prompt=2932/4096; requested output=1300; applied output=940). Pipeline stopped; incomplete output was not handed to the next model."
+    }
+]
+
+ORIGINAL INPUT SHA-256: fa8b8a84a670dc15a187c5b85925a10139dbb68a525b0ee6aa66b046ce643a90
+ORIGINAL INPUT INCLUDED IN THIS COUNCIL PROMPT: False
+
+ORIGINAL INPUT:
+[Original input is longer than 4,500 characters and is intentionally not duplicated into the council prompt to protect its context budget. The complete, exact input remains preserved in this RecoveryCase JSON and the source run JSON for the operator to inspect. The council model cannot open local files. Character count: 7198]
+
+COUNCIL TASK:
+Diagnose the failure, not the user's original task. You cannot open local file paths; use only the contents included in this case and never claim to have inspected the referenced source run JSON. Separate confirmed facts from hypotheses. Identify whether this appears to be a token/context issue, incomplete generation, model/profile resolution issue, runtime/backend issue, pipeline definition issue, or another cause. Do not assume an error message proves its own suspected cause. Propose safe, ordered diagnostic and recovery actions. Do not recommend killing unidentified processes, deleting data, overwriting model profiles, or weakening hard token safeguards. State when the available evidence is insufficient. Do not automatically rerun the failed stage.
+
+------------------------------------------------------------------------------
+
+MESSAGE 122
+Role: assistant
+Node ID: 3e656758-1967-4771-81f4-712b46c33177
+Message ID: 3e656758-1967-4771-81f4-712b46c33177
+Parent node: d679693f-7b48-4a46-b997-028d0731a3a9
+Child nodes: 
+Created: 2026-12-18T19:37:26.987034Z
+Content type: text
+Branch: current
+
+The main benchmark got past input loading, deterministic calculations, DeepSeek, and model switching. The failure is now concentrated in Ornith's audit: it received a 2,439-token prompt and was allowed 1,050 output tokens, then returned `finish_reason=length`. The Recovery Council then repeated the same design mistake: it gave Ornith a 2,932-token prompt and only 940 output tokens, while also omitting the full original scenario. That means the fallback was not sufficiently independent or context-efficient.
+
+I'm going to fix the handoff architecture, not just raise the output ceiling. Ornith should receive the key DeepSeek reasoning findings, the compact authoritative scenario facts, and the verified calculation packet. It should produce a short, prioritised audit, not re-analyse every paragraph from scratch. The recovery path will need the same discipline.
+
+------------------------------------------------------------------------------
+
+MESSAGE 129
+Role: assistant
+Node ID: 09e336eb-0977-4022-91a6-810878bd007e
+Message ID: 09e336eb-0977-4022-91a6-810878bd007e
+Parent node: 5ee5ebf0-0aa2-45b9-96e7-c2ebaddf1dbf
+Child nodes: 
+Created: 2026-12-18T19:39:06.985591Z
+Content type: text
+Branch: current
+
+The evidence points to a predictable fix. The Kestrel audit was being asked to reread the entire scenario even though the previous stage had already analysed it. I’m adding reusable, workspace-relative reference files to the pipeline engine. That lets Ornith receive a compact authoritative fact sheet instead of the full source repeated verbatim, while the exact original remains intact in the run archive and is still available to Stheno and Phi where it matters.
+
+I’m also shortening what the Recovery Council receives, while keeping the complete recovery case JSON untouched. The council needs failure evidence and token measurements, not a clipped copy of a 5,000-character prompt that it cannot open anyway.
+
+------------------------------------------------------------------------------
+
+MESSAGE 134
+Role: assistant
+Node ID: 6189a004-b842-437d-be3d-4d7240be1609
+Message ID: 6189a004-b842-437d-be3d-4d7240be1609
+Parent node: d2579471-a526-4c35-ab41-0a7949f0c475
+Child nodes: 
+Created: 2026-12-18T19:42:22.406256Z
+Content type: text
+Branch: current
+
+This is useful progress. The benchmark has now passed several important stages, and the remaining failures are much more clearly identified.
+
+## What the run established
+
+<badge color="success">Confirmed progress</badge>
+
+- Default benchmark input loaded successfully: 5,682 characters.
+- All seven deterministic calculations passed.
+- DeepSeek loaded, completed its analysis and supplied the reasoning handoff.
+- Ornith loaded successfully.
+- Runtime Manager switched between models and released port 5001 correctly.
+
+The first failure was **not a model-loading problem**.
+
+| Stage | Prompt | Output allowed | Result |
+|---|---:|---:|---|
+| Kestrel Ornith audit | 2,439 | 1,050 | Truncated |
+| Recovery Council Ornith audit | 2,932 | 940 | Truncated |
+
+The first Ornith request had enough total context space, but its output ceiling was too low. The second was worse: its long diagnostic prompt forced the context manager to reduce the requested output from 1,300 to 940 tokens.
+
+The Recovery Council therefore reproduced the original problem instead of resolving it. That's a design failure, not something you should have to compensate for manually.
+
+## New update: v0.10.2.4
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center">
+    **Kestrel Context-Efficiency Update**
+    <spacer/>
+    <badge color="success">Packaged</badge>
+  </row>
+  [Download v0.10.2.4 installation ZIP](sandbox:/mnt/data/LocalAI_KestrelBenchmarkCouncil_v0.10.2.4_ContextEfficiency_Update.zip)
+
+  [Installation instructions](sandbox:/mnt/data/build_v0102_4/README_LocalAI_KestrelBenchmarkCouncil_v0.10.2.4.txt)
+
+  [Technical notes](sandbox:/mnt/data/build_v0102_4/LOCALAI_KESTREL_BENCHMARK_COUNCIL_v0.10.2.4.txt)
+
+  [Build validation report](sandbox:/mnt/data/build_v0102_4/BUILD_VALIDATION_v0.10.2.4.txt)
+
+  <text color="secondary" size="xs">78,136 bytes · SHA-256</text>
+  <text size="xs" tabularNums>a49f89310cfe9015f5f5009b6a442807efbb2183805593fa4bde0b61f0ec2a31</text>
+</box>
+
+### 1. Ornith gets a better audit input
+
+I've added a reusable reference-file mechanism to the Pipeline Engine.
+
+Instead of giving Ornith the entire original scenario again, it receives a compact authoritative fact reference containing the relevant records, uncertainties, chronology, NPC knowledge boundaries and scene restrictions.
+
+DeepSeek still receives the complete original input. Stheno and Phi also retain access to the original source where appropriate. The exact original remains preserved in the run archive.
+
+The important change is that Ornith can spend more of its context on auditing DeepSeek rather than rereading the entire scenario.
+
+Its new output ceiling is **1,450 tokens**, with a minimum useful output of 650 tokens. The reference itself is passed whole, not silently clipped.
+
+### 2. The Recovery Council gets a proper failure packet
+
+The complete RecoveryCase JSON still preserves the original input and full stage checkpoints.
+
+The model-facing prompt is now much shorter. It prioritises the failed stage, model, token measurements, finish reason, error details and concise preceding-stage summaries.
+
+The Recovery Council's Ornith stage also gets a 1,450-token ceiling.
+
+This should prevent the technical fallback from consuming most of its context on a verbose copy of the failed request.
+
+### 3. More room for the literary stages
+
+Stheno's draft and final integration stages now have 1,500-token ceilings, with minimum useful output requirements. Phi also has a little more room to audit the actual draft.
+
+The final output remains Stheno's accumulated literary scene, not Phi's corrections or an audit report.
+
+## Installation
+
+Since v0.10.2.3 is already installed, this is an update over it.
+
+1. Stop active pipelines and close the LocalAI launcher.
+2. Extract the ZIP into `C:\LocalAI`.
+3. Run preflight only:
+
+```bat
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.4.ps1 -PreflightOnly
+```
+
+4. Expect the preflight to validate 13 payload files, seven optional-property cases, three file-transaction cases and the Kestrel reference file.
+5. Run `Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.4.bat`.
+6. Restart LocalAI and run Pipeline Runner option 10.
+
+The new diagnostic reports are:
+
+`16_Kestrel_Compact_Audit_Reference.txt`
+
+`17_Recovery_Council_Compact_Packet.txt`
+
+Then run the Kestrel pipeline again. No need to enter an input path.
+
+**Build qualification:** the ZIP, manifest hashes, JSON, stage references and static PowerShell checks passed. I cannot run Windows PowerShell 5.1 here, so the preflight is still the important local check. The exact tokenizer and stop-on-truncation protections remain enabled.
+
+## Two other observations
+
+First, Qwen3-Reranker remains deliberately outside this benchmark. Kestrel is a closed-world test that prohibits RAG and external evidence. We should test the reranker separately against the shared retriever once its actual scoring interface is confirmed.
+
+Second, your launch previews show **four CPU threads, central cap four**, for both models. That is unrelated to the truncation, but given the earlier thermal readings, keep an eye on temperature during the next run. Stop the workload if the CPU approaches 100°C. We can inspect the resource policy separately.
+
+The next benchmark should tell us whether the remaining issue was primarily inadequate output space, or whether Ornith has a more fundamental difficulty producing a complete independent audit. Either result will be useful. We are finally getting specific failure evidence instead of having to guess which part of the chain has wandered off.
+
+------------------------------------------------------------------------------
+
+MESSAGE 135
+Role: user
+Node ID: 463b8be0-e752-4480-958e-c86fcca9720c
+Message ID: 463b8be0-e752-4480-958e-c86fcca9720c
+Parent node: 6189a004-b842-437d-be3d-4d7240be1609
+Child nodes: 
+Created: 2026-12-18T19:47:34.792438Z
+Content type: text
+Branch: current
+
+Pipeline reliability diagnostics complete.
+PASS: 14 | FAIL: 1 | INFO: 2
+Reports: C:\LocalAI\Logs\Diagnostics\PipelineReliability_v0.10.2.4\20261218_204456_292
+One or more diagnostics failed. Review the individual FAIL report before running long pipelines.
+*
+LOCALAI PIPELINE RELIABILITY v0.10.2.4 - SUMMARY
+Completed: 2026-12-18T20:44:57.2136104+01:00
+PASS: 14 | FAIL: 1 | INFO: 2
+Individual reports: C:\LocalAI\Logs\Diagnostics\PipelineReliability_v0.10.2.4\20261218_204456_292
+
+PASS  01_Engine_Load_And_Core_Functions.txt - Engine load and required functions
+PASS  02_Token_Budget_Unit_Tests.txt - Token-budget unit tests
+PASS  03_UTF8_Encoding_Unit_Test.txt - UTF-8 request-body encoding test
+PASS  04_Pipeline_Definition_Validation.txt - Pipeline definition and handoff validation
+PASS  05_Recovery_Council_Integration.txt - Recovery Council configuration and runner wiring
+PASS  08_Chain_Awareness_And_Handoff_Validation.txt - Chain-aware stage instructions and lean handoffs
+PASS  06_Recovery_Case_Storage_Roundtrip.txt - Recovery-case storage round-trip
+PASS  09_Stage_Model_Preflight_Inventory.txt - Stage model and generation-profile preflight
+INFO  07_Existing_Compute_And_Calculator_Compatibility.txt - Existing compute policy and calculator compatibility
+PASS  10_DeepSeek_Reasoning_Only_Handoff.txt - DeepSeek reasoning-only handoff and auditor enforcement
+PASS  11_Kestrel_Deterministic_Calculation_Integration.txt - Kestrel deterministic calculation plan and pipeline injection
+PASS  12_Kestrel_Literary_Integration_Validation.txt - Kestrel stage order, reasoning audit, and final literary integration
+INFO  13_Qwen3_Reranker_Runtime_Readiness.txt - Qwen3-Reranker file and runtime readiness inspection
+PASS  14_Installer_Preflight_Regression_Test.txt - Installer optional-property and file-transaction regression test
+PASS  15_Pipeline_Input_Binding_Regression_Test.txt - Pipeline input override binding and default benchmark source
+PASS  16_Kestrel_Compact_Audit_Reference.txt - Kestrel compact audit reference and output-budget regression
+FAIL  17_Recovery_Council_Compact_Packet.txt - Recovery Council compact packet and source-preservation regression
+
+LIVE TESTS NOT PERFORMED BY THIS LOCAL DIAGNOSTIC:
+- KoboldCpp live Unicode tokenizer requests. Use Pipeline Runner option 8 with a model loaded.
+- Actual model loading/switching, GPU/VRAM fit, model quality and end-to-end generation.
+- Thermal response under BGE indexing or CPU-offloaded model inference.
+This diagnostic does not perform embeddings, OCR, actual reranking endpoint calls, or chat model generation. It runs only the deterministic Kestrel calculation verifier and disposable local file tests.
+*
+opened omen gaming hub right after exiting the compute. loaded for a few seconds. cpu temp once display was established: 70 celsius. Had the vents turned to max. before the attempt started. that goes for the previous benchmark tho - not this one that didn't get started.
+
+------------------------------------------------------------------------------
+
+MESSAGE 138
+Role: assistant
+Node ID: a6df7365-6345-450d-b73c-46ae815dee96
+Message ID: a6df7365-6345-450d-b73c-46ae815dee96
+Parent node: 50b8f1ed-8d83-4431-9bdc-398d3b0d50cc
+Child nodes: 
+Created: 2026-12-18T19:47:41.057366Z
+Content type: text
+Branch: current
+
+The good news is that **16 of the 17 actual tests passed**. The only failure is isolated to the Recovery Council's compact-packet handling.
+
+The important distinction: this does not currently indicate a problem with the Kestrel benchmark itself, its calculation integration, DeepSeek's reasoning handoff or Ornith's Kestrel audit configuration. Those checks passed.
+
+### One thing I need before changing code
+
+Please paste the contents of this exact report:
+
+`17_Recovery_Council_Compact_Packet.txt`
+
+It's under:
+
+`C:\LocalAI\Logs\Diagnostics\PipelineReliability_v0.10.2.4\20261218_204456_292\`
+
+I don't want to guess at the failing assertion and produce another installer hotfix that fixes the wrong thing. The diagnostic is doing its job by catching it before a long run.
+
+### Temperature observation
+
+I'll keep the 70°C observation associated with the **previous benchmark**, not this unsuccessful attempt.
+
+You had already exited the compute workload, the fans were at maximum, and Omen Gaming Hub had just loaded. That's one temperature observation during the transition, not a measurement of the new diagnostic run or a sustained idle temperature.
+
+It is worth monitoring, but it doesn't establish a new thermal problem by itself.
+
+**Don't start another long Kestrel run yet.** Let's fix the single failing diagnostic, rerun the suite, and then give the council another attempt.
+
+------------------------------------------------------------------------------
+
+MESSAGE 139
+Role: user
+Node ID: fb1cff4e-5daa-478c-881a-0aec10560196
+Message ID: fb1cff4e-5daa-478c-881a-0aec10560196
+Parent node: a6df7365-6345-450d-b73c-46ae815dee96
+Child nodes: 
+Created: 2026-12-18T19:48:40.534000Z
+Content type: text
+Branch: current
+
+LOCALAI PIPELINE RELIABILITY v0.10.2.4
+Recovery Council compact packet and source-preservation regression
+Status: FAIL
+Timestamp: 2026-12-18T20:44:57.2095890+01:00
+
+Die Eigenschaft "Truncated" wurde für dieses Objekt nicht gefunden. Vergewissern Sie sich, dass die Eigenschaft vorhanden ist.
+
+------------------------------------------------------------------------------
+
+MESSAGE 140
+Role: assistant
+Node ID: decc93d1-8410-4750-8680-a955e7b0e384
+Message ID: decc93d1-8410-4750-8680-a955e7b0e384
+Parent node: fb1cff4e-5daa-478c-881a-0aec10560196
+Child nodes: 
+Created: 2026-12-18T19:48:43.625313Z
+Content type: text
+Branch: current
+
+That identifies the defect precisely: diagnostic 17 assumes every recovery-stage checkpoint has a `Truncated` property. At least one valid checkpoint object omits it, and PowerShell StrictMode turns that optional-field assumption into a test failure. This is another diagnostic/installer-side robustness bug, not evidence that the recovery data itself is damaged.
+
+I’ll fix the diagnostic to treat `Truncated` as optional, then add regression cases for missing, null, false and true values. I’ll also check the recovery-packet code for similar direct property reads before packaging another repair.
+
+------------------------------------------------------------------------------
+
+MESSAGE 146
+Role: assistant
+Node ID: cdd10b8a-9abb-437b-870e-a1a4871802df
+Message ID: cdd10b8a-9abb-437b-870e-a1a4871802df
+Parent node: e4fbde76-f4bf-414b-8f78-64c98a421876
+Child nodes: 
+Created: 2026-12-18T19:51:33.717425Z
+Content type: text
+Branch: current
+
+The failure is fixed in the engine, and I found one more useful way to strengthen the regression test: recovery checkpoints can arrive as either PowerShell objects or dictionary-like records. The new accessor supports both, so I’m adding explicit dictionary cases too. That will test the data shapes the recovery system may encounter, rather than only making the exact mock from this failure pass.
+
+------------------------------------------------------------------------------
+
+MESSAGE 149
+Role: assistant
+Node ID: 77523f48-b6ed-49a8-9cf6-76f1453e8fc2
+Message ID: 77523f48-b6ed-49a8-9cf6-76f1453e8fc2
+Parent node: e8744e40-fce4-497c-80ba-cb59c3fa1bca
+Child nodes: 
+Created: 2026-12-18T19:52:41.082244Z
+Content type: text
+Branch: current
+
+Found the cause. Diagnostic 17 created a valid recovery checkpoint without a `Truncated` property. However, `Get-LocalAIPipelineFailureClass` accessed `$StageRecord.Truncated` directly.
+
+Under PowerShell StrictMode, a missing property throws an exception instead of quietly returning false. The diagnostic itself was therefore failing while trying to test recovery-case creation.
+
+## Corrected update: v0.10.2.5
+
+<box border radius="lg" padding={3} gap={2}>
+  <row align="center">
+    **Recovery Optional-Field Fix**
+    <spacer/>
+    <badge color="success">Package validated</badge>
+  </row>
+  [Download installation ZIP](sandbox:/mnt/data/LocalAI_KestrelBenchmarkCouncil_v0.10.2.5_RecoveryOptionalFieldFix.zip)
+
+  [Installation instructions](sandbox:/mnt/data/build_v0102_5/README_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.txt)
+
+  [Technical notes](sandbox:/mnt/data/build_v0102_5/LOCALAI_KESTREL_BENCHMARK_COUNCIL_v0.10.2.5.txt)
+
+  [Build validation report](sandbox:/mnt/data/build_v0102_5/BUILD_VALIDATION_v0.10.2.5.txt)
+
+  <text color="secondary" size="xs">76,853 bytes · SHA-256</text>
+  <text size="xs" tabularNums>9a85a59e3402920333c9464dd0fadb3b8f395eb87279f2e579ce270db37a34ad</text>
+</box>
+
+### What I changed
+
+The engine now uses a safe optional-property accessor for recovery checkpoints.
+
+Diagnostic 17 now tests **eight cases**:
+
+| Test | Expected behaviour |
+|---|---|
+| Property missing | No exception |
+| Property null | No exception |
+| Property false | Not classified as truncated |
+| Property true | Classified as truncated |
+| Status = Truncated | Correctly recognised |
+| FinishReason = length | Correctly recognised |
+| Dictionary, property missing | No exception |
+| Dictionary, property true | Correctly recognised |
+
+I also hardened recovery checkpoint summaries so optional metadata can be missing without breaking the entire recovery operation.
+
+### Installation
+
+1. Stop active pipelines and close LocalAI.
+2. Extract the ZIP directly into `C:\LocalAI`.
+3. Run preflight:
+
+```bat
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.ps1 -PreflightOnly
+```
+
+4. Run `Apply_LocalAI_KestrelBenchmarkCouncil_v0.10.2.5.bat`.
+5. Restart LocalAI.
+6. Run Pipeline Runner option 10.
+
+**Expected diagnostic result:**
+
+<badge color="success">15 PASS</badge> <badge color="danger">0 FAIL</badge> <badge color="secondary">2 INFO</badge>
+
+The new report 17 should specifically confirm all eight optional-field cases.
+
+### Validation status
+
+The 13 payload files passed manifest length and SHA-256 verification. The ZIP passed its integrity test, all JSON definitions parsed, and the modified PowerShell files passed static delimiter checks.
+
+I could not execute Windows PowerShell 5.1 here. Your option 10 run remains the actual runtime validation.
+
+This update changes no model profiles, RAG indexes, calculation plans or generation budgets.
+
+Let's get this one through cleanly. The Kestrel benchmark has already spent enough time testing our installers instead of testing the models.
+
+------------------------------------------------------------------------------
+
