@@ -188,13 +188,19 @@ function Invoke-LocalAIChatCompletion {
         }
     }
     $finishReason=[string]$choice.finish_reason
-    $completionTokens=0
-    try { $completionTokens=[int]$response.usage.completion_tokens } catch { }
-    $wasTruncated=($finishReason -eq 'length' -or ($completionTokens -gt 0 -and $completionTokens -ge $appliedMaxTokens))
+    $completionTokens=$null
+    $completionTokenSource='Unavailable'
+    try {
+        if ($null -ne $response.usage -and $null -ne $response.usage.completion_tokens) {
+            $candidateCompletionTokens=[int]$response.usage.completion_tokens
+            if ($candidateCompletionTokens -ge 0) { $completionTokens=$candidateCompletionTokens;$completionTokenSource='ResponseUsage' }
+        }
+    } catch { }
+    $wasTruncated=($finishReason -eq 'length' -or ($null -ne $completionTokens -and $completionTokens -gt 0 -and $completionTokens -ge $appliedMaxTokens))
     if ([string]::IsNullOrWhiteSpace($content) -and -not $wasTruncated) { throw 'KoboldCpp returned an empty assistant message. Check model console and model-specific sampler settings.' }
     return [pscustomobject]@{
         Request=$body;Response=$response;Text=$content;ReasoningText=$reasoning;ReasoningSource=$reasoningSource;Model=$ModelId;PresetId=[string]$Preset.Id
-        PromptTokens=[int]$promptTokens;ContextLimitTokens=[int]$contextLimit;SafetyMarginTokens=[int]$SafetyMarginTokens;RequestedMaxTokens=[int]$MaxTokens;AppliedMaxTokens=[int]$appliedMaxTokens;FinishReason=$finishReason;CompletionTokens=$completionTokens;WasTruncated=[bool]$wasTruncated;TokenCountMethod='KoboldCpp /api/extra/tokencount with OpenAI chat messages; UTF-8 bytes, no BOM'
+        PromptTokens=[int]$promptTokens;PromptTokenSource='KoboldCppTokenCountPreflight';ContextLimitTokens=[int]$contextLimit;SafetyMarginTokens=[int]$SafetyMarginTokens;RequestedMaxTokens=[int]$MaxTokens;AppliedMaxTokens=[int]$appliedMaxTokens;FinishReason=$finishReason;CompletionTokens=$completionTokens;CompletionTokenSource=$completionTokenSource;WasTruncated=[bool]$wasTruncated;TokenCountMethod='KoboldCpp /api/extra/tokencount with OpenAI chat messages; UTF-8 bytes, no BOM'
     }
 }
 

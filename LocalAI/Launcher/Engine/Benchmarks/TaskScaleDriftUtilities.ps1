@@ -201,7 +201,13 @@ function Invoke-TaskScaleChatCompletion {
         $think=[regex]::Match($content,'(?is)<think>(.*?)</think>')
         if($think.Success){$reasoning=$think.Groups[1].Value.Trim();$content=($content.Remove($think.Index,$think.Length)).Trim();$reasoningSource='Extracted closed think block'}
     }
-    $completion=0;$finish=[string]$choice.finish_reason;try{$completion=[int]$response.usage.completion_tokens}catch{}
-    $truncated=($finish -eq 'length' -or ($completion -gt 0 -and $completion -ge [int]$budget.AppliedMaxTokens))
-    return [pscustomobject]@{Text=$content;ReasoningText=$reasoning;ReasoningSource=$reasoningSource;Request=$body;Response=$response;PromptTokens=[int]$prompt;ContextLimitTokens=[int]$context;SafetyMarginTokens=[int]$SafetyMarginTokens;MinimumOutputTokens=[int]$MinimumOutputTokens;AppliedMaxTokens=[int]$budget.AppliedMaxTokens;CompletionTokens=$completion;FinishReason=$finish;WasTruncated=$truncated;DurationSeconds=[math]::Round($watch.Elapsed.TotalSeconds,2)}
+    $completion=$null;$completionSource='Unavailable';$finish=[string]$choice.finish_reason
+    try {
+        if ($null -ne $response.usage -and $null -ne $response.usage.completion_tokens) {
+            $candidate=[int]$response.usage.completion_tokens
+            if ($candidate -ge 0) { $completion=$candidate;$completionSource='ResponseUsage' }
+        }
+    } catch { }
+    $truncated=($finish -eq 'length' -or ($null -ne $completion -and $completion -gt 0 -and $completion -ge [int]$budget.AppliedMaxTokens))
+    return [pscustomobject]@{Text=$content;ReasoningText=$reasoning;ReasoningSource=$reasoningSource;Request=$body;Response=$response;PromptTokens=[int]$prompt;PromptTokenSource='KoboldCppTokenCountPreflight';ContextLimitTokens=[int]$context;SafetyMarginTokens=[int]$SafetyMarginTokens;MinimumOutputTokens=[int]$MinimumOutputTokens;AppliedMaxTokens=[int]$budget.AppliedMaxTokens;CompletionTokens=$completion;CompletionTokenSource=$completionSource;FinishReason=$finish;WasTruncated=$truncated;DurationSeconds=[math]::Round($watch.Elapsed.TotalSeconds,2)}
 }

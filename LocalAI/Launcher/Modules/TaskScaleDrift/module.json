@@ -15,6 +15,6 @@
     "Launcher\\Modules\\RuntimeManager\\run.ps1",
     "Launcher\\State",
     "Config\\Benchmarks\\TaskScaleDrift\\ExecutionPolicy.json",
-    "Launcher\\Engine\\Compute\\ThermalCooldownGate.ps1"
+    "Launcher\\Engine\\Compute\\ThermalPacing.ps1"
   ]
 }
