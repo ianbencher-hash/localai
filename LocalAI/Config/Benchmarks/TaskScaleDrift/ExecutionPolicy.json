@@ -1,0 +1,11 @@
+{
+  "SchemaVersion": 1,
+  "ExecutionMode": "Serial",
+  "MaxConcurrentGenerations": 1,
+  "CooldownAfterEveryInferenceSeconds": 30,
+  "LongGenerationThresholdSeconds": 45,
+  "AdditionalCooldownSecondsAfterLongGeneration": 60,
+  "SafetyMarginTokens": 192,
+  "MinimumOutputTokens": 128,
+  "Notes": "Uses the shared LocalAI ThermalCooldownGate v1. Waits 30 seconds after each completed inference, or 60 seconds total when generation duration is at least 45 seconds. The intervals are not stacked. This is timer-only fallback, not a temperature measurement or guaranteed thermal threshold. No fan, OMEN Gaming Hub, GPU power limit, BIOS or Windows power-plan controls are used."
+}
