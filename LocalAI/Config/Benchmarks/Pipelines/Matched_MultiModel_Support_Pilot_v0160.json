@@ -1,0 +1,66 @@
+{
+  "SchemaVersion": 1,
+  "CampaignId": "Matched_MultiModel_Support_Pilot_v0160",
+  "Name": "Matched multi-scenario support-model pilot",
+  "Description": "Compare direct control and multi-model assisted routes for the exact same input, final output contract and three matched sampler sets. First screening only; repeat only candidates with credible improvement.",
+  "PresetSetIds": [
+    "P0-InstalledBaseline",
+    "P1-Conservative",
+    "P2-Exploratory"
+  ],
+  "ExecutionPolicy": {
+    "ConcurrentGenerations": 1,
+    "ContinueAfterIndependentPipelineFailure": true,
+    "StopOnSharedRuntimeOwnershipFailure": true,
+    "AutomaticRetry": false,
+    "SaveStateAfterEveryRun": true,
+    "HumanSemanticReviewRequired": true,
+    "Note": "A pipeline failure holds only that specific scenario/role/preset cell. Shared runtime identity failure halts the remaining campaign. No automatic retries."
+  },
+  "Scenarios": [
+    {
+      "Id": "KESTREL-RPG",
+      "Label": "Closed-world RPG continuity, chronology and player agency",
+      "InputSource": {
+        "Mode": "File",
+        "Path": "Documentation\\Benchmarks\\Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt"
+      },
+      "ControlPipelineId": "Pilot_Kestrel_GemmaControl_v0160",
+      "CandidatePipelineId": "Pilot_Kestrel_PhiSpecialists_v0160",
+      "MatchedFinalContract": "450-700 word Kestrel scene; Leena-first; only three NPCs; preserve source facts and player agency.",
+      "ChangedHypothesis": "Existing DeepSeek/Gemma broad analysis control versus two bounded Phi extraction tasks followed by Gemma adjudication. Same input, calculation plan, reference facts and downstream Stheno/Phi stages."
+    },
+    {
+      "Id": "CAUSAL-EVIDENCE",
+      "Label": "Bounded causal evidence analysis",
+      "InputSource": {
+        "Mode": "SceneJson",
+        "Path": "Config\\Benchmarks\\Standalone\\Scenes\\BM-CAUSAL-001.json"
+      },
+      "ControlPipelineId": "Pilot_Causal_GemmaDirect_v0160",
+      "CandidatePipelineId": "Pilot_Causal_DeepSeekTraceGemma_v0160",
+      "MatchedFinalContract": "Same BM-CAUSAL-001 JSON object and causal uncertainty requirements.",
+      "ChangedHypothesis": "Direct Gemma versus DeepSeek separate reasoning_content trace used only as untrusted helper evidence for Gemma."
+    },
+    {
+      "Id": "SEMANTIC-CLAIMS",
+      "Label": "Seeded claims and semantic verification",
+      "InputSource": {
+        "Mode": "SceneJson",
+        "Path": "Config\\Benchmarks\\Standalone\\Scenes\\BM-SEMANTIC-001.json"
+      },
+      "ControlPipelineId": "Pilot_Semantic_GemmaDirect_v0160",
+      "CandidatePipelineId": "Pilot_Semantic_PhiGemma_v0160",
+      "MatchedFinalContract": "Same nine seeded items, same JSON fields, same omissions contract.",
+      "ChangedHypothesis": "Direct Gemma versus bounded Phi evidence map followed by independent Gemma adjudication."
+    }
+  ],
+  "Notes": [
+    "The three preset sets are screening conditions, not recommendations or launcher promotions.",
+    "Existing installed GenerationProfiles and historical preset IDs are not modified.",
+    "Same preset set is applied consistently to the same model role in both routes.",
+    "The campaign's first pass contains 3 scenarios x 2 routes x 3 preset sets = 18 pipeline runs and 51 model-stage completions.",
+    "The control and candidate must receive the exact same source-input text and identical final-output contract for each scenario.",
+    "Kestrel control/candidate use the same authoritative facts file and deterministic calculation plan."
+  ]
+}
