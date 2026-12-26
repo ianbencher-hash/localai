@@ -262,9 +262,10 @@ Live PR #11 at order issuance: open and unmerged; head `f6de67fdbc248bbb84430952
 
 - PR #7 open/unmerged: head `8d164b4fb2d58fef83e7d5c836360f0c6932871d`, base main at `7e4764ae7cb26f31debb9ca440d52af37dd91248`.
 - PR #8 open/unmerged: head `64e15eebab04608872ad076198a9189541f9000f`, based on PR #7.
-- PR #9 open/draft, based on `main` at `7e4764ae7cb26f31debb9ca440d52af37dd91248`; branch `project-continuity-context-2026-12-26` holds PM_STATE and CONTINUITY_CONTEXT. Do not treat a stored head SHA as current: each PM_STATE write advances this branch, so fetch PR #9 live metadata at startup.
+- PR #9 open/draft at live head `531496d89a64f43f444ef512780b5520ddb9997f`, based on `main` at `7e4764ae7cb26f31debb9ca440d52af37dd91248`; branch `project-continuity-context-2026-12-26` holds PM_STATE and CONTINUITY_CONTEXT. Each PM_STATE write advances this branch; fetch PR #9 live metadata at startup.
 - PR #10 open/unmerged: head `5e7c421f187f6e30abb4954e206c1718923e72b6`, Phase One P0 preserve-only regression source/CI accepted.
 - PR #11 open/unmerged/non-draft: head `e097c6165901cb77e4a7cbef592c9910df8c7b07`, base PR #10 at `5e7c421f187f6e30abb4954e206c1718923e72b6`, one changed file (`EXECUTIONER_STATE.md`); PM acceptance recorded in PR comment `8100855148`. Five commits ahead/two behind; branch divergence intentionally preserved. No further Executioner documentation work is assigned.
+- PR #12 open/unmerged/non-draft: head `decce80f937dddb32c536e4bc69ef866420d6a01`, based on PR #8 at `64e15eebab04608872ad076198a9189541f9000f`; three changed files (Qwen3.6 runner, focused synthetic auto-cleanup regression and existing CI workflow). Phase 2.1 accepted at source/CI level; PM acceptance comment `8101317826`.
 
 
 
@@ -282,9 +283,9 @@ Verified live PR #11:
 
 **Priority decision:** Documentation maintenance is complete. No further Executioner documentation assignment is open. The next work returns to actual LocalAI defects, following the existing recovery order rather than inventing a new programme.
 
-## Current Executioner order — Phase 2.1 Qwen3.6/RustingStrata automatic cleanup
+## Completed Executioner order — Phase 2.1 Qwen3.6/RustingStrata automatic cleanup
 
-**Status: ISSUED.** Controlling source programme: Phase 2 item 4 in Issue #5's recovery-order comment [8083978967](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8083978967). Exact current assignment: Issue #5 comment [8100855701](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100855701).
+**Status: DONE+VERIFIED for source/CI acceptance.** Controlling source programme: Phase 2 item 4 in Issue #5's recovery-order comment [8083978967](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8083978967). Issued assignment: Issue #5 comment [8100855701](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8100855701). PM acceptance: PR #12 comment [8101317826](https://github.com/ianbencher-hash/localai/pull/12#issuecomment-8101317826).
 
 Purpose: fix the reported lifecycle defect where the Qwen3.6/RustingStrata 1.8.9 accepted-smoke/start path leaves the server running until a separate manual unload/stop selection. The operator's manual unload is only a workaround; the requested behaviour is automatic cleanup.
 
@@ -300,3 +301,47 @@ Implementation is limited to automatic cleanup around the 1.8.9 accepted-smoke/s
 Branch/PR requirements: re-fetch PR #8 before branching; start a separate follow-up branch from its exact then-current head and target a new PR at the PR #8 branch. At issuance, the suggested branch is `qwen36-rustingstrata-auto-cleanup-v0.1`. If PR #8 or its base moved, stop and report rather than silently rebase/retarget. Do not modify PR #7/#8 or PR #11. Stop after exact-head source/test/CI evidence for PM review.
 
 **Not authorized:** target installation/update, runtime start/stop, model load, inference, semantic pilot, benchmarks, queue/lane release, preset promotion, BAT execution, `E:\\RAG`, OMEN/GPU driver/fan/BIOS/power changes, merge, or Phase 2.2/2.3 work.
+
+
+### Phase 2.1 independent review evidence
+
+PR #12 is open, unmerged and non-draft at `decce80f937dddb32c536e4bc69ef866420d6a01`, targeting PR #8 branch `qwen36-semantic-pilot-readiness-v0.1` at base SHA `64e15eebab04608872ad076198a9189541f9000f`. Its exact changed files and blobs:
+- `.github/workflows/test-execution-campaign-v0.5.yml`: `198d6941cf4497131969ba91df914e751483c898`.
+- `LocalAI/Launcher/Engine/Diagnostics/Test-Qwen36RustingStrataAutoCleanup.ps1`: `65e712b22018852d6aa5b0669552b56c435b7afd`.
+- `LocalAI/Launcher/Modules/Qwen35Inference/run.ps1`: `e102fd7d55a97cd5393cc160a16c6a0bf0dc7627`.
+- `RustingStrataLifecycle.ps1` was not changed; blob remains `4f597c656ad7f2f5200605161d8c20335f1069f2`.
+
+Exact-head Windows PowerShell 5.1 runs:
+- Push run #140 `51995348462`, job `160762810406`: success.
+- PR run #141 `51995354776`, job `160762830659`: success.
+- Both logs and step summaries independently fetched. Each reported 35/35 focused auto-cleanup assertions and 244 installer lifecycle assertions; all other workflow stages passed. Artifact uploads succeeded: push artifact `17929044917`, PR artifact `17929648539`. These artifacts are CI-built installer outputs, not a final consolidated LocalAI release and not target installation.
+
+PM accepted this as source/CI work only. It does not qualify target runtime, inference, semantic pilot or benchmark readiness. No merge or target operation occurred.
+
+## Recovery sequence — preserve the controlling plan
+
+The user explicitly confirmed that the existing recovery plan must not be reorganized: complete the known bug-fix sequence first, then prepare one coherent functioning update. Do not split intermediate engineering PRs into separate user-facing updates or start the final assembly/package stage early.
+
+The current known sequence, derived from recovery order [8083978967](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8083978967), is:
+1. **Phase 2.1 — Qwen3.6/RustingStrata 1.8.9 automatic cleanup:** DONE+VERIFIED at source/CI in PR #12; target lifecycle remains untested.
+2. **Phase 2.2 — Qwen4/RustingStrata route:** ISSUED under Issue #5 comment [8101323965](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8101323965). It wires the already-present Qwen4-owned lifecycle adapter into a distinct visible menu route; no Qwen4 runtime or inference is authorized.
+3. **Phase 2.3 — KoboldCpp orchestration:** next after Phase 2.2, from recovery order item 6. Task Scale and Sequential Drift Qualification must use RuntimeManager for verified start/port ownership/clean stop, without conflating KoboldCpp and RustingStrata.
+4. **Phase 2 item 7 — legacy 42-request option-9 isolation:** already accepted at source/CI in PR #8 under PM acceptance [8087927534](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8087927534); do not reopen absent contradictory evidence.
+5. **Phase 3 — workload-aware thermal pacing:** after Phase 2 routing/lifecycle defects. Reconcile active paths, remove obsolete fixed cooldowns from active benchmark paths, preserve recovery-safe CPU ceiling/restoration; do not claim temperature telemetry where none exists.
+6. **Phase 4 — menu decluttering:** after Phase 3. Hide deferred/unapproved menu paths while keeping implementation and installed files intact. Verify real menu visibility and dispatch without launching workloads.
+7. **Final integration and one-update delivery:** only after all preceding known bug-fix work has passed PM review. Assemble the approved fixes in dependency order into one coherent update/package, run the final package/install lifecycle regressions, and prepare a concise user handover.
+
+This is the current known recovery backlog, not a promise that no new defect will be found while testing. If new defects emerge, add them to the sequence through evidence-backed PM triage; do not silently reorder existing work.
+
+## User delivery requirement — consolidated update and practical test handover
+
+After all scheduled bug fixes are complete and accepted, prepare one coherent functioning update for the user rather than asking them to install/test each interim PR separately. Separate engineering branches/PRs are for review and test isolation; they are not separate end-user deliveries.
+
+At that final delivery gate:
+- Reconcile the accepted source branches, installer/package manifest and payload in dependency order. Verify the resulting complete update with the existing Windows PowerShell 5.1 installer tests, preservation rules, historical compatibility and rollback coverage.
+- Do not merge PRs, install/update the target machine or begin runtime/benchmark execution without the applicable user authorization.
+- Provide a brief, concrete change summary: exact modules/menus/runtime paths fixed and user-visible behaviour changed.
+- Include a short software test checklist. It must explicitly cover that intended menu entries are visible and selectable, that menu actions dispatch to the correct runtime/feature (not merely that an entry appears), return/error handling works, owner-aware cleanup completes, and the intended benchmark entry points can launch/complete and write their expected records. Also list any features still held or not authorized.
+- Distinguish what CI/package tests proved from what the user must verify in their installed software. Do not call the update fully validated until the user-side checks are actually completed.
+
+The user specifically called out menu accessibility as **menus actually functioning**, not merely being present. Preserve that wording and test expectation in the final handover.
