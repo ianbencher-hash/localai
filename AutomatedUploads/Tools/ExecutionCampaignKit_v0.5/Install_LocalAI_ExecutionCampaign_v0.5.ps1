@@ -167,7 +167,9 @@ $baselineHashes=@{
         '7f747e15df4967158953542caf04db122424f064',
         'a0faba9b8395cca8ef9bd80f8991b5f1aac6ffe4',
         '62cf6ea88e1e34b682e61333d649b94cc618ab05',
-        '1a728e1dff5860b158c40236f6b1d8120e1792c7'
+        '1a728e1dff5860b158c40236f6b1d8120e1792c7',
+        # Exact current Execution Campaign engine source approved in PR #8.
+        '08d5736e3e25530adc030a01ae0b34806af7bcf4'
     )
     'launcher/engine/diagnostics/test-executioncampaignv05.ps1'=@(
         '975434e814300672448802b61c01103f3ad4f7db',
@@ -190,7 +192,9 @@ $baselineHashes=@{
         '5dc2957d608954846bcb9d825cd8402efb01dfa1',
         'd5909f378ad911337343b31180a56ec99e61c994',
         '3bcba731746e7102b0936ce15c97ef39cfa08550',
-        'f90ba5e1b778c37bd8797bcf299b0ce0f8fba5b1'
+        'f90ba5e1b778c37bd8797bcf299b0ce0f8fba5b1',
+        # Exact current Execution Campaign module source approved in PR #8.
+        '0c2c75f90efc87261d94c8e5a5f4aef262897d4f'
     )
     'config/benchmarks/executioncampaign/executioncampaign_v0.5.json'=@(
         '00d7e9faef3015fc60f2660580242a66117def37',
