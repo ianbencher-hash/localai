@@ -235,7 +235,7 @@ $state = [ordered]@{
     ModelFile = $actualModel
     ContextSize = [int]$contextSize
     Port = 5001
-    StartedAt = $global:MockProcessCreatedAt.ToString('o')
+    StartedAt = [DateTime]::UtcNow.ToString('o')
     Executable = 'Applications\KoboldCpp\koboldcpp-nocuda.exe'
 }
 $statePath = Join-Path $WorkspaceRoot 'Launcher\State\koboldcpp-port-5001.json'
