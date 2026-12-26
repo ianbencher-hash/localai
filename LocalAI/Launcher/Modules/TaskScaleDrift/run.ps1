@@ -136,7 +136,7 @@ function Get-TaskScaleTarget {
         throw ('The API state does not map to the exact requested GGUF. Requested='+$modelFile+'; actual='+[string]$ctx.ModelFile)
     }
     if (-not [string]::Equals([string]$ctx.ModelId,[string]$runtimeStatus.ModelIds[0],[System.StringComparison]::Ordinal)) {
-        throw 'PipelineEngine and RuntimeManager returned different KoboldCpp API model identities.'
+        throw ('PipelineEngine and RuntimeManager returned different KoboldCpp API model identities. RuntimeManager=' + [string]$runtimeStatus.ModelIds[0] + '; PipelineEngine=' + [string]$ctx.ModelId)
     }
     if ([int]$ctx.ProcessId -ne [int]$runtimeStatus.State.ProcessId) {
         throw 'PipelineEngine and RuntimeManager returned different managed process identities.'
