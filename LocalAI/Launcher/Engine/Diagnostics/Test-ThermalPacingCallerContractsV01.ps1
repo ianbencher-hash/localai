@@ -19,8 +19,9 @@ function Get-Commands([string]$Path) {
 $pipeline=Join-Path $WorkspaceRoot 'Launcher\Modules\PipelineRunner\run.ps1'
 $standalone=Join-Path $WorkspaceRoot 'Launcher\Modules\StandaloneBenchmarks\run.ps1'
 $queueUtility=Join-Path $WorkspaceRoot 'Launcher\Engine\Benchmarks\StandaloneBenchmarkUtilities.ps1'
+$executionCampaign=Join-Path $WorkspaceRoot 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
 $thermal=Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\ThermalPacing.ps1'
-foreach ($path in @($pipeline,$standalone,$queueUtility,$thermal)) { if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('Required thermal caller file missing: '+$path) } }
+foreach ($path in @($pipeline,$standalone,$queueUtility,$executionCampaign,$thermal)) { if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('Required thermal caller file missing: '+$path) } }
 
 $pipelineText=Get-Content -LiteralPath $pipeline -Raw -Encoding UTF8
 $pipelineCommands=Get-Commands -Path $pipeline
@@ -39,6 +40,10 @@ Add-Check 'Standalone failure pacing does not invent token counts' (-not $standa
 
 $utilityText=Get-Content -LiteralPath $queueUtility -Raw -Encoding UTF8
 Add-Check 'Standalone queue creation keeps new jobs in adaptive policy' ($utilityText.Contains("PostRunIdlePolicy='AdaptiveWorkload'") -and $utilityText.Contains('RequestedPostRunIdleSeconds=$PostRunIdleSeconds')) 'Queue utility must persist the original requested interval.'
+
+$executionCampaignText=Get-Content -LiteralPath $executionCampaign -Raw -Encoding UTF8
+Add-Check 'ExecutionCampaign passes nullable token usage into the shared policy' (-not $executionCampaignText.Contains('-PromptTokens ([int]$result.PromptTokens)') -and -not $executionCampaignText.Contains('-CompletionTokens ([int]$result.CompletionTokens)') -and $executionCampaignText.Contains('-PromptTokens $result.PromptTokens -CompletionTokens $result.CompletionTokens')) 'Unknown API usage must not be coerced to measured zero.'
+Add-Check 'ExecutionCampaign evidence records token sources and usage completeness' ($executionCampaignText.Contains('PromptTokenSource=[string]$result.PromptTokenSource') -and $executionCampaignText.Contains('CompletionTokenSource=[string]$result.CompletionTokenSource') -and $executionCampaignText.Contains('TokenUsageStatus=')) 'Persist measurement provenance alongside the pacing record.'
 $passed=@($checks | Where-Object {$_.Passed}).Count
 $failed=$checks.Count-$passed
 Write-Host ("Workload pacing caller contracts: PASS={0}; FAIL={1}" -f $passed,$failed)
