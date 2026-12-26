@@ -74,6 +74,8 @@ jobs:
           $paths = @(
             "LocalAI/Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1",
             "LocalAI/Launcher/Engine/Diagnostics/Test-ExecutionCampaignV05.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-ExecutionCampaignJsonDependency.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-ExecutionCampaignLegacyCoreIndependence.ps1",
             "LocalAI/Launcher/Modules/ExecutionCampaign/run.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
@@ -107,6 +109,24 @@ jobs:
         run: |
           & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ExecutionCampaignV05.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
           if ($LASTEXITCODE -ne 0) { throw "Execution campaign v0.5 diagnostics failed with exit code $LASTEXITCODE." }
+
+      - name: Run Execution Campaign JSON dependency and synthetic journal regression with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ExecutionCampaignJsonDependency.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { throw "Execution Campaign JSON dependency regression failed with exit code $LASTEXITCODE." }
+
+      - name: Run legacy 42-request option-9 independence regression with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ExecutionCampaignLegacyCoreIndependence.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          if ($LASTEXITCODE -ne 0) { throw "Legacy 42-request independence regression failed with exit code $LASTEXITCODE." }
 
       - name: Run v0.6 campaign integration diagnostics
         shell: powershell
@@ -238,6 +258,10 @@ jobs:
             "Tools/Qwen35RuntimeKit/Build_RustingStrataExperimental.bat",
             "Tools/Qwen35RuntimeKit/README_Qwen35_RuntimeKit.txt"
           )
+          $utilityPayloadPath = "Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1"
+          if (@($relativeFiles | Where-Object { $_ -ceq $utilityPayloadPath }).Count -ne 1) {
+            throw "StandaloneBenchmarkUtilities.ps1 must remain in the installer payload exactly once."
+          }
           $manifestFiles = New-Object System.Collections.ArrayList
           foreach ($relative in $relativeFiles) {
             $source = Join-Path (Join-Path $repoRoot "LocalAI") ($relative.Replace("/", "\"))
@@ -266,6 +290,9 @@ jobs:
           }
           $manifestRead = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
           if (@($manifestRead.Files).Count -ne $relativeFiles.Count) { throw "Integrated installer manifest count mismatch." }
+          if (@($manifestRead.Files | Where-Object { [string]$_.Path -ceq $utilityPayloadPath }).Count -ne 1) {
+            throw "Generated installer manifest must contain StandaloneBenchmarkUtilities.ps1 exactly once."
+          }
           foreach ($entry in $manifestRead.Files) {
             $file = Join-Path $payloadRoot ($entry.Path.Replace("/", "\"))
             if ((Get-Item -LiteralPath $file).Length -ne [long]$entry.Length) { throw ("Payload length mismatch: " + $entry.Path) }
