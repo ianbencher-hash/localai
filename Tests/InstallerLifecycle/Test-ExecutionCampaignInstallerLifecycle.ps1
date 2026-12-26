@@ -95,6 +95,9 @@ try{
     Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $currentSourceTarget
     $currentEngine=Join-Path $currentSourceTarget 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
     $currentRunner=Join-Path $currentSourceTarget 'Launcher\Modules\ExecutionCampaign\run.ps1'
+    foreach($destination in @($currentEngine,$currentRunner)){
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+    }
     Copy-Item -LiteralPath (Join-Path $payload 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1') -Destination $currentEngine -Force
     Copy-Item -LiteralPath (Join-Path $payload 'Launcher\Modules\ExecutionCampaign\run.ps1') -Destination $currentRunner -Force
     Assert-Lifecycle ((Get-GitBlobSha1 -Path $currentEngine) -eq '08d5736e3e25530adc030a01ae0b34806af7bcf4') 'Current Execution Campaign engine source matches the approved Git blob baseline.'
