@@ -119,7 +119,7 @@ try {
         'Launcher\Modules\KoboldCpp\run.ps1',
         'Launcher\Engine\PipelineEngine.ps1',
         'Launcher\Engine\Benchmarks\TaskScaleDriftUtilities.ps1',
-        'Launcher\Engine\Compute\ThermalCooldownGate.ps1',
+        'Launcher\Engine\Compute\ThermalPacing.ps1',
         'Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json',
         'Config\Benchmarks\TaskScaleDrift\Scenes\TaskScaleLadder.json',
         'Config\Benchmarks\TaskScaleDrift\Scenes\SequentialRpgDrift.json',
