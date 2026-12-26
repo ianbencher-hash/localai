@@ -345,3 +345,51 @@ At that final delivery gate:
 - Distinguish what CI/package tests proved from what the user must verify in their installed software. Do not call the update fully validated until the user-side checks are actually completed.
 
 The user specifically called out menu accessibility as **menus actually functioning**, not merely being present. Preserve that wording and test expectation in the final handover.
+
+## PM acceptance — Phase 2.2 Qwen4 + RustingStrata route (2026-12-26)
+
+**Status: ACCEPTED at source/CI level.** PM acceptance comment: PR #13 comment [8102145891](https://github.com/ianbencher-hash/localai/pull/13#issuecomment-8102145891).
+
+Verified PR #13:
+- Open, unmerged, non-draft, mergeable.
+- Branch `qwen4-rustingstrata-menu-routing-v0.1`, exact head `bf647bfa046b952e49e5148ef8d02050da124521`.
+- Base PR #8 branch `qwen36-semantic-pilot-readiness-v0.1`, exact base SHA `64e15eebab04608872ad076198a9189541f9000f`.
+- Exactly five changed paths:
+  1. `.github/workflows/test-execution-campaign-v0.5.yml` — blob `e763809573651e5668a5e238ca0ea097fa71afea`.
+  2. `LocalAI/Config/Benchmarks/ExecutionCampaign/ExecutionCampaign_v0.5.json` — blob `6163450337bd35baa21ba3651c620cd84db545b6`.
+  3. `LocalAI/Launcher/Engine/Diagnostics/Test-Qwen4RustingStrataMenuRouting.ps1` — blob `94ebccef783fcd6c22319e254e1bce5c1d8304c8`.
+  4. `LocalAI/Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1` — blob `b262834edfa4bbb8e3501a68fb74ec14aed5f56e`.
+  5. `LocalAI/Launcher/Modules/Qwen35Inference/run.ps1` — blob `e793633d274d61c1a97f9fd7a1adeb9965eddfdd`.
+
+Implementation adds distinct Qwen4 RustingStrata qualification and recovery/stop menu routes (22/23), retains Qwen3.6 routes (18/19/20), and keeps PolyStrata as separate comparison routes (24/25). Campaign RuntimeId now matches the existing preferred Qwen4 registry identity. The existing Qwen4 adapter state-schema defect was repaired by predeclaring seven fields assigned later under strict mode. Ownership, PID/start-time, port and unload safeguards remain intact.
+
+Exact-head Windows PowerShell 5.1 CI independently verified:
+- Push run #155 `52000684596`, job `160779990926`: success.
+- PR run #156 `52001042576`, job `160781106917`: success.
+- Each run: Qwen4 synthetic route/lifecycle 75 assertions; pinned Phase 2.1 Qwen3.6 cleanup 35 assertions; installer lifecycle 244 assertions; build/preflight and artifact upload passed.
+
+Qwen4 remains `UnqualifiedOnTarget`. No real runtime, model load, inference, benchmark, queue, target-machine change, E:\\RAG operation or merge occurred. CI/package artifacts are not a final consolidated release or target installation. PR #13 acceptance is not merge authorization.
+
+## Phase 2.3 KoboldCpp orchestration — next assignment issued (2026-12-26)
+
+**Status: ISSUED.** Controlling order: Issue #5 comment [8102157167](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8102157167). This is item 6 of the existing recovery order [8083978967](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8083978967); no reordering.
+
+Scope: Task Scale and Sequential Drift Qualification must start/validate KoboldCpp through the existing RuntimeManager, with exact model/API/context verification, verified process and port ownership, safe stop, and full port/process-tree release between sequential handoffs. Do not conflate this route with Qwen3.6/Qwen4 RustingStrata.
+
+**Mandatory source-reconciliation gate:** the recovery handoff says the installed Single-Model Launch Qualification v0.1.0 package included TaskScale Drift v0.1.2 assets/module, v0.1.3 qualification documentation and a 100-row matrix. Those module paths are absent from the current PR #8 tracked tree at `64e15eebab04608872ad076198a9189541f9000f`. Current tracked `StandaloneBenchmarks/run.ps1`, `PipelineRunner/run.ps1` and `ExecutionCampaignEngine.ps1` already load RuntimeManager in library mode. Executioner must locate and verify the authoritative TaskScale/Sequential Drift source and exact entrypoints before editing. If that source cannot be located, stop and report; do not invent/reconstruct the module or substitute the protected legacy Workbench.
+
+Implementation, once source is established, is limited to the actual callers and focused Windows PowerShell 5.1 synthetic regressions. Tests must stub process/CIM, port and API interactions; prove both entrypoints dispatch via RuntimeManager; cover ownership, model identity, sequencing, stop/release and failure cases; and never launch KoboldCpp, open models, call a real API, generate tokens, execute the 100-row matrix or release qualification work. Exact CI head must pass on push and PR. New branch `koboldcpp-taskscale-runtimemanager-v0.1` must start from the freshly re-fetched exact PR #8 head and target the PR #8 branch; if the base moved, stop rather than rebase/retarget. Do not modify PR #7/#8/#12/#13, merge, run target tasks, touch E:\\RAG or change machine settings. Phase 3 and Phase 4 remain held.
+
+## Later-stage proposal — separate UI/design adviser (provisional, not assigned)
+
+The user is considering a dedicated UI/design chat after the current repair programme is complete, particularly to support Phase 4 menu decluttering and final interface design. PM recommendation: use a narrowly scoped **UX/UI design adviser**, not an independent product owner or implementation agent.
+
+Planned role, subject to later user approval:
+- Study the accepted launcher architecture, LocalAI philosophy, current menu inventory, protected legacy paths and operational constraints before proposing design changes.
+- Develop the information hierarchy, menu grouping, naming, navigation and interaction model; explain how the design preserves discoverability without exposing deferred/unapproved features.
+- Translate the user's final-stage visual and behavioural requirements into a design specification, menu map and annotated interaction proposal.
+- Make no repository edits, branch changes, runtime assumptions or engineering orders. PM/Executioner review implementation feasibility and regression scope; user retains final design authority.
+- PM will prepare the exact role description, initial assignment and handover brief when the repair sequence reaches the appropriate stage. The user will add their intended final look/behaviour. The project orchestrator may coordinate the handover if useful.
+
+This is only a future planning note. It does not start Phase 4 early or alter the established order: finish Phase 2.3, then Phase 3 thermal reconciliation, then Phase 4 decluttering, and only then final integration/one-update delivery with design input in context.
+
