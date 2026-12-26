@@ -209,5 +209,5 @@ function Invoke-TaskScaleChatCompletion {
         }
     } catch { }
     $truncated=($finish -eq 'length' -or ($null -ne $completion -and $completion -gt 0 -and $completion -ge [int]$budget.AppliedMaxTokens))
-    return [pscustomobject]@{Text=$content;ReasoningText=$reasoning;ReasoningSource=$reasoningSource;Request=$body;Response=$response;PromptTokens=[int]$prompt;PromptTokenSource='KoboldCppTokenCountPreflight';ContextLimitTokens=[int]$context;SafetyMarginTokens=[int]$SafetyMarginTokens;MinimumOutputTokens=[int]$MinimumOutputTokens;AppliedMaxTokens=[int]$budget.AppliedMaxTokens;CompletionTokens=$completion;CompletionTokenSource=$completionSource;FinishReason=$finish;WasTruncated=$truncated;DurationSeconds=[math]::Round($watch.Elapsed.TotalSeconds,2)
+    return [pscustomobject]@{Text=$content;ReasoningText=$reasoning;ReasoningSource=$reasoningSource;Request=$body;Response=$response;PromptTokens=[int]$prompt;PromptTokenSource='KoboldCppTokenCountPreflight';ContextLimitTokens=[int]$context;SafetyMarginTokens=[int]$SafetyMarginTokens;MinimumOutputTokens=[int]$MinimumOutputTokens;AppliedMaxTokens=[int]$budget.AppliedMaxTokens;CompletionTokens=$completion;CompletionTokenSource=$completionSource;FinishReason=$finish;WasTruncated=$truncated;DurationSeconds=[math]::Round($watch.Elapsed.TotalSeconds,2)}
 }
