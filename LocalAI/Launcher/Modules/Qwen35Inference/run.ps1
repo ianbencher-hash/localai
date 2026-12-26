@@ -234,25 +234,17 @@ function Start-RustingStrata189Qwen36 {
 
     $operationFailure = $null
     $cleanupFailure = $null
-    $startCompleted = $false
+    $startAttempted = $false
     try {
+        $startAttempted = $true
         [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot -QualifiedSmokeRecordPath $smokePath -WaiveHistoricalEnvironmentMatch)
-        $startCompleted = $true
     } catch {
         $operationFailure = $_
     } finally {
-        # A successful start always invokes the stop adapter exactly once. After a
-        # failed start/validation, invoke it only when the lifecycle state was written.
-        # The adapter remains responsible for all owner/PID/start-time/API safeguards.
-        $cleanupRequired = $startCompleted
-        if (-not $cleanupRequired) {
-            try {
-                $cleanupRequired = Test-Path -LiteralPath $release189StatePath -PathType Leaf -ErrorAction Stop
-            } catch {
-                $cleanupFailure = $_
-            }
-        }
-        if ($cleanupRequired) {
+        # Once the start adapter is invoked, always hand off to the stop adapter.
+        # It is a no-op when no state exists, and otherwise retains all exact-owner
+        # PID/process-start/API safeguards. Pre-launch cancellation returns above.
+        if ($startAttempted) {
             try {
                 Stop-Qwen36Server -StatePath $release189StatePath
             } catch {
