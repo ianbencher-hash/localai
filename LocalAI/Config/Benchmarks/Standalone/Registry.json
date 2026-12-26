@@ -30,10 +30,10 @@
           "Id": "P0-Observed",
           "Name": "Observed launcher configuration",
           "Parameters": {
-            "temperature": 1.0,
+            "temperature": 1,
             "top_p": 0.95,
             "top_k": 20,
-            "rep_pen": 1.0,
+            "rep_pen": 1,
             "presence_penalty": 1.5
           },
           "Status": "ReplayOnly_NotOriginalRun",
@@ -45,10 +45,10 @@
           "Id": "P1-Greedy",
           "Name": "Greedy / zero temperature",
           "Parameters": {
-            "temperature": 0.0,
+            "temperature": 0,
             "top_p": 0.95,
             "top_k": 20,
-            "rep_pen": 1.0,
+            "rep_pen": 1,
             "presence_penalty": 1.5
           },
           "Status": "SamplerOnly_ThinkingUnverified",
@@ -63,7 +63,7 @@
             "temperature": 0.2,
             "top_p": 0.95,
             "top_k": 20,
-            "rep_pen": 1.0,
+            "rep_pen": 1,
             "presence_penalty": 1.5
           },
           "Status": "SamplerOnly_ThinkingUnverified",
@@ -78,7 +78,7 @@
             "temperature": 0.4,
             "top_p": 0.95,
             "top_k": 20,
-            "rep_pen": 1.0,
+            "rep_pen": 1,
             "presence_penalty": 1.5
           },
           "Status": "SamplerOnly_ThinkingUnverified",
@@ -88,7 +88,10 @@
         }
       ],
       "Notes": "No Jinja Thinking change is sent. Prior evidence includes both false and default; actual template setting remains separately unknown.",
-      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed."
+      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed.",
+      "OutputTokenAllowance": 2048,
+      "EvaluationMode": "FinalOutput",
+      "NightlyParticipation": "OrdinaryNightly"
     },
     {
       "ModelId": "Nemotron-3-Nano-4B",
@@ -108,7 +111,7 @@
             "temperature": 0.4,
             "top_p": 0.95,
             "top_k": 20,
-            "rep_pen": 1.0,
+            "rep_pen": 1,
             "presence_penalty": 1.5
           },
           "Status": "ReplayOnly_NotOriginalRun",
@@ -120,10 +123,10 @@
           "Id": "N1-HighTopP",
           "Name": "Temperature 1.0 / top-p 1.0",
           "Parameters": {
-            "temperature": 1.0,
-            "top_p": 1.0,
+            "temperature": 1,
+            "top_p": 1,
             "top_k": 20,
-            "rep_pen": 1.0,
+            "rep_pen": 1,
             "presence_penalty": 1.5
           },
           "Status": "SamplerOnly_ThinkingUnverified",
@@ -135,10 +138,10 @@
           "Id": "N2-ObservedTopP",
           "Name": "Temperature 1.0 / top-p 0.95",
           "Parameters": {
-            "temperature": 1.0,
+            "temperature": 1,
             "top_p": 0.95,
             "top_k": 20,
-            "rep_pen": 1.0,
+            "rep_pen": 1,
             "presence_penalty": 1.5
           },
           "Status": "SamplerOnly_ThinkingUnverified",
@@ -148,7 +151,10 @@
         }
       ],
       "Notes": "No Jinja Thinking toggle is sent. Thinking is a runtime/template property. Prior N1 chronology thinking-on run did not produce valid final JSON.",
-      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed."
+      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed.",
+      "OutputTokenAllowance": 2048,
+      "EvaluationMode": "FinalOutput",
+      "NightlyParticipation": "OrdinaryNightly"
     },
     {
       "ModelId": "Gemma-4-26B-A4B",
@@ -165,7 +171,7 @@
           "Id": "G0-Observed",
           "Name": "Observed configuration",
           "Parameters": {
-            "temperature": 1.0,
+            "temperature": 1,
             "top_p": 0.95,
             "top_k": 64
           },
@@ -189,7 +195,10 @@
         }
       ],
       "Notes": "Only two presets exposed because template thinking toggles and intermediate settings lack verified evidence.",
-      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed."
+      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed.",
+      "OutputTokenAllowance": 2048,
+      "EvaluationMode": "FinalOutput",
+      "NightlyParticipation": "OrdinaryNightly"
     },
     {
       "ModelId": "DeepSeek-R1-Distill-Llama-8B-Uncensored",
@@ -240,7 +249,10 @@
         }
       ],
       "Notes": "Profile policy is UserMessageOnly; shared request engine applies that policy.",
-      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed."
+      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed.",
+      "OutputTokenAllowance": 3072,
+      "EvaluationMode": "ReasoningTraceOnly",
+      "NightlyParticipation": "DedicatedResultsBatchOnly"
     },
     {
       "ModelId": "L3-8B-Stheno-v3.2",
@@ -297,7 +309,10 @@
         }
       ],
       "Notes": "Prior Kestrel runs show instruction/constraint adherence issues. Every semantic score requires manual review.",
-      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed."
+      "ThinkingModeControl": "Not exposed by the current KoboldCpp launcher; benchmark runs record this limitation and whether a separate reasoning field was observed.",
+      "OutputTokenAllowance": 2048,
+      "EvaluationMode": "FinalOutput",
+      "NightlyParticipation": "OrdinaryNightly"
     }
   ],
   "QuarantinedModels": [

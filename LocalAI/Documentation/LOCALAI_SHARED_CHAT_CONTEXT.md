@@ -378,3 +378,148 @@ The branch also contains an older `LocalAI/Launcher/State/StandaloneBenchmarkQue
 - Batch policy: continue after truncation, malformed/empty completed responses, schema/format failures, loop heuristics, semantic/task failures and classifier `Not Reached`; retain each as a failed/incomplete/warning classification, never pass. Interrupt only on critical runtime/API/process/model identity or load failures, plan/profile/hash mismatch, queue/checkpoint/evidence persistence failure, processor-ceiling/recovery-journal failure, or unknown exceptions where valid inference/evidence persistence cannot be established. Preflight blockers still stop before inference. Interrupted jobs are not auto-retried.
 - The original 100-job queue and PlanHash `50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7c2608b9066d7` remain historical and must not be resumed unchanged.
 - **Implementation draft:** PR #2 `https://github.com/ianbencher-hash/localai/pull/2`, branch `codex/nightly-batch-revision-2026-12-23`, contains the revised Registry, transformed 80-job `NightlyExperimentPlan.json`, runner, NightlyQualification engine, batch-disposition helper and Windows PowerShell 5.1 regression script. It is a draft only, unmerged and not installed locally. The plan transform was structurally cross-checked against the 100-row Library `ExactRunMatrix.json` export; four ordinary models × four scenes × five conditions = 80. Static JSON/matrix/registry/source-anchor checks passed, but PowerShell tests were not executed because a PowerShell runtime/parser is unavailable in this environment. The draft also bumps the module manifest to `0.17.0` and verifies persisted run JSON identity before continuing. The repository has no GitHub Actions workflows, so runtime tests must execute on the target Windows installation. No queue, new PlanHash, or preflight has yet been generated. Do not merge/install or invoke option 11 until PowerShell 5.1 regression and complete LocalAI preflight pass. Original 100-job queue/hash remain historical and untouched. The earlier isolated DeepSeek output-answer test is superseded by the trace-only plan. The plan explicitly supersedes only original PlanHash `50fc9a74c2bbff2d4c926950921a7ec9d3708b286f34286da6d7`; queue creation archives the current queue and verifies SHA-256, JSON, job count and plan identity before replacement. Any Running/Interrupted job or a different active plan blocks replacement.
+
+## User-facing installation and coding boundary (2026-12-23)
+
+The user is not comfortable executing PowerShell scripts directly or writing/maintaining code. This is a narrow coding-capability boundary, not general computer illiteracy: the user has some HTML/PHP and general computer knowledge, alongside deep experience in specialised fields, but limited coding knowledge outside those areas. Do not interpret this as a lack of technical competence in their areas of expertise.
+
+**Packaging requirement:** Every LocalAI update, diagnostic, repair or test intended for the user's execution must provide a double-clickable Windows `.bat` entry point whenever the underlying operation requires PowerShell or another script/runtime. The BAT should set paths/defaults, offer clear numbered actions where multiple operations exist, display errors, preserve the console output, and pause rather than silently close. Avoid giving raw PowerShell commands as the normal user instructions. PowerShell can remain the implementation language underneath the BAT wrapper; the user-facing workflow must not require them to type or edit PowerShell.
+
+For the 2026-12-23 nightly revision, the matching entry point is `Apply_LocalAI_NightlyBatchRevision_v0.17.0.bat`, which launches the self-contained `.ps1` installer, runs the read-only preflight before installation, and offers the regression test. Keep the BAT and PS1 together in the same extracted/download folder. Future packages should include an equivalent BAT launcher by default, not treat it as an optional convenience.
+
+
+## Installer error protocol and v0.17.0 blocked preflight — 2026-12-23
+
+- The canonical installer-management error protocol is maintained in LocalAI/Documentation/INSTALL_PACKAGE_FAILURE_CATALOG.md. It requires preserving output and hashes, classifying the earliest failing stage, establishing whether the target actually changed, and never weakening baseline checks to force an install.
+- IP-007: revised BAT initially rejected the existing C:\LocalAI directory because of a quoted CMD NUL-device test; corrected both checks to a quoted directory-path form. User's later run confirms this check now passes and PowerShell preflight starts.
+- IP-008: option-1 PowerShell preflight safely refuses the installed NightlyQualification.ps1 because SHA-256 f1f986c4050f580cbe728a97ee69f308dc6321d53875de15c6c7daa35c9fef7a / Git blob d21e965e906ac0c4fb877f783143cff81c8ced36 is not an approved prior baseline or the v0.17.0 target.
+- No evidence shows APPLY was reached or any destination changed. Preserve the unrecognised local file and compare its exact contents before any allowlist change or retry. Do not install or start the nightly queue until resolved.
+- Keep all installer/repair/test workflows BAT-first; users should not be asked to execute or edit raw PowerShell.
+
+## IP-008 reviewed baseline reconciliation — 2026-12-23
+
+- The exact local NightlyQualification.ps1 blob from the user's preflight was recovered and compared against the v0.17.0 target. The source differences are all part of the intended 80-job/model-cap/verified-archive revision; no unrelated changes were found.
+- The earlier PlanHash Add-Member and Int64 fingerprint-offset repairs present in the installed version are also present in the target payload.
+- Only the exact reported SHA-256 and Git blob identities have been added to the installer baseline allowlist. The target file still follows verified backup and atomic replacement; other unknown versions remain blocked.
+- The IP-008 source-review blocker is resolved, but installation, backup, Windows PowerShell 5.1 regression and dynamic preflight are still pending.
+\n\n## Nightly sampler repair encoding rule — 2026-12-24\n\n### Confirmed target-machine result: v0.4 read-only preflight (2026-12-24)
+
+The user ran the v0.4 probe on the target Windows installation at 2026-12-24 00:00. Windows PowerShell 5.1 returned normally with exit code 0. All three exact v0.17.0 baselines were recognised, all three candidates were prepared, all eight model-specific speculative sampler definitions had explicit numeric parameters, and both candidate PowerShell scripts parsed. The report ended with `PREFLIGHT ONLY: no files were changed.` The three target Git-blob identities remained: plan `9803c807a182d77cf1e24a2cdcc18f51ee77f19d`, engine `fa629f5b091eca6c8d49acb1f8affa8191d7e9e8`, and regression test `6653ee4644160261d025be3fbc1171b8bdf71464`.
+
+This is a successful read-only preflight only. It did not test the APPLY/write path, install any files, create backups, build or alter the queue, load a model, or run inference.
+
+### Second encoding safeguard caught before APPLY
+
+Reviewing the v0.17.2 write path after the successful preflight exposed a related but distinct Windows PowerShell 5.1 risk: it wrote all candidate files with `UTF8Encoding(false)`. The candidate `Test-NightlyBatchRevision.ps1` retains two multiplication signs (`×`) in an assertion message. Its candidate parses in memory, but if written UTF-8 without a BOM, Windows PowerShell 5.1 may later read that script through the active ANSI code page when invoked with `-File`. The visible assertion text could then be corrupted. `NightlyQualification.ps1` is ASCII-only, but it is still a PowerShell script and should follow one consistent encoding rule.
+
+The new v0.17.3 engine therefore:
+- writes both modified `.ps1` files as UTF-8 with BOM;
+- reads back the temporary files and verifies the BOM bytes before atomic replacement;
+- leaves the JSON plan as UTF-8 without BOM, since JSON consumers explicitly read UTF-8;
+- adds regression assertions that the installed `NightlyQualification.ps1` and the running regression-test script both carry the UTF-8 BOM;
+- retains the existing exact-baseline checks, backup verification, atomic replacement, regression execution, and verified rollback.
+
+The v0.17.3 repair source itself is BOM-prefixed and otherwise ASCII-only. The regression test, not the read-only preflight, verifies the installed-file BOMs after APPLY. This distinction must remain explicit.
+
+### v0.5 read-only package
+
+The v0.5 probe package is staged on `uploaderworkaround`:
+- ZIP: `LocalAI_SamplerRepair_PreflightProbe_v0.5.zip`
+- ZIP blob: `5e471da11441a74d6ac114418dd6f8b6012561f2`
+- Companion engine: `Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.3.ps1`, blob `e9875e5f00393f2f21754318315b7d6e3f21c545`
+- BAT: `Apply_LocalAI_NightlyBatchSamplerRepair_PreflightProbe_v0.5.bat`, blob `c1ec3bc340623d16257d9e00a6f19cf1d8c72aa2`
+- Staging branch head: `db2ec2cfe93c57b24030c19ae313b83164c7c5d0`.
+
+The final ZIP was rebuilt after a packaging check caught an omitted two-byte central-directory field in the first draft. The released archive now has three entries and has been checked for local headers, central-directory records, all local offsets, sizes, CRCs, central-directory boundaries, and EOCD. ZIP size is 31,498 bytes. Do not use any earlier v0.5 ZIP object from the preceding staging commit; the current branch path is the corrected archive.
+
+The BAT invokes only `-PreflightOnly`. Target Windows execution of v0.17.3 is still pending. Do not apply the repair or build/run the nightly queue until this new preflight passes. Following that, issue a separate BAT-first APPLY package with an explicit confirmation prompt; do not ask the user to run a raw PS1 command.
+\n
+
+## Windows BAT delivery rule and current sampler-probe status — 2026-12-24
+
+## IP-018 — v0.5 BAT used LF-only line endings; v0.6 corrected (2026-12-24)
+
+- **Observed target report:** The user double-clicked the v0.5 probe and reported the same brief CMD-sized window that immediately closed, with no visible preflight.
+- **Root cause in the package created here:** The v0.5 BAT was generated with LF-only line endings (93 LF, zero CR). It should have used Windows CRLF. This was directly confirmed by fetching the exact staged BAT blob. This is a concrete packaging defect in our artifact, not evidence of user error or hostile interference. It is a plausible explanation for CMD's failure to process the batch file as intended; Windows execution of the corrected file remains the definitive test.
+- **Correction:** v0.6 reuses the same read-only v0.17.3 preflight logic and companion engine, but the BAT is ASCII with 93 CRLF line endings and zero lone LF. The README explicitly warns not to convert line endings.
+- **Current package:** `LocalAI_SamplerRepair_PreflightProbe_v0.6.zip`, staging branch `uploaderworkaround`, branch head `e7dce6edcd7ee5e4bf38fadc076ba7a7438fcc29`, ZIP blob `260d64dec5c53f817e43153622f044edc3b0d4b3`, size 31,642 bytes. BAT blob `023be9eee28435d28740cad44d592619a58a140b`. It contains the unchanged BOM-prefixed v0.17.3 engine blob `e9875e5f00393f2f21754318315b7d6e3f21c545`.
+- **Package revalidation:** The staged BAT was fetched back and confirmed as CRLF (93 CR / 93 LF / 0 lone LF). The fetched ZIP was decoded and all three local and central records, offsets, sizes, CRCs, and EOCD were checked. The engine still has its BOM and UTF-8-with-BOM write policy. No target Windows execution has yet occurred.
+- **Superseded artifact:** Do not use v0.5. Its BAT has LF-only line endings. Use only v0.6 for the next read-only check.
+- **Safety:** v0.6 calls only `-PreflightOnly`; it does not apply changes, create backups, replace files, build/change the queue, load a model, or run inference. No LocalAI workspace files have been changed by these repeated probe launches.
+- **Next step:** Run v0.6 once, then inspect its main log and child log. If the window still disappears, stop issuing new BATs and switch to a persistent, user-opened Command Prompt diagnostic so the console cannot vanish before the error can be read. Do not APPLY or run the benchmark queue.
+
+
+## Persistent-console diagnostic required — 2026-12-24
+
+The user reports that v0.6, which was staged with CRLF line endings and independently re-fetched/revalidated, produces the same brief window disappearance when double-clicked. This confirms the visible launch symptom persists, but does not establish whether the BAT starts, reaches its first logging write, or invokes PowerShell. No new v0.6 log was provided in this report. No evidence points to a failure inside the v0.17.3 repair engine because the process boundary has not yet been observed.
+
+**Stop issuing new BAT/ZIP variants.** The next diagnostic must avoid the disposable double-click console: open the extracted v0.6 folder in File Explorer, focus the address bar, enter `cmd`, then in the persistent Command Prompt run `call "Apply_LocalAI_NightlyBatchSamplerRepair_PreflightProbe_v0.6.bat"`. The existing console should remain available after the batch returns, preserving any parse or runtime error. Capture the complete visible output. This still invokes only the v0.17.3 `-PreflightOnly` path; no APPLY, queue, model or inference action is permitted.
+
+The user previously secured copies of the relevant files. Do not request a new archive upload for this diagnostic. Do not infer hostile interference from repeated launch failures; the prior v0.5 LF-only line-ending defect was confirmed in our own generated file, while the cause of the v0.6 symptom remains unresolved.
+
+
+## IP-020 — v0.6 CMD parse failure caused by parentheses in extraction path (2026-12-24)
+
+- **Exact target evidence:** The user ran `call "Apply_LocalAI_NightlyBatchSamplerRepair_PreflightProbe_v0.6.bat"` from `C:\LocalAI\Data\upload\Neuer Ordner (3)` in a persistent Command Prompt. The BAT displayed its banner and then Windows CMD returned the German syntax error: `"\Apply_LocalAI_NightlyBatchSamplerRepair_v0.17.3.ps1" kann syntaktisch an dieser Stelle nicht verarbeitet werden.`
+- **Root cause:** v0.6 contains parenthesised `IF ... (` blocks. Inside the missing-repair-script block, it expands and echoes `%REPAIR%` without quotes. `%REPAIR%` contains the extraction directory `Neuer Ordner (3)`; CMD parses the expanded closing parenthesis as command-group syntax, terminating the block incorrectly. PowerShell is never started. The error is entirely consistent with the user's exact path and visible stopping point.
+- **Correction:** v0.7 removes all parenthesised IF blocks and uses single-line IF/GOTO checks plus labels. It keeps the same fixed workspace, the same BOM-safe v0.17.3 engine, and the exact read-only `-PreflightOnly` invocation. The PS1 remains a companion file beside the BAT.
+- **Current package:** `LocalAI_SamplerRepair_PreflightProbe_v0.7.zip`, staging branch `uploaderworkaround`, branch head `866125175620f1ec85a6e859d3d1b49029b6a02a`; ZIP blob `8eef4213414833661c64c75b6ea5c8cb47cba4c2`, size 31,905 bytes; BAT blob `ec0d65203269a2286c857a172c2f58e048f81d06`; companion engine blob remains `e9875e5f00393f2f21754318315b7d6e3f21c545`.
+- **Static validation after fetch-back:** BAT has 111 CRLF pairs, zero lone LF, and zero parenthesised IF blocks. The fetched ZIP has three entries and validates local/central signatures, offsets, names, sizes, CRCs, directory boundaries and EOCD. The companion engine is BOM-prefixed and contains the UTF-8-with-BOM output policy.
+- **Execution status:** v0.7 has not been run on Windows. It only runs read-only preflight. No APPLY, file replacement, backup creation, queue build/change, model load or inference is permitted yet.
+- **Next:** Use only v0.7, extracted to any folder including one with spaces or parentheses. If the error recurs, keep using the persistent Command Prompt and capture the complete output. Do not create another launcher until the result is understood.
+
+
+## IP-021 — nightly queue build blocked by missing plan DisplayName (2026-12-24)
+
+- The user reported that the v0.8 guarded sampler repair installer completed successfully on Windows. The installer/regression step is therefore user-confirmed passed. No queue was built or executed by that installer.
+- The active standalone benchmark queue was reported empty following its earlier successful clear. The user then selected Workbench option 9 (Build nightly qualification queue) and received the Windows PowerShell strict-mode exception: `Die Eigenschaft "DisplayName" wurde für dieses Objekt nicht gefunden`.
+- Source inspection confirmed the exact defect: `NightlyExperimentPlan.json` declared `PlanId`, `TargetRunCount=80`, and the expected superseded PlanHash, but omitted the `DisplayName` property. `Build-NightlyQualificationQueue` accessed `$plan.Matrix.DisplayName` directly while constructing the new `NightlyPlan` metadata object. Under StrictMode 2.0, the missing property throws before `Save-StandaloneQueue` is reached. Because the active queue was empty, there was no superseded queue to archive, and no replacement queue was saved.
+- `New-LocalAINightlyQueuePlan -CreateLaunchProfiles` executes before that failing line. It may have created the planned model-specific `CONTROL-CTX3072` and `SPEC-A-CTX6144` context variant JSON profiles for eligible models. Those are intended immutable one-factor launch profiles, not queue jobs; the next build validates and reuses matching existing variants.
+- Corrective source change: add `DisplayName: LocalAI Nightly Qualification (80 Jobs)` to the plan JSON and add a regression assertion that requires a non-empty plan DisplayName. PR source changes are committed on this draft branch. No queue-engine redesign is required.
+- Targeted local hotfix package staged on `uploaderworkaround`: `LocalAI_NightlyPlan_DisplayName_Hotfix_v0.1.zip`. It updates only the plan JSON and regression test; creates SHA-256-verified backups; preserves JSON UTF-8 without BOM and PowerShell UTF-8 with BOM; verifies installed candidates; runs the Windows PowerShell 5.1 regression test; and rolls back changed files on failure. BAT CRLF and ZIP entry CRCs were verified after fetch-back. The hotfix has not yet been executed on target Windows.
+- Next: apply the hotfix, close/reopen the Standalone Model Benchmark Workbench, retry option 9, confirm the queue contains exactly 80 jobs with a new PlanHash, then run option 10. Option 11 remains blocked until the current PlanHash preflight is READY or READY_WITH_WARNINGS.
+
+
+## IP-022 — DisplayName hotfix v0.1 literal-anchor mismatch; structural v0.2 replacement (2026-12-24)
+
+- User ran the v0.1 hotfix. It passed the 80-job target and approved superseded-PlanHash checks, then stopped with `Plan identity anchor count was 0; expected exactly one.` This happens before the APPLY confirmation, backup creation or file replacement. The active queue was not touched.
+- The exact local plan bytes were not supplied, so the character-level reason the PlanId line did not match the v0.1 literal anchor is not independently known. The repair engine does parse and reserialize the plan through `ConvertFrom-Json` / `ConvertTo-Json`; relying on an exact source-text line after that transformation was an unnecessary brittle assumption. v0.1 is retired.
+- Rebuilt v0.2 uses the already-parsed JSON object: it validates TargetRunCount=80, the approved SupersedesPlanHash, a non-empty PlanId, four model definitions and five launch conditions; it adds DisplayName through `Add-Member`; serializes the object; then reparses and verifies the expected metadata and superseded-plan identity. No exact PlanId line text is required.
+- Regression-test insertion uses a unique semantic 80-job assertion regex, not an exact whole-line string.
+- Fetch-back static checks: PowerShell companion has exactly one UTF-8 BOM; BAT has 36 CRLF and zero bare LF; ZIP has three entries, verified central directory/EOCD, offsets and per-entry CRC32. Structural simulation against the known no-DisplayName plan (Git blob `5cf175828f17203fd651d3d4e64f6fa762a7354d`) preserved TargetRunCount and SupersedesPlanHash and added the DisplayName. The regression insertion regex matched exactly one expected line in the known test source.
+- **Still untested on target Windows:** v0.2 has not yet run under Windows PowerShell 5.1. Do not claim parser/runtime success from these static checks.
+- v0.2 package: `LocalAI_NightlyPlan_DisplayName_Hotfix_v0.2.zip` on `uploaderworkaround`. It changes only NightlyExperimentPlan.json and Test-NightlyBatchRevision.ps1, creates verified backups, uses JSON UTF-8 without BOM and PowerShell UTF-8 with BOM, verifies installed candidate hashes, runs the regression test, and rolls back on failure. It does not touch the queue or launch variants.
+- Next after v0.2 passes: close/reopen Workbench, retry option 9 (expect 80 jobs and new PlanHash), then option 10. Option 11 remains blocked until READY or READY_WITH_WARNINGS.
+
+
+## IP-023 — first real nightly benchmark interrupted by missing QueueWaitSeconds (2026-12-24)
+
+The user reported that option 10 preflight completed, but option 11 interrupted on its first real job after Gemma 4 26B A4B loaded and passed runtime/model identity verification. The exception was a strict-mode property-not-found error for `QueueWaitSeconds`. Source review identified the exact defect: `Add-StandaloneQualificationIndexRecord` read `$RunRecord.QueueWaitSeconds` directly, but `Invoke-StandaloneQueueJob` did not create that property on its run record. The evidence-index failure correctly caused a fail-closed batch interruption; this was not a model-load failure.
+
+The old preflight validated launch, smoke inference, context/output budgets, queue identity and cooldown handling, but did not exercise or verify the post-run qualification-index contract. The source repair now calculates `QueueWaitSeconds` from the queued job's `AddedAt` timestamp to job start, stores it on the run record, reads it with `Get-NightlyObjectValue` defaulting to null for legacy records, and adds a source-contract check to option 10 preflight. Regression assertions were added for the field, safe index read and preflight check.
+
+The saved run JSON/text are written before the qualification-index append. The queue attempt checkpoint also stores the run JSON path. Therefore, inspect the first interrupted job's saved attempt record before using option 5 or option 11. Determine from its recorded status, stage completion, runtime stability and final output whether the inference completed and can be reindexed, or whether only that job needs a deliberate retry. Do not clear or rebuild the 80-job queue; the remaining 79 jobs are still Pending unless the local queue shows otherwise.
+
+A guarded BAT-first repair package is prepared as `LocalAI_NightlyQueueWaitSeconds_Hotfix_v0.1.zip`. It targets only `Launcher/Modules/StandaloneBenchmarks/run.ps1`, `Launcher/Engine/Benchmarks/NightlyQualification.ps1` and `Tests/Benchmarks/Test-NightlyBatchRevision.ps1`; creates SHA-256-verified backups; preserves UTF-8 BOM/line-ending state; performs PowerShell parser checks; runs the Windows regression test; and rolls back on failure. It does not touch the active queue, run records, models, launch profiles or runtime. Static preparation and ZIP checks are complete; target Windows PowerShell 5.1 execution remains required. After installation, rerun option 10 so the new source-contract check is included in the current preflight report.
+
+
+The v0.1 repair package also includes BAT option 3, a read-only inspector for interrupted attempts. It reads the latest attempt's run JSON, checks RunId/QueueJobId/PlanHash identity and reports saved status, stage completion, runtime stability and output-file presence. It does not alter the queue or evidence.
+
+## IP-024 — verified recovery path for the first saved completed nightly run (2026-12-24)
+
+The first option-11 Gemma job completed inference with `Status=Completed`, `StageSuccess=Completed`, `OutputIntegrityStatus=Complete`, `RuntimeStability=Stable`, `BatchDisposition=Continue`, no truncation and a saved final output. The runner then failed while appending the qualification index because `RunRecord.QueueWaitSeconds` was absent. The saved run JSON is written before indexing, so its `EvidenceIndexStatus=NotApplicable` and null `QualificationIndexPath` are pre-index values; they do not by themselves mean the inference was rejected.
+
+A BAT-first package `LocalAI_NightlyQueueWaitSeconds_Hotfix_v0.2.zip` is prepared. It retains the source repair from v0.1 and adds a guarded recovery option. Recovery proceeds only when exactly one queue job is Interrupted and its latest attempt's saved evidence matches the exact RunId, QueueJobId, PlanHash, model, scene and preset; the run is Completed, stage completed, output integrity Complete, runtime Stable, non-truncated with non-empty output; output SHA-256 matches; run text exists; and post-run idle is complete. It then creates verified backups, appends or verifies exactly one qualification-index record, updates the saved run JSON's index status/path, and marks only that queue job and latest attempt Completed. It does not call the model or repeat inference. All other queue entries and IDs remain unchanged. Readback verification and rollback are included.
+
+Package static checks: ZIP CRCs pass; BAT is CRLF-only; PowerShell source is ASCII-only; source insertion anchors match the original PR baseline exactly once. Windows PowerShell 5.1 parsing, source installation and regression execution remain pending on the target machine. The package must first pass BAT option 1, then install via option 2 with APPLY. Run Workbench option 10 again, then use BAT option 4 and type RECOVER only if the displayed candidate identity matches the first saved run. Confirm queue status shows one completed job and 79 pending, then run Workbench option 11. Do not rebuild or clear the queue.
+
+
+## IP-025 — recovery atomic-replacement path defect (2026-12-24)
+
+The user invoked recovery for the first Gemma benchmark and confirmed the exact RunId/model/scene/preset. Recovery verified the saved inference (Completed, Complete output integrity, Stable runtime, matching output SHA-256), created backups, then failed while replacing the existing run JSON. The recovery transaction restored the active queue and run JSON from verified backups and removed the newly created qualification index. Thus no partial recovery was committed; the first job remains Interrupted and the other 79 entries remain untouched.
+
+The v0.2 recovery helper used `[System.IO.File]::Replace($temp,$Path,$null)`. The v0.3 utility changes this to a unique, valid same-directory replacement-backup path, with cleanup and a local restore attempt on failure, while retaining the outer verified rollback. The source repair itself was already installed: BAT option 2 took the already-patched fast path and ran the regression suite without writing source files. That path deliberately does not request APPLY because no source change is made; v0.3 makes this explicit in its console output and menu text.
+
+Prepared `LocalAI_NightlyQueueWaitSeconds_Hotfix_v0.3.zip`. It is a recovery-utility correction; it does not re-install or modify the active queue, run JSON, qualification index, models, launch profiles or runtime during preflight/verification. BAT option 1 performs read-only candidate/parser checks; option 2 verifies installed source markers and runs the regression test (or asks for APPLY only if source files actually need changing); option 3 is read-only inspection; option 4 performs strict one-job recovery after explicit RECOVER. Archive CRCs pass, BAT line endings are CRLF-only, PowerShell source is ASCII-only, and the prior v0.2 patch source is retained. Target Windows PowerShell 5.1 execution of v0.3 remains pending.
+
+Next: extract v0.3; run option 1, then option 2 and require regression PASS; run option 4 and confirm the same Gemma RunId before typing RECOVER. Verify queue Completed=1, Pending=79, Interrupted=0; then use Workbench option 11. Do not rebuild or clear the queue.
