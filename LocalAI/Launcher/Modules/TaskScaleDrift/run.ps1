@@ -16,15 +16,24 @@ foreach($p in @($engine,$runtime,$util,$cfgPath,$scalePath,$driftPath,$refusalPa
 . $util
 . $runtime -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $runtime) -LibraryMode
 $config=Get-LocalAIJsonFile -Path $cfgPath
+# RuntimeManager has already resolved the launcher host, port and executable from Launcher.json.
+# Reuse that identity instead of independently defaulting endpoint values in this module.
+$apiHost=[string]$hostAddress
+$apiKey=''
+if($config.PSObject.Properties.Name -contains 'KoboldCppHost' -and $config.KoboldCppHost -and
+    -not [string]::Equals([string]$config.KoboldCppHost,$apiHost,[System.StringComparison]::OrdinalIgnoreCase)){
+    throw 'Task Scale/Drift launcher host differs from the endpoint resolved by RuntimeManager.'
+}
+if($config.PSObject.Properties.Name -contains 'KoboldCppPort' -and $config.KoboldCppPort -and
+    [int]$config.KoboldCppPort -ne [int]$port){
+    throw 'Task Scale/Drift launcher port differs from the endpoint resolved by RuntimeManager.'
+}
+if($config.PSObject.Properties.Name -contains 'KoboldCppApiKey' -and $config.KoboldCppApiKey){$apiKey=[string]$config.KoboldCppApiKey}
 $script:TaskScaleConfiguredExecutable=[string]$exePath
 $script:TaskScaleConfiguredHost=[string]$apiHost
 $script:TaskScaleConfiguredPort=[int]$port
 $script:TaskScaleRuntimeStartAttempted=$false
 $script:TaskScaleCurrentRun=$null
-$apiHost='127.0.0.1';$port=5001;$apiKey=''
-if($config.PSObject.Properties.Name -contains 'KoboldCppHost' -and $config.KoboldCppHost){$apiHost=[string]$config.KoboldCppHost}
-if($config.PSObject.Properties.Name -contains 'KoboldCppPort' -and $config.KoboldCppPort){$port=[int]$config.KoboldCppPort}
-if($config.PSObject.Properties.Name -contains 'KoboldCppApiKey' -and $config.KoboldCppApiKey){$apiKey=[string]$config.KoboldCppApiKey}
 if($apiHost -notin @('127.0.0.1','localhost')){throw 'Task Scale/Drift permits loopback inference only. Online endpoints are not supported.'}
 if($port -lt 1024 -or $port -gt 65535){throw 'KoboldCppPort must be between 1024 and 65535.'}
 $base='http://{0}:{1}/v1' -f $apiHost,$port
