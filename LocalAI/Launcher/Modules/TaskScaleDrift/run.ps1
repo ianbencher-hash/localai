@@ -113,7 +113,8 @@ function Get-TaskScaleTarget {
     if ([int]$runtimeStatus.State.ProcessId -le 0 -or [int]$runtimeStatus.ProcessDetails.ProcessId -ne [int]$runtimeStatus.State.ProcessId) {
         throw 'RuntimeManager process details do not match the exact managed state PID.'
     }
-    if (@($runtimeStatus.ModelIds).Count -ne 1 -or [string]::IsNullOrWhiteSpace([string]$runtimeStatus.ModelIds[0])) {
+    $runtimeModelIds=@($runtimeStatus.ModelIds | ForEach-Object { [string]$_ } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($runtimeModelIds.Count -ne 1) {
         throw 'KoboldCpp API did not expose exactly one unambiguous model identity.'
     }
 
@@ -135,8 +136,8 @@ function Get-TaskScaleTarget {
     if (-not [string]::Equals([string]$ctx.ModelFile,$modelFile,[System.StringComparison]::OrdinalIgnoreCase)) {
         throw ('The API state does not map to the exact requested GGUF. Requested='+$modelFile+'; actual='+[string]$ctx.ModelFile)
     }
-    if (-not [string]::Equals([string]$ctx.ModelId,[string]$runtimeStatus.ModelIds[0],[System.StringComparison]::Ordinal)) {
-        throw ('PipelineEngine and RuntimeManager returned different KoboldCpp API model identities. RuntimeManager=' + [string]$runtimeStatus.ModelIds[0] + '; PipelineEngine=' + [string]$ctx.ModelId)
+    if (-not [string]::Equals([string]$ctx.ModelId,[string]$runtimeModelIds[0],[System.StringComparison]::Ordinal)) {
+        throw ('PipelineEngine and RuntimeManager returned different KoboldCpp API model identities. RuntimeManager=' + [string]$runtimeModelIds[0] + '; PipelineEngine=' + [string]$ctx.ModelId)
     }
     if ([int]$ctx.ProcessId -ne [int]$runtimeStatus.State.ProcessId) {
         throw 'PipelineEngine and RuntimeManager returned different managed process identities.'
@@ -267,8 +268,9 @@ function Assert-TaskScaleRuntimeStable {
         [int](Get-PortOwnerProcessId -LocalPort $port) -ne [int]$Target.ListenerOwnerProcessId) {
         throw ($Label+': configured listener ownership changed during qualification.')
     }
-    if (@($runtime.ModelIds).Count -ne 1 -or
-        -not [string]::Equals([string]$runtime.ModelIds[0],[string]$Target.Context.ModelId,[System.StringComparison]::Ordinal)) {
+    $runtimeModelIds=@($runtime.ModelIds | ForEach-Object { [string]$_ } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if ($runtimeModelIds.Count -ne 1 -or
+        -not [string]::Equals([string]$runtimeModelIds[0],[string]$Target.Context.ModelId,[System.StringComparison]::Ordinal)) {
         throw ($Label+': KoboldCpp API model identity changed or became ambiguous.')
     }
 
