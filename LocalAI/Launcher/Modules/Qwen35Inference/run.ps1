@@ -235,20 +235,39 @@ function Start-RustingStrata189Qwen36 {
     $operationFailure = $null
     $cleanupFailure = $null
     $startCompleted = $false
+    $stateExistedBeforeStart = $false
+    $stateContentBeforeStart = $null
+    $stateSnapshotCaptured = $false
     try {
+        $stateExistedBeforeStart = Test-Path -LiteralPath $release189StatePath -PathType Leaf -ErrorAction Stop
+        if ($stateExistedBeforeStart) {
+            $stateContentBeforeStart = [System.IO.File]::ReadAllText($release189StatePath)
+        }
+        $stateSnapshotCaptured = $true
         [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot -QualifiedSmokeRecordPath $smokePath -WaiveHistoricalEnvironmentMatch)
         $startCompleted = $true
     } catch {
         $operationFailure = $_
     } finally {
         # A successful start always invokes cleanup. After a failed start/validation,
-        # attempt cleanup only if the lifecycle state was written, meaning a process
-        # may have been created. Do not stop a pre-existing server when startup rejects
-        # an already-live state before creating a new lifecycle record.
+        # clean up only a newly-created or changed state record (evidence that this
+        # attempt may have created a process). An unchanged pre-existing live state
+        # must not be stopped just because the start adapter rejected duplicate start.
         $cleanupRequired = $startCompleted
-        if (-not $cleanupRequired) {
+        if (-not $cleanupRequired -and $stateSnapshotCaptured) {
             try {
-                $cleanupRequired = Test-Path -LiteralPath $release189StatePath -PathType Leaf -ErrorAction Stop
+                if (Test-Path -LiteralPath $release189StatePath -PathType Leaf -ErrorAction Stop) {
+                    if (-not $stateExistedBeforeStart) {
+                        $cleanupRequired = $true
+                    } else {
+                        $stateContentAfterStart = [System.IO.File]::ReadAllText($release189StatePath)
+                        $cleanupRequired = -not [string]::Equals(
+                            [string]$stateContentBeforeStart,
+                            [string]$stateContentAfterStart,
+                            [System.StringComparison]::Ordinal
+                        )
+                    }
+                }
             } catch {
                 $cleanupFailure = $_
             }
