@@ -207,7 +207,9 @@ try {
     $resolvedRuntimePath = [System.IO.Path]::GetFullPath([string]$resolvedInputs.RuntimePath)
     Assert-Qwen4Menu ([string]::Equals($resolvedPlePath,[System.IO.Path]::GetFullPath($plePath),[System.StringComparison]::OrdinalIgnoreCase)) 'Qwen4 adapter did not resolve the synthetic fixture-local PLE path'
     Assert-Qwen4Menu ([string]::Equals($resolvedRuntimePath,[System.IO.Path]::GetFullPath($runtimePath),[System.StringComparison]::OrdinalIgnoreCase)) 'Qwen4 adapter did not resolve the synthetic fixture-local runtime path'
-    Assert-Qwen4Menu ($resolvedInputs.PlePath.StartsWith($script:FixtureRoot,[System.StringComparison]::OrdinalIgnoreCase)) 'Qwen4 synthetic adapter resolved a PLE outside its disposable fixture'
+    $fixtureRootFull = [System.IO.Path]::GetFullPath($script:FixtureRoot).TrimEnd([System.IO.Path]::DirectorySeparatorChar,[System.IO.Path]::AltDirectorySeparatorChar)
+    $plePathInsideFixture = $resolvedPlePath.StartsWith($fixtureRootFull + [System.IO.Path]::DirectorySeparatorChar,[System.StringComparison]::OrdinalIgnoreCase)
+    Assert-Qwen4Menu $plePathInsideFixture ('Qwen4 synthetic adapter resolved a PLE outside its disposable fixture: ' + $resolvedPlePath)
     Assert-Qwen4Menu ($resolvedInputs.PlePath -notmatch '^[Ee]:\\RAG\\') 'Qwen4 synthetic adapter referenced the real E:\RAG PLE'
 
     $script:syntheticRunning = $false
