@@ -530,6 +530,8 @@ function Invoke-TaskScaleManagedOption {
         }
 
         $nextTarget=Get-TaskScaleTarget -RequestedModelFile ([string]$target.Context.ModelFile) -RequestedPresetId ([string]$target.Preset.Id)
+        $nextPresetParameters=ConvertTo-Json -InputObject $nextTarget.Preset.Parameters -Depth 10 -Compress
+        $originalPresetParameters=ConvertTo-Json -InputObject $target.Preset.Parameters -Depth 10 -Compress
         $sameTuple=(
             [string]::Equals([string]$nextTarget.Context.ModelFile,[string]$target.Context.ModelFile,[System.StringComparison]::OrdinalIgnoreCase) -and
             [string]::Equals([string]$nextTarget.Context.ModelId,[string]$target.Context.ModelId,[System.StringComparison]::Ordinal) -and
@@ -537,8 +539,8 @@ function Invoke-TaskScaleManagedOption {
             [string]::Equals([string]$nextTarget.ProfileHash,[string]$target.ProfileHash,[System.StringComparison]::OrdinalIgnoreCase) -and
             [string]::Equals([string]$nextTarget.LaunchProfileHash,[string]$target.LaunchProfileHash,[System.StringComparison]::OrdinalIgnoreCase) -and
             [string]::Equals([string]$nextTarget.Preset.Id,[string]$target.Preset.Id,[System.StringComparison]::OrdinalIgnoreCase) -and
-            ((ConvertTo-Json -InputObject $nextTarget.Preset.Parameters -Depth 10 -Compress) -ceq (ConvertTo-Json -InputObject $target.Preset.Parameters -Depth 10 -Compress) -and
-            [int]$nextTarget.LaunchProfile.ContextSize -eq [int]$target.LaunchProfile.ContextSize)
+            [string]::Equals($nextPresetParameters,$originalPresetParameters,[System.StringComparison]::Ordinal) -and
+            [int]$nextTarget.LaunchProfile.ContextSize -eq [int]$target.LaunchProfile.ContextSize
         )
         if (-not $sameTuple) { throw 'The restarted runtime did not reproduce the original model, API identity, launch profile, generation profile and preset tuple. Sequential Drift was not run.' }
 
