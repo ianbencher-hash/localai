@@ -231,7 +231,46 @@ function Start-RustingStrata189Qwen36 {
     $smokeRunId=Get-Qwen36AcceptedTechnicalSmokeRunId
     $smokePath=Resolve-Qwen36AcceptedSmokeRecordPath -WorkspaceRoot $WorkspaceRoot -RunId $smokeRunId
     Write-Host ('Reusing accepted technical smoke '+$smokeRunId+'; no completion request will be sent.') -ForegroundColor Green
-    [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot -QualifiedSmokeRecordPath $smokePath -WaiveHistoricalEnvironmentMatch)
+
+    $operationFailure = $null
+    $cleanupFailure = $null
+    $startCompleted = $false
+    try {
+        [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot -QualifiedSmokeRecordPath $smokePath -WaiveHistoricalEnvironmentMatch)
+        $startCompleted = $true
+    } catch {
+        $operationFailure = $_
+    } finally {
+        # A successful start always invokes the stop adapter exactly once. After a
+        # failed start/validation, invoke it only when the lifecycle state was written.
+        # The adapter remains responsible for all owner/PID/start-time/API safeguards.
+        $cleanupRequired = $startCompleted
+        if (-not $cleanupRequired) {
+            try {
+                $cleanupRequired = Test-Path -LiteralPath $release189StatePath -PathType Leaf -ErrorAction Stop
+            } catch {
+                $cleanupFailure = $_
+            }
+        }
+        if ($cleanupRequired) {
+            try {
+                Stop-Qwen36Server -StatePath $release189StatePath
+            } catch {
+                $cleanupFailure = $_
+            }
+        }
+    }
+
+    if ($null -ne $operationFailure -and $null -ne $cleanupFailure) {
+        $operationMessage = [string]$operationFailure.Exception.Message
+        $cleanupMessage = [string]$cleanupFailure.Exception.Message
+        $combinedMessage = 'RustingStrata 1.8.9 start/accepted-smoke operation failed: ' + $operationMessage +
+            ' Automatic cleanup also failed: ' + $cleanupMessage
+        $innerExceptions = [System.Exception[]]@($operationFailure.Exception,$cleanupFailure.Exception)
+        throw [System.AggregateException]::new($combinedMessage,$innerExceptions)
+    }
+    if ($null -ne $operationFailure) { throw $operationFailure }
+    if ($null -ne $cleanupFailure) { throw $cleanupFailure }
 }
 function Stop-RustingStrata189Qwen36 {
     Stop-Qwen36Server -StatePath $release189StatePath
