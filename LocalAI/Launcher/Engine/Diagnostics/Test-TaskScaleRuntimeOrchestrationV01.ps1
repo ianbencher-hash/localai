@@ -282,9 +282,20 @@ $state | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $statePath -Encodin
             CPU = 1.0
         }
     }
-    function Get-LocalAIActiveModel {
-        param([string]$BaseUrl)
-        return [string]$global:MockPipelineApiModelId
+    function Get-LocalAIActiveModelContext {
+        param([string]$WorkspaceRoot,[string]$BaseUrl,[int]$Port)
+        $statePath = Join-Path $WorkspaceRoot ('Launcher\State\koboldcpp-port-{0}.json' -f $Port)
+        if (-not (Test-Path -LiteralPath $statePath -PathType Leaf)) {
+            throw 'Synthetic PipelineEngine context fixture has no launcher state record.'
+        }
+        $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        return [pscustomobject]@{
+            ModelId = [string]$global:MockPipelineApiModelId
+            ModelFile = [string]$state.ModelFile
+            StatePath = $statePath
+            ProcessId = [int]$state.ProcessId
+            Port = [int]$Port
+        }
     }
     function Get-LocalAIKoboldContextLimit {
         param([string]$BaseUrl)
