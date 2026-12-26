@@ -74,6 +74,9 @@ try {
             QualifiedSmokeRecordPath=$QualifiedSmokeRecordPath
             WaiveHistoricalEnvironmentMatch=[bool]$WaiveHistoricalEnvironmentMatch
         }
+        if ($script:startMode -eq 'pre-state-failure') {
+            throw 'synthetic gate/startup failure before lifecycle state creation'
+        }
         # This file is a synthetic lifecycle-state sentinel, not a real process.
         [System.IO.File]::WriteAllText($StatePath,'{"Synthetic":true}')
         if ($script:startMode -eq 'validation-failure') {
@@ -117,6 +120,18 @@ try {
     Assert-Qwen36Cleanup ($primaryOnlyFailure.Exception.Message -like '*synthetic accepted-smoke validation failure*') 'original validation error was replaced or lost'
     Assert-Qwen36Cleanup ($script:startCallCount -eq 1 -and $script:stopCallCount -eq 1) 'validation failure did not attempt cleanup exactly once'
     Assert-Qwen36Cleanup (-not (Test-Path -LiteralPath $script:release189StatePath)) 'successful recovery cleanup left the synthetic state sentinel'
+
+    # A failure before state creation still reaches the adapter; the adapter safely
+    # reports no state and performs no action.
+    $script:startCallCount = 0
+    $script:stopCallCount = 0
+    $script:stopArguments = @()
+    $script:startMode = 'pre-state-failure'
+    $preStateFailure = $null
+    try { Start-RustingStrata189Qwen36 } catch { $preStateFailure = $_ }
+    Assert-Qwen36Cleanup ($null -ne $preStateFailure -and $preStateFailure.Exception.Message -like '*synthetic gate/startup failure*') 'pre-state startup failure was not preserved'
+    Assert-Qwen36Cleanup ($script:startCallCount -eq 1 -and $script:stopCallCount -eq 1) 'pre-state startup failure did not hand off to the stop adapter exactly once'
+    Assert-Qwen36Cleanup (-not (Test-Path -LiteralPath $script:release189StatePath)) 'pre-state failure unexpectedly created lifecycle state'
 
     # If cleanup itself fails, both failures must remain visible and the state must
     # remain available for manual recovery.
