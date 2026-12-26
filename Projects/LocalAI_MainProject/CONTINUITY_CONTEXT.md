@@ -4,6 +4,8 @@
 **Purpose:** Preserve durable project intent, historical reasoning, governance, and source-provenance context for future continuity chats.  
 **Status:** Context document only. It supplements current code, benchmark evidence, and the Project Manager's latest state/authorization record.
 
+**Current operational state:** Read [PM_STATE.md](./PM_STATE.md) first for the rolling PM status, controlling order, authorization gates and next decision. Update that record after every materially relevant PM response.
+
 ## 1. How to use this document
 
 This document explains why the project is shaped as it is. It is not an implementation manifest and does not prove that a feature is installed or qualified.
