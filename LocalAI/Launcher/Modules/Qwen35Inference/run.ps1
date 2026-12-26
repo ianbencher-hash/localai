@@ -199,9 +199,9 @@ function Get-RustingStrata189Qwen4ModelDefinition {
     $campaignManifestPath = Join-Path $WorkspaceRoot 'Config\Benchmarks\ExecutionCampaign\ExecutionCampaign_v0.5.json'
     if (-not (Test-Path -LiteralPath $campaignManifestPath -PathType Leaf)) { throw ('Qwen4 campaign manifest is missing: ' + $campaignManifestPath) }
     $campaign = Get-Content -LiteralPath $campaignManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $matches = @($campaign.QwenModels | Where-Object { [string]$_.ModelId -ceq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS' })
-    if ($matches.Count -ne 1) { throw ('Expected exactly one Swift Qwen4 campaign definition; found ' + $matches.Count + '.') }
-    $definition = $matches[0]
+    $modelMatches = @($campaign.QwenModels | Where-Object { [string]$_.ModelId -ceq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS' })
+    if ($modelMatches.Count -ne 1) { throw ('Expected exactly one Swift Qwen4 campaign definition; found ' + $modelMatches.Count + '.') }
+    $definition = $modelMatches[0]
 
     $registryModel = Get-RegistryModel -ModelId 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'
     $runtimeId = [string]$registryModel.PreferredRuntimeId
