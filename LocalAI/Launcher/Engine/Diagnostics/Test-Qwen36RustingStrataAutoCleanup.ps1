@@ -138,6 +138,7 @@ try {
     $script:startCallCount = 0
     $script:stopCallCount = 0
     $script:stopArguments = @()
+    $script:startMode = 'validation-failure'
     $script:stopShouldFail = $true
     $combinedFailure = $null
     try { Start-RustingStrata189Qwen36 } catch { $combinedFailure = $_.Exception }
