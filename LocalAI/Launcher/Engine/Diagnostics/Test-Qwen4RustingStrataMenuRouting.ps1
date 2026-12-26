@@ -15,12 +15,12 @@ function Assert-Qwen4Menu {
 
 function Get-Qwen4MenuFunctionAst {
     param($Ast,[string]$Name)
-    $matches = @($Ast.FindAll({
+    $functionMatches = @($Ast.FindAll({
         param($node)
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
     }, $true) | Where-Object { $_.Name -ceq $Name })
-    if ($matches.Count -ne 1) { throw ('Expected exactly one function named ' + $Name + '; found ' + $matches.Count) }
-    return $matches[0]
+    if ($functionMatches.Count -ne 1) { throw ('Expected exactly one function named ' + $Name + '; found ' + $functionMatches.Count) }
+    return $functionMatches[0]
 }
 
 function Get-Qwen4MenuSha256 {
