@@ -7,6 +7,7 @@ on:
       - execution-campaign-v0.5-integrated
       - execution-campaign-v0.5-clean-main
       - qwen36-semantic-pilot-readiness-v0.1
+      - qwen4-rustingstrata-menu-routing-v0.1
     paths:
       - "LocalAI/Launcher/**"
       - "LocalAI/Config/Benchmarks/**"
@@ -20,6 +21,7 @@ on:
     branches:
       - main
       - uploaderworkaround
+      - qwen36-semantic-pilot-readiness-v0.1
 
 permissions:
   contents: read
@@ -43,6 +45,13 @@ jobs:
         with:
           ref: ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08
           path: historical-ee71e65
+          persist-credentials: false
+
+      - name: Check out accepted Phase 2.1 Qwen3.6 cleanup regression at its immutable PR head
+        uses: actions/checkout@v4
+        with:
+          ref: decce80f937dddb32c536e4bc69ef866420d6a01
+          path: phase2-1-qwen36
           persist-credentials: false
 
       - name: Parse and test execution campaign installer source with Windows PowerShell 5.1
@@ -87,6 +96,7 @@ jobs:
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/run.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-Qwen4RustingStrataMenuRouting.ps1",
             "LocalAI/Launcher/Modules/RuntimeManager/run.ps1",
             "LocalAI/Launcher/Modules/KoboldCpp/run.ps1",
             "LocalAI/Launcher/Modules/PipelineRunner/run.ps1",
@@ -109,6 +119,30 @@ jobs:
               throw ("Windows PowerShell 5.1 parser failed: {0}" -f $relative)
             }
             Write-Host ("PASS: {0}" -f $relative) -ForegroundColor Green
+          }
+
+      - name: Run Qwen4 RustingStrata 1.8.9 menu and lifecycle regression with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          try {
+            & ".\LocalAI\Launcher\Engine\Diagnostics\Test-Qwen4RustingStrataMenuRouting.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          } catch {
+            throw ("Qwen4 RustingStrata menu/lifecycle synthetic regression failed: {0}" -f $_.Exception.Message)
+          }
+
+      - name: Re-run accepted Phase 2.1 Qwen3.6 automatic-cleanup regression from pinned PR head
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          try {
+            & ".\phase2-1-qwen36\LocalAI\Launcher\Engine\Diagnostics\Test-Qwen36RustingStrataAutoCleanup.ps1" -WorkspaceRoot (Join-Path $PWD "phase2-1-qwen36\LocalAI")
+          } catch {
+            throw ("Accepted Phase 2.1 Qwen3.6 automatic-cleanup regression failed: {0}" -f $_.Exception.Message)
           }
 
       - name: Validate execution campaign manifest, counts and runtime safeguards
