@@ -35,7 +35,7 @@ function Get-Qwen4MenuFileSnapshot {
         Path = [System.IO.Path]::GetFullPath($Path)
         Length = [Int64]$item.Length
         LastWriteTimeUtc = $item.LastWriteTimeUtc.ToString('o')
-        Sha256 = Get-Qwen4MenuSha256 -Path $Path
+        Sha256 = (Get-Qwen4MenuSha256 -Path $Path)
     }
 }
 
@@ -192,6 +192,8 @@ try {
     $campaignModel = Get-Content -LiteralPath $fixtureCampaignPath -Raw -Encoding UTF8 | ConvertFrom-Json | ForEach-Object { $_.QwenModels | Where-Object { [string]$_.ModelId -ceq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS' } } | Select-Object -First 1
     $resolvedInputs = Get-Qwen4Inputs -WorkspaceRoot $fixtureWorkspace -ModelDefinition $campaignModel
     Assert-Qwen4Menu ([string]$campaignModel.RuntimeId -ceq 'RustingStrata-1.8.9-Vulkan') 'campaign model does not identify the preferred RustingStrata 1.8.9 runtime'
+    Assert-Qwen4Menu ([string]$campaignModel.QualifiedStatus -ceq 'UnqualifiedOnTarget') 'campaign definition must continue to mark Qwen4 unqualified on target'
+    Assert-Qwen4Menu ($runnerText.Contains('target qualification remains UnqualifiedOnTarget')) 'Qwen4 runtime status display does not retain its unqualified-on-target warning'
     Assert-Qwen4Menu ([string]$campaignModel.ModelId -ceq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS') 'campaign model identity is not the Swift Qwen4 model'
     Assert-Qwen4Menu ($resolvedInputs.FirstShard -ceq $firstShardPath -and $resolvedInputs.SecondShard -ceq $secondShardPath) 'Qwen4 adapter did not resolve both synthetic Swift Qwen4 shards'
     Assert-Qwen4Menu ($resolvedInputs.PlePath -ceq $plePath -and $resolvedInputs.RuntimePath -ceq $runtimePath) 'Qwen4 adapter did not resolve synthetic local PLE/runtime paths'
