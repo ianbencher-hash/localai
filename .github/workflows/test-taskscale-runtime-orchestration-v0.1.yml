@@ -1,0 +1,91 @@
+name: TaskScale RuntimeManager orchestration v0.1
+
+on:
+  push:
+    branches:
+      - koboldcpp-taskscale-runtimemanager-v0.1
+    paths:
+      - 'LocalAI/Launcher/Modules/TaskScaleDrift/**'
+      - 'LocalAI/Launcher/Modules/RuntimeManager/**'
+      - 'LocalAI/Launcher/Modules/KoboldCpp/**'
+      - 'LocalAI/Launcher/Engine/PipelineEngine.ps1'
+      - 'LocalAI/Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1'
+      - 'LocalAI/Launcher/Engine/Compute/ThermalCooldownGate.ps1'
+      - 'LocalAI/Launcher/Engine/Diagnostics/Test-TaskScaleRuntimeOrchestrationV01.ps1'
+      - 'LocalAI/Config/Benchmarks/TaskScaleDrift/**'
+      - '.github/workflows/test-taskscale-runtime-orchestration-v0.1.yml'
+  pull_request:
+    branches:
+      - qwen36-semantic-pilot-readiness-v0.1
+    paths:
+      - 'LocalAI/Launcher/Modules/TaskScaleDrift/**'
+      - 'LocalAI/Launcher/Modules/RuntimeManager/**'
+      - 'LocalAI/Launcher/Modules/KoboldCpp/**'
+      - 'LocalAI/Launcher/Engine/PipelineEngine.ps1'
+      - 'LocalAI/Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1'
+      - 'LocalAI/Launcher/Engine/Compute/ThermalCooldownGate.ps1'
+      - 'LocalAI/Launcher/Engine/Diagnostics/Test-TaskScaleRuntimeOrchestrationV01.ps1'
+      - 'LocalAI/Config/Benchmarks/TaskScaleDrift/**'
+      - '.github/workflows/test-taskscale-runtime-orchestration-v0.1.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-51:
+    name: Windows PowerShell 5.1 synthetic orchestration regressions
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact feature head
+        uses: actions/checkout@v4
+
+      - name: Assert Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}" -f $PSVersionTable.PSVersion)
+          }
+          Write-Host ("PASS: Windows PowerShell {0}" -f $PSVersionTable.PSVersion)
+
+      - name: Parse TaskScale, RuntimeManager and diagnostics sources
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            'LocalAI\Launcher\Modules\TaskScaleDrift\run.ps1',
+            'LocalAI\Launcher\Modules\RuntimeManager\run.ps1',
+            'LocalAI\Launcher\Modules\KoboldCpp\run.ps1',
+            'LocalAI\Launcher\Engine\PipelineEngine.ps1',
+            'LocalAI\Launcher\Engine\Benchmarks\TaskScaleDriftUtilities.ps1',
+            'LocalAI\Launcher\Engine\Compute\ThermalCooldownGate.ps1',
+            'LocalAI\Launcher\Engine\Diagnostics\Test-TaskScaleRuntimeOrchestrationV01.ps1'
+          )
+          foreach ($file in $files) {
+            $path = Join-Path $env:GITHUB_WORKSPACE $file
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ("Missing parse target: {0}" -f $file) }
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$errors) | Out-Null
+            if (@($errors).Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ("{0}: {1}" -f $file,$_.Message) }
+              throw ("PowerShell parser failed for {0}" -f $file)
+            }
+            Write-Host ("PASS: PowerShell parser {0}" -f $file)
+          }
+
+      - name: Run TaskScale menu and RuntimeManager synthetic regressions
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & (Join-Path $env:GITHUB_WORKSPACE 'LocalAI\Launcher\Engine\Diagnostics\Test-TaskScaleRuntimeOrchestrationV01.ps1') -RepositoryRoot $env:GITHUB_WORKSPACE
+
+      - name: Run existing Execution Campaign regressions
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'LocalAI'
+          & (Join-Path $root 'Launcher\Engine\Diagnostics\Test-ExecutionCampaignV05.ps1') -WorkspaceRoot $root
+          & (Join-Path $root 'Launcher\Engine\Diagnostics\Test-ExecutionCampaignJsonDependency.ps1') -WorkspaceRoot $root
+          & (Join-Path $root 'Launcher\Engine\Diagnostics\Test-ExecutionCampaignLegacyCoreIndependence.ps1') -WorkspaceRoot $root
