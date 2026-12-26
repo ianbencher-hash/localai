@@ -94,3 +94,24 @@ For each new incident record: ID; date; package/tool version; exact observed err
 - **Correction for current snapshot:** Treat branch-root `AutomatedUploads/` as the actual intake location. See `AutomatedUploads/UPLOAD_INTAKE_README.md`. The active preflight and queue files are under `AutomatedUploads/Logs/Diagnostics/` and `AutomatedUploads/Launcher/State/`.
 - **Recurrence guard:** After every bulk upload, inspect the branch root and verify the expected file paths before recording the destination as successful. Do not infer success at the configured path from a successful commit alone.
 - **Recurrence status:** Operational upload works, but nested-path targeting is not verified. Correct uploader destination settings separately; do not relocate the existing full scan automatically.
+
+
+### IP-007 — installer compatibility baseline omitted previously delivered file snapshots (2026-12-26)
+
+- **Package:** LocalAI Integrated Execution Campaign v0.5.
+- **Observed error:** The installer rejected exact local files whose SHA-256 values were not present in the corresponding path-specific compatibility arrays.
+- **Stage:** Pre-apply file compatibility validation. The early rejection explicitly stated that no files had been modified.
+- **Cause:** The workspace contained legitimate snapshots from previously delivered packages and a read-only local collection, but the current installer's compatibility record did not yet include all those exact variants. The evidence does not indicate file corruption.
+- **Correction:** Added six path-scoped SHA-256 values from the read-only collector and the exact v0.7 Benchmark Menu diagnostic hash. The sources, byte lengths, exact paths and protected v0.17.0 pair fingerprints are recorded in [INSTALLER_HASH_COMPATIBILITY_LEDGER_2026-12-26.md](INSTALLER_HASH_COMPATIBILITY_LEDGER_2026-12-26.md). No global hash bypass was added.
+- **Verification:** GitHub Actions run #95 (`51884242817`) passed for source commit `d72d88119d66ff9fb80134123c4ea8d6ff20ab20`. A subsequent user-machine run advanced past hash validation and detected the exact v0.17.0 pair.
+- **Recurrence status:** The known snapshots are now documented and path-scoped. Future hash additions require the same provenance and verification process; do not add a fingerprint based only on a console error.
+
+### IP-008 — v0.17.0 preserved-pair diagnostic rejects a text marker (2026-12-26)
+
+- **Package:** LocalAI Integrated Execution Campaign v0.5.
+- **Observed error:** The user-machine installer passed the exact v0.17.0 runner/module pair check and the cooldown/nightly contract-marker check, but failed `v0.6 adaptive pacing is not layered over the v0.17.0 cooldown gate`.
+- **Stage:** Post-install regression diagnostics. The installer reported that it was attempting rollback of only files changed by the attempt.
+- **Diagnostic behavior:** The assertion uses raw string-presence checks for `Get-LocalAIThermalPacingDecision` and `Wait-StandalonePostRunCooldown`. One or both strings were present in the runner that the preceding exact-pair check had recognized.
+- **Assessment:** This is not another hash mismatch. The textual check alone does not establish that either helper is actively connected to the preserved v0.17.0 execution path. A false-positive or an incorrect v0.17.0 contract assumption is plausible, but the actual protected runner's call graph must be inspected before changing the assertion.
+- **Correction status:** Open. Do not weaken the hash checks, add another compatibility hash, or rerun the installer until the diagnostic is corrected and the previous attempt's rollback state is verified.
+- **Recurrence status:** Pending focused test repair and Windows PowerShell 5.1 validation. Keep this incident separate from IP-007.
