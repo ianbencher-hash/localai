@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory = $true)][string]$WorkspaceRoot,
     [Parameter(Mandatory = $true)][string]$ModuleRoot,
     [switch]$CoordinatorMode,
-    [string]$TargetModelFile = ''
+    [string]$TargetModelFile = '',
+    [string]$LaunchProfilePathOverride = ''
 )
 
 Set-StrictMode -Version 2.0
@@ -163,15 +164,25 @@ function New-DefaultProfile {
 }
 
 function Get-Profile {
-    param($ModelEntry)
-    if (-not (Test-Path -LiteralPath $ModelEntry.ProfilePath -PathType Leaf)) {
+    param($ModelEntry,[string]$LaunchProfilePathOverride='')
+    $selectedPath=[string]$ModelEntry.ProfilePath
+    if (-not [string]::IsNullOrWhiteSpace($LaunchProfilePathOverride)) {
+        if ([System.IO.Path]::IsPathRooted($LaunchProfilePathOverride) -or $LaunchProfilePathOverride -match '(^|[\\/])\.\.([\\/]|$)') { throw 'LaunchProfilePathOverride must be a safe workspace-relative path.' }
+        $profileRootFull=[System.IO.Path]::GetFullPath($profileRoot) + [System.IO.Path]::DirectorySeparatorChar
+        $selectedPath=[System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $LaunchProfilePathOverride))
+        if (-not $selectedPath.StartsWith($profileRootFull,[System.StringComparison]::OrdinalIgnoreCase)) { throw 'Launch profile override must remain inside Config\ModelProfiles\KoboldCpp.' }
+        if (-not (Test-Path -LiteralPath $selectedPath -PathType Leaf)) { throw ('Selected launch profile not found: '+$selectedPath) }
+    }
+    if (-not (Test-Path -LiteralPath $selectedPath -PathType Leaf)) {
+        if (-not [string]::IsNullOrWhiteSpace($LaunchProfilePathOverride)) { throw ('Selected launch profile not found: '+$selectedPath) }
         return New-DefaultProfile -ModelEntry $ModelEntry
     }
     try {
-        return (Get-Content -LiteralPath $ModelEntry.ProfilePath -Raw -Encoding UTF8 | ConvertFrom-Json)
-    }
-    catch {
-        throw ('Profile JSON is invalid: {0}. Edit or rename this file to regenerate defaults.' -f $ModelEntry.ProfilePath)
+        $loaded=Get-Content -LiteralPath $selectedPath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        if (-not [string]::Equals([string]$loaded.ModelFile,[string]$ModelEntry.RelativePath,[System.StringComparison]::OrdinalIgnoreCase)) { throw 'Selected launch profile ModelFile does not match the exact GGUF.' }
+        return $loaded
+    } catch {
+        throw ('Profile JSON is invalid or does not match the exact model: {0}. {1}' -f $selectedPath,$_.Exception.Message)
     }
 }
 
@@ -376,7 +387,25 @@ function Start-SelectedModel {
         if ($index -lt 0 -or $index -ge $models.Count) { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700; return }
         $modelEntry = $models[$index]
     }
-    $profile = Get-Profile -ModelEntry $modelEntry
+    if (-not $CoordinatorMode) {
+        $runtimeManagerPath = Join-Path $WorkspaceRoot 'Launcher\Modules\RuntimeManager\run.ps1'
+        $selectionEnginePath = Join-Path $WorkspaceRoot 'Launcher\Engine\Profiles\SingleModelSelection.ps1'
+        if (-not (Test-Path -LiteralPath $runtimeManagerPath -PathType Leaf) -or -not (Test-Path -LiteralPath $selectionEnginePath -PathType Leaf)) { throw 'Single-model profile selection engine or Runtime Manager is missing.' }
+        . $runtimeManagerPath -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $runtimeManagerPath) -LibraryMode
+        . $selectionEnginePath
+        $selection = Select-LQLaunchAndGenerationConfiguration -ModelEntry $modelEntry -WorkspaceRoot $WorkspaceRoot -ExecutablePath $exePath
+        if ($null -eq $selection) { Write-Host 'Model launch cancelled; no process was changed.' -ForegroundColor DarkGray; return }
+        $started = Start-OrSwitchModel -TargetModelFile ([string]$modelEntry.RelativePath) -LaunchProfilePathOverride ([string]$selection.Launch.RelativePath) -Quiet
+        if (-not $started) { Write-Host 'Runtime Manager did not verify the selected launch profile. No new selection was recorded.' -ForegroundColor Red; return }
+        $selectionPath = Save-LQActiveGenerationSelection -ModelEntry $modelEntry -LaunchSelection $selection.Launch -GenerationSelection ([pscustomobject]@{Preset=$selection.Generation.Preset;ProfilePath=$selection.Generation.ProfilePath;ProfileSha256=$selection.Generation.ProfileSha256}) -WorkspaceRoot $WorkspaceRoot -Supported $selection.Supported
+        Write-Host ('Selected generation preset recorded: {0}' -f $selection.Generation.Preset.Name) -ForegroundColor Green
+        Write-Host ('LocalAI selection record: {0}' -f $selectionPath) -ForegroundColor DarkGray
+        Write-Host 'Open WebUI may retain its own per-chat generation controls; this selection is the LocalAI default for consumers that read this state record.' -ForegroundColor Yellow
+        return
+    }
+    $effectiveProfilePath = [string]$modelEntry.ProfilePath
+    if (-not [string]::IsNullOrWhiteSpace($LaunchProfilePathOverride)) { $effectiveProfilePath = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $LaunchProfilePathOverride)) }
+    $profile = Get-Profile -ModelEntry $modelEntry -LaunchProfilePathOverride $LaunchProfilePathOverride
     $modelFullPath = Resolve-WorkspacePath -RelativePath ([string]$profile.ModelFile)
     if (-not (Test-Path -LiteralPath $modelFullPath -PathType Leaf)) { throw ('Model file in profile not found: {0}' -f $profile.ModelFile) }
     $projectorFullPath = $null
@@ -484,6 +513,8 @@ function Start-SelectedModel {
             ProcessId = [int]$process.Id
             Executable = Get-RelativeWorkspacePath -FullPath $exePath
             ModelFile = [string]$profile.ModelFile
+            LaunchProfilePath = Get-RelativeWorkspacePath -FullPath $effectiveProfilePath
+            LaunchProfileSha256 = (Get-FileHash -LiteralPath $effectiveProfilePath -Algorithm SHA256).Hash.ToLowerInvariant()
             Port = $port
             StartedAt = (Get-Date).ToString('o')
             ManagedByLauncher = $true
@@ -544,7 +575,12 @@ while ($true) {
             '1' { Start-SelectedModel }
             '2' { Show-ModelCatalogue }
             '3' { Show-KoboldStatus }
-            '4' { Stop-ManagedKobold }
+            '4' {
+                $runtimeManagerPath = Join-Path $WorkspaceRoot 'Launcher\Modules\RuntimeManager\run.ps1'
+                . $runtimeManagerPath -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $runtimeManagerPath) -LibraryMode
+                [void](Stop-CurrentManagedRuntime)
+                [void](Read-Host 'Press Enter to return')
+            }
             '5' { Open-ProfileDirectory }
             '6' { Invoke-KoboldDiagnostics }
             '0' { return }

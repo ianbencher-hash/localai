@@ -269,3 +269,16 @@ function Clear-LocalAIStandaloneQueueWithArchive {
     if ($null -eq $Queue.PSObject.Properties['UpdatedAt']) { $Queue | Add-Member -NotePropertyName UpdatedAt -NotePropertyValue (Get-Date).ToString('o') } else { $Queue.UpdatedAt = (Get-Date).ToString('o') }
     return [pscustomobject]@{Status='ArchivedAndCleared';ArchivedCount=$diskJobs.Count;ArchivePath=$archivePath;Message=('Archived and cleared all {0} queue job(s). Existing run logs were not changed.' -f $diskJobs.Count)}
 }
+
+
+function ConvertTo-LocalAIJsonCandidate {
+    [CmdletBinding()]
+    param([AllowEmptyString()][string]$Text='')
+    $raw=$Text
+    $normalized=$raw
+    $format='AsReturned_NoOuterFence'
+    $applied=$false
+    $match=[regex]::Match($raw,'(?is)^\s*\x60{3}(?:json)?\s*\r?\n(.*?)\r?\n\x60{3}\s*$')
+    if($match.Success){$normalized=$match.Groups[1].Value.Trim();$format='MarkdownFenceViolation_NormalizedSingleOuterFence';$applied=$true}
+    return [pscustomobject]@{RawText=$raw;NormalizedText=$normalized;RawFormatStatus=$format;NormalizationApplied=$applied}
+}
