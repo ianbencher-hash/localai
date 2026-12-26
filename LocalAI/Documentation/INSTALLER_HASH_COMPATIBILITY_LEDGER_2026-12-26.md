@@ -77,7 +77,7 @@ GitHub Actions run `51884242817` (run #95) completed successfully for the instal
 
 ## Local Execution Campaign source pair — historical provenance identified (2026-12-26)
 
-The user supplied `LocalAI-Blocked-Source-Files.zip` containing the current files from `C:\LocalAI`. Their provenance is now resolved: both files exactly match the same historical repository tree at commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08`. They remain **not yet accepted by the installer's compatibility policy** pending PM assessment, but they are no longer unexplained variants.
+The user supplied `LocalAI-Blocked-Source-Files.zip` containing the current files from `C:\LocalAI`. Their provenance is resolved: both files exactly match the same historical repository tree at commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08`. PM has **approved** adding these exact Git blob identities to the two path-specific installer compatibility arrays; the source correction and its historical/negative lifecycle tests are being implemented on PR #8. Exact-head CI remains pending.
 
 | Workspace-relative path | Size | Local SHA-256 | Git blob SHA-1 after CRLF normalization | PR #8 head Git blob SHA-1 | Exact historical tree match |
 |---|---:|---|---|---|---|
@@ -94,6 +94,6 @@ The current PR #8 payload contains those two later approved changes. The old loc
 
 The `execution-campaign-v0.5-integrated` branch head was also checked: its corresponding blob identities are `1a728e1dff5860b158c40236b1d8120e1792c7` and `f90ba5e1b778c37bd8797bcf299b0ce0f8fba5b1`. Neither matches the supplied pair.
 
-**Pending PM decision:** Whether to add these two exact historical Git blob IDs as path-scoped compatibility baselines. The regression must reproduce the exact `ee71e65` source pair in a disposable target and run the installer against it. It must also retain a negative test showing that an unknown source variant is rejected without changing any target bytes. Do not add these hashes or retry the target installation until PM review and exact-head CI are complete.
+**PM decision:** Approved in [PR #8 comment 8094851807](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8094851807). The installer source adds only these exact historical Git blob IDs to the corresponding path-specific arrays. The lifecycle regression checks out the exact `ee71e65` source pair, stages it in a disposable canonical-main workspace, and verifies package-hash replacement. A separate unknown-variant test must prove rejection with all disposable workspace file paths and SHA-256 values unchanged. Exact-head CI remains pending. PM approval does not authorize local installation, whole-directory replacement, or PR merge.
 
 The operator's estimate of roughly 10–20 interrupted/truncated chats remains a hypothesis about the wider development/handoff history. The repository history does contain explicit truncation/orphan-fragment repairs in the same engine, but the two supplied files specifically are clean historical source versions. See [Execution Campaign source-provenance incident](EXECUTION_CAMPAIGN_SOURCE_PROVENANCE_INCIDENT_2026-12-26.md) for the full evidence and recovery recommendation.

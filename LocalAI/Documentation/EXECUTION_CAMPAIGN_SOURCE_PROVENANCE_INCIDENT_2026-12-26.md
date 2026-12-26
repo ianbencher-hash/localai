@@ -1,6 +1,6 @@
 # Execution Campaign workspace source-provenance incident — 2026-12-26
 
-**Status: PARTIALLY RESOLVED — exact historical provenance identified; PM decision on compatibility acceptance and corrected regression remains open.**  
+**Status: PM-APPROVED IMPLEMENTATION — exact historical provenance identified; path-scoped compatibility and corrected lifecycle regression authorized; exact-head CI pending.**  
 **Affected package:** `LocalAI_ExecutionCampaign_v0.5`  
 **Affected workspace paths:**
 - `Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1`
@@ -103,9 +103,9 @@ The current PR branch contains a rapid sequence of edits to the same `ExecutionC
 | 2026-12-25 23:23:48 | [`ff904ba`](https://github.com/ianbencher-hash/localai/commit/ff904ba333618f472d3eedfca763b24150599ce4) | Repair Qwen36 diagnostics insertion |
 | 2026-12-25 23:25:00 | [`d7e7f4c`](https://github.com/ianbencher-hash/localai/commit/d7e7f4c69ab0601189e265fa8529888ea16d35b0) | Remove duplicate diagnostics tail after exit |
 
-This history corroborates a real pattern of partial/truncated edits and later cleanup in the relevant source area. It does not demonstrate that each commit corresponds to a separate chat. Nor does it yet connect the two supplied local hashes to a particular commit, session, or package.
+This history corroborates a real pattern of partial/truncated edits and later cleanup in the relevant source area. It does not demonstrate that each commit corresponds to a separate chat. The two supplied local hashes are now conclusively connected to the same exact repository tree at commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08`; they are a coherent pre-fix source pair, not unexplained fragments.
 
-The operator's estimate of 10–20 affected chats is recorded as an operator assessment, not an independently verified count. The most defensible interpretation is that the workspace may contain accumulated, partially reconciled work from multiple handoffs. The exact lineage and intended precedence of the local edits remain unknown.
+The operator's estimate of 10–20 affected chats remains an operator hypothesis, not an independently verified count. The exact lineage of these two files is resolved to `ee71e65`; the wider workspace may still contain accumulated or partially reconciled work from other handoffs, but the new inventory has not yet been compared with the repository and that wider hypothesis is not established by these two files.
 
 ## Current root-cause statement
 
@@ -118,15 +118,15 @@ The operator's estimate of 10–20 affected chats is recorded as an operator ass
 ## Required recovery procedure
 
 1. **Preserve the supplied files as immutable evidence.** Their byte hashes and exact Git tree provenance are recorded above.
-2. **Obtain PM assessment.** Decide whether the two exact pre-fix Git blob identities from commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08` should be added as path-scoped installer compatibility baselines.
-3. **Correct the regression.** Reproduce the exact historical `ee71e65` source pair in a disposable workspace, then run the installer and verify that the current payload replaces them correctly. Do not overwrite the historical fixture with package files before the compatibility check.
-4. **Retain a negative test.** An unknown content variant must still be rejected before any file changes. Verify byte-for-byte state preservation.
-5. **Run Windows PowerShell 5.1 CI** for the historical upgrade, normal install/idempotence, rollback, and unknown-variant rejection.
-6. **Retry the target installer only after PM approval and exact-head CI success.** No target operation is authorized by this incident record.
+2. **PM approval recorded.** PM explicitly approved the exact historical Git blob identities as path-scoped compatibility baselines and authorized the corrected disposable lifecycle regression ([PR #8 decision comment](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8094851807)).
+3. **Apply the narrow compatibility correction.** The installer allowlists only the exact `ee71e65` engine and module-runner blobs under their respective paths; the existing Git-blob-to-local-SHA256 conversion and fail-closed policy remain in place.
+4. **Correct the regression.** CI checks out commit `ee71e65`, copies those actual historical files into a disposable canonical-main workspace, runs the installer, and verifies all package manifest hashes after replacement.
+5. **Retain a negative test.** The regression modifies the historical engine, runs the installer, and compares every file path and SHA-256 in the disposable workspace before/after to prove rejection occurs without file changes.
+6. **Run exact-head Windows PowerShell 5.1 CI** for the historical upgrade, unknown-variant rejection, normal install/idempotence, and rollback. Target installation remains separately unauthorized; CI success does not authorize target mutation or merge.
 
 ## Current governance and safety state
 
-- PR #8 is OPEN and UNMERGED, targeting `execution-campaign-v0.5-clean-main`; head at the time of this report: `41c8fd4ccc00fdf0e509144b4df33d7c44704623`.
+- PR #8 remains OPEN and UNMERGED, targeting `execution-campaign-v0.5-clean-main`. The approved changes are repository implementation and disposable CI tests only; no merge or target operation is authorized.
 - PR #7 remains OPEN and UNMERGED, with no changes made by this incident.
 - No source file on the user's machine was modified by either reported installer attempt.
 - No target installation, runtime, inference, benchmark, queue, model, or preset operation was performed as part of this investigation.
