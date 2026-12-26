@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (Executioner continuity checkpoint independently verified; Phase 3 still awaits a scoped PM order)
+**Last updated:** 2026-12-27 (Phase 3 thermal-pacing order issued; Phase 4 deferred pending benchmark analysis and next-batch scope)
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -327,9 +327,11 @@ The current known sequence, derived from recovery order [8083978967](https://git
 2. **Phase 2.2 — Qwen4/RustingStrata route:** ISSUED under Issue #5 comment [8101323965](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8101323965). It wires the already-present Qwen4-owned lifecycle adapter into a distinct visible menu route; no Qwen4 runtime or inference is authorized.
 3. **Phase 2.3 — KoboldCpp orchestration:** next after Phase 2.2, from recovery order item 6. Task Scale and Sequential Drift Qualification must use RuntimeManager for verified start/port ownership/clean stop, without conflating KoboldCpp and RustingStrata.
 4. **Phase 2 item 7 — legacy 42-request option-9 isolation:** already accepted at source/CI in PR #8 under PM acceptance [8087927534](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8087927534); do not reopen absent contradictory evidence.
-5. **Phase 3 — workload-aware thermal pacing:** after Phase 2 routing/lifecycle defects. Reconcile active paths, remove obsolete fixed cooldowns from active benchmark paths, preserve recovery-safe CPU ceiling/restoration; do not claim temperature telemetry where none exists.
-6. **Phase 4 — menu decluttering:** after Phase 3. Hide deferred/unapproved menu paths while keeping implementation and installed files intact. Verify real menu visibility and dispatch without launching workloads.
-7. **Final integration and one-update delivery:** only after all preceding known bug-fix work has passed PM review. Assemble the approved fixes in dependency order into one coherent update/package, run the final package/install lifecycle regressions, and prepare a concise user handover.
+5. **Phase 3 — workload-aware thermal pacing:** **ISSUED** on 2026-12-27 under Issue #5 comment [8106074256](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106074256). Source/CI only; exact scope and exclusions are in the controlling order.
+6. **Controlled TaskScale / Sequential Drift benchmark and analysis gate:** after Phase 3 source/CI acceptance, but only after a separate PM/user decision on the permitted target-side validation and release boundary. No target benchmark is authorized by the Phase 3 order. Analyse those results before defining the next major batch.
+7. **Next major benchmark batch — definition and implementation:** derive the workload, evidence and acceptance requirements from the preceding benchmark analysis; issue a separate PM order. Keep benchmark engine/configuration implementation separate from menu cleanup, while ensuring the approved entrypoints and user-visible actions are known before the menu pass.
+8. **Phase 4 — menu decluttering:** **DEFERRED** until after the controlled benchmark/analysis gate and definition of the next batch's approved entrypoints. Coordinate the menu inventory and navigation design with the approved next-batch routes to avoid an immediate second menu rewrite. Keep menu cleanup as a separate implementation/PR from benchmark-engine changes; verify actual visibility, selectability and dispatch without launching workloads.
+9. **Final integration and one-update delivery:** only after the approved bug-fix, benchmark-batch and menu work has passed PM review. Assemble approved changes in dependency order into one coherent update/package, run final package/install lifecycle regressions, and prepare the practical Windows handover. Any earlier target-validation package or release boundary requires an explicit PM/user decision; do not bypass the existing no-interim-installer constraint.
 
 This is the current known recovery backlog, not a promise that no new defect will be found while testing. If new defects emerge, add them to the sequence through evidence-backed PM triage; do not silently reorder existing work.
 
@@ -685,7 +687,7 @@ No target runtime, model, real API, inference, qualification/benchmark/matrix, q
 - PR #11 Executioner continuity: open/unmerged, still based on `workbench-v017-preserve-only-regression-v0.1` at `5e7c421f187f6e30abb4954e206c1718923e72b6`; it changes only `EXECUTIONER_STATE.md`. Verified update head `1a2499b765ead8b7d49d7e43d79623ee656acef4`, blob `1d6e4adfd56523c5085065d1aef839d6b52c5520`.
 - PR #9 remains the PM-owned continuity-document PR; this PM_STATE file is maintained on `project-continuity-context-2026-12-26`.
 - Phase 2.1, Phase 2.2 and Phase 2.3 are now accepted at source/CI level. The existing Phase 2 item 7 option-9 isolation remains accepted under PR #8.
-- Phase 3 workload-aware thermal pacing remains the next scheduled programme phase; it is **not started or authorized by this acceptance** and requires its own scoped PM order. Phase 4 menu decluttering remains later and blocked behind Phase 3.
+- Subsequent PM sequencing decision (2026-12-27): Phase 3 was later issued under Issue #5 comment [8106074256](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106074256), with source/CI-only authority. Phase 4 is now deferred until after separately authorized TaskScale/Sequential Drift benchmark analysis and definition of the next major batch's entrypoints.
 - Preserve the user's delivery requirement: do not issue an interim installer/update for this PR. After all scheduled bug-fix phases are complete and accepted, prepare one consolidated functioning update/package and the short Windows software checklist, explicitly verifying that actual menu entries are visible/selectable, dispatch reaches the correct feature/runtime, return/error and owner-cleanup paths work, and intended benchmark entrypoints launch, complete and write expected records. Distinguish CI evidence from target/user checks; do not claim target qualification before those checks occur.
 
 
@@ -706,3 +708,26 @@ The current Executioner record carries forward the PM's Phase 2.3 source/CI acce
 This is a continuity-document update only. It does not start Phase 3 or Phase 4, authorize implementation, merge any PR, authorize an installer/update, or authorize target runtime, model, inference, benchmark, queue or workstation activity. The new PR #11 head/blob above supersede earlier PR #11 continuity identities recorded in dated historical sections; those old values remain historical and should not be used as the current file locator.
 
 **Next PM decision:** issue a separate, bounded Phase 3 workload-aware thermal-pacing order only after reviewing its scope and current active-path evidence. Until then, implementation remains stopped.
+
+
+## PM order and revised Phase 4 sequencing — 2026-12-27
+
+**Phase 3 is ISSUED.** Controlling order: [Issue #5 comment 8106074256](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106074256). It authorizes only bounded source reconciliation and Windows PowerShell 5.1 synthetic push/PR CI for workload-aware pacing. The order stacks a new branch from the freshly re-fetched PR #14 head `33e64c7f977efaa61a9c301a954614da1c122264`, targeting PR #14's branch. It expressly prohibits target installation, runtime/model/API/inference/benchmark/queue activity, installer delivery, merge, workstation-setting changes, Phase 4, and next-batch implementation.
+
+### Source findings that define Phase 3
+
+- Shared workload policy: PR #8 base `ThermalPacing.ps1` blob `0ef535018824bbb280d3b650a52a65eddafe233e`. It classifies work from generation elapsed time and token counts, adjusts for consecutive heavy runs, and defaults to `Unavailable_TimerFallback`; it is not temperature telemetry.
+- Pipeline benchmark route: PR #8 `PipelineRunner/run.ps1` blob `2ab9f5cf084b2908cc7e791529857debbac6cd95` already applies this pacing to benchmark stages and intentionally does not apply it to ordinary interactive pipelines.
+- Standalone Workbench route: PR #8 runner blob `6db9d6823e66b0070ea309b07cdbc34e19328b51`, utility blob `404c7032d9213f8dadea10dd9552c1f2950e7852`, and registry blob `ad6ee8ef1427c83d5e5c8bf54c14975b5448ec91` already use workload-aware pacing and maintain resumable queue state. Legacy persisted per-job minimums and interrupted pacing must remain compatible; they must not be doubled with the adaptive interval.
+- Phase 2.3 TaskScale/Sequential Drift runner: PR #14 blob `d02005d421a7d007c273513bd0ca02dfa40d7a02`, policy blob `9ab3af8a47211069efcd517b789bd996c28814e0`, and separate cooldown helper blob `5eae7cc9abaf16c81641aacefd96746194e85378`. This path currently uses a fixed 30-second wait after every inference, or 60 seconds when generation time reaches 45 seconds. Phase 3 must reconcile this path with the shared workload-aware policy without weakening TaskScale/Drift runtime, sequence, checkpoint or cleanup guarantees.
+- Existing recovery-safe temporary processor ceiling: PR #8 blob `351415dc2074b4e32caf4adae11b3fb8fc0c48c2`. Preserve its write-ahead journal, lock, readback, rollback, exact AC/DC restoration and refusal to overwrite externally changed settings. No automatic new cap or workstation/fan/power-plan changes are authorized.
+
+### Phase 4 decision — supersedes immediate-after-Phase-3 scheduling
+
+The user's sequencing suggestion is accepted as the PM's current plan. Phase 4 menu decluttering will **not** follow Phase 3 immediately. It is deferred until after a separately authorized controlled TaskScale/Sequential Drift benchmark-and-analysis stage, and after the next major benchmark batch's approved requirements and entrypoints have been defined.
+
+The menu design should reflect the benchmark routes that will actually be retained and used, rather than hiding/rearranging items before those requirements are known. However, Phase 4 menu cleanup and the next benchmark batch's engine/configuration implementation must remain separate scoped work and separate PR reviews. Coordinate their design and timing; do not combine unrelated source changes merely to make one PR.
+
+The current order does not authorize the controlled benchmark stage, next batch or Phase 4. After Phase 3 review, PM/user must explicitly decide how the benchmark stage can be run while preserving the user's consolidated-update/no-interim-installer requirement. No implicit package, installation or target execution is authorized.
+
+**Current stop point:** Executioner may begin only the Phase 3 task as defined by Issue #5 comment 8106074256 and must stop for PM review after exact-head push and PR CI pass. Phase 4 remains DEFERRED; next major benchmark batch remains NOT AUTHORIZED.
