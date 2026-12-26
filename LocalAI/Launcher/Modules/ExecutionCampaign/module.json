@@ -14,6 +14,7 @@
     "Launcher\\Engine\\PipelineEngine.ps1",
     "Launcher\\Engine\\SelectedModelConfiguration.ps1",
     "Launcher\\Engine\\Compute\\ThermalPacing.ps1",
+    "Launcher\\Engine\\Benchmarks\\StandaloneBenchmarkUtilities.ps1",
     "Launcher\\Engine\\Compute\\TemporaryProcessorCeiling.ps1",
     "Launcher\\Modules\\PipelineRunner\\run.ps1",
     "Launcher\\Modules\\RuntimeManager\\run.ps1",

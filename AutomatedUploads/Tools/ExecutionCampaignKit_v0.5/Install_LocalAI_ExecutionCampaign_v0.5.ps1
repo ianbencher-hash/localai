@@ -78,6 +78,8 @@ $baselineHashes=@{
         '1fc48219bc9865229a744f4b3460f02372cea98770fa75359e1dee33f34c6293',
         'a34b9d03990655ad7672f4e8172036cd571204af2e09e93edcfde61c65323290',
         'c9c867c46ea2a3193b3fff9da9949447a8a34d85'
+        # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
+        '7aa79d8f297a5fa32d7dfcddcfbd5715cfece8e4f24620c62e17283588850461'
     )
     'launcher/modules/standalonebenchmarks/run.ps1'=@(
         '75dd3925f7ea7629e9aa212b105acfe05d9a08862e2de0877f7231458a77fd2a',
@@ -103,13 +105,19 @@ $baselineHashes=@{
         'e6fadc70639ec515fd98edbada48e0bd16c2069610c77991dbf653dde3af2c25',
         'fe1fe9718418e0f3e59691eb8c7aab53a646a7f6',
         'fd1263277428be3d3031586f3304b32995aff27f'
+        # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
+        'b21495e218735f8440682bf4c19ee44411565ddffb06dc12f25cff4e9d7d1f5b'
     )
     'launcher/modules/runtimemanager/run.ps1'=@(
         'f779e33e215e78d660cfef96b22e46131c4a8734',
         '14537d8c049a6fd95fc7479bf2e900b49b52ce8c'
+        # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
+        'de35bf364a1714818661174f34e8b4be4cb6ffb74989c5a664626cf2790ff967'
     )
     'launcher/modules/koboldcpp/run.ps1'=@(
         '9e50ed7c1dcb5d9a095fb543b5197ee8f5d41c43'
+        # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
+        'c6aa79e6c0b90b595f4947762c5dadad1bba81b750b935d9f8c076e46efbfc96'
     )
     'launcher/modules/qwen35inference/module.json'=@(
         'ece49e7f298f9d0d0c688458ee3c2268a2ea204b'
@@ -141,10 +149,14 @@ $baselineHashes=@{
     )
     'tools/qwen35runtimekit/readme_qwen35_runtimekit.txt'=@(
         '9274419aa7f3fefb4fd56e7adeb204e32fae5b48'
+        # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
+        '5c16b11f592ff9cb11a89919aab2615e735e3b533537117950ba7a81f62a6abb'
     )
     'launcher/engine/diagnostics/test-matchedpipelinepilot.ps1'=@(
         '8a54b7440463838613956b57201158e51063a29a',
         'd73a6388b0e0dbf2155225910df449ba4ac24492'
+        # Exact SHA-256 captured by the read-only LocalAI compatibility collector (2026-12-26).
+        'bb3d835ad99ae121c0bef577b21df474287043792739d232a589e3ffdf2910fd'
     )
     'launcher/engine/benchmarks/executioncampaignengine.ps1'=@(
         '326d93cbee16911379ceac8cab886d0199962778',
@@ -155,7 +167,11 @@ $baselineHashes=@{
         '7f747e15df4967158953542caf04db122424f064',
         'a0faba9b8395cca8ef9bd80f8991b5f1aac6ffe4',
         '62cf6ea88e1e34b682e61333d649b94cc618ab05',
-        '1a728e1dff5860b158c40236f6b1d8120e1792c7'
+        '1a728e1dff5860b158c40236f6b1d8120e1792c7',
+        # Exact current Execution Campaign engine source approved in PR #8.
+        '08d5736e3e25530adc030a01ae0b34806af7bcf4',
+        # PM-approved exact historical source from commit ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08 (2026-12-26).
+        '281487d1d0374e0b439e5598e30d6d43a5097a08'
     )
     'launcher/engine/diagnostics/test-executioncampaignv05.ps1'=@(
         '975434e814300672448802b61c01103f3ad4f7db',
@@ -178,7 +194,11 @@ $baselineHashes=@{
         '5dc2957d608954846bcb9d825cd8402efb01dfa1',
         'd5909f378ad911337343b31180a56ec99e61c994',
         '3bcba731746e7102b0936ce15c97ef39cfa08550',
-        'f90ba5e1b778c37bd8797bcf299b0ce0f8fba5b1'
+        'f90ba5e1b778c37bd8797bcf299b0ce0f8fba5b1',
+        # Exact current Execution Campaign module source approved in PR #8.
+        '0c2c75f90efc87261d94c8e5a5f4aef262897d4f',
+        # PM-approved exact historical source from commit ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08 (2026-12-26).
+        'bcf1a9686f44297115ffc21aeb8acce434a19071'
     )
     'config/benchmarks/executioncampaign/executioncampaign_v0.5.json'=@(
         '00d7e9faef3015fc60f2660580242a66117def37',
@@ -208,6 +228,48 @@ $baselineHashes=@{
     'config/benchmarks/executioncampaign/speculativeevidence/gemma-g0-g5-matched-bm-synth-001.json'=@(
         '4cd4ed80db10c6b23c2b79925134cf0d4ba91072'
     )
+    # Exact prior payload versions from LocalAI_BenchmarkCampaign_v0.6_install(2).zip.
+    'config/benchmarks/pipelines/matched_multimodel_support_pilot_v0160.json'=@(
+        'e7ed628167651996d810ce4b65bb85913b3476a75c72e36e8122312fef3b2284'
+    )
+    'config/pipelines/pilot_causal_deepseektracegemma_v0160.json'=@(
+        'ddf9556955f895429c48a1b7a54667dc9d0221f5649475b68f94ab4ac75a8904'
+    )
+    'config/pipelines/pilot_causal_gemmadirect_v0160.json'=@(
+        'f4d7396ed2c7f4f983269e6037fe4ee8ca03419497937b193aeeefb10708d0b8'
+    )
+    'config/pipelines/pilot_kestrel_gemmacontrol_v0160.json'=@(
+        'd825cfcac6b77ccca77107a337cb277967f4610c10738634a914a599dedcd9c3'
+    )
+    'config/pipelines/pilot_kestrel_phispecialists_v0160.json'=@(
+        '441bc0f8ea6c0900c3c385d73f9d1ff0ae7d4d73a6bc8778a0d1cfd62b244f97'
+    )
+    'config/pipelines/pilot_semantic_gemmadirect_v0160.json'=@(
+        'c8940cf88f73fbc3404e26fb4a8adcd4b7acab7491b62aa1480f3a8bca61b738'
+    )
+    'config/pipelines/pilot_semantic_phigemma_v0160.json'=@(
+        '2c9bc36627913969d2db38064688d4ea2f4c775b1bc3aedd79f30e631fe4e5fe'
+    )
+    'launcher/engine/selectedmodelconfiguration.ps1'=@(
+        '53fa8d49577d4231471768028c6d71c71a6f0c2120488b1c235ac3aa1c8ff77b'
+    )
+    'launcher/engine/compute/thermalpacing.ps1'=@(
+        '380bba39a9f3d31bbf6b26a7b075ac537cc27691c6953774c4fbabc88cb0d2a7'
+    )
+    'launcher/engine/diagnostics/test-selectedmodelpresetintegration.ps1'=@(
+        '747b124a379981c6144091b519ef766d8822e12a8c2d8b684c6d305f1672ae05'
+    )
+    'launcher/engine/diagnostics/test-thermalpacing.ps1'=@(
+        'edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52'
+    )
+    'launcher/engine/diagnostics/test-benchmarkcampaignv0160.ps1'=@(
+        'ebc3e9e9b49a88a555d8ce50bd3cff70d60a51fe174d203800a7b3967021fea3',
+        # Exact SHA-256 from the previously delivered LocalAI_BenchmarkMenu_v0.7 package.
+        'd971e96acffc25d5b97a4c0b71c7b8ef787517ff621ad8f2152da0b3de3c6c3f',
+        # Exact SHA-256 of the diagnostic in LocalAI_ExecutionCampaign_v0.5 installer v2.
+        '8f43340ef394c0758f9178deb9b3ca8ab9a70f799ac82be5dbd6e898c94d8987'
+    )
+
 }
 function Test-ExactStandaloneWorkbenchV017Pair {
     param(
@@ -327,6 +389,8 @@ if($preserveStandaloneV017){
     if([string]$localStandaloneModule.Version -ne '0.17.0' -or @($localStandaloneModule.RequiredPaths).Count -lt 10){
         throw 'The recognized Standalone Workbench module manifest does not match the expected v0.17.0 contract. No files have been modified.'
     }
+
+    
 
 }
 # Convert exact Git blob SHA-1 baselines to the equivalent local SHA-256.

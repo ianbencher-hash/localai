@@ -228,7 +228,10 @@ function Qualify-RustingStrata189Qwen36 {
 }
 function Start-RustingStrata189Qwen36 {
     if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'RustingStrata 1.8.9 server start cancelled.' -ForegroundColor Yellow; return }
-    [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot)
+    $smokeRunId=Get-Qwen36AcceptedTechnicalSmokeRunId
+    $smokePath=Resolve-Qwen36AcceptedSmokeRecordPath -WorkspaceRoot $WorkspaceRoot -RunId $smokeRunId
+    Write-Host ('Reusing accepted technical smoke '+$smokeRunId+'; no completion request will be sent.') -ForegroundColor Green
+    [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot -QualifiedSmokeRecordPath $smokePath -WaiveHistoricalEnvironmentMatch)
 }
 function Stop-RustingStrata189Qwen36 {
     Stop-Qwen36Server -StatePath $release189StatePath
@@ -592,7 +595,7 @@ while ($true) {
     Write-Host ' 16. Run short experimental RustingStrata technical benchmark'
     Write-Host ' 17. Download RustingStrata v1.8.9 Windows x64 only'
     Write-Host ' 18. Qualify RustingStrata v1.8.9 + RX 6600M Vulkan (no model load)'
-    Write-Host ' 19. Start Qwen3.6 on RustingStrata v1.8.9 and run exact visible API smoke x3'
+    Write-Host ' 19. Start Qwen3.6 on RustingStrata v1.8.9; reuse accepted smoke (no inference)'
     Write-Host ' 20. Unload Qwen3.6 and stop the exact owned RustingStrata 1.8.9 process'
     Write-Host ' 21. Run short RustingStrata 1.8.9 technical benchmark'
     Write-Host '  0. Return to main launcher'

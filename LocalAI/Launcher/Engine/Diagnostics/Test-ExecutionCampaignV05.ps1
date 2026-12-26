@@ -94,9 +94,23 @@ try{
     Add-Check 'BM-DISTILL continuation scene pins identical task, 700-token output and exact 3072 context' ([string]$distillContinuation.BenchmarkId -eq 'BM-DISTILL-CONTINUATION-001' -and [int]$distillContinuation.MaxTokens -eq 700 -and [int]$distillContinuation.ContextTokens -eq 3072 -and [int]$distillContinuation.SafetyMarginTokens -eq 192) 'Continuation scene identity/budget mismatch.'
     $engineAstTokens=$null;$engineAstErrors=$null
     $engineAst=[System.Management.Automation.Language.Parser]::ParseInput($engineComponentText,[ref]$engineAstTokens,[ref]$engineAstErrors)
-    $pureNames=@('New-ECJob','Add-ECDistillStringValues','Get-ECDistillWordCount','Test-ECDistillPacket','Test-ECDistillContinuationOutput','Get-ECDistillTextHash','Get-ECDistillComponentEconomyMetrics','Get-ECDistillContinuationPrompt','Get-ECQwenSupportedContextTiers','New-ECQwenSceneContextPlan','Test-ECQwenRuntimeIdentityContext','Get-ECQwenFailureScope','Get-ECQwenHoldTargets','Test-ECGemmaArchivedPairContract','New-ECGemmaSpeculativeJobs')
+    $pureNames=@(
+        'New-ECJob','Add-ECDistillStringValues','Get-ECDistillWordCount','Test-ECDistillPacket','Test-ECDistillContinuationOutput','Get-ECDistillTextHash','Get-ECDistillComponentEconomyMetrics','Get-ECDistillContinuationPrompt',
+        'Get-ECQwenSupportedContextTiers','New-ECQwenSceneContextPlan','Test-ECQwenRuntimeIdentityContext','Get-ECQwenFailureScope','Get-ECQwenHoldTargets',
+        'Get-ECProperty','ConvertTo-ECJson','Get-ECHashText','Get-ECQwenCanonicalMessages','ConvertTo-ECQwenRequestParameters',
+        'New-ECQwenCompletionRequest','New-ECQwenMessagesCountRequest','Test-ECQwenMessageParity','Get-ECQwenPromptInputFingerprint',
+        'Test-ECQwenTemplateDeterminism','Get-ECQwenTemplateIdentity','Get-ECQwenRenderContractFingerprint','Get-ECQwenOrderedPilotJobs',
+        'Get-ECQwen36PilotReleaseDefinition','New-ECQwen36PilotReleaseCells','Test-ECQwen36StoppedRuntimeRecord','Test-ECQwen36SmokeStateLink',
+        'Test-ECGemmaArchivedPairContract','New-ECGemmaSpeculativeJobs'
+    )
     $pureFunctions=@($engineAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $pureNames -contains $node.Name},$true))
     foreach($functionAst in $pureFunctions){. ([scriptblock]::Create($functionAst.Extent.Text))}
+    $qwen36LifecycleText=Get-LocalText 'Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
+    $lifeTokens=$null;$lifeErrors=$null
+    $lifeAst=[System.Management.Automation.Language.Parser]::ParseInput($qwen36LifecycleText,[ref]$lifeTokens,[ref]$lifeErrors)
+    $lifePureNames=@('Get-Qwen36OptionalPropertyValue','Get-Qwen36AcceptedTechnicalSmokeRunId','Test-Qwen36QualifiedSmokeRecord')
+    $lifePureFunctions=@($lifeAst.FindAll({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $lifePureNames -contains $node.Name},$true))
+    foreach($functionAst in $lifePureFunctions){. ([scriptblock]::Create($functionAst.Extent.Text))}
     $script:ECManifest=$campaign
     $engineQwen36Tiers=@(Get-ECQwenSupportedContextTiers -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL')
     $engineQwen4Tiers=@(Get-ECQwenSupportedContextTiers -ModelId 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS')
@@ -234,6 +248,189 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     Add-Check 'Component economy counts helper cost and leaves relief dispositions human-gated' ($metrics.HelperPromptTokens -eq 120 -and $metrics.HelperCompletionTokens -eq 90 -and $metrics.WholeRoutePromptTokensAssisted -eq 1020 -and $metrics.WholeRouteCompletionTokensAssisted -eq 520 -and $metrics.FinalQualityDisposition -eq 'PENDING_HUMAN_REVIEW' -and $metrics.ContextReliefDisposition -eq 'PENDING_HUMAN_REVIEW_MATERIALITY_AND_QUALITY' -and $metrics.WorkloadReliefDisposition -eq 'PENDING_HUMAN_REVIEW' -and $null -eq $metrics.PSObject.Properties['Efficient']) 'No automatic efficiency flag or promotion.'
     Add-Check 'BM-DISTILL has real packet, release, pair preflight, comparator and outcome review paths' ($engineComponentText.Contains('Invoke-ECComponentDistillPacket') -and $engineComponentText.Contains('Release-ECComponentDistillContinuation') -and $engineComponentText.Contains('Invoke-ECComponentDistillComparison') -and $engineComponentText.Contains('Test-ECDistillPairContextFit') -and $engineComponentText.Contains('Set-ECDistillOutcomeReview') -and $engineComponentText.Contains('RequiredContextTokens 3072')) 'Missing required execution path or pair context gate.'
 
+    # Qwen3.6 / RustingStrata 1.8.9 static and synthetic checks.
+    $q36Model=@($campaign.QwenModels|Where-Object {$_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL'})|Select-Object -First 1
+    $q36Api='Qwen3.6-35B-A3B-UD-Q2_K_XL'
+    $q36Scene=[pscustomobject]@{BenchmarkId='BM-WRITE-001';SystemPrompt='System fixture';UserPrompt='User fixture';MaxTokens=1500}
+    $q36Preset=[pscustomobject]@{temperature=1.0;top_p=0.95;top_k=20;min_p=0.0;presence_penalty=1.5;repetition_penalty=1.0;enable_thinking=$true}
+    $q36Models=[pscustomobject]@{data=@([pscustomobject]@{id=$q36Api})}
+    $q36Props=[pscustomobject]@{default_generation_settings=[pscustomobject]@{n_ctx=4096};total_slots=1;build_info=[pscustomobject]@{version='1.8.9'}}
+    $q36Identity=Test-ECQwenRuntimeIdentityContext -ModelList $q36Models -Props $q36Props -ExpectedModelApiName $q36Api -ExpectedContextTokens 4096 -RequireExactModelApiId $true -RequireBuildInfo $true
+    Add-Check 'Qwen36 exact API identity, context, slot count and runtime build information' ($q36Identity.Passed -and $q36Identity.ApiModelId -ceq $q36Api -and $q36Identity.TotalSlots -eq 1)
+    $q36NoSlotsProps=[pscustomobject]@{default_generation_settings=[pscustomobject]@{n_ctx=4096};build_info=[pscustomobject]@{version='1.8.9'}}
+    $q36NoSlots=Test-ECQwenRuntimeIdentityContext -ModelList $q36Models -Props $q36NoSlotsProps -ExpectedModelApiName $q36Api -ExpectedContextTokens 4096 -RequireExactModelApiId $true -RequireBuildInfo $true
+    Add-Check 'Qwen36 identity gate requires an explicit /props slot count' (-not $q36NoSlots.Passed -and @($q36NoSlots.Errors|Where-Object {$_ -eq 'RuntimeSlotCountMissing: /props did not expose total_slots.'}).Count -eq 1)
+    $q4Api='Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'
+    $q4NoSlotsModels=[pscustomobject]@{data=@([pscustomobject]@{id=$q4Api})}
+    $q4NoSlotsProps=[pscustomobject]@{default_generation_settings=[pscustomobject]@{n_ctx=4096}}
+    $q4NoSlots=Test-ECQwenRuntimeIdentityContext -ModelList $q4NoSlotsModels -Props $q4NoSlotsProps -ExpectedModelApiName $q4Api -ExpectedContextTokens 4096
+    Add-Check 'Qwen36 strict slot-count requirement does not alter Qwen4 compatibility' ($q4NoSlots.Passed -and $null -eq $q4NoSlots.TotalSlots)
+    $q36Lookalike=[pscustomobject]@{data=@([pscustomobject]@{id=($q36Api+'-copy')})}
+    $q36BadIdentity=Test-ECQwenRuntimeIdentityContext -ModelList $q36Lookalike -Props $q36Props -ExpectedModelApiName $q36Api -ExpectedContextTokens 4096 -RequireExactModelApiId $true -RequireBuildInfo $true
+    Add-Check 'Qwen36 rejects API model suffix/lookalikes' (-not $q36BadIdentity.Passed)
+    $q36Count=New-ECQwenMessagesCountRequest -ApiModelId $q36Api -Scene $q36Scene
+    $q36Completion=New-ECQwenCompletionRequest -ApiModelId $q36Api -Scene $q36Scene -PresetParameters $q36Preset
+    $q36Parity=Test-ECQwenMessageParity -CountRequest $q36Count -CompletionRequest $q36Completion
+    Add-Check 'Qwen36 count/completion preserve messages and explicit thinking' ($q36Parity.Passed -and $q36Count.Body.thinking.type -ceq 'enabled' -and $q36Completion.Body.chat_template_kwargs.enable_thinking -eq $true)
+    Add-Check 'Qwen36 maps canonical repetition_penalty to API repeat_penalty' ($q36Completion.Body.repeat_penalty -eq 1.0 -and $null -eq $q36Completion.Body.PSObject.Properties['repetition_penalty'])
+    $q36Unknown=$false
+    try{$null=ConvertTo-ECQwenRequestParameters -Parameters ([pscustomobject]@{temperature=1;unsupported_sampler=1;enable_thinking=$true})}catch{$q36Unknown=$true}
+    Add-Check 'Qwen36 serializer rejects unsupported sampler keys' $q36Unknown
+    $q36Args=@('serve','--model','Qwen3.6.gguf','--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')
+    $q36Build=[pscustomobject]@{version='1.8.9'}
+    $q36Template=Test-ECQwenTemplateDeterminism -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36Api -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride ''
+    Add-Check 'Qwen36 template contract pins 1.8.9/default GGUF renderer' $q36Template.Passed
+    $q36Override=Test-ECQwenTemplateDeterminism -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36Api -RuntimeBuildInfo $q36Build -ServerArguments ($q36Args+@('--chat-template','custom')) -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride ''
+    Add-Check 'Qwen36 template contract rejects custom renderer arguments' (-not $q36Override.Passed)
+    $q36Hash1=Get-ECQwenTemplateIdentity -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36Api -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride '' -ContextTokens 4096
+    $q36Hash2=Get-ECQwenTemplateIdentity -RuntimeId 'RustingStrata-1.8.9-Vulkan' -RuntimeSHA256 ('a'*64) -ModelSHA256 ('b'*64) -ApiModelId $q36Api -RuntimeBuildInfo $q36Build -ServerArguments $q36Args -RuntimeEnvironment @{} -RendererMode 'GGUF_DEFAULT_TEMPLATE' -JinjaEnabled $false -ChatTemplateOverride '' -ContextTokens 4096
+    Add-Check 'Qwen36 render-contract fingerprint is stable SHA-256' ($q36Hash1 -ceq $q36Hash2 -and $q36Hash1 -match '^[0-9a-f]{64}$')
+    $q36PromptExpected=[ordered]@{
+        Messages=@(
+            [ordered]@{role='system';content='System fixture'},
+            [ordered]@{role='user';content='User fixture'}
+        )
+        Thinking=[ordered]@{type='enabled';preserve_thinking=$true;reasoning_effort='server-default'}
+    }
+    $q36PromptExpectedHash=Get-ECHashText -Text (ConvertTo-ECJson -Object $q36PromptExpected)
+    $q36PromptActualHash=Get-ECQwenPromptInputFingerprint -Scene $q36Scene
+    Add-Check 'Qwen36 prompt fingerprint records preserve_thinking=true, the RustingStrata 1.8.9 default' ($q36PromptActualHash -ceq $q36PromptExpectedHash)
+    $q36TemplateExpected=[ordered]@{
+        RuntimeId='RustingStrata-1.8.9-Vulkan'
+        RuntimeSHA256=('a'*64)
+        ModelSHA256=('b'*64)
+        ApiModelId=$q36Api
+        RuntimeBuildInfo=$q36Build
+        ServerArguments=@($q36Args)
+        RuntimeEnvironment=@{}
+        RendererMode='GGUF_DEFAULT_TEMPLATE'
+        JinjaEnabled=$false
+        ChatTemplateOverride=''
+        ContextTokens=4096
+        ThinkingMode='Enabled'
+        ReasoningEffort='ServerDefault'
+        PreserveThinking=$true
+    }
+    $q36TemplateExpectedHash=Get-ECHashText -Text (ConvertTo-ECJson -Object $q36TemplateExpected)
+    Add-Check 'Qwen36 template identity records PreserveThinking=true, the RustingStrata 1.8.9 default' ($q36Hash1 -ceq $q36TemplateExpectedHash)
+    $q36CanonicalMessages=Get-ECQwenCanonicalMessages -Scene $q36Scene
+    Add-Check 'Qwen36 seven-request pilot render input remains system/user only with no assistant history' (@($q36CanonicalMessages).Count -eq 2 -and @($q36CanonicalMessages|Where-Object {$_.role -eq 'assistant'}).Count -eq 0)
+    $q36Budgets=@{'BM-CHRON-001'=1400;'BM-SYNTH-001'=1100;'BM-WRITE-001'=1500;'BM-SEMANTIC-001'=1200}
+    $q36Thresholds=@{'BM-CHRON-001'=2120;'BM-SYNTH-001'=2420;'BM-WRITE-001'=2020;'BM-SEMANTIC-001'=2320}
+    $q36BudgetChecks=$true
+    foreach($sceneId in $q36Budgets.Keys){
+        $sceneRow=@($campaign.QwenScenes|Where-Object {$_.BenchmarkId -ceq $sceneId})
+        if($sceneRow.Count -ne 1 -or [int]$sceneRow[0].MaxTokens -ne $q36Budgets[$sceneId]){$q36BudgetChecks=$false;continue}
+        $plan=New-ECQwenSceneContextPlan -ModelId $q36Api -SceneId $sceneId -PromptTokens $q36Thresholds[$sceneId] -MaxTokens $q36Budgets[$sceneId] -TemplateReserveTokens 384 -SafetyMarginTokens 192 -SupportedContextTiers @(4096)
+        if($plan.ContextTokens -ne 4096 -or $plan.RequiredTokens -ne 4096 -or -not $plan.OutputBudgetPreserved){$q36BudgetChecks=$false}
+    }
+    Add-Check 'Four Qwen scenes retain exact output budgets and 4096 fit boundaries' $q36BudgetChecks 'Prompt thresholds are 2120/2420/2020/2320 with 384 and 192 reserves.'
+    $q36OverHeld=$false
+    try{$null=New-ECQwenSceneContextPlan -ModelId $q36Api -SceneId 'BM-WRITE-001' -PromptTokens 2021 -MaxTokens 1500 -TemplateReserveTokens 384 -SafetyMarginTokens 192 -SupportedContextTiers @(4096)}catch{$q36OverHeld=$_.Exception.Message -match 'SceneContextFitFailure'}
+    Add-Check 'Qwen36 over-budget prompt holds without output clamping or another context tier' $q36OverHeld
+
+    $q36Jobs=New-Object System.Collections.ArrayList
+    foreach($sceneId in @($campaign.QwenPilot.BaselineScenes)){
+        [void]$q36Jobs.Add([pscustomobject]@{SceneId=$sceneId;PresetId=$q36Model.BaselinePreset.Id;LaneType='PilotBaseline'})
+    }
+    foreach($probe in @($campaign.QwenPilot.CompoundProbes|Sort-Object PresetIndex)){
+        $preset=$q36Model.CompoundPresets[[int]$probe.PresetIndex]
+        [void]$q36Jobs.Add([pscustomobject]@{SceneId=$probe.SceneId;PresetId=$preset.Id;LaneType='PilotCompoundProbe'})
+    }
+    $q36Ordered=@(Get-ECQwenOrderedPilotJobs -Jobs @($q36Jobs.ToArray()) -Model $q36Model -PilotDefinition $campaign.QwenPilot)
+    $q36Expected=@()
+    $q36Expected+=('BM-CHRON-001|'+$q36Model.BaselinePreset.Id)
+    $q36Expected+=('BM-SYNTH-001|'+$q36Model.BaselinePreset.Id)
+    $q36Expected+=('BM-WRITE-001|'+$q36Model.BaselinePreset.Id)
+    $q36Expected+=('BM-SEMANTIC-001|'+$q36Model.BaselinePreset.Id)
+    $q36Expected+=('BM-SYNTH-001|'+$q36Model.CompoundPresets[0].Id)
+    $q36Expected+=('BM-WRITE-001|'+$q36Model.CompoundPresets[1].Id)
+    $q36Expected+=('BM-SEMANTIC-001|'+$q36Model.CompoundPresets[2].Id)
+    $q36Actual=@($q36Ordered|ForEach-Object {$_.SceneId+'|'+$_.PresetId})
+    $q36OrderErrors=New-Object System.Collections.ArrayList
+    if(@($q36Ordered).Count -ne 7){[void]$q36OrderErrors.Add(('Expected 7 ordered requests; found '+@($q36Ordered).Count))}
+    if(@($q36Actual).Count -ne 7){[void]$q36OrderErrors.Add(('Actual sequence contains '+@($q36Actual).Count+' items.'))}
+    for($q36Index=0;$q36Index -lt [math]::Min(@($q36Actual).Count,7);$q36Index++){
+        if([string]$q36Actual[$q36Index] -cne [string]$q36Expected[$q36Index]){[void]$q36OrderErrors.Add(('Index '+$q36Index+': actual='+[string]$q36Actual[$q36Index]+' expected='+[string]$q36Expected[$q36Index]))}
+    }
+    Add-Check 'Qwen36 pilot order is four baselines then A/B/C' (@($q36OrderErrors).Count -eq 0) (@($q36OrderErrors) -join '; ')
+
+    $script:ECManifest=$campaign
+    $q36BaseDef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'BASELINE:BM-CHRON-001' -Model $q36Model -PilotDefinition $campaign.QwenPilot
+    $q36ADef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'PRESET-A' -Model $q36Model -PilotDefinition $campaign.QwenPilot
+    $q36BDef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'PRESET-B' -Model $q36Model -PilotDefinition $campaign.QwenPilot
+    $q36CDef=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit 'PRESET-C' -Model $q36Model -PilotDefinition $campaign.QwenPilot
+    $q36BaseCells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36BaseDef -PilotDefinition $campaign.QwenPilot
+    $q36ACells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36ADef -PilotDefinition $campaign.QwenPilot
+    $q36BCells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36BDef -PilotDefinition $campaign.QwenPilot
+    $q36CCells=New-ECQwen36PilotReleaseCells -Model $q36Model -ReleaseDefinition $q36CDef -PilotDefinition $campaign.QwenPilot
+    $q36ReleaseShape=(@($q36BaseCells).Count -eq 3 -and @($q36ACells).Count -eq 12 -and @($q36BCells).Count -eq 12 -and @($q36CCells).Count -eq 12 -and @($q36BaseCells|Where-Object {$_.ReuseCandidate}).Count -eq 1 -and @($q36ACells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($q36BCells|Where-Object {$_.ReuseCandidate}).Count -eq 0 -and @($q36CCells|Where-Object {$_.ReuseCandidate}).Count -eq 0)
+    Add-Check 'Qwen36 release units partition the 48 cells and only baseline rep 1 can be reused' $q36ReleaseShape
+    $q36Gate=[pscustomobject]@{
+        Status='Passed';ModelId=$q36Api;ModelSha256=('b'*64);RuntimeId='RustingStrata-1.8.9-Vulkan';RuntimeSha256=('a'*64)
+        ModelPath='C:\LocalAI\Models\Qwen3.6.gguf';Executable='C:\LocalAI\Applications\RustingStrata\v1.8.9\rustingstrata.exe'
+    }
+    $q36Stopped=[pscustomobject]@{
+        Status='Stopped';StopPhase='Completed';UnloadStatus='Confirmed'
+        UnloadResponse=[pscustomobject]@{Success=$true;Unloaded=$true;Waiting=0}
+        ProcessStopMethod='ExactPidForceAfterApiUnload';ProcessId=1224;ProcessStartTimeUtc='2026-12-25T05:32:34Z';StoppedAt='2026-12-25T05:35:19Z'
+        ModelId=$q36Gate.ModelId;ModelSha256=$q36Gate.ModelSha256;RuntimeId=$q36Gate.RuntimeId;RuntimeSha256=$q36Gate.RuntimeSha256
+        ModelPath=$q36Gate.ModelPath;Executable=$q36Gate.Executable;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ContextTokens=4096
+        RendererMode='GGUF_DEFAULT_TEMPLATE';JinjaEnabled=$false;ChatTemplateOverride=''
+        SmokeStatus='Passed';SmokeRepetitions=3;SmokeRecordPath='C:\Temp\20261225_064253_897_debbbe0a.api-smoke.json'
+        SmokeEvidenceReused=$true;SmokeEvidenceRunId='20261225_064253_897_debbbe0a';HistoricalEnvironmentComparisonWaived=$true
+        ProcessGoneVerified=$true;PortFreeVerified=$true
+        System=[pscustomobject]@{ComputerName='SYNTHETIC-PC';OsCaption='Windows';OsVersion='10.0';GpuNames=@('AMD Radeon RX 6600M');GpuDriverVersions=@('synthetic-driver');Is64BitOperatingSystem=$true;Is64BitPowerShellProcess=$true;PowerShellVersion='5.1'}
+    }
+    $q36StoppedCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36Stopped -OwnerStatus ([pscustomobject]@{Owned=$false})
+    $q36BadWait=$q36Stopped|ConvertTo-Json -Depth 12|ConvertFrom-Json;$q36BadWait.UnloadResponse.Waiting=1
+    $q36BadWaitCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36BadWait -OwnerStatus ([pscustomobject]@{Owned=$false})
+    $q36LiveOwnerCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36Stopped -OwnerStatus ([pscustomobject]@{Owned=$true})
+    Add-Check 'Qwen36 stop evidence requires confirmed unload, zero waiting and stopped owner PID' ($q36StoppedCheck.Passed -and -not $q36BadWaitCheck.Passed -and -not $q36LiveOwnerCheck.Passed)
+    $q36WrongStopMethod=$q36Stopped|ConvertTo-Json -Depth 20|ConvertFrom-Json;$q36WrongStopMethod.ProcessStopMethod='ProcessExitedAfterApiUnload'
+    $q36WrongStopMethodCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36WrongStopMethod -OwnerStatus ([pscustomobject]@{Owned=$false})
+    Add-Check 'Qwen36 stopped evidence requires the exact PID stop method after unload' (-not $q36WrongStopMethodCheck.Passed -and @($q36WrongStopMethodCheck.Errors|Where-Object {$_ -eq 'ExactOwnerProcessStopMissing'}).Count -eq 1)
+    $q36NoPortProof=$q36Stopped|ConvertTo-Json -Depth 20|ConvertFrom-Json;$q36NoPortProof.PortFreeVerified=$false
+    $q36NoPortProofCheck=Test-ECQwen36StoppedRuntimeRecord -Gate $q36Gate -StoppedState $q36NoPortProof -OwnerStatus ([pscustomobject]@{Owned=$false})
+    Add-Check 'Qwen36 stopped-state gate rejects missing port-free proof' (-not $q36NoPortProofCheck.Passed -and @($q36NoPortProofCheck.Errors|Where-Object {$_ -eq 'Port8081NotVerifiedFree'}).Count -eq 1)
+
+    $q36SmokeRunId='20261225_064253_897_debbbe0a'
+    $q36SmokeRecord=[pscustomobject]@{RunId=$q36SmokeRunId}
+    $q36SmokePath=Join-Path ([System.IO.Path]::GetTempPath()) ('Qwen36AcceptedSmoke-'+[Guid]::NewGuid().ToString('N')+'.json')
+    $q36SmokeRepetitions=@()
+    for($i=1;$i -le 3;$i++){$q36SmokeRepetitions+=@([pscustomobject]@{Repetition=$i;Passed=$true;FinishReason='stop';VisibleContent='QWEN36_RUNTIME_OK';Response=[pscustomobject]@{choices=@([pscustomobject]@{finish_reason='stop';message=[pscustomobject]@{content='QWEN36_RUNTIME_OK';reasoning_content=''}})}})}
+    $q36SmokeFixture=[pscustomobject]@{SmokeStatus='Passed';RepetitionCount=3;RunId='20261225_064253_897_debbbe0a';ModelId=$q36Api;ModelSha256=$q36Gate.ModelSha256;RuntimeId='RustingStrata-1.8.9-Vulkan';RuntimeSha256=$q36Gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';ApiModelId=$q36Api;ExpectedVisibleContent='QWEN36_RUNTIME_OK';Request=[pscustomobject]@{model=$q36Api;max_tokens=96;stream=$false;enable_thinking=$false;reasoning_effort='off';temperature=0;messages=@([pscustomobject]@{role='user';content='Reply with exactly the text QWEN36_RUNTIME_OK.'})};Repetitions=$q36SmokeRepetitions;System=[pscustomobject]@{ComputerName='HISTORICAL-PC';OsCaption='Old Windows';OsVersion='old';GpuNames=@('old GPU');GpuDriverVersions=@('old driver');Is64BitOperatingSystem=$false;Is64BitPowerShellProcess=$false;PowerShellVersion='old'}}
+    try{
+        $q36SmokeFixture|ConvertTo-Json -Depth 24|Set-Content -LiteralPath $q36SmokePath -Encoding UTF8
+        $script:Qwen36SyntheticCurrentSystem=[pscustomobject]@{ComputerName='CURRENT-PC';OsCaption='Windows';OsVersion='10.0-current';GpuNames=@('AMD Radeon RX 6600M');GpuDriverVersions=@('current-driver');Is64BitOperatingSystem=$true;Is64BitPowerShellProcess=$true;PowerShellVersion='5.1'}
+        Set-Item -Path Function:\Get-Qwen36SystemSnapshot -Value { return $script:Qwen36SyntheticCurrentSystem }
+        $q36StrictSmoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $q36SmokePath -Gate $q36Gate -ExpectedApiModelId $q36Api
+        $q36WaivedSmoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $q36SmokePath -Gate $q36Gate -ExpectedApiModelId $q36Api -WaiveHistoricalEnvironmentMatch
+        Add-Check 'Qwen36 accepted-smoke waiver skips only historical environment equality' (-not $q36StrictSmoke.Passed -and $q36WaivedSmoke.Passed -and $q36WaivedSmoke.HistoricalEnvironmentComparisonWaived -and $q36WaivedSmoke.CurrentSystem.ComputerName -eq 'CURRENT-PC')
+        $q36BadSmoke=$q36SmokeFixture|ConvertTo-Json -Depth 24|ConvertFrom-Json;$q36BadSmoke.RunId='NOT-APPROVED-SMOKE'
+        $q36BadSmoke|ConvertTo-Json -Depth 24|Set-Content -LiteralPath $q36SmokePath -Encoding UTF8
+        $q36BadRunId=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $q36SmokePath -Gate $q36Gate -ExpectedApiModelId $q36Api -WaiveHistoricalEnvironmentMatch
+        Add-Check 'Qwen36 waiver rejects any other smoke RunId' (-not $q36BadRunId.Passed -and @($q36BadRunId.Errors|Where-Object {$_ -eq 'HistoricalEnvironmentWaiverNotAuthorizedForSmokeRunId'}).Count -eq 1)
+        $q36BadHash=$q36SmokeFixture|ConvertTo-Json -Depth 24|ConvertFrom-Json;$q36BadHash.ModelSha256=('c'*64)
+        $q36BadHash|ConvertTo-Json -Depth 24|Set-Content -LiteralPath $q36SmokePath -Encoding UTF8
+        $q36BadHashCheck=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $q36SmokePath -Gate $q36Gate -ExpectedApiModelId $q36Api -WaiveHistoricalEnvironmentMatch
+        Add-Check 'Qwen36 waiver still rejects model hash mismatches' (-not $q36BadHashCheck.Passed -and @($q36BadHashCheck.Errors|Where-Object {$_ -eq 'SmokeModelIdentityMismatch'}).Count -eq 1)
+    }finally{if(Test-Path -LiteralPath $q36SmokePath -PathType Leaf){Remove-Item -LiteralPath $q36SmokePath -Force}}
+    $q36InitialStopped=[pscustomobject]@{RunId=$q36SmokeRunId;SmokeRecordPath=('C:\Logs\'+$q36SmokeRunId+'.api-smoke.json')}
+    $q36InitialLink=Test-ECQwen36SmokeStateLink -StoppedState $q36InitialStopped -SmokeRecord $q36SmokeRecord
+    $q36MismatchedInitial=$q36InitialStopped|Select-Object *
+    $q36MismatchedInitial.RunId='OTHER-SMOKE'
+    $q36BadInitialLink=Test-ECQwen36SmokeStateLink -StoppedState $q36MismatchedInitial -SmokeRecord $q36SmokeRecord
+    $q36ReusedStopped=[pscustomobject]@{RunId='PILOT-RUNTIME-001';SmokeEvidenceReused=$true;SmokeEvidenceRunId=$q36SmokeRunId;SmokeRecordPath=('C:\Logs\'+$q36SmokeRunId+'.api-smoke.json')}
+    $q36ReusedLink=Test-ECQwen36SmokeStateLink -StoppedState $q36ReusedStopped -SmokeRecord $q36SmokeRecord
+    $q36BadReused=$q36ReusedStopped|Select-Object *
+    $q36BadReused.SmokeEvidenceRunId='OTHER-SMOKE'
+    $q36BadReusedLink=Test-ECQwen36SmokeStateLink -StoppedState $q36BadReused -SmokeRecord $q36SmokeRecord
+    Add-Check 'Qwen36 smoke record is linked to its original stop state or explicit reused-smoke RunId' ($q36InitialLink.Passed -and -not $q36BadInitialLink.Passed -and $q36ReusedLink.Passed -and -not $q36BadReusedLink.Passed)
+
+    $q36EngineText=Get-LocalText 'Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
+    Add-Check 'Qwen36 engine uses rendered-message count and completion token parity' ($q36EngineText.Contains('/v1/messages/count_tokens') -and $q36EngineText.Contains('PromptCountParityFailure') -and $q36EngineText.Contains('PreflightInputTokens'))
+    Add-Check 'Qwen36 lane release requires independent pilot-unit and exact evidence gates' ($q36EngineText.Contains('Release-ECQwen36PilotUnit') -and $q36EngineText.Contains('Test-ECQwen36PilotEvidenceContract') -and $q36EngineText.Contains('PilotReleaseUnits'))
     $kestrelControl=Get-LocalJson 'Config\Pipelines\Pilot_Kestrel_GemmaControl_v0160.json'
     $kestrelDirect=Get-LocalJson 'Config\Pipelines\Pilot_Kestrel_GemmaDirect_v0170.json'
     $kestrelControlFinal=@($kestrelControl.Stages|Where-Object {$_.Id -eq $kestrelControl.FinalOutputStageId})|Select-Object -First 1
@@ -278,6 +475,10 @@ $campaignMenuText=Get-LocalText 'Launcher\Modules\ExecutionCampaign\run.ps1'
     Add-Check 'KoboldCpp context override is temporary and bounded by saved profile' ($runtimeText.Contains('ContextSizeOverride') -and $runtimeText.Contains('sameContext') -and $koboldText.Contains('ContextSizeOverride') -and $koboldText.Contains('ContextSize = [int]$contextSize')) 'Runtime context switching does not preserve exact applied context.'
     Add-Check 'Qwen runtime context tiers are read from the manifest rather than hardcoded in the execution engine' ($engineText.Contains('Qwen36SupportedContextTiers') -and $engineText.Contains('Qwen4SupportedContextTiers') -and $engineText.Contains('Get-ECQwenSupportedContextTiers') -and $engineText.Contains('SupportedContextTiers=$tiers')) 'Engine must not invent a model context tier.'
     Add-Check 'Qwen runtime identity verifier reads both API endpoints after context application' ($engineText.Contains("'/v1/models'") -and $engineText.Contains("'/props'") -and $engineText.Contains('SharedRuntimeIdentityFailure') -and $engineText.Contains('ExpectedContextTokens')) 'Both model ID and applied n_ctx must be verified.'
+    Add-Check 'Qwen36 startup reuses accepted smoke without historical stopped archive' ($engineText.Contains('Get-Qwen36AcceptedTechnicalSmokeRunId') -and $engineText.Contains('Resolve-Qwen36AcceptedSmokeRecordPath') -and -not $engineText.Contains('no archived successful Qwen3.6 1.8.9 smoke/unload/stop evidence exists'))
+    Add-Check 'Qwen36 stopped-state environment comparison uses current lifecycle snapshot' ($engineText.Contains('$recordedSystem=Get-ECProperty') -and -not $engineText.Contains('$smokeSystem=Get-ECProperty'))
+    Add-Check 'Qwen36 lifecycle validates exact current model hash, /props and no-inference reuse' ($qwen36Text.Contains('$actualModelSha256=Get-Qwen36Sha256') -and $qwen36Text.Contains('/props') -and $qwen36Text.Contains('ApiContextTokens') -and $qwen36Text.Contains('ApiSlots') -and $qwen36Text.Contains('New inference fallback is disabled for this target.'))
+    Add-Check 'Qwen36 unload retains response and verifies stopped PID plus free port' ($qwen36Text.Contains('ApiResponse=$unload') -and $qwen36Text.Contains('ProcessGoneVerified') -and $qwen36Text.Contains('PortFreeVerified'))
     Add-Check 'Qwen3.6 start path pins the qualified 4096 context' ($qwen36Text.Contains('[int]$ContextTokens=4096') -and $qwen36Text.Contains(("'--ctx',[string]"+[char]36+"ContextTokens")) -and $qwen36Text.Contains('ContextTokens=[int]$ContextTokens')) 'Qwen3.6 context must be explicit in process args and state.'
     Add-Check 'Qwen4 owner-safe stop requires explicit unload acknowledgement' ($qwen4Text.Contains('/api/unload') -and $qwen4Text.Contains('$unload.success') -and $qwen4Text.Contains('$unload.unloaded') -and $qwen4Text.Contains('Test-Qwen4OwnedProcess') -and $qwen4Text.Contains('Stop-Process -Id')) 'Qwen4 must unload and revalidate exact process ownership before PID stop.'
     Add-Check 'Qwen4 technical gate is distinct from fingerprint-only preflight' ($qwen4Text.Contains('FingerprintPassed') -and $qwen4Text.Contains('PassedForSemanticPilot') -and $qwen4Text.Contains('AllowFingerprintGate') -and $qwen4Text.Contains('Invoke-Qwen4TechnicalSmoke')) 'Only a completed visible smoke/unload/stop qualifies Qwen4 for the semantic pilot.'

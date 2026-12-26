@@ -94,3 +94,59 @@ For each new incident record: ID; date; package/tool version; exact observed err
 - **Correction for current snapshot:** Treat branch-root `AutomatedUploads/` as the actual intake location. See `AutomatedUploads/UPLOAD_INTAKE_README.md`. The active preflight and queue files are under `AutomatedUploads/Logs/Diagnostics/` and `AutomatedUploads/Launcher/State/`.
 - **Recurrence guard:** After every bulk upload, inspect the branch root and verify the expected file paths before recording the destination as successful. Do not infer success at the configured path from a successful commit alone.
 - **Recurrence status:** Operational upload works, but nested-path targeting is not verified. Correct uploader destination settings separately; do not relocate the existing full scan automatically.
+
+
+### IP-007 — installer compatibility baseline omitted previously delivered file snapshots (2026-12-26)
+
+- **Package:** LocalAI Integrated Execution Campaign v0.5.
+- **Observed error:** The installer rejected exact local files whose SHA-256 values were not present in the corresponding path-specific compatibility arrays.
+- **Stage:** Pre-apply file compatibility validation. The early rejection explicitly stated that no files had been modified.
+- **Cause:** The workspace contained legitimate snapshots from previously delivered packages and a read-only local collection, but the current installer's compatibility record did not yet include all those exact variants. The evidence does not indicate file corruption.
+- **Correction:** Added six path-scoped SHA-256 values from the read-only collector and the exact v0.7 Benchmark Menu diagnostic hash. The sources, byte lengths, exact paths and protected v0.17.0 pair fingerprints are recorded in [INSTALLER_HASH_COMPATIBILITY_LEDGER_2026-12-26.md](INSTALLER_HASH_COMPATIBILITY_LEDGER_2026-12-26.md). No global hash bypass was added.
+- **Verification:** GitHub Actions run #95 (`51884242817`) passed for source commit `d72d88119d66ff9fb80134123c4ea8d6ff20ab20`. A subsequent user-machine run advanced past hash validation and detected the exact v0.17.0 pair.
+- **Recurrence status:** The known snapshots are now documented and path-scoped. Future hash additions require the same provenance and verification process; do not add a fingerprint based only on a console error.
+
+### IP-008 — v0.17.0 preserved-pair diagnostic misclassified its legacy cooldown helper (2026-12-26)
+
+- **Package:** LocalAI Integrated Execution Campaign v0.5.
+- **Observed error:** The user-machine installer passed the exact v0.17.0 runner/module pair check and the cooldown/nightly contract-marker check, but failed `v0.6 adaptive pacing is not layered over the v0.17.0 cooldown gate`.
+- **Stage:** Post-install regression diagnostics. The installer reported that it was attempting rollback of only files changed by the attempt.
+- **Root cause:** The check treated the presence of `Wait-StandalonePostRunCooldown` as evidence of a v0.6 pacing overlay. Inspection of the exact protected v0.17.0 runner showed that this is its own saved post-run cooldown function and is called by its queue-resume and job-completion paths. The v0.6 adaptive helper `Get-LocalAIThermalPacingDecision` is not called by that runner.
+- **Correction:** Replaced the text-presence test with a PowerShell AST contract check. The v0.17 branch now requires the legacy cooldown function definition, its command invocation, and a call to `Get-LocalAIThermalCooldownDecision`; it rejects an actual command call to `Get-LocalAIThermalPacingDecision`. Comments do not count as command calls. The protected v0.17.0 runner/module bytes were not changed. The installer also recognizes the exact previous v2 diagnostic hash as a path-scoped baseline.
+- **Regression guard:** Added a Windows PowerShell 5.1 CI step with a legacy cooldown fixture, an actual adaptive-pacing call fixture, and a comment-only helper-name case.
+- **Verification:** GitHub Actions run #100 (`51885242401`) passed, including the new AST regression step, all existing campaign/matched-pipeline/preset/thermal diagnostics, installer build/preflight and installer lifecycle tests (clean install, no-op second install, injected interruption and file-state rollback). The rebuilt 43-file payload matched its manifest.
+- **Rollback note:** The earlier user-machine console excerpt confirmed rollback was attempted but did not include final rollback verification. The corrected package has not yet been run on the user's machine.
+- **Recurrence status:** Source defect and regression test corrected; awaiting target-machine installation verification. This incident is separate from IP-007 and does not justify weakening hash validation.
+
+
+### IP-009 — local Execution Campaign source variants remain outside installer compatibility baseline (2026-12-26)
+
+- **Package:** LocalAI Integrated Execution Campaign v0.5.
+- **Observed error:** On two user-machine attempts, the installer reported `Unsupported workspace file version(s)` for `Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1` and `Launcher/Modules/ExecutionCampaign/run.ps1`. Both console reports explicitly stated that no workspace files had been modified.
+- **Stage:** Pre-apply workspace compatibility validation.
+- **Exact local evidence:** The user supplied the two workspace files in `LocalAI-Blocked-Source-Files.zip`. Engine: 211,053 bytes, SHA-256 `bd459e3727fca0e07eb98372ab2dc38dee8b2c35ecd0620eca6eec184da9b1d5`, normalized Git blob `281487d1d0374e0b439e5598e30d6d43a5097a08`. Module runner: 12,741 bytes, SHA-256 `a28abfd5a12c41a031f7011d3e7b2b8494bd5432a4266ea8def449e7dfcf1b34`, normalized Git blob `bcf1a9686f44297115ffc21aeb8acce434a19071`.
+- **Comparison:** Neither normalized local Git blob matches PR #8 head source blobs `08d5736e3e25530adc030a01ae0b34806af7bcf4` / `0c2c75f90efc87261d94c8e5a5f4aef262897d4f`, nor the checked `execution-campaign-v0.5-integrated` branch snapshots. CRLF was normalized before SHA-1 calculation; line endings alone do not explain the difference.
+- **Why the prior correction did not resolve it:** The earlier patch added the PR #8 package-source Git blob IDs. Its lifecycle regression staged the package's own versions in the disposable target before invoking the installer. The regression therefore proved acceptance of package source, not acceptance or safe migration of the supplied local variants. The package was incorrectly described as resolving the user's local error.
+- **Likely contributing process issue:** The operator suspects accumulated partial progress from approximately 10–20 interrupted/truncated chat sessions, with later sessions continuing from earlier partial work. The same engine's repository history includes explicit truncated-helper, duplicate-brace, and orphaned-fragment repairs during Qwen3.6 development on 2026-12-25. This is corroborating context, not proof of the number of chats or the provenance of the exact supplied files.
+- **Correction/status:** Provenance is RESOLVED to the exact historical tree at commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08`. PM has approved adding the two exact Git blob identities as path-scoped compatibility baselines. The implementation and corrected historical/negative regression are on PR #8; exact-head Windows PowerShell 5.1 CI is pending.
+- **Regression required:** The lifecycle test must begin with the exact `ee71e65` historical engine and runner files copied from a dedicated historical checkout into a disposable canonical-main workspace. The installer must replace them with the package hashes. A second disposable target uses a deliberately modified historical file and proves rejection with every workspace file path and SHA-256 unchanged. The former package-source-copy test was inadequate and is removed.
+- **Safety/governance:** No target files were modified by either reported attempt. Do not rerun installation until the two variants are individually traced and reconciled. PR #8 remains open/unmerged; PR #7 remains untouched.
+- **Recurrence status:** OPEN — do not weaken fail-closed hash validation. See [the full incident report](EXECUTION_CAMPAIGN_SOURCE_PROVENANCE_INCIDENT_2026-12-26.md).
+
+
+#### IP-009 evidence update — exact historical source pair identified (2026-12-26)
+
+The supplied local files have now been matched to **the same exact repository tree**, commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08`:
+
+- Engine Git blob: `281487d1d0374e0b439e5598e30d6d43a5097a08`.
+- Execution Campaign module runner Git blob: `bcf1a9686f44297115ffc21aeb8acce434a19071`.
+
+The subsequent approved changes are narrow and identifiable:
+- `b4e0d8465ad98081f15e98b5c77e670978eab69d` adds the shared JSON utility import/validation to the engine.
+- `32f6331d79a98cf460cd8bbecd19c4912506c4f3` removes the Qwen3.6 approval dependency from legacy option 9.
+
+This resolves provenance for these two files and shows they are a consistent pre-fix source pair, not arbitrary chat fragments. The wider interrupted-chat hypothesis remains unverified and may concern other workspace files.
+
+**PM decision and implementation authorization (2026-12-26):** PM approved the exact historical engine blob `281487d1d0374e0b439e5598e30d6d43a5097a08` and module-runner blob `bcf1a9686f44297115ffc21aeb8acce434a19071` for their respective path-specific compatibility arrays, and approved the corrected installer lifecycle regression. See [PM decision on PR #8](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8094851807). The implementation uses a checkout of commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08` as the disposable historical source fixture and includes a separate altered-file rejection test that verifies all workspace file paths and SHA-256 values remain unchanged. Windows PowerShell 5.1 run [#116](https://github.com/ianbencher-hash/localai/actions/runs/51960517907) completed successfully on executable/test/workflow head `89e7873abf1674c20df976b6f0329fd51e1074a7`; the lifecycle suite reported 244 passing assertions.
+
+**Current status:** Historical provenance RESOLVED; compatibility acceptance APPROVED; repository implementation and tests committed on PR #8; run #116 SUCCESS (244 lifecycle assertions). The follow-on documentation-only commit does not change the executable/test/workflow files validated by run #116. No target installation, whole-directory replacement, or merge is authorized.

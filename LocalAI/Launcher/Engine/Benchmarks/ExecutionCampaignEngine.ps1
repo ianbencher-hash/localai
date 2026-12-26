@@ -3,6 +3,10 @@ param([Parameter(Mandatory=$true)][string]$WorkspaceRoot)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $script:ECWorkspace=[System.IO.Path]::GetFullPath($WorkspaceRoot)
+$script:ECJsonUtilityPath=Join-Path $script:ECWorkspace 'Launcher\Engine\Benchmarks\StandaloneBenchmarkUtilities.ps1'
+if(-not(Test-Path -LiteralPath $script:ECJsonUtilityPath -PathType Leaf)){throw ('Execution Campaign required dependency is missing: '+$script:ECJsonUtilityPath)}
+. $script:ECJsonUtilityPath
+if(-not(Get-Command Write-LocalAIJsonAtomically -CommandType Function -ErrorAction SilentlyContinue)){throw 'Execution Campaign JSON utility did not define Write-LocalAIJsonAtomically.'}
 $script:ECManifestPath=Join-Path $script:ECWorkspace 'Config\Benchmarks\ExecutionCampaign\ExecutionCampaign_v0.5.json'
 $script:ECStatePath=Join-Path $script:ECWorkspace 'Launcher\State\ExecutionCampaign_v0.5.json'
 $script:ECRunRoot=Join-Path $script:ECWorkspace 'Logs\Benchmarks\ExecutionCampaign'
@@ -789,33 +793,50 @@ function New-ECQwenSceneContextPlan {
     }
 }
 function Test-ECQwenRuntimeIdentityContext {
-    param($ModelList,$Props,[string]$ExpectedModelApiName,[int]$ExpectedContextTokens)
+    param(
+        $ModelList,$Props,[string]$ExpectedModelApiName,[int]$ExpectedContextTokens,
+        [bool]$RequireExactModelApiId=$false,[bool]$RequireBuildInfo=$false
+    )
     $errors=New-Object System.Collections.ArrayList
     $data=@()
     if($null -ne $ModelList -and $null -ne $ModelList.PSObject.Properties['data']){$data=@($ModelList.data)}
     $matches=@($data|Where-Object {
         $id=[string]$_.id
-        -not [string]::IsNullOrWhiteSpace($id) -and $id.IndexOf($ExpectedModelApiName,[StringComparison]::OrdinalIgnoreCase) -ge 0
+        if([string]::IsNullOrWhiteSpace($id)){return $false}
+        if($RequireExactModelApiId){return [string]::Equals($id,$ExpectedModelApiName,[StringComparison]::Ordinal)}
+        return ($id.IndexOf($ExpectedModelApiName,[StringComparison]::OrdinalIgnoreCase) -ge 0)
     })
-    if($matches.Count -ne 1){[void]$errors.Add(('Expected one API model containing '+$ExpectedModelApiName+'; matches='+$matches.Count))}
+    if($matches.Count -ne 1){
+        if($RequireExactModelApiId){[void]$errors.Add(('Expected exactly one API model ID equal to '+$ExpectedModelApiName+'; matches='+$matches.Count))}
+        else{[void]$errors.Add(('Expected one API model containing '+$ExpectedModelApiName+'; matches='+$matches.Count))}
+    }
     $apiModelId=''
     if($matches.Count -eq 1){$apiModelId=[string]$matches[0].id}
-    $settings=$null
-    if($null -ne $Props -and $null -ne $Props.PSObject.Properties['default_generation_settings']){$settings=$Props.default_generation_settings}
+    $settings=Get-ECProperty -Object $Props -Name 'default_generation_settings' -Default $null
     $actualContext=0
-    if($null -ne $settings -and $null -ne $settings.PSObject.Properties['n_ctx']){
-        try{$actualContext=[int]$settings.n_ctx}catch{$actualContext=0}
-    }
+    $contextValue=Get-ECProperty -Object $settings -Name 'n_ctx' -Default $null
+    if($null -ne $contextValue){try{$actualContext=[int]$contextValue}catch{$actualContext=0}}
     if($actualContext -ne $ExpectedContextTokens){[void]$errors.Add(('AppliedContextMismatch: expected n_ctx='+$ExpectedContextTokens+'; actual='+$actualContext))}
     $slotCount=$null
-    if($null -ne $Props -and $null -ne $Props.PSObject.Properties['total_slots']){
-        try{$slotCount=[int]$Props.total_slots}catch{$slotCount=0}
+    $slotValue=Get-ECProperty -Object $Props -Name 'total_slots' -Default $null
+    if($null -eq $slotValue){
+        if($RequireExactModelApiId){[void]$errors.Add('RuntimeSlotCountMissing: /props did not expose total_slots.')}
+    }else{
+        try{$slotCount=[int]$slotValue}catch{$slotCount=0}
         if($slotCount -ne 1){[void]$errors.Add(('Serial generation requires one API slot; actual='+$slotCount))}
+    }
+    $buildInfo=Get-ECProperty -Object $Props -Name 'build_info' -Default $null
+    if($RequireBuildInfo -and ($null -eq $buildInfo -or [string]::IsNullOrWhiteSpace((ConvertTo-ECJson -Object $buildInfo)))){
+        [void]$errors.Add('RuntimeBuildInfoMissing: /props did not expose build_info for the Qwen3.6 render identity.')
+    }
+    if($RequireBuildInfo -and (ConvertTo-ECJson -Object $buildInfo) -notmatch '(?<!\d)1\.8\.9(?!\d)'){
+        [void]$errors.Add('RuntimeBuildVersionMismatch: /props build_info does not identify RustingStrata 1.8.9.')
     }
     return [pscustomobject]@{
         Passed=([bool]($errors.Count -eq 0));ExpectedModelApiName=$ExpectedModelApiName
         ApiModelId=$apiModelId;ExpectedContextTokens=$ExpectedContextTokens
-        ActualContextTokens=$actualContext;TotalSlots=$slotCount;Errors=@($errors.ToArray())
+        ActualContextTokens=$actualContext;TotalSlots=$slotCount
+        RuntimeBuildInfo=$buildInfo;Errors=@($errors.ToArray())
     }
 }
 function Get-ECQwenFailureScope {
@@ -823,13 +844,17 @@ function Get-ECQwenFailureScope {
     if($Message -match '(?i)SharedRuntimeIdentityFailure|api model identity|model identity mismatch|api identity|ownership|pid.*mismatch|port.*owner|process.*changed|ambiguous.*pid|live.*pid|appliedcontextmismatch|n_ctx|context application|server context mismatch|runtime.*context.*mismatch'){
         return 'SharedRuntime'
     }
-    return 'Scene'
+    if($Message -match '(?i)ScenePreflightFailure|PromptCountParityFailure|SceneContextFitFailure|rendered.prompt.*context|count.token.*preflight'){
+        return 'Scene'
+    }
+    return 'Job'
 }
 function Get-ECQwenHoldTargets {
-    param($Jobs,[string]$ModelId,[string]$SceneId,[ValidateSet('Scene','SharedRuntime')][string]$FailureScope)
+    param($Jobs,[string]$ModelId,[string]$SceneId,[ValidateSet('Scene','SharedRuntime','Job')][string]$FailureScope)
     if($FailureScope -eq 'SharedRuntime'){
         return @($Jobs|Where-Object {$_.ModelId -eq $ModelId -and $_.Status -eq 'Queued'})
     }
+    if($FailureScope -eq 'Job'){return @()}
     return @($Jobs|Where-Object {$_.ModelId -eq $ModelId -and $_.SceneId -eq $SceneId -and $_.Status -eq 'Queued'})
 }
 function Get-ECQwenDefinition {
@@ -849,8 +874,9 @@ function Get-ECQwenRuntimeInfo {
         . $life
         $gate=Test-Qwen36Gate -GatePath $gatePath
         if([string]$gate.RuntimeId -ne 'RustingStrata-1.8.9-Vulkan'){throw 'Qwen3.6 runtime gate is not the required 1.8.9 Vulkan target.'}
+        $priorSmoke=Get-ECQwen36PriorTechnicalEvidence -Gate $gate -WorkspaceRoot $script:ECWorkspace
         $initialContext=[int](@($tiers|Sort-Object -Descending|Select-Object -First 1)[0])
-        return [pscustomobject]@{ModelId=$ModelId;Kind='Qwen36';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.RuntimeSha256;ModelSHA256=$gate.ModelSha256;SupportedContextTiers=$tiers;Context=$initialContext;ContextSelectionSource='ManifestQualifiedTiers'}
+        return [pscustomobject]@{ModelId=$ModelId;Kind='Qwen36';Api='http://127.0.0.1:8081';Gate=$gate;GatePath=$gatePath;StatePath=$statePath;ModelApiName='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId=$gate.RuntimeId;RuntimeSHA256=$gate.RuntimeSha256;ModelSHA256=$gate.ModelSha256;PriorSmokeRecordPath=$priorSmoke.SmokeRecordPath;PriorSmokeRunId=$priorSmoke.SmokeEvidenceRunId;PriorStoppedStatePath='';HistoricalEnvironmentComparisonWaived=$true;SupportedContextTiers=$tiers;Context=$initialContext;ContextSelectionSource='ManifestQualifiedTiers'}
     }
     $life=Join-Path $script:ECQwenModuleRoot 'Qwen4RustingStrataLifecycle.ps1'
     $gatePath=Join-Path $script:ECWorkspace 'Launcher\State\Qwen4RustingStrataGate.json'
@@ -871,12 +897,38 @@ function Confirm-ECQwenRuntimeIdentityContext {
     }catch{
         throw ('SharedRuntimeIdentityFailure: Qwen /v1/models or /props re-verification failed: '+$_.Exception.Message)
     }
-    $check=Test-ECQwenRuntimeIdentityContext -ModelList $modelList -Props $props -ExpectedModelApiName ([string]$Runtime.ModelApiName) -ExpectedContextTokens $ExpectedContextTokens
+    $isQwen36=([string]$Runtime.Kind -eq 'Qwen36')
+    $check=Test-ECQwenRuntimeIdentityContext -ModelList $modelList -Props $props -ExpectedModelApiName ([string]$Runtime.ModelApiName) -ExpectedContextTokens $ExpectedContextTokens -RequireExactModelApiId $isQwen36 -RequireBuildInfo $isQwen36
     if(-not $check.Passed){throw ('SharedRuntimeIdentityFailure: '+(@($check.Errors)-join '; '))}
     $Runtime|Add-Member -NotePropertyName ApiModelId -NotePropertyValue ([string]$check.ApiModelId) -Force
     $Runtime|Add-Member -NotePropertyName Context -NotePropertyValue ([int]$check.ActualContextTokens) -Force
     $Runtime|Add-Member -NotePropertyName ApiContextTokens -NotePropertyValue ([int]$check.ActualContextTokens) -Force
     $Runtime|Add-Member -NotePropertyName ApiIdentityVerifiedAt -NotePropertyValue ((Get-Date).ToString('o')) -Force
+    if($isQwen36){
+        if(-not(Test-Path -LiteralPath $Runtime.StatePath -PathType Leaf)){throw 'SharedRuntimeIdentityFailure: Qwen3.6 owner state is missing while building render identity.'}
+        $serverState=Get-Content -LiteralPath $Runtime.StatePath -Raw -Encoding UTF8|ConvertFrom-Json
+        if([string]$serverState.RuntimeId -cne 'RustingStrata-1.8.9-Vulkan' -or [string]$serverState.RuntimeSha256 -cne [string]$Runtime.RuntimeSHA256 -or [string]$serverState.ModelSha256 -cne [string]$Runtime.ModelSHA256){
+            throw 'SharedRuntimeIdentityFailure: Qwen3.6 owner state runtime/model fingerprints do not match the qualified gate.'
+        }
+        $serverArguments=@(Get-ECProperty -Object $serverState -Name 'ServerArguments' -Default @())
+        if($serverArguments.Count -eq 0){throw 'SharedRuntimeIdentityFailure: Qwen3.6 owner state lacks the exact server argument vector.'}
+        $runtimeEnvironment=Get-ECProperty -Object $serverState -Name 'RuntimeEnvironment' -Default $null
+        $rendererMode=[string](Get-ECProperty -Object $serverState -Name 'RendererMode' -Default '')
+        $jinjaEnabled=[bool](Get-ECProperty -Object $serverState -Name 'JinjaEnabled' -Default $true)
+        $templateOverride=[string](Get-ECProperty -Object $serverState -Name 'ChatTemplateOverride' -Default '')
+        $determinism=Test-ECQwenTemplateDeterminism -RuntimeId ([string]$Runtime.RuntimeId) -RuntimeSHA256 ([string]$Runtime.RuntimeSHA256) -ModelSHA256 ([string]$Runtime.ModelSHA256) -ApiModelId ([string]$check.ApiModelId) -RuntimeBuildInfo $check.RuntimeBuildInfo -ServerArguments $serverArguments -RuntimeEnvironment $runtimeEnvironment -RendererMode $rendererMode -JinjaEnabled $jinjaEnabled -ChatTemplateOverride $templateOverride
+        $templateIdentity=Get-ECQwenTemplateIdentity -RuntimeId ([string]$Runtime.RuntimeId) -RuntimeSHA256 ([string]$Runtime.RuntimeSHA256) -ModelSHA256 ([string]$Runtime.ModelSHA256) -ApiModelId ([string]$check.ApiModelId) -RuntimeBuildInfo $check.RuntimeBuildInfo -ServerArguments $serverArguments -RuntimeEnvironment $runtimeEnvironment -RendererMode $rendererMode -JinjaEnabled $jinjaEnabled -ChatTemplateOverride $templateOverride -ContextTokens $ExpectedContextTokens
+        $Runtime|Add-Member -NotePropertyName RuntimeBuildInfo -NotePropertyValue $check.RuntimeBuildInfo -Force
+        $Runtime|Add-Member -NotePropertyName RuntimeBuildInfoSHA256 -NotePropertyValue (Get-ECHashText -Text (ConvertTo-ECJson -Object $check.RuntimeBuildInfo)) -Force
+        $Runtime|Add-Member -NotePropertyName RuntimeArguments -NotePropertyValue $serverArguments -Force
+        $Runtime|Add-Member -NotePropertyName RuntimeEnvironment -NotePropertyValue $runtimeEnvironment -Force
+        $Runtime|Add-Member -NotePropertyName RendererMode -NotePropertyValue $rendererMode -Force
+        $Runtime|Add-Member -NotePropertyName JinjaEnabled -NotePropertyValue $jinjaEnabled -Force
+        $Runtime|Add-Member -NotePropertyName ChatTemplateOverride -NotePropertyValue $templateOverride -Force
+        $Runtime|Add-Member -NotePropertyName TemplateDeterminismStatus -NotePropertyValue ([string]$determinism.Status) -Force
+        $Runtime|Add-Member -NotePropertyName TemplateDeterminismErrors -NotePropertyValue @($determinism.Errors) -Force
+        $Runtime|Add-Member -NotePropertyName TemplateIdentitySHA256 -NotePropertyValue $templateIdentity -Force
+    }
     return $Runtime
 }
 function Start-ECQwenRuntime {
@@ -884,7 +936,7 @@ function Start-ECQwenRuntime {
     if($ContextTokens -le 0){$ContextTokens=[int]$Runtime.Context}
     if(@($Runtime.SupportedContextTiers|ForEach-Object {[int]$_}) -notcontains $ContextTokens){throw ('UnqualifiedQwenContextTier: '+$ContextTokens+' is not declared for '+$Runtime.ModelId)}
     Assert-ECNoKoboldRuntime
-    if($Runtime.Kind -eq 'Qwen36'){[void](Start-Qwen36Server -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens)}
+    if($Runtime.Kind -eq 'Qwen36'){[void](Start-Qwen36Server -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens -QualifiedSmokeRecordPath ([string]$Runtime.PriorSmokeRecordPath) -WaiveHistoricalEnvironmentMatch)}
     else{[void](Start-Qwen4Server -WorkspaceRoot $script:ECWorkspace -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens)}
     $Runtime.Context=$ContextTokens
     return (Confirm-ECQwenRuntimeIdentityContext -Runtime $Runtime -ExpectedContextTokens $ContextTokens)
@@ -897,7 +949,7 @@ function Set-ECQwenRuntimeContext {
     }
     Stop-ECQwenRuntime -Runtime $Runtime|Out-Null
     Assert-ECNoKoboldRuntime
-    if($Runtime.Kind -eq 'Qwen36'){[void](Start-Qwen36Server -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens)}
+    if($Runtime.Kind -eq 'Qwen36'){[void](Start-Qwen36Server -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens -QualifiedSmokeRecordPath ([string]$Runtime.PriorSmokeRecordPath) -WaiveHistoricalEnvironmentMatch)}
     else{[void](Start-Qwen4Server -WorkspaceRoot $script:ECWorkspace -GatePath $Runtime.GatePath -StatePath $Runtime.StatePath -RunRoot $script:ECRunRoot -ContextTokens $ContextTokens)}
     $Runtime.Context=$ContextTokens
     return (Confirm-ECQwenRuntimeIdentityContext -Runtime $Runtime -ExpectedContextTokens $ContextTokens)
@@ -909,18 +961,57 @@ function Stop-ECQwenRuntime {
 }
 function Get-ECQwenTokenCount {
     param($Runtime,$Scene)
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        $countRequest=New-ECQwenMessagesCountRequest -ApiModelId ([string]$Runtime.ApiModelId) -Scene $Scene
+        try{
+            $response=Invoke-RestMethod -Uri ($Runtime.Api+'/v1/messages/count_tokens') -Method Post -ContentType 'application/json' -Body $countRequest.RequestJson -TimeoutSec 60
+        }catch{
+            throw ('ScenePreflightFailure: RustingStrata /v1/messages/count_tokens failed: '+$_.Exception.Message)
+        }
+        $tokens=Get-ECProperty -Object $response -Name 'input_tokens' -Default $null
+        if($tokens -isnot [int] -and $tokens -isnot [long]){
+            throw 'ScenePreflightFailure: RustingStrata /v1/messages/count_tokens omitted a valid integer input_tokens value.'
+        }
+        if([int]$tokens -lt 1){throw 'ScenePreflightFailure: RustingStrata /v1/messages/count_tokens returned zero input_tokens.'}
+        return [pscustomobject]@{
+            Tokens=[int]$tokens
+            Route='/v1/messages/count_tokens'
+            Request=$countRequest.Body
+            RequestJSON=$countRequest.RequestJson
+            Response=$response
+            CountedAt=(Get-Date).ToString('o')
+            PromptInputFingerprintSHA256=$countRequest.PromptInputFingerprintSHA256
+        }
+    }
     $body=@{content=([string]$Scene.SystemPrompt+[Environment]::NewLine+[Environment]::NewLine+[string]$Scene.UserPrompt);add_special=$true;with_pieces=$false}
     $r=Invoke-RestMethod -Uri ($Runtime.Api+'/tokenize') -Method Post -ContentType 'application/json' -Body ($body|ConvertTo-Json -Depth 10) -TimeoutSec 60
     $tokens=Get-ECProperty -Object $r -Name 'tokens' -Default $null
     if($null -eq $tokens){throw 'RustingStrata /tokenize omitted its tokens field.'}
     if($tokens -is [int] -or $tokens -is [long]){$count=[int]$tokens}else{$count=@($tokens).Count}
     if($count -lt 1){throw 'RustingStrata /tokenize returned no tokens.'}
-    return $count
+    return [pscustomobject]@{Tokens=$count;Route='/tokenize';Request=$body;RequestJSON=(ConvertTo-ECJson -Object $body);Response=$r;CountedAt=(Get-Date).ToString('o')}
 }
 function Get-ECQwenSceneContextPlan {
     param($Runtime,$Scene)
-    $tokenCount=Get-ECQwenTokenCount -Runtime $Runtime -Scene $Scene
-    return (New-ECQwenSceneContextPlan -ModelId ([string]$Runtime.ModelId) -SceneId ([string]$Scene.BenchmarkId) -PromptTokens $tokenCount -MaxTokens ([int]$Scene.MaxTokens) -TemplateReserveTokens ([int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens) -SafetyMarginTokens ([int]$script:ECManifest.ContextPlanner.SafetyMarginTokens) -SupportedContextTiers @($Runtime.SupportedContextTiers))
+    $countResult=Get-ECQwenTokenCount -Runtime $Runtime -Scene $Scene
+    $plan=New-ECQwenSceneContextPlan -ModelId ([string]$Runtime.ModelId) -SceneId ([string]$Scene.BenchmarkId) -PromptTokens ([int]$countResult.Tokens) -MaxTokens ([int]$Scene.MaxTokens) -TemplateReserveTokens ([int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens) -SafetyMarginTokens ([int]$script:ECManifest.ContextPlanner.SafetyMarginTokens) -SupportedContextTiers @($Runtime.SupportedContextTiers)
+    $plan|Add-Member -NotePropertyName PreflightCountRoute -NotePropertyValue ([string]$countResult.Route)
+    $plan|Add-Member -NotePropertyName PreflightRequest -NotePropertyValue $countResult.Request
+    $plan|Add-Member -NotePropertyName PreflightRequestJSON -NotePropertyValue $countResult.RequestJSON
+    $plan|Add-Member -NotePropertyName PreflightResponse -NotePropertyValue $countResult.Response
+    $plan|Add-Member -NotePropertyName PreflightMeasuredAt -NotePropertyValue $countResult.CountedAt
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        $promptFingerprint=[string]$countResult.PromptInputFingerprintSHA256
+        $renderContract=Get-ECQwenRenderContractFingerprint -TemplateIdentitySHA256 ([string]$Runtime.TemplateIdentitySHA256) -PromptInputFingerprintSHA256 $promptFingerprint
+        $plan|Add-Member -NotePropertyName PromptInputFingerprintSHA256 -NotePropertyValue $promptFingerprint
+        $plan|Add-Member -NotePropertyName TemplateIdentitySHA256 -NotePropertyValue ([string]$Runtime.TemplateIdentitySHA256)
+        $plan|Add-Member -NotePropertyName RenderContractSHA256 -NotePropertyValue $renderContract
+        $plan|Add-Member -NotePropertyName TemplateDeterminismStatus -NotePropertyValue ([string]$Runtime.TemplateDeterminismStatus)
+        $plan|Add-Member -NotePropertyName RenderedPromptSHA256 -NotePropertyValue $null
+        $plan|Add-Member -NotePropertyName RenderedPromptHashAvailable -NotePropertyValue $false
+        $plan|Add-Member -NotePropertyName TemplateReserveInterpretation -NotePropertyValue 'Additional fixed campaign headroom after the runtime-reported rendered-prompt count.'
+    }
+    return $plan
 }
 function Invoke-ECQwenJob {
     param($Runtime,$Job,$SceneInfo)
@@ -936,14 +1027,29 @@ function Invoke-ECQwenJob {
     $tokenCount=[int]$plan.TokenizerPromptTokens
     $reserve=[int]$plan.TemplateReserveTokens
     $safety=[int]$plan.SafetyMarginTokens
-    $body=[ordered]@{
-        model=[string]$Runtime.ApiModelId
-        messages=@(@{role='system';content=[string]$scene.SystemPrompt},@{role='user';content=[string]$scene.UserPrompt})
-        max_tokens=[int]$scene.MaxTokens
-        stream=$false
+    $serializedPresetParameters=$Job.Parameters
+    $requestBuild=$null
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        if([string]$plan.PreflightCountRoute -cne '/v1/messages/count_tokens'){
+            throw 'ScenePreflightFailure: Qwen3.6 request is missing the exact RustingStrata messages count-token preflight.'
+        }
+        $requestBuild=New-ECQwenCompletionRequest -ApiModelId ([string]$Runtime.ApiModelId) -Scene $scene -PresetParameters $Job.Parameters
+        $countBuild=[pscustomobject]@{Body=$plan.PreflightRequest}
+        $messageParity=Test-ECQwenMessageParity -CountRequest $countBuild -CompletionRequest $requestBuild
+        if(-not $messageParity.Passed){throw ('ScenePreflightFailure: count/generation normalized message contract mismatch: '+(@($messageParity.Errors)-join '; '))}
+        $body=$requestBuild.Body
+        $serializedPresetParameters=$requestBuild.SerializedParameters
+        $requestJson=$requestBuild.RequestJson
+    }else{
+        $body=[ordered]@{
+            model=[string]$Runtime.ApiModelId
+            messages=@(@{role='system';content=[string]$scene.SystemPrompt},@{role='user';content=[string]$scene.UserPrompt})
+            max_tokens=[int]$scene.MaxTokens
+            stream=$false
+        }
+        foreach($p in $Job.Parameters.PSObject.Properties){$body[$p.Name]=$p.Value}
+        $requestJson=ConvertTo-ECJson -Object $body
     }
-    foreach($p in $Job.Parameters.PSObject.Properties){$body[$p.Name]=$p.Value}
-    $requestJson=ConvertTo-ECJson -Object $body
     $start=Get-Date
     $response=Invoke-RestMethod -Uri ($Runtime.Api+'/v1/chat/completions') -Method Post -ContentType 'application/json' -Body $requestJson -TimeoutSec 3600
     $choice=@(Get-ECProperty -Object $response -Name 'choices' -Default @())|Select-Object -First 1
@@ -956,11 +1062,20 @@ function Invoke-ECQwenJob {
     $actualPrompt=Get-ECProperty -Object $usage -Name 'prompt_tokens' -Default $null
     $completion=Get-ECProperty -Object $usage -Name 'completion_tokens' -Default $null
     $actualFit=$false
-    if($null -ne $actualPrompt){$actualFit=([int]$actualPrompt+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context)}
+    $promptCountParityPassed=$false
+    if([string]$Runtime.Kind -eq 'Qwen36'){
+        if($null -ne $actualPrompt){
+            $promptCountParityPassed=([int]$actualPrompt -eq $tokenCount)
+            $actualFit=($promptCountParityPassed -and ([int]$actualPrompt+$reserve+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context))
+        }
+    }elseif($null -ne $actualPrompt){
+        $actualFit=([int]$actualPrompt+[int]$scene.MaxTokens+$safety -le [int]$Runtime.Context)
+    }
     $warnings=New-Object System.Collections.ArrayList
     if($finish -ne 'stop'){[void]$warnings.Add(('finish_reason is not stop: '+$finish))}
-    if($null -eq $actualPrompt){[void]$warnings.Add('usage.prompt_tokens absent; template fit remains provisional.')}
-    elseif(-not $actualFit){[void]$warnings.Add('Actual prompt usage plus requested output and safety exceeds qualified context.')}
+    if($null -eq $actualPrompt){[void]$warnings.Add('usage.prompt_tokens absent; preflight parity is unconfirmed.')}
+    elseif([string]$Runtime.Kind -eq 'Qwen36' -and -not $promptCountParityPassed){[void]$warnings.Add(('PromptCountParityFailure: preflight input_tokens='+$tokenCount+'; generation usage.prompt_tokens='+[int]$actualPrompt))}
+    elseif(-not $actualFit){[void]$warnings.Add('Actual rendered prompt plus unchanged output and configured reserves exceeds qualified context.')}
     if([string]::IsNullOrWhiteSpace($visible)){[void]$warnings.Add('Visible assistant content is empty.')}
     $status='Completed';if($warnings.Count -gt 0){$status='CompletedWithWarnings'}
     $generationSeconds=((Get-Date)-$start).TotalSeconds
@@ -969,16 +1084,43 @@ function Invoke-ECQwenJob {
     $pacingWait=Wait-LocalAIThermalPacing -Decision $pacingDecision -Label ($Job.ModelId+'/'+$Job.SceneId)
     $runId=(Get-Date -Format 'yyyyMMdd_HHmmss_fff')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,8)
     $promptHash=Get-ECHashText -Text (([string]$scene.SystemPrompt)+[Environment]::NewLine+[string]$scene.UserPrompt)
+    $requestSha=Get-ECHashText -Text $requestJson
+    $preflightRoute=[string](Get-ECProperty -Object $plan -Name 'PreflightCountRoute' -Default '')
+    $preflightRequest=Get-ECProperty -Object $plan -Name 'PreflightRequest' -Default $null
+    $preflightRequestJson=[string](Get-ECProperty -Object $plan -Name 'PreflightRequestJSON' -Default '')
+    $preflightResponse=Get-ECProperty -Object $plan -Name 'PreflightResponse' -Default $null
+    $preflightMeasuredAt=[string](Get-ECProperty -Object $plan -Name 'PreflightMeasuredAt' -Default '')
+    $templateIdentity=[string](Get-ECProperty -Object $plan -Name 'TemplateIdentitySHA256' -Default '')
+    $runtimeBuildInfo=Get-ECProperty -Object $Runtime -Name 'RuntimeBuildInfo' -Default $null
+    $runtimeBuildInfoSha=[string](Get-ECProperty -Object $Runtime -Name 'RuntimeBuildInfoSHA256' -Default '')
+    $runtimeArguments=@(Get-ECProperty -Object $Runtime -Name 'RuntimeArguments' -Default @())
+    $runtimeEnvironment=Get-ECProperty -Object $Runtime -Name 'RuntimeEnvironment' -Default $null
+    $rendererMode=[string](Get-ECProperty -Object $Runtime -Name 'RendererMode' -Default '')
+    $jinjaEnabled=Get-ECProperty -Object $Runtime -Name 'JinjaEnabled' -Default $null
+    $chatTemplateOverride=[string](Get-ECProperty -Object $Runtime -Name 'ChatTemplateOverride' -Default '')
+    $templateDeterminism=[string](Get-ECProperty -Object $plan -Name 'TemplateDeterminismStatus' -Default 'NotApplicable')
+    $promptFingerprint=[string](Get-ECProperty -Object $plan -Name 'PromptInputFingerprintSHA256' -Default '')
+    $renderContract=[string](Get-ECProperty -Object $plan -Name 'RenderContractSHA256' -Default '')
     $record=[pscustomobject]@{
-        SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;Phase=$Job.Phase;LaneId=$Job.LaneId;LaneType=$Job.LaneType
+        SchemaVersion=1;RunId=$runId;CampaignId=$script:ECManifest.CampaignId;ManifestSHA256=$script:ECManifestHash;Phase=$Job.Phase;LaneId=$Job.LaneId;LaneType=$Job.LaneType
         ModelId=$Job.ModelId;ModelSHA256=$Runtime.ModelSHA256;RuntimeId=$Runtime.RuntimeId;RuntimeSHA256=$Runtime.RuntimeSHA256;ApiModelId=$Runtime.ApiModelId
-        SceneId=$Job.SceneId;ScenePath=$SceneInfo.Path;SceneSHA256=$SceneInfo.SHA256;PromptSHA256=$promptHash
-        PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;PresetApplicationStatus='Request fields serialized; runtime effect not independently confirmed'
+        SceneId=$Job.SceneId;ScenePath=$SceneInfo.Path;SceneSHA256=$SceneInfo.SHA256;PromptSHA256=$promptHash;SourcePromptSHA256=$promptHash
+        PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;RequestedPresetParameters=$Job.Parameters;SerializedRequestParameters=$serializedPresetParameters
+        PresetApplicationStatus=$(if([string]$Runtime.Kind -eq 'Qwen36'){'DOCUMENTED_API_FIELDS_SERIALIZED'}else{'Request fields serialized; runtime effect not independently confirmed'})
+        PresetRuntimeEffectStatus=$(if([string]$Runtime.Kind -eq 'Qwen36'){'NOT_ECHOED_BY_RUNTIME'}else{'NOT_INDEPENDENTLY_CONFIRMED'})
         Repetition=$Job.Repetition;ContextTokens=$Runtime.Context;ContextPlan=$plan
-        TokenizerContentTokens=$tokenCount;TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
+        TokenizerContentTokens=$tokenCount;PreflightInputTokens=$tokenCount;PreflightCountRoute=$preflightRoute;PreflightRequest=$preflightRequest;PreflightRequestJSON=$preflightRequestJson;PreflightResponse=$preflightResponse;PreflightMeasuredAt=$preflightMeasuredAt
+        TemplateReserveTokens=$reserve;SafetyMarginTokens=$safety;RequiredContextTokens=$plan.RequiredTokens
         QualifiedContextTiers=@($plan.SupportedContextTiers);ApiContextTokens=$Runtime.ApiContextTokens;ApiIdentityVerifiedAt=$Runtime.ApiIdentityVerifiedAt
-        ActualPromptTokens=$actualPrompt;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
-        Request=$body;RequestJSON=$requestJson;RequestSHA256=(Get-ECHashText -Text $requestJson);Response=$response
+        ActualPromptTokens=$actualPrompt;PromptCountParityPassed=[bool]$promptCountParityPassed;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
+        Request=$body;RequestJSON=$requestJson;RequestSHA256=$requestSha;RequestContractSHA256=$requestSha;Response=$response
+        TemplateIdentitySHA256=$templateIdentity
+        RuntimeBuildInfo=$runtimeBuildInfo;RuntimeBuildInfoSHA256=$runtimeBuildInfoSha
+        RuntimeArguments=$runtimeArguments;RuntimeEnvironment=$runtimeEnvironment
+        RendererMode=$rendererMode;JinjaEnabled=$jinjaEnabled;ChatTemplateOverride=$chatTemplateOverride
+        TemplateDeterminismStatus=$templateDeterminism
+        PromptInputFingerprintSHA256=$promptFingerprint;RenderContractSHA256=$renderContract
+        RenderedPromptSHA256=$null;RenderedPromptHashAvailable=$false
         VisibleOutput=$visible;ReasoningContent=$trace;ReasoningSource=$(if($trace){'API message reasoning_content field'}else{'NotPresent'})
         FinishReason=$finish;Status=$status;Warnings=@($warnings.ToArray());StartedAt=$start.ToString('o');CompletedAt=(Get-Date).ToString('o')
         DurationSeconds=[math]::Round($generationSeconds,2);ThermalPacing=$pacingDecision;PacingWait=$pacingWait;RunnerSHA256=$script:ECRunnerHash;HumanReview='Pending';CreatedAt=(Get-Date).ToString('o')
@@ -989,6 +1131,10 @@ function Invoke-ECQwenPhase {
     param([string]$Phase)
     $state=Get-ECState
     $queued=@($state.Jobs|Where-Object {$_.Phase -eq $Phase -and $_.Status -eq 'Queued'}|Sort-Object SceneId,PresetId,Repetition)
+    if($Phase -eq 'QWEN_PILOT_Q36' -and $queued.Count -gt 0){
+        $pilotModel=Get-ECQwenDefinition -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+        $queued=@(Get-ECQwenOrderedPilotJobs -Jobs $queued -Model $pilotModel -PilotDefinition $script:ECManifest.QwenPilot)
+    }
     if($queued.Count -eq 0){Write-Host ('No queued Qwen jobs in '+$Phase+'.') -ForegroundColor Yellow;return}
     $models=@($queued|Select-Object -ExpandProperty ModelId -Unique)
     foreach($modelId in $models){
@@ -1047,14 +1193,17 @@ function Invoke-ECQwenPhase {
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
                     Save-ECCampaignState -State $live
                     if($job.Status -eq 'CompletedWithWarnings'){
-                        $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope 'Scene'
-                        foreach($sibling in $targets){$sibling.Status='HeldForRepair';$sibling.HoldReason='Same-scene warning/truncation/context-fit failure; unrelated scenes remain queued.'}
-                        Save-ECCampaignState -State $live
+                        $warningScope='Scene'
+                        if([string]$runtime.Kind -eq 'Qwen36' -and [bool]$record.PromptCountParityPassed){$warningScope='Job'}
+                        $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope $warningScope
+                        foreach($sibling in $targets){$sibling.Status='HeldForRepair';$sibling.HoldReason=$(if($warningScope -eq 'Scene'){'Same-scene rendered-prompt preflight/parity failure; all four conditions for this scene are held.'}else{'This individual request completed with warnings; independent scene and preset lanes remain eligible.'})}
+                        if($targets.Count -gt 0){Save-ECCampaignState -State $live}
                     }
                 }catch{
                     $job.Status='HeldForRepair';$job.LastError=$_.Exception.Message;$job.CompletedAt=(Get-Date).ToString('o')
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;Status='HeldForRepair';Error=$job.LastError;CompletedAt=$job.CompletedAt})
-                    $failureScope=Get-ECQwenFailureScope -Message $job.LastError
+                    $failureScope='Scene'
+                    if([string]$runtime.Kind -eq 'Qwen36'){$failureScope=Get-ECQwenFailureScope -Message $job.LastError}
                     $targets=Get-ECQwenHoldTargets -Jobs $live.Jobs -ModelId $modelId -SceneId ([string]$job.SceneId) -FailureScope $failureScope
                     foreach($dependent in $targets){
                         $dependent.Status='HeldForRepair'
@@ -1080,7 +1229,14 @@ function Invoke-ECQwenPhase {
     }
 }
 function Release-ECQwenFullQueue {
-    param([string]$ModelId)
+    param([string]$ModelId,[string]$ReleaseUnit='')
+    if($ModelId -like 'Qwen3.6*'){
+        if([string]::IsNullOrWhiteSpace($ReleaseUnit)){
+            $ReleaseUnit=Read-Host 'Release unit: BASELINE:BM-CHRON-001, BASELINE:BM-SYNTH-001, BASELINE:BM-WRITE-001, BASELINE:BM-SEMANTIC-001, PRESET-A, PRESET-B, or PRESET-C'
+        }
+        Release-ECQwen36PilotUnit -ReleaseUnit $ReleaseUnit
+        return
+    }
     $state=Get-ECState
     $model=Get-ECQwenDefinition -ModelId $ModelId
     $phase='QWEN_PILOT_Q4';if($ModelId -like 'Qwen3.6*'){$phase='QWEN_PILOT_Q36'}
@@ -1599,3 +1755,619 @@ function Invoke-ECQwenPilot36 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q36'}
 function Invoke-ECQwenPilot4 {Invoke-ECQwenPhase -Phase 'QWEN_PILOT_Q4'}
 function Invoke-ECQwenFull36 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q36'}
 function Invoke-ECQwenFull4 {Invoke-ECQwenPhase -Phase 'QWEN_FULL_Q4'}
+
+# Qwen3.6 / RustingStrata 1.8.9 semantic-pilot helpers.
+
+function ConvertTo-ECQwenRequestParameters {
+    param($Parameters)
+    $serialized=[ordered]@{}
+    $thinkingFound=$false
+    $thinkingEnabled=$false
+    foreach($property in $Parameters.PSObject.Properties){
+        switch -CaseSensitive ([string]$property.Name) {
+            'temperature' {$serialized.temperature=$property.Value}
+            'top_p' {$serialized.top_p=$property.Value}
+            'top_k' {$serialized.top_k=$property.Value}
+            'min_p' {$serialized.min_p=$property.Value}
+            'presence_penalty' {$serialized.presence_penalty=$property.Value}
+            'repetition_penalty' {$serialized.repeat_penalty=$property.Value}
+            'enable_thinking' {
+                if($property.Value -isnot [bool]){throw 'Qwen request serializer requires enable_thinking to be a Boolean.'}
+                $thinkingFound=$true
+                $thinkingEnabled=[bool]$property.Value
+            }
+            default {throw ('Unsupported canonical Qwen preset field; refusing silent request-field serialization: '+$property.Name)}
+        }
+    }
+    if(-not $thinkingFound -or -not $thinkingEnabled){throw 'Qwen3.6 semantic pilot requires explicit enable_thinking=true.'}
+    $serialized.chat_template_kwargs=[ordered]@{enable_thinking=$true}
+    return [pscustomobject]$serialized
+}
+
+function Get-ECQwen36HumanReviewEvidence {
+    param($Job)
+    if([string]$Job.ReviewStatus -cne 'APPROVE' -or [string]::IsNullOrWhiteSpace([string]$Job.ReviewPath) -or -not(Test-Path -LiteralPath ([string]$Job.ReviewPath) -PathType Leaf)){
+        return [pscustomobject]@{Passed=$false;Review=$null;Reason='Individual APPROVE decision or review evidence file is missing.'}
+    }
+    try{$review=Get-Content -LiteralPath ([string]$Job.ReviewPath) -Raw -Encoding UTF8|ConvertFrom-Json}
+    catch{return [pscustomobject]@{Passed=$false;Review=$null;Reason='Individual human-review evidence could not be read.'}}
+    $passed=([string]$review.RunId -ceq [string]$Job.RunId -and [string]$review.Decision -ceq 'APPROVE')
+    return [pscustomobject]@{Passed=[bool]$passed;Review=$review;Reason=$(if($passed){''}else{'Review evidence RunId or Decision does not match the pilot record.'})}
+}
+
+function Get-ECQwen36PilotReleaseDefinition {
+    param([string]$ReleaseUnit,$Model,$PilotDefinition)
+    $baselineMatch=[regex]::Match($ReleaseUnit,'^BASELINE:(BM-[A-Z]+-[0-9]{3})$')
+    if($baselineMatch.Success){
+        $sceneId=$baselineMatch.Groups[1].Value
+        if(@($PilotDefinition.BaselineScenes|Where-Object {$_ -ceq $sceneId}).Count -ne 1){throw ('Unknown Qwen3.6 baseline scene release unit: '+$ReleaseUnit)}
+        return [pscustomobject]@{
+            ReleaseUnit=$ReleaseUnit;UnitType='BaselineScene';SceneId=$sceneId
+            PresetId=[string]$Model.BaselinePreset.Id;Parameters=$Model.BaselinePreset.Parameters
+            PilotLaneType='PilotBaseline';PresetIndex=-1
+        }
+    }
+    $presetIndex=-1
+    switch -CaseSensitive ($ReleaseUnit) {
+        'PRESET-A' {$presetIndex=0}
+        'PRESET-B' {$presetIndex=1}
+        'PRESET-C' {$presetIndex=2}
+        default {throw ('Unknown Qwen3.6 release unit: '+$ReleaseUnit)}
+    }
+    if($presetIndex -ge @($Model.CompoundPresets).Count){throw ('Qwen3.6 compound preset index is not present: '+$ReleaseUnit)}
+    $probe=@($PilotDefinition.CompoundProbes|Where-Object {[int]$_.PresetIndex -eq $presetIndex})|Select-Object -First 1
+    if($null -eq $probe){throw ('Qwen3.6 pilot manifest lacks the matching compound probe: '+$ReleaseUnit)}
+    $condition=$Model.CompoundPresets[$presetIndex]
+    if([string]$condition.ProbeScene -cne [string]$probe.SceneId){throw ('Qwen3.6 manifest preset/scene mismatch: '+$ReleaseUnit)}
+    return [pscustomobject]@{
+        ReleaseUnit=$ReleaseUnit;UnitType='CompoundFamily';SceneId=[string]$probe.SceneId
+        PresetId=[string]$condition.Id;Parameters=$condition.Parameters
+        PilotLaneType='PilotCompoundProbe';PresetIndex=$presetIndex
+    }
+}
+
+function Test-ECQwen36SmokeStateLink {
+    param($StoppedState,$SmokeRecord)
+    $errors=New-Object System.Collections.ArrayList
+    $smokeRunId=[string](Get-ECProperty -Object $SmokeRecord -Name 'RunId' -Default '')
+    $expectedRunId=[string](Get-ECProperty -Object $StoppedState -Name 'RunId' -Default '')
+    $reused=(Get-ECProperty -Object $StoppedState -Name 'SmokeEvidenceReused' -Default $false) -eq $true
+    if($reused){
+        $expectedRunId=[string](Get-ECProperty -Object $StoppedState -Name 'SmokeEvidenceRunId' -Default '')
+        if([string]::IsNullOrWhiteSpace($expectedRunId)){[void]$errors.Add('ReusedSmokeEvidenceRunIdMissing')}
+    }
+    if([string]::IsNullOrWhiteSpace($smokeRunId) -or [string]::IsNullOrWhiteSpace($expectedRunId) -or $smokeRunId -cne $expectedRunId){
+        [void]$errors.Add('SmokeRunIdDoesNotMatchStoppedStateReference')
+    }
+    $smokePath=[string](Get-ECProperty -Object $StoppedState -Name 'SmokeRecordPath' -Default '')
+    $expectedLeaf=$smokeRunId+'.api-smoke.json'
+    if([string]::IsNullOrWhiteSpace($smokePath) -or [System.IO.Path]::GetFileName($smokePath) -cne $expectedLeaf){
+        [void]$errors.Add('SmokeRecordPathDoesNotMatchSmokeRunId')
+    }
+    return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray());ExpectedRunId=$expectedRunId;SmokeRunId=$smokeRunId}
+}
+
+function Get-ECQwen36PriorTechnicalEvidence {
+    param($Gate,[string]$WorkspaceRoot)
+    $acceptedRunId=Get-Qwen36AcceptedTechnicalSmokeRunId
+    $smokePath=Resolve-Qwen36AcceptedSmokeRecordPath -WorkspaceRoot $WorkspaceRoot -RunId $acceptedRunId
+    $smoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $smokePath -Gate $Gate -ExpectedApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -WaiveHistoricalEnvironmentMatch
+    if(-not $smoke.Passed){throw ('SharedRuntimeIdentityFailure: accepted smoke JSON failed content/repetition/model/runtime hash/API checks: '+(@($smoke.Errors)-join '; ')+'. No inference was sent.')}
+    if([string]$smoke.Record.RunId -cne $acceptedRunId){throw 'SharedRuntimeIdentityFailure: accepted smoke RunId mismatch. No inference was sent.'}
+    return [pscustomobject]@{SmokeRecord=$smoke.Record;SmokeRecordPath=$smokePath;SmokeEvidenceReused=$true;SmokeEvidenceRunId=$acceptedRunId;HistoricalEnvironmentComparisonWaived=$true;CurrentSystem=$smoke.CurrentSystem}
+}
+
+function Get-ECQwen36StoppedRuntimeEvidence {
+    param($Model)
+    $runtime=Get-ECQwenRuntimeInfo -ModelId ([string]$Model.ModelId)
+    $stateDirectory=Split-Path -Parent ([string]$runtime.StatePath)
+    $stateLeaf=Split-Path -Leaf ([string]$runtime.StatePath)
+    $pattern=$stateLeaf+'.stopped-*.json'
+    $archives=@(Get-ChildItem -LiteralPath $stateDirectory -Filter $pattern -File -ErrorAction SilentlyContinue|Sort-Object LastWriteTimeUtc -Descending)
+    if($archives.Count -eq 0){throw 'SharedRuntimeIdentityFailure: no archived RustingStrata 1.8.9 stopped-state record exists; do not release any Qwen3.6 lane.'}
+    $reasons=New-Object System.Collections.ArrayList
+    foreach($archive in $archives){
+        try{$stoppedState=Get-Content -LiteralPath $archive.FullName -Raw -Encoding UTF8|ConvertFrom-Json}
+        catch{[void]$reasons.Add(($archive.Name+': invalid stopped-state JSON'));continue}
+        $owner=Get-Qwen36Ownership -State $stoppedState
+        $check=Test-ECQwen36StoppedRuntimeRecord -Gate $runtime.Gate -StoppedState $stoppedState -OwnerStatus $owner
+        if(-not $check.Passed){[void]$reasons.Add(($archive.Name+': '+(@($check.Errors)-join ',')));continue}
+        $smokePath=[string]$stoppedState.SmokeRecordPath
+        if(-not(Test-Path -LiteralPath $smokePath -PathType Leaf)){[void]$reasons.Add(($archive.Name+': smoke JSON missing'));continue}
+        try{$smoke=Get-Content -LiteralPath $smokePath -Raw -Encoding UTF8|ConvertFrom-Json}
+        catch{[void]$reasons.Add(($archive.Name+': smoke JSON unreadable'));continue}
+        $smokeErrors=New-Object System.Collections.ArrayList
+        if([string]$smoke.SmokeStatus -cne 'Passed' -or [int]$smoke.RepetitionCount -ne 3){[void]$smokeErrors.Add('SmokeRecordNotPassedThreeTimes')}
+        if([string]$smoke.ModelId -cne [string]$runtime.ModelId -or [string]$smoke.ModelSha256 -cne [string]$runtime.ModelSHA256){[void]$smokeErrors.Add('SmokeModelIdentityMismatch')}
+        if([string]$smoke.RuntimeId -cne [string]$runtime.RuntimeId -or [string]$smoke.RuntimeSha256 -cne [string]$runtime.RuntimeSHA256){[void]$smokeErrors.Add('SmokeRuntimeIdentityMismatch')}
+        if([string]$smoke.ApiModelId -cne [string]$runtime.ModelApiName){[void]$smokeErrors.Add('SmokeApiModelIdMismatch')}
+        $reps=@(Get-ECProperty -Object $smoke -Name 'Repetitions' -Default @())
+        if($reps.Count -ne 3){[void]$smokeErrors.Add('SmokeRepetitionCountMismatch')}
+        foreach($rep in $reps){
+            if((Get-ECProperty -Object $rep -Name 'Passed' -Default $false) -ne $true -or [string](Get-ECProperty -Object $rep -Name 'FinishReason' -Default '') -cne 'stop' -or [string](Get-ECProperty -Object $rep -Name 'VisibleContent' -Default '') -cne 'QWEN36_RUNTIME_OK'){
+                [void]$smokeErrors.Add(('SmokeRepetitionInvalid: '+[string](Get-ECProperty -Object $rep -Name 'Repetition' -Default '?')))
+            }
+        }
+        if($smokeErrors.Count -gt 0){[void]$reasons.Add(($archive.Name+': '+(@($smokeErrors.ToArray()) -join ',')));continue}
+        $smokeLink=Test-ECQwen36SmokeStateLink -StoppedState $stoppedState -SmokeRecord $smoke
+        if(-not $smokeLink.Passed){[void]$reasons.Add(($archive.Name+': smoke/stopped-state link invalid: '+(@($smokeLink.Errors)-join ',')));continue}
+        $currentSystem=Get-Qwen36SystemSnapshot
+        $recordedSystem=Get-ECProperty -Object $stoppedState -Name 'System' -Default $null
+        $environmentMismatch=$false
+        foreach($field in @('ComputerName','OsCaption','OsVersion','GpuNames','GpuDriverVersions','Is64BitOperatingSystem','Is64BitPowerShellProcess','PowerShellVersion')){
+            if($null -eq (Get-ECProperty -Object $recordedSystem -Name $field -Default $null) -or (ConvertTo-ECJson -Object (Get-ECProperty -Object $currentSystem -Name $field -Default $null)) -cne (ConvertTo-ECJson -Object (Get-ECProperty -Object $recordedSystem -Name $field -Default $null))){
+                [void]$reasons.Add(($archive.Name+': current target environment differs from saved lifecycle snapshot field '+$field));$environmentMismatch=$true;break
+            }
+        }
+        if($environmentMismatch){continue}
+        return [pscustomobject]@{Runtime=$runtime;Gate=$runtime.Gate;State=$stoppedState;StatePath=$archive.FullName;OwnerStatus=$owner;SmokeRecord=$smoke;SmokeRecordPath=$smokePath;System=$currentSystem}
+    }
+    throw ('SharedRuntimeIdentityFailure: no stopped-state/smoke record matched the current pinned target. '+(@($reasons.ToArray()) -join '; '))
+}
+
+function Get-ECQwenCanonicalMessages {
+    param($Scene)
+    return @(
+        [pscustomobject]@{role='system';content=[string]$Scene.SystemPrompt},
+        [pscustomobject]@{role='user';content=[string]$Scene.UserPrompt}
+    )
+}
+
+function Get-ECQwenOrderedPilotJobs {
+    param($Jobs,$Model,$PilotDefinition)
+    $ordered=New-Object System.Collections.ArrayList
+    foreach($sceneId in @($PilotDefinition.BaselineScenes)){
+        $presetId=[string]$Model.BaselinePreset.Id
+        $job=@($Jobs|Where-Object {$_.SceneId -eq $sceneId -and $_.PresetId -eq $presetId -and $_.LaneType -eq 'PilotBaseline'})|Select-Object -First 1
+        if($null -ne $job){[void]$ordered.Add($job)}
+    }
+    foreach($probe in @($PilotDefinition.CompoundProbes|Sort-Object PresetIndex)){
+        $preset=@($Model.CompoundPresets|Where-Object {$_.ProbeScene -eq $probe.SceneId}|Select-Object -First 10)
+        $condition=$null
+        if([int]$probe.PresetIndex -ge 0 -and [int]$probe.PresetIndex -lt @($Model.CompoundPresets).Count){$condition=$Model.CompoundPresets[[int]$probe.PresetIndex]}
+        if($null -eq $condition){throw ('Pilot compound preset index is invalid: '+$probe.PresetIndex)}
+        $job=@($Jobs|Where-Object {$_.SceneId -eq $probe.SceneId -and $_.PresetId -eq [string]$condition.Id -and $_.LaneType -eq 'PilotCompoundProbe'})|Select-Object -First 1
+        if($null -ne $job){[void]$ordered.Add($job)}
+    }
+    if($ordered.Count -ne [int]$PilotDefinition.RequestsPerModel){throw ('Qwen pilot manifest does not resolve to exactly '+$PilotDefinition.RequestsPerModel+' ordered jobs. Found '+$ordered.Count+'.')}
+    return $ordered.ToArray()
+}
+
+function Get-ECQwenPromptInputFingerprint {
+    param($Scene)
+    $contract=[ordered]@{
+        Messages=@(
+            [ordered]@{role='system';content=[string]$Scene.SystemPrompt},
+            [ordered]@{role='user';content=[string]$Scene.UserPrompt}
+        )
+        # RustingStrata 1.8.9 defaults to preserving earlier assistant think blocks.
+        # The seven pilot requests have no assistant history, so this default does not alter their current inputs.
+        Thinking=[ordered]@{type='enabled';preserve_thinking=$true;reasoning_effort='server-default'}
+    }
+    return (Get-ECHashText -Text (ConvertTo-ECJson -Object $contract))
+}
+
+function Get-ECQwenRenderContractFingerprint {
+    param([string]$TemplateIdentitySHA256,[string]$PromptInputFingerprintSHA256)
+    $contract=[ordered]@{
+        TemplateIdentitySHA256=$TemplateIdentitySHA256
+        PromptInputFingerprintSHA256=$PromptInputFingerprintSHA256
+    }
+    return (Get-ECHashText -Text (ConvertTo-ECJson -Object $contract))
+}
+
+function Get-ECQwenTemplateIdentity {
+    param(
+        [string]$RuntimeId,[string]$RuntimeSHA256,[string]$ModelSHA256,[string]$ApiModelId,
+        $RuntimeBuildInfo,[string[]]$ServerArguments,$RuntimeEnvironment,
+        [string]$RendererMode,[bool]$JinjaEnabled,[string]$ChatTemplateOverride,
+        [int]$ContextTokens
+    )
+    $descriptor=[ordered]@{
+        RuntimeId=$RuntimeId
+        RuntimeSHA256=$RuntimeSHA256
+        ModelSHA256=$ModelSHA256
+        ApiModelId=$ApiModelId
+        RuntimeBuildInfo=$RuntimeBuildInfo
+        ServerArguments=@($ServerArguments)
+        RuntimeEnvironment=$RuntimeEnvironment
+        RendererMode=$RendererMode
+        JinjaEnabled=$JinjaEnabled
+        ChatTemplateOverride=$ChatTemplateOverride
+        ContextTokens=$ContextTokens
+        ThinkingMode='Enabled'
+        ReasoningEffort='ServerDefault'
+        PreserveThinking=$true
+    }
+    return (Get-ECHashText -Text (ConvertTo-ECJson -Object $descriptor))
+}
+
+function New-ECQwen36PilotReleaseCells {
+    param($Model,$ReleaseDefinition,$PilotDefinition)
+    $selectedScenes=@()
+    if($ReleaseDefinition.UnitType -eq 'BaselineScene'){
+        $selectedScenes=@($script:ECManifest.QwenScenes|Where-Object {$_.BenchmarkId -ceq $ReleaseDefinition.SceneId})
+        if($selectedScenes.Count -ne 1){throw ('Qwen3.6 baseline scene is not uniquely registered: '+$ReleaseDefinition.SceneId)}
+    }else{$selectedScenes=@($script:ECManifest.QwenScenes)}
+    $cells=New-Object System.Collections.ArrayList
+    foreach($scene in $selectedScenes){
+        for($rep=1;$rep -le 3;$rep++){
+            [void]$cells.Add([pscustomobject]@{
+                ReleaseUnit=$ReleaseDefinition.ReleaseUnit
+                UnitType=$ReleaseDefinition.UnitType
+                SceneId=[string]$scene.BenchmarkId
+                PresetId=[string]$ReleaseDefinition.PresetId
+                Parameters=$ReleaseDefinition.Parameters
+                Repetition=$rep
+                ReuseCandidate=($ReleaseDefinition.UnitType -eq 'BaselineScene' -and $rep -eq 1)
+            })
+        }
+    }
+    return $cells.ToArray()
+}
+
+function New-ECQwenCompletionRequest {
+    param([string]$ApiModelId,$Scene,$PresetParameters)
+    $messages=Get-ECQwenCanonicalMessages -Scene $Scene
+    $serialized=ConvertTo-ECQwenRequestParameters -Parameters $PresetParameters
+    $body=[ordered]@{
+        model=$ApiModelId
+        messages=@(
+            [ordered]@{role='system';content=[string]$Scene.SystemPrompt},
+            [ordered]@{role='user';content=[string]$Scene.UserPrompt}
+        )
+        max_tokens=[int]$Scene.MaxTokens
+        stream=$false
+    }
+    foreach($property in $serialized.PSObject.Properties){$body[$property.Name]=$property.Value}
+    return [pscustomobject]@{
+        Body=$body
+        SerializedParameters=$serialized
+        RequestJson=(ConvertTo-ECJson -Object $body)
+        CanonicalMessages=$messages
+        PromptInputFingerprintSHA256=(Get-ECQwenPromptInputFingerprint -Scene $Scene)
+    }
+}
+
+function New-ECQwenMessagesCountRequest {
+    param([string]$ApiModelId,$Scene)
+    $messages=Get-ECQwenCanonicalMessages -Scene $Scene
+    $body=[ordered]@{
+        model=$ApiModelId
+        system=[string]$Scene.SystemPrompt
+        messages=@([ordered]@{role='user';content=[string]$Scene.UserPrompt})
+        max_tokens=[int]$Scene.MaxTokens
+        thinking=[ordered]@{type='enabled'}
+    }
+    return [pscustomobject]@{
+        Body=$body
+        RequestJson=(ConvertTo-ECJson -Object $body)
+        CanonicalMessages=$messages
+        PromptInputFingerprintSHA256=(Get-ECQwenPromptInputFingerprint -Scene $Scene)
+    }
+}
+
+function Release-ECQwen36PilotUnit {
+    param([string]$ReleaseUnit)
+    $state=Get-ECState
+    $model=Get-ECQwenDefinition -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+    $readiness=Test-ECQwen36PilotReleaseUnitReadiness -State $state -Model $model -PilotDefinition $script:ECManifest.QwenPilot -ReleaseUnit $ReleaseUnit
+    if(-not $readiness.Ready){throw ('Qwen3.6 release unit '+$ReleaseUnit+' remains held: '+(@($readiness.Errors)-join '; '))}
+    $releaseDefinition=$readiness.Definition
+    $sceneInfo=Get-ECScene -SceneId ([string]$releaseDefinition.SceneId)
+    $stoppedRuntimeEvidence=Get-ECQwen36StoppedRuntimeEvidence -Model $model
+    $pilotContract=Test-ECQwen36PilotEvidenceContract -Model $model -ReleaseDefinition $releaseDefinition -PilotJob $readiness.Job -Record $readiness.Record -SceneInfo $sceneInfo -StoppedRuntimeEvidence $stoppedRuntimeEvidence
+    if(-not $pilotContract.Passed){throw ('Qwen3.6 release unit '+$ReleaseUnit+' remains held by exact runtime/evidence revalidation: '+(@($pilotContract.Errors)-join '; '))}
+    if($null -eq $state.PSObject.Properties['PilotReleaseUnits']){$state|Add-Member -NotePropertyName PilotReleaseUnits -NotePropertyValue @()}
+    if(@($state.PilotReleaseUnits|Where-Object {$_.ReleaseUnit -ceq $ReleaseUnit -and $_.Decision -ceq 'RELEASED'}).Count -gt 0){throw ('Qwen3.6 release unit was already released: '+$ReleaseUnit)}
+    $cells=New-ECQwen36PilotReleaseCells -Model $model -ReleaseDefinition $releaseDefinition -PilotDefinition $script:ECManifest.QwenPilot
+    $reuse=$null
+    $reuseReasons=@('Compound probes are pilot-only and categorically ineligible for matrix reuse.')
+    if($releaseDefinition.UnitType -eq 'BaselineScene'){
+        $reuseCheck=Test-ECQwen36BaselineReuse -Model $model -SceneInfo $sceneInfo -PilotJob $readiness.Job -PilotRecord $readiness.Record -ReviewRecord $readiness.Review -StoppedRuntimeEvidence $stoppedRuntimeEvidence
+        if($reuseCheck.Eligible){$reuse=$reuseCheck.Record;$reuseReasons=@()}
+        else{$reuseReasons=@($reuseCheck.Reasons)}
+    }
+    $releaseTag='RELEASE-Q36-'+($ReleaseUnit -replace '[^A-Za-z0-9]+','-')
+    Write-Host ('Release unit: '+$ReleaseUnit)
+    Write-Host ('Pilot RunId: '+[string]$readiness.Job.RunId+' | Scene='+[string]$readiness.Job.SceneId+' | Preset='+[string]$readiness.Job.PresetId+' | Review=APPROVE')
+    Write-Host ('Cells to create: '+$cells.Count+' | Exact baseline reuse: '+[bool]($null -ne $reuse))
+    if($reuseReasons.Count -gt 0){Write-Host ('Pilot remains fresh evidence only: '+($reuseReasons -join '; ')) -ForegroundColor Yellow}
+    $answer=Read-Host ('Type '+$releaseTag+' to release only this unit')
+    if($answer -cne $releaseTag){Write-Host 'Selected Qwen3.6 release unit remains held.' -ForegroundColor Yellow;return}
+    foreach($cell in $cells){
+        $job=New-ECJob -Phase 'QWEN_FULL_Q36' -ModelId $model.ModelId -SceneId $cell.SceneId -PresetId $cell.PresetId -Parameters $cell.Parameters -Repetition ([int]$cell.Repetition) -LaneType 'FullMatrix'
+        if($cell.ReuseCandidate -and $null -ne $reuse){
+            $job.Status='Completed';$job.RunId=$reuse.RunId;$job.EvidencePath=$reuse.EvidencePath
+            $job.ReuseFromPilotRunId=$reuse.RunId;$job.CompletedAt=(Get-Date).ToString('o')
+            $job.ReviewStatus='APPROVE';$job.ReviewPath=$readiness.Job.ReviewPath
+            $job.HoldReason='Pilot baseline reused after exact model/runtime/API/template/render-contract/context/output/preset/request/runner/manifest and human-review checks.'
+        }
+        $state.Jobs=@($state.Jobs)+@($job)
+    }
+    $releaseRecord=[pscustomobject]@{
+        ReleaseUnit=$ReleaseUnit;UnitType=$releaseDefinition.UnitType;Decision='RELEASED'
+        PilotRunIds=@([string]$readiness.Job.RunId);ReviewPath=[string]$readiness.Job.ReviewPath
+        Reviewer=[string]$readiness.Review.Reviewer;ReviewedAt=[string]$readiness.Review.ReviewedAt
+        ReleasedAt=(Get-Date).ToString('o');CellsCreated=$cells.Count
+        ReusedPilotRunId=$(if($null -ne $reuse){[string]$reuse.RunId}else{''})
+        ReuseDeniedReasons=@($reuseReasons)
+    }
+    $state.PilotReleaseUnits=@($state.PilotReleaseUnits)+@($releaseRecord)
+    $allPilot=@($state.Jobs|Where-Object {$_.Phase -eq 'QWEN_PILOT_Q36'})
+    if($allPilot.Count -eq 7 -and @($allPilot|Where-Object {$_.Status -ne 'Completed' -or $_.ReviewStatus -ne 'APPROVE'}).Count -eq 0){
+        $allReviewEvidence=$true
+        foreach($candidate in $allPilot){if(-not (Get-ECQwen36HumanReviewEvidence -Job $candidate).Passed){$allReviewEvidence=$false}}
+        if($allReviewEvidence){
+            $summary=Get-ECProperty -Object $state.PilotReviews -Name $model.ModelId -Default $null
+            if($null -eq $summary){$summary=[pscustomobject]@{};$state.PilotReviews|Add-Member -NotePropertyName $model.ModelId -NotePropertyValue $summary}
+            $summary|Add-Member -NotePropertyName Decision -NotePropertyValue 'APPROVE' -Force
+            $summary|Add-Member -NotePropertyName ReviewedAt -NotePropertyValue (Get-Date).ToString('o') -Force
+            $summary|Add-Member -NotePropertyName Reviewer -NotePropertyValue 'Local operator; all seven individual pilot reviews approved' -Force
+        }
+    }
+    Save-ECCampaignState -State $state
+    Write-Host ('Released '+$ReleaseUnit+': '+$cells.Count+' cells; reused '+[int]($null -ne $reuse)+' baseline run(s); fresh generations='+($cells.Count-[int]($null -ne $reuse))+'.') -ForegroundColor Green
+}
+
+function Test-ECQwen36BaselineReuse {
+    param($Model,$SceneInfo,$PilotJob,$PilotRecord,$ReviewRecord,$StoppedRuntimeEvidence)
+    $runtime=$StoppedRuntimeEvidence.Runtime
+    $serverState=$StoppedRuntimeEvidence.State
+    if($null -eq $runtime -or $null -eq $serverState){return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Validated archived stopped-runtime evidence was not supplied.')}}
+    $runtimeArgs=@(Get-ECProperty -Object $serverState -Name 'ServerArguments' -Default @())
+    $runtimeEnvironment=Get-ECProperty -Object $serverState -Name 'RuntimeEnvironment' -Default $null
+    $buildInfo=Get-ECProperty -Object $PilotRecord -Name 'RuntimeBuildInfo' -Default $null
+    $determinism=Test-ECQwenTemplateDeterminism -RuntimeId ([string]$runtime.RuntimeId) -RuntimeSHA256 ([string]$runtime.RuntimeSHA256) -ModelSHA256 ([string]$runtime.ModelSHA256) -ApiModelId ([string]$runtime.ModelApiName) -RuntimeBuildInfo $buildInfo -ServerArguments $runtimeArgs -RuntimeEnvironment $runtimeEnvironment -RendererMode ([string](Get-ECProperty -Object $serverState -Name 'RendererMode' -Default '')) -JinjaEnabled ([bool](Get-ECProperty -Object $serverState -Name 'JinjaEnabled' -Default $true)) -ChatTemplateOverride ([string](Get-ECProperty -Object $serverState -Name 'ChatTemplateOverride' -Default ''))
+    if(-not $determinism.Passed){return [pscustomobject]@{Eligible=$false;Record=$null;Reasons=@('Template determinism failed: '+(@($determinism.Errors)-join '; '))}}
+    $templateIdentity=Get-ECQwenTemplateIdentity -RuntimeId ([string]$runtime.RuntimeId) -RuntimeSHA256 ([string]$runtime.RuntimeSHA256) -ModelSHA256 ([string]$runtime.ModelSHA256) -ApiModelId ([string]$runtime.ModelApiName) -RuntimeBuildInfo $buildInfo -ServerArguments $runtimeArgs -RuntimeEnvironment $runtimeEnvironment -RendererMode ([string](Get-ECProperty -Object $serverState -Name 'RendererMode' -Default '')) -JinjaEnabled ([bool](Get-ECProperty -Object $serverState -Name 'JinjaEnabled' -Default $true)) -ChatTemplateOverride ([string](Get-ECProperty -Object $serverState -Name 'ChatTemplateOverride' -Default '')) -ContextTokens 4096
+    $promptFingerprint=Get-ECQwenPromptInputFingerprint -Scene $SceneInfo.Scene
+    $renderContract=Get-ECQwenRenderContractFingerprint -TemplateIdentitySHA256 $templateIdentity -PromptInputFingerprintSHA256 $promptFingerprint
+    $request=New-ECQwenCompletionRequest -ApiModelId ([string]$runtime.ModelApiName) -Scene $SceneInfo.Scene -PresetParameters $Model.BaselinePreset.Parameters
+    $reuse=Test-ECQwenPilotReuseEligibility -Record $PilotRecord -ExpectedModelId ([string]$Model.ModelId) -ExpectedApiModelId ([string]$runtime.ModelApiName) -ExpectedModelSHA256 ([string]$runtime.ModelSHA256) -ExpectedRuntimeId ([string]$runtime.RuntimeId) -ExpectedRuntimeSHA256 ([string]$runtime.RuntimeSHA256) -ExpectedSceneSHA256 ([string]$SceneInfo.SHA256) -ExpectedPromptInputFingerprintSHA256 $promptFingerprint -ExpectedTemplateIdentitySHA256 $templateIdentity -ExpectedRenderContractSHA256 $renderContract -ExpectedContextTokens 4096 -ExpectedMaxTokens ([int]$SceneInfo.Scene.MaxTokens) -ExpectedPresetId ([string]$Model.BaselinePreset.Id) -ExpectedPresetParameters $Model.BaselinePreset.Parameters -ExpectedSerializedPresetParameters $request.SerializedParameters -ExpectedRequestSHA256 (Get-ECHashText -Text $request.RequestJson) -ExpectedRunnerSHA256 $script:ECRunnerHash -ExpectedManifestSHA256 $script:ECManifestHash -ExpectedRuntimeArguments $runtimeArgs -ExpectedRuntimeEnvironment $runtimeEnvironment -ExpectedTemplateReserveTokens ([int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens) -ExpectedSafetyMarginTokens ([int]$script:ECManifest.ContextPlanner.SafetyMarginTokens) -ReviewStatus ([string]$PilotJob.ReviewStatus) -ReviewRecord $ReviewRecord
+    return $reuse
+}
+
+function Test-ECQwen36PilotEvidenceContract {
+    param($Model,$ReleaseDefinition,$PilotJob,$Record,$SceneInfo,$StoppedRuntimeEvidence)
+    $errors=New-Object System.Collections.ArrayList
+    $runtime=$StoppedRuntimeEvidence.Runtime
+    $gate=$StoppedRuntimeEvidence.Gate
+    if([string]$PilotJob.Status -cne 'Completed' -or [string]$Record.Status -cne 'Completed'){[void]$errors.Add('PilotStatusNotCompletedCleanly')}
+    if([string]$PilotJob.RunId -cne [string]$Record.RunId){[void]$errors.Add('PilotRunIdMismatch')}
+    if([string]$Record.ModelId -cne [string]$Model.ModelId -or [string]$Record.ApiModelId -cne [string]$runtime.ModelApiName){[void]$errors.Add('PilotModelOrApiIdentityMismatch')}
+    if([string]$Record.ModelSHA256 -cne [string]$gate.ModelSha256 -or [string]$Record.RuntimeSHA256 -cne [string]$gate.RuntimeSha256 -or [string]$Record.RuntimeId -cne [string]$gate.RuntimeId){[void]$errors.Add('PilotBinaryIdentityMismatch')}
+    if([string]$Record.SceneId -cne [string]$ReleaseDefinition.SceneId -or [string]$Record.PresetId -cne [string]$ReleaseDefinition.PresetId){[void]$errors.Add('PilotSceneOrPresetMismatch')}
+    if([string]$Record.SceneSHA256 -cne [string]$SceneInfo.SHA256){[void]$errors.Add('PilotSceneSHA256Mismatch')}
+    $promptHash=Get-ECHashText -Text (([string]$SceneInfo.Scene.SystemPrompt)+[Environment]::NewLine+[string]$SceneInfo.Scene.UserPrompt)
+    if([string]$Record.PromptSHA256 -cne $promptHash -or [string]$Record.SourcePromptSHA256 -cne $promptHash){[void]$errors.Add('PilotPromptHashMismatch')}
+    $promptFingerprint=Get-ECQwenPromptInputFingerprint -Scene $SceneInfo.Scene
+    if([string]$Record.PromptInputFingerprintSHA256 -cne $promptFingerprint){[void]$errors.Add('PilotPromptInputFingerprintMismatch')}
+    if([string]$Record.PreflightCountRoute -cne '/v1/messages/count_tokens'){[void]$errors.Add('RenderedPromptCountEndpointMismatch')}
+    if([int]$Record.PreflightInputTokens -lt 1 -or [int]$Record.ActualPromptTokens -ne [int]$Record.PreflightInputTokens -or [int]$Record.PreflightResponse.input_tokens -ne [int]$Record.PreflightInputTokens -or $Record.PromptCountParityPassed -ne $true){[void]$errors.Add('PreflightAndCompletionTokenCountParityMismatch')}
+    $expectedMaxTokens=[int]$SceneInfo.Scene.MaxTokens
+    if([int]$Record.RequestedMaxTokens -ne $expectedMaxTokens){[void]$errors.Add('FullSceneOutputBudgetMismatch')}
+    $reserve=[int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens
+    $safety=[int]$script:ECManifest.ContextPlanner.SafetyMarginTokens
+    $required=[int]$Record.PreflightInputTokens+$reserve+$expectedMaxTokens+$safety
+    if([int]$Record.ContextTokens -ne 4096 -or [int]$Record.TemplateReserveTokens -ne $reserve -or [int]$Record.SafetyMarginTokens -ne $safety -or [int]$Record.RequiredContextTokens -ne $required -or $required -gt 4096 -or $Record.ContextFitConfirmed -ne $true){[void]$errors.Add('Exact4096ContextAndReserveFormulaMismatch')}
+    if([string]$Record.FinishReason -cne 'stop' -or [string]::IsNullOrWhiteSpace([string]$Record.VisibleOutput) -or @($Record.Warnings).Count -ne 0){[void]$errors.Add('OutputIntegrityGateFailed')}
+    if([string]$Record.ManifestSHA256 -cne $script:ECManifestHash -or [string]$Record.RunnerSHA256 -cne $script:ECRunnerHash){[void]$errors.Add('ManifestOrRunnerIdentityMismatch')}
+    if([string](Get-ECProperty -Object $Record -Name 'PresetApplicationStatus' -Default '') -cne 'DOCUMENTED_API_FIELDS_SERIALIZED'){[void]$errors.Add('PresetSerializationNotConfirmed')}
+    if((ConvertTo-ECJson -Object $Record.RequestedPresetParameters) -cne (ConvertTo-ECJson -Object $ReleaseDefinition.Parameters)){[void]$errors.Add('CanonicalPresetParametersMismatch')}
+    $request=New-ECQwenCompletionRequest -ApiModelId ([string]$runtime.ModelApiName) -Scene $SceneInfo.Scene -PresetParameters $ReleaseDefinition.Parameters
+    if((ConvertTo-ECJson -Object $Record.SerializedRequestParameters) -cne (ConvertTo-ECJson -Object $request.SerializedParameters)){[void]$errors.Add('SerializedPresetParametersMismatch')}
+    if([string]$Record.RequestJSON -cne [string]$request.RequestJson -or [string]$Record.RequestSHA256 -cne (Get-ECHashText -Text $request.RequestJson) -or [string]$Record.RequestContractSHA256 -cne (Get-ECHashText -Text $request.RequestJson)){[void]$errors.Add('GenerationRequestContractMismatch')}
+    $countRequest=New-ECQwenMessagesCountRequest -ApiModelId ([string]$runtime.ModelApiName) -Scene $SceneInfo.Scene
+    if([string]$Record.PreflightRequestJSON -cne [string]$countRequest.RequestJson){[void]$errors.Add('PreflightRequestContractMismatch')}
+    if([int]$Record.Request.max_tokens -ne $expectedMaxTokens -or [string]$Record.Request.model -cne [string]$runtime.ModelApiName){[void]$errors.Add('GenerationRequestModelOrOutputMismatch')}
+    $parity=Test-ECQwenMessageParity -CountRequest ([pscustomobject]@{Body=$countRequest.Body}) -CompletionRequest $request
+    if(-not $parity.Passed){[void]$errors.Add('CountAndCompletionMessageParityFailure')}
+    $runtimeArgs=@($StoppedRuntimeEvidence.State.ServerArguments)
+    $runtimeEnvironment=$StoppedRuntimeEvidence.State.RuntimeEnvironment
+    if((ConvertTo-ECJson -Object @($Record.RuntimeArguments)) -cne (ConvertTo-ECJson -Object $runtimeArgs) -or (ConvertTo-ECJson -Object $Record.RuntimeEnvironment) -cne (ConvertTo-ECJson -Object $runtimeEnvironment)){[void]$errors.Add('RecordedRuntimeArgumentsOrEnvironmentMismatch')}
+    if([string]$Record.RendererMode -cne 'GGUF_DEFAULT_TEMPLATE' -or $Record.JinjaEnabled -ne $false -or -not [string]::IsNullOrWhiteSpace([string]$Record.ChatTemplateOverride)){[void]$errors.Add('RecordedRendererOverrideDetected')}
+    $buildInfo=$Record.RuntimeBuildInfo
+    if($null -eq $buildInfo -or [string]$Record.RuntimeBuildInfoSHA256 -cne (Get-ECHashText -Text (ConvertTo-ECJson -Object $buildInfo))){[void]$errors.Add('RuntimeBuildInfoHashMissingOrMismatch')}
+    $determinism=Test-ECQwenTemplateDeterminism -RuntimeId ([string]$runtime.RuntimeId) -RuntimeSHA256 ([string]$runtime.RuntimeSHA256) -ModelSHA256 ([string]$runtime.ModelSHA256) -ApiModelId ([string]$runtime.ModelApiName) -RuntimeBuildInfo $buildInfo -ServerArguments $runtimeArgs -RuntimeEnvironment $runtimeEnvironment -RendererMode ([string]$Record.RendererMode) -JinjaEnabled ([bool]$Record.JinjaEnabled) -ChatTemplateOverride ([string]$Record.ChatTemplateOverride)
+    if(-not $determinism.Passed -or [string]$Record.TemplateDeterminismStatus -cne 'VERIFIED_DEFAULT_GGUF_TEMPLATE'){[void]$errors.Add('TemplateDeterminismContractFailed')}
+    $templateIdentity=Get-ECQwenTemplateIdentity -RuntimeId ([string]$runtime.RuntimeId) -RuntimeSHA256 ([string]$runtime.RuntimeSHA256) -ModelSHA256 ([string]$runtime.ModelSHA256) -ApiModelId ([string]$runtime.ModelApiName) -RuntimeBuildInfo $buildInfo -ServerArguments $runtimeArgs -RuntimeEnvironment $runtimeEnvironment -RendererMode ([string]$Record.RendererMode) -JinjaEnabled ([bool]$Record.JinjaEnabled) -ChatTemplateOverride ([string]$Record.ChatTemplateOverride) -ContextTokens 4096
+    if([string]$Record.TemplateIdentitySHA256 -cne $templateIdentity){[void]$errors.Add('TemplateIdentitySHA256Mismatch')}
+    $renderContract=Get-ECQwenRenderContractFingerprint -TemplateIdentitySHA256 $templateIdentity -PromptInputFingerprintSHA256 $promptFingerprint
+    if([string]$Record.RenderContractSHA256 -cne $renderContract){[void]$errors.Add('RenderContractSHA256Mismatch')}
+    if($Record.RenderedPromptHashAvailable -ne $false -or $null -ne $Record.RenderedPromptSHA256){[void]$errors.Add('RenderedPromptHashMustRemainUnavailable')}
+    return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray())}
+}
+
+function Test-ECQwen36PilotReleaseUnitReadiness {
+    param($State,$Model,$PilotDefinition,[string]$ReleaseUnit)
+    $definition=Get-ECQwen36PilotReleaseDefinition -ReleaseUnit $ReleaseUnit -Model $Model -PilotDefinition $PilotDefinition
+    $matches=@($State.Jobs|Where-Object {
+        $_.Phase -eq 'QWEN_PILOT_Q36' -and $_.LaneType -ceq $definition.PilotLaneType -and
+        $_.SceneId -ceq $definition.SceneId -and $_.PresetId -ceq $definition.PresetId
+    })
+    $errors=New-Object System.Collections.ArrayList
+    if($matches.Count -ne 1){[void]$errors.Add(('Expected one pilot job for '+$ReleaseUnit+'; found '+$matches.Count))}
+    if($matches.Count -ne 1){return [pscustomobject]@{Ready=$false;Definition=$definition;Job=$null;Record=$null;Review=$null;Errors=@($errors.ToArray())}}
+    $job=$matches[0]
+    if([string]$job.Status -cne 'Completed'){[void]$errors.Add('Pilot job is not Completed without warnings.')}
+    if([string]::IsNullOrWhiteSpace([string]$job.RunId) -or -not(Test-Path -LiteralPath ([string]$job.EvidencePath) -PathType Leaf)){[void]$errors.Add('Durable pilot RunId/evidence is missing.')}
+    $record=$null
+    if(Test-Path -LiteralPath ([string]$job.EvidencePath) -PathType Leaf){
+        try{$record=Get-Content -LiteralPath ([string]$job.EvidencePath) -Raw -Encoding UTF8|ConvertFrom-Json}catch{[void]$errors.Add('Pilot evidence JSON cannot be read.')}
+    }
+    if($null -ne $record){
+        if([string]$record.RunId -cne [string]$job.RunId){[void]$errors.Add('Pilot evidence RunId does not match queue state.')}
+        if([string]$record.Status -cne 'Completed'){[void]$errors.Add('Pilot run record is not Completed.')}
+        if([string]$record.FinishReason -cne 'stop'){[void]$errors.Add('Pilot finish_reason is not stop.')}
+        if([string]::IsNullOrWhiteSpace([string]$record.VisibleOutput)){[void]$errors.Add('Pilot visible output is empty.')}
+        if(@($record.Warnings).Count -ne 0){[void]$errors.Add('Pilot evidence contains warnings.')}
+        if([int]$record.PreflightInputTokens -lt 1 -or [int]$record.ActualPromptTokens -ne [int]$record.PreflightInputTokens -or $record.PromptCountParityPassed -ne $true){[void]$errors.Add('Rendered prompt preflight/post-generation token-count parity failed.')}
+        $sceneDefinitions=@($script:ECManifest.QwenScenes|Where-Object {$_.BenchmarkId -ceq [string]$job.SceneId})
+        if($sceneDefinitions.Count -ne 1){[void]$errors.Add('Pilot scene is not uniquely registered in the unchanged Qwen scene manifest.')}
+        elseif([int]$record.RequestedMaxTokens -ne [int]$sceneDefinitions[0].MaxTokens){[void]$errors.Add('Pilot requested output budget differs from the scene manifest.')}
+        if($record.ContextFitConfirmed -ne $true -or [int]$record.ContextTokens -ne 4096){[void]$errors.Add('Pilot context fit is not confirmed at the sole qualified 4096 tier.')}
+        if([int]$record.TemplateReserveTokens -ne [int]$script:ECManifest.ContextPlanner.PromptTemplateReserveTokens -or [int]$record.SafetyMarginTokens -ne [int]$script:ECManifest.ContextPlanner.SafetyMarginTokens){[void]$errors.Add('Pilot record does not retain the exact configured 384/192 reserves.')}
+        if([int]$record.RequiredContextTokens -gt 4096){[void]$errors.Add('Pilot required context exceeds the sole qualified 4096 tier.')}
+        if($record.RenderedPromptHashAvailable -ne $false -or $null -ne $record.RenderedPromptSHA256){[void]$errors.Add('Literal rendered-prompt hash must remain unavailable, not fabricated.')}
+    }
+    $review=Get-ECQwen36HumanReviewEvidence -Job $job
+    if(-not $review.Passed){[void]$errors.Add($review.Reason)}
+    return [pscustomobject]@{Ready=($errors.Count -eq 0);Definition=$definition;Job=$job;Record=$record;Review=$review.Review;Errors=@($errors.ToArray())}
+}
+
+function Test-ECQwen36StoppedRuntimeRecord {
+    param($Gate,$StoppedState,$OwnerStatus)
+    $errors=New-Object System.Collections.ArrayList
+    if([string]$Gate.Status -cne 'Passed'){[void]$errors.Add('TechnicalGateNotPassed')}
+    if([string]$Gate.ModelId -cne 'Qwen3.6-35B-A3B-UD-Q2_K_XL'){[void]$errors.Add('GateModelIdMismatch')}
+    if([string]$Gate.RuntimeId -cne 'RustingStrata-1.8.9-Vulkan'){[void]$errors.Add('GateRuntimeIdMismatch')}
+    if([string]$Gate.ModelSha256 -notmatch '^[0-9a-fA-F]{64}$'){[void]$errors.Add('GateModelSha256Invalid')}
+    if([string]$Gate.RuntimeSha256 -notmatch '^[0-9a-fA-F]{64}$'){[void]$errors.Add('GateRuntimeSha256Invalid')}
+    if([string]$StoppedState.Status -cne 'Stopped' -or [string]$StoppedState.StopPhase -cne 'Completed'){[void]$errors.Add('RuntimeNotCleanlyStopped')}
+    if([string]$StoppedState.UnloadStatus -cne 'Confirmed' -or $null -eq $StoppedState.UnloadResponse -or $StoppedState.UnloadResponse.Success -ne $true -or $StoppedState.UnloadResponse.Unloaded -ne $true -or [int]$StoppedState.UnloadResponse.Waiting -ne 0){[void]$errors.Add('UnloadAcknowledgementNotConfirmed')}
+    if([string]$StoppedState.ProcessStopMethod -cne 'ExactPidForceAfterApiUnload'){[void]$errors.Add('ExactOwnerProcessStopMissing')}
+    if([int]$StoppedState.ProcessId -le 0 -or [string]::IsNullOrWhiteSpace([string]$StoppedState.ProcessStartTimeUtc) -or [string]::IsNullOrWhiteSpace([string]$StoppedState.StoppedAt)){[void]$errors.Add('StoppedProcessIdentityIncomplete')}
+    if($StoppedState.ProcessGoneVerified -ne $true){[void]$errors.Add('OwnedProcessExitNotVerified')}
+    if($StoppedState.PortFreeVerified -ne $true){[void]$errors.Add('Port8081NotVerifiedFree')}
+    if($StoppedState.SmokeEvidenceReused -ne $true -or [string]$StoppedState.SmokeEvidenceRunId -cne '20261225_064253_897_debbbe0a'){[void]$errors.Add('AcceptedSmokeReuseLinkMissing')}
+    if($StoppedState.HistoricalEnvironmentComparisonWaived -ne $true){[void]$errors.Add('HistoricalEnvironmentWaiverNotRecorded')}
+    $system=Get-ECProperty -Object $StoppedState -Name 'System' -Default $null
+    foreach($field in @('ComputerName','OsCaption','OsVersion','GpuNames','GpuDriverVersions','Is64BitOperatingSystem','Is64BitPowerShellProcess','PowerShellVersion')){
+        if($null -eq (Get-ECProperty -Object $system -Name $field -Default $null)){[void]$errors.Add(('CurrentEnvironmentFieldMissing: '+$field))}
+    }
+    if($OwnerStatus -and $OwnerStatus.Owned){[void]$errors.Add('OwnerProcessStillRunning')}
+    foreach($pair in @(
+        @('ModelId','ModelId'),@('ModelSha256','ModelSha256'),
+        @('RuntimeId','RuntimeId'),@('RuntimeSha256','RuntimeSha256'),
+        @('ModelPath','ModelPath'),@('Executable','Executable')
+    )){
+        if([string]$StoppedState.($pair[0]) -cne [string]$Gate.($pair[1])){[void]$errors.Add(($pair[0]+'Mismatch'))}
+    }
+    if([string]$StoppedState.ApiBaseUri -cne 'http://127.0.0.1:8081' -or [int]$StoppedState.Port -ne 8081){[void]$errors.Add('StoppedApiEndpointMismatch')}
+    if([int]$StoppedState.ContextTokens -ne 4096){[void]$errors.Add('StoppedContextMismatch')}
+    if([string]$StoppedState.RendererMode -cne 'GGUF_DEFAULT_TEMPLATE' -or $StoppedState.JinjaEnabled -ne $false -or -not [string]::IsNullOrWhiteSpace([string]$StoppedState.ChatTemplateOverride)){[void]$errors.Add('StoppedRendererContractMismatch')}
+    if([string]$StoppedState.SmokeStatus -cne 'Passed' -or [int]$StoppedState.SmokeRepetitions -ne 3 -or [string]::IsNullOrWhiteSpace([string]$StoppedState.SmokeRecordPath)){[void]$errors.Add('ThreeRepetitionSmokeEvidenceMissing')}
+    return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray())}
+}
+
+function Test-ECQwenMessageParity {
+    param($CountRequest,$CompletionRequest)
+    $errors=New-Object System.Collections.ArrayList
+    $countBody=$CountRequest.Body
+    $completionBody=$CompletionRequest.Body
+    $countUser=@(Get-ECProperty -Object $countBody -Name 'messages' -Default @())|Select-Object -First 1
+    $completionMessages=@(Get-ECProperty -Object $completionBody -Name 'messages' -Default @())
+    if([string](Get-ECProperty -Object $countBody -Name 'system' -Default '') -cne [string](Get-ECProperty -Object $completionMessages[0] -Name 'content' -Default '')){
+        [void]$errors.Add('SystemMessageContentMismatch')
+    }
+    if([string](Get-ECProperty -Object $countUser -Name 'role' -Default '') -cne [string](Get-ECProperty -Object $completionMessages[1] -Name 'role' -Default '') -or [string](Get-ECProperty -Object $countUser -Name 'content' -Default '') -cne [string](Get-ECProperty -Object $completionMessages[1] -Name 'content' -Default '')){
+        [void]$errors.Add('UserMessageRoleOrContentMismatch')
+    }
+    if([string](Get-ECProperty -Object (Get-ECProperty -Object $countBody -Name 'thinking' -Default $null) -Name 'type' -Default '') -cne 'enabled'){
+        [void]$errors.Add('CountRouteThinkingNotEnabled')
+    }
+    $completionThinking=Get-ECProperty -Object (Get-ECProperty -Object $completionBody -Name 'chat_template_kwargs' -Default $null) -Name 'enable_thinking' -Default $false
+    if($completionThinking -isnot [bool] -or -not [bool]$completionThinking){[void]$errors.Add('CompletionRouteThinkingNotExplicitlyEnabled')}
+    return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray())}
+}
+
+function Test-ECQwenPilotReuseEligibility {
+    param(
+        $Record,[string]$ExpectedModelId,[string]$ExpectedApiModelId,[string]$ExpectedModelSHA256,
+        [string]$ExpectedRuntimeId,[string]$ExpectedRuntimeSHA256,[string]$ExpectedSceneSHA256,
+        [string]$ExpectedPromptInputFingerprintSHA256,[string]$ExpectedTemplateIdentitySHA256,
+        [string]$ExpectedRenderContractSHA256,[int]$ExpectedContextTokens,[int]$ExpectedMaxTokens,
+        [string]$ExpectedPresetId,$ExpectedPresetParameters,$ExpectedSerializedPresetParameters,
+        [string]$ExpectedRequestSHA256,[string]$ExpectedRunnerSHA256,[string]$ExpectedManifestSHA256,
+        [string[]]$ExpectedRuntimeArguments,$ExpectedRuntimeEnvironment,
+        [int]$ExpectedTemplateReserveTokens,[int]$ExpectedSafetyMarginTokens,
+        [string]$ReviewStatus,$ReviewRecord
+    )
+    $errors=New-Object System.Collections.ArrayList
+    $eq={param($actual,$expected) ([string]$actual -ceq [string]$expected)}
+    if(-not (& $eq (Get-ECProperty -Object $Record -Name 'ModelId' -Default '') $ExpectedModelId)){[void]$errors.Add('ModelIdMismatch')}
+    if(-not (& $eq (Get-ECProperty -Object $Record -Name 'ApiModelId' -Default '') $ExpectedApiModelId)){[void]$errors.Add('ApiModelIdMissingOrMismatch')}
+    if(-not (& $eq (Get-ECProperty -Object $Record -Name 'ModelSHA256' -Default '') $ExpectedModelSHA256)){[void]$errors.Add('ModelSha256Mismatch')}
+    if(-not (& $eq (Get-ECProperty -Object $Record -Name 'RuntimeId' -Default '') $ExpectedRuntimeId)){[void]$errors.Add('RuntimeIdMismatch')}
+    if(-not (& $eq (Get-ECProperty -Object $Record -Name 'RuntimeSHA256' -Default '') $ExpectedRuntimeSHA256)){[void]$errors.Add('RuntimeSha256Mismatch')}
+    if(-not (& $eq (Get-ECProperty -Object $Record -Name 'SceneSHA256' -Default '') $ExpectedSceneSHA256)){[void]$errors.Add('SceneSha256Mismatch')}
+    if(-not (& $eq (Get-ECProperty -Object $Record -Name 'PromptInputFingerprintSHA256' -Default '') $ExpectedPromptInputFingerprintSHA256)){[void]$errors.Add('PromptInputFingerprintMismatch')}
+    if(-not (& $eq (Get-ECProperty -Object $Record -Name 'TemplateIdentitySHA256' -Default '') $ExpectedTemplateIdentitySHA256)){[void]$errors.Add('TemplateIdentityMismatch')}
+    if(-not (& $eq (Get-ECProperty -Object $Record -Name 'RenderContractSHA256' -Default '') $ExpectedRenderContractSHA256)){[void]$errors.Add('RenderContractMismatch')}
+    if([string](Get-ECProperty -Object $Record -Name 'TemplateDeterminismStatus' -Default '') -cne 'VERIFIED_DEFAULT_GGUF_TEMPLATE'){[void]$errors.Add('TemplateDeterminismUnverified')}
+    if((Get-ECProperty -Object $Record -Name 'RenderedPromptHashAvailable' -Default $true) -ne $false -or $null -ne (Get-ECProperty -Object $Record -Name 'RenderedPromptSHA256' -Default $null)){[void]$errors.Add('RenderedPromptHashClaimInvalid')}
+    $buildInfo=Get-ECProperty -Object $Record -Name 'RuntimeBuildInfo' -Default $null
+    $buildInfoHash=[string](Get-ECProperty -Object $Record -Name 'RuntimeBuildInfoSHA256' -Default '')
+    if($null -eq $buildInfo -or $buildInfoHash -cne (Get-ECHashText -Text (ConvertTo-ECJson -Object $buildInfo))){[void]$errors.Add('RuntimeBuildInfoMissingOrHashMismatch')}
+    $runtimeArgs=@(Get-ECProperty -Object $Record -Name 'RuntimeArguments' -Default @())
+    $runtimeEnvironment=Get-ECProperty -Object $Record -Name 'RuntimeEnvironment' -Default $null
+    if((ConvertTo-ECJson -Object $runtimeArgs) -cne (ConvertTo-ECJson -Object @($ExpectedRuntimeArguments))){[void]$errors.Add('RuntimeLaunchArgumentsMismatch')}
+    if((ConvertTo-ECJson -Object $runtimeEnvironment) -cne (ConvertTo-ECJson -Object $ExpectedRuntimeEnvironment)){[void]$errors.Add('RuntimeEnvironmentMismatch')}
+    $determinism=Test-ECQwenTemplateDeterminism -RuntimeId $ExpectedRuntimeId -RuntimeSHA256 $ExpectedRuntimeSHA256 -ModelSHA256 $ExpectedModelSHA256 -ApiModelId $ExpectedApiModelId -RuntimeBuildInfo $buildInfo -ServerArguments $runtimeArgs -RuntimeEnvironment $runtimeEnvironment -RendererMode ([string](Get-ECProperty -Object $Record -Name 'RendererMode' -Default '')) -JinjaEnabled ([bool](Get-ECProperty -Object $Record -Name 'JinjaEnabled' -Default $true)) -ChatTemplateOverride ([string](Get-ECProperty -Object $Record -Name 'ChatTemplateOverride' -Default ''))
+    if(-not $determinism.Passed){[void]$errors.Add('RuntimeTemplateDeterminismCheckFailed')}
+    $recomputedTemplate=Get-ECQwenTemplateIdentity -RuntimeId $ExpectedRuntimeId -RuntimeSHA256 $ExpectedRuntimeSHA256 -ModelSHA256 $ExpectedModelSHA256 -ApiModelId $ExpectedApiModelId -RuntimeBuildInfo $buildInfo -ServerArguments $runtimeArgs -RuntimeEnvironment $runtimeEnvironment -RendererMode ([string](Get-ECProperty -Object $Record -Name 'RendererMode' -Default '')) -JinjaEnabled ([bool](Get-ECProperty -Object $Record -Name 'JinjaEnabled' -Default $true)) -ChatTemplateOverride ([string](Get-ECProperty -Object $Record -Name 'ChatTemplateOverride' -Default '')) -ContextTokens $ExpectedContextTokens
+    if($recomputedTemplate -cne $ExpectedTemplateIdentitySHA256){[void]$errors.Add('TemplateIdentityRecomputationMismatch')}
+    if([int](Get-ECProperty -Object $Record -Name 'ContextTokens' -Default 0) -ne $ExpectedContextTokens){[void]$errors.Add('ContextTierMismatch')}
+    if([int](Get-ECProperty -Object $Record -Name 'RequestedMaxTokens' -Default 0) -ne $ExpectedMaxTokens){[void]$errors.Add('OutputBudgetMismatch')}
+    if([int](Get-ECProperty -Object $Record -Name 'TemplateReserveTokens' -Default -1) -ne $ExpectedTemplateReserveTokens){[void]$errors.Add('TemplateReserveMismatch')}
+    if([int](Get-ECProperty -Object $Record -Name 'SafetyMarginTokens' -Default -1) -ne $ExpectedSafetyMarginTokens){[void]$errors.Add('SafetyMarginMismatch')}
+    if([int](Get-ECProperty -Object $Record -Name 'PreflightInputTokens' -Default 0) -lt 1){[void]$errors.Add('PreflightInputTokensMissing')}
+    if([string](Get-ECProperty -Object $Record -Name 'PreflightCountRoute' -Default '') -cne '/v1/messages/count_tokens'){[void]$errors.Add('PreflightCountRouteMismatch')}
+    if([int](Get-ECProperty -Object $Record -Name 'ActualPromptTokens' -Default -1) -ne [int](Get-ECProperty -Object $Record -Name 'PreflightInputTokens' -Default 0)){[void]$errors.Add('PromptCountParityMismatch')}
+    if((Get-ECProperty -Object $Record -Name 'PromptCountParityPassed' -Default $false) -ne $true){[void]$errors.Add('PromptCountParityNotPassed')}
+    if((Get-ECProperty -Object $Record -Name 'ContextFitConfirmed' -Default $false) -ne $true){[void]$errors.Add('ContextFitNotConfirmed')}
+    if([string](Get-ECProperty -Object $Record -Name 'PresetId' -Default '') -cne $ExpectedPresetId){[void]$errors.Add('PresetIdMismatch')}
+    if((ConvertTo-ECJson -Object (Get-ECProperty -Object $Record -Name 'RequestedPresetParameters' -Default $null)) -cne (ConvertTo-ECJson -Object $ExpectedPresetParameters)){[void]$errors.Add('RequestedPresetParametersMismatch')}
+    if((ConvertTo-ECJson -Object (Get-ECProperty -Object $Record -Name 'SerializedRequestParameters' -Default $null)) -cne (ConvertTo-ECJson -Object $ExpectedSerializedPresetParameters)){[void]$errors.Add('SerializedRequestParametersMismatch')}
+    if([string](Get-ECProperty -Object $Record -Name 'RequestContractSHA256' -Default '') -cne $ExpectedRequestSHA256){[void]$errors.Add('RequestContractMismatch')}
+    if([string](Get-ECProperty -Object $Record -Name 'RunnerSHA256' -Default '') -cne $ExpectedRunnerSHA256){[void]$errors.Add('RunnerIdentityMismatch')}
+    if([string](Get-ECProperty -Object $Record -Name 'ManifestSHA256' -Default '') -cne $ExpectedManifestSHA256){[void]$errors.Add('ManifestIdentityMismatch')}
+    if([string](Get-ECProperty -Object $Record -Name 'FinishReason' -Default '') -cne 'stop'){[void]$errors.Add('FinishReasonNotStop')}
+    if([string]::IsNullOrWhiteSpace([string](Get-ECProperty -Object $Record -Name 'VisibleOutput' -Default ''))){[void]$errors.Add('VisibleOutputEmpty')}
+    if([string](Get-ECProperty -Object $Record -Name 'Status' -Default '') -cne 'Completed'){[void]$errors.Add('RunStatusNotCompleted')}
+    if(@(Get-ECProperty -Object $Record -Name 'Warnings' -Default @()).Count -ne 0){[void]$errors.Add('RunHasWarnings')}
+    if($ReviewStatus -cne 'APPROVE'){[void]$errors.Add('HumanReviewNotApproved')}
+    if($null -eq $ReviewRecord -or [string](Get-ECProperty -Object $ReviewRecord -Name 'RunId' -Default '') -cne [string](Get-ECProperty -Object $Record -Name 'RunId' -Default '') -or [string](Get-ECProperty -Object $ReviewRecord -Name 'Decision' -Default '') -cne 'APPROVE'){[void]$errors.Add('ReviewEvidenceMissingOrMismatched')}
+    return [pscustomobject]@{Eligible=($errors.Count -eq 0);Reasons=@($errors.ToArray())}
+}
+
+function Test-ECQwenTemplateDeterminism {
+    param(
+        [string]$RuntimeId,[string]$RuntimeSHA256,[string]$ModelSHA256,[string]$ApiModelId,
+        $RuntimeBuildInfo,[string[]]$ServerArguments,$RuntimeEnvironment,
+        [string]$RendererMode='',[bool]$JinjaEnabled=$true,[string]$ChatTemplateOverride=''
+    )
+    $errors=New-Object System.Collections.ArrayList
+    if($RuntimeId -cne 'RustingStrata-1.8.9-Vulkan'){[void]$errors.Add('RuntimeVersionNotPinnedTo189')}
+    if($RuntimeSHA256 -notmatch '^[0-9a-f]{64}$'){[void]$errors.Add('RuntimeSha256MissingOrInvalid')}
+    if($ModelSHA256 -notmatch '^[0-9a-f]{64}$'){[void]$errors.Add('ModelSha256MissingOrInvalid')}
+    if($ApiModelId -cne 'Qwen3.6-35B-A3B-UD-Q2_K_XL'){[void]$errors.Add('ApiModelIdNotExact')}
+    if($null -eq $RuntimeBuildInfo -or [string]::IsNullOrWhiteSpace((ConvertTo-ECJson -Object $RuntimeBuildInfo))){[void]$errors.Add('RuntimeBuildInfoMissing')}
+    $args=@($ServerArguments|ForEach-Object {[string]$_})
+    if($args.Count -eq 0){[void]$errors.Add('ServerArgumentsMissing')}
+    foreach($forbidden in @('--jinja','--chat-template','--chat-template-file','--chat-template-kwargs')){
+        if(@($args|Where-Object {$_ -ieq $forbidden}).Count -gt 0){[void]$errors.Add(('TemplateOverrideArgumentPresent: '+$forbidden))}
+    }
+    if($RendererMode -cne 'GGUF_DEFAULT_TEMPLATE'){[void]$errors.Add('RendererModeNotPinnedToDefaultModelTemplate')}
+    if($JinjaEnabled){[void]$errors.Add('JinjaModeMustRemainDisabledForThisRenderContract')}
+    if(-not [string]::IsNullOrWhiteSpace($ChatTemplateOverride)){[void]$errors.Add('ChatTemplateOverrideMustBeEmpty')}
+    $environmentNames=@()
+    if($null -ne $RuntimeEnvironment){
+        if($RuntimeEnvironment -is [System.Collections.IDictionary]){$environmentNames=@($RuntimeEnvironment.Keys|ForEach-Object {[string]$_})}
+        else{$environmentNames=@($RuntimeEnvironment.PSObject.Properties|ForEach-Object {$_.Name})}
+    }
+    foreach($name in $environmentNames){
+        if([string]$name -match '(?i)jinja|chat.?template|template.?path|prompt.?prefix|prompt.?suffix'){
+            [void]$errors.Add(('TemplateAffectingEnvironmentPresent: '+$name))
+        }
+    }
+    foreach($required in @('serve','--model','--gpu','--backend','vulkan','--ctx','4096','--threads','4','--addr','127.0.0.1:8081')){
+        if($args -cnotcontains $required){[void]$errors.Add(('ExpectedServerArgumentMissing: '+$required))}
+    }
+    return [pscustomobject]@{
+        Passed=($errors.Count -eq 0)
+        Status=$(if($errors.Count -eq 0){'VERIFIED_DEFAULT_GGUF_TEMPLATE'}else{'UNVERIFIED'})
+        Errors=@($errors.ToArray())
+    }
+}

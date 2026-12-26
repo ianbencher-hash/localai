@@ -20,6 +20,20 @@ function Add-Check([string]$Name,[bool]$Passed,[string]$Detail) {
     if(-not $Passed){Write-Host "[FAIL] $Name - $Detail" -ForegroundColor Red}
     else{Write-Host "[PASS] $Name" -ForegroundColor Green}
 }
+function Get-StandaloneBenchmarkThermalContract {
+    param([Parameter(Mandatory=$true)][string]$Path)
+    $tokens=$null;$parseErrors=$null
+    $ast=[System.Management.Automation.Language.Parser]::ParseFile($Path,[ref]$tokens,[ref]$parseErrors)
+    if(@($parseErrors).Count -gt 0){throw ('Cannot inspect standalone thermal contract: '+(@($parseErrors|ForEach-Object{$_.Message}) -join '; '))}
+    $functions=@($ast.FindAll({param($node)$node -is [System.Management.Automation.Language.FunctionDefinitionAst]},$true)|ForEach-Object{$_.Name})
+    $commands=@($ast.FindAll({param($node)$node -is [System.Management.Automation.Language.CommandAst]},$true)|ForEach-Object{$_.GetCommandName()}|Where-Object{-not [string]::IsNullOrWhiteSpace($_)})
+    return [pscustomobject]@{
+        HasLegacyCooldownFunction=($functions -contains 'Wait-StandalonePostRunCooldown')
+        CallsLegacyCooldownFunction=($commands -contains 'Wait-StandalonePostRunCooldown')
+        CallsLegacyCooldownDecision=($commands -contains 'Get-LocalAIThermalCooldownDecision')
+        CallsAdaptivePacingDecision=($commands -contains 'Get-LocalAIThermalPacingDecision')
+    }
+}
 foreach($path in @($pipelineRunner,$standaloneRunner,$thermalEngine,$thermalTest,$manifestTest)){
     $tokens=$null;$parseErrors=$null
     [void][System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$parseErrors)
@@ -48,8 +62,11 @@ if($isPreservedV017Pair){
     $v017Markers=@('Get-LocalAIThermalCooldownDecision','ThermalCooldownGate.ps1','NightlyQualification.ps1','Get-StandaloneBatchDisposition','ReasoningTraceOnly')
     $missingV017Markers=@($v017Markers|Where-Object{-not $standaloneText.Contains($_)})
     Add-Check 'Standalone Workbench v0.17.0 cooldown/nightly contract remains present' ($missingV017Markers.Count -eq 0) ('Missing v0.17.0 contract markers: '+($missingV017Markers -join ', '))
-    $noV06PacingOverlay=(-not $standaloneText.Contains('Get-LocalAIThermalPacingDecision') -and -not $standaloneText.Contains('Wait-StandalonePostRunCooldown'))
-    Add-Check 'v0.6 adaptive pacing is not layered over the v0.17.0 cooldown gate' $noV06PacingOverlay 'The preserved standalone runner must continue using its separate cooldown policy.'
+    $v017ThermalContract=Get-StandaloneBenchmarkThermalContract -Path $standaloneRunner
+    $v017OwnCooldownPath=($v017ThermalContract.HasLegacyCooldownFunction -and $v017ThermalContract.CallsLegacyCooldownFunction -and $v017ThermalContract.CallsLegacyCooldownDecision)
+    Add-Check 'v0.17.0 retains its own saved post-run cooldown path' $v017OwnCooldownPath 'The preserved runner must define/call Wait-StandalonePostRunCooldown and call Get-LocalAIThermalCooldownDecision.'
+    $noV06PacingOverlay=(-not $v017ThermalContract.CallsAdaptivePacingDecision)
+    Add-Check 'v0.6 adaptive pacing is not layered over the v0.17.0 cooldown gate' $noV06PacingOverlay 'The preserved runner must not call Get-LocalAIThermalPacingDecision; legacy cooldown helper names are expected.'
     Add-Check 'Standalone v0.17.0 output-budget behaviour remains byte-for-byte unchanged' ($actualStandaloneRunnerHash -eq $expectedV017RunnerHash) 'The installer must retain the exact runner rather than grafting the v0.6 strict-budget caller onto it.'
 }elseif($isPartialV017Pair){
     Add-Check 'Standalone Workbench v0.17.0 pair is not partially mixed' $false 'Only one member of the exact v0.17.0 runner/module pair is present.'

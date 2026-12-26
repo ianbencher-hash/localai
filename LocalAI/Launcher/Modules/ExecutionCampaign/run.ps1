@@ -123,14 +123,16 @@ while($true){
             '2'{Invoke-ECQwenPilot36;[void](Read-Host 'Press Enter to return')}
             '3'{Invoke-ECQwen4TechnicalQualification;[void](Read-Host 'Press Enter to return')}
             '4'{Invoke-ECQwenPilot4;[void](Read-Host 'Press Enter to return')}
-            '5'{Release-ECQwenFullQueue -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'}
+            '5'{
+                Write-Host 'Qwen3.6 release units require individual APPROVE and valid immutable evidence.'
+                $unit=Read-Host 'Unit: BASELINE:BM-CHRON-001 / BASELINE:BM-SYNTH-001 / BASELINE:BM-WRITE-001 / BASELINE:BM-SEMANTIC-001 / PRESET-A / PRESET-B / PRESET-C'
+                Release-ECQwenFullQueue -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -ReleaseUnit $unit
+            }
             '6'{Invoke-ECQwenFull36;[void](Read-Host 'Press Enter to return')}
             '7'{Release-ECQwenFullQueue -ModelId 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'}
             '8'{Invoke-ECQwenFull4;[void](Read-Host 'Press Enter to return')}
             '9'{
-                $state=Get-ECState
-                $review=Get-ECProperty -Object $state.PilotReviews -Name 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -Default $null
-                if($null -eq $review -or [string]$review.Decision -ne 'APPROVE'){throw 'Legacy core release is sequenced after human approval of the Qwen3.6 seven-request semantic pilot.'}
+                # Legacy core eligibility is determined by its own queued jobs and runtime safeguards, not Qwen pilot review state.
                 Invoke-ECLegacyCore
                 [void](Read-Host 'Press Enter to return')
             }

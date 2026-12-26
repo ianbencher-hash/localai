@@ -6,6 +6,7 @@ on:
     branches:
       - execution-campaign-v0.5-integrated
       - execution-campaign-v0.5-clean-main
+      - qwen36-semantic-pilot-readiness-v0.1
     paths:
       - "LocalAI/Launcher/**"
       - "LocalAI/Config/Benchmarks/**"
@@ -35,6 +36,13 @@ jobs:
         with:
           ref: 7e4764ae7cb26f31debb9ca440d52af37dd91248
           path: baseline-main
+          persist-credentials: false
+
+      - name: Check out exact historical Execution Campaign sources for installer lifecycle tests
+        uses: actions/checkout@v4
+        with:
+          ref: ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08
+          path: historical-ee71e65
           persist-credentials: false
 
       - name: Parse and test execution campaign installer source with Windows PowerShell 5.1
@@ -73,6 +81,8 @@ jobs:
           $paths = @(
             "LocalAI/Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1",
             "LocalAI/Launcher/Engine/Diagnostics/Test-ExecutionCampaignV05.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-ExecutionCampaignJsonDependency.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-ExecutionCampaignLegacyCoreIndependence.ps1",
             "LocalAI/Launcher/Modules/ExecutionCampaign/run.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
@@ -95,7 +105,7 @@ jobs:
             $errors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
             if (@($errors).Count -gt 0) {
-              $errors | ForEach-Object { Write-Error ("{0}: {1}" -f $relative, $_.Message) }
+              $errors | ForEach-Object { Write-Error ("{0}:{1}:{2}: {3}" -f $relative, $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Message) }
               throw ("Windows PowerShell 5.1 parser failed: {0}" -f $relative)
             }
             Write-Host ("PASS: {0}" -f $relative) -ForegroundColor Green
@@ -107,11 +117,87 @@ jobs:
           & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ExecutionCampaignV05.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
           if ($LASTEXITCODE -ne 0) { throw "Execution campaign v0.5 diagnostics failed with exit code $LASTEXITCODE." }
 
+      - name: Run Execution Campaign JSON dependency and synthetic journal regression with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          try {
+            & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ExecutionCampaignJsonDependency.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          } catch {
+            throw ("Execution Campaign JSON dependency regression failed: {0}" -f $_.Exception.Message)
+          }
+
+      - name: Run legacy 42-request option-9 independence regression with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          try {
+            & ".\LocalAI\Launcher\Engine\Diagnostics\Test-ExecutionCampaignLegacyCoreIndependence.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          } catch {
+            throw ("Legacy 42-request independence regression failed: {0}" -f $_.Exception.Message)
+          }
+
       - name: Run v0.6 campaign integration diagnostics
         shell: powershell
         run: |
           & ".\LocalAI\Launcher\Engine\Diagnostics\Test-BenchmarkCampaignV0160.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
           if ($LASTEXITCODE -ne 0) { throw "v0.6 campaign integration diagnostics failed with exit code $LASTEXITCODE." }
+
+      - name: Exercise Benchmark Campaigns wrapper dispatch with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-BenchmarkCampaignEntryPoint.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+
+      - name: Test standalone thermal-contract AST classification with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $diagnostic = Join-Path $PWD "LocalAI/Launcher/Engine/Diagnostics/Test-BenchmarkCampaignV0160.ps1"
+          $tokens = $null; $errors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile($diagnostic, [ref]$tokens, [ref]$errors)
+          if (@($errors).Count -gt 0) { throw "Could not parse campaign diagnostic to extract thermal-contract helper." }
+          $helperAst = $ast.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq "Get-StandaloneBenchmarkThermalContract"
+          }, $true)
+          if ($null -eq $helperAst) { throw "Get-StandaloneBenchmarkThermalContract helper was not found." }
+          . ([scriptblock]::Create($helperAst.Extent.Text))
+          $legacyPath = Join-Path $env:TEMP ("LocalAI-V017-Cooldown-" + [Guid]::NewGuid().ToString("N") + ".ps1")
+          $adaptivePath = Join-Path $env:TEMP ("LocalAI-Adaptive-Pacing-" + [Guid]::NewGuid().ToString("N") + ".ps1")
+          $encoding = New-Object System.Text.UTF8Encoding -ArgumentList $false
+          try {
+            $legacyFixture = @'
+          # Mentioning Get-LocalAIThermalPacingDecision in a comment must not count as a command.
+          function Wait-StandalonePostRunCooldown { param([string]$JobId) }
+          function Invoke-LegacyCooldown {
+            Get-LocalAIThermalCooldownDecision -GenerationSeconds 2
+            Wait-StandalonePostRunCooldown -JobId "fixture"
+          }
+          '@
+            [System.IO.File]::WriteAllText($legacyPath, $legacyFixture, $encoding)
+            $legacy = Get-StandaloneBenchmarkThermalContract -Path $legacyPath
+            if (-not ($legacy.HasLegacyCooldownFunction -and $legacy.CallsLegacyCooldownFunction -and $legacy.CallsLegacyCooldownDecision)) {
+              throw "Legacy cooldown fixture was not recognized as retaining its own cooldown path."
+            }
+            if ($legacy.CallsAdaptivePacingDecision) { throw "A comment-only adaptive helper name was incorrectly classified as an invoked adaptive command." }
+            $adaptiveFixture = @'
+          function Invoke-AdaptiveCooldown {
+            Get-LocalAIThermalPacingDecision -GenerationSeconds 2
+          }
+          '@
+            [System.IO.File]::WriteAllText($adaptivePath, $adaptiveFixture, $encoding)
+            $adaptive = Get-StandaloneBenchmarkThermalContract -Path $adaptivePath
+            if (-not $adaptive.CallsAdaptivePacingDecision) { throw "An actual adaptive pacing command call was not detected." }
+            Write-Host "PASS: AST classifier distinguishes the preserved v0.17 cooldown path from an actual v0.6 adaptive pacing call." -ForegroundColor Green
+          } finally {
+            Remove-Item -LiteralPath $legacyPath,$adaptivePath -Force -ErrorAction SilentlyContinue
+          }
 
       - name: Run matched pipeline manifest diagnostics
         shell: powershell
@@ -185,6 +271,10 @@ jobs:
             "Tools/Qwen35RuntimeKit/Build_RustingStrataExperimental.bat",
             "Tools/Qwen35RuntimeKit/README_Qwen35_RuntimeKit.txt"
           )
+          $utilityPayloadPath = "Launcher/Engine/Benchmarks/StandaloneBenchmarkUtilities.ps1"
+          if (@($relativeFiles | Where-Object { $_ -ceq $utilityPayloadPath }).Count -ne 1) {
+            throw "StandaloneBenchmarkUtilities.ps1 must remain in the installer payload exactly once."
+          }
           $manifestFiles = New-Object System.Collections.ArrayList
           foreach ($relative in $relativeFiles) {
             $source = Join-Path (Join-Path $repoRoot "LocalAI") ($relative.Replace("/", "\"))
@@ -213,6 +303,9 @@ jobs:
           }
           $manifestRead = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
           if (@($manifestRead.Files).Count -ne $relativeFiles.Count) { throw "Integrated installer manifest count mismatch." }
+          if (@($manifestRead.Files | Where-Object { [string]$_.Path -ceq $utilityPayloadPath }).Count -ne 1) {
+            throw "Generated installer manifest must contain StandaloneBenchmarkUtilities.ps1 exactly once."
+          }
           foreach ($entry in $manifestRead.Files) {
             $file = Join-Path $payloadRoot ($entry.Path.Replace("/", "\"))
             if ((Get-Item -LiteralPath $file).Length -ne [long]$entry.Length) { throw ("Payload length mismatch: " + $entry.Path) }
@@ -238,8 +331,9 @@ jobs:
           $powershellExe = Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe"
           $testScript = Join-Path $PWD "Tests\InstallerLifecycle\Test-ExecutionCampaignInstallerLifecycle.ps1"
           $baselineWorkspace = Join-Path $PWD "baseline-main\LocalAI"
+          $historicalWorkspace = Join-Path $PWD "historical-ee71e65\LocalAI"
           $packageZip = Join-Path $PWD "dist\LocalAI_ExecutionCampaign_v0.5_install.zip"
-          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -PackageZip $packageZip
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip
           if ($LASTEXITCODE -ne 0) { throw ("Installer lifecycle tests failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload integrated execution campaign installer
