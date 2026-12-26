@@ -195,8 +195,18 @@ try {
     Assert-Qwen4Menu ([string]$campaignModel.QualifiedStatus -ceq 'UnqualifiedOnTarget') 'campaign definition must continue to mark Qwen4 unqualified on target'
     Assert-Qwen4Menu ($runnerText.Contains('target qualification remains UnqualifiedOnTarget')) 'Qwen4 runtime status display does not retain its unqualified-on-target warning'
     Assert-Qwen4Menu ([string]$campaignModel.ModelId -ceq 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS') 'campaign model identity is not the Swift Qwen4 model'
-    Assert-Qwen4Menu ($resolvedInputs.FirstShard -ceq $firstShardPath -and $resolvedInputs.SecondShard -ceq $secondShardPath) 'Qwen4 adapter did not resolve both synthetic Swift Qwen4 shards'
-    Assert-Qwen4Menu ($resolvedInputs.PlePath -ceq $plePath -and $resolvedInputs.RuntimePath -ceq $runtimePath) 'Qwen4 adapter did not resolve synthetic local PLE/runtime paths'
+    $resolvedFirstPath = [System.IO.Path]::GetFullPath([string]$resolvedInputs.FirstShard)
+    $resolvedSecondPath = [System.IO.Path]::GetFullPath([string]$resolvedInputs.SecondShard)
+    $expectedFirstPath = [System.IO.Path]::GetFullPath($firstShardPath)
+    $expectedSecondPath = [System.IO.Path]::GetFullPath($secondShardPath)
+    $firstPathMatches = [string]::Equals($resolvedFirstPath,$expectedFirstPath,[System.StringComparison]::OrdinalIgnoreCase)
+    $secondPathMatches = [string]::Equals($resolvedSecondPath,$expectedSecondPath,[System.StringComparison]::OrdinalIgnoreCase)
+    Assert-Qwen4Menu $firstPathMatches ('Qwen4 adapter first-shard path mismatch. Expected=' + $expectedFirstPath + '; actual=' + $resolvedFirstPath)
+    Assert-Qwen4Menu $secondPathMatches ('Qwen4 adapter second-shard path mismatch. Expected=' + $expectedSecondPath + '; actual=' + $resolvedSecondPath)
+    $resolvedPlePath = [System.IO.Path]::GetFullPath([string]$resolvedInputs.PlePath)
+    $resolvedRuntimePath = [System.IO.Path]::GetFullPath([string]$resolvedInputs.RuntimePath)
+    Assert-Qwen4Menu ([string]::Equals($resolvedPlePath,[System.IO.Path]::GetFullPath($plePath),[System.StringComparison]::OrdinalIgnoreCase)) 'Qwen4 adapter did not resolve the synthetic fixture-local PLE path'
+    Assert-Qwen4Menu ([string]::Equals($resolvedRuntimePath,[System.IO.Path]::GetFullPath($runtimePath),[System.StringComparison]::OrdinalIgnoreCase)) 'Qwen4 adapter did not resolve the synthetic fixture-local runtime path'
     Assert-Qwen4Menu ($resolvedInputs.PlePath.StartsWith($script:FixtureRoot,[System.StringComparison]::OrdinalIgnoreCase)) 'Qwen4 synthetic adapter resolved a PLE outside its disposable fixture'
     Assert-Qwen4Menu ($resolvedInputs.PlePath -notmatch '^[Ee]:\\RAG\\') 'Qwen4 synthetic adapter referenced the real E:\RAG PLE'
 
