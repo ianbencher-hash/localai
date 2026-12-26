@@ -340,6 +340,41 @@ if($preserveStandaloneV017){
         throw 'The recognized Standalone Workbench module manifest does not match the expected v0.17.0 contract. No files have been modified.'
     }
 
+    # Exact prior payload versions from LocalAI_BenchmarkCampaign_v0.6_install(2).zip.
+    'config/benchmarks/pipelines/matched_multimodel_support_pilot_v0160.json'=@(
+        'e7ed628167651996d810ce4b65bb85913b3476a75c72e36e8122312fef3b2284'
+    )
+    'config/pipelines/pilot_causal_deepseektracegemma_v0160.json'=@(
+        'ddf9556955f895429c48a1b7a54667dc9d0221f5649475b68f94ab4ac75a8904'
+    )
+    'config/pipelines/pilot_causal_gemmadirect_v0160.json'=@(
+        'f4d7396ed2c7f4f983269e6037fe4ee8ca03419497937b193aeeefb10708d0b8'
+    )
+    'config/pipelines/pilot_kestrel_gemmacontrol_v0160.json'=@(
+        'd825cfcac6b77ccca77107a337cb277967f4610c10738634a914a599dedcd9c3'
+    )
+    'config/pipelines/pilot_kestrel_phispecialists_v0160.json'=@(
+        '441bc0f8ea6c0900c3c385d73f9d1ff0ae7d4d73a6bc8778a0d1cfd62b244f97'
+    )
+    'config/pipelines/pilot_semantic_gemmadirect_v0160.json'=@(
+        'c8940cf88f73fbc3404e26fb4a8adcd4b7acab7491b62aa1480f3a8bca61b738'
+    )
+    'config/pipelines/pilot_semantic_phigemma_v0160.json'=@(
+        '2c9bc36627913969d2db38064688d4ea2f4c775b1bc3aedd79f30e631fe4e5fe'
+    )
+    'launcher/engine/selectedmodelconfiguration.ps1'=@(
+        '53fa8d49577d4231471768028c6d71c71a6f0c2120488b1c235ac3aa1c8ff77b'
+    )
+    'launcher/engine/compute/thermalpacing.ps1'=@(
+        '380bba39a9f3d31bbf6b26a7b075ac537cc27691c6953774c4fbabc88cb0d2a7'
+    )
+    'launcher/engine/diagnostics/test-selectedmodelpresetintegration.ps1'=@(
+        '747b124a379981c6144091b519ef766d8822e12a8c2d8b684c6d305f1672ae05'
+    )
+    'launcher/engine/diagnostics/test-thermalpacing.ps1'=@(
+        'edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52'
+    )
+
 }
 # Convert exact Git blob SHA-1 baselines to the equivalent local SHA-256.
 # This supports the previously accepted source snapshots without weakening hash checks.
