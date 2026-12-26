@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory=$true)][string]$BaselineWorkspaceRoot,
     [Parameter(Mandatory=$true)][string]$HistoricalWorkspaceRoot,
     [Parameter(Mandatory=$true)][string]$PackageZip,
-    [Parameter(Mandatory=$true)][string]$AuthenticWorkbenchFixtureRoot
+    [Parameter(Mandatory=$true)][string]$AuthenticWorkbenchFixtureRoot,
+    [Parameter(Mandatory=$true)][string]$VerifiedWorkbenchSupportFixtureRoot
 )
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
@@ -14,10 +15,12 @@ $BaselineWorkspaceRoot=[System.IO.Path]::GetFullPath($BaselineWorkspaceRoot)
 $HistoricalWorkspaceRoot=[System.IO.Path]::GetFullPath($HistoricalWorkspaceRoot)
 $PackageZip=[System.IO.Path]::GetFullPath($PackageZip)
 $AuthenticWorkbenchFixtureRoot=[System.IO.Path]::GetFullPath($AuthenticWorkbenchFixtureRoot)
+$VerifiedWorkbenchSupportFixtureRoot=[System.IO.Path]::GetFullPath($VerifiedWorkbenchSupportFixtureRoot)
 if(-not(Test-Path -LiteralPath $BaselineWorkspaceRoot -PathType Container)){throw ('Canonical main workspace is missing: '+$BaselineWorkspaceRoot)}
 if(-not(Test-Path -LiteralPath $HistoricalWorkspaceRoot -PathType Container)){throw ('Historical ee71e65 workspace is missing: '+$HistoricalWorkspaceRoot)}
 if(-not(Test-Path -LiteralPath $PackageZip -PathType Leaf)){throw ('Package ZIP is missing: '+$PackageZip)}
 if(-not(Test-Path -LiteralPath $AuthenticWorkbenchFixtureRoot -PathType Container)){throw ('Pinned authentic Workbench v0.17.0 fixture directory is missing: '+$AuthenticWorkbenchFixtureRoot)}
+if(-not(Test-Path -LiteralPath $VerifiedWorkbenchSupportFixtureRoot -PathType Container)){throw ('Pinned Workbench support fixture directory is missing: '+$VerifiedWorkbenchSupportFixtureRoot)}
 $script:Pass=0
 function Assert-Lifecycle([bool]$Condition,[string]$Message){
     if(-not $Condition){throw ('FAIL: '+$Message)}
@@ -41,6 +44,29 @@ function Copy-WorkspaceFixture([string]$Source,[string]$Destination){
     Get-ChildItem -LiteralPath $Source -Force | ForEach-Object {
         Copy-Item -LiteralPath $_.FullName -Destination $Destination -Recurse -Force
     }
+}
+function Copy-VerifiedWorkbenchSupportFixtures([string]$FixtureRoot,[string]$TargetRoot,[object[]]$FixtureFiles){
+    foreach($fixture in $FixtureFiles){
+        $relative=([string]$fixture.RelativePath).Replace('/','\')
+        $source=Join-Path $FixtureRoot $relative
+        $destination=Join-Path $TargetRoot $relative
+        if(-not(Test-Path -LiteralPath $source -PathType Leaf)){throw ('Verified Workbench support fixture is missing: '+$relative)}
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+        Copy-Item -LiteralPath $source -Destination $destination -Force
+        Assert-Lifecycle ((Get-Sha256 $destination) -eq [string]$fixture.Sha256) ('Disposable fixture stages exact support bytes: '+$relative)
+        Assert-Lifecycle ([long](Get-Item -LiteralPath $destination).Length -eq [long]$fixture.Bytes) ('Disposable fixture preserves support byte length: '+$relative)
+    }
+}
+function Test-ScopedWorkspaceFileStateEqual([hashtable]$Before,[hashtable]$After){
+    if($Before.Count -ne $After.Count){return $false}
+    foreach($key in $Before.Keys){
+        if(-not $After.ContainsKey($key) -or
+            [string]$Before[$key].Sha256 -cne [string]$After[$key].Sha256 -or
+            [long]$Before[$key].Length -ne [long]$After[$key].Length){
+            return $false
+        }
+    }
+    return $true
 }
 function Get-WorkspaceFileState([string]$Root){
     $state=@{}
@@ -153,9 +179,65 @@ try{
     })
     Assert-Lifecycle ($otherManifestEntries.Count -eq 41) 'The preserve-only transaction has exactly 41 remaining payload entries.'
 
+    # Four additional Workbench v0.17.0 dependencies are pinned fixture-only inputs.
+    # They are never added to the production package or canonical-main checkout.
+    $supportFixtureFiles=@(
+        [pscustomobject]@{RelativePath='Launcher/Engine/Compute/ThermalCooldownGate.ps1';GitBlob='5eae7cc9abaf16c81641aacefd96746194e85378';Bytes=3992},
+        [pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/NightlyQualification.ps1';GitBlob='40083634eaccad1143dd9eb3650dd2328dd91f69';Bytes=87354},
+        [pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1';GitBlob='9491591d1813b31ea12ee0157febaec3ac7ff5cf';Bytes=2324},
+        [pscustomobject]@{RelativePath='Config/Benchmarks/Standalone/NightlyExperimentPlan.json';GitBlob='630479163cbb3d5fc432bfb314a2b5522e82c6f9';Bytes=18524}
+    )
+    foreach($fixture in $supportFixtureFiles){
+        $fixturePath=Join-Path $VerifiedWorkbenchSupportFixtureRoot (([string]$fixture.RelativePath).Replace('/','\'))
+        Assert-Lifecycle (Test-Path -LiteralPath $fixturePath -PathType Leaf) ('Pinned Workbench support fixture exists: '+[string]$fixture.RelativePath)
+        Assert-Lifecycle ((Get-GitBlobSha1 -Path $fixturePath) -ceq [string]$fixture.GitBlob) ('Pinned Workbench support fixture matches Git blob: '+[string]$fixture.RelativePath)
+        $fixtureInfo=Get-Item -LiteralPath $fixturePath
+        Assert-Lifecycle ([long]$fixtureInfo.Length -eq [long]$fixture.Bytes) ('Pinned Workbench support fixture has exact byte length: '+[string]$fixture.RelativePath)
+        Write-Host ('WORKBENCH_SUPPORT_FIXTURE_SHA256 '+[string]$fixture.RelativePath+' '+(Get-Sha256 $fixturePath)+' bytes='+[string]$fixtureInfo.Length+' git_blob='+[string]$fixture.GitBlob) -ForegroundColor Cyan
+    }
+    $supportRelativePaths=@($supportFixtureFiles | ForEach-Object {([string]$_.RelativePath).ToLowerInvariant()})
+    $supportManifestEntries=@($manifestFiles | Where-Object {
+        $key=([string]$_.Path).Replace('\','/').ToLowerInvariant()
+        $key -in $supportRelativePaths
+    })
+    Assert-Lifecycle ($supportManifestEntries.Count -eq 0) 'All four support fixtures remain outside the 43-file installer payload manifest.'
+
+    $nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmarks\Standalone\NightlyExperimentPlan.json'
+    $nightlyPlan=Get-Content -LiteralPath $nightlyPlanPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $expectedNightlyModels=@('Phi-4-mini-instruct','Nemotron-3-Nano-4B','Gemma-4-26B-A4B','L3-8B-Stheno-v3.2')
+    $actualRequiredModels=@($nightlyPlan.RequiredModelIds | ForEach-Object {[string]$_})
+    $actualConditionModels=@($nightlyPlan.ModelConditions | ForEach-Object {[string]$_.ModelId})
+    $nightlyPlanContractValid=(
+        [int]$nightlyPlan.SchemaVersion -eq 1 -and
+        [string]$nightlyPlan.PlanId -ceq 'Nightly_SingleModel_Launch_Qualification_v2_80_TraceSeparated' -and
+        [int]$nightlyPlan.TargetRunCount -eq 80 -and
+        ($actualRequiredModels -join '|') -ceq ($expectedNightlyModels -join '|') -and
+        ($actualConditionModels -join '|') -ceq ($expectedNightlyModels -join '|') -and
+        [bool]$nightlyPlan.DeepSeekPolicy.OrdinaryNightlyParticipation -eq $false -and
+        [string]$nightlyPlan.DeepSeekPolicy.EvaluationMode -ceq 'ReasoningTraceOnly'
+    )
+    Assert-Lifecycle $nightlyPlanContractValid 'Nightly plan JSON identity, 80-run scope, four ordinary model conditions and separate DeepSeek trace-only policy are valid.'
+
+    $canonicalBaselinePreservationPaths=@(
+        'Config\Benchmarks\Standalone\Registry.json',
+        'Config\Benchmarks\Standalone\Scenes',
+        'Launcher\Engine\Compute\TemporaryProcessorCeiling.ps1',
+        'Launcher\Engine\Benchmarks\StandaloneBenchmarkUtilities.ps1'
+    )
+    $canonicalBaselinePreservationBefore=Get-ScopedWorkspaceFileState -Root $BaselineWorkspaceRoot -RelativePaths $canonicalBaselinePreservationPaths
+    $baselineUtilityPath=Join-Path $BaselineWorkspaceRoot 'Launcher\Engine\Benchmarks\StandaloneBenchmarkUtilities.ps1'
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $baselineUtilityPath) -ceq '4e75a7de153a998c44c3967e577c90d4e0f2a7a5') 'Canonical-main StandaloneBenchmarkUtilities.ps1 remains the baseline source, not the archived upload variant.'
+    foreach($fixture in $supportFixtureFiles){
+        $baselineDestination=Join-Path $BaselineWorkspaceRoot (([string]$fixture.RelativePath).Replace('/','\'))
+        Assert-Lifecycle (-not(Test-Path -LiteralPath $baselineDestination)) ('Canonical-main baseline does not contain the fixture-only destination: '+[string]$fixture.RelativePath)
+    }
+
     # Positive end-to-end preserve-only transaction using the actual extracted installer in apply mode.
     $preserveTarget=Join-Path $testRoot 'preserve-only-authentic-v017-target'
     Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $preserveTarget
+    Copy-VerifiedWorkbenchSupportFixtures -FixtureRoot $VerifiedWorkbenchSupportFixtureRoot -TargetRoot $preserveTarget -FixtureFiles $supportFixtureFiles
+    $baselineAfterPositiveStaging=Get-ScopedWorkspaceFileState -Root $BaselineWorkspaceRoot -RelativePaths $canonicalBaselinePreservationPaths
+    Assert-Lifecycle (Test-ScopedWorkspaceFileStateEqual -Before $canonicalBaselinePreservationBefore -After $baselineAfterPositiveStaging) 'Positive fixture staging leaves canonical-main Registry, Scenes, TemporaryProcessorCeiling and StandaloneBenchmarkUtilities files unchanged.'
     $preserveRunner=Join-Path $preserveTarget 'Launcher\Modules\StandaloneBenchmarks\run.ps1'
     $preserveModule=Join-Path $preserveTarget 'Launcher\Modules\StandaloneBenchmarks\module.json'
     New-Item -ItemType Directory -Path (Split-Path -Parent $preserveRunner) -Force | Out-Null
@@ -218,6 +300,9 @@ try{
     # Negative end-to-end transaction: one byte changed in exactly one member of the authentic pair.
     $partialTarget=Join-Path $testRoot 'partial-pair-fail-closed-target'
     Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $partialTarget
+    Copy-VerifiedWorkbenchSupportFixtures -FixtureRoot $VerifiedWorkbenchSupportFixtureRoot -TargetRoot $partialTarget -FixtureFiles $supportFixtureFiles
+    $baselineAfterNegativeStaging=Get-ScopedWorkspaceFileState -Root $BaselineWorkspaceRoot -RelativePaths $canonicalBaselinePreservationPaths
+    Assert-Lifecycle (Test-ScopedWorkspaceFileStateEqual -Before $canonicalBaselinePreservationBefore -After $baselineAfterNegativeStaging) 'Negative fixture staging leaves canonical-main Registry, Scenes, TemporaryProcessorCeiling and StandaloneBenchmarkUtilities files unchanged.'
     $partialRunner=Join-Path $partialTarget 'Launcher\Modules\StandaloneBenchmarks\run.ps1'
     $partialModule=Join-Path $partialTarget 'Launcher\Modules\StandaloneBenchmarks\module.json'
     New-Item -ItemType Directory -Path (Split-Path -Parent $partialRunner) -Force | Out-Null

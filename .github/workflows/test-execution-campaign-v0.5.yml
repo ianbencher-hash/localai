@@ -58,6 +58,58 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
+      - name: Check out pinned Workbench v0.17.0 support dependencies and nightly plan
+        uses: actions/checkout@v4
+        with:
+          ref: c77ad4d450c90c1aee0bde65f6fdce3dfbdbd7ac
+          path: authentic-workbench-v017-support-source
+          sparse-checkout: |
+            AutomatedUploads/Launcher/Engine/Compute/ThermalCooldownGate.ps1
+            AutomatedUploads/Launcher/Engine/Benchmarks/NightlyQualification.ps1
+            AutomatedUploads/Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1
+            AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/NightlyExperimentPlan.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Verify and extract exact Workbench support Git blobs for disposable fixtures
+        shell: powershell
+        run: |
+          $sourceRoot = Join-Path $PWD "authentic-workbench-v017-support-source"
+          $expectedCommit = "c77ad4d450c90c1aee0bde65f6fdce3dfbdbd7ac"
+          $actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("Workbench support fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $fixtureSpecs = @(
+            [pscustomobject]@{Source="AutomatedUploads/Launcher/Engine/Compute/ThermalCooldownGate.ps1";Destination="Launcher/Engine/Compute/ThermalCooldownGate.ps1";Blob="5eae7cc9abaf16c81641aacefd96746194e85378";Bytes=3992},
+            [pscustomobject]@{Source="AutomatedUploads/Launcher/Engine/Benchmarks/NightlyQualification.ps1";Destination="Launcher/Engine/Benchmarks/NightlyQualification.ps1";Blob="40083634eaccad1143dd9eb3650dd2328dd91f69";Bytes=87354},
+            [pscustomobject]@{Source="AutomatedUploads/Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1";Destination="Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1";Blob="9491591d1813b31ea12ee0157febaec3ac7ff5cf";Bytes=2324},
+            [pscustomobject]@{Source="AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/NightlyExperimentPlan.json";Destination="Config/Benchmarks/Standalone/NightlyExperimentPlan.json";Blob="630479163cbb3d5fc432bfb314a2b5522e82c6f9";Bytes=18524}
+          )
+          $exactFixtureRoot = Join-Path $PWD "authentic-workbench-v017-support-exact-bytes"
+          foreach ($spec in $fixtureSpecs) {
+            $actualBlob = (& git -C $sourceRoot rev-parse ("HEAD:{0}" -f $spec.Source)).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $spec.Blob) {
+              throw ("Workbench support Git blob mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Blob,$actualBlob)
+            }
+            $actualBytes = [long]((& git -C $sourceRoot cat-file -s $actualBlob).Trim())
+            if ($LASTEXITCODE -ne 0 -or $actualBytes -ne [long]$spec.Bytes) {
+              throw ("Workbench support blob byte length mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Bytes,$actualBytes)
+            }
+            $destination = Join-Path $exactFixtureRoot ($spec.Destination.Replace("/","\"))
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $sourceRoot,$actualBlob,$destination
+            & $env:ComSpec /d /c $extractCommand
+            if ($LASTEXITCODE -ne 0) { throw ("Could not extract raw Workbench support bytes: {0}" -f $spec.Source) }
+            $actualFileBytes = [long](Get-Item -LiteralPath $destination).Length
+            if ($actualFileBytes -ne [long]$spec.Bytes) {
+              throw ("Extracted Workbench support file length mismatch for {0}. Expected {1}; found {2}." -f $spec.Destination,$spec.Bytes,$actualFileBytes)
+            }
+            $sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host ("WORKBENCH_SUPPORT_FIXTURE_SHA256 {0} {1} bytes={2} git_blob={3}" -f $spec.Destination,$sha256,$actualFileBytes,$actualBlob) -ForegroundColor Cyan
+          }
+          Write-Host "PASS: immutable support commit, four Git blob IDs, raw-byte lengths and extracted SHA-256 values verified." -ForegroundColor Green
+
       - name: Verify pinned authentic Workbench fixture commit and Git blob identities
         shell: powershell
         run: |
@@ -385,7 +437,8 @@ jobs:
           $historicalWorkspace = Join-Path $PWD "historical-ee71e65\LocalAI"
           $packageZip = Join-Path $PWD "dist\LocalAI_ExecutionCampaign_v0.5_install.zip"
           $authenticWorkbenchRoot = Join-Path $PWD "authentic-workbench-v017-exact-bytes"
-          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip -AuthenticWorkbenchFixtureRoot $authenticWorkbenchRoot
+          $workbenchSupportRoot = Join-Path $PWD "authentic-workbench-v017-support-exact-bytes"
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip -AuthenticWorkbenchFixtureRoot $authenticWorkbenchRoot -VerifiedWorkbenchSupportFixtureRoot $workbenchSupportRoot
           if ($LASTEXITCODE -ne 0) { throw ("Installer lifecycle tests failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload integrated execution campaign installer
