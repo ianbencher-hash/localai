@@ -245,7 +245,9 @@ try {
         if ($ClassName -ceq 'Win32_OperatingSystem') {
             return [pscustomobject]@{TotalVisibleMemorySize=16777216;FreePhysicalMemory=8388608}
         }
-        if ($ClassName -ceq 'Win32_PageFileUsage') { return @() }
+        if ($ClassName -ceq 'Win32_PageFileUsage') {
+            return [pscustomobject]@{Name='C:\pagefile.sys';CurrentUsage=512;AllocatedBaseSize=16384;PeakUsage=1024}
+        }
         if ($ClassName -ceq 'Win32_Process' -and $script:syntheticRunning) {
             return [pscustomobject]@{ExecutablePath=$runtimePath;CommandLine=$script:syntheticCommandLine}
         }
