@@ -20,6 +20,20 @@ function Add-Check([string]$Name,[bool]$Passed,[string]$Detail) {
     if(-not $Passed){Write-Host "[FAIL] $Name - $Detail" -ForegroundColor Red}
     else{Write-Host "[PASS] $Name" -ForegroundColor Green}
 }
+function Get-StandaloneBenchmarkThermalContract {
+    param([Parameter(Mandatory=$true)][string]$Path)
+    $tokens=$null;$parseErrors=$null
+    $ast=[System.Management.Automation.Language.Parser]::ParseFile($Path,[ref]$tokens,[ref]$parseErrors)
+    if(@($parseErrors).Count -gt 0){throw ('Cannot inspect standalone thermal contract: '+(@($parseErrors|ForEach-Object{$_.Message}) -join '; '))}
+    $functions=@($ast.FindAll({param($node)$node -is [System.Management.Automation.Language.FunctionDefinitionAst]},$true)|ForEach-Object{$_.Name})
+    $commands=@($ast.FindAll({param($node)$node -is [System.Management.Automation.Language.CommandAst]},$true)|ForEach-Object{$_.GetCommandName()}|Where-Object{-not [string]::IsNullOrWhiteSpace($_)})
+    return [pscustomobject]@{
+        HasLegacyCooldownFunction=($functions -contains 'Wait-StandalonePostRunCooldown')
+        CallsLegacyCooldownFunction=($commands -contains 'Wait-StandalonePostRunCooldown')
+        CallsLegacyCooldownDecision=($commands -contains 'Get-LocalAIThermalCooldownDecision')
+        CallsAdaptivePacingDecision=($commands -contains 'Get-LocalAIThermalPacingDecision')
+    }
+}
 foreach($path in @($pipelineRunner,$standaloneRunner,$thermalEngine,$thermalTest,$manifestTest)){
     $tokens=$null;$parseErrors=$null
     [void][System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$parseErrors)
