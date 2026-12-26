@@ -1,0 +1,108 @@
+# LocalAI Project Manager State
+
+**Live status snapshot:** 2026-12-26  
+**Repository:** [ianbencher-hash/localai](https://github.com/ianbencher-hash/localai)  
+**Canonical file:** `Projects/LocalAI_MainProject/PM_STATE.md` on `main`  
+**Purpose:** Current PM control record for continuity chats and participating project roles. The Git history of this file records state changes. This is public-safe project information, not a conversation transcript.
+
+> **New-session instruction:** Read this file from the live `main` branch before proposing or executing LocalAI work. Then verify the current `main` SHA, relevant branch heads, PR status/comments, and any newer user decisions. Do not treat this dated snapshot as proof of target-machine state. Update this file whenever a PM response or decision changes project scope, status, authorization, evidence, risks, or next action.
+
+## 1. Authority and source hierarchy
+
+Use this order when reconciling conflicting project information:
+
+1. The user's latest explicit decisions and approvals.
+2. Live GitHub source, branch refs, commits, PR descriptions, PR comments/reviews, workflow results and exact file/blob identities.
+3. This live PM state and any later PM order recorded in GitHub.
+4. Target-machine evidence supplied by the user, including exact local hashes, logs, installer results, runtime responses and benchmark outputs. GitHub source does not prove local installation.
+5. [CONTINUITY_CONTEXT.md](CONTINUITY_CONTEXT.md) for durable rationale, architectural boundaries and historical source reconciliation.
+6. [LOCALAI_SHARED_CHAT_CONTEXT.md](../../LocalAI/Documentation/LOCALAI_SHARED_CHAT_CONTEXT.md) and private archives for historical background, subject to their stated cutoffs.
+7. Earlier assistant proposals are not authorization unless explicitly adopted by the user or formally issued by the PM.
+
+Label statements as confirmed, user-reported, inferred, planned, untested or superseded. Never promote a static check, synthetic test or CI result into a target-machine PASS.
+
+## 2. Current PM directive
+
+### Work order: Preserve the Legacy Workbench Menu Suppression
+
+**Status: PM-issued, source-only implementation assignment.**  
+**Issued:** 2026-12-26  
+**Executioner receipt/start:** Not yet confirmed in this record.  
+**Review gate:** Stop after opening a narrowly scoped PR. No merge or target operation is authorized.
+
+The controlling assignment is the user's supplied work order titled **“Proposed Executioner Work Order: Preserve the Legacy Workbench Menu Suppression”**, now adopted by the PM as the current Executioner task. Its scope is unchanged:
+
+- Start from the latest freshly verified canonical `main` SHA at task start, on a narrow feature branch. Do not stack onto PR #7 or #8.
+- Port only the intended case-insensitive suppression behavior into the currently tracked `Launcher/Core/Launcher.ps1`; do not replace the tracked source with the older local file.
+- Hide only module ID `standalone-model-benchmarks` from the visible discovered-module list, log the action, and preserve its installed files and evidence unchanged.
+- Add behavior-level regression coverage in a disposable synthetic workspace. Prove the intended module is hidden, ordinary modules remain unchanged, matching is case-insensitive and exact, preserved files/hashes do not change, logging occurs, and existing disabled-module, invalid-manifest and path-containment behavior remains unchanged.
+- Parse changed PowerShell sources under Windows PowerShell 5.1. Add or reuse CI that exercises behavior, not just textual presence.
+- Deliver exact diff, test/parse evidence, before/after hashes, base/head SHAs and a concise source-only PR. Stop for PM review.
+
+**Explicitly not authorized:** merge; target installation or BAT execution; runtime start/stop; model load or inference; benchmark or queue execution/release; preset promotion; any change to the legacy Workbench v0.17.0 runner/module pair, queue state, logs, archives or benchmark evidence; changes to the Execution Campaign installer/package/baselines; changes to PipelineRunner files; Qwen3.6/Qwen4/RustingStrata changes; access/write to `E:\RAG`; driver, fan, BIOS, OMEN Gaming Hub, global power-setting or hardware changes.
+
+### Source identities to re-verify, not blindly overwrite
+
+Five-file reconciliation on 2026-12-26 established:
+
+- Tracked `Launcher/Core/Launcher.ps1` blob on the referenced main/PR7/PR8 baseline: `eed682bfc9f564fae95204145f4e55776704accf`.
+- Supplied local patched launcher Git blob: `ce67ef38bca18732baa1c3719dd4634f4b5d0d27`.
+- Supplied local patched launcher SHA-256: `b6300b3ed447bfb55147d355eabe155587b17eb8e5b0367d2e1b722d8b741105`.
+
+The local patch's substantive behavior is a case-insensitive skip for exactly `standalone-model-benchmarks` inside `Get-DiscoveredModules`, after manifest identity validation and before entry-point path resolution. It writes a log entry and continues discovery. Re-fetch all relevant source and refs at task start; these hashes are evidence identities, not overwrite permission.
+
+## 3. Separate follow-up, not part of the active order
+
+The supplied `Launcher/Modules/PipelineRunner/module.json` is an older manifest than the PR7/PR8 base manifest. The PR branch manifest adds `SelectedModelConfiguration.ps1` and `ThermalPacing.ps1` under `RequiredPaths`; the existing Execution Campaign installer checks manifest existence but does not hash or update it.
+
+Known reconciliation identities:
+
+- Default-main manifest blob at the 2026-12-26 source review: `998ef2fa42a3021b562fd71928b94337a01f7d5d`.
+- PR7/PR8-base manifest blob: `701cb6705240926ee3095d9878f5db126b23a232`.
+- Supplied older local manifest blob: `2075f2d37ab5fe8d5e54146121588f224dac3bfa`.
+
+A manifest-only synchronization/package task may be warranted, but it needs its own exact-baseline recognition, payload ownership, disposable installer test and PM order. **Do not fold it into the launcher suppression task.** The supplied `PipelineRunner/run.ps1` matches the relevant PR7 base after CRLF-to-LF normalization; PR8 owns its StrictMode-safe runner change through the existing installer path. Do not patch it independently.
+
+## 4. Live GitHub snapshot
+
+The following refs were checked live on 2026-12-26 immediately before this PM-state record was created. Recheck before acting.
+
+| Resource | State at review | Identity / significance |
+|---|---|---|
+| `main` | Current canonical default branch | SHA before this PM-state-only documentation commit: `7e4764ae7cb26f31debb9ca440d52af37dd91248`. |
+| [PR #7](https://github.com/ianbencher-hash/localai/pull/7) | Open, unmerged | `execution-campaign-v0.5-clean-main` at `8d164b4fb2d58fef83e7d5c836360f0c6932871d`; based on the prior main snapshot. Accepted for integration in the recorded PM history, but not merged. Do not merge or rewrite it as part of the current task. |
+| [PR #8](https://github.com/ianbencher-hash/localai/pull/8) | Open, unmerged | `qwen36-semantic-pilot-readiness-v0.1` at `64e15eebab04608872ad076198a9189541f9000f`, based on PR #7 head. It prepares a Qwen3.6/RustingStrata semantic pilot; this does not authorize target install, runtime start, inference, queue release, pilot execution, matrix release or merge. |
+| [PR #9](https://github.com/ianbencher-hash/localai/pull/9) | Open draft, unmerged | `project-continuity-context-2026-12-26` at `21db6c4f289e1340f3938fd204bb5122aa328a43`, based on the prior main snapshot. Documentation-only continuity context. It is not the live PM-state file; this PM state is on `main`. |
+
+The PM-state creation is documentation-only. It does not authorize or imply merge of PR #7, #8 or #9, and does not install or modify anything on the target machine.
+
+## 5. Architecture and protected boundaries
+
+- The Standalone Model Benchmark Workbench v0.17.0 is protected legacy infrastructure for the original model-centred KoboldCpp benchmark environment.
+- Current Benchmark Campaigns is the ordinary menu route. The desired launcher suppression hides the legacy Workbench menu entry only; it does not remove or rewrite the Workbench.
+- Qwen3.6 and Qwen4 use separate RustingStrata paths. They are not to be added to the legacy Workbench.
+- Qwen4 must first work and be benchmarked through its existing RustingStrata route. General-launcher integration is a later milestone.
+- Keep KoboldCpp and RustingStrata process/runtime ownership separate and explicit.
+- Do not access or write `E:\RAG` without explicit authorization.
+- Preserve user approval gates for target installation/update, reboot, live runtime/inference, semantic pilot or queue/matrix release, model/preset promotion and merges where required.
+- Keep sustained CPU work bounded and thermally safe. Do not casually alter OMEN Gaming Hub, drivers, fans, BIOS or global power settings.
+
+## 6. Superseded or non-controlling proposals
+
+- The previously floated “Phase 2A Qwen3.6 lifecycle regression” proposal was withdrawn and is **not** the current Executioner task.
+- The broader historical PM recovery programme and its Qwen/RustingStrata, thermal, legacy 42-request and decluttering workstreams remain background unless a later PM order explicitly reactivates a specific item.
+- Qwen3.6's successful three-repetition technical smoke is transport/completion evidence only, not semantic qualification. The seven-request semantic pilot remains a separately gated lane; no execution authority is inferred from PR #8.
+- The archived 80-run standalone suite and 18-cell screen are not to be rerun merely because of this work order.
+- PR #7 / #8 acceptance history does not equal merge permission.
+
+## 7. Update and handoff protocol
+
+After every PM/continuity response that adds or changes materially relevant project information, update this file with the new fact, decision, status, authorization, evidence or next action. Do not create noise for purely conversational turns.
+
+For other participating chats:
+
+- The Executioner should report branch/base/head SHAs, exact files changed, test/CI evidence, before/after preservation hashes and remaining blockers, then stop at the PM review gate.
+- The Benchmark Reviewer should independently assess benchmark evidence and should not implement launcher or installer changes.
+- Any continuity chat should read this file first, verify live GitHub, retrieve newer controlling PR comments/orders and preserve explicit distinctions between proposal, authorization, source validation, target installation and qualification.
+
+Never let an assistant-generated proposal silently become a PM order. Record supersession explicitly. Keep this document public-safe; do not add private conversation exports, credentials, personal details, target workspace contents, RAG data, raw benchmark payloads or model assets.
