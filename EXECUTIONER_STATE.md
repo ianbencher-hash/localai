@@ -295,3 +295,51 @@ No target installation/update, runtime start/stop, real model/API/inference, ben
 Phase 3 source/CI work is submitted as PR #15 and awaits PM review. Phase 4 remains deferred until after a separately authorized TaskScale/Sequential Drift benchmark-and-analysis stage and after the next major benchmark batch has been scoped from those results. The benchmark stage and next batch remain unauthorized; Phase 4 menu decluttering and next-batch engine implementation must remain distinct PRs and acceptance gates. Do not start either under the current order. Preserve the consolidated-update/no-interim-installer requirement.
 
 PM-owned `PM_STATE.md` was read at the live verified blob recorded before this update; it was not modified.
+## PM-requested Refusal Calibration provenance correction and re-review handoff — 2026-12-27
+
+**Executioner status: the single PM-requested correction is implemented; both required exact-head Windows PowerShell 5.1 CI runs passed. Stop for PM re-review. Phase 3 is NOT ACCEPTED until PM confirms.** Controlling PM review: [PR #15 comment 8106591267](https://github.com/ianbencher-hash/localai/pull/15#issuecomment-8106591267) and [Issue #5 comment 8106591816](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106591816).
+
+### Narrow source correction
+
+- In `LocalAI/Launcher/Modules/TaskScaleDrift/run.ps1`, `Invoke-RefusalCalibration` now copies `PromptTokenSource` and `CompletionTokenSource` from the completion result into each case record.
+- It computes `TokenUsageStatus` using the same null-sensitive rule used by the TaskScale Ladder and Sequential Drift paths: Complete when both counts are present, Partial when one is present, otherwise Unavailable.
+- Prompt/completion counts remain null when absent. No zero substitution was introduced.
+- Corrected runner blob: `a3645d3733389840e37c44daa7329c976104b9fc`.
+
+### Synthetic regression
+
+The existing TaskScale thermal pacing diagnostic now calls the actual `Invoke-RefusalCalibration` function against a temporary three-case synthetic scene. Inference, runtime-stability and checkpoint/wait boundaries are stubbed; no real API/runtime is contacted and no benchmark evidence is written. The four new assertions prove:
+
+1. Complete token usage and both sources are recorded and match the pacing decision inputs.
+2. Partial usage retains a null missing count, records `Unavailable` for the missing source, and matches the pacing decision.
+3. Unavailable usage retains both counts as null, both sources as `Unavailable`, and the same status in the pacing decision.
+4. All three generated synthetic cases reach the stubbed pacing path without real waits.
+
+Updated test blob: `7e32a38a71e325be19dde2c9cf9cfd05c9d8f874`. The test file remains one of the existing 15 Phase 3 PR paths; no additional PR or workflow path was added.
+
+### Exact-head Windows PowerShell 5.1 CI
+
+Final PR #15 head: `39a9327913d68a7ea1d84dd148940df992f24d3d`.
+
+- Push [run 52026760895](https://github.com/ianbencher-hash/localai/actions/runs/52026760895), job `160863448876`: **success**.
+- PR [run 52026765709](https://github.com/ianbencher-hash/localai/actions/runs/52026765709), job `160863464742`: **success**.
+- Both used Windows PowerShell `5.1.26100.34029`, passed all 14 parser targets and completed the final exact-head checkout step.
+- Shared policy: **16 passed, 0 failed**.
+- TaskScale pacing/checkpoints, including the four new Refusal Calibration assertions: **15 passed, 0 failed**.
+- PipelineRunner / Standalone / ExecutionCampaign caller contracts: **14 passed, 0 failed**.
+- Temporary processor-ceiling synthetic transactions: **9 passed, 0 failed**.
+- Existing TaskScale / Sequential Drift RuntimeManager orchestration: **56 assertions passed**.
+- Existing Execution Campaign v0.5: **109 passed, 0 failed**.
+- Combined: **219 passed, 0 failed** in each exact-head run.
+
+### PR and repository disposition
+
+- [PR #15](https://github.com/ianbencher-hash/localai/pull/15) remains open and unmerged at head `39a9327913d68a7ea1d84dd148940df992f24d3d`, based on PR #14 at `33e64c7f977efaa61a9c301a954614da1c122264`.
+- Compare is 27 commits ahead, 0 behind; changed-file list remains exactly the original 15 Phase 3 paths.
+- The PR description was updated with the correction and new CI evidence. Executioner handoffs were posted as [PR #15 comment 8106690332](https://github.com/ianbencher-hash/localai/pull/15#issuecomment-8106690332) and [Issue #5 comment 8106690810](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106690810).
+- PRs #8, #13 and #14 remain open/unmerged at their previously verified exact heads; they were not modified.
+- PM-owned `Projects/LocalAI_MainProject/PM_STATE.md` was re-fetched at blob `d639c233a7fa27058ee354b3a470157745cfd240` and not modified.
+
+### Stop point
+
+**Phase 3 remains pending PM re-review and acceptance.** Do not continue implementation after this handoff. No target installation, runtime/model/API/inference, benchmark/qualification, queue operation, installer delivery, workstation/fan/power/BIOS/Gaming Hub change, `E:\RAG` operation or merge was performed. The controlled TaskScale/Sequential Drift benchmark-and-analysis stage and next major benchmark batch remain separately unauthorized. Phase 4 remains deferred until those benchmark results are examined and next-batch entrypoints are scoped.
