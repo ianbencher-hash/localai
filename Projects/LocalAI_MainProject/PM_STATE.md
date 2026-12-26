@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-26 (Phase One audit reviewed; exact-pair preserve-only regression order issued)  
+**Last updated:** 2026-12-26 (Phase 2.3 source/CI implementation accepted; PR #14 held open for integration decision)
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -612,3 +612,78 @@ Keep the installed-fingerprint-matched runner/manifest/utility as the behaviour 
 ### Continuity document locator clarification
 
 The PM-owned operational record is `Projects/LocalAI_MainProject/PM_STATE.md` on ref `project-continuity-context-2026-12-26`, together with `CONTINUITY_CONTEXT.md` on that same ref. No separate `PR_STATE.md` was found in the repository tree or GitHub code search. PR #9 contains only those two PM-owned files. The root `EXECUTIONER_STATE.md` remains a separate Executioner-owned record on ref `executioner-state-continuity` / PR #11; it is not a substitute for PM authorization.
+
+
+## PM acceptance — Phase 2.3 KoboldCpp TaskScale / Sequential Drift orchestration (2026-12-26)
+
+**Status: ACCEPTED at repository source/CI level (DONE+VERIFIED).** This supersedes the interim Phase 2.3 HOLD at Issue #5 comment [8104976075](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8104976075). The Executioner handoff is Issue #5 comment [8105507026](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8105507026); this section records the independent PM review and acceptance.
+
+### PR and exact source state
+
+- PR: [#14 — Phase 2.3: KoboldCpp TaskScale and Sequential Drift RuntimeManager orchestration](https://github.com/ianbencher-hash/localai/pull/14).
+- Branch: `koboldcpp-taskscale-runtimemanager-v0.1`.
+- Exact PR/branch head: `33e64c7f977efaa61a9c301a954614da1c122264`.
+- Exact base: PR #8 branch `qwen36-semantic-pilot-readiness-v0.1`, SHA `64e15eebab04608872ad076198a9189541f9000f`.
+- Live compare: **29 commits ahead, 0 behind**.
+- PR #14 is open, non-draft and unmerged. Its diff contains exactly ten added files and no modifications to the PR #8 RuntimeManager/KoboldCpp implementation:
+  - Workflow `.github/workflows/test-taskscale-runtime-orchestration-v0.1.yml`: blob `59b94db43c36c90cb4de47ac8f849c64282bf638`.
+  - Execution policy `LocalAI/Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json`: blob `9ab3af8a47211069efcd517b789bd996c28814e0`.
+  - Refusal Calibration scene: blob `5eda7eda7eb3982dd0b650bbb5c02df127c49a10`.
+  - Sequential Drift scene: blob `d9b3e1c08f5a35654e9875c47cfb3f26f64f0430`.
+  - Task Scale ladder scene: blob `b9f508479540024a6cbb786c3d68cc136ebbec70`.
+  - TaskScale utilities: blob `e15eb6a7a37d5dc5e6d4aa20aff4bdb950f7b1b8`.
+  - Shared cooldown gate: blob `5eae7cc9abaf16c81641aacefd96746194e85378`.
+  - Synthetic regression suite: blob `86ddaa7eb94544bddb0dd338c2396e3c3674333c`.
+  - TaskScale module manifest: blob `b2661937307ab1e624d80b4f45e90882630ab413`.
+  - TaskScale runner: blob `d02005d421a7d007c273513bd0ca02dfa40d7a02`.
+
+### Independent source review
+
+The final runner repair is correct: it reuses RuntimeManager's resolved `$hostAddress`, `$port` and `$exePath`, and rejects a mismatch with explicit Launcher.json host/port values rather than maintaining an independent endpoint default.
+
+Static review of the final source confirms:
+- Exact selected GGUF starts through PR #8 `Start-OrSwitchModel`; validation joins RuntimeManager state to the API model identity/context, model file, launch profile, generation profile/preset, executable, command line, PID plus process-creation timestamp, and listener owner.
+- The RuntimeManager one-model API identity is normalized as an array before cardinality and identity checks, avoiding PowerShell's single-element array unrolling.
+- Task Scale retains the one managed process through its ladder and releases at the run boundary.
+- Sequential Drift retains its one Target and accumulated message history across turns, with runtime identity checked after each generation; release occurs at the sequence boundary.
+- Combined menu option 3 releases after Task Scale, starts a fresh managed runtime, verifies the same model/API identity/launch profile/generation profile/preset/parameters/context tuple, and only then starts Sequential Drift.
+- Refusal Calibration uses the managed lifecycle and remains explicitly manual-review-only / non-promotable.
+- Cleanup uses the existing PR #8 `Stop-CurrentManagedRuntime`, verifies API/listener release, and preserves non-promotable failure states when cleanup is refused or unconfirmed.
+- The installed-fingerprint-matched TaskScale v0.1.3 runner/manifest/utility/policy lineage remains the basis. The separate internally consistent v0.1.3 ZIP variant was not blended into it. The 30-second timer policy remains intact; Phase 3 thermal reconciliation is separate.
+
+### Exact-head Windows PowerShell 5.1 CI
+
+Both required runs completed successfully on the same exact head `33e64c7f977efaa61a9c301a954614da1c122264`, each on attempt 1:
+
+| Event | Run / job | Conclusion |
+|---|---|---|
+| Push | [52020629979](https://github.com/ianbencher-hash/localai/actions/runs/52020629979) / `160843915304` | **Success** |
+| Pull request | [52020808378](https://github.com/ianbencher-hash/localai/actions/runs/52020808378) / `160844483383` | **Success** |
+
+Independently fetched job logs confirm, on each run:
+- Windows PowerShell `5.1.26100.34029`.
+- All seven PowerShell parser checks passed.
+- TaskScale / Sequential Drift synthetic orchestration suite: **56 assertions passed**.
+- Existing Execution Campaign v0.5 diagnostics: **109 passed, 0 failed**.
+- Execution Campaign JSON dependency regression passed.
+- Execution Campaign legacy-core independence regression passed.
+- All workflow steps completed successfully.
+
+### Validation boundary and limitations
+
+The 56-assertion suite exercises the real TaskScale menu dispatcher, managed-option orchestration, RuntimeManager start/readiness/identity/stop path and synthetic failure paths. It uses a disposable fixture workspace, fake CoordinatorMode launcher, and mocked process/CIM, listener and HTTP/API boundaries. Its Task Scale, Sequential Drift and Refusal Calibration scene-generation functions are replaced with synthetic worker functions during the lifecycle tests.
+
+Therefore this acceptance establishes the **source-level orchestration and synthetic CI gates**, not actual model inference, scene-generation correctness, benchmark outcomes, target installation, target-machine menu discovery, thermal performance or model qualification. The production scene-generation paths have been statically reviewed but were not executed. The 56 assertions must not be represented as a real benchmark or end-to-end target test.
+
+No target runtime, model, real API, inference, qualification/benchmark/matrix, queue release, preset promotion, target evidence write, `E:\RAG` operation, OMEN/GPU/driver/fan/BIOS/power/Gaming Hub change, or merge occurred or is authorized by this acceptance.
+
+### PR and programme disposition
+
+- PR #14: **accepted at source/CI level; keep open and unmerged** pending the integration decision and final consolidated delivery plan.
+- PR #8: remains open/unmerged at `64e15eebab04608872ad076198a9189541f9000f`; unchanged.
+- PR #13: remains open/unmerged at `bf647bfa046b952e49e5148ef8d02050da124521`; unchanged.
+- PR #11 Executioner continuity: open/unmerged, still based on `workbench-v017-preserve-only-regression-v0.1` at `5e7c421f187f6e30abb4954e206c1718923e72b6`; it changes only `EXECUTIONER_STATE.md`. Verified update head `1a2499b765ead8b7d49d7e43d79623ee656acef4`, blob `1d6e4adfd56523c5085065d1aef839d6b52c5520`.
+- PR #9 remains the PM-owned continuity-document PR; this PM_STATE file is maintained on `project-continuity-context-2026-12-26`.
+- Phase 2.1, Phase 2.2 and Phase 2.3 are now accepted at source/CI level. The existing Phase 2 item 7 option-9 isolation remains accepted under PR #8.
+- Phase 3 workload-aware thermal pacing remains the next scheduled programme phase; it is **not started or authorized by this acceptance** and requires its own scoped PM order. Phase 4 menu decluttering remains later and blocked behind Phase 3.
+- Preserve the user's delivery requirement: do not issue an interim installer/update for this PR. After all scheduled bug-fix phases are complete and accepted, prepare one consolidated functioning update/package and the short Windows software checklist, explicitly verifying that actual menu entries are visible/selectable, dispatch reaches the correct feature/runtime, return/error and owner-cleanup paths work, and intended benchmark entrypoints launch, complete and write expected records. Distinguish CI evidence from target/user checks; do not claim target qualification before those checks occur.
