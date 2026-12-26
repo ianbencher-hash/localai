@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-26  
+**Last updated:** 2026-12-26 (latest Executioner handover checkpoint; live GitHub state verified)  
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -26,10 +26,10 @@
 
 The following is the last live snapshot available to this record; re-check before acting.
 
-- Default `main`: `7e4764ae7cb26f31debb9ca440d52af37dd91248`.
-- PR #7: open, unmerged; head `8d164b4fb2d58fef83e7d5c836360f0c6932871d`.
-- PR #8: open, unmerged; head `64e15eebab04608872ad076198a9189541f9000f`. Its validated executable/test/workflow head is `89e7873abf1674c20df976b6f0329fd51e1074a7`; later PR head adds documentation only. CI run #116 completed successfully, with 244 installer lifecycle assertions, 43 payload hashes, historical upgrade coverage, unknown-variant fail-closed rejection, Workbench preservation, clean install/idempotence and rollback. Artifact SHA-256: `b0fcee024be105fcc2774d8221a6b3a461b807240e82c6b75addc7be623e62cf`.
-- PR #9: draft, documentation-only continuity-context PR; branch `project-continuity-context-2026-12-26`, previously recorded head `21db6c4f289e1340f3938fd204bb5122aa328a43`, base `main` at `7e4764ae7cb26f31debb9ca440d52af37dd91248`. This PM-state file is being added to that documentation branch. No PR has been merged by this record.
+- Default `main` at the latest live check: `3315fc1c6925b48257605dc89e6c93b48e67915c`. This supersedes the earlier recorded `7e4764ae7cb26f31debb9ca440d52af37dd91248` as the current main HEAD; the latter remains the merge base for the open PR branches below.
+- PR #7: open, unmerged, currently reported mergeable; head `8d164b4fb2d58fef83e7d5c836360f0c6932871d`, base SHA `7e4764ae7cb26f31debb9ca440d52af37dd91248`.
+- PR #8: open, unmerged, currently reported mergeable; head `64e15eebab04608872ad076198a9189541f9000f`, base PR #7 head `8d164b4fb2d58fef83e7d5c836360f0c6932871d`. Its validated executable/test/workflow head is `89e7873abf1674c20df976b6f0329fd51e1074a7`; later PR head adds documentation only. CI run #116 completed successfully, with 244 installer lifecycle assertions, 43 payload hashes, historical upgrade coverage, unknown-variant fail-closed rejection, Workbench preservation, clean install/idempotence and rollback. Artifact SHA-256: `b0fcee024be105fcc2774d8221a6b3a461b807240e82c6b75addc7be623e62cf`.
+- PR #9: draft, documentation-only continuity-context PR; branch `project-continuity-context-2026-12-26`, live head `0dcf018be9216905abb793838a48611bea56ebe3`, base SHA `7e4764ae7cb26f31debb9ca440d52af37dd91248`. Latest comparison against current `main` is `diverged`, with the continuity branch 3 commits ahead and 1 behind; the merge base is `7e4764ae7cb26f31debb9ca440d52af37dd91248`. Its exact changed-file list is only `Projects/LocalAI_MainProject/CONTINUITY_CONTEXT.md` and `Projects/LocalAI_MainProject/PM_STATE.md`. It remains draft; do not merge or rebase it without explicit review/authorization.
 - PR #7 and #8 must not be merged, closed or rewritten without explicit authorization.
 
 ## Controlling immediate task: legacy Workbench menu suppression
@@ -41,8 +41,8 @@ The following is the last live snapshot available to this record; re-check befor
 **Purpose:** Promote the verified user-local launcher behavior that hides the legacy Standalone Model Benchmark Workbench from ordinary launcher discovery while preserving installed files and evidence.
 
 **Verified source identities from the five-file reconciliation:**
-- Tracked `Launcher/Core/Launcher.ps1` blob: `eed682bfc9f564fae95204145f4e55776704accf`.
-- Authentic local patched file Git blob: `ce67ef38bca18732baa1c3719dd4634f4b5d0d27`.
+- Tracked repository path `LocalAI/Launcher/Core/Launcher.ps1` blob on current `main`, PR #7 and PR #8: `eed682bfc9f564fae95204145f4e55776704accf`. (The shorter `Launcher/Core/Launcher.ps1` path in the work order is relative to the `LocalAI/` project directory.)
+- Authentic uploaded patched file at `AutomatedUploads/Launcher/Core/Launcher.ps1` on `uploaderworkaround`: `ce67ef38bca18732baa1c3719dd4634f4b5d0d27`.
 - Local patched file SHA-256: `b6300b3ed447bfb55147d355eabe155587b17eb8e5b0367d2e1b722d8b741105`.
 - The only substantive local change is a case-insensitive suppression of exact module ID `standalone-model-benchmarks` in `Get-DiscoveredModules`, with a log entry and `continue` before entry-point path resolution.
 - These are reference identities only. Re-fetch current source and branch heads at task start; never overwrite later changes based only on these values.
@@ -101,3 +101,61 @@ These items are inherited from the prior PM handover and must be revalidated aga
 ## Next unresolved PM decision
 
 Determine whether to formally issue the supplied legacy Workbench menu-suppression work order as written, or whether a later PM decision in the latest project-overview synopsis supersedes it. Until resolved, Executioner remains on hold for this task. Do not invent a new Phase 2A or other work order from older context.
+
+
+## Latest Executioner handover checkpoint (2026-12-26)
+
+**Source:** User pasted the Executioner's complete reconciliation report, the full proposed menu-suppression work order, and all subsequent Executioner / PM checksum-correction messages into the current continuity conversation. Upload limit is currently blocking further file uploads; these pasted records are the available latest evidence. Do not ask the user to upload them again.
+
+### Executioner status: waiting for PM authorization
+
+The Executioner explicitly acknowledged the full work order as **proposed, not authorized**. It stated that no branch creation, source edits, tests, GitHub changes, or target operations would begin until the PM issues the order. Its subsequent checksum confirmation did not change that status. The latest explicit Executioner status remains: PM status unchanged; proposed work order; no authorization; no implementation or target operations; PRs #7 and #8 untouched.
+
+No source implementation, tests, feature branch, new PR, target installation, BAT execution, runtime start/stop, model load, inference, benchmark, queue work, preset promotion, `E:\\RAG` access/write, OMEN/driver/fan/BIOS/power-setting change, or merge was performed as part of this handover.
+
+### Checksum correction — settled, do not reopen without new contradictory evidence
+
+The Executioner initially asserted an incorrect alternative Git blob SHA:
+- Incorrect and withdrawn: `ce67ef38bca18732baa1c3719dd4634f4b5b0d27`.
+
+The PM checked the live GitHub object and confirmed:
+- **Correct blob:** `ce67ef38bca18732baa1c3719dd4634f4b5d0d27`.
+- **SHA-256:** `b6300b3ed447bfb55147d355eabe155587b17eb8e5b0367d2e1b722d8b741105`.
+- **Live path:** `AutomatedUploads/Launcher/Core/Launcher.ps1` on `uploaderworkaround`.
+
+The Executioner then independently fetched that exact live GitHub file and confirmed the correct blob SHA. It explicitly withdrew its previous correction and acknowledged that the pasted work order contained the correct hash. This is now settled. Do not repeat the mistaken `...b5b0d27` value as a possible valid identity.
+
+### Proposed work order identity and limits
+
+- Title: **Preserve the Legacy Workbench Menu Suppression**.
+- Prepared: 2026-12-26.
+- Status: **Proposed for PM issuance**, still not issued.
+- The full text is in the user-provided handout; its archive/ZIP SHA-256 is `6cc0ace3607c50ac8f499b822d56af583f3980045efa98b7f33188f7cc4c6e50`.
+- If the PM later issues it, the Executioner must start from freshly verified current `main`, reapply only the narrow case-insensitive suppression for exact module ID `standalone-model-benchmarks`, and add real Windows PowerShell 5.1 behavior regression tests in a disposable synthetic workspace.
+- It must prove normal modules remain discoverable with expected order/readiness; case-insensitive matching is limited to that exact ID; the hidden Workbench directory, manifest, entrypoint and representative evidence remain present with unchanged hashes; the hide action is logged; disabled-module, invalid-manifest and path-containment behavior is unchanged.
+- Source-only feature branch and PR, then stop for PM review. Do not merge.
+- Explicitly excluded: PipelineRunner manifest/runner, installer/package/baselines, Workbench v0.17.0 pair, target workspace, runtime/inference/benchmark/queue/preset activity, `E:\\RAG`, OMEN/driver/fan/BIOS/power settings, and any modification to PR #7/#8.
+- The PipelineRunner manifest synchronization is a separate, later PM decision. Do not fold it into this task.
+
+### Five-file source reconciliation remains unchanged
+
+The five-file report confirms:
+1. Workbench v0.16.4 documentation is historical and should be preserved as evidence.
+2. Model inventory notes are an authentic older snapshot and should not replace newer reconciled notes.
+3. The launcher file is a genuine local patch; it contains only the menu-suppression behavior difference.
+4. The older PipelineRunner manifest is legitimate, not corrupt. A newer PR #7/#8 base manifest adds `SelectedModelConfiguration.ps1` and `ThermalPacing.ps1` to `RequiredPaths`; the existing Execution Campaign installer only checks manifest existence and does not own/update it.
+5. PipelineRunner `run.ps1` matches the installer baseline after CRLF-to-LF normalization and is owned by the existing installer path.
+
+The uploaded wrapper ZIP cited in the report has SHA-256 `ab4476cf4468324f17625be85c7ceb557d1919fdc3a0d177b66170b27ba11187`. The work-order handout package cited separately has SHA-256 `6cc0ace3607c50ac8f499b822d56af583f3980045efa98b7f33188f7cc4c6e50`. Do not confuse these two archives.
+
+### Next continuity-session instruction
+
+The user expects the next continuity PM task/order to begin with the exact label **“Phase One Audit Report (2)”**, contingent on this handover succeeding. Treat that as the next session/task label, not proof that the menu-suppression work order has been issued or that a new programme phase is already complete.
+
+On opening that next chat:
+1. Read this `PM_STATE.md` first, then `CONTINUITY_CONTEXT.md`.
+2. Read the user's new opening instruction for **Phase One Audit Report (2)** and reconcile it with this checkpoint before proposing or issuing any order.
+3. Verify live `main`, PR #7/#8/#9, relevant branch heads and exact source blobs. Current main has advanced since the previous PM-state snapshot.
+4. Do not revive the stale Phase 2A proposal or invent another workstream from old handovers.
+5. Keep the legacy Workbench suppression work order **proposed / awaiting PM issuance** unless the new user instruction or controlling PM decision explicitly issues, supersedes or cancels it.
+6. Continue updating this PM record after every materially relevant response, and verify each GitHub write succeeded before reporting it.
