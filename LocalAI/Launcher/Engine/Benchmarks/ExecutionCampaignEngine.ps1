@@ -3,6 +3,10 @@ param([Parameter(Mandatory=$true)][string]$WorkspaceRoot)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $script:ECWorkspace=[System.IO.Path]::GetFullPath($WorkspaceRoot)
+$script:ECJsonUtilityPath=Join-Path $script:ECWorkspace 'Launcher\Engine\Benchmarks\StandaloneBenchmarkUtilities.ps1'
+if(-not(Test-Path -LiteralPath $script:ECJsonUtilityPath -PathType Leaf)){throw ('Execution Campaign required dependency is missing: '+$script:ECJsonUtilityPath)}
+. $script:ECJsonUtilityPath
+if(-not(Get-Command Write-LocalAIJsonAtomically -CommandType Function -ErrorAction SilentlyContinue)){throw 'Execution Campaign JSON utility did not define Write-LocalAIJsonAtomically.'}
 $script:ECManifestPath=Join-Path $script:ECWorkspace 'Config\Benchmarks\ExecutionCampaign\ExecutionCampaign_v0.5.json'
 $script:ECStatePath=Join-Path $script:ECWorkspace 'Launcher\State\ExecutionCampaign_v0.5.json'
 $script:ECRunRoot=Join-Path $script:ECWorkspace 'Logs\Benchmarks\ExecutionCampaign'
