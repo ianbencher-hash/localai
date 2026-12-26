@@ -7,6 +7,7 @@ on:
       - execution-campaign-v0.5-integrated
       - execution-campaign-v0.5-clean-main
       - qwen36-semantic-pilot-readiness-v0.1
+      - qwen36-rustingstrata-auto-cleanup-v0.1
     paths:
       - "LocalAI/Launcher/**"
       - "LocalAI/Config/Benchmarks/**"
@@ -20,6 +21,7 @@ on:
     branches:
       - main
       - uploaderworkaround
+      - qwen36-semantic-pilot-readiness-v0.1
 
 permissions:
   contents: read
@@ -87,6 +89,7 @@ jobs:
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/run.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-Qwen36RustingStrataAutoCleanup.ps1",
             "LocalAI/Launcher/Modules/RuntimeManager/run.ps1",
             "LocalAI/Launcher/Modules/KoboldCpp/run.ps1",
             "LocalAI/Launcher/Modules/PipelineRunner/run.ps1",
@@ -109,6 +112,18 @@ jobs:
               throw ("Windows PowerShell 5.1 parser failed: {0}" -f $relative)
             }
             Write-Host ("PASS: {0}" -f $relative) -ForegroundColor Green
+          }
+
+      - name: Run Qwen3.6 RustingStrata 1.8.9 automatic cleanup regression with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          try {
+            & ".\LocalAI\Launcher\Engine\Diagnostics\Test-Qwen36RustingStrataAutoCleanup.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+          } catch {
+            throw ("Qwen3.6 RustingStrata automatic cleanup regression failed: {0}" -f $_.Exception.Message)
           }
 
       - name: Validate execution campaign manifest, counts and runtime safeguards
