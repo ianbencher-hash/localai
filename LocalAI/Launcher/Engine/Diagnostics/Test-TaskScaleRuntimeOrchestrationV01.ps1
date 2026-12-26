@@ -247,7 +247,15 @@ $state | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $statePath -Encodin
     function global:Invoke-RestMethod {
         [CmdletBinding()]
         param([string]$Uri,[string]$Method='Get',[string]$ContentType,[object]$Body,[int]$TimeoutSec=15)
-        if ($Uri -match '/v1/models
+        if ($Uri -match '/v1/models$') {
+            return [pscustomobject]@{ data = @([pscustomobject]@{ id = [string]$global:MockPipelineApiModelId }) }
+        }
+        if ($Uri -match '/api/extra/true_max_context_length$' -or $Uri -match '/api/v1/config/max_context_length$') {
+            return [pscustomobject]@{ value = [int]$global:MockApiContextSize }
+        }
+        throw ('Unexpected HTTP request in synthetic TaskScale test: ' + $Method + ' ' + $Uri)
+    }
+
     $moduleRoot = Split-Path -Parent $runnerPath
     . $runnerPath -WorkspaceRoot $script:MockWorkspace -ModuleRoot $moduleRoot -TestOnly
 
