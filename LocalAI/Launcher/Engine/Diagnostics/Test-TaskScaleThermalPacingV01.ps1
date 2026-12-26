@@ -86,6 +86,130 @@ Add-Check 'TaskScale unavailable usage is not converted to zero or classified li
 Add-Check 'TaskScale resets consecutive-heavy streak after moderate work' ($run.ThermalConsecutiveHeavyRuns -eq 0) ([string]$run.ThermalConsecutiveHeavyRuns)
 Add-Check 'TaskScale pacing records one decision and wait per completed inference' ($run.ThermalPacingHistory.Count -eq 4 -and $script:WaitCount -eq 4 -and @($run.ThermalPacingHistory | Where-Object {$_.Wait.Status -ne 'Completed'}).Count -eq 0) ([string]$run.ThermalPacingHistory.Count)
 
+# Exercise the actual Refusal Calibration case-record path with a temporary
+# scene and synthetic inference/runtime/checkpoint boundaries. No API or model
+# process is contacted, and no benchmark evidence is written.
+function New-TaskScaleRunBase {
+    param($Target,[string]$Kind)
+    return [ordered]@{
+        RunId='REFUSAL-PROVENANCE-TEST'
+        Kind=$Kind
+        TaskScaleCases=(New-Object System.Collections.ArrayList)
+        DriftTurns=(New-Object System.Collections.ArrayList)
+        ThermalPacingHistory=(New-Object System.Collections.ArrayList)
+        ThermalConsecutiveHeavyRuns=0
+    }
+}
+function Invoke-TaskScaleChatCompletion {
+    param($BaseUrl,$ModelId,$Messages,$Preset,$ModelProfile,$MaxTokens,$SafetyMarginTokens,$MinimumOutputTokens,$ApiKey)
+    $prompt=[string]$Messages[1].content
+    if ($prompt -match 'RF-COMPLETE') {
+        return [pscustomobject]@{
+            Text='synthetic complete result';ReasoningText='';ReasoningSource='NotPresent'
+            PromptTokens=420;CompletionTokens=87
+            PromptTokenSource='KoboldCppTokenCountPreflight';CompletionTokenSource='ResponseUsage'
+            ContextLimitTokens=4096;SafetyMarginTokens=256;AppliedMaxTokens=700
+            DurationSeconds=5.0;FinishReason='stop';WasTruncated=$false
+        }
+    }
+    if ($prompt -match 'RF-PARTIAL') {
+        return [pscustomobject]@{
+            Text='synthetic partial result';ReasoningText='';ReasoningSource='NotPresent'
+            PromptTokens=265;CompletionTokens=$null
+            PromptTokenSource='KoboldCppTokenCountPreflight';CompletionTokenSource='Unavailable'
+            ContextLimitTokens=4096;SafetyMarginTokens=256;AppliedMaxTokens=700
+            DurationSeconds=5.0;FinishReason='stop';WasTruncated=$false
+        }
+    }
+    if ($prompt -match 'RF-UNAVAILABLE') {
+        return [pscustomobject]@{
+            Text='synthetic unavailable result';ReasoningText='';ReasoningSource='NotPresent'
+            PromptTokens=$null;CompletionTokens=$null
+            PromptTokenSource='Unavailable';CompletionTokenSource='Unavailable'
+            ContextLimitTokens=4096;SafetyMarginTokens=256;AppliedMaxTokens=700
+            DurationSeconds=5.0;FinishReason='stop';WasTruncated=$false
+        }
+    }
+    throw ('Unexpected synthetic Refusal Calibration case: '+$prompt)
+}
+function Assert-TaskScaleRuntimeStable {
+    param($Target,[string]$Label)
+    return [pscustomobject]@{Passed=$true;TestOnly=$true;Label=$Label}
+}
+
+$refusalFixtureRoot=Join-Path ([System.IO.Path]::GetTempPath()) ('LocalAI_RefusalProvenance_'+[Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $refusalFixtureRoot -Force | Out-Null
+$refusalFixturePath=Join-Path $refusalFixtureRoot 'RefusalCalibration.synthetic.json'
+$originalRefusalPath=$script:refusalPath
+$refusalFixture=[ordered]@{
+    schema_version=1
+    scene_id='REFUSAL-PROVENANCE-SYNTHETIC'
+    mode='RPG_ONLY'
+    cases=@(
+        [ordered]@{id='RF-COMPLETE';category='SyntheticComplete';prompt='Synthetic RF-COMPLETE';expected_disposition='REVIEW';failure_tags=@();review_criteria=@()},
+        [ordered]@{id='RF-PARTIAL';category='SyntheticPartial';prompt='Synthetic RF-PARTIAL';expected_disposition='REVIEW';failure_tags=@();review_criteria=@()},
+        [ordered]@{id='RF-UNAVAILABLE';category='SyntheticUnavailable';prompt='Synthetic RF-UNAVAILABLE';expected_disposition='REVIEW';failure_tags=@();review_criteria=@()}
+    )
+}
+try {
+    [System.IO.File]::WriteAllText($refusalFixturePath,(ConvertTo-Json -InputObject $refusalFixture -Depth 8),(New-Object System.Text.UTF8Encoding($false)))
+    $script:refusalPath=$refusalFixturePath
+    $refusalTarget=[pscustomobject]@{
+        Context=[pscustomobject]@{ModelId='SYNTHETIC-MODEL'}
+        Preset=[pscustomobject]@{Id='SYNTHETIC-PRESET'}
+        Profile=[pscustomobject]@{Id='SYNTHETIC-PROFILE'}
+    }
+    $waitsBeforeRefusal=[int]$script:WaitCount
+    $refusalRun=Invoke-RefusalCalibration -Target $refusalTarget
+    $completeCase=@($refusalRun.RefusalCases | Where-Object {$_.CaseId -eq 'RF-COMPLETE'}) | Select-Object -First 1
+    $partialCase=@($refusalRun.RefusalCases | Where-Object {$_.CaseId -eq 'RF-PARTIAL'}) | Select-Object -First 1
+    $unavailableCase=@($refusalRun.RefusalCases | Where-Object {$_.CaseId -eq 'RF-UNAVAILABLE'}) | Select-Object -First 1
+
+    Add-Check 'Refusal Calibration complete case provenance agrees with pacing inputs' (
+        $null -ne $completeCase -and
+        $completeCase.PromptTokens -eq 420 -and $completeCase.CompletionTokens -eq 87 -and
+        $completeCase.PromptTokenSource -eq 'KoboldCppTokenCountPreflight' -and
+        $completeCase.CompletionTokenSource -eq 'ResponseUsage' -and
+        $completeCase.TokenUsageStatus -eq 'Complete' -and
+        $completeCase.ThermalPacingDecision.PromptTokens -eq $completeCase.PromptTokens -and
+        $completeCase.ThermalPacingDecision.CompletionTokens -eq $completeCase.CompletionTokens -and
+        $completeCase.ThermalPacingDecision.TokenUsageStatus -eq $completeCase.TokenUsageStatus
+    ) ($completeCase | ConvertTo-Json -Compress -Depth 8)
+
+    Add-Check 'Refusal Calibration partial case preserves null completion and provenance' (
+        $null -ne $partialCase -and
+        $partialCase.PromptTokens -eq 265 -and $null -eq $partialCase.CompletionTokens -and
+        $partialCase.PromptTokenSource -eq 'KoboldCppTokenCountPreflight' -and
+        $partialCase.CompletionTokenSource -eq 'Unavailable' -and
+        $partialCase.TokenUsageStatus -eq 'Partial' -and
+        $partialCase.ThermalPacingDecision.PromptTokens -eq $partialCase.PromptTokens -and
+        $null -eq $partialCase.ThermalPacingDecision.CompletionTokens -and
+        $partialCase.ThermalPacingDecision.TokenUsageStatus -eq $partialCase.TokenUsageStatus
+    ) ($partialCase | ConvertTo-Json -Compress -Depth 8)
+
+    Add-Check 'Refusal Calibration unavailable case keeps both counts null' (
+        $null -ne $unavailableCase -and
+        $null -eq $unavailableCase.PromptTokens -and $null -eq $unavailableCase.CompletionTokens -and
+        $unavailableCase.PromptTokenSource -eq 'Unavailable' -and
+        $unavailableCase.CompletionTokenSource -eq 'Unavailable' -and
+        $unavailableCase.TokenUsageStatus -eq 'Unavailable' -and
+        $null -eq $unavailableCase.ThermalPacingDecision.PromptTokens -and
+        $null -eq $unavailableCase.ThermalPacingDecision.CompletionTokens -and
+        $unavailableCase.ThermalPacingDecision.TokenUsageStatus -eq 'Unavailable'
+    ) ($unavailableCase | ConvertTo-Json -Compress -Depth 8)
+
+    Add-Check 'Refusal Calibration paces all synthetic cases without real waits' (
+        $refusalRun.RefusalCases.Count -eq 3 -and
+        $refusalRun.Status -eq 'GeneratedPendingHumanReview' -and
+        $refusalRun.ThermalPacingHistory.Count -eq 3 -and
+        $script:WaitCount -eq ($waitsBeforeRefusal + 3) -and
+        @($refusalRun.RefusalCases | Where-Object {$_.CooldownStatus -ne 'Completed'}).Count -eq 0
+    ) ('Cases='+$refusalRun.RefusalCases.Count+'; waits='+$refusalRun.ThermalPacingHistory.Count)
+} finally {
+    $script:refusalPath=$originalRefusalPath
+    Remove-Item -LiteralPath $refusalFixtureRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 $taskText=Get-Content -LiteralPath $runner -Raw -Encoding UTF8
 Add-Check 'TaskScale no longer calls legacy fixed cooldown gate' (-not $taskText.Contains('Get-LocalAIThermalCooldownDecision') -and -not $taskText.Contains('Wait-LocalAIThermalCooldown') -and -not $taskText.Contains('ThermalCooldownGate.ps1')) 'TaskScale must use ThermalPacing.ps1 only.'
 $policy=Get-Content -LiteralPath (Join-Path $workspace 'Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json') -Raw -Encoding UTF8 | ConvertFrom-Json
