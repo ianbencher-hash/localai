@@ -239,3 +239,59 @@ Phase 4 is deferred until after a separately authorized controlled TaskScale/Seq
 The assigned order requires reconciliation of TaskScale/Sequential Drift with the shared `ThermalPacing.ps1` decision/wait contract, and review of PipelineRunner benchmark and Standalone Workbench pacing paths. It also requires explicit missing-token-usage handling, preservation of saved queue minimum intervals/interrupted pacing recovery, and synthetic regression coverage of the temporary processor-ceiling transaction. The existing timer-only status must remain explicit; no temperature/fan/GPU telemetry may be claimed.
 
 The shared policy and named active source baselines have been fetched for review. Implementation and exact-head CI are not yet complete. Stop for PM review only after the new Phase 3 PR has passing exact-head Windows PowerShell 5.1 push and PR CI.
+
+## Phase 3 implementation and exact-head CI handoff — 2026-12-27
+
+**Executioner status: implementation submitted; both required exact-head Windows PowerShell 5.1 CI runs passed. Stop for PM review.** Controlling authorization: [Issue #5 comment 8106074256](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106074256).
+
+### PR and branch
+
+- Phase 3 PR: [#15 — Reconcile workload-aware thermal pacing](https://github.com/ianbencher-hash/localai/pull/15).
+- Branch: `workload-aware-thermal-pacing-v0.1`.
+- Exact PR head: `5c2ce63c2687528b3409fa2332746ce4e3eb130e`.
+- PR base: PR #14 branch `koboldcpp-taskscale-runtimemanager-v0.1` at exact SHA `33e64c7f977efaa61a9c301a954614da1c122264`.
+- Compare: 25 commits ahead, 0 behind; exactly 15 changed paths, all in Phase 3 scope.
+- PR #15 is open, unmerged and marked mergeable at this checkpoint. Do not merge; stop for PM review.
+- PRs #8, #13 and #14 remain open/unmerged at their previously verified exact heads; none was changed by Phase 3.
+
+### Implementation
+
+- TaskScale/Sequential Drift now sources the existing `ThermalPacing.ps1` decision/wait contract instead of its separate fixed 30-second per-inference / 60-second long-generation cooldown. The old cooldown helper source remains untouched; TaskScale no longer depends on or invokes it.
+- Kept the existing fully measured workload class thresholds and bounded consecutive-heavy adjustment. A configured user minimum remains a floor, not an additive second wait.
+- Missing token counts remain null. Complete, partial and unavailable usage are distinguished. Partial usage contributes only its known lower bound; missing fields are not fabricated as zero and cannot cause false light-work classification. Decision evidence records actual generation duration, available token inputs and source, class, basis, reason, timer-fallback status, requested/effective interval and actual wait.
+- TaskScale ladder, Sequential Drift turns and Refusal Calibration use the shared wait after each completed inference, preserving one-generation-at-a-time operation, run/sequence boundaries, checkpoints, and existing RuntimeManager cleanup.
+- PipelineRunner and PipelineEngine pass nullable values to the shared policy; ordinary interactive PipelineRunner activity remains unpaced.
+- Standalone Workbench retains the saved `RequestedPostRunIdleSeconds` floor, legacy queue compatibility, adaptive new-job policy, persisted pacing deadlines and interrupted pacing recovery. No target queue was read, edited or migrated.
+- ExecutionCampaign's KoboldCpp and Qwen generation paths now preserve missing completion usage rather than coercing it to zero. Qwen prompt pacing uses response usage if available, otherwise its measured tokenizer preflight, and stores the respective provenance.
+- Production `TemporaryProcessorCeiling.ps1` was not changed. Synthetic tests cover journaled apply/readback, exact restore, rollback, existing lower ceilings, external-change refusal, and lock release using a stubbed native API.
+
+### Audited but retained separate runtime waits
+
+The separate Qwen35Inference raw external CLI benchmark helpers were reviewed but left unchanged: the 30/45/60-second post-process waits apply to separate RustingStrata, llama.cpp and PolyStrata technical benchmark subprocesses, not the shared API-generation paths changed here. The separate 60-second PolyStrata build/setup delay is also retained. This boundary is explicitly disclosed in PR #15 for PM review; no unqualified runtime path was modified under this order.
+
+### Exact-head Windows PowerShell 5.1 CI
+
+Both required runs passed on the exact same PR head `5c2ce63c2687528b3409fa2332746ce4e3eb130e` using Windows PowerShell `5.1.26100.34029`:
+
+- Push run [#12 / 52025684547](https://github.com/ianbencher-hash/localai/actions/runs/52025684547), job `160859999505`: **success**.
+- Pull-request run [#13 / 52025899971](https://github.com/ianbencher-hash/localai/actions/runs/52025899971), job `160860684910`: **success**.
+- 14 parser targets passed.
+- Shared policy diagnostics: **16 passed, 0 failed**.
+- TaskScale pacing/checkpoint diagnostics: **11 passed, 0 failed**.
+- PipelineRunner / Standalone / ExecutionCampaign caller contract diagnostics: **14 passed, 0 failed**.
+- Temporary processor-ceiling synthetic transaction: **9 passed, 0 failed**.
+- Existing TaskScale / Sequential Drift RuntimeManager orchestration: **56 assertions passed**.
+- Existing Execution Campaign v0.5 diagnostics: **109 passed, 0 failed**, with JSON dependency and legacy-core independence checks passing.
+- Combined diagnostic assertions reported across focused and retained suites: **215 passed, 0 failed**.
+
+### Validation boundary and exclusions
+
+These results establish repository source, PowerShell parsing, pure policy decisions, synthetic pacing/checkpoint/queue contracts and synthetic lifecycle orchestration only. Processor-ceiling tests stub the native API and do not access real Windows power-plan settings. TaskScale/Drift generation workers and process/CIM/listener/API boundaries in the RuntimeManager tests remain synthetic or mocked. No real model load, API request, inference, target install, benchmark, qualification result or target thermal behaviour was tested.
+
+No target installation/update, runtime start/stop, real model/API/inference, benchmark/qualification/matrix, queue build/edit/release, preset promotion, package/installer delivery, workstation/fan/power/BIOS/Gaming Hub change, `E:\RAG` operation or merge was performed. The current PM order does not authorize any of these.
+
+### Current stop point and programme sequence
+
+Phase 3 source/CI work is submitted as PR #15 and awaits PM review. Phase 4 remains deferred until after a separately authorized TaskScale/Sequential Drift benchmark-and-analysis stage and after the next major benchmark batch has been scoped from those results. The benchmark stage and next batch remain unauthorized; Phase 4 menu decluttering and next-batch engine implementation must remain distinct PRs and acceptance gates. Do not start either under the current order. Preserve the consolidated-update/no-interim-installer requirement.
+
+PM-owned `PM_STATE.md` was read at the live verified blob recorded before this update; it was not modified.
