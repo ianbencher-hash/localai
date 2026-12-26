@@ -32,7 +32,7 @@ The following is the last live snapshot available to this record; re-check befor
 - PR #9: draft, documentation-only continuity-context PR; branch `project-continuity-context-2026-12-26`, live head `5e22f840553e114a285b525812142ebfb43a06ca`, base SHA `7e4764ae7cb26f31debb9ca440d52af37dd91248`. It remains draft; do not merge or rebase it without explicit review/authorization. Its changed-file list remains only `CONTINUITY_CONTEXT.md` and `PM_STATE.md`.
 - PR #7 and #8 must not be merged, closed or rewritten without explicit authorization.
 
-## Controlling immediate task: legacy Workbench menu suppression
+## Separate proposed task: legacy Workbench menu suppression (not the current Executioner assignment)
 
 **Candidate work order:** “Preserve the Legacy Workbench Menu Suppression” (full text supplied by the user in the PM conversation on 2026-12-26).
 
@@ -127,9 +127,9 @@ The full issued scope and acceptance criteria are in Issue #5 comment 8098385408
 
 **Source:** User pasted the Executioner's complete reconciliation report, the full proposed menu-suppression work order, and all subsequent Executioner / PM checksum-correction messages into the current continuity conversation. Upload limit is currently blocking further file uploads; these pasted records are the available latest evidence. Do not ask the user to upload them again.
 
-### Executioner status: waiting for PM authorization
+### Executioner status at the original 2026-12-26 handover (historical)
 
-The Executioner explicitly acknowledged the full work order as **proposed, not authorized**. It stated that no branch creation, source edits, tests, GitHub changes, or target operations would begin until the PM issues the order. Its subsequent checksum confirmation did not change that status. The latest explicit Executioner status remains: PM status unchanged; proposed work order; no authorization; no implementation or target operations; PRs #7 and #8 untouched.
+At that checkpoint, the Executioner explicitly acknowledged the menu-suppression work order as **proposed, not authorized** and was waiting. This remains a separate, non-current task. The later Phase One audit and exact-pair preserve-only regression order did not issue it.
 
 No source implementation, tests, feature branch, new PR, target installation, BAT execution, runtime start/stop, model load, inference, benchmark, queue work, preset promotion, `E:\\RAG` access/write, OMEN/driver/fan/BIOS/power-setting change, or merge was performed as part of this handover.
 
@@ -193,10 +193,10 @@ Its startup procedure:
 1. Read this `PM_STATE.md` first, then `CONTINUITY_CONTEXT.md`.
 2. Verify live `main`, PR #7/#8/#9, relevant branch heads, PR comments/diffs and exact source blobs.
 3. Reconcile the user's opening instructions and latest synopsis against the saved handover. Do not assume older assistant proposals were adopted.
-4. Review the Phase One Audit Report (2) if it has been delivered. The PM then chooses and issues the next implementation order based on its findings; do not pre-authorize a target/runtime task.
+4. The Phase One Audit Report (2) is delivered and reviewed. The current issued Executioner assignment is the exact-pair Workbench v0.17.0 preserve-only installer regression. Verify its live status and branch/PR state; do not pre-authorize any target/runtime task.
 5. Do not revive the stale Phase 2A proposal.
 6. Continue updating this PM record after every materially relevant response, and verify each GitHub write succeeded before reporting it.
 
-**Next Executioner tab:** `Phase One Audit Report (2)`. This is not the next continuity chat. It has now been formally ordered as a read-only audit. The user will open it from the continuity workflow.
+**Next Executioner tab:** `Exact-Pair Workbench v0.17.0 Preserve-Only Installer Regression` under Issue #5 comment `8098385408`. This is separate from the continuity chat; it is a source/test/CI-only assignment with no target installation or runtime activity. The user will open it from the continuity workflow.
 
 The legacy Workbench menu-suppression order remains **proposed / awaiting PM issuance** as a separate implementation candidate. It is not part of the Phase One audit and is not authorized by that audit.
