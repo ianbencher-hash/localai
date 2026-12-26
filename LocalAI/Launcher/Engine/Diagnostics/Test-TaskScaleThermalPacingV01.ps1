@@ -89,7 +89,9 @@ Add-Check 'TaskScale pacing records one decision and wait per completed inferenc
 $taskText=Get-Content -LiteralPath $runner -Raw -Encoding UTF8
 Add-Check 'TaskScale no longer calls legacy fixed cooldown gate' (-not $taskText.Contains('Get-LocalAIThermalCooldownDecision') -and -not $taskText.Contains('Wait-LocalAIThermalCooldown') -and -not $taskText.Contains('ThermalCooldownGate.ps1')) 'TaskScale must use ThermalPacing.ps1 only.'
 $policy=Get-Content -LiteralPath (Join-Path $workspace 'Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-Add-Check 'TaskScale policy remains serial and has no fixed cooldown defaults' ($policy.ExecutionMode -eq 'Serial' -and $policy.MaxConcurrentGenerations -eq 1 -and $null -eq $policy.CooldownAfterEveryInferenceSeconds -and $policy.WorkloadPacingPolicyId -eq 'WorkloadAwareThermalPacing_v1') ($policy | ConvertTo-Json -Compress)
+$policyProperties=@($policy.PSObject.Properties | ForEach-Object {[string]$_.Name})
+$fixedCooldownFieldsAbsent=($policyProperties -notcontains 'CooldownAfterEveryInferenceSeconds' -and $policyProperties -notcontains 'LongGenerationThresholdSeconds' -and $policyProperties -notcontains 'AdditionalCooldownSecondsAfterLongGeneration')
+Add-Check 'TaskScale policy remains serial and has no fixed cooldown defaults' ($policy.ExecutionMode -eq 'Serial' -and $policy.MaxConcurrentGenerations -eq 1 -and $fixedCooldownFieldsAbsent -and $policy.WorkloadPacingPolicyId -eq 'WorkloadAwareThermalPacing_v1') ($policy | ConvertTo-Json -Compress)
 
 $passed=@($script:Checks | Where-Object {$_.Passed}).Count
 $failed=$script:Checks.Count-$passed
