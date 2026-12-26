@@ -106,12 +106,14 @@ For each new incident record: ID; date; package/tool version; exact observed err
 - **Verification:** GitHub Actions run #95 (`51884242817`) passed for source commit `d72d88119d66ff9fb80134123c4ea8d6ff20ab20`. A subsequent user-machine run advanced past hash validation and detected the exact v0.17.0 pair.
 - **Recurrence status:** The known snapshots are now documented and path-scoped. Future hash additions require the same provenance and verification process; do not add a fingerprint based only on a console error.
 
-### IP-008 — v0.17.0 preserved-pair diagnostic rejects a text marker (2026-12-26)
+### IP-008 — v0.17.0 preserved-pair diagnostic misclassified its legacy cooldown helper (2026-12-26)
 
 - **Package:** LocalAI Integrated Execution Campaign v0.5.
 - **Observed error:** The user-machine installer passed the exact v0.17.0 runner/module pair check and the cooldown/nightly contract-marker check, but failed `v0.6 adaptive pacing is not layered over the v0.17.0 cooldown gate`.
 - **Stage:** Post-install regression diagnostics. The installer reported that it was attempting rollback of only files changed by the attempt.
-- **Diagnostic behavior:** The assertion uses raw string-presence checks for `Get-LocalAIThermalPacingDecision` and `Wait-StandalonePostRunCooldown`. One or both strings were present in the runner that the preceding exact-pair check had recognized.
-- **Assessment:** This is not another hash mismatch. The textual check alone does not establish that either helper is actively connected to the preserved v0.17.0 execution path. A false-positive or an incorrect v0.17.0 contract assumption is plausible, but the actual protected runner's call graph must be inspected before changing the assertion.
-- **Correction status:** Open. Do not weaken the hash checks, add another compatibility hash, or rerun the installer until the diagnostic is corrected and the previous attempt's rollback state is verified.
-- **Recurrence status:** Pending focused test repair and Windows PowerShell 5.1 validation. Keep this incident separate from IP-007.
+- **Root cause:** The check treated the presence of `Wait-StandalonePostRunCooldown` as evidence of a v0.6 pacing overlay. Inspection of the exact protected v0.17.0 runner showed that this is its own saved post-run cooldown function and is called by its queue-resume and job-completion paths. The v0.6 adaptive helper `Get-LocalAIThermalPacingDecision` is not called by that runner.
+- **Correction:** Replaced the text-presence test with a PowerShell AST contract check. The v0.17 branch now requires the legacy cooldown function definition, its command invocation, and a call to `Get-LocalAIThermalCooldownDecision`; it rejects an actual command call to `Get-LocalAIThermalPacingDecision`. Comments do not count as command calls. The protected v0.17.0 runner/module bytes were not changed. The installer also recognizes the exact previous v2 diagnostic hash as a path-scoped baseline.
+- **Regression guard:** Added a Windows PowerShell 5.1 CI step with a legacy cooldown fixture, an actual adaptive-pacing call fixture, and a comment-only helper-name case.
+- **Verification:** GitHub Actions run #100 (`51885242401`) passed, including the new AST regression step, all existing campaign/matched-pipeline/preset/thermal diagnostics, installer build/preflight and installer lifecycle tests (clean install, no-op second install, injected interruption and file-state rollback). The rebuilt 43-file payload matched its manifest.
+- **Rollback note:** The earlier user-machine console excerpt confirmed rollback was attempted but did not include final rollback verification. The corrected package has not yet been run on the user's machine.
+- **Recurrence status:** Source defect and regression test corrected; awaiting target-machine installation verification. This incident is separate from IP-007 and does not justify weakening hash validation.
