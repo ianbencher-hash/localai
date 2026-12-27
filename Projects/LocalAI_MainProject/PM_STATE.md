@@ -1593,3 +1593,30 @@ Recommended sequence: upload one ZIP privately to the Benchmark chat first; inve
 ### Authorization boundary and immediate next action
 
 Quality Control review of this preliminary assessment and private evidence archive is the requested next handoff. No menu redesign, bugfix implementation, generator implementation, runtime/model/experimental Strata preparation, target change, state reset/migration, inference, benchmark execution, queue release, promotion, installer retry or merge is authorized by this update. All findings remain provisional until the relevant target/source/run evidence is checked.
+
+## PM assessment — benchmark archive intake and revised QC handoff (2026-12-27)
+
+**Disposition: intake report accepted as a useful preliminary evidence package for QC review; underlying raw archive not independently reprocessed in this PM session.** The user supplied the Benchmark department's read-only intake report for `benchmarks.zip` (1,232,706 bytes; SHA-256 `fe77c77469304396fe814b15e50eda36e32816a0e0322ccba956ebb55cf44449`). The report says the ZIP was not modified and no raw outputs were uploaded to GitHub. It references companion file-manifest CSV/JSON, duplicate map and execution register; these were not attached to this PM conversation and must accompany the QC handoff with the private ZIP.
+
+Full PM interpretation: [POST_ARCHIVE_INTAKE_PM_ASSESSMENT_2026-12-27.md](ASSESSMENTS/POST_ARCHIVE_INTAKE_PM_ASSESSMENT_2026-12-27.md).
+
+### Findings that change or strengthen the earlier preliminary assessment
+
+- Archive inventory: 299 files, 146 parseable JSON files. The 36 non-empty duplicate-content groups are triple copies of the 18 matched-pilot JSON/TXT records; they are archive mirrors, not additional repetitions.
+- December 25 matched pilot: 18 planned cells, 12 completed and six failed; 24 actual dispatched stage generations against 51 planned. All cells had one replication. P0/P1/P2 are settings conditions, not independent repetitions. The 80-run nightly plan is not evidence of 80 executed jobs.
+- TaskScale/SequentialDrift: four Phi preset labels collapsed to the same effective recorded sampler configuration/profile and byte-identical matching outputs. Scene hashes changed between earlier/later attempts while the qualification key did not bind scene identity/hash. Do not treat the labels as independent sampler tests or pool runs across scene versions without recovering source scenes.
+- Pipelines: the intake reconstructs model identities from stage request/response evidence and documents heterogeneous multi-model chains. This refines the earlier user-reported same-model observation: do not characterize it as a blanket pipeline-engine defect. QC must distinguish separate single-model campaign jobs, multi-stage single-model pipelines and stage-specific heterogeneous pipelines, then identify the exact target workflow involved.
+- Stage status: four stages marked Completed had response finish_reason=length; five failures were pre-dispatch. Stage status alone is not proof of completed generation.
+- Qwen: 1.8.8 API smoke records were invalid/truncated; 1.8.9 technical API smoke passed. This is not semantic qualification or proof of menu accessibility/Qwen4 readiness.
+- Thermal: this harness does not measure CPU temperature or GPU VRAM; the user's cooldown observation remains user-reported, not independently thermal-verified by this archive.
+- Privacy: raw records contain prompts, outputs, paths, process/runtime details, machine metadata and private RPG continuity material. Keep raw archive/results private; the limited credential-pattern scan is not publication clearance.
+
+The earlier Campaign Center parameter exception, execution-campaign manifest mismatch, Qwen-menu discoverability, Qwen4 preparation path and uploader SSL failure remain unresolved by this archive report.
+
+### Updated handoff and authority
+
+QC is next and owns the consolidated defect/evidence register. It should obtain the original ZIP and all companion artifacts, reconcile job/attempt/stage/generation counts, inspect effective request payloads, recover immutable TaskScale/SequentialDrift scene versions, and correlate pipeline stage identities to exact source definitions. Unknowns remain unknown.
+
+UI/Design follows QC's initial evidence consolidation. Engineering is consulted only after UI/Design, using QC findings and design artifacts. Benchmark review remains evidence-focused; it does not authorize implementation or raw-data publication. The generator/evidence requirements in the intake report are candidate acceptance requirements for QC to assess, not approved product requirements.
+
+**No scope, priority, design, implementation, state migration, runtime, model, inference, queue, benchmark, target-machine change or merge is authorized by this assessment.** The prior QC-first user direction remains controlling.
