@@ -531,6 +531,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: LocalAI_ExecutionCampaign_v0.5_validation
-          path: dist/LocalAI_ExecutionCampaign_v0.5_install.zip
+          path: dist/LocalAI_ExecutionCampaign_v0.5_validation_install.zip
           if-no-files-found: error
           retention-days: 14
