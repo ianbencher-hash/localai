@@ -37,7 +37,7 @@ INSTALLATION
 
 PACKAGE REVISION
 ----------------
-Validation package metadata: 0.5.0-validation.5.
+Validation package metadata: 0.5.0-validation.6.
 
 COMPATIBILITY
 -------------

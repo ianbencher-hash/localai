@@ -4,7 +4,7 @@ LOCALAI EXECUTION CAMPAIGN v0.5 - VALIDATION PACKAGE HANDOFF
 PACKAGE STATUS
 --------------
 This is the separately authorized validation package, not the final consolidated
-project delivery. Package version: 0.5.0-validation.5.
+project delivery. Package version: 0.5.0-validation.6.
 Package identity in Payload/UpdateManifest.json remains
 LocalAI_ExecutionCampaign_v0.5 so the existing fail-closed installer can validate
 the payload. The outer archive is named
@@ -70,8 +70,6 @@ identity before the actual-installer positive and negative transactions. A one-b
 modified CRLF policy is rejected before apply, and every workspace file path and
 SHA-256 is verified unchanged. The installer's unchanged normalizer must resolve
 those CRLF bytes to the accepted predecessor blob.
-disposable workspace. A one-byte-modified policy is separately rejected before
-apply, and every workspace file path and SHA-256 is verified unchanged.
 
 The exact inventoried Qwen35Inference runner is also recognized as an upgrade
 source using the identity expected by the installer's existing helper:
