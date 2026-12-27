@@ -375,7 +375,7 @@ All four final workflows passed on the same integration head `bef2d50e6ef1f0281f
 - TaskScale RuntimeManager PR regression: [run 52030947103](https://github.com/ianbencher-hash/localai/actions/runs/52030947103), job `160877014122`: **success**.
 - Phase 3 workload-aware thermal PR regression: [run 52030947203](https://github.com/ianbencher-hash/localai/actions/runs/52030947203), job `160877014330`: **success**.
 
-The integrated PR job completed the 56-file package build/preflight, PowerShell parsing, Execution Campaign and Qwen synthetic checks, TaskScale/thermal diagnostics and installer lifecycle suite. The installer lifecycle log contained **511 PASS lines and zero FAIL lines**. It verified:
+The integrated PR job completed the 56-file package build/preflight, PowerShell parsing, Execution Campaign and Qwen synthetic checks, TaskScale/thermal diagnostics and installer lifecycle suite. The installer lifecycle suite's explicit printed total was **469 lifecycle passes and zero failures**. The wider job log contains additional diagnostic PASS output; do not conflate the number of all PASS log lines with the dedicated installer-lifecycle count. It verified:
 - clean installation in a disposable workspace;
 - the three exact TaskScale v0.1.3 old-file fixtures by Git blob, SHA-256 and byte length, and actual upgrade to all three new manifest entries;
 - idempotent second install, including stable hashes and unchanged payload timestamps;
@@ -393,3 +393,29 @@ Installation, smoke testing, telemetry monitoring and queue execution remain und
 The user will respond to the PM after reviewing this package result. Do not reply to the PM on the user's behalf, install the package, start any runtime/queue/benchmark, or merge PR #16 or any source PR without further explicit authorization.
 
 PM-owned `Projects/LocalAI_MainProject/PM_STATE.md` was verified at live blob `8bacb2a8247eaa1f0abe635c1d564104004783c1` and was not modified.
+
+
+## User-reported target installation preflight rejection — 2026-12-27
+
+**Status: installer rejected one existing workspace file before modifying any files. Do not bypass the guard or widen the accepted-hash list until the exact source is inspected.**
+
+The user attempted to install the validation package to `C:\LocalAI`. The installer reported:
+
+- Path: `launcher/modules/qwen35inference/run.ps1`
+- Current file SHA-256: `bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2`
+- Accepted values shown by the installer: historical Git blob SHA-1 `d9866d7fb8f61660e65197666159cedce5922459` and new package SHA-256 `d4861efffe9775671f960600e324f82add825189712961aeace4152dd07c3807`.
+- Installer message explicitly states: **"No files have been modified."**
+
+The archived read-only workspace inventory `AutomatedUploads/Inventory/2026-12-26/LocalAI_C-LocalAI_inventory_2026-12-26_140510Z.json` independently records this exact local file as:
+- SHA-256: `bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2`;
+- normalized Git blob SHA-1: `b7a5b16d3eb20e2a233f761461332715329ffc95`;
+- size: 48,614 bytes;
+- last modified: 2026-12-26 02:43:13 UTC;
+- inventory status: `not-compared`.
+
+The current file's normalized Git blob SHA-1 is not the previously accepted `d986...` value. This is therefore not explained solely by Windows CRLF line-ending conversion. The inventory is metadata only and does not establish that the file's implementation is compatible with the integrated Qwen3.6 cleanup/Qwen4 route. An uploaded repository copy exists at a different blob and size; it is not a substitute for the exact inventoried local file.
+
+**Required next evidence:** obtain the exact `C:\LocalAI\Launcher\Modules\Qwen35Inference\run.ps1` bytes from the user and compare its functions, menu routing, Qwen3.6 cleanup and Qwen4 lifecycle logic against the accepted integrated source. Only after that review may the exact historical Git blob/SHA-256 be added to a narrow installer baseline and a new validation package/lifecycle test be produced.
+
+No installer allowlist or package source was changed in response to this failure. Do not advise retrying, force-installing or bypassing the check. Do not perform target installation, runtime startup, smoke tests, telemetry or queue execution until a corrected package is reviewed and the user separately decides to retry.
+
