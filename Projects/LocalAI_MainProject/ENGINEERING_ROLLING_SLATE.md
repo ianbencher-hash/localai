@@ -313,3 +313,213 @@ Minimum cross-cutting acceptance concerns:
 - Keep architecture documentation on this dedicated branch. Do not merge it or any implementation branch.
 - A package is handoff-ready only when scope, inputs, exact source baseline, dependencies, outputs, negative/failure behaviour, rollback/recovery and QC acceptance are explicit.
 - A handoff-ready package is still not authorized until PM issues its own controlling implementation order.
+
+
+## 11. Deeper architecture findings: validation integration and service boundaries
+
+### 11.1 Open PR #16 is a validation candidate, not the final user experience
+
+PR #16 is open, non-draft and unmerged at observed head `83e9dcbe8155a8b91d1af60bc308428c88c38c61`. Its body states the validation package is not final consolidated delivery; Phase 4 menu decluttering and the next benchmark batch are deferred. Do not treat it as final UI architecture or as target-installed evidence.
+
+At this PR ref, `LocalAI/Launcher/Modules` contains 13 directories:
+
+`BenchmarkCampaigns`, `CalculationVerifier`, `ChatEnvironment`, `ExecutionCampaign`, `KoboldCpp`, `PipelineRunner`, `Qwen35Inference`, `Qwen4PleInference`, `RAGEmbedding`, `RAGLibrary`, `RuntimeManager`, `StandaloneBenchmarks`, `TaskScaleDrift`.
+
+These are source directories, not 13 user workspaces. The Execution Campaign menu alone contains 29 numbered operations, including status, Qwen pilot/release, legacy benchmark, review, resume, component pilot, distillation, Kestrel and speculative-lane actions. That is a useful advanced operations surface for implementation and diagnostics, but not an appropriate primary navigation tree. Benchmark Campaigns is itself a 21-line wrapper around PipelineRunner's `-CampaignOnly` entrypoint.
+
+**Recommendation:** treat these existing menus as legacy/advanced command surfaces to be decomposed into workspace-level capabilities and contextual actions. Do not remove their underlying lifecycle, review, release, evidence or recovery operations. A redesigned interface should provide a smaller task-first journey, progressive disclosure, visible status and recovery, with the old engines hidden behind typed application services.
+
+### 11.2 Operational readiness needs dependency and capability checks
+
+The launcher currently declares an item Ready when its module entry file and manifest-listed paths exist. That does not prove configuration validity, runtime health, service ownership, model/asset identity, policy recovery state, index completeness or qualification status.
+
+Concrete counterexample: ChatEnvironment's current `module.json` has an empty `RequiredPaths` array, yet `ChatEnvironment/run.ps1` immediately requires `Config/Launcher.json` and later requires the configured Open WebUI Python executable. It then starts KoboldCpp through its module and runs an independent Open WebUI service manager. The launcher can therefore present a module as Ready without validating these operational prerequisites.
+
+**Recommendation:** keep manifest/path discovery for packaging, but put application availability behind a separate capability-readiness contract. Each capability declares its required services, configuration validators, resource checks, assets and health probes, plus whether a failed prerequisite is recoverable interactively. Do not call a capability Available merely because files exist. Readiness must be non-destructive: it must not start/unload models, rebuild indexes or mutate power settings as a side effect of opening a workspace.
+
+Suggested separate dimensions:
+
+- `RoadmapStatus`: First release / Later release / Deferred / Future possibility.
+- `Disposition`: Retain as-is / Retain and integrate differently / Redesign / Replace / Archive / New capability.
+- `Availability`: Available / Needs setup / Blocked / Unavailable (final vocabulary subject to Design/PM).
+- `QualificationState`: Unassessed / Static / Synthetic / CI / Package / Target / Runtime / Semantic / Qualified / Held (final state machine subject to QC/PM).
+
+These dimensions must not collapse into one "Ready" property. For example, direct manual use may be available while automatic routing remains blocked by qualification.
+
+### 11.3 Runtime lifecycle ownership is duplicated at the orchestration edge
+
+Source refs inspected:
+
+- Main `RuntimeManager/run.ps1`: blob `f779e33e215e78d660cfef96b22e46131c4a8734`.
+- Main `ChatEnvironment/run.ps1`: blob `eecf6ae01153a0b367dc4e9ab8702336c6a604b3`.
+- PR #16 `PipelineRunner/run.ps1`: blob `fbba9dbefec2f4ddc9751efb11bd009d60e170cf`.
+- PR #16 `ExecutionCampaign/run.ps1`: blob `0c2c75f90efc87261d94c8e5a5f4aef262897d4f`.
+
+RuntimeManager already implements valuable ownership checks: launcher state, exact executable, model path, process command line, parent/child process identity and port ownership; it refuses to stop unknown/manually managed processes. That should become the singular authority for KoboldCpp lifecycle operations.
+
+ChatEnvironment separately checks/starts KoboldCpp through the KoboldCpp module and owns Open WebUI start/health/stop. This creates a duplicated top-level lifecycle path. Recommended ownership split:
+
+- Runtime service owns model-server start, switch, unload, stop, identity and verified recovery.
+- Open WebUI adapter owns the distinct Open WebUI process lifecycle.
+- Chat workspace orchestrates those services and presents their combined state; it does not independently implement KoboldCpp process ownership.
+- Other workflows call the same runtime service and never kill by port alone.
+
+Do not assume all runtime variants are KoboldCpp. The model/runtime catalogue must retain distinct runtime adapters for Qwen/RustingStrata and other engines rather than route them through KoboldCpp Manager.
+
+### 11.4 Chat, fixed-workflow and retrieval surfaces are entangled
+
+PR #16 `PipelineRunner/run.ps1` contains parameters for interactive pipeline operation and noninteractive benchmark-campaign operation. The same module also owns direct single-request generation, fixed pipeline execution, profile/preset editing, context diagnostics, failure review and benchmark review export.
+
+The PipelineRunner source also contains the RAG retrieval implementation as a private function rather than a separately callable shared service. It correctly gates retrieval on a pipeline declaration, requires a stage to consume `{{retrieved_evidence}}`, verifies the packet/query/model fingerprint/source/chunk provenance, and marks retrieved text as relevance-ranked evidence rather than instructions. But it also controls a resource-impacting lifecycle sequence: verify existing indexes and local BGE assets, stop a verified LocalAI-managed KoboldCpp process for RAM headroom, launch BGE-M3 hybrid search, create a retrieval packet, then allow the pipeline to continue.
+
+**Recommendation:** separate service ownership from invocation:
+- `RetrievalService` owns read-only corpus discovery, index status, hybrid retrieval, filters, provenance and immutable retrieval packets.
+- `ContextMaterializer` requests specific retrieval evidence under a workflow-declared retrieval contract and includes it in exact prompt budgeting.
+- `WorkflowOrchestrator` sequences model stages and consumes service outputs.
+- AI Assistant direct chat can remain direct and local without mandatory RAG or a pipeline.
+- RAG Search invokes the same RetrievalService independently of pipeline execution.
+- Any model/runtime unload needed to free memory is an explicit resource/lifecycle operation with owner approval/consent and visible effect; it must not happen invisibly as a side effect of a generic search action.
+
+This preserves the useful RAG work without making the RAG engine a PipelineRunner subroutine or forcing every chat through the RAG stack.
+
+### 11.5 Current RAG source and derived-data boundary is a valuable foundation
+
+Exact main source identities:
+
+- `Launcher/Engine/RAG/LibraryPrep.ps1`: `91c5b7f6a7c72088a9a98d69ff97bbe5022221b0`.
+- `Launcher/Engine/RAG/EmbeddingIndex.py`: `1780406b500b32f799029c732057d8c5e577e699`.
+- `Config/RAG/RAGConfig.json`: `7655393a0cf84ab3bbed9cdad667ccf1881617db`.
+- `Config/RAG/EmbeddingIndex.json`: `120aadb51226c38246b14502d1409d5bc3511e6c`.
+- `Documentation/RAG_LIBRARY_PREPARATION_v0.6.1.txt`: `cedb7712850fe4daa07d4f85600ebacceeeea7c0`.
+- `Documentation/RAG_EMBEDDING_INDEX_v0.7.1.txt`: `9774198d0fb7511f0b91e3c7d86ac21cd8ebca19`.
+- `Documentation/RAG_HYBRID_RETRIEVAL_v0.7.2.txt`: `d8ebe5480f68d6a8998df5f810daa1b9149c8c62`.
+
+Confirmed design in code:
+- Source registry entries must be marked read-only; configured source paths are restricted to allowed roots.
+- Original corpus is scanned as read-only input. Inventories, prepared documents and chunks are generated under the separate `_LocalAI` working folder.
+- Reset operation guards against targeting the source root or a drive root and moves generated working data to a timestamped backup before rescanning.
+- Embedding indexer checks local-only model assets, CPU-only operation, RAM headroom, free disk space, index directory containment, chunk integrity, embedding model fingerprint and vector dimension. It stores dense vectors plus metadata in SQLite and uses the configured lexical FTS5 path for hybrid search.
+- Pipeline retrieval requires the lexical index to be marked complete, validates exact query identity and model fingerprint, and requires provenance fields for each passage.
+- Retrieval is task-declared by pipeline settings and consumer placeholder, not universal auto-retrieval.
+
+Risks/unknowns:
+- Current `RAGConfig.json` contains historical description/status fields saying embedding and retrieval are not yet activated, while the separate newer `EmbeddingIndex.json`, engine and documentation describe later dense/hybrid functionality. Configuration authority and status should be normalized; stale descriptive status text must not drive actual availability.
+- Main `Launcher.json` still records `RagRoot=C:\\RAG` plus an instruction to change it after migration. This is repository config only, not a verified target value. No current target or `E:\\RAG` state was inspected or altered.
+- Main has no tracked `Config/Compute/ResourcePolicy.json` at this path, though `ResourcePolicy.py` loads it when present and falls back safely otherwise. It is unknown whether the target has a user-local override. The fallback is not evidence of effective target settings.
+- The current RAG configuration defers PDF/DOCX/XLSX/PPTX/ZIP/GZ/ZIM and structured JSON adapters. R1 breadth is subject to PM OPEN-10; do not silently promise broad document ingestion.
+- `EmbeddingIndex.json` contains a historical per-tool `TorchThreads=6`, while the script deliberately overrides stale per-tool values with ResourcePolicy. This is another example of duplicated/stale settings metadata.
+
+**Recommendation:** retain the read-only-source/derived-index separation. Consolidate the lifecycle and contracts, not the source corpus. Treat reset/rebuild as a destructive maintenance capability with explicit preview, backup and confirmation.
+
+### 11.6 Context handoff implementation exists, but not as one memory service
+
+The source tree does not contain a `ContextHandoffManager.ps1` at the path suggested by the v0.9.1 package title. The note `LocalAI/CONTEXT_HANDOFF_MANAGER_v0.9.1.txt` (blob `a46eb30a72c016fdfac992737f4b950dda840fdb`) describes a corrected package. The operative tokenizer, context-budget and stage-handoff helpers are integrated into `PipelineEngine.ps1` and PipelineRunner.
+
+This is a useful request-context foundation, not a persistent event/archive memory subsystem and not the proposed adaptive memory coordinator. Preserve the distinction:
+- immutable source/session memory service (future owner and schema unresolved);
+- request-scoped selection and exact render-budget materialization;
+- controller policy that may request/review the context operation;
+- verified resource/model-runtime inputs;
+- optional disposable runtime cache, separately justified.
+
+No new memory store or cache is authorized or necessary merely to implement the coordinator architecture.
+
+### 11.7 Configuration is fragmented across different authority scopes
+
+Observed sources span `Config/Launcher.json`, per-model launch profiles, generation profiles, pipeline definitions, RAG config/index config, ExecutionCampaign manifest, TaskScaleDrift execution policy and interactive Standalone benchmark prompts. The sources correctly encode some different settings classes, but there is not yet a unified effective-setting/resolution contract. A concrete defect is the validation-candidate ExecutionCampaign legacy phase hard-coding 80% while the manifest also declares `ProcessorMaximumPerformanceCeilingPercent`.
+
+**Recommendation:** do not create one giant settings JSON. Define a typed settings catalogue with:
+- one authoritative owner/scope per setting;
+- profile inheritance/precedence and explicit overrides;
+- schema version and validation;
+- effective value visible to users;
+- immutability/freeze boundary for campaign/run settings;
+- policy revision and hash carried into run evidence;
+- migration/rollback rules.
+Keep launch configuration (engine/backend/context/resources), generation configuration (sampler/reasoning/output), workflow configuration, user preferences and benchmark execution policy as separate typed domains.
+
+### 11.8 Task Scale/Drift policy classification is unresolved
+
+PR #16 `TaskScaleDrift/run.ps1` is a separate qualification-style model-generation harness: task-size ladder, multi-turn RPG drift sequence and RPG refusal-calibration cases. It owns checkpointed records, uses RuntimeManager and shared thermal pacing, and runs model inference directly. Its `ExecutionPolicy.json` specifies serial execution and token safety but does not contain or invoke the mandatory processor ceiling.
+
+Engineering recommends deciding this by execution class rather than module name:
+- ordinary user chat/RPG turns are not benchmark runs and must not acquire the benchmark-only processor policy;
+- a formal task-size/drift/refusal qualification run that generates model output and produces benchmark evidence should likely be classified as benchmark/qualification execution and use the same boundary;
+- deterministic synthetic controller fixtures do not need the OS cap if they make zero model-generation calls, though their orchestration/evidence still uses the campaign runner.
+This needs PM/owner confirmation and QC acceptance before implementation. Do not silently introduce an exception or widen policy into ordinary chat/RPG.
+
+---
+
+## 12. Updated implementation architecture recommendation
+
+The source review supports a thin but explicit **Capability Facade + Shared Service Layer**.
+
+### 12.1 Capability facade
+
+The UI should ask the capability catalogue for a workspace action and receive:
+- stable capability ID and workspace ID;
+- roadmap and disposition;
+- operational availability plus user-facing reason;
+- setup requirements and safe next action;
+- required service contracts and exact minimum versions;
+- qualification/evidence state;
+- permitted invocation type and whether confirmation is needed;
+- operation/run/session identity returned by the service.
+
+The UI must not enumerate all module directories as the menu and directly invoke arbitrary `run.ps1` entrypoints. Legacy module discovery may remain as an internal packaging/integration mechanism, not the user-facing navigation authority.
+
+### 12.2 Shared service ownership
+
+| Service | Single responsibility | Existing foundations / ownership issue |
+|---|---|---|
+| Model Catalog / Qualification | Exact model/runtime/profile/sidecar identity and distinct technical/semantic qualification state. | Model registry and profile files exist, but are distributed. Qwen/RustingStrata remains separate from KoboldCpp. |
+| Runtime Lifecycle | Own start/switch/unload/stop/recovery; verify exact process/runtime/API identity. | Reuse RuntimeManager safety checks for KoboldCpp; add separate runtime adapters, never force all backends through one supervisor. |
+| Configuration Resolver | Validate typed settings, resolve effective values and freeze run snapshots. | Current Config domains exist but have inconsistent scopes and duplicated values. |
+| Session / Conversation Identity | Preserve origin conversation and user-turn identity, workflow/run link and return final deliverable to origin. | Source supports run records, but product-wide origin conversation identity contract still needs specification. |
+| Direct Chat | One conversational home using current configured model/profile, independent of workflow/RAG. | ChatEnvironment/Open WebUI and PipelineRunner direct request paths are currently separate surfaces. |
+| Workflow Orchestrator | Execute fixed typed workflows and stage handoffs with declared contracts. | PipelineEngine and PipelineRunner have useful mechanics; separate routing, context and evidence responsibilities. |
+| Retrieval | Search read-only corpus, return provenance-linked result packet. | RAG engine exists, but hybrid retrieval is embedded within PipelineRunner. |
+| Context Materializer | Assemble a request-scoped, authority-aware, traceable prompt packet with exact tokenizer budgeting. | PipelineEngine context/tokenizer helpers are a starting point; no persistent memory service implied. |
+| Validation | Deterministic structural/output validation and task-specific validators. | PipelineOutputValidator, CalculationVerifier and task validators. |
+| Benchmark Generator | Create immutable seeded manifests; never call inference. | ExecutionCampaign manifest/job generation exists. |
+| Benchmark Execution Boundary | One lease/transaction for all benchmark/qualification generation routes; apply benchmark-only policy, cancellation/restore/recovery. | Current standalone/ExecutionCampaign wrappers each acquire processor policy differently or skip it. |
+| Deterministic Runner | Execute only approved manifest/attempt identity; append evidence/checkpoints. | Standalone and ExecutionCampaign engines have useful pieces but different ledgers/entry points. |
+| Evidence / Recovery | Append-only source, run, attempt, stage, error and policy evidence; recovery blocks when uncertain. | Multiple log and record domains; preserve exact run state and 72-job campaign. |
+
+### 12.3 Suggested UI interaction hierarchy independent of UI technology
+
+- **AI Assistant:** primary direct chat; model selection with clear availability/qualification; explicit fixed workflow launch; final output returns to original user conversation.
+- **RPG Mode:** later-stage RPG session, save/checkpoint/continuity and explicit out-of-character controls; honest unavailable/deferred presentation until delivered.
+- **RAG Search:** browse collections, query/read results, preview/prepare/index/status/repair as explicit actions. Read-only source boundaries and derived index location are always visible.
+- **Other:** benchmark campaigns, task/model qualification, asset inspection, diagnostics, evidence/recovery, maintenance. Campaign-specific review/release/run actions appear only within their selected campaign.
+- **Settings:** effective configuration, separate launch/generation/workflow/resource/benchmark policy domains, profiles, status and version history.
+
+This is a logical information architecture, not a UI-technology decision. OPEN-09 remains owner/PM-reserved.
+
+### 12.4 Design principle for dead-end prevention
+
+A displayed action must resolve to one of:
+1. Execute now: validated prerequisites, user-authorized action, typed service contract.
+2. Prepare/setup: explicit prerequisite and a safe supported repair/setup step.
+3. Blocked: exact blocking condition, preserve state, no hidden fallback.
+4. Deferred/unavailable: clear roadmap state and no misleading clickable route.
+
+No action should merely open another large module menu with no relationship to the originating task. Readiness checks should be side-effect-free. If a capability cannot proceed, its recovery route must be explicit and state-preserving.
+
+---
+
+## 13. New risks and decision points for PM/QC
+
+| ID | Finding / question | Engineering recommendation | Required disposition |
+|---|---|---|---|
+| ENG-UI-01 | Launcher Ready is based on file presence; ChatEnvironment has no declared RequiredPaths but has runtime dependencies. | Separate operational capability readiness from package/file discovery. | Architecture + QC |
+| ENG-RUN-01 | ChatEnvironment and RuntimeManager overlap in KoboldCpp lifecycle ownership. | RuntimeManager/successor single lifecycle owner; ChatEnvironment orchestrator only. | Architecture + QC |
+| ENG-RAG-01 | Retrieval is private to PipelineRunner despite also being a standalone RAG workspace responsibility. | Extract a shared RetrievalService contract; reuse same engine from RAG UI and workflows. | Architecture + QC; PM R1 breadth |
+| ENG-BEN-01 | Standalone and ExecutionCampaign have conditional/optional benchmark-policy application; manifest can disagree with hard-coded path. | Mandatory single boundary for every generation-producing benchmark/qualification path. | PM/owner classification + QC |
+| ENG-BEN-02 | Processor helper cannot restore an unaffected side when the other AC/DC side has third-party value. Existing test asserts the weaker behaviour. | Side-independent restore attempts; unresolved-side journal; independent fault-injection cases. | Implementation package + QC |
+| ENG-BEN-03 | Lock scope is per workspace, while Windows power plan is shared for the user/machine. | Decide supported concurrent workspace model; if multi-root allowed, use a machine/user-scoped synchronization mechanism. | PM/owner and technical review |
+| ENG-SET-01 | Effective settings are scattered; campaign 80% duplicated and hard-coded in one path. | Typed settings registry/resolver and immutable policy snapshots. | Architecture + PM/owner on settings scope |
+| ENG-MEM-01 | Context assembly helpers exist; no matching persistent Adaptive Memory subsystem. | Treat proposed Memory Broker as coordinating capability over service interfaces, not one new memory database. | Design/QC review; OPEN-08 owner |
+| ENG-QUAL-01 | TaskScaleDrift model-generation tests lack the mandatory processor ceiling. | Classify by execution kind; formal qualification generations likely enter benchmark boundary; ordinary chat/RPG do not. | PM/owner + QC |
+| ENG-UI-02 | PR #16 has 13 module folders and a 29-option ExecutionCampaign menu. | Keep module tree behind five user workspaces and contextual actions. | Design + PM; PR16 explicitly defers menu declutter |
+
