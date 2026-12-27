@@ -107,24 +107,20 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
             throw ("Qwen35Inference fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
           }
+          $sourceRunner = Join-Path $sourceRoot "run.ps1"
+          if (-not (Test-Path -LiteralPath $sourceRunner -PathType Leaf)) { throw "Qwen35Inference fixture checkout is missing run.ps1." }
           $actualBlob = (& git -C $sourceRoot rev-parse "HEAD:run.ps1").Trim()
           if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $expectedBlob) {
             throw ("Qwen35Inference fixture Git blob mismatch. Expected {0}; found {1}." -f $expectedBlob,$actualBlob)
           }
-          $actualBytes = [long]((& git -C $sourceRoot cat-file -s $actualBlob).Trim())
-          if ($LASTEXITCODE -ne 0 -or $actualBytes -ne [long]$expectedBytes) {
-            throw ("Qwen35Inference fixture byte length mismatch. Expected {0}; found {1}." -f $expectedBytes,$actualBytes)
-          }
           $exactRoot = Join-Path $PWD "qwen35-inventoried-exact-bytes"
           New-Item -ItemType Directory -Path $exactRoot -Force | Out-Null
           $destination = Join-Path $exactRoot "run.ps1"
-          $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $sourceRoot,$actualBlob,$destination
-          & $env:ComSpec /d /c $extractCommand
-          if ($LASTEXITCODE -ne 0) { throw "Could not extract exact inventoried Qwen35Inference Git blob." }
+          Copy-Item -LiteralPath $sourceRunner -Destination $destination -Force
           $actualFileBytes = [long](Get-Item -LiteralPath $destination).Length
           $sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actualFileBytes -ne [long]$expectedBytes -or $sha256 -ne $expectedSha256) {
-            throw ("Qwen35Inference raw fixture SHA/length mismatch. SHA={0}; bytes={1}." -f $sha256,$actualFileBytes)
+            throw ("Qwen35Inference checked-out fixture SHA/length mismatch. SHA={0}; bytes={1}. Check checkout line-ending configuration." -f $sha256,$actualFileBytes)
           }
           Write-Host ("QWEN35_INVENTORIED_FIXTURE {0} bytes={1} git_blob={2}" -f $sha256,$actualFileBytes,$actualBlob) -ForegroundColor Cyan
 
