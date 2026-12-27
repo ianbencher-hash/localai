@@ -332,8 +332,9 @@ foreach($fixture in $thermalPacingFixtureFiles){
     Assert-Lifecycle ($rawBlob -ceq [string]$fixture.GitBlob) ('Thermal-pacing fixture matches exact raw Git blob: '+[string]$fixture.RelativePath)
     Assert-Lifecycle ((Get-Sha256 $fixturePath) -ceq [string]$fixture.Sha256) ('Thermal-pacing fixture matches exact raw SHA-256: '+[string]$fixture.RelativePath)
     Assert-Lifecycle ([long](Get-Item -LiteralPath $fixturePath).Length -eq [long]$fixture.Bytes) ('Thermal-pacing fixture matches exact raw byte length: '+[string]$fixture.RelativePath)
-    $compatibilityBlob=Get-GitBlobSha1 -Path $fixturePath
-    Assert-Lifecycle ($compatibilityBlob -ceq [string]$fixture.GitBlob) ('Thermal-pacing fixture matches installer CRLF-normalized compatibility identity: '+[string]$fixture.RelativePath)
+    # The immutable thermal source blobs contain CRLF. Get-GitBlobSha1 normalizes CRLF to LF,
+    # so its result is intentionally not compared with the raw Git blob. These paths use the
+    # installer's existing raw SHA-256 historical baselines, verified above.
 }
 Write-Host 'THERMAL_PACING_FIXTURES: two exact upload-commit predecessors verified.' -ForegroundColor Cyan
 
@@ -461,7 +462,10 @@ $nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmar
         $tamperedBytes[$tamperedBytes.Length-1]=[byte]($tamperedBytes[$tamperedBytes.Length-1] -bxor 1)
         [System.IO.File]::WriteAllBytes($tamperedPath,$tamperedBytes)
         Assert-Lifecycle ((Get-Sha256 $tamperedPath) -cne [string]$tamperedFixture.Sha256) ('One-byte tamper differs from exact accepted predecessor: '+[string]$tamperedFixture.RelativePath)
-        Assert-Lifecycle ((Get-GitBlobSha1 -Path $tamperedPath) -cne [string]$tamperedFixture.GitBlob) ('One-byte tamper no longer matches installer compatibility baseline: '+[string]$tamperedFixture.RelativePath)
+        $tamperedRawBlob=(& git hash-object --no-filters $tamperedPath).Trim()
+        if($LASTEXITCODE -ne 0){throw ('Could not calculate raw Git blob for tampered historical predecessor: '+[string]$tamperedFixture.RelativePath)}
+        Assert-Lifecycle ($tamperedRawBlob -cne [string]$tamperedFixture.GitBlob) ('One-byte tamper changes the raw Git blob identity: '+[string]$tamperedFixture.RelativePath)
+        Assert-Lifecycle ([long](Get-Item -LiteralPath $tamperedPath).Length -eq [long]$tamperedFixture.Bytes) ('One-byte tamper preserves exact historical predecessor byte length: '+[string]$tamperedFixture.RelativePath)
         $tamperBefore=Get-WorkspaceFileState -Root $tamperTarget
         $tamperExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $tamperTarget
         Assert-Lifecycle ($tamperExit -ne 0) ('Actual installer rejects one-byte-modified predecessor before apply: '+[string]$tamperedFixture.RelativePath+' (exit '+$tamperExit+').')
