@@ -142,6 +142,10 @@ $baselineHashes=@{
         # The package retains smoke reuse and adds guarded cleanup plus the Qwen4 route.
         '0c222d3ae5af5adda98f5c108aeb03e0aac072c9'
     )
+    'config/benchmarks/taskscaledrift/executionpolicy.json'=@(
+        # Exact accepted Phase 2.3 predecessor; the compatibility helper normalizes CRLF before matching.
+        '9ab3af8a47211069efcd517b789bd996c28814e0'
+    )
     'launcher/modules/qwen35inference/rustingstratalifecycle.ps1'=@(
         '729709c8811a64a80e404cda787a671bc0848329'
     )

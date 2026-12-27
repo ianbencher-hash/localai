@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory=$true)][string]$AuthenticWorkbenchFixtureRoot,
     [Parameter(Mandatory=$true)][string]$VerifiedWorkbenchSupportFixtureRoot,
     [Parameter(Mandatory=$true)][string]$TaskScaleV013FixtureRoot,
+    [Parameter(Mandatory=$true)][string]$TaskScalePolicyV023FixturePath,
     [Parameter(Mandatory=$true)][string]$Qwen35InventoriedFixtureRoot
 )
 Set-StrictMode -Version 2.0
@@ -19,6 +20,7 @@ $PackageZip=[System.IO.Path]::GetFullPath($PackageZip)
 $AuthenticWorkbenchFixtureRoot=[System.IO.Path]::GetFullPath($AuthenticWorkbenchFixtureRoot)
 $VerifiedWorkbenchSupportFixtureRoot=[System.IO.Path]::GetFullPath($VerifiedWorkbenchSupportFixtureRoot)
 $TaskScaleV013FixtureRoot=[System.IO.Path]::GetFullPath($TaskScaleV013FixtureRoot)
+$TaskScalePolicyV023FixturePath=[System.IO.Path]::GetFullPath($TaskScalePolicyV023FixturePath)
 $Qwen35InventoriedFixtureRoot=[System.IO.Path]::GetFullPath($Qwen35InventoriedFixtureRoot)
 if(-not(Test-Path -LiteralPath $BaselineWorkspaceRoot -PathType Container)){throw ('Canonical main workspace is missing: '+$BaselineWorkspaceRoot)}
 if(-not(Test-Path -LiteralPath $HistoricalWorkspaceRoot -PathType Container)){throw ('Historical ee71e65 workspace is missing: '+$HistoricalWorkspaceRoot)}
@@ -26,6 +28,7 @@ if(-not(Test-Path -LiteralPath $PackageZip -PathType Leaf)){throw ('Package ZIP 
 if(-not(Test-Path -LiteralPath $AuthenticWorkbenchFixtureRoot -PathType Container)){throw ('Pinned authentic Workbench v0.17.0 fixture directory is missing: '+$AuthenticWorkbenchFixtureRoot)}
 if(-not(Test-Path -LiteralPath $VerifiedWorkbenchSupportFixtureRoot -PathType Container)){throw ('Pinned Workbench support fixture directory is missing: '+$VerifiedWorkbenchSupportFixtureRoot)}
 if(-not(Test-Path -LiteralPath $TaskScaleV013FixtureRoot -PathType Container)){throw ('Pinned TaskScale v0.1.3 upgrade fixture directory is missing: '+$TaskScaleV013FixtureRoot)}
+if(-not(Test-Path -LiteralPath $TaskScalePolicyV023FixturePath -PathType Leaf)){throw ('Pinned accepted Phase 2.3 TaskScale ExecutionPolicy fixture is missing: '+$TaskScalePolicyV023FixturePath)}
 if(-not(Test-Path -LiteralPath $Qwen35InventoriedFixtureRoot -PathType Container)){throw ('Exact inventoried Qwen35Inference fixture directory is missing: '+$Qwen35InventoriedFixtureRoot)}
 $script:Pass=0
 function Assert-Lifecycle([bool]$Condition,[string]$Message){
@@ -252,6 +255,18 @@ foreach($fixture in $taskScaleFixtureFiles){
     Assert-Lifecycle ([long](Get-Item -LiteralPath $fixturePath).Length -eq [long]$fixture.Bytes) ('Pinned TaskScale source matches exact inventory byte length: '+[string]$fixture.RelativePath)
 }
 
+$expectedTaskScalePolicyV023Blob='9ab3af8a47211069efcd517b789bd996c28814e0'
+$expectedTaskScalePolicyV023Sha256='0d0360420840ed0e2d53b630104f5e867ee926bfe8a4ed69a405d007ffd14d86'
+$expectedTaskScalePolicyV023Bytes=675
+$taskScalePolicyV023RawBlob=(& git hash-object --no-filters $TaskScalePolicyV023FixturePath).Trim()
+if($LASTEXITCODE -ne 0){throw 'Could not calculate raw Git blob for the accepted TaskScale ExecutionPolicy predecessor.'}
+Assert-Lifecycle ($taskScalePolicyV023RawBlob -ceq $expectedTaskScalePolicyV023Blob) 'Accepted Phase 2.3 ExecutionPolicy fixture matches its exact raw Git blob.'
+Assert-Lifecycle ((Get-Sha256 $TaskScalePolicyV023FixturePath) -ceq $expectedTaskScalePolicyV023Sha256) 'Accepted Phase 2.3 ExecutionPolicy fixture matches exact raw SHA-256.'
+Assert-Lifecycle ([long](Get-Item -LiteralPath $TaskScalePolicyV023FixturePath).Length -eq $expectedTaskScalePolicyV023Bytes) 'Accepted Phase 2.3 ExecutionPolicy fixture matches exact raw byte length.'
+$taskScalePolicyV023CompatibilityBlob=Get-GitBlobSha1 -Path $TaskScalePolicyV023FixturePath
+Assert-Lifecycle ($taskScalePolicyV023CompatibilityBlob -ceq $expectedTaskScalePolicyV023Blob) 'Accepted Phase 2.3 ExecutionPolicy fixture matches the installer CRLF-normalized compatibility identity.'
+Write-Host ('TASKSCALE_POLICY_V023_FIXTURE sha256='+$expectedTaskScalePolicyV023Sha256+' bytes='+$expectedTaskScalePolicyV023Bytes+' raw_blob='+$expectedTaskScalePolicyV023Blob+' compatibility_blob='+$taskScalePolicyV023CompatibilityBlob) -ForegroundColor Cyan
+
     $qwen35InventoriedRunnerFixture=Join-Path $Qwen35InventoriedFixtureRoot 'run.ps1'
 $expectedQwen35InventoriedBlob='b7a5b16d3eb20e2a233f761461332715329ffc95'
 $expectedQwen35InventoriedSha256='bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2'
@@ -296,6 +311,52 @@ $nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmar
         $baselineDestination=Join-Path $BaselineWorkspaceRoot (([string]$fixture.RelativePath).Replace('/','\'))
         Assert-Lifecycle (-not(Test-Path -LiteralPath $baselineDestination)) ('Canonical-main baseline does not contain the fixture-only destination: '+[string]$fixture.RelativePath)
     }
+
+
+    # Positive actual-installer upgrade from the exact accepted Phase 2.3 TaskScale policy.
+    $taskScalePolicyManifestEntries=@($manifestFiles | Where-Object {([string]$_.Path).Replace('\','/').ToLowerInvariant() -ceq 'config/benchmarks/taskscaledrift/executionpolicy.json'})
+    Assert-Lifecycle ($taskScalePolicyManifestEntries.Count -eq 1) 'Validation package contains exactly one TaskScale ExecutionPolicy payload entry.'
+    $taskScalePolicyPackageEntry=$taskScalePolicyManifestEntries[0]
+    $taskScalePolicyPackageHash=([string]$taskScalePolicyPackageEntry.Sha256).ToLowerInvariant()
+    $policyUpgradeTarget=Join-Path $testRoot 'taskscale-executionpolicy-predecessor-upgrade-target'
+    Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $policyUpgradeTarget
+    $policyUpgradePath=Join-Path $policyUpgradeTarget 'Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $policyUpgradePath) -Force | Out-Null
+    Copy-Item -LiteralPath $TaskScalePolicyV023FixturePath -Destination $policyUpgradePath -Force
+    Assert-Lifecycle ((Get-Sha256 $policyUpgradePath) -ceq $expectedTaskScalePolicyV023Sha256) 'Disposable target is seeded with the exact accepted Phase 2.3 ExecutionPolicy bytes.'
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $policyUpgradePath) -ceq $expectedTaskScalePolicyV023Blob) 'Disposable target policy resolves to the exact accepted CRLF-normalized installer baseline.'
+    $policyUpgradeExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $policyUpgradeTarget
+    Assert-Lifecycle ($policyUpgradeExit -eq 0) ('Actual installer upgrades the exact accepted Phase 2.3 ExecutionPolicy predecessor (exit '+$policyUpgradeExit+').')
+    Assert-Lifecycle ((Get-Sha256 $policyUpgradePath) -ceq $taskScalePolicyPackageHash) 'TaskScale ExecutionPolicy upgrade installs the exact package SHA-256.'
+    Assert-Lifecycle ([long](Get-Item -LiteralPath $policyUpgradePath).Length -eq [long]$taskScalePolicyPackageEntry.Length) 'TaskScale ExecutionPolicy upgrade installs the exact package byte length.'
+    $installedTaskScalePolicy=Get-Content -LiteralPath $policyUpgradePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-Lifecycle ([string]$installedTaskScalePolicy.WorkloadPacingPolicyId -ceq 'WorkloadAwareThermalPacing_v1') 'Upgraded TaskScale ExecutionPolicy selects the accepted workload-aware pacing policy.'
+
+    # One-byte-modified predecessor must be rejected before apply with the disposable workspace unchanged.
+    $policyTamperTarget=Join-Path $testRoot 'taskscale-executionpolicy-predecessor-tamper-target'
+    Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $policyTamperTarget
+    $policyTamperPath=Join-Path $policyTamperTarget 'Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $policyTamperPath) -Force | Out-Null
+    Copy-Item -LiteralPath $TaskScalePolicyV023FixturePath -Destination $policyTamperPath -Force
+    $policyTamperedBytes=[System.IO.File]::ReadAllBytes($policyTamperPath)
+    $policyTamperedBytes[0]=[byte]($policyTamperedBytes[0] -bxor 1)
+    [System.IO.File]::WriteAllBytes($policyTamperPath,$policyTamperedBytes)
+    Assert-Lifecycle ((Get-Sha256 $policyTamperPath) -cne $expectedTaskScalePolicyV023Sha256) 'Negative TaskScale policy fixture differs by one byte from the exact accepted predecessor.'
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $policyTamperPath) -cne $expectedTaskScalePolicyV023Blob) 'One-byte-modified TaskScale policy no longer matches the accepted installer compatibility baseline.'
+    $policyTamperBefore=Get-WorkspaceFileState -Root $policyTamperTarget
+    $policyTamperExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $policyTamperTarget
+    Assert-Lifecycle ($policyTamperExit -ne 0) ('Actual installer rejects a one-byte-modified TaskScale ExecutionPolicy before apply (exit '+$policyTamperExit+').')
+    $policyTamperAfter=Get-WorkspaceFileState -Root $policyTamperTarget
+    $policyTamperUnchanged=($policyTamperBefore.Count -eq $policyTamperAfter.Count)
+    if($policyTamperUnchanged){
+        foreach($key in $policyTamperBefore.Keys){
+            if(-not $policyTamperAfter.ContainsKey($key) -or $policyTamperBefore[$key] -cne $policyTamperAfter[$key]){
+                $policyTamperUnchanged=$false
+                break
+            }
+        }
+    }
+    Assert-Lifecycle $policyTamperUnchanged 'One-byte-modified TaskScale policy rejection leaves every disposable workspace file path and SHA-256 unchanged.'
 
     # Positive Qwen35Inference upgrade from the exact user-inventoried local runner.
     $qwen35UpgradeTarget=Join-Path $testRoot 'qwen35-inventoried-runner-upgrade-target'

@@ -37,7 +37,7 @@ INSTALLATION
 
 PACKAGE REVISION
 ----------------
-Validation package metadata: 0.5.0-validation.3.
+Validation package metadata: 0.5.0-validation.4.
 
 COMPATIBILITY
 -------------
@@ -56,6 +56,11 @@ COMPATIBILITY
   newer runner containing guarded Qwen3.6 cleanup and the separate Qwen4 route.
 - Exact canonical Git blob baselines are checked after normalizing Windows CRLF
   checkout line endings; missing new-payload destinations are treated as additions.
+- The exact accepted Phase 2.3 TaskScale ExecutionPolicy predecessor is recognized
+  by normalized Git blob 9ab3af8a47211069efcd517b789bd996c28814e0. Its immutable
+  fixture is pinned to commit 33e64c7f977efaa61a9c301a954614da1c122264, raw
+  SHA-256 0d0360420840ed0e2d53b630104f5e867ee926bfe8a4ed69a405d007ffd14d86,
+  and 675 bytes. One-byte-modified variants remain unsupported and fail closed.
 - Any existing unknown or partially modified file is rejected before installation.
 - On a post-install regression failure, the installer attempts to restore only
   files that it changed and verifies the current hash before rollback.
@@ -138,9 +143,12 @@ When installation is separately approved:
    attempts to roll back only the files it changed.
 6. Restart the launcher only after reviewing the installation report.
 
-The package recognizes the three exact inventoried prior TaskScale v0.1.3 files
-and the one exact inventoried Qwen35Inference runner as upgrade sources. It does
-not accept unknown variants. The Qwen35Inference legacy runner's single local
+The package recognizes the three exact inventoried prior TaskScale v0.1.3 files,
+the exact accepted Phase 2.3 TaskScale ExecutionPolicy predecessor, and the one
+exact inventoried Qwen35Inference runner as upgrade sources. The policy predecessor
+is pinned by raw Git blob/SHA-256/length and its installer's normalized compatibility
+identity. One-byte-tampered policy and runner variants are rejected before apply.
+It does not accept unknown variants. The Qwen35Inference legacy runner's single local
 safety change (reusing an accepted Qwen3.6 technical smoke) is retained in the
 newer package runner, alongside guarded startup cleanup and Qwen4 routing. The
 exact Standalone Workbench v0.17.0 pair is preserved only when
