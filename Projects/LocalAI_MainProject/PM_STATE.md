@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (validation package v0.5.0-validation.2 CI failed on Qwen runner normalized/raw Git identity mismatch; target validation held pending corrected exact-head evidence)
+**Last updated:** 2026-12-27 (validation package v0.5.0-validation.3 accepted at source/CI level; target installation retry awaits separate user authorization)
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -1146,3 +1146,67 @@ No global hash semantics changes, other baseline additions, weakening of unknown
 
 The previously authorized user-operated target validation is **temporarily held** until a corrected package is independently reviewed and the user explicitly decides to retry installation. The user's machine remains untouched by this CI work. Do not represent the earlier package as installed, target-tested or validated.
 
+## PM acceptance — validation package v0.5.0-validation.3 source/CI gate (2026-12-27)
+
+**Disposition: ACCEPTED at source/CI and package-integrity level. Target installation remains held pending the user's separate explicit decision to retry. PR #16 remains open and unmerged.**
+
+I independently reviewed the corrected PR head, exact-head workflow records and job logs, installer baseline/source diff, lifecycle transactions, downloaded GitHub artifact, inner installer ZIP and all payload manifest entries. The Executioner handoff is supported by the retrieved evidence.
+
+### Corrected compatibility identities
+
+The exact inventoried Qwen35Inference runner is distinguished correctly:
+- Raw source Git blob SHA-1: `b7a5b16d3eb20e2a233f761461332715329ffc95`.
+- Raw SHA-256: `bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2`.
+- Raw length: 48,614 bytes.
+- Existing installer's unchanged CRLF-normalizing compatibility hash: `0c222d3ae5af5adda98f5c108aeb03e0aac072c9`.
+
+The production installer baseline retains the previous historical identity and adds only the normalized compatibility hash for `launcher/modules/qwen35inference/run.ps1`. The raw blob remains independently checked in the immutable fixture; it is not inserted as a production compatibility baseline. No global hash behaviour or unrelated historical baseline was changed.
+
+### Installer lifecycle evidence
+
+The actual installer was run by the Windows PowerShell 5.1 lifecycle suite against disposable workspaces:
+
+1. **Positive transaction:** the exact inventoried runner was staged. Raw Git identity, normalized compatibility identity, SHA-256 and byte length all matched. The installer exited 0, upgraded the runner and installed the exact package-manifest hash and length.
+2. **Negative transaction:** one byte was changed in the historical runner. The installer rejected it before apply (exit 1). The before/after workspace comparison confirmed every disposable-workspace file path and SHA-256 remained unchanged.
+3. Existing clean-install, TaskScale v0.1.3 upgrade, idempotence, Workbench exact-pair preservation/partial-pair rejection and interrupted-install rollback cases also passed.
+
+The exact integrated PR workflow log prints **485 installer-lifecycle assertions, 0 failures**. These are disposable GitHub Windows PowerShell 5.1 workspace tests, not tests on the user's laptop.
+
+### Exact-head workflow verification
+
+PR #16 head: `162cf6cd0896aa44678fbc30ba0ebe697c944a36`.
+
+All three required PR workflows and the separate push package workflow completed successfully:
+- Integrated package/lifecycle/upload PR run [52046715954](https://github.com/ianbencher-hash/localai/actions/runs/52046715954), job `160927953323`.
+- TaskScale RuntimeManager PR run [52046715818](https://github.com/ianbencher-hash/localai/actions/runs/52046715818), job `160927952722`.
+- Phase 3 thermal pacing PR run [52046715992](https://github.com/ianbencher-hash/localai/actions/runs/52046715992), job `160927953223`.
+- Separate push package run [52046710564](https://github.com/ianbencher-hash/localai/actions/runs/52046710564), job `160927938204`.
+
+### Independent package-artifact verification
+
+Downloaded PR artifact [17950053611](https://github.com/ianbencher-hash/localai/actions/runs/52046715954/artifacts/17950053611):
+- Outer artifact: 370,381 bytes.
+- Outer SHA-256: `a00b03d279fb53fe4f3e12be518a1de5624f3725904563a2d25fe05e270292c0`, matching GitHub's artifact digest.
+- Inner ZIP: `LocalAI_ExecutionCampaign_v0.5_validation_install.zip`, 377,382 bytes.
+- Inner ZIP SHA-256: `5ae983c9ce762bae26d737837fb675a3c5d3d49b5745659b6ece0519cbca3bb1`.
+- Manifest version: `0.5.0-validation.3`.
+- All 56 payload entries independently matched actual ZIP content, SHA-256 and byte length: zero missing, zero hash mismatches, zero length mismatches.
+- Packaged Qwen35Inference runner SHA-256: `d4861efffe9775671f960600e324f82add825189712961aeace4152dd07c3807`.
+
+The separately built push artifact is a distinct build and is not substituted for the inspected PR artifact.
+
+### Repository and ownership state
+
+- PR #16 remains open, non-draft and unmerged at `162cf6cd0896aa44678fbc30ba0ebe697c944a36`, based on `qwen36-semantic-pilot-readiness-v0.1` at `64e15eebab04608872ad076198a9189541f9000f`. The five-commit correction from validation.2 changes only the workflow fixture handling, production installer compatibility entry, lifecycle test, README and package handoff.
+- The existing Executioner continuity PR #11 remains open and unmerged at head `d1ce8a5646e808aaa4a9e1f3c26befb6f5a19914`, base unchanged at `5e7c421f187f6e30abb4954e206c1718923e72b6`, with exactly one changed path: root `EXECUTIONER_STATE.md`. Its latest file blob is `5adeaac88853758f276b0a6e0d67fed94cd74206`. PM-owned continuity files were not changed by the Executioner update.
+- PM review acceptance is not merge authorization. No PR was merged.
+
+### Target gate and remaining authorization
+
+The validation package v0.5.0-validation.3 is accepted as a source/CI-verified validation package. **This does not itself authorize or perform another target installation.** The earlier validation.1 preflight rejection was non-modifying; validation.2 was superseded by this corrected package. The user's laptop remains unmodified by these CI operations.
+
+The previously selected user-operated TaskScale / Sequential Drift target-validation scope remains in place but is paused at the package-install gate. The user must explicitly decide whether to retry installation using the exact inspected PR artifact and its inner ZIP SHA-256 above. If the user authorizes retry, resume the existing install handoff and prior target checks; do not expand scope, skip target preflight, start runtime/queues prematurely, change workstation settings, touch `E:\\RAG`, or merge PRs.
+
+Phase 4 and the next benchmark batch remain deferred. No target installation, runtime/model/API/inference, smoke, telemetry, queue, benchmark or workstation operation occurred during this PM review.
+
+PM acceptance comment: to be added to PR #16 and Issue #5 after the state commit is verified.
