@@ -235,12 +235,12 @@ $taskScaleFixtureFiles=@(
     [pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1';GitBlob='e15eb6a7a37d5dc5e6d4aa20aff4bdb950f7b1b8';Sha256='ad5b69bc0faabb935344fbdc5f6269ff0800e9d7189bbb83be55ddf2e4bdb4ca';Bytes=19947}
 )
 $taskScaleManifestEntries=@($manifestFiles | Where-Object {
-    $key=([string]$_.Path).Replace('','/').ToLowerInvariant()
+    $key=([string]$_.Path).Replace('\','/').ToLowerInvariant()
     $key -in @('launcher/modules/taskscaledrift/module.json','launcher/modules/taskscaledrift/run.ps1','launcher/engine/benchmarks/taskscaledriftutilities.ps1')
 })
 Assert-Lifecycle ($taskScaleManifestEntries.Count -eq 3) 'All three previously installed TaskScale v0.1.3 files are present in the validation package manifest.'
 foreach($fixture in $taskScaleFixtureFiles){
-    $fixturePath=Join-Path $TaskScaleV013FixtureRoot (([string]$fixture.RelativePath).Replace('/',''))
+    $fixturePath=Join-Path $TaskScaleV013FixtureRoot (([string]$fixture.RelativePath).Replace('/','\'))
     Assert-Lifecycle (Test-Path -LiteralPath $fixturePath -PathType Leaf) ('Pinned TaskScale v0.1.3 source fixture exists: '+[string]$fixture.RelativePath)
     $fixtureBlob=(& git hash-object --no-filters $fixturePath).Trim()
     if($LASTEXITCODE -ne 0){throw ('Could not calculate exact TaskScale source blob: '+[string]$fixture.RelativePath)}
