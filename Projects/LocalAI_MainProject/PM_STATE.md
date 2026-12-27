@@ -1472,3 +1472,46 @@ Authorized scope is limited to the installer, lifecycle test, workflow, package 
 No duplicate historical baseline is authorized for the six already-supported files. No wildcard/path-only bypass or change to global CRLF normalization is authorized.
 
 **Current boundary:** six target identities are source/baseline-supported; the seventh Qwen4 lifecycle identity awaits the bounded installer baseline and lifecycle proof. Target installation is still NOT READY. After successful exact-head CI, archive review and PM target-preservation re-review, the user must separately authorize any workstation retry. No target installation/retry, machine change, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion, merge or Phase 4 work is authorized.
+
+
+## PM acceptance — validation package v0.5.0-validation.8 (2026-12-27)
+
+**Disposition: ACCEPTED at source/CI, validation-package archive-integrity, and seven-predecessor target-preservation evidence level.** PR #16 remains open, non-draft and unmerged at `83e9dcbe8155a8b91d1af60bc308428c88c38c61`, branch `validation-package-integration-2026-12-27`, base `qwen36-semantic-pilot-readiness-v0.1` at `64e15eebab04608872ad076198a9189541f9000f`. The head is one commit ahead of authorized parent `6a7925396c758904fcec0db9c40927fb9f2910d0`; the aggregate PR remains exactly 30 changed paths. The final commit changes exactly the five PM-authorized paths: installer, installer lifecycle test, integrated package workflow, package README and validation handoff. No other path changed.
+
+### Seven-predecessor compatibility correction
+
+The production installer diff adds exactly one new path-specific raw SHA-256 baseline:
+- Path: `launcher/modules/qwen35inference/qwen4rustingstratalifecycle.ps1`
+- Exact Windows predecessor SHA-256: `9f1dcecc67eab0d21faa76a39b3938ce1c08a35ec3e12c92f03ba22a3b7e73a9`
+- Length: 30,938 bytes
+- Immutable provenance commit: `0e2882bc8e95bf1ad192ef18b41c02557b2d0b0f`
+- Git blob: `d3a92ebb667892de0437c2d51597a56192d48ea0`
+
+The installer file diff is exactly five added lines for that one block. The six previously supported path-specific entries remain unchanged. The global CRLF normalizer, other baselines and installer allowlist were not changed. The immutable fixture workflow pins PR #7 head `8d164b4fb2d58fef83e7d5c836360f0c6932871d` for five source files and historical commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08` for the Execution Campaign engine/runner pair. It verifies the source Git blobs, exact raw SHA-256/length and deterministic Windows CRLF bytes.
+
+### Exact-head CI and installer lifecycle
+
+All four required Windows PowerShell 5.1 workflows passed on the exact final head:
+- Integrated package PR [52072811274](https://github.com/ianbencher-hash/localai/actions/runs/52072811274), job `161011278886`.
+- Integrated package push [52072805752](https://github.com/ianbencher-hash/localai/actions/runs/52072805752), job `161011259915`.
+- Workload-aware thermal pacing PR [52072811271](https://github.com/ianbencher-hash/localai/actions/runs/52072811271), job `161011279103`.
+- TaskScale RuntimeManager orchestration PR [52072811308](https://github.com/ianbencher-hash/localai/actions/runs/52072811308), job `161011279096`.
+
+PM independently fetched both integrated job logs. Each reports **1,174 Windows PowerShell 5.1 installer lifecycle assertions passed**. Each log independently confirms one combined actual-installer upgrade of all seven exact predecessors; seven byte-exact original backup SHA/length pairs; seven exact installed package SHA/length pairs; and seven independent one-byte-tamper transactions rejected before apply, each preserving the complete disposable-workspace path/SHA-256 inventory. The previous validation.7 lifecycle coverage remains included.
+
+### Independently inspected PR artifact
+
+PM downloaded the artifact from the integrated PR run, not the push run: [artifact 17960239989](https://github.com/ianbencher-hash/localai/actions/runs/52072811274/artifacts/17960239989).
+- Outer ZIP: 373,920 bytes; SHA-256 `15950ab456473298e49001b7f673f8e0a2b64eb1ed1bb6b4d1abd74e51f516fb`, exactly matching GitHub's artifact digest; ZIP CRC/integrity passed.
+- Inner installer ZIP: 380,884 bytes; SHA-256 `c926177e44643f006a5c749411c39261e24e7adfecc0060f7b17b6d8991949db`; ZIP CRC/integrity passed.
+- Manifest: Package ID `LocalAI_ExecutionCampaign_v0.5`, version `0.5.0-validation.8`, 15,778 bytes, SHA-256 `4d35dfdee83deaa4732f3b3a06e5f407beaf4130eb590b0c317008c0398100d5`.
+- Exactly 56 unique manifest entries and 56 payload files. All paths, SHA-256 values and byte lengths match; zero missing, extra, duplicate, hash-mismatched or length-mismatched entries. No unsafe manifest paths were found.
+- Direct comparison with the previously accepted validation.7 artifact confirms the same 56 payload paths, SHA-256 values and lengths. Only the package version changes in the manifest. The packaged installer adds the single five-line Qwen4 compatibility block described above.
+
+### Boundary and authorization
+
+The seven exact predecessor identities are now covered by path-specific compatibility evidence, actual-installer upgrade/backup checks and independent tamper rejection. This closes the prior seven-file target-overlap identity blocker. **Validation.8 is accepted as the current validation package candidate and is eligible for a separate user decision about an installation retry.** This acceptance does not itself authorize target installation: the exact v8 artifact must still be selected by the user, and a separately explicit user authorization is required before any workstation operation. A normal fail-closed target preflight remains mandatory; no bypass is permitted.
+
+No workstation files were changed, no target installation/preflight/retry occurred, and no runtime/model/API/inference, smoke, telemetry, queue or benchmark activity occurred during this review. PR #16 remains unmerged; no PR merge is authorized. This is not the final consolidated delivery. Phase 4 and the next benchmark batch remain deferred.
+
+PM acceptance and re-review are recorded at [Issue #5 comment 8114598246](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8114598246) as executioner handoff, with the PM acceptance comment to follow.
