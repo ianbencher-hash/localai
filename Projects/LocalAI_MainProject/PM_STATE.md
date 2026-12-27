@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (validation.7 independently accepted at source/CI and 56-entry archive-integrity level; target retry still requires separate user authorization).
+**Last updated:** 2026-12-27 (validation.7 accepted at source/CI and archive-integrity level; target gate remains blocked by seven unrecognized existing files).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -1401,3 +1401,12 @@ PM downloaded and independently inspected the exact PR-run artifact [17959279941
 Validation.7 is therefore accepted at source/CI and archive-integrity level only. This is not target installability or workstation operation evidence. **Target installation/retry requires the user's separate explicit authorization.** No merge, target operation, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion or Phase 4 work is authorized. No merge or target operation occurred during PM review.
 
 Full PM acceptance: [Issue #5 comment 8113959580](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8113959580); PR #16 review note: [comment 8113960021](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8113960021).
+
+
+## PM clarification — target preservation gate remains blocked after validation.7 (2026-12-27)
+
+Validation.7 is accepted only at source/CI and package-artifact integrity level. The previous path-complete 56-path workstation overlap audit remains relevant: it classified 31 exact current-package matches, 5 historical predecessors, 2 protected Workbench files, 3 TaskScale scene predecessors, 2 thermal predecessors, **7 existing files that remain unrecognized/mismatched and fail-closed**, and 6 missing diagnostic scripts that are new-file additions rather than overwrite conflicts.
+
+The final validation.7 correction changed only `Tests/InstallerLifecycle/Test-ExecutionCampaignInstallerLifecycle.ps1`; installer production logic, baselines and allowlists were unchanged. The new scene/thermal lifecycle fixtures prove those five exact predecessors are accepted/rejected as intended in disposable CI workspaces. They do not resolve the other seven target-file identities. **Target installation is NOT READY**, even for a separate user authorization decision, until those seven exact existing-file identities are reconciled using the already-returned scan and source provenance under a bounded PM order. Do not repeat the full 56-path scan by default: it was path-complete, and its raw SHA-256/byte-length values are usable; its Git-blob columns remain a known auxiliary checker defect. After the seven identities are resolved and PM re-reviews the target-preservation gate, a separate explicit user authorization is still required before any target retry.
+
+Clarification recorded at [Issue #5 comment 8113969630](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8113969630) and [PR #16 comment 8113970070](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8113970070). No target operation occurred.
