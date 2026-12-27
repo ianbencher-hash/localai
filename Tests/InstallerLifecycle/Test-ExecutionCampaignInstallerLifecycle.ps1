@@ -257,8 +257,7 @@ $expectedQwen35InventoriedBlob='b7a5b16d3eb20e2a233f761461332715329ffc95'
 $expectedQwen35InventoriedSha256='bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2'
 $expectedQwen35InventoriedBytes=48614
 Assert-Lifecycle (Test-Path -LiteralPath $qwen35InventoriedRunnerFixture -PathType Leaf) 'Exact inventoried Qwen35Inference runner fixture exists.'
-$qwen35InventoriedBlob=(& git hash-object --no-filters $qwen35InventoriedRunnerFixture).Trim()
-if($LASTEXITCODE -ne 0){throw 'Could not calculate raw Git blob for inventoried Qwen35Inference runner.'}
+$qwen35InventoriedBlob=Get-GitBlobSha1 -Path $qwen35InventoriedRunnerFixture
 Assert-Lifecycle ($qwen35InventoriedBlob -ceq $expectedQwen35InventoriedBlob) 'Inventoried Qwen35Inference runner matches exact historical Git blob.'
 Assert-Lifecycle ((Get-Sha256 $qwen35InventoriedRunnerFixture) -ceq $expectedQwen35InventoriedSha256) 'Inventoried Qwen35Inference runner matches exact local SHA-256.'
 Assert-Lifecycle ([long](Get-Item -LiteralPath $qwen35InventoriedRunnerFixture).Length -eq $expectedQwen35InventoriedBytes) 'Inventoried Qwen35Inference runner matches exact local byte length.'
@@ -301,7 +300,7 @@ $nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmar
     New-Item -ItemType Directory -Path (Split-Path -Parent $qwen35UpgradeRunner) -Force | Out-Null
     Copy-Item -LiteralPath $qwen35InventoriedRunnerFixture -Destination $qwen35UpgradeRunner -Force
     Assert-Lifecycle ((Get-Sha256 $qwen35UpgradeRunner) -ceq $expectedQwen35InventoriedSha256) 'Disposable target is seeded with the exact inventoried Qwen35Inference runner bytes.'
-    Assert-Lifecycle ((& git hash-object --no-filters $qwen35UpgradeRunner).Trim() -ceq $expectedQwen35InventoriedBlob) 'Disposable target retains the exact inventoried Qwen35Inference Git blob.'
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $qwen35UpgradeRunner) -ceq $expectedQwen35InventoriedBlob) 'Disposable target retains the exact inventoried Qwen35Inference Git blob.'
     $qwen35UpgradeExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $qwen35UpgradeTarget
     Assert-Lifecycle ($qwen35UpgradeExit -eq 0) ('Actual installer upgrades the exact inventoried Qwen35Inference runner (exit '+$qwen35UpgradeExit+').')
     $qwen35PackageEntries=@($manifestFiles | Where-Object {([string]$_.Path).Replace('\','/').ToLowerInvariant() -ceq 'launcher/modules/qwen35inference/run.ps1'})
