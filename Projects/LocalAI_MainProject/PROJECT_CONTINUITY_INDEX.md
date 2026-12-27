@@ -97,13 +97,13 @@ This table is a dated locator snapshot, not a substitute for live checks. Re-fet
 |---|---|---|
 | Default `main` | `3315fc1c6925b48257605dc89e6c93b48e67915c` | Canonical source branch. |
 | PM continuity branch | `project-continuity-context-2026-12-26` (resolve live branch HEAD) | Contains this index and the PM documents; delivered through PR #9. Do not rely on cached branch-head SHAs. |
-| PM documents | `PM_STATE.md` blob `9b4f241d3e8ca732eefcb7672a894cbe93175aab`; `CONTINUITY_CONTEXT.md` blob `64efc64f9cc94885bb929d9d13fa57745ec59966` | Current PM references on the continuity branch at this reconciliation. Fetch fresh blobs each session. |
+| PM documents | `PM_STATE.md` and `CONTINUITY_CONTEXT.md` on the PM continuity branch | Current references on this branch. Fetch live file contents and blobs each session; do not cache PM_STATE identities in this index because the rolling record changes. |
 | PR #9 | [Open draft PR](https://github.com/ianbencher-hash/localai/pull/9) | PM continuity-document delivery; unmerged. Fetch live head and status. |
 | PR #11 | [Open PR](https://github.com/ianbencher-hash/localai/pull/11), head `85da63a6ef4a7049d2fd9ebdaa06de8c3d7d6ba4` | Executioner continuity delivery; one changed file, unmerged. |
 | PR #16 | [Open PR](https://github.com/ianbencher-hash/localai/pull/16), head `ef7af0047ca0c23a990b751e9de8eac1e32c6375` | Validation package v0.5.0-validation.6 candidate; unmerged and blocked from target installation by scene preservation coverage. |
 | Issue #5 latest handoff | [Comment 8111357651](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8111357651) | Executioner reports all three local scene identities match accepted Phase 2.3 predecessors; awaits a written PM correction order. |
 
-At this reconciliation, PR #9's PM documents are the intended PM continuity references. The different PM_STATE copy on default `main` contains older/conflicting operational instructions. The current PM_STATE blob was refreshed to `9b4f241d3e8ca732eefcb7672a894cbe93175aab` after the index was created; verify this and the live PR #9 head on each new session. Do not use that copy as the current PM state while PR #9 remains unmerged; inspect live PR #9 and its branch. Once PR #9 is merged, confirm the resulting `main` paths and blobs before changing the locator.
+At this reconciliation, PR #9's PM documents are the intended PM continuity references. The different PM_STATE copy on default `main` contains older/conflicting operational instructions. Fetch the live PM_STATE and CONTINUITY_CONTEXT files on every new session; do not treat cached blob identities in handovers as current. Do not use that copy as the current PM state while PR #9 remains unmerged; inspect live PR #9 and its branch. Once PR #9 is merged, confirm the resulting `main` paths and blobs before changing the locator.
 
 ## 8. Update and handoff protocol
 
