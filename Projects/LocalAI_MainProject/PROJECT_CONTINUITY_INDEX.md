@@ -14,14 +14,16 @@ This file does **not** replace the rolling PM record, the stable architecture re
 
 ## 2. Required reading and verification order
 
-Every new PM, project-assistance, continuity or review session must:
+Every new PM, project-assistance, continuity or review session must follow this sequence:
 
-1. Read this index first to understand the document map, ownership and source hierarchy.
-2. Read [PM_STATE.md](./PM_STATE.md) second. It is the rolling operational record: current status, decisions, orders, acceptance, risks and next action.
-3. Read [CONTINUITY_CONTEXT.md](./CONTINUITY_CONTEXT.md) third. It preserves durable architecture, rationale, long-lived requirements and historical provenance. It is not the live status ledger.
+1. Read [PM_STATE.md](./PM_STATE.md) first. It is the rolling operational record: current status, decisions, orders, acceptance, risks and next action.
+2. Read [CONTINUITY_CONTEXT.md](./CONTINUITY_CONTEXT.md) second. It preserves durable architecture, rationale, long-lived requirements and historical provenance. It is not the live status ledger.
+3. Read this index third when establishing the document map, ownership, source hierarchy and handoff protocol. This index does not outrank either PM record.
 4. Read the current [Executioner state record](https://github.com/ianbencher-hash/localai/blob/executioner-state-continuity/EXECUTIONER_STATE.md) from the Executioner-owned branch. Do not edit it from the PM role.
 5. Verify live GitHub state before making a decision: `main`, the PM-document branch/PR, relevant feature PRs and branch heads, Issue #5's latest comments, changed files, exact source identities, workflow runs and artifact identities where relevant.
 6. Reconcile that evidence with the user's latest explicit decisions and target-machine evidence. Then state what is confirmed, user-reported, inferred, planned, untested or superseded.
+
+A previous chat's final response, memory summary or handover is a locator for this procedure, never an authority substitute.
 
 **Do not inherit the final message of a previous chat as authority.** A handover summary is a locator and a lead for verification, not a replacement for the source records.
 
@@ -29,9 +31,9 @@ Every new PM, project-assistance, continuity or review session must:
 
 | Record | Owner | Purpose | How to treat it |
 |---|---|---|---|
-| **PROJECT_CONTINUITY_INDEX.md** (this file) | PM | Entry point, reading order, document map, authority hierarchy and handoff rules. | Read first. Keep it concise and update it when document locations, ownership or protocol change. |
-| [PM_STATE.md](./PM_STATE.md) | PM | Rolling operational status, current PM orders, decisions, acceptance, risks and next action. | Read second. Update after every materially relevant PM decision or response. Do not use old embedded snapshots as current when a newer checkpoint supersedes them. |
-| [CONTINUITY_CONTEXT.md](./CONTINUITY_CONTEXT.md) | PM | Stable project goals, architecture, rationale, durable constraints, provenance and selected historical decisions. | Read third. Update only when durable context changes, not for every operational event. |
+| **PROJECT_CONTINUITY_INDEX.md** (this file) | PM | Document map, ownership, authority hierarchy and handoff rules. | Read third, after PM_STATE and CONTINUITY_CONTEXT. Keep it concise and update it when document locations, ownership or protocol change. |
+| [PM_STATE.md](./PM_STATE.md) | PM | Rolling operational status, current PM orders, decisions, acceptance, risks and next action. | Read first. Update after every materially relevant PM decision or response. Do not use old embedded snapshots as current when a newer checkpoint supersedes them. |
+| [CONTINUITY_CONTEXT.md](./CONTINUITY_CONTEXT.md) | PM | Stable project goals, architecture, rationale, durable constraints, provenance and selected historical decisions. | Read second. Update only when durable context changes, not for every operational event. |
 | [EXECUTIONER_STATE.md](https://github.com/ianbencher-hash/localai/blob/executioner-state-continuity/EXECUTIONER_STATE.md) | Executioner | Implementation assignment, source/test evidence, branch identity, handoff and Executioner stop point. | Read after PM documents. Executioner maintains this record. PM reads it but does not edit it. |
 | [Issue #5](https://github.com/ianbencher-hash/localai/issues/5) | PM tracking record, with role-authored comments | Chronological work orders, amendments, handoffs, reviews and acceptance decisions. | Read the latest relevant comments and follow their links. A handoff is not a PM order; an old order may be superseded. |
 | [PR #9](https://github.com/ianbencher-hash/localai/pull/9) | PM document delivery | Carries the PM index, rolling state and stable context together. | Documentation-only, draft and unmerged at the last reconciliation. |
@@ -117,5 +119,5 @@ Keep public repository documents public-safe. Do not place raw private conversat
 
 ---
 
-**Current entry point:** this file.  
-**Current operational status:** always read the live [PM_STATE.md](./PM_STATE.md) and verify the linked GitHub records before acting.
+**Operational starting point:** read the live [PM_STATE.md](./PM_STATE.md) first, then [CONTINUITY_CONTEXT.md](./CONTINUITY_CONTEXT.md).  
+**Document map:** read this index third. Always verify the linked GitHub records before acting.
