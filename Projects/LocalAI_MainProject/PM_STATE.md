@@ -1209,4 +1209,4 @@ The previously selected user-operated TaskScale / Sequential Drift target-valida
 
 Phase 4 and the next benchmark batch remain deferred. No target installation, runtime/model/API/inference, smoke, telemetry, queue, benchmark or workstation operation occurred during this PM review.
 
-PM acceptance comment: to be added to PR #16 and Issue #5 after the state commit is verified.
+PM acceptance comments: [PR #16 comment 8110310011](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8110310011) and [Issue #5 comment 8110310443](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8110310443).
