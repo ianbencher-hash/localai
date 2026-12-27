@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (TaskScale correction order's accepted Phase 2.3 source pin corrected and verified; Executioner may resume bounded work; validation.6 remains held).
+**Last updated:** 2026-12-27 (56-path overlap audit reviewed and accepted as path-complete; thermal predecessor provenance verified; fixture/lifecycle extension ordered; target installation remains held).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -48,20 +48,45 @@ A handover, memory summary or previous chat's final response is a locator for th
 
 The user explicitly prefers the PM to request focused, read-only workstation scans when local target state is the authoritative evidence source or when a user-run scan is materially faster and more reliable than extended GitHub crawling. Do not avoid asking the user to perform work merely on the assumption that users prefer not to be bothered. The user is willing to spend additional time and effort for the best result. Give precise scope, outputs and non-mutation boundaries; avoid duplicate scans and known-inferior routes.
 
-The user has returned a result from the corrected `Check_LocalAI_ExecutionCampaign_56_Path_Identities.bat` scan:
-- 50 of the 56 package paths report PRESENT; six report MISSING.
+The corrected `Check_LocalAI_ExecutionCampaign_56_Path_Identities.bat` report and the exact validation.6 manifest comparison have now been returned and reviewed:
+- 50 of 56 package paths report PRESENT; six report MISSING.
 - All six reported-missing paths are diagnostic scripts under `Launcher/Engine/Diagnostics`.
 - No path reports NON_FILE or ERROR.
-- The three TaskScale scene SHA-256 values still match the previously confirmed raw identities.
-- Both Git-blob columns incorrectly show `da39a3ee…`, the SHA-1 of empty content, for every present path including non-empty files. These columns are invalid and must not be used for identity decisions. This is a checker defect, not evidence that target files are empty or damaged.
+- All 50 present-file raw SHA-256 and byte-length pairs were compared against the exact PR #16 validation.6 artifact manifest. The three TaskScale scene SHA-256 identities match their accepted Phase 2.3 source.
+- Both Git-blob columns incorrectly show `da39a3ee5e6b4b0d3255bfef95601890afd80709`, the SHA-1 of empty content, for every present path including non-empty files. These columns are invalid and must not be used for identity decisions. The checker defect's root cause remains unisolated. Do not repeat the scan merely to regenerate the same invalid columns.
 
-PM independently inspected the package-manifest construction in the exact PR #16 head `ef7af0047ca0c23a990b751e9de8eac1e32c6375`, workflow blob `11966629113d6244e98137ae4732679faff03a7a`. The workflow copies each source file byte-for-byte into the payload, then computes `Get-FileHash -Algorithm SHA256` and records that raw SHA-256 plus byte length in the `Files[]` manifest. Accordingly, the scan's raw SHA-256 and byte length can be compared directly against each package manifest entry for exact-current-package classification.
+### PM review — 56-path overlap audit and thermal predecessor decision
 
-Executioner must still provide the path-by-path 56-entry disposition: compare the 50 present raw SHA-256/length pairs to the exact package manifest; classify an older version as an accepted predecessor only where its raw SHA-256/length matches independently verified immutable fixture bytes or equivalent exact provenance; classify the six MISSING entries as missing-at-scan-time; keep all unknown/mismatched states fail-closed. The broken Git-blob columns do not block exact raw package matching, but they cannot be used to prove a normalized historical identity. Do not repeat the full scan or broad GitHub crawl; only request a targeted read-only identity calculation for a specific path if its existing SHA-256/fixture evidence cannot resolve its disposition.
+**Disposition: accept the audit as path-complete and the 56 path identities as classified. It is not target-install-ready.** PR #16 was live-verified open, non-draft and unmerged at head `ef7af0047ca0c23a990b751e9de8eac1e32c6375`, base `64e15eebab04608872ad076198a9189541f9000f`, with the same 30 changed paths required by the original order. The report identifies artifact `17951733696` from PR workflow `52050931835`; outer artifact length 371,211 bytes and SHA-256 `bfa0fb44db1033de7e8fa07b343cac826d05db8f47b3c8899e0dc1dcda345f20`; inner installer ZIP length 378,185 bytes and SHA-256 `a97ba63f086561ec0be61933b0d6fc1bf9cadca1f2488fb9d7a0228c7f1a4f4a`. The returned artifact audit reports 56/56 manifest payload paths, SHA-256 values and byte lengths matching the ZIP.
 
-PM received the aggregate scan summary but not the raw 50-row hash table in this chat turn. Do not treat the audit as complete until the Executioner has compared the actual report values against the manifest and returned the full path-by-path classification. The current evidence resolves the earlier presence-inventory gap; it does not authorize installation, target modification, runtime, CI, package changes or benchmarks.
+The complete path disposition is:
+- **31** exact current-package matches.
+- **5** established historical predecessors with existing baseline and fixture evidence: three TaskScale v0.1.3 module/runner/utility files, TaskScale ExecutionPolicy, and Qwen35Inference runner.
+- **2** protected Standalone Workbench v0.17.0 files: preserve-only.
+- **3** TaskScale scenes: exact predecessor identities pinned to accepted Phase 2.3 commit `33e64c7f977efaa61a9c301a954614da1c122264`, but required path-specific installer baselines and immutable workflow/lifecycle fixtures remain outstanding.
+- **2** thermal-pacing files: exact historical predecessor identities independently established at immutable commit `145f7d706d20f2610c8daa61c9680f8f32737eea` (details below); CI fixture and actual-installer lifecycle coverage remain outstanding.
+- **7** unrecognized/mismatched existing files: remain fail-closed. No new baseline is authorized for these paths.
+- **6** diagnostic scripts: explicitly missing at scan time; they are new-file additions, not existing-file overwrite conflicts.
 
-The PM's clarification is recorded in [Issue #5 comment 8112976677](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8112976677).
+The thermal files' two existing path-specific SHA-256 baseline values in the exact installer are confirmed against the immutable source commit `145f7d706d20f2610c8daa61c9680f8f32737eea`. PM independently fetched each exact path and verified Git blob, raw SHA-256 and byte length:
+- `LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1`: Git blob `b0460c5374838ee17717d4821c785788aad359f3`; SHA-256 `380bba39a9f3d31bbf6b26a7b075ac537cc27691c6953774c4fbabc88cb0d2a7`; 6,723 bytes.
+- `LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1`: Git blob `750573a0e693ab2ca6ad6b8dbf295ff8f9c335be`; SHA-256 `edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52`; 3,446 bytes.
+
+**PM decision:** the existing collector-derived path-specific baselines, now corroborated by exact immutable Git source identities, are sufficient to establish these two files as known historical predecessors. They are not sufficient to close the installer-validation gate without reproducible workflow fixtures and actual-installer lifecycle tests. The existing validation workflow already checks out commit `145f7d...` for the Qwen35Inference runner, but its sparse checkout currently includes only `run.ps1`.
+
+### Current Executioner follow-up and acceptance boundary
+
+The original bounded scene-preservation and complete-overlap order remains at [Issue #5 comment 8112393479](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8112393479), with the corrected Phase 2.3 source pin. PM reviewed the completed audit and issued a supplementary bounded fixture-coverage order at [Issue #5 comment 8113284334](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8113284334). It directs Executioner to:
+1. Revalidate PR #16 exact head/base/state/diff before any edit; stop on drift.
+2. Extend the existing immutable commit `145f7d...` fixture checkout to include both thermal files, verifying exact Git blobs, raw SHA-256 and lengths.
+3. Keep the two existing thermal path-specific baseline values unchanged; add source-provenance comments if needed.
+4. Exercise both exact thermal predecessors in an actual-installer positive disposable transaction, and separately one-byte-tampered versions of each in fail-before-apply negative transactions with full workspace path/SHA-256 before/after equality.
+5. Complete the original three-scene path-specific baselines, immutable fixtures, positive transaction and independent one-byte-tamper negative transactions.
+6. Keep all seven unrecognized paths fail-closed, preserve the exact Workbench pair, add no speculative baseline, run the required exact-head Windows PowerShell 5.1 PR and package-push workflows, inspect the resulting artifact/inner ZIP, and stop for PM review.
+
+No second full scan is needed. Use the existing scan and artifact evidence. No target installation/retry, target file modification, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion, PR merge or workstation setting change is authorized. The audit's acceptance is not authorization to install.
+
+PM review and supplementary scope are recorded in [Issue #5 comment 8113284334](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8113284334).
 
 ### Executioner bug-list / defect-record discovery — 2026-12-27
 
