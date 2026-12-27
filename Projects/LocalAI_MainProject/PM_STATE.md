@@ -1858,3 +1858,16 @@ Engineering must keep PR #18 draft and documentation-only. OM is to register/dis
 ### Authorization unchanged
 
 No final architecture acceptance and no Executioner order. No code/configuration/installer/test-harness implementation; no target/workstation/power operation; no P6 target tests; no model/runtime prep or launch; no inference, qualification, benchmark or queue; no changes to the Prepared 72-job campaign or `E:\\RAG`; no merge or release. P6-A implementation must receive a separate PM order and independent verification before P6-B implementation. User-reported OM onboarding does not itself alter departmental authority.
+
+
+### PM decision publication — 2026-12-28
+
+The controlling PM decision and review disposition have been published:
+- Decision artifact: `PM_DECISION_DEPARTMENTAL_REVIEWS_AND_R1_ADMISSION_UX_2026-12-28.md`, verified blob `eb5e5a7505bacc54c0fc6a71695554af272b8c31`.
+- Issue #5 PM reconciliation/order record: [comment 8133614854](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8133614854).
+- PR #18 PM disposition: [comment 8133615341](https://github.com/ianbencher-hash/localai/pull/18#issuecomment-8133615341).
+- PM_STATE and continuity index were both fetched back and verified after their corresponding updates.
+
+The user reports that OM is hired and onboarded. PM now expects OM to register and operationally dispatch the bounded Engineering correction assignment as the next tracked order, pinning current PR #18 head `f0155615410534980c1d70ddd609df7511bfb6c6`, the controlling PM Decision 05 and the accepted Design baseline. OM must track the corrected submission and subsequent Design/QC review receipts. This expectation does not imply the OM dispatch has already occurred.
+
+PR #18 remains open, draft and unmerged at the pinned head. No Executioner order has been issued.
