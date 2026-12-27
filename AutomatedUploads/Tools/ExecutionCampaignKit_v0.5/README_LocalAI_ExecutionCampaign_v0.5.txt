@@ -35,6 +35,10 @@ INSTALLATION
    diagnostics plus the integrated execution-campaign diagnostics.
 7. Restart Start_LocalAI.bat.
 
+PACKAGE REVISION
+----------------
+Validation package metadata: 0.5.0-validation.3.
+
 COMPATIBILITY
 -------------
 - The exact recognized user-local Standalone Workbench v0.17.0 run.ps1/module.json
@@ -44,11 +48,12 @@ COMPATIBILITY
   cooldown policy.
 - The Pipeline Runner, selected-model configuration bridge and the new integrated
   Execution Campaign module are installed separately.
-- The exact inventoried Qwen35Inference runner (Git blob
-  b7a5b16d3eb20e2a233f761461332715329ffc95; SHA-256
-  bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2; 48,614
-  bytes) is recognized as an exact upgrade source. The package replaces it with
-  the newer runner containing guarded Qwen3.6 cleanup and the separate Qwen4 route.
+- The exact inventoried Qwen35Inference runner is recognized as an exact upgrade
+  source. Its raw Git blob is b7a5b16d3eb20e2a233f761461332715329ffc95; raw SHA-256 is
+  bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2; length is 48,614 bytes. The installer's existing CRLF-normalizing
+  helper resolves that file to compatibility hash 0c222d3ae5af5adda98f5c108aeb03e0aac072c9, which is the single
+  historical baseline accepted for this path. The package replaces it with the
+  newer runner containing guarded Qwen3.6 cleanup and the separate Qwen4 route.
 - Exact canonical Git blob baselines are checked after normalizing Windows CRLF
   checkout line endings; missing new-payload destinations are treated as additions.
 - Any existing unknown or partially modified file is rejected before installation.
