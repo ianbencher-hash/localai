@@ -1,0 +1,113 @@
+LOCALAI EXECUTION CAMPAIGN v0.5 - VALIDATION PACKAGE HANDOFF
+===============================================================
+
+PACKAGE STATUS
+--------------
+This is the separately authorized validation package, not the final consolidated
+project delivery. Package version: 0.5.0-validation.1.
+Package identity in Payload/UpdateManifest.json remains
+LocalAI_ExecutionCampaign_v0.5 so the existing fail-closed installer can validate
+the payload. The outer archive is named
+LocalAI_ExecutionCampaign_v0.5_validation_install.zip.
+
+SOURCE LINEAGE
+--------------
+The integration package includes:
+- PR #7 accepted Execution Campaign v0.5 base, exact head
+  8d164b4fb2d58fef83e7d5c836360f0c6932871d.
+- PR #8 accepted Qwen3.6/Execution Campaign continuation, exact head
+  64e15eebab04608872ad076198a9189541f9000f.
+- PR #10 accepted Workbench v0.17.0 preserve-only installer regression,
+  exact head 5e7c421f187f6e30abb4954e206c1718923e72b6.
+- PR #12 accepted Qwen3.6 RustingStrata 1.8.9 cleanup, exact head
+  decce80f937dddb32c536e4bc69ef866420d6a01.
+- PR #13 accepted Swift Qwen4 RustingStrata 1.8.9 route, exact head
+  bf647bfa046b952e49e5148ef8d02050da124521.
+- PR #14 accepted TaskScale/Sequential Drift RuntimeManager orchestration,
+  exact head 33e64c7f977efaa61a9c301a954614da1c122264.
+- PR #15 accepted workload-aware thermal pacing and caller reconciliation,
+  exact head 39a9327913d68a7ea1d84dd148940df992f24d3d.
+
+All original PRs remain open and unmerged. This validation integration does not
+merge them or authorize their merge.
+
+PACKAGE CONTENTS
+----------------
+The update contains the accepted Execution Campaign and Qwen runtime sources,
+the TaskScaleDrift v0.1.3 module and manifest, shared utilities, three scenes,
+serial ExecutionPolicy, shared ThermalPacing source and synthetic regression
+scripts. RuntimeManager and KoboldCpp are the accepted PR #8 implementations
+reconciled by PR #14. No model or runtime binary is packaged.
+
+PACKAGE INTEGRITY / UPGRADE POLICY
+----------------------------------
+The generated Payload/UpdateManifest.json records an exact path, byte length
+and SHA-256 for every payload file. The installer validates manifest identity,
+unique/allowlisted paths, complete inventory, byte lengths, SHA-256, PowerShell
+ASCII-only syntax/parse and JSON before applying changes.
+
+The three exact previously inventoried TaskScale v0.1.3 files are recognized as
+upgrade baselines:
+- TaskScaleDrift/module.json:
+  18e269dfb672a2d6d3f896aab024514953e62ec06313ebd0975d3089bebd3f46
+- TaskScaleDrift/run.ps1:
+  4d1e9f8c73a7490454fccf5baa5b13c7a4c90b7955d50ad75c0cc1477bb7df31
+- TaskScaleDriftUtilities.ps1:
+  ad5b69bc0faabb935344fbdc5f6269ff0800e9d7189bbb83be55ddf2e4bdb4ca
+
+The installer does not accept broad version ranges or unknown content. New
+scene and policy files are additions only where no existing file is present.
+The Workbench v0.17.0 runner/module pair is preserved only when both exact
+expected SHA-256 values match. A partial or modified pair is rejected before
+apply.
+
+VALIDATION EVIDENCE
+-------------------
+The Windows PowerShell 5.1 workflows run source parsing, policy and module
+contract checks, Qwen synthetic lifecycle regressions, TaskScale/Sequential
+Drift orchestration and thermal-pacing regressions, and the actual installer
+lifecycle suite in disposable workspaces.
+
+The lifecycle suite covers:
+- clean installation;
+- upgrade from exact historical Execution Campaign sources;
+- upgrade from exact previously inventoried TaskScale v0.1.3 module, runner
+  and utility bytes;
+- idempotent second application;
+- exact Workbench v0.17.0 pair preservation;
+- rejection of a partial Workbench pair before apply, with no workspace changes;
+- rollback after an injected interruption.
+
+These are source/CI and disposable-workspace results. They are not evidence of
+installation or successful operation on the user's workstation.
+
+INSTALLATION HANDOFF
+--------------------
+No installation is performed by the package build. The user controls whether
+and when this validation package is installed.
+
+When the user separately approves installation:
+1. Verify the archive SHA-256 supplied alongside the archive.
+2. Close LocalAI and ensure no active runtime is left running.
+3. Extract the full archive outside the C:\\LocalAI workspace.
+4. Run Install_LocalAI_ExecutionCampaign_v0.5.bat.
+5. Stop if preflight reports an unknown/unsupported file. Do not bypass or widen
+   the installer allowlist.
+6. Review the exact files changed, backup folder, and post-install diagnostic
+   output. The installer skips exact current payload files and preserves the
+   recognized Workbench v0.17.0 pair.
+7. Keep the runtime stopped until the user separately authorizes target smoke
+   validation.
+
+TARGET ACTIVITY EXCLUDED
+------------------------
+This package build does not install anything on the user's machine and does not
+start any runtime, model, API, benchmark, telemetry collector, or queue.
+
+Target-side smoke testing, telemetry monitoring and the specifically authorized
+TaskScale/Sequential Drift queue execution remain under the user's control.
+No Qwen3.6 semantic pilot, Qwen4 technical/semantic qualification, full campaign
+matrix, 100-row nightly plan, Phase 4 menu work or next benchmark batch is
+released by this package.
+
+A later consolidated delivery package may supersede this validation package.

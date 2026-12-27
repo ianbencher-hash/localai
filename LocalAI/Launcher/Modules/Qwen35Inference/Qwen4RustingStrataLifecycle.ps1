@@ -208,7 +208,8 @@ function Start-Qwen4Server {
         Executable=$validated.Inputs.RuntimePath;RuntimeSha256=[string]$validated.Gate.Runtime.Sha256;FirstShard=$validated.Inputs.FirstShard
         SecondShard=$validated.Inputs.SecondShard;PlePath=$validated.Inputs.PlePath;ContextTokens=[int]$ContextTokens;Port=8081;ProcessId=0
         ProcessStartTimeUtc='';CommandLine=$argumentLine;StdOutPath=$stdout;StdErrPath=$stderr;StartedAt=(Get-Date).ToString('o')
-        ApiModelId='';HealthStatus='NotChecked';ResourceSamples=@();SmokeStatus='NotRequested';UnloadStatus='NotAttempted';StopPhase='NotStarted';StopFailure=''
+        ApiModelId='';ApiContextTokens=0;ApiTotalSlots=0;HealthStatus='NotChecked';ResourceSamples=@();LoadedAt='';Failure=''
+        SmokeStatus='NotRequested';UnloadStatus='NotAttempted';UnloadResponse=$null;StopPhase='NotStarted';StopFailure='';StopMessage='';StoppedAt=''
     }
     Write-Qwen4Json -Record $state -Path $StatePath
     $environmentNames=@('STRATA_NO_UPDATE_CHECK','STRATA_VERBOSE')

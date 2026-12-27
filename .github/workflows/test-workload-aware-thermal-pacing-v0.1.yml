@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - workload-aware-thermal-pacing-v0.1
+      - validation-package-integration-2026-12-27
     paths:
       - 'LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1'
       - 'LocalAI/Launcher/Engine/Compute/TemporaryProcessorCeiling.ps1'
@@ -22,6 +23,7 @@ on:
   pull_request:
     branches:
       - koboldcpp-taskscale-runtimemanager-v0.1
+      - qwen36-semantic-pilot-readiness-v0.1
     paths:
       - 'LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1'
       - 'LocalAI/Launcher/Engine/Compute/TemporaryProcessorCeiling.ps1'

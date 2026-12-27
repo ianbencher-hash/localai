@@ -24,6 +24,19 @@ $requiredFiles=@(
     'Launcher/Engine/PipelineEngine.ps1',
     'Launcher/Engine/SelectedModelConfiguration.ps1',
     'Launcher/Engine/Compute/ThermalPacing.ps1',
+    'Launcher/Modules/TaskScaleDrift/module.json',
+    'Launcher/Modules/TaskScaleDrift/run.ps1',
+    'Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1',
+    'Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json',
+    'Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json',
+    'Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json',
+    'Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json',
+    'Launcher/Engine/Diagnostics/Test-TaskScaleRuntimeOrchestrationV01.ps1',
+    'Launcher/Engine/Diagnostics/Test-TaskScaleThermalPacingV01.ps1',
+    'Launcher/Engine/Diagnostics/Test-ThermalPacingCallerContractsV01.ps1',
+    'Launcher/Engine/Diagnostics/Test-TemporaryProcessorCeilingTransactionV01.ps1',
+    'Launcher/Engine/Diagnostics/Test-Qwen36RustingStrataAutoCleanup.ps1',
+    'Launcher/Engine/Diagnostics/Test-Qwen4RustingStrataMenuRouting.ps1',
     'Launcher/Modules/StandaloneBenchmarks/run.ps1',
     'Launcher/Modules/StandaloneBenchmarks/module.json',
     'Launcher/Modules/PipelineRunner/run.ps1',
@@ -270,6 +283,15 @@ $baselineHashes=@{
         '8f43340ef394c0758f9178deb9b3ca8ab9a70f799ac82be5dbd6e898c94d8987'
     )
 
+    'launcher/modules/taskscaledrift/module.json'=@(
+        '18e269dfb672a2d6d3f896aab024514953e62ec06313ebd0975d3089bebd3f46'
+    )
+    'launcher/modules/taskscaledrift/run.ps1'=@(
+        '4d1e9f8c73a7490454fccf5baa5b13c7a4c90b7955d50ad75c0cc1477bb7df31'
+    )
+    'launcher/engine/benchmarks/taskscaledriftutilities.ps1'=@(
+        'ad5b69bc0faabb935344fbdc5f6269ff0800e9d7189bbb83be55ddf2e4bdb4ca'
+    )
 }
 function Test-ExactStandaloneWorkbenchV017Pair {
     param(
@@ -486,6 +508,24 @@ if($qwen4LifecycleText -notmatch '/api/unload' -or $qwen4LifecycleText -notmatch
 $selectionEngineText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Engine\SelectedModelConfiguration.ps1') -Raw -Encoding UTF8
 if($runnerText -notmatch 'Invoke-PipelineBenchmarkCampaign' -or $runnerText -notmatch 'ReasoningSourceRequired' -or $runnerText -notmatch 'BenchmarkOnly'){throw 'Pipeline pilot runner is missing its campaign, benchmark-menu or trace-source safeguards.'}
 if($runnerText -notmatch 'Get-LocalAISelectedModelConfiguration' -or $selectionEngineText -notmatch 'GenerationPresetSidecarSHA256' -or $selectionEngineText -notmatch 'Get-LocalAIPreset'){throw 'Pipeline runner is missing the verified selected-model preset bridge.'}
+$taskScaleModule=Get-Json (Join-Path $payload 'Launcher\Modules\TaskScaleDrift\module.json')
+$taskScalePolicy=Get-Json (Join-Path $payload 'Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json')
+$taskScaleRunnerText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\TaskScaleDrift\run.ps1') -Raw -Encoding UTF8
+$taskScaleRequiredPaths=@(
+    'Config\Benchmarks\TaskScaleDrift\Scenes\TaskScaleLadder.json',
+    'Config\Benchmarks\TaskScaleDrift\Scenes\SequentialRpgDrift.json',
+    'Config\Benchmarks\TaskScaleDrift\Scenes\RefusalCalibration.json',
+    'Launcher\Engine\Benchmarks\TaskScaleDriftUtilities.ps1',
+    'Launcher\Engine\PipelineEngine.ps1',
+    'Launcher\Modules\RuntimeManager\run.ps1',
+    'Launcher\State',
+    'Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json',
+    'Launcher\Engine\Compute\ThermalPacing.ps1'
+)
+if([string]$taskScaleModule.Id -cne 'task-scale-drift-benchmarks' -or [string]$taskScaleModule.Version -cne '0.1.3'){throw 'Task Scale/Drift module identity or version is incomplete.'}
+foreach($path in $taskScaleRequiredPaths){if(@($taskScaleModule.RequiredPaths) -notcontains $path){throw ('Task Scale/Drift module manifest omits required dependency: '+$path)}}
+if([int]$taskScalePolicy.SchemaVersion -ne 1 -or [string]$taskScalePolicy.ExecutionMode -cne 'Serial' -or [int]$taskScalePolicy.MaxConcurrentGenerations -ne 1){throw 'Task Scale/Drift package execution policy is not serial one-generation-at-a-time.'}
+if($taskScaleRunnerText -notmatch 'Get-LocalAIThermalPacingDecision' -or $taskScaleRunnerText -notmatch 'RefusalCalibration' -or $taskScaleRunnerText -notmatch 'TaskScaleRuntimeStartAttempted'){throw 'Task Scale/Drift runtime or pacing contract is incomplete.'}
 if(-not $preserveStandaloneV017 -and ($standaloneText -notmatch 'Get-LocalAIThermalPacingDecision' -or $standaloneText -notmatch 'RequestedPostRunIdleSeconds' -or $standaloneText -notmatch 'PostRunIdlePolicy')){throw 'Standalone runner is missing adaptive thermal pacing integration.'}
 if($preserveStandaloneV017){
     Write-Host 'Detected the exact user-local Standalone Workbench v0.17.0 pair; the existing cooldown/nightly runner and module manifest will be retained.' -ForegroundColor Cyan
