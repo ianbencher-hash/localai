@@ -197,3 +197,30 @@ This register does not authorize:
 - preserving or repairing obsolete menu options merely to make the old UI look consistent.
 
 The next project gate is Design's **LocalAI Comprehensive Product Goal-Line and System Design v0.1**, followed by PM's explicit acceptance or return for revision. Engineering remains orientation-only until that gate is passed; implementation planning and code are not authorized before PM acceptance.
+
+## 9. Engineering Architecture Independent Review — 2026-12-28
+
+**Review record:** `QC-ENG-ARCH-001`, version 0.1.0.  
+**Canonical report:** `EngineeringArchitectureReview/QC_ENGINEERING_ARCHITECTURE_REVIEW_2026-12-28.md`  
+**Reviewed PR #18 head:** `f0155615410534980c1d70ddd609df7511bfb6c6`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`.  
+**Disposition:** Return for correction; not accepted as final architecture.
+
+### 9.1 Executive findings
+
+- **ARCH-01 — Blocking:** Crosswalk capability-to-requirement and reverse mappings disagree. After excluding explicitly cross-cutting wildcard requirements, QC counted 18 forward-only and 15 reverse-only relationships.
+- **ARCH-02 — Blocking:** CAP-RPG-01 through CAP-RPG-04 are marked Deferred in the crosswalk despite PM's required Later release normalization. Expected corrected roadmap counts: 29 First release, 10 Later release, 5 Deferred, 2 Future possibility.
+- **ARCH-03 — Blocking for P6-B:** GT-08/GT-09 process-based benchmarks are named, but the P6-B interface lacks an explicit process-launch contract and its tests do not assert zero benchmark process starts on failed prerequisites.
+- **ARCH-04 — Concern / P6-A gate:** P6-A needs explicit Global Mutex and ProgramData ACL provisioning, existing-object ACL verification and owner-thread lifecycle tests. The API path is technically plausible; target execution is unverified.
+- **ARCH-05 — Not demonstrable / hard P6-B gate:** Open WebUI request admission at the real transport boundary is not established. Engineering/Design/PM must choose a concrete supported integration or prevent the direct unsupported route and provide a supported alternative.
+- **ARCH-06 — Concern:** Route Inventory §10.4 retains stale wording that the Qwen35Inference action map is incomplete, although §10.5 and Engineering's slate say it is complete.
+- **ARCH-07..10 — Pass at architecture-document level:** ID counts and independent capability state dimensions; 16 BR/6 IR/6 NR/9 GT route inventory and 25-action Qwen map; host transaction/restore invariants; immutable plan/attempt and P6-A-before-P6-B gate. These are document/source-level findings, not executed tests.
+
+### 9.2 Evidence maturity and limits
+
+QC independently checked the 46 capability IDs and 70 requirement IDs against the PM-accepted Design v0.1.0 baseline hash in the Library. The package's declared source scan was independently bounded by fetching PR #16 candidate tree `83e9dcbe8155a8b91d1af60bc308428c88c38c61`: 727 blobs total and 58 files matching the specified LocalAI paths/extensions. The tree count and selected-file count are verified; the scan remains static and bounded. It does not cover external Open WebUI source, target-local files, arbitrary scripts or runtime behavior.
+
+No P6-A/P6-B tests, package, installation, runtime, power-setting operation, inference or benchmark was performed. All pass findings in the report are architecture/repository-evidence findings only. Open WebUI remains a hard future P6-B acceptance gate. P6-B remains dependent on independently verified P6-A.
+
+### 9.3 Next QC action
+
+Engineering owns all corrections to its five PR #18 documents. QC must not edit those documents. After Engineering submits a revised PR head, QC will identify the exact new head and changed paths and perform a delta review. No conclusion transfers automatically to a changed revision. The full independent matrix, source identities, acceptance implications and Microsoft API references are in the canonical report linked above.
