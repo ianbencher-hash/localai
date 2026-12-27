@@ -1,18 +1,62 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (validation package v0.5.0-validation.3 accepted at source/CI level; target installation retry awaits separate user authorization)
+**Last updated:** 2026-12-27 (continuity index established; validation.6 remains held after TaskScale scene preflight refusal; scene identities confirmed; correction order pending).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
 
 ## Mandatory startup procedure for continuity chats
 
-1. Read this file first for the latest recorded PM state.
-2. Read [CONTINUITY_CONTEXT.md](./CONTINUITY_CONTEXT.md) for stable architecture, rationale, governance and provenance.
-3. Verify live GitHub state before making decisions: default `main`, relevant branch heads, PR status/diffs/comments, and exact source blobs.
-4. Treat the newest explicit user decision and latest PM-issued order as controlling. Older summaries, proposals and assistant suggestions are not authority.
-5. At the end of every response that adds or changes materially relevant project information, update this rolling record on GitHub. Record what changed, evidence/source, authorization status and next decision. Do not update for unrelated conversation.
-6. Never claim a GitHub update succeeded until the tool confirms it. If unable to update, state that clearly and provide the exact proposed update for the next session.
+1. Read this file first from the live PM continuity branch, not an assumed copy on `main`.
+2. Read [CONTINUITY_CONTEXT.md](./CONTINUITY_CONTEXT.md) second for stable architecture, rationale, governance and provenance.
+3. Read [PROJECT_CONTINUITY_INDEX.md](./PROJECT_CONTINUITY_INDEX.md) third for the document map, ownership and source hierarchy.
+4. Read the current Executioner-owned `EXECUTIONER_STATE.md` from branch `executioner-state-continuity`. Do not edit it from the PM role.
+5. Verify live GitHub state: canonical `main`, PM-document branch and PR #9, relevant feature PRs and branch heads, PR diffs/comments/reviews, Issue #5's latest relevant comments, changed files, exact source identities, workflow runs and artifact identities where relevant.
+6. Reconcile these records with the user's latest explicit decisions and target-machine evidence. Clearly label claims as confirmed, user-reported, inferred, planned, untested or superseded.
+7. At the end of every materially relevant PM response, update this rolling record on GitHub with the changed fact, evidence, authorization status and next decision. Do not update it for unrelated conversational turns.
+8. Verify every GitHub write by fetching the resulting file and confirming the returned blob/commit identity. Never claim an update succeeded before confirmation.
+
+A handover, memory summary or previous chat's final response is a locator for this procedure, not an authority source.
+
+## Current PM checkpoint — 2026-12-27
+
+**This section supersedes older operational snapshots and status statements elsewhere in this historical record unless a later PM checkpoint explicitly supersedes it.** Earlier sections remain for provenance and must not be read as current status without checking their dates and later amendments.
+
+### Current authority and document state
+
+- This conversation is operating as the **Project Manager** workspace following the user's explicit reassignment. PM owns programme scope, priorities, sequencing, written orders, risk, acceptance and PM continuity records.
+- The PM-owned continuity set is on branch `project-continuity-context-2026-12-26`, delivered through [PR #9](https://github.com/ianbencher-hash/localai/pull/9). PR #9 remains open, draft and unmerged. Do not use the older PM_STATE copy on `main` as the current operational state.
+- [PROJECT_CONTINUITY_INDEX.md](./PROJECT_CONTINUITY_INDEX.md) has been added as a structural map explaining why the three established records remain separate. It does not replace PM_STATE or CONTINUITY_CONTEXT. Required session order is PM_STATE first, CONTINUITY_CONTEXT second, index third, current Executioner record fourth, then live GitHub verification.
+- [CONTINUITY_CONTEXT.md](./CONTINUITY_CONTEXT.md) remains the durable architecture/rationale record. It has not been changed in this continuity repair.
+- [EXECUTIONER_STATE.md](https://github.com/ianbencher-hash/localai/blob/executioner-state-continuity/EXECUTIONER_STATE.md) is Executioner-owned and must not be edited by PM. Latest live PR #11 is open/unmerged, non-draft, head `85da63a6ef4a7049d2fd9ebdaa06de8c3d7d6ba4`, base `5e7c421f187f6e30abb4954e206c1718923e72b6`, with one changed file: root `EXECUTIONER_STATE.md`. Its newest scene-check section is useful, though the final embedded PR-head statement is stale and should be corrected by its owner in a future Executioner update.
+- Canonical `main` was live-verified at `3315fc1c6925b48257605dc89e6c93b48e67915c`. PM branch, PRs and main are distinct sources; verify current refs before acting.
+
+### Current implementation and target gate
+
+- [PR #16](https://github.com/ianbencher-hash/localai/pull/16) remains open, non-draft and unmerged at `ef7af0047ca0c23a990b751e9de8eac1e32c6375`, based on `qwen36-semantic-pilot-readiness-v0.1` at `64e15eebab04608872ad076198a9189541f9000f`.
+- Validation package `0.5.0-validation.6` has exact-head source/CI and package-integrity evidence: four Windows PowerShell 5.1 workflows passed; both package lifecycle runs report 502 assertions and zero failures; its 56 payload entries were independently matched to the archive. This proves the scoped source/CI/package checks only, not complete target preservation or target installability.
+- The policy-specific `ExecutionPolicy.json` historical-baseline correction is technically sound. It did not resolve all existing-target preservation requirements.
+- The user's reported target installer attempt stopped at `Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json` with an unrecognized-existing-file refusal. The Executioner identified that the three existing TaskScale scene files were absent from the installer's historical baseline map and lifecycle fixtures. The refusal occurred during preflight, before backup creation and payload copy; the user's read-only checker reported no LocalAI files changed.
+- The user supplied read-only, installer-normalized identities confirming all three local scenes match the accepted Phase 2.3 predecessors:
+  - `TaskScaleLadder.json`: Git blob `b9f508479540024a6cbb786c3d68cc136ebbec70`; raw SHA-256 `93b15c535c8fd9665a411a45da4f002bd0d420c097c2737b143b5559ea2afb22`; 29,325 bytes.
+  - `SequentialRpgDrift.json`: Git blob `d9b3e1c08f5a35654e9875c47cfb3f26f64f0430`; raw SHA-256 `b0c8da82391a4b38c4a5ba591f869224f715f840c11170e147bf38a3fef67908`; 8,482 bytes.
+  - `RefusalCalibration.json`: Git blob `5eda7eda7eb3982dd0b650bbb5c02df127c49a10`; raw SHA-256 `2f3b1a23cbb67985b8e0db4a75da1fcfb4fff50175880eaaf8982424690290ee`; 11,312 bytes.
+- The latest Executioner handoff is [Issue #5 comment 8111357651](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8111357651). It recommends adding only those exact path-specific baselines and immutable fixtures, exercising all three together with actual-installer positive and one-byte-tamper negative transactions, and auditing every pre-existing target file overlapping the full package manifest before another target attempt.
+- **No new bounded correction order has yet been issued.** Hash identity evidence is not implementation authorization. PR #16 must not be modified and the validation.6 installer must not be retried until a written PM order has been issued, reviewed, and completed. Any subsequent target installation requires separate user authorization after PM review of the replacement package.
+
+### Benchmark operating context and intent
+
+- The current delivered benchmark capability is limited to a subset of working single-module benchmarks across four models. The user estimates roughly 48 possible runs in that fallback set; they require manual launches and another button press about every 30 minutes. Other benchmark lanes are not currently working.
+- This manual intervention is a current operational burden arising in the context of earlier order-management mistakes, incomplete implementation and limited automation. Do not mischaracterize it as proof that the benchmark controller itself is fundamentally defective.
+- The user's intended programme is to repair the underlying defects and deliver a functioning installer before moving to the newer benchmark capability. The user may still run some legacy single-module benchmarks as a fallback if the delivery does not land; this does not change the priority or authorize a target action.
+- Preserve the intent that long benchmark sessions should be schedulable and resumable without requiring the user to press a button every half-hour. The design should support bounded sequencing, cooldowns, recovery and continuation, while preserving logs/evidence and thermal policy. Treat detailed implementation design and execution as separate scoped work, not as an invitation to improvise changes during a continuity repair.
+
+### Immediate PM next actions and prohibitions
+
+1. Finish reconciling the PM continuity set and verify the new index and updated rolling record on the PR #9 branch.
+2. Then issue a bounded written Executioner correction order covering the three confirmed scene baselines/fixtures, combined lifecycle transactions, and a complete package-manifest overlap audit. Require exact-head CI and artifact verification, with a stop for PM re-review.
+3. Do not authorize target installation by implication. Re-review the replacement package and target-preservation evidence first; obtain the user's separate approval before retry.
+4. No target installation/retry, local file changes, runtime/model/API/inference start, smoke, telemetry, queue execution, benchmark launch, preset promotion or merge is authorized by this continuity repair.
 
 ## Current governance and authorization
 
@@ -1213,70 +1257,8 @@ PM acceptance comments: [PR #16 comment 8110310011](https://github.com/ianbenche
 
 
 
-### User made Update after observed drift - PM feel free to edit or delete, once this is incorporated in the relevant sequence
+## Continuity reconciliation note — 2026-12-27
 
-last response from the executioner that probably isn't documented anymore here:
-Confirmed against live GitHub. All listed states and hashes still match, including PR #11’s sole changed file and the unchanged PR #16 head.
+The unstructured conversation excerpts previously appended below this point have been incorporated into the current checkpoint above and the role-authored Issue #5 handoffs. They are removed from this rolling PM file to avoid duplicating raw dialogue and leaving contradictory status statements at the end of the record. The GitHub issue comments and PR history remain the historical source.
 
-HOLD remains in effect. No source edits, package rebuild, target retry, or PR #16 modification. Awaiting a separate bounded PM order for the policy-baseline correction.
-***
-PM response:
-Confirmed. The current project state remains HOLD, with no authorization to proceed.
-
-No source edits, lifecycle-test changes, package rebuild, target retry, or PR #16 changes. The policy-baseline correction remains pending a separate bounded PM order.
-***
-user:
-then lets go at it, please. We've got progress to make.
-***
-The TaskScale policy installer defect is fixed, and the replacement package has passed its validation cycle.
-Source and CI validation passed
-What changed
-The installer now recognises exactly the accepted Phase 2.3 policy predecessor:
-- Git blob: 9ab3af8a47211069efcd517b789bd996c28814e0
-- Raw SHA-256: 0d0360420840ed0e2d53b630104f5e867ee926bfe8a4ed69a405d007ffd14d86
-- Windows CRLF SHA-256: d37232115372a037fb16c5b83053c36dcbd7f4bdbe7e85b3351d6789c45abd18
-The actual installer successfully upgraded the CRLF-formatted predecessor in a disposable workspace. A one-byte-modified copy was rejected before installation, with every workspace file path and SHA-256 unchanged.
-Validation results
-All four workflows passed
-Final commit: ef7af0047ca0c23a990b751e9de8eac1e32c6375
-
-Both package lifecycle runs reported 502 assertions, zero failures. The RuntimeManager and thermal-pacing workflows also passed on the same commit.
-
-The PR artifact was independently inspected:
-Item	Verified result
-Package	0.5.0-validation.6
-Payload entries	56
-Missing / mismatched files	0
-Outer ZIP SHA-256	bfa0fb44db1033de7e8fa07b343cac826d05db8f47b3c8899e0dc1dcda345f20
-Inner installer ZIP SHA-256	a97ba63f086561ec0be61933b0d6fc1bf9cadca1f2488fb9d7a0228c7f1a4f4a
-Download validation package 0.5.0-validation.6
-Repository state and next gate
-- PR #16 remains open and unmerged.
-- Executioner handoff on Issue #5 records the repair and evidence.
-- Earlier packages .3, .4 and .5 are marked superseded.
-- The local C:\LocalAI workspace remains untouched.
-Stop point: PM re-review of validation.6. This is not yet permission to install. The existing target-validation authorization remains held pending that review and a separate installation decision. No runtime, smoke, telemetry, queue or benchmark work was started.
-***
-User then tried to install anyway - another error. went to executioner right away. Eventually got resolved into this, after verifying my local files: 
-All three scene files are confirmed matches for the historical Phase 2.3 Git blobs:
-
-| Scene                     | Verified Git blob                          |
-| ------------------------- | ------------------------------------------ |
-| `TaskScaleLadder.json`    | `b9f508479540024a6cbb786c3d68cc136ebbec70` |
-| `SequentialRpgDrift.json` | `d9b3e1c08f5a35654e9875c47cfb3f26f64f0430` |
-| `RefusalCalibration.json` | `5eda7eda7eb3982dd0b650bbb5c02df127c49a10` |
-
-That establishes the necessary provenance for these three local files. The installer’s refusal was caused by missing preservation baselines and lifecycle fixtures, not by an unexplained local variant. The read-only check also reports no workspace changes.
-
-**The next step now requires the PM role:** a written, bounded correction order authorizing the scene-preservation repair. I will not change PR #16 or treat the hash matches as implementation authorization.I’ve recorded the result in the Executioner continuity record and posted the handoff for PM review.
-
-- [Issue #5 handoff comment](https://github.com/ianbencher-hash/localai/issues/5?utm_source=chatgpt.com#issuecomment-8111357651)
-- [PR #11, Executioner continuity](https://github.com/ianbencher-hash/localai/pull/11?utm_source=chatgpt.com)
-
-PR #11 is still open and unmerged. I verified its diff still contains **only&#x20;**`EXECUTIONER_STATE.md`. New head: `85da63a6ef4a7049d2fd9ebdaa06de8c3d7d6ba4`.
-
-PR #16 remains untouched and open at `ef7af0047ca0c23a990b751e9de8eac1e32c6375`. No installer changes, package rebuild, or target retry.
-
-**Executioner stop point:** waiting for the PM’s written correction order. The scene identity problem is now resolved; the authorization problem, naturally, is a different species.
-
-
+This update adds the continuity index, restores the mandated PM_STATE-first reading order, supersedes the stale validation.3 header, records validation.6's target-preservation blocker and the three user-verified scene identities, and records the corrected benchmark operating context. It does not authorize implementation, installation, runtime activity, inference, benchmark execution, queue release, preset promotion or merge.
