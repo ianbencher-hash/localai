@@ -483,3 +483,36 @@ No target installation/rerun, target file modification, launcher/menu operation,
 Phase 4 menu decluttering and the next benchmark batch remain deferred and unauthorized. The authorized next activity is PM re-review only.
 
 PM-owned `Projects/LocalAI_MainProject/PM_STATE.md` was re-fetched at blob `4c95d4b2fba56a9174c6efed67fa82896f0ff000` and was not modified.
+
+## Validation.3 TaskScaleDrift ExecutionPolicy preservation-guard regression — 2026-12-27
+
+**New target-install finding: validation.3 is not safe to retry.** After PM accepted validation.3 at source/CI and package-integrity level (Issue #5 comment 8110310443; PR #16 remains open/unmerged), the user reports a target installer stop at the local-file preservation guard for `Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json`. The user reports the workspace was not modified. Do not delete, rename, edit, force-replace, or bypass the guard for this local file, and do not rerun validation.3.
+
+### Read-only source verification at PR #16 head
+
+Exact PR #16 head remains `162cf6cd0896aa44678fbc30ba0ebe697c944a36`.
+
+- The package policy at `LocalAI/Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json` has Git blob `aa2829f2285705563464ad13ffaff894bc0b559b`; its content selects `WorkloadAwareThermalPacing_v1`.
+- The accepted Phase 2.3 predecessor at commit `33e64c7f977efaa61a9c301a954614da1c122264` has exact Git blob `9ab3af8a47211069efcd517b789bd996c28814e0`.
+- The installer `$baselineHashes` block has entries for TaskScaleDrift `module.json`, `run.ps1` and `TaskScaleDriftUtilities.ps1`, but no key for `config/benchmarks/taskscaledrift/executionpolicy.json`.
+- The lifecycle suite's `$taskScaleFixtureFiles` list contains only those same three source files. It has no policy fixture, positive policy upgrade transaction or negative modified-policy transaction.
+- The user reports the validation.3 package policy SHA-256 as `e16f8119560aebe8e62acf0aebc00543ed96343c6f9219c511aafa964ea0a365`; this package-byte identity has not been independently rechecked in this review.
+
+This is a separate defect from the Qwen35Inference normalized-hash correction. The current package includes the new Phase 3 policy but does not recognize the exact accepted older policy as an upgrade baseline. The preserve guard therefore correctly rejects the unknown local version before backup/copy.
+
+### Local check and required repair boundary
+
+The user's supplied PowerShell 5.1 block computes the local file's CRLF-normalized Git blob identity plus raw SHA-256. It must be run on the user's workstation; the Executioner has no access to `C:\LocalAI` and has not run that local check. Expected predecessor blob is `9ab3af8a47211069efcd517b789bd996c28814e0`. The user explicitly instructs that the local file remain untouched.
+
+A replacement validation package would require a separate bounded PM order. Proposed acceptance evidence for that order:
+1. Add only the exact accepted predecessor baseline for this exact policy path; preserve the installer hash helper semantics and fail-closed handling of unknown variants.
+2. Add an immutable prior-policy fixture with raw blob, SHA-256 and byte length recorded, and assert the actual installer helper's compatibility identity independently.
+3. Exercise a real positive installer upgrade from the exact old policy in a disposable workspace.
+4. Flip one byte in a disposable copy of the old policy; prove the installer rejects it before apply and every workspace path and SHA-256 is unchanged.
+5. Rerun the required exact-head Windows PowerShell 5.1 workflows, inspect the produced replacement package and independently verify its payload manifest before stopping for PM review.
+
+### Current stop point
+
+No installer source, lifecycle test, package, local file or target workspace was changed in response to this finding. No validation.3 rerun, target reinstallation, runtime/model/API/inference, smoke, telemetry, queue or benchmark action occurred. No change to global hash semantics, unrelated baselines, PR #16 state or merge.
+
+The live PM_STATE at branch `project-continuity-context-2026-12-26` was re-fetched at blob `012bf8704118d853c8753de669325f0048dff92d`. Its latest package decision accepts validation.3 at source/CI and package-integrity level only, does not itself authorize installation, and says a required package/install change needs a separate decision. No later PM implementation order for this policy-baseline correction was present in the live Issue #5 comment history at this checkpoint. **Stop pending that bounded PM order.**
