@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (validation package built/downloaded; target installation pending; full-scope user validation authorized; Campaign Generator design accepted in principle, implementation deferred)
+**Last updated:** 2026-12-27 (validation package downloaded; target installation pending; user-authorized validation active; Personal Owner-Operated full logging clarified; near-term offline readiness prioritized; Generator implementation deferred)
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -978,7 +978,7 @@ Existing BM-TRACK, BM-DISTILL, BM-DISTILL-CONTINUATION and BM-ROUTE are authorit
 2. Reuse the existing Execution Campaign v0.5 engine and Standalone Workbench for execution. Do not create a parallel queue runner, runtime/process owner or independent evidence archive. The generator outputs a manifest and readiness/preflight result to the correct existing backend.
 3. MVP begins with single-model and fixed-pipeline campaign modes. Comparative mode follows when matched-arm contracts are enforced. Controller-driven generation is later.
 4. First Observed Ledger version should be an append-only local projection/index over existing JSON/JSONL run artifacts and hashes. Do not introduce another database engine without demonstrated need. Preserve failed, interrupted, timeout, truncation and no-dispatch attempts; never overwrite an attempt with a retry.
-5. Session ingestion must be **opt-in**, not default. Provide metadata-only/full-content choices, session exclusion, local redaction and retention/deletion controls. Do not silently ingest private prompts/transcripts or send them externally.
+5. Logging defaults must reflect the deployment. For the user's own device, **Personal / Owner-Operated mode records all locally available session content and metadata by default**, with no recurring consent prompts and no automatic external upload. A device-level owner setting may explicitly waive the software's consent prompts for that device. For a shared or institutional deployment, provide a distinct mode with consent/notice, access, exclusion, retention and privacy controls, subject to applicable law and institutional requirements. A settings waiver cannot override binding rules. This software is not intended for public release or general distribution; any separately approved third-party installation is a bespoke deployment requiring its own review.
 6. The Certified Capability Registry has a manual PM/Benchmark Reviewer promotion process. Observed, synthetic or operational-session data cannot automatically certify a model/role/route.
 7. Time-budget mode must use conservative duration estimates including runtime transitions, recovery and thermal pacing, and must select complete eligible trials or matched blocks only. Never lower MaxTokens, omit obligations or break matched arms to fit the time window. Randomized compound conditions are labelled exploratory, not one-factor evidence.
 8. Deterministic Controller and bounded task-graph branches must be implemented and qualified before optional Controller Model advice. No model majority-vote default or unbounded model-authored loop.
@@ -987,7 +987,7 @@ Existing BM-TRACK, BM-DISTILL, BM-DISTILL-CONTINUATION and BM-ROUTE are authorit
 ### Recommended implementation sequence
 
 1. Complete the currently authorized validation-package installation and the user-operated TaskScale/Sequential Drift smoke, telemetry and queue stage. This remains the active project priority; do not begin Generator implementation in parallel.
-2. Review resulting RunIds, evidence, failures and telemetry with the Benchmark chat and PM; use those results to define the next batch and its acceptance criteria.
+2. Review resulting RunIds, evidence, failures and telemetry with the Benchmark chat and PM, with urgency due to the approaching multi-day internet gap. Identify the highest-value additional options that can realistically be made operational and locally usable before the cutoff, without skipping their technical or semantic gates.
 3. Reconcile exact scene/profile/runtime/queue sources and freeze the common manifest/evidence contracts.
 4. Implement the local Observed Ledger projection and Campaign Generator v1 compiler/preflight for single-model and fixed-pipeline modes, reusing existing execution engines.
 5. Add time-budget, seeded randomization, immutable suffix revisions and comparative compilation only after the basic compiler passes source tests and a controlled comparison against the existing manually constructed campaign path.
@@ -1003,3 +1003,58 @@ This is a PM-approved planning sequence, not an implementation authorization. Do
 The user-operated validation stage is active once installation proceeds. Campaign Generator/controller implementation is **DEFERRED** pending that stage and its analysis. The next benchmark batch and Phase 4 remain under their existing gates. The proposal branch is design-only; do not merge it or use it as an implementation baseline without fetching the latest project source and exact hashes again.
 
 PM assessment was recorded in [Issue #5 comment 8108432085](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8108432085). PR #16 package count clarification is recorded in [PR #16 comment 8108432886](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8108432886).
+
+
+## User clarification — logging, non-release boundary and offline readiness (2026-12-27)
+
+### Product boundary
+
+**LocalAI is a private, local software project and will never be publicly released, generally distributed or commercialized.** A possible future installation on another device or at another organization (the Foodbank idea is hypothetical at this point) is not a public release. It is a separate, purpose-specific deployment decision requiring its own suitability assessment and applicable local/national legal, privacy, institutional and operational review. Do not design the project roadmap around a public product launch.
+
+The existing continuity context already establishes the local-first/private design and the confidentiality of the historical conversation archive. The explicit no-public-release boundary is now recorded here as the controlling PM requirement.
+
+### Session logging modes
+
+The user's own device uses **Personal / Owner-Operated** mode:
+- Full local logging is on by default, not opt-in.
+- Record all locally available session material: prompts, model responses, metadata, stage/handoff artifacts, tool/retrieval references, request settings, validation outcomes, failures, benchmark outputs and decision traces.
+- Do not show recurring consent/content-capture prompts in this mode.
+- Keep logs and evidence local. No automatic external upload or telemetry transmission.
+- Preserve records by default. Any retention/deletion policy is an explicit owner-controlled setting, not a hidden automatic discard.
+
+A device-level setting exposes:
+- `Personal / Owner-Operated`: local owner authorizes comprehensive local logging and waives the software's consent prompts for that device.
+- `Shared / Institutional`: configurable notice/consent, access, exclusion, retention and privacy behaviour for a genuinely shared or third-party deployment.
+
+A settings override only waives the software's own prompts where the local device owner/operator has authority. It does not waive applicable law, institutional policy or other binding obligations. A Foodbank or other third-party installation is not authorized by this note and requires its own deployment review.
+
+This explicitly supersedes the earlier opt-in recommendation in the Campaign Generator PM assessment. That recommendation was too restrictive for the primary personal-device operating model.
+
+### Near-term offline-readiness constraint
+
+The user expects to be without internet access for several consecutive days in the near future. The exact outage start/end is not yet specified. The project now has an explicit scheduling goal: **make as many useful, already-authorized LocalAI options operational and locally available as can be safely completed before connectivity is lost.**
+
+The user's immediate sequence is user-directed:
+1. Run the first applicable smoke.
+2. Take the planned coffee/news-ingestion break.
+3. Reboot.
+4. Continue the remaining smoke and validation work.
+
+Do not interrupt this sequence with new implementation activity or unnecessary questions.
+
+PM priorities during the remaining online window:
+- Finish validation-package verification/installation under the existing handoff.
+- Complete post-install diagnostics and applicable smoke screens, observing available telemetry concurrently.
+- Continue the already authorized TaskScale / Sequential Drift queues as each individual smoke, identity, resource and readiness gate passes. Maintain one generation at a time and exact runtime ownership.
+- Preserve complete local logs, actual RunIds, package/configuration fingerprints, queue state, failures/pauses and resumable checkpoints so work can continue offline.
+- Once the current results are available, have Benchmark chat and PM rapidly identify the highest-value additional existing options that can realistically be made usable before the outage. Prioritize by value, technical readiness, availability of local dependencies and validation effort. Do not expand queue scope, bypass semantic/runtime gates or implement speculative architecture simply to increase the number of visible menu choices.
+- Inventory dependencies and internet-dependent steps while connectivity remains. Any new downloads or system changes still need a specific technical justification and approval.
+- Prepare a local evidence/handoff bundle so the work can continue during the outage and be reconciled with remote GitHub state when connectivity returns.
+
+The Campaign Generator/Controller design remains accepted in principle but implementation is deferred until the current validation evidence is reviewed. The approaching offline window may justify a small, high-value offline-readiness tranche after that review; it does not authorize skipping the current benchmark sequence or building the full architecture prematurely.
+
+### Current stop point
+
+The user's next action is the first smoke, followed by the stated break, reboot and remaining validation. PM's next project action is evidence review and rapid offline-readiness prioritization after the user provides results. No exact outage date or target installation result is yet confirmed.
+
+PM clarification comment: [Issue #5 comment 8108733643](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8108733643).
