@@ -1410,3 +1410,19 @@ Validation.7 is accepted only at source/CI and package-artifact integrity level.
 The final validation.7 correction changed only `Tests/InstallerLifecycle/Test-ExecutionCampaignInstallerLifecycle.ps1`; installer production logic, baselines and allowlists were unchanged. The new scene/thermal lifecycle fixtures prove those five exact predecessors are accepted/rejected as intended in disposable CI workspaces. They do not resolve the other seven target-file identities. **Target installation is NOT READY**, even for a separate user authorization decision, until those seven exact existing-file identities are reconciled using the already-returned scan and source provenance under a bounded PM order. Do not repeat the full 56-path scan by default: it was path-complete, and its raw SHA-256/byte-length values are usable; its Git-blob columns remain a known auxiliary checker defect. After the seven identities are resolved and PM re-reviews the target-preservation gate, a separate explicit user authorization is still required before any target retry.
 
 Clarification recorded at [Issue #5 comment 8113969630](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8113969630) and [PR #16 comment 8113970070](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8113970070). No target operation occurred.
+
+## PM follow-up — seven unrecognized target files: evidence recovery plan (2026-12-27)
+
+The user's working hypothesis is that the seven remaining present-but-unrecognized files may be incomplete or abandoned fragments from interrupted prior Executioner work. This is plausible but **unverified**; no file is to be treated as obsolete or safe to replace on that assumption.
+
+PM located and inspected the Library copy of `Check_LocalAI_ExecutionCampaign_56_Path_Identities.bat`. Its embedded read-only scanner checks the same 56 package paths and writes a timestamped `ExecutionCampaignPackageOverlapAudit-YYYYMMDD-HHmmss.txt` report **beside the BAT**. The Library contains the checker BAT but not the generated TXT report. GitHub Issue #5 comments 8112976677 and 8113284334 preserve only the aggregate counts and accepted path classifications, not the seven individual raw SHA-256/byte-length rows. Therefore the exact seven identities cannot yet be reconstructed from the durable PM record. No full scan rerun is requested; recover and upload the existing TXT report.
+
+Once the exact rows are available, PM's proposed evidence sequence is path-specific:
+1. Assess structural completeness, file ending, PowerShell parser result where applicable, and differences from the validation.7 package candidate.
+2. Trace imports, dot-sourcing, function calls, configuration references and test dependencies across the accepted PR #7, #8 and #10 source trees.
+3. Compare the package candidate's actual functions and behaviour with the required implementation, not just filenames or superficial similarity.
+4. Classify each path as obsolete, safely replaceable by the existing package candidate, or requiring recovery of unique logic.
+
+Only after this review may PM consider a narrow production installer change. Any accepted predecessor must be bound to the exact target path and exact raw SHA-256 plus byte length; other variants remain fail-closed. The resulting installer behaviour must be tested in disposable workspaces for verified backup, replacement, rollback and tamper rejection. No broad path-level bypass or speculative baseline is authorized.
+
+**Current boundary:** no source edit, installer allowlist/baseline change, target installation/retry, runtime activity, queue, benchmark, or merge is authorized by this assessment. The validation.7 source/CI and archive-integrity acceptance remains separate from target-preservation readiness.
