@@ -129,3 +129,19 @@ Keep public repository documents public-safe. Do not place raw private conversat
 
 **Operational starting point:** read the live [PM_STATE.md](./PM_STATE.md) first, then [CONTINUITY_CONTEXT.md](./CONTINUITY_CONTEXT.md).  
 **Document map:** read this index third. Always verify the linked GitHub records before acting.
+
+
+## 9. Accepted product goal-line and Engineering architecture gate (2026-12-27)
+
+**Controlling PM decision:** [PM Acceptance — Comprehensive Product Goal-Line and Engineering Architecture Order](ASSESSMENTS/PM_ACCEPTANCE_COMPREHENSIVE_GOAL_LINE_AND_ENGINEERING_ARCHITECTURE_ORDER_2026-12-27.md), Document ID `PM-DECISION-2026-12-27-03`. It accepts Design's exact v0.1 artifact as the product requirements baseline and releases Engineering from orientation-only status for architecture work. It does not authorize implementation or target operations.
+
+**Accepted Design artifact:** `LocalAI_Comprehensive_Product_Goal_Line_and_System_Design_v0.1.md`, Document ID `LOCALAI-PRODUCT-GOALLINE-001`, v0.1.0, SHA-256 `b3bb90a2eb9a75d27638f8ed2122c731f5d7f6a5d5dc5cf0f72a1b49087d86f3`. Exact reviewed file is in the project Library; Design has not committed it to GitHub. The PM decision identifies the exact accepted source artifact. Do not substitute a later copy without hash verification.
+
+**Engineering current authority:** architecture documentation and specific read-only source inspection needed to ground it; documentation-only branch/draft PR. Required package, open decisions and prohibitions are in the controlling PM decision §§7–9. No source-code implementation, workstation or target changes, state reset/migration, runtime/model preparation, inference, benchmark/queue execution, Qwen qualification, E:\\RAG changes, merge or release authority.
+
+**QC verified locators:**
+- QC Master Register: branch `qc-source-inventory-2026-12-27`, blob `a8b9ac30d9f5397688b6c20ee8f96eb5b0d35fee`.
+- QC Design Review Input: same branch, blob `7ac190d507c40dac29eb854ffc9eee7c7bdacb65`.
+- PR #17: [open, non-draft, unmerged](https://github.com/ianbencher-hash/localai/pull/17), head `b24c7dc16051b97dfac7705907ebb682f4c74058`.
+
+The next gate after Engineering's architecture submission is PM review, independent QC traceability/testability review, then a separate PM implementation order. The accepted product goal-line does not itself authorize implementation.
