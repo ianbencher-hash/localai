@@ -1639,3 +1639,47 @@ The QC work is useful but does not yet constitute a full master QC close-out. Ex
 **PM recommendation:** onboard UI/Design now for bounded discovery, information architecture and user workflows. Do not freeze final interaction/implementation specifications until QC provides the targeted missing source/state evidence and reconciles the master defect register. QC retains buglist/evidence ownership and performs only the narrow evidence delta, not another broad scan. Engineering is consulted after UI/Design, on the reconciled QC register and reviewed design artifacts.
 
 No implementation, target operation, state migration, runtime/model preparation, queue release, benchmark execution, promotion, merge or workstation setting change is authorized by this review.
+
+## PM decision — comprehensive product goal-line and department assignments (2026-12-27)
+
+**This checkpoint supersedes the previous coverage review's interim list of missing QC evidence.** QC has since published its consolidated register and final Targeted Follow-up 02 assessment. Source Recovery 01 and Follow-up 02 were intentionally distinct targeted collections, not a failed full-workspace scan. The user confirms Source Recovery 01 was deliberately selected; no recursive inventory was requested then. No broad repeat scan is required.
+
+Full controlling decision and assignments: [PM_DECISION_COMPREHENSIVE_GOAL_LINE_AND_DEPARTMENT_ASSIGNMENTS_2026-12-27.md](ASSESSMENTS/PM_DECISION_COMPREHENSIVE_GOAL_LINE_AND_DEPARTMENT_ASSIGNMENTS_2026-12-27.md).
+
+### Live QC evidence reconciliation
+
+QC branch `qc-source-inventory-2026-12-27` head `f320259a57beeb2d039e9f1f72d3269dc83362fc`; PR #17 open/unmerged. The branch now contains `QC_MASTER_REGISTER.md`, `QC_DESIGN_REVIEW_INPUT_2026-12-27.md`, Source Recovery 01, and the final Targeted Follow-up 02 assessment. Key changes since the previous PM coverage review:
+- Follow-up 02 captured 26 source files and two state files through fixed paths; three stale requested paths were absent. It is not recursive.
+- ExecutionCampaign state is tied to a historical manifest/runner snapshot; the fail-closed comparison is protective. Original state has 72 prepared jobs and must remain preserved pending an explicit archive/migration/reinitialization decision.
+- Active ExecutionCampaignEngine explicitly loads and checks StandaloneBenchmarkUtilities and the atomic JSON writer before TemporaryProcessorCeiling; QC-03 is resolved for the active collected source. The older backup caused the earlier false alarm.
+- Actual target Qwen35Inference v0.2.10 has distinct Qwen3.6 and Qwen4 lifecycle routes. Preferred Qwen4 first-feasibility route is RustingStrata 1.8.9 Vulkan; PolyStrata is a separate AMD HIP comparison path. Target qualification remains unproven.
+- Three absent Follow-up 02 requested paths are stale module/path assumptions or an obsolete optional file, not established runtime defects.
+- The exact installed Campaign Center/PipelineRunner pair remains a real local caller/callee mismatch. The current repository branch has a different compatible contract.
+- Scene and Phi preset corrections remain as previously recorded: LF/CRLF does not imply semantic scene drift; the four Phi labels intentionally share temperature 0.0 and are not four sampler experiments.
+
+### Owner requirement ratification — processor ceiling
+
+**Ratified:** every benchmark execution path must centrally enforce a temporary owner-configurable Windows maximum processor-performance percentage, with initial default 80%. This is mandatory for benchmark work only; it is not a universal CPU cap on ordinary chat/RPG inference.
+
+AC and DC are handled independently: applied value for each side is no higher than both the configured request and that side's original value. Journal exact scheme and original values before writing; verify apply before inference; restore independently; compare each current value with the value LocalAI applied before restoring; never overwrite external changes; retain and expose unresolved recovery conflict. Failure to acquire/apply/verify blocks inference; failure to restore remains visible and blocks later benchmark execution until recovered. Freeze the selected percentage/policy version per campaign. The allowed editable range and treatment of 100% remain to be designed; the current helper validates 20–99 and must not be assumed to support 100.
+
+### Product and release direction
+
+- Design defines the complete intended LocalAI product, not a cleaned-up legacy launcher.
+- Full controller and session-memory architecture are end-state destinations; first usable release stays constrained to fixed workflows and deterministic campaign generation.
+- The complete product, first usable release and verified current implementation remain three separate views.
+- Benchmark execution must go through one supported central benchmark boundary; all interfaces, runs, pipelines, retries and resumes converge there.
+- Planned job, unique attempt, immutable campaign manifest and append-only actual execution evidence are separate identities.
+- Memory design must distinguish recorded statements/events from validated/committed state. Session-end RPG checkpoint means the final round of the user's playing session for the day, independent of fictional in-world day and configurable round checkpoints; it must not be inferred from the computer clock or dialogue.
+- Functional disposition and roadmap status are separate classification dimensions.
+- Product-wide resource safety does not extend the benchmark processor cap to routine assistant/RPG inference.
+- Current departmental separation informs design principles, but departments are not a mandatory first-release product feature. The book/simulation purpose remains a philosophical hypothesis/future possibility, not evidence of the core product purpose.
+
+### Department assignments
+
+- **QC:** keep the master evidence register; correct stale provenance language and QC-11 status; incorporate the processor-policy ratification, session-end distinction, benchmark-only scope, two-axis capability map and organizational-principle distinction. No broad new scan. Update PR #17 description so it no longer says PM has not been informed.
+- **Design:** produce Comprehensive Product Goal-Line and System Design v0.1 for the complete product and constrained first release, with stable requirement IDs, authority classifications, acceptance criteria, evidence traceability and explicit unresolved decisions. Submit to PM; no implementation-ready handoff to Engineering until PM accepts it.
+- **Engineering:** onboard now for read-only orientation only. It may flag blocking factual/feasibility contradictions but may not set architecture, re-scope the product, implement, run target operations or issue work orders before PM goal-line acceptance. After acceptance, PM assigns technical architecture and bounded implementation work.
+- **PM:** review and accept/revise the goal-line, resolve release scope and any deferred owner decisions, then issue the Engineering architecture order. The stale state remains preserved in the meantime.
+
+**Current authorization:** QC documentation correction, Design synthesis and Engineering orientation only. No implementation, target operation, state migration, runtime/model prep, inference, benchmark/queue, promotion, merge or workstation setting change is authorized.
