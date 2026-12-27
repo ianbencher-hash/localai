@@ -1515,3 +1515,45 @@ The seven exact predecessor identities are now covered by path-specific compatib
 No workstation files were changed, no target installation/preflight/retry occurred, and no runtime/model/API/inference, smoke, telemetry, queue or benchmark activity occurred during this review. PR #16 remains unmerged; no PR merge is authorized. This is not the final consolidated delivery. Phase 4 and the next benchmark batch remain deferred.
 
 Executioner handoff: [Issue #5 comment 8114598246](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8114598246). PM acceptance: [Issue #5 comment 8114658988](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8114658988) and [PR #16 comment 8114659462](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8114659462).
+
+## PM strategic assessment — design-first benchmark programme pivot (2026-12-27)
+
+**Disposition: PM recommends a priority and sequencing change. This is a planning decision only, not source implementation or target-operation authorization.** User reports that validation.8 installed successfully, while the installed launcher exposes several unresolved functional and product-flow problems. Installation success is USER-REPORTED; PM did not inspect the workstation or run target commands.
+
+### Strategic recommendation
+
+Pause broad repair of the current interactive menu and defer feature-level patches whose affected entry points are likely to be replaced by the new UI/workflow. Preserve a defect register with reproduction evidence and severity. Continue only critical fixes needed to protect user data/state, runtime ownership, thermal/resource safeguards, installation safety, or existing usable operations. Preserve logs, exact manifest identities and campaign state; do not delete state files to get past a version mismatch.
+
+The proposed new order is:
+1. Read-only intake and inventory of the next benchmark candidate pack.
+2. Independent Benchmark Reviewer assessment of candidate value as submitted, without silently rewriting or promoting scenes.
+3. PM reconciliation and approval of the benchmark catalogue, model-role matrix, controls, scoring, multi-setting design and execution budget.
+4. Technical architecture and UI/Design workflow design based on those accepted semantics and data contracts. UI exploration may run in parallel, but implementation-ready navigation/workflows should not be frozen before benchmark semantics are reviewed.
+5. Engineering implementation of a bounded deterministic Campaign Generator and runner integration, with UI collaboration. Start with single-model, fixed multi-model pipeline, matched controls, named setting conditions, repetitions, serial execution, checkpoint/resume and reproducible manifests. Defer an adaptive Controller Model and broader autonomous controller features until the deterministic foundation is proven.
+6. Disposable validation, then separately authorized target installation and a small controlled pilot before any long queue.
+
+### Evidence and confirmed repository observations
+
+- The benchmark-generator/controller architecture proposal exists on branch `benchmark-controller-generator-design-2026-12-27`, commit `2249b62c6e6038413d5408144a48e8b30151c283`, file `Projects/LocalAI_MainProject/Design/BENCHMARK_CAMPAIGN_GENERATOR_CONTROLLER_AND_EVIDENCE_ARCHITECTURE_v0.1.md`. It is a design proposal only, not accepted implementation. It separates Campaign Generator, deterministic Controller Policy, runner/evaluator and Observed versus Certified evidence.
+- The current benchmark-review tree has 16 base standalone scene definitions and four staged draft scene files under `AutomatedUploads/NextBenchmarkBatch`: BM-TRACK-001, BM-DISTILL-001, BM-ROUTE-001 and BM-TRACE-001. README marks these drafts, inactive and not run. BM-ROUTE is synthetic only. BM-TRACE-001 exists in both the base scene set and staged tree, so duplicate identity/version reconciliation is required.
+- The older v0.5 campaign specification describes 48 Qwen3.6 requests, 48 conditional Qwen4 requests, 42 legacy core requests and a 16–17 completion pipeline pilot. These are execution-cell/request counts, not 40+ unique benchmark scene definitions. New intake must distinguish unique scenes from repetitions, parameter conditions and requests.
+- The current PipelineRunner campaign creates 18 pipeline jobs from 3 scenarios × 3 preset sets × control/candidate, with serial execution and a repeat prompt for later matched replications. Current settings are three fixed campaign preset sets; this is not yet a flexible campaign generator.
+- The candidate pipeline definitions include distinct-model assisted routes such as Phi → Gemma and DeepSeek trace → Gemma. This shows the intended design, but it does not prove what the user's particular target run actually executed. Actual run JSON/log evidence is needed before diagnosing the reported repeated-same-model behaviour.
+- The Campaign Campaign Center wrapper currently invokes PipelineRunner with `-CampaignOnly`, which is present in PipelineRunner's parameter block. The user's reported `OpenBenchmarkCampaign` parameter error does not match that inspected call path. Its actual caller/installed source lineage remains UNKNOWN pending invocation/stack evidence.
+- ExecutionCampaignEngine deliberately rejects an existing state whose schema, CampaignId or ManifestSHA256 does not match the current manifest, without overwriting it. This is a preservation gate, not a reason to delete/replace state. A version-aware archive/migration/recovery workflow is required in the new product.
+- Qwen3.6 pilot and 48-request matrix choices still exist in the current ExecutionCampaign source. The target's inability to reach them may be a discovery/state/menu blocker; source presence is not target operation evidence.
+- Qwen35Inference source exposes Qwen3.6 experimental RustingStrata build/qualification/benchmark menu options and a PolyStrata Qwen4 staged comparison. The Qwen4 lifecycle adapter checks for existing model shards, external PLE and runtime; it is not a complete download/preparation wizard. The menu has Qwen4 technical qualification, but PM has no evidence that the user explicitly approved the experimental PolyStrata preparation path. Treat these experimental options as held from the ordinary user workflow pending explicit scope decision.
+- Thermal cooldown/pacing is user-reported working and should be preserved as a validated foundation unless evidence identifies a safety defect.
+- GitHub uploader SSL failure is user-reported; cause is unknown and must be treated as a separate transport/tooling incident. It must not block read-only benchmark review by another file-transfer path.
+
+### Roles and authorization
+
+This programme needs distinct PM, Benchmark Reviewer, UI/Design and Engineering responsibilities. The Engineering workstream should have an architecture/technical lead responsible for interfaces, state migration, module/runtime contracts and test design, with Executioner implementing only bounded orders and independent QA/evidence review before PM acceptance. UI/Design must not invent benchmark semantics; Benchmark Reviewer must not implement runtime code; PM retains priority, scope and acceptance authority.
+
+**Approved planning scope:** once the user supplies the candidate assets, read-only intake/inventory and independent benchmark review are approved. Candidate assets remain quarantined/staged. No upload into the active registry, activation, model inference, queue, benchmark execution, target machine changes, runtime download, UI implementation, generator implementation, experimental Strata preparation or PR merge is authorized by this assessment.
+
+### Immediate information required
+
+The user should provide the new candidate set as one archive or a collection of files through an available upload route while GitHub uploader SSL failure is unresolved. Confirm whether `40+` means 40+ distinct scene definitions, or the planned 42/48+ request cells described by the existing campaign specification. Do not treat those counts as equivalent.
+
+The target's exact `OpenBenchmarkCampaign` exception and the repeated-model result remain unresolved until actual invocation or run evidence is available. Preserve the existing campaign state and logs while gathering that evidence. No state reset or migration is authorized yet.
