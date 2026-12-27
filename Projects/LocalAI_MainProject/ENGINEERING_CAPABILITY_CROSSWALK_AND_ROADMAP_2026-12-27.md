@@ -261,7 +261,7 @@ All 70 Design v0.1 requirements are listed. QC identifiers are proposed challeng
 | SEC-002 | CAP-CTL-01; CAP-RAG-03; CAP-SEC-01; CAP-FUT-01 | QC-SEC-02: retrieved/model content never overrides policy or invokes privileged action |
 | SEC-003 | CAP-SEC-01; CAP-OPS-02 | QC-SEC-03: consequential actions require explicit authority/consent and are auditable |
 | NFR-001 | CAP-BEN-03; CAP-BEN-06; CAP-OPS-02 | QC-NFR-01: interruption and recovery preserve prior records and avoid unsafe overwrite |
-| NFR-002 | CAP-MOD-02; CAP-BEN-09; CAP-BEN-05; CAP-BEN-09 | QC-NFR-02: resource/concurrency evidence is measured and scoped |
+| NFR-002 | CAP-MOD-02; CAP-BEN-05; CAP-BEN-07; CAP-BEN-09 | QC-NFR-02: resource/concurrency evidence is measured and scoped |
 | NFR-003 | CAP-UI-01; CAP-OPS-01 | QC-NFR-03: active/paused/failed/incomplete/recovered/success states are distinguishable |
 | NFR-004 | CAP-MEM-01; CAP-WF-01; CAP-BEN-06; CAP-BEN-07; CAP-OPS-01 | QC-NFR-04: stable IDs and source references connect operation/evidence chain |
 | NFR-005 | CAP-UI-03 plus all shared-service-owned capabilities | QC-NFR-05: workspaces consume shared services rather than duplicate stores/implementations |
