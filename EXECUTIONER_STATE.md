@@ -516,3 +516,63 @@ A replacement validation package would require a separate bounded PM order. Prop
 No installer source, lifecycle test, package, local file or target workspace was changed in response to this finding. No validation.3 rerun, target reinstallation, runtime/model/API/inference, smoke, telemetry, queue or benchmark action occurred. No change to global hash semantics, unrelated baselines, PR #16 state or merge.
 
 The live PM_STATE at branch `project-continuity-context-2026-12-26` was re-fetched at blob `012bf8704118d853c8753de669325f0048dff92d`. Its latest package decision accepts validation.3 at source/CI and package-integrity level only, does not itself authorize installation, and says a required package/install change needs a separate decision. No later PM implementation order for this policy-baseline correction was present in the live Issue #5 comment history at this checkpoint. **Stop pending that bounded PM order.**
+
+## Validation.6 review and TaskScale scene preservation-guard regression — 2026-12-27
+
+**Assessment: the policy-only repair is technically correct and passed its scoped source/CI tests, but validation.6 is still not target-installable in the user's current workspace.** The user's subsequent target attempt stopped at the next unrecognized pre-existing TaskScale scene. Do not retry validation.6, bypass the guard, or alter local scene files.
+
+### Validation.6 source/CI review
+
+PR #16 current candidate head: `ef7af0047ca0c23a990b751e9de8eac1e32c6375`; PR remains open and unmerged.
+
+The three commits added after validation.3 are a coherent, bounded correction sequence:
+- `dd06e4975761b5edf5c14d68507d5efad41fd3a5`: pins the exact accepted Phase 2.3 TaskScale ExecutionPolicy predecessor and adds one path-specific baseline plus immutable source checkout/fixture.
+- `ef77fc65b64082caa8f374f803ad8df0595497d6`: corrects lifecycle transactions to use the exact Windows CRLF representation and checks the installer's unchanged normalization helper.
+- `ef7af0047ca0c23a990b751e9de8eac1e32c6375`: versions the final candidate as validation.6 and cleans the handoff text.
+
+The path-specific policy implementation is sound:
+- It adds only `config/benchmarks/taskscaledrift/executionpolicy.json` with predecessor Git blob `9ab3af8a47211069efcd517b789bd996c28814e0`.
+- The immutable fixture comes from accepted Phase 2.3 commit `33e64c7f977efaa61a9c301a954614da1c122264`, raw SHA-256 `0d0360420840ed0e2d53b630104f5e867ee926bfe8a4ed69a405d007ffd14d86`, 675 LF bytes.
+- The lifecycle test separately verifies the exact Windows CRLF form: SHA-256 `d37232115372a037fb16c5b83053c36dcbd7f4bdbe7e85b3351d6789c45abd18`, 686 bytes; the unchanged helper resolves this to the expected Git blob.
+- The actual installer positive transaction upgrades the exact accepted predecessor and installs the exact current payload hash/length. The one-byte-tamper negative transaction fails before apply and verifies every disposable workspace path and SHA-256 unchanged.
+- No global hash helper semantics or unrelated accepted baseline was changed.
+
+All four Windows PowerShell 5.1 workflows passed on exact head `ef7af0047ca0c23a990b751e9de8eac1e32c6375`:
+- Integrated package/lifecycle/upload PR run `52050931835`, job `160941554807`.
+- TaskScale RuntimeManager PR run `52050931777`, job `160941554258`.
+- Workload-aware thermal pacing PR run `52050931798`, job `160941554520`.
+- Integrated package push run `52050925985`, job `160941536632`.
+
+Both package lifecycle logs explicitly report **502 assertions, 0 failures**. The PR artifact `17951733696` was independently downloaded and checked: outer ZIP 371,211 bytes, SHA-256 `bfa0fb44db1033de7e8fa07b343cac826d05db8f47b3c8899e0dc1dcda345f20` (matches GitHub's artifact digest); inner installer ZIP 378,185 bytes, SHA-256 `a97ba63f086561ec0be61933b0d6fc1bf9cadca1f2488fb9d7a0228c7f1a4f4a`. All 56 payload manifest entries match actual ZIP contents: zero missing entries, SHA mismatches or length mismatches.
+
+### New target-side preservation guard and root cause
+
+The user reports the validation.6 installer stopped with:
+`Refusing to overwrite an unrecognized existing file: Config\\Benchmarks\\TaskScaleDrift\\Scenes\\TaskScaleLadder.json`.
+
+At validation.6 head, none of these three scene paths has a key in the installer's `$baselineHashes` table. The lifecycle suite's `$taskScaleFixtureFiles` array contains only the TaskScale module manifest, runner and utility; it contains no scene fixtures and does not seed the three scene files as existing target state.
+
+All three current package scene files are identical by Git blob to the versions present at the accepted Phase 2.3 source commit `33e64c7f977efaa61a9c301a954614da1c122264`:
+
+| Scene | Exact Phase 2.3 and validation.6 Git blob |
+|---|---|
+| `TaskScaleLadder.json` | `b9f508479540024a6cbb786c3d68cc136ebbec70` |
+| `SequentialRpgDrift.json` | `d9b3e1c08f5a35654e9875c47cfb3f26f64f0430` |
+| `RefusalCalibration.json` | `5eda7eda7eb3982dd0b650bbb5c02df127c49a10` |
+
+The error proves the local Ladder file differs in raw SHA-256 from the package payload and is not covered by an installer baseline key. It does **not** yet prove that the local file's normalized Git blob is the accepted `b9f508...` version. The same distinction must be checked for the other two local scene files before adding any compatibility entry. Do not whitelist an unverified local variant.
+
+The refusal is safely before apply. In the installer source, the entire preflight `$pendingInstallEntries` loop is at lines 494–507; the backup root is not created until line 547 / `New-Item` at 551, and file copying begins at 556 onward. Therefore this reported guard failure occurs before backup creation and payload copying. The target workspace should remain unchanged by this specific failed attempt.
+
+### Recommended bounded PM response; no new implementation order inferred
+
+The current PM_STATE on branch `project-continuity-context-2026-12-26` remains at blob `012bf8704118d853c8753de669325f0048dff92d` and its latest package decision is still validation.3. PR #16's validation.6 candidate and the Executioner handoff comment are present, but the rolling PM_STATE has not yet recorded validation.6 or this target-side Ladder failure. PM-owned state must be updated by PM, not by the Executioner.
+
+The next safe sequence is:
+1. Obtain a read-only normalized Git blob identity, raw SHA-256 and byte length for each local TaskScale scene file. Compare against the three exact hashes above. Missing files need no baseline. Any mismatch must remain protected pending provenance review.
+2. PM updates PM_STATE with validation.6's candidate evidence and the new target failure, then issues a bounded written order and delegates the source/test repair to the Executioner. Acknowledgement or inferred authorization is not a substitute for that order.
+3. If the local identities match the accepted Phase 2.3 hashes, add only those exact path-specific baselines. Add immutable fixtures for every included scene; test actual installer positive upgrade and one-byte-tamper rejection with complete workspace path/hash invariance. Seed all confirmed pre-existing scene files together in the main package lifecycle transaction so the suite represents the actual target footprint.
+4. Audit every existing LocalAI target path that overlaps the 56-file manifest against current package bytes, explicitly accepted historical baselines and preserve-only rules. Do not continue discovering omitted paths one installer attempt at a time.
+5. Rerun all required exact-head workflows, independently inspect the replacement artifact and 56-entry payload manifest, then stop for PM re-review. No installation authorization follows automatically.
+
+No source or package file was changed by this review. No local file was changed by the reported preflight guard, no PR was merged, and no runtime/model/API/inference, smoke, telemetry, queue or benchmark operation was performed by the Executioner. PR #16 remains open/unmerged at `ef7af0047ca0c23a990b751e9de8eac1e32c6375`; validation.6 is a candidate for PM review, not an accepted or installable delivery.
