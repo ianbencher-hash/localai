@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (PM continuity index and rolling-state reconciliation completed and verified; validation.6 remains held after TaskScale scene preflight refusal; scene identities confirmed; correction order pending).
+**Last updated:** 2026-12-27 (PM continuity index and rolling-state reconciliation completed; bounded TaskScale scene-preservation correction order issued; validation.6 remains held).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -42,7 +42,7 @@ A handover, memory summary or previous chat's final response is a locator for th
   - `SequentialRpgDrift.json`: Git blob `d9b3e1c08f5a35654e9875c47cfb3f26f64f0430`; raw SHA-256 `b0c8da82391a4b38c4a5ba591f869224f715f840c11170e147bf38a3fef67908`; 8,482 bytes.
   - `RefusalCalibration.json`: Git blob `5eda7eda7eb3982dd0b650bbb5c02df127c49a10`; raw SHA-256 `2f3b1a23cbb67985b8e0db4a75da1fcfb4fff50175880eaaf8982424690290ee`; 11,312 bytes.
 - The latest Executioner handoff is [Issue #5 comment 8111357651](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8111357651). It recommends adding only those exact path-specific baselines and immutable fixtures, exercising all three together with actual-installer positive and one-byte-tamper negative transactions, and auditing every pre-existing target file overlapping the full package manifest before another target attempt.
-- **No new bounded correction order has yet been issued.** Hash identity evidence is not implementation authorization. PR #16 must not be modified and the validation.6 installer must not be retried until a written PM order has been issued, reviewed, and completed. Any subsequent target installation requires separate user authorization after PM review of the replacement package.
+- **Bounded correction order ISSUED:** [Issue #5 comment 8112393479](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8112393479). Executioner is authorized for the exact three scene baselines/fixtures, combined actual-installer lifecycle transactions, complete 56-entry package-manifest overlap audit, exact-head Windows CI and independent artifact inspection. Stop for PM review. This order does not authorize target installation; any subsequent target retry requires separate user authorization after PM review of the replacement package.
 
 ### Benchmark operating context and intent
 
@@ -54,7 +54,7 @@ A handover, memory summary or previous chat's final response is a locator for th
 ### Immediate PM next actions and prohibitions
 
 1. **DONE:** reconcile the PM continuity set on the PR #9 branch. The index, PM_STATE-first reading order, rolling operational checkpoint and removal of the raw pasted tail have been written and read back. CONTINUITY_CONTEXT remains unchanged because its durable architecture/rationale role did not change.
-2. **NEXT:** issue a bounded written Executioner correction order covering the three confirmed scene baselines/fixtures, combined lifecycle transactions, and a complete package-manifest overlap audit. Require exact-head CI and independent artifact verification, with a stop for PM re-review.
+2. **ISSUED:** bounded Executioner correction order posted at [Issue #5 comment 8112393479](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8112393479). Wait for Executioner receipt and work under that exact scope; review exact-head CI and package evidence at the return gate.
 3. Do not authorize target installation by implication. Re-review the replacement package and target-preservation evidence first; obtain the user's separate approval before retry.
 4. No target installation/retry, local file changes, runtime/model/API/inference start, smoke, telemetry, queue execution, benchmark launch, preset promotion or merge is authorized by this continuity repair.
 
