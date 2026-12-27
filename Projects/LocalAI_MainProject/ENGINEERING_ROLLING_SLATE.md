@@ -73,11 +73,25 @@ Confirmed observations from `main`:
 2. It validates required manifest fields, entry-point containment and existence, and declared `RequiredPaths`.
 3. Its displayed status is `Ready` when declared paths are present, or `Needs setup` when one or more are missing. This is a path-presence result, not a full dependency, service-health or qualification check.
 4. The main dashboard displays every discovered module as a numbered item and invokes the selected module's PowerShell entry point directly.
-5. Main currently contains nine module folders: CalculationVerifier, ChatEnvironment, KoboldCpp, PipelineRunner, Qwen4PleInference, RAGEmbedding, RAGLibrary, RuntimeManager and StandaloneBenchmarks.
+5. Main currently contains nine module folders: CalculationVerifier, ChatEnvironment, KoboldCpp, PipelineRunner, Qwen4PleInference, RAGEmbedding, RAGLibrary, RuntimeManager and StandaloneBenchmarks. Eight have a `module.json` and are discoverable by the current launcher; `Qwen4PleInference` contains only `Qwen4SemanticPilot.ps1` and no module manifest, so the current discovery routine skips it.
 6. Several of those are implementation services or specialized sub-capabilities, not natural top-level user workspaces.
 7. The root `LocalAI/README.txt` currently identifies the product as “Standalone Benchmark Workbench v0.16.4”, despite the accepted comprehensive LocalAI goal-line. This is a documentation inconsistency, not proof of runtime behaviour.
 
 **Engineering finding:** module discovery is a useful bounded plugin mechanism, but it is not a sufficient application architecture. The present dashboard exposes modules directly and treats declared path presence as readiness. The redesigned shell needs a capability/workspace layer and explicit service contracts above the implementation modules.
+
+### 3.3 Cross-module coupling and UI-boundary observations
+
+Additional exact source inspection on `main`:
+
+- `ChatEnvironment/run.ps1` contains its own KoboldCpp port/process checks and invokes `KoboldCpp/run.ps1 -CoordinatorMode` when it needs a model selected and launched. It separately owns Open WebUI start/health/stop behaviour.
+- `RuntimeManager/run.ps1` separately provides verified KoboldCpp start/switch/unload/stop operations and is imported by PipelineRunner and benchmark execution code. This creates overlapping process-lifecycle responsibility. Engineering should make Runtime Manager (or a successor lifecycle service) the single authority for model runtime ownership, while Open WebUI remains a separate service adapter. ChatEnvironment should orchestrate those services rather than reimplement model lifecycle.
+- `PipelineRunner/run.ps1` combines direct single-request generation, fixed pipeline execution, profile/preset inspection and editing, context diagnostics, recovery-council review, reliability diagnostics and benchmark-review export in one entry menu. The mechanics may be reusable; the current menu grouping is not the product capability hierarchy.
+- `RAGLibrary/run.ps1` handles source inventory/preparation and read-only source browsing; `RAGEmbedding/run.ps1` handles dense indexing, lexical index maintenance and dense/hybrid search. These are distinct operations under one RAG Search workspace, not two top-level workspaces.
+- `CalculationVerifier/run.ps1` is a deterministic verification capability. It is better treated as a shared workflow/tool service and a diagnostic action in Other than as a primary workspace.
+- `StandaloneBenchmarks/run.ps1` is a substantial user-facing workbench with queue construction, job selection, execution, cooldown, recovery and diagnostics. It belongs under the benchmark capability area in Other and must converge on the shared benchmark execution boundary.
+- `Qwen4PleInference/Qwen4SemanticPilot.ps1` on main is an isolated seven-request semantic-pilot script tied to its own registry/gate/manifest. The folder is not a discovered module, and this source is not the target Qwen35Inference v0.2.10 module recovered by QC Follow-up 02. Do not merge these source identities or expose this script as a generally qualified model experience.
+
+**Architecture implication:** the current module system mixes UI entrypoints, orchestrators and reusable services. Refactoring must separate the user-facing capability facade from service ownership and implementation adapters. Reuse must be decided at the responsibility/contract level, not by promoting each existing module to a workspace.
 
 ### 3.3 Existing foundations that should be evaluated for reuse
 
@@ -270,7 +284,7 @@ Minimum cross-cutting acceptance concerns:
 |---|---|---|
 | Verify accepted Design v0.1 source | DONE+VERIFIED | Exact Library artifact materialized; SHA-256 matches PM acceptance. |
 | Verify PM controlling order and supplementary memory input | DONE+VERIFIED | Exact branch blobs fetched and reviewed. |
-| Verify current launcher/module architecture on main | DONE+VERIFIED at repository level | Launcher discovery/menu and nine current module folders inspected; no target-install inference. |
+| Verify current launcher/module architecture on main | DONE+VERIFIED at repository level | Discovery/menu, eight discoverable modules, Qwen4 non-module script and cross-module calls inspected; no target-install inference. |
 | Review processor-policy ordering | PARTIAL | Same-workspace helper acquires lock before baseline reads; Design sequence needs correction; cross-workspace/concurrency coverage open. |
 | Identify universal benchmark-boundary gap | CONFIRMED at inspected source level | Standalone and ExecutionCampaign paths show optional/conditional acquisition; complete route inventory still required. |
 | Normalize all capability roadmap rows | IN PROGRESS | Initial normalization recommendations in §5; must cross-check full table and PM staged scope. |
