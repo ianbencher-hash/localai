@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory=$true)][string]$PackageZip,
     [Parameter(Mandatory=$true)][string]$AuthenticWorkbenchFixtureRoot,
     [Parameter(Mandatory=$true)][string]$VerifiedWorkbenchSupportFixtureRoot,
-    [Parameter(Mandatory=$true)][string]$TaskScaleV013FixtureRoot
+    [Parameter(Mandatory=$true)][string]$TaskScaleV013FixtureRoot,
+    [Parameter(Mandatory=$true)][string]$Qwen35InventoriedFixtureRoot
 )
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
@@ -18,12 +19,14 @@ $PackageZip=[System.IO.Path]::GetFullPath($PackageZip)
 $AuthenticWorkbenchFixtureRoot=[System.IO.Path]::GetFullPath($AuthenticWorkbenchFixtureRoot)
 $VerifiedWorkbenchSupportFixtureRoot=[System.IO.Path]::GetFullPath($VerifiedWorkbenchSupportFixtureRoot)
 $TaskScaleV013FixtureRoot=[System.IO.Path]::GetFullPath($TaskScaleV013FixtureRoot)
+$Qwen35InventoriedFixtureRoot=[System.IO.Path]::GetFullPath($Qwen35InventoriedFixtureRoot)
 if(-not(Test-Path -LiteralPath $BaselineWorkspaceRoot -PathType Container)){throw ('Canonical main workspace is missing: '+$BaselineWorkspaceRoot)}
 if(-not(Test-Path -LiteralPath $HistoricalWorkspaceRoot -PathType Container)){throw ('Historical ee71e65 workspace is missing: '+$HistoricalWorkspaceRoot)}
 if(-not(Test-Path -LiteralPath $PackageZip -PathType Leaf)){throw ('Package ZIP is missing: '+$PackageZip)}
 if(-not(Test-Path -LiteralPath $AuthenticWorkbenchFixtureRoot -PathType Container)){throw ('Pinned authentic Workbench v0.17.0 fixture directory is missing: '+$AuthenticWorkbenchFixtureRoot)}
 if(-not(Test-Path -LiteralPath $VerifiedWorkbenchSupportFixtureRoot -PathType Container)){throw ('Pinned Workbench support fixture directory is missing: '+$VerifiedWorkbenchSupportFixtureRoot)}
 if(-not(Test-Path -LiteralPath $TaskScaleV013FixtureRoot -PathType Container)){throw ('Pinned TaskScale v0.1.3 upgrade fixture directory is missing: '+$TaskScaleV013FixtureRoot)}
+if(-not(Test-Path -LiteralPath $Qwen35InventoriedFixtureRoot -PathType Container)){throw ('Exact inventoried Qwen35Inference fixture directory is missing: '+$Qwen35InventoriedFixtureRoot)}
 $script:Pass=0
 function Assert-Lifecycle([bool]$Condition,[string]$Message){
     if(-not $Condition){throw ('FAIL: '+$Message)}
@@ -249,7 +252,19 @@ foreach($fixture in $taskScaleFixtureFiles){
     Assert-Lifecycle ([long](Get-Item -LiteralPath $fixturePath).Length -eq [long]$fixture.Bytes) ('Pinned TaskScale source matches exact inventory byte length: '+[string]$fixture.RelativePath)
 }
 
-    $nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmarks\Standalone\NightlyExperimentPlan.json'
+    $qwen35InventoriedRunnerFixture=Join-Path $Qwen35InventoriedFixtureRoot 'run.ps1'
+$expectedQwen35InventoriedBlob='b7a5b16d3eb20e2a233f761461332715329ffc95'
+$expectedQwen35InventoriedSha256='bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2'
+$expectedQwen35InventoriedBytes=48614
+Assert-Lifecycle (Test-Path -LiteralPath $qwen35InventoriedRunnerFixture -PathType Leaf) 'Exact inventoried Qwen35Inference runner fixture exists.'
+$qwen35InventoriedBlob=(& git hash-object --no-filters $qwen35InventoriedRunnerFixture).Trim()
+if($LASTEXITCODE -ne 0){throw 'Could not calculate raw Git blob for inventoried Qwen35Inference runner.'}
+Assert-Lifecycle ($qwen35InventoriedBlob -ceq $expectedQwen35InventoriedBlob) 'Inventoried Qwen35Inference runner matches exact historical Git blob.'
+Assert-Lifecycle ((Get-Sha256 $qwen35InventoriedRunnerFixture) -ceq $expectedQwen35InventoriedSha256) 'Inventoried Qwen35Inference runner matches exact local SHA-256.'
+Assert-Lifecycle ([long](Get-Item -LiteralPath $qwen35InventoriedRunnerFixture).Length -eq $expectedQwen35InventoriedBytes) 'Inventoried Qwen35Inference runner matches exact local byte length.'
+Write-Host ('QWEN35_INVENTORIED_FIXTURE '+$expectedQwen35InventoriedSha256+' bytes='+$expectedQwen35InventoriedBytes+' git_blob='+$expectedQwen35InventoriedBlob) -ForegroundColor Cyan
+
+$nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmarks\Standalone\NightlyExperimentPlan.json'
     $nightlyPlan=Get-Content -LiteralPath $nightlyPlanPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $expectedNightlyModels=@('Phi-4-mini-instruct','Nemotron-3-Nano-4B','Gemma-4-26B-A4B','L3-8B-Stheno-v3.2')
     $actualRequiredModels=@($nightlyPlan.RequiredModelIds | ForEach-Object {[string]$_})
@@ -278,6 +293,49 @@ foreach($fixture in $taskScaleFixtureFiles){
         $baselineDestination=Join-Path $BaselineWorkspaceRoot (([string]$fixture.RelativePath).Replace('/','\'))
         Assert-Lifecycle (-not(Test-Path -LiteralPath $baselineDestination)) ('Canonical-main baseline does not contain the fixture-only destination: '+[string]$fixture.RelativePath)
     }
+
+    # Positive Qwen35Inference upgrade from the exact user-inventoried local runner.
+    $qwen35UpgradeTarget=Join-Path $testRoot 'qwen35-inventoried-runner-upgrade-target'
+    Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $qwen35UpgradeTarget
+    $qwen35UpgradeRunner=Join-Path $qwen35UpgradeTarget 'Launcher\Modules\Qwen35Inference\run.ps1'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $qwen35UpgradeRunner) -Force | Out-Null
+    Copy-Item -LiteralPath $qwen35InventoriedRunnerFixture -Destination $qwen35UpgradeRunner -Force
+    Assert-Lifecycle ((Get-Sha256 $qwen35UpgradeRunner) -ceq $expectedQwen35InventoriedSha256) 'Disposable target is seeded with the exact inventoried Qwen35Inference runner bytes.'
+    Assert-Lifecycle ((& git hash-object --no-filters $qwen35UpgradeRunner).Trim() -ceq $expectedQwen35InventoriedBlob) 'Disposable target retains the exact inventoried Qwen35Inference Git blob.'
+    $qwen35UpgradeExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $qwen35UpgradeTarget
+    Assert-Lifecycle ($qwen35UpgradeExit -eq 0) ('Actual installer upgrades the exact inventoried Qwen35Inference runner (exit '+$qwen35UpgradeExit+').')
+    $qwen35PackageEntries=@($manifestFiles | Where-Object {([string]$_.Path).Replace('\','/').ToLowerInvariant() -ceq 'launcher/modules/qwen35inference/run.ps1'})
+    Assert-Lifecycle ($qwen35PackageEntries.Count -eq 1) 'Validation package contains exactly one Qwen35Inference runner entry.'
+    $qwen35ExpectedPackageHash=([string]$qwen35PackageEntries[0].Sha256).ToLowerInvariant()
+    Assert-Lifecycle ((Get-Sha256 $qwen35UpgradeRunner) -ceq $qwen35ExpectedPackageHash) 'Qwen35Inference upgrade installs the exact package runner hash.'
+    Assert-Lifecycle ([long](Get-Item -LiteralPath $qwen35UpgradeRunner).Length -eq [long]$qwen35PackageEntries[0].Length) 'Qwen35Inference upgrade installs the exact package runner byte length.'
+    $qwen35InstalledText=Get-Content -LiteralPath $qwen35UpgradeRunner -Raw -Encoding UTF8
+    Assert-Lifecycle ($qwen35InstalledText -match 'Qualify-RustingStrata189Qwen4' -and $qwen35InstalledText -match 'Stop-RustingStrata189Qwen4' -and $qwen35InstalledText -match 'Get-Qwen36AcceptedTechnicalSmokeRunId') 'Installed Qwen runner retains Qwen4 lifecycle routing and the accepted Qwen3.6 smoke-reuse path.'
+
+    # One-byte tampering of that historical source must remain unknown and fail closed.
+    $qwen35UnknownTarget=Join-Path $testRoot 'qwen35-inventoried-runner-tamper-target'
+    Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $qwen35UnknownTarget
+    $qwen35UnknownRunner=Join-Path $qwen35UnknownTarget 'Launcher\Modules\Qwen35Inference\run.ps1'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $qwen35UnknownRunner) -Force | Out-Null
+    Copy-Item -LiteralPath $qwen35InventoriedRunnerFixture -Destination $qwen35UnknownRunner -Force
+    $qwen35TamperedBytes=[System.IO.File]::ReadAllBytes($qwen35UnknownRunner)
+    $qwen35TamperedBytes[$qwen35TamperedBytes.Length-1]=[byte]($qwen35TamperedBytes[$qwen35TamperedBytes.Length-1] -bxor 1)
+    [System.IO.File]::WriteAllBytes($qwen35UnknownRunner,$qwen35TamperedBytes)
+    Assert-Lifecycle ((Get-Sha256 $qwen35UnknownRunner) -cne $expectedQwen35InventoriedSha256) 'Negative Qwen35 fixture differs from the one exact approved historical runner.'
+    $qwen35UnknownBefore=Get-WorkspaceFileState -Root $qwen35UnknownTarget
+    $qwen35UnknownExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $qwen35UnknownTarget
+    Assert-Lifecycle ($qwen35UnknownExit -ne 0) ('Installer rejects a one-byte-modified Qwen35Inference runner before apply (exit '+$qwen35UnknownExit+').')
+    $qwen35UnknownAfter=Get-WorkspaceFileState -Root $qwen35UnknownTarget
+    $qwen35UnknownUnchanged=($qwen35UnknownBefore.Count -eq $qwen35UnknownAfter.Count)
+    if($qwen35UnknownUnchanged){
+        foreach($key in $qwen35UnknownBefore.Keys){
+            if(-not $qwen35UnknownAfter.ContainsKey($key) -or $qwen35UnknownBefore[$key] -cne $qwen35UnknownAfter[$key]){
+                $qwen35UnknownUnchanged=$false
+                break
+            }
+        }
+    }
+    Assert-Lifecycle $qwen35UnknownUnchanged 'One-byte-modified Qwen35Inference rejection leaves every disposable workspace path and SHA-256 unchanged.'
 
     # Positive end-to-end preserve-only transaction using the actual extracted installer in apply mode.
     $preserveTarget=Join-Path $testRoot 'preserve-only-authentic-v017-target'
