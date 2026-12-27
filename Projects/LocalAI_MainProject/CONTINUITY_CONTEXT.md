@@ -238,5 +238,28 @@ For a future private export:
 
 ---
 
-**Last reviewed:** 2026-12-26.  
+**Last reviewed:** 2026-12-27.  
 **Authority:** Context and rationale only. Current PM orders, source code, benchmark evidence and user authorization remain controlling.
+
+
+## 9. Comprehensive product direction and durable requirements (2026-12-27)
+
+LocalAI's product design is to define the **complete intended product**, not merely polish or reorganize the current launcher. Keep the following distinct:
+
+1. Complete product end-state.
+2. First usable release, which is deliberately constrained to fixed workflows and deterministic campaign generation, with an approved condition set, controlled single-module tests and fixed/simple pipeline workflows.
+3. Verified current implementation at exact repository, package, installed-target, runtime and semantic evidence levels.
+
+The controller and session-memory architectures are long-term destinations. An adaptive autonomous controller or fully generalized orchestration platform is not implied for the first release. Direct model chat remains independently usable; pipeline stages are internal work, and the final result returns to the originating user conversation.
+
+Every benchmark path must converge on one supported benchmark execution boundary. Benchmark work has a mandatory, owner-configurable temporary Windows maximum processor-performance ceiling with 80% initial default. This particular cap applies to benchmark execution only, not ordinary assistant chat or RPG inference. AC and DC are treated independently; LocalAI never raises a side above either the configured request or that side's original value. Exact power scheme/original values are journaled before change, application is read back before inference, restoration is verified, and external changes are never silently overwritten. Unresolved restoration conflicts remain visible and block subsequent benchmark work until safely recovered. Campaigns freeze the requested value and policy revision. The valid configurable range and 100% semantics remain design decisions.
+
+Benchmark evidence must distinguish the immutable planned manifest/job from each unique execution attempt and its append-only stage/generation records. Retries and resumes do not rewrite the plan. Provenance includes source/runner, manifest, scene/rubric, effective request, model/runtime/profile and actual deviation identities.
+
+Memory is a state/provenance architecture rather than summarization alone. Immutable source history remains recoverable; structured events preserve what was said or executed and their provenance/status; active continuity is a rebuildable projection; indexes are discovery layers. A recorded statement is not automatically a committed fact or state change. Corrections append evidence-linked events; summaries cannot manufacture authoritative RPG chronology, inventory, money, payer or relationships. Internal stages retain their records, but user-facing results return to the originating conversation.
+
+The comprehensive RPG end-of-session checkpoint is taken on the last round of the user's playing session for the day, regardless of round 20 or an in-world calendar transition. It is independent of configurable round checkpoints (such as 5, 11 and 20), the computer clock and fictional dialogue. Design must represent an explicit, unambiguous session-end signal.
+
+Capability classification uses two axes: **functional disposition** (retain, integrate differently, redesign, replace, archive, new) and **roadmap status** (first release, later release, deferred, future possibility). The current PM/QC/Design/Engineering structure provides principles for authority, independent verification, handoffs and human approval; it is not a mandatory first-release product feature. Any book/simulation purpose remains a philosophical hypothesis/future possibility, separate from observable organizational evidence and not a proven core product purpose.
+
+These requirements guide the comprehensive Design goal-line. They do not approve implementation or target activity. The goal-line must be reviewed and accepted by PM before Engineering defines implementation architecture or bounded orders.
