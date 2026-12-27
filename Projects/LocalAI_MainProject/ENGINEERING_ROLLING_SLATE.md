@@ -523,3 +523,54 @@ No action should merely open another large module menu with no relationship to t
 | ENG-QUAL-01 | TaskScaleDrift model-generation tests lack the mandatory processor ceiling. | Classify by execution kind; formal qualification generations likely enter benchmark boundary; ordinary chat/RPG do not. | PM/owner + QC |
 | ENG-UI-02 | PR #16 has 13 module folders and a 29-option ExecutionCampaign menu. | Keep module tree behind five user workspaces and contextual actions. | Design + PM; PR16 explicitly defers menu declutter |
 
+
+
+---
+
+## 14. 2026-12-27 PM / Design / QC consolidation and architecture deliverables
+
+The ordered PM, Design, QC and owner consultation has been incorporated. PM Decision 2026-12-27-04 was fetched and treated as controlling for qualification classification, host concurrency and P6-A/P6-B dependency.
+
+### 14.1 Clarifications now fixed in the Engineering architecture
+
+1. The accepted Design v0.1 ordering sentence is wrong; the existing processor helper's same-workspace ordering is correct. Preserve acquire-lock-before-final-baseline-read and durable-journal-before-first-setting-write. Do not regress the helper to a baseline-read-before-lock sequence.
+2. The processor helper's current per-workspace lock and journal do not satisfy PM's host-wide root/process/session scope.
+3. AC and DC restoration must be independent. An external conflict on one field must not suppress a safe restore attempt on the unaffected field. Keep a durable per-side result and unresolved blocker.
+4. All model-generation runs producing formal task, drift, refusal, technical or semantic qualification evidence are benchmark-class regardless of workspace/module/entry point. Ordinary chat/RPG turns are not. Deterministic synthetic tests with zero model-generation calls are not.
+5. LocalAI supports one generation operation at a time and at most one benchmark processor-policy lease per physical Windows host across LocalAI roots, processes and interactive sessions. Ordinary generation is blocked while a benchmark policy lease is active or unresolved, but ordinary generation never applies benchmark power settings.
+6. A root-local lock, process-local Boolean or PowerShell-only wrapper cannot prove this invariant if another supported client (notably Open WebUI/direct runtime traffic) reaches a generation endpoint independently. A common host generation-admission path is required.
+7. Cross-SID takeover/recovery is not invented. A different SID fails closed unless PM/owner explicitly authorizes a separate recovery authority. PID alone is insufficient; identity includes owner SID and process creation identity.
+8. Windows external actors can still race a power-setting write. The design must state this residual limitation, detect and record conflicts where possible, preserve third-party values and avoid claims of atomic compare-and-swap.
+9. The 80% default and 20–99 range remain unchanged. No 100% semantics, target power changes or implementation authorization.
+
+### 14.2 Four architecture artifacts authored
+
+The following documentation-only deliverables are on this Engineering branch:
+
+| Deliverable | Path | Document ID | Commit |
+|---|---|---|---|
+| Atomic capability crosswalk and normalized roadmap | Projects/LocalAI_MainProject/ENGINEERING_CAPABILITY_CROSSWALK_AND_ROADMAP_2026-12-27.md | LOCALAI-ENG-CROSSWALK-001 v0.1.0 | a05dcf629acae09b17859f330ab8c09e81a91f7f |
+| Benchmark/formal qualification route inventory | Projects/LocalAI_MainProject/ENGINEERING_QUALIFICATION_ROUTE_INVENTORY_2026-12-27.md | LOCALAI-ENG-ROUTES-001 v0.1.0 | c2fc26ec76b1e1333674a0f92034d28ee8582ee7 |
+| Host generation/processor coordination ADR | Projects/LocalAI_MainProject/ADR_ENGINEERING_HOST_GENERATION_AND_PROCESSOR_POLICY_COORDINATION_2026-12-27.md | ADR-ENG-001 v0.1.0 | aa41734ee59f3e078c0ed0b3323102fe54ab7726 |
+| P6-A/P6-B implementation package specifications | Projects/LocalAI_MainProject/ENGINEERING_P6A_P6B_PROCESSOR_COORDINATOR_AND_BENCHMARK_BOUNDARY_SPECIFICATIONS_2026-12-27.md | LOCALAI-ENG-P6-SPECS-001 v0.1.0 | 196ecfa3ad282c2ba8853f4fd3409066ca207723 |
+
+The crosswalk preserves 46 Design capability IDs and maps all 70 requirement IDs to owning components and proposed QC acceptance IDs. It separates implementation, operational availability, permission, qualification, use eligibility, roadmap status and functional disposition. User-facing state is derived from those records rather than collapsed into one Ready label. It preserves Other as the accepted workspace identity; Tools is recorded only as a proposed display label pending confirmation.
+
+The route inventory identifies 16 benchmark/formal-qualification route families, six interactive route families and six no-generation route families. It records route-specific policy gaps and identity/acceptance needs. This is complete for explicit routes positively identified in the current reviewed source set, not a proof that no uncollected target-local script exists. A final constrained static scan of every supported generation transport call site remains a required pre-implementation gate; unknown paths are not presumed compliant.
+
+ADR-ENG-001 recommends a host-wide Global namespace Mutex with explicit restrictive DACL plus protected durable journal as the initial design direction, subject to Windows PowerShell 5.1/.NET Framework API proof and QC challenge. It distinguishes machine-wide LocalAI arbitration from Windows' current-user power-scheme API scope. The HGC uses short InteractiveRequest leases and exclusive BenchmarkSession leases.
+
+P6-A owns HGC/processor transaction and recovery. P6-B owns formal benchmark/qualification origin classification, universal route integration, immutable plan/attempt lineage and transport-level fail-before-inference proof. P6-B acceptance is explicitly conditional on independently verified P6-A.
+
+### 14.3 Immediate review status and remaining gates
+
+- Architecture artifacts are authored, proposed and not yet accepted by PM or QC.
+- Design review is still required for busy/blocked/setup presentation and status comprehension, including Open WebUI/chat blocked by benchmark ownership.
+- QC review is still required for the state/qualification model, route completeness, host coordination/ACL/SID, crash recovery, AC/DC independent restore, first-generation transport instrumentation and retry/resume append-only evidence.
+- PM review is still required for the HGC lease split, preferred Mutex/journal implementation direction, fail-fast Busy response, owner-SID enrollment and any unresolved scope matters.
+- The final static generation-transport scan and exact Qwen35Inference action classification remain pre-implementation gates.
+- No source implementation, installer, config, test harness, campaign, runtime, inference, target power setting, user workspace or E:\RAG operation was performed. The prepared 72-job ExecutionCampaign remains untouched.
+
+### 14.4 Next Engineering action
+
+Submit the four artifacts as one documentation-only draft PR, request PM and QC architecture review, and route the targeted UX questions to Design. Reconcile comments into these Engineering-owned documents. Do not issue Executioner instructions or begin implementation until a new controlling PM order authorizes it.
