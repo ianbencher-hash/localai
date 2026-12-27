@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (validation.7 corrected one-file thermal fixture assertions reviewed; all four exact-head workflows queued; target installation remains held).
+**Last updated:** 2026-12-27 (validation.7 lifecycle negative-fixture path-length failure independently confirmed; bounded one-file correction order issued; all target activity remains held).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -1364,3 +1364,16 @@ PM acceptance comments: [PR #16 comment 8110310011](https://github.com/ianbenche
 The unstructured conversation excerpts previously appended below this point have been incorporated into the current checkpoint above and the role-authored Issue #5 handoffs. They are removed from this rolling PM file to avoid duplicating raw dialogue and leaving contradictory status statements at the end of the record. The GitHub issue comments and PR history remain the historical source.
 
 This update adds the continuity index, restores the mandated PM_STATE-first reading order, supersedes the stale validation.3 header, records validation.6's target-preservation blocker and the three user-verified scene identities, and records the corrected benchmark operating context. It does not authorize implementation, installation, runtime activity, inference, benchmark execution, queue release, preset promotion or merge.
+
+
+## PM action — validation.7 lifecycle negative-fixture path correction (2026-12-27)
+
+**Current gate: REJECTED pending corrected exact-head CI.** PR #16 remains open, non-draft and unmerged at `bcbce8b7e471fad83eb4329d8b464f26e6dc9eaa`, base `64e15eebab04608872ad076198a9189541f9000f`.
+
+Both integrated package workflows failed at lifecycle step 31 and skipped artifact upload: PR run [52066989264](https://github.com/ianbencher-hash/localai/actions/runs/52066989264), job `160992792546`; push run [52066983138](https://github.com/ianbencher-hash/localai/actions/runs/52066983138), job `160992772001`. TaskScale orchestration PR run [52066989474](https://github.com/ianbencher-hash/localai/actions/runs/52066989474) and thermal pacing PR run [52066989226](https://github.com/ianbencher-hash/localai/actions/runs/52066989226) passed on the same head.
+
+PM independently fetched both integrated job logs and the exact lifecycle source. Both logs confirm the same test-fixture defect: the first one-byte-tamper case creates a directory name containing the entire relative file path; the nested path exceeds the Windows runner limit; `git hash-object --no-filters` cannot open the file; the test then throws on `.Trim()` of the missing result. The installer is never invoked for the first negative case, so none of the five new negative transactions is verified. The prior positive combined transaction did complete: the actual installer accepted all three TaskScale scene and both thermal predecessors together, and the five installed replacements were checked against package SHA-256 and lengths. No artifact was produced.
+
+**New bounded PM order issued:** [Issue #5 comment 8113791949](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8113791949). Executioner may edit only `Tests/InstallerLifecycle/Test-ExecutionCampaignInstallerLifecycle.ps1` on the existing PR #16 branch/base. Required correction: use short deterministic per-case workspace directory names; preserve original relative paths in diagnostics; enforce a conservative 240-character fully qualified tampered-file path ceiling before file access; check Git exit status and nonempty/valid output before trimming; retain all five independent actual-installer rejection/no-change transactions and the combined positive transaction.
+
+All four exact-head Windows PowerShell 5.1 workflows must pass on one final commit. Both integrated jobs must complete lifecycle tests and upload the package. Only then may the artifact be handed to PM for independent outer/inner ZIP and all 56 manifest-entry verification. No production installer/baseline/allowlist/workflow/package metadata or unrelated test changes are authorized. No target install/retry, workstation change, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion, or PR merge is authorized.
