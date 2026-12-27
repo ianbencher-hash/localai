@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (56-path overlap audit reviewed and accepted as path-complete; thermal predecessor provenance verified; fixture/lifecycle extension ordered; target installation remains held).
+**Last updated:** 2026-12-27 (validation.7 implementation reviewed; two integrated workflows failed on thermal CRLF-normalized-vs-raw blob assertion; bounded test correction ordered; target installation remains held).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -87,6 +87,35 @@ The original bounded scene-preservation and complete-overlap order remains at [I
 No second full scan is needed. Use the existing scan and artifact evidence. No target installation/retry, target file modification, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion, PR merge or workstation setting change is authorized. The audit's acceptance is not authorization to install.
 
 PM review and supplementary scope are recorded in [Issue #5 comment 8113284334](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8113284334).
+
+### Validation.7 CI failure and PM correction order — 2026-12-27
+
+**Current disposition: IMPLEMENTED, CI FAILED; do not accept or install validation.7.** PR #16 remains open, non-draft and unmerged at head `a03d6e09b49d5bad5aae4a48644000efaca67124`, on the original base `64e15eebab04608872ad076198a9189541f9000f`. Live PR metadata confirms the 30-path aggregate diff is unchanged. A compare against prior head `ef7af0047ca0c23a990b751e9de8eac1e32c6375` confirms this implementation delta is exactly one commit and exactly five authorized files: workflow, installer, lifecycle test, README and package handoff. No extra path or base drift.
+
+All four exact-head Windows PowerShell 5.1 workflows completed:
+- Integrated package PR [52066080814](https://github.com/ianbencher-hash/localai/actions/runs/52066080814): FAILED in installer lifecycle step 31.
+- TaskScale orchestration PR [52066080821](https://github.com/ianbencher-hash/localai/actions/runs/52066080821): PASSED.
+- Thermal pacing PR [52066080877](https://github.com/ianbencher-hash/localai/actions/runs/52066080877): PASSED.
+- Integrated package push [52066074614](https://github.com/ianbencher-hash/localai/actions/runs/52066074614): FAILED in the same installer lifecycle step 31.
+
+The two failed integrated jobs both pass the new thermal fixture extraction checks for raw Git blob, raw SHA-256 and length. They then fail at the thermal-specific assertion comparing the installer's CRLF-normalized Git-blob helper result with the raw Git blob. Upload step 32 is skipped, so neither failed run produced a replacement package artifact.
+
+PM independently re-fetched the two exact files from immutable commit `145f7d706d20f2610c8daa61c9680f8f32737eea` and verified the distinction:
+- `Launcher/Engine/Compute/ThermalPacing.ps1`: raw Git blob `b0460c5374838ee17717d4821c785788aad359f3`; normalized helper blob `0ef535018824bbb280d3b650a52a65eddafe233e`.
+- `Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1`: raw Git blob `750573a0e693ab2ca6ad6b8dbf295ff8f9c335be`; normalized helper blob `07432fcdc81d5f71c133f04a3b75fd2ffb17fe15`.
+
+The two source Git blobs contain CRLF line endings. The helper's deliberate CRLF-to-LF transformation therefore produces a different normalized Git blob identity. The raw Git blob IDs, raw SHA-256 values and lengths are consistent. This is a **lifecycle assertion defect**, not source provenance failure. The production installer baseline entries for these two paths are SHA-256 (64 hex characters); the installer only converts 40-character Git-blob baseline entries through the normalization helper. Thus these thermal upgrade decisions use direct raw SHA-256 comparison. No production baseline correction and no change to global normalization semantics is needed.
+
+PM posted the bounded corrective order at [Issue #5 comment 8113451856](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8113451856). It requires:
+1. Revalidate PR #16 exact head/base/state/diff before edits; stop on drift.
+2. Retain the pinned commit and exact raw fixture Git blob, SHA-256 and length verification.
+3. Remove/correct thermal-specific checks that compare the normalized helper result to the raw Git blob. Do not alter the helper or global normalization.
+4. Ensure thermal one-byte-tamper tests compare the modified raw SHA-256 against the accepted raw fixture hash; raw Git identity, if checked, must be compared with `git hash-object --no-filters`, not the normalized helper output.
+5. Preserve the combined positive actual-installer transaction and five independent negative transactions with full workspace path/SHA-256 before/after equality.
+6. Keep seven unrecognized target files fail-closed, Workbench preserve-only handling unchanged, all five fixture sources unchanged, and both thermal SHA-256 baselines unchanged.
+7. Rerun all four exact-head Windows PowerShell 5.1 PR/push workflows, independently inspect the successful replacement artifact/inner ZIP and all 56 manifest entries, then stop for PM review.
+
+No rerun of the current failed attempts without a code correction is useful. No target installation/retry, target modification, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion, merge or workstation setting change is authorized. No replacement artifact exists yet. The 56-path audit and classification remain accepted; they do not waive the outstanding source/CI lifecycle gate.
 
 ### Executioner bug-list / defect-record discovery — 2026-12-27
 
