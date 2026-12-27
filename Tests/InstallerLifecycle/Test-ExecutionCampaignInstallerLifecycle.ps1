@@ -198,7 +198,7 @@ try{
         $key=([string]$_.Path).Replace('\','/').ToLowerInvariant()
         $key -notin $protectedRelativePaths
     })
-    Assert-Lifecycle ($otherManifestEntries.Count -eq 41) 'The preserve-only transaction has exactly 54 remaining payload entries.'
+    Assert-Lifecycle ($otherManifestEntries.Count -eq 54) 'The preserve-only transaction has exactly 54 remaining payload entries.'
 
     # Four additional Workbench v0.17.0 dependencies are pinned fixture-only inputs.
     # They are never added to the production package or canonical-main checkout.
