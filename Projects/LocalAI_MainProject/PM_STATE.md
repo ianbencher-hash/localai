@@ -1715,3 +1715,18 @@ Both are handoff/authorization records. PR #17 remains open and unmerged; no tar
 **Still prohibited:** implementation/source edits; workstation/target operations; change to power settings; ExecutionCampaign state reset/migration (preserve existing 72-job Prepared state); runtime/model acquisition or preparation; inference/qualification/promotion; benchmark/queue execution; changes to `E:\\RAG`; PR merge or release. Qwen4 remains unqualified. All require a separate controlling order.
 
 Next gate: Engineering submits architecture-only package; PM reviews; QC independently checks traceability and testability; PM then issues separate bounded implementation orders. Executioner remains the implementation executor for those orders.
+
+
+## PM assessment — Adaptive Context Memory Management proposal (2026-12-27)
+
+A Design proposal was received for **Adaptive Context Memory Management**: selectively retrieve, prioritize, distill and materialize persistent memory into an active model request using task relevance, information authority, exact token budgets and model/runtime resource availability, while keeping runtime caching separate and preserving provenance in execution evidence.
+
+**PM disposition:** include this proposal in Engineering's current architecture input immediately, before shared service contracts are frozen. It is accepted for architecture evaluation only, as a proposed shared end-state capability. It is **not** yet an accepted implementation requirement and does not expand R1 or authorize implementation.
+
+Assessment: the proposal is consistent with accepted Design v0.1 and makes an important relationship explicit. v0.1 already defines Level 0–3 source-preserving memory, active context assembly, exact prompt budgeting, model/runtime/resource services, controller policy and execution evidence. The new contribution is the explicit adaptive policy joining those components and the formal separation of persistent source memory, per-request context selection/assembly and disposable runtime caches.
+
+Controlling supplementary assessment: [PM_ASSESSMENT_ADAPTIVE_CONTEXT_MEMORY_MANAGEMENT_2026-12-27.md](ASSESSMENTS/PM_ASSESSMENT_ADAPTIVE_CONTEXT_MEMORY_MANAGEMENT_2026-12-27.md), Document ID `PM-ARCH-INPUT-2026-12-27-01`, fetched back at blob `69683cfe4a6a5e36aec1b2eefd3b4887d5b04306`.
+
+Engineering is directed to map the proposal against the accepted baseline; define boundaries between persistent memory/source authority, context assembly, runtime caches, resource inputs and controller policy; preserve independent authority and relevance dimensions; pin mandatory user obligations; enforce exact request budgets and visible overflow; preserve packet/source provenance; keep caches disposable and non-authoritative; and identify a small deterministic R1-compatible foundation without expanding R1 automatically. Full adaptive resource-aware selection is a later-stage destination. Engineering may recommend but not ratify privacy, retention, adaptive activation or cache policies.
+
+The accepted Design v0.1 artifact remains unchanged. No Design resubmission is required for this proposal. This is part of the already-authorized architecture-only Engineering assignment. Implementation, target memory migration, runtime/cache experiments, inference and benchmarks remain prohibited absent separate orders.
