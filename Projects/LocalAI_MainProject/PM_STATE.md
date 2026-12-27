@@ -1799,3 +1799,18 @@ PM independently verified that the PR #16 candidate tree at `83e9dcbe8155a8b91d1
 ### Unchanged prohibitions
 
 No Executioner implementation order is issued. No source implementation, target/workstation operation, power-setting change, state migration/reset, model/runtime preparation, inference, qualification, benchmark/queue execution, RAG change, E:\RAG modification, PR merge or release is authorized. The 72-job Prepared campaign remains untouched. Qwen4 remains unqualified. OPEN-01 remains 20–99 / default 80%, with no 100% semantics.
+
+
+## PM operating assessment — order-management capacity (2026-12-28)
+
+**Status: preliminary recommendation only; no new role appointed and no execution authorization issued.**
+
+The current multi-department architecture workload has exposed an order-management/control-plane risk, not simply a shortage of engineering or QC effort. The PM workload now spans priority and scope decisions, cross-department sequencing, dependency and revision control, evidence intake, authorization gates, and maintenance of the controlling continuity record. As Engineering, Design and QC work concurrently, informal tracking increases the risk of stale-revision review, dependency inversion, incomplete handoffs, duplicate or conflicting orders, and premature release to Executioner.
+
+**Recommended next organizational addition: a dedicated Order Manager (OM).** PM retains authority for product judgement, priority, scope, decisions, acceptance and authorization. OM would own the operational order register and workflow control: unique order IDs, owner and exact source/head pins, sequencing and dependency graph, state transitions, due/blocked/awaiting-review tracking, delivery receipts, cross-department conflict detection, change-impact notices, and a mandatory completeness check before any package is presented to PM for Executioner authorization. OM may identify defects and hold an incomplete package for correction, but cannot approve architecture, waive QC, change scope, or authorize Executioner.
+
+**QC remains independent and reports findings to PM.** QC should not be placed under OM or made responsible for validating the same operational completeness that OM checks. QC owns independent evidence challenge, traceability and acceptance-test scrutiny. No additional QC hire is recommended yet; first observe whether the current independent QC review workload, rather than coordination overhead, becomes the next sustained bottleneck.
+
+**Proposed responsibility flow:** PM decision/authorization → OM order control and departmental dispatch/receipt tracking → department execution; QC independently reviews evidence and reports to PM; Executioner receives only an exact, complete package with explicit PM authorization. OM should maintain a single canonical order ledger and link—not duplicate—the existing PM_STATE, departmental state records, GitHub issues/PRs and exact immutable source references.
+
+This is a recommendation for discussion, not a reorganization order. No new OM chat/agent has been appointed, no departmental mandate has changed, no new work order has been issued, and all prior restrictions remain in force. In particular, no Executioner implementation order is authorized by this assessment.
