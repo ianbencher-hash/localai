@@ -40,6 +40,13 @@ function Get-Sha256([string]$Path){
     if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return '<missing>'}
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
+function Write-TaskScalePolicyCrlfCopy([string]$SourcePath,[string]$DestinationPath){
+    $sourceBytes=[System.IO.File]::ReadAllBytes($SourcePath)
+    $sourceText=[System.Text.Encoding]::UTF8.GetString($sourceBytes)
+    $normalizedText=$sourceText.Replace("`r`n","`n")
+    $crlfText=$normalizedText.Replace("`n","`r`n")
+    [System.IO.File]::WriteAllBytes($DestinationPath,[System.Text.Encoding]::UTF8.GetBytes($crlfText))
+}
 function Get-ManifestState([string]$Root,[object[]]$Files){
     $state=@{}
     foreach($entry in $Files){
@@ -258,6 +265,8 @@ foreach($fixture in $taskScaleFixtureFiles){
 $expectedTaskScalePolicyV023Blob='9ab3af8a47211069efcd517b789bd996c28814e0'
 $expectedTaskScalePolicyV023Sha256='0d0360420840ed0e2d53b630104f5e867ee926bfe8a4ed69a405d007ffd14d86'
 $expectedTaskScalePolicyV023Bytes=675
+$expectedTaskScalePolicyV023CrlfSha256='d37232115372a037fb16c5b83053c36dcbd7f4bdbe7e85b3351d6789c45abd18'
+$expectedTaskScalePolicyV023CrlfBytes=686
 $taskScalePolicyV023RawBlob=(& git hash-object --no-filters $TaskScalePolicyV023FixturePath).Trim()
 if($LASTEXITCODE -ne 0){throw 'Could not calculate raw Git blob for the accepted TaskScale ExecutionPolicy predecessor.'}
 Assert-Lifecycle ($taskScalePolicyV023RawBlob -ceq $expectedTaskScalePolicyV023Blob) 'Accepted Phase 2.3 ExecutionPolicy fixture matches its exact raw Git blob.'
@@ -323,8 +332,10 @@ $nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmar
     $policyUpgradePath=Join-Path $policyUpgradeTarget 'Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json'
     New-Item -ItemType Directory -Path (Split-Path -Parent $policyUpgradePath) -Force | Out-Null
     Copy-Item -LiteralPath $TaskScalePolicyV023FixturePath -Destination $policyUpgradePath -Force
-    Assert-Lifecycle ((Get-Sha256 $policyUpgradePath) -ceq $expectedTaskScalePolicyV023Sha256) 'Disposable target is seeded with the exact accepted Phase 2.3 ExecutionPolicy bytes.'
-    Assert-Lifecycle ((Get-GitBlobSha1 -Path $policyUpgradePath) -ceq $expectedTaskScalePolicyV023Blob) 'Disposable target policy resolves to the exact accepted CRLF-normalized installer baseline.'
+    Write-TaskScalePolicyCrlfCopy -SourcePath $TaskScalePolicyV023FixturePath -DestinationPath $policyUpgradePath
+    Assert-Lifecycle ((Get-Sha256 $policyUpgradePath) -ceq $expectedTaskScalePolicyV023CrlfSha256) 'Disposable target is seeded with the exact accepted Phase 2.3 ExecutionPolicy in Windows CRLF form.'
+    Assert-Lifecycle ([long](Get-Item -LiteralPath $policyUpgradePath).Length -eq $expectedTaskScalePolicyV023CrlfBytes) 'Windows CRLF-formatted TaskScale ExecutionPolicy matches exact expected byte length.'
+    Assert-Lifecycle ((Get-GitBlobSha1 -Path $policyUpgradePath) -ceq $expectedTaskScalePolicyV023Blob) 'Windows CRLF-formatted policy resolves to the exact accepted normalized installer baseline.'
     $policyUpgradeExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $policyUpgradeTarget
     Assert-Lifecycle ($policyUpgradeExit -eq 0) ('Actual installer upgrades the exact accepted Phase 2.3 ExecutionPolicy predecessor (exit '+$policyUpgradeExit+').')
     Assert-Lifecycle ((Get-Sha256 $policyUpgradePath) -ceq $taskScalePolicyPackageHash) 'TaskScale ExecutionPolicy upgrade installs the exact package SHA-256.'
@@ -338,10 +349,12 @@ $nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmar
     $policyTamperPath=Join-Path $policyTamperTarget 'Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json'
     New-Item -ItemType Directory -Path (Split-Path -Parent $policyTamperPath) -Force | Out-Null
     Copy-Item -LiteralPath $TaskScalePolicyV023FixturePath -Destination $policyTamperPath -Force
+    Write-TaskScalePolicyCrlfCopy -SourcePath $TaskScalePolicyV023FixturePath -DestinationPath $policyTamperPath
+    Assert-Lifecycle ((Get-Sha256 $policyTamperPath) -ceq $expectedTaskScalePolicyV023CrlfSha256) 'Negative fixture begins as the exact Windows CRLF-formatted accepted TaskScale policy.'
     $policyTamperedBytes=[System.IO.File]::ReadAllBytes($policyTamperPath)
     $policyTamperedBytes[0]=[byte]($policyTamperedBytes[0] -bxor 1)
     [System.IO.File]::WriteAllBytes($policyTamperPath,$policyTamperedBytes)
-    Assert-Lifecycle ((Get-Sha256 $policyTamperPath) -cne $expectedTaskScalePolicyV023Sha256) 'Negative TaskScale policy fixture differs by one byte from the exact accepted predecessor.'
+    Assert-Lifecycle ((Get-Sha256 $policyTamperPath) -cne $expectedTaskScalePolicyV023CrlfSha256) 'Negative TaskScale policy fixture differs by one byte from the exact accepted Windows CRLF predecessor.'
     Assert-Lifecycle ((Get-GitBlobSha1 -Path $policyTamperPath) -cne $expectedTaskScalePolicyV023Blob) 'One-byte-modified TaskScale policy no longer matches the accepted installer compatibility baseline.'
     $policyTamperBefore=Get-WorkspaceFileState -Root $policyTamperTarget
     $policyTamperExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $policyTamperTarget

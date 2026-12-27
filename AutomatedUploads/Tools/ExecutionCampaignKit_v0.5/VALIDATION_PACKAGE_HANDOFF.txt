@@ -4,7 +4,7 @@ LOCALAI EXECUTION CAMPAIGN v0.5 - VALIDATION PACKAGE HANDOFF
 PACKAGE STATUS
 --------------
 This is the separately authorized validation package, not the final consolidated
-project delivery. Package version: 0.5.0-validation.4.
+project delivery. Package version: 0.5.0-validation.5.
 Package identity in Payload/UpdateManifest.json remains
 LocalAI_ExecutionCampaign_v0.5 so the existing fail-closed installer can validate
 the payload. The outer archive is named
@@ -62,8 +62,14 @@ recognized, and no other policy variant is accepted:
 - Raw SHA-256: 0d0360420840ed0e2d53b630104f5e867ee926bfe8a4ed69a405d007ffd14d86
 - Raw length: 675 bytes
 - CRLF-normalized installer compatibility blob: 9ab3af8a47211069efcd517b789bd996c28814e0
+- Exact Windows CRLF fixture SHA-256: d37232115372a037fb16c5b83053c36dcbd7f4bdbe7e85b3351d6789c45abd18
+- Windows CRLF fixture length: 686 bytes
 
-The lifecycle suite runs the actual installer against this exact predecessor in a
+The lifecycle suite converts the immutable LF source fixture to this exact CRLF byte
+identity before the actual-installer positive and negative transactions. A one-byte-
+modified CRLF policy is rejected before apply, and every workspace file path and
+SHA-256 is verified unchanged. The installer's unchanged normalizer must resolve
+those CRLF bytes to the accepted predecessor blob.
 disposable workspace. A one-byte-modified policy is separately rejected before
 apply, and every workspace file path and SHA-256 is verified unchanged.
 

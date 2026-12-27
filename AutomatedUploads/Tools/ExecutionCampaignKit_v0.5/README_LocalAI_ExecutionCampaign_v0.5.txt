@@ -37,7 +37,7 @@ INSTALLATION
 
 PACKAGE REVISION
 ----------------
-Validation package metadata: 0.5.0-validation.4.
+Validation package metadata: 0.5.0-validation.5.
 
 COMPATIBILITY
 -------------
@@ -60,7 +60,9 @@ COMPATIBILITY
   by normalized Git blob 9ab3af8a47211069efcd517b789bd996c28814e0. Its immutable
   fixture is pinned to commit 33e64c7f977efaa61a9c301a954614da1c122264, raw
   SHA-256 0d0360420840ed0e2d53b630104f5e867ee926bfe8a4ed69a405d007ffd14d86,
-  and 675 bytes. One-byte-modified variants remain unsupported and fail closed.
+  and 675 bytes. The actual positive-upgrade and one-byte-tamper transactions
+  use the exact Windows CRLF form (686 bytes) and verify the normalized Git blob.
+  One-byte-modified variants remain unsupported and fail closed.
 - Any existing unknown or partially modified file is rejected before installation.
 - On a post-install regression failure, the installer attempts to restore only
   files that it changed and verifies the current hash before rollback.
