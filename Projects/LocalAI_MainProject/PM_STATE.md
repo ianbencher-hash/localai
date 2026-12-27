@@ -1514,4 +1514,4 @@ The seven exact predecessor identities are now covered by path-specific compatib
 
 No workstation files were changed, no target installation/preflight/retry occurred, and no runtime/model/API/inference, smoke, telemetry, queue or benchmark activity occurred during this review. PR #16 remains unmerged; no PR merge is authorized. This is not the final consolidated delivery. Phase 4 and the next benchmark batch remain deferred.
 
-PM acceptance and re-review are recorded at [Issue #5 comment 8114598246](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8114598246) as executioner handoff, with the PM acceptance comment to follow.
+Executioner handoff: [Issue #5 comment 8114598246](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8114598246). PM acceptance: [Issue #5 comment 8114658988](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8114658988) and [PR #16 comment 8114659462](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8114659462).
