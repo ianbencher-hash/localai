@@ -1,6 +1,6 @@
 # Executioner State
 
-Last updated: 2026-12-26 (after PM amendment and completed PR #10 CI)
+Last updated: 2026-12-27 (after corrected PM-order receipt and full package-manifest overlap coverage audit)
 
 This file is the Executioner-side continuity record for the LocalAI repository. It is intentionally separate from both PM-owned continuity documents. Read `PM_STATE.md` for authoritative operational state and `CONTINUITY_CONTEXT.md` for stable project architecture/rationale; the Executioner must never edit either PM-owned file.
 
@@ -597,4 +597,58 @@ The local identity evidence now establishes that each of these three existing sc
 - Before another target attempt, PM should authorize a broader manifest-footprint audit so the next package does not reveal further unmodelled pre-existing files sequentially.
 - A written, bounded PM correction order is still required. No implementation authorization is inferred from the user's successful identity check.
 
-No LocalAI source, package, target file, or workspace was modified by this identity-check review. PR #16 remains open and unmerged at `ef7af0047ca0c23a990b751e9de8eac1e32c6375`. PR #11 remains open and unmerged at `e6bb969aa84ab2c3fd59742ea2dc4f7b3a64b8d5`; this continuity update changes only repository-root `EXECUTIONER_STATE.md`.
+No LocalAI source, package, target file, or workspace was modified by this identity-check review. PR #16 remains open and unmerged at `ef7af0047ca0c23a990b751e9de8eac1e32c6375`. PR #11 remains open and unmerged; re-fetch its live head before relying on a commit identity. Its diff remains limited to repository-root `EXECUTIONER_STATE.md`.
+
+
+## Corrected PM order receipt and package-overlap inventory gap — 2026-12-27
+
+**The provenance stop condition is resolved; the required full-target overlap audit has revealed a separate evidence gap. Executioner is stopped pending current read-only identities for all 56 package paths. No implementation or CI has started.**
+
+### Corrected order and immutable source provenance
+
+- Re-fetched controlling Issue #5 order [8112393479](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8112393479). It now contains accepted Phase 2.3 source commit `33e64c7f977efaa61a9c301a954614da1c122264`; the invalid SHA `33e64c7f977efaa61a9c301e9de8eac1e32c6375` is absent.
+- Re-fetched the pinned commit successfully. The three scene source files return the exact expected Git blobs:
+  - `TaskScaleLadder.json`: `b9f508479540024a6cbb786c3d68cc136ebbec70`.
+  - `SequentialRpgDrift.json`: `d9b3e1c08f5a35654e9875c47cfb3f26f64f0430`.
+  - `RefusalCalibration.json`: `5eda7eda7eb3982dd0b650bbb5c02df127c49a10`.
+- PR #16 still matches the controlling order: open, non-draft, unmerged, head `ef7af0047ca0c23a990b751e9de8eac1e32c6375`, base `qwen36-semantic-pilot-readiness-v0.1` at `64e15eebab04608872ad076198a9189541f9000f`. Its 30 changed paths are unchanged.
+
+### Required 56-path audit: available evidence is insufficient
+
+The current package manifest source is the exact `$relativeFiles` list in `.github/workflows/test-execution-campaign-v0.5.yml` at PR #16 head. It contains 56 unique paths.
+
+The latest repository-archived workspace inventory available to this task is:
+- `AutomatedUploads/Inventory/2026-12-26/LocalAI_C-LocalAI_inventory_2026-12-26_140510Z.json`
+- Ref: `uploaderworkaround`; Git blob `6d030fe7468504473929429ab0394154eead9394`.
+- Snapshot time `2026-12-26T14:05:10+00:00`; source root `C:\\LocalAI`.
+- 543 file records and 65 skipped entries; every file record is marked `not-compared`.
+- Its README identifies the file as metadata-only (path, size, modified time, SHA-256 and raw Git blob ID), not a content archive. `Config` is explicitly excluded; omitted paths are not proven absent.
+
+Path mapping against the 56 exact package entries gives:
+- **30/56** paths have an inventory record.
+- **26/56** have no inventory record.
+- The three TaskScale scenes among the 26 are separately covered by the user's read-only identity report and are independently confirmed above.
+- **23 paths remain unobserved** by the archived inventory: 17 other Config payload paths and six Launcher diagnostic scripts. The Config omission is explicit in the inventory's skip scope; the diagnostic paths are simply not recorded and cannot be treated as absent.
+
+The 30 inventory rows are still point-in-time, metadata-only, marked `not-compared`, and do not establish current target bytes or normalized installer compatibility. The order explicitly requires stopping and requesting additional read-only evidence when the inventory cannot support a complete audit. Do not claim the overlap audit is complete or continue to package CI on an assumed target state.
+
+### Read-only evidence requested
+
+Generated local utility: `Check_LocalAI_ExecutionCampaign_56_Path_Identities.bat` (provided to the user as a downloadable attachment in this conversation).
+
+It scans the exact 56 package paths under `C:\\LocalAI` and records:
+- `PRESENT`, `MISSING`, `NON_FILE` or `ERROR` state;
+- byte length and last-write UTC;
+- raw SHA-256;
+- raw Git blob SHA-1 over exact local bytes;
+- installer-compatible Git blob SHA-1 with the same CRLF-to-LF normalization as `Get-GitBlobSha1`.
+
+The report is written beside the BAT, not into the LocalAI workspace. The script performs no workspace writes and does not change persistent execution policy. Static verification confirms all 56 unique manifest paths are embedded and the longest command line is 3,401 characters. It has **not** been runtime-tested under Windows PowerShell 5.1 in this environment; the user must return the generated TXT report for evidence.
+
+### Current stop point
+
+No PR #16 source, installer baseline, lifecycle test, fixture, package or branch was modified. No CI was started. No target file or workspace operation, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion or merge occurred.
+
+After the user's report, compare every present target identity against the exact current package manifest, existing path-specific historical baselines and preserve-only rules. Any mismatched/unknown path remains fail-closed; do not add unrelated baselines. Continue the issued scene correction and lifecycle tests only once the full manifest-overlap disposition can be completed without inventing target state. Stop for PM review after exact-head CI and independent artifact verification.
+
+PR #16 remains open/unmerged at `ef7af0047ca0c23a990b751e9de8eac1e32c6375`. This continuity update is confined to the Executioner-owned root `EXECUTIONER_STATE.md`; PM-owned documents and PR #16 remain untouched.
