@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (Engineering architecture progress; PM decision 2026-12-27-04 issued; implementation remains unauthorized).
+**Last updated:** 2026-12-28 (Engineering architecture PR #18 initial review completed; Design/QC review released with bounded actions; implementation remains unauthorized).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -1764,3 +1764,38 @@ The inspected helper `LocalAI/Launcher/Engine/Compute/TemporaryProcessorCeiling.
 Engineering must complete the route inventory, capability crosswalk, one-status roadmap normalization, processor concurrency/recovery ADR and P6-A/P6-B package specifications. QC must independently challenge route completeness, fail-before-inference, cross-root/process/session race coverage, owner-SID mismatch, crash recovery, partial AC/DC restoration and append-only retry/resume evidence. Design must give focused feedback on the five-workspace facade and user-facing setup/blocked/deferred/manual-only/qualified status presentation.
 
 **Authorization unchanged:** Engineering remains architecture-only. No code, PowerShell/BAT, configuration, installer or test-harness implementation; no target/workstation operation or power-setting change; no migration/reset; no inference, qualification or benchmark; no queue or RAG data change; no merge/release. The Prepared 72-job state remains untouched. OPEN-01 remains unresolved: 20–99 validation, 80% default, no 100% semantics.
+
+## PM initial review — Engineering architecture package PR #18 (2026-12-28)
+
+**Controlling review:** [PM_INITIAL_REVIEW_ENGINEERING_ARCHITECTURE_PR18_2026-12-28.md](ASSESSMENTS/PM_INITIAL_REVIEW_ENGINEERING_ARCHITECTURE_PR18_2026-12-28.md), Document ID `PM-REVIEW-2026-12-28-01`, verified blob `1a9f78773e39f528e0800c7b461fcb99b82232e5`.
+
+### Exact PR/repository state
+
+- PR #18 remains open, draft and unmerged.
+- Base: `main@3315fc1c6925b48257605dc89e6c93b48e67915c`; current main still matches the base.
+- Head: `engineering-architecture-slate-2026-12-27@f0155615410534980c1d70ddd609df7511bfb6c6`.
+- Exactly five changed Markdown files; no source, code, configuration, installer or test-harness files. No PR review submissions or inline threads existed at the PM review checkpoint.
+- Exact document blobs and changed paths are captured in the controlling review.
+
+### PM verification and disposition
+
+The package is **ACCEPTED FOR FOCUSED DESIGN AND INDEPENDENT QC REVIEW, NOT ACCEPTED AS FINAL ARCHITECTURE**. It materially completes the architecture deliverables: 46 unique capability IDs, 70 unique requirement IDs, one normalized roadmap status per capability; 16 benchmark/formal-qualification route families, six interactive and six no-generation families; nine generation-capable transport IDs; 25 Qwen35Inference action classifications; and proposed P6-A/P6-B suites of 24 and 29 tests.
+
+PM independently verified that the PR #16 candidate tree at `83e9dcbe8155a8b91d1af60bc308428c88c38c61` is complete/non-truncated, contains 727 blobs and matches the stated 58 selected PowerShell/Python/batch source-file count. This verifies the bounded scan's file-count/path basis, not the accuracy of every source classification, dynamic invocation coverage or target state.
+
+### Required Engineering corrections / clarifications
+
+1. Normalize CAP-RPG-01 through CAP-RPG-04 to **Later release**, not Deferred: accepted Design places Dedicated RPG at Stage 3 and PM's accepted sequencing describes the complete RPG as a later RPG stage. Retain that they are outside R1. Reconcile the crosswalk and slate; do not modify Design v0.1.
+2. Route Inventory §10.4 contains a stale statement that the Qwen35Inference action map is still outstanding, while §10.5 now supplies the completed 25-action map. Correct the stale statement.
+3. P6-B must explicitly model process-launched model-inference benchmarks GT-08/GT-09 as boundary-controlled execution, not only HTTP exactRequest dispatch. Add observable process-start identity/evidence and negative assertions proving zero benchmark process starts when boundary/policy preconditions fail.
+4. Keep Open WebUI external request admission as a hard integration gate. It must enter HGC or be prevented as an unsupported LocalAI product route with a supported alternative; QC must verify at the actual transport boundary.
+
+### Department review
+
+- Design is assigned focused review of five-workspace capability presentation, state/qualification clarity, “Other” vs proposed “Tools” label, Busy/Blocked behavior and Open WebUI's user-facing direct-chat path. “Other” remains the accepted display name pending PM decision.
+- QC is assigned independent challenge of all crosswalk mappings, route completeness, GT-08/GT-09 process control, P6-A Mutex/ACL/PowerShell 5.1 feasibility, cross-root/session and SID recovery, fail-before-inference, Open WebUI boundary, independent AC/DC restoration and attempt lineage.
+- Engineering remains responsible for the narrow document corrections and clear evidence provenance.
+
+### Unchanged prohibitions
+
+No Executioner implementation order is issued. No source implementation, target/workstation operation, power-setting change, state migration/reset, model/runtime preparation, inference, qualification, benchmark/queue execution, RAG change, E:\RAG modification, PR merge or release is authorized. The 72-job Prepared campaign remains untouched. Qwen4 remains unqualified. OPEN-01 remains 20–99 / default 80%, with no 100% semantics.
