@@ -1,682 +1,643 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)][string]$WorkspaceRoot,
-    [Parameter(Mandatory = $true)][string]$ModuleRoot,
-    [switch]$LibraryMode
+    [Parameter(Mandatory=$true)][string]$WorkspaceRoot,
+    [Parameter(Mandatory=$true)][string]$ModuleRoot
 )
 
 Set-StrictMode -Version 2.0
-# Verified descendant recovery shutdown v0.5.3
 $ErrorActionPreference = 'Stop'
 $WorkspaceRoot = [System.IO.Path]::GetFullPath($WorkspaceRoot)
-
-function Get-JsonConfig {
-    param([string]$Path, [string]$Label)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw ("{0} not found: {1}" -f $Label, $Path) }
-    try { return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json) }
-    catch { throw ("{0} contains invalid JSON: {1}" -f $Label, $_.Exception.Message) }
+$registryPath = Join-Path $WorkspaceRoot 'Config\InferenceRuntimes\Qwen35RuntimeRegistry.json'
+$launcherConfigPath = Join-Path $WorkspaceRoot 'Config\Launcher.json'
+$runtimeRoot = Join-Path $WorkspaceRoot 'Applications\Other'
+$runRoot = Join-Path $WorkspaceRoot 'Logs\Benchmarks\InferenceRuntimes'
+$downloadScript = Join-Path $WorkspaceRoot 'Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.ps1'
+$backupRoot = Join-Path $WorkspaceRoot 'Backups\Qwen35InferenceRuntimeBenchmarks_v0.1.0'
+foreach ($directory in @($runRoot,(Split-Path -Parent $registryPath))) {
+    if (-not (Test-Path -LiteralPath $directory -PathType Container)) { New-Item -ItemType Directory -Path $directory -Force | Out-Null }
 }
-
-function Get-OptionalValue {
-    param($Object, [string]$Name, $Default)
-    if ($null -ne $Object -and $Object.PSObject.Properties.Name -contains $Name) {
-        $value = $Object.$Name
-        if ($null -ne $value -and -not ($value -is [string] -and [string]::IsNullOrWhiteSpace($value))) { return $value }
-    }
-    return $Default
+foreach ($path in @($registryPath,$launcherConfigPath)) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ('Required LocalAI file is missing: ' + $path) }
 }
-
-$launcherConfig = Get-JsonConfig -Path (Join-Path $WorkspaceRoot 'Config\Launcher.json') -Label 'Launcher configuration'
-$runtimeConfigPath = Join-Path $WorkspaceRoot 'Config\RuntimeManager.json'
-if (Test-Path -LiteralPath $runtimeConfigPath -PathType Leaf) {
-    $runtimeConfig = Get-JsonConfig -Path $runtimeConfigPath -Label 'Runtime manager configuration'
-} else {
-    $runtimeConfig = [pscustomobject]@{ ShutdownTimeoutSeconds = 30; StartupTimeoutSeconds = 1200; PollIntervalSeconds = 3; RequireLauncherManagedProcess = $true }
-}
-
-$hostAddress = [string](Get-OptionalValue -Object $launcherConfig -Name 'KoboldCppHost' -Default '127.0.0.1')
-$port = [int](Get-OptionalValue -Object $launcherConfig -Name 'KoboldCppPort' -Default 5001)
-$startupTimeout = [int](Get-OptionalValue -Object $runtimeConfig -Name 'StartupTimeoutSeconds' -Default (Get-OptionalValue -Object $launcherConfig -Name 'KoboldCppStartupTimeoutSeconds' -Default 1200))
-$shutdownTimeout = [int](Get-OptionalValue -Object $runtimeConfig -Name 'ShutdownTimeoutSeconds' -Default 30)
-$pollInterval = [int](Get-OptionalValue -Object $runtimeConfig -Name 'PollIntervalSeconds' -Default 3)
-$exeRelative = [string](Get-OptionalValue -Object $launcherConfig -Name 'KoboldCppExecutable' -Default 'Applications\KoboldCpp\koboldcpp-nocuda.exe')
-$exePath = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $exeRelative))
+$registry = Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$launcherConfig = Get-Content -LiteralPath $launcherConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+if ([int]$registry.SchemaVersion -ne 1 -or [string]$registry.RegistryId -ne 'Qwen35_Inference_Runtime_Registry') { throw 'Qwen 35B runtime registry identity/schema mismatch.' }
+if ([int]$registry.ExecutionPolicy.ConcurrentGenerations -ne 1) { throw 'Qwen 35B inference benchmark policy must remain serial.' }
+$lifecyclePath = Join-Path $ModuleRoot 'RustingStrataLifecycle.ps1'
+$hashWorkerScript = Join-Path $ModuleRoot 'Hash_Qwen36Model.ps1'
+if (-not (Test-Path -LiteralPath $lifecyclePath -PathType Leaf)) { throw ('Required Qwen3.6 lifecycle adapter is missing: ' + $lifecyclePath) }
+. $lifecyclePath
 $stateRoot = Join-Path $WorkspaceRoot 'Launcher\State'
-$stateFile = Join-Path $stateRoot ('koboldcpp-port-{0}.json' -f $port)
-$koboldModule = Join-Path $WorkspaceRoot 'Launcher\Modules\KoboldCpp\run.ps1'
-$logRoot = Join-Path $WorkspaceRoot 'Logs\RuntimeManager'
-$logFile = Join-Path $logRoot 'runtime-manager.log'
-$apiUri = 'http://{0}:{1}/v1/models' -f $hostAddress, $port
+if (-not (Test-Path -LiteralPath $stateRoot -PathType Container)) { New-Item -ItemType Directory -Path $stateRoot -Force | Out-Null }
+$gatePath = Join-Path $stateRoot 'Qwen36RustingStrataGate.json'
+$statePath = Join-Path $stateRoot 'Qwen36RustingStrataServer.json'
+$experimentalGatePath = Join-Path $stateRoot 'Qwen36RustingStrataExperimentalGate.json'
+$experimentalStatePath = Join-Path $stateRoot 'Qwen36RustingStrataExperimentalServer.json'
+$release189GatePath = Join-Path $stateRoot 'Qwen36RustingStrata189Gate.json'
+$release189StatePath = Join-Path $stateRoot 'Qwen36RustingStrata189Server.json'
+$experimentalBuildScript = Join-Path $WorkspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 
-if ($hostAddress -notin @('127.0.0.1', 'localhost')) { throw 'Runtime Manager only permits loopback KoboldCpp hosts.' }
-if ($port -lt 1024 -or $port -gt 65535) { throw 'KoboldCppPort must be between 1024 and 65535.' }
-if ($startupTimeout -lt 30 -or $startupTimeout -gt 3600) { throw 'Startup timeout must be between 30 and 3600 seconds.' }
-if ($shutdownTimeout -lt 5 -or $shutdownTimeout -gt 180) { throw 'Shutdown timeout must be between 5 and 180 seconds.' }
-if ($pollInterval -lt 1 -or $pollInterval -gt 15) { throw 'Poll interval must be between 1 and 15 seconds.' }
-foreach ($path in @($stateRoot, $logRoot)) {
-    if (-not (Test-Path -LiteralPath $path -PathType Container)) { New-Item -ItemType Directory -Path $path -Force | Out-Null }
+function Get-ModelRootPath {
+    $relative = 'Models\GGUF'
+    if ($launcherConfig.PSObject.Properties.Name -contains 'ModelRoot' -and -not [string]::IsNullOrWhiteSpace([string]$launcherConfig.ModelRoot)) { $relative = [string]$launcherConfig.ModelRoot }
+    return [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $relative))
 }
-
-function Write-RuntimeLog {
-    param([string]$Message)
-    $line = '{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message
-    try { Add-Content -LiteralPath $logFile -Value $line -Encoding UTF8 } catch { }
+function Get-RegistryModel {
+    param([string]$ModelId)
+    $modelMatches = @($registry.Models | Where-Object { [string]$_.ModelId -eq $ModelId })
+    if ($modelMatches.Count -ne 1) { throw ('Model entry missing or ambiguous in runtime registry: ' + $ModelId) }
+    return $modelMatches[0]
 }
-
-function Get-PortOwnerProcessId {
-    param([int]$LocalPort)
-    try {
-        $connections = @(Get-NetTCPConnection -LocalPort $LocalPort -State Listen -ErrorAction SilentlyContinue)
-        if ((@($connections)).Count -gt 0) { return [int]$connections[0].OwningProcess }
-    } catch { }
-    try {
-        $lines = & netstat.exe -ano -p tcp 2>$null
-        foreach ($line in $lines) {
-            if ($line -match (':{0}\s+.*LISTENING\s+(\d+)\s*$' -f $LocalPort)) { return [int]$Matches[1] }
-        }
-    } catch { }
-    return 0
+function Get-ModelFile {
+    param([Parameter(Mandatory=$true)]$Model,[string]$Prompt = 'Enter the full path to the GGUF file')
+    $modelRoot = Get-ModelRootPath
+    $expected = ''
+    if ($Model.PSObject.Properties.Name -contains 'ExpectedFileName') { $expected = [string]$Model.ExpectedFileName }
+    elseif ($Model.PSObject.Properties.Name -contains 'ExpectedFirstShard') { $expected = [string]$Model.ExpectedFirstShard }
+    $candidates = @()
+    if (-not [string]::IsNullOrWhiteSpace($expected) -and (Test-Path -LiteralPath $modelRoot -PathType Container)) {
+        $candidates = @(Get-ChildItem -LiteralPath $modelRoot -Filter $expected -File -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
+    }
+    if ($candidates.Count -eq 1) { return [System.IO.Path]::GetFullPath([string]$candidates[0]) }
+    if ($candidates.Count -gt 1) {
+        Write-Host 'Multiple matching model files were found:' -ForegroundColor Yellow
+        for ($i=0; $i -lt $candidates.Count; $i++) { Write-Host ('  {0}. {1}' -f ($i+1),$candidates[$i]) }
+    } elseif (-not [string]::IsNullOrWhiteSpace($expected)) {
+        Write-Host ('Expected file not found under {0}: {1}' -f $modelRoot,$expected) -ForegroundColor Yellow
+    }
+    $entered = Read-Host $Prompt
+    if ([string]::IsNullOrWhiteSpace($entered)) { throw 'No model path supplied.' }
+    $full = [System.IO.Path]::GetFullPath($entered.Trim().Trim('"'))
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { throw ('Model file does not exist: ' + $full) }
+    if (-not [string]::IsNullOrWhiteSpace($expected) -and [System.IO.Path]::GetFileName($full) -ne $expected) {
+        throw ('Expected exact model filename {0}, but received {1}.' -f $expected,[System.IO.Path]::GetFileName($full))
+    }
+    return $full
 }
-
-function Get-ProcessDetails {
-    param([int]$ProcessId)
-    if ($ProcessId -le 0) { return $null }
-    try {
-        return (Get-CimInstance Win32_Process -Filter ('ProcessId = {0}' -f $ProcessId) -ErrorAction Stop | Select-Object -First 1 ProcessId, ParentProcessId, ExecutablePath, CommandLine, CreationDate)
-    } catch { return $null }
+function Get-RunId {
+    return ('{0}_{1}' -f (Get-Date -Format 'yyyyMMdd_HHmmss_fff'),([Guid]::NewGuid().ToString('N').Substring(0,8)))
 }
-
-function Get-ProcessCreationStamp {
-    param($ProcessDetails)
-    if ($null -eq $ProcessDetails -or $null -eq $ProcessDetails.CreationDate) { return '' }
-    try {
-        if ($ProcessDetails.CreationDate -is [datetime]) {
-            $created = [datetime]$ProcessDetails.CreationDate
-        } else {
-            $created = [System.Management.ManagementDateTimeConverter]::ToDateTime([string]$ProcessDetails.CreationDate)
-        }
-        return $created.ToUniversalTime().Ticks.ToString([System.Globalization.CultureInfo]::InvariantCulture)
-    } catch { return '' }
+function ConvertTo-QuotedWindowsArgument {
+    param([string]$Value)
+    if ($null -eq $Value) { return '""' }
+    # File paths and options used here do not contain literal quote characters.
+    return '"' + $Value.Replace('"','\"') + '"'
 }
-
-function Get-VerifiedProcessTreeSnapshot {
-    param([Parameter(Mandatory=$true)][int]$RootProcessId)
-    # Capture process identity before termination. This lets us safely recognize
-    # a listener child that becomes orphaned when the KoboldCpp root exits.
-    $all = @(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop)
-    $roots = @($all | Where-Object { [int]$_.ProcessId -eq $RootProcessId })
-    if ($roots.Count -ne 1) { throw ('Could not uniquely identify verified KoboldCpp root PID {0} before shutdown.' -f $RootProcessId) }
-
-    $childrenByParent = @{}
-    foreach ($proc in $all) {
-        $parentKey = [string]([int]$proc.ParentProcessId)
-        if (-not $childrenByParent.ContainsKey($parentKey)) {
-            $childrenByParent[$parentKey] = New-Object System.Collections.ArrayList
-        }
-        [void]$childrenByParent[$parentKey].Add($proc)
-    }
-
-    $queue = New-Object System.Collections.Queue
-    $queue.Enqueue([pscustomobject]@{ Process=$roots[0]; Depth=0 })
-    $seen = @{}
-    $snapshot = New-Object System.Collections.ArrayList
-    while ($queue.Count -gt 0) {
-        $entry = $queue.Dequeue()
-        $proc = $entry.Process
-        $pidValue = [int]$proc.ProcessId
-        $pidKey = [string]$pidValue
-        if ($seen.ContainsKey($pidKey)) { continue }
-        $seen[$pidKey] = $true
-        $stamp = Get-ProcessCreationStamp -ProcessDetails $proc
-        if ([string]::IsNullOrWhiteSpace($stamp) -or [string]::IsNullOrWhiteSpace([string]$proc.ExecutablePath) -or [string]::IsNullOrWhiteSpace([string]$proc.CommandLine)) {
-            throw ('Cannot capture a complete process identity for PID {0}; safe descendant recovery is unavailable.' -f $pidValue)
-        }
-        [void]$snapshot.Add([pscustomobject]@{
-            ProcessId=$pidValue
-            ParentProcessId=[int]$proc.ParentProcessId
-            ExecutablePath=[string]$proc.ExecutablePath
-            CommandLine=[string]$proc.CommandLine
-            CreationStamp=$stamp
-            Depth=[int]$entry.Depth
-        })
-        if ($snapshot.Count -gt 128) { throw 'KoboldCpp process tree exceeds the safety limit of 128 tracked processes.' }
-        if ($childrenByParent.ContainsKey($pidKey)) {
-            foreach ($child in $childrenByParent[$pidKey]) {
-                $queue.Enqueue([pscustomobject]@{ Process=$child; Depth=([int]$entry.Depth + 1) })
-            }
-        }
-    }
-    return $snapshot.ToArray()
+function Get-SystemSnapshot {
+    $cpuName = ''; $gpuNames = @(); $osCaption = ''; $osVersion = ''
+    try { $cpuName = [string](Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name) } catch { }
+    try { $gpuNames = @(Get-CimInstance Win32_VideoController | ForEach-Object { [string]$_.Name }) } catch { }
+    try { $os = Get-CimInstance Win32_OperatingSystem; $osCaption = [string]$os.Caption; $osVersion = [string]$os.Version } catch { }
+    return [pscustomobject]@{ComputerName=$env:COMPUTERNAME;Cpu=$cpuName;GpuNames=$gpuNames;OsCaption=$osCaption;OsVersion=$osVersion;PowerShellVersion=$PSVersionTable.PSVersion.ToString();LogicalProcessors=[Environment]::ProcessorCount;TemperatureSensors='Not queried by this module'}
 }
-
-function Test-ProcessSnapshotIdentity {
-    param([Parameter(Mandatory=$true)]$SnapshotItem)
-    $current = Get-ProcessDetails -ProcessId ([int]$SnapshotItem.ProcessId)
-    if (-not $current) { return $false }
-    $stamp = Get-ProcessCreationStamp -ProcessDetails $current
-    if ([string]::IsNullOrWhiteSpace($stamp) -or $stamp -ne [string]$SnapshotItem.CreationStamp) { return $false }
-    if (-not (Test-PathEquals -Actual ([string]$current.ExecutablePath) -Expected ([string]$SnapshotItem.ExecutablePath))) { return $false }
-    if (-not [string]::Equals([string]$current.CommandLine, [string]$SnapshotItem.CommandLine, [System.StringComparison]::Ordinal)) { return $false }
-    return $true
-}
-
-function Get-ProcessSnapshotItem {
-    param([object[]]$Snapshot, [int]$ProcessId)
-    foreach ($item in @($Snapshot)) {
-        if ([int]$item.ProcessId -eq $ProcessId) { return $item }
-    }
-    return $null
-}
-
-function Stop-VerifiedSnapshotSurvivors {
-    param([Parameter(Mandatory=$true)][object[]]$Snapshot)
-    # taskkill /T should normally remove the whole tree. If Windows leaves an
-    # already-verified descendant alive, terminate only the exact PID/process
-    # identity captured before shutdown. PID reuse or identity changes are never
-    # followed by a kill.
-    $survivors = @($Snapshot | Sort-Object Depth -Descending)
-    foreach ($item in $survivors) {
-        if (-not (Test-ProcessSnapshotIdentity -SnapshotItem $item)) { continue }
-        try {
-            Write-RuntimeLog ('Verified process-tree survivor: PID={0}; parent={1}; depth={2}; exe={3}' -f $item.ProcessId,$item.ParentProcessId,$item.Depth,$item.ExecutablePath)
-            Stop-Process -Id ([int]$item.ProcessId) -Force -ErrorAction Stop
-        } catch {
-            Write-RuntimeLog ('Could not stop verified survivor PID {0}: {1}' -f $item.ProcessId,$_.Exception.Message)
-        }
-    }
-}
-
-function Wait-ForProcessTreeAndPortRelease {
-    param([Parameter(Mandatory=$true)][object[]]$Snapshot, [int]$TimeoutSeconds)
-    $watch = [System.Diagnostics.Stopwatch]::StartNew()
-    while ($watch.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
-        $trackedAlive = $false
-        foreach ($item in @($Snapshot)) {
-            if (Test-ProcessSnapshotIdentity -SnapshotItem $item) { $trackedAlive = $true; break }
-        }
-        $owner = Get-PortOwnerProcessId -LocalPort $port
-        if (-not $trackedAlive -and $owner -eq 0) { return $true }
-        Start-Sleep -Milliseconds 500
-    }
-    return $false
-}
-
-function Test-PathEquals {
-    param([string]$Actual, [string]$Expected)
-    if ([string]::IsNullOrWhiteSpace($Actual) -or [string]::IsNullOrWhiteSpace($Expected)) { return $false }
-    try {
-        return [string]::Equals([System.IO.Path]::GetFullPath($Actual), [System.IO.Path]::GetFullPath($Expected), [System.StringComparison]::OrdinalIgnoreCase)
-    } catch { return $false }
-}
-
-function Test-ProcessDescendsFrom {
-    param([int]$ProcessId, [int]$AncestorProcessId)
-    $currentId = $ProcessId
-    $seen = @{}
-    for ($depth = 0; $depth -lt 12; $depth++) {
-        if ($currentId -le 0 -or $seen.ContainsKey([string]$currentId)) { return $false }
-        $seen[[string]$currentId] = $true
-        $details = Get-ProcessDetails -ProcessId $currentId
-        if (-not $details) { return $false }
-        $parentId = [int]$details.ParentProcessId
-        if ($parentId -eq $AncestorProcessId) { return $true }
-        $currentId = $parentId
-    }
-    return $false
-}
-
-function Get-ApiModelInfo {
-    try {
-        $response = Invoke-RestMethod -Uri $apiUri -Method Get -TimeoutSec 5
-        if ($null -eq $response.data -or @($response.data).Count -eq 0) { return $null }
-        $ids = @($response.data | ForEach-Object { [string]$_.id } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-        if ((@($ids)).Count -eq 0) { return $null }
-        return [pscustomobject]@{ Ready = $true; ModelIds = $ids }
-    } catch { return $null }
-}
-
-function Get-CurrentRuntime {
-    $ownerPid = Get-PortOwnerProcessId -LocalPort $port
-    $api = Get-ApiModelInfo
-    $state = $null
-    $stateExists = Test-Path -LiteralPath $stateFile -PathType Leaf
-    if ($stateExists) {
-        try { $state = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json }
-        catch { return [pscustomobject]@{ Exists = ($ownerPid -gt 0 -or $null -ne $api); ApiReady = ($null -ne $api); OwnerPid = $ownerPid; SafeToManage = $false; Reason = 'The launcher state file is invalid JSON.'; State = $null; ModelIds = $(if ($api) { $api.ModelIds } else { @() }) } }
-    }
-
-    $hasService = ($ownerPid -gt 0 -or $null -ne $api)
-    if (-not $state) {
-        return [pscustomobject]@{ Exists = $hasService; ApiReady = ($null -ne $api); OwnerPid = $ownerPid; SafeToManage = $false; Reason = 'No matching LocalAI launcher state record exists. This may be a manually started or externally managed server.'; State = $null; ModelIds = $(if ($api) { $api.ModelIds } else { @() }) }
-    }
-
-    $pidNumber = 0
-    if ($state.PSObject.Properties.Name -contains 'ProcessId') { $pidNumber = [int]$state.ProcessId }
-    $managed = ($state.PSObject.Properties.Name -contains 'ManagedByLauncher' -and [bool]$state.ManagedByLauncher)
-    $details = Get-ProcessDetails -ProcessId $pidNumber
-    $reason = ''
-    $safe = $false
-    if (-not $managed) { $reason = 'The state record does not identify this process as launcher-managed.' }
-    elseif (-not $details) { $reason = 'The recorded process no longer exists.' }
-    elseif (-not (Test-PathEquals -Actual ([string]$details.ExecutablePath) -Expected $exePath)) { $reason = 'The recorded PID executable does not match the configured KoboldCpp executable.' }
-    elseif ([string]::IsNullOrWhiteSpace([string]$state.ModelFile)) { $reason = 'The state record does not contain the exact model file path.' }
-    elseif ([System.IO.Path]::IsPathRooted([string]$state.ModelFile)) { $reason = 'The state record model path is not workspace-relative.' }
-    else {
-        $modelFull = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot ([string]$state.ModelFile)))
-        $workspacePrefix = $WorkspaceRoot.TrimEnd('\') + '\'
-        if (-not $modelFull.StartsWith($workspacePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-            $reason = 'The recorded model path resolves outside the LocalAI workspace.'
-        } else {
-        $commandLine = [string]$details.CommandLine
-        if ([string]::IsNullOrWhiteSpace($commandLine) -or $commandLine.IndexOf($modelFull, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
-            $reason = 'The process command line does not confirm the model path recorded by LocalAI.'
-        } elseif ($ownerPid -gt 0 -and $ownerPid -ne $pidNumber -and -not (Test-ProcessDescendsFrom -ProcessId $ownerPid -AncestorProcessId $pidNumber)) {
-            $reason = ('The configured port is owned by PID {0}, which is not the recorded model process or one of its child processes (PID {1}).' -f $ownerPid, $pidNumber)
-        } else {
-            $safe = $true
-            if ($ownerPid -eq 0 -and $null -eq $api) { $reason = 'The launcher-managed process exists but its API is not listening yet.' }
-            elseif ($ownerPid -gt 0 -and $ownerPid -ne $pidNumber) { $reason = 'The model process is verified and the port owner is a descendant in its process tree.' }
-            else { $reason = 'Process path, command line, launcher state and port ownership checks passed.' }
-        }
-        }
-    }
-
-    return [pscustomobject]@{
-        Exists = $hasService -or ($null -ne $details)
-        ApiReady = ($null -ne $api)
-        OwnerPid = $ownerPid
-        SafeToManage = $safe
-        Reason = $reason
-        State = $state
-        ProcessDetails = $details
-        ModelIds = $(if ($api) { $api.ModelIds } else { @() })
-    }
-}
-
-function Find-VerifiedRuntimeOnOtherPort {
-    foreach ($candidateFile in @(Get-ChildItem -LiteralPath $stateRoot -Filter 'koboldcpp-port-*.json' -File -ErrorAction SilentlyContinue)) {
-        if ([string]::Equals($candidateFile.FullName, $stateFile, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
-        try {
-            $candidate = Get-Content -LiteralPath $candidateFile.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
-            $candidatePort = [int]$candidate.Port
-            $candidatePid = [int]$candidate.ProcessId
-            if ($candidatePort -eq $port -or $candidatePid -le 0 -or -not [bool]$candidate.ManagedByLauncher) { continue }
-            $details = Get-ProcessDetails -ProcessId $candidatePid
-            if (-not $details -or -not (Test-PathEquals -Actual ([string]$details.ExecutablePath) -Expected $exePath)) { continue }
-            $candidateModel = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot ([string]$candidate.ModelFile)))
-            if ([string]::IsNullOrWhiteSpace([string]$details.CommandLine) -or $details.CommandLine.IndexOf($candidateModel, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
-            return [pscustomobject]@{ Port = $candidatePort; ProcessId = $candidatePid; ModelFile = [string]$candidate.ModelFile }
-        } catch { continue }
-    }
-    return $null
-}
-
-function Show-RuntimeStatus {
-    $runtime = Get-CurrentRuntime
-    Write-Host ''
-    Write-Host 'KoboldCpp runtime status' -ForegroundColor Cyan
-    Write-Host ('Endpoint: http://{0}:{1}' -f $hostAddress, $port)
-    if (-not $runtime.Exists) {
-        Write-Host 'Runtime: not running' -ForegroundColor DarkGray
-    } else {
-        if ($runtime.ApiReady) { Write-Host 'API: responding' -ForegroundColor Green }
-        else { Write-Host 'API: not ready / not responding' -ForegroundColor Yellow }
-        if ($runtime.State) {
-            Write-Host ('Recorded model: {0}' -f [string]$runtime.State.ModelFile)
-            Write-Host ('Recorded PID:   {0}' -f [string]$runtime.State.ProcessId)
-        }
-        if ((@($runtime.ModelIds)).Count -gt 0) { Write-Host ('API model ID:   {0}' -f ($runtime.ModelIds -join ', ')) }
-        if ($runtime.OwnerPid -gt 0) { Write-Host ('Port owner PID: {0}' -f $runtime.OwnerPid) }
-        if ($runtime.SafeToManage) { Write-Host 'Management:     verified launcher-managed process' -ForegroundColor Green }
-        else { Write-Host 'Management:     NOT verified; stop/switch disabled' -ForegroundColor Red }
-        Write-Host ('Verification:   {0}' -f $runtime.Reason) -ForegroundColor DarkGray
-    }
-    Write-Host ''
-    [void](Read-Host 'Press Enter to return')
-}
-
-function Wait-ForPortRelease {
-    param([int]$ProcessId, [int]$TimeoutSeconds)
-    $watch = [System.Diagnostics.Stopwatch]::StartNew()
-    while ($watch.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
-        $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
-        $owner = Get-PortOwnerProcessId -LocalPort $port
-        if (-not $process -and $owner -eq 0) { return $true }
-        Start-Sleep -Seconds 1
-    }
-    return $false
-}
-
-function Stop-CurrentManagedRuntime {
-    param([switch]$Quiet)
-    $runtime = Get-CurrentRuntime
-    if (-not $runtime.Exists) {
-        if (-not $Quiet) { Write-Host 'No KoboldCpp runtime is currently detected.' -ForegroundColor DarkGray }
-        return $true
-    }
-    if (-not $runtime.SafeToManage -or -not $runtime.State) {
-        Write-Host 'Safety check failed. The Runtime Manager will not stop this process.' -ForegroundColor Red
-        Write-Host $runtime.Reason -ForegroundColor DarkGray
-        Write-RuntimeLog ('Refused stop: {0}' -f $runtime.Reason)
-        return $false
-    }
-
-    $pidNumber = [int]$runtime.State.ProcessId
-    $modelFile = [string]$runtime.State.ModelFile
-    if (-not $Quiet) {
-        Write-Host ('Current model: {0}' -f $modelFile) -ForegroundColor Yellow
-        $answer = Read-Host ('Stop launcher-managed KoboldCpp process tree rooted at PID {0}? Open WebUI will remain running but temporarily lose its model backend. (Y/N)' -f $pidNumber)
-        if ($answer -notmatch '^(?i)y$') { Write-Host 'Cancelled. The current model remains loaded.' -ForegroundColor DarkGray; return $false }
-    }
-
-    $recheck = Get-CurrentRuntime
-    if (-not $recheck.SafeToManage -or -not $recheck.State -or
-        [int]$recheck.State.ProcessId -ne $pidNumber -or
-        -not [string]::Equals([string]$recheck.State.ModelFile, $modelFile, [System.StringComparison]::OrdinalIgnoreCase)) {
-        Write-Host 'Ownership changed during shutdown preparation. No process was stopped.' -ForegroundColor Red
-        Write-RuntimeLog ('Refused tree stop after revalidation mismatch. Original PID={0}; current reason={1}' -f $pidNumber, [string]$recheck.Reason)
-        return $false
-    }
-
-    try { $treeSnapshot = @(Get-VerifiedProcessTreeSnapshot -RootProcessId $pidNumber) }
-    catch {
-        Write-Host ('Could not safely snapshot the KoboldCpp process tree. Nothing was stopped: {0}' -f $_.Exception.Message) -ForegroundColor Red
-        Write-RuntimeLog ('Refused tree stop: process snapshot failed: {0}' -f $_.Exception.Message)
-        return $false
-    }
-    $rootSnapshot = Get-ProcessSnapshotItem -Snapshot $treeSnapshot -ProcessId $pidNumber
-    if (-not $rootSnapshot -or -not (Test-ProcessSnapshotIdentity -SnapshotItem $rootSnapshot)) {
-        Write-Host 'The verified KoboldCpp root changed during process-tree capture. Nothing was stopped.' -ForegroundColor Red
-        Write-RuntimeLog ('Refused tree stop: root identity did not match snapshot for PID {0}.' -f $pidNumber)
-        return $false
-    }
-
-    $ownerBefore = Get-PortOwnerProcessId -LocalPort $port
-    if ($ownerBefore -gt 0) {
-        $ownerSnapshot = Get-ProcessSnapshotItem -Snapshot $treeSnapshot -ProcessId $ownerBefore
-        if (-not $ownerSnapshot -or -not (Test-ProcessSnapshotIdentity -SnapshotItem $ownerSnapshot)) {
-            Write-Host ('Port {0} is owned by PID {1}, which is not a verified member of the captured KoboldCpp process tree. No process was stopped.' -f $port, $ownerBefore) -ForegroundColor Red
-            Write-RuntimeLog ('Refused tree stop: port owner PID {0} was not a verified process-tree member of root PID {1}.' -f $ownerBefore,$pidNumber)
-            return $false
-        }
-    }
-
-    Write-RuntimeLog ('Verified pre-shutdown process snapshot: root PID={0}; tracked process count={1}; port owner={2}; model={3}' -f $pidNumber,$treeSnapshot.Count,$ownerBefore,$modelFile)
-    $taskkillPath = Join-Path $env:SystemRoot 'System32\taskkill.exe'
-    if (-not (Test-Path -LiteralPath $taskkillPath -PathType Leaf)) {
-        Write-Host 'Windows taskkill.exe was not found. No process was stopped.' -ForegroundColor Red
-        Write-RuntimeLog 'Tree stop unavailable: taskkill.exe not found.'
-        return $false
-    }
-
-    try {
-        $killOutput = @(& $taskkillPath /PID ([string]$pidNumber) /T /F 2>&1)
-        $killExitCode = $LASTEXITCODE
-        foreach ($line in $killOutput) { if (-not [string]::IsNullOrWhiteSpace([string]$line)) { Write-RuntimeLog ('taskkill: {0}' -f [string]$line) } }
-        Write-RuntimeLog ('Initial tree stop requested: root PID={0}; port owner before stop={1}; tracked processes={2}; taskkill exit={3}' -f $pidNumber,$ownerBefore,$treeSnapshot.Count,$killExitCode)
-    } catch {
-        Write-RuntimeLog ('taskkill invocation failed for verified PID {0}: {1}' -f $pidNumber,$_.Exception.Message)
-    }
-
-    # Allow normal process-tree termination to complete before using the
-    # captured identities for any fallback action.
-    Start-Sleep -Milliseconds 1200
-    $remainingOwner = Get-PortOwnerProcessId -LocalPort $port
-    $ownerItem = if ($remainingOwner -gt 0) { Get-ProcessSnapshotItem -Snapshot $treeSnapshot -ProcessId $remainingOwner } else { $null }
-    if ($remainingOwner -gt 0 -and (-not $ownerItem -or -not (Test-ProcessSnapshotIdentity -SnapshotItem $ownerItem))) {
-        $details = Get-ProcessDetails -ProcessId $remainingOwner
-        Write-Host ('Port {0} is now owned by PID {1}, which does not match any verified pre-shutdown process identity. It will not be terminated.' -f $port,$remainingOwner) -ForegroundColor Red
-        Write-Host ('Executable: {0}' -f [string]$(if ($details) { $details.ExecutablePath } else { '<unavailable>' })) -ForegroundColor DarkGray
-        Write-RuntimeLog ('Refused fallback kill: port owner PID {0} does not match captured process tree. Executable={1}; commandLine={2}' -f $remainingOwner,[string]$(if ($details) { $details.ExecutablePath } else { '' }),[string]$(if ($details) { $details.CommandLine } else { '' }))
-        return $false
-    }
-
-    # Recover any surviving captured descendants/root. Identity comparison
-    # includes creation timestamp, executable path and full command line, so a
-    # recycled PID is never treated as the original KoboldCpp child.
-    Stop-VerifiedSnapshotSurvivors -Snapshot $treeSnapshot
-
-    if (-not (Wait-ForProcessTreeAndPortRelease -Snapshot $treeSnapshot -TimeoutSeconds $shutdownTimeout)) {
-        $remainingOwner = Get-PortOwnerProcessId -LocalPort $port
-        $rootStillRunning = [bool](Test-ProcessSnapshotIdentity -SnapshotItem $rootSnapshot)
-        $ownerDetails = if ($remainingOwner -gt 0) { Get-ProcessDetails -ProcessId $remainingOwner } else { $null }
-        Write-Host 'The verified KoboldCpp process tree or listener did not fully release before the timeout. No replacement model will be started.' -ForegroundColor Red
-        Write-Host ('Root PID {0} still running: {1}; port {2} owner: {3}' -f $pidNumber,$rootStillRunning,$port,$remainingOwner) -ForegroundColor DarkGray
-        if ($ownerDetails) { Write-Host ('Port owner executable: {0}' -f [string]$ownerDetails.ExecutablePath) -ForegroundColor DarkGray }
-        Write-Host 'The manager did not terminate any process whose identity was not captured and verified.' -ForegroundColor Yellow
-        Write-RuntimeLog ('Verified tree shutdown timeout: root PID={0}; rootStillRunning={1}; port={2}; remainingOwner={3}; ownerCommandLine={4}' -f $pidNumber,$rootStillRunning,$port,$remainingOwner,[string]$(if ($ownerDetails) { $ownerDetails.CommandLine } else { '' }))
-        return $false
-    }
-
-    if (Test-Path -LiteralPath $stateFile -PathType Leaf) { Remove-Item -LiteralPath $stateFile -Force }
-    Write-Host 'KoboldCpp process tree stopped and port released.' -ForegroundColor Green
-    Write-RuntimeLog ('Stopped verified process tree rooted at PID {0}; {1} captured processes exited; port {2} released; state record removed.' -f $pidNumber,$treeSnapshot.Count,$port)
-    return $true
-}
-
-function Get-OrCreateKoboldLaunchProfile {
-    param(
-        [Parameter(Mandatory=$true)][string]$ModelFile,
-        [Parameter(Mandatory=$true)][string]$FullModelPath
+function Write-RunRecord {
+    param([Parameter(Mandatory=$true)]$Record,[Parameter(Mandatory=$true)][string]$RunId)
+    $dateFolder = Join-Path $runRoot (Get-Date -Format 'yyyy-MM-dd')
+    if (-not (Test-Path -LiteralPath $dateFolder -PathType Container)) { New-Item -ItemType Directory -Path $dateFolder -Force | Out-Null }
+    $jsonPath = Join-Path $dateFolder ($RunId + '.json')
+    $tmpPath = $jsonPath + '.tmp'
+    $Record | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $tmpPath -Encoding UTF8
+    Move-Item -LiteralPath $tmpPath -Destination $jsonPath -Force
+    $txtPath = Join-Path $dateFolder ($RunId + '.txt')
+    $lines = @(
+        ('RunId: ' + $RunId),
+        ('StartedAt: ' + [string]$Record.StartedAt),
+        ('EndedAt: ' + [string]$Record.EndedAt),
+        ('Model: ' + [string]$Record.ModelId),
+        ('Runtime: ' + [string]$Record.RuntimeId),
+        ('ExitCode: ' + [string]$Record.ExitCode),
+        ('Command: ' + [string]$Record.CommandLine),
+        '', '--- STDOUT ---', [string]$Record.StdOut, '', '--- STDERR ---', [string]$Record.StdErr,
+        '', ('JSON: ' + $jsonPath)
     )
-    $profileRoot = Join-Path $WorkspaceRoot 'Config\ModelProfiles\KoboldCpp'
-    if (-not (Test-Path -LiteralPath $profileRoot -PathType Container)) {
-        New-Item -ItemType Directory -Path $profileRoot -Force | Out-Null
+    Set-Content -LiteralPath $txtPath -Value $lines -Encoding UTF8
+    Write-Host ('Run record: {0}' -f $jsonPath) -ForegroundColor DarkGray
+}
+function Invoke-LoggedCommand {
+    param(
+        [Parameter(Mandatory=$true)][string]$FilePath,
+        [Parameter(Mandatory=$true)][string[]]$Arguments,
+        [Parameter(Mandatory=$true)][string]$WorkingDirectory,
+        [Parameter(Mandatory=$true)][string]$ModelId,
+        [Parameter(Mandatory=$true)][string]$RuntimeId,
+        [Parameter(Mandatory=$true)][string]$Label,
+        [Parameter(Mandatory=$true)][string]$ModelPath,
+        [string]$ExpectedModelSha256 = '',
+        [string]$RuntimeConfigPath = '',
+        [object[]]$RelatedFiles = @(),
+        [int]$CooldownSeconds = 30
+    )
+    if (-not (Test-Path -LiteralPath $FilePath -PathType Leaf)) { throw ('Runtime executable not found: ' + $FilePath) }
+    if (-not (Test-Path -LiteralPath $ModelPath -PathType Leaf)) { throw ('Model file not found: ' + $ModelPath) }
+    $runId = Get-RunId
+    $dateFolder = Join-Path $runRoot (Get-Date -Format 'yyyy-MM-dd')
+    if (-not (Test-Path -LiteralPath $dateFolder -PathType Container)) { New-Item -ItemType Directory -Path $dateFolder -Force | Out-Null }
+    $stdoutPath = Join-Path $dateFolder ($runId + '.stdout.tmp')
+    $stderrPath = Join-Path $dateFolder ($runId + '.stderr.tmp')
+    $argumentLine = (@($Arguments | ForEach-Object { ConvertTo-QuotedWindowsArgument ([string]$_) }) -join ' ')
+    $started = (Get-Date).ToString('o')
+    $modelInfo = Get-Item -LiteralPath $ModelPath
+    $errorMessage = ''
+    $runtimeConfigSnapshot = $null
+    if (-not [string]::IsNullOrWhiteSpace($RuntimeConfigPath) -and (Test-Path -LiteralPath $RuntimeConfigPath -PathType Leaf)) {
+        try { $runtimeConfigSnapshot = Get-Content -LiteralPath $RuntimeConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json }
+        catch { $errorMessage = 'Could not read runtime config snapshot: ' + $_.Exception.Message }
     }
+    $exitCode = -999
+    $processId = $null
+    $priorityApplied = $false
+    Write-Host ''
+    Write-Host ('Starting {0}' -f $Label) -ForegroundColor Cyan
+    Write-Host ('Model size: {0:N2} GiB' -f ($modelInfo.Length / 1GB)) -ForegroundColor DarkGray
+    Write-Host ('Arguments: {0}' -f $argumentLine) -ForegroundColor DarkGray
+    try {
+        $process = Start-Process -FilePath $FilePath -ArgumentList $argumentLine -WorkingDirectory $WorkingDirectory -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+        $processId = $process.Id
+        try { $process.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal; $priorityApplied = $true } catch { $errorMessage = 'Could not lower process priority: ' + $_.Exception.Message }
+        $process.WaitForExit()
+        $exitCode = [int]$process.ExitCode
+    } catch {
+        $errorMessage = $_.Exception.Message
+    }
+    $ended = (Get-Date).ToString('o')
+    $stdout = ''; $stderr = ''
+    if (Test-Path -LiteralPath $stdoutPath -PathType Leaf) { $stdout = Get-Content -LiteralPath $stdoutPath -Raw -Encoding UTF8; Remove-Item -LiteralPath $stdoutPath -Force }
+    if (Test-Path -LiteralPath $stderrPath -PathType Leaf) { $stderr = Get-Content -LiteralPath $stderrPath -Raw -Encoding UTF8; Remove-Item -LiteralPath $stderrPath -Force }
+    $record = [pscustomobject]@{
+        SchemaVersion=1;RunId=$runId;Label=$Label;ModelId=$ModelId;RuntimeId=$RuntimeId;ModelPath=$ModelPath;ModelBytes=[Int64]$modelInfo.Length
+        ModelSha256='NotComputedByDesign';ExpectedModelSha256=$ExpectedModelSha256;StartedAt=$started;EndedAt=$ended;ExitCode=$exitCode;ProcessId=$processId;PriorityClass='BelowNormal';PriorityApplied=$priorityApplied
+        WorkingDirectory=$WorkingDirectory;Executable=$FilePath;Arguments=@($Arguments);CommandLine=($FilePath + ' ' + $argumentLine);StdOut=$stdout;StdErr=$stderr;ProcessError=$errorMessage
+        RuntimeConfigPath=$RuntimeConfigPath;RuntimeConfigSnapshot=$runtimeConfigSnapshot;RelatedFiles=@($RelatedFiles)
+        System=(Get-SystemSnapshot);CooldownSeconds=$CooldownSeconds;TemperatureMeasured=$false;Notes='Raw inference-runtime performance run. No semantic quality score is assigned.'
+    }
+    Write-RunRecord -Record $record -RunId $runId
+    if ($exitCode -eq 0) { Write-Host ('Completed: {0}' -f $Label) -ForegroundColor Green }
+    else { Write-Host ('Failed or returned non-zero exit code ({0}): {1}' -f $exitCode,$Label) -ForegroundColor Yellow }
+    if ($CooldownSeconds -gt 0) {
+        Write-Host ('Idle cooldown: {0}s (fixed wait; no temperature measurement)' -f $CooldownSeconds) -ForegroundColor DarkYellow
+        Start-Sleep -Seconds $CooldownSeconds
+    }
+    return [pscustomobject]@{ExitCode=$exitCode;Record=$record}
+}
+function Resolve-Qwen36Model {
+    $model = Get-RegistryModel -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+    $path = Get-ModelFile -Model $model -Prompt 'Full path to Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf'
+    return [pscustomobject]@{Definition=$model;Path=$path}
+}
+function Resolve-SwiftQwen4Model {
+    $model = Get-RegistryModel -ModelId 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'
+    $path = Get-ModelFile -Model $model -Prompt 'Full path to Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf'
+    return [pscustomobject]@{Definition=$model;Path=$path}
+}
+function Confirm-BenchmarkEnvironment {
+    Write-Host ''
+    Write-Host 'Preflight: unload the active KoboldCpp model through Model Runtime Manager and close any other large inference engine.' -ForegroundColor Yellow
+    Write-Host 'This module will not stop or switch another runtime. Benchmarks run one process at a time.' -ForegroundColor DarkGray
+    $ready = Read-Host 'Type READY when the laptop is clear for one inference runtime'
+    return ($ready -ceq 'READY')
+}
+function Qualify-RustingStrataQwen36 {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Qualification cancelled.' -ForegroundColor Yellow; return }
+    $resolved = Resolve-Qwen36Model
+    $runtime = Get-Qwen36Runtime -Model $resolved.Definition
+    Write-Host 'This is a no-weight-upload Vulkan capability/model preflight. It does not load Qwen3.6 or generate text.' -ForegroundColor Cyan
+    Write-Host 'The exact model and RustingStrata executable are SHA-256 checked before the Vulkan device check.' -ForegroundColor DarkGray
+    [void](Invoke-Qwen36Preflight -WorkspaceRoot $WorkspaceRoot -Model $resolved.Definition -ModelPath $resolved.Path -Runtime $runtime -RunRoot $runRoot -GatePath $gatePath -HashWorkerScriptPath $hashWorkerScript)
+}
+function Start-RustingStrataQwen36 {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Server start cancelled.' -ForegroundColor Yellow; return }
+    [void](Start-Qwen36Server -GatePath $gatePath -StatePath $statePath -RunRoot $runRoot)
+}
+function Stop-RustingStrataQwen36 {
+    Stop-Qwen36Server -StatePath $statePath
+}
+function Run-RustingStrataTechnicalBenchmark {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Benchmark cancelled.' -ForegroundColor Yellow; return }
+    [void](Invoke-Qwen36Benchmark -GatePath $gatePath -RunRoot $runRoot)
+}
+function Get-RustingStrata189Runtime {
+    $model = Get-RegistryModel -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+    return Get-Qwen36Runtime -Model $model -RuntimeId 'RustingStrata-1.8.9-Vulkan'
+}
+function Qualify-RustingStrata189Qwen36 {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'RustingStrata 1.8.9 qualification cancelled.' -ForegroundColor Yellow; return }
+    $resolved = Resolve-Qwen36Model
+    $runtime = Get-RustingStrata189Runtime
+    Write-Host 'RustingStrata 1.8.9: exact model/runtime hashes and RX 6600M Vulkan capability preflight. This does not load the model.' -ForegroundColor Cyan
+    [void](Invoke-Qwen36Preflight -WorkspaceRoot $WorkspaceRoot -Model $resolved.Definition -ModelPath $resolved.Path -Runtime $runtime -RunRoot $runRoot -GatePath $release189GatePath -HashWorkerScriptPath $hashWorkerScript)
+}
+function Start-RustingStrata189Qwen36 {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'RustingStrata 1.8.9 server start cancelled.' -ForegroundColor Yellow; return }
+    $smokeRunId=Get-Qwen36AcceptedTechnicalSmokeRunId
+    $smokePath=Resolve-Qwen36AcceptedSmokeRecordPath -WorkspaceRoot $WorkspaceRoot -RunId $smokeRunId
+    Write-Host ('Reusing accepted technical smoke '+$smokeRunId+'; no completion request will be sent.') -ForegroundColor Green
+    [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot -QualifiedSmokeRecordPath $smokePath -WaiveHistoricalEnvironmentMatch)
+}
+function Stop-RustingStrata189Qwen36 {
+    Stop-Qwen36Server -StatePath $release189StatePath
+}
+function Run-RustingStrata189TechnicalBenchmark {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'RustingStrata 1.8.9 benchmark cancelled.' -ForegroundColor Yellow; return }
+    [void](Invoke-Qwen36Benchmark -GatePath $release189GatePath -RunRoot $runRoot)
+}
+function Get-ExperimentalRustingStrataRuntime {
+    $model = Get-RegistryModel -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+    return Get-Qwen36Runtime -Model $model -RuntimeId 'RustingStrata-main-1b0149cd6fa2-Vulkan-RDNA2-Experimental'
+}
+function Build-ExperimentalRustingStrata {
+    if (-not (Test-Path -LiteralPath $experimentalBuildScript -PathType Leaf)) { throw ('Experimental RustingStrata build script is missing: ' + $experimentalBuildScript) }
+    Write-Host 'This downloads the pinned RustingStrata source and Cargo dependencies, then builds with four jobs.' -ForegroundColor Yellow
+    Write-Host 'Git, Rust 1.95+, and Visual Studio 2022 C++ x64 tools must already be installed. The script installs none of them.' -ForegroundColor DarkGray
+    & $experimentalBuildScript -WorkspaceRoot $WorkspaceRoot
+    if (-not $?) { throw 'Experimental RustingStrata builder returned an unsuccessful status.' }
+}
+function Qualify-ExperimentalRustingStrataQwen36 {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Experimental qualification cancelled.' -ForegroundColor Yellow; return }
+    $resolved = Resolve-Qwen36Model
+    $runtime = Get-ExperimentalRustingStrataRuntime
+    Write-Host 'Experimental preflight: exact model/runtime hashes, pinned source-build manifest, Vulkan RX 6600M identity and device-coherent-memory gate.' -ForegroundColor Cyan
+    Write-Host 'The process receives STRATA_VK_GEMMI_SINGLE=1 only for this experimental executable. It is never set for stable v1.8.8 or globally.' -ForegroundColor Yellow
+    [void](Invoke-Qwen36Preflight -WorkspaceRoot $WorkspaceRoot -Model $resolved.Definition -ModelPath $resolved.Path -Runtime $runtime -RunRoot $runRoot -GatePath $experimentalGatePath -HashWorkerScriptPath $hashWorkerScript)
+}
+function Start-ExperimentalRustingStrataQwen36 {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Experimental server start cancelled.' -ForegroundColor Yellow; return }
+    [void](Start-Qwen36Server -GatePath $experimentalGatePath -StatePath $experimentalStatePath -RunRoot $runRoot)
+}
+function Stop-ExperimentalRustingStrataQwen36 {
+    Stop-Qwen36Server -StatePath $experimentalStatePath
+}
+function Run-ExperimentalRustingStrataTechnicalBenchmark {
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Experimental benchmark cancelled.' -ForegroundColor Yellow; return }
+    [void](Invoke-Qwen36Benchmark -GatePath $experimentalGatePath -RunRoot $runRoot)
+}
+function Find-LlamaBenchExecutable {
+    param([string]$RelativeDirectory)
+    $directory = Join-Path $WorkspaceRoot $RelativeDirectory
+    if (-not (Test-Path -LiteralPath $directory -PathType Container)) { throw ('llama.cpp runtime directory is missing: ' + $directory) }
+    $exe = Get-ChildItem -LiteralPath $directory -Filter 'llama-bench.exe' -File -Recurse | Select-Object -First 1
+    if (-not $exe) { throw ('llama-bench.exe was not found under ' + $directory + '. Check the runtime download/extraction log.') }
+    return $exe.FullName
+}
+function Run-LlamaCppBenchmark {
+    param([string]$Version)
+    if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'Benchmark cancelled.' -ForegroundColor Yellow; return }
+    $resolved = Resolve-Qwen36Model
+    $runtimeId = 'llama.cpp-' + $Version + '-Vulkan'
+    $relative = 'Applications\Other\llama.cpp\' + $Version + '-vulkan'
+    $exe = Find-LlamaBenchExecutable -RelativeDirectory $relative
+    foreach ($layers in @(0,4,8)) {
+        $argList = @('-m',$resolved.Path,'-p','512','-n','128','-t','4','-tb','4','-ngl',[string]$layers,'-r','2')
+        $result = Invoke-LoggedCommand -FilePath $exe -Arguments $argList -WorkingDirectory (Split-Path -Parent $exe) -ModelId $resolved.Definition.ModelId -RuntimeId $runtimeId -Label ("llama.cpp {0} Qwen3.6 Vulkan (ngl={1})" -f $Version,$layers) -ModelPath $resolved.Path -ExpectedModelSha256 ([string]$resolved.Definition.KnownSha256) -CooldownSeconds 30
+        if ($result.ExitCode -ne 0 -and $layers -gt 0) {
+            Write-Host ('Offload level {0} failed. Higher GPU layer counts are skipped to avoid escalating VRAM pressure.' -f $layers) -ForegroundColor Yellow
+            break
+        }
+    }
+}
+function New-LocalAISymbolicLink {
+    param([string]$LinkPath,[string]$TargetPath,[Int64]$ExpectedBytes)
+    if (-not (Test-Path -LiteralPath $TargetPath -PathType Leaf)) { throw ('Symbolic-link target does not exist: ' + $TargetPath) }
+    $targetInfo = Get-Item -LiteralPath $TargetPath
+    if ([Int64]$targetInfo.Length -ne $ExpectedBytes) { throw ('Symbolic-link target size mismatch. Expected {0}; found {1}: {2}' -f $ExpectedBytes,$targetInfo.Length,$TargetPath) }
+    if (Test-Path -LiteralPath $LinkPath) {
+        throw ('The target shard path already exists. To avoid treating an unrelated same-size file as the intended shard, this installer will not reuse or overwrite it automatically. Inspect and remove/rename it yourself only after confirming what it is: ' + $LinkPath)
+    }
+    try {
+        New-Item -ItemType SymbolicLink -Path $LinkPath -Target $TargetPath -ErrorAction Stop | Out-Null
+        $linked = Get-Item -LiteralPath $LinkPath -Force
+        if (([Int64]$linked.Length -ne $ExpectedBytes) -or (($linked.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0)) {
+            throw 'Created path is not a symbolic link to a file of the expected length.'
+        }
+    } catch {
+        if (Test-Path -LiteralPath $LinkPath) {
+            try {
+                $created = Get-Item -LiteralPath $LinkPath -Force
+                if (($created.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { Remove-Item -LiteralPath $LinkPath -Force -ErrorAction Stop }
+            } catch { }
+        }
+        throw ('Could not create and verify a symbolic link to the existing GGUF. Windows may require Developer Mode or an elevated shell for file symlinks. No GGUF copy was attempted. Link={0}; target={1}; original error={2}' -f $LinkPath,$TargetPath,$_.Exception.Message)
+    }
+}
+function Set-PolyStrataConservativeConfig {
+    param([string]$ConfigPath)
+    if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { throw ('PolyStrata generated config not found: ' + $ConfigPath) }
+    $config = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($null -eq $config.PSObject.Properties['args']) { throw 'Generated PolyStrata config has no args array; it was not modified.' }
+    $argList = New-Object System.Collections.ArrayList
+    foreach ($arg in @($config.args)) { [void]$argList.Add([string]$arg) }
+    $settings = @(
+        [pscustomobject]@{Flag='--max-context';Value='8192'},
+        [pscustomobject]@{Flag='--kv';Value='q8_0'},
+        [pscustomobject]@{Flag='--threads';Value='4'},
+        [pscustomobject]@{Flag='--ram-experts-mib';Value='4096'},
+        [pscustomobject]@{Flag='--vram-reserve-mib';Value='1024'},
+        [pscustomobject]@{Flag='--conversation-cache-mib';Value='0'},
+        [pscustomobject]@{Flag='--prompt-cache';Value='3'},
+        [pscustomobject]@{Flag='--prompt-batch';Value='512'},
+        [pscustomobject]@{Flag='--stage-mib';Value='128'},
+        [pscustomobject]@{Flag='--stage-read-mib';Value='512'},
+        [pscustomobject]@{Flag='--window';Value='2'}
+    )
+    foreach ($setting in $settings) {
+        $flag = [string]$setting.Flag
+        $value = [string]$setting.Value
+        $index = $argList.IndexOf($flag)
+        if ($index -ge 0) {
+            if ($index + 1 -lt $argList.Count) { $argList[$index + 1] = $value } else { [void]$argList.Add($value) }
+        } else { [void]$argList.Add($flag); [void]$argList.Add($value) }
+    }
+    $config.args = @($argList.ToArray())
+    if ($config.PSObject.Properties.Name -contains 'host') { $config.host = '127.0.0.1' }
+    if ($config.PSObject.Properties.Name -contains 'port') { $config.port = 8082 }
+    $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
+    $backup = Join-Path $backupRoot $stamp
+    New-Item -ItemType Directory -Path $backup -Force | Out-Null
+    Copy-Item -LiteralPath $ConfigPath -Destination (Join-Path $backup ([System.IO.Path]::GetFileName($ConfigPath))) -Force
+    $temp = $ConfigPath + '.localai.tmp'
+    $config | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $temp -Encoding UTF8
+    Move-Item -LiteralPath $temp -Destination $ConfigPath -Force
+    Write-Host ('Applied a conservative 8K/4-thread first-run profile. Original config backed up to: {0}' -f $backup) -ForegroundColor Green
+}
+function Install-SwiftQwen4PolyStrata {
+    $resolved = Resolve-SwiftQwen4Model
+    $model = $resolved.Definition
+    $ple = [string]$model.PleSourcePath
+    $enteredPle = Read-Host ("Qwen4 PLE path [default: {0}]" -f $ple)
+    if (-not [string]::IsNullOrWhiteSpace($enteredPle)) { $ple = [System.IO.Path]::GetFullPath($enteredPle.Trim().Trim('"')) }
+    if (-not (Test-Path -LiteralPath $ple -PathType Leaf)) { throw ('Qwen4 PLE file not found: ' + $ple) }
+    $weight = Get-Item -LiteralPath $resolved.Path
+    $table = Get-Item -LiteralPath $ple
+    if ([Int64]$weight.Length -ne [Int64]$model.KnownFirstShardSizeBytes) {
+        throw ('Swift Qwen4 first-shard size mismatch. Expected {0} bytes; found {1}. The model file was not modified.' -f $model.KnownFirstShardSizeBytes,$weight.Length)
+    }
+    if ([Int64]$table.Length -ne [Int64]$model.PleSizeBytes) {
+        throw ('Qwen4 PLE size mismatch. Expected {0} bytes; found {1}. The source PLE was not modified.' -f $model.PleSizeBytes,$table.Length)
+    }
+    Write-Host ''
+    Write-Host 'PolyStrata setup verifies the supplied --gguf-dir model shard and PLE against its pinned SHA-256 values.' -ForegroundColor DarkGray
+    Write-Host 'That is one full read of about 37.3 GB across the model and external E: PLE. This module deliberately avoids a redundant second hash pass.' -ForegroundColor DarkYellow
+    Write-Host ('Model shard 1: {0:N2} GiB' -f ($weight.Length / 1GB))
+    Write-Host ('PLE table:      {0:N2} GiB' -f ($table.Length / 1GB))
+    Write-Host ('PLE source:     {0}' -f $ple)
+    Write-Host 'This setup compiles PolyStrata strata-poly for AMD HIP on this PC and may download several GB of TheRock build dependencies.' -ForegroundColor Yellow
+    Write-Host 'It requires Visual Studio 2022 Build Tools with Desktop development with C++, Python, Git and the AMD driver.' -ForegroundColor Yellow
+    $confirmation = Read-Host 'Proceed with staged links and the AMD HIP runtime build? Type BUILD to continue'
+    if ($confirmation -cne 'BUILD') { Write-Host 'Setup cancelled. No model/PLE files were changed.' -ForegroundColor Yellow; return }
 
-    $normalizedTarget = $ModelFile.Replace('/','\').TrimStart('\')
-    $exactMatches = New-Object System.Collections.ArrayList
-    foreach ($candidateFile in @(Get-ChildItem -LiteralPath $profileRoot -Filter '*.json' -File | Sort-Object Name)) {
+    $polyRoot = Join-Path $WorkspaceRoot $model.Runtime.SourceRelativePath
+    $startHere = Join-Path $polyRoot 'START-HERE.bat'
+    if (-not (Test-Path -LiteralPath $startHere -PathType Leaf)) { throw ('PolyStrata source is not installed. Run Tools\Qwen35RuntimeKit\Download_Qwen35_InferenceRuntimes.bat first. Expected: ' + $startHere) }
+    $dataRoot = Join-Path (Split-Path -Parent $polyRoot) 'PolyStrata-data'
+    $modelDir = Join-Path $dataRoot 'models\qwen4-gsq-swift-IQ3_XXS'
+    if (-not (Test-Path -LiteralPath $modelDir -PathType Container)) { New-Item -ItemType Directory -Path $modelDir -Force | Out-Null }
+    $firstLink = Join-Path $modelDir ([string]$model.ExpectedFirstShard)
+    $secondLink = Join-Path $modelDir ([string]$model.ExpectedSecondShardLink)
+    $linkMarker = Join-Path $modelDir '.localai-qwen4-shard-links.json'
+    if ((Test-Path -LiteralPath $firstLink) -or (Test-Path -LiteralPath $secondLink)) {
+        if (-not (Test-Path -LiteralPath $linkMarker -PathType Leaf)) {
+            throw 'One or both PolyStrata shard paths already exist without a LocalAI link marker. Nothing was overwritten. Inspect them before retrying.'
+        }
+        $savedLinks = Get-Content -LiteralPath $linkMarker -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ([string]$savedLinks.ModelTarget -ne [string]$resolved.Path -or [string]$savedLinks.PleTarget -ne [string]$ple -or [Int64]$savedLinks.ModelBytes -ne [Int64]$model.KnownFirstShardSizeBytes -or [Int64]$savedLinks.PleBytes -ne [Int64]$model.PleSizeBytes) {
+            throw 'Existing PolyStrata shard-link marker does not match the selected model/PLE paths. No existing files were changed.'
+        }
+        foreach ($checkPath in @($firstLink,$secondLink)) {
+            if (-not (Test-Path -LiteralPath $checkPath -PathType Leaf)) { throw ('Previously created symbolic link is missing: ' + $checkPath) }
+            $existingLink = Get-Item -LiteralPath $checkPath -Force
+            if (($existingLink.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) { throw ('A path recorded as a symbolic link is now an ordinary file. It was not reused: ' + $checkPath) }
+        }
+        Write-Host 'Verified previously created LocalAI shard-link manifest and reparse-point status. Reusing both links.' -ForegroundColor DarkGray
+    } else {
+        $createdLinks = @()
         try {
-            $candidate = Get-Content -LiteralPath $candidateFile.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+            New-LocalAISymbolicLink -LinkPath $firstLink -TargetPath $resolved.Path -ExpectedBytes ([Int64]$model.KnownFirstShardSizeBytes)
+            $createdLinks += $firstLink
+            New-LocalAISymbolicLink -LinkPath $secondLink -TargetPath $ple -ExpectedBytes ([Int64]$model.PleSizeBytes)
+            $createdLinks += $secondLink
+            [pscustomobject]@{ModelTarget=$resolved.Path;PleTarget=$ple;ModelBytes=[Int64]$model.KnownFirstShardSizeBytes;PleBytes=[Int64]$model.PleSizeBytes;CreatedAt=(Get-Date).ToString('o')} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $linkMarker -Encoding UTF8
         } catch {
-            Write-RuntimeLog ('Skipped unreadable unrelated launch profile during exact-model lookup: {0}; {1}' -f $candidateFile.FullName,$_.Exception.Message)
-            continue
-        }
-        if ($candidate.PSObject.Properties.Name -contains 'ModelFile') {
-            $candidateModelFile = ([string]$candidate.ModelFile).Replace('/','\').TrimStart('\')
-            if ([string]::Equals($candidateModelFile,$normalizedTarget,[System.StringComparison]::OrdinalIgnoreCase)) {
-                [void]$exactMatches.Add($candidateFile.FullName)
+            foreach ($createdLink in @($createdLinks)) {
+                try { Remove-Item -LiteralPath $createdLink -Force -ErrorAction Stop } catch { Write-Host ('WARNING: could not roll back newly created link: ' + $createdLink) -ForegroundColor Red }
             }
+            throw
         }
     }
-    if ($exactMatches.Count -gt 1) {
-        throw ('More than one KoboldCpp launch profile points to the exact target model {0}. Remove the duplicate profiles before running a pipeline.' -f $ModelFile)
-    }
-    if ($exactMatches.Count -eq 1) { return [string]$exactMatches[0] }
 
-    $stem = [System.IO.Path]::GetFileNameWithoutExtension($FullModelPath)
-    $safe = $stem -replace '[^A-Za-z0-9_-]', '_'
-    $canonicalPath = Join-Path $profileRoot ($safe + '.json')
-    if (Test-Path -LiteralPath $canonicalPath -PathType Leaf) {
-        throw ('The expected launch profile already exists but does not identify the exact requested model: {0}. It was not overwritten.' -f $canonicalPath)
-    }
-
-    # These are the same starter values used by KoboldCpp\run.ps1 New-DefaultProfile.
-    # The profile is created only for an existing, uniquely resolved GGUF target.
-    $defaultProfile = [ordered]@{
-        ModelFile = $normalizedTarget
-        VisionProjectorFile = ''
-        Backend = 'Vulkan'
-        ContextSize = 4096
-        GpuLayers = -1
-        Port = $port
-        Host = $hostAddress
-        LaunchBrowser = $true
-        Threads = $null
-        Notes = 'Starter profile automatically generated by Runtime Manager using the same defaults as the LocalAI KoboldCpp module. Not benchmarked for this model. Review ContextSize, Backend, GPU layers and projector settings before repeated use.'
-    }
-    $defaultProfile | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $canonicalPath -Encoding UTF8
-    Write-RuntimeLog ('Created missing KoboldCpp starter launch profile for exact target model: {0}; path={1}' -f $normalizedTarget,$canonicalPath)
-    Write-Host ('Created a default KoboldCpp launch profile for this model: {0}' -f $canonicalPath) -ForegroundColor Yellow
-    Write-Host 'Defaults: Vulkan, 4096 context, AutoFit GPU layers (-1). Review this profile after the first successful load.' -ForegroundColor DarkGray
-    return $canonicalPath
-}
-
-function Test-TargetModelFile {
-    param([Parameter(Mandatory=$true)][string]$ModelFile)
-    if ([string]::IsNullOrWhiteSpace($ModelFile) -or [System.IO.Path]::IsPathRooted($ModelFile)) { throw 'A non-empty workspace-relative ModelFile is required.' }
-    $modelRootRelative = [string](Get-OptionalValue -Object $launcherConfig -Name 'ModelRoot' -Default 'Models\GGUF')
-    $modelRootPath = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $modelRootRelative))
-    $targetPath = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $ModelFile))
-    $rootPrefix = $modelRootPath.TrimEnd('\') + '\'
-    if (-not $targetPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Target model must be inside the configured GGUF model directory.' }
-    if (-not (Test-Path -LiteralPath $targetPath -PathType Leaf)) { throw ('Target GGUF not found: {0}' -f $targetPath) }
-    $launchProfilePath = Get-OrCreateKoboldLaunchProfile -ModelFile $ModelFile -FullModelPath $targetPath
-    $launchProfile = Get-JsonConfig -Path $launchProfilePath -Label 'KoboldCpp model launch profile'
-    if (-not [string]::Equals([string]$launchProfile.ModelFile, $ModelFile, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'KoboldCpp launch profile ModelFile does not exactly match the requested pipeline model.' }
-    if ([int]$launchProfile.Port -ne $port) { throw ('Target model profile uses port {0}, but Runtime Manager is configured for port {1}. No process was changed.' -f [int]$launchProfile.Port, $port) }
-    if ([string]$launchProfile.Host -notin @('127.0.0.1','localhost')) { throw 'Target model launch profile must use a loopback host.' }
-    return [pscustomobject]@{ ModelFile=$ModelFile; FullPath=$targetPath; ProfilePath=$launchProfilePath; LaunchProfile=$launchProfile }
-}
-
-function Start-OrSwitchModel {
-    param([string]$TargetModelFile = '', [switch]$Quiet, [int]$ContextSizeOverride=0)
-    $targetInfo = $null
-    if (-not [string]::IsNullOrWhiteSpace($TargetModelFile)) { $targetInfo = Test-TargetModelFile -ModelFile $TargetModelFile }
-    if ($null -ne $targetInfo -and $ContextSizeOverride -gt 0) {
-        if ($ContextSizeOverride -lt 256 -or $ContextSizeOverride -gt [int]$targetInfo.LaunchProfile.ContextSize) { throw 'Temporary benchmark context must be between 256 and the original profile ContextSize; permanent model profiles are not modified.' }
-    }
-    $expectedContext = if($ContextSizeOverride -gt 0){[int]$ContextSizeOverride}elseif($targetInfo){[int]$targetInfo.LaunchProfile.ContextSize}else{0}
-
-    $runtime = Get-CurrentRuntime
-    $sameTarget = ($targetInfo -and $runtime.State -and [string]::Equals([string]$runtime.State.ModelFile, $TargetModelFile, [System.StringComparison]::OrdinalIgnoreCase))
-    $sameContext = ($sameTarget -and $null -ne $runtime.State.PSObject.Properties['ContextSize'] -and [int]$runtime.State.ContextSize -eq $expectedContext)
-    if ($sameTarget -and $runtime.ApiReady -and $runtime.SafeToManage -and $sameContext) {
-        Write-RuntimeLog ('Requested model already loaded and verified: {0}' -f $TargetModelFile)
-        return $true
-    }
-    if ($runtime.Exists) {
-        if (-not $runtime.SafeToManage) {
-            Write-Host 'A server or process already exists, but its ownership could not be verified.' -ForegroundColor Red
-            Write-Host $runtime.Reason -ForegroundColor DarkGray
-            Write-Host 'Nothing was stopped. Close the unmanaged instance manually before a pipeline can switch models.' -ForegroundColor Yellow
-            Write-RuntimeLog ('Refused pipeline/model switch: {0}' -f $runtime.Reason)
-            return $false
-        }
-        if (-not ($sameTarget -and $sameContext)) {
-            if (-not (Stop-CurrentManagedRuntime -Quiet:$Quiet)) { return $false }
-        }
-    } elseif (Test-Path -LiteralPath $stateFile -PathType Leaf) {
+    $setupArgs = @('--backend','hip','--build','--family','qwen4-gsq-swift','--model','IQ3_XXS','--yes','--no-start','--gguf-dir',$modelDir,'--data-dir',$dataRoot,'--port','8082')
+    Write-Host ''
+    Write-Host 'Launching pinned PolyStrata setup. It will compile the AMD HIP engine; model generation will not start (--no-start).' -ForegroundColor Cyan
+    Write-Host 'During this build only, the LocalAI launcher process is temporarily set to BelowNormal priority and four logical CPUs. The previous settings are restored afterward.' -ForegroundColor DarkYellow
+    $currentProcess = [System.Diagnostics.Process]::GetCurrentProcess()
+    $previousPriority = $currentProcess.PriorityClass
+    $previousAffinity = $currentProcess.ProcessorAffinity
+    $exit = -999
+    try {
+        $currentProcess.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
+        $currentProcess.ProcessorAffinity = [IntPtr]15
+        Push-Location $polyRoot
         try {
-            $stale = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
-            $stalePid = [int]$stale.ProcessId
-            if ((-not (Get-Process -Id $stalePid -ErrorAction SilentlyContinue)) -and (Get-PortOwnerProcessId -LocalPort $port) -eq 0) {
-                Remove-Item -LiteralPath $stateFile -Force
-                Write-RuntimeLog ('Removed stale state record for PID {0}.' -f $stalePid)
-            }
-        } catch {
-            Write-Host 'A stale or unreadable state file exists. It was not removed automatically.' -ForegroundColor Yellow
-            Write-RuntimeLog 'Refused model launch because the state file is stale or unreadable.'
-            return $false
-        }
+            & $startHere @setupArgs
+            $exit = $LASTEXITCODE
+        } finally { Pop-Location }
+    } finally {
+        try { $currentProcess.ProcessorAffinity = $previousAffinity } catch { Write-Host 'WARNING: Could not restore the previous processor affinity automatically.' -ForegroundColor Red }
+        try { $currentProcess.PriorityClass = $previousPriority } catch { Write-Host 'WARNING: Could not restore the previous process priority automatically.' -ForegroundColor Red }
     }
-
-    if (-not (Test-Path -LiteralPath $koboldModule -PathType Leaf)) { throw ('KoboldCpp module not found: {0}' -f $koboldModule) }
-    $koboldScript = Get-Content -LiteralPath $koboldModule -Raw -Encoding UTF8
-    if ($koboldScript -notmatch '\[switch\]\s*\$CoordinatorMode' -or $koboldScript -notmatch '\$TargetModelFile') {
-        throw 'The installed KoboldCpp module lacks exact-target CoordinatorMode support. Apply the multi-model pipeline update first.'
+    if ($exit -ne 0) { throw ('PolyStrata setup failed with exit code {0}. The original weight and PLE files were left untouched. Inspect PolyStrata\terminal setup logs.' -f $exit) }
+    Write-Host 'Fixed post-build cooldown: 60 seconds (temperature is not measured).' -ForegroundColor DarkYellow
+    Start-Sleep -Seconds 60
+    $configPath = Join-Path $polyRoot 'terminal\strata-qwen4-gsq-swift-iq3_xxs.json'
+    Set-PolyStrataConservativeConfig -ConfigPath $configPath
+    Write-Host 'Swift Qwen4 PolyStrata setup completed. The runtime benchmark menu can now run its built-in benchmark.' -ForegroundColor Green
+}
+function Test-LocalTcpPortListening {
+    param([int]$Port)
+    try {
+        $listeners = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop)
+        return ($listeners.Count -gt 0)
+    } catch {
+        # Windows PowerShell environments without Get-NetTCPConnection use a short loopback connect probe.
+        $client = New-Object System.Net.Sockets.TcpClient
+        try {
+            $async = $client.BeginConnect('127.0.0.1',$Port,$null,$null)
+            if (-not $async.AsyncWaitHandle.WaitOne(300)) { return $false }
+            try { $client.EndConnect($async); return $true } catch { return $false }
+        } finally { $client.Close() }
     }
-    if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) { throw ('KoboldCpp executable not found: {0}' -f $exePath) }
-
-    if (-not ($sameTarget -and $sameContext -and $runtime.Exists -and $runtime.SafeToManage)) {
-        Write-Host ''
-        if ($targetInfo) { Write-Host ('Loading exact pipeline model: {0}' -f $TargetModelFile) -ForegroundColor Cyan }
-        else { Write-Host 'Opening the existing KoboldCpp model selector.' -ForegroundColor Cyan; Write-Host 'Select the GGUF to load.' -ForegroundColor DarkGray }
-        Write-RuntimeLog ('Invoking KoboldCpp selector; target={0}' -f $TargetModelFile)
-        if ($targetInfo) {
-            & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode -TargetModelFile $TargetModelFile -ContextSizeOverride $ContextSizeOverride
-        } else {
-            & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode
-        }
+}
+function Run-PolyStrataBenchmark {
+    $model = Get-RegistryModel -ModelId 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'
+    $polyRoot = Join-Path $WorkspaceRoot $model.Runtime.SourceRelativePath
+    $python = Join-Path $polyRoot 'terminal\.venv\Scripts\python.exe'
+    $entry = Join-Path $polyRoot 'polystrata.py'
+    $config = Join-Path $polyRoot ('terminal\' + [string]$model.Runtime.ModelConfigFile)
+    if (-not (Test-Path -LiteralPath $python -PathType Leaf) -or -not (Test-Path -LiteralPath $entry -PathType Leaf) -or -not (Test-Path -LiteralPath $config -PathType Leaf)) {
+        throw 'PolyStrata Swift Qwen4 is not configured yet. Use the setup option first.'
     }
-
-    $deadline = [DateTime]::UtcNow.AddSeconds($startupTimeout)
-    $lastNotice = -1
-    while ([DateTime]::UtcNow -lt $deadline) {
-        $current = Get-CurrentRuntime
-        if ($current.ApiReady -and $current.SafeToManage -and $current.State) {
-            if ($targetInfo -and -not [string]::Equals([string]$current.State.ModelFile, $TargetModelFile, [System.StringComparison]::OrdinalIgnoreCase)) {
-                Write-RuntimeLog ('Target verification mismatch. Requested={0}; actual={1}' -f $TargetModelFile, [string]$current.State.ModelFile)
-                Write-Host 'The model that became ready does not match the exact model requested by this pipeline. The pipeline will stop.' -ForegroundColor Red
-                return $false
-            }
-            Write-Host ''
-            Write-Host 'Model loaded and verified.' -ForegroundColor Green
-            Write-Host ('GGUF: {0}' -f [string]$current.State.ModelFile)
-            if($null -eq $current.State.PSObject.Properties['ContextSize'] -or [int]$current.State.ContextSize -ne $expectedContext){Write-RuntimeLog ('Context verification mismatch. Expected={0}; actual={1}' -f $expectedContext,[string]$current.State.ContextSize);Write-Host 'Temporary benchmark context verification failed.' -ForegroundColor Red;return $false}
-            Write-Host ('API model ID: {0}' -f ($current.ModelIds -join ', '))
-            Write-Host ('PID: {0}; port: {1}' -f [string]$current.State.ProcessId, $port)
-            Write-RuntimeLog ('Model ready: {0}; model ID={1}; PID={2}' -f [string]$current.State.ModelFile, ($current.ModelIds -join ','), [string]$current.State.ProcessId)
-            if (-not $Quiet) { Write-Host 'Open WebUI can remain running. Refresh its browser tab if the new model does not immediately appear.' -ForegroundColor DarkGray; [void](Read-Host 'Press Enter to return') }
-            return $true
-        }
-        $owner = Get-PortOwnerProcessId -LocalPort $port
-        $recordExists = Test-Path -LiteralPath $stateFile -PathType Leaf
-        if (-not $recordExists) {
-            $otherPort = Find-VerifiedRuntimeOnOtherPort
-            if ($otherPort) { Write-Host ('A verified KoboldCpp instance is running on port {0}, not configured port {1}.' -f $otherPort.Port, $port) -ForegroundColor Yellow; Write-RuntimeLog ('Detected verified KoboldCpp on other port {0}.' -f $otherPort.Port); return $false }
-            if ($owner -gt 0) { Write-Host ('Port {0} is occupied by PID {1}, without a matching launcher state record. No process was changed.' -f $port, $owner) -ForegroundColor Red; Write-RuntimeLog ('Port {0} held by PID {1} without state record.' -f $port, $owner); return $false }
-            Write-Host 'No model launch was recorded. The selection may have been cancelled or launch may have failed.' -ForegroundColor Yellow
-            Write-RuntimeLog 'Model selector returned without state record.'
-            return $false
-        }
-        if ($owner -gt 0 -and -not $current.SafeToManage) { Write-Host ('Port ownership could not be verified: {0}' -f $current.Reason) -ForegroundColor Red; Write-RuntimeLog ('Port ownership verification failed: {0}' -f $current.Reason); return $false }
-        if ($recordExists -and $owner -eq 0 -and $null -eq $current.State) { Write-Host 'State file is unreadable; left untouched.' -ForegroundColor Red; return $false }
-        if ($recordExists -and $owner -eq 0 -and $current.State) {
-            $recordedPid = [int]$current.State.ProcessId
-            if (-not (Get-Process -Id $recordedPid -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $stateFile -Force; Write-RuntimeLog ('Model process PID {0} exited before API readiness.' -f $recordedPid); return $false }
-        }
-        $elapsed = [int]($startupTimeout - ($deadline - [DateTime]::UtcNow).TotalSeconds)
-        if (($elapsed - $lastNotice) -ge 15) { Write-Host ('Waiting for KoboldCpp model readiness... {0}/{1} seconds' -f $elapsed, $startupTimeout) -ForegroundColor DarkGray; $lastNotice = $elapsed }
-        Start-Sleep -Seconds $pollInterval
+    $configuredModel = Get-Content -LiteralPath $config -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ([string]$configuredModel.model_name -ne [string]$model.Runtime.ModelName) {
+        throw ('PolyStrata config model identity mismatch. Expected {0}; found {1}. No benchmark was started.' -f $model.Runtime.ModelName,[string]$configuredModel.model_name)
     }
-    Write-Host 'Startup timeout. The Runtime Manager will not kill the process automatically.' -ForegroundColor Red
-    Write-RuntimeLog ('Startup timeout after {0} seconds.' -f $startupTimeout)
-    return $false
+    if (Test-LocalTcpPortListening -Port ([int]$model.Runtime.ApiPort)) {
+        throw ('Port {0} is already listening. PolyStrata benchmark would reuse/switch an existing server, so LocalAI refuses to continue. Stop or move that server yourself, then rerun.' -f [int]$model.Runtime.ApiPort)
+    }
+    $dataRoot = Join-Path (Split-Path -Parent $polyRoot) 'PolyStrata-data'
+    $modelDir = Join-Path $dataRoot 'models\qwen4-gsq-swift-IQ3_XXS'
+    $first = Join-Path $modelDir ([string]$model.ExpectedFirstShard)
+    $second = Join-Path $modelDir ([string]$model.ExpectedSecondShardLink)
+    if (-not (Test-Path -LiteralPath $first -PathType Leaf) -or -not (Test-Path -LiteralPath $second -PathType Leaf)) { throw 'PolyStrata Qwen4 shard pair is incomplete.' }
+    $allow = Read-Host 'After unloading KoboldCpp/other large models, run the PolyStrata benchmark (loads 15.5GB model)? Type RUN'
+    if ($allow -cne 'RUN') { Write-Host 'Benchmark cancelled.' -ForegroundColor Yellow; return }
+    $outputFolder = Join-Path $runRoot (Get-Date -Format 'yyyy-MM-dd')
+    if (-not (Test-Path -LiteralPath $outputFolder -PathType Container)) { New-Item -ItemType Directory -Path $outputFolder -Force | Out-Null }
+    $runId = Get-RunId
+    $jsonOut = Join-Path $outputFolder ($runId + '-polystrata-benchmark.json')
+    $promptTokens = (@($model.Runtime.BenchmarkPromptTokens) -join ',')
+    $argList = @($entry,'benchmark','--model',[string]$model.Runtime.ModelName,'--max-tokens',[string]$model.Runtime.BenchmarkMaxTokens,'--prompt-tokens',$promptTokens,'--json',$jsonOut)
+    $related = @([pscustomobject]@{Role='Qwen4 Q8_0 PLE/n-gram table';LinkPath=$second;SourcePath=[string]$model.PleSourcePath;Bytes=[Int64]$model.PleSizeBytes;ExpectedSha256=[string]$model.PleSha256;Sha256ComputedDuringThisRun=$false})
+    $result = Invoke-LoggedCommand -FilePath $python -Arguments $argList -WorkingDirectory $polyRoot -ModelId $model.ModelId -RuntimeId $model.Runtime.RuntimeId -Label 'PolyStrata Swift Qwen4 built-in benchmark' -ModelPath $first -ExpectedModelSha256 ([string]$model.KnownFirstShardSha256) -RuntimeConfigPath $config -RelatedFiles $related -CooldownSeconds 45
+    if ($result.ExitCode -eq 0 -and (Test-Path -LiteralPath $jsonOut -PathType Leaf)) { Write-Host ('PolyStrata benchmark JSON: ' + $jsonOut) -ForegroundColor Green }
+}
+function Show-RuntimeStatus {
+    Write-Host 'Qwen 35B runtime status' -ForegroundColor Cyan
+    Write-Host ('Workspace: {0}' -f $WorkspaceRoot)
+    $items = @(
+        @{Name='llama.cpp b13515';Path=(Join-Path $runtimeRoot 'llama.cpp\b13515-vulkan')},
+        @{Name='llama.cpp b13604';Path=(Join-Path $runtimeRoot 'llama.cpp\b13604-vulkan')},
+        @{Name='RustingStrata 1.8.8 stable';Path=(Join-Path $runtimeRoot 'RustingStrata\v1.8.8\rustingstrata.exe')},
+        @{Name='RustingStrata experimental build';Path=(Join-Path $runtimeRoot 'RustingStrata\Experimental\main-1b0149cd\rustingstrata.exe')},
+        @{Name='llama.cpp b13689 optional';Path=(Join-Path $runtimeRoot 'llama.cpp\b13689-vulkan\llama-bench.exe')},
+        @{Name='PolyStrata v0.2.20-poly.16';Path=(Join-Path $runtimeRoot 'PolyStrata\v0.2.20-poly.16\START-HERE.bat')}
+    )
+    foreach ($item in $items) {
+        $exists = Test-Path -LiteralPath $item.Path
+        $state = if ($exists) { 'Present' } else { 'Missing' }
+        Write-Host ('  {0,-28} {1}' -f $item.Name,$state)
+    }
+    $qwen36 = Get-RegistryModel -ModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL'
+    $swift = Get-RegistryModel -ModelId 'Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS'
+    Write-Host ('  Qwen3.6 expected file: {0}' -f $qwen36.ExpectedFileName)
+    $modelRoot = Get-ModelRootPath
+    $qwen36Files = @()
+    if (Test-Path -LiteralPath $modelRoot -PathType Container) { $qwen36Files = @(Get-ChildItem -LiteralPath $modelRoot -Filter ([string]$qwen36.ExpectedFileName) -File -Recurse -ErrorAction SilentlyContinue) }
+    if ($qwen36Files.Count -eq 1) { Write-Host ('  Qwen3.6 file: PRESENT ({0:N2} GiB)' -f ($qwen36Files[0].Length / 1GB)) -ForegroundColor Green }
+    elseif ($qwen36Files.Count -gt 1) { Write-Host ('  Qwen3.6 file: {0} matches found; select exact path during benchmark.' -f $qwen36Files.Count) -ForegroundColor Yellow }
+    else { Write-Host '  Qwen3.6 file: not found under configured ModelRoot; benchmark will ask for its path.' -ForegroundColor Yellow }
+    Write-Host ('  Swift Qwen4 first shard: {0}' -f $swift.ExpectedFirstShard)
+    $swiftFiles = @()
+    if (Test-Path -LiteralPath $modelRoot -PathType Container) { $swiftFiles = @(Get-ChildItem -LiteralPath $modelRoot -Filter ([string]$swift.ExpectedFirstShard) -File -Recurse -ErrorAction SilentlyContinue) }
+    if ($swiftFiles.Count -eq 1) {
+        $weight = $swiftFiles[0]
+        if ([Int64]$weight.Length -eq [Int64]$swift.KnownFirstShardSizeBytes) { Write-Host ('  Swift Qwen4 first shard: PRESENT, expected size ({0:N2} GiB)' -f ($weight.Length / 1GB)) -ForegroundColor Green }
+        else { Write-Host ('  Swift Qwen4 first shard: size mismatch ({0} bytes)' -f $weight.Length) -ForegroundColor Red }
+    } elseif ($swiftFiles.Count -gt 1) { Write-Host ('  Swift Qwen4 first shard: {0} matches found; select exact path during setup.' -f $swiftFiles.Count) -ForegroundColor Yellow }
+    else { Write-Host '  Swift Qwen4 first shard: not found under configured ModelRoot; setup will ask for its path.' -ForegroundColor Yellow }
+    Write-Host ('  Swift Qwen4 PLE: {0}' -f $swift.PleSourcePath)
+    if (Test-Path -LiteralPath $swift.PleSourcePath -PathType Leaf) {
+        $ple = Get-Item -LiteralPath $swift.PleSourcePath
+        Write-Host ('  PLE file size: {0:N2} GiB ({1} bytes)' -f ($ple.Length / 1GB),$ple.Length)
+        if ([Int64]$ple.Length -eq [Int64]$swift.PleSizeBytes) { Write-Host '  PLE size check: PASS' -ForegroundColor Green } else { Write-Host '  PLE size check: FAIL' -ForegroundColor Red }
+    } else { Write-Host '  PLE file: NOT FOUND' -ForegroundColor Yellow }
+    $gateStatus = 'NotQualified'
+    if (Test-Path -LiteralPath $gatePath -PathType Leaf) {
+        try { $gateRecord = Get-Content -LiteralPath $gatePath -Raw -Encoding UTF8 | ConvertFrom-Json; $gateStatus = [string]$gateRecord.Status }
+        catch { $gateStatus = 'UnreadableGateRecord' }
+    }
+    Write-Host ('  Qwen3.6 stable RustingStrata gate: {0}' -f $gateStatus)
+    $lifecycleStatus = Get-Qwen36Status -StatePath $statePath
+    Write-Host ('  Qwen3.6 stable server lifecycle: {0} - {1}' -f $lifecycleStatus.Status,$lifecycleStatus.Message)
+    $release189GateStatus='NotQualified'
+    if (Test-Path -LiteralPath $release189GatePath -PathType Leaf) {
+        try { $release189Gate = Get-Content -LiteralPath $release189GatePath -Raw -Encoding UTF8 | ConvertFrom-Json; $release189GateStatus=[string]$release189Gate.Status } catch { $release189GateStatus='UnreadableGateRecord' }
+    }
+    Write-Host ('  Qwen3.6 RustingStrata 1.8.9 gate: {0}' -f $release189GateStatus)
+    $release189LifecycleStatus=Get-Qwen36Status -StatePath $release189StatePath
+    Write-Host ('  Qwen3.6 RustingStrata 1.8.9 lifecycle: {0} - {1}' -f $release189LifecycleStatus.Status,$release189LifecycleStatus.Message)
+    $experimentalGateStatus='NotQualified'
+    if (Test-Path -LiteralPath $experimentalGatePath -PathType Leaf) {
+        try { $experimentalGate = Get-Content -LiteralPath $experimentalGatePath -Raw -Encoding UTF8 | ConvertFrom-Json; $experimentalGateStatus=[string]$experimentalGate.Status } catch { $experimentalGateStatus='UnreadableGateRecord' }
+    }
+    Write-Host ('  Qwen3.6 experimental RDNA2 gate: {0}' -f $experimentalGateStatus)
+    $experimentalLifecycleStatus = Get-Qwen36Status -StatePath $experimentalStatePath
+    Write-Host ('  Qwen3.6 experimental lifecycle: {0} - {1}' -f $experimentalLifecycleStatus.Status,$experimentalLifecycleStatus.Message)
+    $experimentalManifest = Join-Path $runtimeRoot 'RustingStrata\Experimental\main-1b0149cd\localai-build-manifest.json'
+    if (Test-Path -LiteralPath $experimentalManifest -PathType Leaf) {
+        try { $buildInfo=Get-Content -LiteralPath $experimentalManifest -Raw -Encoding UTF8|ConvertFrom-Json; Write-Host ('  Experimental source: {0}; exe SHA-256: {1}' -f $buildInfo.SourceCommit,$buildInfo.ExecutableSha256) } catch { Write-Host '  Experimental build manifest could not be read.' -ForegroundColor Yellow }
+    } else { Write-Host '  Experimental source build: not built yet.' -ForegroundColor Yellow }
+}
+function Open-InferenceLogs {
+    if (-not (Test-Path -LiteralPath $runRoot -PathType Container)) { New-Item -ItemType Directory -Path $runRoot -Force | Out-Null }
+    Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $runRoot + '"') | Out-Null
 }
 
-function Open-RuntimeLogs {
-    if (-not (Test-Path -LiteralPath $logRoot -PathType Container)) { New-Item -ItemType Directory -Path $logRoot -Force | Out-Null }
-    Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $logRoot + '"') | Out-Null
-}
-
-if (-not $LibraryMode) {
 while ($true) {
     Clear-Host
     Write-Host '============================================================' -ForegroundColor DarkCyan
-    Write-Host '                   MODEL RUNTIME MANAGER' -ForegroundColor Cyan
+    Write-Host '       QWEN 35B INFERENCE AND RUNTIME BENCHMARKS' -ForegroundColor Cyan
     Write-Host '============================================================' -ForegroundColor DarkCyan
-    Write-Host ('KoboldCpp endpoint: http://{0}:{1}' -f $hostAddress, $port) -ForegroundColor DarkGray
-    $runtime = Get-CurrentRuntime
-    if ($runtime.ApiReady -and $runtime.SafeToManage -and $runtime.State) {
-        Write-Host ('Loaded: {0}' -f [string]$runtime.State.ModelFile) -ForegroundColor Green
-    } elseif ($runtime.Exists) {
-        Write-Host 'Runtime detected, but management is not verified.' -ForegroundColor Yellow
-    } else {
-        Write-Host 'No active KoboldCpp runtime detected.' -ForegroundColor DarkGray
-    }
+    Write-Host 'Qwen3.6 first | one runtime at a time | no KoboldCpp Runtime Manager changes'
     Write-Host ''
-    Write-Host '  1. Load a model / switch the loaded model'
-    Write-Host '  2. Show runtime status and ownership checks'
-    Write-Host '  3. Unload the active model'
-    Write-Host '  4. Open Runtime Manager logs'
+    Write-Host '  1. Show Qwen3.6/runtime/model status'
+    Write-Host '  2. Download RustingStrata v1.8.8 only (about 39 MB; no other engines)'
+    Write-Host '  3. Qualify Qwen3.6 + RX 6600M Vulkan device (hash + no-load preflight)'
+    Write-Host '  4. Start Qwen3.6 server and run three API smoke repetitions'
+    Write-Host '  5. Unload Qwen3.6 and stop the exact owned RustingStrata process'
+    Write-Host '  6. Run short RustingStrata technical speed benchmark'
+    Write-Host '  7. Download llama.cpp b13515 fallback only (separate runtime)'
+    Write-Host '  8. Run llama.cpp b13515 fallback benchmark'
+    Write-Host '  9. Open inference runtime logs'
+    Write-Host ' 10. Build pinned experimental RustingStrata source (no inference)'
+    Write-Host ' 11. Qualify experimental RustingStrata + RX 6600M Vulkan device'
+    Write-Host ' 12. Start experimental Qwen3.6 server and run three API smoke repetitions'
+    Write-Host ' 13. Unload experimental Qwen3.6 and stop its exact owned process'
+    Write-Host ' 14. Download llama.cpp b13689 optional pre-release only'
+    Write-Host ' 15. Run llama.cpp b13689 technical benchmark'
+    Write-Host ' 16. Run short experimental RustingStrata technical benchmark'
+    Write-Host ' 17. Download RustingStrata v1.8.9 Windows x64 only'
+    Write-Host ' 18. Qualify RustingStrata v1.8.9 + RX 6600M Vulkan (no model load)'
+    Write-Host ' 19. Start Qwen3.6 on RustingStrata v1.8.9; reuse accepted smoke (no inference)'
+    Write-Host ' 20. Unload Qwen3.6 and stop the exact owned RustingStrata 1.8.9 process'
+    Write-Host ' 21. Run short RustingStrata 1.8.9 technical benchmark'
     Write-Host '  0. Return to main launcher'
     Write-Host ''
     $choice = Read-Host 'Select an option'
     try {
         switch ($choice) {
-            '1' { [void](Start-OrSwitchModel) }
-            '2' { Show-RuntimeStatus }
-            '3' { [void](Stop-CurrentManagedRuntime); [void](Read-Host 'Press Enter to return') }
-            '4' { Open-RuntimeLogs }
+            '1' { Show-RuntimeStatus; [void](Read-Host 'Press Enter to return') }
+            '2' { & $downloadScript -WorkspaceRoot $WorkspaceRoot -Qwen36Only; [void](Read-Host 'Press Enter to return') }
+            '3' { Qualify-RustingStrataQwen36; [void](Read-Host 'Press Enter to return') }
+            '4' { Start-RustingStrataQwen36; [void](Read-Host 'Press Enter to return') }
+            '5' { Stop-RustingStrataQwen36; [void](Read-Host 'Press Enter to return') }
+            '6' { Run-RustingStrataTechnicalBenchmark; [void](Read-Host 'Press Enter to return') }
+            '7' { & $downloadScript -WorkspaceRoot $WorkspaceRoot -LlamaCppB13515Only; [void](Read-Host 'Press Enter to return') }
+            '8' { Run-LlamaCppBenchmark -Version 'b13515'; [void](Read-Host 'Press Enter to return') }
+            '9' { Open-InferenceLogs }
+            '10' { Build-ExperimentalRustingStrata; [void](Read-Host 'Press Enter to return') }
+            '11' { Qualify-ExperimentalRustingStrataQwen36; [void](Read-Host 'Press Enter to return') }
+            '12' { Start-ExperimentalRustingStrataQwen36; [void](Read-Host 'Press Enter to return') }
+            '13' { Stop-ExperimentalRustingStrataQwen36; [void](Read-Host 'Press Enter to return') }
+            '14' { & $downloadScript -WorkspaceRoot $WorkspaceRoot -LlamaCppB13689Only; [void](Read-Host 'Press Enter to return') }
+            '15' { Run-LlamaCppBenchmark -Version 'b13689'; [void](Read-Host 'Press Enter to return') }
+            '16' { Run-ExperimentalRustingStrataTechnicalBenchmark; [void](Read-Host 'Press Enter to return') }
+            '17' { & $downloadScript -WorkspaceRoot $WorkspaceRoot -RustingStrata189Only; [void](Read-Host 'Press Enter to return') }
+            '18' { Qualify-RustingStrata189Qwen36; [void](Read-Host 'Press Enter to return') }
+            '19' { Start-RustingStrata189Qwen36; [void](Read-Host 'Press Enter to return') }
+            '20' { Stop-RustingStrata189Qwen36; [void](Read-Host 'Press Enter to return') }
+            '21' { Run-RustingStrata189TechnicalBenchmark; [void](Read-Host 'Press Enter to return') }
             '0' { return }
             default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 }
         }
     } catch {
-        Write-RuntimeLog ('Runtime Manager error: {0}' -f $_.Exception.Message)
-        Write-Host ('Runtime Manager error: {0}' -f $_.Exception.Message) -ForegroundColor Red
+        $moduleError = $_
+        Write-Host ''
+        Write-Host ('Qwen 35B module error: {0}' -f $moduleError.Exception.Message) -ForegroundColor Red
+        Write-Host ('Exception type: {0}' -f $moduleError.Exception.GetType().FullName) -ForegroundColor DarkGray
+        if ($moduleError.InvocationInfo) { Write-Host ('Location: {0}' -f $moduleError.InvocationInfo.PositionMessage) -ForegroundColor Yellow }
+        if (-not [string]::IsNullOrWhiteSpace([string]$moduleError.ScriptStackTrace)) {
+            Write-Host 'PowerShell stack trace:' -ForegroundColor DarkGray
+            Write-Host $moduleError.ScriptStackTrace -ForegroundColor DarkGray
+        }
+        Write-Host 'No automatic retry or model-switch action was performed.' -ForegroundColor DarkGray
         [void](Read-Host 'Press Enter to return')
     }
-}
 }
