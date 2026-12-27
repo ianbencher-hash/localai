@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (validation package downloaded; target installation pending; user-authorized validation active; Personal Owner-Operated full logging clarified; near-term offline readiness prioritized; Generator implementation deferred)
+**Last updated:** 2026-12-27 (validation package downloaded; target installation pending; user-authorized validation active; Personal Owner-Operated full logging clarified; usable-offline product target and adaptive-controller destination clarified; implementation deferred pending benchmark review)
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -1058,3 +1058,52 @@ The Campaign Generator/Controller design remains accepted in principle but imple
 The user's next action is the first smoke, followed by the stated break, reboot and remaining validation. PM's next project action is evidence review and rapid offline-readiness prioritization after the user provides results. No exact outage date or target installation result is yet confirmed.
 
 PM clarification comment: [Issue #5 comment 8108733643](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8108733643).
+
+## User decision - usable offline target and adaptive orchestration destination (2026-12-27)
+
+### Operating assumption and practical success criterion
+
+The user expects to retain access to the laptop for most of the approaching multi-day internet gap, potentially with substantial idle periods. Offline readiness should therefore aim to leave a genuinely usable local assistant and its supporting tools operational, not merely a benchmark harness. Idle periods are a useful opportunity for reliable, sequential benchmark-generation work, provided existing thermal/resource controls, single-generation ownership, pause/stop conditions and resumable evidence capture remain in force. This is not authority to change workstation power settings, run indefinitely, or bypass target safety gates.
+
+The exact internet-outage dates remain unspecified.
+
+### Staged usable-system target
+
+1. **Reliable single-module Campaign Generator first.** A dependable single-module generator with a useful range of variations should be sufficient to create a substantial evidence base. Additional modules and breadth are desirable but should not delay the first reliable, useful generator. It should be able to make safe use of laptop idle time through deterministic campaign compilation, sequential execution on the existing backend, durable logging and recovery/resume behaviour. It remains a compiler over trusted scenes and registered configurations, not a model-authored benchmark authority.
+2. **Small, fixed, user-facing pipelines next.** Establish a few compact, validated pipelines as ordinary user functions for designated operating modes such as RPG and Research. They should be useful offline without waiting for the full adaptive controller. Preserve the existing exact source/runtime/profile gates and manual qualification boundaries.
+3. **Long-session logging and retrieval.** Provide external, local logging and retrieval over those records for long RPG and other sessions, so a session can be continued with reliable chronology, state and provenance rather than relying on an ever-growing prompt. The complete locally available history remains preserved under Personal / Owner-Operated logging policy. A compact retrieval projection should normally combine the recent five rounds with the most relevant older chunks; the retrieval window is not a replacement for or deletion of the full log.
+4. **Standalone Qwen chat surface.** Provide a user-accessible single-model Qwen chat/overlay outside pipeline execution. It should use the existing launcher and preset/configuration database to expose suitable model/runtime/preset combinations for different purposes. If the adaptive controller is not ready, the standalone surface should still expose the currently strongest evidence-backed settings available, with qualification status made clear. This must remain a separate user function, not a forced pipeline-only entry point.
+5. **Adaptive controller as the eventual integrated destination.** The controller's scope is general orchestration, not merely a special-purpose conflict-resolution mode. It should use qualified model/role/preset/runtime and route evidence to choose suitable components and construct or revise a route as the session evolves.
+
+### Controller behaviour envisaged by the user
+
+The future controller should be able to reason over the component and pipeline performance data, including questions such as:
+- Which models or roles are the most promising participants for resolving a particular disagreement?
+- Is a two-model or three-model approach more suitable for this case?
+- Which model should independently analyse or audit the resulting resolution?
+- What bounded alternative should be tried when one or more resolution approaches fail?
+- How many resolution/recovery attempts are allowed for this session or pipeline? This should be a user-selectable, clearly defined budget at the entry point of end-user-accessible pipelines.
+- Has the current prompt/context/task become too large or complex for the present model/route to produce a reliable result? If so, can the controller delegate distillation, independent checking or bounded subtasks to better-suited components?
+
+Examples include distilling a large session state with one or two models, checking the distilled state with another, then delegating narrow authoritative tasks such as money and inventory tracking. The controller should preserve source obligations, authoritative state and handoff provenance while changing the route. It must be able to select alternatives from the broader qualified component database, rather than assuming one fixed resolution workflow.
+
+The existing design governance remains controlling: deterministic policy owns route eligibility, bounds, resource/context preflight, retries, user permissions and fail-closed behaviour; an optional Controller Model is advisory and cannot certify itself, bypass policy or create unbounded loops. Route selection, delegation, attempts and fallback decisions must be auditable. The precise scoring, conflict taxonomy, attempt semantics and orchestration schema require the later integrated design review; these examples are intended destination behaviour, not a frozen implementation contract.
+
+### Durable context and modular RAG direction
+
+The user envisages substantial local storage capacity (approximately 100 GB as a planning-scale example) for durable session logs and externally stored context. This is a design target, not a verified statement about current free disk capacity or a fixed hard quota.
+
+The user proposed writing the complete session context into two concurrent log files with different starting points, allowing retrieval to draw from a bounded recent window (normally the last five rounds) plus the most relevant historical chunks without loading the entire accumulated history into the active prompt. Preserve this as a design requirement to evaluate, not a finalized storage schema. The design review must establish integrity, ordering, checkpoint/replay, recovery and indexing semantics so the concurrent records do not create silent gaps or contradictory state.
+
+RAG and the wider system should remain modular so further capabilities and task-specific modules can be added without rebuilding the whole application. Do not prematurely bind this direction to a specific database, log rotation scheme or storage implementation.
+
+### Agreed decision sequence and authorization boundary
+
+The user explicitly set the next sequence:
+1. Complete the currently active target smoke and validation work.
+2. Analyse the resulting benchmark and operational evidence with the Benchmark Reviewer and PM.
+3. Use a separate UI/design review chat to design how the generator, fixed user-facing modes, Qwen standalone surface, logging/retrieval, RAG and eventual adaptive controller fit together.
+4. Return to PM with the combined design for reconciliation, prioritization and a bounded Phase 4 plan.
+
+This clarification does not interrupt or replace the immediate user-operated smoke / break / reboot / remaining-validation sequence recorded above. It does not authorize implementation before the benchmark analysis, broaden the active validation queues, promote unqualified presets, alter the execution engines, or authorize Phase 4 by itself. The earlier Campaign Generator architecture remains accepted in principle with staged implementation; the practical user-facing offline functions and the broader controller destination are now explicit acceptance goals for the later integrated design review.
+
