@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (validation.7 lifecycle negative-fixture path-length failure independently confirmed; bounded one-file correction order issued; all target activity remains held).
+**Last updated:** 2026-12-27 (validation.7 independently accepted at source/CI and 56-entry archive-integrity level; target retry still requires separate user authorization).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -1377,3 +1377,27 @@ PM independently fetched both integrated job logs and the exact lifecycle source
 **New bounded PM order issued:** [Issue #5 comment 8113791949](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8113791949). Executioner may edit only `Tests/InstallerLifecycle/Test-ExecutionCampaignInstallerLifecycle.ps1` on the existing PR #16 branch/base. Required correction: use short deterministic per-case workspace directory names; preserve original relative paths in diagnostics; enforce a conservative 240-character fully qualified tampered-file path ceiling before file access; check Git exit status and nonempty/valid output before trimming; retain all five independent actual-installer rejection/no-change transactions and the combined positive transaction.
 
 All four exact-head Windows PowerShell 5.1 workflows must pass on one final commit. Both integrated jobs must complete lifecycle tests and upload the package. Only then may the artifact be handed to PM for independent outer/inner ZIP and all 56 manifest-entry verification. No production installer/baseline/allowlist/workflow/package metadata or unrelated test changes are authorized. No target install/retry, workstation change, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion, or PR merge is authorized.
+
+## PM acceptance — validation package v0.5.0-validation.7 (2026-12-27)
+
+**Disposition: ACCEPTED at source/CI and package-artifact integrity level.** PR #16 remains open, non-draft and unmerged at `6a7925396c758904fcec0db9c40927fb9f2910d0`, branch `validation-package-integration-2026-12-27`, based on `qwen36-semantic-pilot-readiness-v0.1` at `64e15eebab04608872ad076198a9189541f9000f`. The branch ref matches the PR head.
+
+Compared with the previously PM-reviewed head `bcbce8b7e471fad83eb4329d8b464f26e6dc9eaa`, the two-commit correction changes exactly one path: `Tests/InstallerLifecycle/Test-ExecutionCampaignInstallerLifecycle.ps1` (+23/-5). PM independently reviewed both commit diffs and the final source. It uses deterministic `01`–`05` workspace labels, checks the fully qualified tampered-file path against the 240-character ceiling before fixture I/O, validates captured Git output and exit status (including a single 40-hex object ID) before trimming, and preserves all five independent negative transactions and their complete workspace no-change checks. No production installer, workflow, baseline, allowlist, package metadata or unrelated path changed.
+
+All four exact-head workflows passed:
+- Integrated PR [52068794610](https://github.com/ianbencher-hash/localai/actions/runs/52068794610), job `160998578425`.
+- TaskScale orchestration PR [52068794618](https://github.com/ianbencher-hash/localai/actions/runs/52068794618).
+- Thermal pacing PR [52068794612](https://github.com/ianbencher-hash/localai/actions/runs/52068794612).
+- Integrated push [52068789899](https://github.com/ianbencher-hash/localai/actions/runs/52068789899), job `160998563268`.
+
+PM independently fetched both integrated logs. Each completed lifecycle step 31 and artifact-upload step 32 and reported **626 Windows PowerShell 5.1 installer lifecycle assertions passed**. The combined actual-installer positive transaction accepted all three TaskScale scene and both thermal predecessors together and verified their five installed package hashes/lengths. Each of the five independent negative cases passed raw SHA-256 change, raw Git-blob change, preserved byte length, actual-installer rejection before apply (exit 1), and complete disposable-workspace path/SHA-256 no-change verification. PM counted five passing instances of each assertion class in each integrated log.
+
+PM downloaded and independently inspected the exact PR-run artifact [17959279941](https://github.com/ianbencher-hash/localai/actions/runs/52068794610/artifacts/17959279941):
+- Outer ZIP: 372,603 bytes; SHA-256 `7e1b0e1d3eeca56735dac2b1254b147d16207eb72104760acfbc1f95581b8719`, matching GitHub's artifact digest; one inner-ZIP entry; CRC/integrity passed.
+- Inner installer ZIP: 379,583 bytes; SHA-256 `6fcd633236df393c8b6e181ae00cb422614fd0d060966b4e1965262ea36391e1`; CRC/integrity passed.
+- Manifest Package ID `LocalAI_ExecutionCampaign_v0.5`, version `0.5.0-validation.7`, 15,778 bytes, SHA-256 `f93187c672349bdec5434005c9ed5b6c226a53d40d18a7d716771c12469e7384`.
+- Exactly 56 unique manifest entries and 56 actual payload files. All paths, SHA-256 values and byte lengths match; zero missing, extra, duplicate, hash-mismatched or length-mismatched payload entries. No unsafe paths or unexpected file types. The expected four root-level installer/README/handoff files and directory entries are separate from the 56-file payload manifest.
+
+Validation.7 is therefore accepted at source/CI and archive-integrity level only. This is not target installability or workstation operation evidence. **Target installation/retry requires the user's separate explicit authorization.** No merge, target operation, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion or Phase 4 work is authorized. No merge or target operation occurred during PM review.
+
+Full PM acceptance: [Issue #5 comment 8113959580](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8113959580); PR #16 review note: [comment 8113960021](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8113960021).
