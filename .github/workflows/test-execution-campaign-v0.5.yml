@@ -148,7 +148,7 @@ jobs:
             if ($LASTEXITCODE -ne 0 -or $actualBytes -ne [long]$spec.Bytes) {
               throw ("TaskScale source byte-length mismatch for {0}." -f $spec.Source)
             }
-            $destination = Join-Path $exactRoot ($spec.Destination.Replace("/", ""))
+            $destination = Join-Path $exactRoot ($spec.Destination.Replace("/", "\"))
             $directory = Split-Path -Parent $destination
             New-Item -ItemType Directory -Path $directory -Force | Out-Null
             $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $sourceRoot,$actualBlob,$destination
