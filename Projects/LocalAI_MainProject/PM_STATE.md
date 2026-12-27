@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (validation.7 implementation reviewed; two integrated workflows failed on thermal CRLF-normalized-vs-raw blob assertion; bounded test correction ordered; target installation remains held).
+**Last updated:** 2026-12-27 (validation.7 corrected one-file thermal fixture assertions reviewed; all four exact-head workflows queued; target installation remains held).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -116,6 +116,28 @@ PM posted the bounded corrective order at [Issue #5 comment 8113451856](https://
 7. Rerun all four exact-head Windows PowerShell 5.1 PR/push workflows, independently inspect the successful replacement artifact/inner ZIP and all 56 manifest entries, then stop for PM review.
 
 No rerun of the current failed attempts without a code correction is useful. No target installation/retry, target modification, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion, merge or workstation setting change is authorized. No replacement artifact exists yet. The 56-path audit and classification remain accepted; they do not waive the outstanding source/CI lifecycle gate.
+
+### Validation.7 corrected thermal assertions — source review passed, CI queued (2026-12-27)
+
+The corrective implementation is committed on PR #16 at head `bcbce8b7e471fad83eb4329d8b464f26e6dc9eaa`. Live PR metadata confirms open, non-draft, unmerged, original base `64e15eebab04608872ad076198a9189541f9000f`, and 30 aggregate changed files. Compare against previous head `a03d6e09b49d5bad5aae4a48644000efaca67124` confirms exactly one commit, one changed path: `Tests/InstallerLifecycle/Test-ExecutionCampaignInstallerLifecycle.ps1`.
+
+PM independently inspected the exact commit, one-file patch and relevant source sections. **Narrow source review passes**:
+- Thermal fixtures continue to verify exact raw Git blob using `git hash-object --no-filters`, raw SHA-256 and byte length.
+- The invalid assertion comparing `Get-GitBlobSha1` CRLF-normalized output with the raw Git blob was removed. No production helper/global normalization logic was changed.
+- Each of five independent tamper cases checks changed raw SHA-256, changed raw Git-blob identity, preserved original byte length, actual-installer nonzero rejection, and complete disposable-workspace path/SHA-256 equality after rejection.
+- The combined positive actual-installer transaction remains present.
+- All three TaskScale scene normalized-identity assertions remain unchanged.
+- The one-file correction changes no installer, workflow, production baseline, README or package handoff.
+
+Corrected-head runs were checked twice and remain queued:
+- Integrated package PR [52066989264](https://github.com/ianbencher-hash/localai/actions/runs/52066989264).
+- TaskScale orchestration PR [52066989474](https://github.com/ianbencher-hash/localai/actions/runs/52066989474).
+- Thermal pacing PR [52066989226](https://github.com/ianbencher-hash/localai/actions/runs/52066989226).
+- Integrated package push [52066983138](https://github.com/ianbencher-hash/localai/actions/runs/52066983138).
+
+PM source review and current queued status are recorded at [Issue #5 comment 8113571875](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8113571875).
+
+**Current disposition: corrected source review passed; exact-head CI pending.** Do not claim the combined positive or five negative lifecycle transactions have passed until the integrated workflow runs complete. A validation.7 artifact does not exist until successful upload; after successful CI, independently inspect the archive and inner ZIP and verify all 56 manifest entries, paths, hashes and lengths, then stop for PM review. No target installation/retry, workstation modification, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion or merge is authorized.
 
 ### Executioner bug-list / defect-record discovery — 2026-12-27
 
