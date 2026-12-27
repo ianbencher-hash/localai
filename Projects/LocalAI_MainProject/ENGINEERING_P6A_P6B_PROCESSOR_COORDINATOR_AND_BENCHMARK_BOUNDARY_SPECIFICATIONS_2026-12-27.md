@@ -446,7 +446,7 @@ All identified BR routes are mandatory P6-B consumers:
 | BR-10 | Refusal Calibration | FormalQualification; manual semantic review does not remove processor-policy obligation. |
 | BR-11 | Qwen4 seven-cell semantic pilot | Explicit formal origin; both RUN and RESUME use P6-B before any generation. |
 | BR-12 | Qwen4 one-token chat-completion probe | Treat as generation/admitted request unless a distinct non-generative tokenizer endpoint is proven. |
-| BR-13 | Qwen35Inference raw performance runs | Enumerate each action; inference-performing action uses P6-B; pure version/hash checks are static no-inference tests. |
+| BR-13 | Qwen35Inference menu actions | Three-smoke formal qualifications (options 4, 12, 22) and model-inference benchmarks (6, 8, 15, 16, 21, 25) use P6-B before first request/process launch; no-load preflights, downloads, builds, stop/recovery, status and start-with-reused-smoke are no-generation routes. Exact action map is Route Inventory §10.5. |
 | BR-14 | Other ExecutionCampaign phase/job routes | Map every manifest phase to executor and classification. No unclassified phase dispatches generation. |
 | BR-15 | Any technical smoke/pilot used as formal gate evidence | If it generates output used for technical/semantic qualification, use FormalQualification origin and P6-B, even for one request. |
 | BR-16 | Retry/resume/cancel/recovery for any benchmark route | Re-enter P6-B and P6-A; allocate new AttemptId; preserve prior attempts and plan. |
@@ -581,7 +581,7 @@ Route instrumentation and per-route assertions:
 - P6B-T11 Qwen4 pilot RUN path.
 - P6B-T12 Qwen4 pilot RESUME path.
 - P6B-T13 Qwen4 token probe ordering.
-- P6B-T14 Qwen35Inference each inference-performing menu action.
+- P6B-T14 Qwen35Inference formal smoke and process-based inference benchmark actions (options 4, 6, 8, 12, 15, 16, 21, 22 and 25).
 - P6B-T15 all ExecutionCampaign manifest phases and resume handlers.
 - P6B-T16 cancellation during runtime load, pre-generation, midgeneration and cleanup.
 - P6B-T17 each retry/resume obtains new AttemptId.
@@ -596,6 +596,7 @@ Route instrumentation and per-route assertions:
 - P6B-T26 generation transport spy verifies exact fail-before-inference event ordering.
 - P6B-T27 finish reason/truncation/output-validation correctness.
 - P6B-T28 append-only prior attempt preservation after retry/resume/cancel.
+- P6B-T29 Qwen35Inference no-generation options (1, 2, 3, 5, 7, 9, 10, 11, 13, 14, 17, 18, 19, 20, 23 and 24) assert zero generation/inference dispatch and no processor-policy transaction.
 
 ### 4.13 P6-B deliverables
 
@@ -693,7 +694,7 @@ No automatic merge/release/target install is inferred from a passing CI result.
 
 P6-A and P6-B architecture specifications are drafted. They are not source implementation, test execution, target qualification, or PM-approved implementation orders. Both remain subject to PM review, QC independent challenge and owner-reserved decisions.
 
-### 4.14 Generation-transport call-site integration baseline
+## 10. Generation-transport call-site integration baseline
 
 The source scan recorded in Route Inventory §10 examined all 58 candidate code files under LocalAI/Launcher, LocalAI/Tools and LocalAI/Start_* at PR #16 candidate commit 83e9dcbe8155a8b91d1af60bc308428c88c38c61. The product generation transports found are:
 
@@ -706,10 +707,11 @@ The source scan recorded in Route Inventory §10 examined all 58 candidate code 
 | GT-05 | RustingStrataLifecycle.ps1 direct POST /v1/chat/completions at line 1152, PR #16 blob 4f597c656ad7f2f5200605161d8c20335f1069f2 | Keep the RustingStrata lifecycle adapter but guard its generation transport for both formal and interactive origins. |
 | GT-06 | Qwen4RustingStrataLifecycle.ps1 direct POST /v1/chat/completions at line 295, PR #16 blob b262834edfa4bbb8e3501a68fb74ec14aed5f56e | Same shared admission contract; separate Qwen4 runtime adapter. |
 | GT-07 | Qwen4SemanticPilot.ps1 direct POST /v1/chat/completions at lines 108 and 130, main blob f565d475fa0102ca404ed98856f61bf6ddefdc8d | Route both one-token probe and semantic generation through formal qualification boundary unless probe is moved to a proven non-generative endpoint. |
-| GT-08 | Qwen35Inference/run.ps1 launches selected inference runtime via Invoke-LoggedCommand/Start-Process, PR #16 blob b595a0b8904e8519843f42d7a20f677d960520e0, line 160 | Focused action-level classification required. Any action performing model inference/benchmark evidence is P6-B; pure binary checks are not. |
+| GT-08 | PR #16 Qwen35Inference/run.ps1, blob b595a0b8904e8519843f42d7a20f677d960520e0, Invoke-LoggedCommand at line 160 | Guards process-based llama-bench and PolyStrata inference benchmarks, including options 8, 15 and 25; process launch itself is a P6-B dispatch for those workloads. |
+| GT-09 | PR #16 RustingStrataLifecycle.ps1, blob 4f597c656ad7f2f5200605161d8c20335f1069f2, Invoke-Qwen36Cli lines 465–520 | Guards the RustingStrata CLI benchmark launched by Invoke-Qwen36Benchmark (options 6, 16 and 21); acquire P6-B/P6-A before child process begins. |
 
 PipelineRunner formal/direct callers and StandaloneBenchmarks are consumers of GT-01, not separate transport implementations. ChatEnvironment/Open WebUI is an external client path: the LocalAI repository scan does not include the installed Open WebUI Python source or prove request interception. P6-B cannot be accepted until its generation requests are routed through or verifiably intercepted by HGC, or the direct unsupported path is prevented.
 
 GET status/model/health calls, runtime unload, tokenizer counting and detokenization were observed but are not classified as generation dispatches from inspected source. Test-only Invoke-RestMethod stubs are not product transports. See Route Inventory §10.3 for the fixture list.
 
-The static scan is complete for the defined repository code set at the stated commit; it is not an AST proof, target-local scan or proof against arbitrary user-created scripts. The remaining pre-implementation source/UX gates are focused: Qwen35Inference action mapping and Open WebUI/HGC integration feasibility. QC must still prove enforcement at the shared transport boundary with zero generation on every failed precondition.
+The static scan is complete for the defined repository code set at the stated commit; it is not an AST proof, target-local scan or proof against arbitrary user-created scripts. The Qwen35Inference menu action map is now completed in Route Inventory §10.5. The remaining external-source integration gate is Open WebUI/HGC request mediation. QC must still prove enforcement at the shared transport boundary with zero generation on every failed precondition.
