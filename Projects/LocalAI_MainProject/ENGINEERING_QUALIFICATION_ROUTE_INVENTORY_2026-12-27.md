@@ -168,3 +168,50 @@ It is not yet a proof that no other target-local or uncollected script can issue
 ## 10. Authority boundary
 
 PM's qualification classification and host concurrency ruling are accepted as controlling. QC owns the independent route-completeness and fail-before-inference challenge. Design owns product-level user workflow intent. This document does not authorize source changes, target installation, model/runtime preparation, inference, campaign execution or benchmark execution.
+
+
+## 10. Constrained source-tree generation-transport scan (completed)
+
+### 10.1 Scan scope and method
+
+Engineering fetched the complete Git tree for PR #16 candidate commit 83e9dcbe8155a8b91d1af60bc308428c88c38c61. The tree was not truncated and contained 727 repository blobs. A bounded code-source set was selected under LocalAI/Launcher, LocalAI/Tools and LocalAI/Start_*: all 58 files whose extensions were .ps1, .psm1, .psd1, .py, .bat or .cmd were fetched and inspected for direct request transports and generation-dispatch markers.
+
+Search markers included Invoke-LocalAIChatCompletion, Invoke-TaskScaleChatCompletion, Invoke-RestMethod, Invoke-WebRequest, chat/completions, api/v1/generate, requests.post, httpx.post, urlopen and Start-Process. Start-Process was reviewed as a possible external runtime invocation, not automatically treated as generation. Matches were then classified by endpoint and caller; GET health/model/props and tokenization/counting endpoints were not misclassified as model-generation dispatch.
+
+This was a source-tree/static pattern scan of the selected LocalAI code paths, not a Windows AST/control-flow proof, a target-local file scan, an external Open WebUI source inspection or proof against arbitrary user scripts/dynamic invocation.
+
+### 10.2 Product generation-capable transport call sites found
+
+| Transport ID | Exact source identity | Relevant call site | Product consumers / route families | Classification |
+|---|---|---|---|---|
+| GT-01 | PR #16 PipelineEngine.ps1, blob 6259a777ffdb7e073d5593e6fd391ee27d1e9112 | Invoke-LocalAIChatCompletion function at lines 121–153; POST to BaseUrl + /chat/completions | PipelineRunner direct request and fixed workflows; StandaloneBenchmarks queue; ExecutionCampaign legacy phase | Shared KoboldCpp-compatible completion transport. Origin selects interactive admission or P6-B benchmark boundary. |
+| GT-02 | PR #16 ExecutionCampaignEngine.ps1, blob eb83e4e1e9550c01c5246dfa10004a6ed2a8a06e | Invoke-LocalAIChatCompletion call at line 652 | ExecutionCampaign legacy generation phase | Uses GT-01 shared completion transport; formal campaign classification is supplied by campaign origin. |
+| GT-03 | PR #16 ExecutionCampaignEngine.ps1, same blob | POST /v1/chat/completions at line 1054 | Qwen ExecutionCampaign phase | Direct generation transport for RustingStrata/Qwen execution. Must dispatch through P6-B and shared HGC. |
+| GT-04 | PR #16 TaskScaleDriftUtilities.ps1, blob f1a7196f988ac86097911abf835cda69de01e249 | Invoke-TaskScaleChatCompletion; POST URI ending /chat/completions at lines 165–189 | TaskScale ladder, Sequential RPG Drift, Refusal Calibration; callers in TaskScaleDrift/run.ps1 lines 397, 433 and 471 | Direct formal-qualification generation transport. Must dispatch through P6-B. |
+| GT-05 | PR #16 RustingStrataLifecycle.ps1, blob 4f597c656ad7f2f5200605161d8c20335f1069f2 | POST http://127.0.0.1:8081/v1/chat/completions at line 1152 | Qwen3.6 and other supported RustingStrata inference route using this adapter | Direct runtime-specific generation transport. Keep runtime adapter distinct; centralize admission/policy. |
+| GT-06 | PR #16 Qwen4RustingStrataLifecycle.ps1, blob b262834edfa4bbb8e3501a68fb74ec14aed5f56e | POST http://127.0.0.1:8081/v1/chat/completions at line 295 | Qwen4 RustingStrata generation route | Direct runtime-specific generation transport. Must use P6-B for qualification and HGC for interactive use. |
+| GT-07 | main Qwen4SemanticPilot.ps1, blob f565d475fa0102ca404ed98856f61bf6ddefdc8d | POST /v1/chat/completions at lines 108 and 130 | Qwen4 prompt-token probe and seven-cell semantic pilot | The token probe uses the chat-completions generation endpoint with max_tokens=1. Treat as a generation/admitted request unless replaced by a proven non-generative tokenizer API. |
+| GT-08 | PR #16 Qwen35Inference/run.ps1, blob b595a0b8904e8519843f42d7a20f677d960520e0 | Invoke-LoggedCommand launches the selected inference-runtime executable using Start-Process at line 160 | Raw inference-runtime performance/benchmark menu actions | Candidate model-inference execution path. Exact action-to-argument map is not yet verified; formal inference/performance actions require P6-B, pure integrity/version checks do not. |
+
+All other observed product Invoke-RestMethod uses within the scanned set were health/status/model discovery, runtime unload, tokenizer/token counting or detokenization rather than model-generation requests. In particular, PipelineEngine calls /api/extra/tokencount and /api/extra/detokenize, and ExecutionCampaignEngine calls /v1/messages/count_tokens and /tokenize. These are not classified as generation dispatches from the inspected source. A Qwen4 max_tokens=1 chat-completions request is different and remains admitted as a generation operation.
+
+### 10.3 Test-only transport stubs excluded from product routes
+
+The scan also found endpoint-like stubs in:
+- Test-Qwen36RustingStrataAutoCleanup.ps1 (PR #16 blob 65e712b22018852d6aa5b0669552b56c435b7afd);
+- Test-Qwen4RustingStrataMenuRouting.ps1 (PR #16 blob 94ebccef783fcd6c22319e254e1bce5c1d8304c8);
+- Test-TaskScaleRuntimeOrchestrationV01.ps1 (PR #16 blob cebd7d64c119bf3a06ad3fe1292ac6c2eab37d44);
+- Test-TaskScaleThermalPacingV01.ps1 (PR #16 blob 7e32a38a71e325be19dde2c9cf9cfd05c9d8f874).
+
+These are test stubs/fixtures, not additional product generation transports. Their tests must continue to prove zero real generation requests for deterministic fixtures.
+
+### 10.4 Remaining route-completeness limits
+
+The repository source call-site enumeration is now complete for the defined 58-file LocalAI code set at the stated PR #16 candidate commit. The following limitations remain explicit:
+
+1. Qwen35Inference menu/action-to-argument classification still needs a focused read of each action path to distinguish actual model inference/performance from static runtime checks.
+2. ChatEnvironment launches an Open WebUI application from an external Python/runtime installation. That application source is not part of the scanned LocalAI repository code set. Its actual backend request path and any support for a gateway/proxy or request hook must be inspected/verified before claiming HGC mediation.
+3. The scan does not include arbitrary user-created scripts, third-party API clients or uncollected target-local files. They are not considered supported LocalAI product routes unless explicitly adopted and routed through HGC.
+4. Static text-pattern search is not a proof against dynamic/reflection-generated endpoints. The later P6B implementation must enforce at the shared transport boundary and QC must test attempted bypasses.
+
+Accordingly, BR-01..BR-16 represent the current source-backed route inventory. The remaining gate is not a broad repository crawl: it is the exact Qwen35Inference action map and the Open WebUI request-admission integration design, followed by QC proof at the actual generation transport boundary.
