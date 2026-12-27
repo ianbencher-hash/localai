@@ -145,3 +145,10 @@ Keep public repository documents public-safe. Do not place raw private conversat
 - PR #17: [open, non-draft, unmerged](https://github.com/ianbencher-hash/localai/pull/17), head `b24c7dc16051b97dfac7705907ebb682f4c74058`.
 
 The next gate after Engineering's architecture submission is PM review, independent QC traceability/testability review, then a separate PM implementation order. The accepted product goal-line does not itself authorize implementation.
+
+
+## 10. Adaptive Context Memory Management — supplementary Engineering input (2026-12-27)
+
+**PM assessment:** [PM_ASSESSMENT_ADAPTIVE_CONTEXT_MEMORY_MANAGEMENT_2026-12-27.md](ASSESSMENTS/PM_ASSESSMENT_ADAPTIVE_CONTEXT_MEMORY_MANAGEMENT_2026-12-27.md), Document ID `PM-ARCH-INPUT-2026-12-27-01`, branch `project-continuity-context-2026-12-26`, blob `69683cfe4a6a5e36aec1b2eefd3b4887d5b04306`.
+
+A Design proposal for Adaptive Context Memory Management is authorized for Engineering architecture evaluation now. It is a proposed shared end-state capability, not an accepted R1 requirement or implementation order. The accepted Design v0.1 goal-line remains unchanged. Engineering must distinguish persistent memory/source authority, per-request context selection/assembly, resource inputs, controller policy and disposable runtime caches; preserve authority vs relevance, pinned obligations, exact budget, provenance and visible overflow contracts. See the assessment for full safeguards and assignment.
