@@ -1557,3 +1557,39 @@ This programme needs distinct PM, Benchmark Reviewer, UI/Design and Engineering 
 The user should provide the new candidate set as one archive or a collection of files through an available upload route while GitHub uploader SSL failure is unresolved. Confirm whether `40+` means 40+ distinct scene definitions, or the planned 42/48+ request cells described by the existing campaign specification. Do not treat those counts as equivalent.
 
 The target's exact `OpenBenchmarkCampaign` exception and the repeated-model result remain unresolved until actual invocation or run evidence is available. Preserve the existing campaign state and logs while gathering that evidence. No state reset or migration is authorized yet. PM assessment and planning decision are recorded at [Issue #5 comment 8122510762](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8122510762).
+
+
+## PM clarification — preliminary post-installation assessment routed to Quality Control (2026-12-27)
+
+**This addendum supersedes any wording in the preceding strategic pivot checkpoint that could be read as approving a new product order or implementation priority. No proposed system, menu, generator, runtime-preparation, state-migration, staffing or implementation changes are confirmed or approved by the assessment.**
+
+Formal assessment: [INITIAL_POST_INSTALLATION_AND_BENCHMARK_ASSESSMENT_2026-12-27.md](ASSESSMENTS/INITIAL_POST_INSTALLATION_AND_BENCHMARK_ASSESSMENT_2026-12-27.md), created on this branch and fetched back successfully (blob `cb713765c6c49813d0081c11c2c454a47b7a34e9`).
+
+### User-supplied clarification (USER-REPORTED)
+
+- Qwen inference submenu has 25 options; the required Qwen3.6 benchmark entries are difficult to locate.
+- Pipeline activity for Phi and Nemotron appeared to execute roughly seven benchmarks for one model, then further benchmarks from the exact same model after the runtime was killed and restarted. The exact count and sequence are recalled approximately; actual RunIds and stage identities are not yet reconciled.
+- Before going to bed, the user ran all combinations through the single-module path for Phi, one combination-set for Nemotron and one set for Gemma.
+- The user also ran multi-pipeline sequences for Phi and Nemotron, as best remembered, plus several runs from the original implementation days earlier, before bug-fixing.
+- Thermal cooldown is reported working.
+- GitHub uploader continues to fail with an SSL error; exact error/transport evidence not yet supplied.
+
+### Current PM evidence interpretation
+
+The Qwen3.6 source operations still exist, while the target's 25-option submenu obscures access. This is not proof that definitions were removed. The repository's current candidate pipeline definitions do include different-model assisted routes; this does not establish that target runs actually invoked those definitions. The same-model pipeline report is now a high-priority QC reconciliation item, not a confirmed code defect.
+
+The installed `OpenBenchmarkCampaign` parameter exception remains unexplained: the inspected Campaign Center wrapper calls PipelineRunner with `-CampaignOnly`, which is declared by the inspected PipelineRunner. QC must establish target file identities and the exact exception call site. The execution campaign manifest mismatch remains a fail-closed state-preservation gate; no deletion, overwrite or reset is authorized.
+
+### User-directed handoff route
+
+The user has directed that Quality Control receives the assessment first, owns and manages the consolidated buglist, obtains reproduction/evidence and hands findings to Engineering. UI/Design follows the initial QC evidence consolidation. Engineering is consulted after UI/Design, using QC findings and design artefacts. The user intends to return to PM for organisational problems or questions requiring PM decisions, not for routine buglist coordination. Benchmark asset/run review may be carried out in the Benchmark chat and reconciled with QC's evidence ledger.
+
+This records the user's requested review route only. It does not approve a new permanent team structure, staffing appointment or product/implementation scope.
+
+### Benchmark archive transfer recommendation
+
+Recommended sequence: upload one ZIP privately to the Benchmark chat first; inventory, checksum, deduplicate and review it there; then propose a curated, safe GitHub staging set through a dedicated branch/PR. Do not mirror an unreviewed raw ZIP or sensitive run outputs into the public repository. Keep source benchmark files and result records unchanged during review. The formal assessment defines the requested archive contents and QC reconciliation fields.
+
+### Authorization boundary and immediate next action
+
+Quality Control review of this preliminary assessment and private evidence archive is the requested next handoff. No menu redesign, bugfix implementation, generator implementation, runtime/model/experimental Strata preparation, target change, state reset/migration, inference, benchmark execution, queue release, promotion, installer retry or merge is authorized by this update. All findings remain provisional until the relevant target/source/run evidence is checked.
