@@ -576,3 +576,25 @@ The next safe sequence is:
 5. Rerun all required exact-head workflows, independently inspect the replacement artifact and 56-entry payload manifest, then stop for PM re-review. No installation authorization follows automatically.
 
 No source or package file was changed by this review. No local file was changed by the reported preflight guard, no PR was merged, and no runtime/model/API/inference, smoke, telemetry, queue or benchmark operation was performed by the Executioner. PR #16 remains open/unmerged at `ef7af0047ca0c23a990b751e9de8eac1e32c6375`; validation.6 is a candidate for PM review, not an accepted or installable delivery.
+
+
+## User-reported TaskScale scene identity check — 2026-12-27
+
+**Result: all three local scene files match the exact accepted Phase 2.3 Git blobs.** The user ran the supplied read-only `.bat` identity checker against `C:\\LocalAI` and returned its report. The report states that no files under the LocalAI workspace were changed and that GitBlobSHA1 uses the installer's CRLF-to-LF normalization.
+
+| Local scene | Normalized Git blob SHA-1 | Expected accepted blob | Raw SHA-256 | Raw bytes |
+|---|---|---|---|---:|
+| `Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json` | `b9f508479540024a6cbb786c3d68cc136ebbec70` | `b9f508479540024a6cbb786c3d68cc136ebbec70` | `93b15c535c8fd9665a411a45da4f002bd0d420c097c2737b143b5559ea2afb22` | 29,325 |
+| `Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json` | `d9b3e1c08f5a35654e9875c47cfb3f26f64f0430` | `d9b3e1c08f5a35654e9875c47cfb3f26f64f0430` | `b0c8da82391a4b38c4a5ba591f869224f715f840c11170e147bf38a3fef67908` | 8,482 |
+| `Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json` | `5eda7eda7eb3982dd0b650bbb5c02df127c49a10` | `5eda7eda7eb3982dd0b650bbb5c02df127c49a10` | `2f3b1a23cbb67985b8e0db4a75da1fcfb4fff50175880eaaf8982424690290ee` | 11,312 |
+
+The local identity evidence now establishes that each of these three existing scene files is byte-content compatible under the installer's normalized Git-blob identity with the accepted Phase 2.3 predecessor. These are therefore eligible *candidate* path-specific historical baselines and immutable fixtures for a bounded correction. This finding does not itself authorize source changes, package regeneration, installation, or a retry.
+
+### Executioner disposition
+
+- The validation.6 preflight failure at `TaskScaleLadder.json` is explained by the absence of a path-specific historical baseline for an otherwise exact accepted predecessor.
+- The lifecycle fixture set must be expanded to include all three confirmed pre-existing scene files together, with immutable identity/length evidence and actual-installer positive upgrade plus one-byte-tamper/no-workspace-change tests.
+- Before another target attempt, PM should authorize a broader manifest-footprint audit so the next package does not reveal further unmodelled pre-existing files sequentially.
+- A written, bounded PM correction order is still required. No implementation authorization is inferred from the user's successful identity check.
+
+No LocalAI source, package, target file, or workspace was modified by this identity-check review. PR #16 remains open and unmerged at `ef7af0047ca0c23a990b751e9de8eac1e32c6375`. PR #11 remains open and unmerged at `e6bb969aa84ab2c3fd59742ea2dc4f7b3a64b8d5`; this continuity update changes only repository-root `EXECUTIONER_STATE.md`.
