@@ -1683,3 +1683,11 @@ AC and DC are handled independently: applied value for each side is no higher th
 - **PM:** review and accept/revise the goal-line, resolve release scope and any deferred owner decisions, then issue the Engineering architecture order. The stale state remains preserved in the meantime.
 
 **Current authorization:** QC documentation correction, Design synthesis and Engineering orientation only. No implementation, target operation, state migration, runtime/model prep, inference, benchmark/queue, promotion, merge or workstation setting change is authorized.
+
+### PM handoff publication — 2026-12-27
+
+The department assignments and correction requests have been posted to the project tracking records:
+- [Issue #5 comment 8128645874](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8128645874): controlling PM order for QC documentation correction, Design goal-line and Engineering orientation-only onboarding.
+- [PR #17 comment 8128646443](https://github.com/ianbencher-hash/localai/pull/17#issuecomment-8128646443): QC-specific corrections for the stale provenance statement, ratified processor policy and memory/capability clarifications.
+
+Both are handoff/authorization records. PR #17 remains open and unmerged; no target or implementation work is authorized.
