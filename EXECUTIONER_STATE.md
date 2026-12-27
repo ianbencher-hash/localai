@@ -1,6 +1,6 @@
 # Executioner State
 
-Last updated: 2026-12-27 (after corrected PM-order receipt and full package-manifest overlap coverage audit)
+Last updated: 2026-12-27 (after correcting the 56-path identity checker report-directory failure)
 
 This file is the Executioner-side continuity record for the LocalAI repository. It is intentionally separate from both PM-owned continuity documents. Read `PM_STATE.md` for authoritative operational state and `CONTINUITY_CONTEXT.md` for stable project architecture/rationale; the Executioner must never edit either PM-owned file.
 
@@ -652,3 +652,33 @@ No PR #16 source, installer baseline, lifecycle test, fixture, package or branch
 After the user's report, compare every present target identity against the exact current package manifest, existing path-specific historical baselines and preserve-only rules. Any mismatched/unknown path remains fail-closed; do not add unrelated baselines. Continue the issued scene correction and lifecycle tests only once the full manifest-overlap disposition can be completed without inventing target state. Stop for PM review after exact-head CI and independent artifact verification.
 
 PR #16 remains open/unmerged at `ef7af0047ca0c23a990b751e9de8eac1e32c6375`. This continuity update is confined to the Executioner-owned root `EXECUTIONER_STATE.md`; PM-owned documents and PR #16 remain untouched.
+
+
+## 56-path identity checker report-directory correction — 2026-12-27
+
+The user ran the supplied `Check_LocalAI_ExecutionCampaign_56_Path_Identities.bat` and reported a PowerShell error at report creation:
+
+`Join-Path : The argument for parameter "Path" cannot be bound because it is an empty string.`
+`$reportPath = Join-Path $PSScriptRoot ...`
+
+Cause confirmed: the BAT launches the embedded script with PowerShell `-EncodedCommand`; in that execution mode, `$PSScriptRoot` is empty. The 56-path scan itself had reached its report-output stage; the failure is in report directory resolution.
+
+**Correction made to the downloadable BAT:**
+- The BAT now sets process-local environment variable `LOCALAI_PACKAGE_AUDIT_REPORT_DIR=%~dp0` before starting PowerShell.
+- The embedded script reads that inherited variable, validates that it names an existing directory, and builds the report path from it.
+- It no longer references `$PSScriptRoot`.
+- The BAT clears the variable after collecting the PowerShell exit code. `setlocal` prevents persistence outside the BAT process.
+- The scan still reads only the 56 known manifest paths and does not write into `C:\\LocalAI`.
+
+**Static verification of corrected artifact:**
+- Exact path: `/mnt/data/Check_LocalAI_ExecutionCampaign_56_Path_Identities.bat`.
+- Size: 4,000 bytes.
+- SHA-256: `a4da0f733fb43f4108a1903d380555e2c058e2d81c8d9ba93c1c20259217328c`.
+- Embedded gzip/base64 payload decodes successfully.
+- Exactly 56 unique manifest paths remain embedded.
+- PowerShell command length: 3,543 characters, below CMD's 8,191-character limit.
+- Report directory is derived from the BAT directory through `%~dp0`, not PowerShell script scope.
+
+Windows PowerShell 5.1 is not available in the Executioner container, so this correction is statically verified but not runtime-tested on Windows. The user should replace the prior BAT with this corrected artifact and rerun it. The report will be saved beside the BAT.
+
+No LocalAI target file was changed. No installer source, fixture, PR #16, package, CI or target operation was changed or started in response to this tooling error. The full 56-path overlap audit remains pending the returned TXT report.
