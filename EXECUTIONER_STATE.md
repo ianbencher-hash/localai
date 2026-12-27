@@ -419,3 +419,67 @@ The current file's normalized Git blob SHA-1 is not the previously accepted `d98
 
 No installer allowlist or package source was changed in response to this failure. Do not advise retrying, force-installing or bypassing the check. Do not perform target installation, runtime startup, smoke tests, telemetry or queue execution until a corrected package is reviewed and the user separately decides to retry.
 
+
+
+## PM-ordered Qwen35Inference normalized compatibility correction — 2026-12-27
+
+**Executioner status: the exact compatibility correction, full positive/negative installer lifecycle transaction, all three required exact-head PR workflows and artifact integrity inspection are complete. Stop for PM re-review. PR #16 remains open and unmerged; target installation is still held.** Controlling PM review/correction: [PR #16 comment 8110142438](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8110142438).
+
+### Exact raw and normalized identities
+
+The exact user-local Qwen35Inference runner supplied at immutable upload commit `145f7d706d20f2610c8daa61c9680f8f32737eea` is independently established as:
+- Raw Git blob SHA-1: `b7a5b16d3eb20e2a233f761461332715329ffc95`.
+- Raw SHA-256: `bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2`.
+- Raw byte length: 48,614.
+- CRLF-normalized Git blob SHA-1 returned by the installer's unchanged `Get-GitBlobSha1`: `0c222d3ae5af5adda98f5c108aeb03e0aac072c9`.
+
+The previous validation.2 change added the raw blob where production preflight required the normalized result. The PM correction preserved the existing helper and added only the exact normalized hash to `launcher/modules/qwen35inference/run.ps1`'s historical baseline. The raw blob is kept as immutable-source/test provenance only; it is not accepted as a second production baseline. No global hash semantics, other file baseline, or unknown-variant guard was weakened.
+
+### Lifecycle regression and transaction evidence
+
+The installer lifecycle suite now explicitly distinguishes:
+- Immutable raw blob identity using `git hash-object --no-filters`.
+- Installer compatibility identity using the actual extracted `Get-GitBlobSha1` function.
+- Independent raw SHA-256 and exact byte length.
+
+The actual package installer was run against two disposable targets:
+1. **Positive upgrade:** target runner seeded with exact inventoried bytes; raw identity and normalized identity matched; actual installer exited 0; installed Qwen runner matched the exact package manifest SHA-256 and length and retained the Qwen3.6 accepted-smoke reuse and separate Qwen4 lifecycle routes.
+2. **Negative tamper:** one byte changed in that historical runner; actual installer rejected it before apply (exit 1); a before/after comparison proved every disposable-workspace file path and SHA-256 remained unchanged.
+
+The full Windows PowerShell 5.1 installer lifecycle suite reported **485 assertions, 0 failures**. This includes the existing clean install, TaskScale v0.1.3 upgrade, idempotence, Workbench exact-pair preserve/rejection and rollback cases, plus the new Qwen positive and negative transactions.
+
+### Exact-head CI
+
+Final PR #16 integration head: `162cf6cd0896aa44678fbc30ba0ebe697c944a36`. All three required PR workflows completed successfully against that exact head:
+- Integrated Execution Campaign package/lifecycle/upload: [run 52046715954](https://github.com/ianbencher-hash/localai/actions/runs/52046715954), job `160927953323`.
+- TaskScale RuntimeManager: [run 52046715818](https://github.com/ianbencher-hash/localai/actions/runs/52046715818), job `160927952722`.
+- Phase 3 workload-aware thermal pacing: [run 52046715992](https://github.com/ianbencher-hash/localai/actions/runs/52046715992), job `160927953223`.
+
+The separate exact-head push package run also passed: [run 52046710564](https://github.com/ianbencher-hash/localai/actions/runs/52046710564), job `160927938204`.
+
+### Artifact inspection
+
+The integrated PR workflow uploaded artifact ID `17950053611`, name `LocalAI_ExecutionCampaign_v0.5_validation`, expiry 2027-01-10.
+
+The downloaded artifact was inspected directly:
+- Outer artifact container size: 370,381 bytes.
+- Outer SHA-256: `a00b03d279fb53fe4f3e12be518a1de5624f3725904563a2d25fe05e270292c0`, matching the GitHub artifact digest.
+- Inner installer ZIP: `LocalAI_ExecutionCampaign_v0.5_validation_install.zip`, 377,382 bytes.
+- Inner ZIP SHA-256: `5ae983c9ce762bae26d737837fb675a3c5d3d49b5745659b6ece0519cbca3bb1`.
+- Manifest version: `0.5.0-validation.3`; all 56 payload files were checked against declared length/SHA-256 with 0 missing, 0 hash mismatches and 0 length mismatches.
+- The package installer baseline block was verified to retain historical `d9866d7fb8f61660e65197666159cedce5922459` and add only normalized `0c222d3ae5af5adda98f5c108aeb03e0aac072c9`. Raw source blob `b7a5...` remains verified separately.
+- Packaged Qwen runner SHA-256: `d4861efffe9775671f960600e324f82add825189712961aeace4152dd07c3807`.
+
+PR #16 description updated with complete corrected evidence. Executioner handoff comments posted:
+- [PR #16 comment 8110265156](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8110265156).
+- [Issue #5 comment 8110265555](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8110265555).
+
+### Stop point and target boundary
+
+**Stop for PM re-review.** PR #16 remains open and unmerged. PR #11 remains the existing Executioner continuity PR, open/unmerged, based on `workbench-v017-preserve-only-regression-v0.1` at `5e7c421f187f6e30abb4954e206c1718923e72b6`, with `EXECUTIONER_STATE.md` as its sole changed file.
+
+No target installation/rerun, target file modification, launcher/menu operation, runtime/model/API/inference start, smoke test, telemetry collection, queue execution, benchmark, workstation setting change, `E:\\RAG` operation or merge occurred. Do not advise retrying installation until PM has reviewed the corrected evidence and the user separately decides to retry. The earlier installer preflight rejection left the user's workspace unchanged.
+
+Phase 4 menu decluttering and the next benchmark batch remain deferred and unauthorized. The authorized next activity is PM re-review only.
+
+PM-owned `Projects/LocalAI_MainProject/PM_STATE.md` was re-fetched at blob `4c95d4b2fba56a9174c6efed67fa82896f0ff000` and was not modified.
