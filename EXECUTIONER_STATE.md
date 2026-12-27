@@ -343,3 +343,53 @@ Final PR #15 head: `39a9327913d68a7ea1d84dd148940df992f24d3d`.
 ### Stop point
 
 **Phase 3 remains pending PM re-review and acceptance.** Do not continue implementation after this handoff. No target installation, runtime/model/API/inference, benchmark/qualification, queue operation, installer delivery, workstation/fan/power/BIOS/Gaming Hub change, `E:\RAG` operation or merge was performed. The controlled TaskScale/Sequential Drift benchmark-and-analysis stage and next major benchmark batch remain separately unauthorized. Phase 4 remains deferred until those benchmark results are examined and next-batch entrypoints are scoped.
+
+## PM-authorized validation package assembled and CI-verified — 2026-12-27
+
+**Executioner status: validation package built, installer lifecycle suite passed, archive uploaded and independently verified. Stop for PM/user review and user-controlled installation decision.** This was separately authorized by the user as a validation package now, accepting that a later consolidated delivery package may still be needed after Phase 4 and the next benchmark batch.
+
+### Integrated source and packaging PR
+
+- Integration branch: `validation-package-integration-2026-12-27`.
+- Packaging PR: [PR #16](https://github.com/ianbencher-hash/localai/pull/16), open and unmerged, head `bef2d50e6ef1f0281fdece31aae567b492936a19`, base PR #8 at `64e15eebab046b952e49e5148ef8d02050da124521`.
+- PR #16 contains 30 changed paths. It integrates PM-accepted Execution Campaign v0.5, Workbench v0.17.0 preserve-only installation behaviour, Qwen3.6 automatic cleanup, Qwen4 routing/lifecycle, TaskScale/Sequential Drift v0.1.3, RuntimeManager orchestration and Phase 3 workload-aware pacing.
+- The Qwen inference menu source reconciles the accepted Qwen3.6 cleanup implementation and Qwen4 route. The accepted PR8 RuntimeManager/KoboldCpp path remains the source base; no parallel runtime supervisor was introduced.
+- Original source PRs #7, #8, #10, #12, #13, #14 and #15 remain open/unmerged. PR #16 itself is also open/unmerged. No merge was performed or requested.
+- The workflow payload list and installer allowlist were compared before CI; both contain the same 56 unique paths.
+
+### Package identity and verified download
+
+- Package metadata version: `0.5.0-validation.1`; the fail-closed package identity remains `LocalAI_ExecutionCampaign_v0.5`.
+- Archive: `LocalAI_ExecutionCampaign_v0.5_validation_install.zip`, 376,215 bytes.
+- Downloaded GitHub Actions artifact ID: `17944281651`, produced by PR run `52030947263`; artifact expires 2027-01-10.
+- GitHub artifact-container SHA-256: `c911c386b19bc4212d5275f1da267b52d2480893968880aedc780fe65f232ddd`.
+- Actual installer ZIP SHA-256: `cbfc3b228d09f2f5f65d3216917ed92bb0d601ef488795d151be612326472a45`.
+- Downloaded archive inspection found the 56 manifest payload entries, plus the root installer batch/PowerShell scripts, README and `VALIDATION_PACKAGE_HANDOFF.txt`. Every one of the 56 payload files was present and matched its manifest SHA-256 and byte length: zero missing files and zero mismatches.
+
+### Exact-head Windows PowerShell 5.1 CI
+
+All four final workflows passed on the same integration head `bef2d50e6ef1f0281fdece31aae567b492936a19`:
+
+- Integrated package push: [run 52030942692](https://github.com/ianbencher-hash/localai/actions/runs/52030942692), job `160876999646`: **success**.
+- Integrated package PR: [run 52030947263](https://github.com/ianbencher-hash/localai/actions/runs/52030947263), job `160877014819`: **success**.
+- TaskScale RuntimeManager PR regression: [run 52030947103](https://github.com/ianbencher-hash/localai/actions/runs/52030947103), job `160877014122`: **success**.
+- Phase 3 workload-aware thermal PR regression: [run 52030947203](https://github.com/ianbencher-hash/localai/actions/runs/52030947203), job `160877014330`: **success**.
+
+The integrated PR job completed the 56-file package build/preflight, PowerShell parsing, Execution Campaign and Qwen synthetic checks, TaskScale/thermal diagnostics and installer lifecycle suite. The installer lifecycle log contained **511 PASS lines and zero FAIL lines**. It verified:
+- clean installation in a disposable workspace;
+- the three exact TaskScale v0.1.3 old-file fixtures by Git blob, SHA-256 and byte length, and actual upgrade to all three new manifest entries;
+- idempotent second install, including stable hashes and unchanged payload timestamps;
+- exact Workbench v0.17.0 pair preservation and fail-closed partial-pair rejection without workspace changes;
+- rollback after an injected interrupted install, restoring the prior file state and leaving no temporary replacement or rollback residue.
+
+The TaskScale and Phase 3 regression workflows also passed their full synthetic suites on the same final head. All these checks ran in GitHub Windows PowerShell 5.1 disposable CI workspaces.
+
+### Explicit target boundary and stop point
+
+No workstation installation, target smoke test, LocalAI runtime/model/API/inference start, telemetry collection, target queue execution or benchmark was performed. CI package and installer lifecycle tests do not constitute target-runtime validation.
+
+Installation, smoke testing, telemetry monitoring and queue execution remain under the user's control. The validation package does not release Qwen semantic pilots, Qwen4 technical/semantic qualification, full campaign matrices, the 100-row nightly plan or any new benchmark batch. Phase 4 menu decluttering and the next benchmark batch remain deferred; a later consolidated delivery package may supersede this validation package.
+
+The user will respond to the PM after reviewing this package result. Do not reply to the PM on the user's behalf, install the package, start any runtime/queue/benchmark, or merge PR #16 or any source PR without further explicit authorization.
+
+PM-owned `Projects/LocalAI_MainProject/PM_STATE.md` was verified at live blob `8bacb2a8247eaa1f0abe635c1d564104004783c1` and was not modified.
