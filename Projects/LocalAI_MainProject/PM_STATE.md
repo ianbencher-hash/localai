@@ -1210,3 +1210,73 @@ The previously selected user-operated TaskScale / Sequential Drift target-valida
 Phase 4 and the next benchmark batch remain deferred. No target installation, runtime/model/API/inference, smoke, telemetry, queue, benchmark or workstation operation occurred during this PM review.
 
 PM acceptance comments: [PR #16 comment 8110310011](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8110310011) and [Issue #5 comment 8110310443](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8110310443).
+
+
+
+### User made Update after observed drift - PM feel free to edit or delete, once this is incorporated in the relevant sequence
+
+last response from the executioner that probably isn't documented anymore here:
+Confirmed against live GitHub. All listed states and hashes still match, including PR #11’s sole changed file and the unchanged PR #16 head.
+
+HOLD remains in effect. No source edits, package rebuild, target retry, or PR #16 modification. Awaiting a separate bounded PM order for the policy-baseline correction.
+***
+PM response:
+Confirmed. The current project state remains HOLD, with no authorization to proceed.
+
+No source edits, lifecycle-test changes, package rebuild, target retry, or PR #16 changes. The policy-baseline correction remains pending a separate bounded PM order.
+***
+user:
+then lets go at it, please. We've got progress to make.
+***
+The TaskScale policy installer defect is fixed, and the replacement package has passed its validation cycle.
+Source and CI validation passed
+What changed
+The installer now recognises exactly the accepted Phase 2.3 policy predecessor:
+- Git blob: 9ab3af8a47211069efcd517b789bd996c28814e0
+- Raw SHA-256: 0d0360420840ed0e2d53b630104f5e867ee926bfe8a4ed69a405d007ffd14d86
+- Windows CRLF SHA-256: d37232115372a037fb16c5b83053c36dcbd7f4bdbe7e85b3351d6789c45abd18
+The actual installer successfully upgraded the CRLF-formatted predecessor in a disposable workspace. A one-byte-modified copy was rejected before installation, with every workspace file path and SHA-256 unchanged.
+Validation results
+All four workflows passed
+Final commit: ef7af0047ca0c23a990b751e9de8eac1e32c6375
+
+Both package lifecycle runs reported 502 assertions, zero failures. The RuntimeManager and thermal-pacing workflows also passed on the same commit.
+
+The PR artifact was independently inspected:
+Item	Verified result
+Package	0.5.0-validation.6
+Payload entries	56
+Missing / mismatched files	0
+Outer ZIP SHA-256	bfa0fb44db1033de7e8fa07b343cac826d05db8f47b3c8899e0dc1dcda345f20
+Inner installer ZIP SHA-256	a97ba63f086561ec0be61933b0d6fc1bf9cadca1f2488fb9d7a0228c7f1a4f4a
+Download validation package 0.5.0-validation.6
+Repository state and next gate
+- PR #16 remains open and unmerged.
+- Executioner handoff on Issue #5 records the repair and evidence.
+- Earlier packages .3, .4 and .5 are marked superseded.
+- The local C:\LocalAI workspace remains untouched.
+Stop point: PM re-review of validation.6. This is not yet permission to install. The existing target-validation authorization remains held pending that review and a separate installation decision. No runtime, smoke, telemetry, queue or benchmark work was started.
+***
+User then tried to install anyway - another error. went to executioner right away. Eventually got resolved into this, after verifying my local files: 
+All three scene files are confirmed matches for the historical Phase 2.3 Git blobs:
+
+| Scene                     | Verified Git blob                          |
+| ------------------------- | ------------------------------------------ |
+| `TaskScaleLadder.json`    | `b9f508479540024a6cbb786c3d68cc136ebbec70` |
+| `SequentialRpgDrift.json` | `d9b3e1c08f5a35654e9875c47cfb3f26f64f0430` |
+| `RefusalCalibration.json` | `5eda7eda7eb3982dd0b650bbb5c02df127c49a10` |
+
+That establishes the necessary provenance for these three local files. The installer’s refusal was caused by missing preservation baselines and lifecycle fixtures, not by an unexplained local variant. The read-only check also reports no workspace changes.
+
+**The next step now requires the PM role:** a written, bounded correction order authorizing the scene-preservation repair. I will not change PR #16 or treat the hash matches as implementation authorization.I’ve recorded the result in the Executioner continuity record and posted the handoff for PM review.
+
+- [Issue #5 handoff comment](https://github.com/ianbencher-hash/localai/issues/5?utm_source=chatgpt.com#issuecomment-8111357651)
+- [PR #11, Executioner continuity](https://github.com/ianbencher-hash/localai/pull/11?utm_source=chatgpt.com)
+
+PR #11 is still open and unmerged. I verified its diff still contains **only&#x20;**`EXECUTIONER_STATE.md`. New head: `85da63a6ef4a7049d2fd9ebdaa06de8c3d7d6ba4`.
+
+PR #16 remains untouched and open at `ef7af0047ca0c23a990b751e9de8eac1e32c6375`. No installer changes, package rebuild, or target retry.
+
+**Executioner stop point:** waiting for the PM’s written correction order. The scene identity problem is now resolved; the authorization problem, naturally, is a different species.
+
+
