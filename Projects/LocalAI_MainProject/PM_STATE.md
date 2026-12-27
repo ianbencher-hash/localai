@@ -1426,3 +1426,49 @@ Once the exact rows are available, PM's proposed evidence sequence is path-speci
 Only after this review may PM consider a narrow production installer change. Any accepted predecessor must be bound to the exact target path and exact raw SHA-256 plus byte length; other variants remain fail-closed. The resulting installer behaviour must be tested in disposable workspaces for verified backup, replacement, rollback and tamper rejection. No broad path-level bypass or speculative baseline is authorized.
 
 **Current boundary:** no source edit, installer allowlist/baseline change, target installation/retry, runtime activity, queue, benchmark, or merge is authorized by this assessment. The validation.7 source/CI and archive-integrity acceptance remains separate from target-preservation readiness.
+
+
+## PM correction — seven overlap-audit identities: six already supported, one missing (2026-12-27)
+
+**This checkpoint supersedes the earlier statement that all seven present-but-mismatched target files remained unrecognized.** The user supplied the missing seven raw SHA-256/byte-length rows. The auxiliary checker’s Git-blob columns remain unusable (all reported the empty-content blob), but PM independently reconstructed the correct source identities from immutable repository commits. Windows CRLF-compatible raw hashes and lengths were verified against the user's rows.
+
+### Exact predecessor disposition
+
+Six of the seven exact target identities already have matching, path-specific Git blob SHA-1 entries in the current PR #16 installer `$baselineHashes` map. The installer's existing `Get-GitBlobSha1` normalizes CRLF to LF and compares these entries; when it matches, the installer derives the exact local raw SHA-256 for its subsequent fail-closed comparison. Do not add duplicate baselines or change the helper.
+
+| Path | Workstation SHA-256 / bytes | Source Git blob | Existing installer mapping |
+|---|---|---|---|
+| `Launcher/Engine/PipelineEngine.ps1` | `81231719f2fa602c019d082394946129309e2d29e86c37d9c4d02dff6b2a0541` / 74,745 | `c9c867c46ea2a3193b3fff9da9949447a8a34d85` | Present |
+| `Launcher/Modules/PipelineRunner/run.ps1` | `a7d76f1fb9b05146009f5aeac01fd317b0c533fa999c722231248ce398340429` / 125,807 | `fd1263277428be3d3031586f3304b32995aff27f` | Present |
+| `Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1` | `bd459e3727fca0e07eb98372ab2dc38dee8b2c35ecd0620eca6eec184da9b1d5` / 211,053 | `281487d1d0374e0b439e5598e30d6d43a5097a08` | Present |
+| `Launcher/Modules/ExecutionCampaign/run.ps1` | `a28abfd5a12c41a031f7011d3e7b2b8494bd5432a4266ea8def449e7dfcf1b34` / 12,741 | `bcf1a9686f44297115ffc21aeb8acce434a19071` | Present |
+| `Launcher/Modules/ExecutionCampaign/module.json` | `cafa18b91fa4e9e6172dfc1f6eb7cd8bd966951b2e55ce6c46b200526e0a94ea` / 1,217 | `738847053200c15f6de6118e1850b69d8c74f441` | Present |
+| `Config/Benchmarks/ExecutionCampaign/ExecutionCampaign_v0.5.json` | `644de90c5cbf8c664638dde25a79501f911794c6f98b9ecd6a496df20dfbc894` / 31,921 | `feb1f668f3f07290a6dd48766245f1b488fd288f` | Present |
+
+The remaining Qwen4 lifecycle predecessor is exact source, not an unidentified fragment, but has no matching installer map entry:
+- Path: `Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1`
+- User raw SHA-256: `9f1dcecc67eab0d21faa76a39b3938ce1c08a35ec3e12c92f03ba22a3b7e73a9`
+- Length: 30,938 bytes
+- Immutable commit: `0e2882bc8e95bf1ad192ef18b41c02557b2d0b0f`
+- Git blob: `d3a92ebb667892de0437c2d51597a56192d48ea0`
+- Current validation.7 package candidate: 31,054 bytes, raw SHA-256 `aba571599c76d4e660bd9f71f07f699de68ab1563f0e1a9525e767a6bd943478`.
+
+All seven target bytes resolve to complete committed source revisions. No evidence supports the earlier working theory that these are incomplete/truncated fragments from interrupted Executioner work. The newer package versions retain the implementation and add documented corrections: shared JSON helper dependency, decoupled legacy dispatch, prompt/completion token-usage provenance, Qwen4 lifecycle state fields, and corrected Qwen4 runtime identity. The older Qwen4 lifecycle file is a complete adapter snapshot.
+
+The existing lifecycle suite already covers the historical ExecutionCampaign engine/runner pair from immutable commit `ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08` in a positive actual-installer transaction and a modified-engine negative transaction. The Qwen4 menu/lifecycle diagnostic exercises adapter parsing, synthetic start/stop, API unload confirmation, PID ownership refusal and menu dispatch, but does not prove installer backup/replacement of the exact 30,938-byte old adapter.
+
+### New bounded PM order
+
+PM issued [Issue #5 comment 8114338675](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8114338675), correcting the original seven-file disposition. PR #16 remains verified open, non-draft and unmerged at `6a7925396c758904fcec0db9c40927fb9f2910d0`, base `64e15eebab04608872ad076198a9189541f9000f`, existing 30-path aggregate scope.
+
+Authorized scope is limited to the installer, lifecycle test, workflow, package README and validation handoff. It:
+1. Adds only the exact raw SHA-256 baseline for the Qwen4 lifecycle path, with immutable commit/blob provenance; leaves the six existing entries unchanged.
+2. Pins and validates all seven exact source fixtures (PR #7 head `8d164b4fb2d58fef83e7d5c836360f0c6932871d` for five, existing `ee71e65...` checkout for engine/runner) including source commit/blob, CRLF-compatible raw SHA-256 and length.
+3. Adds one combined actual-installer positive transaction for all seven. It verifies exact original backup SHA/length and exact package replacement SHA/length for every path.
+4. Adds seven independent one-byte-tamper negatives. Each must be rejected before apply and leave the full disposable-workspace path/SHA-256 inventory unchanged.
+5. Preserves all existing lifecycle tests, including the five scene/thermal negatives, historical engine/runner pair, Workbench preserve-only and the 626 existing assertions.
+6. Advances package metadata consistently to `0.5.0-validation.8`, runs all four exact-head Windows PowerShell 5.1 workflows on one final SHA, and hands the exact PR artifact to PM for independent 56-entry manifest and archive review.
+
+No duplicate historical baseline is authorized for the six already-supported files. No wildcard/path-only bypass or change to global CRLF normalization is authorized.
+
+**Current boundary:** six target identities are source/baseline-supported; the seventh Qwen4 lifecycle identity awaits the bounded installer baseline and lifecycle proof. Target installation is still NOT READY. After successful exact-head CI, archive review and PM target-preservation re-review, the user must separately authorize any workstation retry. No target installation/retry, machine change, runtime/model/API/inference, smoke, telemetry, queue, benchmark, preset promotion, merge or Phase 4 work is authorized.
