@@ -137,10 +137,10 @@ $baselineHashes=@{
     )
     'launcher/modules/qwen35inference/run.ps1'=@(
         'd9866d7fb8f61660e65197666159cedce5922459'
-        # Exact inventoried user-local runner supplied at uploaderworkaround commit 145f7d7.
-        # It reuses the already accepted RustingStrata 1.8.9 technical smoke; the package
-        # supersets it with guarded startup cleanup and the separate Qwen4 lifecycle route.
-        'b7a5b16d3eb20e2a233f761461332715329ffc95'
+        # The local runner is CRLF-normalized by Get-GitBlobSha1 before baseline comparison.
+        # Its immutable raw source blob (b7a5b16d3eb20e2a233f761461332715329ffc95) is verified separately by the CI fixture.
+        # The package retains smoke reuse and adds guarded cleanup plus the Qwen4 route.
+        '0c222d3ae5af5adda98f5c108aeb03e0aac072c9'
     )
     'launcher/modules/qwen35inference/rustingstratalifecycle.ps1'=@(
         '729709c8811a64a80e404cda787a671bc0848329'
