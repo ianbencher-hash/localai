@@ -1556,4 +1556,4 @@ This programme needs distinct PM, Benchmark Reviewer, UI/Design and Engineering 
 
 The user should provide the new candidate set as one archive or a collection of files through an available upload route while GitHub uploader SSL failure is unresolved. Confirm whether `40+` means 40+ distinct scene definitions, or the planned 42/48+ request cells described by the existing campaign specification. Do not treat those counts as equivalent.
 
-The target's exact `OpenBenchmarkCampaign` exception and the repeated-model result remain unresolved until actual invocation or run evidence is available. Preserve the existing campaign state and logs while gathering that evidence. No state reset or migration is authorized yet.
+The target's exact `OpenBenchmarkCampaign` exception and the repeated-model result remain unresolved until actual invocation or run evidence is available. Preserve the existing campaign state and logs while gathering that evidence. No state reset or migration is authorized yet. PM assessment and planning decision are recorded at [Issue #5 comment 8122510762](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8122510762).
