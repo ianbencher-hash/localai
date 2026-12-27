@@ -1,0 +1,9 @@
+{
+  "SchemaVersion": 1,
+  "ExecutionMode": "Serial",
+  "MaxConcurrentGenerations": 1,
+  "SafetyMarginTokens": 192,
+  "MinimumOutputTokens": 128,
+  "Notes": "Serial one-generation-at-a-time execution uses the shared Launcher/Engine/Compute/ThermalPacing.ps1 decision and wait contract. It records actual elapsed generation time and measured prompt/completion token usage; missing usage remains null and invokes the policy's conservative duration-only classification. Timer-only fallback is not temperature telemetry. No fan, OMEN Gaming Hub, GPU power limit, BIOS or Windows power-plan controls are used.",
+  "WorkloadPacingPolicyId": "WorkloadAwareThermalPacing_v1"
+}

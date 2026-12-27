@@ -7,6 +7,8 @@ on:
       - execution-campaign-v0.5-integrated
       - execution-campaign-v0.5-clean-main
       - qwen36-semantic-pilot-readiness-v0.1
+      - workbench-v017-preserve-only-regression-v0.1
+      - validation-package-integration-2026-12-27
     paths:
       - "LocalAI/Launcher/**"
       - "LocalAI/Config/Benchmarks/**"
@@ -20,6 +22,7 @@ on:
     branches:
       - main
       - uploaderworkaround
+      - qwen36-semantic-pilot-readiness-v0.1
 
 permissions:
   contents: read
@@ -44,6 +47,414 @@ jobs:
           ref: ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08
           path: historical-ee71e65
           persist-credentials: false
+
+      - name: Check out PR #7 source head for five workstation predecessor fixtures
+        uses: actions/checkout@v4
+        with:
+          ref: 8d164b4fb2d58fef83e7d5c836360f0c6932871d
+          path: pr7-seven-predecessors-source
+          fetch-depth: 0
+          sparse-checkout: |
+            LocalAI/Launcher/Engine/PipelineEngine.ps1
+            LocalAI/Launcher/Modules/PipelineRunner/run.ps1
+            LocalAI/Launcher/Modules/ExecutionCampaign/module.json
+            LocalAI/Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1
+            LocalAI/Config/Benchmarks/ExecutionCampaign/ExecutionCampaign_v0.5.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Verify and extract all seven exact workstation predecessor byte fixtures
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pr7Root = Join-Path $PWD "pr7-seven-predecessors-source"
+          $campaignRoot = Join-Path $PWD "historical-ee71e65"
+          $expectedPr7Head = "8d164b4fb2d58fef83e7d5c836360f0c6932871d"
+          $expectedCampaignHead = "ee71e65d777ccd8adbfe62d1e7b78acfdcdddf08"
+          $actualPr7Head = (& git -C $pr7Root rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualPr7Head -ne $expectedPr7Head) {
+            throw ("PR #7 fixture checkout mismatch. Expected {0}; found {1}." -f $expectedPr7Head,$actualPr7Head)
+          }
+          $actualCampaignHead = (& git -C $campaignRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCampaignHead -ne $expectedCampaignHead) {
+            throw ("Execution Campaign historical fixture checkout mismatch. Expected {0}; found {1}." -f $expectedCampaignHead,$actualCampaignHead)
+          }
+          $fixtureSpecs = @(
+            [pscustomobject]@{SourceRoot=$pr7Root;Source="LocalAI/Launcher/Engine/PipelineEngine.ps1";Destination="Launcher/Engine/PipelineEngine.ps1";GitBlob="c9c867c46ea2a3193b3fff9da9949447a8a34d85";Sha256="81231719f2fa602c019d082394946129309e2d29e86c37d9c4d02dff6b2a0541";Bytes=74745;SourceHead=$expectedPr7Head;ProvenanceCommit=""},
+            [pscustomobject]@{SourceRoot=$pr7Root;Source="LocalAI/Launcher/Modules/PipelineRunner/run.ps1";Destination="Launcher/Modules/PipelineRunner/run.ps1";GitBlob="fd1263277428be3d3031586f3304b32995aff27f";Sha256="a7d76f1fb9b05146009f5aeac01fd317b0c533fa999c722231248ce398340429";Bytes=125807;SourceHead=$expectedPr7Head;ProvenanceCommit=""},
+            [pscustomobject]@{SourceRoot=$campaignRoot;Source="LocalAI/Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1";Destination="Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1";GitBlob="281487d1d0374e0b439e5598e30d6d43a5097a08";Sha256="bd459e3727fca0e07eb98372ab2dc38dee8b2c35ecd0620eca6eec184da9b1d5";Bytes=211053;SourceHead=$expectedCampaignHead;ProvenanceCommit=""},
+            [pscustomobject]@{SourceRoot=$campaignRoot;Source="LocalAI/Launcher/Modules/ExecutionCampaign/run.ps1";Destination="Launcher/Modules/ExecutionCampaign/run.ps1";GitBlob="bcf1a9686f44297115ffc21aeb8acce434a19071";Sha256="a28abfd5a12c41a031f7011d3e7b2b8494bd5432a4266ea8def449e7dfcf1b34";Bytes=12741;SourceHead=$expectedCampaignHead;ProvenanceCommit=""},
+            [pscustomobject]@{SourceRoot=$pr7Root;Source="LocalAI/Launcher/Modules/ExecutionCampaign/module.json";Destination="Launcher/Modules/ExecutionCampaign/module.json";GitBlob="738847053200c15f6de6118e1850b69d8c74f441";Sha256="cafa18b91fa4e9e6172dfc1f6eb7cd8bd966951b2e55ce6c46b200526e0a94ea";Bytes=1217;SourceHead=$expectedPr7Head;ProvenanceCommit=""},
+            [pscustomobject]@{SourceRoot=$pr7Root;Source="LocalAI/Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1";Destination="Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1";GitBlob="d3a92ebb667892de0437c2d51597a56192d48ea0";Sha256="9f1dcecc67eab0d21faa76a39b3938ce1c08a35ec3e12c92f03ba22a3b7e73a9";Bytes=30938;SourceHead=$expectedPr7Head;ProvenanceCommit="0e2882bc8e95bf1ad192ef18b41c02557b2d0b0f"},
+            [pscustomobject]@{SourceRoot=$pr7Root;Source="LocalAI/Config/Benchmarks/ExecutionCampaign/ExecutionCampaign_v0.5.json";Destination="Config/Benchmarks/ExecutionCampaign/ExecutionCampaign_v0.5.json";GitBlob="feb1f668f3f07290a6dd48766245f1b488fd288f";Sha256="644de90c5cbf8c664638dde25a79501f911794c6f98b9ecd6a496df20dfbc894";Bytes=31921;SourceHead=$expectedPr7Head;ProvenanceCommit=""}
+          )
+          $sourceBlobRoot = Join-Path $PWD "seven-predecessor-source-blobs"
+          $exactFixtureRoot = Join-Path $PWD "seven-predecessor-exact-bytes"
+          foreach ($spec in $fixtureSpecs) {
+            $actualBlob = (& git -C $spec.SourceRoot rev-parse ("HEAD:{0}" -f $spec.Source)).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $spec.GitBlob) {
+              throw ("Predecessor source Git blob mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.GitBlob,$actualBlob)
+            }
+            if (-not [string]::IsNullOrWhiteSpace([string]$spec.ProvenanceCommit)) {
+              $provenanceBlob = (& git -C $spec.SourceRoot rev-parse ("{0}:{1}" -f $spec.ProvenanceCommit,$spec.Source)).Trim()
+              if ($LASTEXITCODE -ne 0 -or $provenanceBlob -ne $spec.GitBlob) {
+                throw ("Qwen4 lifecycle provenance commit/blob mismatch. Expected {0}; found {1}." -f $spec.GitBlob,$provenanceBlob)
+              }
+              & git -C $spec.SourceRoot merge-base --is-ancestor $spec.ProvenanceCommit $expectedPr7Head
+              if ($LASTEXITCODE -ne 0) { throw "Qwen4 lifecycle provenance commit is not an ancestor of the pinned PR #7 source head." }
+            }
+            $sourceBlobBytes = [long]((& git -C $spec.SourceRoot cat-file -s $actualBlob).Trim())
+            if ($LASTEXITCODE -ne 0 -or $sourceBlobBytes -le 0) {
+              throw ("Could not validate immutable source blob size for {0}." -f $spec.Source)
+            }
+            $sourceBlobPath = Join-Path $sourceBlobRoot ($spec.Destination.Replace("/","\"))
+            $exactPath = Join-Path $exactFixtureRoot ($spec.Destination.Replace("/","\"))
+            New-Item -ItemType Directory -Path (Split-Path -Parent $sourceBlobPath) -Force | Out-Null
+            New-Item -ItemType Directory -Path (Split-Path -Parent $exactPath) -Force | Out-Null
+            $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $spec.SourceRoot,$actualBlob,$sourceBlobPath
+            & $env:ComSpec /d /c $extractCommand
+            if ($LASTEXITCODE -ne 0) { throw ("Could not extract immutable source blob: {0}" -f $spec.Source) }
+            $extractedSourceBytes = [long](Get-Item -LiteralPath $sourceBlobPath).Length
+            $extractedSourceBlob = (& git hash-object --no-filters $sourceBlobPath).Trim()
+            if ($LASTEXITCODE -ne 0 -or $extractedSourceBytes -ne $sourceBlobBytes -or $extractedSourceBlob -ne $spec.GitBlob) {
+              throw ("Raw immutable Git blob extraction mismatch for {0}." -f $spec.Source)
+            }
+            # Preserve the LF Git object above, then deterministically produce the exact CRLF workstation bytes.
+            $sourceText = [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($sourceBlobPath))
+            $normalizedText = $sourceText.Replace(([string][char]13+[char]10),[string][char]10)
+            if ($normalizedText.Contains([string][char]13)) { throw ("Unexpected lone carriage return in immutable source: {0}" -f $spec.Source) }
+            $windowsText = $normalizedText.Replace([string][char]10,([string][char]13+[char]10))
+            [System.IO.File]::WriteAllBytes($exactPath,[System.Text.Encoding]::UTF8.GetBytes($windowsText))
+            $actualBytes = [long](Get-Item -LiteralPath $exactPath).Length
+            $actualSha256 = (Get-FileHash -LiteralPath $exactPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualBytes -ne [long]$spec.Bytes -or $actualSha256 -ne $spec.Sha256) {
+              throw ("Exact Windows predecessor SHA/length mismatch for {0}. SHA={1}; bytes={2}." -f $spec.Destination,$actualSha256,$actualBytes)
+            }
+            Write-Host ("SEVEN_PREDECESSOR_FIXTURE {0} sha256={1} bytes={2} git_blob={3} source_head={4}" -f $spec.Destination,$actualSha256,$actualBytes,$spec.GitBlob,$spec.SourceHead) -ForegroundColor Cyan
+          }
+          Write-Host "PASS: seven immutable source blobs and their exact deterministic Windows CRLF byte fixtures are verified." -ForegroundColor Green
+
+      - name: Check out authentic Standalone Workbench v0.17.0 pair from pinned source commit
+        uses: actions/checkout@v4
+        with:
+          ref: 8dc2dd4d38faecaee1ab1bc4836ce5dbe08cba35
+          path: authentic-workbench-v017
+          sparse-checkout: |
+            AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/run.ps1
+            AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/module.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check out pinned Workbench v0.17.0 support dependencies and nightly plan
+        uses: actions/checkout@v4
+        with:
+          ref: c77ad4d450c90c1aee0bde65f6fdce3dfbdbd7ac
+          path: authentic-workbench-v017-support-source
+          sparse-checkout: |
+            AutomatedUploads/Launcher/Engine/Compute/ThermalCooldownGate.ps1
+            AutomatedUploads/Launcher/Engine/Benchmarks/NightlyQualification.ps1
+            AutomatedUploads/Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1
+            AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/NightlyExperimentPlan.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check out exact installed TaskScale v0.1.3 source blobs for disposable upgrade tests
+        uses: actions/checkout@v4
+        with:
+          ref: d803a81c9ee1b552c5e43bc473176f5df63bb7bb
+          path: taskscale-v013-source
+          sparse-checkout: |
+            AutomatedUploads/Launcher/Modules/TaskScaleDrift/module.json
+            AutomatedUploads/Launcher/Modules/TaskScaleDrift/run.ps1
+            AutomatedUploads/Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check out accepted Phase 2.3 TaskScale execution-policy predecessor
+        uses: actions/checkout@v4
+        with:
+          ref: 33e64c7f977efaa61a9c301a954614da1c122264
+          path: taskscale-policy-v023-source
+          sparse-checkout: |
+            LocalAI/Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json
+            LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json
+            LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json
+            LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check out exact inventoried local Qwen35Inference runner
+        uses: actions/checkout@v4
+        with:
+          ref: 145f7d706d20f2610c8daa61c9680f8f32737eea
+          path: qwen35-inventoried-source
+          sparse-checkout: |
+            run.ps1
+            LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1
+            LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Verify and extract exact accepted Phase 2.3 TaskScale execution policy
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sourceRoot = Join-Path $PWD "taskscale-policy-v023-source"
+          $expectedCommit = "33e64c7f977efaa61a9c301a954614da1c122264"
+          $expectedPath = "LocalAI/Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json"
+          $expectedBlob = "9ab3af8a47211069efcd517b789bd996c28814e0"
+          $expectedSha256 = "0d0360420840ed0e2d53b630104f5e867ee926bfe8a4ed69a405d007ffd14d86"
+          $expectedBytes = 675
+          $actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("TaskScale policy fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $actualBlob = (& git -C $sourceRoot rev-parse ("HEAD:{0}" -f $expectedPath)).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $expectedBlob) {
+            throw ("TaskScale policy predecessor Git blob mismatch. Expected {0}; found {1}." -f $expectedBlob,$actualBlob)
+          }
+          $actualBlobBytes = [long]((& git -C $sourceRoot cat-file -s $actualBlob).Trim())
+          if ($LASTEXITCODE -ne 0 -or $actualBlobBytes -ne [long]$expectedBytes) {
+            throw ("TaskScale policy predecessor blob length mismatch. Expected {0}; found {1}." -f $expectedBytes,$actualBlobBytes)
+          }
+          $exactRoot = Join-Path $PWD "taskscale-policy-v023-exact-bytes"
+          $destination = Join-Path $exactRoot "Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json"
+          New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+          $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $sourceRoot,$actualBlob,$destination
+          & $env:ComSpec /d /c $extractCommand
+          if ($LASTEXITCODE -ne 0) { throw "Could not extract raw TaskScale policy predecessor bytes." }
+          $actualFileBytes = [long](Get-Item -LiteralPath $destination).Length
+          $sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualFileBytes -ne [long]$expectedBytes -or $sha256 -ne $expectedSha256) {
+            throw ("TaskScale policy predecessor raw SHA/length mismatch. SHA={0}; bytes={1}." -f $sha256,$actualFileBytes)
+          }
+          Write-Host ("TASKSCALE_POLICY_V023_FIXTURE {0} bytes={1} raw_git_blob={2}" -f $sha256,$actualFileBytes,$actualBlob) -ForegroundColor Cyan
+          Write-Host "PASS: accepted Phase 2.3 TaskScale ExecutionPolicy predecessor is pinned and extracted byte-for-byte." -ForegroundColor Green
+
+      - name: Verify and extract exact accepted Phase 2.3 TaskScale scene predecessors
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sourceRoot = Join-Path $PWD "taskscale-policy-v023-source"
+          $expectedCommit = "33e64c7f977efaa61a9c301a954614da1c122264"
+          $actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("TaskScale scene fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $fixtureSpecs = @(
+            [pscustomobject]@{Source="LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json";Destination="Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json";Blob="b9f508479540024a6cbb786c3d68cc136ebbec70";Sha256="93b15c535c8fd9665a411a45da4f002bd0d420c097c2737b143b5559ea2afb22";Bytes=29325},
+            [pscustomobject]@{Source="LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json";Destination="Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json";Blob="d9b3e1c08f5a35654e9875c47cfb3f26f64f0430";Sha256="b0c8da82391a4b38c4a5ba591f869224f715f840c11170e147bf38a3fef67908";Bytes=8482},
+            [pscustomobject]@{Source="LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json";Destination="Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json";Blob="5eda7eda7eb3982dd0b650bbb5c02df127c49a10";Sha256="2f3b1a23cbb67985b8e0db4a75da1fcfb4fff50175880eaaf8982424690290ee";Bytes=11312}
+          )
+          $exactRoot = Join-Path $PWD "taskscale-policy-v023-exact-bytes"
+          foreach ($spec in $fixtureSpecs) {
+            $actualBlob = (& git -C $sourceRoot rev-parse ("HEAD:{0}" -f $spec.Source)).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $spec.Blob) {
+              throw ("TaskScale scene Git blob mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Blob,$actualBlob)
+            }
+            $actualBytes = [long]((& git -C $sourceRoot cat-file -s $actualBlob).Trim())
+            if ($LASTEXITCODE -ne 0 -or $actualBytes -ne [long]$spec.Bytes) {
+              throw ("TaskScale scene predecessor blob length mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Bytes,$actualBytes)
+            }
+            $destination = Join-Path $exactRoot ($spec.Destination.Replace("/","\"))
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $sourceRoot,$actualBlob,$destination
+            & $env:ComSpec /d /c $extractCommand
+            if ($LASTEXITCODE -ne 0) { throw ("Could not extract exact TaskScale scene bytes: {0}" -f $spec.Source) }
+            $actualFileBytes = [long](Get-Item -LiteralPath $destination).Length
+            $sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+            $rawBlob = (& git hash-object --no-filters $destination).Trim()
+            if ($actualFileBytes -ne [long]$spec.Bytes -or $sha256 -ne $spec.Sha256 -or $rawBlob -ne $spec.Blob) {
+              throw ("TaskScale scene raw identity mismatch for {0}. SHA={1}; bytes={2}; blob={3}." -f $spec.Source,$sha256,$actualFileBytes,$rawBlob)
+            }
+            Write-Host ("TASKSCALE_SCENE_FIXTURE {0} bytes={1} raw_git_blob={2}" -f $spec.Destination,$actualFileBytes,$rawBlob) -ForegroundColor Cyan
+          }
+          Write-Host "PASS: all three accepted Phase 2.3 TaskScale scene predecessors are pinned and extracted byte-for-byte." -ForegroundColor Green
+
+      - name: Verify and extract exact inventoried Qwen35Inference runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sourceRoot = Join-Path $PWD "qwen35-inventoried-source"
+          $expectedCommit = "145f7d706d20f2610c8daa61c9680f8f32737eea"
+          $expectedBlob = "b7a5b16d3eb20e2a233f761461332715329ffc95"
+          $expectedSha256 = "bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2"
+          $expectedBytes = 48614
+          $actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("Qwen35Inference fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $sourceRunner = Join-Path $sourceRoot "run.ps1"
+          if (-not (Test-Path -LiteralPath $sourceRunner -PathType Leaf)) { throw "Qwen35Inference fixture checkout is missing run.ps1." }
+          $actualBlob = (& git -C $sourceRoot rev-parse "HEAD:run.ps1").Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $expectedBlob) {
+            throw ("Qwen35Inference fixture Git blob mismatch. Expected {0}; found {1}." -f $expectedBlob,$actualBlob)
+          }
+          $exactRoot = Join-Path $PWD "qwen35-inventoried-exact-bytes"
+          New-Item -ItemType Directory -Path $exactRoot -Force | Out-Null
+          $destination = Join-Path $exactRoot "run.ps1"
+          Copy-Item -LiteralPath $sourceRunner -Destination $destination -Force
+          $actualFileBytes = [long](Get-Item -LiteralPath $destination).Length
+          $sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualFileBytes -ne [long]$expectedBytes -or $sha256 -ne $expectedSha256) {
+            throw ("Qwen35Inference checked-out fixture SHA/length mismatch. SHA={0}; bytes={1}. Check checkout line-ending configuration." -f $sha256,$actualFileBytes)
+          }
+          Write-Host ("QWEN35_INVENTORIED_FIXTURE {0} bytes={1} git_blob={2}" -f $sha256,$actualFileBytes,$actualBlob) -ForegroundColor Cyan
+
+      - name: Verify and extract exact thermal-pacing predecessors
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sourceRoot = Join-Path $PWD "qwen35-inventoried-source"
+          $expectedCommit = "145f7d706d20f2610c8daa61c9680f8f32737eea"
+          $actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("Thermal-pacing fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $fixtureSpecs = @(
+            [pscustomobject]@{Source="LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1";Destination="Launcher/Engine/Compute/ThermalPacing.ps1";Blob="b0460c5374838ee17717d4821c785788aad359f3";Sha256="380bba39a9f3d31bbf6b26a7b075ac537cc27691c6953774c4fbabc88cb0d2a7";Bytes=6723},
+            [pscustomobject]@{Source="LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1";Destination="Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1";Blob="750573a0e693ab2ca6ad6b8dbf295ff8f9c335be";Sha256="edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52";Bytes=3446}
+          )
+          $exactRoot = Join-Path $PWD "thermal-pacing-inventoried-exact-bytes"
+          foreach ($spec in $fixtureSpecs) {
+            $actualBlob = (& git -C $sourceRoot rev-parse ("HEAD:{0}" -f $spec.Source)).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $spec.Blob) {
+              throw ("Thermal-pacing Git blob mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Blob,$actualBlob)
+            }
+            $actualBytes = [long]((& git -C $sourceRoot cat-file -s $actualBlob).Trim())
+            if ($LASTEXITCODE -ne 0 -or $actualBytes -ne [long]$spec.Bytes) {
+              throw ("Thermal-pacing predecessor blob length mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Bytes,$actualBytes)
+            }
+            $destination = Join-Path $exactRoot ($spec.Destination.Replace("/","\"))
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $sourceRoot,$actualBlob,$destination
+            & $env:ComSpec /d /c $extractCommand
+            if ($LASTEXITCODE -ne 0) { throw ("Could not extract exact thermal-pacing bytes: {0}" -f $spec.Source) }
+            $actualFileBytes = [long](Get-Item -LiteralPath $destination).Length
+            $sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+            $rawBlob = (& git hash-object --no-filters $destination).Trim()
+            if ($actualFileBytes -ne [long]$spec.Bytes -or $sha256 -ne $spec.Sha256 -or $rawBlob -ne $spec.Blob) {
+              throw ("Thermal-pacing raw identity mismatch for {0}. SHA={1}; bytes={2}; blob={3}." -f $spec.Source,$sha256,$actualFileBytes,$rawBlob)
+            }
+            Write-Host ("THERMAL_PACING_FIXTURE {0} bytes={1} raw_git_blob={2}" -f $spec.Destination,$actualFileBytes,$rawBlob) -ForegroundColor Cyan
+          }
+          Write-Host "PASS: both thermal-pacing predecessors are pinned and extracted byte-for-byte." -ForegroundColor Green
+
+      - name: Verify and extract exact Workbench support Git blobs for disposable fixtures
+        shell: powershell
+        run: |
+          $sourceRoot = Join-Path $PWD "authentic-workbench-v017-support-source"
+          $expectedCommit = "c77ad4d450c90c1aee0bde65f6fdce3dfbdbd7ac"
+          $actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("Workbench support fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $fixtureSpecs = @(
+            [pscustomobject]@{Source="AutomatedUploads/Launcher/Engine/Compute/ThermalCooldownGate.ps1";Destination="Launcher/Engine/Compute/ThermalCooldownGate.ps1";Blob="5eae7cc9abaf16c81641aacefd96746194e85378";Bytes=3992},
+            [pscustomobject]@{Source="AutomatedUploads/Launcher/Engine/Benchmarks/NightlyQualification.ps1";Destination="Launcher/Engine/Benchmarks/NightlyQualification.ps1";Blob="40083634eaccad1143dd9eb3650dd2328dd91f69";Bytes=87354},
+            [pscustomobject]@{Source="AutomatedUploads/Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1";Destination="Launcher/Engine/Benchmarks/StandaloneBatchDisposition.ps1";Blob="9491591d1813b31ea12ee0157febaec3ac7ff5cf";Bytes=2324},
+            [pscustomobject]@{Source="AutomatedUploads/NextBenchmarkBatch/LocalAI/Config/Benchmarks/Standalone/NightlyExperimentPlan.json";Destination="Config/Benchmarks/Standalone/NightlyExperimentPlan.json";Blob="630479163cbb3d5fc432bfb314a2b5522e82c6f9";Bytes=18524}
+          )
+          $exactFixtureRoot = Join-Path $PWD "authentic-workbench-v017-support-exact-bytes"
+          foreach ($spec in $fixtureSpecs) {
+            $actualBlob = (& git -C $sourceRoot rev-parse ("HEAD:{0}" -f $spec.Source)).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $spec.Blob) {
+              throw ("Workbench support Git blob mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Blob,$actualBlob)
+            }
+            $actualBytes = [long]((& git -C $sourceRoot cat-file -s $actualBlob).Trim())
+            if ($LASTEXITCODE -ne 0 -or $actualBytes -ne [long]$spec.Bytes) {
+              throw ("Workbench support blob byte length mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Bytes,$actualBytes)
+            }
+            $destination = Join-Path $exactFixtureRoot ($spec.Destination.Replace("/","\"))
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $sourceRoot,$actualBlob,$destination
+            & $env:ComSpec /d /c $extractCommand
+            if ($LASTEXITCODE -ne 0) { throw ("Could not extract raw Workbench support bytes: {0}" -f $spec.Source) }
+            $actualFileBytes = [long](Get-Item -LiteralPath $destination).Length
+            if ($actualFileBytes -ne [long]$spec.Bytes) {
+              throw ("Extracted Workbench support file length mismatch for {0}. Expected {1}; found {2}." -f $spec.Destination,$spec.Bytes,$actualFileBytes)
+            }
+            $sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host ("WORKBENCH_SUPPORT_FIXTURE_SHA256 {0} {1} bytes={2} git_blob={3}" -f $spec.Destination,$sha256,$actualFileBytes,$actualBlob) -ForegroundColor Cyan
+          }
+          Write-Host "PASS: immutable support commit, four Git blob IDs, raw-byte lengths and extracted SHA-256 values verified." -ForegroundColor Green
+
+      - name: Verify and extract exact TaskScale v0.1.3 upgrade fixture blobs
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sourceRoot = Join-Path $PWD "taskscale-v013-source"
+          $expectedCommit = "d803a81c9ee1b552c5e43bc473176f5df63bb7bb"
+          $actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("TaskScale source commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $fixtureSpecs = @(
+            [pscustomobject]@{Source="AutomatedUploads/Launcher/Modules/TaskScaleDrift/module.json";Destination="Launcher/Modules/TaskScaleDrift/module.json";Blob="b2661937307ab1e624d80b4f45e90882630ab413";Bytes=991;Sha256="18e269dfb672a2d6d3f896aab024514953e62ec06313ebd0975d3089bebd3f46"},
+            [pscustomobject]@{Source="AutomatedUploads/Launcher/Modules/TaskScaleDrift/run.ps1";Destination="Launcher/Modules/TaskScaleDrift/run.ps1";Blob="c154d4f489b7f5b395a432c26758a6b37ab8f7c2";Bytes=35800;Sha256="4d1e9f8c73a7490454fccf5baa5b13c7a4c90b7955d50ad75c0cc1477bb7df31"},
+            [pscustomobject]@{Source="AutomatedUploads/Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1";Destination="Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1";Blob="e15eb6a7a37d5dc5e6d4aa20aff4bdb950f7b1b8";Bytes=19947;Sha256="ad5b69bc0faabb935344fbdc5f6269ff0800e9d7189bbb83be55ddf2e4bdb4ca"}
+          )
+          $exactRoot = Join-Path $PWD "taskscale-v013-exact-bytes"
+          foreach ($spec in $fixtureSpecs) {
+            $actualBlob = (& git -C $sourceRoot rev-parse ("HEAD:{0}" -f $spec.Source)).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $spec.Blob) {
+              throw ("TaskScale source Git blob mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Blob,$actualBlob)
+            }
+            $actualBytes = [long]((& git -C $sourceRoot cat-file -s $actualBlob).Trim())
+            if ($LASTEXITCODE -ne 0 -or $actualBytes -ne [long]$spec.Bytes) {
+              throw ("TaskScale source byte-length mismatch for {0}." -f $spec.Source)
+            }
+            $destination = Join-Path $exactRoot ($spec.Destination.Replace("/", "\"))
+            $directory = Split-Path -Parent $destination
+            New-Item -ItemType Directory -Path $directory -Force | Out-Null
+            $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $sourceRoot,$actualBlob,$destination
+            & $env:ComSpec /d /c $extractCommand
+            if ($LASTEXITCODE -ne 0) { throw ("Could not extract raw TaskScale source blob: {0}" -f $spec.Destination) }
+            $sha = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+            $length = [long](Get-Item -LiteralPath $destination).Length
+            if ($sha -ne $spec.Sha256 -or $length -ne [long]$spec.Bytes) {
+              throw ("TaskScale raw fixture SHA/length mismatch for {0}." -f $spec.Destination)
+            }
+            Write-Host ("TASKSCALE_V013_FIXTURE {0} {1} bytes={2} git_blob={3}" -f $spec.Destination,$sha,$length,$actualBlob) -ForegroundColor Cyan
+          }
+
+      - name: Verify pinned authentic Workbench fixture commit and Git blob identities
+        shell: powershell
+        run: |
+          $fixtureRoot = Join-Path $PWD "authentic-workbench-v017"
+          $expectedCommit = "8dc2dd4d38faecaee1ab1bc4836ce5dbe08cba35"
+          $actualCommit = (& git -C $fixtureRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("Authentic Workbench fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $runnerBlob = (& git -C $fixtureRoot rev-parse "HEAD:AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/run.ps1").Trim()
+          if ($LASTEXITCODE -ne 0 -or $runnerBlob -ne "a407879711c0019b28fa79eb25b0820b6845c693") {
+            throw ("Authentic Workbench run.ps1 Git blob mismatch: {0}" -f $runnerBlob)
+          }
+          $moduleBlob = (& git -C $fixtureRoot rev-parse "HEAD:AutomatedUploads/Launcher/Modules/StandaloneBenchmarks/module.json").Trim()
+          if ($LASTEXITCODE -ne 0 -or $moduleBlob -ne "c6a30cc7a43d9c602811b26ff336d4ed86aa3a4b") {
+            throw ("Authentic Workbench module.json Git blob mismatch: {0}" -f $moduleBlob)
+          }
+          $exactFixtureRoot = Join-Path $PWD "authentic-workbench-v017-exact-bytes"
+          New-Item -ItemType Directory -Path $exactFixtureRoot -Force | Out-Null
+          $exactRunnerPath = Join-Path $exactFixtureRoot "run.ps1"
+          $exactModulePath = Join-Path $exactFixtureRoot "module.json"
+          $runnerExtractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $fixtureRoot,$runnerBlob,$exactRunnerPath
+          & $env:ComSpec /d /c $runnerExtractCommand
+          if ($LASTEXITCODE -ne 0) { throw "Could not extract raw Workbench run.ps1 Git blob bytes." }
+          $moduleExtractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $fixtureRoot,$moduleBlob,$exactModulePath
+          & $env:ComSpec /d /c $moduleExtractCommand
+          if ($LASTEXITCODE -ne 0) { throw "Could not extract raw Workbench module.json Git blob bytes." }
+          $runnerSha256 = (Get-FileHash -LiteralPath $exactRunnerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $moduleSha256 = (Get-FileHash -LiteralPath $exactModulePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($runnerSha256 -ne "2c0cefec6126ba63c25939134086d4eac37ae3deb550091c46e7a60e2d5cf21d") {
+            throw ("Raw Workbench run.ps1 SHA-256 mismatch after Git blob extraction: {0}" -f $runnerSha256)
+          }
+          if ($moduleSha256 -ne "c94af540ebabbabe2ca5a42e98a65ae137642d95f810cca2d29929c55726bfad") {
+            throw ("Raw Workbench module.json SHA-256 mismatch after Git blob extraction: {0}" -f $moduleSha256)
+          }
+          Write-Host "PASS: pinned source commit, both Git blob IDs and both raw-byte SHA-256 values verified." -ForegroundColor Green
+
 
       - name: Parse and test execution campaign installer source with Windows PowerShell 5.1
         shell: powershell
@@ -87,6 +498,8 @@ jobs:
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/run.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-Qwen36RustingStrataAutoCleanup.ps1",
+            "LocalAI/Launcher/Engine/Diagnostics/Test-Qwen4RustingStrataMenuRouting.ps1",
             "LocalAI/Launcher/Modules/RuntimeManager/run.ps1",
             "LocalAI/Launcher/Modules/KoboldCpp/run.ps1",
             "LocalAI/Launcher/Modules/PipelineRunner/run.ps1",
@@ -110,6 +523,24 @@ jobs:
             }
             Write-Host ("PASS: {0}" -f $relative) -ForegroundColor Green
           }
+
+      - name: Run Qwen3.6 RustingStrata 1.8.9 automatic-cleanup regression with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-Qwen36RustingStrataAutoCleanup.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
+
+      - name: Run Qwen4 RustingStrata 1.8.9 menu and lifecycle regression with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          & ".\LocalAI\Launcher\Engine\Diagnostics\Test-Qwen4RustingStrataMenuRouting.ps1" -WorkspaceRoot (Join-Path $PWD "LocalAI")
 
       - name: Validate execution campaign manifest, counts and runtime safeguards
         shell: powershell
@@ -222,7 +653,7 @@ jobs:
         run: |
           $repoRoot = $PWD.Path
           $kitRoot = Join-Path $repoRoot "AutomatedUploads\Tools\ExecutionCampaignKit_v0.5"
-          $packageRoot = Join-Path $repoRoot "dist\LocalAI_ExecutionCampaign_v0.5"
+          $packageRoot = Join-Path $repoRoot "dist\LocalAI_ExecutionCampaign_v0.5_validation"
           $payloadRoot = Join-Path $packageRoot "Payload"
           if (Test-Path -LiteralPath $packageRoot) { Remove-Item -LiteralPath $packageRoot -Recurse -Force }
           New-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null
@@ -231,6 +662,19 @@ jobs:
             "Launcher/Engine/PipelineEngine.ps1",
             "Launcher/Engine/SelectedModelConfiguration.ps1",
             "Launcher/Engine/Compute/ThermalPacing.ps1",
+            "Launcher/Modules/TaskScaleDrift/module.json",
+            "Launcher/Modules/TaskScaleDrift/run.ps1",
+            "Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1",
+            "Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json",
+            "Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json",
+            "Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json",
+            "Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json",
+            "Launcher/Engine/Diagnostics/Test-TaskScaleRuntimeOrchestrationV01.ps1",
+            "Launcher/Engine/Diagnostics/Test-TaskScaleThermalPacingV01.ps1",
+            "Launcher/Engine/Diagnostics/Test-ThermalPacingCallerContractsV01.ps1",
+            "Launcher/Engine/Diagnostics/Test-TemporaryProcessorCeilingTransactionV01.ps1",
+            "Launcher/Engine/Diagnostics/Test-Qwen36RustingStrataAutoCleanup.ps1",
+            "Launcher/Engine/Diagnostics/Test-Qwen4RustingStrataMenuRouting.ps1",
             "Launcher/Modules/StandaloneBenchmarks/run.ps1",
             "Launcher/Modules/StandaloneBenchmarks/module.json",
             "Launcher/Modules/PipelineRunner/run.ps1",
@@ -290,13 +734,13 @@ jobs:
           $manifest = [pscustomobject]@{
             SchemaVersion = 1
             PackageId = "LocalAI_ExecutionCampaign_v0.5"
-            Version = "0.5.0"
-            Baseline = "Benchmark Campaign v0.6 + Qwen3.6 RustingStrata 1.8.9 + Swift Qwen4 PLE-disk qualification adapter"
+            Version = "0.5.0-validation.8"
+            Baseline = "PM-accepted Phase 2.1/2.2/2.3 and Phase 3 source integration; Execution Campaign v0.5; Task Scale/Sequential Drift v0.1.3; Workbench v0.17.0 preservation"
             Files = @($manifestFiles.ToArray())
           }
           $manifestPath = Join-Path $payloadRoot "UpdateManifest.json"
           $manifest | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
-          foreach ($name in @("Install_LocalAI_ExecutionCampaign_v0.5.ps1","Install_LocalAI_ExecutionCampaign_v0.5.bat","README_LocalAI_ExecutionCampaign_v0.5.txt")) {
+          foreach ($name in @("Install_LocalAI_ExecutionCampaign_v0.5.ps1","Install_LocalAI_ExecutionCampaign_v0.5.bat","README_LocalAI_ExecutionCampaign_v0.5.txt","VALIDATION_PACKAGE_HANDOFF.txt")) {
             $source = Join-Path $kitRoot $name
             if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw ("Missing integrated installer kit file: " + $name) }
             Copy-Item -LiteralPath $source -Destination (Join-Path $packageRoot $name) -Force
@@ -318,7 +762,7 @@ jobs:
           $powershellExe = Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe"
           & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $installer -WorkspaceRoot (Join-Path $repoRoot "LocalAI") -PreflightOnly
           if ($LASTEXITCODE -ne 0) { throw ("Integrated installer preflight failed with exit code {0}." -f $LASTEXITCODE) }
-          $zip = Join-Path $repoRoot "dist\LocalAI_ExecutionCampaign_v0.5_install.zip"
+          $zip = Join-Path $repoRoot "dist\LocalAI_ExecutionCampaign_v0.5_validation_install.zip"
           if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
           Compress-Archive -Path (Join-Path $packageRoot "*") -DestinationPath $zip -CompressionLevel Optimal
           $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -332,14 +776,22 @@ jobs:
           $testScript = Join-Path $PWD "Tests\InstallerLifecycle\Test-ExecutionCampaignInstallerLifecycle.ps1"
           $baselineWorkspace = Join-Path $PWD "baseline-main\LocalAI"
           $historicalWorkspace = Join-Path $PWD "historical-ee71e65\LocalAI"
-          $packageZip = Join-Path $PWD "dist\LocalAI_ExecutionCampaign_v0.5_install.zip"
-          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip
+          $packageZip = Join-Path $PWD "dist\LocalAI_ExecutionCampaign_v0.5_validation_install.zip"
+          $authenticWorkbenchRoot = Join-Path $PWD "authentic-workbench-v017-exact-bytes"
+          $workbenchSupportRoot = Join-Path $PWD "authentic-workbench-v017-support-exact-bytes"
+          $taskScaleRoot = Join-Path $PWD "taskscale-v013-exact-bytes"
+          $taskScalePolicyV023Path = Join-Path $PWD "taskscale-policy-v023-exact-bytes\Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json"
+          $taskScaleSceneRoot = Join-Path $PWD "taskscale-policy-v023-exact-bytes"
+          $thermalPacingRoot = Join-Path $PWD "thermal-pacing-inventoried-exact-bytes"
+          $qwen35Root = Join-Path $PWD "qwen35-inventoried-exact-bytes"
+          $sevenPredecessorRoot = Join-Path $PWD "seven-predecessor-exact-bytes"
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip -AuthenticWorkbenchFixtureRoot $authenticWorkbenchRoot -VerifiedWorkbenchSupportFixtureRoot $workbenchSupportRoot -TaskScaleV013FixtureRoot $taskScaleRoot -TaskScalePolicyV023FixturePath $taskScalePolicyV023Path -TaskScaleSceneFixtureRoot $taskScaleSceneRoot -ThermalPacingFixtureRoot $thermalPacingRoot -Qwen35InventoriedFixtureRoot $qwen35Root -SevenPredecessorFixtureRoot $sevenPredecessorRoot
           if ($LASTEXITCODE -ne 0) { throw ("Installer lifecycle tests failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload integrated execution campaign installer
         uses: actions/upload-artifact@v4
         with:
-          name: LocalAI_ExecutionCampaign_v0.5
-          path: dist/LocalAI_ExecutionCampaign_v0.5_install.zip
+          name: LocalAI_ExecutionCampaign_v0.5_validation
+          path: dist/LocalAI_ExecutionCampaign_v0.5_validation_install.zip
           if-no-files-found: error
           retention-days: 14

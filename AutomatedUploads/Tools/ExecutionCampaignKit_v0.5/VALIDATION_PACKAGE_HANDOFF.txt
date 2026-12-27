@@ -1,0 +1,221 @@
+LOCALAI EXECUTION CAMPAIGN v0.5 - VALIDATION PACKAGE HANDOFF
+===============================================================
+
+PACKAGE STATUS
+--------------
+This is the separately authorized validation package, not the final consolidated
+project delivery. Package version: 0.5.0-validation.8.
+Package identity in Payload/UpdateManifest.json remains
+LocalAI_ExecutionCampaign_v0.5 so the existing fail-closed installer can validate
+the payload. The outer archive is named
+LocalAI_ExecutionCampaign_v0.5_validation_install.zip.
+
+SOURCE LINEAGE
+--------------
+The integration package includes:
+- PR #7 accepted Execution Campaign v0.5 base, exact head
+  8d164b4fb2d58fef83e7d5c836360f0c6932871d.
+- PR #8 accepted Qwen3.6/Execution Campaign continuation, exact head
+  64e15eebab04608872ad076198a9189541f9000f.
+- PR #10 accepted Workbench v0.17.0 preserve-only installer regression,
+  exact head 5e7c421f187f6e30abb4954e206c1718923e72b6.
+- PR #12 accepted Qwen3.6 RustingStrata 1.8.9 cleanup, exact head
+  decce80f937dddb32c536e4bc69ef866420d6a01.
+- PR #13 accepted Swift Qwen4 RustingStrata 1.8.9 route, exact head
+  bf647bfa046b952e49e5148ef8d02050da124521.
+- PR #14 accepted TaskScale/Sequential Drift RuntimeManager orchestration,
+  exact head 33e64c7f977efaa61a9c301a954614da1c122264.
+- PR #15 accepted workload-aware thermal pacing and caller reconciliation,
+  exact head 39a9327913d68a7ea1d84dd148940df992f24d3d.
+
+All original PRs remain open and unmerged. This validation integration does not
+merge them or authorize their merge.
+
+PACKAGE CONTENTS
+----------------
+The update contains the accepted Execution Campaign and Qwen runtime sources,
+the TaskScaleDrift v0.1.3 module and manifest, shared utilities, three scenes,
+serial ExecutionPolicy, shared ThermalPacing source and synthetic regression
+scripts. RuntimeManager and KoboldCpp are the accepted PR #8 implementations
+reconciled by PR #14. No model or runtime binary is packaged.
+
+PACKAGE INTEGRITY / UPGRADE POLICY
+----------------------------------
+The generated Payload/UpdateManifest.json records an exact path, byte length
+and SHA-256 for every payload file. The installer validates manifest identity,
+unique/allowlisted paths, complete inventory, byte lengths, SHA-256, PowerShell
+ASCII-only syntax/parse and JSON before applying changes.
+
+The three exact previously inventoried TaskScale v0.1.3 files are recognized as
+upgrade baselines:
+- TaskScaleDrift/module.json:
+  18e269dfb672a2d6d3f896aab024514953e62ec06313ebd0975d3089bebd3f46
+- TaskScaleDrift/run.ps1:
+  4d1e9f8c73a7490454fccf5baa5b13c7a4c90b7955d50ad75c0cc1477bb7df31
+- TaskScaleDriftUtilities.ps1:
+  ad5b69bc0faabb935344fbdc5f6269ff0800e9d7189bbb83be55ddf2e4bdb4ca
+
+The exact accepted Phase 2.3 TaskScale ExecutionPolicy predecessor is also
+recognized, and no other policy variant is accepted:
+- Immutable source commit: 33e64c7f977efaa61a9c301a954614da1c122264
+- Raw Git blob: 9ab3af8a47211069efcd517b789bd996c28814e0
+- Raw SHA-256: 0d0360420840ed0e2d53b630104f5e867ee926bfe8a4ed69a405d007ffd14d86
+- Raw length: 675 bytes
+- CRLF-normalized installer compatibility blob: 9ab3af8a47211069efcd517b789bd996c28814e0
+- Exact Windows CRLF fixture SHA-256: d37232115372a037fb16c5b83053c36dcbd7f4bdbe7e85b3351d6789c45abd18
+- Windows CRLF fixture length: 686 bytes
+
+The lifecycle suite converts the immutable LF source fixture to this exact CRLF byte
+identity before the actual-installer positive and negative transactions. A one-byte-
+modified CRLF policy is rejected before apply, and every workspace file path and
+SHA-256 is verified unchanged. The installer's unchanged normalizer must resolve
+those CRLF bytes to the accepted predecessor blob.
+
+Exact TaskScale scene predecessors are recognized using only these path-specific
+baselines and immutable source fixtures:
+- Immutable source commit: 33e64c7f977efaa61a9c301a954614da1c122264
+- TaskScaleLadder.json: Git blob b9f508479540024a6cbb786c3d68cc136ebbec70;
+  raw SHA-256 93b15c535c8fd9665a411a45da4f002bd0d420c097c2737b143b5559ea2afb22;
+  29,325 bytes.
+- SequentialRpgDrift.json: Git blob d9b3e1c08f5a35654e9875c47cfb3f26f64f0430;
+  raw SHA-256 b0c8da82391a4b38c4a5ba591f869224f715f840c11170e147bf38a3fef67908;
+  8,482 bytes.
+- RefusalCalibration.json: Git blob 5eda7eda7eb3982dd0b650bbb5c02df127c49a10;
+  raw SHA-256 2f3b1a23cbb67985b8e0db4a75da1fcfb4fff50175880eaaf8982424690290ee;
+  11,312 bytes.
+
+The two thermal-pacing predecessors retain their existing path-specific SHA-256
+baselines and are pinned to immutable upload commit
+145f7d706d20f2610c8daa61c9680f8f32737eea:
+- ThermalPacing.ps1: Git blob b0460c5374838ee17717d4821c785788aad359f3;
+  raw SHA-256 380bba39a9f3d31bbf6b26a7b075ac537cc27691c6953774c4fbabc88cb0d2a7;
+  6,723 bytes.
+- Test-ThermalPacing.ps1: Git blob 750573a0e693ab2ca6ad6b8dbf295ff8f9c335be;
+  raw SHA-256 edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52;
+  3,446 bytes.
+
+For these five files, the workflow extracts exact Git object bytes and verifies
+raw Git blob, raw SHA-256 and byte length. The lifecycle script also confirms the
+unchanged installer's CRLF-normalized compatibility identity; global hash
+semantics are not changed.
+
+The exact inventoried Qwen35Inference runner is also recognized as an upgrade
+source using the identity expected by the installer's existing helper:
+- Raw Git blob, verified against the immutable upload commit: b7a5b16d3eb20e2a233f761461332715329ffc95
+- Raw SHA-256: bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2
+- Raw length: 48,614 bytes
+- CRLF-normalized installer compatibility blob: 0c222d3ae5af5adda98f5c108aeb03e0aac072c9
+
+The raw and normalized hashes are intentionally distinct. The workflow and
+lifecycle fixture verify raw source identity, SHA-256 and length independently.
+The lifecycle test separately verifies the normalized helper result. Only the
+normalized hash is added to this path's production historical baseline.
+
+The exact source was supplied at immutable upload commit
+145f7d706d20f2610c8daa61c9680f8f32737eea (run.ps1 at repository root) and matches the
+2026-12-26 local inventory. Its only material difference from the accepted older
+Qwen runner is reusing an accepted RustingStrata 1.8.9 technical smoke instead of
+issuing another completion request. The package runner preserves that behaviour,
+adds state-aware cleanup after an unsuccessful startup, and includes the separate
+Qwen4 lifecycle/menu route.
+
+The three TaskScale scene files are recognized only at the exact accepted
+Phase 2.3 predecessor identities below; absent scene paths remain ordinary new
+payload additions. No other scene version is accepted. The two existing thermal-
+pacing SHA-256 baselines are retained unchanged and are now backed by immutable
+source provenance and lifecycle fixtures. The installer does not accept broad
+version ranges or unknown content. The Workbench v0.17.0 runner/module pair is
+preserved only when both exact SHA-256 values match. A partial or modified pair
+is rejected before apply.
+
+VALIDATION EVIDENCE
+-------------------
+The Windows PowerShell 5.1 workflows run source parsing, policy and module
+contract checks, Qwen synthetic lifecycle regressions, TaskScale/Sequential
+Drift orchestration and thermal-pacing regressions, and the actual installer
+lifecycle suite in disposable workspaces.
+
+The lifecycle suite covers:
+- clean installation;
+- upgrade from exact historical Execution Campaign sources;
+- upgrade from exact previously inventoried TaskScale v0.1.3 module, runner
+  and utility bytes;
+- upgrade from the exact accepted Phase 2.3 TaskScale ExecutionPolicy predecessor,
+  with a one-byte-modified policy separately rejected before apply and the disposable
+  workspace verified unchanged;
+- combined positive upgrade from all three exact TaskScale scene and both exact
+  thermal-pacing predecessors, with all five installed at their package hashes;
+- five independent one-byte-tamper negative transactions covering each scene and
+  thermal-pacing file, each rejected before apply with the complete disposable
+  workspace path inventory and SHA-256 values unchanged;
+- upgrade from the exact inventoried Qwen35Inference runner, with a one-byte
+  modified version separately rejected before apply and the disposable workspace
+  verified unchanged;
+- idempotent second application;
+- exact Workbench v0.17.0 pair preservation;
+- rejection of a partial Workbench pair before apply, with no workspace changes;
+- rollback after an injected interruption.
+
+These are source/CI and disposable-workspace results. They are not evidence of
+installation or successful operation on the user's workstation.
+
+INSTALLATION HANDOFF
+--------------------
+No installation is performed by the package build. The user controls whether
+and when this validation package is installed.
+
+When the user separately approves installation:
+1. Verify the archive SHA-256 supplied alongside the archive.
+2. Close LocalAI and ensure no active runtime is left running.
+3. Extract the full archive outside the C:\\LocalAI workspace.
+4. Run Install_LocalAI_ExecutionCampaign_v0.5.bat.
+5. Stop if preflight reports an unknown/unsupported file. Do not bypass or widen
+   the installer allowlist.
+6. Review the exact files changed, backup folder, and post-install diagnostic
+   output. The installer skips exact current payload files and preserves the
+   recognized Workbench v0.17.0 pair.
+7. Keep the runtime stopped until the user separately authorizes target smoke
+   validation.
+
+TARGET ACTIVITY EXCLUDED
+------------------------
+This package build does not install anything on the user's machine and does not
+start any runtime, model, API, benchmark, telemetry collector, or queue.
+
+Target-side smoke testing, telemetry monitoring and the specifically authorized
+TaskScale/Sequential Drift queue execution remain under the user's control.
+No Qwen3.6 semantic pilot, Qwen4 technical/semantic qualification, full campaign
+matrix, 100-row nightly plan, Phase 4 menu work or next benchmark batch is
+released by this package.
+
+A later consolidated delivery package may supersede this validation package.
+
+
+VALIDATION.8 — SEVEN EXACT WORKSTATION PREDECESSORS
+---------------------------------------------------
+The only new production compatibility identity is the path-specific SHA-256
+for Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1:
+- Provenance commit: 0e2882bc8e95bf1ad192ef18b41c02557b2d0b0f
+- Git blob: d3a92ebb667892de0437c2d51597a56192d48ea0
+- Exact Windows SHA-256: 9f1dcecc67eab0d21faa76a39b3938ce1c08a35ec3e12c92f03ba22a3b7e73a9
+- Exact Windows byte length: 30,938
+
+The other six exact path-specific Git-blob identities were already recognized by
+the installer and receive no duplicate baseline entries. CI checks out the exact
+PR #7 source head and ee71e65 campaign source commit, verifies all seven source
+Git blobs, preserves their LF source bytes, and deterministically generates
+the exact CRLF workstation fixtures verified by raw SHA-256 and byte length.
+
+The lifecycle suite seeds all seven exact predecessors together in one
+disposable canonical-main workspace. It requires a successful actual-installer
+upgrade, exact original-byte backups for all seven paths, and exact validation.8
+package SHA-256/length at every destination. Seven further independent
+transactions each begin with all seven exact predecessors and alter exactly
+one byte in exactly one path. The actual installer must reject each before
+apply, and every transaction verifies that the full workspace path/SHA-256
+inventory is unchanged. Existing 626 lifecycle assertions and all earlier
+preservation tests remain in place.
+
+This is validation-only evidence. It does not authorize target installation,
+workstation changes, runtime/model/API/inference activity, benchmarks or PR
+merge. The 56-path package manifest remains fixed.

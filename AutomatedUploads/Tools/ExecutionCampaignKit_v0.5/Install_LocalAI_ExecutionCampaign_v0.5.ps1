@@ -24,6 +24,19 @@ $requiredFiles=@(
     'Launcher/Engine/PipelineEngine.ps1',
     'Launcher/Engine/SelectedModelConfiguration.ps1',
     'Launcher/Engine/Compute/ThermalPacing.ps1',
+    'Launcher/Modules/TaskScaleDrift/module.json',
+    'Launcher/Modules/TaskScaleDrift/run.ps1',
+    'Launcher/Engine/Benchmarks/TaskScaleDriftUtilities.ps1',
+    'Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json',
+    'Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json',
+    'Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json',
+    'Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json',
+    'Launcher/Engine/Diagnostics/Test-TaskScaleRuntimeOrchestrationV01.ps1',
+    'Launcher/Engine/Diagnostics/Test-TaskScaleThermalPacingV01.ps1',
+    'Launcher/Engine/Diagnostics/Test-ThermalPacingCallerContractsV01.ps1',
+    'Launcher/Engine/Diagnostics/Test-TemporaryProcessorCeilingTransactionV01.ps1',
+    'Launcher/Engine/Diagnostics/Test-Qwen36RustingStrataAutoCleanup.ps1',
+    'Launcher/Engine/Diagnostics/Test-Qwen4RustingStrataMenuRouting.ps1',
     'Launcher/Modules/StandaloneBenchmarks/run.ps1',
     'Launcher/Modules/StandaloneBenchmarks/module.json',
     'Launcher/Modules/PipelineRunner/run.ps1',
@@ -124,6 +137,31 @@ $baselineHashes=@{
     )
     'launcher/modules/qwen35inference/run.ps1'=@(
         'd9866d7fb8f61660e65197666159cedce5922459'
+        # The local runner is CRLF-normalized by Get-GitBlobSha1 before baseline comparison.
+        # Its immutable raw source blob (b7a5b16d3eb20e2a233f761461332715329ffc95) is verified separately by the CI fixture.
+        # The package retains smoke reuse and adds guarded cleanup plus the Qwen4 route.
+        '0c222d3ae5af5adda98f5c108aeb03e0aac072c9'
+    )
+    'launcher/modules/qwen35inference/qwen4rustingstratalifecycle.ps1'=@(
+        # Exact workstation predecessor from immutable source commit 0e2882bc8e95bf1ad192ef18b41c02557b2d0b0f.
+        # Git blob d3a92ebb667892de0437c2d51597a56192d48ea0; exact Windows CRLF predecessor is 30,938 bytes.
+        '9f1dcecc67eab0d21faa76a39b3938ce1c08a35ec3e12c92f03ba22a3b7e73a9'
+    )
+    'config/benchmarks/taskscaledrift/executionpolicy.json'=@(
+        # Exact accepted Phase 2.3 predecessor; the compatibility helper normalizes CRLF before matching.
+        '9ab3af8a47211069efcd517b789bd996c28814e0'
+    )
+    'config/benchmarks/taskscaledrift/scenes/taskscaleladder.json'=@(
+        # Exact accepted Phase 2.3 scene predecessor, pinned by immutable fixture at commit 33e64c7f977efaa61a9c301a954614da1c122264.
+        'b9f508479540024a6cbb786c3d68cc136ebbec70'
+    )
+    'config/benchmarks/taskscaledrift/scenes/sequentialrpgdrift.json'=@(
+        # Exact accepted Phase 2.3 scene predecessor, pinned by immutable fixture at commit 33e64c7f977efaa61a9c301a954614da1c122264.
+        'd9b3e1c08f5a35654e9875c47cfb3f26f64f0430'
+    )
+    'config/benchmarks/taskscaledrift/scenes/refusalcalibration.json'=@(
+        # Exact accepted Phase 2.3 scene predecessor, pinned by immutable fixture at commit 33e64c7f977efaa61a9c301a954614da1c122264.
+        '5eda7eda7eb3982dd0b650bbb5c02df127c49a10'
     )
     'launcher/modules/qwen35inference/rustingstratalifecycle.ps1'=@(
         '729709c8811a64a80e404cda787a671bc0848329'
@@ -253,12 +291,14 @@ $baselineHashes=@{
     'launcher/engine/selectedmodelconfiguration.ps1'=@(
         '53fa8d49577d4231471768028c6d71c71a6f0c2120488b1c235ac3aa1c8ff77b'
     )
+    # Existing SHA-256 baseline retained unchanged; exact source provenance pinned to commit 145f7d706d20f2610c8daa61c9680f8f32737eea.
     'launcher/engine/compute/thermalpacing.ps1'=@(
         '380bba39a9f3d31bbf6b26a7b075ac537cc27691c6953774c4fbabc88cb0d2a7'
     )
     'launcher/engine/diagnostics/test-selectedmodelpresetintegration.ps1'=@(
         '747b124a379981c6144091b519ef766d8822e12a8c2d8b684c6d305f1672ae05'
     )
+    # Existing SHA-256 baseline retained unchanged; exact source provenance pinned to commit 145f7d706d20f2610c8daa61c9680f8f32737eea.
     'launcher/engine/diagnostics/test-thermalpacing.ps1'=@(
         'edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52'
     )
@@ -270,6 +310,15 @@ $baselineHashes=@{
         '8f43340ef394c0758f9178deb9b3ca8ab9a70f799ac82be5dbd6e898c94d8987'
     )
 
+    'launcher/modules/taskscaledrift/module.json'=@(
+        '18e269dfb672a2d6d3f896aab024514953e62ec06313ebd0975d3089bebd3f46'
+    )
+    'launcher/modules/taskscaledrift/run.ps1'=@(
+        '4d1e9f8c73a7490454fccf5baa5b13c7a4c90b7955d50ad75c0cc1477bb7df31'
+    )
+    'launcher/engine/benchmarks/taskscaledriftutilities.ps1'=@(
+        'ad5b69bc0faabb935344fbdc5f6269ff0800e9d7189bbb83be55ddf2e4bdb4ca'
+    )
 }
 function Test-ExactStandaloneWorkbenchV017Pair {
     param(
@@ -486,6 +535,24 @@ if($qwen4LifecycleText -notmatch '/api/unload' -or $qwen4LifecycleText -notmatch
 $selectionEngineText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Engine\SelectedModelConfiguration.ps1') -Raw -Encoding UTF8
 if($runnerText -notmatch 'Invoke-PipelineBenchmarkCampaign' -or $runnerText -notmatch 'ReasoningSourceRequired' -or $runnerText -notmatch 'BenchmarkOnly'){throw 'Pipeline pilot runner is missing its campaign, benchmark-menu or trace-source safeguards.'}
 if($runnerText -notmatch 'Get-LocalAISelectedModelConfiguration' -or $selectionEngineText -notmatch 'GenerationPresetSidecarSHA256' -or $selectionEngineText -notmatch 'Get-LocalAIPreset'){throw 'Pipeline runner is missing the verified selected-model preset bridge.'}
+$taskScaleModule=Get-Json (Join-Path $payload 'Launcher\Modules\TaskScaleDrift\module.json')
+$taskScalePolicy=Get-Json (Join-Path $payload 'Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json')
+$taskScaleRunnerText=Get-Content -LiteralPath (Join-Path $payload 'Launcher\Modules\TaskScaleDrift\run.ps1') -Raw -Encoding UTF8
+$taskScaleRequiredPaths=@(
+    'Config\Benchmarks\TaskScaleDrift\Scenes\TaskScaleLadder.json',
+    'Config\Benchmarks\TaskScaleDrift\Scenes\SequentialRpgDrift.json',
+    'Config\Benchmarks\TaskScaleDrift\Scenes\RefusalCalibration.json',
+    'Launcher\Engine\Benchmarks\TaskScaleDriftUtilities.ps1',
+    'Launcher\Engine\PipelineEngine.ps1',
+    'Launcher\Modules\RuntimeManager\run.ps1',
+    'Launcher\State',
+    'Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json',
+    'Launcher\Engine\Compute\ThermalPacing.ps1'
+)
+if([string]$taskScaleModule.Id -cne 'task-scale-drift-benchmarks' -or [string]$taskScaleModule.Version -cne '0.1.3'){throw 'Task Scale/Drift module identity or version is incomplete.'}
+foreach($path in $taskScaleRequiredPaths){if(@($taskScaleModule.RequiredPaths) -notcontains $path){throw ('Task Scale/Drift module manifest omits required dependency: '+$path)}}
+if([int]$taskScalePolicy.SchemaVersion -ne 1 -or [string]$taskScalePolicy.ExecutionMode -cne 'Serial' -or [int]$taskScalePolicy.MaxConcurrentGenerations -ne 1){throw 'Task Scale/Drift package execution policy is not serial one-generation-at-a-time.'}
+if($taskScaleRunnerText -notmatch 'Get-LocalAIThermalPacingDecision' -or $taskScaleRunnerText -notmatch 'RefusalCalibration' -or $taskScaleRunnerText -notmatch 'TaskScaleRuntimeStartAttempted'){throw 'Task Scale/Drift runtime or pacing contract is incomplete.'}
 if(-not $preserveStandaloneV017 -and ($standaloneText -notmatch 'Get-LocalAIThermalPacingDecision' -or $standaloneText -notmatch 'RequestedPostRunIdleSeconds' -or $standaloneText -notmatch 'PostRunIdlePolicy')){throw 'Standalone runner is missing adaptive thermal pacing integration.'}
 if($preserveStandaloneV017){
     Write-Host 'Detected the exact user-local Standalone Workbench v0.17.0 pair; the existing cooldown/nightly runner and module manifest will be retained.' -ForegroundColor Cyan
