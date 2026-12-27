@@ -456,7 +456,8 @@ $nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmar
         $tamperCaseNumber++
         $tamperCaseLabel=$tamperCaseNumber.ToString('00')
         $tamperTarget=Join-Path $testRoot ('historical-predecessor-tamper-'+$tamperCaseLabel)
-        $tamperedPath=[System.IO.Path]::GetFullPath((Join-Path $tamperTarget (([string]$tamperedFixture.RelativePath).Replace('/','\')))
+        $relativeTamperedPath=([string]$tamperedFixture.RelativePath).Replace('/','\')
+        $tamperedPath=[System.IO.Path]::GetFullPath((Join-Path $tamperTarget $relativeTamperedPath))
         if($tamperedPath.Length -ge 240){
             throw ('Tampered historical predecessor path reaches the 240-character safety ceiling (length '+$tamperedPath.Length+'): '+[string]$tamperedFixture.RelativePath)
         }
