@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (validation package downloaded; target installation pending; user-authorized validation active; Personal Owner-Operated full logging clarified; usable-offline product target and adaptive-controller destination clarified; implementation deferred pending benchmark review)
+**Last updated:** 2026-12-27 (validation package v0.5.0-validation.2 CI failed on Qwen runner normalized/raw Git identity mismatch; target validation held pending corrected exact-head evidence)
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -1106,4 +1106,43 @@ The user explicitly set the next sequence:
 4. Return to PM with the combined design for reconciliation, prioritization and a bounded Phase 4 plan.
 
 This clarification does not interrupt or replace the immediate user-operated smoke / break / reboot / remaining-validation sequence recorded above. It does not authorize implementation before the benchmark analysis, broaden the active validation queues, promote unqualified presets, alter the execution engines, or authorize Phase 4 by itself. The earlier Campaign Generator architecture remains accepted in principle with staged implementation; the practical user-facing offline functions and the broader controller destination are now explicit acceptance goals for the later integrated design review.
+
+## Validation package v0.5.0-validation.2 CI failure and PM correction order (2026-12-27)
+
+**Status: HOLD.** The attempted compatibility correction for the inventoried Qwen35Inference runner has not passed its exact-head lifecycle suite. No new package artifact was produced; target installation and validation remain paused.
+
+- PR #16 current head at review: `5f5b36f0c632c75a4d764c7a4305bdab71c347a9`.
+- Integrated package workflow [52043921786](https://github.com/ianbencher-hash/localai/actions/runs/52043921786): failed at job `160918892361`, step 27, `Execute Windows PowerShell 5.1 installer lifecycle tests`. Package upload step was skipped; no artifact was produced.
+- TaskScale RuntimeManager [52043921788](https://github.com/ianbencher-hash/localai/actions/runs/52043921788): passed on the same head.
+- Phase 3 thermal pacing [52043921720](https://github.com/ianbencher-hash/localai/actions/runs/52043921720): passed on the same head.
+- The failure occurs at the new Qwen35Inference fixture Git-identity assertion, before the positive installer upgrade or negative tamper-rejection transaction executes.
+
+### Exact cause independently established
+
+The immutable source fixture from commit `145f7d706d20f2610c8daa61c9680f8f32737eea` is verified by the workflow as:
+- raw Git blob SHA-1: `b7a5b16d3eb20e2a233f761461332715329ffc95`;
+- raw SHA-256: `bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2`;
+- byte length: 48,614.
+
+The installer and lifecycle test's `Get-GitBlobSha1` helper normalizes CRLF to LF before calculating a Git blob hash. Applying that exact transformation to the pinned fixture yields normalized Git blob SHA-1 `0c222d3ae5af5adda98f5c108aeb03e0aac072c9`, not the raw source blob `b7a5...`. The workflow's raw source checkout verification succeeds, then the lifecycle test compares the helper's normalized result with the raw hash and fails.
+
+This is also a production compatibility issue, not merely a test assertion: production installer preflight uses the same helper to resolve Git SHA-1 baselines into the local SHA-256. Adding only the raw `b7a5...` value does not make the user's CRLF local file an accepted baseline. The user's prior installer rejection therefore remains unresolved.
+
+### PM correction order
+
+PM review was posted to PR #16 as [comment 8110142438](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8110142438).
+
+Executioner is directed to:
+1. Preserve the existing CRLF-normalizing helper semantics.
+2. Add/document the exact normalized compatibility hash `0c222d3ae5af5adda98f5c108aeb03e0aac072c9` for this one exact path, retaining independent immutable-source verification of raw Git blob, raw SHA-256 and length.
+3. Correct lifecycle assertions to distinguish raw source identity from normalized installer compatibility identity.
+4. Execute the full positive actual-installer upgrade and one-byte-tamper fail-closed transaction. The negative case must prove no disposable-workspace path or bytes changed.
+5. Rerun all three required exact-head PR workflows. Inspect the final package artifact and inner ZIP hash only after all required workflows pass and the upload exists.
+6. Stop for PM re-review.
+
+No global hash semantics changes, other baseline additions, weakening of unknown-variant rejection, target installation/rerun, target file edits, runtime/model/API/smoke/telemetry/queue activity, workstation changes, or PR merge are authorized by this correction order.
+
+### Target validation disposition
+
+The previously authorized user-operated target validation is **temporarily held** until a corrected package is independently reviewed and the user explicitly decides to retry installation. The user's machine remains untouched by this CI work. Do not represent the earlier package as installed, target-tested or validated.
 
