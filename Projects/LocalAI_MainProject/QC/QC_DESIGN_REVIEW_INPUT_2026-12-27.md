@@ -1,7 +1,7 @@
 # QC Design Review Input — capability disposition, memory and document control
 
 **Document ID:** QC-DESIGN-01  
-**Status:** Proposed cross-department QC review criteria; not an approved architecture specification  
+**Status:** QC review criteria and acceptance inputs; includes separately identified owner-ratified requirements but is not an approved architecture specification  
 **Owner:** Quality Control  
 **Last reviewed:** 2026-12-27  
 **Input sources:** UI/Design response supplied by product owner on 2026-12-27; QC Master Register; QC Targeted Follow-up 02 report blob 504bbb9ceab73843f27d5ebeb651c084528444a5
@@ -23,6 +23,8 @@ Design recommendation: classify each atomic functional capability under exactly 
 5. **Archive:** no active next-release requirement depends on it; preserve source/history/evidence without keeping it in the active experience.
 6. **New capability:** the target capability does not exist in a reusable form and must be introduced.
 
+**Roadmap status is a separate axis**, not a seventh disposition. Assign each capability exactly one roadmap status: **First release; Later release; Deferred; Future possibility.** A retained capability may be deferred; a redesigned capability may be required in the first release. Never combine disposition and roadmap priority into one classification.
+
 Each disposition row should include:
 - Stable capability ID and plain-language purpose.
 - Current source path/version/hash or an explicit "no current implementation".
@@ -42,11 +44,11 @@ Treat modules as containers, not atomic capabilities. A module may contain capab
 | Level | Representation | QC authority rule |
 |---|---|---|
 | 0 | Immutable source archive: full conversation records, exact prompts/responses, timestamps, stage outputs and source references. | Canonical source for reconstructing what was said or executed. Never replaced by summary. |
-| 1 | Structured event memory: decisions, facts, state changes, transactions, relationships, corrections and unresolved questions, with source links. | Curated, source-linked event record. Corrections append a new event and preserve the original. |
+| 1 | Structured event memory: decisions, facts, state changes, transactions, relationships, corrections and unresolved questions, with source links. | Curated, source-linked event record. Each event identifies its epistemic/authority class, at minimum: reported information, inferred information, verified fact, proposed change or validated state change. Corrections append a new event and preserve the original. Only an appropriately validated event may commit authoritative state in a stateful domain. |
 | 2 | Active continuity context: recent conversation, validated state snapshot, active obligations, constraints, open threads and retrieved historical passages. | Rebuildable working projection; not a substitute for Levels 0 or 1. |
 | 3 | Indexed long-term memory: searchable chunks, snapshots and distilled records. | Retrieval/discovery layer; claims must resolve to source references before they become authoritative. |
 
-The levels are complementary. They are not four interchangeable copies of equal authority. If two levels conflict, the system must expose the discrepancy and resolve it against source events and the applicable decision authority, not silently choose the most recent summary.
+The levels are complementary. They are not four interchangeable copies of equal authority. Level 0 proves what was said or executed, not that every statement was true. If two levels conflict, the system must expose the discrepancy and resolve it against source events and the applicable decision authority, not silently choose the most recent summary.
 
 ### 3.2 Proposed preservation contract
 
@@ -74,7 +76,15 @@ No-recursive-compression rule: a new authoritative distillation must not automat
 
 A corrupted or incomplete continuity snapshot must be rebuildable from source archive and event records. A correction should create a new event/state version and preserve the original record.
 
-### 3.4 Proposed QC acceptance tests
+### 3.4 RPG checkpoint and conversation-home requirements
+
+The RPG checkpoint schedule must support configurable round checkpoints at rounds **5, 11 and 20**. It must also support a comprehensive checkpoint on the **last round of the user's playing session for that day**, whether or not round 20 has been reached. This is a player-session-end trigger, not an in-world calendar-day boundary. Fictional dialogue must not accidentally trigger it; Design must specify an explicit and reliable session-end signal. The session-end checkpoint must remain independent of the round-based schedule.
+
+The original conversation remains the user's conversational home. Pipeline stage handoffs may have internal execution records or contexts, but the final pipeline response returns to the originating conversation and the user can continue there naturally.
+
+RPG state changes also require domain validation. Level 0 may record a character saying that a transaction occurred; that utterance alone does not commit the transaction. Inventory, money, chronology, location, relationships and other authoritative state must change only through an appropriately validated event under the RPG state contract.
+
+### 3.5 Proposed QC acceptance tests
 
 | Test | Expected result |
 |---|---|
@@ -87,38 +97,42 @@ A corrupted or incomplete continuity snapshot must be rebuildable from source ar
 | Snapshot corruption test | Level 2 continuity can be regenerated from source/event records. |
 | Retrieval provenance test | Retrieved statement points to the exact underlying source passage/event. |
 | User-instruction priority test | A still-applicable instruction is not removed by model-generated relevance pruning. |
+| Epistemic/state-commit test | Reported, inferred, verified, proposed and validated events remain distinct; unvalidated dialogue does not commit authoritative RPG state. |
+| RPG round-checkpoint test | Configured fifth-, eleventh- and twentieth-round checkpoints trigger at the correct round boundaries. |
+| RPG session-end test | A comprehensive checkpoint is created on the last round of the player's session for that day, including sessions ending before round 20; ordinary fictional dialogue does not trigger it. |
+| Originating-conversation test | Pipeline output returns to the originating chat; internal stage records do not force the user into detached conversations. |
 
 The precise archive format, storage quotas, privacy controls, retention and deletion policy, event schema, conflict-resolution rules and retrieval model remain design decisions. QC should not fill those product decisions by assumption.
 
-## 4. Processor resource-policy refinement
+## 4. Owner-ratified benchmark processor policy and QC acceptance
 
-### 4.1 Binding invariant
+### 4.1 Accepted owner requirement
 
-**Requirement already established by the owner:** every benchmark execution path must pass through central processor-policy enforcement. Single-module tests, generated campaigns and pipeline campaigns may not bypass it.
+**Owner requirement ratified 2026-12-27:**
+- Every benchmark execution path must pass through central processor-policy enforcement.
+- The maximum processor-performance percentage is owner-configurable through Settings, with an initial default of **80%**. The owner may change the numerical value, for example to 90%.
+- This is a mandatory benchmark execution policy. It does **not** impose a universal CPU ceiling on ordinary assistant chat or RPG inference.
+- AC and DC are handled independently. For each side, the applied maximum is the lower of the configured ceiling and that side's stricter pre-existing value.
+- Before changes, the policy must journal the original AC/DC values and active scheme. It must verify effective values after changes, detect external changes, restore the exact original values safely, and record the requested value, actual applied values and restoration outcome.
 
-### 4.2 Design proposal awaiting owner ratification
+The 80% value stored in the existing campaign state is historical execution configuration, not a hardcoded product rule. The supported numerical range and input validation are open design details.
 
-Design proposes:
-- An owner-configurable numerical maximum processor-performance percentage.
-- Initial default: **80%**.
-- Example user settings: 80%, 90% or 100%.
-- The setting belongs in central resource-policy configuration, not as repeated hardcoded menu logic.
-- Existing stricter AC/DC limits must never be raised by LocalAI.
+### 4.2 QC acceptance implications and implementation status
 
-QC supports the separation between mandatory central application and configurable value. The universal enforcement invariant remains binding. The configurable-value refinement is proposed pending explicit owner ratification; do not silently change the requirement baseline.
+A single shared benchmark execution-policy boundary must cover single-module tests, generated campaigns, pipeline campaigns, retries, resumed jobs and failure/cancellation exits. UI routes may not invoke underlying benchmark execution around or below that boundary.
 
-### 4.3 Proposed acceptance criteria if ratified
+Follow-up 02 demonstrates resource-policy mechanics in the ExecutionCampaign route. It does **not** prove that every benchmark route currently passes through the same boundary. Universal implementation coverage remains unverified and must be tested.
 
-1. A single central setting supplies the requested percentage to every benchmark execution boundary.
-2. The setting is validated and its configuration revision is captured in the campaign/attempt.
-3. The requested percentage is frozen for a campaign once execution begins; changing the setting applies to later campaigns, not half of a running campaign.
-4. For each AC/DC side, LocalAI must not apply a value higher than the configured request or the stricter original value.
-5. The active scheme identity and exact pre-change AC/DC values are journaled before any change.
-6. Applied AC/DC values are read back and verified before model work.
-7. Original values are restored and verified after success/failure; crash recovery and external-change conflict detection remain in force.
-8. Evidence records requested percentage, actual applied AC/DC values, source configuration revision, application verification and restoration outcome.
+QC acceptance should cover: policy setup and journal failure; independent AC/DC computation; effective-value readback; normal success; cancellation; process and runtime failures; failed cleanup; crash recovery; external setting changes and conflict handling. A detected external modification must not be silently overwritten during restoration; the conflict and recovery result must be visible and recorded.
 
-The processor ceiling is a resource/thermal policy, not a semantic-quality score. Output quality remains the primary model/pipeline evaluation; elapsed time and token speed are secondary operational telemetry.
+### 4.3 Additional QC recommendations for Design consideration
+
+- Freeze the selected percentage and policy/configuration revision for each executing campaign so a Settings change cannot silently alter a campaign already in progress.
+- Record requested percentage separately from actual AC/DC values and the restoration outcome.
+- Do not start benchmark work when the policy cannot be acquired, applied or verified.
+- Preserve any pre-existing stricter AC/DC value; do not flatten the two sides to one shared number.
+
+These are QC acceptance recommendations refining the owner requirement; the precise setting range and conflict-recovery user interaction remain Design decisions. The processor ceiling is operational resource policy, not a semantic-quality score. Output quality remains the primary model/pipeline evaluation; elapsed time and token speed are secondary telemetry.
 
 ## 5. Document status and provenance standard
 
@@ -177,11 +191,15 @@ These levels are not interchangeable. Repository presence does not prove install
 
 ## 7. Requested design/PM disposition
 
-QC recommends that Design provide:
-- A capability disposition matrix covering every atomic capability in the proposed release.
-- A memory architecture diagram and data/source authority model.
-- A distillation preservation contract and representative regression cases.
-- A central resource-policy UI/configuration proposal with the 80% default and owner-configurability marked as pending owner approval.
-- A document index and requirement traceability approach.
+The comprehensive Design deliverable is **LocalAI Comprehensive Product Goal-Line and System Design v0.1**. It must cover the complete intended product and user experience, not merely a replacement launcher. At minimum, it must define:
+- The complete product structure/workspaces and shared services, including their authority boundaries.
+- Model/runtime, workflow/controller, memory/context and RAG responsibilities and destinations.
+- An atomic capability map with the independent functional-disposition and roadmap-status axes above.
+- The memory/state authority contract, preservation and checkpoint requirements, privacy and recovery.
+- The generator, runner, shared execution-policy and evidence contracts.
+- The full end-state versus the constrained first-release boundary.
+- Stable requirement IDs with traceability to owner instructions, QC evidence, current implementations, acceptance criteria and open decisions.
 
-PM should reconcile the proposals, determine which become approved requirements, and pass the consolidated package to Engineering. No implementation is authorized by this QC review input.
+The owner-approved processor requirement and specific RPG/session/home requirements above must be marked as accepted owner requirements. The exact product architecture, numerical range for the processor setting, session-end signal design, detailed memory schema/storage policy and other unresolved choices must remain identified as design decisions or recommendations until accepted.
+
+**Governance gate:** PM reviews the completed goal-line, reconciles scope/dependencies and explicitly accepts it or returns it for revision. Engineering is orientation-only before that acceptance. It may identify specific technical contradictions or missing facts from the project records, but must not choose product architecture, redefine scope, code or begin implementation planning. No implementation authorization is created by this QC review input.
