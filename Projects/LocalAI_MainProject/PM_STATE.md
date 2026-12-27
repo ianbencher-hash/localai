@@ -1691,3 +1691,27 @@ The department assignments and correction requests have been posted to the proje
 - [PR #17 comment 8128646443](https://github.com/ianbencher-hash/localai/pull/17#issuecomment-8128646443): QC-specific corrections for the stale provenance statement, ratified processor policy and memory/capability clarifications.
 
 Both are handoff/authorization records. PR #17 remains open and unmerged; no target or implementation work is authorized.
+
+
+## PM decision — goal-line accepted; Engineering architecture authorized (2026-12-27)
+
+**Controlling decision:** [PM_ACCEPTANCE_COMPREHENSIVE_GOAL_LINE_AND_ENGINEERING_ARCHITECTURE_ORDER_2026-12-27.md](ASSESSMENTS/PM_ACCEPTANCE_COMPREHENSIVE_GOAL_LINE_AND_ENGINEERING_ARCHITECTURE_ORDER_2026-12-27.md), Document ID `PM-DECISION-2026-12-27-03`, accepted and fetched back at blob `993247c0b459ace0da12f5ef7235c27a2040b95e`.
+
+**Accepted Design source:** `LocalAI_Comprehensive_Product_Goal_Line_and_System_Design_v0.1.md`, Document ID `LOCALAI-PRODUCT-GOALLINE-001`, v0.1.0, 1,250 lines, SHA-256 `b3bb90a2eb9a75d27638f8ed2122c731f5d7f6a5d5dc5cf0f72a1b49087d86f3`. The exact submitted Library artifact was reviewed. Design has not yet committed it to GitHub; acceptance applies to this exact hash.
+
+**Decision:** PM accepts v0.1 as the controlling product goal-line and requirements baseline for architecture. This is not acceptance of implementation architecture or authorization to implement. The R1 boundary remains the clean five-workspace shell, direct model access, fixed workflows, deterministic seeded campaign generator/runner, single benchmark execution boundary, benchmark-only processor policy, and inspectable evidence/recovery. Full adaptive controller, full four-level memory, complete RPG and optional integrations remain later destinations.
+
+**Engineering:** Orientation-only restriction is lifted. Engineering may begin the architecture assignment immediately. It is authorized to inspect specific repository sources and project records, design component/service contracts and data schemas, prepare architecture/decision/test/dependency documentation, normalize the capability crosswalk, and propose bounded implementation packages. Architecture-only; documentation branch/draft PR allowed. No code, config, installer, runtime, target, inference, benchmark or merge operations. See the controlling decision §§7–9 for complete deliverables and boundaries.
+
+**Focused architecture follow-ups:**
+- Normalize every capability roadmap row to exactly one allowed status; move stage nuance to rationale or split genuinely compound capabilities.
+- Produce capability ↔ requirement ↔ component ↔ current source/evidence ↔ QC test/acceptance crosswalk. Unknowns remain explicitly unknown; no broad recursive audit.
+- Review processor-policy lock and baseline-read ordering for time-of-check/time-of-use safety. Preserve journal-before-writes, independent AC/DC, verification, compare-before-restore and fail-closed recovery.
+- OPEN-01 remains unresolved: Design's 20–100% inclusive input range and 100% semantics are recommendations, not ratified policy. Existing helper validates 20–99%.
+- Preserve other OPEN-02 through OPEN-14 decisions for owner/PM resolution; Engineering recommends, not ratifies.
+
+**QC completion verified:** QC Master Register blob `a8b9ac30d9f5397688b6c20ee8f96eb5b0d35fee`; QC Design Review Input blob `7ac190d507c40dac29eb854ffc9eee7c7bdacb65`; PR #17 open, non-draft, unmerged at head `b24c7dc16051b97dfac7705907ebb682f4c74058`. Its updated description corrects targeted-collection provenance, processor policy, RPG session-end semantics, capability axes and Qwen menu count. No broad scan is requested.
+
+**Still prohibited:** implementation/source edits; workstation/target operations; change to power settings; ExecutionCampaign state reset/migration (preserve existing 72-job Prepared state); runtime/model acquisition or preparation; inference/qualification/promotion; benchmark/queue execution; changes to `E:\\RAG`; PR merge or release. Qwen4 remains unqualified. All require a separate controlling order.
+
+Next gate: Engineering submits architecture-only package; PM reviews; QC independently checks traceability and testability; PM then issues separate bounded implementation orders. Executioner remains the implementation executor for those orders.
