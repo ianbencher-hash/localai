@@ -91,6 +91,9 @@ jobs:
           path: taskscale-policy-v023-source
           sparse-checkout: |
             LocalAI/Config/Benchmarks/TaskScaleDrift/ExecutionPolicy.json
+            LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json
+            LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json
+            LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -101,6 +104,8 @@ jobs:
           path: qwen35-inventoried-source
           sparse-checkout: |
             run.ps1
+            LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1
+            LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -140,6 +145,46 @@ jobs:
           Write-Host ("TASKSCALE_POLICY_V023_FIXTURE {0} bytes={1} raw_git_blob={2}" -f $sha256,$actualFileBytes,$actualBlob) -ForegroundColor Cyan
           Write-Host "PASS: accepted Phase 2.3 TaskScale ExecutionPolicy predecessor is pinned and extracted byte-for-byte." -ForegroundColor Green
 
+      - name: Verify and extract exact accepted Phase 2.3 TaskScale scene predecessors
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sourceRoot = Join-Path $PWD "taskscale-policy-v023-source"
+          $expectedCommit = "33e64c7f977efaa61a9c301a954614da1c122264"
+          $actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("TaskScale scene fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $fixtureSpecs = @(
+            [pscustomobject]@{Source="LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json";Destination="Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json";Blob="b9f508479540024a6cbb786c3d68cc136ebbec70";Sha256="93b15c535c8fd9665a411a45da4f002bd0d420c097c2737b143b5559ea2afb22";Bytes=29325},
+            [pscustomobject]@{Source="LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json";Destination="Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json";Blob="d9b3e1c08f5a35654e9875c47cfb3f26f64f0430";Sha256="b0c8da82391a4b38c4a5ba591f869224f715f840c11170e147bf38a3fef67908";Bytes=8482},
+            [pscustomobject]@{Source="LocalAI/Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json";Destination="Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json";Blob="5eda7eda7eb3982dd0b650bbb5c02df127c49a10";Sha256="2f3b1a23cbb67985b8e0db4a75da1fcfb4fff50175880eaaf8982424690290ee";Bytes=11312}
+          )
+          $exactRoot = Join-Path $PWD "taskscale-policy-v023-exact-bytes"
+          foreach ($spec in $fixtureSpecs) {
+            $actualBlob = (& git -C $sourceRoot rev-parse ("HEAD:{0}" -f $spec.Source)).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $spec.Blob) {
+              throw ("TaskScale scene Git blob mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Blob,$actualBlob)
+            }
+            $actualBytes = [long]((& git -C $sourceRoot cat-file -s $actualBlob).Trim())
+            if ($LASTEXITCODE -ne 0 -or $actualBytes -ne [long]$spec.Bytes) {
+              throw ("TaskScale scene predecessor blob length mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Bytes,$actualBytes)
+            }
+            $destination = Join-Path $exactRoot ($spec.Destination.Replace("/","\"))
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $sourceRoot,$actualBlob,$destination
+            & $env:ComSpec /d /c $extractCommand
+            if ($LASTEXITCODE -ne 0) { throw ("Could not extract exact TaskScale scene bytes: {0}" -f $spec.Source) }
+            $actualFileBytes = [long](Get-Item -LiteralPath $destination).Length
+            $sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+            $rawBlob = (& git hash-object --no-filters $destination).Trim()
+            if ($actualFileBytes -ne [long]$spec.Bytes -or $sha256 -ne $spec.Sha256 -or $rawBlob -ne $spec.Blob) {
+              throw ("TaskScale scene raw identity mismatch for {0}. SHA={1}; bytes={2}; blob={3}." -f $spec.Source,$sha256,$actualFileBytes,$rawBlob)
+            }
+            Write-Host ("TASKSCALE_SCENE_FIXTURE {0} bytes={1} raw_git_blob={2}" -f $spec.Destination,$actualFileBytes,$rawBlob) -ForegroundColor Cyan
+          }
+          Write-Host "PASS: all three accepted Phase 2.3 TaskScale scene predecessors are pinned and extracted byte-for-byte." -ForegroundColor Green
+
       - name: Verify and extract exact inventoried Qwen35Inference runner
         shell: powershell
         run: |
@@ -169,6 +214,45 @@ jobs:
             throw ("Qwen35Inference checked-out fixture SHA/length mismatch. SHA={0}; bytes={1}. Check checkout line-ending configuration." -f $sha256,$actualFileBytes)
           }
           Write-Host ("QWEN35_INVENTORIED_FIXTURE {0} bytes={1} git_blob={2}" -f $sha256,$actualFileBytes,$actualBlob) -ForegroundColor Cyan
+
+      - name: Verify and extract exact thermal-pacing predecessors
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sourceRoot = Join-Path $PWD "qwen35-inventoried-source"
+          $expectedCommit = "145f7d706d20f2610c8daa61c9680f8f32737eea"
+          $actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("Thermal-pacing fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $fixtureSpecs = @(
+            [pscustomobject]@{Source="LocalAI/Launcher/Engine/Compute/ThermalPacing.ps1";Destination="Launcher/Engine/Compute/ThermalPacing.ps1";Blob="b0460c5374838ee17717d4821c785788aad359f3";Sha256="380bba39a9f3d31bbf6b26a7b075ac537cc27691c6953774c4fbabc88cb0d2a7";Bytes=6723},
+            [pscustomobject]@{Source="LocalAI/Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1";Destination="Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1";Blob="750573a0e693ab2ca6ad6b8dbf295ff8f9c335be";Sha256="edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52";Bytes=3446}
+          )
+          $exactRoot = Join-Path $PWD "thermal-pacing-inventoried-exact-bytes"
+          foreach ($spec in $fixtureSpecs) {
+            $actualBlob = (& git -C $sourceRoot rev-parse ("HEAD:{0}" -f $spec.Source)).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $spec.Blob) {
+              throw ("Thermal-pacing Git blob mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Blob,$actualBlob)
+            }
+            $actualBytes = [long]((& git -C $sourceRoot cat-file -s $actualBlob).Trim())
+            if ($LASTEXITCODE -ne 0 -or $actualBytes -ne [long]$spec.Bytes) {
+              throw ("Thermal-pacing predecessor blob length mismatch for {0}. Expected {1}; found {2}." -f $spec.Source,$spec.Bytes,$actualBytes)
+            }
+            $destination = Join-Path $exactRoot ($spec.Destination.Replace("/","\"))
+            New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+            $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $sourceRoot,$actualBlob,$destination
+            & $env:ComSpec /d /c $extractCommand
+            if ($LASTEXITCODE -ne 0) { throw ("Could not extract exact thermal-pacing bytes: {0}" -f $spec.Source) }
+            $actualFileBytes = [long](Get-Item -LiteralPath $destination).Length
+            $sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+            $rawBlob = (& git hash-object --no-filters $destination).Trim()
+            if ($actualFileBytes -ne [long]$spec.Bytes -or $sha256 -ne $spec.Sha256 -or $rawBlob -ne $spec.Blob) {
+              throw ("Thermal-pacing raw identity mismatch for {0}. SHA={1}; bytes={2}; blob={3}." -f $spec.Source,$sha256,$actualFileBytes,$rawBlob)
+            }
+            Write-Host ("THERMAL_PACING_FIXTURE {0} bytes={1} raw_git_blob={2}" -f $spec.Destination,$actualFileBytes,$rawBlob) -ForegroundColor Cyan
+          }
+          Write-Host "PASS: both thermal-pacing predecessors are pinned and extracted byte-for-byte." -ForegroundColor Green
 
       - name: Verify and extract exact Workbench support Git blobs for disposable fixtures
         shell: powershell
@@ -564,7 +648,7 @@ jobs:
           $manifest = [pscustomobject]@{
             SchemaVersion = 1
             PackageId = "LocalAI_ExecutionCampaign_v0.5"
-            Version = "0.5.0-validation.6"
+            Version = "0.5.0-validation.7"
             Baseline = "PM-accepted Phase 2.1/2.2/2.3 and Phase 3 source integration; Execution Campaign v0.5; Task Scale/Sequential Drift v0.1.3; Workbench v0.17.0 preservation"
             Files = @($manifestFiles.ToArray())
           }
@@ -611,8 +695,10 @@ jobs:
           $workbenchSupportRoot = Join-Path $PWD "authentic-workbench-v017-support-exact-bytes"
           $taskScaleRoot = Join-Path $PWD "taskscale-v013-exact-bytes"
           $taskScalePolicyV023Path = Join-Path $PWD "taskscale-policy-v023-exact-bytes\Config\Benchmarks\TaskScaleDrift\ExecutionPolicy.json"
+          $taskScaleSceneRoot = Join-Path $PWD "taskscale-policy-v023-exact-bytes"
+          $thermalPacingRoot = Join-Path $PWD "thermal-pacing-inventoried-exact-bytes"
           $qwen35Root = Join-Path $PWD "qwen35-inventoried-exact-bytes"
-          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip -AuthenticWorkbenchFixtureRoot $authenticWorkbenchRoot -VerifiedWorkbenchSupportFixtureRoot $workbenchSupportRoot -TaskScaleV013FixtureRoot $taskScaleRoot -TaskScalePolicyV023FixturePath $taskScalePolicyV023Path -Qwen35InventoriedFixtureRoot $qwen35Root
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip -AuthenticWorkbenchFixtureRoot $authenticWorkbenchRoot -VerifiedWorkbenchSupportFixtureRoot $workbenchSupportRoot -TaskScaleV013FixtureRoot $taskScaleRoot -TaskScalePolicyV023FixturePath $taskScalePolicyV023Path -TaskScaleSceneFixtureRoot $taskScaleSceneRoot -ThermalPacingFixtureRoot $thermalPacingRoot -Qwen35InventoriedFixtureRoot $qwen35Root
           if ($LASTEXITCODE -ne 0) { throw ("Installer lifecycle tests failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload integrated execution campaign installer

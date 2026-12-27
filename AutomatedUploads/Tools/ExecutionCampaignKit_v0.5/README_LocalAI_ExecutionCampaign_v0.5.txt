@@ -37,7 +37,7 @@ INSTALLATION
 
 PACKAGE REVISION
 ----------------
-Validation package metadata: 0.5.0-validation.6.
+Validation package metadata: 0.5.0-validation.7.
 
 COMPATIBILITY
 -------------
@@ -66,6 +66,20 @@ COMPATIBILITY
 - Any existing unknown or partially modified file is rejected before installation.
 - On a post-install regression failure, the installer attempts to restore only
   files that it changed and verifies the current hash before rollback.
+
+HISTORICAL PREDECESSOR ACCEPTANCE
+---------------------------------
+The package recognizes only the three exact TaskScale scene predecessors from
+accepted Phase 2.3 commit 33e64c7f977efaa61a9c301a954614da1c122264. Their
+path-specific Git-blob baselines are backed by immutable CI fixtures. The two
+existing thermal-pacing SHA-256 baselines are retained unchanged and their exact
+source provenance is pinned to immutable commit
+145f7d706d20f2610c8daa61c9680f8f32737eea. The workflow verifies raw Git blob,
+SHA-256 and byte length for all five predecessor files. The actual-installer
+lifecycle suite tests one combined positive upgrade and five separate one-byte-
+tamper rejections. Each rejection must leave the complete disposable-workspace
+path inventory and SHA-256 state unchanged. Other TaskScale scene variants and
+unknown existing file versions remain unsupported and fail closed.
 
 WHAT IS INSTALLED
 -----------------

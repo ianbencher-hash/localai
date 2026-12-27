@@ -7,6 +7,8 @@ param(
     [Parameter(Mandatory=$true)][string]$VerifiedWorkbenchSupportFixtureRoot,
     [Parameter(Mandatory=$true)][string]$TaskScaleV013FixtureRoot,
     [Parameter(Mandatory=$true)][string]$TaskScalePolicyV023FixturePath,
+    [Parameter(Mandatory=$true)][string]$TaskScaleSceneFixtureRoot,
+    [Parameter(Mandatory=$true)][string]$ThermalPacingFixtureRoot,
     [Parameter(Mandatory=$true)][string]$Qwen35InventoriedFixtureRoot
 )
 Set-StrictMode -Version 2.0
@@ -21,6 +23,8 @@ $AuthenticWorkbenchFixtureRoot=[System.IO.Path]::GetFullPath($AuthenticWorkbench
 $VerifiedWorkbenchSupportFixtureRoot=[System.IO.Path]::GetFullPath($VerifiedWorkbenchSupportFixtureRoot)
 $TaskScaleV013FixtureRoot=[System.IO.Path]::GetFullPath($TaskScaleV013FixtureRoot)
 $TaskScalePolicyV023FixturePath=[System.IO.Path]::GetFullPath($TaskScalePolicyV023FixturePath)
+$TaskScaleSceneFixtureRoot=[System.IO.Path]::GetFullPath($TaskScaleSceneFixtureRoot)
+$ThermalPacingFixtureRoot=[System.IO.Path]::GetFullPath($ThermalPacingFixtureRoot)
 $Qwen35InventoriedFixtureRoot=[System.IO.Path]::GetFullPath($Qwen35InventoriedFixtureRoot)
 if(-not(Test-Path -LiteralPath $BaselineWorkspaceRoot -PathType Container)){throw ('Canonical main workspace is missing: '+$BaselineWorkspaceRoot)}
 if(-not(Test-Path -LiteralPath $HistoricalWorkspaceRoot -PathType Container)){throw ('Historical ee71e65 workspace is missing: '+$HistoricalWorkspaceRoot)}
@@ -29,6 +33,8 @@ if(-not(Test-Path -LiteralPath $AuthenticWorkbenchFixtureRoot -PathType Containe
 if(-not(Test-Path -LiteralPath $VerifiedWorkbenchSupportFixtureRoot -PathType Container)){throw ('Pinned Workbench support fixture directory is missing: '+$VerifiedWorkbenchSupportFixtureRoot)}
 if(-not(Test-Path -LiteralPath $TaskScaleV013FixtureRoot -PathType Container)){throw ('Pinned TaskScale v0.1.3 upgrade fixture directory is missing: '+$TaskScaleV013FixtureRoot)}
 if(-not(Test-Path -LiteralPath $TaskScalePolicyV023FixturePath -PathType Leaf)){throw ('Pinned accepted Phase 2.3 TaskScale ExecutionPolicy fixture is missing: '+$TaskScalePolicyV023FixturePath)}
+if(-not(Test-Path -LiteralPath $TaskScaleSceneFixtureRoot -PathType Container)){throw ('Pinned accepted Phase 2.3 TaskScale scene fixture directory is missing: '+$TaskScaleSceneFixtureRoot)}
+if(-not(Test-Path -LiteralPath $ThermalPacingFixtureRoot -PathType Container)){throw ('Pinned thermal-pacing predecessor fixture directory is missing: '+$ThermalPacingFixtureRoot)}
 if(-not(Test-Path -LiteralPath $Qwen35InventoriedFixtureRoot -PathType Container)){throw ('Exact inventoried Qwen35Inference fixture directory is missing: '+$Qwen35InventoriedFixtureRoot)}
 $script:Pass=0
 function Assert-Lifecycle([bool]$Condition,[string]$Message){
@@ -90,6 +96,26 @@ function Copy-VerifiedTaskScaleV013Fixtures([string]$FixtureRoot,[string]$Target
         Copy-Item -LiteralPath $source -Destination $destination -Force
         Assert-Lifecycle ((Get-Sha256 $destination) -ceq [string]$fixture.Sha256) ('Disposable workspace is seeded with exact prior TaskScale v0.1.3 bytes: '+$relative)
     }
+}
+function Copy-VerifiedHistoricalFixtureSet([string]$FixtureRoot,[string]$TargetRoot,[object[]]$FixtureFiles){
+    foreach($fixture in $FixtureFiles){
+        $relative=([string]$fixture.RelativePath).Replace('/','\')
+        $source=Join-Path $FixtureRoot $relative
+        if(-not(Test-Path -LiteralPath $source -PathType Leaf)){throw ('Immutable historical fixture is missing: '+$relative)}
+        $destination=Join-Path $TargetRoot $relative
+        $directory=Split-Path -Parent $destination
+        if(-not(Test-Path -LiteralPath $directory -PathType Container)){New-Item -ItemType Directory -Path $directory -Force | Out-Null}
+        Copy-Item -LiteralPath $source -Destination $destination -Force
+        Assert-Lifecycle ((Get-Sha256 $destination) -ceq [string]$fixture.Sha256) ('Disposable target is seeded with exact historical predecessor bytes: '+$relative)
+        Assert-Lifecycle ([long](Get-Item -LiteralPath $destination).Length -eq [long]$fixture.Bytes) ('Disposable target preserves historical predecessor byte length: '+$relative)
+    }
+}
+function Test-WorkspaceFileStateEqual([hashtable]$Before,[hashtable]$After){
+    if($Before.Count -ne $After.Count){return $false}
+    foreach($key in $Before.Keys){
+        if(-not $After.ContainsKey($key) -or [string]$Before[$key] -cne [string]$After[$key]){return $false}
+    }
+    return $true
 }
 function Test-ScopedWorkspaceFileStateEqual([hashtable]$Before,[hashtable]$After){
     if($Before.Count -ne $After.Count){return $false}
@@ -276,7 +302,42 @@ $taskScalePolicyV023CompatibilityBlob=Get-GitBlobSha1 -Path $TaskScalePolicyV023
 Assert-Lifecycle ($taskScalePolicyV023CompatibilityBlob -ceq $expectedTaskScalePolicyV023Blob) 'Accepted Phase 2.3 ExecutionPolicy fixture matches the installer CRLF-normalized compatibility identity.'
 Write-Host ('TASKSCALE_POLICY_V023_FIXTURE sha256='+$expectedTaskScalePolicyV023Sha256+' bytes='+$expectedTaskScalePolicyV023Bytes+' raw_blob='+$expectedTaskScalePolicyV023Blob+' compatibility_blob='+$taskScalePolicyV023CompatibilityBlob) -ForegroundColor Cyan
 
-    $qwen35InventoriedRunnerFixture=Join-Path $Qwen35InventoriedFixtureRoot 'run.ps1'
+    $taskScaleSceneFixtureFiles=@(
+    [pscustomobject]@{RelativePath='Config/Benchmarks/TaskScaleDrift/Scenes/TaskScaleLadder.json';GitBlob='b9f508479540024a6cbb786c3d68cc136ebbec70';Sha256='93b15c535c8fd9665a411a45da4f002bd0d420c097c2737b143b5559ea2afb22';Bytes=29325},
+    [pscustomobject]@{RelativePath='Config/Benchmarks/TaskScaleDrift/Scenes/SequentialRpgDrift.json';GitBlob='d9b3e1c08f5a35654e9875c47cfb3f26f64f0430';Sha256='b0c8da82391a4b38c4a5ba591f869224f715f840c11170e147bf38a3fef67908';Bytes=8482},
+    [pscustomobject]@{RelativePath='Config/Benchmarks/TaskScaleDrift/Scenes/RefusalCalibration.json';GitBlob='5eda7eda7eb3982dd0b650bbb5c02df127c49a10';Sha256='2f3b1a23cbb67985b8e0db4a75da1fcfb4fff50175880eaaf8982424690290ee';Bytes=11312}
+)
+foreach($fixture in $taskScaleSceneFixtureFiles){
+    $fixturePath=Join-Path $TaskScaleSceneFixtureRoot (([string]$fixture.RelativePath).Replace('/','\'))
+    Assert-Lifecycle (Test-Path -LiteralPath $fixturePath -PathType Leaf) ('Immutable Phase 2.3 TaskScale scene fixture exists: '+[string]$fixture.RelativePath)
+    $rawBlob=(& git hash-object --no-filters $fixturePath).Trim()
+    if($LASTEXITCODE -ne 0){throw ('Could not calculate raw Git blob for TaskScale scene fixture: '+[string]$fixture.RelativePath)}
+    Assert-Lifecycle ($rawBlob -ceq [string]$fixture.GitBlob) ('TaskScale scene fixture matches exact raw Git blob: '+[string]$fixture.RelativePath)
+    Assert-Lifecycle ((Get-Sha256 $fixturePath) -ceq [string]$fixture.Sha256) ('TaskScale scene fixture matches exact raw SHA-256: '+[string]$fixture.RelativePath)
+    Assert-Lifecycle ([long](Get-Item -LiteralPath $fixturePath).Length -eq [long]$fixture.Bytes) ('TaskScale scene fixture matches exact raw byte length: '+[string]$fixture.RelativePath)
+    $compatibilityBlob=Get-GitBlobSha1 -Path $fixturePath
+    Assert-Lifecycle ($compatibilityBlob -ceq [string]$fixture.GitBlob) ('TaskScale scene fixture matches installer CRLF-normalized compatibility identity: '+[string]$fixture.RelativePath)
+}
+Write-Host 'TASKSCALE_SCENE_FIXTURES: three exact Phase 2.3 predecessors verified.' -ForegroundColor Cyan
+
+$thermalPacingFixtureFiles=@(
+    [pscustomobject]@{RelativePath='Launcher/Engine/Compute/ThermalPacing.ps1';GitBlob='b0460c5374838ee17717d4821c785788aad359f3';Sha256='380bba39a9f3d31bbf6b26a7b075ac537cc27691c6953774c4fbabc88cb0d2a7';Bytes=6723},
+    [pscustomobject]@{RelativePath='Launcher/Engine/Diagnostics/Test-ThermalPacing.ps1';GitBlob='750573a0e693ab2ca6ad6b8dbf295ff8f9c335be';Sha256='edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52';Bytes=3446}
+)
+foreach($fixture in $thermalPacingFixtureFiles){
+    $fixturePath=Join-Path $ThermalPacingFixtureRoot (([string]$fixture.RelativePath).Replace('/','\'))
+    Assert-Lifecycle (Test-Path -LiteralPath $fixturePath -PathType Leaf) ('Immutable thermal-pacing predecessor fixture exists: '+[string]$fixture.RelativePath)
+    $rawBlob=(& git hash-object --no-filters $fixturePath).Trim()
+    if($LASTEXITCODE -ne 0){throw ('Could not calculate raw Git blob for thermal-pacing fixture: '+[string]$fixture.RelativePath)}
+    Assert-Lifecycle ($rawBlob -ceq [string]$fixture.GitBlob) ('Thermal-pacing fixture matches exact raw Git blob: '+[string]$fixture.RelativePath)
+    Assert-Lifecycle ((Get-Sha256 $fixturePath) -ceq [string]$fixture.Sha256) ('Thermal-pacing fixture matches exact raw SHA-256: '+[string]$fixture.RelativePath)
+    Assert-Lifecycle ([long](Get-Item -LiteralPath $fixturePath).Length -eq [long]$fixture.Bytes) ('Thermal-pacing fixture matches exact raw byte length: '+[string]$fixture.RelativePath)
+    $compatibilityBlob=Get-GitBlobSha1 -Path $fixturePath
+    Assert-Lifecycle ($compatibilityBlob -ceq [string]$fixture.GitBlob) ('Thermal-pacing fixture matches installer CRLF-normalized compatibility identity: '+[string]$fixture.RelativePath)
+}
+Write-Host 'THERMAL_PACING_FIXTURES: two exact upload-commit predecessors verified.' -ForegroundColor Cyan
+
+$qwen35InventoriedRunnerFixture=Join-Path $Qwen35InventoriedFixtureRoot 'run.ps1'
 $expectedQwen35InventoriedBlob='b7a5b16d3eb20e2a233f761461332715329ffc95'
 $expectedQwen35InventoriedSha256='bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2'
 $expectedQwen35InventoriedBytes=48614
@@ -370,6 +431,43 @@ $nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmar
         }
     }
     Assert-Lifecycle $policyTamperUnchanged 'One-byte-modified TaskScale policy rejection leaves every disposable workspace file path and SHA-256 unchanged.'
+
+    # Positive actual-installer upgrade seeded with all three TaskScale scenes and both thermal-pacing predecessors.
+    $historicalPredecessorFixtures=@($taskScaleSceneFixtureFiles)+@($thermalPacingFixtureFiles)
+    $historicalPredecessorTarget=Join-Path $testRoot 'taskscale-scenes-and-thermal-pacing-predecessor-upgrade-target'
+    Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $historicalPredecessorTarget
+    Copy-VerifiedHistoricalFixtureSet -FixtureRoot $TaskScaleSceneFixtureRoot -TargetRoot $historicalPredecessorTarget -FixtureFiles $taskScaleSceneFixtureFiles
+    Copy-VerifiedHistoricalFixtureSet -FixtureRoot $ThermalPacingFixtureRoot -TargetRoot $historicalPredecessorTarget -FixtureFiles $thermalPacingFixtureFiles
+    $historicalUpgradeExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $historicalPredecessorTarget
+    Assert-Lifecycle ($historicalUpgradeExit -eq 0) ('Actual installer accepts all three exact TaskScale scene and both thermal-pacing predecessors together (exit '+$historicalUpgradeExit+').')
+    foreach($fixture in $historicalPredecessorFixtures){
+        $relativeKey=([string]$fixture.RelativePath).Replace('\\','/').ToLowerInvariant()
+        $packageEntries=@($manifestFiles | Where-Object {([string]$_.Path).Replace('\\','/').ToLowerInvariant() -ceq $relativeKey})
+        Assert-Lifecycle ($packageEntries.Count -eq 1) ('Package manifest contains exactly one historical-predecessor destination: '+$relativeKey)
+        $installedPath=Join-Path $historicalPredecessorTarget (([string]$fixture.RelativePath).Replace('/','\'))
+        Assert-Lifecycle ((Get-Sha256 $installedPath) -ceq ([string]$packageEntries[0].Sha256).ToLowerInvariant()) ('Actual installer replaces historical predecessor with exact package SHA-256: '+$relativeKey)
+        Assert-Lifecycle ([long](Get-Item -LiteralPath $installedPath).Length -eq [long]$packageEntries[0].Length) ('Actual installer installs exact package byte length: '+$relativeKey)
+    }
+
+    # Each one-byte modification is tested independently while the other four predecessors remain exact.
+    foreach($tamperedFixture in $historicalPredecessorFixtures){
+        $fixtureLabel=([string]$tamperedFixture.RelativePath).Replace('/','_').Replace('\\','_').Replace('.','_')
+        $tamperTarget=Join-Path $testRoot ('historical-predecessor-tamper-'+$fixtureLabel)
+        Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $tamperTarget
+        Copy-VerifiedHistoricalFixtureSet -FixtureRoot $TaskScaleSceneFixtureRoot -TargetRoot $tamperTarget -FixtureFiles $taskScaleSceneFixtureFiles
+        Copy-VerifiedHistoricalFixtureSet -FixtureRoot $ThermalPacingFixtureRoot -TargetRoot $tamperTarget -FixtureFiles $thermalPacingFixtureFiles
+        $tamperedPath=Join-Path $tamperTarget (([string]$tamperedFixture.RelativePath).Replace('/','\'))
+        $tamperedBytes=[System.IO.File]::ReadAllBytes($tamperedPath)
+        $tamperedBytes[$tamperedBytes.Length-1]=[byte]($tamperedBytes[$tamperedBytes.Length-1] -bxor 1)
+        [System.IO.File]::WriteAllBytes($tamperedPath,$tamperedBytes)
+        Assert-Lifecycle ((Get-Sha256 $tamperedPath) -cne [string]$tamperedFixture.Sha256) ('One-byte tamper differs from exact accepted predecessor: '+[string]$tamperedFixture.RelativePath)
+        Assert-Lifecycle ((Get-GitBlobSha1 -Path $tamperedPath) -cne [string]$tamperedFixture.GitBlob) ('One-byte tamper no longer matches installer compatibility baseline: '+[string]$tamperedFixture.RelativePath)
+        $tamperBefore=Get-WorkspaceFileState -Root $tamperTarget
+        $tamperExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $tamperTarget
+        Assert-Lifecycle ($tamperExit -ne 0) ('Actual installer rejects one-byte-modified predecessor before apply: '+[string]$tamperedFixture.RelativePath+' (exit '+$tamperExit+').')
+        $tamperAfter=Get-WorkspaceFileState -Root $tamperTarget
+        Assert-Lifecycle (Test-WorkspaceFileStateEqual -Before $tamperBefore -After $tamperAfter) ('Rejected one-byte tamper leaves every disposable-workspace path and SHA-256 unchanged: '+[string]$tamperedFixture.RelativePath)
+    }
 
     # Positive Qwen35Inference upgrade from the exact user-inventoried local runner.
     $qwen35UpgradeTarget=Join-Path $testRoot 'qwen35-inventoried-runner-upgrade-target'

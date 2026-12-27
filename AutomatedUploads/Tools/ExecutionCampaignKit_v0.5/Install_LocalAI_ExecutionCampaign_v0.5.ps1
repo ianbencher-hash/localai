@@ -146,6 +146,18 @@ $baselineHashes=@{
         # Exact accepted Phase 2.3 predecessor; the compatibility helper normalizes CRLF before matching.
         '9ab3af8a47211069efcd517b789bd996c28814e0'
     )
+    'config/benchmarks/taskscaledrift/scenes/taskscaleladder.json'=@(
+        # Exact accepted Phase 2.3 scene predecessor, pinned by immutable fixture at commit 33e64c7f977efaa61a9c301a954614da1c122264.
+        'b9f508479540024a6cbb786c3d68cc136ebbec70'
+    )
+    'config/benchmarks/taskscaledrift/scenes/sequentialrpgdrift.json'=@(
+        # Exact accepted Phase 2.3 scene predecessor, pinned by immutable fixture at commit 33e64c7f977efaa61a9c301a954614da1c122264.
+        'd9b3e1c08f5a35654e9875c47cfb3f26f64f0430'
+    )
+    'config/benchmarks/taskscaledrift/scenes/refusalcalibration.json'=@(
+        # Exact accepted Phase 2.3 scene predecessor, pinned by immutable fixture at commit 33e64c7f977efaa61a9c301a954614da1c122264.
+        '5eda7eda7eb3982dd0b650bbb5c02df127c49a10'
+    )
     'launcher/modules/qwen35inference/rustingstratalifecycle.ps1'=@(
         '729709c8811a64a80e404cda787a671bc0848329'
     )
@@ -274,12 +286,14 @@ $baselineHashes=@{
     'launcher/engine/selectedmodelconfiguration.ps1'=@(
         '53fa8d49577d4231471768028c6d71c71a6f0c2120488b1c235ac3aa1c8ff77b'
     )
+    # Existing SHA-256 baseline retained unchanged; exact source provenance pinned to commit 145f7d706d20f2610c8daa61c9680f8f32737eea.
     'launcher/engine/compute/thermalpacing.ps1'=@(
         '380bba39a9f3d31bbf6b26a7b075ac537cc27691c6953774c4fbabc88cb0d2a7'
     )
     'launcher/engine/diagnostics/test-selectedmodelpresetintegration.ps1'=@(
         '747b124a379981c6144091b519ef766d8822e12a8c2d8b684c6d305f1672ae05'
     )
+    # Existing SHA-256 baseline retained unchanged; exact source provenance pinned to commit 145f7d706d20f2610c8daa61c9680f8f32737eea.
     'launcher/engine/diagnostics/test-thermalpacing.ps1'=@(
         'edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52'
     )

@@ -4,7 +4,7 @@ LOCALAI EXECUTION CAMPAIGN v0.5 - VALIDATION PACKAGE HANDOFF
 PACKAGE STATUS
 --------------
 This is the separately authorized validation package, not the final consolidated
-project delivery. Package version: 0.5.0-validation.6.
+project delivery. Package version: 0.5.0-validation.7.
 Package identity in Payload/UpdateManifest.json remains
 LocalAI_ExecutionCampaign_v0.5 so the existing fail-closed installer can validate
 the payload. The outer archive is named
@@ -71,6 +71,34 @@ modified CRLF policy is rejected before apply, and every workspace file path and
 SHA-256 is verified unchanged. The installer's unchanged normalizer must resolve
 those CRLF bytes to the accepted predecessor blob.
 
+Exact TaskScale scene predecessors are recognized using only these path-specific
+baselines and immutable source fixtures:
+- Immutable source commit: 33e64c7f977efaa61a9c301a954614da1c122264
+- TaskScaleLadder.json: Git blob b9f508479540024a6cbb786c3d68cc136ebbec70;
+  raw SHA-256 93b15c535c8fd9665a411a45da4f002bd0d420c097c2737b143b5559ea2afb22;
+  29,325 bytes.
+- SequentialRpgDrift.json: Git blob d9b3e1c08f5a35654e9875c47cfb3f26f64f0430;
+  raw SHA-256 b0c8da82391a4b38c4a5ba591f869224f715f840c11170e147bf38a3fef67908;
+  8,482 bytes.
+- RefusalCalibration.json: Git blob 5eda7eda7eb3982dd0b650bbb5c02df127c49a10;
+  raw SHA-256 2f3b1a23cbb67985b8e0db4a75da1fcfb4fff50175880eaaf8982424690290ee;
+  11,312 bytes.
+
+The two thermal-pacing predecessors retain their existing path-specific SHA-256
+baselines and are pinned to immutable upload commit
+145f7d706d20f2610c8daa61c9680f8f32737eea:
+- ThermalPacing.ps1: Git blob b0460c5374838ee17717d4821c785788aad359f3;
+  raw SHA-256 380bba39a9f3d31bbf6b26a7b075ac537cc27691c6953774c4fbabc88cb0d2a7;
+  6,723 bytes.
+- Test-ThermalPacing.ps1: Git blob 750573a0e693ab2ca6ad6b8dbf295ff8f9c335be;
+  raw SHA-256 edc562d7cec5d7bf7f5a0b0e6808400e4d36720c2c7c75060cce50343273bf52;
+  3,446 bytes.
+
+For these five files, the workflow extracts exact Git object bytes and verifies
+raw Git blob, raw SHA-256 and byte length. The lifecycle script also confirms the
+unchanged installer's CRLF-normalized compatibility identity; global hash
+semantics are not changed.
+
 The exact inventoried Qwen35Inference runner is also recognized as an upgrade
 source using the identity expected by the installer's existing helper:
 - Raw Git blob, verified against the immutable upload commit: b7a5b16d3eb20e2a233f761461332715329ffc95
@@ -91,11 +119,14 @@ issuing another completion request. The package runner preserves that behaviour,
 adds state-aware cleanup after an unsuccessful startup, and includes the separate
 Qwen4 lifecycle/menu route.
 
-The installer does not accept broad version ranges or unknown content. New
-scene and policy files are additions only where no existing file is present.
-The Workbench v0.17.0 runner/module pair is preserved only when both exact
-expected SHA-256 values match. A partial or modified pair is rejected before
-apply.
+The three TaskScale scene files are recognized only at the exact accepted
+Phase 2.3 predecessor identities below; absent scene paths remain ordinary new
+payload additions. No other scene version is accepted. The two existing thermal-
+pacing SHA-256 baselines are retained unchanged and are now backed by immutable
+source provenance and lifecycle fixtures. The installer does not accept broad
+version ranges or unknown content. The Workbench v0.17.0 runner/module pair is
+preserved only when both exact SHA-256 values match. A partial or modified pair
+is rejected before apply.
 
 VALIDATION EVIDENCE
 -------------------
@@ -112,6 +143,11 @@ The lifecycle suite covers:
 - upgrade from the exact accepted Phase 2.3 TaskScale ExecutionPolicy predecessor,
   with a one-byte-modified policy separately rejected before apply and the disposable
   workspace verified unchanged;
+- combined positive upgrade from all three exact TaskScale scene and both exact
+  thermal-pacing predecessors, with all five installed at their package hashes;
+- five independent one-byte-tamper negative transactions covering each scene and
+  thermal-pacing file, each rejected before apply with the complete disposable
+  workspace path inventory and SHA-256 values unchanged;
 - upgrade from the exact inventoried Qwen35Inference runner, with a one-byte
   modified version separately rejected before apply and the disposable workspace
   verified unchanged;
