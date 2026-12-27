@@ -102,10 +102,23 @@ This is a starting snapshot, not a replacement for the source records. Re-fetch 
 |---|---|---|---|---|
 | OM-TRACK-001 | Establish OM mandate and rolling ledger — OM | User's explicit appointment, 2026-12-28 | COMPLETE for initial setup | No change to other role mandates; this document is a coordination record only. |
 | OM-TRACK-002 | Correct four bounded items in Engineering architecture package PR #18 — Engineering | PM review `PM-REVIEW-2026-12-28-01`; Issue #5 comment [8133057273](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8133057273); PR #18 PM review | AUTHORIZED; awaiting Engineering's revised submission | Revalidate exact PR head/base before changes. Keep PR draft. Four required corrections are listed below. |
-| OM-TRACK-003 | Focused five-workspace/status/Open WebUI UX review of PR #18 — Design | PM review `PM-REVIEW-2026-12-28-01`; Issue #5 comment [8133057273](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8133057273); PR #18 PM review | DISPATCHED; acknowledgment/review not visible in checked PR timeline | Review exact PR #18 head and record any changed revision. “Other” remains the accepted workspace label pending PM decision. |
-| OM-TRACK-004 | Independent crosswalk, route, P6-A/P6-B and evidence review of PR #18 — QC | PM review `PM-REVIEW-2026-12-28-01`; Issue #5 comment [8133057273](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8133057273); PR #18 PM review | DISPATCHED; acknowledgment/review not visible in checked PR timeline | Independent review; P6-B acceptance depends on independent P6-A verification. Report findings directly to PM. |
+| OM-TRACK-003 | Focused five-workspace/status/Open WebUI UX review of PR #18 — Design | PM review `PM-REVIEW-2026-12-28-01`; OM-ORD-001; Issue #5 comment [8133382108](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8133382108) | DISPATCHED; formal OM package posted; awaiting Design acknowledgment and review | Confirm exact review head in Issue #5. “Other” remains accepted pending PM decision. If PR head moves, identify the delta before applying conclusions. |
+| OM-TRACK-004 | Independent crosswalk, route, P6-A/P6-B and evidence review of PR #18 — QC | PM review `PM-REVIEW-2026-12-28-01`; OM-ORD-002; Issue #5 comment [8133382555](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8133382555) | DISPATCHED; formal OM package posted; awaiting QC acknowledgment and review | QC reports findings directly to PM. P6-B acceptance depends on independent P6-A verification. If PR head moves, perform an explicit delta review. |
 
-### 4.2 OM document delivery\n\n- OM rolling slate: [PR #19](https://github.com/ianbencher-hash/localai/pull/19), open, draft and unmerged; branch `order-management-slate-2026-12-28`, head commit `cce00b7602ebba9f2648f6f892a226974137ae7d`. The file was fetched back and verified at blob `1120219be17bb139e4fb2bfb34266a4efa6a2f53`. PR #19 contains one new Markdown file only.\n\n### 4.3 Exact checkpoint identities
+### 4.2 OM document delivery\n\n- OM rolling slate: [PR #19](https://github.com/ianbencher-hash/localai/pull/19), open, draft and unmerged; branch `order-management-slate-2026-12-28`, head commit `cce00b7602ebba9f2648f6f892a226974137ae7d`. The file was fetched back and verified at blob `1120219be17bb139e4fb2bfb34266a4efa6a2f53`. PR #19 contains one new Markdown file only.\n\n### 4.3 OM-dispatched review orders
+
+Both orders are operational dispatches under the existing PM department assignment, not new PM decisions or scope expansions.
+
+| Order ID | Recipient | Issue #5 dispatch | Pinned review target | Receipt / current state |
+|---|---|---|---|---|
+| **OM-ORD-001** | Design | [Comment 8133382108](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8133382108) | PR #18 head `f0155615410534980c1d70ddd609df7511bfb6c6`; base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`; accepted Design baseline SHA-256 `b3bb90a2eb9a75d27638f8ed2122c731f5d7f6a5d5dc5cf0f72a1b49087d86f3` | Comment fetched back and verified. Awaiting Design acknowledgment and review. No due date set. |
+| **OM-ORD-002** | QC | [Comment 8133382555](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8133382555) | Same exact PR #18 head/base; crosswalk, ADR, route inventory and P6 specification blobs pinned in the order | Comment fetched back and verified. Awaiting QC acknowledgment and independent review. No due date set. |
+
+Design's review is confined to the five-workspace product facade, distinct capability states, the accepted `Other` label, HGC Busy/Blocked behavior and the Open WebUI direct-chat experience. QC's review independently challenges crosswalk/requirement coverage, route classification, the source-scan limits, GT-08/GT-09 process-start control, Windows PowerShell 5.1 Mutex/ACL/SID feasibility, journal/recovery and independent AC/DC restoration, Open WebUI's actual transport-boundary gate, fail-before-inference evidence and append-only attempt lineage.
+
+The exact assignments and exclusions are in the linked comments. Both recipients must acknowledge the exact revision they intend to review. Any PR #18 head change requires explicit delta review; neither order silently transfers to a new revision. QC remains independent and reports findings directly to PM. No implementation, target operation, test execution, merge, release or Executioner authorization is created by these dispatches.
+
+### 4.4 Exact checkpoint identities
 
 - Repository: `ianbencher-hash/localai`.
 - Canonical `main` at OM initialization: `3315fc1c6925b48257605dc89e6c93b48e67915c`.
@@ -117,7 +130,7 @@ This is a starting snapshot, not a replacement for the source records. Re-fetch 
 - PM's PM review requires four Engineering corrections: RPG capability status becomes Later release; remove the stale Qwen action-map statement; make process-launched GT-08/GT-09 first-class P6-B boundary operations with process identity and zero-start negative tests; retain Open WebUI request admission through HGC or prevent the unsupported route and have QC verify the real transport boundary.
 - The PM review assigns Design a focused UX review and QC an independent architecture/evidence challenge. The last inspected PR #18 timeline does not yet show either review. Treat this as the observed checkpoint only, not a claim about later activity.
 
-### 4.4 Critical sequence and release boundary
+### 4.5 Critical sequence and release boundary
 
 1. Engineering revalidates PR #18 and submits the four bounded documentation corrections without expanding scope.
 2. Design and QC independently review the exact revised architecture head. QC findings go directly to PM.
@@ -174,4 +187,4 @@ A previous chat summary or prior OM slate is only a locator; live authority and 
 
 ---
 
-**Initial status:** OM role established; coordination ledger initialized; three PM-assigned PR #18 workstreams registered. No new technical work order has been issued, no departmental mandate has been changed, and Executioner remains unauthorized.
+**Current status:** OM role established; rolling ledger initialized; Engineering's four documentation corrections remain separately assigned by PM; OM-ORD-001 (Design) and OM-ORD-002 (QC) have been dispatched and verified in Issue #5. Departmental acknowledgments and review findings are pending. No implementation, target operation, merge, release or Executioner authorization has been issued.
