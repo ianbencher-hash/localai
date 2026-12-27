@@ -44,6 +44,11 @@ COMPATIBILITY
   cooldown policy.
 - The Pipeline Runner, selected-model configuration bridge and the new integrated
   Execution Campaign module are installed separately.
+- The exact inventoried Qwen35Inference runner (Git blob
+  b7a5b16d3eb20e2a233f761461332715329ffc95; SHA-256
+  bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2; 48,614
+  bytes) is recognized as an exact upgrade source. The package replaces it with
+  the newer runner containing guarded Qwen3.6 cleanup and the separate Qwen4 route.
 - Exact canonical Git blob baselines are checked after normalizing Windows CRLF
   checkout line endings; missing new-payload destinations are treated as additions.
 - Any existing unknown or partially modified file is rejected before installation.
@@ -128,9 +133,12 @@ When installation is separately approved:
    attempts to roll back only the files it changed.
 6. Restart the launcher only after reviewing the installation report.
 
-The package recognizes exactly the inventoried prior TaskScale v0.1.3 module,
-runner and utility hashes as upgrade sources. It does not accept unknown
-variants. The exact Standalone Workbench v0.17.0 pair is preserved only when
+The package recognizes the three exact inventoried prior TaskScale v0.1.3 files
+and the one exact inventoried Qwen35Inference runner as upgrade sources. It does
+not accept unknown variants. The Qwen35Inference legacy runner's single local
+safety change (reusing an accepted Qwen3.6 technical smoke) is retained in the
+newer package runner, alongside guarded startup cleanup and Qwen4 routing. The
+exact Standalone Workbench v0.17.0 pair is preserved only when
 both expected hashes match; a partial pair is rejected before apply.
 Clean-install, upgrade, idempotence, preservation and rollback are exercised
 against disposable CI workspaces, not the user's installation.
