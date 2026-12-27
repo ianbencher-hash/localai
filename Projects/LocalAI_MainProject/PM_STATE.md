@@ -1620,3 +1620,22 @@ QC is next and owns the consolidated defect/evidence register. It should obtain 
 UI/Design follows QC's initial evidence consolidation. Engineering is consulted only after UI/Design, using QC findings and design artifacts. Benchmark review remains evidence-focused; it does not authorize implementation or raw-data publication. The generator/evidence requirements in the intake report are candidate acceptance requirements for QC to assess, not approved product requirements.
 
 **No scope, priority, design, implementation, state migration, runtime, model, inference, queue, benchmark, target-machine change or merge is authorized by this assessment.** The prior QC-first user direction remains controlling.
+
+## PM coverage review — QC Source Recovery 01 and Design handoff (2026-12-27)
+
+**Disposition: strong source-lineage package; not a complete consolidated QC assessment. Design discovery may begin now, with targeted QC evidence closure in parallel.** QC branch `qc-source-inventory-2026-12-27` was reviewed at head `ba8ef79851d81f71f87ef88b44eb02521e4a5e9c`. The QC folder contains the Source Recovery 01 handoff (blob `5f0eaa88dc346047124e6d5908cf10ad15e0e1a3`) and compact 241-row inventory (blob `fe24f0e9ad32e3aa9856350440b9443d3f3e6f11`). The inventory is targeted: 179 backup files, 52 current Config files and 10 current Launcher module files. It is not a full workspace inventory and does not include raw benchmark outputs/logs, top-level launcher/dispatcher sources or current Qwen35Inference menu/runner.
+
+Full PM review: [QC_SOURCE_RECOVERY_01_PM_COVERAGE_REVIEW_2026-12-27.md](ASSESSMENTS/QC_SOURCE_RECOVERY_01_PM_COVERAGE_REVIEW_2026-12-27.md).
+
+### Material corrections
+- QC recovered earlier/later TaskScale and SequentialDrift scene files and reports that their parsed JSON is structurally identical; raw SHA-256 differences are LF/CRLF line endings only. This supersedes earlier wording that implied semantic scene changes. Preserve original byte hashes; use deterministic canonical/parsed content identity for semantic comparison.
+- The four Phi preset labels are explicitly intended to share temperature=0.0. The source profile states they are conceptual prompt/role modes, not independently validated sampler recipes. Do not call this an established runner application defect or four sampler experiments.
+- QC identified an installed Campaign Center caller/callee mismatch: the target wrapper SHA-256 `854277...` invokes `-OpenBenchmarkCampaign`; target PipelineRunner SHA-256 `60b554...` does not declare it and exposes `-CampaignOnly`. This is a target source-lineage/package-coherence issue; repository copies are not the same byte-identified pair. No patch is authorized.
+- QC records the user's binding owner requirement: every benchmark execution path in the next release must enforce a temporary 80% Windows maximum processor-performance ceiling, preserving stricter existing caps and safely journaling, verifying, restoring and recording exact AC/DC values. The reviewed helper's `Write-LocalAIJsonAtomically` dependency still needs source/load/reachability proof in every execution host; static review is not target runtime validation.
+
+### Coverage and next route
+The QC work is useful but does not yet constitute a full master QC close-out. Execution Campaign state/manifest recovery, exact current launcher/dispatcher and Qwen35Inference menu source, Qwen menu discoverability, historical run reconciliation, helper dependency reachability and uploader SSL remain open or incomplete. The QC branch did not yet contain a consolidated master defect/evidence register.
+
+**PM recommendation:** onboard UI/Design now for bounded discovery, information architecture and user workflows. Do not freeze final interaction/implementation specifications until QC provides the targeted missing source/state evidence and reconciles the master defect register. QC retains buglist/evidence ownership and performs only the narrow evidence delta, not another broad scan. Engineering is consulted after UI/Design, on the reconciled QC register and reviewed design artifacts.
+
+No implementation, target operation, state migration, runtime/model preparation, queue release, benchmark execution, promotion, merge or workstation setting change is authorized by this review.
