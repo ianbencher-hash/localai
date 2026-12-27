@@ -37,7 +37,7 @@ INSTALLATION
 
 PACKAGE REVISION
 ----------------
-Validation package metadata: 0.5.0-validation.7.
+Validation package metadata: 0.5.0-validation.8.
 
 COMPATIBILITY
 -------------
@@ -226,3 +226,26 @@ diagnostic contracts and install preflight. It does not run Qwen models on your
 OMEN. Qwen4 must pass its target-machine technical qualification before semantic
 jobs are released. Neither model is labelled semantically qualified merely because
 the installer passed.
+
+
+VALIDATION.8 HISTORICAL PREDECESSOR REGRESSION
+---------------------------------------------
+This revision adds one exact path-scoped SHA-256 compatibility identity for
+Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1:
+- Immutable provenance commit: 0e2882bc8e95bf1ad192ef18b41c02557b2d0b0f.
+- Git blob: d3a92ebb667892de0437c2d51597a56192d48ea0.
+- Exact Windows predecessor SHA-256:
+  9f1dcecc67eab0d21faa76a39b3938ce1c08a35ec3e12c92f03ba22a3b7e73a9.
+- Exact Windows predecessor length: 30,938 bytes.
+
+The other six exact predecessor identities were already present in their
+path-specific installer compatibility entries and are not duplicated. CI pins
+the five PR #7 source files and the two ee71e65 Execution Campaign files,
+preserves their immutable Git blobs, and deterministically derives and verifies
+the exact Windows CRLF byte fixtures. The actual-installer lifecycle suite tests
+one combined seven-file upgrade with byte-exact backups, plus seven independent
+one-byte-tamper rejections that each verify the complete disposable workspace
+path/SHA-256 inventory remains unchanged.
+
+The production installer allowlist, global CRLF normalization, 56-entry payload
+manifest and all unrelated compatibility baselines remain unchanged.

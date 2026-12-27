@@ -142,6 +142,11 @@ $baselineHashes=@{
         # The package retains smoke reuse and adds guarded cleanup plus the Qwen4 route.
         '0c222d3ae5af5adda98f5c108aeb03e0aac072c9'
     )
+    'launcher/modules/qwen35inference/qwen4rustingstratalifecycle.ps1'=@(
+        # Exact workstation predecessor from immutable source commit 0e2882bc8e95bf1ad192ef18b41c02557b2d0b0f.
+        # Git blob d3a92ebb667892de0437c2d51597a56192d48ea0; exact Windows CRLF predecessor is 30,938 bytes.
+        '9f1dcecc67eab0d21faa76a39b3938ce1c08a35ec3e12c92f03ba22a3b7e73a9'
+    )
     'config/benchmarks/taskscaledrift/executionpolicy.json'=@(
         # Exact accepted Phase 2.3 predecessor; the compatibility helper normalizes CRLF before matching.
         '9ab3af8a47211069efcd517b789bd996c28814e0'

@@ -9,7 +9,8 @@ param(
     [Parameter(Mandatory=$true)][string]$TaskScalePolicyV023FixturePath,
     [Parameter(Mandatory=$true)][string]$TaskScaleSceneFixtureRoot,
     [Parameter(Mandatory=$true)][string]$ThermalPacingFixtureRoot,
-    [Parameter(Mandatory=$true)][string]$Qwen35InventoriedFixtureRoot
+    [Parameter(Mandatory=$true)][string]$Qwen35InventoriedFixtureRoot,
+    [Parameter(Mandatory=$true)][string]$SevenPredecessorFixtureRoot
 )
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
@@ -26,6 +27,7 @@ $TaskScalePolicyV023FixturePath=[System.IO.Path]::GetFullPath($TaskScalePolicyV0
 $TaskScaleSceneFixtureRoot=[System.IO.Path]::GetFullPath($TaskScaleSceneFixtureRoot)
 $ThermalPacingFixtureRoot=[System.IO.Path]::GetFullPath($ThermalPacingFixtureRoot)
 $Qwen35InventoriedFixtureRoot=[System.IO.Path]::GetFullPath($Qwen35InventoriedFixtureRoot)
+$SevenPredecessorFixtureRoot=[System.IO.Path]::GetFullPath($SevenPredecessorFixtureRoot)
 if(-not(Test-Path -LiteralPath $BaselineWorkspaceRoot -PathType Container)){throw ('Canonical main workspace is missing: '+$BaselineWorkspaceRoot)}
 if(-not(Test-Path -LiteralPath $HistoricalWorkspaceRoot -PathType Container)){throw ('Historical ee71e65 workspace is missing: '+$HistoricalWorkspaceRoot)}
 if(-not(Test-Path -LiteralPath $PackageZip -PathType Leaf)){throw ('Package ZIP is missing: '+$PackageZip)}
@@ -36,6 +38,7 @@ if(-not(Test-Path -LiteralPath $TaskScalePolicyV023FixturePath -PathType Leaf)){
 if(-not(Test-Path -LiteralPath $TaskScaleSceneFixtureRoot -PathType Container)){throw ('Pinned accepted Phase 2.3 TaskScale scene fixture directory is missing: '+$TaskScaleSceneFixtureRoot)}
 if(-not(Test-Path -LiteralPath $ThermalPacingFixtureRoot -PathType Container)){throw ('Pinned thermal-pacing predecessor fixture directory is missing: '+$ThermalPacingFixtureRoot)}
 if(-not(Test-Path -LiteralPath $Qwen35InventoriedFixtureRoot -PathType Container)){throw ('Exact inventoried Qwen35Inference fixture directory is missing: '+$Qwen35InventoriedFixtureRoot)}
+if(-not(Test-Path -LiteralPath $SevenPredecessorFixtureRoot -PathType Container)){throw ('Exact seven-predecessor fixture directory is missing: '+$SevenPredecessorFixtureRoot)}
 $script:Pass=0
 function Assert-Lifecycle([bool]$Condition,[string]$Message){
     if(-not $Condition){throw ('FAIL: '+$Message)}
@@ -108,6 +111,25 @@ function Copy-VerifiedHistoricalFixtureSet([string]$FixtureRoot,[string]$TargetR
         Copy-Item -LiteralPath $source -Destination $destination -Force
         Assert-Lifecycle ((Get-Sha256 $destination) -ceq [string]$fixture.Sha256) ('Disposable target is seeded with exact historical predecessor bytes: '+$relative)
         Assert-Lifecycle ([long](Get-Item -LiteralPath $destination).Length -eq [long]$fixture.Bytes) ('Disposable target preserves historical predecessor byte length: '+$relative)
+    }
+}
+function Copy-VerifiedSevenPredecessorFixtureSet([string]$FixtureRoot,[string]$TargetRoot,[object[]]$FixtureFiles){
+    foreach($fixture in $FixtureFiles){
+        $relative=([string]$fixture.RelativePath).Replace('/','\')
+        $source=Join-Path $FixtureRoot $relative
+        if(-not(Test-Path -LiteralPath $source -PathType Leaf)){throw ('Exact workstation predecessor fixture is missing: '+$relative)}
+        $actualBlob=Get-GitBlobSha1 -Path $source
+        Assert-Lifecycle ($actualBlob -ceq [string]$fixture.GitBlob) ('Immutable predecessor fixture matches exact CRLF-normalized Git blob: '+$relative)
+        Assert-Lifecycle ((Get-Sha256 $source) -ceq [string]$fixture.Sha256) ('Immutable predecessor fixture matches exact workstation SHA-256: '+$relative)
+        Assert-Lifecycle ([long](Get-Item -LiteralPath $source).Length -eq [long]$fixture.Bytes) ('Immutable predecessor fixture matches exact workstation byte length: '+$relative)
+        $destination=[System.IO.Path]::GetFullPath((Join-Path $TargetRoot $relative))
+        if($destination.Length -ge 240){throw ('Seven-predecessor fixture path reaches the 240-character safety ceiling (length '+$destination.Length+'): '+$relative)}
+        $directory=Split-Path -Parent $destination
+        if(-not(Test-Path -LiteralPath $directory -PathType Container)){New-Item -ItemType Directory -Path $directory -Force | Out-Null}
+        Copy-Item -LiteralPath $source -Destination $destination -Force
+        Assert-Lifecycle ((Get-Sha256 $destination) -ceq [string]$fixture.Sha256) ('Disposable workspace receives exact predecessor bytes: '+$relative)
+        Assert-Lifecycle ([long](Get-Item -LiteralPath $destination).Length -eq [long]$fixture.Bytes) ('Disposable workspace preserves exact predecessor byte length: '+$relative)
+        Assert-Lifecycle ((Get-GitBlobSha1 -Path $destination) -ceq [string]$fixture.GitBlob) ('Disposable workspace preserves accepted normalized source identity: '+$relative)
     }
 }
 function Test-WorkspaceFileStateEqual([hashtable]$Before,[hashtable]$After){
@@ -640,6 +662,90 @@ $nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmar
         }
     }
     Assert-Lifecycle $partialUnchanged 'Partial-pair rejection leaves every disposable workspace file path and SHA-256 unchanged.'
+
+
+    # Seven exact workstation predecessors: five immutable PR #7 source files and the exact ee71e65 campaign pair.
+    $sevenWorkstationPredecessorFixtures=@(
+        [pscustomobject]@{RelativePath='Launcher/Engine/PipelineEngine.ps1';GitBlob='c9c867c46ea2a3193b3fff9da9949447a8a34d85';Sha256='81231719f2fa602c019d082394946129309e2d29e86c37d9c4d02dff6b2a0541';Bytes=74745},
+        [pscustomobject]@{RelativePath='Launcher/Modules/PipelineRunner/run.ps1';GitBlob='fd1263277428be3d3031586f3304b32995aff27f';Sha256='a7d76f1fb9b05146009f5aeac01fd317b0c533fa999c722231248ce398340429';Bytes=125807},
+        [pscustomobject]@{RelativePath='Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1';GitBlob='281487d1d0374e0b439e5598e30d6d43a5097a08';Sha256='bd459e3727fca0e07eb98372ab2dc38dee8b2c35ecd0620eca6eec184da9b1d5';Bytes=211053},
+        [pscustomobject]@{RelativePath='Launcher/Modules/ExecutionCampaign/run.ps1';GitBlob='bcf1a9686f44297115ffc21aeb8acce434a19071';Sha256='a28abfd5a12c41a031f7011d3e7b2b8494bd5432a4266ea8def449e7dfcf1b34';Bytes=12741},
+        [pscustomobject]@{RelativePath='Launcher/Modules/ExecutionCampaign/module.json';GitBlob='738847053200c15f6de6118e1850b69d8c74f441';Sha256='cafa18b91fa4e9e6172dfc1f6eb7cd8bd966951b2e55ce6c46b200526e0a94ea';Bytes=1217},
+        [pscustomobject]@{RelativePath='Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1';GitBlob='d3a92ebb667892de0437c2d51597a56192d48ea0';Sha256='9f1dcecc67eab0d21faa76a39b3938ce1c08a35ec3e12c92f03ba22a3b7e73a9';Bytes=30938},
+        [pscustomobject]@{RelativePath='Config/Benchmarks/ExecutionCampaign/ExecutionCampaign_v0.5.json';GitBlob='feb1f668f3f07290a6dd48766245f1b488fd288f';Sha256='644de90c5cbf8c664638dde25a79501f911794c6f98b9ecd6a496df20dfbc894';Bytes=31921}
+    )
+    $sevenPredecessorTarget=Join-Path $testRoot 'seven-pred-pos'
+    Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $sevenPredecessorTarget
+    Copy-VerifiedSevenPredecessorFixtureSet -FixtureRoot $SevenPredecessorFixtureRoot -TargetRoot $sevenPredecessorTarget -FixtureFiles $sevenWorkstationPredecessorFixtures
+    $sevenBackupBase=Join-Path $sevenPredecessorTarget 'Backups\LocalAI_ExecutionCampaign_v0.5'
+    $sevenBackupDirectoriesBefore=@()
+    if(Test-Path -LiteralPath $sevenBackupBase -PathType Container){
+        $sevenBackupDirectoriesBefore=@(Get-ChildItem -LiteralPath $sevenBackupBase -Directory -Force | ForEach-Object {$_.FullName})
+    }
+    $sevenPredecessorUpgradeExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $sevenPredecessorTarget
+    Assert-Lifecycle ($sevenPredecessorUpgradeExit -eq 0) ('Actual installer upgrades all seven exact workstation predecessors together (exit '+$sevenPredecessorUpgradeExit+').')
+    $sevenBackupDirectoriesAfter=@()
+    if(Test-Path -LiteralPath $sevenBackupBase -PathType Container){
+        $sevenBackupDirectoriesAfter=@(Get-ChildItem -LiteralPath $sevenBackupBase -Directory -Force)
+    }
+    $sevenNewBackupDirectories=@($sevenBackupDirectoriesAfter | Where-Object {$sevenBackupDirectoriesBefore -notcontains $_.FullName})
+    Assert-Lifecycle ($sevenNewBackupDirectories.Count -eq 1) 'Combined seven-predecessor upgrade creates exactly one new verified backup set.'
+    if($sevenNewBackupDirectories.Count -ne 1){throw 'Combined seven-predecessor upgrade did not create exactly one new backup set.'}
+    $sevenBackupRoot=$sevenNewBackupDirectories[0].FullName
+    foreach($fixture in $sevenWorkstationPredecessorFixtures){
+        $relativeKey=([string]$fixture.RelativePath).Replace('\','/').ToLowerInvariant()
+        $packageEntries=@($manifestFiles | Where-Object {([string]$_.Path).Replace('\','/').ToLowerInvariant() -ceq $relativeKey})
+        Assert-Lifecycle ($packageEntries.Count -eq 1) ('Package manifest contains exactly one destination for the historical predecessor: '+$relativeKey)
+        $backupPath=Join-Path $sevenBackupRoot (([string]$fixture.RelativePath).Replace('/','\'))
+        Assert-Lifecycle (Test-Path -LiteralPath $backupPath -PathType Leaf) ('Combined upgrade backs up the original predecessor: '+$relativeKey)
+        Assert-Lifecycle ((Get-Sha256 $backupPath) -ceq [string]$fixture.Sha256) ('Backup retains the exact original predecessor SHA-256: '+$relativeKey)
+        Assert-Lifecycle ([long](Get-Item -LiteralPath $backupPath).Length -eq [long]$fixture.Bytes) ('Backup retains the exact original predecessor byte length: '+$relativeKey)
+        $installedPath=Join-Path $sevenPredecessorTarget (([string]$fixture.RelativePath).Replace('/','\'))
+        Assert-Lifecycle ((Get-Sha256 $installedPath) -ceq ([string]$packageEntries[0].Sha256).ToLowerInvariant()) ('Combined upgrade installs exact validation.8 package SHA-256: '+$relativeKey)
+        Assert-Lifecycle ([long](Get-Item -LiteralPath $installedPath).Length -eq [long]$packageEntries[0].Length) ('Combined upgrade installs exact validation.8 package byte length: '+$relativeKey)
+    }
+    Write-Host 'SEVEN_WORKSTATION_PREDECESSORS: combined actual-installer upgrade and all seven byte-exact backups verified.' -ForegroundColor Cyan
+
+    # Seven independent negative transactions. Each starts with all seven exact predecessors and tampers one path only.
+    $sevenTamperCaseNumber=0
+    foreach($tamperedFixture in $sevenWorkstationPredecessorFixtures){
+        $sevenTamperCaseNumber++
+        $sevenTamperLabel=$sevenTamperCaseNumber.ToString('00')
+        $sevenTamperTarget=Join-Path $testRoot ('seven-pred-neg-'+$sevenTamperLabel)
+        $relativeTamperedPath=([string]$tamperedFixture.RelativePath).Replace('/','\')
+        $tamperedPath=[System.IO.Path]::GetFullPath((Join-Path $sevenTamperTarget $relativeTamperedPath))
+        if($tamperedPath.Length -ge 240){
+            throw ('Tampered seven-predecessor path reaches the 240-character safety ceiling (length '+$tamperedPath.Length+'): '+[string]$tamperedFixture.RelativePath)
+        }
+        Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $sevenTamperTarget
+        Copy-VerifiedSevenPredecessorFixtureSet -FixtureRoot $SevenPredecessorFixtureRoot -TargetRoot $sevenTamperTarget -FixtureFiles $sevenWorkstationPredecessorFixtures
+        $originalFixturePath=Join-Path $SevenPredecessorFixtureRoot $relativeTamperedPath
+        $originalBytes=[System.IO.File]::ReadAllBytes($originalFixturePath)
+        $tamperedBytes=[System.IO.File]::ReadAllBytes($tamperedPath)
+        $tamperedBytes[$tamperedBytes.Length-1]=[byte]($tamperedBytes[$tamperedBytes.Length-1] -bxor 1)
+        [System.IO.File]::WriteAllBytes($tamperedPath,$tamperedBytes)
+        $actualTamperedBytes=[System.IO.File]::ReadAllBytes($tamperedPath)
+        $changedByteCount=0
+        for($byteIndex=0;$byteIndex -lt $originalBytes.Length;$byteIndex++){
+            if($originalBytes[$byteIndex] -ne $actualTamperedBytes[$byteIndex]){$changedByteCount++}
+        }
+        Assert-Lifecycle ($changedByteCount -eq 1) ('Negative transaction modifies exactly one byte: '+[string]$tamperedFixture.RelativePath)
+        Assert-Lifecycle ((Get-Sha256 $tamperedPath) -cne [string]$tamperedFixture.Sha256) ('One-byte tamper changes raw SHA-256: '+[string]$tamperedFixture.RelativePath)
+        Assert-Lifecycle ([long](Get-Item -LiteralPath $tamperedPath).Length -eq [long]$tamperedFixture.Bytes) ('One-byte tamper preserves original byte length: '+[string]$tamperedFixture.RelativePath)
+        Assert-Lifecycle ((Get-GitBlobSha1 -Path $tamperedPath) -cne [string]$tamperedFixture.GitBlob) ('One-byte tamper no longer matches the CRLF-normalized accepted source identity: '+[string]$tamperedFixture.RelativePath)
+        foreach($untamperedFixture in @($sevenWorkstationPredecessorFixtures | Where-Object {$_.RelativePath -cne $tamperedFixture.RelativePath})){
+            $untamperedPath=Join-Path $sevenTamperTarget (([string]$untamperedFixture.RelativePath).Replace('/','\'))
+            Assert-Lifecycle ((Get-Sha256 $untamperedPath) -ceq [string]$untamperedFixture.Sha256) ('Other six predecessor SHA-256 values remain exact in this independent negative transaction: '+[string]$untamperedFixture.RelativePath)
+            Assert-Lifecycle ([long](Get-Item -LiteralPath $untamperedPath).Length -eq [long]$untamperedFixture.Bytes) ('Other six predecessor byte lengths remain exact in this independent negative transaction: '+[string]$untamperedFixture.RelativePath)
+            Assert-Lifecycle ((Get-GitBlobSha1 -Path $untamperedPath) -ceq [string]$untamperedFixture.GitBlob) ('Other six predecessor source identities remain exact in this independent negative transaction: '+[string]$untamperedFixture.RelativePath)
+        }
+        $sevenTamperBefore=Get-WorkspaceFileState -Root $sevenTamperTarget
+        $sevenTamperExit=Invoke-InstallerProcess -InstallerPath $installer -TargetRoot $sevenTamperTarget
+        Assert-Lifecycle ($sevenTamperExit -ne 0) ('Actual installer rejects one-byte-tampered predecessor before apply: '+[string]$tamperedFixture.RelativePath+' (exit '+$sevenTamperExit+').')
+        $sevenTamperAfter=Get-WorkspaceFileState -Root $sevenTamperTarget
+        Assert-Lifecycle (Test-WorkspaceFileStateEqual -Before $sevenTamperBefore -After $sevenTamperAfter) ('Rejected independent tamper transaction leaves the complete workspace path/SHA-256 inventory unchanged: '+[string]$tamperedFixture.RelativePath)
+    }
+    Write-Host 'SEVEN_WORKSTATION_PREDECESSORS: all seven independent one-byte-tamper transactions rejected before apply without workspace changes.' -ForegroundColor Cyan
 
     # Reproduce the user's exact historical source pair from commit ee71e65.
     # Start from canonical main, then place only the two files from the historical checkout.

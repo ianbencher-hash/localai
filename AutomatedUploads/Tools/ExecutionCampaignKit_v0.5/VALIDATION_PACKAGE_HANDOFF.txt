@@ -4,7 +4,7 @@ LOCALAI EXECUTION CAMPAIGN v0.5 - VALIDATION PACKAGE HANDOFF
 PACKAGE STATUS
 --------------
 This is the separately authorized validation package, not the final consolidated
-project delivery. Package version: 0.5.0-validation.7.
+project delivery. Package version: 0.5.0-validation.8.
 Package identity in Payload/UpdateManifest.json remains
 LocalAI_ExecutionCampaign_v0.5 so the existing fail-closed installer can validate
 the payload. The outer archive is named
@@ -189,3 +189,33 @@ matrix, 100-row nightly plan, Phase 4 menu work or next benchmark batch is
 released by this package.
 
 A later consolidated delivery package may supersede this validation package.
+
+
+VALIDATION.8 — SEVEN EXACT WORKSTATION PREDECESSORS
+---------------------------------------------------
+The only new production compatibility identity is the path-specific SHA-256
+for Launcher/Modules/Qwen35Inference/Qwen4RustingStrataLifecycle.ps1:
+- Provenance commit: 0e2882bc8e95bf1ad192ef18b41c02557b2d0b0f
+- Git blob: d3a92ebb667892de0437c2d51597a56192d48ea0
+- Exact Windows SHA-256: 9f1dcecc67eab0d21faa76a39b3938ce1c08a35ec3e12c92f03ba22a3b7e73a9
+- Exact Windows byte length: 30,938
+
+The other six exact path-specific Git-blob identities were already recognized by
+the installer and receive no duplicate baseline entries. CI checks out the exact
+PR #7 source head and ee71e65 campaign source commit, verifies all seven source
+Git blobs, preserves their LF source bytes, and deterministically generates
+the exact CRLF workstation fixtures verified by raw SHA-256 and byte length.
+
+The lifecycle suite seeds all seven exact predecessors together in one
+disposable canonical-main workspace. It requires a successful actual-installer
+upgrade, exact original-byte backups for all seven paths, and exact validation.8
+package SHA-256/length at every destination. Seven further independent
+transactions each begin with all seven exact predecessors and alter exactly
+one byte in exactly one path. The actual installer must reject each before
+apply, and every transaction verifies that the full workspace path/SHA-256
+inventory is unchanged. Existing 626 lifecycle assertions and all earlier
+preservation tests remain in place.
+
+This is validation-only evidence. It does not authorize target installation,
+workstation changes, runtime/model/API/inference activity, benchmarks or PR
+merge. The 56-path package manifest remains fixed.
