@@ -5,7 +5,6 @@
 **Document ID:** QC-MASTER-01
 **Status:** Working authoritative QC register (not a release acceptance report)
 **Source revision reviewed:** Follow-up 02 report blob `504bbb9ceab73843f27d5ebeb651c084528444a5` on `uploaderworkaround`; Source Recovery 01 inventory on QC branch.  
-**Status:** Working register; not a release acceptance report  
 **Release focus:** one coordinated release-preparation effort culminating in a constrained deterministic campaign generator/runner integration and a redesigned, decluttered UI.
 
 ## 1. Scope and rules
