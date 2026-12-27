@@ -1814,3 +1814,47 @@ The current multi-department architecture workload has exposed an order-manageme
 **Proposed responsibility flow:** PM decision/authorization → OM order control and departmental dispatch/receipt tracking → department execution; QC independently reviews evidence and reports to PM; Executioner receives only an exact, complete package with explicit PM authorization. OM should maintain a single canonical order ledger and link—not duplicate—the existing PM_STATE, departmental state records, GitHub issues/PRs and exact immutable source references.
 
 This is a recommendation for discussion, not a reorganization order. No new OM chat/agent has been appointed, no departmental mandate has changed, no new work order has been issued, and all prior restrictions remain in force. In particular, no Executioner implementation order is authorized by this assessment.
+
+
+## PM decision — Design/QC review reconciliation and R1 admission UX (2026-12-28)
+
+**Controlling decision:** [PM_DECISION_DEPARTMENTAL_REVIEWS_AND_R1_ADMISSION_UX_2026-12-28.md](ASSESSMENTS/PM_DECISION_DEPARTMENTAL_REVIEWS_AND_R1_ADMISSION_UX_2026-12-28.md), Document ID `PM-DECISION-2026-12-28-05`, verified blob `eb5e5a7505bacc54c0fc6a71695554af272b8c31`.
+
+### OM first review cycle — dispatched and delivered
+
+The user reports that OM has been hired and onboarded. The first operational cycle is corroborated by live Issue #5 records:
+- OM-ORD-001 Design review dispatch: comment 8133382108; exact pinned PR #18 head `f0155615410534980c1d70ddd609df7511bfb6c6`.
+- OM-ORD-002 independent QC review dispatch: comment 8133382555; same exact pinned head.
+- Design completed and posted its review at PR #18 comment 8133552268 and delivery comment 8133552705.
+- QC completed and posted its independent return-for-correction disposition at PR #18 comment 8133575669 and Issue #5 comment 8133576117.
+- QC review artifact: branch `qc-source-inventory-2026-12-27`, `QC_ENGINEERING_ARCHITECTURE_REVIEW_2026-12-28.md`, blob `18a0dd6f3f1ab288c3144efa4a8b78dcd5c6602d`.
+
+PM independently re-fetched PR #18 after both reviews. It remains open, draft and unmerged at the reviewed head `f0155615410534980c1d70ddd609df7511bfb6c6`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`, with five changed files. Both departmental reviews therefore apply to the current PR revision; no delta review is needed for these completed reports.
+
+### Departmental review synthesis
+
+**PM disposition remains: return PR #18 for correction; not accepted as final architecture.** Design recommends preserving the five-workspace/shared-service model and independent capability-state dimensions; making Busy transient and distinct from durable Blocked; using a deterministic action-specific headline-state resolver; and retaining a supported direct-chat route without an HGC bypass. QC independently identified three blocking findings: 18 forward-only and 15 reverse-only capability/requirement mapping links; CAP-RPG-01..04 incorrectly normalized as Deferred; and missing first-class process-launch admission/evidence/zero-process-start tests for GT-08/GT-09. QC also identified the P6-A ACL/owner-thread test gap, the unproven Open WebUI request boundary, and stale Qwen35Inference mapping wording.
+
+### PM decisions now ratified
+
+- Retain five workspaces and all separate capability-state dimensions.
+- Approve **Tools** as the visible R1 label for stable workspace identity **Other**. This is a display alias only; accepted Design v0.1 remains unchanged.
+- Ratify **fail-fast Busy** for R1; no hidden queue or automatic retry. Preserve unadmitted text and require explicit retry after admission clears. Busy is distinct from durable Blocked recovery.
+- Open WebUI direct chat is supported only if every actual generation path passes HGC or equivalent verified admission. Until proof exists, do not describe its direct-runtime path as supported/qualified; prevent unsupported bypass and preserve AI Assistant direct single-model chat through common admission.
+- Engineering must define the action-specific headline-state resolver and request identity/deduplication contract for timeout/reconnect so uncertain delivery cannot create duplicate generation.
+
+### Engineering correction requirements and gates
+
+The controlling decision requires Engineering's documentation-only correction of:
+1. ARCH-01: reconcile both mapping directions against the accepted Design source, including explicit cross-cutting wildcard treatment, with reproducible set validation.
+2. ARCH-02: move CAP-RPG-01..04 to Later release, outside R1; expected normalized counts 29 First release, 10 Later release, 5 Deferred, 2 Future possibility.
+3. ARCH-03: define a first-class typed GT-08/GT-09 process-launch boundary, process-start/exit/evidence identity, and observable negative proof of zero starts on failed admission/policy/recovery prerequisites.
+4. ARCH-04: specify ACL provisioning and verification for new versus existing Global Mutex/ProgramData objects, supported PS5.1/.NET API, owner-thread lifecycle and abandoned ownership handling. This remains a future P6-A acceptance gate.
+5. ARCH-05: resolve Open WebUI's conditional supported path at architecture level and specify actual transport-boundary QC proof; documentation alone cannot pass the hard P6-B gate.
+6. ARCH-06: correct stale Route Inventory §10.4 wording while preserving scan limitations.
+
+Engineering must keep PR #18 draft and documentation-only. OM is to register/dispatch and track the correction assignment and exact-revision receipts. Design performs a scoped delta review of UX-affected sections after correction. QC performs an exact-head delta/affected-area review of ARCH-01..06. PM independently reviews all results.
+
+### Authorization unchanged
+
+No final architecture acceptance and no Executioner order. No code/configuration/installer/test-harness implementation; no target/workstation/power operation; no P6 target tests; no model/runtime prep or launch; no inference, qualification, benchmark or queue; no changes to the Prepared 72-job campaign or `E:\\RAG`; no merge or release. P6-A implementation must receive a separate PM order and independent verification before P6-B implementation. User-reported OM onboarding does not itself alter departmental authority.
