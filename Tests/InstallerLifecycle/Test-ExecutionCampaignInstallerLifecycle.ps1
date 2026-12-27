@@ -451,19 +451,36 @@ $nightlyPlanPath=Join-Path $VerifiedWorkbenchSupportFixtureRoot 'Config\Benchmar
     }
 
     # Each one-byte modification is tested independently while the other four predecessors remain exact.
+    $tamperCaseNumber=0
     foreach($tamperedFixture in $historicalPredecessorFixtures){
-        $fixtureLabel=([string]$tamperedFixture.RelativePath).Replace('/','_').Replace('\\','_').Replace('.','_')
-        $tamperTarget=Join-Path $testRoot ('historical-predecessor-tamper-'+$fixtureLabel)
+        $tamperCaseNumber++
+        $tamperCaseLabel=$tamperCaseNumber.ToString('00')
+        $tamperTarget=Join-Path $testRoot ('historical-predecessor-tamper-'+$tamperCaseLabel)
+        $tamperedPath=[System.IO.Path]::GetFullPath((Join-Path $tamperTarget (([string]$tamperedFixture.RelativePath).Replace('/','\')))
+        if($tamperedPath.Length -ge 240){
+            throw ('Tampered historical predecessor path reaches the 240-character safety ceiling (length '+$tamperedPath.Length+'): '+[string]$tamperedFixture.RelativePath)
+        }
         Copy-WorkspaceFixture -Source $BaselineWorkspaceRoot -Destination $tamperTarget
         Copy-VerifiedHistoricalFixtureSet -FixtureRoot $TaskScaleSceneFixtureRoot -TargetRoot $tamperTarget -FixtureFiles $taskScaleSceneFixtureFiles
         Copy-VerifiedHistoricalFixtureSet -FixtureRoot $ThermalPacingFixtureRoot -TargetRoot $tamperTarget -FixtureFiles $thermalPacingFixtureFiles
-        $tamperedPath=Join-Path $tamperTarget (([string]$tamperedFixture.RelativePath).Replace('/','\'))
         $tamperedBytes=[System.IO.File]::ReadAllBytes($tamperedPath)
         $tamperedBytes[$tamperedBytes.Length-1]=[byte]($tamperedBytes[$tamperedBytes.Length-1] -bxor 1)
         [System.IO.File]::WriteAllBytes($tamperedPath,$tamperedBytes)
         Assert-Lifecycle ((Get-Sha256 $tamperedPath) -cne [string]$tamperedFixture.Sha256) ('One-byte tamper differs from exact accepted predecessor: '+[string]$tamperedFixture.RelativePath)
-        $tamperedRawBlob=(& git hash-object --no-filters $tamperedPath).Trim()
-        if($LASTEXITCODE -ne 0){throw ('Could not calculate raw Git blob for tampered historical predecessor: '+[string]$tamperedFixture.RelativePath)}
+        $tamperedRawBlobOutput=@(& git hash-object --no-filters $tamperedPath 2>&1)
+        $tamperedRawBlobExitCode=$LASTEXITCODE
+        if($tamperedRawBlobExitCode -ne 0){
+            $gitFailureOutput=($tamperedRawBlobOutput | ForEach-Object {[string]$_}) -join ' '
+            throw ('Could not calculate raw Git blob for tampered historical predecessor (git exit '+$tamperedRawBlobExitCode+'): '+[string]$tamperedFixture.RelativePath+'. Git output: '+$gitFailureOutput)
+        }
+        if($tamperedRawBlobOutput.Count -ne 1 -or [string]::IsNullOrWhiteSpace([string]$tamperedRawBlobOutput[0])){
+            throw ('Raw Git blob command returned empty or ambiguous output for tampered historical predecessor: '+[string]$tamperedFixture.RelativePath)
+        }
+        $tamperedRawBlobText=[string]$tamperedRawBlobOutput[0]
+        if($tamperedRawBlobText -notmatch '^[0-9a-fA-F]{40}$'){
+            throw ('Raw Git blob command returned an invalid object ID for tampered historical predecessor: '+[string]$tamperedFixture.RelativePath+'. Git output: '+$tamperedRawBlobText)
+        }
+        $tamperedRawBlob=$tamperedRawBlobText.Trim().ToLowerInvariant()
         Assert-Lifecycle ($tamperedRawBlob -cne [string]$tamperedFixture.GitBlob) ('One-byte tamper changes the raw Git blob identity: '+[string]$tamperedFixture.RelativePath)
         Assert-Lifecycle ([long](Get-Item -LiteralPath $tamperedPath).Length -eq [long]$tamperedFixture.Bytes) ('One-byte tamper preserves exact historical predecessor byte length: '+[string]$tamperedFixture.RelativePath)
         $tamperBefore=Get-WorkspaceFileState -Root $tamperTarget
