@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (Phase 3 source/CI accepted; user selected full-scope target validation and queue execution; Phase 4 deferred)
+**Last updated:** 2026-12-27 (validation package built/downloaded; target installation pending; full-scope user validation authorized; Campaign Generator design accepted in principle, implementation deferred)
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -327,9 +327,9 @@ The current known sequence, derived from recovery order [8083978967](https://git
 2. **Phase 2.2 — Qwen4/RustingStrata route:** ISSUED under Issue #5 comment [8101323965](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8101323965). It wires the already-present Qwen4-owned lifecycle adapter into a distinct visible menu route; no Qwen4 runtime or inference is authorized.
 3. **Phase 2.3 — KoboldCpp orchestration:** next after Phase 2.2, from recovery order item 6. Task Scale and Sequential Drift Qualification must use RuntimeManager for verified start/port ownership/clean stop, without conflating KoboldCpp and RustingStrata.
 4. **Phase 2 item 7 — legacy 42-request option-9 isolation:** already accepted at source/CI in PR #8 under PM acceptance [8087927534](https://github.com/ianbencher-hash/localai/pull/8#issuecomment-8087927534); do not reopen absent contradictory evidence.
-5. **Phase 3 — workload-aware thermal pacing:** **ACCEPTED at source/CI level only** under PR #15 PM re-review comment [8106759840](https://github.com/ianbencher-hash/localai/pull/15#issuecomment-8106759840) and Issue #5 PM re-review comment [8106760394](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106760394). The original source/CI-only order is [8106074256](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106074256). PR #15 remains open and unmerged; no merge authorization is given. The controlled target benchmark/analysis stage remains a separate gate below.
-6. **Controlled TaskScale / Sequential Drift target validation and queue execution:** **USER-SELECTED FULL SCOPE; user-operated.** On 2026-12-27 the user chose to rerun the applicable smoke screens, monitor actual machine telemetry alongside them, and start each eligible in-scope queue as it becomes available once its smoke and health gates pass. The user will operate the workstation and dispatch workloads; PM owns the plan, evidence review and subsequent scope decisions. Before dispatch, verify the exact installed source/package state, runtime/model identity, profiles/configuration fingerprints, available queue inventory, prerequisites and stop criteria. Run only the existing approved TaskScale / Sequential Drift scope, one generation at a time, with KoboldCpp and RustingStrata kept mutually exclusive. Telemetry must be time-correlated with each smoke/queue run; missing sensors are recorded as unavailable, not interpreted as healthy. Use established user/system thermal limits; pause/stop affected work on smoke failure, identity/configuration mismatch, unexpected resource/thermal behaviour, or loss of the telemetry needed to judge safety. Capture actual RunIds, logs, fingerprints, queue outcomes, pauses/failures and telemetry for review. Refusal Calibration remains manual-review-only and non-promotable. This user decision authorizes the user to perform that target-side stage; it does not assign target execution to the Executioner or assistant, and it does not authorize unrelated Qwen matrices, next-batch execution, workstation setting changes or an interim installer. Analyse the results before defining the next major batch.
-7. **Next major benchmark batch — definition and implementation:** derive the workload, evidence and acceptance requirements from the preceding benchmark analysis; issue a separate PM order. Keep benchmark engine/configuration implementation separate from menu cleanup, while ensuring the approved entrypoints and user-visible actions are known before the menu pass.
+5. **Phase 3 — workload-aware thermal pacing:** **ACCEPTED at source/CI level only** under PR #15 PM re-review comment [8106759840](https://github.com/ianbencher-hash/localai/pull/15#issuecomment-8106759840) and Issue #5 PM re-review comment [8106760394](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106760394). The original source/CI-only order is [8106074256](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8106074256). PR #15 remains open and unmerged; no merge authorization is given.
+6. **Controlled TaskScale / Sequential Drift target validation and queue execution:** **USER-SELECTED FULL SCOPE; user-operated.** On 2026-12-27 the user chose to rerun the applicable smoke screens, monitor actual machine telemetry alongside them, and start each eligible in-scope queue as it becomes available once its smoke and health gates pass. The user operates the workstation and dispatches workloads; PM owns the plan, evidence review and subsequent scope decisions. Before dispatch, verify the exact installed source/package state, runtime/model identity, profiles/configuration fingerprints, available queue inventory, prerequisites and stop criteria. Run only the existing approved TaskScale / Sequential Drift scope, one generation at a time, with KoboldCpp and RustingStrata kept mutually exclusive. Telemetry must be time-correlated with each smoke/queue run; missing sensors are recorded as unavailable, not interpreted as healthy. Use established user/system thermal limits; pause/stop affected work on smoke failure, identity/configuration mismatch, unexpected resource/thermal behaviour, or loss of the telemetry needed to judge safety. Capture actual RunIds, logs, fingerprints, queue outcomes, pauses/failures and telemetry for review. Refusal Calibration remains manual-review-only and non-promotable. This decision does not assign target execution to the Executioner or assistant, and it does not authorize unrelated Qwen matrices, next-batch execution or workstation setting changes. The user later separately authorized the validation package recorded below; that package is for this current target-validation gate and is not the final consolidated delivery. Analyse results before defining the next major batch.
+7. **Next major benchmark batch and Campaign Generator — definition first; implementation deferred:** use current target results and the Benchmark-chat assessment to define the next workload, evidence and acceptance requirements. The Campaign Generator/Controller design v0.1 is accepted in principle with PM amendments, but its first implementation (local manifest compiler plus existing-runner adapter) must not start until the current TaskScale/Sequential Drift validation and analysis are complete. Issue separate scoped PM orders for the evidence/manifest foundation and Generator MVP. Keep benchmark engine/configuration implementation separate from menu cleanup, and do not duplicate existing scene IDs or execution engines.
 8. **Phase 4 — menu decluttering:** **DEFERRED** until after the controlled benchmark/analysis gate and definition of the next batch's approved entrypoints. Coordinate the menu inventory and navigation design with the approved next-batch routes to avoid an immediate second menu rewrite. Keep menu cleanup as a separate implementation/PR from benchmark-engine changes; verify actual visibility, selectability and dispatch without launching workloads.
 9. **Final integration and one-update delivery:** only after the approved bug-fix, benchmark-batch and menu work has passed PM review. Assemble approved changes in dependency order into one coherent update/package, run final package/install lifecycle regressions, and prepare the practical Windows handover. Any earlier target-validation package or release boundary requires an explicit PM/user decision; do not bypass the existing no-interim-installer constraint.
 
@@ -337,7 +337,7 @@ This is the current known recovery backlog, not a promise that no new defect wil
 
 ## User delivery requirement — consolidated update and practical test handover
 
-After all scheduled bug fixes are complete and accepted, prepare one coherent functioning update for the user rather than asking them to install/test each interim PR separately. Separate engineering branches/PRs are for review and test isolation; they are not separate end-user deliveries.
+After all scheduled bug fixes are complete and accepted, prepare one coherent final functioning update for the user rather than asking them to install/test every engineering PR separately. Separate engineering branches/PRs are for review and test isolation; they are not separate end-user deliveries. A later, explicitly user-authorized validation package is a bounded exception for the current target-validation gate; it does not replace or cancel the eventual consolidated final delivery.
 
 At that final delivery gate:
 - Reconcile the accepted source branches, installer/package manifest and payload in dependency order. Verify the resulting complete update with the existing Windows PowerShell 5.1 installer tests, preservation rules, historical compatibility and rollback coverage.
@@ -728,9 +728,7 @@ The user's sequencing suggestion is accepted as the PM's current plan. Phase 4 m
 
 The menu design should reflect the benchmark routes that will actually be retained and used, rather than hiding/rearranging items before those requirements are known. However, Phase 4 menu cleanup and the next benchmark batch's engine/configuration implementation must remain separate scoped work and separate PR reviews. Coordinate their design and timing; do not combine unrelated source changes merely to make one PR.
 
-The current order does not authorize the controlled benchmark stage, next batch or Phase 4. After Phase 3 review, PM/user must explicitly decide how the benchmark stage can be run while preserving the user's consolidated-update/no-interim-installer requirement. No implicit package, installation or target execution is authorized.
-
-**Current stop point:** Executioner may begin only the Phase 3 task as defined by Issue #5 comment 8106074256 and must stop for PM review after exact-head push and PR CI pass. Phase 4 remains DEFERRED; next major benchmark batch remains NOT AUTHORIZED.
+This earlier sequencing paragraph and stop point are historical and are superseded by the later user decision recorded below: full-scope target validation is now user-authorized, and a validation package has separately been authorized and delivered. Installation and all target operation remain user-controlled. The next batch and Phase 4 remain held as specified in the current programme sequence.
 
 
 ## PM review — Phase 3 workload-aware thermal pacing (2026-12-27)
@@ -908,8 +906,100 @@ The next controlled TaskScale / Sequential Drift benchmark-and-analysis stage re
 
 ### Release and machine boundaries
 
-This is the user's authorization to perform the specified target-side validation with the existing available installation and tools. It does not authorize an interim installer or split user-facing update; preserve the consolidated-update requirement. It does not authorize BIOS, voltage, fan curve, global power-plan, driver, OMEN/Gaming Hub or other workstation-setting changes, nor any `E:\\RAG` operation. No merge is authorized. Any required package/install change or expansion beyond the existing TaskScale / Sequential Drift queues requires a separate decision.
+The user subsequently authorized a dedicated validation package for this target-validation stage. PR #16 records the package build and CI; the user reports that the package has been delivered and downloaded, while target installation is still pending. This package is a specifically authorized validation-stage exception, not the final consolidated delivery. Installation and target execution remain user-controlled. It does not authorize BIOS, voltage, fan curve, global power-plan, driver, OMEN/Gaming Hub or other workstation-setting changes, nor any `E:\\RAG` operation. No merge is authorized. Any required package/install change or expansion beyond the existing TaskScale / Sequential Drift queues requires a separate decision.
 
 ### Following gates
 
 After the complete in-scope queues and analysis, PM will use the evidence to define the next major benchmark batch's requirements and entrypoints in a separate order. Phase 4 menu decluttering remains deferred until after this analysis and next-batch entrypoint definition. Keep menu cleanup separate from benchmark-engine implementation.
+
+
+## Validation package delivered; target installation pending (2026-12-27)
+
+**Status: PACKAGE BUILT AND CI-VERIFIED; delivery/download is user-reported; target installation has not yet been reported as completed.** The user authorized the Executioner-prepared validation package for the current full-scope target-validation gate and reports it has been delivered and downloaded. Installation remains pending under the user's control.
+
+### PR and package provenance
+
+- PR: [#16 — Validation package: integrate accepted source and build v0.5 validation archive](https://github.com/ianbencher-hash/localai/pull/16).
+- Exact integration head: `bef2d50e6ef1f0281fdece31aae567b492936a19`.
+- Base: PR #8 branch at `64e15eebab04608872ad076198a9189541f9000f`.
+- PR #16 is open, unmerged, 30 changed files. The source PRs remain open/unmerged; the package integration does not merge them.
+- Package version: `0.5.0-validation.1`.
+- Archive name: `LocalAI_ExecutionCampaign_v0.5_validation_install.zip`.
+- Payload: 56 exact manifest entries; the PR workflow compared installer allowlist and workflow payload inventory; no missing files, byte-length mismatches or SHA-256 mismatches were reported in the build.
+- PR workflow artifact [17944281651](https://github.com/ianbencher-hash/localai/actions/runs/52030947263/artifacts/17944281651), expiry 2027-01-10, container digest `c911c386b19bc4212d5275f1da267b52d2480893968880aedc780fe65f232ddd`, size 369,202 bytes. The PR-run inner installer ZIP is 376,215 bytes, SHA-256 `cbfc3b228d09f2f5f65d3216917ed92bb0d601ef488795d151be612326472a45`.
+- Separate push workflow artifact [17944905525](https://github.com/ianbencher-hash/localai/actions/runs/52030942692/artifacts/17944905525), expiry 2027-01-10, container digest `c81f3c0ad3f2019955cc821a49ea003ce80ebc1ff1e53fe84c4738e84652c47e`, size 369,202 bytes. Its separate inner installer ZIP is also 376,215 bytes but has SHA-256 `35b683da2b4857f68b098cf5e253b455e3f6d5e98a308db6cb198ae9b8cd2835`. These are two separate builds on the same integration head, so their inner ZIP hashes differ; each matches its own workflow log. For the PR artifact, use the `cbfc3b...` inner ZIP hash.
+
+### CI evidence and correction note
+
+All four exact-head Windows PowerShell 5.1 workflows passed:
+- Package push [52030942692](https://github.com/ianbencher-hash/localai/actions/runs/52030942692), job `160876999646`.
+- Package PR [52030947263](https://github.com/ianbencher-hash/localai/actions/runs/52030947263), job `160877014819`.
+- TaskScale RuntimeManager [52030947103](https://github.com/ianbencher-hash/localai/actions/runs/52030947103), job `160877014122`.
+- Phase 3 thermal pacing [52030947203](https://github.com/ianbencher-hash/localai/actions/runs/52030947203), job `160877014330`.
+
+The package lifecycle tests exercised clean install, exact historical Execution Campaign upgrade, exact three-file TaskScale v0.1.3 upgrade, idempotent second application, Workbench v0.17.0 exact-pair preservation, partial-pair rejection, unknown-variant rejection and injected-interruption rollback in disposable Windows workspaces. Both push and PR lifecycle logs explicitly report **469 installer-lifecycle passes**, zero failure lines, and the workflow jobs completed successfully. PR #16's description says 511 PASS lines; PM has requested clarification/correction in [comment 8108432886](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8108432886). Treat 469 as the verified dedicated lifecycle count unless the author provides a clear reconciliation for 511. This is a documentation count correction, not a CI failure.
+
+### Target boundary
+
+The build and tests did not install on the user's workstation, start a runtime/model/API, run a smoke, collect target telemetry or start queues. The user owns those operations under the full-scope target-validation decision above. The package handoff and install steps remain controlling; stop on unknown/unsupported installed files rather than widening the allowlist. Preserve existing machine safety settings and do not touch `E:\\RAG`.
+
+This is the authorized validation-stage package. It is not the final consolidated delivery; the one-update final delivery remains the later project gate. PR #16 remains open/unmerged; the package's availability does not authorize merging.
+
+## PM assessment — Local Benchmark Campaign Generator and Controller design v0.1 (2026-12-27)
+
+**Disposition: ACCEPT IN PRINCIPLE, WITH STAGING AND AMENDMENTS. No implementation order is issued.**
+
+### Exact proposal source
+
+- Branch: `benchmark-controller-generator-design-2026-12-27`.
+- Design commit: `2249b62c6e6038413d5408144a48e8b30151c283`.
+- Parent/base: canonical `main` at `3315fc1c6925b48257605dc89e6c93b48e67915c`.
+- Compare: one commit ahead, zero behind.
+- Added path only: `Projects/LocalAI_MainProject/Design/BENCHMARK_CAMPAIGN_GENERATOR_CONTROLLER_AND_EVIDENCE_ARCHITECTURE_v0.1.md`.
+- Blob: `b5e2b4bb92f0c9111da344e66ec5f5ff129945ae`.
+- Branch has no PR and makes no implementation change.
+
+### Design accepted in principle
+
+The architecture properly separates:
+- Campaign Generator: compiles selected, existing scenes and exact model/runtime/profile/preset/comparison/repetition inputs into a reproducible, frozen campaign manifest and preflight report.
+- Controller Policy: deterministic authority for route selection, exact context/resource fit, typed conflict handling, bounded branch/retry budgets, fail-closed behaviour and auditable decisions.
+- Optional Controller Model: advisory only; it cannot write certification, bypass deterministic policy or override user permissions.
+- Execution Runner: uses the existing Standalone and Execution Campaign engines, not a new competing process/runtime owner or parallel runner.
+- Observed Performance Ledger: append-only raw attempts and provenance.
+- Certified Capability Registry: separate, manually reviewed, versioned role/route qualifications for use in certified automatic routing.
+- Contribution evaluation: obligation-level correctness, context relief, workload relief, repetition/repair, final quality and whole-route cost are measured independently.
+
+Existing BM-TRACK, BM-DISTILL, BM-DISTILL-CONTINUATION and BM-ROUTE are authoritative starting points. Do not duplicate IDs or retrofit a materially different purpose into an existing immutable scene.
+
+### Required PM amendments
+
+1. The Campaign Generator is a **local campaign compiler**, not a model-driven benchmark-content author. It selects existing trusted scenes and registered configurations. Any new benchmark scene needs a new immutable ID/version, source hash, obligations, deterministic tests and semantic rubric, separately reviewed.
+2. Reuse the existing Execution Campaign v0.5 engine and Standalone Workbench for execution. Do not create a parallel queue runner, runtime/process owner or independent evidence archive. The generator outputs a manifest and readiness/preflight result to the correct existing backend.
+3. MVP begins with single-model and fixed-pipeline campaign modes. Comparative mode follows when matched-arm contracts are enforced. Controller-driven generation is later.
+4. First Observed Ledger version should be an append-only local projection/index over existing JSON/JSONL run artifacts and hashes. Do not introduce another database engine without demonstrated need. Preserve failed, interrupted, timeout, truncation and no-dispatch attempts; never overwrite an attempt with a retry.
+5. Session ingestion must be **opt-in**, not default. Provide metadata-only/full-content choices, session exclusion, local redaction and retention/deletion controls. Do not silently ingest private prompts/transcripts or send them externally.
+6. The Certified Capability Registry has a manual PM/Benchmark Reviewer promotion process. Observed, synthetic or operational-session data cannot automatically certify a model/role/route.
+7. Time-budget mode must use conservative duration estimates including runtime transitions, recovery and thermal pacing, and must select complete eligible trials or matched blocks only. Never lower MaxTokens, omit obligations or break matched arms to fit the time window. Randomized compound conditions are labelled exploratory, not one-factor evidence.
+8. Deterministic Controller and bounded task-graph branches must be implemented and qualified before optional Controller Model advice. No model majority-vote default or unbounded model-authored loop.
+9. UI and Phase 4 work remain separate downstream workstreams.
+
+### Recommended implementation sequence
+
+1. Complete the currently authorized validation-package installation and the user-operated TaskScale/Sequential Drift smoke, telemetry and queue stage. This remains the active project priority; do not begin Generator implementation in parallel.
+2. Review resulting RunIds, evidence, failures and telemetry with the Benchmark chat and PM; use those results to define the next batch and its acceptance criteria.
+3. Reconcile exact scene/profile/runtime/queue sources and freeze the common manifest/evidence contracts.
+4. Implement the local Observed Ledger projection and Campaign Generator v1 compiler/preflight for single-model and fixed-pipeline modes, reusing existing execution engines.
+5. Add time-budget, seeded randomization, immutable suffix revisions and comparative compilation only after the basic compiler passes source tests and a controlled comparison against the existing manually constructed campaign path.
+6. Implement the manual Certified Capability Registry and review/promotion process.
+7. Implement the deterministic Controller Policy and conditional graph version, starting with synthetic BM-ROUTE tests and separate versioned disagreement/fail-closed scenes.
+8. Introduce optional Controller Model advice only after deterministic routing passes, and compare it against deterministic-only and human-supervised controls.
+9. UI integration remains a separate reviewed workstream; menu cleanup and benchmark-engine implementation must not be bundled.
+
+This is a PM-approved planning sequence, not an implementation authorization. Do not assign work to the Executioner until the current target validation and Benchmark-chat assessment are complete and a separate bounded order is issued.
+
+### Current status and governance
+
+The user-operated validation stage is active once installation proceeds. Campaign Generator/controller implementation is **DEFERRED** pending that stage and its analysis. The next benchmark batch and Phase 4 remain under their existing gates. The proposal branch is design-only; do not merge it or use it as an implementation baseline without fetching the latest project source and exact hashes again.
+
+PM assessment was recorded in [Issue #5 comment 8108432085](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8108432085). PR #16 package count clarification is recorded in [PR #16 comment 8108432886](https://github.com/ianbencher-hash/localai/pull/16#issuecomment-8108432886).
