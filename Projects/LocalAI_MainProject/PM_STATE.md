@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-27 (validation.7 accepted at source/CI and archive-integrity level; target gate remains blocked by seven unrecognized existing files).
+**Last updated:** 2026-12-27 (Engineering architecture progress; PM decision 2026-12-27-04 issued; implementation remains unauthorized).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -1730,3 +1730,37 @@ Controlling supplementary assessment: [PM_ASSESSMENT_ADAPTIVE_CONTEXT_MEMORY_MAN
 Engineering is directed to map the proposal against the accepted baseline; define boundaries between persistent memory/source authority, context assembly, runtime caches, resource inputs and controller policy; preserve independent authority and relevance dimensions; pin mandatory user obligations; enforce exact request budgets and visible overflow; preserve packet/source provenance; keep caches disposable and non-authoritative; and identify a small deterministic R1-compatible foundation without expanding R1 automatically. Full adaptive resource-aware selection is a later-stage destination. Engineering may recommend but not ratify privacy, retention, adaptive activation or cache policies.
 
 The accepted Design v0.1 artifact remains unchanged. No Design resubmission is required for this proposal. This is part of the already-authorized architecture-only Engineering assignment. Implementation, target memory migration, runtime/cache experiments, inference and benchmarks remain prohibited absent separate orders.
+
+## PM decision — formal qualification classification and processor-policy concurrency (2026-12-27)
+
+**Controlling decision:** [PM_DECISION_QUALIFICATION_CLASSIFICATION_AND_PROCESSOR_CONCURRENCY_2026-12-27.md](ASSESSMENTS/PM_DECISION_QUALIFICATION_CLASSIFICATION_AND_PROCESSOR_CONCURRENCY_2026-12-27.md), Document ID `PM-DECISION-2026-12-27-04`, verified blob `445725d8160967e92b8da7d8d9c1ea7d83a2ec9e`.
+
+### Engineering report reviewed
+
+Engineering's rolling slate is `LOCALAI-ENG-SLATE-001`, branch `engineering-architecture-slate-2026-12-27`, observed head `610f964efe50ce44ea3724d50ac9c24a18b84523`, document blob `f1fa271365180a4b2fcf562f9eedc5029fb38f68`. It is an Engineering-owned working architecture record, not an accepted architecture specification or authorization.
+
+The report identifies:
+- one benchmark-policy bypass risk across StandaloneBenchmarks and ExecutionCampaign routes;
+- TaskScaleDrift model-generation qualification routes that currently do not acquire the mandatory benchmark processor ceiling;
+- a per-workspace lock/journal design that cannot serialize independent LocalAI roots on one host;
+- restoration logic that stops on one externally changed AC/DC side before attempting restoration of the unaffected side;
+- readiness status conflation risk in the capability facade;
+- incomplete atomic capability/requirement/source/evidence/QC-acceptance crosswalk and roadmap normalization.
+
+The inspected helper `LocalAI/Launcher/Engine/Compute/TemporaryProcessorCeiling.ps1` is blob `351415dc2074b4e32caf4adae11b3fb8fc0c48c2` on `main`. Its ordinary same-workspace transaction ordering is sound: acquire lock before final baseline reads, persist journal before setting writes, and verify application. Its current lock and journal paths are derived from `WorkspaceRoot`, so separate roots do not share the same lease or recovery discovery. The helper's restoration behavior requires an independently tested per-side correction.
+
+### PM decisions
+
+- Formal TaskScale, Sequential RPG Drift, refusal-calibration and other qualification runs that generate model output for qualification evidence are benchmark-class and must use the Mandatory Benchmark Execution Boundary.
+- Ordinary interactive direct chat/RPG and deterministic synthetic no-inference fixtures remain outside benchmark-only processor policy.
+- A formal smoke/pilot used to satisfy a technical or semantic qualification gate is benchmark-class even when small.
+- Supported concurrency is one LocalAI generation operation and at most one active processor-policy lease per physical Windows host, across workspace roots, processes and interactive sessions. No LocalAI generation may overlap a held benchmark lease.
+- Windows power API scope is current-user: the transaction must bind to machine and Windows user SID; only the originating principal may restore its own settings. Other-SID discovery of an unresolved lease blocks new LocalAI work; it must not silently take over restoration.
+- Keep lock-before-baseline and journal-before-write ordering. Restore AC/DC independently, compare-before-restore, preserve unresolved per-side journals, and fail closed across all roots.
+- Split the next candidate into P6-A Shared Processor Policy Coordinator / Transaction Hardening and P6-B Mandatory Benchmark Execution Boundary. P6-B depends on P6-A's implemented and independently verified coordinator contract. Neither package is authorized for Executioner yet.
+
+### Department follow-up
+
+Engineering must complete the route inventory, capability crosswalk, one-status roadmap normalization, processor concurrency/recovery ADR and P6-A/P6-B package specifications. QC must independently challenge route completeness, fail-before-inference, cross-root/process/session race coverage, owner-SID mismatch, crash recovery, partial AC/DC restoration and append-only retry/resume evidence. Design must give focused feedback on the five-workspace facade and user-facing setup/blocked/deferred/manual-only/qualified status presentation.
+
+**Authorization unchanged:** Engineering remains architecture-only. No code, PowerShell/BAT, configuration, installer or test-harness implementation; no target/workstation operation or power-setting change; no migration/reset; no inference, qualification or benchmark; no queue or RAG data change; no merge/release. The Prepared 72-job state remains untouched. OPEN-01 remains unresolved: 20–99 validation, 80% default, no 100% semantics.
