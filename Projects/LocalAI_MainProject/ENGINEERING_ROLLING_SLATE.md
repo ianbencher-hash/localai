@@ -556,7 +556,7 @@ The following documentation-only deliverables are on this Engineering branch:
 
 The crosswalk preserves 46 Design capability IDs and maps all 70 requirement IDs to owning components and proposed QC acceptance IDs. It separates implementation, operational availability, permission, qualification, use eligibility, roadmap status and functional disposition. User-facing state is derived from those records rather than collapsed into one Ready label. It preserves Other as the accepted workspace identity; Tools is recorded only as a proposed display label pending confirmation.
 
-The route inventory identifies 16 benchmark/formal-qualification route families, six interactive route families and six no-generation route families. It records route-specific policy gaps and identity/acceptance needs. This is complete for explicit routes positively identified in the current reviewed source set, not a proof that no uncollected target-local script exists. A final constrained static scan of every supported generation transport call site remains a required pre-implementation gate; unknown paths are not presumed compliant.
+The route inventory identifies 16 benchmark/formal-qualification route families, six interactive route families and six no-generation route families. It records route-specific policy gaps and identity/acceptance needs. The bounded PR #16 source-tree scan is complete for 58 PowerShell/Python/batch code files under LocalAI/Launcher, LocalAI/Tools and LocalAI/Start_* at commit 83e9dcbe8155a8b91d1af60bc308428c88c38c61. It enumerates the shared PipelineEngine/ExecutionCampaign/TaskScale transports, the separate RustingStrata/Qwen4 HTTP transports and the process-based inference benchmark launchers. Qwen35Inference's 25 menu actions have also been mapped individually, separating formal smoke and inference benchmark actions from no-generation preflight/download/build/status/start-with-reused-smoke/recovery actions. This is a source-set static scan, not an AST/control-flow proof, target-local scan or external application inspection; arbitrary user scripts are not claimed as supported LocalAI routes.
 
 ADR-ENG-001 recommends a host-wide Global namespace Mutex with explicit restrictive DACL plus protected durable journal as the initial design direction, subject to Windows PowerShell 5.1/.NET Framework API proof and QC challenge. It distinguishes machine-wide LocalAI arbitration from Windows' current-user power-scheme API scope. The HGC uses short InteractiveRequest leases and exclusive BenchmarkSession leases.
 
@@ -568,9 +568,20 @@ P6-A owns HGC/processor transaction and recovery. P6-B owns formal benchmark/qua
 - Design review is still required for busy/blocked/setup presentation and status comprehension, including Open WebUI/chat blocked by benchmark ownership.
 - QC review is still required for the state/qualification model, route completeness, host coordination/ACL/SID, crash recovery, AC/DC independent restore, first-generation transport instrumentation and retry/resume append-only evidence.
 - PM review is still required for the HGC lease split, preferred Mutex/journal implementation direction, fail-fast Busy response, owner-SID enrollment and any unresolved scope matters.
-- The final static generation-transport scan and exact Qwen35Inference action classification remain pre-implementation gates.
+- Repository static generation-transport scan and Qwen35Inference action mapping are complete for the stated PR #16 source candidate. The remaining integration gate is Open WebUI's external request path: prove HGC mediation or prevent the unsupported direct route, then QC must verify at the actual transport boundary.
 - No source implementation, installer, config, test harness, campaign, runtime, inference, target power setting, user workspace or E:\RAG operation was performed. The prepared 72-job ExecutionCampaign remains untouched.
 
 ### 14.4 Next Engineering action
 
 Submit the four artifacts as one documentation-only draft PR, request PM and QC architecture review, and route the targeted UX questions to Design. Reconcile comments into these Engineering-owned documents. Do not issue Executioner instructions or begin implementation until a new controlling PM order authorizes it.
+
+
+## 15. 2026-12-27 bounded source-tree and Qwen35 route completion
+
+- PR #16 candidate tree at 83e9dcbe8155a8b91d1af60bc308428c88c38c61 was complete (727 blobs; not truncated).
+- Engineering fetched and scanned all 58 code files selected under LocalAI/Launcher, LocalAI/Tools and LocalAI/Start_* with PowerShell/Python/batch source extensions.
+- Product generation/inference transports are catalogued as GT-01 through GT-09 in the route inventory and referenced from P6-B. They include the shared PipelineEngine completion endpoint, ExecutionCampaign direct Qwen endpoint, TaskScale completion utility, RustingStrata and Qwen4 runtime adapters, Qwen4 semantic pilot, Qwen35Inference external inference process, and RustingStrata CLI benchmark process.
+- Qwen35Inference menu options 4, 12 and 22 perform three-request technical smoke qualification; options 6, 8, 15, 16, 21 and 25 execute model-inference benchmark workloads. Options 3, 11 and 18 are no-load preflights; option 19 reuses accepted smoke evidence and sends no new completion request. Download/build/status/log/stop/recovery actions do not generate.
+- P6-B test matrix now separately checks inference/qualification actions and no-generation maintenance actions.
+- Remaining source/architecture dependency: the installed Open WebUI application is external to this repository's selected code set. ChatEnvironment starts it, but this scan did not inspect its Python source or demonstrate that its backend calls are admitted through HGC. P6-B cannot pass until Design/Engineering determine the gateway/proxy/request-hook path and QC proves no bypass at the real transport boundary.
+- The scan is not an AST/control-flow proof, target-local scan or proof against arbitrary user-created scripts. If new supported generation source files are added after the reviewed PR #16 candidate, route coverage must be refreshed against that source revision.
