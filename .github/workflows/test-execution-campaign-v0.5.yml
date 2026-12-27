@@ -84,6 +84,50 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
+      - name: Check out exact inventoried local Qwen35Inference runner
+        uses: actions/checkout@v4
+        with:
+          ref: 145f7d706d20f2610c8daa61c9680f8f32737eea
+          path: qwen35-inventoried-source
+          sparse-checkout: |
+            run.ps1
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Verify and extract exact inventoried Qwen35Inference runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $sourceRoot = Join-Path $PWD "qwen35-inventoried-source"
+          $expectedCommit = "145f7d706d20f2610c8daa61c9680f8f32737eea"
+          $expectedBlob = "b7a5b16d3eb20e2a233f761461332715329ffc95"
+          $expectedSha256 = "bed63d37a91b642ee320bfb7d26b1d4aaaff2a332cfc644f7b29efa280dc82b2"
+          $expectedBytes = 48614
+          $actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $expectedCommit) {
+            throw ("Qwen35Inference fixture commit mismatch. Expected {0}; found {1}." -f $expectedCommit,$actualCommit)
+          }
+          $actualBlob = (& git -C $sourceRoot rev-parse "HEAD:run.ps1").Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualBlob -ne $expectedBlob) {
+            throw ("Qwen35Inference fixture Git blob mismatch. Expected {0}; found {1}." -f $expectedBlob,$actualBlob)
+          }
+          $actualBytes = [long]((& git -C $sourceRoot cat-file -s $actualBlob).Trim())
+          if ($LASTEXITCODE -ne 0 -or $actualBytes -ne [long]$expectedBytes) {
+            throw ("Qwen35Inference fixture byte length mismatch. Expected {0}; found {1}." -f $expectedBytes,$actualBytes)
+          }
+          $exactRoot = Join-Path $PWD "qwen35-inventoried-exact-bytes"
+          New-Item -ItemType Directory -Path $exactRoot -Force | Out-Null
+          $destination = Join-Path $exactRoot "run.ps1"
+          $extractCommand = 'git -C "{0}" cat-file blob {1} > "{2}"' -f $sourceRoot,$actualBlob,$destination
+          & $env:ComSpec /d /c $extractCommand
+          if ($LASTEXITCODE -ne 0) { throw "Could not extract exact inventoried Qwen35Inference Git blob." }
+          $actualFileBytes = [long](Get-Item -LiteralPath $destination).Length
+          $sha256 = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualFileBytes -ne [long]$expectedBytes -or $sha256 -ne $expectedSha256) {
+            throw ("Qwen35Inference raw fixture SHA/length mismatch. SHA={0}; bytes={1}." -f $sha256,$actualFileBytes)
+          }
+          Write-Host ("QWEN35_INVENTORIED_FIXTURE {0} bytes={1} git_blob={2}" -f $sha256,$actualFileBytes,$actualBlob) -ForegroundColor Cyan
+
       - name: Verify and extract exact Workbench support Git blobs for disposable fixtures
         shell: powershell
         run: |
@@ -478,7 +522,7 @@ jobs:
           $manifest = [pscustomobject]@{
             SchemaVersion = 1
             PackageId = "LocalAI_ExecutionCampaign_v0.5"
-            Version = "0.5.0-validation.1"
+            Version = "0.5.0-validation.2"
             Baseline = "PM-accepted Phase 2.1/2.2/2.3 and Phase 3 source integration; Execution Campaign v0.5; Task Scale/Sequential Drift v0.1.3; Workbench v0.17.0 preservation"
             Files = @($manifestFiles.ToArray())
           }
@@ -524,7 +568,8 @@ jobs:
           $authenticWorkbenchRoot = Join-Path $PWD "authentic-workbench-v017-exact-bytes"
           $workbenchSupportRoot = Join-Path $PWD "authentic-workbench-v017-support-exact-bytes"
           $taskScaleRoot = Join-Path $PWD "taskscale-v013-exact-bytes"
-          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip -AuthenticWorkbenchFixtureRoot $authenticWorkbenchRoot -VerifiedWorkbenchSupportFixtureRoot $workbenchSupportRoot -TaskScaleV013FixtureRoot $taskScaleRoot
+          $qwen35Root = Join-Path $PWD "qwen35-inventoried-exact-bytes"
+          & $powershellExe -NoProfile -ExecutionPolicy Bypass -File $testScript -BaselineWorkspaceRoot $baselineWorkspace -HistoricalWorkspaceRoot $historicalWorkspace -PackageZip $packageZip -AuthenticWorkbenchFixtureRoot $authenticWorkbenchRoot -VerifiedWorkbenchSupportFixtureRoot $workbenchSupportRoot -TaskScaleV013FixtureRoot $taskScaleRoot -Qwen35InventoriedFixtureRoot $qwen35Root
           if ($LASTEXITCODE -ne 0) { throw ("Installer lifecycle tests failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload integrated execution campaign installer
