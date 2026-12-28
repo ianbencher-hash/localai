@@ -174,6 +174,103 @@ $script:FixtureChainValid = $false
 Assert-Rejected { Test-LocalAIGatewaySignerCertificate -Certificate $fixtureSigner -ExpectedThumbprint $fixtureSigner.Thumbprint -Purpose 'CI signer' } 'Untrusted or unavailable revocation chain must fail.'
 $script:FixtureChainValid = $true
 
+$future = [DateTimeOffset]::UtcNow.AddHours(2).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",[System.Globalization.CultureInfo]::InvariantCulture)
+$futurePositive = $positive.Clone()
+$futurePositive.TestedAtUtc = $future
+Write-NoBomJson -Path $positivePath -Value $futurePositive
+$bytes = [System.IO.File]::ReadAllBytes($positivePath)
+$descriptor = @{RelativePath='positive.json';ByteLength=$bytes.LongLength;Sha256=(Get-LocalAIGatewaySha256FromBytes -Bytes $bytes);RunId=$futurePositive.RunId;EvidenceId=$futurePositive.EvidenceId}
+Assert-Rejected {
+    Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $descriptor -ExpectedEvidenceType 'GatewayPositiveRoutesAccepted' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
+} 'Future-dated evidence must be rejected.'
+
+$bytesMismatch = [System.IO.File]::ReadAllBytes($negativePath)
+$descriptorMismatch = @{RelativePath='negative.json';ByteLength=$bytesMismatch.LongLength;Sha256=(Get-LocalAIGatewaySha256FromBytes -Bytes $bytesMismatch);RunId='different-run';EvidenceId=$negative.EvidenceId}
+Assert-Rejected {
+    Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $descriptorMismatch -ExpectedEvidenceType 'UnauthorizedDirectRuntimeDenied' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
+} 'Evidence RunId must match the signed descriptor.'
+
+$wrongType = $positive.Clone()
+$wrongType.EvidenceType = 'UnauthorizedDirectRuntimeDenied'
+Write-NoBomJson -Path $positivePath -Value $wrongType
+$bytes = [System.IO.File]::ReadAllBytes($positivePath)
+$descriptor = @{RelativePath='positive.json';ByteLength=$bytes.LongLength;Sha256=(Get-LocalAIGatewaySha256FromBytes -Bytes $bytes);RunId=$wrongType.RunId;EvidenceId=$wrongType.EvidenceId}
+Assert-Rejected {
+    Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $descriptor -ExpectedEvidenceType 'GatewayPositiveRoutesAccepted' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
+} 'Evidence polarity/type mismatch must be rejected.'
+
+$wrongGatewayCommit = $positive.Clone()
+$wrongGatewayCommit.GatewayCommitSha = ('f' * 40)
+Write-NoBomJson -Path $positivePath -Value $wrongGatewayCommit
+$bytes = [System.IO.File]::ReadAllBytes($positivePath)
+$descriptor = @{RelativePath='positive.json';ByteLength=$bytes.LongLength;Sha256=(Get-LocalAIGatewaySha256FromBytes -Bytes $bytes);RunId=$wrongGatewayCommit.RunId;EvidenceId=$wrongGatewayCommit.EvidenceId}
+Assert-Rejected {
+    Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $descriptor -ExpectedEvidenceType 'GatewayPositiveRoutesAccepted' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
+} 'Gateway commit identity mismatch must be rejected.'
+
+$wrongGatewayHash = $positive.Clone()
+$wrongGatewayHash.GatewayScriptSha256 = ('f' * 64)
+Write-NoBomJson -Path $positivePath -Value $wrongGatewayHash
+$bytes = [System.IO.File]::ReadAllBytes($positivePath)
+$descriptor = @{RelativePath='positive.json';ByteLength=$bytes.LongLength;Sha256=(Get-LocalAIGatewaySha256FromBytes -Bytes $bytes);RunId=$wrongGatewayHash.RunId;EvidenceId=$wrongGatewayHash.EvidenceId}
+Assert-Rejected {
+    Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $descriptor -ExpectedEvidenceType 'GatewayPositiveRoutesAccepted' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
+} 'Gateway script byte identity mismatch must be rejected.'
+
+$malformedBytes = [System.Text.Encoding]::UTF8.GetBytes('{ invalid JSON')
+[System.IO.File]::WriteAllBytes($positivePath,$malformedBytes)
+$descriptor = @{RelativePath='positive.json';ByteLength=$malformedBytes.LongLength;Sha256=(Get-LocalAIGatewaySha256FromBytes -Bytes $malformedBytes);RunId='malformed-run';EvidenceId='malformed-evidence'}
+Assert-Rejected {
+    Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $descriptor -ExpectedEvidenceType 'GatewayPositiveRoutesAccepted' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
+} 'Malformed JSON evidence must be rejected.'
+
+$invalidUtf8Bytes = [byte[]]@(0xff,0xfe,0xff)
+[System.IO.File]::WriteAllBytes($positivePath,$invalidUtf8Bytes)
+$descriptor = @{RelativePath='positive.json';ByteLength=$invalidUtf8Bytes.LongLength;Sha256=(Get-LocalAIGatewaySha256FromBytes -Bytes $invalidUtf8Bytes);RunId='invalid-utf8-run';EvidenceId='invalid-utf8-evidence'}
+Assert-Rejected {
+    Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $descriptor -ExpectedEvidenceType 'GatewayPositiveRoutesAccepted' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
+} 'Invalid UTF-8 evidence must be rejected.'
+
+Assert-Rejected {
+    Test-LocalAIGatewayEvidencePairDistinct -Positive @{EvidenceId='same';RunId='positive';RelativePath='positive.json'} -Negative @{EvidenceId='same';RunId='negative';RelativePath='negative.json'}
+} 'Duplicate positive/negative EvidenceId must be rejected.'
+Assert-Rejected {
+    Test-LocalAIGatewayEvidencePairDistinct -Positive @{EvidenceId='positive';RunId='same';RelativePath='positive.json'} -Negative @{EvidenceId='negative';RunId='same';RelativePath='negative.json'}
+} 'Duplicate positive/negative RunId must be rejected.'
+Assert-Rejected {
+    Test-LocalAIGatewayEvidencePairDistinct -Positive @{EvidenceId='positive';RunId='positive';RelativePath='same.json'} -Negative @{EvidenceId='negative';RunId='negative';RelativePath='SAME.JSON'}
+} 'Duplicate positive/negative evidence path must be rejected.'
+
+$validWindow = Test-LocalAIGatewayPolicyWindow -VerifiedAtUtc $verifiedAt.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") -ExpiresAtUtc $now.AddHours(12).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") -MaximumAgeHours 24 -NowUtc $now
+Assert-True ($validWindow.ExpiresAtUtc -gt $now) 'A current, bounded policy window should pass.'
+$expiredWindow = $now.AddHours(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+Assert-Rejected {
+    Test-LocalAIGatewayPolicyWindow -VerifiedAtUtc $verifiedAt.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") -ExpiresAtUtc $expiredWindow -MaximumAgeHours 24 -NowUtc $now
+} 'Expired policy must be rejected.'
+$futureVerified = $now.AddHours(1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+Assert-Rejected {
+    Test-LocalAIGatewayPolicyWindow -VerifiedAtUtc $futureVerified -ExpiresAtUtc $now.AddHours(2).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") -MaximumAgeHours 24 -NowUtc $now
+} 'Future-dated policy verification must be rejected.'
+Assert-Rejected {
+    Test-LocalAIGatewayPolicyWindow -VerifiedAtUtc $verifiedAt.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") -ExpiresAtUtc $now.AddDays(10).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") -MaximumAgeHours 24 -NowUtc $now
+} 'Policy expiry beyond its signed maximum age must be rejected.'
+Assert-Rejected {
+    Test-LocalAIGatewayPolicyWindow -VerifiedAtUtc $verifiedAt.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") -ExpiresAtUtc $now.AddHours(1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") -MaximumAgeHours 0 -NowUtc $now
+} 'Unbounded or invalid evidence maximum age must be rejected.'
+
+$externalEvidenceRoot = Join-Path $workspace 'ExternalEvidence'
+New-Item -ItemType Directory -Path $externalEvidenceRoot -Force | Out-Null
+[System.IO.File]::Copy($negativePath,(Join-Path $externalEvidenceRoot 'negative.json'),$true)
+$junctionPath = Join-Path $evidenceRoot 'linked'
+$mklinkCommand = 'mklink /J "' + $junctionPath + '" "' + $externalEvidenceRoot + '"'
+& $env:ComSpec /c $mklinkCommand | Out-Null
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $junctionPath)) {
+    throw 'CI could not create the required directory junction fixture for reparse-point testing.'
+}
+Assert-Rejected {
+    Get-LocalAIGatewayContainedEvidenceFile -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -EvidenceRelativePath 'linked\negative.json'
+} 'Reparse-point evidence path must be rejected.'
+
 $script:GatewayText = Get-Content -LiteralPath $gatewayPath -Raw
 Assert-True ($script:GatewayText.Contains('X509RevocationMode]::Offline')) 'Signer verification must use cached revocation data for offline operation.'
 Assert-True ($script:GatewayText.Contains('RevocationStatusUnknown')) 'Unknown certificate revocation status must be rejected.'
