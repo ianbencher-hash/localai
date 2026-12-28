@@ -6,6 +6,7 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $WorkspaceRoot = [System.IO.Path]::GetFullPath($WorkspaceRoot)
+throw 'Legacy StandaloneBenchmarks is unavailable in First-RC protected mode. Formal evidence requires the PM36 generated matrix through authorized HGC/P6-B. No registry, queue, run or model state was accessed.'
 $enginePath = Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineEngine.ps1'
 $runtimeManagerPath = Join-Path $WorkspaceRoot 'Launcher\Modules\RuntimeManager\run.ps1'
 $powerEnginePath = Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\TemporaryProcessorCeiling.ps1'

@@ -17,6 +17,7 @@
 | Engine/Benchmarks/ExecutionCampaignEngine.ps1::Invoke-ECQwenPhase | Multi-job Qwen benchmark phase | Same outer session pattern, one serial model phase; Gateway transport for each generation. | Partial. Cannot acquire lease until P6-B Broker dispatch is implemented. |
 | Engine/Benchmarks/ExecutionCampaignEngine.ps1::Invoke-ECKestrelDirectGemma | Kestrel direct-Gemma comparator | Passes outer HGC lease into scripted PipelineRunner stage sequence. | Partial. Cannot acquire lease until P6-B Broker dispatch is implemented. |
 | Modules/Qwen35Inference/RustingStrataLifecycle.ps1::Start-Qwen36Server | Qwen3.6 persistent-server start / technical smoke | Accepted historical smoke RunId can be reused without sending inference. New direct HTTP smoke fallback now throws before the legacy POST. | Fresh smoke fallback is blocked. Persistent server Start-Process and broader Qwen lifecycle process ownership are not yet Broker-integrated. |
+| Modules/StandaloneBenchmarks/run.ps1 | Legacy single-model benchmark runner | Explicit protected-mode throw inserted immediately after workspace normalization, ahead of directory creation, registry/queue reads and direct PipelineEngine generation call. | Protected-off. Legacy benchmark queue is not PM36 generated matrix authority. |
 
 ## Enumerated but not integrated / unsupported in protected First-RC
 
@@ -31,13 +32,10 @@
 
 ## HGC / Gateway changes in this checkpoint
 
-- HGC has a P6-A benchmark-session policy transaction using the existing provisioned mutex/enrollment/journal functions, per-side AC/DC baseline/apply/readback and compare-before-restore.
-- Benchmark policy apply never relaxes an existing lower user ceiling.
-- Abandoned session recovery is limited to same OwnerSid and provable zero-dispatch/zero-process counters; otherwise remains BlockedUnresolved.
-- Unresolved generation/process custody suppresses processor-policy restoration and blocks subsequent host admission.
-- Benchmark session now fails closed before enrollment/power-policy access when no HGC Broker client is initialized.
-- Generation Gateway supports explicit benchmark-session identity and HGC dispatch lineage. This is not P6-B process-workload dispatch and must not be represented as such.
-- No Broker source file exists in this revision. Consequently the above HGC benchmark-session implementation is not sufficient to admit a formal CLI benchmark.
+- PR29's HGC benchmark-session entry point remains explicitly blocked because the P6-A transaction provider is not implemented. No new AC/DC transaction, power-policy access or benchmark-session lease is claimed in this branch.
+- ExecutionCampaignEngine checks for an authenticated same-session ProcessBroker before attempting HGC benchmark admission; no ProcessBroker source exists in the PR29 baseline, so all campaign phases fail before policy/runtime/generation.
+- Gateway contains an optional benchmark HTTP lease route for a future session, but that is not P6-B process-workload dispatch and cannot authorize current campaign work.
+- No Broker source file exists in this revision. Formal CLI benchmark admission remains unavailable.
 
 ## Required remaining implementation before QC review
 
@@ -54,6 +52,6 @@
 ## Evidence and limitations
 
 - The accepted PR29 Gateway evidence-integrity baseline remains the exact parent.
-- This branch has not yet produced a successor PR or exact-head CI run.
+- Successor draft PR #32 exists. First exact-head Windows PowerShell 5.1 CI run #52397560569 failed in the pre-existing HGC contract step because the initial experimental HGC benchmark block was malformed. This branch is reverting that malformed block to the exact PR29 baseline and correcting the test/ledger to describe the genuine P6-A/P6-B block. A rerun is required.
 - The source parser and contract test added with this document are CI proposals until a Windows PowerShell 5.1 run succeeds.
 - No workstation, target, runtime, model, API, process, power-policy, campaign, Open WebUI, or E:\RAG operation was performed.

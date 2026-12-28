@@ -18,9 +18,10 @@ $enginePath = Join-Path $root 'LocalAI\Launcher\Engine\PipelineEngine.ps1'
 $runnerPath = Join-Path $root 'LocalAI\Launcher\Modules\PipelineRunner\run.ps1'
 $campaignPath = Join-Path $root 'LocalAI\Launcher\Engine\Benchmarks\ExecutionCampaignEngine.ps1'
 $qwenLifecyclePath = Join-Path $root 'LocalAI\Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1'
+$standalonePath = Join-Path $root 'LocalAI\Launcher\Modules\StandaloneBenchmarks\run.ps1'
 $brokerPath = Join-Path $root 'LocalAI\Launcher\Engine\Coordination\ProcessBroker.ps1'
 
-$sourcePaths = @($hgcPath,$gatewayPath,$enginePath,$runnerPath,$campaignPath,$qwenLifecyclePath)
+$sourcePaths = @($hgcPath,$gatewayPath,$enginePath,$runnerPath,$campaignPath,$qwenLifecyclePath,$standalonePath)
 foreach ($path in $sourcePaths) {
     Assert-True (Test-Path -LiteralPath $path -PathType Leaf) ('Required source missing: ' + $path)
     $tokens=$null;$parseErrors=$null
@@ -34,17 +35,16 @@ $engineText = Get-Content -LiteralPath $enginePath -Raw
 $runnerText = Get-Content -LiteralPath $runnerPath -Raw
 $campaignText = Get-Content -LiteralPath $campaignPath -Raw
 $qwenText = Get-Content -LiteralPath $qwenLifecyclePath -Raw
+$standaloneText = Get-Content -LiteralPath $standalonePath -Raw
 
 . $hgcPath
 
-$policyPlan = New-LocalAIHgcProcessorPolicyPlan -MaximumPerformancePercent 80 -OriginalAC ([UInt32]65) -OriginalDC ([UInt32]100)
-Assert-True ([UInt32]$policyPlan.AppliedAC -eq 65) 'P6-A must never raise an existing AC processor ceiling above its original value.'
-Assert-True ([UInt32]$policyPlan.AppliedDC -eq 80) 'P6-A must apply the requested ceiling to a higher original DC value.'
-$lowerPlan = New-LocalAIHgcProcessorPolicyPlan -MaximumPerformancePercent 90 -OriginalAC ([UInt32]55) -OriginalDC ([UInt32]70)
-Assert-True ([UInt32]$lowerPlan.AppliedAC -eq 55 -and [UInt32]$lowerPlan.AppliedDC -eq 70) 'P6-A must preserve both user values when they are already below the requested ceiling.'
-Assert-True ((Get-LocalAIHgcProcessorRestoreDecision -CurrentValue ([UInt32]65) -OriginalValue ([UInt32]65) -AppliedValue ([UInt32]80)) -eq 'NotNeeded') 'Restore decision must not write when the field is already original.'
-Assert-True ((Get-LocalAIHgcProcessorRestoreDecision -CurrentValue ([UInt32]80) -OriginalValue ([UInt32]100) -AppliedValue ([UInt32]80)) -eq 'Restore') 'Restore decision may restore only the exact LocalAI-applied value.'
-Assert-True ((Get-LocalAIHgcProcessorRestoreDecision -CurrentValue ([UInt32]72) -OriginalValue ([UInt32]100) -AppliedValue ([UInt32]80)) -eq 'ExternalConflict') 'Restore decision must preserve a third-party value.'
+$beginIndex = $hgcText.IndexOf('function Begin-LocalAIBenchmarkSession',[System.StringComparison]::Ordinal)
+$enrollmentIndex = $hgcText.IndexOf('Get-LocalAIHgcEnrollmentTrust',$beginIndex,[System.StringComparison]::Ordinal)
+$powerReadIndex = $hgcText.IndexOf('PowerGetActiveScheme',$beginIndex,[System.StringComparison]::Ordinal)
+$brokerGuard = $hgcText.IndexOf('P6-A host-wide processor transaction provider is not yet implemented',$beginIndex,[System.StringComparison]::Ordinal)
+Assert-True ($beginIndex -ge 0 -and $brokerGuard -gt $beginIndex) 'Benchmark session must fail closed while P6-A is not implemented.'
+Assert-True ($enrollmentIndex -lt 0 -and $powerReadIndex -lt 0) 'The blocked benchmark stub must not access OwnerSid enrollment or power-policy APIs.'
 
 $beginIndex = $hgcText.IndexOf('function Begin-LocalAIBenchmarkSession',[System.StringComparison]::Ordinal)
 $brokerGuardIndex = $hgcText.IndexOf('$null -eq $script:LocalAIHgcBrokerClient',$beginIndex,[System.StringComparison]::Ordinal)
@@ -83,6 +83,11 @@ Assert-True ($campaignText.Contains('Complete-ECBenchmarkSession -Lease $benchma
 $smokeMarker = $qwenText.IndexOf("throw 'Fresh Qwen3.6 smoke generation is disabled")
 $smokePost = $qwenText.IndexOf("Invoke-RestMethod -Uri 'http://127.0.0.1:8081/v1/chat/completions'")
 Assert-True ($smokeMarker -ge 0 -and $smokePost -gt $smokeMarker) 'Fresh Qwen3.6 smoke inference must fail closed before its legacy direct HTTP call; only the accepted historical record can be reused.'
+Assert-True ($standaloneText.Contains('Legacy StandaloneBenchmarks is unavailable in First-RC protected mode')) 'Legacy StandaloneBenchmarks must fail before accessing its registry, queue, runtime or direct generation path.'
+$standaloneGuard=$standaloneText.IndexOf('Legacy StandaloneBenchmarks is unavailable in First-RC protected mode')
+$standaloneGeneration=$standaloneText.IndexOf('Invoke-LocalAIChatCompletion')
+Assert-True ($standaloneGuard -ge 0 -and $standaloneGeneration -gt $standaloneGuard) 'Standalone benchmark generation must be protected-off ahead of the legacy direct call.'
+
 
 Write-Host 'FIRST-RC PIPELINERUNNER / GENERATION-ROUTE CONTRACT TESTS PASS' -ForegroundColor Green
 Write-Host ('PIPELINE_INTEGRATION_ASSERTION_COUNT: ' + $script:AssertionCount)
