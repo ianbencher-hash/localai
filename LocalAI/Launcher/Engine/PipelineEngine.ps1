@@ -1,5 +1,13 @@
 # LocalAI Pipeline Engine v0.10.0
 # Windows PowerShell 5.1 compatible. Serial execution; stage-specific model switching uses Runtime Manager.
+$coordRoot = Join-Path $PSScriptRoot 'Coordination'
+$hgcPath = Join-Path $coordRoot 'HostGenerationCoordinator.ps1'
+$gatewayPath = Join-Path $coordRoot 'GenerationGateway.ps1'
+foreach ($coordFile in @($hgcPath,$gatewayPath)) {
+    if (-not (Test-Path -LiteralPath $coordFile -PathType Leaf)) { throw ('Required host-generation boundary is missing: ' + $coordFile) }
+}
+. $hgcPath
+. $gatewayPath
 function Get-LocalAIJsonFile {
     param([Parameter(Mandatory=$true)][string]$Path)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw ('Required JSON file not found: {0}' -f $Path) }
@@ -119,7 +127,21 @@ function Get-LocalAIPreset {
     return $preset
 }
 function Invoke-LocalAIChatCompletion {
-    param([Parameter(Mandatory=$true)][string]$BaseUrl,[Parameter(Mandatory=$true)][string]$ModelId,[Parameter(Mandatory=$true)][string]$SystemPrompt,[Parameter(Mandatory=$true)][string]$UserPrompt,[Parameter(Mandatory=$true)]$Preset,[Parameter(Mandatory=$true)]$ModelProfile,[int]$MaxTokens=768,[int]$TimeoutSeconds=3600,[string]$ApiKey='', [int]$SafetyMarginTokens=192,[int]$MinimumOutputTokens=192,[switch]$RequireFullOutputBudget)
+    param(
+        [Parameter(Mandatory=$true)][string]$WorkspaceRoot,
+        [Parameter(Mandatory=$true)]$Origin,
+        [Parameter(Mandatory=$true)][string]$BaseUrl,
+        [Parameter(Mandatory=$true)][string]$ModelId,
+        [Parameter(Mandatory=$true)][string]$SystemPrompt,
+        [Parameter(Mandatory=$true)][string]$UserPrompt,
+        [Parameter(Mandatory=$true)]$Preset,
+        [Parameter(Mandatory=$true)]$ModelProfile,
+        [ValidateSet('KoboldCpp','RustingStrata-1.8.9-Vulkan')][string]$RuntimeId='KoboldCpp',
+        [AllowNull()]$BenchmarkSessionLease=$null,
+        [int]$MaxTokens=768,[int]$TimeoutSeconds=3600,[string]$ApiKey='',
+        [int]$SafetyMarginTokens=192,[int]$MinimumOutputTokens=192,
+        [switch]$RequireFullOutputBudget
+    )
     if ($MaxTokens -lt 1 -or $MaxTokens -gt 32768) { throw 'MaxTokens must be between 1 and 32768.' }
     if ([string]::IsNullOrWhiteSpace($UserPrompt)) { throw 'The user prompt cannot be empty.' }
     $messages=@()
@@ -145,21 +167,9 @@ function Invoke-LocalAIChatCompletion {
     $body=[ordered]@{model=$ModelId;messages=$messages;max_tokens=[int]$appliedMaxTokens;stream=$false}
     foreach ($prop in $Preset.Parameters.PSObject.Properties) { $body[$prop.Name]=$prop.Value }
     $json=$body | ConvertTo-Json -Depth 30 -Compress
-    $jsonBytes=ConvertTo-LocalAIUtf8JsonBytes -Json $json
-    $headers=@{}; if (-not [string]::IsNullOrWhiteSpace($ApiKey)) { $headers['Authorization']='Bearer '+$ApiKey }
-    $uri=$BaseUrl.TrimEnd('/')+'/chat/completions'
-    try {
-        if ((@($headers.Keys)).Count -gt 0) { $response=Invoke-RestMethod -Uri $uri -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $jsonBytes -TimeoutSec $TimeoutSeconds }
-        else { $response=Invoke-RestMethod -Uri $uri -Method Post -ContentType 'application/json; charset=utf-8' -Body $jsonBytes -TimeoutSec $TimeoutSeconds }
-    } catch {
-        $details=Get-LocalAIHttpFailureDetails -Exception $_.Exception
-        $message='Chat completion request failed at {0}: {1}' -f $uri,$_.Exception.Message
-        if (-not [string]::IsNullOrWhiteSpace([string]$details.Status)) { $message += ' (HTTP '+$details.Status+')' }
-        if (-not [string]::IsNullOrWhiteSpace([string]$details.Body)) { $message += ' Response body: '+$details.Body }
-        $wrapped=[System.Exception]::new($message,$_.Exception)
-        $wrapped.Data['Request']=$body; $wrapped.Data['RequestJson']=$json; $wrapped.Data['HttpStatus']=$details.Status; $wrapped.Data['ResponseBody']=$details.Body; $wrapped.Data['PromptTokens']=$promptTokens; $wrapped.Data['ContextLimitTokens']=$contextLimit; $wrapped.Data['SafetyMarginTokens']=$SafetyMarginTokens; $wrapped.Data['RequestedMaxTokens']=$MaxTokens; $wrapped.Data['AppliedMaxTokens']=$appliedMaxTokens
-        throw $wrapped
-    }
+    if ($null -eq $Origin) { throw 'Every product generation call requires an explicit HGC origin. No direct runtime fallback exists.' }
+    $gateway = Invoke-LocalAIGenerationThroughGateway -WorkspaceRoot $WorkspaceRoot -RuntimeId $RuntimeId -Route '/v1/chat/completions' -Request $body -Origin $Origin -TimeoutSeconds $TimeoutSeconds -ApiKey $ApiKey -BenchmarkSessionLease $BenchmarkSessionLease
+    $response=$gateway.Response
     if ($null -eq $response.choices -or (@($response.choices)).Count -eq 0) { throw 'KoboldCpp returned no completion choices.' }
     $choice=$response.choices[0]
     $message=$choice.message
@@ -199,7 +209,9 @@ function Invoke-LocalAIChatCompletion {
     $wasTruncated=($finishReason -eq 'length' -or ($null -ne $completionTokens -and $completionTokens -gt 0 -and $completionTokens -ge $appliedMaxTokens))
     if ([string]::IsNullOrWhiteSpace($content) -and -not $wasTruncated) { throw 'KoboldCpp returned an empty assistant message. Check model console and model-specific sampler settings.' }
     return [pscustomobject]@{
-        Request=$body;Response=$response;Text=$content;ReasoningText=$reasoning;ReasoningSource=$reasoningSource;Model=$ModelId;PresetId=[string]$Preset.Id
+        Request=$body;Response=$response;Gateway=$gateway;RequestId=[string]$gateway.RequestId;AdmissionAttemptId=[string]$gateway.AdmissionAttemptId;DispatchId=[string]$gateway.DispatchId;PayloadSha256=[string]$gateway.PayloadSha256
+        ParentOperationId=[string]$Origin.ParentOperationId;StageId=[string]$Origin.StageId;RuntimeId=$RuntimeId
+        Text=$content;ReasoningText=$reasoning;ReasoningSource=$reasoningSource;Model=$ModelId;PresetId=[string]$Preset.Id
         PromptTokens=[int]$promptTokens;PromptTokenSource='KoboldCppTokenCountPreflight';ContextLimitTokens=[int]$contextLimit;SafetyMarginTokens=[int]$SafetyMarginTokens;RequestedMaxTokens=[int]$MaxTokens;AppliedMaxTokens=[int]$appliedMaxTokens;FinishReason=$finishReason;CompletionTokens=$completionTokens;CompletionTokenSource=$completionTokenSource;WasTruncated=[bool]$wasTruncated;TokenCountMethod='KoboldCpp /api/extra/tokencount with OpenAI chat messages; UTF-8 bytes, no BOM'
     }
 }
