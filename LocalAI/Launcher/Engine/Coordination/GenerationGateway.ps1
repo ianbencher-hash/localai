@@ -295,6 +295,13 @@ function Get-LocalAIGatewayVerifiedEvidenceArtifact {
         if ([bool](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'UnauthorizedClientBlocked') -ne $true) {
             throw 'Negative Gateway evidence does not prove unauthorized direct clients were blocked.'
         }
+        $deniedRuntimeIds = @(Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'DeniedRuntimeIds')
+        foreach ($runtimeId in $requiredRuntimeIds) {
+            if ($deniedRuntimeIds -notcontains $runtimeId) { throw ('Negative Gateway evidence omitted direct-client denial for runtime: ' + $runtimeId) }
+        }
+        if ($deniedRuntimeIds.Count -ne $requiredRuntimeIds.Count) {
+            throw 'Negative Gateway evidence contains an unexpected runtime identity.'
+        }
     }
     return [pscustomobject]@{
         EvidenceId=$expectedEvidenceId
