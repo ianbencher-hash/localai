@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-28 (Engineering architecture PR #18 initial review completed; Design/QC review released with bounded actions; implementation remains unauthorized).
+**Last updated:** 2026-12-28 (PM16 reconciled first-RC architecture closure revision submitted for targeted QC; implementation remains unauthorized).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -2218,3 +2218,24 @@ PM authorizes OM to register/dispatch two bounded documentation/source-only adde
 They report independently to PM; PM reconciles addenda into a new exact architecture revision; targeted QC follow-up afterward. No final architecture acceptance until that sequence completes.
 
 No implementation, prototypes, code edits, tests/harness/CI, target inspection, Open WebUI DB/config/log/endpoint inspection, API/server/process/runtime/model launch, download/install/build/inference/qualification, power/provisioning, RAG/E:\RAG, campaign changes, second Engineering department, merge/release or Executioner work is authorized. Preserve Product Goal-Line v0.1.0, PR16/18 unchanged, model/runtime identities, qualification history, Open WebUI data, E:\RAG and the 72-job campaign.
+
+
+## PM Decision 2026-12-28-16 — reconciled first-RC architecture closure revision
+
+**Current PM disposition:** PM has reconciled Design OM-ORD-022-R1, Engineering OM-ORD-021, PM14/15, QC-ENG-ARCH-006 and the user's clarification into one exact-pin architecture revision. PM16 is submitted for targeted independent QC; it is **not final architecture acceptance** and grants no implementation or target authorization.
+
+**Decision artifact:** `ASSESSMENTS/PM_DECISION_RECONCILED_FIRST_RC_ARCHITECTURE_CLOSURE_2026-12-28.md`, Document ID `PM-DECISION-2026-12-28-16`, version 0.2.0. Commit `8d10a160f182d3da412291ae576df8076779dad3`; exact document blob to be pinned by the verified fetch in this update.
+
+**Departmental inputs:** Engineering OM-ORD-021 receipt [8142647609], PARTIAL FEASIBILITY addendum [8142849668]; Design OM-ORD-022-R1 exact-pin receipt [8143269948], COMPLETE Design addendum [8143341398]. Design is STOPPED after its submission. Engineering is STOPPED after its submission. QC-ENG-ARCH-006 remains a valid PARTIAL report [8142261058], blob `0d2a8657a2df6c8680b98053e6a921afbdeb2c87`.
+
+**PM16 dispositions:** retain PM11 F-via-D; AI Assistant is the sole supported first-RC conversational ingress through Gateway/HGC; fixed workflows, bounded RPG and conversational-quality pack share that route; technical/CLI work remains exclusive HGC/P6-B via Broker; Single Model Launcher is Gateway-only or unavailable for protected-mode generation; Open WebUI history/data is preserved and current endpoint/provider/HGC mediation remain unknown. WFP ALE is the recommended future runtime TCP endpoint control, but it is not implemented and does not block same-user standalone CLI launch. No complete no-bypass guarantee is claimed.
+
+**Process/recovery:** HGC remains sole admission/outcome authority. P6-B remains formal workload authorizer/correlator; native ProcessFactory moves behind Broker; Broker owns normal process/thread/Job control handles and authenticated typed IPC. ProcessExecutionId is allocated before Broker prepare; DispatchId is recorded at the actual ResumeThread boundary. HGC may receive narrowly read-only observer handles while Broker is alive. The user's independent Guardian/Windows-service idea remains explicitly OPEN: Engineering did not complete the requested comparison, target service/guardian presence is unknown, and simultaneous Broker/HGC loss or logoff remains BlockedUnresolved. No automatic retry, termination, power restoration or resource reuse is inferred.
+
+**Quality/evidence:** adopt Design's seven critical semantic-failure classes, six-case/five-dimension worksheet, predeclared N/A matrix, blinding/adjudication contract, two repetitions per case and third for RPG C4/C5. Preserve weights 25/20/20/20/15 and PM's threshold (>=3/4 every dimension, zero critical failures and <=5 weighted points below baseline). Adopt the eight-stage evidence maturity ladder. PM ratifies the proposed future 72-hour schedule: T0, +12, +24, +36, +48, +60 and +72; at least one app restart around +24 and workstation restart around +48 while offline. Idle periods allowed; no continuous generation requirement. No manifest, preflight, semantic pack or 72-hour demonstration is presently passed.
+
+**Exact current source pins:** main `1fb1448b3d5cefcb42e8e716bb8e1d9432af4765`; PR16 open/non-draft/unmerged head `83e9dcbe8155a8b91d1af60bc308428c88c38c61`, base `64e15eebab04608872ad076198a9189541f9000f`; PR18 open/draft/unmerged head `e77ed09c41971d3208715ead26d22c0dda7e1eba`, base `3315fc1c6925b48257605dc89e6c93b48e67915c`; PR19 open/draft/unmerged head `823cdc37801ac108eff7f3a7eab4d4d0f127ca79`, ledger blob `9d3c0af772d26b503f69f406c52288edd1a6e679`. PM14/PM15 and all source blobs are enumerated in the PM16 decision.
+
+**Next:** PM16 explicitly authorizes OM to register and dispatch QC-ENG-ARCH-007 as one targeted, read-only exact-pin review of this revision and the retained PARTIAL findings. QC reports directly to PM. PM alone decides final architecture acceptance. No further Design action under OM-ORD-022-R1; no new Engineering staffing is dispatched.
+
+**Preserve/stop:** Product Goal-Line v0.1.0, PM11/13/14/15, PR16/18 unchanged, model/runtime identities, qualification history, Open WebUI data, `E:\RAG` and prepared 72-job campaign. No implementation, prototypes, tests/harness/CI, target/process/service/Open WebUI inspection, endpoint/API/runtime/model operations, install/build/launch/inference/qualification, power/provisioning, RAG, campaign changes, PR16/18 edits, merge, release, second Engineering department or Executioner work.
