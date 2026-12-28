@@ -276,3 +276,17 @@ Open WebUI provenance: user-recalled historical frontend/KoboldCpp backend and i
 PM adopts retained process-handle / signalled process-object / exit-status evidence as authoritative for exact process termination, with descendant tracking. API health is service readiness, not process-exit proof. Request cancellation, unload, server shutdown, forced termination and resource recovery remain separate.
 
 No second Engineering department now. PM may decide after QC/final architecture disposition. PM authorizes OM to dispatch targeted read-only QC of Decision 14; no implementation, tests, target inspection, database/log/API collection, runtime/power/RAG, E:\RAG, campaign, merge, release or Executioner work is authorized. PM_STATE is authoritative for full restrictions and exact pins.
+
+
+
+## 24. QC-ENG-ARCH-006 disposition and bounded architecture closure (2026-12-28)
+
+PM Decision 15: ASSESSMENTS/PM_DECISION_QC006_PARTIAL_DISPOSITION_AND_BOUNDED_CLOSURE_2026-12-28.md, blob 4b612e022af934fd574574512d17d8f0059f7d26, commit 32f0bc2fa9da1a1cacbd918d9e48014afcf5cc11. QC-ENG-ARCH-006 / OM-ORD-020 report 8142261058, exact blob 0d2a8657a2df6c8680b98053e6a921afbdeb2c87, overall PARTIAL. PM accepts the QC report as valid; PM14 remains the interim controlling first-RC architecture baseline for bounded closure/planning, not final architecture acceptance.
+
+PM directs two bounded documentation/source-architecture addenda through OM:
+- OM-ORD-021 Engineering: classify all relevant ingress, recommend a concrete/falsifiable no-bypass design, reconcile HGC/P6-B process authorization with Broker-exclusive process/Job/thread handle custody, define typed authenticated IPC and ProcessExecutionId/DispatchId evidence flow, Broker death/logoff recovery and descendant/resource hand-back, exact request cancellation binding and sequence/component ownership.
+- OM-ORD-022 Design: user-facing ingress and legacy-client state; critical semantic-failure taxonomy; case-to-dimension scoring/adjudication matrix; evidence maturity ladder; truthful Single Model Launcher/Open WebUI wording.
+
+PM classifies Single Model Launcher as a retained KoboldCpp-only legacy candidate, not a separate direct-generation ingress in protected first-RC; if enabled as a legacy client, it must pass through Gateway/HGC. Open WebUI historical frontend/KoboldCpp backend and initial RAG use are retained; current endpoint/provider/HGC mediation remain unknown. A concrete no-bypass design remains unresolved.
+
+Departments report independently to PM. PM reconciles one new exact architecture revision, then targeted QC follow-up. No final architecture acceptance yet. No implementation, tests, target inspection, Open WebUI data/endpoint collection, runtime/power/RAG, E:\RAG, campaign, merge/release, second Engineering department or Executioner authorization. PM_STATE holds full pins/boundaries.
