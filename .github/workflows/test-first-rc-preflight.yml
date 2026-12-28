@@ -262,54 +262,14 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $artifactId = [string]$env:UPLOADED_ARTIFACT_ID
-          $stepDigest = [string]$env:UPLOADED_ARTIFACT_DIGEST
+          $stepDigest = ([string]$env:UPLOADED_ARTIFACT_DIGEST).Trim()
           if ([string]::IsNullOrWhiteSpace($artifactId) -or $artifactId -notmatch '^[0-9]+$') {
             throw 'Upload action did not return a valid artifact ID.'
           }
-          if ([string]::IsNullOrWhiteSpace($stepDigest) -or $stepDigest -notmatch '^(sha256:)?[0-9a-fA-F]{64}
-
-          $headers = @{
-            Authorization = ('Bearer ' + $env:GITHUB_TOKEN)
-            Accept = 'application/vnd.github+json'
-            'X-GitHub-Api-Version' = '2022-11-28'
-          }
-          $apiUrl = 'https://api.github.com/repos/' + $env:GITHUB_REPOSITORY + '/actions/runs/' + $env:GITHUB_RUN_ID + '/artifacts?per_page=100'
-          $response = Invoke-RestMethod -Method Get -Uri $apiUrl -Headers $headers -ErrorAction Stop
-          $matches = @(
-            $response.artifacts | Where-Object {
-              [string]$_.id -eq $artifactId -and
-              [string]$_.name -eq 'FirstRC_Offline_Preflight_Kit' -and
-              $_.expired -eq $false
-            }
-          )
-          if ($matches.Count -ne 1) {
-            throw ('Expected exactly one non-expired uploaded artifact matching ID ' + $artifactId + '; found ' + $matches.Count)
-          }
-
-          $artifact = $matches[0]
-          $artifactBytes = [Int64]$artifact.size_in_bytes
-          if ($artifactBytes -le 0) {
-            throw 'Enumerated uploaded artifact has an empty or invalid size.'
-          }
-          $apiDigest = [string]$artifact.digest
-          if (-not [string]::IsNullOrWhiteSpace($apiDigest) -and $apiDigest -ne $stepDigest) {
-            throw ('Artifact API digest differs from upload action digest. API=' + $apiDigest + '; action=' + $stepDigest)
-          }
-
-          Write-Host ('UPLOADED_ARTIFACT_ID: ' + $artifact.id)
-          Write-Host ('UPLOADED_ARTIFACT_NAME: ' + $artifact.name)
-          Write-Host ('UPLOADED_ARTIFACT_SIZE_BYTES: ' + $artifactBytes)
-          Write-Host ('UPLOADED_ARTIFACT_SHA256: ' + $stepDigest)
-          Write-Host ('UPLOADED_ARTIFACT_URL: ' + $env:UPLOADED_ARTIFACT_URL)
-          Write-Host ('EXACT_WORKFLOW_RUN_ID: ' + $env:GITHUB_RUN_ID)
-          Write-Host ('EXACT_WORKFLOW_HEAD_SHA: ' + (git -C $env:GITHUB_WORKSPACE rev-parse HEAD))
-
-          $artifactSummary = "### Uploaded artifact receipt`n- Artifact: $($artifact.name) (ID $($artifact.id))`n- Wrapper size: $artifactBytes bytes`n- Wrapper digest: $stepDigest`n- Artifact URL: $env:UPLOADED_ARTIFACT_URL`n- Workflow run: $env:GITHUB_RUN_ID`n- Checked-out source head: $(git -C $env:GITHUB_WORKSPACE rev-parse HEAD)"
-          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $artifactSummary
-) {
+          $stepDigest = $stepDigest -replace '^sha256:', ''
+          if ([string]::IsNullOrWhiteSpace($stepDigest) -or $stepDigest -notmatch '^[0-9a-fA-F]{64}$') {
             throw 'Upload action did not return a valid SHA-256 artifact digest.'
           }
-          $stepDigest = $stepDigest -replace '^sha256:', ''
           $stepDigest = 'sha256:' + $stepDigest.ToLowerInvariant()
 
           $headers = @{
@@ -340,13 +300,14 @@ jobs:
             throw ('Artifact API digest differs from upload action digest. API=' + $apiDigest + '; action=' + $stepDigest)
           }
 
+          $checkedOutHead = (git -C $env:GITHUB_WORKSPACE rev-parse HEAD).Trim().ToLowerInvariant()
           Write-Host ('UPLOADED_ARTIFACT_ID: ' + $artifact.id)
           Write-Host ('UPLOADED_ARTIFACT_NAME: ' + $artifact.name)
           Write-Host ('UPLOADED_ARTIFACT_SIZE_BYTES: ' + $artifactBytes)
           Write-Host ('UPLOADED_ARTIFACT_SHA256: ' + $stepDigest)
           Write-Host ('UPLOADED_ARTIFACT_URL: ' + $env:UPLOADED_ARTIFACT_URL)
           Write-Host ('EXACT_WORKFLOW_RUN_ID: ' + $env:GITHUB_RUN_ID)
-          Write-Host ('EXACT_WORKFLOW_HEAD_SHA: ' + (git -C $env:GITHUB_WORKSPACE rev-parse HEAD))
+          Write-Host ('EXACT_WORKFLOW_HEAD_SHA: ' + $checkedOutHead)
 
-          $artifactSummary = "### Uploaded artifact receipt`n- Artifact: $($artifact.name) (ID $($artifact.id))`n- Wrapper size: $artifactBytes bytes`n- Wrapper digest: $stepDigest`n- Artifact URL: $env:UPLOADED_ARTIFACT_URL`n- Workflow run: $env:GITHUB_RUN_ID`n- Checked-out source head: $(git -C $env:GITHUB_WORKSPACE rev-parse HEAD)"
+          $artifactSummary = "### Uploaded artifact receipt`n- Artifact: $($artifact.name) (ID $($artifact.id))`n- Wrapper size: $artifactBytes bytes`n- Wrapper digest: $stepDigest`n- Artifact URL: $env:UPLOADED_ARTIFACT_URL`n- Workflow run: $env:GITHUB_RUN_ID`n- Checked-out source head: $checkedOutHead"
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $artifactSummary
