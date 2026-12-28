@@ -441,3 +441,7 @@ The four RPG capabilities remain outside R1 and are normalized to **Later releas
 | **Total** | **46** |
 
 Visible workspace label **Tools** maps to stable workspace identity **Other**. This is not a rename of the accepted Design baseline identity and does not create a sixth workspace.
+
+### 10.6 PM Decision 07 technical correction scope
+
+PM Decision 07 / OM-ORD-009 refines P6 process creation, owner-enrollment security, request-boundary evidence and proposed-test contracts. Those details are specified in the ADR, P6 specification and route-inventory addendum. This correction introduces no new product capability or requirement and does not alter capability-to-requirement pairs, roadmap disposition or the accepted Design baseline. The unchanged canonical state remains 46 capability rows, 70 requirement rows, 159 forward and 159 reverse direct pairs with exact set equality, zero unmapped direct product requirements, and roadmap totals 29 First release / 10 Later release / 5 Deferred / 2 Future possibility. All four RPG capabilities remain Later release.

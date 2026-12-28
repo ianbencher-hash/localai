@@ -639,11 +639,11 @@ Route Inventory §10.4 no longer claims Qwen35Inference action classification is
 | P6-A / P6-B specifications | `Projects/LocalAI_MainProject/ENGINEERING_P6A_P6B_PROCESSOR_COORDINATOR_AND_BENCHMARK_BOUNDARY_SPECIFICATIONS_2026-12-27.md` | `c23f6fbf9838c3fdf280560ffceab2654fd08387` | `0bf1e9e27ba4996f3200d3dd12e0ab618c686030` |
 | Engineering rolling slate | `Projects/LocalAI_MainProject/ENGINEERING_ROLLING_SLATE.md` | `b82c47c1e7a47b59d00ac08a8f59aadfcb4a336c` | Resolved externally from the containing Git tree; do not embed this document's own content-derived blob SHA. PR/OM/PM revision pins are the external identity record. |
 
-### 16.8 Previous correction-cycle status and completed reviews
+### 16.8 Historical correction-cycle snapshot — OM-ORD-003 (superseded by §§17–18)
 
-The OM-ORD-003 correction cycle is complete at PR #18 head `be212e8d5d3183755f76da70a6f77037dbafb50c`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`. Engineering published its five-document correction, OM re-fetched and pinned the exact head, and OM-TRACK-005 / OM-TRACK-006 dispatched separate Design and QC delta reviews. Both Design and QC reports were delivered against that exact head (Design: Issue #5 comment `8134322632`; QC: Issue #5 comment `8134378424`). PM then issued Decision 06 and OM-ORD-006 for this next bounded correction. The prior submission/review dispatch is complete; it must not be described as pending.
+This subsection is a historical snapshot of the OM-ORD-003 cycle and must not be read as the current handoff. That correction cycle completed at PR #18 head `be212e8d5d3183755f76da70a6f77037dbafb50c`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`. Engineering submitted the five-document correction; OM pinned it; OM-TRACK-005 / OM-TRACK-006 dispatched separate Design and QC delta reviews; both reports were delivered against that exact head (Design: Issue #5 comment `8134322632`; QC: Issue #5 comment `8134378424`). PM Decision 06 and OM-ORD-006 followed as the next bounded correction. These submissions and reviews are complete historical facts, not pending work.
 
-The current status is **Engineering is executing OM-ORD-006's documentation-only correction**. After this submission, OM must pin the exact new head and five blobs before dispatching the new exact-head QC review and targeted Design confirmation. PM retains final architecture acceptance.
+The subsequent PM06 correction and its Design/QC dispositions are recorded in §17. PM Decision 07 and the OM-ORD-009 cycle supersede this prior-cycle handoff and are recorded in §18. No wording in this historical section makes prior reviews current or reopens them.
 
 The five-file/documentation-only boundary and all stop restrictions remain in force: no source-code, PowerShell/BAT, configuration, installer or test-harness changes; no P6 test execution or harness construction; no target/workstation or ProgramData/Mutex provisioning; no Windows power-setting operation; no process/runtime/model start or inspection; no API request, inference, qualification, benchmark, queue or campaign; no prepared 72-job campaign change; no RAG corpus/index or `E:\RAG` change; no state migration/reset; no merge/release; and no Executioner work.
 
@@ -702,15 +702,15 @@ P6B-T37..T44 define prompt/payload preservation, explicit retry identity, exact-
 
 ### 17.6 Documentation coherence and proposed test accounting
 
-P6 §10 generation-transport baseline now precedes §11 PM05/PM06 product-facing contracts; section numbers remain unchanged. The proposed inventories now enumerate **31 P6-A tests (P6A-T01..T31)** and **44 P6-B tests (P6B-T01..T44)**, 75 total proposed test contracts. None was executed. P6A-T26 and P6B-T31/T33/T34 are expanded without changing their IDs; P6A-T31 and P6B-T35..T44 are additions. Counts are recomputed from the enumerated test lists before final submission.
+P6 §10 generation-transport baseline now precedes §11 PM05/PM06 product-facing contracts; section numbers remain unchanged. At the PM06 historical snapshot, the proposed inventories enumerated **31 P6-A tests (P6A-T01..T31)** and **44 P6-B tests (P6B-T01..T44)**, 75 total proposed test contracts. None was executed. PM07 supersedes these counts with the current 31 P6-A + 45 P6-B = 76 proposed cases recorded in §18.
 
 The slate's own blob identity is resolved from its containing Git tree and recorded only in external PR/OM/PM pins; it is intentionally not included in this document. The same applies to the current self-blob value for this revision.
 
-### 17.7 Engineering correction complete — OM review handoff
+### 17.7 PM06 cycle closeout and PM07 successor handoff
 
-Engineering has completed the OM-ORD-006 correction across the five pinned Markdown documents and independently re-fetched/re-read the saved GitHub contents. Crosswalk equality/roadmap, Qwen35Inference route map, Mutex enrollment/create/open branches, ProcessFactory ownership, process-creation-gap recovery, T19 alternatives, request lifecycle, section order and P6 test-ID/count consistency have passed Engineering's source-level checks. No proposed test has been executed.
+The OM-ORD-006 correction was submitted and pinned. OM-ORD-007 Design confirmation and OM-ORD-008 QC delta review were both dispatched and reported: Design confirmed its scoped UX corrections and PM accepted that confirmation as complete; QC delivered QC-ENG-ARCH-003 PARTIAL and PM accepted that report. The Design confirmation is complete and is not to be repeated merely to duplicate it. The QC PARTIAL findings carry forward into the new QC review.
 
-The exact branch/head/base and five final artifact blob identities are maintained in PR #18 and the Engineering completion report on Issue #5; the rolling slate intentionally does not embed its own blob SHA. PR #18 remains open, draft and unmerged. The next control point is OM's re-fetch/pin of this exact revision and the separate QC delta review plus targeted Design confirmation. PM retains final architecture acceptance.
+PM Decision 07 (`6bb0c01fa3049840eaddd085b118f626125248fc`) then directed OM-ORD-009, which OM dispatched at Issue #5 comment `8135579826`. Engineering acknowledged receipt only after independently re-fetching and matching the exact PM07 blob, PR #18 head/base and all five source blobs; receipt is Issue #5 comment `8135661487`. No edits preceded that receipt. The OM-ORD-009 correction and current exact revision are recorded in §18. Following Engineering submission and OM pinning, the next review is QC only. No repeat Design review is planned unless user-facing behavior materially changes. PM retains final architecture acceptance.
 
 ### 17.8 PM06 corrected artifact blobs (external revision record)
 
@@ -724,3 +724,44 @@ The following are the corrected Git blob identities re-fetched from the Engineer
 | P6-A / P6-B specifications | `7078887a044770e466bb3dcdb2c0f27bcdedb048` |
 
 Proposed test accounting is 31 P6-A cases (P6A-T01..T31) and 44 P6-B cases (P6B-T01..T44), 75 total proposed contracts and zero executions. The accepted Design baseline, 46-capability/70-requirement canonical 159-pair mapping and 29/10/5/2 roadmap remain unchanged.
+
+
+## 18. OM-ORD-009 correction cycle — PM Decision 2026-12-28-07
+
+### 18.1 Authority, exact source revision and receipt
+
+Controlling PM Decision 07 blob: 6bb0c01fa3049840eaddd085b118f626125248fc. OM-ORD-009 was dispatched at Issue #5 comment 8135579826. Engineering receipt was posted at Issue #5 comment 8135661487 before any edits.
+
+Starting PR #18 revision: branch engineering-architecture-slate-2026-12-27; head 036816e2ca1b0b208aacc3e13b7316ef8915d175; base main@3315fc1c6925b48257605dc89e6c93b48e67915c. The five starting blobs were independently re-fetched at that exact head and matched the dispatch pins: ADR 25f09190b0cc05ec1389066460a10c708003334d; Crosswalk ec383434e455b9a65a837b6d211186fb3fd87d17; P6 specification 7078887a044770e466bb3dcdb2c0f27bcdedb048; Route Inventory 5f417089d32af1464784c18a972791250aa5f732; Rolling Slate 940e5e994aae54750a10c16483a97756de1af088.
+
+### 18.2 Mandatory suspended process creation
+
+P6 §4.5.3 and ADR §5.2.4 require native CreateProcessW(CREATE_SUSPENDED) as the only R1 process-creation path for Windows PowerShell 5.1 / .NET Framework 4.8. The order is durable ProcessLaunchIntent → dedicated non-breakaway KILL_ON_JOB_CLOSE Job Object → suspended CreateProcessW → AssignProcessToJobObject → exact IsProcessInJob / JobObjectBasicProcessIdList and job-limit verification → durable ProcessStartedInJob flush/readback → enter the native ResumeThread boundary, durably allocate DispatchId and record ResumeThreadCallEntered/ResumeThreadCallCount → ResumeThread (valid only with prior suspend count exactly 1) → ProcessResumedCount increment. DispatchId does not exist at admission, process creation or ProcessStartedInJob. System.Diagnostics.Process.Start and every unsuspended fallback are prohibited. Unsupported API, assignment, verification or durable-evidence failure means no resume; exact-handle termination and confirmed exit are required or the host remains BlockedUnresolved. This is a proposal, not target API validation.
+
+### 18.3 T36 owner-death fault injection and evidence
+
+P6B-T36 defines six crash injection points: after durable ProcessLaunchIntent; after successful suspended creation before durable child identity; after Job Object assignment before membership/ProcessStartedInJob evidence; after durable ProcessStartedInJob before ResumeThread; immediately after ResumeThread while child active; and after child exit before terminal evidence commit. Every path requires exact child reconciliation or ChildStateUnknown/BlockedUnresolved. Terminal InterruptedOwnerDeath evidence binds campaign/qualification/unit/workload/attempt and ProcessExecutionId, child creation identity, containment/membership, exit state/code and termination reason or explicit unavailable values, output/stream digests or explicit unavailable state, journal durability/readback, DispatchId/boundary counters and processor-policy restoration status. No restore or new generation occurs while child/attempt state is unresolved.
+
+### 18.4 Request lifecycle and actual-boundary no-handoff evidence
+
+P6B-T37/T38 exercise A1 Busy → explicit Retry/A2 Busy → explicit Retry/A3 under one unchanged RequestId and exact payload/hash. Each attempt has a unique AdmissionAttemptId; same-pair replay is idempotent. T43 defines DispatchId at the actual boundary: HTTP transport entry durably allocates DispatchId and increments GenerationDispatchCount, with HttpRequestBytesCommittedCount separately tracking committed bytes; process ResumeThread boundary entry, after durable ProcessStartedInJob, durably allocates DispatchId and increments ResumeThreadCallCount, while ProcessResumedCount increments only on ResumeThread return value 1. ProcessStartCount/ProcessCreatedCount remain creation counters, not workload dispatch. NotSent+zero HTTP bytes or a never-resumed, exact-child-terminated process can prove NoHandoffProven. A crash after a durable boundary-entry marker without result, missing/ambiguous result, uncertain bytes or unconfirmed child exit remains OutcomeUnknown under that same DispatchId. A second attempt/DispatchId requires verified NoHandoffProven plus explicit Retry.
+
+### 18.5 Stage 1 precedence and proposed test accounting
+
+P6B-T45 tests permission denial, integrity/health/recovery blocker, unsupported/unavailable route, disabled action, setup prerequisite and manual-only qualification while HGC is occupied. Each must return its intrinsic Stage 1 outcome rather than Busy, make no HGC admission or generation handoff and preserve eligible non-generation read/view actions.
+
+The proposed inventory is 31 P6-A cases (P6A-T01..T31) and 45 P6-B cases (P6B-T01..T45), **76 unique consecutive proposed cases**. None has been executed. P6A-T25/T26/T29/T31 assert the explicit owner-enrollment/mutex matrix; P6B-T30..T36 cover suspended process launch and owner-death recovery; T37/T38 repeated retry identity; T43 no-handoff evidence; T45 Stage 1 precedence.
+
+### 18.6 Mutex principal/object rights matrix and integrity-key custody
+
+ADR §5.2.2.1 and P6 §3.8.1 contain the principal × object × rights/inheritance/owner matrix for the Global Mutex, ProgramData/Coordination parent directories, enrollment directory/record and transaction-journal directory/files. The proposed dedicated provisioning SID is NT SERVICE\LocalAIEnrollmentProvisioner, distinct from the enrolled runtime OwnerSid; SYSTEM is separately enumerated; no unspecified service or broad user/group grant is permitted. Journal and enrollment rights remain separate, and OWNER RIGHTS limits implicit owner rights on runtime-created journal files.
+
+ADR §5.2.2.2 and P6 §3.8.2 propose a signed canonical record using non-exportable machine CNG RSA-3072/SHA-256 signing, private-key access limited to the designated provisioner, runtime-only public verification against a release-pinned trust anchor, explicit rotation/revocation/backup/key-loss behavior and a stated threat model. This is a proposal for QC/PM review only. No service, key, ACL or target object was provisioned.
+
+### 18.7 Rolling-slate and unchanged product architecture
+
+§16.8 is explicitly a historical OM-ORD-003 snapshot. §17.7 records completed OM-ORD-007/008 Design/QC dispositions and the PM07/OM-ORD-009 handoff. The crosswalk records unchanged capability/requirement mapping and roadmap: 46 capabilities, 70 requirements, 159 direct pairs in each direction with exact equality, and 29/10/5/2 roadmap counts. Accepted Design v0.1 and PM05/PM06 user-facing contracts were preserved; no material UX behavior changed and no repeat Design review is planned.
+
+### 18.8 Submission and next control point
+
+PR #18 remains open, draft and unmerged. The final corrected head/base and five artifact blob identities are maintained externally in PR #18, OM's revision pin and the Engineering completion report on Issue #5. This slate deliberately does not embed its own blob SHA. Engineering source checks are not independent QC; no proposed test was executed and no target evidence was produced. After submission, OM must re-fetch/pin the exact head and all five blobs, then dispatch the separate QC delta review. QC reports technical findings directly to PM. Final architecture acceptance remains withheld and belongs to PM.

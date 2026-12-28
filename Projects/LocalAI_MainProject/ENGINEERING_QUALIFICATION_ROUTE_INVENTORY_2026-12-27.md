@@ -263,7 +263,7 @@ Additional source links:
 This resolves the previous Qwen35Inference action-map gap. It does not remove the separate Open WebUI integration gate. The menu's no-load checks, downloads, builds, runtime stop/recovery and reused-smoke start are not model generation; they must not acquire benchmark processor policy merely because they reside in an inference module.
 
 
-## 11. PM Decision 2026-12-28-05 / PM Decision 2026-12-28-06 — product-facing admission and request lifecycle
+## 11. PM Decision 2026-12-28-05 / 06 / 07 — product-facing admission, request lifecycle and proposed verification
 
 ### 11.1 Workspace naming
 
@@ -322,6 +322,10 @@ The future P6-B hard gate remains unchanged:
 
 Startup wrapper, launch status, health check, port check or a documentation assertion is not proof of either alternative. See P6B-T19.
 
-### 11.5 P6-B request-lifecycle test contract cross-reference
+### 11.5 P6-B request-lifecycle and Stage 1 precedence test cross-reference
 
-The dedicated request-lifecycle group in P6-B (P6B-T37..T44) is the proposed verification surface for prompt/payload/hash preservation; RequestId stability; unique AdmissionAttemptId; same-pair idempotent replay; duplicate suppression; changed-payload new identity; Busy's absent DispatchId and zero transport/process counters; OutcomeUnknown same-DispatchId reconciliation; and the requirement for proof of no first handoff plus explicit user retry before any second dispatch. No test in that group has been executed under this architecture-document order.
+The current P6-B request/eligibility coverage is P6B-T37..T45. T37/T38 exercise repeated Busy → explicit Retry → Busy → explicit Retry under one unchanged RequestId/payload with unique AdmissionAttemptIds and idempotent same-pair replay. T43 requires authoritative, durable no-handoff proof at the actual HTTP and OS process boundaries before any second DispatchId. T45 verifies Stage 1 intrinsic eligibility takes precedence over Busy while HGC is occupied. These are proposed contracts only; none has been executed under this architecture-document order.
+
+### 11.6 PM07 suspended-process and owner-death test contract cross-reference
+
+P6B-T30/T32 require native CreateProcessW(CREATE_SUSPENDED) → AssignProcessToJobObject → IsProcessInJob / JobObjectBasicProcessIdList and job-limit readback → durable ProcessStartedInJob flush/readback → ResumeThread. No unsuspended fallback is permitted. P6B-T31/T33 cover unsupported API, CreateProcessW failure, assignment/membership/limit failure and durable-record failure with no resume and exact-handle exit confirmation or BlockedUnresolved. P6B-T36 injects owner death at six separate transitions and requires full InterruptedOwnerDeath evidence; see P6 §4.5.3 and §4.12. Current proposed inventory is 31 P6-A + 45 P6-B = 76 unique cases, zero executed.
