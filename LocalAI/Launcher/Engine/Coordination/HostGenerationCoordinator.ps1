@@ -575,7 +575,8 @@ function Acquire-LocalAIInteractiveGenerationLease {
             RequestId=[string]$Origin.RequestId;AdmissionAttemptId=$admissionAttemptId
             PayloadSha256=$PayloadSha256.ToLowerInvariant();DispatchId='';DispatchState='NotEntered'
             HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0;HttpRequestBytesCommitted=0
-            Outcome='InProgress';LastEventId='';UpdatedAt=$now
+            Outcome='InProgress';TerminalEvidenceRef='';ResponseSha256='';ErrorSummary='';LeaseReleasedAt=''
+            UnresolvedBlocker='';LastEventId='';UpdatedAt=$now
             RecoveryState=$(if ($abandoned) {'AbandonedOwnerInspectionPassed'} else {'Clean'})
             ProcessorPolicyStatus='NotApplicable'
         }
