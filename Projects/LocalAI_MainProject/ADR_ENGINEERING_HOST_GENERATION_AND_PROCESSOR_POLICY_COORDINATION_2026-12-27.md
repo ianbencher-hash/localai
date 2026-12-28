@@ -92,6 +92,19 @@ A script-level wrapper alone cannot enforce this if Open WebUI or another LocalA
 
 This coordinator controls LocalAI clients. It does not claim to serialize unrelated third-party programs or a user manually calling a loopback runtime API outside supported LocalAI paths. If external runtime clients are to be supported concurrently, that is a separate coordination and security decision.
 
+
+## 4.4 Two-stage requested-action eligibility and HGC admission
+
+The user-facing resolver follows the same two-stage rule specified in the Crosswalk §2.5. Host admission is checked only after the requested action is intrinsically eligible.
+
+**Stage 1 — intrinsic action eligibility:** resolve, in order, permission (unknown fails closed); integrity/health and durable recovery blockers; implementation/route support; explicit disabled policy; known satisfiable setup prerequisites; and exact requested manual-versus-automatic qualification eligibility. Unsupported routes, setup failures and unqualified automatic actions cannot be relabelled Busy merely because a benchmark owns the lane. A permitted manual route remains distinct from an unqualified automatic route.
+
+**Stage 2 — host generation admission:** only a generation request that passes Stage 1 consults the host coordinator. An occupied lane returns Busy, meaning this otherwise eligible request was rejected before dispatch. Unknown coordinator/owner/journal state returns Blocked. Busy is not a capability availability/qualification state and does not disable unrelated non-generation actions such as reading records, diagnostics, settings or campaign evidence.
+
+**Busy presentation:** state that the message was not sent to a model, retain the exact prompt/payload in the originating composer/draft, explain that the LocalAI generation lane is occupied and that the user may explicitly retry after it is released. Do not expose internal mutex, lease or campaign identifiers.
+
+**OutcomeUnknown presentation:** state that the request may already have been sent and is being reconciled against the same DispatchId. Tell the user not to submit it again while reconciliation is unresolved. Do not present a normal Retry control. These outcomes are not interchangeable: Busy is proven pre-dispatch; OutcomeUnknown means a handoff may have started.
+
 ## 5. Synchronization options considered
 
 | Option | Cross-root | Cross-process/session | Process-death behaviour | Access control / owner SID | Assessment |
@@ -187,6 +200,53 @@ A Windows Mutex is thread-affine. The thread that successfully acquires it must 
 - `AbandonedMutexException` means the waiting thread acquired the abandoned mutex. It must inspect the durable journal while it owns the mutex; abandoned does not mean free/clean. Recover only when the recorded and current SID are the pre-authorized owner SID and the transaction state is unambiguously safe. Foreign-SID takeover remains prohibited.
 
 These contracts are architectural requirements and future verification gates. They do not claim Windows PowerShell 5.1 runtime validation has occurred in this PR.
+
+### 5.2.2 Pre-enrolled owner record and protected provisioning source
+
+The owner SID is established **before** the ordinary runtime creates or opens the Global Mutex. It is not inferred from whichever process first reaches the coordinator.
+
+**Canonical provisioning record**
+
+- Use a separate machine-wide protected record at `%ProgramData%\\LocalAI\\CoordinationEnrollment\\v1\\owner-enrollment.json`. This is separate from the writable transaction journal directory so a runtime owner that can append journal records cannot replace or delete its own trust anchor.
+- Provision the record only through a deliberate installer/owner-authorized administrative provisioning operation. Ordinary LocalAI startup/admission is read-only and must not create, enroll, rewrite or rotate the owner record automatically.
+- The record contains schema/version, stable host identity, coordinator name/version, canonical owner SID, the exact approved principal SID/right set for Mutex and journal access, provisioning identity and timestamp, policy revision, and a canonical-content digest or authenticated integrity value.
+- The record and its directory are owned by SYSTEM or the explicitly enrolled provisioning principal. Their protected DACL grants read-only access to the enrolled runtime owner SID and required OS services; write/delete/owner-change rights are restricted to SYSTEM and the designated provisioning principal. The runtime owner SID has no write, delete-child or DACL-modification right on this enrollment path. Do not allow inherited write/delete from parent directories, Users, Authenticated Users or Everyone.
+- The journal directory has its own separately verified DACL, allowing only the enrolled owner SID and approved OS principal(s) the operational access needed to create/append/replace journal records. It must not grant those journal rights over the enrollment directory.
+- Before any mutex probe/create, verify the enrollment path is the canonical local ProgramData path, that no path component/file is a reparse point or redirected location, that file type/owner/DACL/inheritance match the protected provisioning policy, that the runtime identity equals the recorded owner SID, and that schema, host, coordinator name/version, approved principals/rights and integrity value validate. Missing, malformed, stale, tampered, unreadable or mismatched enrollment is CoordinatorUnavailable/Blocked. No baseline read, mutex acquisition, policy write or generation is permitted.
+- Changing the owner SID or approved-principal set requires a separate authorized provisioning/maintenance operation with preserved prior record and explicit re-verification. It is not a first-run or recovery side effect.
+
+The protected ACL is the primary write-prevention boundary; the canonical digest/authenticated integrity value detects unexpected content changes. The exact integrity-key custody/rotation mechanism remains a provisioning implementation decision and must be reviewed before implementation. It cannot be replaced by a self-hash stored in the same freely writable record.
+
+### 5.2.3 Deterministic Mutex probe/create/open decision flow
+
+All branches below execute only after the owner-enrollment record and ProgramData security policy have passed verification. The Global name is fixed, canonical and versioned; do not accept a caller-supplied mutex name.
+
+**A. Probe for an existing named Mutex using minimum operational rights**
+
+Call `Mutex.OpenExisting(name, MutexRights.Synchronize | MutexRights.Modify | MutexRights.ReadPermissions)`.
+
+- **Success:** this is an existing-object candidate. Immediately read the actual owner and complete relevant DACL with `GetAccessControl()`; validate exact owner and approved ACE/right policy before acquiring/waiting. Successful limited-rights open alone is not proof of trusted ACL.
+- **`UnauthorizedAccessException`:** the named Mutex exists but the caller does not have the requested limited rights. This is access denial, not absence. Fail closed immediately; do not try the secured constructor, request broader rights or rewrite ACL.
+- **`WaitHandleCannotBeOpenedException`:** documented missing-name candidate (or same-name incompatible synchronization-object type/invalid name). The fixed name/namespace is validated before this probe. Proceed to the secured creation attempt only as a candidate; the creation result/exception must resolve the race and type-collision case.
+- **Other exception** (including invalid name/namespace, path, I/O or argument errors): treat as invalid/unknown coordinator state and fail closed. Do not interpret these as missing.
+
+**B. Attempt secured creation only after the validated missing-name candidate**
+
+Call the .NET Framework `Mutex(Boolean, String, Boolean, MutexSecurity)` constructor with `initiallyOwned=false`, the fixed Global name, the prebuilt restrictive descriptor and an output `createdNew` flag.
+
+- **Returns with `createdNew == true`:** a new object was created. Read the real owner/DACL back and verify the actual descriptor against enrollment before any WaitOne/acquisition. A failed readback or mismatch disposes the handle and blocks.
+- **Returns with `createdNew == false`:** another process won the create/open race after the missing-name probe. The constructor-supplied MutexSecurity was ignored for that existing object. Dispose this constructor handle, then call OpenExisting with exactly `Synchronize | Modify | ReadPermissions`; read back and verify the actual owner/DACL. If that limited open or verification fails, block. Do not use the constructor handle as proof of descriptor or rights.
+- **Throws `UnauthorizedAccessException`:** per the .NET Framework constructor contract, the named mutex already exists with access-control security but the caller lacks `MutexRights.FullControl`. Treat this as the concurrent-existing-object/access branch, not absence. Call OpenExisting with exactly `Synchronize | Modify | ReadPermissions`; if it succeeds, inspect the actual owner and full relevant DACL and accept only the exact enrolled policy. If it fails, including limited-rights `UnauthorizedAccessException`, fail closed. Never retry with FullControl or broader rights.
+- **Throws `WaitHandleCannotBeOpenedException`:** the name is not a usable Mutex (for example, a different synchronization-object type occupies it) or is invalid. Fail closed as a name collision/invalid coordinator; do not retry creation.
+- **Any other exception:** fail closed as an uncertain create/open result. Preserve evidence; do not retry with broader permissions or infer that the mutex is absent.
+
+**C. Final pre-acquisition invariant**
+
+After either an existing-object or newly-created-object branch, the actual owner SID and full relevant DACL must match the pre-enrolled policy. Only then may the owning thread wait/acquire the Mutex, capture its ManagedThreadId, inspect the durable journal and proceed to the lock-before-final-baseline transaction sequence. An object name, `createdNew` result, successful OpenExisting call or successful wait alone is insufficient without the security-descriptor check.
+
+**D. Create/open race and uncertainty**
+
+The initial missing-name probe is not a reservation. Another process may create the name before the secured constructor. Both `createdNew == false` and the constructor's documented FullControl `UnauthorizedAccessException` route explicitly back to limited-rights OpenExisting plus real DACL verification. If the object disappears, changes type, produces an ambiguous result or cannot be opened/inspected during that transition, stop and require a new independent admission attempt after the state is understood. Do not loop, silently recreate, use an unverified object or perform a final baseline read/policy write/generation on an uncertain branch.
 
 ### 5.3 Durable journal and lease identity
 
@@ -406,3 +466,23 @@ Busy rejects before dispatch and is not queued. Preserve the exact unsent payloa
 ### 14.4 Open WebUI status
 
 Open WebUI direct-runtime generation remains unsupported/unavailable as a protected LocalAI route until the actual generation request path is proven to pass this HGC or the unsupported direct path is prevented in the supported product configuration and independently verified. Startup wrappers and pre-checks are not admission. AI Assistant direct single-model chat remains a supported first-class route through ordinary HGC InteractiveRequest admission.
+
+## 15. PM Decision 2026-12-28-06 — action eligibility, replay and Open WebUI presentation
+
+### 15.1 Two-stage resolver
+
+The host coordinator does not decide whether a capability is intrinsically supported. Evaluate the requested action first: permission; unknown/integrity/health and durable recovery blockers; implementation/route support; disabled state; known setup prerequisites; and the requested manual-versus-automatic qualification/use eligibility. Only an otherwise executable generation action checks live host admission. An occupied lane returns Busy; intrinsic denial, Blocked, unsupported/unavailable, Disabled, Setup required or Manual use only remains the visible controlling state. A benchmark lease cannot mask a setup, support, permission or qualification problem. Busy only affects generation and does not blanket-block unrelated non-generation actions.
+
+### 15.2 Replay and explicit retry
+
+The same `RequestId + AdmissionAttemptId` replay is idempotently reconciled and cannot create another admission attempt or dispatch. Explicit user Retry after a proven admission rejection creates a new AdmissionAttemptId with the same RequestId and unchanged payload/hash. A changed payload gets a new RequestId. Busy records the admission attempt but has no DispatchId and proves zero actual generation dispatches/process starts. DispatchId is created only for an admitted actual handoff. A possibly-started handoff with lost outcome becomes OutcomeUnknown and is reconciled using the same DispatchId; no resend is allowed without proof of no prior handoff plus explicit user Retry.
+
+### 15.3 Distinct Busy / OutcomeUnknown copy and actions
+
+- Busy says the prompt was **not sent**, preserves the exact prompt in its composer/draft, explains that the host generation lane is occupied, and offers explicit retry after release. It does not expose campaign/lease internals or imply unrelated non-generation work is unavailable.
+- OutcomeUnknown says the request **may already have been sent**, that the same DispatchId is being reconciled, and **not to submit it again while unresolved**. It does not offer an ordinary retry action.
+
+### 15.4 Open WebUI application and LocalAI route are separate
+
+The external Open WebUI application may be installed/launchable for its own uses even when its direct-runtime LocalAI integration is unsupported/unverified. UI must represent those as independent status facts. Do not mark the entire external app unavailable because the LocalAI route is unsupported, and do not present an Open WebUI tile/action as protected LocalAI chat while that route lacks actual HGC request-level proof. Explain the unprotected integration and provide the explicit supported **Open AI Assistant** action for LocalAI single-model chat through common HGC `InteractiveRequest` admission. The future actual-transport mediation/effective-prevention gate remains mandatory and requires independent QC proof.
+
