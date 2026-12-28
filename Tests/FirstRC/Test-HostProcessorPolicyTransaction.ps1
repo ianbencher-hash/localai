@@ -191,7 +191,7 @@ $r=Invoke-TestBenchmarkBegin
 $script:FakePower.ActiveScheme=$script:OtherScheme
 $complete=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
 Assert-Equal 'RestoredVerified' $complete.Status 'recorded original scheme is restored directly'
-Assert-Equal $script:OtherScheme $script:FakePower.ActiveScheme 'active scheme remains the user's selection'
+Assert-Equal $script:OtherScheme $script:FakePower.ActiveScheme 'active scheme remains the selected user scheme'
 Assert-Equal ([UInt32]100) (Get-TestPowerValue 'AC' $script:OriginalScheme) 'AC restores to recorded scheme GUID'
 Assert-Equal ([UInt32]100) (Get-TestPowerValue 'DC' $script:OriginalScheme) 'DC restores to recorded scheme GUID'
 
