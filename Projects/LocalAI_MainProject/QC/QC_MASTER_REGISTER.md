@@ -261,3 +261,23 @@ Required additions/clarifications:
 - **P6 section order:** confirmed §11 precedes §10; move the complete §10 block before §11 without substantive edits.
 
 The exact source/API evidence and detailed findings are in the canonical report. This review did not modify Engineering/Design files or perform target operations.
+
+
+## 11. Engineering Architecture PM06 Delta Review — PR #18 (2026-12-28)
+
+**Review record:** QC-ENG-ARCH-003, OM-ORD-008 / OM-TRACK-009.  
+**Canonical report:** `EngineeringArchitectureReview/QC_ENGINEERING_ARCHITECTURE_PM06_DELTA_REVIEW_2026-12-28.md`  
+**Exact reviewed PR #18 head:** `036816e2ca1b0b208aacc3e13b7316ef8915d175`; base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`. All five changed path blobs were independently re-fetched at this head and matched OM-ORD-008.
+
+**Disposition: PARTIAL.** The PM06 document corrections are substantially present. QC confirms the two-stage eligibility rule; RequestId/AdmissionAttemptId/DispatchId contract; distinct Busy and OutcomeUnknown presentation; Open WebUI availability distinction and Open AI Assistant fallback; protected owner enrollment and deterministic Mutex branches; internal HGC/P6-B ProcessFactory ownership; expanded GT-08/GT-09 negative classes; T19 alternatives; and the complete proposed test inventory.
+
+Remaining material findings:
+- P6-B does not mandate a suspended process-creation API for the documented Windows PowerShell 5.1 / .NET Framework 4.8 host or prohibit an unsuspended Process.Start fallback. Require native CREATE_SUSPENDED or an equivalent approved mechanism, Job Object assignment/verification, durable ProcessStartedInJob, then resume; fail closed otherwise.
+- P6B-T36 needs discrete process-creation/owner-death fault points and explicit child-exit/InterruptedOwnerDeath evidence assertions.
+- T43 needs authoritative durable actual-boundary proof that a prior attempt had no handoff. T37/T38 should prove unique AdmissionAttemptId across repeated Busy/retry cycles. No case directly tests Stage 1 eligibility precedence while HGC is occupied.
+- The owner-enrollment flow is materially improved, but its exact principal × object × rights matrix is not listed in the architecture; integrity-key custody remains a provisioning decision for review before implementation.
+- Engineering slate §16.8 still says OM-ORD-006 is in execution; §17.7 still lists OM pin/dispatch as the next control point after those actions completed.
+
+Regression checks PASS: 46 capabilities, 70 requirements, 159/159 exact direct pairs, zero unmapped direct product requirements, roadmap 29/10/5/2, all RPG capabilities Later release and outside R1, and all 25 Qwen35Inference options mapped. P6 §10 remains before §11 and is byte-for-byte identical to the prior pinned P6 §10 block. QC parsed 31 unique P6-A and 44 unique P6-B IDs with no gaps/duplicates; all 75 remain proposed and unexecuted.
+
+Full evidence and official API references are in the canonical report. QC did not modify Engineering/Design documents, execute tests, create a harness, or perform target/runtime/power/ProgramData/Mutex/API/inference/benchmark/queue/RAG operations. PR #18 remains open, draft and unmerged; PM final architecture acceptance remains pending.
