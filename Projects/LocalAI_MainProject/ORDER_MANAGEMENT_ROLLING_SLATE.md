@@ -92,7 +92,7 @@ The user has made Option C the general standing instruction for all departments 
 
 Do not ask the user to paste full reports when authoritative durable records are accessible. Use relevant excerpts only when material nuance or a user-only constraint is not preserved in the linked sources. Request the full text only when the authoritative source is inaccessible, ambiguous or materially incomplete. A bare one-line trigger without authority, links, exact pins and scope is insufficient for consequential work.
 
-Every recipient must verify live state and exact pins before acting; Option C changes the handoff format, not technical scope, departmental independence, receipt gates, stop conditions or authority boundaries.
+Every recipient must verify live state and exact pins before acting; Option C changes the handoff format, not technical scope, departmental independence, receipt gates, stop conditions or authority boundaries. The general user-level directive is published at [Issue #5 comment 8136650330](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8136650330).
 ## 3. Independence and separation of duties
 
 QC must be able to challenge work without OM or Engineering filtering the substance of its findings. OM may ask whether a review was received, whether it identifies the exact revision, and whether the assigned review scope was addressed. OM must not decide that a technical challenge is valid/invalid, mark QC findings resolved, or treat absence of a QC objection as acceptance.
