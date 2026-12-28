@@ -46,12 +46,6 @@ $brokerGuard = $hgcText.IndexOf('P6-A host-wide processor transaction provider i
 Assert-True ($beginIndex -ge 0 -and $brokerGuard -gt $beginIndex) 'Benchmark session must fail closed while P6-A is not implemented.'
 Assert-True ($enrollmentIndex -lt 0 -and $powerReadIndex -lt 0) 'The blocked benchmark stub must not access OwnerSid enrollment or power-policy APIs.'
 
-$beginIndex = $hgcText.IndexOf('function Begin-LocalAIBenchmarkSession',[System.StringComparison]::Ordinal)
-$brokerGuardIndex = $hgcText.IndexOf('$null -eq $script:LocalAIHgcBrokerClient',$beginIndex,[System.StringComparison]::Ordinal)
-$enrollmentIndex = $hgcText.IndexOf('Get-LocalAIHgcEnrollmentTrust',$beginIndex,[System.StringComparison]::Ordinal)
-$powerReadIndex = $hgcText.IndexOf('Get-LocalAIHgcPowerActiveScheme',$beginIndex,[System.StringComparison]::Ordinal)
-Assert-True ($beginIndex -ge 0 -and $brokerGuardIndex -gt $beginIndex) 'Benchmark session must contain an explicit Broker-initialization guard.'
-Assert-True ($enrollmentIndex -gt $brokerGuardIndex -and $powerReadIndex -gt $brokerGuardIndex) 'Missing Broker must block before enrollment/power-policy access.'
 Assert-True ($hgcText.Contains('P6-A host-wide processor transaction provider is not yet implemented')) 'The current HGC benchmark entrypoint must identify its actual P6-A blocker.'
 Assert-True (-not (Test-Path -LiteralPath $brokerPath -PathType Leaf)) 'This revision must report the current Broker implementation gap, not silently claim P6-B is present.'
 
