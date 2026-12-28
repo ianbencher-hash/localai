@@ -21,6 +21,19 @@ foreach($path in @($script:HgcPath,$script:ProviderPath)){
 . $script:HgcPath
 . $script:ProviderPath
 
+$script:CompleteCore = (Get-Command Complete-LocalAIHostProcessorPolicyTransaction -CommandType Function).ScriptBlock
+function Complete-LocalAIHostProcessorPolicyTransaction {
+    param([Parameter(Mandatory=$true)]$Lease,[Parameter(Mandatory=$true)][ValidateSet('NoInferenceCompleted','FailedBeforeDispatch','OutcomeUnknown')][string]$Outcome,[string]$ErrorSummary='')
+    $raw=@(& $script:CompleteCore -Lease $Lease -Outcome $Outcome -ErrorSummary $ErrorSummary)
+    Write-Host ('P6A_COMPLETE_CORE_OUTPUT_COUNT: '+$raw.Count)
+    for($i=0;$i -lt $raw.Count;$i++){
+        $item=$raw[$i]
+        $properties=@($item.PSObject.Properties | ForEach-Object Name)
+        Write-Host ('P6A_COMPLETE_CORE_OUTPUT[{0}]: TYPE={1}; PROPERTIES={2}' -f $i,$item.GetType().FullName,($properties -join ','))
+    }
+    return $raw
+}
+
 function Get-LocalAIHgcEnrollmentTrust { param([string]$WorkspaceRoot) return $script:FixtureContext }
 function Get-LocalAIHgcJournalRoot { param([string]$ProvisioningPrincipalSid) return $script:FixtureRoot }
 function Open-LocalAIHgcVerifiedMutex { param($EnrollmentContext) return [System.Threading.Mutex]::OpenExisting($script:FixtureMutexName) }
