@@ -40,6 +40,41 @@ function ConvertTo-LocalAIGatewayUtcTimestamp {
     return $parsed.ToUniversalTime()
 }
 
+function Test-LocalAIGatewayCertificateChain {
+    param([Parameter(Mandatory=$true)]$Certificate)
+    $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+    try {
+        $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::Offline
+        $chain.ChainPolicy.RevocationFlag = [System.Security.Cryptography.X509Certificates.X509RevocationFlag]::ExcludeRoot
+        $chain.ChainPolicy.VerificationFlags = [System.Security.Cryptography.X509Certificates.X509VerificationFlags]::NoFlag
+        $chain.ChainPolicy.VerificationTime = [DateTime]::UtcNow
+        $chain.ChainPolicy.UrlRetrievalTimeout = [TimeSpan]::FromSeconds(5)
+        if (-not $chain.Build($Certificate)) {
+            $status = @($chain.ChainStatus | ForEach-Object { [string]$_.Status + ':' + [string]$_.StatusInformation.Trim() }) -join '; '
+            throw ('Package signer certificate chain/revocation validation failed: ' + $status)
+        }
+        $unacceptable = @($chain.ChainStatus | Where-Object {
+            $_.Status -in @(
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::Revoked,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::RevocationStatusUnknown,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::OfflineRevocation,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::NotTimeValid,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::NotSignatureValid,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::UntrustedRoot,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::PartialChain
+            )
+        })
+        if ($unacceptable.Count -gt 0) {
+            $status = @($unacceptable | ForEach-Object { [string]$_.Status + ':' + [string]$_.StatusInformation.Trim() }) -join '; '
+            throw ('Package signer certificate chain/revocation state is unacceptable: ' + $status)
+        }
+        return $true
+    }
+    finally {
+        $chain.Dispose()
+    }
+}
+
 function Test-LocalAIGatewaySignerCertificate {
     param(
         [Parameter(Mandatory=$true)]$Certificate,
@@ -56,38 +91,10 @@ function Test-LocalAIGatewaySignerCertificate {
     if ($Certificate.NotBefore.ToUniversalTime() -gt $now -or $Certificate.NotAfter.ToUniversalTime() -le $now) {
         throw ($Purpose + ' signing certificate is not currently within its validity period.')
     }
-
-    $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
-    try {
-        $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::Offline
-        $chain.ChainPolicy.RevocationFlag = [System.Security.Cryptography.X509Certificates.X509RevocationFlag]::ExcludeRoot
-        $chain.ChainPolicy.VerificationFlags = [System.Security.Cryptography.X509Certificates.X509VerificationFlags]::NoFlag
-        $chain.ChainPolicy.VerificationTime = $now
-        $chain.ChainPolicy.UrlRetrievalTimeout = [TimeSpan]::FromSeconds(5)
-        if (-not $chain.Build($Certificate)) {
-            $status = @($chain.ChainStatus | ForEach-Object { [string]$_.Status + ':' + [string]$_.StatusInformation.Trim() }) -join '; '
-            throw ($Purpose + ' signer certificate chain/revocation validation failed: ' + $status)
-        }
-        $unacceptable = @($chain.ChainStatus | Where-Object {
-            $_.Status -in @(
-                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::Revoked,
-                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::RevocationStatusUnknown,
-                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::OfflineRevocation,
-                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::NotTimeValid,
-                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::NotSignatureValid,
-                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::UntrustedRoot,
-                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::PartialChain
-            )
-        })
-        if ($unacceptable.Count -gt 0) {
-            $status = @($unacceptable | ForEach-Object { [string]$_.Status + ':' + [string]$_.StatusInformation.Trim() }) -join '; '
-            throw ($Purpose + ' signer certificate chain/revocation state is unacceptable: ' + $status)
-        }
-        return $true
+    if (-not (Test-LocalAIGatewayCertificateChain -Certificate $Certificate)) {
+        throw ($Purpose + ' signing certificate chain/revocation validation failed.')
     }
-    finally {
-        $chain.Dispose()
-    }
+    return $true
 }
 
 function Get-LocalAIGatewayContainedEvidenceFile {
