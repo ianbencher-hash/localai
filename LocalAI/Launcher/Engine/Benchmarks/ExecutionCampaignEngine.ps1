@@ -40,6 +40,41 @@ if($script:ECConfig.PSObject.Properties.Name -contains 'KoboldCppPort' -and [int
 $script:ECApiKey=''
 if($script:ECConfig.PSObject.Properties.Name -contains 'KoboldCppApiKey'){$script:ECApiKey=[string]$script:ECConfig.KoboldCppApiKey}
 
+function New-ECBenchmarkGenerationOrigin {
+    param([Parameter(Mandatory=$true)]$Job,[Parameter(Mandatory=$true)][string]$StageId,[string]$ParentOperationId='')
+    $parent=if([string]::IsNullOrWhiteSpace($ParentOperationId)){[string]$Job.JobId}else{$ParentOperationId}
+    return [pscustomobject]@{
+        OriginKind='BenchmarkCampaign';RequestId=[Guid]::NewGuid().ToString('N')
+        WorkspaceId='LocalAI.ExecutionCampaign';CampaignId=[string]$script:ECManifest.CampaignId
+        JobId=[string]$Job.JobId;AttemptId=([string]$Job.Attempts+'-'+[Guid]::NewGuid().ToString('N'))
+        StageId=$StageId;ParentOperationId=$parent;StageRole=[string](Get-ECProperty -Object $Job -Name 'Role' -Default $Job.Phase)
+        StageSequence=1;QualificationLink='LegacyExecutionCampaign'
+    }
+}
+function Begin-ECBenchmarkSession {
+    param([Parameter(Mandatory=$true)][string]$Phase,[Parameter(Mandatory=$true)]$Job)
+    $origin=[pscustomobject]@{
+        OriginKind='BenchmarkCampaign';RequestId=[Guid]::NewGuid().ToString('N')
+        WorkspaceId='LocalAI.ExecutionCampaign';CampaignId=[string]$script:ECManifest.CampaignId
+        JobId=[string]$Job.JobId;AttemptId=('session-'+[Guid]::NewGuid().ToString('N'))
+        StageId=($Phase+'_session');ParentOperationId=[string]$Job.JobId;StageRole='BenchmarkSession'
+    }
+    $policyJson=ConvertTo-ECJson -Object $script:ECManifest.ExecutionPolicy
+    $policyHash=Get-ECHashText -Text $policyJson
+    $admission=Begin-LocalAIBenchmarkSession -WorkspaceRoot $script:ECWorkspace -Origin $origin -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent) -FrozenPolicyHash $policyHash -FrozenPlanHash $script:ECManifestHash
+    if([string]$admission.Status -ne 'Admitted' -or $null -eq $admission.Lease){throw ('HGC benchmark session admission '+[string]$admission.Status+': '+[string]$admission.Reason+'. No generation or campaign attempt was dispatched.')}
+    Write-Host ('HGC benchmark session admitted: '+[string]$admission.Lease.LeaseId+' | phase='+$Phase+' | plan='+$script:ECManifestHash) -ForegroundColor Cyan
+    return $admission.Lease
+}
+function Complete-ECBenchmarkSession {
+    param([Parameter(Mandatory=$true)]$Lease,[string]$Outcome='Completed',[string]$ErrorSummary='')
+    $result=Complete-LocalAIBenchmarkSession -Lease $Lease -Outcome $Outcome -ErrorSummary $ErrorSummary
+    $color='Red';if([string]$result.Status -eq 'RestoredVerified'){$color='Green'}
+    Write-Host ('HGC benchmark session finalization: '+[string]$result.Status+' | policy='+[string]$result.ProcessorPolicyStatus+' | outcome='+[string]$result.Outcome) -ForegroundColor $color
+    if([string]$result.Status -ne 'RestoredVerified'){throw ('HGC benchmark session remains blocked: '+[string]$result.Reason)}
+    return $result
+}
+
 function Get-ECListenerPid {
     param([int]$Port)
     try {
@@ -639,7 +674,7 @@ function Save-ECRunRecord {
     return $Record
 }
 function Invoke-ECLegacyJob {
-    param($Job,$Model,$Binding,$SceneInfo=$null)
+    param($Job,$Model,$Binding,$SceneInfo=$null,$BenchmarkSessionLease)
     if($null -eq $SceneInfo){if([string]$Job.Phase -eq 'BM_DISTILL_GEMMA_COMPARE'){$SceneInfo=Get-ECDistillContinuationSceneInfo -Job $Job}else{$SceneInfo=Get-ECScene -SceneId ([string]$Job.SceneId)}}
     $runtimeContext=Get-LocalAIActiveModelContext -WorkspaceRoot $script:ECWorkspace -BaseUrl $script:ECBaseUrl -Port ([int]([uri]$script:ECBaseUrl).Port)
     if(-not [string]::Equals([string]$runtimeContext.ModelFile,[string]$Binding.ModelFile,[StringComparison]::OrdinalIgnoreCase)){throw 'Runtime API/model identity mismatch.'}
@@ -648,8 +683,10 @@ function Invoke-ECLegacyJob {
     if([string]$Job.Phase -in @('BM_DISTILL_GEMMA_COMPARE','GEMMA_G4_VIABILITY_3072')){$requiredContext=3072}
     $plan=Get-ECContextPlan -ModelId ([string]$Job.ModelId) -ModelFile ([string]$Binding.ModelFile) -Profile $resolved.Profile -SceneInfo $sceneInfo -RequiredContextTokens $requiredContext
     $preset=[pscustomobject]@{Id=[string]$Job.PresetId;Name=[string]$Job.PresetId;Parameters=$Job.Parameters}
+    if($null -eq $BenchmarkSessionLease){throw 'Legacy benchmark generation requires the active HGC BenchmarkSession lease.'}
+    $origin=New-ECBenchmarkGenerationOrigin -Job $Job -StageId 'legacy_generation' -ParentOperationId ([string]$Job.JobId)
     $start=Get-Date
-    $result=Invoke-LocalAIChatCompletion -BaseUrl $script:ECBaseUrl -ModelId ([string]$runtimeContext.ModelId) -SystemPrompt ([string]$sceneInfo.Scene.SystemPrompt) -UserPrompt ([string]$sceneInfo.Scene.UserPrompt) -Preset $preset -ModelProfile $resolved.Profile -MaxTokens ([int]$sceneInfo.Scene.MaxTokens) -TimeoutSeconds 3600 -ApiKey $script:ECApiKey -RequireFullOutputBudget
+    $result=Invoke-LocalAIChatCompletion -WorkspaceRoot $script:ECWorkspace -Origin $origin -BenchmarkSessionLease $BenchmarkSessionLease -RuntimeId 'KoboldCpp' -BaseUrl $script:ECBaseUrl -ModelId ([string]$runtimeContext.ModelId) -SystemPrompt ([string]$sceneInfo.Scene.SystemPrompt) -UserPrompt ([string]$sceneInfo.Scene.UserPrompt) -Preset $preset -ModelProfile $resolved.Profile -MaxTokens ([int]$sceneInfo.Scene.MaxTokens) -TimeoutSeconds 3600 -ApiKey $script:ECApiKey -RequireFullOutputBudget
     $choice=@(Get-ECProperty -Object $result.Response -Name 'choices' -Default @())|Select-Object -First 1
     $message=Get-ECProperty -Object $choice -Name 'message' -Default $null
     $trace=Get-ECProperty -Object $message -Name 'reasoning_content' -Default $null
@@ -670,6 +707,7 @@ function Invoke-ECLegacyJob {
         ModelProfileId=$Binding.Profile.Id;ModelProfileSHA256=(Get-ECSha256 -Path $Binding.ProfilePath);ModelProfileLastWriteTimeUtc=$profileInfo.LastWriteTimeUtc.ToString('o')
         RuntimeId='KoboldCpp';RuntimeExecutable=(Join-Path $script:ECWorkspace ([string]$script:ECConfig.KoboldCppExecutable));RuntimeSHA256=(Get-ECSha256 -Path (Join-Path $script:ECWorkspace ([string]$script:ECConfig.KoboldCppExecutable)));ApiModelId=$runtimeContext.ModelId;SceneId=$Job.SceneId;ScenePath=$sceneInfo.Path;SceneSHA256=$sceneInfo.SHA256
         PromptSHA256=$plan.PromptSHA256;PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;PresetApplicationStatus='Serialized in API request; runtime effect not independently confirmed'
+        ParentOperationId=[string]$origin.ParentOperationId;StageId=[string]$origin.StageId;RequestId=[string]$result.RequestId;AdmissionAttemptId=[string]$result.AdmissionAttemptId;DispatchId=[string]$result.DispatchId;PayloadSHA256=[string]$result.PayloadSha256;BenchmarkSessionLeaseId=[string]$BenchmarkSessionLease.LeaseId
         Repetition=$Job.Repetition;ContextPlan=$plan;ContextTokens=$plan.ContextTokens;Request=$result.Request;Response=$result.Response
         RequestSHA256=(Get-ECHashText -Text (ConvertTo-ECJson -Object $result.Request));PromptTokens=$result.PromptTokens;PromptTokenSource=[string]$result.PromptTokenSource;RequestedMaxTokens=$result.RequestedMaxTokens
         AppliedMaxTokens=$result.AppliedMaxTokens;CompletionTokens=$result.CompletionTokens;CompletionTokenSource=[string]$result.CompletionTokenSource;TokenUsageStatus=if($null -ne $result.PromptTokens -and $null -ne $result.CompletionTokens){'Complete'}elseif($null -ne $result.PromptTokens -or $null -ne $result.CompletionTokens){'Partial'}else{'Unavailable'};FinishReason=$result.FinishReason;WasTruncated=[bool]$result.WasTruncated
