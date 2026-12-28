@@ -166,6 +166,13 @@ function Get-LocalAIGatewayEvidenceField {
     return $property.Value
 }
 
+function Get-LocalAIGatewayRequiredRuntimeBuilds {
+    return @{
+        KoboldCpp = '6943814a54ffdbf7b28d9097882cce866bbca237c35598ba91881932bf2234ac'
+        'RustingStrata-1.8.9-Vulkan' = 'a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6'
+    }
+}
+
 function Test-LocalAIGatewayRuntimeBuildMap {
     param(
         [Parameter(Mandatory=$true)]$RuntimeBuilds,
@@ -369,7 +376,8 @@ function Test-LocalAIGatewayNoBypassGate {
     if ([string]$policy.VerifiedWindowsBuild -ne [string]$os.BuildNumber) {
         throw 'Gateway no-bypass evidence was verified on a different Windows build.'
     }
-    Test-LocalAIGatewayRuntimeBuildMap -RuntimeBuilds $policy.RuntimeBuilds -ExpectedRuntimeBuilds $policy.RuntimeBuilds -FieldName 'Policy RuntimeBuilds' | Out-Null
+    $requiredRuntimeBuilds = Get-LocalAIGatewayRequiredRuntimeBuilds
+    Test-LocalAIGatewayRuntimeBuildMap -RuntimeBuilds $policy.RuntimeBuilds -ExpectedRuntimeBuilds $requiredRuntimeBuilds -FieldName 'Policy RuntimeBuilds' | Out-Null
 
     $maximumAgeHours = [int]$policy.EvidenceMaxAgeHours
     if ($maximumAgeHours -lt 1 -or $maximumAgeHours -gt 168) {
@@ -436,7 +444,7 @@ function Get-LocalAIGatewayRuntimeEndpoint {
             }
             $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
             $port = 5001
-            $expectedSha256 = '6943814a54ffdbf7b28d9097882cce866bbca237c35598ba91881932bf2234ac'
+            $expectedSha256 = [string](Get-LocalAIGatewayRequiredRuntimeBuilds)['KoboldCpp']
             if ($null -ne $config.PSObject.Properties['KoboldCppPort']) { $port = [int]$config.KoboldCppPort }
             $exeRelative = [string]$config.KoboldCppExecutable
             if ([string]::IsNullOrWhiteSpace($exeRelative)) { $exeRelative = 'Applications\KoboldCpp\koboldcpp-nocuda.exe' }
@@ -445,7 +453,7 @@ function Get-LocalAIGatewayRuntimeEndpoint {
         'RustingStrata-1.8.9-Vulkan' {
             $port = 8081
             $exeRelative = 'Applications\Other\RustingStrata\v1.8.9\rustingstrata.exe'
-            $expectedSha256 = 'a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6'
+            $expectedSha256 = [string](Get-LocalAIGatewayRequiredRuntimeBuilds)['RustingStrata-1.8.9-Vulkan']
         }
     }
 
