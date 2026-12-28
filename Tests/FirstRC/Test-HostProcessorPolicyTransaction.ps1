@@ -1,0 +1,286 @@
+[CmdletBinding()]
+param()
+Set-StrictMode -Version 2.0
+$ErrorActionPreference='Stop'
+$script:AssertionCount=0
+function Assert-True { param([bool]$Condition,[string]$Message) $script:AssertionCount++; if(-not $Condition){throw ('ASSERTION FAILED: '+$Message)} }
+function Assert-Equal { param($Expected,$Actual,[string]$Message) $script:AssertionCount++; if($Expected -ne $Actual){throw ('ASSERTION FAILED: {0}; expected=[{1}] actual=[{2}]' -f $Message,$Expected,$Actual)} }
+function Assert-Throws { param([scriptblock]$Action,[string]$Message) $script:AssertionCount++; $didThrow=$false; try{& $Action}catch{$didThrow=$true}; if(-not $didThrow){throw ('ASSERTION FAILED: expected throw: '+$Message)} }
+
+$repoRoot=Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
+$script:HgcPath=Join-Path $repoRoot 'LocalAI\Launcher\Engine\Coordination\HostGenerationCoordinator.ps1'
+$script:ProviderPath=Join-Path $repoRoot 'LocalAI\Launcher\Engine\Coordination\HostProcessorPolicyTransaction.ps1'
+foreach($path in @($script:HgcPath,$script:ProviderPath)){
+    Assert-True (Test-Path -LiteralPath $path -PathType Leaf) ('Required source missing: '+$path)
+    $tokens=$null;$parseErrors=$null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$parseErrors)
+    Assert-Equal 0 $parseErrors.Count ('Windows PowerShell 5.1 parser: '+$path)
+}
+. $script:HgcPath
+. $script:ProviderPath
+
+function Get-LocalAIHgcEnrollmentTrust { param([string]$WorkspaceRoot) return $script:FixtureContext }
+function Get-LocalAIHgcJournalRoot { param([string]$ProvisioningPrincipalSid) return $script:FixtureRoot }
+function Open-LocalAIHgcVerifiedMutex { param($EnrollmentContext) return [System.Threading.Mutex]::OpenExisting($script:FixtureMutexName) }
+function Read-LocalAIHgcJournal {
+    param([string]$JournalRoot)
+    if($script:CorruptJournal){throw 'Injected corrupt/unreadable journal.'}
+    $active=Get-Content -LiteralPath $script:FixtureActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    return [pscustomobject]@{RootManifest=$null;Active=$active;ActivePath=$script:FixtureActivePath}
+}
+function Write-LocalAIHgcAtomicJson {
+    param([string]$Path,$Value)
+    $script:JournalWriteCount++
+    [void]$script:Trace.Add(('JournalWrite:{0}:{1}' -f $script:JournalWriteCount,[string]$Value.State))
+    if($script:FailJournalWriteAt -eq $script:JournalWriteCount){throw 'Injected journal write failure.'}
+    $copy=$Value
+    if($script:CorruptJournalWriteAt -eq $script:JournalWriteCount){$copy=$Value.PSObject.Copy();$copy.State='InjectedReadbackCorruption'}
+    $json=ConvertTo-LocalAIHgcCanonicalJson -Value $copy
+    [System.IO.File]::WriteAllText($Path,[string]$json,[System.Text.UTF8Encoding]::new($false))
+}
+function Add-LocalAIHgcJournalEvent {
+    param([string]$JournalRoot,$Event)
+    if($script:FailEventType -and [string]$Event.EventType -eq $script:FailEventType -and -not $script:FailedEventInjected){$script:FailedEventInjected=$true;throw ('Injected event append failure: '+[string]$Event.EventType)}
+    $json=ConvertTo-LocalAIHgcCanonicalJson -Value $Event
+    $bytes=([System.Text.UTF8Encoding]::new($false)).GetBytes($json+[Environment]::NewLine)
+    $stream=$null
+    try{$stream=[System.IO.File]::Open($script:FixtureEventPath,[System.IO.FileMode]::Append,[System.IO.FileAccess]::Write,[System.IO.FileShare]::Read);$stream.Write($bytes,0,$bytes.Length);$stream.Flush($true)}
+    finally{if($null -ne $stream){$stream.Dispose()}}
+}
+function Get-LocalAIHgcPowerActiveScheme { [void]$script:Trace.Add('PowerRead:ActiveScheme');return [Guid]$script:FakePower.ActiveScheme }
+function Get-LocalAIHgcPowerIndex {
+    param([Guid]$Scheme,[ValidateSet('AC','DC')][string]$Side)
+    [void]$script:Trace.Add(('PowerRead:{0}' -f $Side))
+    $key=$Scheme.ToString()
+    if(-not $script:FakePower.Values.ContainsKey($key)){throw 'Unknown fake power scheme.'}
+    return [UInt32]$script:FakePower.Values[$key][$Side]
+}
+function Set-LocalAIHgcPowerIndex {
+    param([Guid]$Scheme,[ValidateSet('AC','DC')][string]$Side,[ValidateRange(0,100)][UInt32]$Value)
+    [void]$script:Trace.Add(('PowerWrite:{0}:{1}' -f $Side,$Value));$script:PowerWriteCount++
+    if($script:FailPowerWriteSide -eq $Side){throw ('Injected '+$Side+' write failure.')}
+    $actual=$Value
+    if($script:ReadbackMismatchSide -eq $Side){$actual=[UInt32]$script:ReadbackMismatchValue}
+    $script:FakePower.Values[$Scheme.ToString()][$Side]=$actual
+    if($script:SwitchSchemeAfterWriteSide -eq $Side){$script:FakePower.ActiveScheme=$script:OtherScheme}
+}
+function Get-LocalAIHgcOwnerProcessIdentity { param([int]$ProcessId) return $script:PriorOwnerProcessIdentity }
+
+function New-TestOrigin { param([string]$WorkspaceId='workspace-fixture') return [pscustomobject]@{OriginKind='BenchmarkCampaign';RequestId=([Guid]::NewGuid().ToString('N'));WorkspaceId=$WorkspaceId;CampaignId='campaign-fixture';JobId='job-fixture';AttemptId='attempt-fixture';StageId='stage-fixture'} }
+function New-TestFreeActive { return [pscustomobject]@{SchemaVersion=1;State='Free';HostId=[string]$script:FixtureContext.Identity.HostId;OwnerSid=[string]$script:FixtureContext.OwnerSid;LeaseMode='None';Origin=$null;TransactionId='';LeaseId='';UnresolvedBlocker=''} }
+function Reset-TestScenario {
+    param([UInt32]$OriginalAC=100,[UInt32]$OriginalDC=100)
+    if($null -ne $script:FixtureBootstrapMutex){try{$script:FixtureBootstrapMutex.Dispose()}catch{}}
+    if($null -ne $script:LocalAIHgcRetainedMutexes){
+        foreach($held in @($script:LocalAIHgcRetainedMutexes)){try{$held.ReleaseMutex()}catch{};try{$held.Dispose()}catch{}}
+        $script:LocalAIHgcRetainedMutexes=New-Object System.Collections.ArrayList
+    }
+    $script:LocalAIHgcActiveLeases=@{}
+    $script:FixtureRoot=Join-Path $env:TEMP ('LocalAI-P6A-Fixture-'+[Guid]::NewGuid().ToString('N'))
+    [void](New-Item -ItemType Directory -Path $script:FixtureRoot -Force)
+    $script:FixtureActivePath=Join-Path $script:FixtureRoot 'active.json'
+    $script:FixtureEventPath=Join-Path $script:FixtureRoot 'events.jsonl'
+    $script:FixtureMutexName='Global\LocalAI.P6A.Test.'+[Guid]::NewGuid().ToString('N')
+    $script:FixtureBootstrapMutex=[System.Threading.Mutex]::new($false,$script:FixtureMutexName)
+    $script:CurrentSid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $p=Get-Process -Id $PID
+    try{$creation=[Int64]$p.StartTime.ToUniversalTime().ToFileTimeUtc()}finally{$p.Dispose()}
+    $script:FixtureContext=[pscustomobject]@{OwnerSid=$script:CurrentSid;ProvisioningPrincipalSid='S-1-5-18';Identity=[pscustomobject]@{HostId=[Guid]::NewGuid().ToString('N');OwnerSid=$script:CurrentSid;ProcessId=$PID;ProcessCreationFileTimeUtc=$creation;SessionId=[System.Diagnostics.Process]::GetCurrentProcess().SessionId;ManagedThreadId=[System.Threading.Thread]::CurrentThread.ManagedThreadId}}
+    $script:OriginalScheme=[Guid]::NewGuid();$script:OtherScheme=[Guid]::NewGuid()
+    $script:FakePower=[pscustomobject]@{ActiveScheme=$script:OriginalScheme;Values=@{}}
+    $script:FakePower.Values[$script:OriginalScheme.ToString()]=@{AC=$OriginalAC;DC=$OriginalDC}
+    $script:FakePower.Values[$script:OtherScheme.ToString()]=@{AC=[UInt32]60;DC=[UInt32]70}
+    $script:Trace=New-Object System.Collections.ArrayList
+    $script:JournalWriteCount=0;$script:PowerWriteCount=0
+    $script:FailJournalWriteAt=0;$script:CorruptJournalWriteAt=0;$script:FailEventType='';$script:FailedEventInjected=$false
+    $script:CorruptJournal=$false;$script:FailPowerWriteSide='';$script:ReadbackMismatchSide='';$script:ReadbackMismatchValue=75;$script:SwitchSchemeAfterWriteSide=''
+    $script:PriorOwnerProcessIdentity=[pscustomobject]@{QuerySucceeded=$true;Exists=$true;ProcessId=$PID;ProcessCreationFileTimeUtc=$creation;OwnerSid=$script:CurrentSid}
+    $seed=New-TestFreeActive
+    [System.IO.File]::WriteAllText($script:FixtureActivePath,(ConvertTo-LocalAIHgcCanonicalJson -Value $seed),[System.Text.UTF8Encoding]::new($false))
+}
+function Invoke-TestBenchmarkBegin { param([string]$WorkspaceRoot='C:\LocalAI-Test-A'); return Begin-LocalAIBenchmarkSession -WorkspaceRoot $WorkspaceRoot -Origin (New-TestOrigin -WorkspaceId $WorkspaceRoot) -MaximumPerformancePercent 80 -FrozenPolicyHash ('b'*64) -FrozenPlanHash ('a'*64) }
+function Get-TestActive { return (Get-Content -LiteralPath $script:FixtureActivePath -Raw -Encoding UTF8 | ConvertFrom-Json) }
+function Get-TestPowerValue { param([string]$Side,[Guid]$Scheme=$script:OriginalScheme); return [UInt32]$script:FakePower.Values[$Scheme.ToString()][$Side] }
+
+function Test-ChildMutexBusy {
+    param([string]$WorkspaceRoot)
+    $childPath=Join-Path $script:FixtureRoot 'child-contention.ps1'
+    $child=@'
+param([string]$MutexName)
+$m=[System.Threading.Mutex]::OpenExisting($MutexName)
+try{$owns=$m.WaitOne(0);if($owns){$m.ReleaseMutex();Write-Output 'ACQUIRED'}else{Write-Output 'BUSY'}}finally{$m.Dispose()}
+'@
+    Set-Content -LiteralPath $childPath -Value $child -Encoding UTF8
+    $exe=Join-Path $PSHOME 'powershell.exe'
+    $output=& $exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $childPath -MutexName $script:FixtureMutexName 2>&1
+    Assert-Equal 0 $LASTEXITCODE 'separate-process mutex child exit'
+    Assert-True ((@($output)-join [Environment]::NewLine).Contains('BUSY')) ('another process/workspace sees host mutex busy for '+$WorkspaceRoot)
+}
+
+# 1. Apply/readback ordering, min(original, ceiling), held mutex and P6-B generation gate.
+Reset-TestScenario 55 100
+$r=Invoke-TestBenchmarkBegin
+Assert-Equal 'Admitted' $r.Status 'policy-only BenchmarkSession admission'
+Assert-Equal $false $r.Lease.GenerationPermitted 'P6-A lease cannot permit generation'
+Assert-Equal $true $r.Lease.P6BRequired 'P6-B remains mandatory'
+$active=Get-TestActive
+Assert-Equal $false $active.GenerationPermitIssued 'journal does not issue a generation permit'
+Assert-Equal $false $active.GenerationPermitted 'journal explicitly denies generation'
+Assert-Equal ([UInt32]55) (Get-TestPowerValue 'AC') 'stricter original AC is preserved'
+Assert-Equal ([UInt32]80) (Get-TestPowerValue 'DC') 'DC applies the requested ceiling'
+$firstWrite=-1;$firstJournal=-1
+for($i=0;$i -lt $script:Trace.Count;$i++){
+    if($firstWrite -lt 0 -and [string]$script:Trace[$i] -like 'PowerWrite:*'){$firstWrite=$i}
+    if($firstJournal -lt 0 -and [string]$script:Trace[$i] -like 'JournalWrite:*'){$firstJournal=$i}
+}
+Assert-True ($firstJournal -ge 0 -and $firstWrite -gt $firstJournal) 'Prepared journal readback precedes first power write'
+Assert-Throws { Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $r.Lease } 'benchmark generation is denied while P6-B is absent'
+Test-ChildMutexBusy -WorkspaceRoot 'D:\SecondLocalAIRoot'
+$complete=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
+Assert-Equal 'RestoredVerified' $complete.Status 'policy-only completion restores both sides'
+Assert-Equal ([UInt32]55) (Get-TestPowerValue 'AC') 'AC remains at original stricter value'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'DC') 'DC is restored to original'
+Assert-Equal 'RestoredVerified' (Get-TestActive).State 'terminal restored state follows terminal event'
+
+# 2. Ordinary interactive admission does not read/write processor policy.
+Reset-TestScenario 70 65
+$interactiveOrigin=[pscustomobject]@{OriginKind='InteractiveRequest';RequestId='interactive-request';WorkspaceId='C:\LocalAI-Test';ConversationId='conversation';TurnId='turn'}
+$interactive=Acquire-LocalAIInteractiveGenerationLease -WorkspaceRoot 'C:\LocalAI-Test' -Origin $interactiveOrigin -PayloadSha256 ('c'*64)
+Assert-Equal 'Admitted' $interactive.Status 'interactive lease is admitted'
+Assert-Equal 0 (@($script:Trace|Where-Object {$_ -match '^Power(Read|Write):'})).Count 'interactive lease does zero processor API reads/writes'
+[void](Complete-LocalAIInteractiveGenerationLease -Lease $interactive.Lease -Outcome RejectedBeforeDispatch -ErrorSummary 'fixture pre-dispatch rejection')
+Assert-Equal 'Free' (Get-TestActive).State 'interactive pre-dispatch rejection records Free'
+
+# 3. DC write failure rolls back the already-verified AC write, with zero inference.
+Reset-TestScenario 100 100
+$script:FailPowerWriteSide='DC'
+$r=Invoke-TestBenchmarkBegin
+Assert-Equal 'Blocked' $r.Status 'DC write failure blocks admission after rollback'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'AC') 'AC is rolled back after DC failure'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'DC') 'failed DC write leaves original intact'
+Assert-Equal 'RestoredVerified' (Get-TestActive).State 'failed apply has durable terminal rollback state'
+
+# 4. AC conflict does not suppress DC restore; DC conflict does not suppress AC restore.
+Reset-TestScenario 100 100
+$r=Invoke-TestBenchmarkBegin
+$script:FakePower.Values[$script:OriginalScheme.ToString()].AC=[UInt32]77
+$complete=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
+Assert-Equal 'BlockedUnresolved' $complete.Status 'AC conflict leaves blocker'
+Assert-Equal ([UInt32]77) (Get-TestPowerValue 'AC') 'external AC value is preserved'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'DC') 'DC restores despite AC conflict'
+
+Reset-TestScenario 100 100
+$r=Invoke-TestBenchmarkBegin
+$script:FakePower.Values[$script:OriginalScheme.ToString()].DC=[UInt32]68
+$complete=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
+Assert-Equal 'BlockedUnresolved' $complete.Status 'DC conflict leaves blocker'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'AC') 'AC restores despite DC conflict'
+Assert-Equal ([UInt32]68) (Get-TestPowerValue 'DC') 'external DC value is preserved'
+
+# 5. Applied readback mismatch blocks without overwrite/retry.
+Reset-TestScenario 100 100
+$script:ReadbackMismatchSide='AC';$script:ReadbackMismatchValue=[UInt32]74
+$r=Invoke-TestBenchmarkBegin
+Assert-Equal 'BlockedUnresolved' $r.Status 'AC readback mismatch blocks admission'
+Assert-Equal ([UInt32]74) (Get-TestPowerValue 'AC') 'unowned AC readback is preserved'
+Assert-Equal 0 (Get-TestActive).GenerationCount 'Phase A records no generations'
+
+# 6. Active-scheme change is never undone.
+Reset-TestScenario 100 100
+$r=Invoke-TestBenchmarkBegin
+$script:FakePower.ActiveScheme=$script:OtherScheme
+$complete=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
+Assert-Equal 'RestoredVerified' $complete.Status 'recorded original scheme is restored directly'
+Assert-Equal $script:OtherScheme $script:FakePower.ActiveScheme 'active scheme remains the user's selection'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'AC' $script:OriginalScheme) 'AC restores to recorded scheme GUID'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'DC' $script:OriginalScheme) 'DC restores to recorded scheme GUID'
+
+# 7. Corrupt journal and journal write/readback failures block before setting writes.
+Reset-TestScenario 100 100
+$script:CorruptJournal=$true
+$r=Invoke-TestBenchmarkBegin
+Assert-Equal 'CoordinatorUnavailable' $r.Status 'corrupt journal blocks admission'
+Assert-Equal 0 (@($script:Trace|Where-Object {$_ -match '^Power(Read|Write):'})).Count 'corrupt journal causes zero power API calls'
+
+Reset-TestScenario 100 100
+$script:FailJournalWriteAt=1
+$r=Invoke-TestBenchmarkBegin
+Assert-True ($r.Status -in @('Blocked','BlockedUnresolved')) 'journal write failure blocks admission'
+Assert-Equal 0 $script:PowerWriteCount 'journal write failure permits zero processor writes'
+
+Reset-TestScenario 100 100
+$script:CorruptJournalWriteAt=1
+$r=Invoke-TestBenchmarkBegin
+Assert-True ($r.Status -in @('Blocked','BlockedUnresolved')) 'journal readback mismatch blocks admission'
+Assert-Equal 0 $script:PowerWriteCount 'journal readback mismatch permits zero processor writes'
+
+# 8. Terminal event append failure cannot expose a false RestoredVerified state.
+Reset-TestScenario 100 100
+$r=Invoke-TestBenchmarkBegin
+$script:FailEventType='BenchmarkSessionFinalized'
+$complete=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
+Assert-Equal 'BlockedUnresolved' $complete.Status 'terminal event failure creates durable blocker'
+Assert-Equal 'BlockedUnresolved' (Get-TestActive).State 'terminal event failure cannot leave RestoredVerified'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'AC') 'AC restored before final event failure'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'DC') 'DC restored before final event failure'
+
+# 9. Same-SID abandoned recovery requires prior PID/creation reconciliation.
+Reset-TestScenario 100 100
+$old=Get-TestActive
+$old.State='BenchmarkPolicyHeld';$old.LeaseMode='BenchmarkSession';$old.TransactionId='original-transaction';$old.LeaseId='original-lease'
+$old.OwnerPid=424242;$old.ProcessCreationFileTimeUtc=[Int64]1234567890;$old.RecoveryAttempts=@()
+$old.HttpGenerationDispatchCount=0;$old.HttpRequestBytesCommittedCount=0;$old.ProcessStartCount=0;$old.ProcessCreatedCount=0
+$old.ResumeAuthorizationCommitCount=0;$old.BrokerResumeThreadApiEntryCount=0;$old.BrokerResumeThreadApiReturnCount=0;$old.ProcessResumedCount=0;$old.GenerationCount=0;$old.DispatchId=''
+$old.ProcessorPolicy=New-LocalAIHgcProcessorPolicyRecord -Scheme $script:OriginalScheme -OriginalAC 100 -OriginalDC 100 -MaximumPerformancePercent 80
+foreach($side in @('AC','DC')){$old.ProcessorPolicy.$side.ApplyWriteAttempted=$true;$old.ProcessorPolicy.$side.Status='AppliedVerified'}
+[System.IO.File]::WriteAllText($script:FixtureActivePath,(ConvertTo-LocalAIHgcCanonicalJson -Value $old),[System.Text.UTF8Encoding]::new($false))
+$script:FakePower.Values[$script:OriginalScheme.ToString()].AC=[UInt32]80
+$script:FakePower.Values[$script:OriginalScheme.ToString()].DC=[UInt32]80
+$script:PriorOwnerProcessIdentity=[pscustomobject]@{QuerySucceeded=$true;Exists=$false;ProcessId=424242}
+$recovery=Recover-LocalAIHgcAbandonedBenchmarkTransaction -Active $old -ActivePath $script:FixtureActivePath -JournalRoot $script:FixtureRoot -CurrentOwnerSid $script:CurrentSid -AbandonedMutexObserved
+Assert-Equal $true $recovery.Recovered 'same-SID recovery after previous owner exits'
+$recovered=Get-TestActive
+Assert-Equal 'original-transaction' $recovered.TransactionId 'recovery preserves transaction identity'
+Assert-Equal 'RestoredVerified' $recovered.State 'recovery terminal state follows event'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'AC') 'recovery restores AC'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'DC') 'recovery restores DC'
+Assert-True ((Get-Content -LiteralPath $script:FixtureEventPath -Raw).Contains('BenchmarkPolicyTransactionRecovered')) 'recovery event is recorded'
+$foreign=Test-LocalAIHgcBenchmarkRecoveryEligibility -Active $recovered -CurrentOwnerSid 'S-1-5-21-foreign'
+Assert-Equal $false $foreign.Eligible 'foreign SID cannot recover owner transaction'
+
+$live=$recovered.PSObject.Copy()
+$live.State='BlockedUnresolved';$live.LeaseMode='BenchmarkSession';$live.OwnerSid=$script:CurrentSid
+$live.TransactionId='live-prior-transaction';$live.LeaseId='live-prior-lease';$live.OwnerPid=424243
+$live.ProcessCreationFileTimeUtc=[Int64]1234567891;$live.DispatchId='';$live.RecoveryAttempts=@()
+$live.HttpGenerationDispatchCount=0;$live.HttpRequestBytesCommittedCount=0;$live.ProcessStartCount=0;$live.ProcessCreatedCount=0
+$live.ResumeAuthorizationCommitCount=0;$live.BrokerResumeThreadApiEntryCount=0;$live.BrokerResumeThreadApiReturnCount=0;$live.ProcessResumedCount=0;$live.GenerationCount=0
+$live.ProcessorPolicy=New-LocalAIHgcProcessorPolicyRecord -Scheme $script:OriginalScheme -OriginalAC 100 -OriginalDC 100 -MaximumPerformancePercent 80
+$script:PriorOwnerProcessIdentity=[pscustomobject]@{QuerySucceeded=$true;Exists=$true;ProcessId=424243;ProcessCreationFileTimeUtc=[Int64]1234567891;OwnerSid=$script:CurrentSid}
+$traceBefore=$script:Trace.Count
+$liveRecovery=Recover-LocalAIHgcAbandonedBenchmarkTransaction -Active $live -ActivePath $script:FixtureActivePath -JournalRoot $script:FixtureRoot -CurrentOwnerSid $script:CurrentSid
+Assert-Equal $false $liveRecovery.Recovered 'live exact prior owner cannot be adopted'
+Assert-Equal $traceBefore $script:Trace.Count 'live exact owner blocks before power API access'
+
+$reused=$live.PSObject.Copy()
+$reused.TransactionId='pid-reused-transaction';$reused.LeaseId='pid-reused-lease';$reused.RecoveryAttempts=@()
+$script:PriorOwnerProcessIdentity=[pscustomobject]@{QuerySucceeded=$true;Exists=$true;ProcessId=424243;ProcessCreationFileTimeUtc=[Int64]1234569999;OwnerSid='S-1-5-18'}
+$script:FakePower.Values[$script:OriginalScheme.ToString()].AC=[UInt32]80
+$script:FakePower.Values[$script:OriginalScheme.ToString()].DC=[UInt32]80
+$reuseRecovery=Recover-LocalAIHgcAbandonedBenchmarkTransaction -Active $reused -ActivePath $script:FixtureActivePath -JournalRoot $script:FixtureRoot -CurrentOwnerSid $script:CurrentSid
+Assert-Equal $true $reuseRecovery.Recovered 'PID reuse is distinguished by process creation identity'
+
+# 10. Product source contracts: no self-provisioning, scheme switch, or child dispatch in P6-A.
+$hgcText=Get-Content -LiteralPath $script:HgcPath -Raw
+$providerText=Get-Content -LiteralPath $script:ProviderPath -Raw
+Assert-True ($hgcText.Contains('[System.Threading.Mutex]::OpenExisting')) 'HGC opens the pre-provisioned Global mutex'
+Assert-True ($hgcText.Contains('Test-LocalAIHgcMutexSecurity')) 'HGC verifies the actual mutex owner and DACL'
+Assert-True (-not $hgcText.Contains('[System.Threading.Mutex]::new')) 'HGC does not provision its protected mutex'
+Assert-True (-not $providerText.Contains('PowerSetActiveScheme')) 'P6-A never switches/reactivates active power scheme'
+Assert-True (-not $providerText.Contains('Start-Process')) 'P6-A provider never launches model/benchmark process'
+Assert-True ($providerText.Contains('GenerationPermitted=$false') -and $providerText.Contains('P6BRequired=$true')) 'P6-A remains generation-disabled pending P6-B'
+Assert-True ($hgcText.Contains('$retainMutex=$true')) 'HGC retains mutex over the admitted policy lease'
+Assert-True ($hgcText.Contains('LocalAIHgcSourceRoot')) 'HGC loads provider relative to its own source path'
+
+Write-Host 'FIRST-RC P6-A HOST TRANSACTION FAILURE-INJECTION TESTS PASS' -ForegroundColor Green
+Write-Host ('P6A_ASSERTION_COUNT: '+$script:AssertionCount)
+Write-Host 'Real HGC/provider control flow used deterministic enrollment, mutex, process identity, journal and fake power API seams. No powrprof call, target ACL/enrollment operation, runtime, model, campaign or ProcessBroker operation was performed.'
