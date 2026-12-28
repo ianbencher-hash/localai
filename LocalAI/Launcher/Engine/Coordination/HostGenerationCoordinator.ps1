@@ -13,6 +13,7 @@ $script:LocalAIHgcMutexName = 'Global\LocalAI.HostGenerationCoordinator.v1'
 $script:LocalAIHgcSettingGuid = 'bc5038f7-23e0-4960-96da-33abaf5935ec'
 $script:LocalAIHgcSubgroupGuid = '54533251-82be-4824-96c1-47b60b740d00'
 $script:LocalAIHgcSchemaVersion = 1
+$script:LocalAIHgcSourceRoot = Split-Path -Parent $PSCommandPath
 
 function ConvertTo-LocalAIHgcCanonicalValue {
     param([AllowNull()]$Value)
@@ -807,7 +808,7 @@ function Begin-LocalAIBenchmarkSession {
         [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$FrozenPolicyHash,
         [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$FrozenPlanHash
     )
-    $providerPath=Join-Path $PSScriptRoot 'HostProcessorPolicyTransaction.ps1'
+    $providerPath=Join-Path $script:LocalAIHgcSourceRoot 'HostProcessorPolicyTransaction.ps1'
     if (-not (Test-Path -LiteralPath $providerPath -PathType Leaf)) {
         return [pscustomobject]@{Status='CoordinatorUnavailable';Lease=$null;Reason='The P6-A host processor-policy transaction provider is missing.'}
     }
@@ -844,6 +845,8 @@ function Begin-LocalAIBenchmarkSession {
             $recovery=Recover-LocalAIHgcAbandonedBenchmarkTransaction -Active $active -ActivePath $journal.ActivePath -JournalRoot $journalRoot -CurrentOwnerSid ([string]$context.OwnerSid) -AbandonedMutexObserved:$abandoned
             if (-not [bool]$recovery.Durable) {
                 $retainMutex=$true
+                if (-not (Get-Variable -Name LocalAIHgcRetainedMutexes -Scope Script -ErrorAction SilentlyContinue)) { $script:LocalAIHgcRetainedMutexes=New-Object System.Collections.ArrayList }
+                [void]$script:LocalAIHgcRetainedMutexes.Add($mutex)
                 return [pscustomobject]@{Status='BlockedUnresolved';Lease=$null;Reason=[string]$recovery.Reason}
             }
             if (-not [bool]$recovery.Recovered) {
@@ -865,6 +868,9 @@ function Begin-LocalAIBenchmarkSession {
         $begin=Start-LocalAIHostProcessorPolicyTransaction -Context $context -WorkspaceRoot $WorkspaceRoot -Origin $Origin -JournalRoot $journalRoot -ActivePath $journal.ActivePath -FrozenPolicyHash $FrozenPolicyHash -FrozenPlanHash $FrozenPlanHash -MaximumPerformancePercent $MaximumPerformancePercent -Mutex $mutex -AbandonedMutexObserved:$abandoned
         if ([string]$begin.Status -eq 'Admitted' -and $null -ne $begin.Lease) {
             $script:LocalAIHgcActiveLeases[[string]$begin.Lease.LeaseId]=$begin.Lease
+            # The synchronous owner thread retains the Global mutex for the full
+            # P6-A session. Only Complete-LocalAIBenchmarkSession may release it.
+            $retainMutex=$true
             return $begin
         }
         if (-not [bool]$begin.Durable -and [bool]$begin.RetainMutex) {

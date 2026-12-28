@@ -397,16 +397,37 @@ function Recover-LocalAIHgcAbandonedBenchmarkTransaction {
     $attempts[$attempts.Count-1].CompletedAt=(Get-Date).ToUniversalTime().ToString('o')
     $Active.RecoveryAttempts=$attempts
     $Active.RecoveryState=if($restoration.Restored){'RecoveredSameOwner'}else{'RecoveryBlocked'}
-    $Active.State=if($restoration.Restored){'RestoredVerified'}else{'BlockedUnresolved'}
-    $Active.Outcome=if($restoration.Restored){'RecoveredAfterOwnerExit'}else{'OutcomeUnknown'}
+    $terminalState=if($restoration.Restored){'RestoredVerified'}else{'BlockedUnresolved'}
+    $terminalOutcome=if($restoration.Restored){'RecoveredAfterOwnerExit'}else{'OutcomeUnknown'}
+    $Active.State='BenchmarkRecoveryFinalizationPreparing'
+    $Active.Outcome=$terminalOutcome
     $Active.UnresolvedBlocker=if($restoration.Restored){''}{[string]$restoration.Reason}
     $Active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
     try {
+        # Keep a non-free state until the recovery event is durable.
         Save-LocalAIHgcActiveJournalState -ActivePath $ActivePath -Active $Active
         $event=[pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=$Active.UpdatedAt;EventType='BenchmarkPolicyTransactionRecovered';PriorOwnerProcessDisposition=$pidDisposition;AbandonedMutexObserved=[bool]$AbandonedMutexObserved;RecoveryState=[string]$Active.RecoveryState;ProcessorPolicyStatus=[string]$Active.ProcessorPolicy.Status}
         Add-LocalAIHgcTransactionIdentityFields -Active $Active -Event $event
         Add-LocalAIHgcTransactionEvent -JournalRoot $JournalRoot -Event $event
-    } catch { return [pscustomobject]@{Recovered=$false;Durable=$false;Reason=('Recovered state/event could not be durably committed: '+$_.Exception.Message)} }
+    } catch {
+        $eventFailure=$_.Exception.Message
+        $Active.State='BlockedUnresolved';$Active.Outcome='OutcomeUnknown'
+        $Active.UnresolvedBlocker='Recovery event/finalization failed; transaction remains blocked: '+$eventFailure
+        $Active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+        try {
+            Save-LocalAIHgcActiveJournalState -ActivePath $ActivePath -Active $Active
+            return [pscustomobject]@{Recovered=$false;Durable=$true;Reason=[string]$Active.UnresolvedBlocker}
+        } catch {
+            return [pscustomobject]@{Recovered=$false;Durable=$false;Reason=('Recovery event and durable blocker both failed: '+$eventFailure+'; '+$_.Exception.Message)}
+        }
+    }
+    $Active.State=$terminalState
+    $Active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+    try {
+        Save-LocalAIHgcActiveJournalState -ActivePath $ActivePath -Active $Active
+    } catch {
+        return [pscustomobject]@{Recovered=$false;Durable=$false;Reason=('Recovery event was written but terminal active-state readback failed: '+$_.Exception.Message)}
+    }
     return [pscustomobject]@{Recovered=[bool]$restoration.Restored;Durable=$true;Reason=[string]$restoration.Reason}
 }
 
@@ -518,7 +539,8 @@ function Start-LocalAIHostProcessorPolicyTransaction {
             $active.UnresolvedBlocker='Power transaction failed and safe rollback is not durably recorded: '+$restore.Reason
             return [pscustomobject]@{Status='BlockedUnresolved';Lease=$null;Durable=$false;RetainMutex=$powerWriteAttempted;Reason=$active.UnresolvedBlocker}
         }
-        $active.State=if($restore.Restored){'RestoredVerified'}else{'BlockedUnresolved'}
+        $terminalState=if($restore.Restored){'RestoredVerified'}else{'BlockedUnresolved'}
+        $active.State='BenchmarkApplyFailureFinalizationPreparing'
         $active.Outcome=if($restore.Restored){'RejectedBeforeDispatch'}else{'OutcomeUnknown'}
         $active.UnresolvedBlocker=if($restore.Restored){''}{'P6-A policy apply/rollback remains unresolved: '+$restore.Reason}
         $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
@@ -527,8 +549,20 @@ function Start-LocalAIHostProcessorPolicyTransaction {
             $failureEvent=[pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=$active.UpdatedAt;EventType='BenchmarkPolicyApplyFailed';FailureReason=$failure;RollbackStatus=[string]$active.ProcessorPolicy.Status;Restored=[bool]$restore.Restored}
             Add-LocalAIHgcTransactionIdentityFields -Active $active -Event $failureEvent
             Add-LocalAIHgcTransactionEvent -JournalRoot $JournalRoot -Event $failureEvent
+            $active.State=$terminalState
+            $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+            Save-LocalAIHgcActiveJournalState -ActivePath $ActivePath -Active $active
         } catch {
-            return [pscustomobject]@{Status='BlockedUnresolved';Lease=$null;Durable=$false;RetainMutex=$powerWriteAttempted;Reason=('Rollback state/event was not durable: '+$_.Exception.Message)}
+            $eventOrTerminalFailure=$_.Exception.Message
+            $active.State='BlockedUnresolved';$active.Outcome='OutcomeUnknown'
+            $active.UnresolvedBlocker='Apply failure finalization/event failed; the transaction remains blocked: '+$eventOrTerminalFailure
+            $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+            try {
+                Save-LocalAIHgcActiveJournalState -ActivePath $ActivePath -Active $active
+                return [pscustomobject]@{Status='BlockedUnresolved';Lease=$null;Durable=$true;RetainMutex=$false;Reason=[string]$active.UnresolvedBlocker}
+            } catch {
+                return [pscustomobject]@{Status='BlockedUnresolved';Lease=$null;Durable=$false;RetainMutex=$powerWriteAttempted;Reason=('Apply failure event/terminal state and durable blocker failed: '+$eventOrTerminalFailure+'; '+$_.Exception.Message)}
+            }
         }
         return [pscustomobject]@{Status=$(if($restore.Restored){'Blocked'}else{'BlockedUnresolved'});Lease=$null;Durable=$true;RetainMutex=$false;Reason=('Benchmark admission failed before any generation dispatch. '+$failure+'; rollback: '+$restore.Reason)}
     }
@@ -578,13 +612,16 @@ function Complete-LocalAIHostProcessorPolicyTransaction {
         $active.ProcessorPolicy.RestoreSuppressedReason='OutcomeUnknown prohibits processor-policy restoration until authorized same-identity reconciliation.'
         $active.UnresolvedBlocker='OutcomeUnknown supplied to P6-A completion. Processor policy remains held; no generation reuse is permitted.'
         $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+        try { Save-LocalAIHgcActiveJournalState -ActivePath $Lease.ActivePath -Active $active }
+        catch { return [pscustomobject]@{Status='BlockedUnresolved';Durable=$false;Restored=$false;Reason=('OutcomeUnknown blocker could not be written/read back: '+$_.Exception.Message);Outcome=$Outcome} }
         try {
-            Save-LocalAIHgcActiveJournalState -ActivePath $Lease.ActivePath -Active $active
             $event=[pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=$active.UpdatedAt;EventType='BenchmarkPolicyOutcomeUnknown';ErrorSummary=$ErrorSummary}
             Add-LocalAIHgcTransactionIdentityFields -Active $active -Event $event
             Add-LocalAIHgcTransactionEvent -JournalRoot $Lease.JournalRoot -Event $event
-            return [pscustomobject]@{Status='BlockedUnresolved';Durable=$true;Restored=$false;Reason=$active.UnresolvedBlocker;Outcome=$Outcome}
-        } catch { return [pscustomobject]@{Status='BlockedUnresolved';Durable=$false;Restored=$false;Reason=('OutcomeUnknown blocker could not be durably recorded: '+$_.Exception.Message);Outcome=$Outcome} }
+        } catch {
+            return [pscustomobject]@{Status='BlockedUnresolved';Durable=$true;Restored=$false;Reason=('Blocker is durable but outcome event append failed: '+$_.Exception.Message);Outcome=$Outcome}
+        }
+        return [pscustomobject]@{Status='BlockedUnresolved';Durable=$true;Restored=$false;Reason=$active.UnresolvedBlocker;Outcome=$Outcome}
     }
 
     $active.StopAdmittingGenerationAt=(Get-Date).ToUniversalTime().ToString('o')
@@ -593,22 +630,39 @@ function Complete-LocalAIHostProcessorPolicyTransaction {
     catch { return [pscustomobject]@{Status='BlockedUnresolved';Durable=$false;Restored=$false;Reason=('Session stop intent could not be durably recorded: '+$_.Exception.Message);Outcome=$Outcome} }
     $restore=Restore-LocalAIHgcProcessorPolicyTransaction -Active $active -ActivePath $Lease.ActivePath -JournalRoot $Lease.JournalRoot
     if (-not [bool]$restore.Durable) { return [pscustomobject]@{Status='BlockedUnresolved';Durable=$false;Restored=$false;Reason=[string]$restore.Reason;Outcome=$Outcome} }
-    $active.State=if($restore.Restored){'RestoredVerified'}else{'BlockedUnresolved'}
-    $active.Outcome=if($restore.Restored){$Outcome}else{'RestoreFailed'}
+    $terminalState=if($restore.Restored){'RestoredVerified'}else{'BlockedUnresolved'}
+    $terminalOutcome=if($restore.Restored){$Outcome}else{'RestoreFailed'}
+    $active.State='BenchmarkFinalizationPreparing'
+    $active.Outcome=$terminalOutcome
     $active.UnresolvedBlocker=if($restore.Restored){''}{[string]$restore.Reason}
     $active.CompletedAt=(Get-Date).ToUniversalTime().ToString('o')
     $active.UpdatedAt=$active.CompletedAt
     $active.SessionErrorSummary=$ErrorSummary
     try {
+        # The final event is appended while the active record is still non-free.
         Save-LocalAIHgcActiveJournalState -ActivePath $Lease.ActivePath -Active $active
         $event=[pscustomobject]@{
             SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=$active.UpdatedAt
-            EventType='BenchmarkSessionFinalized';Outcome=$active.Outcome
+            EventType='BenchmarkSessionFinalized';Outcome=$terminalOutcome
             ProcessorPolicyStatus=[string]$active.ProcessorPolicy.Status;ProcessorPolicyRestored=[bool]$restore.Restored
             GenerationPermitIssued=$false;GenerationCount=0;ErrorSummary=$ErrorSummary
         }
         Add-LocalAIHgcTransactionIdentityFields -Active $active -Event $event
         Add-LocalAIHgcTransactionEvent -JournalRoot $Lease.JournalRoot -Event $event
+        $active.State=$terminalState
+        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+        Save-LocalAIHgcActiveJournalState -ActivePath $Lease.ActivePath -Active $active
         return [pscustomobject]@{Status=[string]$active.State;Durable=$true;Restored=[bool]$restore.Restored;Outcome=[string]$active.Outcome;ProcessorPolicyStatus=[string]$active.ProcessorPolicy.Status;Reason=[string]$active.UnresolvedBlocker;GenerationPermitIssued=$false}
-    } catch { return [pscustomobject]@{Status='BlockedUnresolved';Durable=$false;Restored=$false;Reason=('Terminal benchmark transaction state/event was not durable: '+$_.Exception.Message);Outcome='OutcomeUnknown'} }
+    } catch {
+        $finalizeFailure=$_.Exception.Message
+        $active.State='BlockedUnresolved';$active.Outcome='OutcomeUnknown'
+        $active.UnresolvedBlocker='Terminal event/state finalization failed; the policy transaction remains blocked: '+$finalizeFailure
+        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+        try {
+            Save-LocalAIHgcActiveJournalState -ActivePath $Lease.ActivePath -Active $active
+            return [pscustomobject]@{Status='BlockedUnresolved';Durable=$true;Restored=$false;Reason=[string]$active.UnresolvedBlocker;Outcome='OutcomeUnknown'}
+        } catch {
+            return [pscustomobject]@{Status='BlockedUnresolved';Durable=$false;Restored=$false;Reason=('Terminal finalization and durable blocker both failed: '+$finalizeFailure+'; '+$_.Exception.Message);Outcome='OutcomeUnknown'}
+        }
+    }
 }
