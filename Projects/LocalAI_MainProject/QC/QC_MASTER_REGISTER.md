@@ -324,3 +324,29 @@ No P6 test, harness, implementation, target process, ProgramData/Mutex/ACL/key p
 All test oracles remain **PROPOSED / UNEXECUTED**. No Engineering/Design artifact or target was modified. No implementation, harness, test, service/broker/process/API operation, ACL/Mutex/TPM/CNG provisioning, power operation, runtime/model/inference/benchmark/queue/campaign/RAG or `E:\\RAG` operation was performed. PM final architecture acceptance and all later implementation/target authorization remain withheld. Adapter-cancellation addendum remains intake only, not an order.
 
 The report includes the 10-area disposition matrix, exact evidence and subsection references, full findings, future negative-test oracles, official Windows references, PM11 topology implications and explicit evidence limits. QC reported directly to PM at Issue #5; the next architecture/adapter-cancellation order remains PM/OM's decision after receipt of this report.
+
+
+## 15. PM Decision 14 First-RC Architecture QC Review — OM-ORD-020 (2026-12-28)
+
+**Review record:** QC-ENG-ARCH-006 / OM-ORD-020.  
+**Canonical report:** `EngineeringArchitectureReview/QC_PM14_FIRST_RC_ARCHITECTURE_REVIEW_2026-12-28.md`  
+**Report blob:** `0d2a8657a2df6c8680b98053e6a921afbdeb2c87`  
+**Exact decision:** PM Decision 14 commit `3608c6fe635f5b8b4288ce11249d7e66aafb9185`; document blob `042a3b6b4c5a7132dd8809f2b0f991c081b53528`. QC receipt: Issue #5 comment [8142103055](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8142103055).
+
+**Exact baseline independently re-fetched:** live main `1fb1448b3d5cefcb42e8e716bb8e1d9432af4765`; PR #18 remains open/draft/unmerged at `e77ed09c41971d3208715ead26d22c0dda7e1eba` / base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`, five expected Markdown paths/blobs; PR #16 remains open/non-draft/unmerged at `83e9dcbe8155a8b91d1af60bc308428c88c38c61` / base `qwen36-semantic-pilot-readiness-v0.1@64e15eebab04608872ad076198a9189541f9000f`, with all five dispatched source blobs matched.
+
+**Disposition: PARTIAL.** PM14 accurately reconciles Design product criteria, Engineering source feasibility, PM11/13 direction and user-recalled Open WebUI history without claiming final acceptance or target proof. The following areas PASS as documentary contracts: report/authority reconciliation; historical frontend/backend provenance; HGC sole admission/outcome authority; persistent interactive server versus bounded CLI topology; bounded RPG fixture; staffing/single-owner integration; and the no-change/authorization boundary. Same PASS scope is limited to document consistency, not implementation.
+
+Material PARTIAL findings:
+- **Ingress completeness / no bypass:** the pinned route scan is a bounded 58-file source scan, not an exhaustive target/client inventory. Open WebUI backend source and arbitrary clients are outside scope. The distinct Single Model Launcher path is preserved historically but not classified as first-RC supported, supported legacy Gateway client or unsupported route. PM14 states the no-bypass invariant but does not choose/prove effective direct runtime-port prevention.
+- **HGC / Broker ownership:** PM14 assigns exact process/runtime handles and facts to Broker, but PR18 P6 §4.5.2 still makes the production ProcessFactory an HGC/P6-B dependency. The P6-B-to-Broker typed launch/evidence/handle transfer contract is not specified.
+- **Broker/process recovery:** exact process-object wait/exit and parent/descendant distinctions are correct, but Broker death/logoff, destroyed Job handles, descendant/output reconciliation and the recovery observer/authority remain open.
+- **Cancellation:** PM14 correctly avoids a universal per-request Stop/CancelConfirmed promise. OM-ORD-017 documents RustingStrata prefill disconnect limits and KoboldCpp keyed-abort candidate restrictions/terminal-proof gap. The complete RequestId + AdmissionAttemptId + DispatchId + adapter-instance binding should be explicit in the next interface contract.
+- **Model/runtime:** Qwen3.6/RustingStrata v1.8.9 selection is a source-feasibility candidate only; target artifacts and semantic qualification remain unverified. Exact installed KoboldCpp baseline model/runtime/profile/template/context/output envelope remains to be frozen.
+- **Quality rubric:** scoring, repeats, weights and promotion threshold are specified, but the critical-failure taxonomy and case-to-dimension evidence/adjudication worksheet remain undefined.
+- **Offline gate:** manifest requirements and future 72-hour no-network demonstration are substantive, but no closed artifact/dependency manifest, staged bundle or 72-hour evidence exists.
+- **Technical/CLI benchmark:** P6/Broker ownership mismatch and per-workload GPU/Vulkan drain/unload/reinitialization/return-to-ready proof remain unresolved.
+
+All future oracles in the report are **PROPOSED / UNEXECUTED**. No tests, CI/harness, source edits, target/Open WebUI data inspection, endpoint/API/process/server operation, installation/build/download/launch/inference/qualification, power/provisioning/runtime migration, benchmark/queue/campaign or RAG/`E:\\RAG` access occurred. Product Goal-Line v0.1.0, PR #16/#18, model/runtime identities, qualification history, Open WebUI data, E:\\RAG and the prepared 72-job campaign remain preserved. PM final architecture acceptance and all implementation/target authorization remain withheld.
+
+**Direct PM delivery:** pending report posting at Issue #5. PM retains the next architecture/staffing/authorization decision; this QC report issues no Engineering correction or implementation order.
