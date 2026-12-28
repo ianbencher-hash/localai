@@ -71,6 +71,21 @@ jobs:
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -CompressionLevel Optimal
           $zipInfo = Get-Item -LiteralPath $zipPath
           $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $verifyRoot = Join-Path $env:RUNNER_TEMP 'FirstRC_Offline_Preflight_Kit_Verify'
+          Expand-Archive -LiteralPath $zipPath -DestinationPath $verifyRoot
+          $embeddedPath = Join-Path $verifyRoot 'KIT_CONTENTS_SHA256.json'
+          if (-not (Test-Path -LiteralPath $embeddedPath -PathType Leaf)) { throw 'ZIP is missing KIT_CONTENTS_SHA256.json.' }
+          $embedded = Get-Content -LiteralPath $embeddedPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ([string]$embedded.SourceCommit -ne [string]$contents.SourceCommit) { throw 'Embedded source commit does not match the package build source.' }
+          foreach ($item in @($embedded.PayloadFiles)) {
+            $verifyPath = Join-Path $verifyRoot ([string]$item.Path)
+            if (-not (Test-Path -LiteralPath $verifyPath -PathType Leaf)) { throw ('ZIP payload file is missing: ' + $item.Path) }
+            $verifiedInfo = Get-Item -LiteralPath $verifyPath
+            $verifiedHash = (Get-FileHash -LiteralPath $verifyPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ([Int64]$verifiedInfo.Length -ne [Int64]$item.Bytes -or $verifiedHash -ne [string]$item.Sha256) { throw ('ZIP payload integrity mismatch: ' + $item.Path) }
+          }
+          $zipEntries = @(Get-ChildItem -LiteralPath $verifyRoot -File -Recurse)
+          if ($zipEntries.Count -ne ($names.Count + 1)) { throw ('Unexpected ZIP entry count: ' + $zipEntries.Count) }
           $checksumPath = Join-Path $env:GITHUB_WORKSPACE 'FirstRC_Offline_Preflight_Kit.sha256.txt'
           @(
             ('File: ' + $zipInfo.Name),
@@ -78,7 +93,11 @@ jobs:
             ('SHA256: ' + $zipHash),
             ('SourceCommit: ' + $contents.SourceCommit)
           ) | Set-Content -LiteralPath $checksumPath -Encoding UTF8
-          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value ('### Offline preflight kit\n- ZIP bytes: ' + $zipInfo.Length + '\n- ZIP SHA-256: `' + $zipHash + '`')
+          Write-Host ('OFFLINE_PREFLIGHT_KIT_BYTES: ' + $zipInfo.Length)
+          Write-Host ('OFFLINE_PREFLIGHT_KIT_SHA256: ' + $zipHash)
+          Write-Host ('OFFLINE_PREFLIGHT_KIT_PAYLOAD_COUNT: ' + $names.Count)
+          $summary = "### Offline preflight kit`n- ZIP bytes: $($zipInfo.Length)`n- ZIP SHA-256: `$zipHash`n- Verified payload entries: $($names.Count)"
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summary
       - name: Upload offline preflight kit
         uses: actions/upload-artifact@v4
         with:
