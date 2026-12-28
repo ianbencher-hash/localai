@@ -83,7 +83,39 @@ Examples:
 - Semantically qualified for a specific exact envelope = Automatic routing eligible only inside that envelope.
 - Unknown or unverifiable never becomes Available or eligible by default.
 
-Design's consultation uses “Tools” as the user-facing name for the workspace called “Other” in accepted Design v0.1. Engineering preserves the stable workspace identity and accepted baseline name “Other” in this revision; “Tools” is recorded as a proposed display-label refinement for Design/PM confirmation, not a new sixth workspace.
+PM Decision 2026-12-28-05 ratifies **Tools** as the visible R1 label while preserving stable workspace identity **Other**. The accepted Design v0.1 source continues to name the workspace Other; this document records the display alias without renaming the identity or adding a sixth workspace.
+
+
+### 2.5 Action-specific headline-state resolver
+
+The capability catalogue stores the independent dimensions in §2.3. It does not store a universal `Ready` flag. At request time, a deterministic resolver derives one readable headline state for the **requested action** from implementation, availability, permission, integrity/health, roadmap, qualification envelope and host admission.
+
+Resolution precedence is:
+
+1. **Not permitted** when the action lacks required owner/policy authority. Permission denial is never overridden by technical qualification.
+2. **Blocked** for unknown/unverifiable authorization or state, failed integrity/health, or a durable unresolved host-recovery blocker. Fail closed and preserve state.
+3. **Busy** when otherwise-valid generation is temporarily excluded by an active generation or benchmark lease. Busy is a transient admission result, not a durable Blocked condition.
+4. **Disabled** when the owner or product policy explicitly disables this action.
+5. **Unavailable / deferred** when the capability is not implemented or the requested route is unsupported in this release. Do not relabel missing implementation as Setup required.
+6. **Setup required** when a known, satisfiable prerequisite is absent and a safe setup action exists.
+7. **Manual use only** when the requested manual action is permitted/available but the exact automatic qualification envelope is absent or ineligible.
+8. **Available** only when all action-specific prerequisites, permission and eligibility checks pass.
+
+The order is intentional: qualification cannot override permission, Blocked, Busy, Disabled or Setup required. A technically qualified model does not make an unavailable route supported. The resolver returns the controlling reason, affected action/scope, what remains possible, and the next safe user action. Manual direct chat and automatic routing are evaluated separately; lack of automatic qualification does not block permitted manual direct chat.
+
+### 2.6 Fail-fast Busy, request identity and duplicate suppression
+
+A Busy request is rejected **before generation dispatch**. R1 does not silently queue, auto-retry, resend on reconnect or return an empty success. Preserve the exact unsent prompt payload and payload hash in the originating composer/draft, display the broad admission reason, and require an explicit user retry.
+
+- `RequestId` is stable for one submitted user intent and remains stable across explicit retries of that same preserved payload.
+- `AdmissionAttemptId` is unique for every admission attempt, including every Busy rejection.
+- No `DispatchId` is allocated for a Busy rejection. Busy must have zero HTTP generation dispatches and zero benchmark process starts.
+- Once admitted, allocate a unique `DispatchId`, persist its intent/identity before handoff, and record the actual dispatch-start event at the transport boundary. Bind it to RequestId, AdmissionAttemptId, origin conversation/turn/workspace, payload hash, route/runtime and exact attempt record.
+- Duplicate submissions/reconnects for a RequestId with the same payload return or reconcile the existing result; they do not create another generation. A different payload is a new request identity.
+- A timeout/disconnect after dispatch may have started is `OutcomeUnknown`, not a safe rejection. Query/reconcile the same DispatchId; never blindly resend. Only when evidence proves no handoff occurred may a user-authorized retry create a new DispatchId under the same RequestId lineage, with append-only attempt history.
+- Completed requests return their recorded result. Uncertain dispatches remain blocked from automatic resend until reconciled.
+
+This is an architectural contract, not an assertion that the current product already implements the identity store or UI preservation mechanism.
 
 ## 3. Shared component model
 
@@ -92,7 +124,7 @@ The five workspaces are navigation/task boundaries. They do not own parallel imp
 | Shared component/service | Sole responsibility | Workspace consumers |
 |---|---|---|
 | Application shell and capability catalogue | Workspace navigation, capability discovery, derived availability presentation and safe next action. | All |
-| Model catalogue and qualification registry | Exact model/runtime/profile identity and use-scoped qualification records. | AI Assistant, RPG Mode, Other, Settings |
+| Model catalogue and qualification registry | Exact model/runtime/profile identity and use-scoped qualification records. | AI Assistant, RPG Mode, Tools (stable workspace identity: Other), Settings |
 | Host generation coordinator and runtime adapters | Admit one LocalAI generation operation at a time; own exact runtime lifecycle and process identity. | AI Assistant, RPG Mode, Other |
 | Configuration resolver | Schema validation, precedence, effective value, provenance and frozen run snapshots. | All; administered in Settings |
 | Conversation/session service | Conversation, turn, session and originating-operation identities. | AI Assistant, RPG Mode |
@@ -101,10 +133,10 @@ The five workspaces are navigation/task boundaries. They do not own parallel imp
 | Context materializer | Request-scoped, source-linked, obligation-preserving context packet with exact rendered token budget. | AI Assistant, RPG Mode, workflows |
 | Retrieval service | Read-only source search, hybrid retrieval and provenance-bearing evidence packets. | RAG Search, declared workflows |
 | Validation service | Deterministic schema/output/state checks and semantic-review routing. | AI Assistant, RPG Mode, Other |
-| Benchmark generator | Build seeded immutable campaign/qualification plans without inference. | Other |
+| Benchmark generator | Build seeded immutable campaign/qualification plans without inference. | Tools [workspaceId=Other] |
 | P6-A host processor-policy coordinator | Host-wide cross-root lease, durable journal, apply/restore and recovery. | Other through P6-B; host generation admission shared with all |
 | P6-B mandatory benchmark boundary | One entry contract for benchmark and formal qualification model-generation runs. | Other and all formal qualification surfaces |
-| Deterministic runner and evidence service | Immutable plan execution; append-only jobs, attempts, stages, outputs and recovery events. | Other |
+| Deterministic runner and evidence service | Immutable plan execution; append-only jobs, attempts, stages, outputs and recovery events. | Tools [workspaceId=Other] |
 | RAG collection/index services | Original-source protection, derived-index lifecycle and diagnosable status. | RAG Search |
 | Settings/policy registry | Versioned launch, generation, workflow, resource, permission, privacy and benchmark policy. | Settings; all services consume effective values |
 
@@ -139,56 +171,56 @@ RAG documentation evidence also includes RAG_LIBRARY_PREPARATION_v0.6.1.txt blob
 
 ## 5. Atomic capability crosswalk and normalized roadmap
 
-The workspace names are stable identities. For compactness, “Other” includes the Design consultation's proposed “Tools” display label; no sixth workspace is introduced.
+The visible R1 workspace label is **Tools**; its stable internal workspace identity remains **Other**. This is a display alias only, not a sixth workspace and not a modification of accepted Design v0.1.
 
 | Capability ID | Atomic capability | Workspace / owning component | Requirements | Disposition | Normalized roadmap status | Exact evidence / maturity | Proposed QC acceptance |
 |---|---|---|---|---|---|---|---|
-| CAP-UI-01 | Main application entry and module discovery | Shell / Capability Catalogue | UX-001; UX-003; NFR-003; NFR-006; GOV-001 | Retain and integrate differently | First release | SRC-01/02; repository source | QC-UI-01: discoverability, safe startup, no file-presence-as-readiness |
+| CAP-UI-01 | Main application entry and module discovery | Shell / Capability Catalogue | NFR-003; NFR-006; UX-001; UX-003 | Retain and integrate differently | First release | SRC-01/02; repository source | QC-UI-01: discoverability, safe startup, no file-presence-as-readiness |
 | CAP-UI-02 | Flat historical menu layout | Shell / Workspace Navigation | UX-001; UX-002; UX-005 | Redesign | First release | SRC-02 plus PR #16 module/menu evidence; repository source | QC-UI-02: five workspaces, purpose-led navigation, no dead-end actions |
-| CAP-UI-03 | Module identity/dependency declarations | Shell / Capability Catalogue | GOV-003; NFR-005; MOD-001; AI-006; SET-001; SET-002 | Retain and integrate differently | First release | SRC-02; RequiredPaths insufficiency directly observed | QC-UI-03: service, config, asset, health and policy prerequisites validated |
-| CAP-MOD-01 | Exact model artifact identity | Model Catalogue | MOD-001; MOD-002; MOD-003 | Retain and integrate differently | First release | Model registry/profile sources identified; exact target artifacts unverified | QC-MOD-01: hash/sidecar/shard identity, no name-only matching |
-| CAP-MOD-02 | Runtime adapters and process lifecycle | Runtime Lifecycle | AI-001; MOD-001; MOD-002; NFR-006 | Retain and integrate differently | First release | SRC-03/04/13; repository source | QC-MOD-02: ownership, process creation identity, port and API identity; separate adapters |
-| CAP-MOD-03 | Direct single-model chat | AI Assistant / Direct Chat | AI-001; MOD-003; UX-005 | Retain and integrate differently | First release | SRC-03/06/13; target Qwen qualification remains unverified | QC-AI-01: direct chat bypasses workflows but not host generation admission |
+| CAP-UI-03 | Module identity/dependency declarations | Shell / Capability Catalogue | AI-006; SET-001 | Retain and integrate differently | First release | SRC-02; RequiredPaths insufficiency directly observed | QC-UI-03: service, config, asset, health and policy prerequisites validated |
+| CAP-MOD-01 | Exact model artifact identity | Model Catalogue | MOD-001; MOD-002 | Retain and integrate differently | First release | Model registry/profile sources identified; exact target artifacts unverified | QC-MOD-01: hash/sidecar/shard identity, no name-only matching |
+| CAP-MOD-02 | Runtime adapters and process lifecycle | Runtime Lifecycle | AI-001; MOD-001; MOD-002; NFR-002; NFR-006 | Retain and integrate differently | First release | SRC-03/04/13; repository source | QC-MOD-02: ownership, process creation identity, port and API identity; separate adapters |
+| CAP-MOD-03 | Direct single-model chat | AI Assistant / Direct Chat | AI-001; BEN-012; MOD-003; UX-005 | Retain and integrate differently | First release | SRC-03/06/13; target Qwen qualification remains unverified | QC-AI-01: direct chat bypasses workflows but not host generation admission |
 | CAP-MOD-04 | Model-specific generation presets | Settings / Profile Registry | AI-006; SET-002; SET-003 | Retain and integrate differently | First release | Model generation profiles and PipelineRunner source; effective target values unknown | QC-SET-01: distinct profile identity, precedence and frozen effective values |
-| CAP-MOD-05 | Model/runtime compatibility qualification | Qualification Registry | MOD-001; MOD-002; MOD-003; MOD-004; CTL-004; CTL-007 | Redesign | First release | SRC-04/13/14; technical and semantic states are not equivalent | QC-QUAL-01: exact qualification envelope; broader certification depth remains a later enhancement |
-| CAP-WF-01 | Fixed multi-stage workflow runner | AI Assistant / Workflow Orchestrator | AI-002; AI-003; AI-004; UX-004; NFR-004 | Retain and integrate differently | First release | SRC-05/06/07; repository source | QC-WF-01: immutable origin, typed stages, final output and failure evidence |
+| CAP-MOD-05 | Model/runtime compatibility qualification | Qualification Registry | CTL-004; CTL-007; MOD-001; MOD-002; MOD-003; MOD-004 | Redesign | First release | SRC-04/13/14; technical and semantic states are not equivalent | QC-QUAL-01: exact qualification envelope; broader certification depth remains a later enhancement |
+| CAP-WF-01 | Fixed multi-stage workflow runner | AI Assistant / Workflow Orchestrator | AI-002; AI-003; AI-004; NFR-004; UX-004 | Retain and integrate differently | First release | SRC-05/06/07; repository source | QC-WF-01: immutable origin, typed stages, final output and failure evidence |
 | CAP-WF-02 | Workflow profile catalogue | AI Assistant / Workflow Catalogue | AI-005; AI-006; UX-002; UX-005 | Redesign | First release | Pipeline definitions and mixed PipelineRunner menu; repository source | QC-WF-02: user-purpose catalogue and transparent selection |
 | CAP-WF-03 | Same-model multi-stage workflows | AI Assistant / Workflow Orchestrator | AI-002; AI-003 | Retain and integrate differently | First release | SRC-05/06/07; task graph supports stage assignment | QC-WF-03: same model may fill multiple stages without false multi-model requirement |
 | CAP-WF-04 | Adaptive task graph/controller | Shared Controller | CTL-001; CTL-003; CTL-004; CTL-005; CTL-006 | New capability | Deferred | Synthetic routing fixtures only; no live general controller qualification | QC-CTL-01: bounded policy, eligibility, drift and no model self-authority |
-| CAP-WF-05 | Controller Policy Profiles | Settings / Controller Policy Registry | CTL-001; CTL-004; CTL-006; AI-006; SET-002 | New capability | Deferred | Proposal/config fragments only | QC-CTL-02: typed versioned policy and immutable effective snapshot |
-| CAP-CTL-01 | Deterministic obligation and route checks | Shared Validation / Policy | CTL-001; CTL-005; CTL-006; AI-004; SEC-002 | Retain and integrate differently | First release | SRC-07; partial deterministic foundations | QC-CTL-03: hard obligations and policy cannot be overridden by model output |
+| CAP-WF-05 | Controller Policy Profiles | Settings / Controller Policy Registry | AI-006; CTL-001; CTL-004; CTL-006; SET-002 | New capability | Deferred | Proposal/config fragments only | QC-CTL-02: typed versioned policy and immutable effective snapshot |
+| CAP-CTL-01 | Deterministic obligation and route checks | Shared Validation / Policy | CTL-001; CTL-005; CTL-006; MEM-006; SEC-002 | Retain and integrate differently | First release | SRC-07; partial deterministic foundations | QC-CTL-03: hard obligations and policy cannot be overridden by model output |
 | CAP-CTL-02 | Semantic drift evaluation | Shared Controller / Evaluator | CTL-003 | New capability | Deferred | Not established as qualified current capability | QC-CTL-04: separate execution, contract, context, state and semantic drift cases |
 | CAP-CTL-03 | Adaptive rerouting/fallback | Shared Controller / Route Selector | CTL-004; CTL-005; CTL-006; CTL-007 | New capability | Deferred | No general live adaptive routing qualification | QC-CTL-05: only qualified role/envelope, bounded retries and append-only route history |
 | CAP-CTL-04 | Optional Controller Model/advisory reviewer | Shared Controller / Optional Model Adapter | CTL-002; CTL-007 | New capability | Future possibility | Design proposal only | QC-CTL-06: optional, replaceable, no privileged authority |
-| CAP-MEM-01 | Exact conversation/run archive | Conversation and Evidence Service | MEM-001; AI-004; NFR-004 | Redesign | First release | SRC-05/06/08; logs exist but not one product-wide archive contract | QC-MEM-01: exact original prompt/response and origin linkage retained |
-| CAP-MEM-02 | Structured event memory | Event Authority Service | MEM-002; MEM-006; RPG-005; RPG-008; BEN-011 | New capability | Later release | Some domain records exist; general event ledger absent | QC-MEM-02: append-only corrections, provenance and status |
+| CAP-MEM-01 | Exact conversation/run archive | Conversation and Evidence Service | AI-004; MEM-001; NFR-004 | Redesign | First release | SRC-05/06/08; logs exist but not one product-wide archive contract | QC-MEM-01: exact original prompt/response and origin linkage retained |
+| CAP-MEM-02 | Structured event memory | Event Authority Service | CTL-005; MEM-002; MEM-006; RPG-008 | New capability | Later release | Some domain records exist; general event ledger absent | QC-MEM-02: append-only corrections, provenance and status |
 | CAP-MEM-03 | Active continuity projection | Context Projection Service | MEM-003; MEM-005; MEM-007 | Redesign | Later release | SRC-05/08 provides request-context foundation only | QC-MEM-03: rebuildable projection, obligations and source links |
 | CAP-MEM-04 | Long-term indexed memory | Memory Retrieval Adapter | MEM-004; RAG-005 | Retain and integrate differently | Later release | SRC-09 is corpus RAG, not session-memory authority | QC-MEM-04: retrieval discovers sources; never becomes canonical authority |
-| CAP-MEM-05 | Context budget and safe handoff | Context Materializer | MEM-005; MEM-007; AI-004 | Retain and integrate differently | First release | SRC-05/07/08; tokenizer/output budget foundation | QC-MEM-05: exact rendered-token accounting, mandatory content, visible overflow |
-| CAP-RPG-01 | Dedicated stateful RPG workspace | RPG Mode / Session Orchestrator | RPG-001; UX-001; UX-005 | New capability | Deferred | TaskScale Drift is a fixture, not RPG implementation | QC-RPG-01: honest availability and session origin/continuity |
-| CAP-RPG-02 | Player agency and OOC/IC distinction | RPG Mode / Interaction Contract | RPG-002; RPG-003 | New capability | Deferred | Owner requirement; no product-level implementation evidence | QC-RPG-02: never invent player action; explicit OOC boundary |
-| CAP-RPG-03 | RPG validated event/state ledger | RPG Mode / Event Authority | RPG-004; RPG-005; RPG-008 | New capability | Deferred | TaskScale fixture only; full state manager absent | QC-RPG-03: chronology, location, inventory, payer, relationships and knowledge |
-| CAP-RPG-04 | Configurable round/session checkpoints | RPG Mode / Checkpoint Service | RPG-006; RPG-007; RPG-008 | New capability | Deferred | Not established in reviewed product source | QC-RPG-04: explicit last-playing-session trigger independent of world clock |
+| CAP-MEM-05 | Context budget and safe handoff | Context Materializer | AI-004; MEM-005; MEM-007 | Retain and integrate differently | First release | SRC-05/07/08; tokenizer/output budget foundation | QC-MEM-05: exact rendered-token accounting, mandatory content, visible overflow |
+| CAP-RPG-01 | Dedicated stateful RPG workspace | RPG Mode / Session Orchestrator | RPG-001; UX-001; UX-005 | New capability | Later release | TaskScale Drift is a fixture, not RPG implementation | QC-RPG-01: honest availability and session origin/continuity |
+| CAP-RPG-02 | Player agency and OOC/IC distinction | RPG Mode / Interaction Contract | RPG-002; RPG-003 | New capability | Later release | Owner requirement; no product-level implementation evidence | QC-RPG-02: never invent player action; explicit OOC boundary |
+| CAP-RPG-03 | RPG validated event/state ledger | RPG Mode / Event Authority | RPG-004; RPG-005; RPG-008 | New capability | Later release | TaskScale fixture only; full state manager absent | QC-RPG-03: chronology, location, inventory, payer, relationships and knowledge |
+| CAP-RPG-04 | Configurable round/session checkpoints | RPG Mode / Checkpoint Service | RPG-006; RPG-007; RPG-008 | New capability | Later release | Not established in reviewed product source | QC-RPG-04: explicit last-playing-session trigger independent of world clock |
 | CAP-RAG-01 | Library preparation/source inventory | RAG Search / Collection Service | RAG-001; RAG-002 | Retain and integrate differently | First release | SRC-09; documented source-preparation engine | QC-RAG-01: immutable original source and separate derived outputs |
 | CAP-RAG-02 | Dense embedding/index | RAG Search / Index Service | RAG-001; RAG-002; RAG-003 | Retain and integrate differently | First release | SRC-09; BGE-M3/SQLite source and docs | QC-RAG-02: fingerprint, dimension, containment, resume and integrity |
 | CAP-RAG-03 | Hybrid lexical+dense retrieval | RAG Search / Retrieval Service | RAG-001; RAG-003; RAG-004; SEC-002 | Retain and integrate differently | First release | SRC-09 plus SRC-06; hybrid engine exists, retrieval is embedded in PipelineRunner | QC-RAG-03: provenance, relevance-not-truth warning, no implicit all-chat retrieval |
 | CAP-RAG-04 | Reranker integration | RAG Search / Optional Reranker Adapter | RAG-003; RAG-004 | New capability | Deferred | Explicitly deferred in reviewed RAG documentation | QC-RAG-04: exact reranker identity/API/evaluation before enablement |
-| CAP-RAG-05 | Independent RAG Search workspace | RAG Search / Workspace Facade | RAG-001; UX-001; UX-002 | Redesign | First release | SRC-09; shell present only as legacy modules/menu, full UX unproven | QC-RAG-05: separate workspace; final R1 breadth remains PM OPEN-10 |
-| CAP-BEN-01 | Approved condition/scene catalogue | Other / Benchmark Catalogue | BEN-001; BEN-002; BEN-011 | Retain and integrate differently | First release | SRC-10/11/12/14; multiple registries/manifests, authority not yet unified | QC-BEN-01: versioned catalogue and source identity |
-| CAP-BEN-02 | Seeded campaign generator | Other / Benchmark Generator | BEN-001; BEN-002 | New capability | First release | Design/QC-15 identify missing unified seeded generator in reviewed sources | QC-BEN-02: same input/catalogue/seed gives same frozen plan; no inference |
-| CAP-BEN-03 | Deterministic campaign runner | Other / Deterministic Runner | BEN-003; BEN-004; BEN-011; NFR-001 | Retain and integrate differently | First release | SRC-10/11; serial/checkpointed machinery with differing ledgers | QC-BEN-03: immutable manifest, stable jobs and append-only attempts |
-| CAP-BEN-04 | Single benchmark execution boundary | Other / P6-B Boundary | BEN-005; BEN-006; BEN-010; BEN-012; UX-005 | Redesign | First release | SRC-10/11/12/13/14; several direct/conditional paths; universal enforcement unproven | QC-BEN-04: every formal generation route fails before inference when boundary unavailable |
-| CAP-BEN-05 | Temporary benchmark processor policy | Other / P6-A Coordinator | BEN-006; BEN-007; BEN-008; BEN-009; BEN-010; BEN-012 | Retain and integrate differently | First release | SRC-15/16; same-workspace transaction sequence is sound; cross-root scope incomplete | QC-BEN-05: host lock, journal, AC/DC readback and independent restoration |
-| CAP-BEN-06 | Append-only attempt/stage evidence | Other / Evidence Service | BEN-004; BEN-011; NFR-001; NFR-004 | Redesign | First release | SRC-10/11/12/14; IDs and records exist with schema/provenance gaps | QC-BEN-06: immutable plan, distinct attempts/stages and finish/integrity status |
-| CAP-BEN-07 | Observed Performance Ledger | Other / Evidence Analytics | BEN-011; NFR-004; NFR-002 | New capability | Later release | Existing logs, no unified trust-separated ledger | QC-BEN-07: observations append-only and never auto-promote qualification |
-| CAP-BEN-08 | Certified Capability Registry | Shared Qualification Registry | MOD-002; MOD-004; CTL-004; CTL-007; BEN-011 | New capability | Later release | Registry concept/partial model records; no trust-bearing product registry | QC-BEN-08: exact qualification envelope, independent review, expiry/suspension |
+| CAP-RAG-05 | Independent RAG Search workspace | RAG Search / Workspace Facade | RAG-001; RAG-005; UX-001; UX-002 | Redesign | First release | SRC-09; shell present only as legacy modules/menu, full UX unproven | QC-RAG-05: separate workspace; final R1 breadth remains PM OPEN-10 |
+| CAP-BEN-01 | Approved condition/scene catalogue | Tools [workspaceId=Other] / Benchmark Catalogue | BEN-001; BEN-011 | Retain and integrate differently | First release | SRC-10/11/12/14; multiple registries/manifests, authority not yet unified | QC-BEN-01: versioned catalogue and source identity |
+| CAP-BEN-02 | Seeded campaign generator | Tools [workspaceId=Other] / Benchmark Generator | BEN-001; BEN-002 | New capability | First release | Design/QC-15 identify missing unified seeded generator in reviewed sources | QC-BEN-02: same input/catalogue/seed gives same frozen plan; no inference |
+| CAP-BEN-03 | Deterministic campaign runner | Tools [workspaceId=Other] / Deterministic Runner | BEN-003; BEN-004; BEN-011; NFR-001 | Retain and integrate differently | First release | SRC-10/11; serial/checkpointed machinery with differing ledgers | QC-BEN-03: immutable manifest, stable jobs and append-only attempts |
+| CAP-BEN-04 | Single benchmark execution boundary | Tools [workspaceId=Other] / P6-B Boundary | BEN-005; BEN-006; BEN-010; BEN-012; UX-005 | Redesign | First release | SRC-10/11/12/13/14; several direct/conditional paths; universal enforcement unproven | QC-BEN-04: every formal generation route fails before inference when boundary unavailable |
+| CAP-BEN-05 | Temporary benchmark processor policy | Tools [workspaceId=Other] / P6-A Coordinator | BEN-006; BEN-007; BEN-008; BEN-009; BEN-010; BEN-012; NFR-002; SET-003 | Retain and integrate differently | First release | SRC-15/16; same-workspace transaction sequence is sound; cross-root scope incomplete | QC-BEN-05: host lock, journal, AC/DC readback and independent restoration |
+| CAP-BEN-06 | Append-only attempt/stage evidence | Tools [workspaceId=Other] / Evidence Service | BEN-004; BEN-011; NFR-001; NFR-004 | Redesign | First release | SRC-10/11/12/14; IDs and records exist with schema/provenance gaps | QC-BEN-06: immutable plan, distinct attempts/stages and finish/integrity status |
+| CAP-BEN-07 | Observed Performance Ledger | Tools [workspaceId=Other] / Evidence Analytics | BEN-011; NFR-002; NFR-004 | New capability | Later release | Existing logs, no unified trust-separated ledger | QC-BEN-07: observations append-only and never auto-promote qualification |
+| CAP-BEN-08 | Certified Capability Registry | Shared Qualification Registry | BEN-011; CTL-004; CTL-007; MOD-002; MOD-004 | New capability | Later release | Registry concept/partial model records; no trust-bearing product registry | QC-BEN-08: exact qualification envelope, independent review, expiry/suspension |
 | CAP-BEN-09 | Contribution/workload-relief analytics | Evidence Analytics | CTL-003; CTL-005; NFR-002 | New capability | Later release | Proposal only; no complete current capability | QC-BEN-09: measured contribution and repeated-work evidence, no unsupported inference |
-| CAP-SET-01 | Central settings ownership | Settings / Configuration Resolver | SET-001; SET-002; SET-003 | Redesign | First release | Launcher, model, generation, RAG and benchmark settings are distributed | QC-SET-02: one source-of-truth owner per setting and visible effective value |
-| CAP-SET-02 | Versioned profile/policy registry | Settings / Profile Registry | SET-002; SET-003; AI-006 | Redesign | First release | Existing profiles/configs are partial and differently scoped | QC-SET-03: typed schema, immutable refs, precedence and version identity |
-| CAP-OPS-01 | Diagnostics/logs/progress | Other / Observability Service | UX-003; UX-004; NFR-003; NFR-004 | Retain and integrate differently | First release | Existing module logs/diagnostics vary; no uniform capability surface | QC-OPS-01: progress, elapsed time, errors and operation identity |
+| CAP-SET-01 | Central settings ownership | Settings / Configuration Resolver | BEN-007; SET-001; SET-002; SET-003 | Redesign | First release | Launcher, model, generation, RAG and benchmark settings are distributed | QC-SET-02: one source-of-truth owner per setting and visible effective value |
+| CAP-SET-02 | Versioned profile/policy registry | Settings / Profile Registry | AI-006; BEN-007; SET-002; SET-003 | Redesign | First release | Existing profiles/configs are partial and differently scoped | QC-SET-03: typed schema, immutable refs, precedence and version identity |
+| CAP-OPS-01 | Diagnostics/logs/progress | Tools [workspaceId=Other] / Observability Service | NFR-003; NFR-004; UX-003; UX-004 | Retain and integrate differently | First release | Existing module logs/diagnostics vary; no uniform capability surface | QC-OPS-01: progress, elapsed time, errors and operation identity |
 | CAP-OPS-02 | Recovery journal and transaction safety | Shared Recovery Service | BEN-009; BEN-010; NFR-001 | Retain and integrate differently | First release | SRC-15/16; processor transaction foundation with known cross-root/restore gaps | QC-OPS-02: recovery is durable, discoverable and blocks unsafe continuation |
-| CAP-SEC-01 | Permissioned tool/system actions | Shared Permission Service | SEC-003; SEC-002; NFR-006 | Redesign | First release | Runtime lifecycle guards exist; product-wide permission model not established | QC-SEC-01: least privilege, explicit consent and no model self-grant |
-| CAP-FUT-01 | Browser/voice/vision/action integrations | Optional Adapter Catalogue | SEC-001; SEC-002; SEC-003 | New capability | Future possibility | No first-release dependency or complete supported implementation | QC-FUT-01: explicit opt-in, privacy/security adapter review |
+| CAP-SEC-01 | Permissioned tool/system actions | Shared Permission Service | NFR-006; SEC-002; SEC-003 | Redesign | First release | Runtime lifecycle guards exist; product-wide permission model not established | QC-SEC-01: least privilege, explicit consent and no model self-grant |
+| CAP-FUT-01 | Browser/voice/vision/action integrations | Optional Adapter Catalogue | SEC-001; SEC-002 | New capability | Future possibility | No first-release dependency or complete supported implementation | QC-FUT-01: explicit opt-in, privacy/security adapter review |
 
 ## 6. Requirement-to-capability traceability register
 
@@ -196,38 +228,38 @@ All 70 Design v0.1 requirements are listed. QC identifiers are proposed challeng
 
 | Requirement ID | Capability link(s) | Proposed acceptance / QC test |
 |---|---|---|
-| GOV-001 | All CAP IDs; especially CAP-UI-01, CAP-UI-03 | QC-GOV-01: end-state, roadmap and verified implementation are separate in every record |
-| GOV-002 | Engineering governance gate; cross-cutting | QC-GOV-02: no implementation order or target operation before PM authorization |
-| GOV-003 | All CAP IDs | QC-GOV-03: every capability has exactly one disposition and one roadmap status |
-| GOV-004 | All CAP IDs and evidence services | QC-GOV-04: independent verifier can reject producer evidence |
-| UX-001 | CAP-UI-02; CAP-RPG-01; CAP-RAG-05 | QC-UX-01: exactly five workspaces with honest R1 availability |
-| UX-002 | CAP-UI-02; CAP-UI-03; CAP-WF-02; CAP-RAG-05 | QC-UX-02: action discoverability and no legacy flat-menu dependency |
+| GOV-001 | Cross-cutting overlay on all capability records; excluded from atomic pair set | QC-GOV-01: end-state, roadmap and verified implementation are separate in every record |
+| GOV-002 | Project governance gate; not a product-capability mapping | QC-GOV-02: no implementation order or target operation before PM authorization |
+| GOV-003 | Cross-cutting overlay on all capability records; excluded from atomic pair set | QC-GOV-03: every capability has exactly one disposition and one roadmap status |
+| GOV-004 | Cross-cutting independent-verification overlay on all capabilities and evidence services; excluded from atomic pair set | QC-GOV-04: independent verifier can reject producer evidence |
+| UX-001 | CAP-RAG-05; CAP-RPG-01; CAP-UI-01; CAP-UI-02 | QC-UX-01: exactly five workspaces with honest R1 availability |
+| UX-002 | CAP-RAG-05; CAP-UI-02; CAP-WF-02 | QC-UX-02: action discoverability and no legacy flat-menu dependency |
 | UX-003 | CAP-OPS-01; CAP-UI-01 | QC-UX-03: operation progress and elapsed time are accurate |
-| UX-004 | CAP-WF-01; CAP-OPS-01 | QC-UX-04: stage detail is inspectable without overwhelming ordinary use |
-| UX-005 | CAP-UI-02; CAP-MOD-03; CAP-WF-02; CAP-BEN-04 | QC-UX-05: distinct operation classes have distinct presentation and contracts |
+| UX-004 | CAP-OPS-01; CAP-WF-01 | QC-UX-04: stage detail is inspectable without overwhelming ordinary use |
+| UX-005 | CAP-BEN-04; CAP-MOD-03; CAP-RPG-01; CAP-UI-02; CAP-WF-02 | QC-UX-05: distinct operation classes have distinct presentation and contracts |
 | AI-001 | CAP-MOD-02; CAP-MOD-03 | QC-AI-01: direct single-model interaction remains independent of workflow selection |
 | AI-002 | CAP-WF-01; CAP-WF-03 | QC-AI-02: fixed workflow supports one or multiple model/tool stages |
 | AI-003 | CAP-WF-01; CAP-WF-03 | QC-AI-03: same-model multiple stages are valid |
-| AI-004 | CAP-WF-01; CAP-MEM-01; CAP-MEM-05 | QC-AI-04: origin conversation/turn links to run and final deliverable |
+| AI-004 | CAP-MEM-01; CAP-MEM-05; CAP-WF-01 | QC-AI-04: origin conversation/turn links to run and final deliverable |
 | AI-005 | CAP-WF-02 | QC-AI-05: user can explicitly choose/override workflow |
-| AI-006 | CAP-UI-03; CAP-MOD-04; CAP-WF-02; CAP-WF-05; CAP-SET-02 | QC-AI-06: profile types remain separate, typed and versioned |
+| AI-006 | CAP-MOD-04; CAP-SET-02; CAP-UI-03; CAP-WF-02; CAP-WF-05 | QC-AI-06: profile types remain separate, typed and versioned |
 | MOD-001 | CAP-MOD-01; CAP-MOD-02; CAP-MOD-05 | QC-MOD-01: exact artifact hashes and sidecars are validated |
-| MOD-002 | CAP-MOD-01; CAP-MOD-02; CAP-MOD-05; CAP-BEN-08 | QC-MOD-02: qualification binds to exact model/runtime/profile envelope |
+| MOD-002 | CAP-BEN-08; CAP-MOD-01; CAP-MOD-02; CAP-MOD-05 | QC-MOD-02: qualification binds to exact model/runtime/profile envelope |
 | MOD-003 | CAP-MOD-03; CAP-MOD-05 | QC-MOD-03: manual use is distinct from automatic qualification |
-| MOD-004 | CAP-MOD-05; CAP-BEN-08 | QC-MOD-04: no universal score or leaderboard decides role routing |
-| CTL-001 | CAP-WF-04; CAP-WF-05; CAP-CTL-01 | QC-CTL-01: deterministic policy retains execution authority |
+| MOD-004 | CAP-BEN-08; CAP-MOD-05 | QC-MOD-04: no universal score or leaderboard decides role routing |
+| CTL-001 | CAP-CTL-01; CAP-WF-04; CAP-WF-05 | QC-CTL-01: deterministic policy retains execution authority |
 | CTL-002 | CAP-CTL-04 | QC-CTL-02: deterministic-only controller mode remains possible |
-| CTL-003 | CAP-CTL-02; CAP-BEN-09 | QC-CTL-03: drift types and signals remain separately evidenced |
-| CTL-004 | CAP-WF-04; CAP-CTL-03; CAP-BEN-08 | QC-CTL-04: route only to a permitted, qualified exact envelope |
-| CTL-005 | CAP-CTL-01; CAP-CTL-03; CAP-MEM-02; CAP-BEN-09 | QC-CTL-05: reroute adds evidence and never deletes prior output/obligations |
-| CTL-006 | CAP-WF-04; CAP-WF-05; CAP-CTL-03 | QC-CTL-06: bounded branch/retry/time/token/resource limits |
-| CTL-007 | CAP-CTL-03; CAP-CTL-04; CAP-BEN-08 | QC-CTL-07: fallback uses only role-qualified capability and retains review |
+| CTL-003 | CAP-BEN-09; CAP-CTL-02; CAP-WF-04 | QC-CTL-03: drift types and signals remain separately evidenced |
+| CTL-004 | CAP-BEN-08; CAP-CTL-03; CAP-MOD-05; CAP-WF-04; CAP-WF-05 | QC-CTL-04: route only to a permitted, qualified exact envelope |
+| CTL-005 | CAP-BEN-09; CAP-CTL-01; CAP-CTL-03; CAP-MEM-02; CAP-WF-04 | QC-CTL-05: reroute adds evidence and never deletes prior output/obligations |
+| CTL-006 | CAP-CTL-01; CAP-CTL-03; CAP-WF-04; CAP-WF-05 | QC-CTL-06: bounded branch/retry/time/token/resource limits |
+| CTL-007 | CAP-BEN-08; CAP-CTL-03; CAP-CTL-04; CAP-MOD-05 | QC-CTL-07: fallback uses only role-qualified capability and retains review |
 | MEM-001 | CAP-MEM-01 | QC-MEM-01: exact source conversation/run records are retained |
 | MEM-002 | CAP-MEM-02 | QC-MEM-02: typed events and corrections are append-only |
 | MEM-003 | CAP-MEM-03 | QC-MEM-03: projection rebuilds from canonical archive/events |
-| MEM-004 | CAP-MEM-04; CAP-RAG-05 | QC-MEM-04: indexed result resolves back to source authority |
+| MEM-004 | CAP-MEM-04 | QC-MEM-04: indexed result resolves back to source authority |
 | MEM-005 | CAP-MEM-03; CAP-MEM-05 | QC-MEM-05: obligations, negation, values, units, dates and unknowns survive compaction |
-| MEM-006 | CAP-MEM-02; CAP-CTL-01 | QC-MEM-06: summaries/proposals do not commit authoritative state |
+| MEM-006 | CAP-CTL-01; CAP-MEM-02 | QC-MEM-06: summaries/proposals do not commit authoritative state |
 | MEM-007 | CAP-MEM-03; CAP-MEM-05 | QC-MEM-07: exact rendered prompt budget and overflow are explicit |
 | RPG-001 | CAP-RPG-01 | QC-RPG-01: session resumes with validated source-linked continuity |
 | RPG-002 | CAP-RPG-02 | QC-RPG-02: GM never invents player speech/action/choice |
@@ -236,7 +268,7 @@ All 70 Design v0.1 requirements are listed. QC identifiers are proposed challeng
 | RPG-005 | CAP-RPG-03 | QC-RPG-05: unconfirmed/invalid state deltas do not commit |
 | RPG-006 | CAP-RPG-04 | QC-RPG-06: configurable round markers/depths are honored |
 | RPG-007 | CAP-RPG-04 | QC-RPG-07: explicit user session-end causes comprehensive checkpoint irrespective of in-world date |
-| RPG-008 | CAP-RPG-03; CAP-RPG-04; CAP-MEM-02 | QC-RPG-08: projection corruption does not alter source event history |
+| RPG-008 | CAP-MEM-02; CAP-RPG-03; CAP-RPG-04 | QC-RPG-08: projection corruption does not alter source event history |
 | RAG-001 | CAP-RAG-01; CAP-RAG-02; CAP-RAG-03; CAP-RAG-05 | QC-RAG-01: standalone RAG workspace searches/inspects independently |
 | RAG-002 | CAP-RAG-01; CAP-RAG-02 | QC-RAG-02: source corpus remains read-only through maintenance |
 | RAG-003 | CAP-RAG-02; CAP-RAG-03; CAP-RAG-04 | QC-RAG-03: every passage retains document/chunk/position provenance |
@@ -254,18 +286,18 @@ All 70 Design v0.1 requirements are listed. QC identifiers are proposed challeng
 | BEN-010 | CAP-BEN-04; CAP-BEN-05; CAP-OPS-02 | QC-BEN-10: fail-before-inference, cancellation and recovery negative tests |
 | BEN-011 | CAP-BEN-01; CAP-BEN-03; CAP-BEN-06; CAP-BEN-07; CAP-BEN-08 | QC-BEN-11: reconstruct plan, actual runtime/settings/output and policy restoration |
 | BEN-012 | CAP-BEN-04; CAP-BEN-05; CAP-MOD-03 | QC-BEN-12: ordinary chat/RPG never applies benchmark ceiling and is blocked while benchmark lease active |
-| SET-001 | CAP-UI-03; CAP-SET-01 | QC-SET-01: each setting has one canonical owner/source |
-| SET-002 | CAP-MOD-04; CAP-WF-05; CAP-SET-02 | QC-SET-02: launch, generation, workflow, controller and resource profiles remain distinct |
-| SET-003 | CAP-SET-01; CAP-SET-02; CAP-BEN-05; CAP-BEN-06 | QC-SET-03: effective version/hash frozen; changes do not rewrite active run |
-| SEC-001 | CAP-FUT-01; CAP-SEC-01 | QC-SEC-01: core operation works offline when dependencies exist; network is opt-in |
-| SEC-002 | CAP-CTL-01; CAP-RAG-03; CAP-SEC-01; CAP-FUT-01 | QC-SEC-02: retrieved/model content never overrides policy or invokes privileged action |
-| SEC-003 | CAP-SEC-01; CAP-OPS-02 | QC-SEC-03: consequential actions require explicit authority/consent and are auditable |
+| SET-001 | CAP-SET-01; CAP-UI-03 | QC-SET-01: each setting has one canonical owner/source |
+| SET-002 | CAP-MOD-04; CAP-SET-01; CAP-SET-02; CAP-WF-05 | QC-SET-02: launch, generation, workflow, controller and resource profiles remain distinct |
+| SET-003 | CAP-BEN-05; CAP-MOD-04; CAP-SET-01; CAP-SET-02 | QC-SET-03: effective version/hash frozen; changes do not rewrite active run |
+| SEC-001 | CAP-FUT-01 | QC-SEC-01: core operation works offline when dependencies exist; network is opt-in |
+| SEC-002 | CAP-CTL-01; CAP-FUT-01; CAP-RAG-03; CAP-SEC-01 | QC-SEC-02: retrieved/model content never overrides policy or invokes privileged action |
+| SEC-003 | CAP-SEC-01 | QC-SEC-03: consequential actions require explicit authority/consent and are auditable |
 | NFR-001 | CAP-BEN-03; CAP-BEN-06; CAP-OPS-02 | QC-NFR-01: interruption and recovery preserve prior records and avoid unsafe overwrite |
-| NFR-002 | CAP-MOD-02; CAP-BEN-05; CAP-BEN-07; CAP-BEN-09 | QC-NFR-02: resource/concurrency evidence is measured and scoped |
-| NFR-003 | CAP-UI-01; CAP-OPS-01 | QC-NFR-03: active/paused/failed/incomplete/recovered/success states are distinguishable |
-| NFR-004 | CAP-MEM-01; CAP-WF-01; CAP-BEN-06; CAP-BEN-07; CAP-OPS-01 | QC-NFR-04: stable IDs and source references connect operation/evidence chain |
-| NFR-005 | CAP-UI-03 plus all shared-service-owned capabilities | QC-NFR-05: workspaces consume shared services rather than duplicate stores/implementations |
-| NFR-006 | CAP-UI-01; CAP-MOD-02; CAP-SEC-01 | QC-NFR-06: Windows deployment is practical, inspectable and least-privilege |
+| NFR-002 | CAP-BEN-05; CAP-BEN-07; CAP-BEN-09; CAP-MOD-02 | QC-NFR-02: resource/concurrency evidence is measured and scoped |
+| NFR-003 | CAP-OPS-01; CAP-UI-01 | QC-NFR-03: active/paused/failed/incomplete/recovered/success states are distinguishable |
+| NFR-004 | CAP-BEN-06; CAP-BEN-07; CAP-MEM-01; CAP-OPS-01; CAP-WF-01 | QC-NFR-04: stable IDs and source references connect operation/evidence chain |
+| NFR-005 | Cross-cutting shared-service architecture overlay; excluded from atomic pair set | QC-NFR-05: workspaces consume shared services rather than duplicate stores/implementations |
+| NFR-006 | CAP-MOD-02; CAP-SEC-01; CAP-UI-01 | QC-NFR-06: Windows deployment is practical, inspectable and least-privilege |
 
 ## 7. Atomicity and decomposition notes
 
@@ -274,7 +306,7 @@ The Design capability register contains 46 IDs. This crosswalk preserves all 46 
 - CAP-MOD-05 is First release only for exact identity/technical compatibility foundations. Broader role certification and registry breadth remain Later release under CAP-BEN-08.
 - CAP-RAG-05 is a First release workspace shell; the exact preparation/index/search breadth remains PM OPEN-10.
 - CAP-MEM-05 is a First release exact-budget/safe-handoff foundation; full source archive/event/projection maturity is staged separately.
-- CAP-RPG-01 through CAP-RPG-04 are Deferred as full RPG product capabilities. The five-workspace shell can reserve the workspace without implying a working RPG product.
+- CAP-RPG-01 through CAP-RPG-04 are **Later release** capabilities, all outside R1. A read-only purpose/roadmap presentation may identify the reserved workspace; no RPG implementation or actionable controls are implied.
 - CAP-BEN-04/05/06 are first-release shared policy/evidence foundations, not independent menus or parallel policy implementations.
 - CAP-OPS-02 shares the P6-A journal/recovery contract; it must not introduce a second processor-policy coordinator.
 - CAP-UI-03 declares module metadata as packaging evidence only; service-level operational readiness controls user-facing availability.
@@ -282,8 +314,8 @@ The Design capability register contains 46 IDs. This crosswalk preserves all 46 
 
 ## 8. Open points and review requests
 
-1. Design/PM: confirm whether “Tools” should replace “Other” as the user-facing label while retaining the stable workspace identity.
-2. PM: confirm that the normalized First release/Later release/Deferred/Future possibility assignments preserve intended scope. The crosswalk does not promote any Deferred or Future capability into Stage 1.
+1. Design delta review: verify the PM-ratified visible Tools label with stable workspace identity Other, including navigation/state clarity.
+2. PM: accept the corrected normalized totals (29 First release / 10 Later release / 5 Deferred / 2 Future possibility). No Later release, Deferred or Future possibility capability is promoted into R1 by this correction.
 3. QC: challenge all 46 capability links and all 70 requirement mappings, especially qualification-envelope invalidation, status precedence, and BEN-012's “block interactive generation during benchmark lease” test.
 4. PM/QC: the evidence/source inventory for current repo and PR #16 is not target-install evidence; all target facts remain Unknown until separately authorized target review.
 5. Engineering: before implementation, complete a final constrained source-wide generation transport scan and reconcile any additional direct API callers. Unknown/uninspected paths remain fail-closed, not presumed compliant.
@@ -293,3 +325,94 @@ The Design capability register contains 46 IDs. This crosswalk preserves all 46 
 This is a derived Engineering crosswalk against the exact Design v0.1 SHA in the header. If Design changes capability or requirement wording, update the mappings with an explicit revision crosswalk; do not silently overwrite the accepted identifiers. Source hashes refer to the exact branch/revision stated in each row.
 
 No source, configuration, installer, test harness, active campaign, RAG index or target workstation was modified by producing this document.
+
+
+## 10. OM-ORD-003 traceability and product-state correction record
+
+### 10.1 Controlling inputs and relationship semantics
+
+This reconciliation is against the accepted Design source `LOCALAI-PRODUCT-GOALLINE-001 v0.1.0`, SHA-256 `b3bb90a2eb9a75d27638f8ed2122c731f5d7f6a5d5dc5cf0f72a1b49087d86f3`, Section 17 (70 requirement IDs), and PM Decision `PM-DECISION-2026-12-28-05`, blob `eb5e5a7505bacc54c0fc6a71695554af272b8c31`. This Engineering document alone is edited; the accepted Design artifact remains unchanged.
+
+A capability/requirement pair is **direct** only where the capability's stated responsibility implements or owns a material part of that requirement's acceptance obligation. A capability is not linked merely because it consumes, depends on, is affected by, or records evidence from another service. The forward table and reverse register are generated from one canonical set of `(CapabilityId, RequirementId)` pairs.
+
+The four explicit cross-cutting requirements are global overlays, not atomic pair relations:
+
+| Requirement | Treatment |
+|---|---|
+| GOV-001 | Applies to every capability record: end-state, R1 placement and verified implementation remain separate. |
+| GOV-003 | Applies to every capability record: disposition and roadmap remain separate fields. |
+| GOV-004 | Applies across capability/evidence production: independent verification can reject producer evidence. |
+| NFR-005 | Applies to the shared-service architecture: workspaces consume shared capabilities rather than duplicating stores/implementations. |
+
+They are not expanded into misleading many-to-many per-capability links. `GOV-002` is different: it is a project-governance authorization gate requiring PM acceptance before architecture/implementation orders. It has no product-capability owner and is explicitly excluded from the product pair set. It is retained in the 70-row requirement register as a governance gate, not dropped.
+
+### 10.2 Forward-only pairs from the original registers (18)
+
+| Pair | Decision | Rationale |
+|---|---|---|
+| CAP-UI-01 → UX-001 | Keep | The application shell owns the five-workspace surface and its honest entry/navigation presentation. |
+| CAP-UI-03 → MOD-001 | Remove | Module dependency declarations do not establish exact model artifact/sidecar identity; model catalog/qualification capabilities own that. |
+| CAP-UI-03 → SET-002 | Remove | Module metadata is not the typed generation/launch/workflow/controller profile registry. |
+| CAP-MOD-01 → MOD-003 | Remove | Artifact identity is not the manual-versus-automatic access decision; direct chat and qualification own that distinction. |
+| CAP-MOD-04 → SET-003 | Keep | Model-specific generation presets are versioned and their effective values are frozen for a run. |
+| CAP-MOD-05 → CTL-004 | Keep | A permitted reroute requires exact model/runtime/profile qualification, owned by the qualification registry. |
+| CAP-MOD-05 → CTL-007 | Keep | Qualified fallback eligibility depends directly on exact capability qualification. |
+| CAP-WF-04 → CTL-003 | Keep | The adaptive task-graph/controller is the capability that detects defined drift types. |
+| CAP-WF-04 → CTL-005 | Keep | Controller rerouting must preserve obligations and prior attempts as it changes route. |
+| CAP-WF-05 → CTL-004 | Keep | Versioned controller policy profiles constrain which alternate route is permitted. |
+| CAP-CTL-01 → CTL-006 | Keep | Deterministic obligation/route checks directly enforce bounded branches, retries and policy limits. |
+| CAP-MEM-02 → RPG-005 | Remove | The generic event store records status/provenance; RPG state authority owns the domain-specific validation/commit gate. |
+| CAP-MEM-02 → BEN-011 | Remove | Benchmark attempt/runtime/output/restoration provenance belongs to benchmark/evidence capabilities, not generic event memory. |
+| CAP-RPG-01 → UX-005 | Keep | The dedicated RPG workspace directly distinguishes RPG execution from chat, workflows and benchmark operations. |
+| CAP-BEN-01 → BEN-002 | Remove | A condition/scene catalogue is not the plan generator and does not itself guarantee zero inference during materialization. |
+| CAP-SET-01 → SET-002 | Keep | Central configuration ownership directly preserves distinct typed settings/profile domains rather than one flattened settings record. |
+| CAP-FUT-01 → SEC-003 | Remove | Optional integration adapters consume the shared permission service; they do not own consent/authorization policy. |
+| CAP-CTL-01 → AI-004 | Remove | Returning a final workflow answer to its originating conversation belongs to workflow/origin conversation services, not deterministic obligation checks. |
+
+### 10.3 Reverse-only pairs from the original registers (14)
+
+| Pair | Decision | Rationale |
+|---|---|---|
+| CAP-BEN-05 → NFR-002 | Add | The host processor coordinator directly bounds concurrent generation and records measured policy/resource effects. |
+| CAP-BEN-05 → SET-003 | Add | The coordinator consumes and binds the immutable effective policy revision/hash to the active processor transaction. |
+| CAP-BEN-06 → SET-003 | Remove | Evidence captures a frozen setting identity but does not own settings versioning or effective-value resolution. |
+| CAP-CTL-01 → MEM-006 | Add | Deterministic validation directly prevents unverified model proposals/summaries from committing authoritative state. |
+| CAP-MEM-02 → CTL-005 | Add | Append-only source-linked events directly preserve prior obligations and attempt history through reroute. |
+| CAP-MOD-02 → NFR-002 | Add | Runtime adapters/process lifecycle directly preflight and expose exact resource/process facts needed for predictable, measured operation. |
+| CAP-MOD-03 → BEN-012 | Add | First-class ordinary direct chat is the concrete non-benchmark generation path that must never apply benchmark-only processor policy. |
+| CAP-OPS-02 → SEC-003 | Remove | A recovery journal preserves transaction state; it does not grant or decide permission for consequential actions. |
+| CAP-RAG-05 → MEM-004 | Remove | An independent user-source RAG workspace is not the session-memory retrieval/authority layer. |
+| CAP-RAG-05 → RAG-005 | Add | The independent RAG workspace directly separates user source collections from session memory scopes. |
+| CAP-SEC-01 → SEC-001 | Remove | Permissioned action handling is not the direct owner of local/offline-by-default deployment; the core shell and optional integration boundary own that obligation. |
+| CAP-SET-01 → BEN-007 | Add | Central settings ownership resolves the owner-configurable 80% default and 20–99 policy setting. |
+| CAP-SET-02 → BEN-007 | Add | The versioned profile/policy registry directly stores and versions the configurable benchmark ceiling. |
+| CAP-UI-03 → UX-002 | Remove | Module dependency declarations do not provide purpose-led navigation; Workspace Navigation and workflow/RAG catalogues do. |
+
+### 10.4 Reproducible canonical-set check
+
+The original comparison produced 18 forward-only pairs and 14 reverse-only capability pairs after the four wildcard overlays were excluded. QC's reported 15th reverse discrepancy is the `GOV-002` governance marker; it is not a fifteenth product pair. The original registers also contained explicit wildcard references in both directions; all such tokens were removed from atomic pair cells before comparison. The decisions above retain 10 of the forward-only pairs, add 9 of the reverse-only pairs, remove the other disputed pairs, and preserve the original direct overlap. The resulting canonical set contains **159 direct pairs**.
+
+Reproduction procedure (run against the two tables in §§5–6):
+
+1. Parse every `CAP-...` row's Requirements cell into exact `(CapabilityId, RequirementId)` strings for the forward set.
+2. Parse every product requirement row's Capability link(s) cell into the same pair form for the reverse set.
+3. Exclude `GOV-001`, `GOV-003`, `GOV-004` and `NFR-005` from both pair sets; treat `GOV-002` as a governance gate, not a pair.
+4. Normalize IDs (trim whitespace; preserve exact IDs; deduplicate pairs); sort lexically only for deterministic reporting.
+5. Assert `ForwardPairs.SetEquals(ReversePairs)`, `ForwardPairs.Count == 159`, and that every one of the other 65 product requirement IDs has at least one direct capability link.
+6. Assert 46 capability rows, 70 requirement rows, and the exact roadmap totals below.
+
+**Result recorded for this revision:** forward pair count 159; reverse pair count 159; set equality true; unmapped direct product requirements 0; wildcard overlay count 4; governance-only requirement count 1; capability rows 46; requirement rows 70.
+
+### 10.5 Roadmap and workspace corrections
+
+The four RPG capabilities remain outside R1 and are normalized to **Later release**, matching their accepted Design requirement roadmap of R2. Normalized capability counts are:
+
+| Status | Count |
+|---|---:|
+| First release | 29 |
+| Later release | 10 |
+| Deferred | 5 |
+| Future possibility | 2 |
+| **Total** | **46** |
+
+Visible workspace label **Tools** maps to stable workspace identity **Other**. This is not a rename of the accepted Design baseline identity and does not create a sixth workspace.
