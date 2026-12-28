@@ -1,9 +1,10 @@
 # LocalAI Project Manager State
 
-**Live status snapshot:** 2026-12-26  
+**Live status snapshot:** 2026-12-28 (documentary refresh; see live Issue #5 comments for newer decisions)  
 **Repository:** [ianbencher-hash/localai](https://github.com/ianbencher-hash/localai)  
 **Canonical file:** `Projects/LocalAI_MainProject/PM_STATE.md` on `main`  
 **Purpose:** Current PM control record for continuity chats and participating project roles. The Git history of this file records state changes. This is public-safe project information, not a conversation transcript.
+**New-hire guide:** [GENERAL_NEW_HIRE_ONBOARDING.md](GENERAL_NEW_HIRE_ONBOARDING.md) — consolidated project mission, historical requirements, machine/model context, architectural direction, role boundaries and current First-RC stop conditions.
 
 > **New-session instruction:** Read this file from the live `main` branch before proposing or executing LocalAI work. Then verify the current `main` SHA, relevant branch heads, PR status/comments, and any newer user decisions. Do not treat this dated snapshot as proof of target-machine state. Update this file whenever a PM response or decision changes project scope, status, authorization, evidence, risks, or next action.
 
@@ -21,7 +22,49 @@ Use this order when reconciling conflicting project information:
 
 Label statements as confirmed, user-reported, inferred, planned, untested or superseded. Never promote a static check, synthetic test or CI result into a target-machine PASS.
 
-## 2. Current PM directive
+## 2. Current PM directive (2026-12-28)
+
+### Controlling First-RC status
+
+The controlling status is PM Decisions 31–34 in [Issue #5](https://github.com/ianbencher-hash/localai/issues/5). These later decisions supersede the December 26 launcher-suppression order below as the current active work direction.
+
+- **PM31** accepted the reconciled first-RC architecture as the implementation baseline. This is not target qualification, merge permission or release acceptance: [comment 8158558491](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8158558491).
+- **FRC-IMPL-001** authorized one First-RC Implementation workstream for bounded source work, disposable CI and offline artifact preparation, with one accountable integration owner: [comment 8158574916](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8158574916).
+- **PM32** froze PR #26 broad expansion, separated the package correction from Gateway evidence integrity and PipelineRunner, and retained workstation/target qualification under PM/user control: [comment 8160472701](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8160472701).
+- **FRC-IMPL-002** authorized only the isolated six-file packaging correction: [comment 8160477946](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8160477946).
+- **PM33** accepted that narrow packaging deliverable and its canonical PR-event artifact. PR #27 remains draft/unmerged: [comment 8161186536](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161186536).
+- **PM34** accepted Stage 0 only as a read-only observation set. Readiness remains **SETUP REQUIRED / NOT QUALIFIED**. It explicitly prohibits further workstation operations: [comment 8161365181](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161365181).
+- The user-context reconciliation records the nested Qwen3.6 path, prior RustingStrata success and Kobold screenshot/Jinja clarification: [comment 8161548166](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161548166).
+- **PM35** completed source-side reconciliation of all ten required Stage 0 hash observations: nine source/config files match exact PR16/PR26 source bytes after Windows CRLF conversion; the installed KoboldCpp v1.126.2 executable matches the official upstream asset size and SHA-256. This does not establish the Kobold model/profile/preset/template fallback envelope: [comment 8162909007](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8162909007).
+- **FRC-IMPL-003** separately authorized Gateway signed-evidence integrity source/CI work under the existing single integration owner: [comment 8162909659](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8162909659). Draft PR #29 is based on frozen PR26 head and awaits Windows CI/PM review.
+
+### Current PM next action
+
+**Review and complete FRC-IMPL-003** on draft PR #29: Windows PowerShell 5.1 CI, failure-injection evidence and exact-diff review. Accept/reject the evidence-integrity source contract as a separate bounded deliverable. The current PR head is `e4b3812786fb7187db62b06098ba77f375467b39`, based on frozen PR26 head `2274c5906a6f2b9a7bb4f83d54fb7296d2803375`.
+
+**Separate release blocker:** recover the exact KoboldCpp model/profile/template/preset/context-output baseline and matching accepted qualification RunId. The official v1.126.2 executable identity and ten source hashes are now reconciled, but this does not qualify the Kobold fallback. The December 20 Jinja-on benchmark setting is historical for one unidentified model; standard startup is Jinja off.
+
+FRC-IMPL-003 authorizes source and disposable CI only. No WFP or target enforcement operations, runtime tests, model changes, workstation scans, configuration repair, Gateway signing/provisioning, merge/release of protected implementation PRs or 72-hour acceptance demo are authorized by that order. The 72-hour clock has not started.
+
+### Accepted package versus unqualified system
+
+- PR #27 head `ddfcfa8aa095caec1c5ea356f260381a2c73de36`, stacked on frozen PR #26 head `2274c5906a6f2b9a7bb4f83d54fb7296d2803375`, changes exactly one workflow file. PM33 accepted only this packaging correction and its PR-event artifact.
+- Canonical PR-event artifact is #18079755668 from successful pull_request run #52363784488; do not substitute push-event artifact #18079935147.
+- PR #26 broad source package remains frozen, draft and unaccepted as a complete implementation. Its Gateway evidence check validates signed metadata/hash syntax but does not yet resolve and recompute underlying positive/negative evidence bytes.
+- PipelineRunner integration was not committed in PR #26. Any previous local attempt remains unreviewable until its exact worktree diff/status is supplied.
+- **FRC-IMPL-003 is active** on [PR #29](https://github.com/ianbencher-hash/localai/pull/29), open/draft/unmerged at `e4b3812786fb7187db62b06098ba77f375467b39`, based directly on frozen PR #26. It is source/CI only and awaits Windows CI plus PM review; it is not a target WFP pass or acceptance. PipelineRunner remains sequenced after PM acceptance of the Gateway evidence contract.
+- No target qualification or release is authorized. No protected implementation PR is authorized to merge; documentation PR #28 is separately authorized for review and merge.
+
+### User-reported and historical target context
+
+- Qwen3.6 GGUF was reported at `C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf`. Stage 0 checked a different, non-nested path. The nested file is **user-reported present; exact local bytes/hash not independently verified**.
+- RustingStrata v1.8.9 executable SHA-256 was verified by Stage 0 against its pin. The user confirms it had previously worked; historical smoke RunId `20261225_064253_897_debbbe0a` is transport/completion evidence, not semantic qualification.
+- KoboldCpp screenshots are historical. Standard startup has Jinja off; it was manually enabled for an experiment whose model/purpose remain unknown. Do not infer model identity from similar sampler values.
+- The project contains distinct per-model generation sampler profiles and LocalAI per-model startup/load profiles. Do not conflate them.
+
+### Historical December 26 order
+
+The following December 26 launcher-suppression assignment is preserved for audit history only. It is **not the current active directive** and must not be resumed without a later explicit PM order.
 
 ### Work order: Preserve the Legacy Workbench Menu Suppression
 
