@@ -1131,8 +1131,15 @@ function Complete-LocalAIBenchmarkSession {
         if($active.LeaseId -ne $Lease.LeaseId){throw 'Benchmark lease/journal identity mismatch during finalization.'}
         if($active.DispatchId -and $active.DispatchState -ne 'OutcomeUnknown'){throw 'A benchmark dispatch is not terminal; session cannot be finalized.'}
         $wasBlocked=($active.State -eq 'BlockedUnresolved' -or $Lease.Blocked -or $Outcome -eq 'OutcomeUnknown')
-        $restored=Restore-LocalAIHgcProcessorPolicy -Lease $Lease -Active $active
-        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event ([pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o');EventType='BenchmarkSessionFinalized';LeaseId=$Lease.LeaseId;Outcome=$Outcome;ProcessorPolicyRestored=$restored;GenerationCount=$active.GenerationCount;LastDispatchId=$active.LastDispatchId;LastDispatchOutcome=$active.LastDispatchOutcome;ErrorSummary=$ErrorSummary})
+        if($wasBlocked){
+            $restored=$false
+            $active.ProcessorPolicy.Status='HeldForReconciliation'
+            $active.ProcessorPolicy.RestoreSuppressedReason='Generation outcome or process custody is unresolved; policy restoration is prohibited until same-identity reconciliation.'
+            Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
+        }else{
+            $restored=Restore-LocalAIHgcProcessorPolicy -Lease $Lease -Active $active
+        }
+        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event ([pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o');EventType='BenchmarkSessionFinalized';LeaseId=$Lease.LeaseId;Outcome=$Outcome;ProcessorPolicyRestored=$restored;PolicyRestoreSuppressed=[bool]$wasBlocked;GenerationCount=$active.GenerationCount;LastDispatchId=$active.LastDispatchId;LastDispatchOutcome=$active.LastDispatchOutcome;ErrorSummary=$ErrorSummary})
         if($restored -and -not $wasBlocked){$active.State='RestoredVerified';$active.Outcome=$Outcome;$active.UnresolvedBlocker=''}
         else{$active.State='BlockedUnresolved';$active.Outcome=if($wasBlocked){'OutcomeUnknown'}else{'RestoreFailed'};if(-not $active.UnresolvedBlocker){$active.UnresolvedBlocker='Processor-policy restoration or generation outcome remains unresolved.'}}
         $active.LeaseReleasedAt=(Get-Date).ToUniversalTime().ToString('o');Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
