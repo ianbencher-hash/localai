@@ -307,6 +307,8 @@ function Get-CimInstance {
     param([string]$ClassName,[string[]]$Property)
     return [pscustomobject]@{ BuildNumber = '22631' }
 }
+Write-NoBomJson -Path $positivePath -Value $positive
+Write-NoBomJson -Path $negativePath -Value $negative
 $positiveBytes = [System.IO.File]::ReadAllBytes($positivePath)
 $negativeBytes = [System.IO.File]::ReadAllBytes($negativePath)
 $policyVerifiedAt = $now.AddMinutes(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",[System.Globalization.CultureInfo]::InvariantCulture)
