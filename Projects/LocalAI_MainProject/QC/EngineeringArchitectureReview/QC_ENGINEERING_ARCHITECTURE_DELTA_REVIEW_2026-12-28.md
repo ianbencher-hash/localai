@@ -43,7 +43,7 @@ PR #18 remained open, draft, unmerged, based on `main@3315fc1c6925b48257605dc89e
 
 ## 3. ARCH-01 — canonical mapping integrity
 
-<badge>PASS at pinned source revision</badge>
+**PASS at pinned source revision**
 
 QC independently parsed the primary capability crosswalk (§5) and reverse requirement register (§6), not merely the recorded result in §10.4.
 
@@ -118,7 +118,7 @@ The independent parser also confirmed 46/70 unique rows and no capability/requir
 
 ## 4. ARCH-02 — roadmap normalization
 
-<badge>PASS at pinned source revision</badge>
+**PASS at pinned source revision**
 
 The crosswalk now marks CAP-RPG-01 through CAP-RPG-04 **Later release**, preserving their exclusion from R1. Independent row counts are:
 
@@ -134,7 +134,7 @@ The crosswalk §10.5 and Engineering rolling slate §16.3 agree on the four RPG 
 
 ## 5. ARCH-03 — GT-08/GT-09 process-launch boundary
 
-<badge>PASS with implementation/test-contract conditions</badge>
+**PASS with implementation/test-contract conditions**
 
 The new P6 specification §4.5.1 is a substantial correction. It defines `DispatchBenchmarkProcess` as a first-class guarded operation before the actual `Process.Start` boundary. The process-workload identity includes:
 - campaign or formal-qualification origin and unit identity;
@@ -163,7 +163,7 @@ The process boundary is architecturally much stronger and the core ARCH-03 corre
 
 ## 6. ARCH-04 — Mutex, ProgramData and P6-A test-contract review
 
-<badge color="warning">PARTIAL — one API-flow detail remains</badge>
+**PARTIAL — one API-flow detail remains**
 
 ### 6.1 What is now correct
 
@@ -216,7 +216,7 @@ The Mutex design is technically plausible for the stated framework. This is a sp
 
 ## 7. ARCH-05 — Open WebUI and supported direct-chat boundary
 
-<badge>PASS as a conditional architecture safeguard; hard acceptance gate remains open</badge>
+**PASS as a conditional architecture safeguard; hard acceptance gate remains open**
 
 The route inventory §10.4/§11.4, ADR §4.3/§14.4 and P6B-AC-01 consistently state:
 - Open WebUI direct-runtime generation is unsupported/unavailable as a protected LocalAI route until its actual generation requests are proven to pass HGC, or its unsupported direct path is effectively prevented in the supported product configuration and QC verifies prevention.
