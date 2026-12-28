@@ -2060,3 +2060,43 @@ PM Decision 08 published at Issue #5 comment 8136551974 and PR #18 notice 813655
 ### Authorization
 
 Design assessment only. No Engineering source edit, implementation, test execution, target process operation, ProgramData/Mutex/ACL/key provisioning, power/runtime/model/API/inference, qualification/benchmark/queue/campaign/RAG, merge/release or Executioner work. PR #18 remains open, draft and unmerged. PM retains final architecture decision.
+
+
+## PM decision — Host Process Steward R1 direction and Engineering feasibility gate (2026-12-28)
+
+**Controlling PM decision:** [PM_DECISION_PR18_PROCESS_STEWARD_AND_QC_SECURITY_RECONCILIATION_2026-12-28.md](ASSESSMENTS/PM_DECISION_PR18_PROCESS_STEWARD_AND_QC_SECURITY_RECONCILIATION_2026-12-28.md), Document ID `PM-DECISION-2026-12-28-09`, verified blob `40dcd6e74f34fa14c640c7e43821e7b28da4188a`.
+
+### Reconciled evidence
+
+- QC-ENG-ARCH-004 / OM-ORD-010 is PARTIAL; full report branch `qc-source-inventory-2026-12-27`, blob `fe66dc52b1d294bc76effd324419afba817f8d70`, Issue #5 comment 8136332060.
+- Design OM-ORD-012 received exact pins at Issue #5 comment 8136697673 and submitted its recommendation at comment 8136757191; PR notice 8136757686.
+- Design recommends long-lived Host Process Steward (Model A) for R1, rejects sole-owner kill-on-close + undefined rediscovery (Model B), and presents independent witness (Model C) as a stronger but more complex optional future extension.
+- PR #18 was re-fetched at head `e77ed09c41971d3208715ead26d22c0dda7e1eba`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`, open/draft/unmerged, exactly five Markdown paths. All five blobs re-fetched and verified: ADR `fb7b4d364c95ef2b05f69fb5091c74deee50bb7e`; Crosswalk `fa3f45d381713adf980d66b54cd410c170032265`; P6 `1a892fc8ea41f0ad7a8c3ca6035473a506fa978a`; Route Inventory `ad9963b39f12c6a2b9daa82cc6a3e0de0ac568f9`; Slate `d7ada571d90752b7e67d478bbc4e3b6a6be0f320`.
+
+### PM decision
+
+Model A is selected as the R1 product/system direction, subject to Engineering feasibility and a subsequent independent QC challenge. The steward must be the actual process-lifecycle authority from before child creation through exit observation and durable terminal evidence, surviving ordinary coordinator loss. Coordinators submit typed immutable workloads; they do not own Job Object lifetime or process-start authority.
+
+Model B is rejected as a complete standalone R1 design. Model C (independent exit witness) is deferred, not required for R1. The accepted trade-off is that if the steward itself fails and exact child exit cannot be independently proven, the host remains `ChildStateUnknown/BlockedUnresolved`; no policy restore or new generation. Kill-on-close is emergency containment on steward/last-handle failure, not ordinary coordinator-failure handling or proof of exit. Explicit child termination remains last-resort cleanup after bounded graceful-stop/reconciliation and exact identity/containment proof. No PID/name-only targeting or silent retry.
+
+### OM-ORD-013 direction — feasibility note only
+
+PM directs OM to register/dispatch OM-ORD-013 to Engineering for a read-only feasibility note before any PR #18 source correction. Engineering must acknowledge exact pins and scope first. The note must cover:
+1. Steward deployment identity, survival across coordinator loss, lifecycle, handle/job ownership, IPC and typed workload authority, startup/health/restart/shutdown.
+2. Exact create/assign/verify/durable-record/resume sequence; output/exit evidence, graceful stop, last-resort termination and all unrecoverable crash windows.
+3. Separation of process-supervision rights from same-SID AC/DC restoration, enrollment signing/rotation and journal-owner authority.
+4. Behavior and fail-closed/manual-recovery hold if steward itself fails, including whether this is implementable without cross-SID override.
+5. A realizable least-privilege provisioning solution for QC's SYSTEM-owner / non-SYSTEM service-creator contradiction.
+6. A concrete anti-rollback/high-water/revocation design and CNG private-key object owner/DACL/provider/readback/no-export/test proposal.
+
+Engineering reports directly to PM on Issue #5, per-area feasibility, exact pins, lifecycle/authority diagram, crash matrix, proposed negative test oracles and unresolved assumptions. No Engineering source edits or PR changes are authorized by OM-ORD-013.
+
+After Engineering submits, OM pins the report and relevant source revision; QC performs a new independent challenge. Only after PM reviews Engineering and QC may a separate source-correction order be considered. Design is complete unless user-facing recovery semantics materially change.
+
+**OM status:** PM directs OM-ORD-013, but formal dispatch and Engineering receipt have not yet been observed.
+
+### Preserved gates and authorization
+
+PM Decision 07's 31 P6-A / 45 P6-B / 76 proposed tests remain; QC-ENG-ARCH-004 accepted the process/request test contracts except T36's lifecycle recovery oracle. Open WebUI actual request-boundary mediation/effective prevention remains a hard future P6-B gate. The exact Mutex provisioning and key-custody corrections remain open. No final architecture acceptance.
+
+No source edit, implementation, test/harness execution, target process operation, ProgramData/Mutex/ACL/key/certificate provisioning, power operation, API/inference, model/runtime, qualification/benchmark/queue/campaign, RAG corpus/index, merge/release or Executioner work. PR #18 remains open, draft and unmerged. See the controlling decision for the full stop boundary.
