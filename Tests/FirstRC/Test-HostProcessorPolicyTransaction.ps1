@@ -90,7 +90,20 @@ function Set-LocalAIHgcPowerIndex {
 function Get-LocalAIHgcOwnerProcessIdentity { param([int]$ProcessId) return $script:PriorOwnerProcessIdentity }
 
 function New-TestOrigin { param([string]$WorkspaceId='workspace-fixture') return [pscustomobject]@{OriginKind='BenchmarkCampaign';RequestId=([Guid]::NewGuid().ToString('N'));WorkspaceId=$WorkspaceId;CampaignId='campaign-fixture';JobId='job-fixture';AttemptId='attempt-fixture';StageId='stage-fixture'} }
-function New-TestFreeActive { return [pscustomobject]@{SchemaVersion=1;State='Free';HostId=[string]$script:FixtureContext.Identity.HostId;OwnerSid=[string]$script:FixtureContext.OwnerSid;LeaseMode='None';Origin=$null;TransactionId='';LeaseId='';UnresolvedBlocker=''} }
+function New-TestFreeActive {
+    return [pscustomobject]@{
+        SchemaVersion=1;State='Free';HostId=[string]$script:FixtureContext.Identity.HostId
+        OwnerSid=[string]$script:FixtureContext.OwnerSid;LeaseMode='None';Origin=$null
+        TransactionId='';LeaseId='';OwnerPid=[int]$script:FixtureContext.Identity.ProcessId
+        ProcessCreationFileTimeUtc=[Int64]$script:FixtureContext.Identity.ProcessCreationFileTimeUtc
+        SessionId=[int]$script:FixtureContext.Identity.SessionId;ManagedThreadId=[int]$script:FixtureContext.Identity.ManagedThreadId
+        RequestId='';DispatchId='';DispatchState='NotEntered';HttpGenerationDispatchCount=0
+        HttpRequestBytesCommittedCount=0;ProcessStartCount=0;ProcessCreatedCount=0
+        ResumeAuthorizationCommitCount=0;BrokerResumeThreadApiEntryCount=0;BrokerResumeThreadApiReturnCount=0
+        ProcessResumedCount=0;GenerationCount=0;GenerationPermitIssued=$false;GenerationPermitted=$false
+        RecoveryAttempts=@();ProcessorPolicy=$null;UnresolvedBlocker=''
+    }
+}
 function Reset-TestScenario {
     param([UInt32]$OriginalAC=100,[UInt32]$OriginalDC=100)
     if($null -ne $script:FixtureBootstrapMutex){try{$script:FixtureBootstrapMutex.Dispose()}catch{}}
