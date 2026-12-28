@@ -139,19 +139,81 @@ function Invoke-TestBenchmarkBegin { param([string]$WorkspaceRoot='C:\LocalAI-Te
 function Get-TestActive { return (Get-Content -LiteralPath $script:FixtureActivePath -Raw -Encoding UTF8 | ConvertFrom-Json) }
 function Get-TestPowerValue { param([string]$Side,[Guid]$Scheme=$script:OriginalScheme); return [UInt32]$script:FakePower.Values[$Scheme.ToString()][$Side] }
 
+function Test-MutexSecurityReadback {
+    $mutexName='Global\LocalAI.P6A.SecurityFixture.'+[Guid]::NewGuid().ToString('N')
+    $ownerSid='S-1-5-19'
+    $provisioningSid=$script:CurrentSid
+    $security=[System.Security.AccessControl.MutexSecurity]::new()
+    $security.SetAccessRuleProtection($true,$false)
+    $security.SetOwner([System.Security.Principal.SecurityIdentifier]$provisioningSid)
+    $security.AddAccessRule([System.Security.AccessControl.MutexAccessRule]::new(
+        [System.Security.Principal.SecurityIdentifier]$ownerSid,
+        [System.Security.AccessControl.MutexRights]1179649,
+        [System.Security.AccessControl.AccessControlType]::Allow))
+    $security.AddAccessRule([System.Security.AccessControl.MutexAccessRule]::new(
+        [System.Security.Principal.SecurityIdentifier]'S-1-5-18',
+        [System.Security.AccessControl.MutexRights]2031617,
+        [System.Security.AccessControl.AccessControlType]::Allow))
+    $security.AddAccessRule([System.Security.AccessControl.MutexAccessRule]::new(
+        [System.Security.Principal.SecurityIdentifier]$provisioningSid,
+        [System.Security.AccessControl.MutexRights]1966081,
+        [System.Security.AccessControl.AccessControlType]::Allow))
+    $created=$false
+    $mutex=$null
+    try {
+        $mutex=[System.Threading.Mutex]::new($false,$mutexName,[ref]$created,$security)
+        Assert-True $created 'disposable protected global mutex is newly created'
+        Assert-Equal $true (Test-LocalAIHgcMutexSecurity -Mutex $mutex -OwnerSid $ownerSid -ProvisioningPrincipalSid $provisioningSid) 'real Mutex.GetAccessControl owner and exact DACL readback passes'
+        $bad=$mutex.GetAccessControl()
+        $bad.AddAccessRule([System.Security.AccessControl.MutexAccessRule]::new(
+            [System.Security.Principal.SecurityIdentifier]'S-1-1-0',
+            [System.Security.AccessControl.MutexRights]1,
+            [System.Security.AccessControl.AccessControlType]::Allow))
+        $mutex.SetAccessControl($bad)
+        Assert-Throws { Test-LocalAIHgcMutexSecurity -Mutex $mutex -OwnerSid $ownerSid -ProvisioningPrincipalSid $provisioningSid } 'an extra unapproved ACE fails exact DACL verification'
+    } finally {
+        if($null -ne $mutex){$mutex.Dispose()}
+    }
+}
+
 function Test-ChildMutexBusy {
     param([string]$WorkspaceRoot)
     $childPath=Join-Path $script:FixtureRoot 'child-contention.ps1'
     $child=@'
-param([string]$MutexName)
-$m=[System.Threading.Mutex]::OpenExisting($MutexName)
-try{$owns=$m.WaitOne(0);if($owns){$m.ReleaseMutex();Write-Output 'ACQUIRED'}else{Write-Output 'BUSY'}}finally{$m.Dispose()}
+param([string]$HgcPath,[string]$JournalRoot,[string]$MutexName,[string]$WorkspaceRoot)
+Set-StrictMode -Version 2.0
+$ErrorActionPreference='Stop'
+. $HgcPath
+$script:LocalAIHgcMutexName=$MutexName
+function Get-LocalAIHgcEnrollmentTrust {
+    param([string]$WorkspaceRoot)
+    $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $process=Get-Process -Id $PID
+    try{$creation=[Int64]$process.StartTime.ToUniversalTime().ToFileTimeUtc()}finally{$process.Dispose()}
+    return [pscustomobject]@{
+        OwnerSid=$sid;ProvisioningPrincipalSid='S-1-5-18'
+        Identity=[pscustomobject]@{
+            HostId='fixture-host';OwnerSid=$sid;ProcessId=$PID;ProcessCreationFileTimeUtc=$creation
+            SessionId=[System.Diagnostics.Process]::GetCurrentProcess().SessionId
+            ManagedThreadId=[System.Threading.Thread]::CurrentThread.ManagedThreadId
+        }
+    }
+}
+function Get-LocalAIHgcJournalRoot { param([string]$ProvisioningPrincipalSid) return $JournalRoot }
+function Open-LocalAIHgcVerifiedMutex { param($EnrollmentContext) return [System.Threading.Mutex]::OpenExisting($script:LocalAIHgcMutexName) }
+$origin=[pscustomobject]@{
+    OriginKind='BenchmarkCampaign';RequestId='child-request';WorkspaceId=$WorkspaceRoot
+    CampaignId='child-campaign';JobId='child-job';AttemptId='child-attempt';StageId='child-stage'
+}
+$begin=Begin-LocalAIBenchmarkSession -WorkspaceRoot $WorkspaceRoot -Origin $origin -MaximumPerformancePercent 80 -FrozenPolicyHash ('b'*64) -FrozenPlanHash ('a'*64)
+Write-Output ('STATUS:'+[string]$begin.Status)
+if([string]$begin.Status -ne 'Busy'){exit 7}
 '@
     Set-Content -LiteralPath $childPath -Value $child -Encoding UTF8
     $exe=Join-Path $PSHOME 'powershell.exe'
-    $output=& $exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $childPath -MutexName $script:FixtureMutexName 2>&1
-    Assert-Equal 0 $LASTEXITCODE 'separate-process mutex child exit'
-    Assert-True ((@($output)-join [Environment]::NewLine).Contains('BUSY')) ('another process/workspace sees host mutex busy for '+$WorkspaceRoot)
+    $output=& $exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $childPath -HgcPath $script:HgcPath -JournalRoot $script:FixtureRoot -MutexName $script:FixtureMutexName -WorkspaceRoot $WorkspaceRoot 2>&1
+    Assert-Equal 0 $LASTEXITCODE 'separate-process HGC benchmark admission child exit'
+    Assert-True ((@($output)-join [Environment]::NewLine).Contains('STATUS:Busy')) ('HGC fails fast across a different workspace and process on the same Global mutex: '+$WorkspaceRoot)
 }
 
 # 1. Apply/readback ordering, min(original, ceiling), held mutex and P6-B generation gate.
@@ -173,6 +235,7 @@ for($i=0;$i -lt $script:Trace.Count;$i++){
 }
 Assert-True ($firstJournal -ge 0 -and $firstWrite -gt $firstJournal) 'Prepared journal readback precedes first power write'
 Assert-Throws { Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $r.Lease } 'benchmark generation is denied while P6-B is absent'
+Test-MutexSecurityReadback
 Test-ChildMutexBusy -WorkspaceRoot 'D:\SecondLocalAIRoot'
 $complete=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
 Assert-Equal 'RestoredVerified' $complete.Status 'policy-only completion restores both sides'
