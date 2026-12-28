@@ -32,7 +32,7 @@ function Read-LocalAIHgcJournal {
 }
 function Write-LocalAIHgcAtomicJson {
     param([string]$Path,$Value)
-    $script:JournalWriteCount++
+    [void]($script:JournalWriteCount++)
     [void]$script:Trace.Add(('JournalWrite:{0}:{1}' -f $script:JournalWriteCount,[string]$Value.State))
     if($script:FailJournalWriteAt -eq $script:JournalWriteCount){throw 'Injected journal write failure.'}
     $copy=$Value
@@ -64,7 +64,7 @@ function Get-LocalAIHgcPowerIndex {
 }
 function Set-LocalAIHgcPowerIndex {
     param([Guid]$Scheme,[ValidateSet('AC','DC')][string]$Side,[ValidateRange(0,100)][UInt32]$Value)
-    [void]$script:Trace.Add(('PowerWrite:{0}:{1}' -f $Side,$Value));$script:PowerWriteCount++
+    [void]$script:Trace.Add(('PowerWrite:{0}:{1}' -f $Side,$Value));[void]($script:PowerWriteCount++)
     if($script:FailPowerWriteSide -eq $Side){throw ('Injected '+$Side+' write failure.')}
     $actual=$Value
     if($script:ReadbackMismatchSide -eq $Side){$actual=[UInt32]$script:ReadbackMismatchValue}
