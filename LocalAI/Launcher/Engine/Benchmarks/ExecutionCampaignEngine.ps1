@@ -738,11 +738,8 @@ function Invoke-ECLegacyPhase {
     $state=Get-ECState
     $queued=@($state.Jobs|Where-Object {$_.Phase -eq $Phase -and $_.Status -eq 'Queued'})
     if($queued.Count -eq 0){Write-Host ('No queued jobs in '+$Phase+'.') -ForegroundColor Yellow;return}
-    $ceiling=$null
-    if(($queued.Count -ge 6 -or $Phase -in @('BM_DISTILL_GEMMA_COMPARE','GEMMA_G4_VIABILITY_3072')) -and (Test-Path -LiteralPath $script:ECCeilingPath -PathType Leaf)){
-        $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent 80
-        Write-Host ('Temporary processor ceiling applied: AC='+$ceiling.AppliedAC+'%, DC='+$ceiling.AppliedDC+'%. This is not a TDP limit.') -ForegroundColor Yellow
-    }
+    $benchmarkLease=Begin-ECBenchmarkSession -Phase $Phase -Job $queued[0]
+    $sessionOutcome='Completed'
     try{
         $modelIds=@($queued|Select-Object -ExpandProperty ModelId -Unique)
         foreach($modelId in $modelIds){
@@ -762,7 +759,8 @@ function Invoke-ECLegacyPhase {
                     }
                     $sceneInfo=$null
                     if([string]$Phase -eq 'BM_DISTILL_GEMMA_COMPARE'){$sceneInfo=Get-ECDistillContinuationSceneInfo -Job $job}
-                    $result=Invoke-ECLegacyJob -Job $job -Model $model -Binding $binding -SceneInfo $sceneInfo
+                    if([bool]$benchmarkLease.Blocked){throw 'HGC benchmark session is blocked by an unresolved prior dispatch; no additional campaign job may enter.'}
+                    $result=Invoke-ECLegacyJob -Job $job -Model $model -Binding $binding -SceneInfo $sceneInfo -BenchmarkSessionLease $benchmarkLease
                     $job.RunId=$result.RunId;$job.EvidencePath=$result.EvidencePath;$job.CompletedAt=(Get-Date).ToString('o')
                     if($result.Status -eq 'Completed'){$job.Status='Completed'}else{$job.Status='CompletedWithWarnings';$job.LastError=$result.Failure}
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
@@ -789,10 +787,8 @@ function Invoke-ECLegacyPhase {
             }
         }
     }finally{
-        if($null -ne $ceiling){
-            $restore=Restore-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace
-            Write-Host ('Temporary processor ceiling restore: '+$restore.Status+' | '+$restore.Message) -ForegroundColor Green
-        }
+        if([bool]$benchmarkLease.Blocked){$sessionOutcome='OutcomeUnknown'}
+        Complete-ECBenchmarkSession -Lease $benchmarkLease -Outcome $sessionOutcome -ErrorSummary $(if($sessionOutcome -eq 'OutcomeUnknown'){'At least one legacy benchmark dispatch remains unresolved.'}else{''}) | Out-Null
     }
 }
 function Get-ECQwenSupportedContextTiers {
