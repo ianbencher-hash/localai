@@ -637,10 +637,73 @@ Route Inventory §10.4 no longer claims Qwen35Inference action classification is
 | Qualification route inventory | `Projects/LocalAI_MainProject/ENGINEERING_QUALIFICATION_ROUTE_INVENTORY_2026-12-27.md` | `e832fc6ee0f674d38c7b78d7e522538a7afce50c` | `9b6af7426f4e588f1a552e8a464f63d3c0a9dff8` |
 | Host generation / processor policy ADR | `Projects/LocalAI_MainProject/ADR_ENGINEERING_HOST_GENERATION_AND_PROCESSOR_POLICY_COORDINATION_2026-12-27.md` | `82cb0da906178ae9e09566122d89a76d6b3a24e5` | `2d5d3bde2d49555c451301c23679ffae53d641bd` |
 | P6-A / P6-B specifications | `Projects/LocalAI_MainProject/ENGINEERING_P6A_P6B_PROCESSOR_COORDINATOR_AND_BENCHMARK_BOUNDARY_SPECIFICATIONS_2026-12-27.md` | `c23f6fbf9838c3fdf280560ffceab2654fd08387` | `0bf1e9e27ba4996f3200d3dd12e0ab618c686030` |
-| Engineering rolling slate | `Projects/LocalAI_MainProject/ENGINEERING_ROLLING_SLATE.md` | `b82c47c1e7a47b59d00ac08a8f59aadfcb4a336c` | This correction-cycle commit; verify live blob after commit. |
+| Engineering rolling slate | `Projects/LocalAI_MainProject/ENGINEERING_ROLLING_SLATE.md` | `b82c47c1e7a47b59d00ac08a8f59aadfcb4a336c` | Resolved externally from the containing Git tree; do not embed this document's own content-derived blob SHA. PR/OM/PM revision pins are the external identity record. |
 
-### 16.8 Remaining gates and stop point
+### 16.8 Previous correction-cycle status and completed reviews
 
-The five-document correction must be verified as a single coherent PR #18 revision, with exactly the five Markdown files changed, PR open/draft/unmerged and base unchanged. Engineering must publish exact branch/head/base and final blob identities, pair-set check and roadmap counts to Issue #5. OM then pins the new head and separately dispatches Design and QC delta reviews. PM retains final architecture acceptance.
+The OM-ORD-003 correction cycle is complete at PR #18 head `be212e8d5d3183755f76da70a6f77037dbafb50c`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`. Engineering published its five-document correction, OM re-fetched and pinned the exact head, and OM-TRACK-005 / OM-TRACK-006 dispatched separate Design and QC delta reviews. Both Design and QC reports were delivered against that exact head (Design: Issue #5 comment `8134322632`; QC: Issue #5 comment `8134378424`). PM then issued Decision 06 and OM-ORD-006 for this next bounded correction. The prior submission/review dispatch is complete; it must not be described as pending.
 
-No source-code, PowerShell/BAT, configuration, installer or test-harness changes; no target/workstation or Windows power-setting operation; no process/runtime/model start; no API request/inference/benchmark/queue; no change to the prepared 72-job campaign, RAG corpus/index or `E:\\RAG`; no merge/release; and no Executioner work is authorized or performed by this correction cycle.
+The current status is **Engineering is executing OM-ORD-006's documentation-only correction**. After this submission, OM must pin the exact new head and five blobs before dispatching the new exact-head QC review and targeted Design confirmation. PM retains final architecture acceptance.
+
+The five-file/documentation-only boundary and all stop restrictions remain in force: no source-code, PowerShell/BAT, configuration, installer or test-harness changes; no P6 test execution or harness construction; no target/workstation or ProgramData/Mutex provisioning; no Windows power-setting operation; no process/runtime/model start or inspection; no API request, inference, qualification, benchmark, queue or campaign; no prepared 72-job campaign change; no RAG corpus/index or `E:\RAG` change; no state migration/reset; no merge/release; and no Executioner work.
+
+## 17. OM-ORD-006 correction cycle — PM Decision 2026-12-28-06
+
+### 17.1 Authority, review basis and exact source revision
+
+PM Decision `PM-DECISION-2026-12-28-06` is controlling (document blob `a077a5326556dccee28199abb454f912d27cd1d5`). OM dispatched bounded Engineering correction order OM-ORD-006 at Issue #5 comment `8134482609`. Engineering acknowledged receipt at Issue #5 comment `8134528520` only after independently re-fetching and matching all source pins. No file was edited before that acknowledgement.
+
+Authorized source revision:
+- PR #18 branch: `engineering-architecture-slate-2026-12-27`.
+- Starting head: `be212e8d5d3183755f76da70a6f77037dbafb50c`.
+- Base: `main@3315fc1c6925b48257605dc89e6c93b48e67915c`.
+- PR state: open, draft, unmerged; exactly five Markdown files.
+- Accepted Design baseline remains unchanged: `LOCALAI-PRODUCT-GOALLINE-001 v0.1.0`, SHA-256 `b3bb90a2eb9a75d27638f8ed2122c731f5d7f6a5d5dc5cf0f72a1b49087d86f3`.
+
+Pinned starting artifact identities (the rolling-slate's own current blob identity is resolved externally and intentionally not embedded in this file):
+- Crosswalk: `fdd77fca2a226c143161a19843e7ce65c099d6c5`.
+- Route inventory: `9b6af7426f4e588f1a552e8a464f63d3c0a9dff8`.
+- Host-generation ADR: `2d5d3bde2d49555c451301c23679ffae53d641bd`.
+- P6-A/P6-B specification: `0bf1e9e27ba4996f3200d3dd12e0ab618c686030`.
+
+### 17.2 Product-facing admission and request lifecycle
+
+- Resolve the requested action in two stages. First decide intrinsic eligibility: permission; integrity/health and durable recovery; implementation/route support; disabled state; known setup prerequisites; and the exact manual-versus-automatic qualification/use eligibility. Only an otherwise executable generation action checks HGC host occupancy. Thus an active benchmark cannot mask a permission, support, setup, health or qualification condition.
+- Busy means proven pre-dispatch rejection because the host lane is occupied. Tell the user the prompt was not sent, preserve the exact prompt/payload/hash, and permit explicit retry after release. Do not expose internal lease/campaign details or suggest unrelated non-generation work is blocked.
+- A replay of the same RequestId + AdmissionAttemptId is idempotently reconciled and cannot dispatch again. An explicit user retry after a pre-dispatch rejection creates a new AdmissionAttemptId with the same RequestId and unchanged payload/hash. A changed payload requires a new RequestId.
+- Busy has no DispatchId and must prove zero generation dispatches and zero process starts. DispatchId is created only at actual admitted handoff. A possibly-started handoff with lost outcome is OutcomeUnknown: reconcile the same DispatchId, tell the user not to resubmit while unresolved, and show no ordinary Retry action.
+- Open WebUI application availability is distinct from the support status of its direct-runtime LocalAI integration. Do not mark the entire external application unavailable because its protected LocalAI route is unsupported/unverified. Do not imply the unsupported route is a protected LocalAI chat surface. Present **Open AI Assistant** as the supported direct single-model chat fallback through common HGC InteractiveRequest admission.
+
+### 17.3 P6-A Mutex and owner enrollment
+
+The ADR/P6 contract specifies a separate pre-enrolled owner record at `%ProgramData%\LocalAI\CoordinationEnrollment\v1\owner-enrollment.json`, protected by a distinct owner/DACL and read-only to the runtime owner SID. Ordinary LocalAI runtime cannot elect or rewrite owner enrollment; explicit provisioning is separate from mutex acquisition and journal writes.
+
+The deterministic create/open flow first probes the exact fixed Global mutex name using only Synchronize/Modify/ReadPermissions. It distinguishes WaitHandleCannotBeOpenedException missing-name candidate from UnauthorizedAccessException access denial. Only the validated missing-name candidate proceeds to the secured Mutex constructor. createdNew=true requires actual owner/DACL readback. createdNew=false is a create/open race and must reopen with limited rights and inspect the real descriptor. The constructor's existing secured Mutex FullControl UnauthorizedAccessException also transitions only to limited-rights OpenExisting. Any denied limited-rights open, descriptor mismatch, collision, tamper or uncertain result fails closed without broader-right retry, ACL repair, acquisition, final baseline read, policy write or generation. P6A-T25/T26/T29 are expanded and P6A-T31 covers enrollment tamper/unauthorized write.
+
+### 17.4 P6-B internal ProcessFactory and owner-death recovery
+
+Production ProcessFactory is constructed/registered inside HGC/P6-B. Route interfaces accept typed workload data only and no arbitrary delegate/factory; a controlled internal test-only injection seam is the only permitted spy/fake replacement. The production factory verifies plan/workload/executable/arguments/working directory/environment/runtime/policy identity before process creation.
+
+The owner-death contract persists ProcessLaunchIntent before creation and links the child to a dedicated non-breakaway Job Object with kill-on-last-handle-close semantics, suspended creation/assignment before workload resume where supported, and durable process identity. If the coordinator owner dies while the child may be active, abandoned Mutex plus durable process state is a host-wide blocker. Recovery proves child identity with PID plus creation time, executable hash/path, SID/session, parent process identity, workload/argument identity and job membership; it never kills by name or PID alone. It captures exit/attempt evidence and does not restore processor policy or admit LocalAI generation until the child is confirmed exited and the attempt reconciled. Ambiguity remains BlockedUnresolved.
+
+P6B-T31/T33 enumerate all process-start negative classes, including owner/thread/lease, recovery-blocked, working-directory and environment identity failures. P6B-T34 is strengthened for lifecycle ownership; P6B-T35 covers internal factory ownership; P6B-T36 covers abrupt owner death with active child.
+
+### 17.5 Open WebUI alternatives and request-lifecycle test coverage
+
+P6B-T19 now has two independent pass paths:
+1. Supported integration: every actual completion is observed at the real transport boundary through InteractiveRequest admission, rejects before generation during BenchmarkSession/unresolved recovery, and ordinary chat makes no benchmark processor writes.
+2. Unsupported direct path: supported product configuration effectively prevents direct Open WebUI LocalAI generation from reaching the runtime endpoint; QC verifies prevention while Open AI Assistant still reaches generation only through HGC.
+
+P6B-T37..T44 define prompt/payload preservation, explicit retry identity, exact-pair replay idempotency, duplicate suppression, changed-payload RequestId, Busy no-DispatchId/zero-start, OutcomeUnknown same-DispatchId reconciliation, safe second-dispatch conditions and conflicting identity rejection.
+
+### 17.6 Documentation coherence and proposed test accounting
+
+P6 §10 generation-transport baseline now precedes §11 PM05/PM06 product-facing contracts; section numbers remain unchanged. The proposed inventories now enumerate **31 P6-A tests (P6A-T01..T31)** and **44 P6-B tests (P6B-T01..T44)**, 75 total proposed test contracts. None was executed. P6A-T26 and P6B-T31/T33/T34 are expanded without changing their IDs; P6A-T31 and P6B-T35..T44 are additions. Counts are recomputed from the enumerated test lists before final submission.
+
+The slate's own blob identity is resolved from its containing Git tree and recorded only in external PR/OM/PM pins; it is intentionally not included in this document. The same applies to the current self-blob value for this revision.
+
+### 17.7 Current state and next gates
+
+Engineering's receipt is acknowledged. Work is limited to one coherent correction to the five existing Markdown files on the existing PR #18 branch. After completing and re-reading all five corrected files, Engineering will publish the exact new head/base, five final blobs, changed areas, P6 test IDs/counts, explicit exception/factory/owner-death branches, T19 alternatives, request-lifecycle coverage, unknowns and non-execution confirmation at Issue #5. PR #18 remains open, draft and unmerged. OM then pins the corrected head and separately dispatches QC and the narrow Design confirmation; PM retains final architecture acceptance.
+
+No implementation, test-harness construction/execution, target/ProgramData/Mutex/power operation, process/runtime/model start or inspection, API request/inference/qualification/benchmark/campaign/queue, RAG/72-job campaign/ `E:\RAG` change, migration/reset, merge/release or Executioner work is authorized or performed.
