@@ -264,11 +264,17 @@ Recommended schema (field names illustrative; required semantic content is norma
 | DC | Same per-field structure as AC |
 | Execution | jobId/qualificationUnitId, caseId/sceneId/turnId, attemptId, stageId/generationIds, firstGenerationAt, generationCount |
 | Process | processExecutionId, workloadId, processLaunchIntentId/launchIntentAt, routeId/GT-08-or-GT-09, executableCanonicalPath/hash/version/build, argumentVectorHash, workingDirectoryCanonicalPath, environmentIdentityHash, processId, processCreationFileTime/StartTimeUtc, ownerSid, sessionId, parentProcessId/parentCreationIdentity, jobObjectIdentity, jobMembershipState, createdSuspendedAt/resumedAt, processLifecycleState, exitTime/exitCode/terminationReason, stdout/stderr/outputRefsAndHashes |
-| Dispatch boundary | requestId, admissionAttemptId, payloadHash, dispatchId, httpGenerationDispatchCount, httpRequestBytesCommittedCount, processStartCount, processCreatedCount, resumeAuthorizationCommitCount, brokerResumeThreadApiEntryCount, brokerResumeThreadApiReturnCount, processResumedCount, boundaryEventRefs[], terminalNoHandoffEvidenceRef |
+| Dispatch boundary | requestId, admissionAttemptId, payloadHash, dispatchId, messageId (required for process-workload events; nullable for HTTP), httpGenerationDispatchCount, httpRequestBytesCommittedCount, processStartCount, processCreatedCount, resumeAuthorizationCommitCount, brokerResumeThreadApiEntryCount, brokerResumeThreadApiReturnCount, processResumedCount, boundaryEventRefs[], terminalNoHandoffEvidenceRef |
 | Enrollment reference | ownerEnrollmentRevision, ownerEnrollmentDigest, verifiedOwnerSid, verifiedApprovedPrincipalPolicyRevision, enrollmentVerifiedAt |
 
 | Recovery | recoveryState, priorOwnerIdentity, recoveryOwnerSid, recoveryAttempts[], lastRecoveryReason, childState, childDiscoveryEvidenceRefs[], jobRecoveryState, processReconciliationState |
 | Terminal | transactionStatus, unresolvedBlocker, interruptedOutcome (including InterruptedOwnerDeath), childExitState, exitCodeOrUnavailable, terminationReasonOrUnavailable, outputDigestOrUnavailable, journalFlushVerification, processorPolicyRestorationStatus, restoredVerifiedAt, terminalAt, evidenceRefs |
+
+Process-resume event/counter mapping is normative and each event is correlated to ProcessExecutionId, WorkloadId, AttemptId, DispatchId and MessageId (MessageId is required for process-workload events):
+- HGC alone writes `ResumeAuthorizationCommitted` and increments `resumeAuthorizationCommitCount` when the one-use authorization and process-workload DispatchId are durably committed after verified PreparedContainedWorkload.
+- Broker alone writes `ResumeThreadApiEntered` and increments `brokerResumeThreadApiEntryCount` at actual native API entry; it separately writes `ResumeThreadApiReturned` and increments `brokerResumeThreadApiReturnCount` with exact native result/error.
+- Broker records `processResumedCount` only when the returned previous suspend count is exactly 1. Authorization commit, API entry, API return and actual unsuspension are separate facts. HTTP dispatch counters remain independent.
+- Missing or ambiguous Broker API-entry/API-return evidence after HGC authorization remains `OutcomeUnknown / BlockedUnresolved` under the same DispatchId; no new DispatchId or retry is permitted.
 
 The journal must not assume a campaign ID is present. Standalone formal qualification is valid with originKind=FormalQualification and a unique qualificationRunId.
 
