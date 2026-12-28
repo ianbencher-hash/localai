@@ -917,6 +917,53 @@ function Restore-LocalAIHgcProcessorPolicy {
     $p.Status='RestoreBlocked';Save-LocalAIHgcBenchmarkState $Lease $Active;return $false
 }
 
+function Recover-LocalAIHgcAbandonedBenchmarkSession {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string]$JournalRoot,[Parameter(Mandatory=$true)]$Active,[Parameter(Mandatory=$true)][string]$CurrentOwnerSid)
+
+    if ([string]$Active.LeaseMode -ne 'BenchmarkSession') {
+        return [pscustomobject]@{Recovered=$false;Status='BlockedUnresolved';Reason='Abandoned HGC owner did not hold a benchmark-session lease.'}
+    }
+    if ([string]$Active.OwnerSid -ne $CurrentOwnerSid) {
+        return [pscustomobject]@{Recovered=$false;Status='BlockedUnresolved';Reason='Abandoned benchmark session belongs to a different OwnerSid. Cross-SID recovery is prohibited.'}
+    }
+    if ([string]$Active.DispatchState -ne 'NotEntered' -or -not [string]::IsNullOrWhiteSpace([string]$Active.DispatchId)) {
+        return [pscustomobject]@{Recovered=$false;Status='BlockedUnresolved';Reason='Abandoned benchmark session has a possibly-entered generation dispatch. Same DispatchId outcome reconciliation is required; no policy restore or retry is authorized.'}
+    }
+    foreach ($counter in @('HttpGenerationDispatchCount','HttpRequestBytesCommittedCount','ProcessStartCount','ProcessCreatedCount','ResumeAuthorizationCommitCount','BrokerResumeThreadApiEntryCount','BrokerResumeThreadApiReturnCount','ProcessResumedCount','GenerationCount')) {
+        if ($null -ne $Active.PSObject.Properties[$counter] -and [Int64]$Active.$counter -ne 0) {
+            return [pscustomobject]@{Recovered=$false;Status='BlockedUnresolved';Reason=('Abandoned benchmark session has nonzero {0}; no-handoff cannot be proven.' -f $counter)}
+        }
+    }
+    if ($null -eq $Active.ProcessorPolicy -or [string]::IsNullOrWhiteSpace([string]$Active.ProcessorPolicy.OriginalSchemeGuid)) {
+        return [pscustomobject]@{Recovered=$false;Status='BlockedUnresolved';Reason='Abandoned benchmark journal lacks the complete processor-policy baseline.'}
+    }
+
+    $lease=[pscustomobject]@{LeaseId=[string]$Active.LeaseId;ActivePath=(Join-Path $JournalRoot 'Active.json');JournalRoot=$JournalRoot}
+    $restored=$false
+    try { $restored=Restore-LocalAIHgcProcessorPolicy -Lease $lease -Active $Active }
+    catch { return [pscustomobject]@{Recovered=$false;Status='BlockedUnresolved';Reason=('Abandoned processor-policy recovery failed: '+$_.Exception.Message)} }
+    if (-not $restored) {
+        $Active.State='BlockedUnresolved';$Active.Outcome='RestoreFailed'
+        $Active.UnresolvedBlocker='Abandoned benchmark session processor-policy recovery did not verify both AC/DC original values.'
+        try { Write-LocalAIHgcAtomicJson -Path $lease.ActivePath -Value $Active } catch { }
+        return [pscustomobject]@{Recovered=$false;Status='BlockedUnresolved';Reason=[string]$Active.UnresolvedBlocker}
+    }
+
+    $now=(Get-Date).ToUniversalTime().ToString('o')
+    Add-LocalAIHgcJournalEvent -JournalRoot $JournalRoot -Event ([pscustomobject]@{
+        SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=$now
+        EventType='AbandonedBenchmarkSessionRecovered';LeaseId=$Active.LeaseId;RequestId=$Active.RequestId
+        OriginalOwnerPid=$Active.OwnerPid;OriginalOwnerSid=$Active.OwnerSid
+        RecoveryOwnerPid=$PID;RecoveryOwnerSid=$CurrentOwnerSid;DispatchState='NotEntered'
+        ProcessorPolicyStatus=[string]$Active.ProcessorPolicy.Status;ProcessorPolicyRestored=$true
+    })
+    $Active.State='RestoredVerified';$Active.Outcome='AbandonedOwnerRecovered';$Active.UnresolvedBlocker=''
+    $Active.RecoveredAt=$now;$Active.RecoveryOwnerPid=$PID;$Active.RecoveryOwnerSid=$CurrentOwnerSid
+    Write-LocalAIHgcAtomicJson -Path $lease.ActivePath -Value $Active
+    return [pscustomobject]@{Recovered=$true;Status='RestoredVerified';Reason='Same-OwnerSid abandoned session recovered; no dispatch/process handoff was recorded and AC/DC originals were verified.'}
+}
+
 function Begin-LocalAIBenchmarkSession {
     [CmdletBinding()]
     param(
@@ -940,7 +987,15 @@ function Begin-LocalAIBenchmarkSession {
         try{$owns=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$owns=$true;$abandoned=$true}
         if(-not $owns){$mutex.Dispose();return [pscustomobject]@{Status='Busy';Lease=$null;Reason='Host generation lane is occupied; no benchmark policy or generation was started.'}}
         $journal=Read-LocalAIHgcJournal -JournalRoot $journalRoot
-        if([string]$journal.Active.State -notin @('Free','RestoredVerified')){throw ('BlockedUnresolved: prior host state is '+[string]$journal.Active.State)}
+        if([string]$journal.Active.State -notin @('Free','RestoredVerified')){
+            if($abandoned){
+                $recovery=Recover-LocalAIHgcAbandonedBenchmarkSession -JournalRoot $journalRoot -Active $journal.Active -CurrentOwnerSid ([string]$context.OwnerSid)
+                if(-not $recovery.Recovered){throw ('BlockedUnresolved: abandoned HGC session recovery refused: '+$recovery.Reason)}
+                $journal=Read-LocalAIHgcJournal -JournalRoot $journalRoot
+            }else{
+                throw ('BlockedUnresolved: prior host state is '+[string]$journal.Active.State+'. No benchmark policy or generation is permitted.')
+            }
+        }
         $identity=$context.Identity;$scheme=Get-LocalAIHgcPowerActiveScheme
         $ac=Get-LocalAIHgcPowerIndex -Scheme $scheme -Side AC;$dc=Get-LocalAIHgcPowerIndex -Scheme $scheme -Side DC
         if($ac -gt 100 -or $dc -gt 100){throw 'Processor maximum-performance indexes are outside 0–100.'}
