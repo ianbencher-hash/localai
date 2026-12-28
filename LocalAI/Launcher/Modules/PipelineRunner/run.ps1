@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot,[switch]$CampaignOnly,[string]$RunPipelineId='',[string]$RunBenchmarkCampaignId='',[string]$RunBenchmarkConditionRole='',[string]$RunBenchmarkCampaignJobId='',[int]$RunBenchmarkReplicationIndex=1,[switch]$RunNonInteractiveBenchmark)
+param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot,[switch]$CampaignOnly,[string]$RunPipelineId='',[string]$RunBenchmarkCampaignId='',[string]$RunBenchmarkConditionRole='',[string]$RunBenchmarkCampaignJobId='',[int]$RunBenchmarkReplicationIndex=1,[AllowNull()]$RunBenchmarkSessionLease=$null,[switch]$RunNonInteractiveBenchmark)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 # Model-picker selection sets the single-request default only; explicit pipeline-stage presets remain authoritative.
@@ -120,8 +120,13 @@ function Invoke-SingleRequest {
     if (-not [string]::IsNullOrWhiteSpace($maxText)) { if ($maxText -notmatch '^\d+$') { throw 'Maximum response tokens must be a whole number.' }; $maxTokens=[int]$maxText }
     $systemPrompt='Answer the user directly. Follow the request and do not invent unsupported facts.'
     $record=New-RunRecord -Name ('PresetTest_'+$preset.Id) -Model $modelId -ModelFile $ctx.Context.ModelFile -ProfileId $ctx.Profile.Id -ProfileName $ctx.Profile.Name
+    $singleOrigin=[pscustomobject]@{
+        OriginKind='InteractiveRequest';RequestId=[Guid]::NewGuid().ToString('N');WorkspaceId='LocalAI.PipelineRunner'
+        ConversationId=[Guid]::NewGuid().ToString('N');TurnId=[Guid]::NewGuid().ToString('N')
+        ParentOperationId=[string]$record.RunId;StageId='single_request';StageSequence=1;StageRole='SingleRequest'
+    }
     try {
-        $result=Invoke-LocalAIChatCompletion -BaseUrl $baseUrl -ModelId $modelId -SystemPrompt $systemPrompt -UserPrompt $inputText -Preset $preset -ModelProfile $ctx.Profile -MaxTokens $maxTokens -ApiKey $apiKey
+        $result=Invoke-LocalAIChatCompletion -WorkspaceRoot $WorkspaceRoot -Origin $singleOrigin -BaseUrl $baseUrl -ModelId $modelId -SystemPrompt $systemPrompt -UserPrompt $inputText -Preset $preset -ModelProfile $ctx.Profile -MaxTokens $maxTokens -ApiKey $apiKey
         $record.Stages=@([pscustomobject]@{Id='single_request';Name='Single request';Preset=$preset.Name;PresetStatus=$preset.Status;PresetProvenance=$preset.Provenance;Status='Completed';StartedAt=$record.StartedAt;CompletedAt=(Get-Date).ToString('o');Request=$result.Request;Response=$result.Response;Reasoning=[string]$result.ReasoningText;ReasoningSource=[string]$result.ReasoningSource;Output=$result.Text})
         $record.LastCompletedStage='single_request'; $record.Status='Completed'; $record.CompletedAt=(Get-Date).ToString('o'); $saved=Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record
         Write-Host ''; Write-Host '===== MODEL RESPONSE =====' -ForegroundColor Green; Write-Host $result.Text; Write-Host ''; Write-Host ('Run log: {0}' -f $saved.JsonPath) -ForegroundColor DarkGray
@@ -392,7 +397,9 @@ function Invoke-LocalAICalculationExtraction {
 }
 
 function Invoke-PipelineDefinition {
-    param([string]$PipelineId='', [AllowNull()][string]$InputTextOverride=$null,[string]$BenchmarkPresetSetId='', [string]$BenchmarkCampaignId='', [string]$BenchmarkConditionRole='', [string]$BenchmarkCampaignJobId='', [int]$BenchmarkReplicationIndex=1, [switch]$NonInteractiveBenchmarkRun)
+    param([string]$PipelineId='', [AllowNull()][string]$InputTextOverride=$null,[string]$BenchmarkPresetSetId='', [string]$BenchmarkCampaignId='', [string]$BenchmarkConditionRole='', [string]$BenchmarkCampaignJobId='', [int]$BenchmarkReplicationIndex=1, [AllowNull()]$BenchmarkSessionLease=$null, [switch]$NonInteractiveBenchmarkRun)
+    if ($NonInteractiveBenchmarkRun -and $null -eq $BenchmarkSessionLease) { throw 'Benchmark pipeline dispatch requires a live HGC BenchmarkSession lease; no direct generation fallback exists.' }
+    if (-not $NonInteractiveBenchmarkRun -and $null -ne $BenchmarkSessionLease) { throw 'Interactive pipeline execution may not borrow a benchmark-session lease.' }
     $ctx = $null
     try { $ctx = Get-ActiveContextAndProfile } catch { }
     $allDefinitionFiles=@(Get-ChildItem -LiteralPath $pipelineRoot -Filter '*.json' -File | Sort-Object Name)
@@ -669,7 +676,7 @@ function Invoke-PipelineDefinition {
             if ($stage.PSObject.Properties.Name -contains 'ReasoningRequired') { $stageReasoningRequired=[bool]$stage.ReasoningRequired }
             if ($stage.PSObject.Properties.Name -contains 'ReasoningHandoffOnly') { $stageReasoningHandoffOnly=[bool]$stage.ReasoningHandoffOnly }
             $stageRecord=[pscustomobject]@{
-                Id=[string]$stage.Id;Name=[string]$stage.Name;StageRole=[string]$stage.StageRole;OutputContract=[string]$stage.OutputContract;StageIndex=$stageIndex;StageCount=$stageCount;NextStageName=$nextStageName;SystemPrompt=$systemPrompt;Model=$modelId;ModelFile=$ctx.Context.ModelFile;ModelProfile=$profile.Name;ModelProfileId=$profile.Id;ProcessId=$ctx.Context.ProcessId
+                Id=[string]$stage.Id;Name=[string]$stage.Name;StageRole=[string]$stage.StageRole;OutputContract=[string]$stage.OutputContract;StageIndex=$stageIndex;StageCount=$stageCount;NextStageName=$nextStageName;ParentOperationId=[string]$record.RunId;RequestId=$null;AdmissionAttemptId=$null;DispatchId=$null;PayloadSha256=$null;BenchmarkSessionLeaseId=$(if($null -ne $BenchmarkSessionLease){[string]$BenchmarkSessionLease.LeaseId}else{''});SystemPrompt=$systemPrompt;Model=$modelId;ModelFile=$ctx.Context.ModelFile;ModelProfile=$profile.Name;ModelProfileId=$profile.Id;ProcessId=$ctx.Context.ProcessId
                 Reasoning='';ReasoningSource='';ReasoningRequired=$stageReasoningRequired;ReasoningHandoffOnly=$stageReasoningHandoffOnly;ReasoningTraceMissing=$false;Preset=$preset.Name;PresetId=$preset.Id;PresetStatus=$preset.Status;PresetProvenance=$preset.Provenance;Status='Running';StartedAt=$stageStarted;CompletedAt=$null;Request=$null;Response=$null;Output='';ErrorMessage=$null;ErrorBody=$null;HttpStatus=$null
                 PromptTokens=$null;CompletionTokens=$null;PromptTokenSource='Unavailable';CompletionTokenSource='Unavailable';TokenUsageStatus='Unavailable';ContextLimitTokens=$null;SafetyMarginTokens=$safetyMargin;RequestedMaxTokens=$maxTokens;AppliedMaxTokens=$null;FinishReason=$null;Truncated=$false;HandoffTokenLimits=$handoffLimits;ExpandedUserPrompt=$userPrompt;ThermalPacingDecision=$null;ThermalPacingWait=$null
                 CalculationExtractionStatus=$null;CalculationExtractionJsonPath=$null;OutputValidation=$null;ContractStatus='NotEvaluated';TechnicalStatus='InProgress';SemanticStatus='PENDING_HUMAN_REVIEW';PassGate=$null;EffectiveHandoffOutput='';EffectiveHandoffSource='';EffectiveHandoffSHA256='';EffectiveHandoffByteCount=0;ReasoningSourceSHA256='';ReasoningByteCount=0
@@ -677,7 +684,20 @@ function Invoke-PipelineDefinition {
             $record.Stages=@($record.Stages)+@($stageRecord); $record.LastAttemptedStage=[string]$stage.Id
             [void](Save-LocalAIRun -WorkspaceRoot $WorkspaceRoot -RunRecord $record)
             try {
-                $result=Invoke-LocalAIChatCompletion -BaseUrl $baseUrl -ModelId $modelId -SystemPrompt $systemPrompt -UserPrompt $userPrompt -Preset $preset -ModelProfile $profile -MaxTokens $maxTokens -ApiKey $apiKey -SafetyMarginTokens $safetyMargin -MinimumOutputTokens $minimumOutput -RequireFullOutputBudget:$NonInteractiveBenchmarkRun
+                $requestOrigin=[pscustomobject]@{
+                    OriginKind=$(if($NonInteractiveBenchmarkRun){'BenchmarkCampaign'}else{'WorkflowStage'})
+                    RequestId=[Guid]::NewGuid().ToString('N');WorkspaceId='LocalAI.PipelineRunner'
+                    ParentOperationId=[string]$record.RunId;StageId=[string]$stage.Id;StageSequence=[int]$stageIndex
+                    StageRole=[string]$stage.StageRole;ModelProfileId=[string]$profile.Id;ModelFile=[string]$ctx.Context.ModelFile
+                    WorkflowRunId=$(if($NonInteractiveBenchmarkRun){''}else{[string]$record.RunId})
+                    CampaignId=$(if($NonInteractiveBenchmarkRun){$BenchmarkCampaignId}else{''})
+                    JobId=$(if($NonInteractiveBenchmarkRun){$BenchmarkCampaignJobId}else{''})
+                    AttemptId=$(if($NonInteractiveBenchmarkRun){([string]$BenchmarkReplicationIndex+'-'+[Guid]::NewGuid().ToString('N'))}else{''})
+                }
+                $result=Invoke-LocalAIChatCompletion -WorkspaceRoot $WorkspaceRoot -Origin $requestOrigin -BenchmarkSessionLease $BenchmarkSessionLease -BaseUrl $baseUrl -ModelId $modelId -SystemPrompt $systemPrompt -UserPrompt $userPrompt -Preset $preset -ModelProfile $profile -MaxTokens $maxTokens -ApiKey $apiKey -SafetyMarginTokens $safetyMargin -MinimumOutputTokens $minimumOutput -RequireFullOutputBudget:$NonInteractiveBenchmarkRun
+                $stageRecord.RequestId=[string]$result.RequestId;$stageRecord.AdmissionAttemptId=[string]$result.AdmissionAttemptId
+                $stageRecord.DispatchId=[string]$result.DispatchId;$stageRecord.PayloadSha256=[string]$result.PayloadSha256
+                $stageRecord.RuntimeId=[string]$result.RuntimeId;$stageRecord.ParentOperationId=[string]$record.RunId
             } catch {
                 $failure=$_.Exception
                 $stageRecord.Status='Failed'; $stageRecord.CompletedAt=(Get-Date).ToString('o'); $stageRecord.ErrorMessage=$failure.Message
