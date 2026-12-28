@@ -224,3 +224,40 @@ No P6-A/P6-B tests, package, installation, runtime, power-setting operation, inf
 ### 9.3 Next QC action
 
 Engineering owns all corrections to its five PR #18 documents. QC must not edit those documents. After Engineering submits a revised PR head, QC will identify the exact new head and changed paths and perform a delta review. No conclusion transfers automatically to a changed revision. The full independent matrix, source identities, acceptance implications and Microsoft API references are in the canonical report linked above.
+
+## 10. Engineering Architecture Delta Review — PR #18 (2026-12-28)
+
+**Review record:** `QC-ENG-ARCH-002`, version 0.1.0.  
+**Canonical report:** `EngineeringArchitectureReview/QC_ENGINEERING_ARCHITECTURE_DELTA_REVIEW_2026-12-28.md`  
+**Exact reviewed PR #18 head:** `be212e8d5d3183755f76da70a6f77037dbafb50c`; base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`. All five fetched path blobs matched OM-ORD-005's exact pins.
+
+### 10.1 Executive disposition
+
+- **ARCH-01 PASS:** independent parse of 46 unique capability rows and 70 unique requirement rows; 159 forward and reverse direct pairs with exact set equality; no unmapped direct product requirement among the 65 non-overlay/non-governance requirements. Four overlays and GOV-002 governance gate handled as directed. All 32 disputed-pair decisions/rationales reviewed.
+- **ARCH-02 PASS:** 29 First release / 10 Later release / 5 Deferred / 2 Future possibility; all four RPG capability rows Later release and outside R1.
+- **ARCH-03 PASS with future conditions:** typed GT-08/GT-09 process dispatch, identity/evidence and separate ProcessStartCount negative oracle are now present. Clarify boundary-owned process factory, enumerate all negative classes, and test abrupt owner-process death while child inference remains active.
+- **ARCH-04 PARTIAL:** explicit Framework 4.8 Mutex/ProgramData/ACL/thread design is much improved. The constructor's existing secured-object UnauthorizedAccessException → limited-rights OpenExisting transition is not explicit; T26 should test it. Owner-enrollment record storage/integrity also needs a direct test.
+- **ARCH-05 conditional PASS:** Open WebUI direct-runtime is unsupported/unavailable until real request-boundary HGC proof or effective prevention is independently verified. AI Assistant direct chat remains first-class through InteractiveRequest. P6B-T19 needs concrete oracles for either supported-path alternative.
+- **ARCH-06 PASS:** §10.4 now says Qwen35Inference action mapping is complete; §10.5 retains all 25 actions and bounded scan limitations.
+
+### 10.2 P6 test-contract review
+
+QC independently parsed 30 unique P6-A cases and 34 unique P6-B cases. P6-A covers arbitration, journal/write/restore failures, power-side conflicts, race honesty, create/open ACLs, ProgramData and thread/abandoned ownership. P6-B covers the enumerated BR/IR/NR routes, HTTP transport and OS process-start oracles, attempt/evidence lineage and GT-08/GT-09 positive/negative process tests.
+
+Required additions/clarifications:
+- explicit P6-B Busy/request identity tests for RequestId, AdmissionAttemptId, no DispatchId on Busy, unsent prompt preservation, duplicate suppression, OutcomeUnknown and no blind resend;
+- explicit T19 request-boundary mediation or supported-configuration prevention oracle;
+- T31/T33 enumerate owner/thread/lease, recovery-blocked, working-directory and environment-identity failures;
+- T34 tests abrupt parent/coordinator-owner death while child inference is active;
+- process factory is HGC-owned and cannot be supplied as an arbitrary route-caller delegate;
+- P6A-T26 tests the exact Framework constructor exception/open-existing branch.
+
+**No P6 test was executed.** This is a test-contract/document review only.
+
+### 10.3 Documentation-coherence checks
+
+- **Engineering slate §16.7:** confirmed self-blob placeholder remains. Embedding the current file's own SHA inside its contents is self-referential and cannot yield a stable current blob. Replace the placeholder with a non-self-referential instruction to resolve the self blob from the containing Git tree; keep the exact blob externally in PR/OM/PM records.
+- **Engineering slate §16.8:** confirmed stale. Publication and OM pin/dispatch have occurred; only Design/QC reports and PM final architecture decision remain.
+- **P6 section order:** confirmed §11 precedes §10; move the complete §10 block before §11 without substantive edits.
+
+The exact source/API evidence and detailed findings are in the canonical report. This review did not modify Engineering/Design files or perform target operations.
