@@ -12,7 +12,7 @@
 
 QC independently fetched and reviewed the five PR #18 files at the exact OM-ORD-010 pins. The current PR is open, draft and unmerged at head `e77ed09c41971d3208715ead26d22c0dda7e1eba`, against `main@3315fc1c6925b48257605dc89e6c93b48e67915c`. All five changed paths and blob identities match OM-ORD-010. The source delta is one commit ahead of the preceding QC-reviewed head `036816e2ca1b0b208aacc3e13b7316ef8915d175`, zero behind, and limited to the same five Markdown files.
 
-The PM07 process-launch sequence, T36 crash matrix, repeated Busy/retry identity tests, T43 actual-boundary no-handoff model, T45 eligibility-precedence test and 31/45/76 test accounting are present and internally consistent at the architecture/test-contract level. P6 §10 remains before §11 and is byte-for-byte identical to the prior pinned P6 §10 block. The unaffected capability/requirement and roadmap regressions remain correct.
+The PM07 process-launch sequence, repeated Busy/retry identity tests, T43 actual-boundary no-handoff model, T45 eligibility-precedence test and 31/45/76 test accounting are present and internally consistent at the architecture/test-contract level. T36 contains all six named crash windows and the requested terminal evidence fields, but its recovery oracle is incomplete after coordinator death because the sole Job Object handle's KILL_ON_JOB_CLOSE behavior can destroy the Job Object before the next coordinator can inspect it. P6 §10 remains before §11 and is byte-for-byte identical to the prior pinned P6 §10 block. The unaffected capability/requirement and roadmap regressions remain correct.
 
 Two material security-design issues remain:
 
@@ -49,7 +49,7 @@ Evidence maturity is limited to repository contents and proposed contracts. The 
 | OM-ORD-010 area | Disposition | QC finding |
 |---|---|---|
 | 1. Suspended process creation and failure ordering | **PASS** at contract level | Native CreateProcessW(CREATE_SUSPENDED), Job Object assignment/verification, durable ProcessStartedInJob readback, ResumeThread ordering, no unsuspended fallback and fail-closed behavior are explicit. T30–T33 align. Not target-validated. |
-| 2. P6B-T36 owner-death recovery | **PASS** at contract/test-design level | Six required crash windows and complete InterruptedOwnerDeath/child/attempt evidence fields are present. Unknown state blocks restore and generation. Not executed. |
+| 2. P6B-T36 owner-death recovery | **PARTIAL** | Six crash windows and terminal evidence fields are present, but the job-handle lifetime after owner death is not reconciled: KILL_ON_JOB_CLOSE closes/destroys the Job Object when the final handle closes, while no surviving recovery handle or alternative durable exit-proof path is specified. |
 | 3. P6B-T37/T38 repeated Busy/retry identities | **PASS** at contract/test-design level | A1 Busy → explicit Retry/A2 Busy → explicit Retry/A3 preserves RequestId/payload/hash and allocates unique attempt IDs; replay remains idempotent. |
 | 4. P6B-T43 actual-boundary no-handoff oracle | **PASS** at contract/test-design level | HTTP and process boundaries, DispatchId allocation, counters, committed bytes, NotSent, NoHandoffProven and OutcomeUnknown branches are distinguished. Not executed against an actual transport. |
 | 5. P6B-T45 Stage 1 precedence | **PASS** at contract/test-design level | All requested intrinsic eligibility outcomes are tested while HGC is occupied; each returns its intrinsic outcome with zero admission/handoff and preserves eligible non-generation views. |
@@ -75,7 +75,7 @@ P6B-T30/T32 specify the positive ordering. P6B-T31/T33 test pre-creation negativ
 
 The described API sequence is consistent with Microsoft's documented CREATE_SUSPENDED behavior, AssignProcessToJobObject requirements, KILL_ON_JOB_CLOSE semantics and ResumeThread return values. References are in §11.
 
-## 5. T36 owner-death recovery — PASS at contract level
+## 5. T36 owner-death recovery — PARTIAL
 
 P6 §4.5.3 and P6B-T36 enumerate all six PM07 fault windows:
 
@@ -91,6 +91,24 @@ The recovery contract keeps the process/attempt as a host-wide blocker after mut
 The terminal InterruptedOwnerDeath record binds campaign/qualification/unit/workload/attempt and ProcessExecutionId, child creation identity, containment, exit state/code/reason or explicit unavailable values, stdout/stderr/output references and digests or explicit unavailable state, journal durability/readback, counters/DispatchId and processor-policy restoration status. No restore or new generation proceeds while child/attempt evidence remains unresolved.
 
 QC considers the test contract aligned with PM07. It does not establish that Job Object behavior or recovery works on the target. In particular, the owner-death gap before ProcessStartedInJob must remain conservative: if the exact child cannot be correlated and confirmed exited, keep the host blocked rather than infer containment from a planned Job Object.
+
+
+### 5.1 Unresolved Job Object lifetime at owner death
+
+P6 §4.5.3 states that the ProcessFactory retains the non-inheritable Job Object handle as the sole production owner handle and does not pass it to the child. It also requires `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. After abrupt coordinator-process termination, Windows closes that process's handles. Microsoft documents that when the last Job Object handle is closed with KILL_ON_JOB_CLOSE set, Windows terminates the associated processes and then destroys the Job Object. Microsoft also documents that only named Job Objects can be reopened by name; destruction on last-handle close means a named object does not remain available for the next coordinator to reopen.
+
+The recovery text nevertheless instructs the next coordinator to “verify the exact job/child state” in the post-assignment/pre-`ProcessStartedInJob` gap and later reconcile Job Object identity/membership. The document does not specify any surviving broker/supervisor handle, named-job reopening path, retained process handle outside the dead coordinator, or alternate durable source that proves exact child exit after the last Job Object handle closes.
+
+This matters particularly at T36 crash point 3: the child has been assigned to the Job Object, but membership/ProcessStartedInJob evidence is not durable. The owner process then dies. KILL_ON_JOB_CLOSE should terminate the associated child and destroy the Job Object, but the next coordinator has no documented handle by which to query membership or wait on that child. The design must not treat the documented kill-on-close action as a durable observation of exact child exit, and must not infer success merely from missing process-name/PID/output evidence.
+
+**Required correction:** specify and test one complete recovery strategy. Options include:
+- a separate trusted recovery steward that deliberately holds a non-inheritable Job Object handle and exact child process handle across coordinator-owner death, with explicit access, ownership, lifetime and cleanup rules; or
+- accept that the sole-handle KILL_ON_JOB_CLOSE destroys the job, and define how the next coordinator independently rediscovers the exact child, reopens and verifies its process creation identity, and confirms its exit state/exit code without relying on the destroyed Job Object. The process-creation-gap case must be included, where PID/creation identity may not yet have been durably recorded.
+
+A supervisor-held handle changes the “last handle closes on owner death” semantics, so its effect on KILL_ON_JOB_CLOSE and on child survival must be explicit. A named Job Object alone is not sufficient if the last handle closes and the object is destroyed. Add discrete negative outcomes where the recovery steward is unavailable, a child handle cannot be reopened, the job is already destroyed, or exact child exit cannot be confirmed: each must remain ChildStateUnknown/BlockedUnresolved with no policy restore and no new generation.
+
+QC therefore accepts the six-window inventory and evidence-field list, but not the end-to-end recovery oracle as complete. P6B-T36 is **PARTIAL** until this lifetime/recovery handoff is made implementable and testable. Microsoft documents that KILL_ON_JOB_CLOSE terminates associated processes and destroys the Job Object on last-handle close, and that only named Job Objects can be reopened by name; see §14.
+
 
 ## 6. Request lifecycle — PASS at proposed-test level
 
@@ -259,7 +277,8 @@ QC recommends the following bounded outcomes:
 2. Add a monotonic enrollment-version floor and explicit trusted revocation state outside the signed record itself. Specify rollback handling for old signed records and old release trust metadata.
 3. Add the CNG key object to the security inventory, specify the actual key owner/DACL/creation and readback contract, verify provider security-descriptor support, and bind key usage/no-export policy to the target Framework 4.8 CNG surface.
 4. Expand P6A-T31 (or add a separately PM-authorized test case) for signature verification, wrong/old/revoked key, record rollback, key ACL, signing authorization, non-exportability, key rotation, loss and fail-closed recovery.
-5. Keep Open WebUI request-boundary mediation/effective prevention as an explicit future hard gate.
+5. Resolve the owner-death Job Object lifetime/recovery proof described in §5.1; a sole handle plus KILL_ON_JOB_CLOSE must not be paired with an undefined next-process job-inspection step.
+6. Keep Open WebUI request-boundary mediation/effective prevention as an explicit future hard gate.
 
 No source implementation, P6 test execution, target provisioning, key creation, ACL change or runtime operation follows from this review. PM retains final architecture acceptance and all later implementation authorization.
 
@@ -307,7 +326,8 @@ Official technical references:
 - CreateProcessW: https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw
 - Process creation flags / CREATE_SUSPENDED: https://learn.microsoft.com/en-us/windows/desktop/ProcThread/process-creation-flags
 - AssignProcessToJobObject: https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-assignprocesstojobobject
-- Job Objects / KILL_ON_JOB_CLOSE: https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects
+- Job Objects / KILL_ON_JOB_CLOSE and named-object reopening: https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects
+- CreateJobObjectW name/handle semantics: https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-createjobobjectw
 - ResumeThread return values: https://learn.microsoft.com/en-us/windows/desktop/api/processthreadsapi/nf-processthreadsapi-resumethread
 
 **Final evidence boundary:** static source review and proposed-test accounting only. No P6-A/P6-B test was run. PR #18 remains open, draft and unmerged. PM final architecture acceptance remains pending.
