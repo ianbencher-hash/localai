@@ -97,15 +97,25 @@ function Add-LocalAIHgcTransactionEvent {
     Add-LocalAIHgcJournalEvent -JournalRoot $JournalRoot -Event $Event
 }
 
+function Set-LocalAIHgcTransactionEventField {
+    param([Parameter(Mandatory=$true)]$Event,[Parameter(Mandatory=$true)][string]$Name,$Value)
+    $property=$Event.PSObject.Properties[$Name]
+    if($null -eq $property){
+        $Event | Add-Member -MemberType NoteProperty -Name $Name -Value $Value
+    }else{
+        $property.Value=$Value
+    }
+}
+
 function Add-LocalAIHgcTransactionIdentityFields {
     param([Parameter(Mandatory=$true)]$Active,[Parameter(Mandatory=$true)]$Event)
-    $Event.TransactionId=[string]$Active.TransactionId
-    $Event.LeaseId=[string]$Active.LeaseId
-    $Event.RequestId=[string]$Active.RequestId
-    $Event.OwnerSid=[string]$Active.OwnerSid
-    $Event.OwnerPid=[int]$Active.OwnerPid
-    $Event.ProcessCreationFileTimeUtc=[Int64]$Active.ProcessCreationFileTimeUtc
-    $Event.SessionId=[int]$Active.SessionId
+    Set-LocalAIHgcTransactionEventField -Event $Event -Name 'TransactionId' -Value ([string]$Active.TransactionId)
+    Set-LocalAIHgcTransactionEventField -Event $Event -Name 'LeaseId' -Value ([string]$Active.LeaseId)
+    Set-LocalAIHgcTransactionEventField -Event $Event -Name 'RequestId' -Value ([string]$Active.RequestId)
+    Set-LocalAIHgcTransactionEventField -Event $Event -Name 'OwnerSid' -Value ([string]$Active.OwnerSid)
+    Set-LocalAIHgcTransactionEventField -Event $Event -Name 'OwnerPid' -Value ([int]$Active.OwnerPid)
+    Set-LocalAIHgcTransactionEventField -Event $Event -Name 'ProcessCreationFileTimeUtc' -Value ([Int64]$Active.ProcessCreationFileTimeUtc)
+    Set-LocalAIHgcTransactionEventField -Event $Event -Name 'SessionId' -Value ([int]$Active.SessionId)
 }
 
 function New-LocalAIHgcProcessorPolicyRecord {
@@ -116,16 +126,17 @@ function New-LocalAIHgcProcessorPolicyRecord {
         SchemaVersion=1;Status='BaselineCaptured';RequestedMaximumPerformancePercent=$MaximumPerformancePercent
         OriginalSchemeGuid=$Scheme.ToString();SchemeReadAt=(Get-Date).ToUniversalTime().ToString('o')
         PowerApiScope='CurrentUser';OriginalAC=$OriginalAC;OriginalDC=$OriginalDC;AppliedAC=$appliedAC;AppliedDC=$appliedDC
+        RestoreIntentAt='';RestoredVerifiedAt='';AppliedVerifiedAt='';SchemeChangeBeforeApply='';SchemeIntegrityIssue='';ActiveSchemeReadError=''
         ActiveSchemeRechecks=@();ActiveSchemeAtRestore='';ActiveSchemeAtRestoreFinal='';ActiveSchemeChangedAtRestore=$false
         AC=[pscustomobject]@{
             OriginalValue=$OriginalAC;AppliedValue=$appliedAC;Status='NotApplied'
             ApplyIntentAt='';PreWriteObservedValue=$null;ApplyWriteAttempted=$false;AppliedReadbackValue=$null;AppliedVerifiedAt=''
-            RestoreObservedValue=$null;RestoreComparison='';RestoreIntentAt='';RestoredReadbackValue=$null;RestoreVerifiedAt='';ConflictReason=''
+            RestoreObservedValue=$null;RestoreComparison='';RestoreIntentAt='';RestoredReadbackValue=$null;RestoreVerifiedAt='';WriteApiError='';ConflictReason=''
         }
         DC=[pscustomobject]@{
             OriginalValue=$OriginalDC;AppliedValue=$appliedDC;Status='NotApplied'
             ApplyIntentAt='';PreWriteObservedValue=$null;ApplyWriteAttempted=$false;AppliedReadbackValue=$null;AppliedVerifiedAt=''
-            RestoreObservedValue=$null;RestoreComparison='';RestoreIntentAt='';RestoredReadbackValue=$null;RestoreVerifiedAt='';ConflictReason=''
+            RestoreObservedValue=$null;RestoreComparison='';RestoreIntentAt='';RestoredReadbackValue=$null;RestoreVerifiedAt='';WriteApiError='';ConflictReason=''
         }
     }
 }
@@ -163,7 +174,8 @@ function New-LocalAIHgcBenchmarkActiveRecord {
         ProcessStartCount=0;ProcessCreatedCount=0;ResumeAuthorizationCommitCount=0
         BrokerResumeThreadApiEntryCount=0;BrokerResumeThreadApiReturnCount=0;ProcessResumedCount=0;GenerationCount=0
         GenerationPermitIssued=$false;GenerationPermitted=$false;P6BRequired=$true
-        Outcome='InProgress';CreatedAt=$now;UpdatedAt=$now;LastEventId=''
+        Outcome='InProgress';CreatedAt=$now;UpdatedAt=$now;LastEventId='';CompletedAt=''
+        StopAdmittingGenerationAt='';FinalizeReason='';SessionErrorSummary=''
         RecoveryState='Clean';RecoveryAttempts=@();UnresolvedBlocker='';FailureReason=''
         ProcessorPolicy=$Policy
     }
