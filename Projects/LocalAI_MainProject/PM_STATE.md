@@ -35,12 +35,16 @@ The controlling status is PM Decisions 31–34 in [Issue #5](https://github.com/
 - **PM33** accepted that narrow packaging deliverable and its canonical PR-event artifact. PR #27 remains draft/unmerged: [comment 8161186536](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161186536).
 - **PM34** accepted Stage 0 only as a read-only observation set. Readiness remains **SETUP REQUIRED / NOT QUALIFIED**. It explicitly prohibits further workstation operations: [comment 8161365181](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161365181).
 - The user-context reconciliation records the nested Qwen3.6 path, prior RustingStrata success and Kobold screenshot/Jinja clarification: [comment 8161548166](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161548166).
+- **PM35** completed source-side reconciliation of all ten required Stage 0 hash observations: nine source/config files match exact PR16/PR26 source bytes after Windows CRLF conversion; the installed KoboldCpp v1.126.2 executable matches the official upstream asset size and SHA-256. This does not establish the Kobold model/profile/preset/template fallback envelope: [comment 8162909007](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8162909007).
+- **FRC-IMPL-003** separately authorized Gateway signed-evidence integrity source/CI work under the existing single integration owner: [comment 8162909659](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8162909659). Draft PR #29 is based on frozen PR26 head and awaits Windows CI/PM review.
 
 ### Current PM next action
 
-**Source-side reconciliation of the ten required Stage 0 artifact hashes** against the exact intended baseline. This is repository/document/source analysis, not permission for another target-machine operation.
+**Review and complete FRC-IMPL-003** on draft PR #29: Windows PowerShell 5.1 CI, failure-injection evidence and exact-diff review. Accept/reject the evidence-integrity source contract as a separate bounded deliverable. The current PR head is `e4b3812786fb7187db62b06098ba77f375467b39`, based on frozen PR26 head `2274c5906a6f2b9a7bb4f83d54fb7296d2803375`.
 
-No further workstation action is authorized by PM34: no disk scan, hash pass, file move/copy, install, config repair, model/runtime launch, API probe, inference, process/listener inspection, WFP/firewall/ACL/CNG/TPM/power change, target qualification or 72-hour acceptance demo. The 72-hour clock has not started.
+**Separate release blocker:** recover the exact KoboldCpp model/profile/template/preset/context-output baseline and matching accepted qualification RunId. The official v1.126.2 executable identity and ten source hashes are now reconciled, but this does not qualify the Kobold fallback. The December 20 Jinja-on benchmark setting is historical for one unidentified model; standard startup is Jinja off.
+
+FRC-IMPL-003 authorizes source and disposable CI only. No WFP or target enforcement operations, runtime tests, model changes, workstation scans, configuration repair, Gateway signing/provisioning, merge/release of protected implementation PRs or 72-hour acceptance demo are authorized by that order. The 72-hour clock has not started.
 
 ### Accepted package versus unqualified system
 
