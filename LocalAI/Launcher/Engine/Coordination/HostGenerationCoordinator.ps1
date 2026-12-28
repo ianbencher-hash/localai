@@ -10,6 +10,7 @@ if (-not (Get-Variable -Name LocalAIHgcActiveLeases -Scope Script -ErrorAction S
     $script:LocalAIHgcActiveLeases = @{}
 }
 $script:LocalAIHgcMutexName = 'Global\LocalAI.HostGenerationCoordinator.v1'
+if (-not (Get-Variable -Name LocalAIHgcBrokerClient -Scope Script -ErrorAction SilentlyContinue)) { $script:LocalAIHgcBrokerClient = $null }
 $script:LocalAIHgcSettingGuid = 'bc5038f7-23e0-4960-96da-33abaf5935ec'
 $script:LocalAIHgcSubgroupGuid = '54533251-82be-4824-96c1-47b60b740d00'
 $script:LocalAIHgcSchemaVersion = 1
@@ -975,7 +976,352 @@ function Begin-LocalAIBenchmarkSession {
     )
     $originCheck=Test-LocalAIHgcOrigin -Origin $Origin -PayloadSha256 $FrozenPlanHash
     if(-not $originCheck.Valid -or $originCheck.OriginKind -notin @('BenchmarkCampaign','FormalQualification')){return [pscustomobject]@{Status='Blocked';Lease=$null;Reason=('Invalid benchmark origin: '+(@($originCheck.Errors)-join ','))}}
-    if($FrozenPolicyHash -notmatch '^[0-9a-fA-F]{64}$' -or $FrozenPlanHash -notmatch '^[0-9a-fA-F]{64}$'){return [pscustomobject]@{Status='Blocked';Lease=$null;Reason='Frozen plan and policy require exact SHA-256 identities.'}}
+    if($FrozenPolicyHash -notmatch '^[0-9a-fA-F]{64}    $mutex=$null;$owns=$false;$release=$false;$active=$null;$journalRoot=''
+    try{
+        $context=Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $WorkspaceRoot
+        $script:LocalAIHgcCurrentHostId=[string]$context.Identity.HostId;$script:LocalAIHgcCurrentOwnerSid=[string]$context.OwnerSid
+        $script:LocalAIHgcProvisioningPrincipalSid=[string]$context.ProvisioningPrincipalSid
+        $journalRoot=Get-LocalAIHgcJournalRoot -ProvisioningPrincipalSid $context.ProvisioningPrincipalSid
+        $mutex=Open-LocalAIHgcVerifiedMutex -EnrollmentContext $context
+        $abandoned=$false
+        try{$owns=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$owns=$true;$abandoned=$true}
+        if(-not $owns){$mutex.Dispose();return [pscustomobject]@{Status='Busy';Lease=$null;Reason='Host generation lane is occupied; no benchmark policy or generation was started.'}}
+        $journal=Read-LocalAIHgcJournal -JournalRoot $journalRoot
+        if([string]$journal.Active.State -notin @('Free','RestoredVerified')){
+            if($abandoned){
+                $recovery=Recover-LocalAIHgcAbandonedBenchmarkSession -JournalRoot $journalRoot -Active $journal.Active -CurrentOwnerSid ([string]$context.OwnerSid)
+                if(-not $recovery.Recovered){throw ('BlockedUnresolved: abandoned HGC session recovery refused: '+$recovery.Reason)}
+                $journal=Read-LocalAIHgcJournal -JournalRoot $journalRoot
+            }else{
+                throw ('BlockedUnresolved: prior host state is '+[string]$journal.Active.State+'. No benchmark policy or generation is permitted.')
+            }
+        }
+        $identity=$context.Identity;$scheme=Get-LocalAIHgcPowerActiveScheme
+        $ac=Get-LocalAIHgcPowerIndex -Scheme $scheme -Side AC;$dc=Get-LocalAIHgcPowerIndex -Scheme $scheme -Side DC
+        if($ac -gt 100 -or $dc -gt 100){throw 'Processor maximum-performance indexes are outside 0–100.'}
+        $plan=New-LocalAIHgcProcessorPolicyPlan -MaximumPerformancePercent $MaximumPerformancePercent -OriginalAC $ac -OriginalDC $dc
+        $leaseId=[Guid]::NewGuid().ToString('N');$now=(Get-Date).ToUniversalTime().ToString('o')
+        $active=[pscustomobject]@{
+            SchemaVersion=1;State='BenchmarkPreparing';HostId=$identity.HostId;OwnerSid=$identity.OwnerSid;TransactionId=[Guid]::NewGuid().ToString('N')
+            LeaseId=$leaseId;LeaseMode='BenchmarkSession';OwnerPid=$identity.ProcessId;ProcessCreationFileTimeUtc=$identity.ProcessCreationFileTimeUtc
+            SessionId=$identity.SessionId;ManagedThreadId=$identity.ManagedThreadId;LeaseAcquiredAt=$now;WorkspaceRoot=[System.IO.Path]::GetFullPath($WorkspaceRoot)
+            Origin=$Origin;CampaignId=[string]$Origin.CampaignId;RequestId=[string]$Origin.RequestId;AdmissionAttemptId=[Guid]::NewGuid().ToString('N')
+            DispatchId='';DispatchState='NotEntered';PayloadSha256=$FrozenPlanHash.ToLowerInvariant();FrozenPlanSha256=$FrozenPlanHash.ToLowerInvariant()
+            FrozenPolicySha256=$FrozenPolicyHash.ToLowerInvariant();HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0;HttpRequestBytesCommitted=0
+            ProcessStartCount=0;ProcessCreatedCount=0;ResumeAuthorizationCommitCount=0;BrokerResumeThreadApiEntryCount=0;BrokerResumeThreadApiReturnCount=0;ProcessResumedCount=0
+            GenerationCount=0;Outcome='InProgress';UpdatedAt=$now;RecoveryState=$(if($abandoned){'AbandonedOwnerInspectionRequired'}else{'Clean'});UnresolvedBlocker=''
+            ProcessorPolicy=[pscustomobject]@{
+                SchemaVersion=1;Status='Prepared';OriginalSchemeGuid=$scheme.ToString();OriginalAC=[UInt32]$ac;OriginalDC=[UInt32]$dc
+                AppliedAC=[UInt32]$plan.AppliedAC;AppliedDC=[UInt32]$plan.AppliedDC;RequestedMaximumPerformancePercent=$MaximumPerformancePercent
+                AC=[pscustomobject]@{OriginalValue=[UInt32]$ac;AppliedValue=[UInt32]$plan.AppliedAC;Status='NotApplied';RestoreObservedValue=$null;RestoredReadbackValue=$null;ConflictReason=''}
+                DC=[pscustomobject]@{OriginalValue=[UInt32]$dc;AppliedValue=[UInt32]$plan.AppliedDC;Status='NotApplied';RestoreObservedValue=$null;RestoredReadbackValue=$null;ConflictReason=''}
+            }
+        }
+        Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
+        Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event ([pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=$now;EventType='BenchmarkSessionPrepared';LeaseId=$leaseId;RequestId=$active.RequestId;FrozenPlanSha256=$active.FrozenPlanSha256;FrozenPolicySha256=$active.FrozenPolicySha256;ProcessorPolicy=$active.ProcessorPolicy})
+        $active.State='BenchmarkPolicyApplying';$active.ProcessorPolicy.Status='Applying';Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
+        foreach($side in @('AC','DC')){
+            $e=$active.ProcessorPolicy.$side
+            if([UInt32]$e.AppliedValue -eq [UInt32]$e.OriginalValue){$e.Status='NotNeeded';continue}
+            if((Get-LocalAIHgcPowerActiveScheme) -ne $scheme){throw 'Active power scheme changed before policy write; no switch or overwrite is allowed.'}
+            if((Get-LocalAIHgcPowerIndex -Scheme $scheme -Side $side) -ne [UInt32]$e.OriginalValue){throw ('{0} power value changed after baseline capture; no overwrite.' -f $side)}
+            $e.Status='ApplyWriteUnknown';Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
+            Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event ([pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o');EventType='ProcessorPolicyApplyIntent';LeaseId=$leaseId;Side=$side;OriginalValue=$e.OriginalValue;AppliedValue=$e.AppliedValue})
+            Set-LocalAIHgcPowerIndex -Scheme $scheme -Side $side -Value ([UInt32]$e.AppliedValue)
+            if((Get-LocalAIHgcPowerIndex -Scheme $scheme -Side $side) -ne [UInt32]$e.AppliedValue){throw ('{0} policy apply readback mismatch.' -f $side)}
+            $e.Status='AppliedVerified';Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
+        }
+        if((Get-LocalAIHgcPowerActiveScheme) -ne $scheme){throw 'Active Windows power scheme changed during policy application.'}
+        $changed=@('AC','DC' | Where-Object {$active.ProcessorPolicy.$_.Status -eq 'AppliedVerified'}).Count -gt 0
+        if($changed){Invoke-LocalAIHgcPowerActivate -Scheme $scheme}
+        if((Get-LocalAIHgcPowerActiveScheme) -ne $scheme){throw 'Active scheme changed during policy activation.'}
+        foreach($side in @('AC','DC')){if((Get-LocalAIHgcPowerIndex -Scheme $scheme -Side $side) -ne [UInt32]$active.ProcessorPolicy.$side.AppliedValue){throw ('{0} policy final readback mismatch.' -f $side)}}
+        $active.State='BenchmarkHeld';$active.ProcessorPolicy.Status='AppliedVerified';$active.PolicyAppliedVerifiedAt=(Get-Date).ToUniversalTime().ToString('o')
+        Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
+        $lease=[pscustomobject]@{
+            LeaseId=$leaseId;RequestId=$active.RequestId;AdmissionAttemptId=$active.AdmissionAttemptId;PayloadSha256=$active.PayloadSha256
+            FrozenPlanSha256=$active.FrozenPlanSha256;FrozenPolicySha256=$active.FrozenPolicySha256;Origin=$Origin
+            WorkspaceRoot=$active.WorkspaceRoot;JournalRoot=$journalRoot;ActivePath=$journal.ActivePath;Mutex=$mutex
+            OwnerThreadId=$identity.ManagedThreadId;OwnerPid=$identity.ProcessId;OwnerSid=$identity.OwnerSid;DispatchId='';Released=$false;Blocked=$false;LeaseMode='BenchmarkSession'
+        }
+        $script:LocalAIHgcActiveLeases[$leaseId]=$lease
+        return [pscustomobject]@{Status='Admitted';Lease=$lease;Reason='Host benchmark lease and AC/DC processor policy applied and read-back verified.'}
+    }catch{
+        $reason=$_.Exception.Message;$state='Free'
+        if($null -ne $active){
+            if($active.ProcessorPolicy -and @('AC','DC' | Where-Object {$active.ProcessorPolicy.$_.Status -in @('AppliedVerified','ApplyWriteUnknown')}).Count -gt 0){
+                $rollbackLease=[pscustomobject]@{LeaseId=$active.LeaseId;ActivePath=$journal.ActivePath;JournalRoot=$journalRoot}
+                try{if(-not (Restore-LocalAIHgcProcessorPolicy -Lease $rollbackLease -Active $active)){$state='BlockedUnresolved'}}catch{$state='BlockedUnresolved';$reason+='; rollback failed: '+$_.Exception.Message}
+            }
+            if($reason.StartsWith('BlockedUnresolved:')){$state='BlockedUnresolved'}
+            $active.State=$state;$active.Outcome=if($state -eq 'Free'){'RejectedBeforeDispatch'}else{'OutcomeUnknown'}
+            $active.UnresolvedBlocker=if($state -eq 'Free'){''}else{'Benchmark admission or power restoration remains unresolved: '+$reason}
+            try{Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active}catch{$state='BlockedUnresolved'}
+        }elseif($reason.StartsWith('BlockedUnresolved:')){$state='BlockedUnresolved'}
+        if($owns -and $null -ne $mutex){try{$mutex.ReleaseMutex();$release=$true}catch{}}
+        if($release){$mutex.Dispose()}
+        return [pscustomobject]@{Status=$(if($state -eq 'BlockedUnresolved'){'BlockedUnresolved'}else{'Blocked'});Lease=$null;Reason=$reason}
+    }
+}
+
+function Start-LocalAIHgcBenchmarkHttpDispatch {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)]$SessionLease,[Parameter(Mandatory=$true)]$Origin,[Parameter(Mandatory=$true)][string]$Route,[Parameter(Mandatory=$true)][string]$PayloadSha256)
+    Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $SessionLease
+    if ([bool]$SessionLease.Blocked) { throw 'HGC benchmark session has an unresolved generation outcome. No new dispatch is permitted.' }
+    $originCheck=Test-LocalAIHgcOrigin -Origin $Origin -PayloadSha256 $PayloadSha256
+    if(-not $originCheck.Valid -or $originCheck.OriginKind -notin @('BenchmarkCampaign','FormalQualification')){throw ('Invalid benchmark dispatch origin: '+(@($originCheck.Errors)-join ','))}
+    if($Route -notin @('/v1/chat/completions','/chat/completions','/v1/messages','/api/v1/generate','/api/v1/generate/stream')){throw ('Benchmark route is not allowlisted: '+$Route)}
+    if($PayloadSha256 -notmatch '^[0-9a-fA-F]{64}$'){throw 'Benchmark dispatch payload hash is invalid.'}
+    $active=Get-Content -LiteralPath $SessionLease.ActivePath -Raw -Encoding UTF8|ConvertFrom-Json
+    if($active.LeaseId -ne $SessionLease.LeaseId -or $active.State -ne 'BenchmarkHeld' -or $active.DispatchState -ne 'NotEntered'){throw 'No unused benchmark dispatch opportunity is recorded.'}
+    if($active.FrozenPlanSha256 -ne $SessionLease.FrozenPlanSha256 -or $active.FrozenPolicySha256 -ne $SessionLease.FrozenPolicySha256){throw 'Benchmark plan or policy identity changed.'}
+    if([string]$Origin.OriginKind -eq 'BenchmarkCampaign'){
+        if([string]$Origin.CampaignId -ne [string]$active.CampaignId){throw 'Benchmark campaign identity changed.'}
+    }elseif([string]$Origin.OriginKind -eq 'FormalQualification'){
+        if([string]$Origin.QualificationRunId -ne [string]$active.Origin.QualificationRunId -or [string]$Origin.QualificationUnitId -ne [string]$active.Origin.QualificationUnitId){throw 'Formal-qualification run/unit identity changed.'}
+    }else{throw 'Only BenchmarkCampaign or FormalQualification origins may use a benchmark-session lease.'}
+    $dispatch=[Guid]::NewGuid().ToString('N');$attempt=[Guid]::NewGuid().ToString('N');$now=(Get-Date).ToUniversalTime().ToString('o')
+    $active.RequestId=[string]$Origin.RequestId;$active.AdmissionAttemptId=$attempt;$active.LastOrigin=$Origin;$active.PayloadSha256=$PayloadSha256.ToLowerInvariant()
+    $active.DispatchId=$dispatch;$active.DispatchState='DispatchPreparing';$active.HttpGenerationDispatchCount=[int]$active.HttpGenerationDispatchCount+1
+    Write-LocalAIHgcAtomicJson -Path $SessionLease.ActivePath -Value $active
+    $event=[pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=$now;EventType='BenchmarkHttpGenerationDispatchCallEntered';LeaseId=$SessionLease.LeaseId;RequestId=$active.RequestId;AdmissionAttemptId=$attempt;DispatchId=$dispatch;PayloadSha256=$active.PayloadSha256;Route=$Route;Origin=$Origin;FrozenPlanSha256=$active.FrozenPlanSha256;FrozenPolicySha256=$active.FrozenPolicySha256}
+    Add-LocalAIHgcJournalEvent -JournalRoot $SessionLease.JournalRoot -Event $event
+    $active.DispatchState='CallEntered';$active.LastEventId=$event.EventId;Write-LocalAIHgcAtomicJson -Path $SessionLease.ActivePath -Value $active
+    $SessionLease.DispatchId=$dispatch;$SessionLease.RequestId=$active.RequestId;$SessionLease.AdmissionAttemptId=$attempt
+    return [pscustomobject]@{DispatchId=$dispatch;AdmissionAttemptId=$attempt;RequestId=$active.RequestId;CallEnteredAt=$now}
+}
+function Record-LocalAIHgcBenchmarkRequestBytesCommitted {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)]$SessionLease,[Parameter(Mandatory=$true)][ValidateRange(1,104857600)][int]$ByteCount)
+    Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $SessionLease
+    if([string]::IsNullOrWhiteSpace([string]$SessionLease.DispatchId)){throw 'Benchmark request bytes cannot be committed without the same DispatchId.'}
+    $a=Get-Content -LiteralPath $SessionLease.ActivePath -Raw -Encoding UTF8|ConvertFrom-Json
+    if($a.LeaseId -ne $SessionLease.LeaseId -or $a.DispatchId -ne $SessionLease.DispatchId -or $a.DispatchState -notin @('CallEntered','BytesCommitted')){throw 'Benchmark journal does not match the request-byte commit.'}
+    $e=[pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o');EventType='BenchmarkHttpRequestBytesCommitted';LeaseId=$SessionLease.LeaseId;RequestId=$SessionLease.RequestId;AdmissionAttemptId=$SessionLease.AdmissionAttemptId;DispatchId=$SessionLease.DispatchId;ByteCount=$ByteCount;PayloadSha256=$a.PayloadSha256}
+    $a.DispatchState='BytesCommitPreparing';$a.HttpRequestBytesCommittedCount=[int]$a.HttpRequestBytesCommittedCount+1;$a.HttpRequestBytesCommitted=[Int64]$a.HttpRequestBytesCommitted+$ByteCount
+    Write-LocalAIHgcAtomicJson -Path $SessionLease.ActivePath -Value $a;Add-LocalAIHgcJournalEvent -JournalRoot $SessionLease.JournalRoot -Event $e
+    $a.DispatchState='BytesCommitted';$a.LastEventId=$e.EventId;Write-LocalAIHgcAtomicJson -Path $SessionLease.ActivePath -Value $a
+}
+function Complete-LocalAIHgcBenchmarkHttpDispatch {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)]$SessionLease,[Parameter(Mandatory=$true)][ValidateSet('Completed','TerminalFailure','OutcomeUnknown','RejectedBeforeDispatch')][string]$Outcome,[string]$ResponseSha256='',[string]$TerminalEvidenceRef='',[string]$ErrorSummary='')
+    Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $SessionLease
+    $a=Get-Content -LiteralPath $SessionLease.ActivePath -Raw -Encoding UTF8|ConvertFrom-Json
+    if($a.LeaseId -ne $SessionLease.LeaseId){throw 'Benchmark lease/journal identity mismatch.'}
+    $dispatch=[string]$SessionLease.DispatchId
+    if($Outcome -eq 'RejectedBeforeDispatch' -and $dispatch){throw 'RejectedBeforeDispatch cannot follow a DispatchId.'}
+    if($Outcome -in @('Completed','TerminalFailure') -and (-not $dispatch -or $ResponseSha256 -notmatch '^[0-9a-fA-F]{64}$' -or -not $TerminalEvidenceRef)){throw 'Terminal dispatch requires exact same DispatchId, response hash and evidence reference.'}
+    if($Outcome -eq 'OutcomeUnknown' -and -not $dispatch){throw 'OutcomeUnknown requires the same possibly-started DispatchId.'}
+    $e=[pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o');EventType='BenchmarkGenerationCompleted';LeaseId=$SessionLease.LeaseId;RequestId=$SessionLease.RequestId;AdmissionAttemptId=$SessionLease.AdmissionAttemptId;DispatchId=$dispatch;Outcome=$Outcome;ResponseSha256=$ResponseSha256.ToLowerInvariant();TerminalEvidenceRef=$TerminalEvidenceRef;ErrorSummary=$ErrorSummary;FrozenPlanSha256=$a.FrozenPlanSha256;FrozenPolicySha256=$a.FrozenPolicySha256}
+    Add-LocalAIHgcJournalEvent -JournalRoot $SessionLease.JournalRoot -Event $e
+    $a.LastDispatchId=$dispatch;$a.LastDispatchOutcome=$Outcome;$a.LastDispatchTerminalEvidenceRef=$TerminalEvidenceRef;$a.LastDispatchResponseSha256=$ResponseSha256.ToLowerInvariant();$a.LastDispatchAt=$e.OccurredAt
+    if($Outcome -eq 'OutcomeUnknown'){$a.State='BlockedUnresolved';$a.DispatchState='OutcomeUnknown';$a.Outcome='OutcomeUnknown';$a.UnresolvedBlocker='Benchmark HTTP dispatch may have started. Reconcile the same DispatchId. No new dispatch or retry is permitted.';$SessionLease.Blocked=$true}
+    else{if($Outcome -in @('Completed','TerminalFailure')){$a.GenerationCount=[int]$a.GenerationCount+1};$a.DispatchId='';$a.DispatchState='NotEntered';$a.State='BenchmarkHeld'}
+    $a.LastEventId=$e.EventId;Write-LocalAIHgcAtomicJson -Path $SessionLease.ActivePath -Value $a;$SessionLease.DispatchId=''
+    return [pscustomobject]@{Status=[string]$a.State;Outcome=$Outcome;DispatchId=$dispatch;AdmissionAttemptId=$SessionLease.AdmissionAttemptId}
+}
+function Complete-LocalAIBenchmarkSession {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)]$Lease,[string]$Outcome='Completed',[string]$ErrorSummary='')
+    Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $Lease
+    $released=$false
+    try{
+        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8|ConvertFrom-Json
+        if($active.LeaseId -ne $Lease.LeaseId){throw 'Benchmark lease/journal identity mismatch during finalization.'}
+        if($active.DispatchId -and $active.DispatchState -ne 'OutcomeUnknown'){throw 'A benchmark dispatch is not terminal; session cannot be finalized.'}
+        $wasBlocked=($active.State -eq 'BlockedUnresolved' -or $Lease.Blocked -or $Outcome -eq 'OutcomeUnknown')
+        if($wasBlocked){
+            $restored=$false
+            $active.ProcessorPolicy.Status='HeldForReconciliation'
+            $active.ProcessorPolicy.RestoreSuppressedReason='Generation outcome or process custody is unresolved; policy restoration is prohibited until same-identity reconciliation.'
+            Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
+        }else{
+            $restored=Restore-LocalAIHgcProcessorPolicy -Lease $Lease -Active $active
+        }
+        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event ([pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o');EventType='BenchmarkSessionFinalized';LeaseId=$Lease.LeaseId;Outcome=$Outcome;ProcessorPolicyRestored=$restored;PolicyRestoreSuppressed=[bool]$wasBlocked;GenerationCount=$active.GenerationCount;LastDispatchId=$active.LastDispatchId;LastDispatchOutcome=$active.LastDispatchOutcome;ErrorSummary=$ErrorSummary})
+        if($restored -and -not $wasBlocked){$active.State='RestoredVerified';$active.Outcome=$Outcome;$active.UnresolvedBlocker=''}
+        else{$active.State='BlockedUnresolved';$active.Outcome=if($wasBlocked){'OutcomeUnknown'}else{'RestoreFailed'};if(-not $active.UnresolvedBlocker){$active.UnresolvedBlocker='Processor-policy restoration or generation outcome remains unresolved.'}}
+        $active.LeaseReleasedAt=(Get-Date).ToUniversalTime().ToString('o');Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
+        $Lease.Released=$true;$script:LocalAIHgcActiveLeases.Remove([string]$Lease.LeaseId)
+        $Lease.Mutex.ReleaseMutex();$released=$true
+        return [pscustomobject]@{Status=$active.State;Outcome=$active.Outcome;ProcessorPolicyStatus=$active.ProcessorPolicy.Status;GenerationCount=$active.GenerationCount;Reason=$active.UnresolvedBlocker}
+    }finally{if($released){$Lease.Mutex.Dispose();$Lease.Mutex=$null}}
+}
+ -or $FrozenPlanHash -notmatch '^[0-9a-fA-F]{64}    $mutex=$null;$owns=$false;$release=$false;$active=$null;$journalRoot=''
+    try{
+        $context=Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $WorkspaceRoot
+        $script:LocalAIHgcCurrentHostId=[string]$context.Identity.HostId;$script:LocalAIHgcCurrentOwnerSid=[string]$context.OwnerSid
+        $script:LocalAIHgcProvisioningPrincipalSid=[string]$context.ProvisioningPrincipalSid
+        $journalRoot=Get-LocalAIHgcJournalRoot -ProvisioningPrincipalSid $context.ProvisioningPrincipalSid
+        $mutex=Open-LocalAIHgcVerifiedMutex -EnrollmentContext $context
+        $abandoned=$false
+        try{$owns=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$owns=$true;$abandoned=$true}
+        if(-not $owns){$mutex.Dispose();return [pscustomobject]@{Status='Busy';Lease=$null;Reason='Host generation lane is occupied; no benchmark policy or generation was started.'}}
+        $journal=Read-LocalAIHgcJournal -JournalRoot $journalRoot
+        if([string]$journal.Active.State -notin @('Free','RestoredVerified')){
+            if($abandoned){
+                $recovery=Recover-LocalAIHgcAbandonedBenchmarkSession -JournalRoot $journalRoot -Active $journal.Active -CurrentOwnerSid ([string]$context.OwnerSid)
+                if(-not $recovery.Recovered){throw ('BlockedUnresolved: abandoned HGC session recovery refused: '+$recovery.Reason)}
+                $journal=Read-LocalAIHgcJournal -JournalRoot $journalRoot
+            }else{
+                throw ('BlockedUnresolved: prior host state is '+[string]$journal.Active.State+'. No benchmark policy or generation is permitted.')
+            }
+        }
+        $identity=$context.Identity;$scheme=Get-LocalAIHgcPowerActiveScheme
+        $ac=Get-LocalAIHgcPowerIndex -Scheme $scheme -Side AC;$dc=Get-LocalAIHgcPowerIndex -Scheme $scheme -Side DC
+        if($ac -gt 100 -or $dc -gt 100){throw 'Processor maximum-performance indexes are outside 0–100.'}
+        $plan=New-LocalAIHgcProcessorPolicyPlan -MaximumPerformancePercent $MaximumPerformancePercent -OriginalAC $ac -OriginalDC $dc
+        $leaseId=[Guid]::NewGuid().ToString('N');$now=(Get-Date).ToUniversalTime().ToString('o')
+        $active=[pscustomobject]@{
+            SchemaVersion=1;State='BenchmarkPreparing';HostId=$identity.HostId;OwnerSid=$identity.OwnerSid;TransactionId=[Guid]::NewGuid().ToString('N')
+            LeaseId=$leaseId;LeaseMode='BenchmarkSession';OwnerPid=$identity.ProcessId;ProcessCreationFileTimeUtc=$identity.ProcessCreationFileTimeUtc
+            SessionId=$identity.SessionId;ManagedThreadId=$identity.ManagedThreadId;LeaseAcquiredAt=$now;WorkspaceRoot=[System.IO.Path]::GetFullPath($WorkspaceRoot)
+            Origin=$Origin;CampaignId=[string]$Origin.CampaignId;RequestId=[string]$Origin.RequestId;AdmissionAttemptId=[Guid]::NewGuid().ToString('N')
+            DispatchId='';DispatchState='NotEntered';PayloadSha256=$FrozenPlanHash.ToLowerInvariant();FrozenPlanSha256=$FrozenPlanHash.ToLowerInvariant()
+            FrozenPolicySha256=$FrozenPolicyHash.ToLowerInvariant();HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0;HttpRequestBytesCommitted=0
+            ProcessStartCount=0;ProcessCreatedCount=0;ResumeAuthorizationCommitCount=0;BrokerResumeThreadApiEntryCount=0;BrokerResumeThreadApiReturnCount=0;ProcessResumedCount=0
+            GenerationCount=0;Outcome='InProgress';UpdatedAt=$now;RecoveryState=$(if($abandoned){'AbandonedOwnerInspectionRequired'}else{'Clean'});UnresolvedBlocker=''
+            ProcessorPolicy=[pscustomobject]@{
+                SchemaVersion=1;Status='Prepared';OriginalSchemeGuid=$scheme.ToString();OriginalAC=[UInt32]$ac;OriginalDC=[UInt32]$dc
+                AppliedAC=[UInt32]$plan.AppliedAC;AppliedDC=[UInt32]$plan.AppliedDC;RequestedMaximumPerformancePercent=$MaximumPerformancePercent
+                AC=[pscustomobject]@{OriginalValue=[UInt32]$ac;AppliedValue=[UInt32]$plan.AppliedAC;Status='NotApplied';RestoreObservedValue=$null;RestoredReadbackValue=$null;ConflictReason=''}
+                DC=[pscustomobject]@{OriginalValue=[UInt32]$dc;AppliedValue=[UInt32]$plan.AppliedDC;Status='NotApplied';RestoreObservedValue=$null;RestoredReadbackValue=$null;ConflictReason=''}
+            }
+        }
+        Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
+        Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event ([pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=$now;EventType='BenchmarkSessionPrepared';LeaseId=$leaseId;RequestId=$active.RequestId;FrozenPlanSha256=$active.FrozenPlanSha256;FrozenPolicySha256=$active.FrozenPolicySha256;ProcessorPolicy=$active.ProcessorPolicy})
+        $active.State='BenchmarkPolicyApplying';$active.ProcessorPolicy.Status='Applying';Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
+        foreach($side in @('AC','DC')){
+            $e=$active.ProcessorPolicy.$side
+            if([UInt32]$e.AppliedValue -eq [UInt32]$e.OriginalValue){$e.Status='NotNeeded';continue}
+            if((Get-LocalAIHgcPowerActiveScheme) -ne $scheme){throw 'Active power scheme changed before policy write; no switch or overwrite is allowed.'}
+            if((Get-LocalAIHgcPowerIndex -Scheme $scheme -Side $side) -ne [UInt32]$e.OriginalValue){throw ('{0} power value changed after baseline capture; no overwrite.' -f $side)}
+            $e.Status='ApplyWriteUnknown';Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
+            Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event ([pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o');EventType='ProcessorPolicyApplyIntent';LeaseId=$leaseId;Side=$side;OriginalValue=$e.OriginalValue;AppliedValue=$e.AppliedValue})
+            Set-LocalAIHgcPowerIndex -Scheme $scheme -Side $side -Value ([UInt32]$e.AppliedValue)
+            if((Get-LocalAIHgcPowerIndex -Scheme $scheme -Side $side) -ne [UInt32]$e.AppliedValue){throw ('{0} policy apply readback mismatch.' -f $side)}
+            $e.Status='AppliedVerified';Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
+        }
+        if((Get-LocalAIHgcPowerActiveScheme) -ne $scheme){throw 'Active Windows power scheme changed during policy application.'}
+        $changed=@('AC','DC' | Where-Object {$active.ProcessorPolicy.$_.Status -eq 'AppliedVerified'}).Count -gt 0
+        if($changed){Invoke-LocalAIHgcPowerActivate -Scheme $scheme}
+        if((Get-LocalAIHgcPowerActiveScheme) -ne $scheme){throw 'Active scheme changed during policy activation.'}
+        foreach($side in @('AC','DC')){if((Get-LocalAIHgcPowerIndex -Scheme $scheme -Side $side) -ne [UInt32]$active.ProcessorPolicy.$side.AppliedValue){throw ('{0} policy final readback mismatch.' -f $side)}}
+        $active.State='BenchmarkHeld';$active.ProcessorPolicy.Status='AppliedVerified';$active.PolicyAppliedVerifiedAt=(Get-Date).ToUniversalTime().ToString('o')
+        Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
+        $lease=[pscustomobject]@{
+            LeaseId=$leaseId;RequestId=$active.RequestId;AdmissionAttemptId=$active.AdmissionAttemptId;PayloadSha256=$active.PayloadSha256
+            FrozenPlanSha256=$active.FrozenPlanSha256;FrozenPolicySha256=$active.FrozenPolicySha256;Origin=$Origin
+            WorkspaceRoot=$active.WorkspaceRoot;JournalRoot=$journalRoot;ActivePath=$journal.ActivePath;Mutex=$mutex
+            OwnerThreadId=$identity.ManagedThreadId;OwnerPid=$identity.ProcessId;OwnerSid=$identity.OwnerSid;DispatchId='';Released=$false;Blocked=$false;LeaseMode='BenchmarkSession'
+        }
+        $script:LocalAIHgcActiveLeases[$leaseId]=$lease
+        return [pscustomobject]@{Status='Admitted';Lease=$lease;Reason='Host benchmark lease and AC/DC processor policy applied and read-back verified.'}
+    }catch{
+        $reason=$_.Exception.Message;$state='Free'
+        if($null -ne $active){
+            if($active.ProcessorPolicy -and @('AC','DC' | Where-Object {$active.ProcessorPolicy.$_.Status -in @('AppliedVerified','ApplyWriteUnknown')}).Count -gt 0){
+                $rollbackLease=[pscustomobject]@{LeaseId=$active.LeaseId;ActivePath=$journal.ActivePath;JournalRoot=$journalRoot}
+                try{if(-not (Restore-LocalAIHgcProcessorPolicy -Lease $rollbackLease -Active $active)){$state='BlockedUnresolved'}}catch{$state='BlockedUnresolved';$reason+='; rollback failed: '+$_.Exception.Message}
+            }
+            if($reason.StartsWith('BlockedUnresolved:')){$state='BlockedUnresolved'}
+            $active.State=$state;$active.Outcome=if($state -eq 'Free'){'RejectedBeforeDispatch'}else{'OutcomeUnknown'}
+            $active.UnresolvedBlocker=if($state -eq 'Free'){''}else{'Benchmark admission or power restoration remains unresolved: '+$reason}
+            try{Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active}catch{$state='BlockedUnresolved'}
+        }elseif($reason.StartsWith('BlockedUnresolved:')){$state='BlockedUnresolved'}
+        if($owns -and $null -ne $mutex){try{$mutex.ReleaseMutex();$release=$true}catch{}}
+        if($release){$mutex.Dispose()}
+        return [pscustomobject]@{Status=$(if($state -eq 'BlockedUnresolved'){'BlockedUnresolved'}else{'Blocked'});Lease=$null;Reason=$reason}
+    }
+}
+
+function Start-LocalAIHgcBenchmarkHttpDispatch {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)]$SessionLease,[Parameter(Mandatory=$true)]$Origin,[Parameter(Mandatory=$true)][string]$Route,[Parameter(Mandatory=$true)][string]$PayloadSha256)
+    Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $SessionLease
+    if ([bool]$SessionLease.Blocked) { throw 'HGC benchmark session has an unresolved generation outcome. No new dispatch is permitted.' }
+    $originCheck=Test-LocalAIHgcOrigin -Origin $Origin -PayloadSha256 $PayloadSha256
+    if(-not $originCheck.Valid -or $originCheck.OriginKind -notin @('BenchmarkCampaign','FormalQualification')){throw ('Invalid benchmark dispatch origin: '+(@($originCheck.Errors)-join ','))}
+    if($Route -notin @('/v1/chat/completions','/chat/completions','/v1/messages','/api/v1/generate','/api/v1/generate/stream')){throw ('Benchmark route is not allowlisted: '+$Route)}
+    if($PayloadSha256 -notmatch '^[0-9a-fA-F]{64}$'){throw 'Benchmark dispatch payload hash is invalid.'}
+    $active=Get-Content -LiteralPath $SessionLease.ActivePath -Raw -Encoding UTF8|ConvertFrom-Json
+    if($active.LeaseId -ne $SessionLease.LeaseId -or $active.State -ne 'BenchmarkHeld' -or $active.DispatchState -ne 'NotEntered'){throw 'No unused benchmark dispatch opportunity is recorded.'}
+    if($active.FrozenPlanSha256 -ne $SessionLease.FrozenPlanSha256 -or $active.FrozenPolicySha256 -ne $SessionLease.FrozenPolicySha256){throw 'Benchmark plan or policy identity changed.'}
+    if([string]$Origin.OriginKind -eq 'BenchmarkCampaign'){
+        if([string]$Origin.CampaignId -ne [string]$active.CampaignId){throw 'Benchmark campaign identity changed.'}
+    }elseif([string]$Origin.OriginKind -eq 'FormalQualification'){
+        if([string]$Origin.QualificationRunId -ne [string]$active.Origin.QualificationRunId -or [string]$Origin.QualificationUnitId -ne [string]$active.Origin.QualificationUnitId){throw 'Formal-qualification run/unit identity changed.'}
+    }else{throw 'Only BenchmarkCampaign or FormalQualification origins may use a benchmark-session lease.'}
+    $dispatch=[Guid]::NewGuid().ToString('N');$attempt=[Guid]::NewGuid().ToString('N');$now=(Get-Date).ToUniversalTime().ToString('o')
+    $active.RequestId=[string]$Origin.RequestId;$active.AdmissionAttemptId=$attempt;$active.LastOrigin=$Origin;$active.PayloadSha256=$PayloadSha256.ToLowerInvariant()
+    $active.DispatchId=$dispatch;$active.DispatchState='DispatchPreparing';$active.HttpGenerationDispatchCount=[int]$active.HttpGenerationDispatchCount+1
+    Write-LocalAIHgcAtomicJson -Path $SessionLease.ActivePath -Value $active
+    $event=[pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=$now;EventType='BenchmarkHttpGenerationDispatchCallEntered';LeaseId=$SessionLease.LeaseId;RequestId=$active.RequestId;AdmissionAttemptId=$attempt;DispatchId=$dispatch;PayloadSha256=$active.PayloadSha256;Route=$Route;Origin=$Origin;FrozenPlanSha256=$active.FrozenPlanSha256;FrozenPolicySha256=$active.FrozenPolicySha256}
+    Add-LocalAIHgcJournalEvent -JournalRoot $SessionLease.JournalRoot -Event $event
+    $active.DispatchState='CallEntered';$active.LastEventId=$event.EventId;Write-LocalAIHgcAtomicJson -Path $SessionLease.ActivePath -Value $active
+    $SessionLease.DispatchId=$dispatch;$SessionLease.RequestId=$active.RequestId;$SessionLease.AdmissionAttemptId=$attempt
+    return [pscustomobject]@{DispatchId=$dispatch;AdmissionAttemptId=$attempt;RequestId=$active.RequestId;CallEnteredAt=$now}
+}
+function Record-LocalAIHgcBenchmarkRequestBytesCommitted {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)]$SessionLease,[Parameter(Mandatory=$true)][ValidateRange(1,104857600)][int]$ByteCount)
+    Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $SessionLease
+    if([string]::IsNullOrWhiteSpace([string]$SessionLease.DispatchId)){throw 'Benchmark request bytes cannot be committed without the same DispatchId.'}
+    $a=Get-Content -LiteralPath $SessionLease.ActivePath -Raw -Encoding UTF8|ConvertFrom-Json
+    if($a.LeaseId -ne $SessionLease.LeaseId -or $a.DispatchId -ne $SessionLease.DispatchId -or $a.DispatchState -notin @('CallEntered','BytesCommitted')){throw 'Benchmark journal does not match the request-byte commit.'}
+    $e=[pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o');EventType='BenchmarkHttpRequestBytesCommitted';LeaseId=$SessionLease.LeaseId;RequestId=$SessionLease.RequestId;AdmissionAttemptId=$SessionLease.AdmissionAttemptId;DispatchId=$SessionLease.DispatchId;ByteCount=$ByteCount;PayloadSha256=$a.PayloadSha256}
+    $a.DispatchState='BytesCommitPreparing';$a.HttpRequestBytesCommittedCount=[int]$a.HttpRequestBytesCommittedCount+1;$a.HttpRequestBytesCommitted=[Int64]$a.HttpRequestBytesCommitted+$ByteCount
+    Write-LocalAIHgcAtomicJson -Path $SessionLease.ActivePath -Value $a;Add-LocalAIHgcJournalEvent -JournalRoot $SessionLease.JournalRoot -Event $e
+    $a.DispatchState='BytesCommitted';$a.LastEventId=$e.EventId;Write-LocalAIHgcAtomicJson -Path $SessionLease.ActivePath -Value $a
+}
+function Complete-LocalAIHgcBenchmarkHttpDispatch {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)]$SessionLease,[Parameter(Mandatory=$true)][ValidateSet('Completed','TerminalFailure','OutcomeUnknown','RejectedBeforeDispatch')][string]$Outcome,[string]$ResponseSha256='',[string]$TerminalEvidenceRef='',[string]$ErrorSummary='')
+    Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $SessionLease
+    $a=Get-Content -LiteralPath $SessionLease.ActivePath -Raw -Encoding UTF8|ConvertFrom-Json
+    if($a.LeaseId -ne $SessionLease.LeaseId){throw 'Benchmark lease/journal identity mismatch.'}
+    $dispatch=[string]$SessionLease.DispatchId
+    if($Outcome -eq 'RejectedBeforeDispatch' -and $dispatch){throw 'RejectedBeforeDispatch cannot follow a DispatchId.'}
+    if($Outcome -in @('Completed','TerminalFailure') -and (-not $dispatch -or $ResponseSha256 -notmatch '^[0-9a-fA-F]{64}$' -or -not $TerminalEvidenceRef)){throw 'Terminal dispatch requires exact same DispatchId, response hash and evidence reference.'}
+    if($Outcome -eq 'OutcomeUnknown' -and -not $dispatch){throw 'OutcomeUnknown requires the same possibly-started DispatchId.'}
+    $e=[pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o');EventType='BenchmarkGenerationCompleted';LeaseId=$SessionLease.LeaseId;RequestId=$SessionLease.RequestId;AdmissionAttemptId=$SessionLease.AdmissionAttemptId;DispatchId=$dispatch;Outcome=$Outcome;ResponseSha256=$ResponseSha256.ToLowerInvariant();TerminalEvidenceRef=$TerminalEvidenceRef;ErrorSummary=$ErrorSummary;FrozenPlanSha256=$a.FrozenPlanSha256;FrozenPolicySha256=$a.FrozenPolicySha256}
+    Add-LocalAIHgcJournalEvent -JournalRoot $SessionLease.JournalRoot -Event $e
+    $a.LastDispatchId=$dispatch;$a.LastDispatchOutcome=$Outcome;$a.LastDispatchTerminalEvidenceRef=$TerminalEvidenceRef;$a.LastDispatchResponseSha256=$ResponseSha256.ToLowerInvariant();$a.LastDispatchAt=$e.OccurredAt
+    if($Outcome -eq 'OutcomeUnknown'){$a.State='BlockedUnresolved';$a.DispatchState='OutcomeUnknown';$a.Outcome='OutcomeUnknown';$a.UnresolvedBlocker='Benchmark HTTP dispatch may have started. Reconcile the same DispatchId. No new dispatch or retry is permitted.';$SessionLease.Blocked=$true}
+    else{if($Outcome -in @('Completed','TerminalFailure')){$a.GenerationCount=[int]$a.GenerationCount+1};$a.DispatchId='';$a.DispatchState='NotEntered';$a.State='BenchmarkHeld'}
+    $a.LastEventId=$e.EventId;Write-LocalAIHgcAtomicJson -Path $SessionLease.ActivePath -Value $a;$SessionLease.DispatchId=''
+    return [pscustomobject]@{Status=[string]$a.State;Outcome=$Outcome;DispatchId=$dispatch;AdmissionAttemptId=$SessionLease.AdmissionAttemptId}
+}
+function Complete-LocalAIBenchmarkSession {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)]$Lease,[string]$Outcome='Completed',[string]$ErrorSummary='')
+    Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $Lease
+    $released=$false
+    try{
+        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8|ConvertFrom-Json
+        if($active.LeaseId -ne $Lease.LeaseId){throw 'Benchmark lease/journal identity mismatch during finalization.'}
+        if($active.DispatchId -and $active.DispatchState -ne 'OutcomeUnknown'){throw 'A benchmark dispatch is not terminal; session cannot be finalized.'}
+        $wasBlocked=($active.State -eq 'BlockedUnresolved' -or $Lease.Blocked -or $Outcome -eq 'OutcomeUnknown')
+        if($wasBlocked){
+            $restored=$false
+            $active.ProcessorPolicy.Status='HeldForReconciliation'
+            $active.ProcessorPolicy.RestoreSuppressedReason='Generation outcome or process custody is unresolved; policy restoration is prohibited until same-identity reconciliation.'
+            Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
+        }else{
+            $restored=Restore-LocalAIHgcProcessorPolicy -Lease $Lease -Active $active
+        }
+        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event ([pscustomobject]@{SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o');EventType='BenchmarkSessionFinalized';LeaseId=$Lease.LeaseId;Outcome=$Outcome;ProcessorPolicyRestored=$restored;PolicyRestoreSuppressed=[bool]$wasBlocked;GenerationCount=$active.GenerationCount;LastDispatchId=$active.LastDispatchId;LastDispatchOutcome=$active.LastDispatchOutcome;ErrorSummary=$ErrorSummary})
+        if($restored -and -not $wasBlocked){$active.State='RestoredVerified';$active.Outcome=$Outcome;$active.UnresolvedBlocker=''}
+        else{$active.State='BlockedUnresolved';$active.Outcome=if($wasBlocked){'OutcomeUnknown'}else{'RestoreFailed'};if(-not $active.UnresolvedBlocker){$active.UnresolvedBlocker='Processor-policy restoration or generation outcome remains unresolved.'}}
+        $active.LeaseReleasedAt=(Get-Date).ToUniversalTime().ToString('o');Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
+        $Lease.Released=$true;$script:LocalAIHgcActiveLeases.Remove([string]$Lease.LeaseId)
+        $Lease.Mutex.ReleaseMutex();$released=$true
+        return [pscustomobject]@{Status=$active.State;Outcome=$active.Outcome;ProcessorPolicyStatus=$active.ProcessorPolicy.Status;GenerationCount=$active.GenerationCount;Reason=$active.UnresolvedBlocker}
+    }finally{if($released){$Lease.Mutex.Dispose();$Lease.Mutex=$null}}
+}
+){return [pscustomobject]@{Status='Blocked';Lease=$null;Reason='Frozen plan and policy require exact SHA-256 identities.'}}
+    if($null -eq $script:LocalAIHgcBrokerClient){return [pscustomobject]@{Status='Blocked';Lease=$null;Reason='P6-B ProcessBroker custody is not initialized. No processor-policy read/write, process start, HTTP generation or workload dispatch is permitted.'}}
     $mutex=$null;$owns=$false;$release=$false;$active=$null;$journalRoot=''
     try{
         $context=Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $WorkspaceRoot
