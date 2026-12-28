@@ -1933,3 +1933,8 @@ Engineering's OM-ORD-003 scope is complete from its side. OM must now pin the ex
 At this PM checkpoint, Engineering's report references OM-TRACK-005/006 but separate dispatch records/delivery receipts are not yet present in the fetched Issue #5 comments. Do not assume the reviews have started or silently transfer the earlier head's reviews. PM will reconcile both new exact-head reports before deciding architecture acceptance.
 
 **Authorization remains unchanged:** PR #18 stays draft/open/unmerged. No implementation/source/PowerShell/BAT/configuration/installer/test-harness changes; no target tests or workstation/power operations; no runtime/model/process starts; no API/inference/qualification/benchmark/queue; no RAG/Prepared 72-job/ `E:\\RAG` changes; no merge, release or Executioner work. P6-A implementation still requires a separate PM order and independent verification before P6-B.
+
+
+### PM intake publication — corrected PR #18 review routing
+
+PM's corrected-revision intake verification and OM routing instruction are posted at [Issue #5 comment 8134046495](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8134046495). The comment records the exact corrected head/base/five blobs, PM structural checks, the 30/34 current P6 test-contract counts, minor Engineering rolling-slate/P6 heading coherence items, and the requirement for separate OM-TRACK-005/006 revision-pinned dispatches. It does not approve final architecture or authorize implementation.
