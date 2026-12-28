@@ -147,6 +147,55 @@ The Global coordinator's machine-wide serialization scope is not a claim that Wi
 
 A shared ProgramData directory must have explicit ACL and safe provisioning. If the expected owner SID cannot read/write the state root, if ACLs are wrong, or if the shared object cannot be opened, the result is CoordinatorUnavailable/Blocked. Do not fall back to per-root locks.
 
+A named Global Mutex is thread-affine. The implementation must preserve the synchronous PowerShell thread that acquires it through release. The required ACL create/open and owner-thread lifecycle is specified below and is a P6-A acceptance gate, not a claim of target validation.
+
+### 3.4.1 Supported Mutex and ProgramData provisioning contract
+
+The intended supported target is Windows PowerShell 5.1 on .NET Framework 4.8. The contract uses framework APIs/types: `System.Threading.Mutex`; the `Mutex(Boolean, String, Boolean, MutexSecurity)` constructor; `Mutex.OpenExisting(String, MutexRights)`; `Mutex.GetAccessControl()`; `MutexSecurity`, `MutexAccessRule`, `AccessControlSections`, `SecurityIdentifier` and `MutexRights`. Do not implicitly rely on a separate `System.Threading.AccessControl` NuGet package or `MutexAcl.Create` helper; that is not the same .NET Framework Mutex constructor/API surface.
+
+**Pre-enrollment and ownership**
+- The expected owner SID and approved OS principal set must be established in a protected provisioning/enrollment record before mutex creation.
+- The first process to encounter/create the named object cannot elect itself as owner or extend the SID allow-list.
+- If owner enrollment or the expected DACL policy is absent, malformed or inconsistent, fail closed before baseline reads, policy writes and generation.
+
+**New named-object creation**
+1. Build an explicit `MutexSecurity` descriptor from the pre-enrolled owner SID and only approved OS principals. Grant only the synchronization, release and permission-read rights required for ordinary lifecycle; provisioning authority is separately protected. Do not grant broad write/control to Everyone, Authenticated Users or arbitrary users.
+2. Call the .NET Framework `Mutex(Boolean, String, Boolean, MutexSecurity)` constructor with the fixed Global name and `initiallyOwned=false`.
+3. Require `createdNew=true` before classifying this as the new-object path. Read the actual owner and DACL back with `GetAccessControl()` and compare against the complete approved principal/right policy before allowing a wait/acquire.
+4. Keep mutex creation separate from acquiring its ownership. A newly-created object is not automatically a valid HGC lease.
+5. If ACL readback or comparison fails, dispose the handle and return CoordinatorUnavailable/Blocked. Do not attempt generation or fall back to a root-local lock.
+
+**Opening an existing named object**
+- The constructor's supplied `MutexSecurity` is applied only when the named object is new. If the object already exists, that descriptor is ignored; it does not replace or repair the existing DACL.
+- Open the existing object through `Mutex.OpenExisting(name, rights)` with only required rights: `Synchronize` for WaitOne/acquisition, `Modify` for ReleaseMutex and `ReadPermissions` for GetAccessControl. Do not request broader rights just to bypass an ACL mismatch.
+- Inspect and verify the actual owner SID and full relevant DACL, including unexpected, inherited or broad principals and write/control rights. A wrong owner, unexpected write/control entry, denied permission read or uncertain ACL is a hard failure.
+- Never silently call SetAccessControl during ordinary admission to convert an unexpected pre-existing object into an accepted object. Reprovisioning is a separately authorized maintenance operation with evidence and re-verification.
+- A simultaneous creator/open race is settled by the kernel named-object creation result. One creator may get createdNew=true; every contender that encounters the existing name must verify the existing object's real descriptor before trusting it. A name match is not proof of trusted ownership or ACL.
+
+**Protected ProgramData journal root**
+- Provision the host-wide journal directory beneath the canonical local `%ProgramData%\\LocalAI\\Coordination\\v1\\` path with an explicit owner and protected DACL using Windows directory/file security descriptors. Restrict write/delete to the pre-enrolled owner and explicitly approved OS principal(s); reject broad user/group writes and unexpected inherited rights.
+- Verify canonical path, owner, DACL and inheritance on creation and every open. Reject reparse points, junctions, symlink redirection, unexpected parent/root identity or non-local/redirected paths. Do not follow or silently repair a redirected directory.
+- Journal files, temp files and atomic replacement inherit only the verified root policy. Preserve durable flush/readback, prior-record retention and forensic copy/state for corrupt or unknown schema.
+- Missing/unreadable/unsafe ProgramData or journal means CoordinatorUnavailable/Blocked. No workspace-local fallback, alternate-root recovery or generation.
+
+**Owner-thread lifetime**
+- Capture `[System.Threading.Thread]::CurrentThread.ManagedThreadId` at acquisition and store it with the in-memory lease owner state.
+- Acquire and release the mutex on the same OS thread through a synchronous, lexical try/finally lifetime. Assert the current ManagedThreadId still equals the acquisition value immediately before ReleaseMutex.
+- No Start-Job, separate runspace, async callback/continuation, thread-pool hop, yield or other operation capable of moving the release path to another thread may run while ownership is held.
+- If the expected thread is lost or differs, do not attempt cross-thread ReleaseMutex. Preserve the durable journal, record the lifecycle failure and leave subsequent admission blocked until safe same-owner recovery.
+- If WaitOne reports AbandonedMutexException, the waiting thread owns the abandoned mutex. It must inspect durable journal state under that ownership. Abandoned does not mean free or clean. Recovery is permitted only to the pre-enrolled same owner SID and only when the recorded transaction is unambiguously recoverable; foreign-SID takeover remains denied.
+
+These are design and future test contracts. The APIs, DACL behaviour and thread identity still require verification in the exact Windows PowerShell 5.1/.NET Framework 4.8 target environment before P6-A acceptance.
+
+### 3.4.2 Required P6-A ACL and thread acceptance additions
+
+- Prove native .NET Framework API availability under the supported Windows PowerShell 5.1/.NET Framework target; no undeclared package helper.
+- Prove correct new-object DACL is applied when createdNew=true and read back before use.
+- Prove a pre-existing object is separately opened and its actual DACL inspected; constructor-supplied MutexSecurity is not treated as an update.
+- Prove unsafe/mismatched object DACL, ProgramData directory owner/ACL, reparse/redirection or inaccessible security descriptor returns fail-closed before policy or generation.
+- Prove acquisition and release occur on the same ManagedThreadId; do not call ReleaseMutex on a different thread.
+- Prove AbandonedMutexException acquisition is followed by same-SID journal inspection/recovery; foreign SID cannot take over.
+
 ### 3.5 P6-A transaction contract
 
 **Apply sequence**
@@ -239,6 +288,11 @@ P6-A is eligible for QC acceptance only when all of the following are independen
 - Separate interactive sessions under the authorized same SID contend on the same global object.
 - A different SID fails closed and cannot adopt/recover.
 - PID reuse does not misidentify an owner.
+- Every new-object creator verifies the read-back owner/DACL before use; every existing-object opener reads and verifies the actual DACL.
+- A race between create and open does not allow the supplied constructor descriptor to be mistaken for applied ACL on an existing object.
+- Unexpected/broad DACL, wrong owner or inability to inspect permissions fails closed before any baseline or generation.
+- ProgramData root owner, protected inheritance and access rules are verified before journal use; reparse/redirected path is rejected.
+- Acquisition/release owner-thread identity is stable and asserted.
 
 **P6A-AC-02 Generation serialization**
 - At most one ordinary interactive generation lease exists.
@@ -300,6 +354,12 @@ Proposed deterministic test suite:
 - P6A-T22 Interactive lease serializes ordinary requests without power writes.
 - P6A-T23 Benchmark lease prevents ordinary chat/RPG admission.
 - P6A-T24 Cancellation and all exception paths release/retain state correctly.
+- P6A-T25 First provisioning: owner SID is pre-enrolled; newly-created Global Mutex receives restrictive DACL and read-back matches before acquisition.
+- P6A-T26 Concurrent create/open race: one process creates; contenders that encounter the existing name open it and verify its actual DACL; an unexpected creator/descriptor is rejected.
+- P6A-T27 Compatible pre-existing Mutex: OpenExisting requests only required rights, reads actual owner/DACL and accepts only exact approved policy.
+- P6A-T28 Hostile/mismatched pre-existing Mutex DACL: broad/unexpected write or control ACE, wrong owner or denied ReadPermissions yields fail-closed; no silent repair, setting write or generation.
+- P6A-T29 ProgramData root provisioning/reopen: owner, DACL, protected inheritance, parent/root identity and reparse-point checks; unsafe path yields no journal/policy/generation.
+- P6A-T30 Thread and abandoned ownership: ManagedThreadId is unchanged at release; an injected different-thread release is refused; AbandonedMutexException is treated as acquired ownership, same-SID journal is inspected, foreign-SID recovery is denied.
 
 Tests that prove coordinator mechanics must be synthetic and must not change the user's real power settings. Production power transaction tests need an injected/mock power API or isolated disposable harness. Target-machine power changes remain separately prohibited until approved.
 
@@ -377,6 +437,7 @@ A logical interface equivalent to:
 - BeginExecution(origin, immutablePlanRef, policySnapshotRef) returns ExecutionLease or Blocked.
 - BeginUnit(lease, jobOrQualificationUnit) returns AttemptContext.
 - DispatchGeneration(attemptContext, stageIdentity, runtimeAdapter, exactRequest) returns GenerationResult.
+- DispatchBenchmarkProcess(attemptContext, processWorkloadSpec, processFactory) returns ProcessExecutionEvidenceRef; this is a first-class guarded process-launch boundary for GT-08/GT-09 and other process-based inference workloads.
 - RecordStageResult(attemptContext, stageIdentity, requestIdentity, responseIdentity, validation, finishReason) returns an append-only evidence reference.
 - CompleteUnit(attemptContext, outcome) returns UnitEvidenceRef.
 - ResumeExecution(origin, priorPlanRef, priorAttemptRefs) returns a new ExecutionLease and new AttemptIds.
@@ -389,6 +450,42 @@ Exact implementation names are flexible. Required behaviour:
 - Interactive lease is acquired for each generation call; fixed workflows may not hold it between stages unless one actual model-generation request is in flight.
 - A deterministic fixture cannot call a real generation transport; a transport spy/fake must prove zero calls.
 - No optional UseProcessorCeiling, PolicyEnabled, helper-exists or job-count condition remains on benchmark-class dispatch.
+
+### 4.5.1 Typed benchmark process-workload dispatch contract
+
+HTTP completion dispatch alone is insufficient for GT-08 and GT-09. Any process-based inference benchmark must enter a typed `DispatchBenchmarkProcess` boundary before the actual process factory can call `System.Diagnostics.Process.Start` or an equivalent OS process-creation API.
+
+**Required workload identity and frozen evidence**
+- Origin kind is `BenchmarkCampaign` or `FormalQualification`; interactive and deterministic-no-inference origins cannot invoke this operation.
+- Campaign workloads identify `CampaignId`, `JobId`; formal qualification workloads identify `QualificationRunId`, `QualificationUnitId/CaseId`. Both require a unique `AttemptId`.
+- Require `StageId`, `GenerationId` where applicable, unique `WorkloadId`, workload type and route/transport ID (GT-08 or GT-09).
+- Bind immutable manifest/plan identity and hash, frozen policy snapshot/revision/hash, verified P6-A `BenchmarkSession` lease ID, owner SID and clean/recovered journal state.
+- Bind executable identity: canonical full path, file hash, version/build identity and expected allowlisted workload type.
+- Bind exact argument vector and argument-vector hash (not only a shell command string), canonical working directory, environment identity hash and non-secret environment variables; secrets are excluded from logs/hashes and captured only through approved secret-reference identity if necessary.
+- Bind runtime adapter/build, exact model artifact identity/hash, launch/generation profile and other required qualification-envelope identity. Any route/hash/manifest/profile mismatch fails before process creation.
+
+**Admission and actual process-start boundary**
+1. Validate the formal origin and all required Campaign/Qualification/Unit/Attempt/Stage/Workload identities.
+2. Verify the immutable plan/manifest hash, workload allow-list, executable path/hash/build, arguments, working directory, environment identity and route mapping.
+3. Verify current owner SID equals the pre-enrolled coordinator owner SID; verify the P6-A `BenchmarkSession` lease is held by this attempt and the host journal is clean/recovered.
+4. Verify the effective frozen policy is applied and independently read back. No process factory or child runtime start is reachable before this policy-verified event.
+5. Only then invoke the injected/guarded process factory at the actual process-creation boundary. The factory must be instrumentable in tests; a log record at a higher wrapper level is not an acceptable process-start oracle.
+6. Record a unique `ProcessExecutionId`, process ID plus process creation identity/`StartTimeUtc`, owner SID, Windows session ID, parent PID/process identity, executable hash, argument hash, start time, exit time, exit code, cancellation state and immutable stdout/stderr/output evidence references plus digests.
+7. Keep the outer `BenchmarkSession` lease and policy ownership until the child process exits, completion/exit evidence and all required output references/hashes are durably recorded, and P6-A restoration/blocker handling completes. The child cannot silently outlive the attempt's policy lease.
+8. Cancellation/recovery targets the exact process creation identity and parent/attempt ownership. Never terminate processes by name alone or kill an unrelated process after PID reuse.
+
+**Actual process-start test oracle**
+- An injected process factory/spy increments `ProcessStartCount` at the same boundary that calls `Process.Start`; tests assert that count, not the absence of a child output file or a wrapper log line.
+- Every negative admission case asserts `ProcessStartCount == 0`: Busy; coordinator absent/unavailable; foreign owner SID; mutex/journal ACL invalid; journal missing/corrupt/unresolved; policy setup/apply/readback failure; owner/thread/lease invalid; recovery blocked; plan/manifest/hash mismatch; unknown origin/workload; disallowed executable/hash/argument/working-directory/runtime identity mismatch; and any pre-process preflight error.
+- HTTP completion routes assert `GenerationDispatchCount == 0` at the actual HTTP generation transport when admission fails. GT-08/GT-09 process routes assert `ProcessStartCount == 0` at the actual process factory. The two counters must not be conflated.
+- A positive fixture proves immutable plan and P6-A verification events precede the instrumented process start; exit identity/status and output digests link to the same attempt/workload.
+
+**Route coverage**
+- GT-08 covers process-inference benchmark launches from Qwen35Inference, including llama-bench options 8 and 15 and PolyStrata inference option 25. The same menu has formal HTTP smoke options 4, 12 and 22 that remain governed by `DispatchGeneration`, plus RustingStrata CLI process-benchmark options 6, 16 and 21 as described by GT-09.
+- GT-09 covers RustingStrata CLI benchmark process launch for Qwen3.6 options 6, 16 and 21. The external process's internal prompt/token workload is model inference and therefore benchmark-class.
+- Pure downloads, no-load preflight, static status, build/prepare, stop/unload, recovery and option 19 start-with-reused-smoke do not enter this process-dispatch operation unless a future source change actually starts a new inference workload. Every source revision that changes the menu/helper map must refresh route mapping.
+
+The contract is architecture only. It does not authorize creating a harness, starting processes, running benchmarks or testing the user's target.
 
 ### 4.6 P6-B processor-policy contract
 
@@ -482,14 +579,15 @@ P6-B must expose a durable/inspectable event sequence for each benchmark-class a
 5. Active scheme and AC/DC baselines captured.
 6. Recovery journal flushed and read back.
 7. AC/DC policy applied and independently read back/verified.
-8. Runtime identity and exact request preflight complete.
-9. First generation dispatch event.
-10. Response/finish/validation event.
-11. Attempt/unit terminal status.
-12. Restore begin, independent AC/DC outcomes, final verified/blocker state.
-13. Lease closure/blocker handoff.
+8. Runtime identity, exact request/workload preflight, executable hash and argument/environment identity complete.
+9. The effective policy is independently verified and a `PolicyVerified` event is durable.
+10. For HTTP routes, the actual `GenerationDispatchStarted` event is recorded at the generation transport before handoff. For GT-08/GT-09 process routes, the actual `ProcessStart` event is emitted by the instrumented process factory only after `PolicyVerified`.
+11. Response/finish/validation or process exit/exit-code/output-digest evidence is captured and linked to the attempt.
+12. Attempt/unit terminal status is recorded only after evidence is stored.
+13. Restore begin, independent AC/DC outcomes, final verified/blocker state.
+14. Lease closure/blocker handoff.
 
-The generation transport itself must be instrumented so tests count real dispatches. Logging an earlier “policy started” message is not enough. Every negative case must assert GenerationDispatchCount equals zero if any required precondition fails. The count must be measured at the transport boundary, not guessed from a missing output record.
+The actual HTTP generation transport and the actual OS process-creation boundary must each be instrumented independently. Logging an earlier “policy started” message, recording a wrapper intent, or observing no output file is not enough. For a failed HTTP admission, assert `GenerationDispatchCount == 0` at the HTTP generation transport. For GT-08/GT-09 process workloads, assert `ProcessStartCount == 0` at the injected process factory immediately before `Process.Start`. A positive process fixture proves `PolicyVerified` precedes `ProcessStart`; its exit identity, exit code and output digests are linked to the immutable workload/attempt.
 
 For ordinary interactive generation, the equivalent proof is:
 - HGC InteractiveRequest lease acquired;
@@ -525,7 +623,7 @@ If benchmark policy is active/unresolved, GenerationDispatchCount must equal zer
 - The final supported source candidate has a static enumeration of all model-generation transport call sites.
 - Every call site maps to BR, IR or a new explicitly classified route.
 - No direct client/runtime adapter can bypass HGC.
-- Open WebUI/direct endpoint is admitted or the path is explicitly unsupported and prevented.
+- Open WebUI direct-runtime generation remains unsupported/unavailable as a protected LocalAI route until actual generation requests are proved to pass HGC or the direct route is effectively prevented in the supported product configuration and QC verifies prevention. Startup, health check, wrapper or pre-check is not proof. The AI Assistant direct-chat route remains supported through common InteractiveRequest admission.
 
 **P6B-AC-02 Classification**
 - Formal model-output qualification always maps to BenchmarkSession, regardless of workspace/module.
@@ -535,7 +633,8 @@ If benchmark policy is active/unresolved, GenerationDispatchCount must equal zer
 
 **P6B-AC-03 Fail before inference**
 - For each BR-01..BR-16 route, instrument first generation dispatch.
-- Busy, missing coordinator, wrong SID, manifest mismatch, journal failure, AC/DC mismatch, active scheme change, runtime identity mismatch and unresolved blocker all yield zero dispatches.
+- Busy, missing coordinator, wrong SID, manifest mismatch, journal failure, AC/DC mismatch, active scheme change, runtime identity mismatch and unresolved blocker all yield `GenerationDispatchCount == 0` at actual HTTP generation transport.
+- For GT-08 and GT-09, the same failed conditions plus invalid process workload/executable/argument/environment/attempt identity all yield `ProcessStartCount == 0` at the actual process-start factory; a positive fixture shows PolicyVerified before ProcessStart.
 - Positive fixture demonstrates policy verification event precedes dispatch event.
 - No route is accepted based solely on log text produced above the transport layer.
 
@@ -597,6 +696,11 @@ Route instrumentation and per-route assertions:
 - P6B-T27 finish reason/truncation/output-validation correctness.
 - P6B-T28 append-only prior attempt preservation after retry/resume/cancel.
 - P6B-T29 Qwen35Inference no-generation options (1, 2, 3, 5, 7, 9, 10, 11, 13, 14, 17, 18, 19, 20, 23 and 24) assert zero generation/inference dispatch and no processor-policy transaction.
+- P6B-T30 GT-08 positive process launch: Qwen35Inference llama-bench options 8/15 and PolyStrata option 25 enter DispatchBenchmarkProcess; policy verification precedes Process.Start and ProcessExecutionId/PID+creation stamp/exit/output hashes bind to the same workload attempt.
+- P6B-T31 GT-08 negative process launch: inject Busy, missing/unavailable coordinator, wrong SID, unsafe/corrupt/unresolved journal, policy failure, invalid frozen plan/route/workload/executable hash/argument or runtime identity; assert ProcessStartCount==0 at actual Process.Start boundary. Options 4/12/22 remain HTTP smoke and assert GenerationDispatchCount==0 for failed admission.
+- P6B-T32 GT-09 positive process launch: RustingStrata CLI benchmark options 6/16/21 enters DispatchBenchmarkProcess only after verified P6-A policy; capture process creation identity, exit code and output evidence.
+- P6B-T33 GT-09 negative process launch: repeat each failed admission/prerequisite class at the actual RustingStrata process-start factory and assert ProcessStartCount==0; no wrapper-only/mock-log oracle.
+- P6B-T34 Process lifecycle ownership: child process stays inside the parent BenchmarkSession until exited and evidence is persisted; cancellation/recovery targets exact PID+creation identity, never process-name-wide termination.
 
 ### 4.13 P6-B deliverables
 
@@ -693,6 +797,33 @@ No automatic merge/release/target install is inferred from a passing CI result.
 ## 9. Completion status
 
 P6-A and P6-B architecture specifications are drafted. They are not source implementation, test execution, target qualification, or PM-approved implementation orders. Both remain subject to PM review, QC independent challenge and owner-reserved decisions.
+
+
+## 11. PM Decision 2026-12-28-05 — product-facing admission and workspace contracts
+
+These are normative architecture contracts and future test requirements, not evidence of current implementation.
+
+### 11.1 Tools visible label, Other stable identity
+
+The visible R1 workspace label is **Tools**; the persisted/internal workspace identity remains **Other**. This is a display alias only, not a sixth workspace or an update to the accepted Design v0.1 source. UI and evidence must distinguish the displayed label from the stable identifier.
+
+### 11.2 Action-specific state resolution
+
+Store implementation, operational availability, permission, qualification, use eligibility, roadmap and functional disposition as independent dimensions. Derive the headline state per requested action, in this order: Not permitted; Blocked for unknown/unverifiable state, integrity/health failure or unresolved recovery; Busy for temporary lane exclusion; Disabled; Unavailable/deferred for absent or unsupported implementation; Setup required for a known satisfiable missing prerequisite; Manual use only; Available. Qualification cannot override permission, Blocked, Busy, Disabled or Setup required. Direct manual chat and automatic routing are separate eligibility requests. Every headline includes reason, affected scope, remaining permitted action and next safe step.
+
+### 11.3 Fail-fast Busy, prompt preservation and RequestId lifecycle
+
+- Busy is rejected before HTTP generation dispatch and before process launch. There is no hidden queue, automatic retry, reconnect auto-submit or silent wait.
+- Preserve the exact unsent prompt payload and payload hash in its originating composer/draft. Require an explicit user retry.
+- `RequestId` is stable for one submitted user intent and preserved payload; `AdmissionAttemptId` is unique for every admission attempt including Busy; `DispatchId` is unique for each actual transport handoff.
+- Busy creates an AdmissionAttempt record but no DispatchId. Its oracle is zero HTTP GenerationDispatchCount and zero ProcessStartCount.
+- Persist dispatch intent/identity and record actual start at the true request/process boundary. Deduplicate same RequestId + same payload by returning/reconciling its recorded result; a changed payload is a new RequestId.
+- A timeout/disconnect after actual handoff may have started is `OutcomeUnknown`. Reconcile the same DispatchId; never blindly resend. A second DispatchId requires proof of no prior handoff plus an explicit user retry, preserving RequestId lineage and prior events.
+- A completed request returns the recorded result; uncertain outcomes remain unresolved until evidence reconciles them.
+
+### 11.4 Open WebUI conditional integration
+
+The external Open WebUI direct-runtime request path remains unsupported/unavailable as a protected LocalAI route until actual completion requests are proven to pass HGC or the direct path is prevented in the supported LocalAI product configuration and QC verifies that prevention. Launching the app, adding a wrapper or performing a startup/health pre-check does not prove request admission. AI Assistant direct single-model chat remains first-class and is served through the shared `InteractiveRequest` HGC admission path. The common gate must apply across runtime ports, adapters, roots, clients and processes; no alternate supported LocalAI client may bypass it.
 
 ## 10. Generation-transport call-site integration baseline
 
