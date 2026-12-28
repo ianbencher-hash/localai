@@ -682,11 +682,15 @@ The deterministic create/open flow first probes the exact fixed Global mutex nam
 
 ### 17.4 P6-B internal ProcessFactory and owner-death recovery
 
-Production ProcessFactory is constructed/registered inside HGC/P6-B. Route interfaces accept typed workload data only and no arbitrary delegate/factory; a controlled internal test-only injection seam is the only permitted spy/fake replacement. The production factory verifies plan/workload/executable/arguments/working directory/environment/runtime/policy identity before process creation.
+Production ProcessFactory is constructed/registered inside HGC/P6-B. Route interfaces accept typed workload data only and no arbitrary delegate/factory; a controlled internal test-only injection seam is the only permitted spy/fake replacement. The production factory verifies plan/workload/executable/arguments/working directory/environment/runtime/policy identity before process creation. The OS process-start oracle is at the internally registered ProcessFactory boundary, including the approved native process-creation path.
 
-The owner-death contract persists ProcessLaunchIntent before creation and links the child to a dedicated non-breakaway Job Object with kill-on-last-handle-close semantics, suspended creation/assignment before workload resume where supported, and durable process identity. If the coordinator owner dies while the child may be active, abandoned Mutex plus durable process state is a host-wide blocker. Recovery proves child identity with PID plus creation time, executable hash/path, SID/session, parent process identity, workload/argument identity and job membership; it never kills by name or PID alone. It captures exit/attempt evidence and does not restore processor policy or admit LocalAI generation until the child is confirmed exited and the attempt reconciled. Ambiguity remains BlockedUnresolved.
+The owner-death contract persists ProcessLaunchIntent before creation and links the child to a dedicated non-breakaway Job Object with kill-on-last-handle-close semantics, suspended creation/assignment before workload resume where supported, and durable process identity. If the coordinator owner dies while the child may be active, abandoned Mutex plus durable process state is a host-wide blocker.
 
-P6B-T31/T33 enumerate all process-start negative classes, including owner/thread/lease, recovery-blocked, working-directory and environment identity failures. P6B-T34 is strengthened for lifecycle ownership; P6B-T35 covers internal factory ownership; P6B-T36 covers abrupt owner death with active child.
+Recovery after a normal ProcessStartedInJob record uses PID plus creation time, executable hash/path, SID/session, parent process identity, workload/argument identity and job membership; it never kills by name or PID alone. The process-creation gap is also covered: when ProcessLaunchIntent exists but ProcessStartedInJob/PID persistence is absent, recovery enumerates only candidates in the recorded intent time window and correlates parent PID plus parent creation identity, owner SID/session, executable path/hash, exact argument-vector hash, working-directory/environment identity, unique WorkloadId/ProcessExecutionId marker and job membership where established. A candidate is adopted only if exactly one process matches every available required identity field. Zero, multiple or incomplete matches remain ChildStateUnknown/BlockedUnresolved; no candidate is killed on ambiguous evidence.
+
+The P6 journal now includes process lifecycle fields (launch intent, workload/route, executable/arguments, working-directory/environment, process identity, parent identity, job identity/membership, resume/exit and output evidence) plus verified owner-enrollment revision/digest. P6-A restoration is prohibited while a child may still be running or its state is unknown. The host blocker and applied processor policy remain until the exact child is confirmed exited and its attempt/output evidence reconciled, after which the independent AC/DC restore protocol may proceed.
+
+P6B-T31/T33 enumerate all process-start negative classes, including owner/thread/lease, recovery-blocked, working-directory and environment identity failures. P6B-T34 covers child lifecycle; P6B-T35 covers internal factory ownership; P6B-T36 covers abrupt owner death including process-creation gap.
 
 ### 17.5 Open WebUI alternatives and request-lifecycle test coverage
 
@@ -702,8 +706,21 @@ P6 §10 generation-transport baseline now precedes §11 PM05/PM06 product-facing
 
 The slate's own blob identity is resolved from its containing Git tree and recorded only in external PR/OM/PM pins; it is intentionally not included in this document. The same applies to the current self-blob value for this revision.
 
-### 17.7 Current state and next gates
+### 17.7 Engineering submission and next gates
 
-Engineering's receipt is acknowledged. Work is limited to one coherent correction to the five existing Markdown files on the existing PR #18 branch. After completing and re-reading all five corrected files, Engineering will publish the exact new head/base, five final blobs, changed areas, P6 test IDs/counts, explicit exception/factory/owner-death branches, T19 alternatives, request-lifecycle coverage, unknowns and non-execution confirmation at Issue #5. PR #18 remains open, draft and unmerged. OM then pins the corrected head and separately dispatches QC and the narrow Design confirmation; PM retains final architecture acceptance.
+Engineering has completed the OM-ORD-006 documentation correction on the existing PR #18 branch and is performing its final exact-revision readback. The receipt was acknowledged at Issue #5 comment `8134528520`. Before submission, Engineering must confirm all five final blobs, exact branch head/base, changed paths, source-table equality and roadmap, P6 test accounting, section order, all process/Mutex branches, T19 alternatives, and request-lifecycle contracts against the saved GitHub contents.
 
-No implementation, test-harness construction/execution, target/ProgramData/Mutex/power operation, process/runtime/model start or inspection, API request/inference/qualification/benchmark/campaign/queue, RAG/72-job campaign/ `E:\RAG` change, migration/reset, merge/release or Executioner work is authorized or performed.
+After the coherent update is pinned externally, Engineering will post the final branch/head/base and five blob identities, changed-area summary, reconciled P6 IDs/totals, key branch decisions, remaining unknowns and no-execution confirmation to Issue #5. PR #18 remains open, draft and unmerged. OM must then re-fetch and pin the exact head before dispatching the separate QC delta review and targeted Design confirmation. PM retains final architecture acceptance.
+
+### 17.8 PM06 corrected artifact blobs (external revision record)
+
+The following are the corrected Git blob identities re-fetched from the Engineering branch during the PM06 correction. They are listed here for the other four documents only. This rolling slate deliberately does not embed its own content-derived blob SHA; its identity is resolved from the containing Git tree and recorded externally by the PR/OM/PM revision pin.
+
+| Artifact | Corrected blob |
+|---|---|
+| Capability crosswalk / roadmap | `ec383434e455b9a65a837b6d211186fb3fd87d17` |
+| Qualification route inventory | `5f417089d32af1464784c18a972791250aa5f732` |
+| Host generation / processor-policy ADR | `25f09190b0cc05ec1389066460a10c708003334d` |
+| P6-A / P6-B specifications | `7078887a044770e466bb3dcdb2c0f27bcdedb048` |
+
+Proposed test accounting is 31 P6-A cases (P6A-T01..T31) and 44 P6-B cases (P6B-T01..T44), 75 total proposed contracts and zero executions. The accepted Design baseline, 46-capability/70-requirement canonical 159-pair mapping and 29/10/5/2 roadmap remain unchanged.
