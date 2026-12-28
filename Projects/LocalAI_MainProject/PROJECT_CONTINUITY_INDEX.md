@@ -253,3 +253,12 @@ PM Decision 11: [PM_DECISION_RUNTIME_TOPOLOGY_RECONCILIATION_2026-12-28.md](ASSE
 QC-ENG-ARCH-005 completed OM-ORD-014 with overall PARTIAL; report comment 8138483411, canonical report blob `c9aa5d10076266e9348247d9a3ac06c6c0f56b3b`, receipt 8138384898. PM Decision 12 authorizes OM to dispatch a separate bounded, read-only Engineering adapter-cancellation feasibility assessment (expected OM-ORD-017). It covers RustingStrata v1.8.9 disconnect/Runner paths, PowerShell 5.1/.NET Framework 4.8 cancellation, KoboldCpp genkey/OpenAI/native API implications, request-bound cancellation outcomes and proposed future test oracles. It does not authorize implementation, tests or target operations.
 
 Decision artifact: `ASSESSMENTS/PM_DECISION_ADAPTER_CANCELLATION_FEASIBILITY_ASSESSMENT_2026-12-28.md`, blob `3ffa6da01d7461c9041de1edfecfc439c27ea7a2`; Issue #5 comment 8138572929. PM_STATE is the authoritative operational status. This assessment precedes the next broad F/D architecture refinement; PM/OM decide that later after the Engineering report. PM Decision 11 remains the refinement direction, not final architecture acceptance. HGC sole admission, one-generation lane, no bypass/hidden queue, same-OwnerSid power restoration and no Stop promise without exact cancellation/reconciliation remain controlling.
+
+
+## 22. First-RC requirements-led F/D architecture refinement (2026-12-28)
+
+Engineering OM-ORD-017 completed with PARTIAL FEASIBILITY at Issue #5 comment 8139501418. PM Decision 13, blob `4269be6ac2d1827ccc88c1a8755e1479d03f4efe`, is published at Issue #5 comment 8139580352. It directs two separate parallel Design/Engineering documentation/source-refinement orders (expected OM-ORD-018/019) centred on the first offline-capable RC rather than another runtime-alternatives survey.
+
+Design defines first-RC chat/Qwen/baseline fallback, one bounded stateful RPG, observable quality/compact benchmark rubric, benchmark classes, server/model end-state matrix, offline bundle and truthful Stop UX. Engineering maps exact chat/UI and Qwen/RustingStrata routes, HGC admission, user-session Broker/persistent server/CLI worker separation, lifecycle evidence/benchmark return, offline dependencies and a minimal vertical slice. Reports go independently to PM. PM reconciles one exact architecture revision before mandatory targeted QC. No implementation or target authorization is granted.
+
+PM_STATE is the authoritative operational record. Exact main/PR #16/PR #18/RustingStrata/KoboldCpp source pins and all stop boundaries are in PM Decision 13 and PM_STATE.
