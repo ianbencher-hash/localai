@@ -16,6 +16,297 @@ function Test-LocalAIGatewayRoutePolicy {
     return ($allowed -contains $Route)
 }
 
+function Get-LocalAIGatewaySha256FromBytes {
+    param([Parameter(Mandatory=$true)][byte[]]$Bytes)
+    $algorithm = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return ([BitConverter]::ToString($algorithm.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant()
+    }
+    finally {
+        $algorithm.Dispose()
+    }
+}
+
+function ConvertTo-LocalAIGatewayUtcTimestamp {
+    param([Parameter(Mandatory=$true)][string]$Value,[Parameter(Mandatory=$true)][string]$FieldName)
+    if (-not $Value.EndsWith('Z',[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw ($FieldName + ' must be an explicit UTC timestamp ending in Z.')
+    }
+    $parsed = [DateTimeOffset]::MinValue
+    $styles = [System.Globalization.DateTimeStyles]::AdjustToUniversal
+    if (-not [DateTimeOffset]::TryParse($Value,[System.Globalization.CultureInfo]::InvariantCulture,$styles,[ref]$parsed)) {
+        throw ($FieldName + ' is not a valid ISO-8601 UTC timestamp.')
+    }
+    return $parsed.ToUniversalTime()
+}
+
+function Test-LocalAIGatewaySignerCertificate {
+    param(
+        [Parameter(Mandatory=$true)]$Certificate,
+        [Parameter(Mandatory=$true)][string]$ExpectedThumbprint,
+        [Parameter(Mandatory=$true)][string]$Purpose
+    )
+    if ($null -eq $Certificate) { throw ($Purpose + ' signer certificate is missing.') }
+    $actualThumbprint = ([string]$Certificate.Thumbprint -replace '\s','').ToUpperInvariant()
+    $expected = ($ExpectedThumbprint -replace '\s','').ToUpperInvariant()
+    if ([string]::IsNullOrWhiteSpace($expected) -or $actualThumbprint -ne $expected) {
+        throw ($Purpose + ' signer does not match the existing package trust anchor.')
+    }
+    $now = [DateTime]::UtcNow
+    if ($Certificate.NotBefore.ToUniversalTime() -gt $now -or $Certificate.NotAfter.ToUniversalTime() -le $now) {
+        throw ($Purpose + ' signing certificate is not currently within its validity period.')
+    }
+
+    $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+    try {
+        $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::Offline
+        $chain.ChainPolicy.RevocationFlag = [System.Security.Cryptography.X509Certificates.X509RevocationFlag]::ExcludeRoot
+        $chain.ChainPolicy.VerificationFlags = [System.Security.Cryptography.X509Certificates.X509VerificationFlags]::NoFlag
+        $chain.ChainPolicy.VerificationTime = $now
+        $chain.ChainPolicy.UrlRetrievalTimeout = [TimeSpan]::FromSeconds(5)
+        if (-not $chain.Build($Certificate)) {
+            $status = @($chain.ChainStatus | ForEach-Object { [string]$_.Status + ':' + [string]$_.StatusInformation.Trim() }) -join '; '
+            throw ($Purpose + ' signer certificate chain/revocation validation failed: ' + $status)
+        }
+        $unacceptable = @($chain.ChainStatus | Where-Object {
+            $_.Status -in @(
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::Revoked,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::RevocationStatusUnknown,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::OfflineRevocation,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::NotTimeValid,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::NotSignatureValid,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::UntrustedRoot,
+                [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::PartialChain
+            )
+        })
+        if ($unacceptable.Count -gt 0) {
+            $status = @($unacceptable | ForEach-Object { [string]$_.Status + ':' + [string]$_.StatusInformation.Trim() }) -join '; '
+            throw ($Purpose + ' signer certificate chain/revocation state is unacceptable: ' + $status)
+        }
+        return $true
+    }
+    finally {
+        $chain.Dispose()
+    }
+}
+
+function Get-LocalAIGatewayContainedEvidenceFile {
+    param(
+        [Parameter(Mandatory=$true)][string]$WorkspaceRoot,
+        [Parameter(Mandatory=$true)][string]$EvidenceRootRelativePath,
+        [Parameter(Mandatory=$true)][string]$EvidenceRelativePath
+    )
+    foreach ($value in @($EvidenceRootRelativePath,$EvidenceRelativePath)) {
+        if ([string]::IsNullOrWhiteSpace($value) -or [System.IO.Path]::IsPathRooted($value) -or $value -match '(^|[\\/])\.\.([\\/]|$)' -or $value -match '(^|[\\/])\.([\\/]|$)' -or $value.Contains(':')) {
+            throw 'Gateway evidence path is blank, rooted, traversing or otherwise non-canonical.'
+        }
+    }
+
+    $workspaceFull = [System.IO.Path]::GetFullPath($WorkspaceRoot)
+    $workspaceItem = Get-Item -LiteralPath $workspaceFull -Force -ErrorAction Stop
+    if (($workspaceItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw 'Gateway evidence workspace root must not be a reparse point.'
+    }
+    $workspacePrefix = $workspaceFull.TrimEnd('\') + '\'
+
+    $evidenceRootFull = [System.IO.Path]::GetFullPath((Join-Path $workspaceFull $EvidenceRootRelativePath))
+    if (-not $evidenceRootFull.StartsWith($workspacePrefix,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Gateway evidence root escaped the LocalAI workspace.'
+    }
+
+    $cursor = $workspaceFull
+    foreach ($part in @($EvidenceRootRelativePath -split '[\\/]')) {
+        if ([string]::IsNullOrWhiteSpace($part)) { throw 'Gateway evidence root contains an empty path component.' }
+        $cursor = Join-Path $cursor $part
+        $item = Get-Item -LiteralPath $cursor -Force -ErrorAction Stop
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw 'Gateway evidence root contains a reparse point.'
+        }
+    }
+    if (-not (Test-Path -LiteralPath $evidenceRootFull -PathType Container)) {
+        throw 'Gateway evidence root directory is missing.'
+    }
+
+    $evidencePathFull = [System.IO.Path]::GetFullPath((Join-Path $evidenceRootFull $EvidenceRelativePath))
+    $evidencePrefix = $evidenceRootFull.TrimEnd('\') + '\'
+    if (-not $evidencePathFull.StartsWith($evidencePrefix,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Gateway evidence artifact escaped its immutable evidence root.'
+    }
+
+    $relativeParts = @($EvidenceRelativePath -split '[\\/]')
+    $cursor = $evidenceRootFull
+    for ($index=0; $index -lt $relativeParts.Count; $index++) {
+        $part = $relativeParts[$index]
+        if ([string]::IsNullOrWhiteSpace($part) -or $part -eq '.' -or $part -eq '..') {
+            throw 'Gateway evidence artifact path contains an invalid component.'
+        }
+        $cursor = Join-Path $cursor $part
+        $item = Get-Item -LiteralPath $cursor -Force -ErrorAction Stop
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw 'Gateway evidence artifact path contains a reparse point.'
+        }
+        if ($index -lt ($relativeParts.Count - 1) -and -not $item.PSIsContainer) {
+            throw 'Gateway evidence artifact parent path is not a directory.'
+        }
+    }
+    if (-not (Test-Path -LiteralPath $evidencePathFull -PathType Leaf)) {
+        throw 'Gateway evidence artifact is not a regular file.'
+    }
+    return $evidencePathFull
+}
+
+function Get-LocalAIGatewayEvidenceField {
+    param([Parameter(Mandatory=$true)]$Object,[Parameter(Mandatory=$true)][string]$Name)
+    if ($Object -is [System.Collections.IDictionary]) {
+        if (-not $Object.Contains($Name)) { throw ('Gateway evidence field is missing: ' + $Name) }
+        return $Object[$Name]
+    }
+    $property = $Object.PSObject.Properties[$Name]
+    if ($null -eq $property) { throw ('Gateway evidence field is missing: ' + $Name) }
+    return $property.Value
+}
+
+function Test-LocalAIGatewayRuntimeBuildMap {
+    param(
+        [Parameter(Mandatory=$true)]$RuntimeBuilds,
+        [Parameter(Mandatory=$true)]$ExpectedRuntimeBuilds,
+        [Parameter(Mandatory=$true)][string]$FieldName
+    )
+    $requiredIds = @('KoboldCpp','RustingStrata-1.8.9-Vulkan')
+    foreach ($runtimeId in $requiredIds) {
+        if ($RuntimeBuilds -is [System.Collections.IDictionary]) {
+            if (-not $RuntimeBuilds.Contains($runtimeId)) { throw ($FieldName + ' is missing runtime identity: ' + $runtimeId) }
+            $actualValue = $RuntimeBuilds[$runtimeId]
+        }
+        else {
+            $runtimeProperty = $RuntimeBuilds.PSObject.Properties[$runtimeId]
+            if ($null -eq $runtimeProperty) { throw ($FieldName + ' is missing runtime identity: ' + $runtimeId) }
+            $actualValue = $runtimeProperty.Value
+        }
+        if ($ExpectedRuntimeBuilds -is [System.Collections.IDictionary]) {
+            if (-not $ExpectedRuntimeBuilds.Contains($runtimeId)) { throw 'Signed policy is missing a required runtime identity.' }
+            $expectedValue = $ExpectedRuntimeBuilds[$runtimeId]
+        }
+        else {
+            $expectedProperty = $ExpectedRuntimeBuilds.PSObject.Properties[$runtimeId]
+            if ($null -eq $expectedProperty) { throw 'Signed policy is missing a required runtime identity.' }
+            $expectedValue = $expectedProperty.Value
+        }
+        $actual = ([string]$actualValue).ToLowerInvariant()
+        $expected = ([string]$expectedValue).ToLowerInvariant()
+        if ($actual -notmatch '^[0-9a-f]{64}$' -or $actual -ne $expected) {
+            throw ($FieldName + ' runtime binary identity differs for ' + $runtimeId + '.')
+        }
+    }
+    if ($RuntimeBuilds -is [System.Collections.IDictionary]) {
+        if ($RuntimeBuilds.Count -ne $requiredIds.Count) { throw ($FieldName + ' contains an unexpected runtime identity.') }
+    }
+    else {
+        if (@($RuntimeBuilds.PSObject.Properties).Count -ne $requiredIds.Count) { throw ($FieldName + ' contains an unexpected runtime identity.') }
+    }
+    return $true
+}
+
+function Get-LocalAIGatewayVerifiedEvidenceArtifact {
+    param(
+        [Parameter(Mandatory=$true)][string]$WorkspaceRoot,
+        [Parameter(Mandatory=$true)][string]$EvidenceRootRelativePath,
+        [Parameter(Mandatory=$true)]$Descriptor,
+        [Parameter(Mandatory=$true)][string]$ExpectedEvidenceType,
+        [Parameter(Mandatory=$true)]$Policy,
+        [Parameter(Mandatory=$true)][DateTimeOffset]$VerifiedAtUtc,
+        [Parameter(Mandatory=$true)][DateTimeOffset]$NowUtc,
+        [Parameter(Mandatory=$true)][int]$MaximumAgeHours
+    )
+    $relativePath = [string](Get-LocalAIGatewayEvidenceField -Object $Descriptor -Name 'RelativePath')
+    $expectedLength = [Int64](Get-LocalAIGatewayEvidenceField -Object $Descriptor -Name 'ByteLength')
+    $expectedHash = ([string](Get-LocalAIGatewayEvidenceField -Object $Descriptor -Name 'Sha256')).ToLowerInvariant()
+    $expectedRunId = [string](Get-LocalAIGatewayEvidenceField -Object $Descriptor -Name 'RunId')
+    $expectedEvidenceId = [string](Get-LocalAIGatewayEvidenceField -Object $Descriptor -Name 'EvidenceId')
+    if ($expectedLength -le 0 -or $expectedHash -notmatch '^[0-9a-f]{64}$' -or [string]::IsNullOrWhiteSpace($expectedRunId) -or [string]::IsNullOrWhiteSpace($expectedEvidenceId)) {
+        throw 'Signed Gateway evidence descriptor is incomplete or invalid.'
+    }
+
+    $path = Get-LocalAIGatewayContainedEvidenceFile -WorkspaceRoot $WorkspaceRoot -EvidenceRootRelativePath $EvidenceRootRelativePath -EvidenceRelativePath $relativePath
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    if ([Int64]$bytes.LongLength -ne $expectedLength) {
+        throw 'Gateway evidence artifact byte length differs from its signed descriptor.'
+    }
+    $actualHash = Get-LocalAIGatewaySha256FromBytes -Bytes $bytes
+    if ($actualHash -ne $expectedHash) {
+        throw 'Gateway evidence artifact bytes differ from their signed SHA-256 descriptor.'
+    }
+
+    $utf8 = New-Object System.Text.UTF8Encoding -ArgumentList @($false,$true)
+    try { $json = $utf8.GetString($bytes) }
+    catch { throw 'Gateway evidence artifact is not valid strict UTF-8.' }
+    try { $evidence = ConvertFrom-Json -InputObject $json -ErrorAction Stop }
+    catch { throw 'Gateway evidence artifact is not valid JSON.' }
+
+    if ([int](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'SchemaVersion') -ne 1) {
+        throw 'Gateway evidence artifact schema is unsupported.'
+    }
+    if ([string](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'EvidenceId') -ne $expectedEvidenceId -or [string](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'RunId') -ne $expectedRunId) {
+        throw 'Gateway evidence artifact identity does not match its signed descriptor.'
+    }
+    if ([string](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'EvidenceType') -ne $ExpectedEvidenceType -or [string](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'Outcome') -ne 'PASS') {
+        throw 'Gateway evidence artifact does not prove the required positive/negative PASS test.'
+    }
+    if ([string](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'PolicyRevision') -ne [string]$Policy.PolicyRevision) {
+        throw 'Gateway evidence artifact policy revision differs from its signed policy.'
+    }
+    if ([string](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'WindowsBuild') -ne [string]$Policy.VerifiedWindowsBuild) {
+        throw 'Gateway evidence artifact Windows build differs from its signed policy.'
+    }
+    if ([string](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'GatewayCommitSha') -ne [string]$Policy.GatewayCommitSha -or [string](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'GatewayScriptSha256') -ne [string]$Policy.GatewayScriptSha256) {
+        throw 'Gateway evidence artifact Gateway build identity differs from its signed policy.'
+    }
+
+    $artifactRuntimeBuilds = Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'RuntimeBuilds'
+    Test-LocalAIGatewayRuntimeBuildMap -RuntimeBuilds $artifactRuntimeBuilds -ExpectedRuntimeBuilds $Policy.RuntimeBuilds -FieldName 'Evidence RuntimeBuilds' | Out-Null
+
+    $testedRuntimeIds = @(Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'TestedRuntimeIds')
+    $requiredRuntimeIds = @('KoboldCpp','RustingStrata-1.8.9-Vulkan')
+    foreach ($runtimeId in $requiredRuntimeIds) {
+        if ($testedRuntimeIds -notcontains $runtimeId) { throw ('Gateway evidence did not test supported runtime: ' + $runtimeId) }
+    }
+    if ($testedRuntimeIds.Count -ne $requiredRuntimeIds.Count) {
+        throw 'Gateway evidence contains an unexpected runtime identity.'
+    }
+
+    $testedAt = ConvertTo-LocalAIGatewayUtcTimestamp -Value ([string](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'TestedAtUtc')) -FieldName 'Evidence TestedAtUtc'
+    if ($testedAt -gt $VerifiedAtUtc.AddMinutes(5) -or $testedAt -gt $NowUtc.AddMinutes(5) -or $testedAt -lt $NowUtc.AddHours(-$MaximumAgeHours)) {
+        throw 'Gateway evidence artifact is future-dated or stale.'
+    }
+
+    if ($ExpectedEvidenceType -eq 'GatewayPositiveRoutesAccepted') {
+        $testedRoutes = @(Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'TestedRoutes')
+        $requiredRoutes = @(
+            'KoboldCpp|/v1/chat/completions',
+            'KoboldCpp|/api/v1/generate',
+            'RustingStrata-1.8.9-Vulkan|/v1/chat/completions'
+        )
+        foreach ($route in $requiredRoutes) {
+            if ($testedRoutes -notcontains $route) { throw ('Positive Gateway evidence omitted supported route: ' + $route) }
+        }
+        if ($testedRoutes.Count -ne $requiredRoutes.Count) { throw 'Positive Gateway evidence contains an unexpected route.' }
+    }
+    else {
+        if ([bool](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'UnauthorizedClientBlocked') -ne $true) {
+            throw 'Negative Gateway evidence does not prove unauthorized direct clients were blocked.'
+        }
+    }
+    return [pscustomobject]@{
+        EvidenceId=$expectedEvidenceId
+        RunId=$expectedRunId
+        EvidenceType=$ExpectedEvidenceType
+        RelativePath=$relativePath
+        ByteLength=$expectedLength
+        Sha256=$actualHash
+        TestedAtUtc=$testedAt
+    }
+}
+
 function Test-LocalAIGatewayNoBypassGate {
     param([Parameter(Mandatory=$true)][string]$WorkspaceRoot)
 
@@ -23,44 +314,94 @@ function Test-LocalAIGatewayNoBypassGate {
         throw 'HGC trust verification is unavailable; no-bypass gate cannot be trusted.'
     }
     $enrollmentContext = Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $WorkspaceRoot
-    $trustSigner = ([string]$enrollmentContext.Trust.PackageSignerThumbprint -replace '\\s','').ToUpperInvariant()
+    $trustSigner = ([string]$enrollmentContext.Trust.PackageSignerThumbprint -replace '\s','').ToUpperInvariant()
     $gatewaySignature = Get-AuthenticodeSignature -FilePath $PSCommandPath
-    if ($gatewaySignature.Status -ne 'Valid' -or $trustSigner -ne ([string]$gatewaySignature.SignerCertificate.Thumbprint).ToUpperInvariant()) {
-        throw 'Generation Gateway signature does not match the signed package trust anchor.'
+    $trustPath = Join-Path $WorkspaceRoot 'Config\Trust\CoordinationReleaseTrust.psd1'
+    if (-not (Test-Path -LiteralPath $trustPath -PathType Leaf)) {
+        throw 'The existing package release trust file is absent; no-bypass verification is unavailable.'
     }
+    $trustSignature = Get-AuthenticodeSignature -FilePath $trustPath
+    if ($gatewaySignature.Status -ne 'Valid' -or $trustSignature.Status -ne 'Valid') {
+        throw 'The running Gateway and existing release trust file must both have valid Authenticode signatures.'
+    }
+    Test-LocalAIGatewaySignerCertificate -Certificate $gatewaySignature.SignerCertificate -ExpectedThumbprint $trustSigner -Purpose 'Generation Gateway' | Out-Null
+    Test-LocalAIGatewaySignerCertificate -Certificate $trustSignature.SignerCertificate -ExpectedThumbprint $trustSigner -Purpose 'Coordination release trust' | Out-Null
 
-    $gatePath = Join-Path $WorkspaceRoot 'Config\\Trust\\RuntimeEndpointEnforcement.json'
-    if (-not (Test-Path -LiteralPath $gatePath -PathType Leaf)) {
-        throw 'Target-verified RuntimeEndpointEnforcement.psd1 is absent. Direct runtime endpoints remain unsupported; generation is blocked.'
+    $root = [System.IO.Path]::GetFullPath($WorkspaceRoot)
+    $policyPath = Join-Path $root 'Config\Trust\RuntimeEndpointEnforcement.psd1'
+    if (-not (Test-Path -LiteralPath $policyPath -PathType Leaf)) {
+        throw 'Signed RuntimeEndpointEnforcement.psd1 is absent. Direct runtime endpoints remain unsupported; generation is blocked.'
     }
-    $gateSignature = Get-AuthenticodeSignature -FilePath $gatePath
-    if ($gateSignature.Status -ne 'Valid' -or $trustSigner -ne ([string]$gateSignature.SignerCertificate.Thumbprint).ToUpperInvariant()) {
-        throw 'Runtime endpoint enforcement evidence is unsigned or signed by a different package identity.'
+    $policyItem = Get-Item -LiteralPath $policyPath -Force -ErrorAction Stop
+    if (($policyItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw 'Runtime endpoint enforcement policy must not be a reparse point.'
     }
-    $gate = Import-PowerShellDataFile -Path $gatePath
-    foreach ($field in @('PolicyRevision','VerifiedWindowsBuild','PositiveTestRunId','NegativeTestRunId','EvidenceSha256','VerifiedAt')) {
-        if ($null -eq $gate.PSObject.Properties[$field] -or [string]::IsNullOrWhiteSpace([string]$gate.$field)) {
-            throw ('Runtime endpoint enforcement evidence is incomplete: ' + $field)
+    $policySignature = Get-AuthenticodeSignature -FilePath $policyPath
+    if ($policySignature.Status -ne 'Valid') {
+        throw 'Runtime endpoint enforcement policy Authenticode signature is invalid.'
+    }
+    Test-LocalAIGatewaySignerCertificate -Certificate $policySignature.SignerCertificate -ExpectedThumbprint $trustSigner -Purpose 'Runtime endpoint enforcement policy' | Out-Null
+
+    $policy = Import-PowerShellDataFile -Path $policyPath
+    if ([int]$policy.SchemaVersion -ne 1 -or [string]$policy.EnforcementId -ne 'LOCALAI_RUNTIME_ENDPOINT_ENFORCEMENT' -or [string]$policy.State -ne 'TargetVerified') {
+        throw 'Runtime endpoint enforcement policy identity, schema or state is invalid.'
+    }
+    foreach ($field in @('PolicyRevision','VerifiedWindowsBuild','GatewayCommitSha','GatewayScriptSha256','EvidenceRootRelativePath','VerifiedAtUtc','ExpiresAtUtc','EvidenceMaxAgeHours')) {
+        if ($null -eq $policy[$field] -or [string]::IsNullOrWhiteSpace([string]$policy[$field])) {
+            throw ('Runtime endpoint enforcement policy is incomplete: ' + $field)
         }
     }
-    if ([int]$gate.SchemaVersion -ne 1 -or [string]$gate.EnforcementId -ne 'LOCALAI_RUNTIME_ENDPOINT_ENFORCEMENT' -or [string]$gate.State -ne 'TargetVerified') {
-        throw 'Runtime endpoint enforcement is not in the target-verified state.'
+    if ([string]$policy.PolicyRevision -notmatch '^[A-Za-z0-9._-]{1,64}$' -or [string]$policy.GatewayCommitSha -notmatch '^[0-9a-fA-F]{40}$' -or [string]$policy.GatewayScriptSha256 -notmatch '^[0-9a-fA-F]{64}$') {
+        throw 'Runtime endpoint enforcement policy build identity is malformed.'
     }
-    if ([string]$gate.EvidenceSha256 -notmatch '^[0-9a-fA-F]{64}$') {
-        throw 'Runtime endpoint enforcement evidence hash is invalid.'
+    $gatewayBytes = [System.IO.File]::ReadAllBytes($PSCommandPath)
+    if ((Get-LocalAIGatewaySha256FromBytes -Bytes $gatewayBytes) -ne ([string]$policy.GatewayScriptSha256).ToLowerInvariant()) {
+        throw 'Signed policy Gateway script hash does not match the executing Gateway bytes.'
     }
     $os = Get-CimInstance -ClassName Win32_OperatingSystem -Property BuildNumber -ErrorAction Stop
-    if ([string]$gate.VerifiedWindowsBuild -ne [string]$os.BuildNumber) {
-        throw 'Runtime endpoint enforcement evidence was verified on a different Windows build.'
+    if ([string]$policy.VerifiedWindowsBuild -ne [string]$os.BuildNumber) {
+        throw 'Gateway no-bypass evidence was verified on a different Windows build.'
     }
+    Test-LocalAIGatewayRuntimeBuildMap -RuntimeBuilds $policy.RuntimeBuilds -ExpectedRuntimeBuilds $policy.RuntimeBuilds -FieldName 'Policy RuntimeBuilds' | Out-Null
+
+    $maximumAgeHours = [int]$policy.EvidenceMaxAgeHours
+    if ($maximumAgeHours -lt 1 -or $maximumAgeHours -gt 168) {
+        throw 'Gateway evidence maximum age must be between 1 and 168 hours.'
+    }
+    $now = [DateTimeOffset]::UtcNow
+    $verifiedAt = ConvertTo-LocalAIGatewayUtcTimestamp -Value ([string]$policy.VerifiedAtUtc) -FieldName 'Policy VerifiedAtUtc'
+    $expiresAt = ConvertTo-LocalAIGatewayUtcTimestamp -Value ([string]$policy.ExpiresAtUtc) -FieldName 'Policy ExpiresAtUtc'
+    if ($verifiedAt -gt $now.AddMinutes(5) -or $verifiedAt -lt $now.AddHours(-$maximumAgeHours)) {
+        throw 'Gateway endpoint enforcement verification is stale or future-dated.'
+    }
+    if ($expiresAt -le $now -or $expiresAt -gt $verifiedAt.AddHours($maximumAgeHours)) {
+        throw 'Gateway endpoint enforcement policy is expired or has an invalid expiry interval.'
+    }
+    if (-not ($policy.Evidence -is [System.Collections.IDictionary])) {
+        throw 'Gateway endpoint enforcement policy has no signed evidence descriptor map.'
+    }
+    if (-not $policy.Evidence.Contains('Positive') -or -not $policy.Evidence.Contains('Negative')) {
+        throw 'Gateway endpoint enforcement policy must contain both positive and negative evidence descriptors.'
+    }
+
+    $positive = Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $root -EvidenceRootRelativePath ([string]$policy.EvidenceRootRelativePath) -Descriptor $policy.Evidence.Positive -ExpectedEvidenceType 'GatewayPositiveRoutesAccepted' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours $maximumAgeHours
+    $negative = Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $root -EvidenceRootRelativePath ([string]$policy.EvidenceRootRelativePath) -Descriptor $policy.Evidence.Negative -ExpectedEvidenceType 'UnauthorizedDirectRuntimeDenied' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours $maximumAgeHours
+    if ($positive.EvidenceId -eq $negative.EvidenceId -or $positive.RunId -eq $negative.RunId -or [string]::Equals($positive.RelativePath,$negative.RelativePath,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Positive and negative Gateway evidence must be distinct immutable artifacts from distinct runs.'
+    }
+
     return [pscustomobject]@{
         State='TargetVerified'
-        PolicyRevision=[string]$gate.PolicyRevision
-        VerifiedWindowsBuild=[string]$gate.VerifiedWindowsBuild
-        PositiveTestRunId=[string]$gate.PositiveTestRunId
-        NegativeTestRunId=[string]$gate.NegativeTestRunId
-        EvidenceSha256=[string]$gate.EvidenceSha256
-        VerifiedAt=[string]$gate.VerifiedAt
+        PolicyRevision=[string]$policy.PolicyRevision
+        VerifiedWindowsBuild=[string]$policy.VerifiedWindowsBuild
+        GatewayCommitSha=[string]$policy.GatewayCommitSha
+        GatewayScriptSha256=[string]$policy.GatewayScriptSha256
+        PositiveTestRunId=$positive.RunId
+        NegativeTestRunId=$negative.RunId
+        PositiveEvidenceSha256=$positive.Sha256
+        NegativeEvidenceSha256=$negative.Sha256
+        VerifiedAtUtc=$verifiedAt.ToString('o')
+        ExpiresAtUtc=$expiresAt.ToString('o')
     }
 }
 
@@ -88,6 +429,7 @@ function Get-LocalAIGatewayRuntimeEndpoint {
             }
             $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
             $port = 5001
+            $expectedSha256 = '6943814a54ffdbf7b28d9097882cce866bbca237c35598ba91881932bf2234ac'
             if ($null -ne $config.PSObject.Properties['KoboldCppPort']) { $port = [int]$config.KoboldCppPort }
             $exeRelative = [string]$config.KoboldCppExecutable
             if ([string]::IsNullOrWhiteSpace($exeRelative)) { $exeRelative = 'Applications\KoboldCpp\koboldcpp-nocuda.exe' }
