@@ -3,9 +3,11 @@ param()
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
+$script:AssertionCount = 0
 
 function Assert-True {
     param([bool]$Condition,[string]$Message)
+    $script:AssertionCount++
     if (-not $Condition) { throw ('ASSERTION FAILED: ' + $Message) }
 }
 
@@ -18,6 +20,12 @@ $tokens = $null
 $parseErrors = $null
 [void][System.Management.Automation.Language.Parser]::ParseFile($collector,[ref]$tokens,[ref]$parseErrors)
 Assert-True ($parseErrors.Count -eq 0) ('Collector parser errors: ' + (($parseErrors | ForEach-Object Message) -join '; '))
+Assert-True ($PSVersionTable.PSVersion.Major -eq 5 -and $PSVersionTable.PSVersion.Minor -eq 1 -and $PSVersionTable.PSEdition -eq 'Desktop') ('Expected Windows PowerShell 5.1 Desktop; received ' + $PSVersionTable.PSVersion + ' / ' + $PSVersionTable.PSEdition)
+$frameworkInfo = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full' -ErrorAction Stop
+Assert-True ([int]$frameworkInfo.Release -ge 528040) ('Expected .NET Framework 4.8 or later; received release ' + $frameworkInfo.Release)
+$shippedManifest = Get-Content -LiteralPath $manifestFile -Raw -Encoding UTF8 | ConvertFrom-Json
+Assert-True ([string]$shippedManifest.ManifestId -eq 'LOCALAI_FIRST_RC_OFFLINE_PREFLIGHT') 'Shipped manifest identity must match the collector contract.'
+Assert-True (@($shippedManifest.Items | Where-Object { $_.Id -eq 'qwen36-external-projector-or-ple' -and $_.Applicable -eq $false }).Count -eq 1) 'Qwen3.6 text-model sidecar must remain explicitly not applicable.'
 
 $testRoot = Join-Path $env:TEMP ('FirstRC-Preflight-Test-' + [Guid]::NewGuid().ToString('N'))
 $workspace = Join-Path $testRoot 'workspace'
@@ -110,6 +118,8 @@ Assert-True ($batText.Contains('-ExecutionPolicy Bypass')) 'BAT launcher must us
 Assert-True ($batText.Contains('pause')) 'BAT launcher must pause so the window does not vanish.'
 
 Write-Host 'FIRST-RC PREFLIGHT TESTS PASS' -ForegroundColor Green
-Write-Host 'Assertions: parser, streaming hash, path containment, pinned match, mismatch, missing, optional missing, report outputs, no-workspace-change, no-network/no-runtime API, no-process-commandline, launcher contract.'
+Write-Host ('TEST_RUNTIME: Windows PowerShell {0}; .NET Framework release {1}' -f $PSVersionTable.PSVersion,$frameworkInfo.Release)
+Write-Host ('ASSERTION_COUNT: ' + $script:AssertionCount)
+Write-Host 'Assertions cover parser/runtime version, shipped manifest, streaming hash, path containment, pinned match, mismatch, missing, not-applicable, report outputs, no-workspace-change, no-network/no-runtime API, no-process-commandline and launcher contract.'
 Write-Host ('Temporary fixture root: {0}' -f $testRoot)
 Remove-Item -LiteralPath $testRoot -Recurse -Force

@@ -96,7 +96,7 @@ jobs:
           Write-Host ('OFFLINE_PREFLIGHT_KIT_BYTES: ' + $zipInfo.Length)
           Write-Host ('OFFLINE_PREFLIGHT_KIT_SHA256: ' + $zipHash)
           Write-Host ('OFFLINE_PREFLIGHT_KIT_PAYLOAD_COUNT: ' + $names.Count)
-          $summary = "### Offline preflight kit`n- ZIP bytes: $($zipInfo.Length)`n- ZIP SHA-256: `$zipHash`n- Verified payload entries: $($names.Count)"
+          $summary = "### Offline preflight kit`n- ZIP bytes: $($zipInfo.Length)`n- ZIP SHA-256: $zipHash`n- Verified payload entries: $($names.Count)"
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summary
       - name: Upload offline preflight kit
         uses: actions/upload-artifact@v4
