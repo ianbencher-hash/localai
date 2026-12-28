@@ -111,7 +111,7 @@ Assert-Rejected {
 } 'Changed evidence bytes must be rejected.'
 
 Assert-Rejected {
-    $bad = $positive
+    $bad = Copy-OrderedEvidence -Source $positive
     $bad.PolicyRevision = 'other-policy'
     Write-NoBomJson -Path $positivePath -Value $bad
     $bytes = [System.IO.File]::ReadAllBytes($positivePath)
@@ -120,7 +120,7 @@ Assert-Rejected {
 } 'Mismatched policy revision must be rejected.'
 
 Assert-Rejected {
-    $bad = $positive)
+    $bad = Copy-OrderedEvidence -Source $positive
     $bad.WindowsBuild = '19045'
     Write-NoBomJson -Path $positivePath -Value $bad
     $bytes = [System.IO.File]::ReadAllBytes($positivePath)
@@ -129,7 +129,7 @@ Assert-Rejected {
 } 'Mismatched Windows build must be rejected.'
 
 Assert-Rejected {
-    $bad = $positive)
+    $bad = Copy-OrderedEvidence -Source $positive
     $bad.TestedAtUtc = $now.AddHours(-200).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",[System.Globalization.CultureInfo]::InvariantCulture)
     Write-NoBomJson -Path $positivePath -Value $bad
     $bytes = [System.IO.File]::ReadAllBytes($positivePath)
@@ -138,7 +138,7 @@ Assert-Rejected {
 } 'Stale evidence must be rejected.'
 
 Assert-Rejected {
-    $bad = $positive)
+    $bad = Copy-OrderedEvidence -Source $positive
     $bad.TestedRoutes = @('KoboldCpp|/v1/chat/completions')
     Write-NoBomJson -Path $positivePath -Value $bad
     $bytes = [System.IO.File]::ReadAllBytes($positivePath)
@@ -147,7 +147,7 @@ Assert-Rejected {
 } 'Incomplete positive route coverage must be rejected.'
 
 Assert-Rejected {
-    $bad = $negative
+    $bad = Copy-OrderedEvidence -Source $negative
     $bad.DeniedRuntimeIds = @('KoboldCpp')
     Write-NoBomJson -Path $negativePath -Value $bad
     $bytes = [System.IO.File]::ReadAllBytes($negativePath)
@@ -182,7 +182,7 @@ Assert-Rejected { Test-LocalAIGatewaySignerCertificate -Certificate $fixtureSign
 $script:FixtureChainValid = $true
 
 $future = [DateTimeOffset]::UtcNow.AddHours(2).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",[System.Globalization.CultureInfo]::InvariantCulture)
-$futurePositive = $positive)
+$futurePositive = Copy-OrderedEvidence -Source $positive
 $futurePositive.TestedAtUtc = $future
 Write-NoBomJson -Path $positivePath -Value $futurePositive
 $bytes = [System.IO.File]::ReadAllBytes($positivePath)
@@ -197,7 +197,7 @@ Assert-Rejected {
     Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $descriptorMismatch -ExpectedEvidenceType 'UnauthorizedDirectRuntimeDenied' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
 } 'Evidence RunId must match the signed descriptor.'
 
-$wrongType = $positive)
+$wrongType = Copy-OrderedEvidence -Source $positive
 $wrongType.EvidenceType = 'UnauthorizedDirectRuntimeDenied'
 Write-NoBomJson -Path $positivePath -Value $wrongType
 $bytes = [System.IO.File]::ReadAllBytes($positivePath)
@@ -206,7 +206,7 @@ Assert-Rejected {
     Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $descriptor -ExpectedEvidenceType 'GatewayPositiveRoutesAccepted' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
 } 'Evidence polarity/type mismatch must be rejected.'
 
-$wrongGatewayCommit = $positive)
+$wrongGatewayCommit = Copy-OrderedEvidence -Source $positive
 $wrongGatewayCommit.GatewayCommitSha = ('f' * 40)
 Write-NoBomJson -Path $positivePath -Value $wrongGatewayCommit
 $bytes = [System.IO.File]::ReadAllBytes($positivePath)
@@ -215,7 +215,7 @@ Assert-Rejected {
     Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $descriptor -ExpectedEvidenceType 'GatewayPositiveRoutesAccepted' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
 } 'Gateway commit identity mismatch must be rejected.'
 
-$wrongGatewayHash = $positive)
+$wrongGatewayHash = Copy-OrderedEvidence -Source $positive
 $wrongGatewayHash.GatewayScriptSha256 = ('f' * 64)
 Write-NoBomJson -Path $positivePath -Value $wrongGatewayHash
 $bytes = [System.IO.File]::ReadAllBytes($positivePath)
