@@ -307,8 +307,9 @@ function Get-LocalAIGatewayVerifiedEvidenceArtifact {
         if ($testedRoutes.Count -ne $requiredRoutes.Count) { throw 'Positive Gateway evidence contains an unexpected route.' }
     }
     else {
-        if ([bool](Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'UnauthorizedClientBlocked') -ne $true) {
-            throw 'Negative Gateway evidence does not prove unauthorized direct clients were blocked.'
+        $unauthorizedClientBlocked = Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'UnauthorizedClientBlocked'
+        if ($unauthorizedClientBlocked -isnot [bool] -or $unauthorizedClientBlocked -ne $true) {
+            throw 'Negative Gateway evidence field UnauthorizedClientBlocked must be a JSON Boolean with value true.'
         }
         $deniedRuntimeIds = @(Get-LocalAIGatewayEvidenceField -Object $evidence -Name 'DeniedRuntimeIds')
         foreach ($runtimeId in $requiredRuntimeIds) {
@@ -363,6 +364,104 @@ function Test-LocalAIGatewayPolicyWindow {
     return [pscustomobject]@{VerifiedAtUtc=$verifiedAt;ExpiresAtUtc=$expiresAt}
 }
 
+function Import-LocalAIGatewayAuthenticatedPolicy {
+    param(
+        [Parameter(Mandatory=$true)][string]$Path,
+        [Parameter(Mandatory=$true)][string]$ExpectedThumbprint,
+        [scriptblock]$PolicyImporterForTest
+    )
+
+    $policyStream = $null
+    try {
+        $beforeOpen = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        if ($beforeOpen.PSIsContainer -or (($beforeOpen.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)) {
+            throw 'Runtime endpoint enforcement policy must be a regular, non-reparse file.'
+        }
+
+        # Keep a read-only handle that permits concurrent readers but denies every writer
+        # and deleter for the entire Authenticode-verify / PSD1-parse interval.
+        $policyStream = [System.IO.File]::Open(
+            $Path,
+            [System.IO.FileMode]::Open,
+            [System.IO.FileAccess]::Read,
+            [System.IO.FileShare]::Read
+        )
+        if ($policyStream.Length -le 0 -or $policyStream.Length -gt 1048576) {
+            throw 'Runtime endpoint enforcement policy is empty or exceeds the 1 MiB signed-policy limit.'
+        }
+
+        $whileLocked = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        if ($whileLocked.PSIsContainer -or (($whileLocked.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)) {
+            throw 'Runtime endpoint enforcement policy changed to a reparse point while it was opened.'
+        }
+        if ([Int64]$whileLocked.Length -ne [Int64]$policyStream.Length) {
+            throw 'Runtime endpoint enforcement policy length changed while acquiring the verification lock.'
+        }
+
+        $policySignature = Get-AuthenticodeSignature -FilePath $Path
+        if ($policySignature.Status -ne 'Valid') {
+            throw 'Runtime endpoint enforcement policy Authenticode signature is invalid.'
+        }
+        Test-LocalAIGatewaySignerCertificate -Certificate $policySignature.SignerCertificate -ExpectedThumbprint $ExpectedThumbprint -Purpose 'Runtime endpoint enforcement policy' | Out-Null
+
+        $signedLength = [int]$policyStream.Length
+        $signedBytes = New-Object byte[] $signedLength
+        $policyStream.Position = 0
+        $offset = 0
+        while ($offset -lt $signedLength) {
+            $read = $policyStream.Read($signedBytes,$offset,$signedLength - $offset)
+            if ($read -le 0) {
+                throw 'Runtime endpoint enforcement policy was truncated while reading the authenticated bytes.'
+            }
+            $offset += $read
+        }
+        $signedHash = Get-LocalAIGatewaySha256FromBytes -Bytes $signedBytes
+
+        # Production always invokes the module-qualified safe PSD1 importer. The optional
+        # delegate exists only for the deterministic CI replacement-race injection test.
+        if ($null -ne $PolicyImporterForTest) {
+            $policy = & $PolicyImporterForTest $Path
+        }
+        else {
+            $policy = Microsoft.PowerShell.Utility\Import-PowerShellDataFile -Path $Path
+        }
+
+        if ($null -eq $policy) {
+            throw 'Runtime endpoint enforcement policy parser returned no data.'
+        }
+        if ([Int64]$policyStream.Length -ne [Int64]$signedLength) {
+            throw 'Runtime endpoint enforcement policy length changed before PSD1 parsing completed.'
+        }
+
+        $afterBytes = New-Object byte[] $signedLength
+        $policyStream.Position = 0
+        $offset = 0
+        while ($offset -lt $signedLength) {
+            $read = $policyStream.Read($afterBytes,$offset,$signedLength - $offset)
+            if ($read -le 0) {
+                throw 'Runtime endpoint enforcement policy could not be re-read after PSD1 parsing.'
+            }
+            $offset += $read
+        }
+        for ($index = 0; $index -lt $signedLength; $index++) {
+            if ($signedBytes[$index] -ne $afterBytes[$index]) {
+                throw 'Runtime endpoint enforcement policy bytes changed between Authenticode verification and PSD1 parsing.'
+            }
+        }
+
+        return [pscustomobject]@{
+            Policy = $policy
+            PolicyByteLength = [Int64]$signedLength
+            PolicySha256 = $signedHash
+        }
+    }
+    finally {
+        if ($null -ne $policyStream) {
+            $policyStream.Dispose()
+        }
+    }
+}
+
 function Test-LocalAIGatewayNoBypassGate {
     param([Parameter(Mandatory=$true)][string]$WorkspaceRoot)
 
@@ -388,17 +487,8 @@ function Test-LocalAIGatewayNoBypassGate {
     if (-not (Test-Path -LiteralPath $policyPath -PathType Leaf)) {
         throw 'Signed RuntimeEndpointEnforcement.psd1 is absent. Direct runtime endpoints remain unsupported; generation is blocked.'
     }
-    $policyItem = Get-Item -LiteralPath $policyPath -Force -ErrorAction Stop
-    if (($policyItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-        throw 'Runtime endpoint enforcement policy must not be a reparse point.'
-    }
-    $policySignature = Get-AuthenticodeSignature -FilePath $policyPath
-    if ($policySignature.Status -ne 'Valid') {
-        throw 'Runtime endpoint enforcement policy Authenticode signature is invalid.'
-    }
-    Test-LocalAIGatewaySignerCertificate -Certificate $policySignature.SignerCertificate -ExpectedThumbprint $trustSigner -Purpose 'Runtime endpoint enforcement policy' | Out-Null
-
-    $policy = Import-PowerShellDataFile -Path $policyPath
+    $policyLoad = Import-LocalAIGatewayAuthenticatedPolicy -Path $policyPath -ExpectedThumbprint $trustSigner
+    $policy = $policyLoad.Policy
     if ([int]$policy.SchemaVersion -ne 1 -or [string]$policy.EnforcementId -ne 'LOCALAI_RUNTIME_ENDPOINT_ENFORCEMENT' -or [string]$policy.State -ne 'TargetVerified') {
         throw 'Runtime endpoint enforcement policy identity, schema or state is invalid.'
     }

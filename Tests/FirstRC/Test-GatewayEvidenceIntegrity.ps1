@@ -97,6 +97,40 @@ Assert-True ($artifact.RunId -eq $positive.RunId) 'Valid positive evidence shoul
 $artifact = Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $negativeDescriptor -ExpectedEvidenceType 'UnauthorizedDirectRuntimeDenied' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
 Assert-True ($artifact.RunId -eq $negative.RunId) 'Valid negative evidence should return its exact RunId.'
 
+function Assert-NegativeEvidenceFlagRejected {
+    param($FlagValue,[bool]$IncludeField,[string]$Message)
+    $bad = Copy-OrderedEvidence -Source $negative
+    if ($IncludeField) {
+        $bad['UnauthorizedClientBlocked'] = $FlagValue
+    }
+    else {
+        [void]$bad.Remove('UnauthorizedClientBlocked')
+    }
+    Write-NoBomJson -Path $negativePath -Value $bad
+    $bytes = [System.IO.File]::ReadAllBytes($negativePath)
+    $descriptor = @{
+        RelativePath='negative.json'
+        ByteLength=$bytes.LongLength
+        Sha256=(Get-LocalAIGatewaySha256FromBytes -Bytes $bytes)
+        RunId=$bad.RunId
+        EvidenceId=$bad.EvidenceId
+    }
+    $rejected = $false
+    try {
+        Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor $descriptor -ExpectedEvidenceType 'UnauthorizedDirectRuntimeDenied' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24 | Out-Null
+    }
+    catch {
+        $rejected = $true
+    }
+    Assert-True $rejected $Message
+}
+Assert-NegativeEvidenceFlagRejected -FlagValue 'false' -IncludeField:$true -Message 'JSON string false must not satisfy the negative-evidence Boolean.'
+Assert-NegativeEvidenceFlagRejected -FlagValue 'true' -IncludeField:$true -Message 'JSON string true must not satisfy the negative-evidence Boolean.'
+Assert-NegativeEvidenceFlagRejected -FlagValue 1 -IncludeField:$true -Message 'Numeric one must not satisfy the negative-evidence Boolean.'
+Assert-NegativeEvidenceFlagRejected -FlagValue $null -IncludeField:$true -Message 'JSON null must not satisfy the negative-evidence Boolean.'
+Assert-NegativeEvidenceFlagRejected -IncludeField:$false -Message 'A missing negative-evidence Boolean must be rejected.'
+Write-NoBomJson -Path $negativePath -Value $negative
+
 Assert-Rejected {
     Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -Descriptor (@{RelativePath='..\outside.json';ByteLength=1;Sha256=('0'*64);RunId='x';EvidenceId='x'}) -ExpectedEvidenceType 'GatewayPositiveRoutesAccepted' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours 24
 } 'Path traversal must be rejected.'
@@ -350,6 +384,34 @@ $policyText = @"
 "@
 $policyPath = Join-Path $trustDirectory 'RuntimeEndpointEnforcement.psd1'
 [System.IO.File]::WriteAllText($policyPath,$policyText,[System.Text.UTF8Encoding]::new($false))
+
+$replacementPolicyPath = Join-Path $trustDirectory 'RuntimeEndpointEnforcement.replacement.psd1'
+$replacementPolicyText = $policyText.Replace("PolicyRevision = 'wfp-r1'","PolicyRevision = 'attacker-replacement'")
+[System.IO.File]::WriteAllText($replacementPolicyPath,$replacementPolicyText,[System.Text.UTF8Encoding]::new($false))
+$script:PolicyReplacementAttempted = $false
+$script:PolicyReplacementBlocked = $false
+$script:PolicyReplacementError = ''
+$policyLoad = Import-LocalAIGatewayAuthenticatedPolicy -Path $policyPath -ExpectedThumbprint $script:GatewayTestSigner.Thumbprint -PolicyImporterForTest {
+    param($Path)
+    $script:PolicyReplacementAttempted = $true
+    try {
+        [System.IO.File]::Replace($replacementPolicyPath,$Path,$null)
+    }
+    catch {
+        $script:PolicyReplacementBlocked = $true
+        $script:PolicyReplacementError = $_.Exception.Message
+    }
+    if (-not $script:PolicyReplacementBlocked) {
+        throw 'Test replacement unexpectedly succeeded while the signed policy was locked.'
+    }
+    return Microsoft.PowerShell.Utility\Import-PowerShellDataFile -Path $Path
+}
+Assert-True $script:PolicyReplacementAttempted 'TOCTOU regression must attempt replacement after Authenticode verification and immediately before PSD1 parse.'
+Assert-True $script:PolicyReplacementBlocked 'The open read-only policy handle must block replacement during verification and parse.'
+Assert-True ($policyLoad.Policy.PolicyRevision -eq 'wfp-r1') 'The parsed policy must retain the authenticated pre-replacement content.'
+Assert-True ($policyLoad.PolicyByteLength -eq (Get-Item -LiteralPath $policyPath).Length) 'Authenticated policy byte length must match the locked file.'
+Assert-True ($policyLoad.PolicySha256 -eq (Get-FileHash -LiteralPath $policyPath -Algorithm SHA256).Hash.ToLowerInvariant()) 'Authenticated policy hash must match the file parsed under the lock.'
+
 $gateResult = Test-LocalAIGatewayNoBypassGate -WorkspaceRoot $workspace
 Assert-True ($gateResult.State -eq 'TargetVerified') 'The complete signed-policy/evidence admission path should accept valid positive and negative artifacts.'
 Assert-True ($gateResult.PositiveTestRunId -eq $positive.RunId -and $gateResult.NegativeTestRunId -eq $negative.RunId) 'The complete admission path should return both exact evidence RunIds.'
