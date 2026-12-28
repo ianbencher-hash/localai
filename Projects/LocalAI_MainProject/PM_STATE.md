@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-28 (PM Decision 17 accepted QC-ENG-ARCH-007 PARTIAL and authorized bounded documentary closure; implementation/target activity remains unauthorized).
+**Last updated:** 2026-12-28 (PM Decision 18 reconciled OM-ORD-024/025; final architecture acceptance and implementation/target authorization remain withheld).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -2267,3 +2267,27 @@ PM accepts the following closure needs:
 PM authorized OM-ORD-024 (Engineering documentary recovery/resource/P6-B contract closure) and OM-ORD-025 (Design scoring worksheet clarification). Departments work independently and report directly to PM; no implementation, tests, target/process/service/Open WebUI inspection, runtime/model operation, PR16/18/19 edits, merge, release, RAG/campaign activity or Executioner work is authorized. PM reconciles the addenda into a new exact PM-owned decision before any further QC or implementation authorization.
 
 **Current PM decision pins:** PM16 `8d10a160f182d3da412291ae576df8076779dad3` / `54faaf4d36bbcffa93014ebe1e9d384f64f96091`; QC-007 report `ab2bd07e213b19ba2673530c2161e0f7a560dc60` / `f394ca1933f634c9bf2a761652bf3f00bdc0090d`; PM17 artifact `cd68fa55a31094150a06c16b16b1e9c483bb6624` / `8f4148875808b34fa67dbb45e933effec736d3b0`. At PM17 publication main was `1fb1448b3d5cefcb42e8e716bb8e1d9432af4765`; PR16 `83e9dcbe8155a8b91d1af60bc308428c88c38c61`; PR18 `e77ed09c41971d3208715ead26d22c0dda7e1eba`; PR19 `823cdc37801ac108eff7f3a7eab4d4d0f127ca79`. PM continuity PR #9 head at publication was `cd68fa55a31094150a06c16b16b1e9c483bb6624`, base `7e4764ae7cb26f31debb9ca440d52af37dd91248`. Re-fetch all live pins before subsequent departmental work and stop on mismatch.
+
+
+## 28. PM Decision 18 — OM-ORD-024/025 reconciliation and first-RC architecture revision
+
+PM completed independent reconciliation of the OM-ORD-024 Engineering report and OM-ORD-025 Design report. PM Decision 18 is recorded at Issue #5 comment [8144XXXXXX] (publication locator pending post-commit verification). Exact PM-owned artifact: `ASSESSMENTS/PM_DECISION_OM024_025_RECONCILED_FIRST_RC_ARCHITECTURE_REVISION_2026-12-28.md`, commit `1a8e008f6b81413f3fa09e6193918f2dc5dc964c`, blob `dd2fc42ae43e113c77d1edc2c1ffadc2549afa69`.
+
+**Departmental evidence:**
+- OM-ORD-024 Engineering receipt [8144213443] PASS; report [8144442700] PARTIAL / documentary contract proposed / not implemented or target-verified. Its five-state resource table passes at documentary-contract level and Broker ProcessFactory replacement is internally coherent as proposed text. Guardian/service comparison is complete but intentionally selects no supervisor.
+- OM-ORD-025 Design receipt [8144180062] PASS; report [8144200145] COMPLETE. The correction supplies per-case repetition means then equal applicable-case weighting, explicit frozen C2 variants and repetitions, worksheet fields and reviewer/unresolved handling. It produced no real model scores.
+- QC-ENG-ARCH-007 remains PARTIAL [8143885621], exact report commit/blob `ab2bd07e213b19ba2673530c2161e0f7a560dc60` / `f394ca1933f634c9bf2a761652bf3f00bdc0090d`; receipt [8143850628] passed.
+
+PM selects the no-independent-supervisor/HGC-observer baseline for first RC. Do not add a per-user-session Guardian or Session 0 SCM service. HGC retains only the restricted read-only process observer handle; no duplicate Job observer handle is permitted. Broker remains sole owner of native ProcessFactory and process/thread/Job lifecycle handles. The bounded CLI worker Job's KILL_ON_JOB_CLOSE behavior is not extended to the persistent interactive server/model. If required process/descendant/output evidence is lost, BlockedUnresolved remains; no blind retry, policy restore, resource reuse or new generation.
+
+The five resource states are carried forward: ExpectedWarmIdle; ObservedPassiveResidency; ActiveOrphanOrWork; UnknownOrUnstable; ExitedButResourceStateUnknown. Stable, observable passive RAM/VRAM occupancy may remain until controlled reboot, but does not prove workload completion, ownership, resource reuse or InteractiveReady. Fresh source evidence is required; no numeric CPU/GPU threshold is invented. Host stability, workload outcome, resource reusability and InteractiveReady are four separate determinations.
+
+PM adopts the proposed Broker-owned ProcessFactory replacement for a later controlled PR18 architecture document revision. P6 §4.5.2, dependent P6 §4.5/.1/.3, no-handoff/oracle/tests, ADR §5.2.4 and Engineering Rolling Slate §17.4/§18 must be reconciled together. PR18 remains unchanged as a predecessor source input. PR16/18/19 remain read-only and unchanged.
+
+PM adopts Design's scoring aggregation: arithmetic mean of final repetition scores within each applicable case first; then equal arithmetic mean across the frozen applicable case means for each dimension. Every case has at least two repetitions; C4/C5 at least three. C2 must be frozen as GENERAL_CONVERSATION (default, RPG N/A) or RPG_CONTINUITY with predeclared context/oracle. Diagnostic-only reruns cannot alter the primary sample. Weights remain 25/20/20/20/15; the at-least-3.0-per-dimension, zero-critical-failure, no-more-than-five-weighted-points-below-baseline promotion threshold remains unchanged.
+
+PM18 is the current reconciled first-RC architecture proposal, not final architecture acceptance. No further QC is dispatched by this decision; any QC requires a separate exact-pin order. Ingress/no-bypass/WFP, same-user CLI residual, adapter-specific cancellation, P6-A security, target process/descendant/output/GPU/Vulkan hand-back, baseline identity, offline manifest/staging/preflight, semantic execution, 72-hour demonstration and release acceptance remain open gates.
+
+**Preserve:** PM14/15/16/17/18; PR16/18/19 unchanged; model/runtime identities and qualification history; Open WebUI data; `E:\RAG`; prepared 72-job campaign. No implementation, tests/harness/CI, target/service/process/Open WebUI inspection, runtime/model operation, power/RAG/campaign activity, PR16/18/19 edit, merge, release or Executioner work is authorized.
+
+**Decision pins:** PM17 `cd68fa55a31094150a06c16b16b1e9c483bb6624` / `8f4148875808b34fa67dbb45e933effec736d3b0`; PM16 `8d10a160f182d3da412291ae576df8076779dad3` / `54faaf4d36bbcffa93014ebe1e9d384f64f96091`; QC-007 `ab2bd07e213b19ba2673530c2161e0f7a560dc60` / `f394ca1933f634c9bf2a761652bf3f00bdc0090d`; PM18 `1a8e008f6b81413f3fa09e6193918f2dc5dc964c` / `dd2fc42ae43e113c77d1edc2c1ffadc2549afa69`. Live refs at PM18: main `1fb1448b3d5cefcb42e8e716bb8e1d9432af4765`; PR #9 head `1a8e008f6b81413f3fa09e6193918f2dc5dc964c`, base `7e4764ae7cb26f31debb9ca440d52af37dd91248`; PR #16 `83e9dcbe8155a8b91d1af60bc308428c88c38c61`; PR #18 `e77ed09c41971d3208715ead26d22c0dda7e1eba`; PR #19 `823cdc37801ac108eff7f3a7eab4d4d0f127ca79`. Re-fetch all pins before further work and stop on mismatch.
