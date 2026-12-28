@@ -293,6 +293,11 @@ $live.ProcessCreationFileTimeUtc=[Int64]1234567891;$live.DispatchId='';$live.Rec
 $live.HttpGenerationDispatchCount=0;$live.HttpRequestBytesCommittedCount=0;$live.ProcessStartCount=0;$live.ProcessCreatedCount=0
 $live.ResumeAuthorizationCommitCount=0;$live.BrokerResumeThreadApiEntryCount=0;$live.BrokerResumeThreadApiReturnCount=0;$live.ProcessResumedCount=0;$live.GenerationCount=0
 $live.ProcessorPolicy=New-LocalAIHgcProcessorPolicyRecord -Scheme $script:OriginalScheme -OriginalAC 100 -OriginalDC 100 -MaximumPerformancePercent 80
+foreach($side in @('AC','DC')){
+    $live.ProcessorPolicy.$side.ApplyWriteAttempted=$true
+    $live.ProcessorPolicy.$side.Status='AppliedVerified'
+    $live.ProcessorPolicy.$side.AppliedReadbackValue=[UInt32]80
+}
 $script:PriorOwnerProcessIdentity=[pscustomobject]@{QuerySucceeded=$true;Exists=$true;ProcessId=424243;ProcessCreationFileTimeUtc=[Int64]1234567891;OwnerSid=$script:CurrentSid}
 $traceBefore=$script:Trace.Count
 $liveRecovery=Recover-LocalAIHgcAbandonedBenchmarkTransaction -Active $live -ActivePath $script:FixtureActivePath -JournalRoot $script:FixtureRoot -CurrentOwnerSid $script:CurrentSid
