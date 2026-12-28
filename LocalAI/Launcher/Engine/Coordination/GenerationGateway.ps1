@@ -328,6 +328,40 @@ function Get-LocalAIGatewayVerifiedEvidenceArtifact {
     }
 }
 
+function Test-LocalAIGatewayEvidencePairDistinct {
+    param(
+        [Parameter(Mandatory=$true)]$Positive,
+        [Parameter(Mandatory=$true)]$Negative
+    )
+    if ([string]$Positive.EvidenceId -eq [string]$Negative.EvidenceId -or
+        [string]$Positive.RunId -eq [string]$Negative.RunId -or
+        [string]::Equals([string]$Positive.RelativePath,[string]$Negative.RelativePath,[System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Positive and negative Gateway evidence must be distinct immutable artifacts from distinct runs.'
+    }
+    return $true
+}
+
+function Test-LocalAIGatewayPolicyWindow {
+    param(
+        [Parameter(Mandatory=$true)][string]$VerifiedAtUtc,
+        [Parameter(Mandatory=$true)][string]$ExpiresAtUtc,
+        [Parameter(Mandatory=$true)][int]$MaximumAgeHours,
+        [Parameter(Mandatory=$true)][DateTimeOffset]$NowUtc
+    )
+    if ($MaximumAgeHours -lt 1 -or $MaximumAgeHours -gt 168) {
+        throw 'Gateway evidence maximum age must be between 1 and 168 hours.'
+    }
+    $verifiedAt = ConvertTo-LocalAIGatewayUtcTimestamp -Value $VerifiedAtUtc -FieldName 'Policy VerifiedAtUtc'
+    $expiresAt = ConvertTo-LocalAIGatewayUtcTimestamp -Value $ExpiresAtUtc -FieldName 'Policy ExpiresAtUtc'
+    if ($verifiedAt -gt $NowUtc.AddMinutes(5) -or $verifiedAt -lt $NowUtc.AddHours(-$MaximumAgeHours)) {
+        throw 'Gateway endpoint enforcement verification is stale or future-dated.'
+    }
+    if ($expiresAt -le $NowUtc -or $expiresAt -gt $verifiedAt.AddHours($MaximumAgeHours)) {
+        throw 'Gateway endpoint enforcement policy is expired or has an invalid expiry interval.'
+    }
+    return [pscustomobject]@{VerifiedAtUtc=$verifiedAt;ExpiresAtUtc=$expiresAt}
+}
+
 function Test-LocalAIGatewayNoBypassGate {
     param([Parameter(Mandatory=$true)][string]$WorkspaceRoot)
 
@@ -387,18 +421,10 @@ function Test-LocalAIGatewayNoBypassGate {
     Test-LocalAIGatewayRuntimeBuildMap -RuntimeBuilds $policy.RuntimeBuilds -ExpectedRuntimeBuilds $requiredRuntimeBuilds -FieldName 'Policy RuntimeBuilds' | Out-Null
 
     $maximumAgeHours = [int]$policy.EvidenceMaxAgeHours
-    if ($maximumAgeHours -lt 1 -or $maximumAgeHours -gt 168) {
-        throw 'Gateway evidence maximum age must be between 1 and 168 hours.'
-    }
     $now = [DateTimeOffset]::UtcNow
-    $verifiedAt = ConvertTo-LocalAIGatewayUtcTimestamp -Value ([string]$policy.VerifiedAtUtc) -FieldName 'Policy VerifiedAtUtc'
-    $expiresAt = ConvertTo-LocalAIGatewayUtcTimestamp -Value ([string]$policy.ExpiresAtUtc) -FieldName 'Policy ExpiresAtUtc'
-    if ($verifiedAt -gt $now.AddMinutes(5) -or $verifiedAt -lt $now.AddHours(-$maximumAgeHours)) {
-        throw 'Gateway endpoint enforcement verification is stale or future-dated.'
-    }
-    if ($expiresAt -le $now -or $expiresAt -gt $verifiedAt.AddHours($maximumAgeHours)) {
-        throw 'Gateway endpoint enforcement policy is expired or has an invalid expiry interval.'
-    }
+    $policyWindow = Test-LocalAIGatewayPolicyWindow -VerifiedAtUtc ([string]$policy.VerifiedAtUtc) -ExpiresAtUtc ([string]$policy.ExpiresAtUtc) -MaximumAgeHours $maximumAgeHours -NowUtc $now
+    $verifiedAt = $policyWindow.VerifiedAtUtc
+    $expiresAt = $policyWindow.ExpiresAtUtc
     if (-not ($policy.Evidence -is [System.Collections.IDictionary])) {
         throw 'Gateway endpoint enforcement policy has no signed evidence descriptor map.'
     }
@@ -408,9 +434,7 @@ function Test-LocalAIGatewayNoBypassGate {
 
     $positive = Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $root -EvidenceRootRelativePath ([string]$policy.EvidenceRootRelativePath) -Descriptor $policy.Evidence.Positive -ExpectedEvidenceType 'GatewayPositiveRoutesAccepted' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours $maximumAgeHours
     $negative = Get-LocalAIGatewayVerifiedEvidenceArtifact -WorkspaceRoot $root -EvidenceRootRelativePath ([string]$policy.EvidenceRootRelativePath) -Descriptor $policy.Evidence.Negative -ExpectedEvidenceType 'UnauthorizedDirectRuntimeDenied' -Policy $policy -VerifiedAtUtc $verifiedAt -NowUtc $now -MaximumAgeHours $maximumAgeHours
-    if ($positive.EvidenceId -eq $negative.EvidenceId -or $positive.RunId -eq $negative.RunId -or [string]::Equals($positive.RelativePath,$negative.RelativePath,[System.StringComparison]::OrdinalIgnoreCase)) {
-        throw 'Positive and negative Gateway evidence must be distinct immutable artifacts from distinct runs.'
-    }
+    Test-LocalAIGatewayEvidencePairDistinct -Positive $positive -Negative $negative | Out-Null
 
     return [pscustomobject]@{
         State='TargetVerified'
