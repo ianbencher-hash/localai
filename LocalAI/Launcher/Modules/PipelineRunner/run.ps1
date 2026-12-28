@@ -989,6 +989,7 @@ function Resolve-PipelineCampaignInput {
     return [pscustomobject]@{Text=$inputText;Path=$path;SourceSHA256=$sourceHash;InputSHA256=$inputHash}
 }
 function Invoke-PipelineBenchmarkCampaign {
+    throw 'Legacy standalone PipelineRunner benchmark campaigns are not a first-RC generation ingress. Use the PM36 generated matrix through HGC/P6-B; no legacy campaign state was read or changed.'
     $manifestPath=Join-Path $WorkspaceRoot 'Config\Benchmarks\Pipelines\Matched_MultiModel_Support_Pilot_v0160.json'
     if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw ('Matched pipeline pilot manifest is missing: '+$manifestPath) }
     $manifest=Get-LocalAIJsonFile -Path $manifestPath

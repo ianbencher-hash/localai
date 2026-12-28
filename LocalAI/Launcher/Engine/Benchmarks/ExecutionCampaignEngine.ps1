@@ -53,6 +53,18 @@ function New-ECBenchmarkGenerationOrigin {
 }
 function Begin-ECBenchmarkSession {
     param([Parameter(Mandatory=$true)][string]$Phase,[Parameter(Mandatory=$true)]$Job)
+    $brokerPath=Join-Path $PSScriptRoot '..\Coordination\ProcessBroker.ps1'
+    if(-not(Test-Path -LiteralPath $brokerPath -PathType Leaf)){
+        throw 'Protected benchmark admission is unavailable: the P6-B same-session ProcessBroker implementation is not present. No runtime launch, processor-policy change or generation dispatch was attempted.'
+    }
+    . $brokerPath
+    if(-not (Get-Command -Name Get-LocalAIProcessBrokerStatus -ErrorAction SilentlyContinue)){
+        throw 'Protected benchmark admission is unavailable: ProcessBroker did not expose its authenticated live-session status contract.'
+    }
+    $brokerStatus=Get-LocalAIProcessBrokerStatus -WorkspaceRoot $script:ECWorkspace
+    if(-not [bool]$brokerStatus.Authenticated -or -not [bool]$brokerStatus.Ready){
+        throw ('Protected benchmark admission is blocked by ProcessBroker: '+[string]$brokerStatus.Reason)
+    }
     $origin=[pscustomobject]@{
         OriginKind='BenchmarkCampaign';RequestId=[Guid]::NewGuid().ToString('N')
         WorkspaceId='LocalAI.ExecutionCampaign';CampaignId=[string]$script:ECManifest.CampaignId
@@ -1400,6 +1412,7 @@ function Resume-ECHeldLane {
     Save-ECCampaignState -State $state
 }
 function Invoke-ECQwen4TechnicalQualification {
+    throw 'Qwen4 technical qualification is outside the first-RC model/runtime scope and has no authenticated HGC/P6-B Broker path. It is unavailable in protected mode.'
     Assert-ECNoKoboldRuntime
     $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent)
     try{
