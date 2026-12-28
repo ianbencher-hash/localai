@@ -2185,3 +2185,19 @@ Exact source inputs re-fetched at decision:
 - KoboldCpp source reviewed: candidate v1.127.1 commit `e44117d70a35033d38ba231ba7930f167ead5358`; installed target version unknown.
 
 No source implementation, tests/harness, target inspection, API/process/server operation, provisioning, power, runtime/model installation/build/launch, inference, benchmark/queue/campaign, RAG, merge, release or Executioner activity is authorized. The prepared 72-job campaign, model/runtime identities, qualification history and accepted Product Goal-Line v0.1.0 remain unchanged.
+
+
+
+## PM Decision 2026-12-28-14 — reconciled first-RC architecture submitted for targeted QC
+
+PM reconciled Design OM-ORD-018 [Issue #5 comment 8140068817], Engineering OM-ORD-019 [8141162481] and the historical frontend/backend handoff [8141808330] into ASSESSMENTS/PM_DECISION_RECONCILED_FIRST_RC_ARCHITECTURE_2026-12-28.md, document ID PM-DECISION-2026-12-28-14, blob 042a3b6b4c5a7132dd8809f2b0f991c081b53528, commit 3608c6fe635f5b8b4288ce11249d7e66aafb9185.
+
+PM Decision 14 establishes one reconciled first-RC architecture baseline for targeted QC, not final architecture acceptance. It preserves PM11 Option F via Option D; first-class AI Assistant; KoboldCpp baseline fallback; Qwen3.6/RustingStrata v1.8.9 as source-feasible first integration candidate; HGC/Generation Gateway as sole supported generation admission/outcome boundary; persistent interactive server/model; separately supervised technical/CLI worker; bounded RPG continuity workflow; compact quality pack; offline bundle and 72-hour offline acceptance demonstration. Qwen4 is deferred. Design's proposed quality threshold is ratified for later release evaluation: >=3/4 each semantic dimension, no critical failure, and no more than five weighted points below baseline overall. No benchmark has been run and no acceptance criterion is claimed passed.
+
+Open WebUI evidence is separated by provenance: (1) user-recalled historical Open WebUI frontend/KoboldCpp backend use and initial RAG indexing; (2) canonical-main ChatEnvironment source co-starts/configures KoboldCpp and Open WebUI but does not prove request routing; (3) current target endpoint/provider and HGC mediation remain unverified. Do not describe Open WebUI as unused or never configured; do not assume current traffic passes through HGC. Single Model Launcher/KoboldCpp remains a distinct route. No target/database/log/API inspection was performed or authorized.
+
+PM also adopts exact OS process-object observation as authoritative evidence of termination for the exact server process: retained process handle, signalled wait and exit-status corroboration; track descendants separately. API health/timeout is readiness/responsiveness evidence, not process-exit proof. Parent exit does not prove child exit; PID/name/port and Job Object KILL_ON_JOB_CLOSE alone are insufficient. Request cancellation, model unload, server shutdown, forced termination and resource/readiness recovery remain distinct.
+
+Staffing: no second Engineering department is authorized now. After QC and final architecture disposition, PM may consider retaining current Engineering on its long-term assignment and assigning a separable first-RC implementation to a new department with clean pinned workspace and exclusive component ownership. This is not a dispatch.
+
+PM authorizes OM to register/dispatch targeted read-only QC of Decision 14 only. QC reports directly to PM. No implementation, tests, target inspection, Open WebUI DB/config/log collection, endpoint probing, runtime/power/RAG operations, E:\RAG access/change, campaign change, second Engineering dispatch, merge, release or Executioner work. Preserve Product Goal-Line v0.1.0, PR #16/#18 as unmodified inputs, model/runtime identities, qualification history and 72-job campaign. QC may return PARTIAL/FAIL; PM retains final architecture acceptance and subsequent authorization.
