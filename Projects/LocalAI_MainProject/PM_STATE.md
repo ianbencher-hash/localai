@@ -1,18 +1,19 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-28 (PM Decision 20 integrated; PM19 controlled document revision submitted as PR #20; QC-ENG-ARCH-009 dispatched; final architecture acceptance and implementation/target authorization remain withheld).
+**Last updated:** 2026-12-28 (QC-ENG-ARCH-009-R1 reissued under PM20 after receipt hard stop; PR #9 rolling continuity reference removed from exact-pin gate; final architecture acceptance and implementation/target authorization remain withheld).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
 
-## Current PM checkpoint — 2026-12-28 (PM Decision 20; QC-ENG-ARCH-009 active)
+## Current PM checkpoint — 2026-12-28 (PM Decision 20; QC-ENG-ARCH-009-R1 reissued)
 
 **This is the controlling current PM checkpoint.** It supersedes older operational snapshots and stale next-action/await wording where they conflict. Earlier material remains historical evidence and provenance.
 
 ### Current authority and disposition
 
 - **Latest PM authority:** PM Decision 20, Issue #5 [comment 8145711098](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8145711098). PM authorizes the PM19 controlled documentary revision for independent QC review only. Final first-RC architecture acceptance remains **WITHHELD**.
-- **QC-ENG-ARCH-009 dispatch:** Issue #5 [comment 8145723928](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8145723928). QC must independently re-fetch all pins, post an exact-pin receipt, then review the three PM19 revised documents and report directly to PM. QC scope is documentary/source review only.
+- **QC-ENG-ARCH-009 original dispatch and stop:** [comment 8145723928](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8145723928); QC correctly stopped before substantive review at receipt [8145881880](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8145881880) because PR #9/PM_STATE moved.
+- **QC-ENG-ARCH-009-R1 corrected dispatch:** [comment 8146023389](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8146023389), reissued under PM Decision 20. It explicitly withdraws PR #9/PM_STATE from the mandatory exact-pin receipt set because this is mutable PM continuity material, not a technical source dependency. All primary PR #20/PR #18/PR #16/PR #19/main pins and the full documentary scope remain mandatory. QC must post a fresh exact-pin receipt before substantive review; no substantive assessment has yet been performed.
 - **PM Decision 19:** [8145233225](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8145233225). It accepts QC-008 as PARTIAL and governs the technical corrections integrated into PR #20.
 - **PM Decision 18 predecessor:** [8144576273](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8144576273), commit `1a8e008f6b81413f3fa09e6193918f2dc5dc964c`, blob `dd2fc42ae43e113c77d1edc2c1ffadc2549afa69`.
 - **QC-ENG-ARCH-008:** receipt [8144920683](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8144920683), PASS; report [8145104792](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8145104792), PARTIAL; exact report commit `77fff3f0144dc1ea5f5017f50f1dc28d6a4b1a63`, blob `fafc90273b89e22d5e623b11a5cdd7e5cc8ad185`.
@@ -33,7 +34,7 @@
 ### Current live refs and preserved inputs
 
 - Canonical `main`: `1fb1448b3d5cefcb42e8e716bb8e1d9432af4765`.
-- PR #9: open/draft/unmerged, branch `project-continuity-context-2026-12-26`; pre-this-update head `9365054bcc8900f8a2e21362245460fb2bb6a439`; base `main@7e4764ae7cb26f31debb9ca440d52af37dd91248`; 26 changed paths. Previous PM_STATE blob `0a0a04d877571b3a2ef11532e6734247c82931c0`. This PM20 continuity update creates a new PR #9 head; re-fetch the branch after the write rather than treating the pre-update head as current.
+- PR #9: open/draft/unmerged, branch `project-continuity-context-2026-12-26`, 26 changed paths. It remains a mutable continuity record. PR #9 and PM_STATE are preserved but are deliberately excluded from the QC-009-R1 mandatory exact-pin receipt set; changes to them do not invalidate the technical PR #20 review. Re-fetch them for current PM continuity, not as a technical review gate.
 - PR #16: open/non-draft/unmerged head `83e9dcbe8155a8b91d1af60bc308428c88c38c61`, base `qwen36-semantic-pilot-readiness-v0.1@64e15eebab04608872ad076198a9189541f9000f`, 30 paths.
 - PR #18: open/draft/unmerged head `e77ed09c41971d3208715ead26d22c0dda7e1eba`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`, five paths.
 - PR #19: open/draft/unmerged head `823cdc37801ac108eff7f3a7eab4d4d0f127ca79`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`, one path.
@@ -41,8 +42,8 @@
 
 ### Current ownership, next action and authorization
 
-- **Next action:** QC completes the independent exact-pin receipt and documentary assessment under QC-ENG-ARCH-009, then reports directly to PM. Hard STOP on any mismatch.
-- **Engineering:** STOPPED. **Design:** STOPPED. **OM:** no new work order. **QC:** QC-ENG-ARCH-009 active, read-only documentary review only.
+- **Next action:** QC independently re-fetches the mandatory QC-009-R1 source set and posts a fresh receipt, then performs the authorized read-only documentary assessment and reports directly to PM. Hard STOP on any primary-source mismatch; PR #9/PM_STATE movement alone is not a stop.
+- **Engineering:** STOPPED. **Design:** STOPPED. **OM:** no new work order. **QC:** QC-ENG-ARCH-009-R1 active, but substantive review has not started; read-only documentary review only after fresh receipt.
 - PM alone retains final architecture acceptance, implementation/target and release authority. PR #20 remains draft and unmerged pending QC/PM disposition.
 - No implementation, prototypes, source/config/installer changes outside this document-only PM revision, test/harness/CI construction or execution, target/workstation/process/service/Open WebUI inspection, API/server/runtime/model operation, downloads/install/build/launch/inference/qualification, power/provisioning, RAG/`E:\\RAG`, benchmark/queue/campaign operation or modification, PR #16/#18/#19 edits, merge, release or Executioner work is authorized.
 - Preserve PM14–PM20, QC-ENG-ARCH-007/008/009 records, PR #9/#16/#18/#19/#20 and pinned inputs, model/runtime identities and qualification history, Open WebUI data, `E:\\RAG` and the prepared 72-job campaign.
