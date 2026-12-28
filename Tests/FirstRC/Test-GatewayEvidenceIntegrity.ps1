@@ -278,6 +278,81 @@ Assert-Rejected {
     Get-LocalAIGatewayContainedEvidenceFile -WorkspaceRoot $workspace -EvidenceRootRelativePath 'Evidence\NoBypass' -EvidenceRelativePath 'linked\negative.json'
 } 'Reparse-point evidence path must be rejected.'
 
+$trustDirectory = Join-Path $workspace 'Config\Trust'
+New-Item -ItemType Directory -Path $trustDirectory -Force | Out-Null
+$releaseTrustPath = Join-Path $trustDirectory 'CoordinationReleaseTrust.psd1'
+[System.IO.File]::WriteAllText($releaseTrustPath,"@{ SchemaVersion = 1; TrustId = 'LOCALAI_COORDINATION_RELEASE_TRUST' }",[System.Text.UTF8Encoding]::new($false))
+$script:GatewayTestSigner = [pscustomobject]@{
+    Thumbprint = ('A' * 40)
+    NotBefore = (Get-Date).AddDays(-2)
+    NotAfter = (Get-Date).AddDays(20)
+}
+$script:GatewayTestSignatureValid = $true
+function Get-AuthenticodeSignature {
+    param([Parameter(Mandatory=$true)][string]$FilePath)
+    return [pscustomobject]@{
+        Status = $(if ($script:GatewayTestSignatureValid) { 'Valid' } else { 'HashMismatch' })
+        SignerCertificate = $script:GatewayTestSigner
+    }
+}
+function Get-LocalAIHgcEnrollmentTrust {
+    param([Parameter(Mandatory=$true)][string]$WorkspaceRoot)
+    return [pscustomobject]@{
+        Trust = [pscustomobject]@{ PackageSignerThumbprint = $script:GatewayTestSigner.Thumbprint }
+    }
+}
+function Get-CimInstance {
+    param([string]$ClassName,[string[]]$Property)
+    return [pscustomobject]@{ BuildNumber = '22631' }
+}
+$positiveBytes = [System.IO.File]::ReadAllBytes($positivePath)
+$negativeBytes = [System.IO.File]::ReadAllBytes($negativePath)
+$policyVerifiedAt = $now.AddMinutes(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",[System.Globalization.CultureInfo]::InvariantCulture)
+$policyExpiresAt = $now.AddHours(24).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",[System.Globalization.CultureInfo]::InvariantCulture)
+$policyText = @"
+@{
+    SchemaVersion = 1
+    EnforcementId = 'LOCALAI_RUNTIME_ENDPOINT_ENFORCEMENT'
+    State = 'TargetVerified'
+    PolicyRevision = 'wfp-r1'
+    VerifiedWindowsBuild = '22631'
+    GatewayCommitSha = '$gatewayCommit'
+    GatewayScriptSha256 = '$gatewayHash'
+    EvidenceRootRelativePath = 'Evidence\NoBypass'
+    VerifiedAtUtc = '$policyVerifiedAt'
+    ExpiresAtUtc = '$policyExpiresAt'
+    EvidenceMaxAgeHours = 24
+    RuntimeBuilds = @{
+        KoboldCpp = '$($runtimeBuilds.KoboldCpp)'
+        'RustingStrata-1.8.9-Vulkan' = '$($runtimeBuilds['RustingStrata-1.8.9-Vulkan'])'
+    }
+    Evidence = @{
+        Positive = @{
+            RelativePath = 'positive.json'
+            ByteLength = $($positiveBytes.LongLength)
+            Sha256 = '$(Get-LocalAIGatewaySha256FromBytes -Bytes $positiveBytes)'
+            RunId = '$($positive.RunId)'
+            EvidenceId = '$($positive.EvidenceId)'
+        }
+        Negative = @{
+            RelativePath = 'negative.json'
+            ByteLength = $($negativeBytes.LongLength)
+            Sha256 = '$(Get-LocalAIGatewaySha256FromBytes -Bytes $negativeBytes)'
+            RunId = '$($negative.RunId)'
+            EvidenceId = '$($negative.EvidenceId)'
+        }
+    }
+}
+"@
+$policyPath = Join-Path $trustDirectory 'RuntimeEndpointEnforcement.psd1'
+[System.IO.File]::WriteAllText($policyPath,$policyText,[System.Text.UTF8Encoding]::new($false))
+$gateResult = Test-LocalAIGatewayNoBypassGate -WorkspaceRoot $workspace
+Assert-True ($gateResult.State -eq 'TargetVerified') 'The complete signed-policy/evidence admission path should accept valid positive and negative artifacts.'
+Assert-True ($gateResult.PositiveTestRunId -eq $positive.RunId -and $gateResult.NegativeTestRunId -eq $negative.RunId) 'The complete admission path should return both exact evidence RunIds.'
+$script:GatewayTestSignatureValid = $false
+Assert-Rejected { Test-LocalAIGatewayNoBypassGate -WorkspaceRoot $workspace } 'Invalid Authenticode state must fail the complete admission path.'
+$script:GatewayTestSignatureValid = $true
+
 $script:GatewayText = Get-Content -LiteralPath $gatewayPath -Raw
 Assert-True ($script:GatewayText.Contains('X509RevocationMode]::Offline')) 'Signer verification must use cached revocation data for offline operation.'
 Assert-True ($script:GatewayText.Contains('RevocationStatusUnknown')) 'Unknown certificate revocation status must be rejected.'
