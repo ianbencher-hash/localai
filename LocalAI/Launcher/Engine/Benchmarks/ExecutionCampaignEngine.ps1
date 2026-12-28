@@ -1741,13 +1741,11 @@ function Invoke-ECKestrelDirectGemma {
     }
     $runnerPath=Join-Path $script:ECWorkspace 'Launcher\Modules\PipelineRunner\run.ps1'
     if(-not(Test-Path -LiteralPath $runnerPath -PathType Leaf)){throw 'PipelineRunner module is missing.'}
-    $ceiling=$null
-    if(Test-Path -LiteralPath $script:ECCeilingPath -PathType Leaf){
-        $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent)
-    }
     $job.Status='Running';$job.Attempts=[int]$job.Attempts+1;$job.StartedAt=(Get-Date).ToString('o');Save-ECCampaignState -State $state
+    $benchmarkLease=Begin-ECBenchmarkSession -Phase 'KESTREL_DIRECT_GEMMA' -Job $job
+    $sessionOutcome='Completed'
     try{
-        $returned=@(& $runnerPath -WorkspaceRoot $script:ECWorkspace -ModuleRoot (Split-Path -Parent $runnerPath) -RunPipelineId ([string]$ready.Definition.Id) -RunBenchmarkCampaignId ([string]$script:ECManifest.KestrelDirectComparator.CampaignId) -RunBenchmarkConditionRole 'DirectGemma' -RunBenchmarkCampaignJobId ([string]$job.JobId) -RunBenchmarkReplicationIndex 1 -RunNonInteractiveBenchmark)
+        $returned=@(& $runnerPath -WorkspaceRoot $script:ECWorkspace -ModuleRoot (Split-Path -Parent $runnerPath) -RunPipelineId ([string]$ready.Definition.Id) -RunBenchmarkCampaignId ([string]$script:ECManifest.KestrelDirectComparator.CampaignId) -RunBenchmarkConditionRole 'DirectGemma' -RunBenchmarkCampaignJobId ([string]$job.JobId) -RunBenchmarkReplicationIndex 1 -RunBenchmarkSessionLease $benchmarkLease -RunNonInteractiveBenchmark)
         $summary=@($returned|Where-Object {$null -ne $_ -and $null -ne $_.PSObject.Properties['RunJsonPath']}|Select-Object -Last 1)
         if($summary.Count -ne 1 -or -not(Test-Path -LiteralPath ([string]$summary[0].RunJsonPath) -PathType Leaf)){throw 'PipelineRunner returned no durable run archive.'}
         $runPath=[string]$summary[0].RunJsonPath
@@ -1792,10 +1790,8 @@ function Invoke-ECKestrelDirectGemma {
         Save-ECCampaignState -State $state
         throw
     }finally{
-        if($null -ne $ceiling){
-            $restore=Restore-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace
-            Write-Host ('Direct Gemma temporary processor ceiling restore: '+$restore.Status+' | '+$restore.Message) -ForegroundColor Green
-        }
+        if([bool]$benchmarkLease.Blocked){$sessionOutcome='OutcomeUnknown'}
+        Complete-ECBenchmarkSession -Lease $benchmarkLease -Outcome $sessionOutcome -ErrorSummary $(if($sessionOutcome -eq 'OutcomeUnknown'){'Direct Gemma pipeline dispatch or downstream process cleanup remains unresolved.'}else{''}) | Out-Null
     }
 }
 
