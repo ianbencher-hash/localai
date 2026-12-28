@@ -797,25 +797,124 @@ function Get-LocalAIHostGenerationCoordinatorStatus {
     }
 }
 
+
 function Begin-LocalAIBenchmarkSession {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory=$true)][string]$WorkspaceRoot,
         [Parameter(Mandatory=$true)]$Origin,
-        [Parameter(Mandatory=$true)][int]$MaximumPerformancePercent,
-        [Parameter(Mandatory=$true)][string]$FrozenPolicyHash
+        [Parameter(Mandatory=$true)][ValidateRange(20,99)][int]$MaximumPerformancePercent,
+        [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$FrozenPolicyHash,
+        [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$FrozenPlanHash
     )
-    if ([int]$MaximumPerformancePercent -lt 20 -or [int]$MaximumPerformancePercent -gt 99) {
-        return [pscustomobject]@{Status='Blocked';Lease=$null;Reason='Benchmark ceiling must remain within the existing 20–99 range.'}
+    $providerPath=Join-Path $PSScriptRoot 'HostProcessorPolicyTransaction.ps1'
+    if (-not (Test-Path -LiteralPath $providerPath -PathType Leaf)) {
+        return [pscustomobject]@{Status='CoordinatorUnavailable';Lease=$null;Reason='The P6-A host processor-policy transaction provider is missing.'}
     }
-    if ([string]$Origin.OriginKind -notin @('BenchmarkCampaign','FormalQualification')) {
-        return [pscustomobject]@{Status='Blocked';Lease=$null;Reason='BenchmarkSession requires BenchmarkCampaign or FormalQualification origin.'}
-    }
-    # P6-A benchmark processor transaction implementation is a separate
-    # dependency of this admission path. It must be present and verified; no
-    # helper-exists flag or silent bypass is accepted.
     if (-not (Get-Command -Name Start-LocalAIHostProcessorPolicyTransaction -ErrorAction SilentlyContinue)) {
-        return [pscustomobject]@{Status='Blocked';Lease=$null;Reason='The P6-A host-wide processor transaction provider is not yet implemented. No benchmark generation is permitted.'}
+        . $providerPath
     }
-    return [pscustomobject]@{Status='Blocked';Lease=$null;Reason='BenchmarkSession integration is intentionally disabled until the P6-A journal/AC/DC provider is verified in the same lease lifecycle.'}
+    $originCheck=Test-LocalAIHgcOrigin -Origin $Origin -PayloadSha256 $FrozenPlanHash
+    if (-not $originCheck.Valid -or $originCheck.OriginKind -notin @('BenchmarkCampaign','FormalQualification')) {
+        return [pscustomobject]@{Status='Blocked';Lease=$null;Reason=('Invalid benchmark-session origin: '+(@($originCheck.Errors)-join ','))}
+    }
+    $mutex=$null;$ownsMutex=$false;$retainMutex=$false
+    try {
+        $context=Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $WorkspaceRoot
+        $identity=$context.Identity
+        if ([int]$identity.ProcessId -ne $PID -or [int]$identity.ManagedThreadId -ne [System.Threading.Thread]::CurrentThread.ManagedThreadId) {
+            throw 'The verified HGC owner identity does not match the current synchronous PowerShell process/thread.'
+        }
+        $script:LocalAIHgcCurrentHostId=[string]$identity.HostId
+        $script:LocalAIHgcCurrentOwnerSid=[string]$context.OwnerSid
+        $script:LocalAIHgcProvisioningPrincipalSid=[string]$context.ProvisioningPrincipalSid
+        if ([string]$identity.OwnerSid -ne [string]$context.OwnerSid) { throw 'The current identity differs from the enrolled OwnerSid.' }
+        $journalRoot=Get-LocalAIHgcJournalRoot -ProvisioningPrincipalSid $context.ProvisioningPrincipalSid
+        $mutex=Open-LocalAIHgcVerifiedMutex -EnrollmentContext $context
+        $abandoned=$false
+        try { $ownsMutex=$mutex.WaitOne(0) }
+        catch [System.Threading.AbandonedMutexException] { $ownsMutex=$true;$abandoned=$true }
+        if (-not $ownsMutex) {
+            $mutex.Dispose()
+            return [pscustomobject]@{Status='Busy';Lease=$null;Reason='The host-wide HGC generation lane is occupied. No baseline or processor setting was read.'}
+        }
+        $journal=Read-LocalAIHgcJournal -JournalRoot $journalRoot
+        $active=$journal.Active
+        if ([string]$active.State -notin @('Free','RestoredVerified')) {
+            $recovery=Recover-LocalAIHgcAbandonedBenchmarkTransaction -Active $active -ActivePath $journal.ActivePath -JournalRoot $journalRoot -CurrentOwnerSid ([string]$context.OwnerSid) -AbandonedMutexObserved:$abandoned
+            if (-not [bool]$recovery.Durable) {
+                $retainMutex=$true
+                return [pscustomobject]@{Status='BlockedUnresolved';Lease=$null;Reason=[string]$recovery.Reason}
+            }
+            if (-not [bool]$recovery.Recovered) {
+                $blocker=Read-LocalAIHgcJournal -JournalRoot $journalRoot
+                if ([string]$blocker.Active.State -ne 'BlockedUnresolved') {
+                    $blocker.Active.State='BlockedUnresolved'
+                    $blocker.Active.UnresolvedBlocker=[string]$recovery.Reason
+                    $blocker.Active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+                    Write-LocalAIHgcAtomicJson -Path $blocker.ActivePath -Value $blocker.Active
+                }
+                return [pscustomobject]@{Status='BlockedUnresolved';Lease=$null;Reason=[string]$recovery.Reason}
+            }
+            $journal=Read-LocalAIHgcJournal -JournalRoot $journalRoot
+            if ([string]$journal.Active.State -ne 'RestoredVerified') {
+                $retainMutex=$true
+                return [pscustomobject]@{Status='BlockedUnresolved';Lease=$null;Reason='Same-owner recovery did not end in RestoredVerified.'}
+            }
+        }
+        $begin=Start-LocalAIHostProcessorPolicyTransaction -Context $context -WorkspaceRoot $WorkspaceRoot -Origin $Origin -JournalRoot $journalRoot -ActivePath $journal.ActivePath -FrozenPolicyHash $FrozenPolicyHash -FrozenPlanHash $FrozenPlanHash -MaximumPerformancePercent $MaximumPerformancePercent -Mutex $mutex -AbandonedMutexObserved:$abandoned
+        if ([string]$begin.Status -eq 'Admitted' -and $null -ne $begin.Lease) {
+            $script:LocalAIHgcActiveLeases[[string]$begin.Lease.LeaseId]=$begin.Lease
+            return $begin
+        }
+        if (-not [bool]$begin.Durable -and [bool]$begin.RetainMutex) {
+            $retainMutex=$true
+            if (-not (Get-Variable -Name LocalAIHgcRetainedMutexes -Scope Script -ErrorAction SilentlyContinue)) { $script:LocalAIHgcRetainedMutexes=New-Object System.Collections.ArrayList }
+            [void]$script:LocalAIHgcRetainedMutexes.Add($mutex)
+            return $begin
+        }
+        return $begin
+    } catch {
+        $message=$_.Exception.Message
+        $status='CoordinatorUnavailable'
+        if ($message.StartsWith('BlockedUnresolved:')) { $status='BlockedUnresolved' }
+        return [pscustomobject]@{Status=$status;Lease=$null;Reason=$message}
+    } finally {
+        if ($ownsMutex -and $null -ne $mutex -and -not $retainMutex) {
+            try { $mutex.ReleaseMutex() } catch { }
+            try { $mutex.Dispose() } catch { }
+        } elseif (-not $ownsMutex -and $null -ne $mutex) {
+            try { $mutex.Dispose() } catch { }
+        }
+    }
 }
+
+function Complete-LocalAIBenchmarkSession {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)]$Lease,
+        [ValidateSet('NoInferenceCompleted','FailedBeforeDispatch','OutcomeUnknown')][string]$Outcome='NoInferenceCompleted',
+        [string]$ErrorSummary=''
+    )
+    Assert-LocalAIHgcBenchmarkSessionLeaseOwner -Lease $Lease
+    $result=Complete-LocalAIHostProcessorPolicyTransaction -Lease $Lease -Outcome $Outcome -ErrorSummary $ErrorSummary
+    if (-not [bool]$result.Durable) {
+        $Lease.Blocked=$true
+        if (-not (Get-Variable -Name LocalAIHgcRetainedMutexes -Scope Script -ErrorAction SilentlyContinue)) { $script:LocalAIHgcRetainedMutexes=New-Object System.Collections.ArrayList }
+        [void]$script:LocalAIHgcRetainedMutexes.Add($Lease.Mutex)
+        return $result
+    }
+    $Lease.Released=$true
+    if ([string]$result.Status -eq 'BlockedUnresolved') { $Lease.Blocked=$true }
+    $script:LocalAIHgcActiveLeases.Remove([string]$Lease.LeaseId)
+    $Lease.Mutex.ReleaseMutex()
+    $Lease.Mutex.Dispose()
+    $Lease.Mutex=$null
+    return $result
+}
+
+function Assert-LocalAIHgcBenchmarkLeaseOwnerThread {
+    param([Parameter(Mandatory=$true)]$Lease)
+    Assert-LocalAIHgcBenchmarkSessionOwnerThread -Lease $Lease
+}
+
