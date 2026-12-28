@@ -52,8 +52,8 @@ FRC-IMPL-003 authorizes source and disposable CI only. No WFP or target enforcem
 - Canonical PR-event artifact is #18079755668 from successful pull_request run #52363784488; do not substitute push-event artifact #18079935147.
 - PR #26 broad source package remains frozen, draft and unaccepted as a complete implementation. Its Gateway evidence check validates signed metadata/hash syntax but does not yet resolve and recompute underlying positive/negative evidence bytes.
 - PipelineRunner integration was not committed in PR #26. Any previous local attempt remains unreviewable until its exact worktree diff/status is supplied.
-- Gateway evidence-integrity work and PipelineRunner integration are not active authorizations. PipelineRunner remains sequenced after an accepted Gateway evidence contract.
-- No target qualification, merge or release is authorized.
+- **FRC-IMPL-003 is active** on [PR #29](https://github.com/ianbencher-hash/localai/pull/29), open/draft/unmerged at `e4b3812786fb7187db62b06098ba77f375467b39`, based directly on frozen PR #26. It is source/CI only and awaits Windows CI plus PM review; it is not a target WFP pass or acceptance. PipelineRunner remains sequenced after PM acceptance of the Gateway evidence contract.
+- No target qualification or release is authorized. No protected implementation PR is authorized to merge; documentation PR #28 is separately authorized for review and merge.
 
 ### User-reported and historical target context
 
