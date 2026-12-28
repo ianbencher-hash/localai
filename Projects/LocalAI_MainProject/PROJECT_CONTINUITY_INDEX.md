@@ -227,3 +227,12 @@ Design OM-ORD-012 recommends Model A (long-lived Host Process Steward) for R1, r
 PR #18 exact candidate remains open/draft/unmerged at head `e77ed09c41971d3208715ead26d22c0dda7e1eba`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`, five blobs pinned in Decision 09. PM directs OM to dispatch OM-ORD-013 for an Engineering read-only feasibility note covering steward lifecycle/authority, failure/recovery, same-SID power restoration separation, and proposed realizable fixes for the SYSTEM-owner provisioner and enrollment anti-rollback/CNG key-object issues. No PR source edit is authorized yet. After delivery and OM pin, QC performs an independent exact-note challenge. PM retains final architecture acceptance.
 
 **OM status:** OM-ORD-013 directed, not verified as dispatched; Engineering receipt outstanding. No implementation, tests, target operations, ProgramData/Mutex/key/ACL provisioning, power/runtime/model/process/API/inference, benchmark/queue/RAG, merge/release or Executioner authority.
+
+
+## 18. Engineering Host Process Steward feasibility note and QC referral (2026-12-28)
+
+**PM intake:** [PM-REVIEW-2026-12-28-02](ASSESSMENTS/PM_INTAKE_ENGINEERING_FEASIBILITY_OMORD013_2026-12-28.md), blob `e0eaf7707fdfdeb4882c7c0558877268c4078442`. Engineering feasibility report delivered as Issue #5 comment 8137499017; receipt 8137052005. Overall PARTIAL. The issue comment is the report locator, not a separate report blob.
+
+PR #18 remains open/draft/unmerged at `e77ed09c41971d3208715ead26d22c0dda7e1eba`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`, five source blobs unchanged and verified in PM intake. Model A remains selected subject to child isolation, Session 0/GPU/storage, steward-loss/exit-evidence and separate QC feasibility gates. Model B rejected, Model C deferred. Security audit 4688/4689 is conditional evidence only. Preserve user Ctrl+C via front-end capture and authenticated Steward cancellation IPC; adapter-specific stop contracts remain missing and the 15-second grace proposal is unapproved.
+
+PM directs OM to pin the report and dispatch OM-ORD-014 for independent QC challenge, including audit evidence correlation, PROC_THREAD_ATTRIBUTE_JOB_LIST, child isolation, target runtime compatibility, cancellation/Ctrl+C, descendants, SYSTEM bootstrap, TPM anti-rollback and CNG key-object security. No Engineering source correction or implementation authority. Engineering stops. See PM_STATE for full review and stop boundary.
