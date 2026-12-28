@@ -140,7 +140,7 @@ The selected design is a Windows/.NET Framework named-mutex path, not an unspeci
 - `System.Threading.Mutex.OpenExisting(String, MutexRights)`;
 - `System.Threading.Mutex.GetAccessControl()` and, only in an explicit provisioning/maintenance operation, `SetAccessControl(MutexSecurity)`;
 - `System.Security.AccessControl.MutexSecurity`, `MutexAccessRule`, `AccessControlSections` and `System.Security.Principal.SecurityIdentifier`;
-- `MutexRights.Synchronize`, `Modify`, `ReadPermissions` and the additional provisioning rights only when required.
+- `MutexRights.Synchronize`, `MutexRights.Modify`, `MutexRights.ReadPermissions` and additional provisioning rights only when required.
 
 Do not implicitly depend on the separate `System.Threading.AccessControl` NuGet package or its `MutexAcl.Create` helper. That is a different API surface from the .NET Framework 4.8 Mutex constructor and must not be assumed installed in the user's Windows PowerShell target.
 
@@ -152,7 +152,8 @@ Do not implicitly depend on the separate `System.Threading.AccessControl` NuGet 
 2. Attempt atomic named-object creation through the .NET Framework `Mutex(Boolean, String, Boolean, MutexSecurity)` constructor using the fixed versioned Global name. Keep `initiallyOwned=false`; acquiring ownership is a separate operation after ACL verification.
 3. Require `createdNew == true` for the new-object branch. Read the newly-created object's actual security descriptor back with `GetAccessControl()`; verify the expected owner and the complete DACL against the approved policy before using it.
 4. If creation reports that the named object already exists, do not treat the supplied `MutexSecurity` as applied. Route to the existing-object verification branch below.
-5. If ACL inspection or verification fails, dispose the handle and fail closed. Do not repair/relabel an existing object automatically during ordinary admission.
+5. A constructor/open attempt may throw `UnauthorizedAccessException` when the named object already exists but the caller lacks the constructor's required access. Such an exception is not proof that the object is absent or safe to recreate. Attempt the explicit `OpenExisting(name, Synchronize | Modify | ReadPermissions)` path only; if it cannot open/read the descriptor with those minimum rights, return CoordinatorUnavailable/Blocked.
+6. If ACL inspection or verification fails, dispose the handle and fail closed. Do not repair/relabel an existing object automatically during ordinary admission.
 
 **Existing-object open/verification path**
 
