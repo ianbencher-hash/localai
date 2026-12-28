@@ -86,36 +86,61 @@ Examples:
 PM Decision 2026-12-28-05 ratifies **Tools** as the visible R1 label while preserving stable workspace identity **Other**. The accepted Design v0.1 source continues to name the workspace Other; this document records the display alias without renaming the identity or adding a sixth workspace.
 
 
-### 2.5 Action-specific headline-state resolver
+### 2.5 Two-stage action eligibility and host admission
 
-The capability catalogue stores the independent dimensions in §2.3. It does not store a universal `Ready` flag. At request time, a deterministic resolver derives one readable headline state for the **requested action** from implementation, availability, permission, integrity/health, roadmap, qualification envelope and host admission.
+The capability catalogue retains separate implementation, operational availability, permission, qualification, use-eligibility, roadmap and functional-disposition dimensions. It does not store a universal `Ready` flag. A deterministic resolver evaluates the **requested action**, not merely the underlying capability or model. It runs in two stages, in this order.
 
-Resolution precedence is:
+**Stage 1 — intrinsic action eligibility (before host admission)**
 
-1. **Not permitted** when the action lacks required owner/policy authority. Permission denial is never overridden by technical qualification.
-2. **Blocked** for unknown/unverifiable authorization or state, failed integrity/health, or a durable unresolved host-recovery blocker. Fail closed and preserve state.
-3. **Busy** when otherwise-valid generation is temporarily excluded by an active generation or benchmark lease. Busy is a transient admission result, not a durable Blocked condition.
-4. **Disabled** when the owner or product policy explicitly disables this action.
-5. **Unavailable / deferred** when the capability is not implemented or the requested route is unsupported in this release. Do not relabel missing implementation as Setup required.
-6. **Setup required** when a known, satisfiable prerequisite is absent and a safe setup action exists.
-7. **Manual use only** when the requested manual action is permitted/available but the exact automatic qualification envelope is absent or ineligible.
-8. **Available** only when all action-specific prerequisites, permission and eligibility checks pass.
+Resolve whether the exact requested action would be executable if the host generation lane were free. This stage must return its controlling result before consulting transient generation occupancy:
 
-The order is intentional: qualification cannot override permission, Blocked, Busy, Disabled or Setup required. A technically qualified model does not make an unavailable route supported. The resolver returns the controlling reason, affected action/scope, what remains possible, and the next safe user action. Manual direct chat and automatic routing are evaluated separately; lack of automatic qualification does not block permitted manual direct chat.
+1. **Permission:** deny an action without the required owner/policy authority. Unknown or unverifiable permission fails closed; qualification never overrides denial.
+2. **Integrity, health and durable recovery:** return **Blocked** when required integrity/health checks fail or are unknown, or when a durable unresolved host-recovery condition prevents safe generation. This is not Busy.
+3. **Implementation and route support:** return **Unavailable / deferred** when the requested capability or route is not implemented/supported in this release. Do not label absent implementation as setup work.
+4. **Explicit disablement:** return **Disabled** when owner/product policy disables the requested action.
+5. **Known prerequisites:** return **Setup required** only when the capability/route is implemented, a known and satisfiable prerequisite is missing, and a safe supported setup path exists.
+6. **Exact action qualification and use eligibility:** resolve the requested use as manual or automatic. A manual request may be eligible when permission, availability and prerequisites pass even if no semantic qualification exists. An automatic route requires qualification for the exact task/role/model/runtime/adapter/launch-and-generation-profile/context/output/evaluation envelope. If manual use is permitted but the requested automatic route is unqualified, return **Manual use only** for that automatic action and make the permitted manual alternative explicit. Do not present a global **Qualified** state.
 
-### 2.6 Fail-fast Busy, request identity and duplicate suppression
+If Stage 1 returns Not permitted, Blocked, Unavailable/deferred, Disabled, Setup required or Manual use only, stop there. **Do not check host occupancy and do not replace that intrinsic result with Busy.** In particular, an active benchmark lease must not mask a missing setup prerequisite, unsupported route, permission denial, failed health check or unqualified automatic-routing action.
 
-A Busy request is rejected **before generation dispatch**. R1 does not silently queue, auto-retry, resend on reconnect or return an empty success. Preserve the exact unsent prompt payload and payload hash in the originating composer/draft, display the broad admission reason, and require an explicit user retry.
+**Stage 2 — transient host generation admission**
 
-- `RequestId` is stable for one submitted user intent and remains stable across explicit retries of that same preserved payload.
-- `AdmissionAttemptId` is unique for every admission attempt, including every Busy rejection.
-- No `DispatchId` is allocated for a Busy rejection. Busy must have zero HTTP generation dispatches and zero benchmark process starts.
-- Once admitted, allocate a unique `DispatchId`, persist its intent/identity before handoff, and record the actual dispatch-start event at the transport boundary. Bind it to RequestId, AdmissionAttemptId, origin conversation/turn/workspace, payload hash, route/runtime and exact attempt record.
-- Duplicate submissions/reconnects for a RequestId with the same payload return or reconcile the existing result; they do not create another generation. A different payload is a new request identity.
-- A timeout/disconnect after dispatch may have started is `OutcomeUnknown`, not a safe rejection. Query/reconcile the same DispatchId; never blindly resend. Only when evidence proves no handoff occurred may a user-authorized retry create a new DispatchId under the same RequestId lineage, with append-only attempt history.
-- Completed requests return their recorded result. Uncertain dispatches remain blocked from automatic resend until reconciled.
+Only when Stage 1 says the exact requested generation action is otherwise eligible may HGC admission be checked. If the lane is owned by another active LocalAI generation or benchmark session, return transient **Busy**: the action is otherwise executable, but this request was rejected before dispatch because the host generation lane is occupied. Busy is not a durable capability state, setup failure, qualification result or recovery blocker. If admission succeeds, the action may proceed. If coordinator state or authorization is unknown/unverifiable, fail closed as Blocked rather than treating uncertainty as Busy.
 
-This is an architectural contract, not an assertion that the current product already implements the identity store or UI preservation mechanism.
+Busy applies only to the requested generation operation. It must not imply that unrelated non-generation workspace actions such as inspecting campaign records, reading diagnostics, browsing existing evidence or viewing settings are blocked. A benchmark lease prevents a new LocalAI generation handoff; it is not a blanket UI lock.
+
+For every result, report the requested action, controlling reason, affected scope, what remains permitted and the next safe action. Qualification claims identify the task/role and exact model/runtime/profile/context/evaluation envelope. A manual path remains distinct from automatic routing eligibility.
+
+### 2.6 Fail-fast Busy, replay, explicit retry and OutcomeUnknown
+
+R1 uses fail-fast admission. It has no hidden queue, silent waiting, reconnect auto-submit, automatic retry or misleading empty success. Preserve the exact unsent prompt/payload and payload hash in its originating composer/draft after a pre-dispatch rejection.
+
+**Identity and replay rules**
+
+- `RequestId` identifies one user intent and its exact payload hash. It remains stable across explicit retries of that same unchanged intent.
+- `AdmissionAttemptId` identifies one admission attempt. A transport replay carrying the same `RequestId + AdmissionAttemptId` is an idempotent replay: return/reconcile the original admission outcome and never create another attempt or dispatch.
+- An explicit user **Retry** following a proven pre-dispatch admission rejection (including Busy) creates a **new AdmissionAttemptId**, while retaining the same RequestId and unchanged payload/hash. A changed payload is a new user intent and requires a new RequestId.
+- Busy records the admission attempt and reason but has **no DispatchId**. It must prove zero HTTP generation dispatches and zero benchmark process starts.
+- A `DispatchId` is created only for an admitted actual transport/process handoff, at that handoff boundary. It binds the RequestId, AdmissionAttemptId, payload hash, origin, route/runtime and exact campaign/qualification/workload identity where applicable.
+- Duplicate submissions with the same RequestId and payload cannot produce another dispatch. A same-attempt replay returns the original attempt result; an explicit retry after rejection is a new AdmissionAttemptId. A modified payload cannot reuse the old RequestId.
+
+**Distinct user-visible outcomes**
+
+- **Busy / not sent:** tell the user plainly that the message was **not sent to a model** because the host generation lane is occupied. Keep the exact prompt in the originating composer/draft. State that the user may explicitly retry after the lane is released. Do not expose mutex names, lease IDs, campaign names or other internal coordination details, and do not imply unrelated non-generation actions are blocked. Do not show an empty assistant response.
+- **OutcomeUnknown / possibly sent:** use this only when the actual handoff may have started but the result was lost or cannot be proven. Tell the user the request **may already have been sent** and the same DispatchId is being reconciled. Tell the user **not to submit it again while reconciliation is unresolved**. Do not expose a normal Retry action that could create another dispatch.
+- Reconcile OutcomeUnknown against the **same DispatchId**. Never blindly resend. Only if evidence proves that no handoff occurred, and the user then explicitly retries, may a new DispatchId be created under a new AdmissionAttemptId in the same RequestId lineage. Preserve all prior attempt and uncertainty events.
+- A completed request returns its recorded outcome. An unresolved or ambiguous dispatch stays OutcomeUnknown and is not automatically repeated.
+
+This is an architectural and proposed-test contract, not a claim that the current product already implements prompt preservation, idempotency storage or delivery reconciliation.
+
+### 2.7 Open WebUI application availability versus LocalAI integration support
+
+Do not collapse the external Open WebUI application's availability into the support status of its direct-runtime LocalAI integration. They are separate facts:
+
+- **External application availability** describes whether the Open WebUI application is installed/launchable for its own supported purposes.
+- **LocalAI integration support** describes whether Open WebUI's direct-runtime completion path is actually protected by common HGC admission. Until actual request-boundary HGC mediation is proven or the unsupported direct path is effectively prevented in the supported configuration and QC verifies prevention, that LocalAI integration is **Unsupported / unverified**, not a supported LocalAI chat route.
+
+If Open WebUI remains visible or launchable, its presentation must not imply that its direct-runtime LocalAI chat is protected/supported, and it must not falsely claim the entire external application is unavailable. Clearly identify the unsupported/unprotected LocalAI integration and offer **Open AI Assistant** as the explicit supported alternative for LocalAI single-model chat through common HGC `InteractiveRequest` admission. The Open AI Assistant alternative is first-class and does not depend on workflow selection. A startup wrapper, application health check, open port or launcher status string is not request-boundary proof.
 
 ## 3. Shared component model
 
