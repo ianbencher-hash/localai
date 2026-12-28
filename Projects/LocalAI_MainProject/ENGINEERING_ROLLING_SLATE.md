@@ -40,7 +40,7 @@ The current UI is an overloaded launcher with multiple nested historical menus a
 - AI Assistant
 - RPG Mode
 - RAG Search
-- Other
+- Tools (visible R1 label; stable workspace identity: Other)
 - Settings
 
 Implementation modules are subordinate building blocks. They are not automatically user-facing destinations. The product must present capabilities by user purpose, availability and qualification state, not by script folder or legacy menu number.
@@ -87,8 +87,8 @@ Additional exact source inspection on `main`:
 - `RuntimeManager/run.ps1` separately provides verified KoboldCpp start/switch/unload/stop operations and is imported by PipelineRunner and benchmark execution code. This creates overlapping process-lifecycle responsibility. Engineering should make Runtime Manager (or a successor lifecycle service) the single authority for model runtime ownership, while Open WebUI remains a separate service adapter. ChatEnvironment should orchestrate those services rather than reimplement model lifecycle.
 - `PipelineRunner/run.ps1` combines direct single-request generation, fixed pipeline execution, profile/preset inspection and editing, context diagnostics, recovery-council review, reliability diagnostics and benchmark-review export in one entry menu. The mechanics may be reusable; the current menu grouping is not the product capability hierarchy.
 - `RAGLibrary/run.ps1` handles source inventory/preparation and read-only source browsing; `RAGEmbedding/run.ps1` handles dense indexing, lexical index maintenance and dense/hybrid search. These are distinct operations under one RAG Search workspace, not two top-level workspaces.
-- `CalculationVerifier/run.ps1` is a deterministic verification capability. It is better treated as a shared workflow/tool service and a diagnostic action in Other than as a primary workspace.
-- `StandaloneBenchmarks/run.ps1` is a substantial user-facing workbench with queue construction, job selection, execution, cooldown, recovery and diagnostics. It belongs under the benchmark capability area in Other and must converge on the shared benchmark execution boundary.
+- `CalculationVerifier/run.ps1` is a deterministic verification capability. It is better treated as a shared workflow/tool service and a diagnostic action in Tools (stable workspace identity Other) rather than as a primary workspace.
+- `StandaloneBenchmarks/run.ps1` is a substantial user-facing workbench with queue construction, job selection, execution, cooldown, recovery and diagnostics. It belongs under the benchmark capability area in Tools (stable workspace identity Other) and must converge on the shared benchmark execution boundary.
 - `Qwen4PleInference/Qwen4SemanticPilot.ps1` on main is an isolated seven-request semantic-pilot script tied to its own registry/gate/manifest. The folder is not a discovered module, and this source is not the target Qwen35Inference v0.2.10 module recovered by QC Follow-up 02. Do not merge these source identities or expose this script as a generally qualified model experience.
 
 **Architecture implication:** the current module system mixes UI entrypoints, orchestrators and reusable services. Refactoring must separate the user-facing capability facade from service ownership and implementation adapters. Reuse must be decided at the responsibility/contract level, not by promoting each existing module to a workspace.
@@ -156,7 +156,7 @@ A single “Ready” flag must not imply all four. An unqualified but manually u
 | AI Assistant | Direct model chat and a small catalogue of fixed workflows. | First-release core. Direct model use remains independent of pipelines. |
 | RPG Mode | Stateful GM/session experience. | Workspace destination reserved; full capability deferred to the later RPG stage. Do not make it look implemented prematurely. |
 | RAG Search | Independent source search, inspection and verified preparation/index actions. | Workspace shell required; breadth depends on OPEN-10 and verified target evidence. |
-| Other | Benchmark campaign building/inspection, diagnostics, asset verification and supporting utilities. | Purpose-grouped tools, not a second flat script menu. |
+| Tools (workspaceId=Other) | Benchmark campaign building/inspection, diagnostics, asset verification and supporting utilities. | Purpose-grouped tools, not a second flat script menu. |
 | Settings | Canonical configuration and profile/policy management. | First-release foundation; each setting has one owner and visible effective value. |
 
 ### 4.4 Adaptive Context Memory Management
@@ -200,7 +200,7 @@ The accepted Design capability map uses six functional dispositions and four per
 | CAP-CTL-01 | First release foundation | First release | Deterministic obligation/output checks are bounded R1 mechanics, not the full controller. |
 | CAP-MEM-01 | First release foundation | First release | Preserve source/run identity and origin mapping; full archive/event store evolves later. |
 | CAP-MEM-05 | First release foundation; enhance later | First release | Exact context budgets and safe handoff now; adaptive distillation later. |
-| CAP-RPG-01 through CAP-RPG-04 | Deferred/later release | Later release | Stage 3 RPG destination; not part of the R1 usable slice. |
+| CAP-RPG-01 through CAP-RPG-04 | Later release | Later release | Staged RPG destination after R1; not part of the first usable slice. |
 | CAP-RAG-01 through CAP-RAG-03 | First release where target evidence supports | First release | R1 candidate, gated per capability by exact target/source evidence and PM OPEN-10. |
 | CAP-RAG-05 | First release shell; full scope open | First release | The workspace shell is R1; individual operations remain capability/evidence gated. |
 | CAP-BEN-07 | Later release foundation | Later release | First release preserves useful attempt evidence; unified observed-ledger capability follows. |
@@ -491,7 +491,7 @@ The UI must not enumerate all module directories as the menu and directly invoke
 - **AI Assistant:** primary direct chat; model selection with clear availability/qualification; explicit fixed workflow launch; final output returns to original user conversation.
 - **RPG Mode:** later-stage RPG session, save/checkpoint/continuity and explicit out-of-character controls; honest unavailable/deferred presentation until delivered.
 - **RAG Search:** browse collections, query/read results, preview/prepare/index/status/repair as explicit actions. Read-only source boundaries and derived index location are always visible.
-- **Other:** benchmark campaigns, task/model qualification, asset inspection, diagnostics, evidence/recovery, maintenance. Campaign-specific review/release/run actions appear only within their selected campaign.
+- **Tools (stable workspace identity Other):** benchmark campaigns, task/model qualification, asset inspection, diagnostics, evidence/recovery, maintenance. Campaign-specific review/release/run actions appear only within their selected campaign.
 - **Settings:** effective configuration, separate launch/generation/workflow/resource/benchmark policy domains, profiles, status and version history.
 
 This is a logical information architecture, not a UI-technology decision. OPEN-09 remains owner/PM-reserved.
@@ -527,7 +527,7 @@ No action should merely open another large module menu with no relationship to t
 
 ---
 
-## 14. 2026-12-27 PM / Design / QC consolidation and architecture deliverables
+## 14. 2026-12-27 PM / Design / QC consolidation and architecture deliverables (historical snapshot; superseded by §16)
 
 The ordered PM, Design, QC and owner consultation has been incorporated. PM Decision 2026-12-27-04 was fetched and treated as controlling for qualification classification, host concurrency and P6-A/P6-B dependency.
 
@@ -554,7 +554,7 @@ The following documentation-only deliverables are on this Engineering branch:
 | Host generation/processor coordination ADR | Projects/LocalAI_MainProject/ADR_ENGINEERING_HOST_GENERATION_AND_PROCESSOR_POLICY_COORDINATION_2026-12-27.md | ADR-ENG-001 v0.1.0 | aa41734ee59f3e078c0ed0b3323102fe54ab7726 |
 | P6-A/P6-B implementation package specifications | Projects/LocalAI_MainProject/ENGINEERING_P6A_P6B_PROCESSOR_COORDINATOR_AND_BENCHMARK_BOUNDARY_SPECIFICATIONS_2026-12-27.md | LOCALAI-ENG-P6-SPECS-001 v0.1.0 | 196ecfa3ad282c2ba8853f4fd3409066ca207723 |
 
-The crosswalk preserves 46 Design capability IDs and maps all 70 requirement IDs to owning components and proposed QC acceptance IDs. It separates implementation, operational availability, permission, qualification, use eligibility, roadmap status and functional disposition. User-facing state is derived from those records rather than collapsed into one Ready label. It preserves Other as the accepted workspace identity; Tools is recorded only as a proposed display label pending confirmation.
+The crosswalk preserves 46 Design capability IDs and maps all 70 requirement IDs to owning components and proposed QC acceptance IDs. It separates implementation, operational availability, permission, qualification, use eligibility, roadmap status and functional disposition. User-facing state is derived from those records rather than collapsed into one Ready label. PM Decision 05 now ratifies Tools as the visible R1 label while preserving Other as the stable workspace identity.
 
 The route inventory identifies 16 benchmark/formal-qualification route families, six interactive route families and six no-generation route families. It records route-specific policy gaps and identity/acceptance needs. The bounded PR #16 source-tree scan is complete for 58 PowerShell/Python/batch code files under LocalAI/Launcher, LocalAI/Tools and LocalAI/Start_* at commit 83e9dcbe8155a8b91d1af60bc308428c88c38c61. It enumerates the shared PipelineEngine/ExecutionCampaign/TaskScale transports, the separate RustingStrata/Qwen4 HTTP transports and the process-based inference benchmark launchers. Qwen35Inference's 25 menu actions have also been mapped individually, separating formal smoke and inference benchmark actions from no-generation preflight/download/build/status/start-with-reused-smoke/recovery actions. This is a source-set static scan, not an AST/control-flow proof, target-local scan or external application inspection; arbitrary user scripts are not claimed as supported LocalAI routes.
 
@@ -565,9 +565,9 @@ P6-A owns HGC/processor transaction and recovery. P6-B owns formal benchmark/qua
 ### 14.3 Immediate review status and remaining gates
 
 - Architecture artifacts are authored, proposed and not yet accepted by PM or QC.
-- Design review is still required for busy/blocked/setup presentation and status comprehension, including Open WebUI/chat blocked by benchmark ownership.
-- QC review is still required for the state/qualification model, route completeness, host coordination/ACL/SID, crash recovery, AC/DC independent restore, first-generation transport instrumentation and retry/resume append-only evidence.
-- PM review is still required for the HGC lease split, preferred Mutex/journal implementation direction, fail-fast Busy response, owner-SID enrollment and any unresolved scope matters.
+- The initial Design and QC reviews apply only to the original PR #18 head. OM-ORD-003 now requires separate delta reviews after Engineering submits the corrected exact head; those review dispatches have not yet occurred.
+- Design delta review must focus on Tools/Other, action-specific headline states, fail-fast Busy and prompt preservation, request identity/deduplication, and conditional Open WebUI presentation.
+- QC delta review must independently recheck ARCH-01..ARCH-06, including canonical mapping-set equality, roadmap totals, actual-process-launch zero-start oracles, P6-A ACL/create-open/DACL/thread recovery, and Open WebUI's actual route/prevention gate.
 - Repository static generation-transport scan and Qwen35Inference action mapping are complete for the stated PR #16 source candidate. The remaining integration gate is Open WebUI's external request path: prove HGC mediation or prevent the unsupported direct route, then QC must verify at the actual transport boundary.
 - No source implementation, installer, config, test harness, campaign, runtime, inference, target power setting, user workspace or E:\RAG operation was performed. The prepared 72-job ExecutionCampaign remains untouched.
 
@@ -576,12 +576,71 @@ P6-A owns HGC/processor transaction and recovery. P6-B owns formal benchmark/qua
 Submit the four artifacts as one documentation-only draft PR, request PM and QC architecture review, and route the targeted UX questions to Design. Reconcile comments into these Engineering-owned documents. Do not issue Executioner instructions or begin implementation until a new controlling PM order authorizes it.
 
 
-## 15. 2026-12-27 bounded source-tree and Qwen35 route completion
+## 15. 2026-12-27 bounded source-tree and Qwen35 route completion (source-scan snapshot retained; §16 updates its disposition)
 
 - PR #16 candidate tree at 83e9dcbe8155a8b91d1af60bc308428c88c38c61 was complete (727 blobs; not truncated).
 - Engineering fetched and scanned all 58 code files selected under LocalAI/Launcher, LocalAI/Tools and LocalAI/Start_* with PowerShell/Python/batch source extensions.
 - Product generation/inference transports are catalogued as GT-01 through GT-09 in the route inventory and referenced from P6-B. They include the shared PipelineEngine completion endpoint, ExecutionCampaign direct Qwen endpoint, TaskScale completion utility, RustingStrata and Qwen4 runtime adapters, Qwen4 semantic pilot, Qwen35Inference external inference process, and RustingStrata CLI benchmark process.
 - Qwen35Inference menu options 4, 12 and 22 perform three-request technical smoke qualification; options 6, 8, 15, 16, 21 and 25 execute model-inference benchmark workloads. Options 3, 11 and 18 are no-load preflights; option 19 reuses accepted smoke evidence and sends no new completion request. Download/build/status/log/stop/recovery actions do not generate.
 - P6-B test matrix now separately checks inference/qualification actions and no-generation maintenance actions.
-- Remaining source/architecture dependency: the installed Open WebUI application is external to this repository's selected code set. ChatEnvironment starts it, but this scan did not inspect its Python source or demonstrate that its backend calls are admitted through HGC. P6-B cannot pass until Design/Engineering determine the gateway/proxy/request-hook path and QC proves no bypass at the real transport boundary.
+- Remaining source/architecture dependency: the installed Open WebUI application is external to this repository's selected code set. Its Python source and actual generation request path remain uninspected. Treat direct-runtime Open WebUI as unsupported/unavailable as a protected LocalAI route until actual HGC admission is proven or the supported product configuration prevents the direct path and QC verifies that prevention.
 - The scan is not an AST/control-flow proof, target-local scan or proof against arbitrary user-created scripts. If new supported generation source files are added after the reviewed PR #16 candidate, route coverage must be refreshed against that source revision.
+
+
+## 16. OM-ORD-003 correction cycle — PM Decision 2026-12-28-05
+
+### 16.1 Authority and revision pins
+
+PM Decision `PM-DECISION-2026-12-28-05` (blob `eb5e5a7505bacc54c0fc6a71695554af272b8c31`) directed the six architecture corrections and product-facing admission contracts. OM registered and dispatched the bounded documentation-only assignment as **OM-ORD-003**, Issue #5 comment `8133760771`. Engineering receipt was acknowledged at Issue #5 comment `8133800447`.
+
+Authorized source was PR #18 branch `engineering-architecture-slate-2026-12-27` at `f0155615410534980c1d70ddd609df7511bfb6c6`, based on `main@3315fc1c6925b48257605dc89e6c93b48e67915c`. Before editing, Engineering re-fetched all five pinned source blobs and verified exact matches. Corrections are documentation-only on the existing PR branch. The last document commit immediately before this rolling-slate update was `a2cf2a6e4d66bf0a35ce727eca1a06c6cc78331a`; no target or implementation activity occurred.
+
+### 16.2 ARCH-01 — direct capability/requirement traceability
+
+The accepted Design baseline remains unchanged: `LOCALAI-PRODUCT-GOALLINE-001 v0.1.0`, SHA-256 `b3bb90a2eb9a75d27638f8ed2122c731f5d7f6a5d5dc5cf0f72a1b49087d86f3`. Section 17 is the requirement source.
+
+The crosswalk now defines a direct responsibility pair as a capability that materially owns/implements part of the requirement acceptance obligation; dependency or downstream consumption alone is not sufficient. The four explicit wildcard overlays are `GOV-001`, `GOV-003`, `GOV-004` and `NFR-005`; they are not expanded into atomic pairs. `GOV-002` is retained as a project-governance PM authorization gate, not a product capability relation.
+
+Original mapping comparison, after excluding wildcard relations: 18 forward-only, 14 reverse-only actual CAP-ID pairs and 140 direct pairs in the overlap. QC's reported fifteenth reverse discrepancy is the GOV-002 governance marker. Ten forward-only pairs are retained, nine reverse-only pairs are added, and remaining disputed pairs are removed based on direct responsibility. The corrected forward and reverse registers are derived from the same **159-pair canonical set**. The reproducible check requires exact set equality, 159 unique links, all 65 non-wildcard/non-governance product requirements mapped, 46 capability rows and 70 requirement rows. The Crosswalk §10 records every disputed pair and rationale.
+
+### 16.3 ARCH-02 — roadmap and workspace normalization
+
+CAP-RPG-01 through CAP-RPG-04 are **Later release**, all outside R1. Normalized capability totals are verified as **29 First release / 10 Later release / 5 Deferred / 2 Future possibility**, 46 total.
+
+Visible workspace label **Tools** is ratified; stable persisted identity remains **Other**. This is a display alias only and does not amend accepted Design v0.1 or create a sixth workspace.
+
+### 16.4 ARCH-03 and ARCH-04 — P6 process boundary and host coordinator security
+
+P6-B now specifies a typed `DispatchBenchmarkProcess` operation for process-inference workloads. It binds immutable campaign/qualification plan and unit/attempt identity, workload type, executable path/hash/build, exact argument vector/hash, working directory, sanitized environment identity, runtime/model/profile envelope, frozen policy and verified P6-A `BenchmarkSession` lease. The actual process-start factory is instrumented; positive evidence records PolicyVerified before ProcessStart and ProcessExecutionId/PID plus creation identity/StartTimeUtc, exit, stdout/stderr and output digests. Negative tests assert `ProcessStartCount == 0` at the actual process creation boundary for Busy, coordinator/SID/journal/policy/recovery/identity/preflight failures. HTTP routes separately assert `GenerationDispatchCount == 0` at the HTTP generation transport. GT-08 and GT-09 have separate positive and negative process-launch test contracts.
+
+P6-A now distinguishes new Global Mutex creation from an existing-object open. It specifies native .NET Framework 4.8 / Windows PowerShell 5.1 APIs, explicit pre-enrolled owner SID, restrictive DACL construction and readback, actual existing-object DACL verification with required rights, protected ProgramData directory owner/ACL/inheritance/reparse checks, synchronous same-ManagedThreadId acquire/release and AbandonedMutexException handling. Foreign-SID takeover and per-workspace fallback remain forbidden. These are future acceptance specifications; no runtime test or real power transaction has been executed.
+
+### 16.5 ARCH-05 and ARCH-06 — Open WebUI and Qwen route wording
+
+Open WebUI's external application source and actual generation request path are not inspected or proven HGC-mediated. Direct-runtime Open WebUI is therefore described as unsupported/unavailable as a protected LocalAI route until actual request-level admission is demonstrated or the direct route is prevented in the supported product configuration and QC verifies prevention. Process startup, wrapper and pre-check are not proof. First-class direct chat in the LocalAI AI Assistant remains supported through common `InteractiveRequest` admission.
+
+Route Inventory §10.4 no longer claims Qwen35Inference action classification is outstanding. The 25-option Qwen35Inference action map in §10.5 is preserved; its static/no-generation and model-inference process actions remain distinguished. Source-scan limitations (no Windows AST proof, no arbitrary scripts/third-party clients, no target-local scan and no external Open WebUI source inspection) remain explicit.
+
+### 16.6 PM-ratified product interaction contract
+
+- Maintain separate implementation, availability, permission, qualification, use eligibility, roadmap and functional disposition data. Do not use a universal `Ready` authority.
+- Derive headline state per action. Permission denial, unknown/failed state and durable recovery Blocked take precedence over Busy; Busy is transient; Disabled, Unavailable/deferred, Setup required, Manual use only and Available remain distinct outcomes.
+- R1 Busy rejects before generation/process dispatch, preserves the exact unsent prompt payload/hash and requires explicit user retry. There is no hidden queue or automatic retry.
+- `RequestId` persists across explicit retry of the same payload; `AdmissionAttemptId` is unique per admission attempt; `DispatchId` exists only after admission and is recorded at actual handoff. Same-request duplicate submission reconciles the original result. A possibly-started dispatch with lost result becomes `OutcomeUnknown`; it is reconciled by the same DispatchId and never blindly resent.
+- These are architecture contracts only; document edits do not establish implementation or independent test success.
+
+### 16.7 Corrected Engineering artifact identities
+
+| Artifact | Path | Previous pinned blob | Corrected blob |
+|---|---|---|---|
+| Capability crosswalk / roadmap | `Projects/LocalAI_MainProject/ENGINEERING_CAPABILITY_CROSSWALK_AND_ROADMAP_2026-12-27.md` | `e0a9df10096266450efb2942f20b19178bfb3d88` | `fdd77fca2a226c143161a19843e7ce65c099d6c5` |
+| Qualification route inventory | `Projects/LocalAI_MainProject/ENGINEERING_QUALIFICATION_ROUTE_INVENTORY_2026-12-27.md` | `e832fc6ee0f674d38c7b78d7e522538a7afce50c` | `9b6af7426f4e588f1a552e8a464f63d3c0a9dff8` |
+| Host generation / processor policy ADR | `Projects/LocalAI_MainProject/ADR_ENGINEERING_HOST_GENERATION_AND_PROCESSOR_POLICY_COORDINATION_2026-12-27.md` | `82cb0da906178ae9e09566122d89a76d6b3a24e5` | `c6019937112418983a46fdec21a768c849dabd8c` |
+| P6-A / P6-B specifications | `Projects/LocalAI_MainProject/ENGINEERING_P6A_P6B_PROCESSOR_COORDINATOR_AND_BENCHMARK_BOUNDARY_SPECIFICATIONS_2026-12-27.md` | `c23f6fbf9838c3fdf280560ffceab2654fd08387` | `417e9e999209ffcd60abd18fff157910fbf36f5d` |
+| Engineering rolling slate | `Projects/LocalAI_MainProject/ENGINEERING_ROLLING_SLATE.md` | `b82c47c1e7a47b59d00ac08a8f59aadfcb4a336c` | This correction-cycle commit; verify live blob after commit. |
+
+### 16.8 Remaining gates and stop point
+
+The five-document correction must be verified as a single coherent PR #18 revision, with exactly the five Markdown files changed, PR open/draft/unmerged and base unchanged. Engineering must publish exact branch/head/base and final blob identities, pair-set check and roadmap counts to Issue #5. OM then pins the new head and separately dispatches Design and QC delta reviews. PM retains final architecture acceptance.
+
+No source-code, PowerShell/BAT, configuration, installer or test-harness changes; no target/workstation or Windows power-setting operation; no process/runtime/model start; no API request/inference/benchmark/queue; no change to the prepared 72-job campaign, RAG corpus/index or `E:\\RAG`; no merge/release; and no Executioner work is authorized or performed by this correction cycle.
