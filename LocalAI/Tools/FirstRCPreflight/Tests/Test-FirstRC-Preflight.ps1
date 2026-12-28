@@ -122,6 +122,8 @@ foreach ($forbidden in @('Invoke-WebRequest','Invoke-RestMethod','System.Net.Htt
 $collectorText = Get-Content -LiteralPath $collector -Raw
 Assert-True (-not $collectorText.Contains('Active candidate: state PID')) 'State PID plus executable path must not be overstated as exact process-instance proof.'
 Assert-True ($collectorText.Contains('exact process-instance continuity remains Unverified')) 'Process-instance uncertainty must be explicitly reported.'
+Assert-True (-not $collectorText.Contains('[System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture')) 'Collector architecture reporting must not depend on a newer runtime API.'
+Assert-True ($collectorText.Contains('Unverified; state/profile parsing failed.')) 'Malformed launcher state/profile must still yield a complete diagnostic report.'
 $batText = Get-Content -LiteralPath $bat -Raw
 Assert-True ($batText.Contains('-NoProfile')) 'BAT launcher must use NoProfile.'
 Assert-True ($batText.Contains('-ExecutionPolicy Bypass')) 'BAT launcher must use the documented process-scoped execution-policy bypass.'

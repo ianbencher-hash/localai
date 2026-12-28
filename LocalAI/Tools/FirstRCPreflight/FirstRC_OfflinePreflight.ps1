@@ -195,7 +195,7 @@ function Get-ArtifactObservation {
         }
     }
     catch {
-        $record.Status = 'Mismatch'
+        $record.Status = 'Unverified'
         $record.Verification = 'ReadOrHashFailure'
         $record.Reason = $_.Exception.Message
     }
@@ -435,7 +435,7 @@ function Get-HardwareSnapshot {
         PowerShellVersion = $PSVersionTable.PSVersion.ToString()
         PowerShellEdition = [string]$PSVersionTable.PSEdition
         DotNetFrameworkRelease = $dotNetRelease
-        ProcessArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString()
+        ProcessArchitecture = [string]$env:PROCESSOR_ARCHITECTURE
         Cpu = @($cpu)
         PhysicalMemory = $ram
         Gpus = @($gpus)
@@ -735,7 +735,17 @@ function Invoke-FirstRcPreflight {
                 }
             }
             catch {
-                $baselineSummary = [pscustomobject]@{ Status='Mismatch'; Error=$_.Exception.Message }
+                $baselineSummary = [pscustomobject]@{
+                    Status='Mismatch'
+                    Error=$_.Exception.Message
+                    ModelFile='';ModelBytes=$null;ModelSha256='';ProcessId=$null
+                    StateStartedAt='';ObservedProcessCreationTimeUtc=''
+                    ProcessMatch='Unverified; state/profile parsing failed.'
+                    ProfilePath='';ProfileSha256='';ProfileFacts=$null
+                    TemplateIdentity='Not verified due state/profile parsing failure.'
+                    PresetIdentity='Not verified.'
+                    VisionProjector=$null
+                }
             }
         } else {
             $baselineSummary = [pscustomobject]@{
