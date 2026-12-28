@@ -560,7 +560,7 @@ Current canonical `main` was rechecked as `1fb1448b3d5cefcb42e8e716bb8e1d9432af4
 | #26 | `2274c5906a6f2b9a7bb4f83d54fb7296d2803375` | Frozen, open/draft/unmerged Stage 0 plus HGC/Gateway source proposal. PM32 did not accept the broad implementation batch. |
 | #27 | `ddfcfa8aa095caec1c5ea356f260381a2c73de36` | Six-file package correction only, open/draft/unmerged; narrow FRC-IMPL-002 deliverable accepted by PM33. |
 | #28 | `e01b951f5f66970e8c752307226b07488e507be9` | General onboarding and PM State refresh, documentation-only; user authorized the resulting review/merge. |
-| #29 | `28dead214693e4c0adade6662e49fef3f0b7d0c0` | FRC-IMPL-003 Gateway evidence-integrity implementation and Windows CI, open/draft; latest exact-head CI pending. |
+| #29 | `28dead214693e4c0adade6662e49fef3f0b7d0c0` | FRC-IMPL-003 Gateway evidence-integrity source/CI proposal, open/draft; exact-head Windows CI #52381019776 PASS (40 evidence assertions); implementation handoff and PM review pending. |
 
 PR #27 is stacked on PR #26, not on `main`. Do not merge, rebase, force-push or repin protected predecessors under a generic onboarding instruction. Verify the current relationship before a new order.
 
@@ -576,13 +576,17 @@ PR #27 is stacked on PR #26, not on `main`. Do not merge, rebase, force-push or 
 
 ### 12.8 Current PM next action and stop conditions
 
-PM35 completed the source-side reconciliation of all ten required Stage 0 hash observations. PM Decision 36 supersedes PM35's historical Kobold screenshot recovery gate. The unidentified model/RunId behind old standalone screenshots does not need to be recovered; those settings and one-off comparisons are retired from First-RC qualification.
+PM35 completed source-side reconciliation of all ten required Stage 0 hash observations. PM36 supersedes PM35's historical Kobold screenshot recovery gate. The unidentified model/RunId behind old standalone screenshots does not need to be recovered; those settings and one-off comparisons are retired from First-RC qualification.
 
-The next bounded source/CI action is to finish [FRC-IMPL-003 / PR #29](https://github.com/ianbencher-hash/localai/pull/29) and accept/reject the signed Gateway evidence-integrity contract. After acceptance, dispatch the separate PipelineRunner/HGC/P6-B/Broker integration. Its scope should include generated benchmark-matrix construction, exact per-run provenance, serial execution, durable checkpoints, controlled recovery and semantic analysis.
+The latest FRC-IMPL-003 candidate is [PR #29](https://github.com/ianbencher-hash/localai/pull/29), head `28dead214693e4c0adade6662e49fef3f0b7d0c0`, based on frozen PR26 head `2274c5906a6f2b9a7bb4f83d54fb7296d2803375`. Exact-head Windows PowerShell 5.1 run [#52381019776](https://github.com/ianbencher-hash/localai/actions/runs/52381019776) passed: 48 Stage 0, 46 HGC/Gateway, 7 route-policy and 40 Gateway evidence-integrity assertions. The evidence test uses a deterministic signer/chain test seam; production code retains the real Authenticode/X.509 offline-revocation check. Implementation handoff and PM review are still pending; this is not target WFP evidence or release qualification.
+
+The PR #29 workflow's inherited packaging step reports a four-file kit. Do not treat that as the accepted offline package. The canonical six-file package artifact remains PR #27's accepted pull_request artifact #18079755668 from run #52363784488.
+
+After the Gateway evidence contract is accepted, dispatch the separate PipelineRunner/HGC/P6-B/Broker integration. Its scope should include generated benchmark-matrix construction, exact per-run provenance, serial execution, durable checkpoints, controlled recovery and semantic analysis.
 
 The user's intended large overnight matrix is compatible with the architecture: hundreds of jobs are acceptable where quality requires them, but execution remains serial through the protected HGC/Broker route. The canonical main-branch legacy standalone queue currently contains 60 completed jobs (37 Completed, 23 CompletedWithWarnings). The December 23 80-job nightly revision remains a draft/specification, not an installed or preflighted queue. Preserve the separately prepared 72-job campaign without modification. Do not equate the legacy standalone benchmark runner with an already qualified protected first-RC route.
 
-The user-supplied 17-profile ZIP is candidate seed material only: seven unbenchmarked startup profiles and ten context variants. Each new run still requires exact model/GGUF, runtime, startup profile, sampler/preset, scenario and context/output provenance.
+The user-supplied 17-profile ZIP is candidate seed material only: seven unbenchmarked startup profiles and ten context variants. Each new matrix run still requires exact model/GGUF, runtime, startup profile, sampler/preset, scenario and context/output provenance.
 
 No new target operation is authorized by PM36. No WFP enforcement test, runtime launch, model/profile/config modification, workstation scan, campaign reset, protected PR merge/release or 72-hour acceptance demo is authorized by this policy update. The 72-hour clock has not started.
 ---
