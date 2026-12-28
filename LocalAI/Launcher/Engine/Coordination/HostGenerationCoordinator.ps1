@@ -1020,7 +1020,12 @@ function Start-LocalAIHgcBenchmarkHttpDispatch {
     if($PayloadSha256 -notmatch '^[0-9a-fA-F]{64}$'){throw 'Benchmark dispatch payload hash is invalid.'}
     $active=Get-Content -LiteralPath $SessionLease.ActivePath -Raw -Encoding UTF8|ConvertFrom-Json
     if($active.LeaseId -ne $SessionLease.LeaseId -or $active.State -ne 'BenchmarkHeld' -or $active.DispatchState -ne 'NotEntered'){throw 'No unused benchmark dispatch opportunity is recorded.'}
-    if($active.FrozenPlanSha256 -ne $SessionLease.FrozenPlanSha256 -or $active.FrozenPolicySha256 -ne $SessionLease.FrozenPolicySha256 -or $Origin.CampaignId -ne $active.CampaignId){throw 'Benchmark plan, policy or campaign identity changed.'}
+    if($active.FrozenPlanSha256 -ne $SessionLease.FrozenPlanSha256 -or $active.FrozenPolicySha256 -ne $SessionLease.FrozenPolicySha256){throw 'Benchmark plan or policy identity changed.'}
+    if([string]$Origin.OriginKind -eq 'BenchmarkCampaign'){
+        if([string]$Origin.CampaignId -ne [string]$active.CampaignId){throw 'Benchmark campaign identity changed.'}
+    }elseif([string]$Origin.OriginKind -eq 'FormalQualification'){
+        if([string]$Origin.QualificationRunId -ne [string]$active.Origin.QualificationRunId -or [string]$Origin.QualificationUnitId -ne [string]$active.Origin.QualificationUnitId){throw 'Formal-qualification run/unit identity changed.'}
+    }else{throw 'Only BenchmarkCampaign or FormalQualification origins may use a benchmark-session lease.'}
     $dispatch=[Guid]::NewGuid().ToString('N');$attempt=[Guid]::NewGuid().ToString('N');$now=(Get-Date).ToUniversalTime().ToString('o')
     $active.RequestId=[string]$Origin.RequestId;$active.AdmissionAttemptId=$attempt;$active.LastOrigin=$Origin;$active.PayloadSha256=$PayloadSha256.ToLowerInvariant()
     $active.DispatchId=$dispatch;$active.DispatchState='DispatchPreparing';$active.HttpGenerationDispatchCount=[int]$active.HttpGenerationDispatchCount+1
