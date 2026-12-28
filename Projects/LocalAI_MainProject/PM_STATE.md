@@ -1,6 +1,6 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-28 (PM16 reconciled first-RC architecture closure revision submitted for targeted QC; implementation remains unauthorized).
+**Last updated:** 2026-12-28 (PM Decision 17 accepted QC-ENG-ARCH-007 PARTIAL and authorized bounded documentary closure; implementation/target activity remains unauthorized).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
@@ -2251,3 +2251,19 @@ PM Decision 16 explicitly authorized the targeted QC follow-up. OM formally disp
 **Current status:** QC exact-pin receipt PENDING; substantive review not verified as begun. QC must independently re-fetch the complete pins and live PR states/path sets before review. Any mismatch is a hard stop and requires PM repinning. QC reports directly to PM. Engineering and Design remain STOPPED after their separate addenda. No further Design action under OM-ORD-022-R1.
 
 **Preserve/stop:** PM14/15/16 and accepted Product Goal-Line; PR16/18 unmodified; model/runtime identities and qualification history; Open WebUI data; `E:\RAG`; prepared 72-job campaign. No implementation, source edits, tests/harness/CI, target/process/service/Open WebUI inspection, runtime/power/RAG/campaign operations, merge, release or Executioner work.
+
+## 27. PM Decision 17 — QC-ENG-ARCH-007 PARTIAL disposition and bounded documentary closure
+
+PM accepted QC-ENG-ARCH-007 as an independent **PARTIAL** review. Receipt [8143850628] passed; report [8143885621], report commit `ab2bd07e213b19ba2673530c2161e0f7a560dc60`, exact blob `f394ca1933f634c9bf2a761652bf3f00bdc0090d`. PM Decision 17 was published at Issue #5 comment [8143985035](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8143985035), with PM-owned assessment `ASSESSMENTS/PM_DECISION_QC007_PARTIAL_DISPOSITION_AND_BOUNDED_DOCUMENTARY_CLOSURE_2026-12-28.md`, commit `cd68fa55a31094150a06c16b16b1e9c483bb6624`, blob `8f4148875808b34fa67dbb45e933effec736d3b0`.
+
+PM16 remains the exact QC-reviewed first-RC proposal and predecessor; it is preserved unchanged at `8d10a160f182d3da412291ae576df8076779dad3` / `54faaf4d36bbcffa93014ebe1e9d384f64f96091`. PM withholds final architecture acceptance. QC area results: 1/8/9 PASS at documentary-contract level; 2–7/10 PARTIAL; no outright FAIL.
+
+PM accepts the following closure needs:
+- Recovery: obtain a bounded same-user-session Guardian versus out-of-session SCM Windows service comparison, and a resource-state decision table. System stability takes priority over warm residency. Known, stable, observable passive VRAM occupancy may remain until reboot; it is not proof that outcome/ownership/descendants are reconciled and does not itself permit admission or InteractiveReady. Distinguish expected warm idle, observed passive retained residency, active orphan/work, unknown/unstable state, and exited-but-resource-state-unknown.
+- Broker/P6-B: reaffirm HGC/P6-B admission, policy, validation and correlation authority; Broker exclusively owns native ProcessFactory and exact process/thread/Job lifecycle handles. PR18 P6 §4.5.2 remains a conflicting predecessor contract and must be reconciled in a later controlled PM-owned revision; do not edit PR18.
+- Scoring: PM adopts per-case repetition means first, then equal weighting of applicable case means for each dimension. Freeze case applicability (including C2 variant) and repetition counts before execution. Missing required evidence/unresolved adjudication blocks scoring. Dimension weights 25/20/20/20/15 and promotion threshold remain unchanged.
+- Ingress/no-bypass, same-user CLI gap, cancellation proof, target/runtime identities, process/resource return, P6-A security, offline/semantic evidence and release acceptance remain open gates; prose does not close target evidence.
+
+PM authorized OM-ORD-024 (Engineering documentary recovery/resource/P6-B contract closure) and OM-ORD-025 (Design scoring worksheet clarification). Departments work independently and report directly to PM; no implementation, tests, target/process/service/Open WebUI inspection, runtime/model operation, PR16/18/19 edits, merge, release, RAG/campaign activity or Executioner work is authorized. PM reconciles the addenda into a new exact PM-owned decision before any further QC or implementation authorization.
+
+**Current PM decision pins:** PM16 `8d10a160f182d3da412291ae576df8076779dad3` / `54faaf4d36bbcffa93014ebe1e9d384f64f96091`; QC-007 report `ab2bd07e213b19ba2673530c2161e0f7a560dc60` / `f394ca1933f634c9bf2a761652bf3f00bdc0090d`; PM17 artifact `cd68fa55a31094150a06c16b16b1e9c483bb6624` / `8f4148875808b34fa67dbb45e933effec736d3b0`. At PM17 publication main was `1fb1448b3d5cefcb42e8e716bb8e1d9432af4765`; PR16 `83e9dcbe8155a8b91d1af60bc308428c88c38c61`; PR18 `e77ed09c41971d3208715ead26d22c0dda7e1eba`; PR19 `823cdc37801ac108eff7f3a7eab4d4d0f127ca79`. PM continuity PR #9 head at publication was `cd68fa55a31094150a06c16b16b1e9c483bb6624`, base `7e4764ae7cb26f31debb9ca440d52af37dd91248`. Re-fetch all live pins before subsequent departmental work and stop on mismatch.
