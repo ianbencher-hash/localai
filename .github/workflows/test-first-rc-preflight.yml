@@ -9,7 +9,7 @@ on:
       - ".github/workflows/test-first-rc-preflight.yml"
   push:
     branches:
-      - first-rc-implementation-2026-12-28
+      - first-rc-package-correction-2026-12-28
     paths:
       - "LocalAI/Tools/FirstRCPreflight/**"
       - "LocalAI/Launcher/Engine/Coordination/**"
@@ -18,13 +18,16 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   windows-powershell-51-preflight:
     runs-on: windows-latest
     steps:
-      - name: Checkout candidate source
+      - name: Checkout exact candidate source commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Validate Stage 0 preflight collector and no-change contract
         shell: powershell
@@ -41,6 +44,7 @@ jobs:
             throw ('Expected test script was not found: ' + $test)
           }
           & $test
+
       - name: Validate HGC and Generation Gateway contracts
         shell: powershell
         run: |
@@ -48,71 +52,197 @@ jobs:
           $hgcTest = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-HostGenerationCoordinator.ps1'
           $gatewayTest = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-GenerationGateway.ps1'
           foreach ($testPath in @($hgcTest,$gatewayTest)) {
-            if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) { throw ('Required First-RC test was not found: ' + $testPath) }
+            if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) {
+              throw ('Required First-RC test was not found: ' + $testPath)
+            }
             & $testPath
           }
-      - name: Build hash-closed offline preflight kit
+
+      - name: Build and independently verify exact six-file offline preflight kit
+        id: build_kit
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $source = Join-Path $env:GITHUB_WORKSPACE 'LocalAI\Tools\FirstRCPreflight'
           $stage = Join-Path $env:RUNNER_TEMP 'FirstRC_Offline_Preflight_Kit'
+          if (Test-Path -LiteralPath $stage) {
+            Remove-Item -LiteralPath $stage -Recurse -Force
+          }
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
-          $names = @(
+
+          $expectedNames = @(
             'FirstRC_OfflinePreflight.bat',
             'FirstRC_OfflinePreflight.ps1',
             'FirstRC_OfflineArtifactManifest.json',
+            'FirstRC_OfflineInventory_Report_Schema.json',
+            'KNOWN_UNVERIFIED_DEPENDENCIES.txt',
             'README_FirstRC_Offline_Preflight.txt'
           )
+          $names = @($expectedNames)
+          $uniqueNames = @($names | Select-Object -Unique)
+          if ($names.Count -ne 6 -or $uniqueNames.Count -ne 6) {
+            throw ('Expected exactly six unique declared payload names; received ' + $names.Count + ' entries and ' + $uniqueNames.Count + ' unique names.')
+          }
+
           $payload = @()
           foreach ($name in $names) {
             $inputPath = Join-Path $source $name
-            if (-not (Test-Path -LiteralPath $inputPath -PathType Leaf)) { throw ('Missing kit payload: ' + $name) }
-            $info = Get-Item -LiteralPath $inputPath
-            $hash = (Get-FileHash -LiteralPath $inputPath -Algorithm SHA256).Hash.ToLowerInvariant()
-            $payload += [pscustomobject]@{ Path=$name; Bytes=[Int64]$info.Length; Sha256=$hash }
-            Copy-Item -LiteralPath $inputPath -Destination (Join-Path $stage $name)
+            if (-not (Test-Path -LiteralPath $inputPath -PathType Leaf)) {
+              throw ('Missing declared source payload: ' + $name)
+            }
+            $sourceInfo = Get-Item -LiteralPath $inputPath
+            $sourceHash = (Get-FileHash -LiteralPath $inputPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($sourceHash -notmatch '^[0-9a-f]{64}$') {
+              throw ('Source SHA-256 is malformed: ' + $name)
+            }
+
+            $stagedPath = Join-Path $stage $name
+            Copy-Item -LiteralPath $inputPath -Destination $stagedPath
+            if (-not (Test-Path -LiteralPath $stagedPath -PathType Leaf)) {
+              throw ('Declared payload was not copied: ' + $name)
+            }
+            $stagedInfo = Get-Item -LiteralPath $stagedPath
+            $stagedHash = (Get-FileHash -LiteralPath $stagedPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ([Int64]$stagedInfo.Length -ne [Int64]$sourceInfo.Length -or $stagedHash -ne $sourceHash) {
+              throw ('Staged copy differs from source payload: ' + $name)
+            }
+            $payload += [pscustomobject]@{
+              Path = $name
+              Bytes = [Int64]$sourceInfo.Length
+              Sha256 = $sourceHash
+            }
           }
+
+          $sourceCommit = (git -C $env:GITHUB_WORKSPACE rev-parse HEAD).Trim().ToLowerInvariant()
+          if ($LASTEXITCODE -ne 0 -or $sourceCommit -notmatch '^[0-9a-f]{40}$') {
+            throw 'Unable to establish the exact checked-out source commit.'
+          }
+          $expectedCheckoutCommit = '${{ github.event.pull_request.head.sha || github.sha }}'.ToLowerInvariant()
+          if ($sourceCommit -ne $expectedCheckoutCommit) {
+            throw ('Checked-out source commit mismatch. Expected ' + $expectedCheckoutCommit + '; received ' + $sourceCommit)
+          }
+
+          $stagedPayloadFiles = @(Get-ChildItem -LiteralPath $stage -File)
+          if ($stagedPayloadFiles.Count -ne 6) {
+            throw ('Expected exactly six copied payload files before embedding the manifest; received ' + $stagedPayloadFiles.Count)
+          }
+
           $contents = [pscustomobject]@{
             PackageId = 'LOCALAI_FIRST_RC_OFFLINE_PREFLIGHT_KIT'
             SchemaVersion = 1
-            SourceCommit = (git -C $env:GITHUB_WORKSPACE rev-parse HEAD)
+            SourceCommit = $sourceCommit
             PayloadFiles = @($payload)
-            ManifestNote = 'Hashes cover the six listed payload files; this manifest is not self-hashed.'
+            ManifestNote = 'The six PayloadFiles entries are hash-closed; this manifest is intentionally excluded from its own payload list.'
           }
-          $contents | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $stage 'KIT_CONTENTS_SHA256.json') -Encoding UTF8
+          $embeddedManifestPath = Join-Path $stage 'KIT_CONTENTS_SHA256.json'
+          $contents | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $embeddedManifestPath -Encoding UTF8
+
           $zipPath = Join-Path $env:GITHUB_WORKSPACE 'FirstRC_Offline_Preflight_Kit.zip'
+          if (Test-Path -LiteralPath $zipPath) {
+            Remove-Item -LiteralPath $zipPath -Force
+          }
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -CompressionLevel Optimal
           $zipInfo = Get-Item -LiteralPath $zipPath
           $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          $verifyRoot = Join-Path $env:RUNNER_TEMP 'FirstRC_Offline_Preflight_Kit_Verify'
-          Expand-Archive -LiteralPath $zipPath -DestinationPath $verifyRoot
+          if ($zipHash -notmatch '^[0-9a-f]{64}$' -or [Int64]$zipInfo.Length -le 0) {
+            throw 'The generated ZIP has an invalid size or SHA-256 digest.'
+          }
+
+          $verifyRoot = Join-Path $env:RUNNER_TEMP ('FirstRC_Offline_Preflight_Kit_Verify_' + $env:GITHUB_RUN_ID + '_' + $env:GITHUB_RUN_ATTEMPT)
+          if (Test-Path -LiteralPath $verifyRoot) {
+            Remove-Item -LiteralPath $verifyRoot -Recurse -Force
+          }
+          New-Item -ItemType Directory -Path $verifyRoot -Force | Out-Null
+          Expand-Archive -LiteralPath $zipPath -DestinationPath $verifyRoot -Force
+
           $embeddedPath = Join-Path $verifyRoot 'KIT_CONTENTS_SHA256.json'
-          if (-not (Test-Path -LiteralPath $embeddedPath -PathType Leaf)) { throw 'ZIP is missing KIT_CONTENTS_SHA256.json.' }
+          if (-not (Test-Path -LiteralPath $embeddedPath -PathType Leaf)) {
+            throw 'Expanded ZIP is missing KIT_CONTENTS_SHA256.json.'
+          }
           $embedded = Get-Content -LiteralPath $embeddedPath -Raw -Encoding UTF8 | ConvertFrom-Json
-          if ([string]$embedded.SourceCommit -ne [string]$contents.SourceCommit) { throw 'Embedded source commit does not match the package build source.' }
-          foreach ($item in @($embedded.PayloadFiles)) {
-            $verifyPath = Join-Path $verifyRoot ([string]$item.Path)
-            if (-not (Test-Path -LiteralPath $verifyPath -PathType Leaf)) { throw ('ZIP payload file is missing: ' + $item.Path) }
+          if ([string]$embedded.PackageId -ne 'LOCALAI_FIRST_RC_OFFLINE_PREFLIGHT_KIT') {
+            throw 'Embedded package identity is incorrect.'
+          }
+          if ([string]$embedded.SourceCommit -ne $sourceCommit) {
+            throw 'Embedded source commit does not match the exact checked-out source commit.'
+          }
+
+          $embeddedItems = @($embedded.PayloadFiles)
+          if ($embeddedItems.Count -ne 6) {
+            throw ('Embedded payload manifest must contain exactly six entries; received ' + $embeddedItems.Count)
+          }
+          $embeddedPaths = @($embeddedItems | ForEach-Object { [string]$_.Path })
+          $embeddedUniquePaths = @($embeddedPaths | Select-Object -Unique)
+          if ($embeddedUniquePaths.Count -ne 6) {
+            throw 'Embedded payload manifest contains duplicate paths.'
+          }
+          $manifestPathDifference = @(Compare-Object -ReferenceObject ($names | Sort-Object) -DifferenceObject ($embeddedPaths | Sort-Object))
+          if ($manifestPathDifference.Count -ne 0) {
+            throw 'Embedded payload manifest paths do not exactly match the six declared payload names.'
+          }
+
+          foreach ($item in $embeddedItems) {
+            $relativePath = [string]$item.Path
+            if ($names -notcontains $relativePath -or $relativePath -match '[\\/]') {
+              throw ('Embedded manifest contains an unexpected or non-flat payload path: ' + $relativePath)
+            }
+            if ([string]$item.Sha256 -notmatch '^[0-9a-f]{64}$' -or [Int64]$item.Bytes -lt 0) {
+              throw ('Embedded manifest has an invalid byte length or SHA-256: ' + $relativePath)
+            }
+            $verifyPath = Join-Path $verifyRoot $relativePath
+            if (-not (Test-Path -LiteralPath $verifyPath -PathType Leaf)) {
+              throw ('Expanded ZIP payload file is missing: ' + $relativePath)
+            }
             $verifiedInfo = Get-Item -LiteralPath $verifyPath
             $verifiedHash = (Get-FileHash -LiteralPath $verifyPath -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ([Int64]$verifiedInfo.Length -ne [Int64]$item.Bytes -or $verifiedHash -ne [string]$item.Sha256) { throw ('ZIP payload integrity mismatch: ' + $item.Path) }
+            if ([Int64]$verifiedInfo.Length -ne [Int64]$item.Bytes -or $verifiedHash -ne [string]$item.Sha256) {
+              throw ('Expanded ZIP payload integrity mismatch: ' + $relativePath)
+            }
           }
-          $zipEntries = @(Get-ChildItem -LiteralPath $verifyRoot -File -Recurse)
-          if ($zipEntries.Count -ne ($names.Count + 1)) { throw ('Unexpected ZIP entry count: ' + $zipEntries.Count) }
+
+          $archiveFiles = @(Get-ChildItem -LiteralPath $verifyRoot -File -Recurse)
+          if ($archiveFiles.Count -ne 7) {
+            throw ('Expanded ZIP must contain exactly seven files (six payloads plus the embedded manifest); received ' + $archiveFiles.Count)
+          }
+          $actualArchivePaths = @(
+            $archiveFiles | ForEach-Object {
+              $_.FullName.Substring($verifyRoot.TrimEnd('\').Length + 1).Replace('\','/')
+            }
+          )
+          $expectedArchivePaths = @($names + 'KIT_CONTENTS_SHA256.json')
+          $archivePathDifference = @(Compare-Object -ReferenceObject ($expectedArchivePaths | Sort-Object) -DifferenceObject ($actualArchivePaths | Sort-Object))
+          if ($archivePathDifference.Count -ne 0) {
+            throw 'Expanded ZIP contains an unexpected path or is missing an expected payload/manifest file.'
+          }
+
           $checksumPath = Join-Path $env:GITHUB_WORKSPACE 'FirstRC_Offline_Preflight_Kit.sha256.txt'
-          @(
-            ('File: ' + $zipInfo.Name),
-            ('Bytes: ' + $zipInfo.Length),
-            ('SHA256: ' + $zipHash),
-            ('SourceCommit: ' + $contents.SourceCommit)
-          ) | Set-Content -LiteralPath $checksumPath -Encoding UTF8
+          $receiptLines = @(
+            'PackageId: LOCALAI_FIRST_RC_OFFLINE_PREFLIGHT_KIT',
+            ('SourceCommit: ' + $sourceCommit),
+            ('WorkflowRunId: ' + $env:GITHUB_RUN_ID),
+            ('WorkflowRunAttempt: ' + $env:GITHUB_RUN_ATTEMPT),
+            ('WorkflowEvent: ' + $env:GITHUB_EVENT_NAME),
+            ('WorkflowRef: ' + $env:GITHUB_REF),
+            ('ZIPFile: ' + $zipInfo.Name),
+            ('ZIPBytes: ' + $zipInfo.Length),
+            ('ZIPSHA256: ' + $zipHash),
+            'PayloadFiles:'
+          )
+          foreach ($item in $payload) {
+            $receiptLines += ('- ' + $item.Path + ' | Bytes=' + $item.Bytes + ' | SHA256=' + $item.Sha256)
+          }
+          $receiptLines | Set-Content -LiteralPath $checksumPath -Encoding UTF8
+
+          Write-Host ('OFFLINE_PREFLIGHT_SOURCE_COMMIT: ' + $sourceCommit)
           Write-Host ('OFFLINE_PREFLIGHT_KIT_BYTES: ' + $zipInfo.Length)
           Write-Host ('OFFLINE_PREFLIGHT_KIT_SHA256: ' + $zipHash)
           Write-Host ('OFFLINE_PREFLIGHT_KIT_PAYLOAD_COUNT: ' + $names.Count)
-          $summary = "### Offline preflight kit`n- ZIP bytes: $($zipInfo.Length)`n- ZIP SHA-256: $zipHash`n- Verified payload entries: $($names.Count)"
+          Write-Host 'OFFLINE_PREFLIGHT_KIT_ARCHIVE_FILE_COUNT: 7'
+          $summary = "### Offline preflight kit`n- Source commit: $sourceCommit`n- ZIP bytes: $($zipInfo.Length)`n- ZIP SHA-256: $zipHash`n- Verified payload entries: $($names.Count)`n- Expanded archive files: 7 (six payloads plus KIT_CONTENTS_SHA256.json)"
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summary
-      - name: Upload offline preflight kit
+
+      - name: Upload offline preflight kit and external checksum receipt
+        id: upload_kit
         uses: actions/upload-artifact@v4
         with:
           name: FirstRC_Offline_Preflight_Kit
@@ -121,3 +251,63 @@ jobs:
             FirstRC_Offline_Preflight_Kit.sha256.txt
           if-no-files-found: error
           compression-level: 0
+
+      - name: Enumerate and verify uploaded artifact metadata
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          UPLOADED_ARTIFACT_ID: ${{ steps.upload_kit.outputs.artifact-id }}
+          UPLOADED_ARTIFACT_DIGEST: ${{ steps.upload_kit.outputs.artifact-digest }}
+          UPLOADED_ARTIFACT_URL: ${{ steps.upload_kit.outputs.artifact-url }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $artifactId = [string]$env:UPLOADED_ARTIFACT_ID
+          $stepDigest = ([string]$env:UPLOADED_ARTIFACT_DIGEST).Trim()
+          if ([string]::IsNullOrWhiteSpace($artifactId) -or $artifactId -notmatch '^[0-9]+$') {
+            throw 'Upload action did not return a valid artifact ID.'
+          }
+          $stepDigest = $stepDigest -replace '^sha256:', ''
+          if ([string]::IsNullOrWhiteSpace($stepDigest) -or $stepDigest -notmatch '^[0-9a-fA-F]{64}$') {
+            throw 'Upload action did not return a valid SHA-256 artifact digest.'
+          }
+          $stepDigest = 'sha256:' + $stepDigest.ToLowerInvariant()
+
+          $headers = @{
+            Authorization = ('Bearer ' + $env:GITHUB_TOKEN)
+            Accept = 'application/vnd.github+json'
+            'X-GitHub-Api-Version' = '2022-11-28'
+          }
+          $apiUrl = 'https://api.github.com/repos/' + $env:GITHUB_REPOSITORY + '/actions/runs/' + $env:GITHUB_RUN_ID + '/artifacts?per_page=100'
+          $response = Invoke-RestMethod -Method Get -Uri $apiUrl -Headers $headers -ErrorAction Stop
+          $matches = @(
+            $response.artifacts | Where-Object {
+              [string]$_.id -eq $artifactId -and
+              [string]$_.name -eq 'FirstRC_Offline_Preflight_Kit' -and
+              $_.expired -eq $false
+            }
+          )
+          if ($matches.Count -ne 1) {
+            throw ('Expected exactly one non-expired uploaded artifact matching ID ' + $artifactId + '; found ' + $matches.Count)
+          }
+
+          $artifact = $matches[0]
+          $artifactBytes = [Int64]$artifact.size_in_bytes
+          if ($artifactBytes -le 0) {
+            throw 'Enumerated uploaded artifact has an empty or invalid size.'
+          }
+          $apiDigest = [string]$artifact.digest
+          if (-not [string]::IsNullOrWhiteSpace($apiDigest) -and $apiDigest -ne $stepDigest) {
+            throw ('Artifact API digest differs from upload action digest. API=' + $apiDigest + '; action=' + $stepDigest)
+          }
+
+          $checkedOutHead = (git -C $env:GITHUB_WORKSPACE rev-parse HEAD).Trim().ToLowerInvariant()
+          Write-Host ('UPLOADED_ARTIFACT_ID: ' + $artifact.id)
+          Write-Host ('UPLOADED_ARTIFACT_NAME: ' + $artifact.name)
+          Write-Host ('UPLOADED_ARTIFACT_SIZE_BYTES: ' + $artifactBytes)
+          Write-Host ('UPLOADED_ARTIFACT_SHA256: ' + $stepDigest)
+          Write-Host ('UPLOADED_ARTIFACT_URL: ' + $env:UPLOADED_ARTIFACT_URL)
+          Write-Host ('EXACT_WORKFLOW_RUN_ID: ' + $env:GITHUB_RUN_ID)
+          Write-Host ('EXACT_WORKFLOW_HEAD_SHA: ' + $checkedOutHead)
+
+          $artifactSummary = "### Uploaded artifact receipt`n- Artifact: $($artifact.name) (ID $($artifact.id))`n- Wrapper size: $artifactBytes bytes`n- Wrapper digest: $stepDigest`n- Artifact URL: $env:UPLOADED_ARTIFACT_URL`n- Workflow run: $env:GITHUB_RUN_ID`n- Checked-out source head: $checkedOutHead"
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $artifactSummary
