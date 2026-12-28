@@ -5,6 +5,7 @@
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
+$script:LocalAIGatewaySourcePath = $PSCommandPath
 
 function Test-LocalAIGatewayRoutePolicy {
     param([Parameter(Mandatory=$true)][string]$RuntimeId,[Parameter(Mandatory=$true)][string]$Route)
@@ -370,7 +371,7 @@ function Test-LocalAIGatewayNoBypassGate {
     }
     $enrollmentContext = Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $WorkspaceRoot
     $trustSigner = ([string]$enrollmentContext.Trust.PackageSignerThumbprint -replace '\s','').ToUpperInvariant()
-    $gatewaySignature = Get-AuthenticodeSignature -FilePath $PSCommandPath
+    $gatewaySignature = Get-AuthenticodeSignature -FilePath $script:LocalAIGatewaySourcePath
     $trustPath = Join-Path $WorkspaceRoot 'Config\Trust\CoordinationReleaseTrust.psd1'
     if (-not (Test-Path -LiteralPath $trustPath -PathType Leaf)) {
         throw 'The existing package release trust file is absent; no-bypass verification is unavailable.'
@@ -409,7 +410,7 @@ function Test-LocalAIGatewayNoBypassGate {
     if ([string]$policy.PolicyRevision -notmatch '^[A-Za-z0-9._-]{1,64}$' -or [string]$policy.GatewayCommitSha -notmatch '^[0-9a-fA-F]{40}$' -or [string]$policy.GatewayScriptSha256 -notmatch '^[0-9a-fA-F]{64}$') {
         throw 'Runtime endpoint enforcement policy build identity is malformed.'
     }
-    $gatewayBytes = [System.IO.File]::ReadAllBytes($PSCommandPath)
+    $gatewayBytes = [System.IO.File]::ReadAllBytes($script:LocalAIGatewaySourcePath)
     if ((Get-LocalAIGatewaySha256FromBytes -Bytes $gatewayBytes) -ne ([string]$policy.GatewayScriptSha256).ToLowerInvariant()) {
         throw 'Signed policy Gateway script hash does not match the executing Gateway bytes.'
     }
