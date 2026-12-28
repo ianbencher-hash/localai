@@ -1991,3 +1991,38 @@ After Engineering delivery, OM must pin the new exact head and dispatch a QC del
 ### Authorization remains closed to implementation
 
 PR #18 remains draft/open/unmerged. No implementation/source/PowerShell/BAT/configuration/installer/test-harness changes or execution; no P6 test execution; no target/workstation, ProgramData/Mutex or power operation; no model/runtime/process start; no API/inference/qualification/benchmark/queue/campaign; no RAG/Prepared 72-job/`E:\RAG` change; no state migration/reset, merge/release or Executioner work. P6-A needs a separate PM implementation order and independent verification before P6-B. Open WebUI actual-boundary proof/prevention remains a hard future gate.
+
+
+## PM decision — PR #18 architecture delta review 03 and bounded correction order (2026-12-28)
+
+**Controlling PM decision:** [PM_DECISION_PR18_ARCHITECTURE_DELTA_03_AND_DOCUMENTATION_CORRECTION_ORDER_2026-12-28.md](ASSESSMENTS/PM_DECISION_PR18_ARCHITECTURE_DELTA_03_AND_DOCUMENTATION_CORRECTION_ORDER_2026-12-28.md), Document ID `PM-DECISION-2026-12-28-07`, verified blob `6bb0c01fa3049840eaddd085b118f626125248fc`, commit `8b33a091baec520960f9f30c432eab1fb17d4920`.
+
+### Review reconciliation and exact candidate
+
+- Design OM-ORD-007 / OM-TRACK-008: confirmed all four scoped PM06 UX corrections on PR #18. Issue #5 comment 8135371434; PR notice 8135371906.
+- QC OM-ORD-008 / OM-TRACK-009: report QC-ENG-ARCH-003, disposition PARTIAL, Issue #5 comment 8135458191. Full report branch `qc-source-inventory-2026-12-27`, blob `93df78cd566438b8323b5ab51cecdaae75620805`.
+- PM independently re-fetched PR #18 and changed paths. Current exact reviewed head `036816e2ca1b0b208aacc3e13b7316ef8915d175`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`, open/draft/unmerged, exactly five Markdown files. All five blobs match OM-ORD-007/008: crosswalk `ec383434e455b9a65a837b6d211186fb3fd87d17`; route inventory `5f417089d32af1464784c18a972791250aa5f732`; host-generation ADR `25f09190b0cc05ec1389066460a10c708003334d`; P6 spec `7078887a044770e466bb3dcdb2c0f27bcdedb048`; rolling slate `940e5e994aae54750a10c16483a97756de1af088`.
+
+### PM disposition
+
+Design's scoped UX confirmation is accepted as complete. QC's PARTIAL result is accepted: intrinsic eligibility-before-Busy, user-facing request contracts and Open WebUI fallback pass at the document-contract level; test coverage is incomplete for Stage 1 precedence, repeated Busy/retry identities and authoritative no-handoff proof. T19's two alternatives remain proposed and unexecuted, with actual boundary mediation/effective prevention a hard future P6-B gate. P6-A owner enrollment/Mutex remains incomplete pending an exact principal/object/rights matrix and an integrity-key custody proposal. P6-B process creation must make suspended launch mandatory on the declared Windows PowerShell 5.1/.NET Framework 4.8 host. T36 needs discrete owner-death crash points and complete terminal evidence. Slate §§16.8/17.7 need stale handoff wording corrected. Regression counts remain 46/70, 159/159, zero unmapped direct product requirements, 29/10/5/2 roadmap, RPG Later release/outside R1, 25 Qwen35Inference options. Current P6 inventory is 31 P6-A + 44 P6-B = 75 proposed tests, zero executed.
+
+### OM-ORD-009 direction
+
+PM Decision 07 directs OM to register and dispatch OM-ORD-009 for one coherent documentation/proposed-test-contract correction on the same five PR #18 paths and exact pins above. Starting revision must be re-fetched immediately before dispatch; Engineering receipt is required before edits. Required corrections:
+1. Specify native `CreateProcessW(CREATE_SUSPENDED)` only, with job assignment, membership verification, durable ProcessStartedInJob and ResumeThread in that order; prohibit unsuspended Process.Start fallback and fail closed.
+2. Expand T36 with crash injection after launch intent, after suspended creation, after job assignment, after durable in-job recording, after resume while active, and after child exit before terminal evidence; assert exact child reconciliation and InterruptedOwnerDeath/exit/output/policy evidence.
+3. Expand T37/T38 for repeated Busy → explicit Retry cycles with unique AdmissionAttemptIds under stable RequestId/payload hash; define T43's authoritative actual-boundary no-handoff proof and DispatchId/counter relationship.
+4. Add P6B-T45 for Stage 1 ineligibility precedence while HGC is occupied; intended inventory becomes 31 P6-A + 45 P6-B = 76 unique/consecutive proposed tests.
+5. Enumerate exact principal × protected-object × rights/inheritance/owner matrix; provide a concrete integrity/key-custody proposal for QC/PM review. Final custody/rotation approval remains prerequisite to P6-A implementation authorization.
+6. Mark slate §16.8 historical; update §17.7 current OM/review handoff status and reconcile 31/45/76 totals.
+
+After Engineering submits and OM pins the new revision, QC performs a new exact-head delta review. Design review is not repeated unless user-facing contracts change. PM retains final architecture acceptance. PR #18 stays open, draft and unmerged.
+
+**Publication:** PM Decision 07 file fetched back and verified at blob `6bb0c01fa3049840eaddd085b118f626125248fc`. The current PM_STATE and continuity index are being updated to reference it.
+
+**OM status at this checkpoint:** OM-ORD-009 has been directed, but a formal dispatch comment and Engineering receipt have not yet been observed. Do not state that OM-ORD-009 is dispatched until live Issue #5 evidence confirms it.
+
+### Authorization remains closed to implementation
+
+Documentation and proposed-test-contract corrections only on the five existing Markdown files. No source/code, PowerShell/BAT, configuration, installer, launcher or harness implementation; no P6 test execution; no ProgramData/Mutex or key/certificate provisioning; no target process/runtime/model/API/inference; no power-setting operations; no qualification, benchmark, campaign or queue activity; no prepared 72-job campaign or RAG/`E:\RAG` changes; no state migration/reset, merge, release or Executioner work. P6-A implementation requires a separate PM order and independent verification before P6-B. Open WebUI actual-boundary proof/prevention remains a hard future P6-B gate.
