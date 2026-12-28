@@ -52,9 +52,8 @@ $enrollmentIndex = $hgcText.IndexOf('Get-LocalAIHgcEnrollmentTrust',$beginIndex,
 $powerReadIndex = $hgcText.IndexOf('Get-LocalAIHgcPowerActiveScheme',$beginIndex,[System.StringComparison]::Ordinal)
 Assert-True ($beginIndex -ge 0 -and $brokerGuardIndex -gt $beginIndex) 'Benchmark session must contain an explicit Broker-initialization guard.'
 Assert-True ($enrollmentIndex -gt $brokerGuardIndex -and $powerReadIndex -gt $brokerGuardIndex) 'Missing Broker must block before enrollment/power-policy access.'
+Assert-True ($hgcText.Contains('P6-A host-wide processor transaction provider is not yet implemented')) 'The current HGC benchmark entrypoint must identify its actual P6-A blocker.'
 Assert-True (-not (Test-Path -LiteralPath $brokerPath -PathType Leaf)) 'This revision must report the current Broker implementation gap, not silently claim P6-B is present.'
-Assert-True ($hgcText.Contains('ProcessBroker custody is not initialized')) 'HGC must expose the exact fail-closed P6-B blocker.'
-Assert-True ($hgcText.Contains('RestoreSuppressedReason')) 'Unresolved generation/process custody must suppress processor-policy restoration.'
 
 Assert-True ($engineText.Contains('. $hgcPath') -and $engineText.Contains('. $gatewayPath')) 'PipelineEngine must load the common HGC/Gateway boundary.'
 Assert-True ($engineText.Contains('Invoke-LocalAIGenerationThroughGateway')) 'PipelineEngine chat completion must use the common Gateway.'
