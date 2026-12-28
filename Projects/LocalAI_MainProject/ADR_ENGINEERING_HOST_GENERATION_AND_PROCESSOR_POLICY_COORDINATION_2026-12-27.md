@@ -367,7 +367,10 @@ It cannot honestly promise that an unrelated power utility can never race betwee
 
 - Microsoft, Kernel object namespaces: https://learn.microsoft.com/en-us/windows/desktop/TermServ/kernel-object-namespaces
 - Microsoft, .NET Mutexes and abandoned ownership: https://learn.microsoft.com/en-us/dotnet/standard/threading/mutexes
-- Microsoft, MutexAcl.Create and explicit MutexSecurity: https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutexacl.create
+- Microsoft, .NET Framework 4.8 Mutex constructor and MutexSecurity overload: https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutex.-ctor?view=netframework-4.8
+- Microsoft, .NET Framework named Mutex OpenExisting and rights: https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutex.openexisting?view=netframework-4.8.1
+- Microsoft, Mutex.GetAccessControl: https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutex.getaccesscontrol?view=netframework-4.8.1
+- Microsoft, Mutex.SetAccessControl (provisioning/maintenance only): https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutex.setaccesscontrol?view=netframework-4.8.1
 - Microsoft, PowerSetActiveScheme (current-user scope): https://learn.microsoft.com/en-us/windows/win32/api/powersetting/nf-powersetting-powersetactivescheme
 - Microsoft, PowerGetActiveScheme: https://learn.microsoft.com/en-us/windows/win32/api/powersetting/nf-powersetting-powergetactivescheme
 - Viable file-lock alternative, Microsoft LockFileEx: https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-lockfileex
