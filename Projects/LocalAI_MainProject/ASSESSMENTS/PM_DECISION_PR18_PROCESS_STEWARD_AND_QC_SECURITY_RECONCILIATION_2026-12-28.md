@@ -153,7 +153,7 @@ Design's OM-ORD-012 assessment is accepted as the product recommendation. No add
 - The exact integrity-key custody and anti-rollback design, and the SYSTEM-owner provisioning contradiction, remain unaccepted until Engineering proposes and QC independently reviews a feasible resolution.
 - No final architecture acceptance is granted by this decision. A later PM review of Engineering feasibility and QC findings is mandatory before any source-correction order or implementation phase.
 
-OM-ORD-013 authorizes a **read-only Engineering feasibility note only**. It does not authorize source edits, implementation, PowerShell/BAT/configuration/installer/launcher changes, test or harness execution, target process inspection/start/stop, ProgramData/Mutex/ACL/key/certificate provisioning, Windows power operations, API requests/inference, model/runtime, qualification/benchmark/queue/campaign, RAG/\`E:\\RAG\` changes, merge/release or Executioner work. PR #18 remains open, draft and unmerged.
+The intended OM-ORD-013 scope is a **read-only Engineering feasibility note only**. This PM decision directs OM to register and dispatch that order; it does not itself constitute the OM dispatch or Engineering receipt. It does not authorize source edits, implementation, PowerShell/BAT/configuration/installer/launcher changes, test or harness execution, target process inspection/start/stop, ProgramData/Mutex/ACL/key/certificate provisioning, Windows power operations, API requests/inference, model/runtime, qualification/benchmark/queue/campaign, RAG corpus/index changes, merge/release or Executioner work. PR #18 remains open, draft and unmerged.
 
 ## 6. Technical evidence references
 
