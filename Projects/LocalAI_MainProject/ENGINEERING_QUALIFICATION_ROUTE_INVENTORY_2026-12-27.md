@@ -80,7 +80,7 @@ The following table records the generation-producing route families positively i
 
 | Route ID | Route | Classification | Required treatment |
 |---|---|---|---|
-| IR-01 | LocalAI AI Assistant direct conversation is the supported ordinary chat route. Open WebUI direct-runtime generation remains an unsupported/conditional external path. | AI Assistant: ordinary interactive generation, not benchmark-class. Open WebUI: unsupported/unavailable as a protected LocalAI route until actual request-boundary HGC admission is proven or the direct route is effectively prevented. | AI Assistant requests use the shared host admission; no benchmark processor write. Open WebUI process startup, a wrapper, preflight or intended gateway design is not proof of request admission. Do not expose or describe direct-runtime Open WebUI as supported LocalAI generation unless actual requests are admitted or the direct path is prevented and QC verifies that result. |
+| IR-01 | AI Assistant direct single-model conversation, surfaced by the explicit **Open AI Assistant** action | Ordinary interactive generation; not benchmark-class | First-class supported LocalAI direct chat. Every generation uses common host `InteractiveRequest` admission and no benchmark processor write. The Open AI Assistant route remains available as the supported alternative when Open WebUI's direct-runtime LocalAI integration is unsupported. |
 | IR-02 | PipelineRunner direct one-off request / preset exploration, when not recorded as formal qualification | Ordinary interactive generation | Ordinary admission only; no benchmark processor write. If the run is promoted into formal evidence, classify it as benchmark before the first generation. |
 | IR-03 | Fixed user-directed workflow stages, not run as a formal benchmark/qualification | Ordinary workflow generation | One admitted generation operation at a time; no benchmark processor policy. Preserve workflow origin and stage IDs. |
 | IR-04 | Ordinary future RPG turns | Ordinary interactive RPG generation | Ordinary admission only; never acquire benchmark-only processor settings merely because the fictional scene resembles Sequential Drift. |
@@ -263,42 +263,65 @@ Additional source links:
 This resolves the previous Qwen35Inference action-map gap. It does not remove the separate Open WebUI integration gate. The menu's no-load checks, downloads, builds, runtime stop/recovery and reused-smoke start are not model generation; they must not acquire benchmark processor policy merely because they reside in an inference module.
 
 
-## 11. PM Decision 2026-12-28-05 — workspace, interactive admission and retry contract
+## 11. PM Decision 2026-12-28-05 / PM Decision 2026-12-28-06 — product-facing admission and request lifecycle
 
 ### 11.1 Workspace naming
 
-The visible R1 workspace label is **Tools**. Its stable internal workspace identity remains **Other**. This is a display alias only; it does not rename the accepted Design v0.1 identity or create a sixth workspace. Benchmark, qualification, diagnostic, evidence and recovery capabilities shown under that workspace use the Tools label while persisted identities remain `Other`.
+The visible R1 workspace label is **Tools**. Its stable internal workspace identity remains **Other**. This is a display alias only; it does not rename accepted Design v0.1 or create a sixth workspace.
 
-### 11.2 Action-specific state resolution
+### 11.2 Two-stage action eligibility before Busy
 
-The capability catalogue retains independent implementation, operational availability, permission, qualification, use-eligibility, roadmap and functional-disposition dimensions. A universal stored `Ready` value is prohibited. The runtime presentation derives one headline state for the requested action using this precedence:
+Resolve the requested action in two distinct stages. Do not check or return transient Busy until the exact requested action is intrinsically eligible.
 
-1. **Not permitted** — required owner/policy authority is absent.
-2. **Blocked** — authorization/state is unknown or unverifiable, integrity/health failed, or an unresolved durable host-recovery blocker exists.
-3. **Busy** — the requested generation is otherwise admissible but is temporarily excluded by an active generation or benchmark lease.
-4. **Disabled** — explicit owner/product policy has disabled the action.
-5. **Unavailable/deferred** — implementation is absent or the requested route is unsupported for this release. Do not present missing implementation as a repairable setup task.
-6. **Setup required** — a known, satisfiable prerequisite is absent and a safe setup action exists.
-7. **Manual use only** — manual use is permitted, but the exact automatic qualification envelope is not eligible.
-8. **Available** — all action-specific prerequisite, permission, admission and eligibility checks pass.
+**Stage 1 — intrinsic eligibility**
 
-Qualification never overrides permission, Blocked, Busy, Disabled or Setup required. Manual direct chat and automatic routing have separate eligibility evaluations. A model may remain available for permitted manual use without being automatically route-eligible. The UI reports the controlling reason, affected action/scope, what remains possible and the next safe action.
+1. Permission: deny absent owner/policy authority; unknown or unverifiable permission fails closed.
+2. Integrity, health and durable recovery: fail closed as Blocked for failed/unknown integrity or health, or an unresolved durable recovery blocker.
+3. Implementation and route support: return Unavailable/deferred for a missing implementation or unsupported route.
+4. Explicit owner/product disablement: return Disabled.
+5. Known, satisfiable prerequisites: return Setup required only where a safe, supported setup path exists.
+6. Exact requested-use eligibility: resolve the manual or automatic action against the correct qualification scope. Manual use may be permitted without semantic qualification; automatic routing requires an exact task/role/model/runtime/adapter/profile/context/output/evaluation envelope. When manual use is permitted but automatic routing is not qualified, show Manual use only and expose the permitted manual action. Never show a global Qualified state.
 
-### 11.3 R1 fail-fast Busy and request identity
+Any Stage 1 result ends evaluation. In particular, an active benchmark lease cannot mask an unrelated permission denial, unsupported route, failed health check, setup prerequisite or automatic-qualification failure.
 
-Busy is a rejection **before generation dispatch**, not a queue state. R1 has no hidden queue, silent waiting, auto-retry, reconnect auto-resend or misleading empty success. Preserve the exact unsent prompt payload and hash in the originating composer/draft, display the broad admission reason and require an explicit user retry.
+**Stage 2 — host generation admission**
 
-- `RequestId` is stable for one submitted user intent and remains stable across explicit retries of the same preserved payload.
-- `AdmissionAttemptId` is unique for every admission attempt, including each Busy rejection.
-- A Busy rejection allocates no `DispatchId`; it must produce zero HTTP generation dispatches and zero benchmark process starts.
-- After successful admission, allocate a unique `DispatchId`, persist its intent/identity before transport handoff, and emit a dispatch-start event at the actual generation transport boundary.
-- Bind identities to conversation/turn/workspace origin, payload hash, route/runtime, immutable qualification/campaign plan where applicable, and append-only attempt evidence.
-- Reconnect/duplicate submissions with the same RequestId and payload return or reconcile the existing outcome; they do not generate again. A different payload is a new user intent and receives a new RequestId.
-- A timeout/disconnect after dispatch may have started is `OutcomeUnknown`, not Busy or a proven pre-dispatch rejection. Reconcile the same DispatchId; never blindly resend. A new DispatchId under the same RequestId lineage is permitted only after evidence proves the previous dispatch did not hand off and the user explicitly retries.
-- A completed request returns its recorded result. An uncertain dispatch remains in reconciliation state and is not automatically repeated.
+Only a generation action that passes Stage 1 reaches HGC admission. If another valid LocalAI generation or benchmark session owns the lane, return Busy. Busy means this otherwise-executable request was rejected before dispatch because the host generation lane is occupied. It is transient and is not stored as a capability state. An unknown/unverifiable coordinator or durable recovery state is Blocked, not Busy. Non-generation actions (viewing existing evidence, settings, diagnostics or campaign records) remain usable unless their own intrinsic eligibility says otherwise.
 
-These are target architecture contracts. This inventory does not claim the current product already implements prompt persistence, idempotency storage, transport deduplication or any Open WebUI request hook.
+### 11.3 Duplicate replay, explicit retry and separate Busy / OutcomeUnknown presentation
 
-### 11.4 Open WebUI boundary disposition
+- `RequestId` identifies one user intent plus exact payload hash.
+- A replay with the same `RequestId + AdmissionAttemptId` is idempotently reconciled to the original admission outcome. It cannot allocate a new attempt or dispatch.
+- An explicit user Retry after a proven pre-dispatch rejection creates a new `AdmissionAttemptId`, retaining the same `RequestId` and unchanged payload/hash. Changed payload requires a new RequestId.
+- Busy creates an admission attempt but no `DispatchId`; actual HTTP generation dispatch and process-start counts are both zero.
+- `DispatchId` is created only at an admitted actual transport/process handoff and is bound to the request, admission attempt, payload, origin, route/runtime and workload identity. Duplicate submission of the same RequestId/payload cannot generate again.
+- A possibly-started handoff with a lost result is `OutcomeUnknown`. Reconcile the **same DispatchId** and never blindly resend. Only proof that no handoff occurred plus an explicit user retry permits a new DispatchId under a new AdmissionAttemptId and the same RequestId lineage.
 
-Open WebUI direct-runtime generation remains **unsupported/unavailable as a protected LocalAI route** until its actual generation request path demonstrably passes HGC or the unsupported direct path is prevented in the supported product configuration and QC verifies prevention. Startup health, a wrapper or a PowerShell pre-check does not satisfy that gate. The LocalAI AI Assistant continues to provide first-class direct single-model chat through the same host-wide InteractiveRequest admission as other supported LocalAI generation routes.
+**Busy user presentation:** say the message was **not sent to a model** because the LocalAI generation lane is occupied. Preserve the exact prompt in the originating composer/draft. Say explicit retry is available after release. Do not display mutex/lease/campaign internals, an empty assistant response or a normal queue state. Do not imply unrelated non-generation work is blocked.
+
+**OutcomeUnknown user presentation:** say the request **may already have been sent** and its outcome is being reconciled using the same DispatchId. Clearly instruct the user **not to submit it again while reconciliation is unresolved**. Do not show a normal Retry action that could create a second dispatch. This is not an ordinary failure or Busy response.
+
+These are target architecture and proposed test contracts, not assertions of current product implementation.
+
+### 11.4 Open WebUI application availability and LocalAI integration support
+
+Keep two independent status facts:
+
+| User-facing fact | Meaning |
+|---|---|
+| External Open WebUI application availability | Whether the separate Open WebUI application is installed/launchable for its own supported purposes. It may remain available even when its LocalAI direct-runtime route is unsupported. |
+| Open WebUI LocalAI direct-runtime integration | Whether each actual completion request is protected by common HGC admission. Until proven at the real request/transport boundary, or until the unsupported direct path is effectively prevented and QC verifies prevention, this integration is Unsupported / unverified as a protected LocalAI route. |
+
+Do not mark the whole external application unavailable solely because its LocalAI direct-runtime integration is unsupported. Do not leave an actionable tile/button whose label or description implies direct-runtime LocalAI chat is supported/protected when it is not. If the external application is shown, describe its external availability separately and label the LocalAI integration as unsupported/unverified.
+
+Provide the explicit supported alternative **Open AI Assistant** for first-class LocalAI single-model chat through common HGC `InteractiveRequest` admission. This route is independent of workflow selection. Its availability/support must not depend on the external Open WebUI installation.
+
+The future P6-B hard gate remains unchanged:
+- **Supported integration alternative:** actual completion requests are observed at the real transport boundary and pass InteractiveRequest admission; active BenchmarkSession or unresolved recovery blocks before generation, and ordinary Open WebUI generation performs no benchmark processor-policy writes.
+- **Unsupported direct-runtime alternative:** the supported product configuration effectively prevents Open WebUI LocalAI completion requests from reaching the direct runtime endpoint; QC independently verifies prevention while Open AI Assistant still reaches generation only through HGC.
+
+Startup wrapper, launch status, health check, port check or a documentation assertion is not proof of either alternative. See P6B-T19.
+
+### 11.5 P6-B request-lifecycle test contract cross-reference
+
+The dedicated request-lifecycle group in P6-B (P6B-T37..T44) is the proposed verification surface for prompt/payload/hash preservation; RequestId stability; unique AdmissionAttemptId; same-pair idempotent replay; duplicate suppression; changed-payload new identity; Busy's absent DispatchId and zero transport/process counters; OutcomeUnknown same-DispatchId reconciliation; and the requirement for proof of no first handoff plus explicit user retry before any second dispatch. No test in that group has been executed under this architecture-document order.
