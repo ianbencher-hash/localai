@@ -3,6 +3,8 @@ param()
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $script:AssertionCount=0
+$script:FixtureBootstrapMutex=$null
+$script:LocalAIHgcRetainedMutexes=New-Object System.Collections.ArrayList
 function Assert-True { param([bool]$Condition,[string]$Message) $script:AssertionCount++; if(-not $Condition){throw ('ASSERTION FAILED: '+$Message)} }
 function Assert-Equal { param($Expected,$Actual,[string]$Message) $script:AssertionCount++; if($Expected -ne $Actual){throw ('ASSERTION FAILED: {0}; expected=[{1}] actual=[{2}]' -f $Message,$Expected,$Actual)} }
 function Assert-Throws { param([scriptblock]$Action,[string]$Message) $script:AssertionCount++; $didThrow=$false; try{& $Action}catch{$didThrow=$true}; if(-not $didThrow){throw ('ASSERTION FAILED: expected throw: '+$Message)} }
