@@ -101,7 +101,8 @@ function New-TestFreeActive {
         HttpRequestBytesCommittedCount=0;ProcessStartCount=0;ProcessCreatedCount=0
         ResumeAuthorizationCommitCount=0;BrokerResumeThreadApiEntryCount=0;BrokerResumeThreadApiReturnCount=0
         ProcessResumedCount=0;GenerationCount=0;GenerationPermitIssued=$false;GenerationPermitted=$false
-        RecoveryAttempts=@();ProcessorPolicy=$null;UnresolvedBlocker=''
+        RecoveryState='Clean';RecoveryAttempts=@();ProcessorPolicy=$null
+        UnresolvedBlocker='';FailureReason='';LastEventId='';UpdatedAt='';Outcome='InProgress'
     }
 }
 function Reset-TestScenario {
