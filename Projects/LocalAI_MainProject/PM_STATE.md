@@ -2026,3 +2026,37 @@ After Engineering submits and OM pins the new revision, QC performs a new exact-
 ### Authorization remains closed to implementation
 
 Documentation and proposed-test-contract corrections only on the five existing Markdown files. No source/code, PowerShell/BAT, configuration, installer, launcher or harness implementation; no P6 test execution; no ProgramData/Mutex or key/certificate provisioning; no target process/runtime/model/API/inference; no power-setting operations; no qualification, benchmark, campaign or queue activity; no prepared 72-job campaign or RAG/`E:\RAG` changes; no state migration/reset, merge, release or Executioner work. P6-A implementation requires a separate PM order and independent verification before P6-B. Open WebUI actual-boundary proof/prevention remains a hard future P6-B gate.
+
+
+## PM Decision — targeted Design assessment of Job Object owner-death recovery (2026-12-28)
+
+**Controlling decision:** [PM_DECISION_PR18_JOB_OBJECT_OWNER_DEATH_DESIGN_REVIEW_2026-12-28.md](ASSESSMENTS/PM_DECISION_PR18_JOB_OBJECT_OWNER_DEATH_DESIGN_REVIEW_2026-12-28.md), Document ID `PM-DECISION-2026-12-28-08`, verified blob `63a52eaeba63b35b6e5bdd0b4a04b936473f99db`.
+
+### Basis and PM determination
+
+QC-ENG-ARCH-004 / OM-ORD-010 remains PARTIAL (Issue #5 comment 8136332060; full report branch `qc-source-inventory-2026-12-27`, blob `fe66dc52b1d294bc76effd324419afba817f8d70`). Its T36 finding identifies an inconsistency between sole-owner Job Object handle + `KILL_ON_JOB_CLOSE` and the next coordinator's expected ability to inspect/reconcile the Job Object after owner death. Last-handle close under that flag terminates associated processes and destroys the Job Object. A later coordinator cannot inspect that destroyed object, and automatic kill is not by itself durable exit evidence. Explicit termination of a uniquely identified child is a separate recovery action and should be treated as a last-resort cleanup step, not as normal proof of recovery.
+
+PM directs a bounded Design assessment before any further Engineering correction on this topic.
+
+### Exact target and records
+
+PR #18 was independently re-fetched: open/draft/unmerged at head `e77ed09c41971d3208715ead26d22c0dda7e1eba`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`, exactly five Markdown paths. Blobs: ADR `fb7b4d364c95ef2b05f69fb5091c74deee50bb7e`; Crosswalk `fa3f45d381713adf980d66b54cd410c170032265`; P6 `1a892fc8ea41f0ad7a8c3ca6035473a506fa978a`; Route Inventory `ad9963b39f12c6a2b9daa82cc6a3e0de0ac568f9`; Rolling Slate `d7ada571d90752b7e67d478bbc4e3b6a6be0f320`.
+
+Design's prior OM-ORD-007 report (8135371434) concerned earlier UX corrections at head `036816e2ca1b0b208aacc3e13b7316ef8915d175); it is not a review of this later technical owner-death question. OM-ORD-011 handoff-format assessment is at Issue #5 comment 8136088184.
+
+### OM-ORD-012 direction
+
+OM is directed to register and dispatch OM-ORD-012 to Design. Design must compare:
+1. a long-lived trusted recovery steward/supervisor retaining Job Object and exact process handles across coordinator failure;
+2. sole-owner kill-on-close plus an independent exact-child exit/reconciliation evidence path after Job Object destruction;
+3. any viable alternative.
+
+Design must recommend intended lifecycle and product behavior across coordinator/steward failure, child identity ambiguity, uncertain exit and recovery. It must clarify whether explicit termination is last-resort cleanup after graceful stop, not a normal recovery mechanism. It must not assert undocumented Windows API facts or edit Engineering docs. Engineering feasibility and QC technical validation remain separate gates.
+
+PM Decision 08 published at Issue #5 comment 8136551974 and PR #18 notice 8136552471. Decision document was fetched back and verified at blob `63a52eaeba63b35b6e5bdd0b4a04b936473f99db`.
+
+**OM status:** OM-ORD-012 is directed, not yet verified as dispatched; Design receipt is outstanding. Do not describe either as complete until live Issue #5 records confirm it.
+
+### Authorization
+
+Design assessment only. No Engineering source edit, implementation, test execution, target process operation, ProgramData/Mutex/ACL/key provisioning, power/runtime/model/API/inference, qualification/benchmark/queue/campaign/RAG, merge/release or Executioner work. PR #18 remains open, draft and unmerged. PM retains final architecture decision.
