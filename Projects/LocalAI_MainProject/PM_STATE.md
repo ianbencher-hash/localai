@@ -1938,3 +1938,56 @@ At this PM checkpoint, Engineering's report references OM-TRACK-005/006 but sepa
 ### PM intake publication — corrected PR #18 review routing
 
 PM's corrected-revision intake verification and OM routing instruction are posted at [Issue #5 comment 8134046495](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8134046495). The comment records the exact corrected head/base/five blobs, PM structural checks, the 30/34 current P6 test-contract counts, minor Engineering rolling-slate/P6 heading coherence items, and the requirement for separate OM-TRACK-005/006 revision-pinned dispatches. It does not approve final architecture or authorize implementation.
+
+
+## PM decision — PR #18 second delta review reconciliation and bounded correction order (2026-12-28)
+
+**Controlling decision:** [PM_DECISION_PR18_ARCHITECTURE_DELTA_02_AND_DOCUMENTATION_CORRECTION_ORDER_2026-12-28.md](ASSESSMENTS/PM_DECISION_PR18_ARCHITECTURE_DELTA_02_AND_DOCUMENTATION_CORRECTION_ORDER_2026-12-28.md), Document ID `PM-DECISION-2026-12-28-06`, verified blob `a077a5326556dccee28199abb454f912d27cd1d5`.
+
+### Review evidence and exact revision
+
+The OM-managed second delta reviews are complete:
+- Design OM-ORD-004 / OM-TRACK-005: dispatch comment 8134145990; review delivery comment 8134322632; PR notice 8134323094.
+- QC OM-ORD-005 / OM-TRACK-006: dispatch comment 8134146529; report comment 8134378424.
+- QC full report `QC_ENGINEERING_ARCHITECTURE_DELTA_REVIEW_2026-12-28.md`, branch `qc-source-inventory-2026-12-27`, blob `1a87023a90fc53eb7e0c13ed49613fefa0931a14`.
+
+Both reviewed the exact PR #18 head `be212e8d5d3183755f76da70a6f77037dbafb50c`, base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`, and the same five corrected blobs. PR #18 recheck: open, draft and unmerged at that head with five Markdown files.
+
+### PM disposition
+
+Design's report is accepted as a focused UX/product review: Tools/Other and five-workspace decisions stand; clarify two-stage eligibility before Busy, explicit retry versus replay identity, visible OutcomeUnknown instructions, and a user-facing Open WebUI-to-AI-Assistant fallback.
+
+QC's independent report is accepted as a source-document/test-contract challenge:
+- ARCH-01 traceability PASS.
+- ARCH-02 roadmap PASS.
+- ARCH-03 materially corrected, with factory ownership, complete negative classes and abrupt owner-death/active-child test conditions remaining.
+- ARCH-04 PARTIAL.
+- ARCH-05 conditional unsupported-route safeguard passes as architecture, but actual HGC mediation/effective prevention remains a hard future P6-B gate.
+- ARCH-06 Qwen action map PASS.
+- The 30 P6-A / 34 P6-B tests are broad proposed contracts but incomplete against request lifecycle, Mutex exception/open path, owner-enrollment integrity, ProcessFactory ownership, child-owner-crash and T19 alternative route tests. None was executed.
+
+### OM-ORD-006 next bounded correction
+
+PM Decision 06 authorizes a new **documentation and proposed-test-contract correction only** on the five existing PR #18 Markdown paths, with OM to register and dispatch **OM-ORD-006** against the exact pinned head/base/blob identities and obtain Engineering receipt before edits.
+
+Required scope:
+1. Two-stage requested-action eligibility before host admission Busy; preserve qualification scope detail.
+2. Idempotent replay of same RequestId + AdmissionAttemptId versus explicit Retry with a new AdmissionAttemptId under same RequestId/payload; distinct Busy and OutcomeUnknown user presentation.
+3. Open WebUI external app availability distinguished from unsupported protected LocalAI route; explicit Open AI Assistant fallback.
+4. Deterministic Mutex create/open branches, including secured-constructor UnauthorizedAccessException -> limited-rights OpenExisting path, fail-closed handling and protected owner-enrollment record integrity.
+5. HGC/P6-owned ProcessFactory, no arbitrary caller delegate; complete GT-08/09 negative classes; abrupt coordinator-owner death while child inference remains active.
+6. P6B-T19 two alternative oracles (actual Open WebUI request admission or effective prevention plus AI Assistant HGC route); dedicated PM05 Busy/RequestId/AdmissionAttemptId/DispatchId/OutcomeUnknown test coverage; expanded P6A-T25/T26/T29 and P6B-T31/T33/T34 as specified.
+7. Slate §16.7 non-self-referential blob note (exact SHA stays external); §16.8 completed-handoff language; P6 §10 before §11; consistent test totals.
+
+After Engineering delivery, OM must pin the new exact head and dispatch a QC delta review plus narrow Design UX confirmation. PM retains final architecture acceptance.
+
+### Publication and tracking
+
+- PM decision artifact posted and fetched back: blob `a077a5326556dccee28199abb454f912d27cd1d5`.
+- Issue #5 PM decision/order-direction comment: [8134414623](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8134414623).
+- PR #18 PM disposition comment: [8134415143](https://github.com/ianbencher-hash/localai/pull/18#issuecomment-8134415143).
+- OM's OM-ORD-006 dispatch has not yet been observed at this checkpoint; do not describe it as dispatched until live issue evidence exists.
+
+### Authorization remains closed to implementation
+
+PR #18 remains draft/open/unmerged. No implementation/source/PowerShell/BAT/configuration/installer/test-harness changes or execution; no P6 test execution; no target/workstation, ProgramData/Mutex or power operation; no model/runtime/process start; no API/inference/qualification/benchmark/queue/campaign; no RAG/Prepared 72-job/`E:\RAG` change; no state migration/reset, merge/release or Executioner work. P6-A needs a separate PM implementation order and independent verification before P6-B. Open WebUI actual-boundary proof/prevention remains a hard future gate.
