@@ -2224,7 +2224,7 @@ No implementation, prototypes, code edits, tests/harness/CI, target inspection, 
 
 **Current PM disposition:** PM has reconciled Design OM-ORD-022-R1, Engineering OM-ORD-021, PM14/15, QC-ENG-ARCH-006 and the user's clarification into one exact-pin architecture revision. PM16 is submitted for targeted independent QC; it is **not final architecture acceptance** and grants no implementation or target authorization.
 
-**Decision artifact:** `ASSESSMENTS/PM_DECISION_RECONCILED_FIRST_RC_ARCHITECTURE_CLOSURE_2026-12-28.md`, Document ID `PM-DECISION-2026-12-28-16`, version 0.2.0. Commit `8d10a160f182d3da412291ae576df8076779dad3`; exact document blob to be pinned by the verified fetch in this update.
+**Decision artifact:** `ASSESSMENTS/PM_DECISION_RECONCILED_FIRST_RC_ARCHITECTURE_CLOSURE_2026-12-28.md`, Document ID `PM-DECISION-2026-12-28-16`, version 0.2.0. Commit `8d10a160f182d3da412291ae576df8076779dad3`; exact document blob `54faaf4d36bbcffa93014ebe1e9d384f64f96091`.
 
 **Departmental inputs:** Engineering OM-ORD-021 receipt [8142647609], PARTIAL FEASIBILITY addendum [8142849668]; Design OM-ORD-022-R1 exact-pin receipt [8143269948], COMPLETE Design addendum [8143341398]. Design is STOPPED after its submission. Engineering is STOPPED after its submission. QC-ENG-ARCH-006 remains a valid PARTIAL report [8142261058], blob `0d2a8657a2df6c8680b98053e6a921afbdeb2c87`.
 
