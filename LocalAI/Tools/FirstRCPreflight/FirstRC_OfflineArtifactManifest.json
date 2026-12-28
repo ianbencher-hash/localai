@@ -1,0 +1,100 @@
+{
+  "ManifestId": "LOCALAI_FIRST_RC_OFFLINE_PREFLIGHT",
+  "SchemaVersion": 1,
+  "SourceBase": "PR16@83e9dcbe8155a8b91d1af60bc308428c88c38c61",
+  "Purpose": "Priority-zero, read-only Stage 0 inventory. Only exact allowlisted files are examined; no recursive drive or model-folder scan is permitted.",
+  "Items": [
+    {
+      "Id": "launcher-config",
+      "Path": "Config/Launcher.json",
+      "Required": true,
+      "ExpectedSha256": "",
+      "Purpose": "LocalAI workspace path and endpoint configuration. Observed and parsed through an explicit field allowlist."
+    },
+    {
+      "Id": "qwen-runtime-registry",
+      "Path": "Config/InferenceRuntimes/Qwen35RuntimeRegistry.json",
+      "Required": true,
+      "ExpectedSha256": "",
+      "Purpose": "Exact Qwen3.6 and RustingStrata 1.8.9 candidate declaration; semantically checked against PM31 pins."
+    },
+    {
+      "Id": "koboldcpp-adapter",
+      "Path": "Launcher/Modules/KoboldCpp/run.ps1",
+      "Required": true,
+      "ExpectedSha256": "",
+      "Purpose": "KoboldCpp launch adapter source present on the local workspace."
+    },
+    {
+      "Id": "runtime-manager-adapter",
+      "Path": "Launcher/Modules/RuntimeManager/run.ps1",
+      "Required": true,
+      "ExpectedSha256": "",
+      "Purpose": "Existing KoboldCpp runtime manager adapter source present on the local workspace."
+    },
+    {
+      "Id": "qwen36-adapter",
+      "Path": "Launcher/Modules/Qwen35Inference/run.ps1",
+      "Required": true,
+      "ExpectedSha256": "",
+      "Purpose": "Qwen3.6 adapter source present on the local workspace."
+    },
+    {
+      "Id": "rustingstrata-lifecycle-adapter",
+      "Path": "Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
+      "Required": true,
+      "ExpectedSha256": "",
+      "Purpose": "Qwen/RustingStrata lifecycle adapter source present on the local workspace."
+    },
+    {
+      "Id": "qwen36-hash-worker",
+      "Path": "Launcher/Modules/Qwen35Inference/Hash_Qwen36Model.ps1",
+      "Required": true,
+      "ExpectedSha256": "",
+      "Purpose": "Existing bounded-memory Qwen3.6 hashing helper source."
+    },
+    {
+      "Id": "gemma26b-role-profile",
+      "Path": "Config/GenerationProfiles/KoboldCpp/Gemma-4-26B-A4B.json",
+      "Required": false,
+      "ExpectedSha256": "",
+      "Purpose": "Optional role/preset metadata candidate; presence does not prove active model selection or qualification."
+    },
+    {
+      "Id": "vision-projector-f16",
+      "Path": "Models/VisionProjectors/mmproj-F16.gguf",
+      "Required": false,
+      "ExpectedSha256": "",
+      "Purpose": "Optional local projector inventory only; not declared as a Qwen3.6 text-model dependency."
+    },
+    {
+      "Id": "vision-projector-qwen3vl",
+      "Path": "Models/VisionProjectors/mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf",
+      "Required": false,
+      "ExpectedSha256": "",
+      "Purpose": "Optional Qwen3-VL projector inventory only; not declared as a Qwen3.6 text-model dependency."
+    },
+    {
+      "Id": "qwen36-external-projector-or-ple",
+      "Path": "",
+      "Required": false,
+      "Applicable": false,
+      "ExpectedSha256": "",
+      "Purpose": "Not applicable: the pinned Qwen3.6 text-model route declares no separate mmproj/PLE sidecar."
+    },
+    {
+      "Id": "first-rc-report-schema",
+      "Path": "Tools/FirstRCPreflight/FirstRC_OfflineInventory_Report_Schema.json",
+      "Required": true,
+      "ExpectedSha256": "",
+      "Purpose": "Report-output JSON schema accompanying the read-only preflight kit."
+    },
+    {
+      "Id": "known-unverified-dependencies",
+      "Path": "Tools/FirstRCPreflight/KNOWN_UNVERIFIED_DEPENDENCIES.txt",
+      "Required": true,
+      "ExpectedSha256": "",
+      "Purpose": "Source-based list of target dependencies whose status remains unverified; not a claim of missing target files."
+    }
+  ]
+}

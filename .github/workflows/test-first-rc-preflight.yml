@@ -1,0 +1,123 @@
+name: First-RC Stage 0 Offline Preflight
+
+on:
+  pull_request:
+    paths:
+      - "LocalAI/Tools/FirstRCPreflight/**"
+      - "LocalAI/Launcher/Engine/Coordination/**"
+      - "Tests/FirstRC/**"
+      - ".github/workflows/test-first-rc-preflight.yml"
+  push:
+    branches:
+      - first-rc-implementation-2026-12-28
+    paths:
+      - "LocalAI/Tools/FirstRCPreflight/**"
+      - "LocalAI/Launcher/Engine/Coordination/**"
+      - "Tests/FirstRC/**"
+      - ".github/workflows/test-first-rc-preflight.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-51-preflight:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout candidate source
+        uses: actions/checkout@v4
+
+      - name: Validate Stage 0 preflight collector and no-change contract
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $testRoot = Join-Path $env:GITHUB_WORKSPACE 'LocalAI'
+          $testRoot = Join-Path $testRoot 'Tools'
+          $testRoot = Join-Path $testRoot 'FirstRCPreflight'
+          $testRoot = Join-Path $testRoot 'Tests'
+          $test = Join-Path $testRoot 'Test-FirstRC-Preflight.ps1'
+          Write-Host ('Workspace: ' + $env:GITHUB_WORKSPACE)
+          Write-Host ('Test script: ' + $test)
+          if (-not (Test-Path -LiteralPath $test -PathType Leaf)) {
+            throw ('Expected test script was not found: ' + $test)
+          }
+          & $test
+      - name: Validate HGC and Generation Gateway contracts
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $hgcTest = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-HostGenerationCoordinator.ps1'
+          $gatewayTest = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-GenerationGateway.ps1'
+          foreach ($testPath in @($hgcTest,$gatewayTest)) {
+            if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) { throw ('Required First-RC test was not found: ' + $testPath) }
+            & $testPath
+          }
+      - name: Build hash-closed offline preflight kit
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Join-Path $env:GITHUB_WORKSPACE 'LocalAI\Tools\FirstRCPreflight'
+          $stage = Join-Path $env:RUNNER_TEMP 'FirstRC_Offline_Preflight_Kit'
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          $names = @(
+            'FirstRC_OfflinePreflight.bat',
+            'FirstRC_OfflinePreflight.ps1',
+            'FirstRC_OfflineArtifactManifest.json',
+            'README_FirstRC_Offline_Preflight.txt'
+          )
+          $payload = @()
+          foreach ($name in $names) {
+            $inputPath = Join-Path $source $name
+            if (-not (Test-Path -LiteralPath $inputPath -PathType Leaf)) { throw ('Missing kit payload: ' + $name) }
+            $info = Get-Item -LiteralPath $inputPath
+            $hash = (Get-FileHash -LiteralPath $inputPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            $payload += [pscustomobject]@{ Path=$name; Bytes=[Int64]$info.Length; Sha256=$hash }
+            Copy-Item -LiteralPath $inputPath -Destination (Join-Path $stage $name)
+          }
+          $contents = [pscustomobject]@{
+            PackageId = 'LOCALAI_FIRST_RC_OFFLINE_PREFLIGHT_KIT'
+            SchemaVersion = 1
+            SourceCommit = (git -C $env:GITHUB_WORKSPACE rev-parse HEAD)
+            PayloadFiles = @($payload)
+            ManifestNote = 'Hashes cover the six listed payload files; this manifest is not self-hashed.'
+          }
+          $contents | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $stage 'KIT_CONTENTS_SHA256.json') -Encoding UTF8
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE 'FirstRC_Offline_Preflight_Kit.zip'
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath -CompressionLevel Optimal
+          $zipInfo = Get-Item -LiteralPath $zipPath
+          $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $verifyRoot = Join-Path $env:RUNNER_TEMP 'FirstRC_Offline_Preflight_Kit_Verify'
+          Expand-Archive -LiteralPath $zipPath -DestinationPath $verifyRoot
+          $embeddedPath = Join-Path $verifyRoot 'KIT_CONTENTS_SHA256.json'
+          if (-not (Test-Path -LiteralPath $embeddedPath -PathType Leaf)) { throw 'ZIP is missing KIT_CONTENTS_SHA256.json.' }
+          $embedded = Get-Content -LiteralPath $embeddedPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ([string]$embedded.SourceCommit -ne [string]$contents.SourceCommit) { throw 'Embedded source commit does not match the package build source.' }
+          foreach ($item in @($embedded.PayloadFiles)) {
+            $verifyPath = Join-Path $verifyRoot ([string]$item.Path)
+            if (-not (Test-Path -LiteralPath $verifyPath -PathType Leaf)) { throw ('ZIP payload file is missing: ' + $item.Path) }
+            $verifiedInfo = Get-Item -LiteralPath $verifyPath
+            $verifiedHash = (Get-FileHash -LiteralPath $verifyPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ([Int64]$verifiedInfo.Length -ne [Int64]$item.Bytes -or $verifiedHash -ne [string]$item.Sha256) { throw ('ZIP payload integrity mismatch: ' + $item.Path) }
+          }
+          $zipEntries = @(Get-ChildItem -LiteralPath $verifyRoot -File -Recurse)
+          if ($zipEntries.Count -ne ($names.Count + 1)) { throw ('Unexpected ZIP entry count: ' + $zipEntries.Count) }
+          $checksumPath = Join-Path $env:GITHUB_WORKSPACE 'FirstRC_Offline_Preflight_Kit.sha256.txt'
+          @(
+            ('File: ' + $zipInfo.Name),
+            ('Bytes: ' + $zipInfo.Length),
+            ('SHA256: ' + $zipHash),
+            ('SourceCommit: ' + $contents.SourceCommit)
+          ) | Set-Content -LiteralPath $checksumPath -Encoding UTF8
+          Write-Host ('OFFLINE_PREFLIGHT_KIT_BYTES: ' + $zipInfo.Length)
+          Write-Host ('OFFLINE_PREFLIGHT_KIT_SHA256: ' + $zipHash)
+          Write-Host ('OFFLINE_PREFLIGHT_KIT_PAYLOAD_COUNT: ' + $names.Count)
+          $summary = "### Offline preflight kit`n- ZIP bytes: $($zipInfo.Length)`n- ZIP SHA-256: $zipHash`n- Verified payload entries: $($names.Count)"
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summary
+      - name: Upload offline preflight kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: FirstRC_Offline_Preflight_Kit
+          path: |
+            FirstRC_Offline_Preflight_Kit.zip
+            FirstRC_Offline_Preflight_Kit.sha256.txt
+          if-no-files-found: error
+          compression-level: 0
