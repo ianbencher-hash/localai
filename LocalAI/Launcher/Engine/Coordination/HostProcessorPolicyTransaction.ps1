@@ -164,7 +164,7 @@ function New-LocalAIHgcBenchmarkActiveRecord {
         BrokerResumeThreadApiEntryCount=0;BrokerResumeThreadApiReturnCount=0;ProcessResumedCount=0;GenerationCount=0
         GenerationPermitIssued=$false;GenerationPermitted=$false;P6BRequired=$true
         Outcome='InProgress';CreatedAt=$now;UpdatedAt=$now;LastEventId=''
-        RecoveryState='Clean';RecoveryAttempts=@();UnresolvedBlocker=''
+        RecoveryState='Clean';RecoveryAttempts=@();UnresolvedBlocker='';FailureReason=''
         ProcessorPolicy=$Policy
     }
 }
@@ -532,8 +532,16 @@ function Start-LocalAIHostProcessorPolicyTransaction {
     } catch {
         $failure=$_.Exception.Message
         if ($null -eq $active) { return [pscustomobject]@{Status='Blocked';Lease=$null;Durable=$true;RetainMutex=$false;Reason=$failure} }
-        $active.FailureReason=$failure
-        $restore=Restore-LocalAIHgcProcessorPolicyTransaction -Active $active -ActivePath $ActivePath -JournalRoot $JournalRoot
+        if ($null -eq $active.PSObject.Properties['FailureReason']) {
+            $active | Add-Member -MemberType NoteProperty -Name FailureReason -Value $failure
+        } else {
+            $active.FailureReason=$failure
+        }
+        try {
+            $restore=Restore-LocalAIHgcProcessorPolicyTransaction -Active $active -ActivePath $ActivePath -JournalRoot $JournalRoot
+        } catch {
+            $restore=[pscustomobject]@{Restored=$false;Durable=$false;Reason=('Rollback threw after apply failure ['+$failure+']: '+$_.Exception.Message)}
+        }
         if (-not [bool]$restore.Durable) {
             $active.State='BlockedUnresolved';$active.Outcome='OutcomeUnknown'
             $active.UnresolvedBlocker='Power transaction failed and safe rollback is not durably recorded: '+$restore.Reason
