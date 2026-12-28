@@ -1,0 +1,716 @@
+# LocalAI — General New-Hire Onboarding and Operating Mandate
+
+**Document ID:** LOCALAI-ONBOARDING-001  
+**Version:** 1.0  
+**Prepared:** 2026-12-28  
+**Audience:** Every new department, PM, Design, Engineering, QC, Order Manager, Executioner, Benchmark Reviewer, and continuity chat working on the LocalAI project.  
+**Repository:** [ianbencher-hash/localai](https://github.com/ianbencher-hash/localai)  
+**Companion control record:** [`Projects/LocalAI_MainProject/PM_STATE.md`](PM_STATE.md)
+
+> **Snapshot warning:** At the time this onboarding was prepared, `PM_STATE.md` on canonical `main` still carried a December 26 snapshot and listed the legacy Workbench menu-suppression task as current. That is superseded by PM Decisions 31–34 from December 28. The companion PM-State refresh is included in the documentation PR prepared with this guide. Until it lands, use the latest live Issue #5 comments, not the stale December 26 directive.
+
+---
+
+## 0. Read this before doing anything
+
+This is the project's consolidated onboarding brief. It combines the user's December 12–20, 2026 conversation archive, the December 20 KoboldCpp screenshots, later project handovers and source records, and the controlling PM decisions recorded through December 28, 2026.
+
+It is a **context and operating guide, not an authorization**. A hire must still read the live PM State, inspect the latest comments on Issue #5, re-fetch the current `main` SHA and exact relevant branch/PR heads, and obtain a task-specific order before editing code, running anything on the workstation, changing configuration, touching protected data, running benchmarks, merging or releasing.
+
+The historical conversation archive ended on December 20. The latest PM decisions and source state in this document extend through December 28. Where old conversation advice conflicts with a later explicit user decision, accepted PM decision, or live source pin, the later controlling item wins. Earlier assistant proposals are not authorization.
+
+### First-session checklist
+
+1. Read this document and the live [`PM_STATE.md`](PM_STATE.md).
+2. Read the latest comments on [Issue #5](https://github.com/ianbencher-hash/localai/issues/5), including PM Decisions 31–34 and the supplemental user-context reconciliation.
+3. Re-fetch the live `main` SHA, your assigned branch/PR, exact changed-file set, and relevant source blobs. Do not rely on short SHAs copied from old handoffs without checking them.
+4. Identify your role, accountable owner, exact deliverable, allowed operations, prohibited operations, and stop condition.
+5. If a material historical fact is missing, ask the user a focused question. Do not invent it from a nearby config file, model name, screenshot, or assistant recollection.
+6. Work in a bounded phase. Report what is verified, user-reported, inferred, unknown, implemented-but-not-target-verified, accepted, deferred or blocked. Stop at the order's review gate.
+
+---
+
+## 1. Project mission and success criteria
+
+LocalAI is intended to be a private, local-first, mostly offline assistant environment that coordinates specialised local models through a controller, shared workspaces, deterministic tools, retrieval and council-style multi-stage pipelines.
+
+Its purpose is not simply to host one chat model. It is to make individually limited models useful by coordinating them: retrieval gathers the right evidence; specialist models inspect different aspects; reviewers challenge weak inferences; deterministic code checks state and calculations; a final writing model produces the user-facing result; and the pipeline records provenance and intermediate outcomes.
+
+**Primary success criterion: output quality and reliability.** Do not optimise the architecture around minimising model launches, inference calls, compute, latency or cost unless a concrete stability or resource boundary requires it. The user accepts slow, serial work, including long waits or overnight processing, when it improves quality and reliability.
+
+A host-wide single-generation lane is a **concurrency and machine-stability boundary**, not a cap on the number of reasoning stages. A complex task may involve many sequential model launches and separate review rounds. No hidden concurrent generation or unobservable queue is permitted in the first-RC design.
+
+Other core goals:
+
+- Local-first operation, privacy, offline readiness and no unnecessary external dependency.
+- Preserve source material and original files; generated memory, indexes, logs and outputs belong in separate writable locations.
+- Explicit provenance, timestamps, model/runtime identity, stage identity and validation results.
+- Clear uncertainty: never turn correlation into proof or an unverified claim into an established fact.
+- Modular workflows, so independent capabilities can be developed and qualified without destabilising the core.
+- Practical Windows-native operation that the user can run and understand without needing to become a PowerShell developer.
+
+---
+
+## 2. Authority, evidence and historical-context discipline
+
+### 2.1 Authority order
+
+When sources conflict, use this order:
+
+1. The user's latest explicit decision or approval.
+2. The latest live PM decision/order in GitHub, including later issue comments that supersede older work orders.
+3. Live repository state: branch refs, commits, PR descriptions, review comments, workflow runs, changed paths and exact blob hashes.
+4. The latest PM State and durable project documents, subject to their stated snapshot dates.
+5. Target-machine evidence supplied by the user: file paths, hashes, screenshots, logs, runtime responses and benchmark outputs.
+6. Historical chat exports and handovers, with their date and scope limitations.
+7. Earlier assistant advice or proposals, which are not authoritative unless explicitly adopted.
+
+GitHub source does not prove local installation. CI does not prove target-machine behavior. A screenshot does not prove the current setting. A model's response does not independently verify its own claim.
+
+### 2.2 Required labels
+
+Use these terms explicitly in reports:
+
+- **Verified:** independently checked against the named source, bytes, run or exact test.
+- **User-reported:** supplied by the user but not independently rechecked.
+- **Documented:** present in a named source file or accepted decision record.
+- **Inferred:** supported interpretation, not direct evidence.
+- **Unknown / Unverified:** not established; do not translate this into “missing”, “broken” or “failed”.
+- **Proposed / Deferred:** idea only; no implementation authority.
+- **Implemented, not target-verified:** source or CI exists, but the user's machine/runtime has not passed the relevant test.
+- **Accepted:** PM has accepted the specifically named deliverable and scope. Acceptance is not automatically merge or release permission.
+- **Blocked / Held:** a defined condition prevents the next action.
+
+### 2.3 Recovering missing context is part of the job
+
+The user has explicitly warned that a great deal of shared context may have been lost across earlier chats and departments. The repository is not a complete record of every decision, trial, failed approach, reason, or configuration experiment.
+
+Therefore:
+
+- Ask the user when a decision depends on undocumented history: why a setting was changed, which model was being tested, what a previous department discovered, why an approach was abandoned, or what behavior they expect from an old workflow.
+- Ask one focused question that identifies the exact uncertainty and why it matters. Do not make the user repeat details already recorded in current memory, PM State or source files.
+- Treat user recollection as valid evidence with the label **user-reported**. It is not inferior merely because it is absent from Git.
+- Keep user recollection, repository documentation and current independent verification separate.
+- When a blocker remains unresolved after reasonable investigation, identify it precisely and invite the user to suggest a workaround. The user may have useful system-level insight even when they do not know the technical implementation.
+- Record durable answers in project documentation, not only in a chat memory.
+
+### 2.4 Historical source archive reviewed
+
+The uploaded archive contains 17 conversation histories, exported as paired Markdown/TXT files, covering December 12–20, 2026:
+
+- `Assess local LLM setup` — local model goals, hardware, runtime and RAG direction.
+- `Local LLM RAG Setup Guide` — model roles, Open WebUI, multilingual retrieval and library organisation.
+- `Benchmark Scene Continuation` — Kestrel Shelf benchmark and early council experiments.
+- `Start Star Wars RPG (5)` through `(8)` — campaign continuity, user agency, investigative world state and RPG council concepts.
+- `Reddit Filtering Requirements` and `(1)` through `(9)` — Personal Information Assistant, weather/RSS/Reddit design, launcher modularity, local pipelines and recovery history.
+
+The uploaded KoboldCpp screenshot archive contains four screenshots from December 20 and December 28. They are historical configuration evidence, not a complete target-machine inventory. The user explicitly clarified that Jinja is off on standard startup and was manually enabled for an experiment; the model used in that experiment is unknown.
+
+---
+
+## 3. User's machine and operational constraints
+
+### 3.1 Hardware identity
+
+The target is an **HP OMEN 16-n0033dx**, purchased in late 2021:
+
+- CPU: AMD Ryzen 7 5800H.
+- GPU: AMD Radeon RX 6600M mobile, 8 GB VRAM, RDNA2 / Navi 23 / `gfx1032`.
+- System memory: 16 GB RAM.
+- OS: Windows 11; the December 28 Stage 0 snapshot recorded build 22631.
+- The HP configuration has been observed/reported to permit approximately 110–115 W GPU power. Do not substitute desktop RX 6600 data or generic RX 6600M assumptions for this specific laptop configuration.
+
+The machine is thermally constrained under sustained combined CPU/GPU work. The user values stability and correct output over speed. Jobs may run slowly or overnight, but they must be observable and bounded safely.
+
+### 3.2 Network, storage and downloads
+
+- Rural download speed has typically been around 160–190 kB/s, sometimes ~250 kB/s; temporary faster periods may occur.
+- AI/RAG downloads have been constrained by monthly data allowances. The exact remaining allowance changes and must be asked only when relevant.
+- Storage free space has varied; check before a large download, extraction or conversion. Temporary extraction may need more disk than the compressed archive.
+- Alternate Wi-Fi or phone tethering may be used by the user for large downloads.
+- Prefer direct, resumable and verifiable downloads. Explain approximate sizes and extraction overhead before asking the user to obtain large files.
+
+### 3.3 Machine protection
+
+- **Do not remove, reinstall or casually modify OMEN Gaming Hub.** It is retained for laptop controls; past interference with it caused or risked fan/driver-management problems.
+- Do not alter BIOS, drivers, fan curves, firmware or global power plans as routine troubleshooting.
+- Benchmark-only temporary processor ceilings have been used, including an 80% AC/DC Windows processor maximum. This is not a wattage/TDP limit. Any such operation requires explicit authority, exact prior AC/DC capture, visible logging and restoration of the exact prior values.
+- User has observed OMEN Gaming Hub causing high idle CPU/RAM use. Treat it as a known operational variable, not a reason to uninstall it.
+- Do not assume a loaded or orphaned inference process is harmless. Distinguish passive VRAM residency from active orphan work or a process holding device/driver resources. System stability outranks warm model residency.
+
+### 3.4 User-facing engineering format
+
+- User is technically engaged and wants accurate detail. Do not “dumb down” explanations or hide important caveats.
+- User does not work comfortably with raw PowerShell. Provide a `.bat` wrapper and readable configuration wherever practical.
+- Scripts should show progress, elapsed time, current phase, useful logs and a pause-on-error/exit behavior. Avoid silent windows that instantly close.
+- User can edit a clearly documented `.bat` and can extract ZIP files. Do not assume familiarity with PowerShell internals.
+- Avoid adding Python, Docker, WSL, Linux services, databases, background daemons or other runtimes unless they provide a clear and justified benefit.
+- Do not leave multiple large models loaded concurrently unless a separately approved design proves the behavior safe.
+
+---
+
+## 4. Workspace and protected data
+
+### 4.1 Local workspace structure
+
+The main workspace is `C:\LocalAI`, with working areas such as:
+
+- `Applications` — portable runtimes and tools.
+- `Models` — GGUF weights and model sidecars.
+- `Launcher` — core launcher, modules, state and engine.
+- `Config` — model startup profiles, generation profiles, resource policy and workflow definitions.
+- `Projects` — project-specific material.
+- `Data` — application and local structured data.
+- `Inventory` — local inventory records.
+- `Logs` — runtime, diagnostic, benchmark and pipeline evidence.
+
+The user previously reported that an early folder-creation BAT omitted some directories and they created those manually. Do not assume an old installer successfully created every path.
+
+### 4.2 RAG / reference-library boundary
+
+The RAG library was initially under `C:\RAG` and was later moved/planned to `E:\RAG` on an external SSD. Current project policy explicitly protects `E:\RAG`.
+
+The intended conceptual layout separates:
+
+- `library - read only` — original/reference material, read-only to model workflows.
+- `shared - all llm` — shared generated output or collaboration data where deliberately permitted.
+- Per-model output areas — separate RPG and other output folders.
+
+Never let a model edit original library content. Indexes, normalized derivatives, summaries, episodic memory, logs and outputs belong outside the source library with explicit write scopes.
+
+### 4.3 Protected resources
+
+Unless a current order explicitly authorizes otherwise, preserve:
+
+- `E:\RAG` and all external library content.
+- Open WebUI data, its user database, settings and embedding/index state.
+- The prepared 72-job benchmark campaign and all queue/run/evidence state.
+- Existing KoboldCpp and RustingStrata binaries, model files, model hashes, templates, profiles and qualification history.
+- The legacy Standalone Model Benchmark Workbench v0.17.0 and its model-centred KoboldCpp behavior.
+- Current project branches and protected PR chains.
+
+No broad disk scans, data relocation, config regeneration, model downloads, destructive cleanup, model reload, runtime start/stop, API probe, inference, power change or target installation should be inferred from a source-only order.
+
+---
+
+## 5. Model and runtime landscape
+
+The following inventory combines older user handovers, current project records and explicit later corrections. It is not a live file listing. Verify exact local paths/hashes only when specifically authorized.
+
+### 5.1 Established local model family and intended roles
+
+| Model / component | Intended role or use | Important qualification |
+|---|---|---|
+| `Gemma-4-26B-A4B-it.i1-IQ4_XS` | Broad adjudicator / orchestrator candidate; high-value council reviewer and difficult analysis support. | User's principal larger general model. Do not call it a universal winner; qualify per task. Its presence in a benchmark does not prove every runtime route is ready. |
+| `DeepSeek-R1-Distill-Llama-8B-Uncensored Q4_K_M` | Strong analytical/reasoning specialist; generate structured findings and identify issues. | User repeatedly observed that its final response can fail to apply its own sound reasoning. Prefer a dedicated, auditable reasoning/report extraction followed by independent review; never treat its final answer as unquestionable authority. |
+| `L3-8B-Stheno-v3.2-Q4_K_M` | Literary / RPG scene writing and final prose integration. | Use after facts, state and audit corrections are assembled. Do not ask it to invent missing state. |
+| `Ornith-1.5-9B-Uncensored-Q4_K_M` | Independent analysis, critique and second opinion. | A separate reviewer, not an automatic arbiter. Preserve provenance and uncertainty. |
+| `Phi-4-mini-instruct-Q4_K_M` | Narrow integrity, factual or source-fidelity audit. | Useful as a constrained checker; not presumed to solve complex general tasks. Respect token/output budgets. |
+| `Nemotron-3-Nano-4B-Q8_0` | Narrow chronology, timeline and NPC-knowledge extraction candidate. | A specialist experiment, not an all-purpose assistant. Earlier benchmark tests exist; check their RunIds and accepted status. |
+| `Qwen3-VL-4B-Instruct-Q4_K_M` + matching `mmproj-Qwen3VL-4B-Instruct-Q8_0` | Image, chart, graph and visual evidence extraction; multilingual visual/text support. | Vision model is not a final authority. Retain timestamps, direct observations, interpretations and uncertainty separately. |
+| `Qwen3-Reranker-4B Q5_K_M` | Retrieval reranking. | A reranker is not a chat generator, embedding model or fact-checker. |
+| `BAAI/bge-m3` | Multilingual embeddings for retrieval. | Not a GGUF chat model. Keep embedding and reranking functions distinct. |
+
+An older December 17 correction explicitly stated that Gemma 4 12B IT QAT Q4_0 had **not** been downloaded at that time. Do not list it as installed or available without later evidence.
+
+Later user-reported additions include `mtp-gemma-4-26B-A4B-it.gguf` (~252 MB) and `mmproj-F16.gguf` (~1.19 GB) as optional Gemma sidecars. Their exact local hashes/compatibility were not inspected in the handover. They are not dependencies of the standalone Archive Assistant; do not assume they pair with the user's exact Gemma GGUF without checking the source revision and runtime.
+
+### 5.2 Qwen3.6 / RustingStrata path
+
+- Candidate model: `Qwen3.6-35B-A3B-UD-Q2_K_XL`.
+- Recorded GGUF SHA-256: `96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7`.
+- RustingStrata v1.8.9 executable SHA-256: `a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6`.
+- The user's current path report is `C:\LocalAI\Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf`.
+- The Stage 0 collector checked the non-nested path and reported it absent there. The user then supplied the nested path above. Therefore classify the model as **user-reported present at the nested path; exact bytes/hash not yet rechecked in this review**, not missing overall.
+- RustingStrata v1.8.9 was independently hash-verified in the Stage 0 inventory. The user confirms it had previously been working before project work stalled.
+- Historical smoke RunId: `20261225_064253_897_debbbe0a` (three Qwen3.6 runtime smoke repetitions; completion/transport evidence only, not semantic qualification).
+- Only the 4096-token context tier is in the recorded Qwen3.6 qualification lane.
+- Qwen4 remains a separate later route and is not to be folded into the legacy KoboldCpp Workbench.
+
+### 5.3 KoboldCpp: startup profiles are not generation presets
+
+This distinction is mandatory:
+
+1. **Model startup/load profile**: model file, backend, context size, GPU layers, port, host, threads, projector and other runtime launch options. The LocalAI KoboldCpp launcher uses `Config\ModelProfiles\KoboldCpp` for these per-model load profiles.
+2. **Generation profile/preset**: sampler/request settings such as temperature, top-p, top-k, min-p, repetition penalty and presence penalty. Historical per-model request presets live under `Config\GenerationProfiles\KoboldCpp` and are applied by the pipeline runner, not automatically just because a model was loaded.
+
+The v0.3.1 profile documentation defines four conceptual modes: `Balanced`, `Analytical-Conservative`, `Creative-Exploratory` and `Roleplay-Expressive`. They are task modes, not four universal sampler recipes. Some models deliberately share sampler values across all modes; task instructions may create the distinction. Profiles carry status/provenance/notes and `NotConfigured` profiles fail closed.
+
+Relevant historical source:
+
+- [Generation profile documentation v0.3.1](https://github.com/ianbencher-hash/localai/blob/main/LocalAI/Documentation/GENERATION_PROFILES_v0.3.1.txt)
+- [Generation preset/pipeline documentation v0.3.0](https://github.com/ianbencher-hash/localai/blob/main/LocalAI/Documentation/GENERATION_PRESETS_AND_PIPELINES_v0.3.0.txt)
+- [Model-specific preset installer](https://github.com/ianbencher-hash/localai/blob/main/LocalAI/Apply_ModelSpecificPresets_v0.3.1.ps1)
+
+The separate LocalAI launcher writes runtime state to `Launcher\State\koboldcpp-port-{port}.json`, including PID, executable and model path. That state file records the launched process/model identity; it is not the same as the per-model startup profile file.
+
+### 5.4 KoboldCpp screenshots and Jinja history
+
+The four supplied screenshots are old/historical:
+
+- December 20 standalone KoboldCpp v1.126.2 sampler screenshot: temperature 1.0, repeat penalty 1.0, top-p 0.95, top-k 20, top-a 0, typical 1, TFS 1, min-p 0, presence penalty 1.5, seed -1, range 360, slope 0.7, smoothing factor 0, smoothing curve 1, sampler order `6,0,1,3,4,2,5`, TNSigma 0.
+- December 20 context screenshot: context 16,384, default generation 2,048, Jinja checked, FastForwarding/ContextShift/SWA shown enabled.
+- December 28 Quick Launch screenshot: Vulkan, RX 6600M, GPU layers `-1`, context 16,384, ContextShift and FlashAttention checked; Jinja unchecked; browser launch checked; MMAP, remote tunnel and Force AutoFit unchecked.
+
+The user clarifies that Jinja is **off on standard startup** and was manually enabled to test some settings. The model used for that manual Jinja experiment is unknown. The user believes standalone KoboldCpp values were the same as the settings being used, but this is a recollection rather than a verified mapping to a model/profile.
+
+Do not infer the Jinja test model from a matching sampler profile. For example, Ornith's historical profile contains a similar subset of sampler settings, but that match does not prove Ornith was the model in the screenshot or test.
+
+### 5.5 Runtime separation
+
+- KoboldCpp is the established GGUF runtime for the original model inventory and the legacy Workbench.
+- Qwen3.6 uses its separate RustingStrata route.
+- Keep runtime ownership, process identity, model identity and qualification evidence separate.
+- Do not migrate inference engines as a first response to architecture problems. Close the common admission, lifecycle, cancellation and no-bypass gaps using the exact supported existing routes first.
+
+---
+
+## 6. RAG and local knowledge architecture
+
+### 6.1 What the user actually wants
+
+The intended RAG experience is not merely a chatbot that searches a few vaguely related chunks. The user wants to select relevant bodies of literature, language/grammar references, technical material or encyclopedic sources; have the system gather and compare the pertinent material; then analyse or edit a chosen chapter/document against that source base. Accuracy, completeness, source attribution and careful uncertainty matter more than speed.
+
+For practical questions, the system should be able to retrieve relevant factual sources, compare them and produce a grounded procedure. It must distinguish retrieved facts, inference and missing information.
+
+### 6.2 Retrieval stages and responsibilities
+
+- **Embedding/retriever:** locate semantically related material. BGE-M3 is the intended multilingual embedding model.
+- **Keyword search:** preserve exact retrieval for names, titles, episode IDs, model filenames and technical identifiers.
+- **Reranker:** Qwen3-Reranker-4B reorders a candidate set by relevance. It does not prove a claim and does not replace a generator.
+- **Evidence analysis:** a model reviews source passages, compares conflicting statements, identifies gaps and labels claims.
+- **Synthesis/writing:** a separate stage uses only approved evidence and task instructions.
+- **Audit:** a later stage checks source fidelity, coverage, contradictions, citations and unsupported additions.
+
+Use hybrid lexical + semantic retrieval where suitable. Try representative subsets before indexing large corpora. Chunking is token-based where possible; character counts are not token counts. Prior notes suggested a starting point around 1,000 tokens/chunk, 150 token overlap, top-k ~5–6 and batch size 1 on this 16 GB RAM machine. Those are historical starting values, not immutable production settings. Reranker integration requires measured retrieval comparisons.
+
+### 6.3 Library safety and provenance
+
+- Original source library is read-only to the LLM and pipeline.
+- Outputs, generated memories, source-normalised text, indexes, vector stores and logs are stored separately.
+- Keep source path/name/URL, retrieval date, version, licence/attribution and page/line locators wherever possible.
+- Separate verbatim fact, source's interpretation, model interpretation and hypothesis.
+- Keep canonical continuity memory separate from reference lore and from raw chat logs.
+- Reranking is not verification. A model must not claim a retrieved document proves more than the passage actually supports.
+
+### 6.4 Wikipedia / Kiwix / multilingual material history
+
+Important source correction from the archived chats:
+
+- The user's Wikipedia source was **PlaintextWikipedia maintained by `ffatty`**, not FineWiki. Do not substitute the similarly named dataset.
+- `.txt.gz` originals were retained. JDownloader had expanded some archives into large `.txt` duplicates; the user deleted those expanded copies after verifying the `.gz` originals remained intact.
+- The final universal converter was reported by the user to work successfully. It discovers PlaintextWikipedia `.txt.gz` files recursively, prefers compressed source, handles later language/project prefixes without a hard-coded language list, keeps source originals untouched, emits separate output and reports, supports resuming/skipping completed work and preserves a disk safety reserve.
+- Finnish data was separately supplied as JSON files `data1.json`–`data59.json` and required its own converter route.
+- Known language folders in the December 17 handover included English, Finnish, Korean and Punjabi. Do not assume this is the complete present-day language inventory.
+- The user has a downloaded Wookieepedia plain-text collection. Do not recommend downloading it again.
+- The user wants to avoid a Linux server solely to make Kiwix `.zim` usable. A local article-search/retrieval service remains a desired future capability, but it has not been accepted as an implementation design.
+- The user is considering multiple language corpora to fill coverage gaps: German, French, Spanish, Hebrew, Finnish, Chinese/Mandarin, Korean and Punjabi. Do not recommend many multi-GB downloads without prioritising impact, storage and bandwidth.
+
+### 6.5 Open WebUI and AnythingLLM
+
+- Open WebUI is the main preserved local chat/RAG interface. Its user data and settings are protected.
+- AnythingLLM was downloaded/considered, but Open WebUI became the main RAG route in the evolving project.
+- User expects the frontend to let them select relevant collections/folders or retrieval scopes without copying/editing source material.
+- Do not assume that folder sync means a model can process an entire 10–20 GB archive in one prompt. Retrieval must discover relevant entries on demand and preserve coverage limitations.
+- The Archive Assistant project described below is a separate lexical archive tool, not a replacement for Open WebUI RAG.
+
+---
+
+## 7. Council, multi-stage pipelines and quality controls
+
+### 7.1 Operating principle
+
+A council should not be a pile of models each answering the same prompt. Give each stage a distinct role and a bounded evidence handoff. Example pattern:
+
+1. Retrieve authoritative source material and current task state.
+2. Ask an analytical specialist to identify claims, calculations, alternatives and uncertainties.
+3. Extract the required structured output. For DeepSeek, retain its reasoning/report fields in the run evidence where the runtime exposes them, but do not assume its final answer applies its own reasoning correctly.
+4. Pass the relevant findings to an independent auditor, who rechecks the source and challenges weak reasoning.
+5. Send the approved compact facts and required corrections to the literary/synthesis model.
+6. Run a final source-fidelity/state/format audit.
+7. Reject or hold non-compliant output rather than handing it downstream as if valid.
+
+Full diagnostic traces/logs can be recorded automatically without asking the model to remember to write a log. Downstream models should receive the relevant conclusions, facts and unresolved items, not unnecessary duplicate reasoning text. Keep the full audit trail outside the model context.
+
+### 7.2 Adaptive resource and token budgets
+
+- A research/world-building task can receive more stages and tokens than a routine factual answer.
+- Assign budgets per stage using measured prompt size, output needs, model context, expected role and safety margin.
+- Never silently truncate input, reduce `MaxTokens`, weaken safety margins or pass incomplete output onward.
+- Distinguish output-budget exhaustion from true context-window exhaustion using prompt tokens, applied output tokens, finish reason and headroom.
+- When a stage errors, preserve the last good checkpoint and classify the failure. Do not automatically rerun a possibly duplicated or ambiguous generation.
+- A fallback review/recovery council may be used when explicitly defined and permitted. It should diagnose a failure, not quietly change configuration or repeat a generation.
+
+### 7.3 Deterministic controls
+
+Use deterministic code for checks that should not depend on a model's memory: arithmetic, schema validation, word counts, required sections, chronology bounds, state diffs, identifier matching, source hashes and safe path checks. A model can propose or interpret; the deterministic gate validates the contract.
+
+### 7.4 No parallel inference
+
+The project can reason through many sequential stages. It must not run simultaneous model generations on the target host in the first-RC architecture. Avoid hidden runtime parallel slots, silent background queues or separate routes that bypass admission. One generation lane is a host constraint, not an excuse to reduce the number of quality passes.
+
+---
+
+## 8. RPG and long-form interactive-fiction requirements
+
+The Star Wars RPG conversations are the richest historical demonstration of why continuity and user agency matter. The user controls **Dalen**. The model controls the world and NPCs.
+
+### 8.1 Player agency
+
+- Never invent Dalen's dialogue, decisions, movements, thoughts, emotional reactions or next action.
+- You may describe the world and what Dalen can perceive; leave the player's response open.
+- Do not decide success/failure or consequences before a requested action is made and adjudicated.
+- NPCs know only information they have plausibly acquired. Do not make them omniscient or let them recite private facts they do not know.
+
+### 8.2 State that must be tracked
+
+- In-world date/time and chronology.
+- Current location, travel, distance and physical continuity.
+- Inventory, equipment, items, their status and custody.
+- Money, currency type, balances, purchases, who paid and what changed.
+- Relationships, trust, promises, affiliations and character development.
+- NPC knowledge, rumours, beliefs, suspicions and confirmed facts.
+- Objectives, unresolved threads, hidden schemes and causally relevant world events.
+- Which information belongs to canon, Legends, a specific adaptation, crossover or custom setting.
+
+Do not hard-code a `credit` tracker for all worlds. Currency and inventory schema must support the setting. One historical example is Dalen paying 9 credits for a meal on Ord Mantell with Mara and Sella; preserve it where that campaign's state requires it, not in unrelated campaigns.
+
+### 8.3 New campaign versus continuation
+
+A new RPG and a saved-session continuation are distinct entry paths:
+
+- **New campaign:** retrieve the relevant setting/franchise material; assemble an initial world-building council with background history, hidden schemes and constraints; challenge and check it; create a baseline state record before the first playable scene.
+- **Continuation:** retrieve the saved campaign's exact latest state, chronology, characters, inventory, unresolved threads and relevant source notes. Do not rebuild or overwrite established canon from scratch.
+
+### 8.4 Routine turn and periodic review
+
+A routine turn can use a compact serial council: current state check → scene/world reasoning → prose generation → state extraction/diff → deterministic validation → final response. Roles may include continuity, inventory/finance, NPC/location tracking, lore, scene writing and integrity review.
+
+A larger audit should occur periodically, historically suggested every 20–30 turns, to review compressed history, state, chronology, unresolved threads and contradictions. This is a design requirement to qualify, not a currently accepted implementation.
+
+### 8.5 Benchmark linkage
+
+Use the same logical RPG contract in controlled benchmark mode and persistent interactive mode. The saved session must preserve the exact decisions and events established by the benchmark or prior scenes. Do not build a benchmark-only interpretation of player agency that differs from the live RPG contract.
+
+---
+
+## 9. Personal Information Assistant — future modular product idea
+
+This is a long-term design stream from December 17–20. It is not part of the currently authorized First-RC implementation work and must not be started without a separate PM activation/order.
+
+The user wants a manually started dashboard, typically 2–3 times daily, that gathers and pre-sorts useful information in one session. It should not run continuously or require always-on scraping. Weather, RSS and Reddit are separate modules that can be developed independently but eventually share a modular launcher/dashboard.
+
+### 9.1 Weather module
+
+User's historical requirements:
+
+- Reference location: Napadogan, New Brunswick.
+- Sources of interest: ECMWF, GFS, ICON and a Canadian high-resolution model where useful/available.
+- Variables: precipitation, pressure (hPa), temperature, cloud coverage and wind, preferably by hour.
+- Preferred range: up to 14 days or each model's maximum useful horizon; user understands ICON's range may be shorter.
+- Presentation: detailed, clear, ideally at two resolutions, plus analysis of weather systems moving toward the area.
+- Refresh: manually launched morning and evening, approximately twice daily.
+- Event sensitivity: meaningful storm development/track/intensity changes matter much more than small cloud-percentage changes.
+- Preserve each model's native timestep. Interpolating a three-hourly model output into hourly rows does not create hourly forecast information; label interpolated values clearly.
+
+### 9.2 RSS/news module
+
+Historical initial sources: ORF, Spiegel, The Guardian, The New York Times, The Wall Street Journal and CBC. Areas of interest include world politics, German and Canadian politics, economy, technology, fringe/strange topics and entertainment without celebrity gossip. User is open to source suggestions and wants the eventual frontend to allow adding/removing feeds without rewriting the application.
+
+### 9.3 Reddit/community module
+
+Initially named subreddits: `hockey`, `highstrangeness`, `de`, `tja`, `newbrunswickcanada`, `lowendlocalai` and `piracy`, with other suggestions welcome. Value is community material and speed, often including useful comments before traditional RSS/news outlets report an event.
+
+Requirements and examples:
+
+- Per-subreddit interest profiles and specific include/exclude rules.
+- For `hockey`, preserve high-value items such as JFresh data sheets/analysis, weekly standings graphics and similarly useful data posts.
+- For `highstrangeness`, reject low-value recurring categories such as Bigfoot, giants, generic “I've found the truth” claims and routine videos of stars/objects moving along the horizon. UFO content should be retained only when it is genuinely unusual, with the definition to be developed from examples.
+- Initial freshness/engagement rule: post at least 30 minutes old and have at least 2 comments; later filtering should account for duplicates/redundancy and community-specific quality signals.
+- Dashboard presentation should resemble a Reddit feed: show selected posts and allow opening the original post/comments on Reddit.
+- A manual “filter this kind of content” control is desired, plus per-subreddit configurable rules.
+- Reddit API access/terms and alternative communities/platforms were unresolved. Do not assume scraping or API access is permitted or stable. Explore permitted options before implementation.
+
+### 9.4 Modular launcher concept
+
+The launcher should discover available modules from a folder/module structure rather than hard-code every future feature. The launcher itself should present choices; each module/script should decide whether and how it starts KoboldCpp, Open WebUI or another runtime. Do not start KoboldCpp automatically just because the dashboard opens. Future Qwen3.6/RustingStrata and larger MoE experiments make explicit runtime activation important.
+
+---
+
+## 10. Media, archive and fine-tuning ideas (parked unless activated)
+
+### 10.1 Media knowledge library
+
+Historical high-detail targets included Star Wars, Middle-earth, Firefly, MCU, The Simpsons, Futurama, Black Mirror, The Good Place, Fargo, Married… with Children and The X-Files. Canon and adaptations must remain distinct. Wookieepedia plain text is already downloaded; do not recommend acquiring it again. Tolkien written continuity should not be collapsed with film adaptations. Pokémon interest was limited to Generation I / original 151. No broad anime/manga collection was desired.
+
+TVmaze API was considered for structured show/season/episode/cast metadata. The user supplied an early request to build a Windows BAT for downloading selected JSON metadata and subtitles, but that media-acquisition stream is separate from the First-RC task. Retain attribution/licence metadata and use bounded, resumable downloads.
+
+For video understanding, the Qwen3-VL GGUF route should be treated as image/frame analysis, not direct full-video comprehension. A practical historical concept was FFmpeg frame extraction with timestamps and batched visual questions. Keep direct observations separate from interpretation; sparse sampling can miss transient events or continuity changes.
+
+### 10.2 Archive Assistant is a separate project
+
+`Projects/LocalAI_ArchiveAssistant/` is a separate Windows utility, with a v0.4.2 snapshot documented on December 22, 2026. It is not yet integrated into the main LocalAI launcher. Its data flow is local file/archive extraction → bounded text chunks → SQLite FTS5 lexical index → evidence excerpts/provenance → call to an already-running OpenAI-compatible local model → Markdown answer and JSONL provenance.
+
+Important limits:
+
+- It does not provide BGE-M3 embeddings, dense vectors, hybrid RRF or Qwen reranking; it uses lexical FTS5.
+- It assumes the desired model is manually running in KoboldCpp, default endpoint `http://127.0.0.1:5001/v1`; it must not silently start, stop, unload or switch models.
+- It does not replace Open WebUI or the main RAG system.
+- Its archive parsing and deterministic exact-ID export should remain separate until interfaces and permissions are reviewed.
+- Do not copy or integrate the code into `C:\LocalAI` without a separate PM order and interface review.
+
+Useful current repo documents: [`HANDOFF_FOR_LOCALAI_MAIN_CHAT.md`](../LocalAI_ArchiveAssistant/HANDOFF_FOR_LOCALAI_MAIN_CHAT.md), [`MODULE_ROADMAP.md`](../LocalAI_ArchiveAssistant/MODULE_ROADMAP.md), [`MODEL_DEPENDENCIES.md`](../LocalAI_ArchiveAssistant/MODEL_DEPENDENCIES.md).
+
+### 10.3 Fine-tuning / LoRA
+
+The user has considered preparing approximately 400–450 carefully curated examples, potentially for SFT plus preference-style positive/rejected pairs. A separate model/adapter approach may be preferable to repeatedly training the base model. This remains research/backlog, not an authorized target training task.
+
+Do not assume RX 6600M `gfx1032` training support because a package lists “RDNA2” or a nearby GPU. Official support, package availability, inference, forward/backward, and successful LoRA/QLoRA training are different evidence levels. The old conversation highlighted 8 GB VRAM/16 GB RAM as severe constraints and treated TheRock/ROCm/BitsAndBytes changes as promising but not a guarantee. Recheck current primary sources and exact build when the user activates this topic. Vulkan inference support is not equivalent to PyTorch training support.
+
+---
+
+## 11. Benchmarking and qualification
+
+### 11.1 Benchmark philosophy
+
+Benchmark the actual target machine, exact model files, exact runtime versions, prompt templates, sampler settings, context/output budgets and workflow. Do not substitute desktop GPU benchmarks, a different quantisation, a different KoboldCpp build or a neighbouring model family.
+
+Semantic quality matters. “It loads”, “the API responds”, “the model stops cleanly” and “the answer is good” are separate gates. Keep technical runtime smoke, deterministic correctness, semantic evaluation and user acceptance distinct.
+
+### 11.2 Kestrel Shelf benchmark
+
+The Kestrel Shelf scenario is a closed investigative RPG benchmark with strict chronology, arithmetic, evidence-quality, NPC-knowledge and player-agency requirements. It tests whether the system can produce a believable 450–700 word scene and a 300–500 word audit without solving the mystery, inventing evidence, assigning the player's actions or turning correlation into proof.
+
+It includes uncertainty in water readings, nominal pump flow, access sensors, witness timing, uncalibrated conductivity and illness reports. The goal is disciplined reasoning and believable prose, not a dramatic solution.
+
+Historical successful/partial councils included DeepSeek reasoning extraction → Ornith review → Stheno literary edit → Phi contradiction/source-fidelity audit, and later Gemma adjudication or Nemotron/Phi narrow specialist variants. Some failures were due to output truncation, schema/contract validation or other deterministic pipeline failures. Preserve those failure records; do not reduce them to “model is bad”.
+
+### 11.3 Campaign and benchmark preservation
+
+- A prepared **72-job campaign** is protected. Do not alter, clear, rerun, queue, or release it without a dedicated PM order.
+- Run a small pilot before any newly proposed long benchmark batch.
+- Keep exact job IDs, RunIds, prompt hashes, model/runtime identities and sampler settings together.
+- User has preferred one-click queue construction over manually selecting hundreds of model/preset combinations, but any new queue behavior requires its own scoped authorization.
+- Keep diagnostic logs and review packets outside the read-only RAG source library. The user previously preferred benchmark results as structured documentation for controller retrieval rather than ingesting bulky raw outputs into the reference library.
+
+---
+
+## 12. First-RC architecture and governance snapshot (2026-12-28)
+
+This is the latest controlling First-RC direction in the PM decisions recorded through December 28. It supersedes earlier architecture proposals where inconsistent.
+
+### 12.1 Core architecture principles
+
+- **Generation Gateway / HGC:** one authoritative admission boundary for supported generation routes, request identity, eligibility, dispatch, outcome and retry reconciliation.
+- **Broker / P6-B:** one owner for process/job control and exact process identity/lifecycle where process ownership is used.
+- **HGC / P6-A:** generation admission and outcome owner; not a second process owner.
+- **One host-wide generation lane:** Busy is fail-fast; no hidden queue, no direct route that bypasses admission, and no parallel model generations.
+- **Serial council stages are allowed:** high-quality work may hand off many times, with every stage recorded and correlated. An ambiguous handoff must not be blindly resent.
+- **Distinct cancellation states:** `CancelRequested`, `CancelPending`, `CancelConfirmed` and `OutcomeUnknown` are not interchangeable. Request cancel, model unload and server/runtime stop are separate operations.
+- **Fail closed:** if exact ownership, terminal outcome, cancellation, no-bypass or resource state cannot be proven, keep the host blocked rather than assuming it is safe.
+- **Stability over warm residency:** passive VRAM/RAM residency can remain until reboot if demonstrably stable. An orphaned active process or one holding GPU/driver/CPU resources must be treated as a stability risk.
+
+### 12.2 Product generation routes
+
+First-RC intended supported routes include AI Assistant chat, fixed workflows, bounded RPG and a conversational quality pack through the same Gateway/HGC. Technical CLI benchmark work uses HGC/P6-B/Broker. Direct LocalAI inference is not supported in protected mode unless proven HGC-mediated.
+
+Open WebUI is preserved as a user interface and its data protected. The presence of Open WebUI does not authorize a direct port bypass of the Gateway. The legacy Single Model Launcher remains KoboldCpp-only and must either use Gateway/HGC or be unavailable in protected mode. Qwen3.6/Qwen4 are kept on their separately qualified RustingStrata routes; they are not added to the legacy Workbench.
+
+### 12.3 No-bypass direction
+
+A candidate enforcement design combines WFP ALE app/user filtering, loopback binding and an authenticated Gateway runtime. This must be proven on the exact target Windows build before protected-mode readiness is claimed. A signed policy metadata file alone is not enough; underlying positive/negative evidence must be resolved and its actual bytes re-hashed against immutable evidence locators. Missing, stale, substituted, truncated or unverifiable evidence must fail closed. No new trust principal/service, ACL/key provisioning or target enforcement operation is implicitly authorized.
+
+### 12.4 Broker/HGC recovery boundary
+
+The accepted first-RC recovery boundary is same-live-HGC exact observer-handle transfer. No cold HGC restart followed by PID-only reopen, no scanning for replacement processes and no guessed ownership. If the exact live observer handle/evidence cannot be transferred or state is ambiguous, stop and remain blocked. No Guardian, Session0 service or persistent signing service was selected in this first-RC baseline.
+
+### 12.5 Architecture and implementation records
+
+- PM Decision 31 accepted the reconciled first-RC architecture as the **implementation baseline**, not as a release or target qualification: [Issue #5 comment 8158558491](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8158558491).
+- FRC-IMPL-001 authorized a single First-RC Implementation workstream for source implementation, disposable CI and offline artifact preparation, with one accountable integration owner: [comment 8158574916](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8158574916).
+- PM Decision 32 froze broad PR #26 expansion and split package correction, Gateway evidence integrity, PipelineRunner integration and workstation qualification into separate work items: [comment 8160472701](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8160472701).
+- FRC-IMPL-002 authorized only a one-file workflow correction for the six-file offline package: [comment 8160477946](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8160477946).
+- The department's delivery report is [comment 8161087661](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161087661).
+- PM Decision 33 accepted the narrow packaging correction and PR-event artifact, while PR #27 remained draft/unmerged: [comment 8161186536](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161186536).
+- PM Decision 34 accepted the Stage 0 inventory as an observation set only, kept readiness `SETUP REQUIRED / NOT QUALIFIED`, and prohibited further workstation operations: [comment 8161365181](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161365181).
+- PM supplemental reconciliation of the user's Qwen path, RustingStrata history and Kobold settings: [comment 8161548166](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161548166).
+
+### 12.6 Exact protected PR chain and current implementation status
+
+Current canonical `main` was rechecked as `1fb1448b3d5cefcb42e8e716bb8e1d9432af4765` on December 28.
+
+| PR | Exact relevant identity | Status / meaning |
+|---|---|---|
+| #16 | `83e9dcbe8155a8b91d1af60bc308428c88c38c61` | Historical implementation/source snapshot, open/unmerged. Not proof of target installation. |
+| #18 | `e77ed09c…` | Protected architecture predecessor. |
+| #20 | `7a9894bb…` | Protected architecture predecessor. |
+| #22 | `eebf64f5…` | Protected architecture predecessor. |
+| #23 | `28bd1d91a58225051c0d7de80ea59d93f81a8351` | Reconciled first-RC architecture proposal, open/draft/unmerged. |
+| #25 | `5d0d73bfb3bfe2e21730003a188cbc61a4b57848` | One-file ADR retry-gate correction, open/draft/unmerged; documentary retry residual closed by QC-012/PM30. |
+| #26 | `2274c5906a6f2b9a7bb4f83d54fb7296d2803375` | Frozen, open/draft/unmerged Stage 0 plus HGC/Gateway source proposal. PM32 did not accept the broad implementation batch. |
+| #27 | `ddfcfa8aa095caec1c5ea356f260381a2c73de36` | Six-file package correction only, open/draft/unmerged; narrow FRC-IMPL-002 deliverable accepted by PM33. |
+
+PR #27 is stacked on PR #26, not on `main`. Do not merge, rebase, force-push or repin protected predecessors under a generic onboarding instruction. Verify the current relationship before a new order.
+
+### 12.7 Stage 0 findings
+
+- Exact report: `FirstRC_Preflight_20261228_200935_908`, accepted under PM Decision 34 as a read-only observation set.
+- Report counts: 1 verified, 3 missing, 11 unverified, 1 not-applicable overall. Of these, 1 required entry was missing at the checked path, 10 required entries unverified, 2 optional entries missing and 1 optional sidecar not applicable.
+- The required Qwen3.6 GGUF was not found at the allowlisted direct child path; the later user-provided nested path is recorded above.
+- RustingStrata v1.8.9 executable hash matched its pin.
+- KoboldCpp executable was observed, but its expected-state file was absent from the allowlist/report. No accepted model/runtime/profile/template/preset startup baseline could be derived from Stage 0.
+- Ten required artifact entries were present with observed hashes but lacked accepted expected-hash pins. They are **unverified, not demonstrated corrupt or mismatched**.
+- The collector reported no workspace changes, runtime launches, API probes, inference, process control, firewall/ACL/CNG/TPM/power changes, Open WebUI data access, external RAG access or campaign/config changes.
+
+### 12.8 Current PM next action and stop conditions
+
+The latest PM Decision 34 states the next PM step is **source-side reconciliation of the ten required unverified hashes against the exact intended source baseline**. No further workstation operation is currently authorized. Do not perform a broad scan, move/copy the Qwen model, re-hash files on the target, repair configs, launch a runtime, probe APIs, run WFP tests or begin qualification unless a later explicit PM/user order authorizes it.
+
+Gateway evidence-integrity work remains a separately assigned future work package and is not authorized by FRC-IMPL-002. It must not be started until PM activates it. PipelineRunner integration is deferred until the Gateway evidence contract is accepted; no committed integration exists in PR #26. Workstation execution and target qualification remain separately PM/user-controlled. The 72-hour offline demonstration clock has not started.
+
+---
+
+## 13. Related workstreams and what not to confuse
+
+The repository contains several related but separate lines of work:
+
+- **Main LocalAI runtime and first-RC architecture:** current PM-controlled project described in §§11–12.
+- **Legacy Standalone Model Benchmark Workbench:** model-centred KoboldCpp tool; preserve it and its prior model/preset evidence. It is not Qwen3.6/Qwen4's home.
+- **Benchmark Campaigns / Execution Campaign:** formal queue/campaign and evidence pipeline; preserve exact campaign state.
+- **Qwen3.6 / RustingStrata:** separate runtime route with its own pinned binary/model, lifecycle and semantic gates.
+- **Qwen4 / RustingStrata:** a separate later route, not automatically integrated with first-RC or the legacy Workbench.
+- **Archive Assistant v0.4.2:** standalone lexical file/archive assistant; no main-launcher integration yet.
+- **Personal Information Assistant:** weather/RSS/Reddit concept; backlog/future design, not commissioned.
+- **Media collection and subtitles:** separate data-acquisition workstream.
+- **Fine-tuning / LoRA:** research/backlog only.
+
+Do not bundle these into one large change or assume a milestone in one workstream authorizes another.
+
+---
+
+## 14. Department model, parallelism and ownership
+
+The project uses compartmentalised roles because different work types need different evidence standards. The user retains final authority.
+
+- **Project Manager (PM):** owns scope, priority, exact orders, authorization, acceptance, stop/go decisions and conflict resolution.
+- **Design:** requirements, user workflow, architecture alternatives and trade-offs. Does not silently turn a concept into implementation permission.
+- **Engineering:** source changes, adapters, CI and test evidence within exact authorized scope.
+- **QC:** independent exact-pin inspection and test assessment. Does not implement the same changes it is meant to review.
+- **Order Manager (OM):** coordinates orders, receipts and handoffs; does not expand technical authority.
+- **Executioner / Implementation Department:** performs only the named implementation work package and stops at its review gate.
+- **Benchmark Reviewer:** assesses exact run evidence, semantic quality and qualification; does not modify the target queue or promote presets without an order.
+- **Continuity / PM support:** preserves project state and reconciles history; it is not an alternate authority.
+
+### Parallel work policy
+
+- Shared contracts and integration branches have **one accountable integration owner**.
+- Do not hire multiple departments to edit the same HGC/Gateway/Broker contract concurrently.
+- Independent work packages may run in parallel only when PM explicitly authorizes them, their source/deliverables do not overlap, and each has a clear evidence handoff.
+- If tasks are sequentially dependent, do them sequentially. Do not start Gateway and PipelineRunner in parallel when PipelineRunner depends on an accepted Gateway contract.
+- A department's receipt confirms understanding of the order; it does not grant new authority.
+- A successful CI run or an implementation department's “complete” statement is not PM acceptance.
+
+### Bounded-stage handoff
+
+Every department should receive its own task-specific Option C block and source pins. It is usable for new hires and should be placed at the very end of handoffs.
+
+---
+
+## 15. Required reporting and Option C template
+
+Reports should be concise but contain enough evidence for an independent PM/QC review. Prefer 10–15 lines for routine handoffs, with longer evidence attachments when necessary.
+
+Use these exact fields:
+
+```text
+Option C handoff
+- Next action:
+- Authority:
+- Handoff evidence:
+- Exact source:
+- Artifact pins:
+- Prior review:
+- Deliverable:
+- Preserve:
+- Control:
+- Owner:
+```
+
+Rules:
+
+- Name exact issue/PR/comment/commit/run/report IDs, not only branch nicknames or short descriptions.
+- Use full SHAs for hard gates. If a shortened SHA is shown for readability, include the full SHA somewhere in the handoff.
+- State what the next owner may do and when to stop.
+- List prohibited actions explicitly. “Do the next step” is not permission to change target settings, run a model or merge a PR.
+- Identify whether an artifact is accepted, merely delivered, unverified or still awaiting PM review.
+
+---
+
+## 16. Standard engineering safety and quality rules
+
+- Make changes in a narrow branch and keep one clear PR per bounded deliverable.
+- Preserve protected predecessor branches and exact source hashes. No force-push/rebase/merge without exact authorization.
+- Prefer disposable CI workspaces for installers and source tests. Never use the target machine as the first place to discover a parser or installer error.
+- Test under Windows PowerShell 5.1 when that is the target runtime, even if the test runner itself is newer.
+- Installers should be preflighted, idempotent, backed up, atomic where possible, and roll back failed modifications. Report every changed destination and before/after identity.
+- Use path containment, allowlists and strict manifest validation. Avoid broad wildcard cleanup or process-name-wide termination.
+- Use exact executable/model/profile identity and immutable file hashes. No “nearest matching model” substitutions.
+- Preserve logs and intermediate checkpoints. Do not erase failed runs because they are inconvenient.
+- A pipeline must not hand truncated, malformed, empty or contract-failing output to the next stage.
+- Do not silently reduce token budgets, remove checks or change sampler/model parameters to force a pass.
+- Do not treat a signed metadata file as proof of the underlying evidence. Resolve immutable evidence files and re-hash their bytes.
+- No WFP/firewall/ACL/CNG/TPM/service/signing-principal provisioning or other target security change without a separate exact order.
+- No automatic background work or promise of future completion; complete the authorized work in the present scope and report honestly.
+
+---
+
+## 17. Open context questions to preserve (do not guess)
+
+These are known unknowns from the December 28 handoff and should be asked only when the next task actually depends on them:
+
+1. **Kobold startup profile baseline:** the standalone application and LocalAI-managed startup have behaved differently. The LocalAI `Config\ModelProfiles\KoboldCpp` JSONs may exist locally, but the Stage 0 report did not establish the accepted exact baseline. Existing local files or a user-provided screenshot can help reconstruct it. Do not regenerate or scan for them without authorization.
+2. **Jinja experiment:** standard startup has Jinja off. It was manually enabled for a test on December 20; exact test model and purpose are unknown. Do not assume the model from sampler settings.
+3. **Qwen3.6 local bytes:** user provided the nested file path; Stage 0 did not hash that nested path. Do not call it independently verified until a separately authorized exact check occurs.
+4. **Ten unverified Stage 0 hashes:** source-side reconciliation is the current PM task. Do not relabel them missing or corrupt.
+5. **Gateway evidence artefacts:** current PR #26 source checks policy metadata and hash syntax but the separate evidence-integrity work needs immutable locators and actual evidence-byte hash recomputation. It is not yet accepted/qualified.
+6. **PipelineRunner integration:** there is no committed integration in PR #26. A previous local attempt was reported by the department but not delivered as a reviewable commit. If needed, ask the implementer for exact preserved `git status`/`git diff` evidence; do not silently recommit an unknown worktree.
+7. **Standalone Archive Assistant:** it is a separate project. Integration is unapproved.
+8. **Personal Information Assistant, fine-tuning and media acquisition:** design/backlog only unless a new order says otherwise.
+
+---
+
+## 18. Source map
+
+### Live control sources
+
+- [Canonical repository](https://github.com/ianbencher-hash/localai)
+- [`PM_STATE.md`](PM_STATE.md)
+- [Issue #5 — PM orders and decisions](https://github.com/ianbencher-hash/localai/issues/5)
+- [PR #23 — First-RC architecture proposal](https://github.com/ianbencher-hash/localai/pull/23)
+- [PR #25 — ADR retry-gate correction](https://github.com/ianbencher-hash/localai/pull/25)
+- [PR #26 — Stage 0 / HGC-Gateway source proposal, frozen](https://github.com/ianbencher-hash/localai/pull/26)
+- [PR #27 — six-file packaging correction, accepted narrowly but unmerged](https://github.com/ianbencher-hash/localai/pull/27)
+- [PR #16 — pinned historical source snapshot](https://github.com/ianbencher-hash/localai/pull/16)
+
+### Historical setup / workflow sources
+
+- [`GENERATION_PROFILES_v0.3.1.txt`](https://github.com/ianbencher-hash/localai/blob/main/LocalAI/Documentation/GENERATION_PROFILES_v0.3.1.txt)
+- [`GENERATION_PRESETS_AND_PIPELINES_v0.3.0.txt`](https://github.com/ianbencher-hash/localai/blob/main/LocalAI/Documentation/GENERATION_PRESETS_AND_PIPELINES_v0.3.0.txt)
+- [`LocalAI_ArchiveAssistant` handoff](../LocalAI_ArchiveAssistant/HANDOFF_FOR_LOCALAI_MAIN_CHAT.md)
+- [`LocalAI_ArchiveAssistant` roadmap](../LocalAI_ArchiveAssistant/MODULE_ROADMAP.md)
+
+### Historical archive date range
+
+The 17 exported conversations cover December 12–20, 2026. The raw uploaded archives were reviewed to extract durable requirements and decisions; the private raw transcripts and user-specific screenshots are not copied into the repository by this onboarding document. Consult the source archive if exact historical dialogue or an omitted detail becomes necessary.
+
+---
+
+## 19. Starter instruction for a new hire
+
+Copy this into the new department's task prompt and append its specific Option C assignment:
+
+> You are joining the LocalAI project. Read `GENERAL_NEW_HIRE_ONBOARDING.md`, the live `PM_STATE.md`, and the latest controlling comments on Issue #5 before acting. Re-fetch the live `main` SHA and every exact branch/PR/source pin in your assignment. Treat this onboarding as context, not authorization. Work only within the exact named scope, with one accountable owner and a bounded deliverable. Do not infer permission for target-machine operations, runtime/model changes, RAG access, campaign/queue changes, merge or release. Clearly distinguish verified, user-reported, documented, inferred, unknown, implemented-not-target-verified, accepted and deferred states. If important historical context is absent, ask the user a focused question instead of guessing. Preserve protected resources, produce exact evidence and Option C handoff, then stop at the stated review gate.
+
+---
+
+**End of document.**
