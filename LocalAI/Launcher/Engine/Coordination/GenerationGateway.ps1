@@ -435,6 +435,7 @@ function Get-LocalAIGatewayRuntimeEndpoint {
     $port = 0
     $exeRelative = ''
     $expectedSha256 = ''
+    $runtimeBuildPins = Get-LocalAIGatewayRequiredRuntimeBuilds
 
     switch ($RuntimeId) {
         'KoboldCpp' {
@@ -444,7 +445,7 @@ function Get-LocalAIGatewayRuntimeEndpoint {
             }
             $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
             $port = 5001
-            $expectedSha256 = [string](Get-LocalAIGatewayRequiredRuntimeBuilds)['KoboldCpp']
+            $expectedSha256 = [string]$runtimeBuildPins['KoboldCpp']
             if ($null -ne $config.PSObject.Properties['KoboldCppPort']) { $port = [int]$config.KoboldCppPort }
             $exeRelative = [string]$config.KoboldCppExecutable
             if ([string]::IsNullOrWhiteSpace($exeRelative)) { $exeRelative = 'Applications\KoboldCpp\koboldcpp-nocuda.exe' }
@@ -453,7 +454,7 @@ function Get-LocalAIGatewayRuntimeEndpoint {
         'RustingStrata-1.8.9-Vulkan' {
             $port = 8081
             $exeRelative = 'Applications\Other\RustingStrata\v1.8.9\rustingstrata.exe'
-            $expectedSha256 = [string](Get-LocalAIGatewayRequiredRuntimeBuilds)['RustingStrata-1.8.9-Vulkan']
+            $expectedSha256 = [string]$runtimeBuildPins['RustingStrata-1.8.9-Vulkan']
         }
     }
 
