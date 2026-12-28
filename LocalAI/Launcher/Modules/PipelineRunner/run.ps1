@@ -1288,9 +1288,10 @@ function Show-ProfileCatalogue {
 }
 if(-not [string]::IsNullOrWhiteSpace($RunPipelineId)){
     if(-not $RunNonInteractiveBenchmark){throw 'Scripted PipelineId dispatch requires RunNonInteractiveBenchmark so the requested full output budget is used or fails before generation.'}
+    if($null -eq $RunBenchmarkSessionLease){throw 'Scripted benchmark PipelineId dispatch requires the live HGC BenchmarkSession lease.'}
     $script:LastPipelineRunId=''
     $script:LastPipelineRunJsonPath=''
-    Invoke-PipelineDefinition -PipelineId $RunPipelineId -BenchmarkPresetSetId '' -BenchmarkCampaignId $RunBenchmarkCampaignId -BenchmarkConditionRole $RunBenchmarkConditionRole -BenchmarkCampaignJobId $RunBenchmarkCampaignJobId -BenchmarkReplicationIndex $RunBenchmarkReplicationIndex -NonInteractiveBenchmarkRun
+    Invoke-PipelineDefinition -PipelineId $RunPipelineId -BenchmarkPresetSetId '' -BenchmarkCampaignId $RunBenchmarkCampaignId -BenchmarkConditionRole $RunBenchmarkConditionRole -BenchmarkCampaignJobId $RunBenchmarkCampaignJobId -BenchmarkReplicationIndex $RunBenchmarkReplicationIndex -BenchmarkSessionLease $RunBenchmarkSessionLease -NonInteractiveBenchmarkRun
     if([string]::IsNullOrWhiteSpace([string]$script:LastPipelineRunJsonPath) -or -not(Test-Path -LiteralPath $script:LastPipelineRunJsonPath -PathType Leaf)){
         throw 'Scripted PipelineId dispatch completed without a durable run JSON archive.'
     }
