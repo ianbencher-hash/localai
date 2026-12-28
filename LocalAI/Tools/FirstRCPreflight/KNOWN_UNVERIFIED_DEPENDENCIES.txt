@@ -1,0 +1,114 @@
+LOCALAI FIRST-RC — KNOWN UNVERIFIED DEPENDENCIES
+==================================================
+
+Status
+------
+Source-based planning list for PM Decision 31 / FRC-IMPL-001.
+This file is not a workstation scan, a missing-file report, or target
+acceptance evidence. The First-RC implementation department has not executed
+this collector on the user's workstation. Every target-side item below is
+therefore UNVERIFIED unless a later authorized report proves otherwise.
+
+Interpretation
+--------------
+UNVERIFIED means no current target evidence has been collected.
+It does not mean the item is absent.
+MISSING is emitted only when the authorized read-only collector checks an
+exact allowlisted path and cannot find a file there.
+MISMATCH is emitted only when an observed exact file fails a pinned
+identity or contract check.
+No item in this static list is represented as MISSING.
+
+Target-environment dependencies requiring an authorized preflight
+-------------------------------------------------------------------
+1. Windows and framework:
+   - Current Windows edition/build/architecture.
+   - Windows PowerShell 5.1 Desktop availability.
+   - .NET Framework 4.8 or later.
+   - No current target version or build claim is made by this source package.
+   - The disposable CI environment has separately verified Windows
+     PowerShell 5.1.26100.34029 and .NET Framework release 533509.
+
+2. Existing KoboldCpp baseline/fallback:
+   - Installed executable at the path resolved from Config\Launcher.json
+     (repository default: Applications\KoboldCpp\koboldcpp-nocuda.exe).
+   - Exact executable bytes, SHA-256 and file-version metadata.
+   - Active or historical selected model from the exact
+     Launcher\State\koboldcpp-port-{configured port}.json state record.
+   - Exact model GGUF SHA-256, selected model profile SHA-256, backend,
+     context, thread and port envelope, optional projector, and any explicit
+     template/tokenizer/preset identity.
+   - A matching accepted historical qualification record for the complete
+     model/runtime/profile/template/preset envelope.
+   - Until the complete identity and accepted record are matched, this is an
+     observed candidate, not an accepted baseline.
+
+3. Qwen3.6 integration candidate:
+   - Model path: Models\GGUF\Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf.
+   - Required SHA-256:
+     96b9c0af5c77a4ecaabe3983175112b5ece763261c1ece12b2494b692a70dad7.
+   - Runtime path:
+     Applications\Other\RustingStrata\v1.8.9\rustingstrata.exe.
+   - Required SHA-256:
+     a5947afc4747dee51e3dd86ab2dfbcb212ec3aba84a6e8c799a03814d6ae38a6.
+   - Only the 4096-token candidate context tier is in scope.
+   - Presence and matching target hashes remain unverified until the read-only
+     target preflight is separately authorized and completed.
+   - The pinned registry declares no separate external projector/PLE sidecar
+     for this Qwen3.6 text-model route. That dependency is Not applicable;
+     do not infer one from unrelated multimodal projector files.
+
+4. Tokenizer, template and auxiliary files:
+   - The source registry does not pin a separate Qwen3.6 tokenizer file.
+   - GGUF-embedded tokenizer/template metadata is not parsed by this preflight.
+   - Any explicit path field in the selected KoboldCpp profile must be
+     identified without scanning model or RAG libraries; external paths are
+     outside this collector's allowlist and remain unverified.
+   - The exact target projector referenced by the selected KoboldCpp profile,
+     if any, is a conditional dependency and must be matched by exact path.
+
+5. GPU, Vulkan and telemetry:
+   - Current AMD Radeon RX 6600M hardware identity, driver version, Vulkan ICD
+     registrations and available Windows GPU counter sets.
+   - The collector records only available metadata and registered counter-set
+     names. It does not sample temperature or live utilization, launch a
+     vendor telemetry client, or infer zero activity from an unavailable
+     telemetry source.
+   - No current target driver or Vulkan availability result is claimed here.
+
+First-RC application and security dependencies
+-----------------------------------------------
+6. HGC/P6-A host ownership, durable journal, ACL/security descriptor, OwnerSid
+   lease, crash recovery, idempotency and compare-before-restore.
+7. Generation Gateway routing of every supported product-owned generation
+   call, plus deny-by-default runtime endpoint enforcement. The WFP ALE
+   candidate and loopback/authenticated Gateway path require later source/CI
+   work and separately authorized target positive/negative enforcement tests.
+8. Runtime/Process Broker with Broker-only ProcessFactory ownership,
+   creation-time Job association, explicit handle allowlist, exact process
+   identity, descendant/stream evidence and the PM25 three-part retry gate.
+9. Exact-version runtime lifecycle/cancellation evidence for the installed
+   KoboldCpp and RustingStrata binaries. This read-only collector does not
+   probe runtime APIs or claim request cancellation.
+10. UI/controller/council integration, bounded RPG persistence, and the
+    differential semantic quality pack. None is qualified by this Stage 0
+    inventory.
+
+Offline-release dependencies not staged by this Stage 0 kit
+------------------------------------------------------------
+11. Full version-pinned application/UI, Gateway/HGC, Broker, adapter and
+    runtime dependency closure.
+12. Any separately required installers/packages, driver components or
+    offline operating prerequisites, each with approved source, version,
+    byte length and SHA-256.
+13. Final no-network preflight of the complete bundle and the ratified
+    72-consecutive-hour offline demonstration.
+
+Preservation / collection boundary
+----------------------------------
+- Do not read, write, scan, index or modify E:\RAG.
+- Do not inspect or modify Open WebUI databases or data.
+- Do not modify model/runtime/config files or the prepared 72-job campaign.
+- Do not start, stop, unload, probe or call any runtime or API.
+- Do not download, install, repair, update or substitute files.
+- Do not treat this static dependency list or Stage 0 CI as target readiness.

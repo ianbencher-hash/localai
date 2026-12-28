@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://localai.invalid/schemas/first-rc-preflight-report-v1.json",
+  "title": "LocalAI First-RC Offline Preflight Report",
+  "type": "object",
+  "required": [
+    "SchemaVersion",
+    "ReportId",
+    "CreatedAt",
+    "SourceBase",
+    "ManifestId",
+    "WorkspaceRoot",
+    "ArtifactAssessment",
+    "OverallFirstRcReadiness",
+    "Counts",
+    "LauncherConfiguration",
+    "QwenRuntimeRegistry",
+    "KoboldCppBaselineCandidate",
+    "Hardware",
+    "LocalAiProcessesAndListeners",
+    "Artifacts",
+    "Limitations",
+    "NoChangeGuarantee",
+    "ElapsedSeconds"
+  ],
+  "properties": {
+    "SchemaVersion": {
+      "const": 1
+    },
+    "ReportId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "CreatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "SourceBase": {
+      "type": "string"
+    },
+    "ManifestId": {
+      "const": "LOCALAI_FIRST_RC_OFFLINE_PREFLIGHT"
+    },
+    "WorkspaceRoot": {
+      "type": "string"
+    },
+    "ArtifactAssessment": {
+      "enum": [
+        "Blocked",
+        "Setup required",
+        "Unverified",
+        "Ready"
+      ]
+    },
+    "OverallFirstRcReadiness": {
+      "enum": [
+        "Blocked",
+        "Setup required",
+        "Unverified"
+      ]
+    },
+    "Counts": {
+      "type": "object",
+      "required": [
+        "Verified",
+        "Missing",
+        "Mismatch",
+        "Unverified",
+        "RequiredMissing",
+        "RequiredMismatch",
+        "RequiredUnverified",
+        "OptionalMissing",
+        "NotApplicable"
+      ],
+      "properties": {
+        "Verified": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Missing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Mismatch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Unverified": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "RequiredMissing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "RequiredMismatch": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "RequiredUnverified": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "OptionalMissing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "NotApplicable": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "LauncherConfiguration": {
+      "type": "object"
+    },
+    "QwenRuntimeRegistry": {
+      "type": "object"
+    },
+    "KoboldCppBaselineCandidate": {
+      "type": "object"
+    },
+    "Hardware": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "LocalAiProcessesAndListeners": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "Artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "Id",
+          "Path",
+          "Required",
+          "Status",
+          "Bytes",
+          "Sha256",
+          "ExpectedSha256",
+          "Verification",
+          "Purpose",
+          "Reason"
+        ],
+        "properties": {
+          "Id": {
+            "type": "string"
+          },
+          "Path": {
+            "type": "string"
+          },
+          "Required": {
+            "type": "boolean"
+          },
+          "Status": {
+            "enum": [
+              "Verified",
+              "Missing",
+              "Mismatch",
+              "Unverified",
+              "Not applicable"
+            ]
+          },
+          "Bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "Sha256": {
+            "type": "string"
+          },
+          "ExpectedSha256": {
+            "type": "string"
+          },
+          "Verification": {
+            "type": "string"
+          },
+          "Purpose": {
+            "type": "string"
+          },
+          "Reason": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "Limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "NoChangeGuarantee": {
+      "type": "object",
+      "required": [
+        "WorkspaceFilesCreatedOrChanged",
+        "ModelFilesReadOnly",
+        "RuntimeExecutablesStarted",
+        "RuntimeApisProbed",
+        "ModelLoadedOrInferenceStarted",
+        "ProcessesTerminatedOrControlled",
+        "FirewallAclCngTpmPowerChanged",
+        "OpenWebUiDatabaseOrDataRead",
+        "ExternalRagDataReadOrChanged",
+        "CampaignOrProjectConfigurationChanged",
+        "NetworkRequestsMade"
+      ],
+      "additionalProperties": {
+        "type": [
+          "boolean",
+          "string"
+        ]
+      }
+    },
+    "ElapsedSeconds": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": true
+}

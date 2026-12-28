@@ -132,7 +132,7 @@ CI kit packaging
 ----------------
 The Windows CI workflow packages the four user-facing files into
 FirstRC_Offline_Preflight_Kit.zip. The ZIP contains KIT_CONTENTS_SHA256.json,
-which records the byte size and SHA-256 of each of the four payload files.
+which records the byte size and SHA-256 of each of the six payload files.
 FirstRC_Offline_Preflight_Kit.sha256.txt is a separate SHA-256/size/source-commit
 receipt for the complete ZIP.
 
@@ -140,3 +140,17 @@ When target execution is separately authorized, extract the ZIP's contents
 directly into C:\LocalAI\Tools\FirstRCPreflight (or the actual verified LocalAI
 workspace's Tools\FirstRCPreflight directory). Do not nest the kit inside an
 extra directory: the BAT and its manifest must remain side by side.
+
+
+Additional Stage 0 records
+--------------------------
+FirstRC_OfflineInventory_Report_Schema.json:
+    JSON Schema for the timestamped preflight report. It defines the
+    Verified, Missing, Mismatch, Unverified and Not applicable artifact states,
+    plus the no-change guarantee fields.
+
+KNOWN_UNVERIFIED_DEPENDENCIES.txt:
+    Source-based record of required target facts that have not yet been
+    collected. It explicitly distinguishes unverified from missing and
+    lists the later HGC/Gateway/Broker, no-bypass, qualification and full
+    offline-bundle dependencies that Stage 0 does not claim to satisfy.

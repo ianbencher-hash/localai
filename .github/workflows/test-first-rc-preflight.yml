@@ -48,6 +48,8 @@ jobs:
             'FirstRC_OfflinePreflight.bat',
             'FirstRC_OfflinePreflight.ps1',
             'FirstRC_OfflineArtifactManifest.json',
+            'FirstRC_OfflineInventory_Report_Schema.json',
+            'KNOWN_UNVERIFIED_DEPENDENCIES.txt',
             'README_FirstRC_Offline_Preflight.txt'
           )
           $payload = @()

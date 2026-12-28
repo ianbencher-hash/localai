@@ -25,6 +25,13 @@ $frameworkInfo = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\NET Framework 
 Assert-True ([int]$frameworkInfo.Release -ge 528040) ('Expected .NET Framework 4.8 or later; received release ' + $frameworkInfo.Release)
 $shippedManifest = Get-Content -LiteralPath $manifestFile -Raw -Encoding UTF8 | ConvertFrom-Json
 Assert-True ([string]$shippedManifest.ManifestId -eq 'LOCALAI_FIRST_RC_OFFLINE_PREFLIGHT') 'Shipped manifest identity must match the collector contract.'
+$schemaPath = Join-Path (Split-Path -Parent $collector) 'FirstRC_OfflineInventory_Report_Schema.json'
+$knownDependenciesPath = Join-Path (Split-Path -Parent $collector) 'KNOWN_UNVERIFIED_DEPENDENCIES.txt'
+Assert-True (Test-Path -LiteralPath $schemaPath -PathType Leaf) 'Report JSON schema must be present with the kit.'
+Assert-True (Test-Path -LiteralPath $knownDependenciesPath -PathType Leaf) 'Known unverified dependency report must be present with the kit.'
+$schema = Get-Content -LiteralPath $schemaPath -Raw -Encoding UTF8 | ConvertFrom-Json
+Assert-True ([string]$schema.title -eq 'LocalAI First-RC Offline Preflight Report') 'Report schema title must match the collector output.'
+Assert-True ((Get-Content -LiteralPath $knownDependenciesPath -Raw -Encoding UTF8).Contains('UNVERIFIED means no current target evidence')) 'Dependency report must distinguish unverified from missing.'
 Assert-True (@($shippedManifest.Items | Where-Object { $_.Id -eq 'qwen36-external-projector-or-ple' -and $_.Applicable -eq $false }).Count -eq 1) 'Qwen3.6 text-model sidecar must remain explicitly not applicable.'
 
 $testRoot = Join-Path $env:TEMP ('FirstRC-Preflight-Test-' + [Guid]::NewGuid().ToString('N'))
