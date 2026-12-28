@@ -26,5 +26,14 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          $test = Join-Path $env:GITHUB_WORKSPACE 'LocalAI\Tools\FirstRCPreflight\Tests\Test-FirstRCPreflight.ps1'
+          $testRoot = Join-Path $env:GITHUB_WORKSPACE 'LocalAI'
+          $testRoot = Join-Path $testRoot 'Tools'
+          $testRoot = Join-Path $testRoot 'FirstRCPreflight'
+          $testRoot = Join-Path $testRoot 'Tests'
+          $test = Join-Path $testRoot 'Test-FirstRC-Preflight.ps1'
+          Write-Host ('Workspace: ' + $env:GITHUB_WORKSPACE)
+          Write-Host ('Test script: ' + $test)
+          if (-not (Test-Path -LiteralPath $test -PathType Leaf)) {
+            throw ('Expected test script was not found: ' + $test)
+          }
           & $test
