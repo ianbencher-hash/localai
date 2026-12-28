@@ -40,6 +40,11 @@ function Write-LocalAIHgcAtomicJson {
     $json=ConvertTo-LocalAIHgcCanonicalJson -Value $copy
     [System.IO.File]::WriteAllText($Path,[string]$json,[System.Text.UTF8Encoding]::new($false))
 }
+function Get-LocalAIHgcActiveJournalState {
+    param([string]$ActivePath)
+    if(-not (Test-Path -LiteralPath $ActivePath -PathType Leaf)){throw 'Injected fixture active journal is missing.'}
+    return (Get-Content -LiteralPath $ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json)
+}
 function Add-LocalAIHgcJournalEvent {
     param([string]$JournalRoot,$Event)
     if($script:FailEventType -and [string]$Event.EventType -eq $script:FailEventType -and -not $script:FailedEventInjected){$script:FailedEventInjected=$true;throw ('Injected event append failure: '+[string]$Event.EventType)}
@@ -122,6 +127,7 @@ try{$owns=$m.WaitOne(0);if($owns){$m.ReleaseMutex();Write-Output 'ACQUIRED'}else
 # 1. Apply/readback ordering, min(original, ceiling), held mutex and P6-B generation gate.
 Reset-TestScenario 55 100
 $r=Invoke-TestBenchmarkBegin
+Write-Host ('P6A_BEGIN_DIAGNOSTIC: status='+[string]$r.Status+' reason='+[string]$r.Reason)
 Assert-Equal 'Admitted' $r.Status 'policy-only BenchmarkSession admission'
 Assert-Equal $false $r.Lease.GenerationPermitted 'P6-A lease cannot permit generation'
 Assert-Equal $true $r.Lease.P6BRequired 'P6-B remains mandatory'
