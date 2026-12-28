@@ -152,6 +152,25 @@ Assert-Rejected {
     Test-LocalAIGatewayRuntimeBuildMap -RuntimeBuilds @{KoboldCpp=('0'*64);'RustingStrata-1.8.9-Vulkan'=$runtimeBuilds['RustingStrata-1.8.9-Vulkan']} -ExpectedRuntimeBuilds $runtimeBuilds -FieldName 'Test RuntimeBuilds'
 } 'Runtime binary identity mismatch must be rejected.'
 
+$trustedSigner = New-SelfSignedCertificate -Subject 'CN=LocalAI Gateway Evidence Trusted CI' -Type CodeSigningCert -CertStoreLocation 'Cert:\CurrentUser\My' -KeyExportPolicy Exportable -NotAfter (Get-Date).AddDays(20)
+$rootStore = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root','CurrentUser')
+$rootStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+$rootStore.Add($trustedSigner)
+$rootStore.Close()
+Assert-True (Test-LocalAIGatewaySignerCertificate -Certificate $trustedSigner -ExpectedThumbprint $trustedSigner.Thumbprint -Purpose 'CI signer') 'Trusted, current package signer chain should pass.'
+Assert-Rejected { Test-LocalAIGatewaySignerCertificate -Certificate $trustedSigner -ExpectedThumbprint ('0' * 40) -Purpose 'CI signer' } 'Signer thumbprint mismatch must fail.'
+$expiredSigner = [pscustomobject]@{
+    Thumbprint = $trustedSigner.Thumbprint
+    NotBefore = (Get-Date).AddDays(-3)
+    NotAfter = (Get-Date).AddDays(-1)
+}
+Assert-Rejected { Test-LocalAIGatewaySignerCertificate -Certificate $expiredSigner -ExpectedThumbprint $trustedSigner.Thumbprint -Purpose 'CI signer' } 'Expired signer certificate must fail.'
+$untrustedSigner = New-SelfSignedCertificate -Subject 'CN=LocalAI Gateway Evidence Untrusted CI' -Type CodeSigningCert -CertStoreLocation 'Cert:\CurrentUser\My' -KeyExportPolicy Exportable -NotAfter (Get-Date).AddDays(20)
+Assert-Rejected { Test-LocalAIGatewaySignerCertificate -Certificate $untrustedSigner -ExpectedThumbprint $untrustedSigner.Thumbprint -Purpose 'CI signer' } 'Untrusted signer chain must fail.'
+$rootStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+$rootStore.Remove($trustedSigner)
+$rootStore.Close()
+
 $script:GatewayText = Get-Content -LiteralPath $gatewayPath -Raw
 Assert-True ($script:GatewayText.Contains('X509RevocationMode]::Offline')) 'Signer verification must use cached revocation data for offline operation.'
 Assert-True ($script:GatewayText.Contains('RevocationStatusUnknown')) 'Unknown certificate revocation status must be rejected.'
