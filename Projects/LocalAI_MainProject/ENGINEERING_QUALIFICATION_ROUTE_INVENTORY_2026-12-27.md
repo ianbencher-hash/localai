@@ -3,9 +3,9 @@
 **Document ID:** LOCALAI-ENG-ROUTES-001  
 **Version:** 0.1.0  
 **Owner:** Engineering  
-**Status:** Source-backed route inventory and architecture proposal; residual static-enumeration gate remains before implementation  
+**Status:** Source-backed route inventory and architecture proposal; Open WebUI request-boundary support remains unproven/conditional  
 **Date:** 2026-12-27  
-**Controlling classification:** PM-DECISION-2026-12-27-04 §§3–7  
+**Controlling classification:** PM-DECISION-2026-12-27-04 §§3–7; PM-DECISION-2026-12-28-05  
 **Repository:** ianbencher-hash/localai
 
 ## 1. Classification rule
@@ -80,7 +80,7 @@ The following table records the generation-producing route families positively i
 
 | Route ID | Route | Classification | Required treatment |
 |---|---|---|---|
-| IR-01 | ChatEnvironment / Open WebUI direct conversation with one model | Ordinary interactive generation; not benchmark-class | Every generation request obtains the ordinary host-generation admission. Must be blocked while a benchmark processor-policy lease is active. |
+| IR-01 | LocalAI AI Assistant direct conversation is the supported ordinary chat route. Open WebUI direct-runtime generation remains an unsupported/conditional external path. | AI Assistant: ordinary interactive generation, not benchmark-class. Open WebUI: unsupported/unavailable as a protected LocalAI route until actual request-boundary HGC admission is proven or the direct route is effectively prevented. | AI Assistant requests use the shared host admission; no benchmark processor write. Open WebUI process startup, a wrapper, preflight or intended gateway design is not proof of request admission. Do not expose or describe direct-runtime Open WebUI as supported LocalAI generation unless actual requests are admitted or the direct path is prevented and QC verifies that result. |
 | IR-02 | PipelineRunner direct one-off request / preset exploration, when not recorded as formal qualification | Ordinary interactive generation | Ordinary admission only; no benchmark processor write. If the run is promoted into formal evidence, classify it as benchmark before the first generation. |
 | IR-03 | Fixed user-directed workflow stages, not run as a formal benchmark/qualification | Ordinary workflow generation | One admitted generation operation at a time; no benchmark processor policy. Preserve workflow origin and stage IDs. |
 | IR-04 | Ordinary future RPG turns | Ordinary interactive RPG generation | Ordinary admission only; never acquire benchmark-only processor settings merely because the fictional scene resembles Sequential Drift. |
@@ -208,15 +208,17 @@ These are test stubs/fixtures, not additional product generation transports. The
 
 ### 10.4 Remaining route-completeness limits
 
-The repository source call-site enumeration is now complete for the defined 58-file LocalAI code set at the stated PR #16 candidate commit. The following limitations remain explicit:
+The Qwen35Inference menu/action-to-argument classification is complete and recorded in §10.5. The earlier Qwen action-map gap is closed; it is not part of the remaining route-completeness work.
 
-1. Qwen35Inference menu/action-to-argument classification still needs a focused read of each action path to distinguish actual model inference/performance from static runtime checks.
-2. ChatEnvironment launches an Open WebUI application from an external Python/runtime installation. That application source is not part of the scanned LocalAI repository code set. Its actual backend request path and any support for a gateway/proxy or request hook must be inspected/verified before claiming HGC mediation.
-3. The scan does not include arbitrary user-created scripts, third-party API clients or uncollected target-local files. They are not considered supported LocalAI product routes unless explicitly adopted and routed through HGC.
-4. Static text-pattern search is not a proof against dynamic/reflection-generated endpoints. The later P6B implementation must enforce at the shared transport boundary and QC must test attempted bypasses.
+The following limitations remain explicit:
 
-Accordingly, BR-01..BR-16 represent the current source-backed route inventory. The remaining gate is not a broad repository crawl: it is the exact Qwen35Inference action map and the Open WebUI request-admission integration design, followed by QC proof at the actual generation transport boundary.
+1. **Open WebUI is not verified as a protected LocalAI route.** ChatEnvironment launches the application from an external Python/runtime installation. That application's source is outside the reviewed LocalAI repository code set. Its actual backend generation request path, endpoint selection and support for a gateway/proxy/request hook have not been inspected or demonstrated to pass HGC.
+2. **Process launch and request admission are separate boundaries.** Starting Open WebUI, placing a PowerShell wrapper around its startup, checking a port, or documenting an intended gateway does not prove that each generated completion is admitted. The actual request/transport path must be instrumented.
+3. **Unsupported direct path must not be represented as supported.** Until actual request-level HGC mediation is verified, direct-runtime Open WebUI generation remains unsupported/unavailable as a protected LocalAI route. The supported LocalAI AI Assistant direct-chat route remains first-class and must use the common HGC admission mechanism. If a direct Open WebUI path is included in a product configuration, that configuration must prevent unsupported bypass before it can be called a supported LocalAI integration.
+4. The scan does not include arbitrary user-created scripts, third-party API clients or uncollected target-local files. Those are not claimed as supported LocalAI product routes unless explicitly adopted and routed through HGC.
+5. Static text-pattern search is not a Windows AST/control-flow proof and cannot prove the absence of dynamic/reflection-generated endpoints. The later implementation must enforce at the shared transport boundary and QC must instrument attempted bypasses at that boundary.
 
+Accordingly, BR-01..BR-16 and GT-01..GT-09 represent the current source-backed route inventory for the stated source set. Qwen35Inference's 25 action classifications are complete in §10.5. The remaining external-source gate is Open WebUI: either prove actual generation requests pass HGC or make the direct-runtime LocalAI path unsupported and prevent that path in the supported product configuration. QC must test the effective boundary, not an upstream startup wrapper.
 
 ### 10.5 Qwen35Inference menu action map
 
@@ -259,3 +261,44 @@ Additional source links:
 - Qwen4 technical qualification: same module's option 22 dispatches Qualify-RustingStrata189Qwen4 and invokes Invoke-Qwen4TechnicalQualification through the Qwen4 lifecycle adapter.
 
 This resolves the previous Qwen35Inference action-map gap. It does not remove the separate Open WebUI integration gate. The menu's no-load checks, downloads, builds, runtime stop/recovery and reused-smoke start are not model generation; they must not acquire benchmark processor policy merely because they reside in an inference module.
+
+
+## 11. PM Decision 2026-12-28-05 — workspace, interactive admission and retry contract
+
+### 11.1 Workspace naming
+
+The visible R1 workspace label is **Tools**. Its stable internal workspace identity remains **Other**. This is a display alias only; it does not rename the accepted Design v0.1 identity or create a sixth workspace. Benchmark, qualification, diagnostic, evidence and recovery capabilities shown under that workspace use the Tools label while persisted identities remain `Other`.
+
+### 11.2 Action-specific state resolution
+
+The capability catalogue retains independent implementation, operational availability, permission, qualification, use-eligibility, roadmap and functional-disposition dimensions. A universal stored `Ready` value is prohibited. The runtime presentation derives one headline state for the requested action using this precedence:
+
+1. **Not permitted** — required owner/policy authority is absent.
+2. **Blocked** — authorization/state is unknown or unverifiable, integrity/health failed, or an unresolved durable host-recovery blocker exists.
+3. **Busy** — the requested generation is otherwise admissible but is temporarily excluded by an active generation or benchmark lease.
+4. **Disabled** — explicit owner/product policy has disabled the action.
+5. **Unavailable/deferred** — implementation is absent or the requested route is unsupported for this release. Do not present missing implementation as a repairable setup task.
+6. **Setup required** — a known, satisfiable prerequisite is absent and a safe setup action exists.
+7. **Manual use only** — manual use is permitted, but the exact automatic qualification envelope is not eligible.
+8. **Available** — all action-specific prerequisite, permission, admission and eligibility checks pass.
+
+Qualification never overrides permission, Blocked, Busy, Disabled or Setup required. Manual direct chat and automatic routing have separate eligibility evaluations. A model may remain available for permitted manual use without being automatically route-eligible. The UI reports the controlling reason, affected action/scope, what remains possible and the next safe action.
+
+### 11.3 R1 fail-fast Busy and request identity
+
+Busy is a rejection **before generation dispatch**, not a queue state. R1 has no hidden queue, silent waiting, auto-retry, reconnect auto-resend or misleading empty success. Preserve the exact unsent prompt payload and hash in the originating composer/draft, display the broad admission reason and require an explicit user retry.
+
+- `RequestId` is stable for one submitted user intent and remains stable across explicit retries of the same preserved payload.
+- `AdmissionAttemptId` is unique for every admission attempt, including each Busy rejection.
+- A Busy rejection allocates no `DispatchId`; it must produce zero HTTP generation dispatches and zero benchmark process starts.
+- After successful admission, allocate a unique `DispatchId`, persist its intent/identity before transport handoff, and emit a dispatch-start event at the actual generation transport boundary.
+- Bind identities to conversation/turn/workspace origin, payload hash, route/runtime, immutable qualification/campaign plan where applicable, and append-only attempt evidence.
+- Reconnect/duplicate submissions with the same RequestId and payload return or reconcile the existing outcome; they do not generate again. A different payload is a new user intent and receives a new RequestId.
+- A timeout/disconnect after dispatch may have started is `OutcomeUnknown`, not Busy or a proven pre-dispatch rejection. Reconcile the same DispatchId; never blindly resend. A new DispatchId under the same RequestId lineage is permitted only after evidence proves the previous dispatch did not hand off and the user explicitly retries.
+- A completed request returns its recorded result. An uncertain dispatch remains in reconciliation state and is not automatically repeated.
+
+These are target architecture contracts. This inventory does not claim the current product already implements prompt persistence, idempotency storage, transport deduplication or any Open WebUI request hook.
+
+### 11.4 Open WebUI boundary disposition
+
+Open WebUI direct-runtime generation remains **unsupported/unavailable as a protected LocalAI route** until its actual generation request path demonstrably passes HGC or the unsupported direct path is prevented in the supported product configuration and QC verifies prevention. Startup health, a wrapper or a PowerShell pre-check does not satisfy that gate. The LocalAI AI Assistant continues to provide first-class direct single-model chat through the same host-wide InteractiveRequest admission as other supported LocalAI generation routes.
