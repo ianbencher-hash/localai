@@ -181,7 +181,7 @@ Routine admission must not call `SetAccessControl` to make a hostile or unexpect
 
 **Protected ProgramData state root**
 
-The durable state root (illustratively `%ProgramData%\\LocalAI\\Coordination\\v1\\`) is separately provisioned and verified; the named mutex DACL does not protect the journal directory/files.
+The durable state root (illustratively `%ProgramData%\LocalAI\Coordination\v1\`) is separately provisioned and verified; the named mutex DACL does not protect the journal directory/files.
 
 - Establish the directory owner and explicit DACL from the pre-enrolled owner SID and approved OS principal set. Protect inheritance as required so an unexpected parent ACE cannot grant broad write/delete rights.
 - Use Windows directory/file security descriptors and verify actual owner, DACL and inheritance after both creation and every open of the existing root. The exact APIs must be exercised on the supported Windows PowerShell 5.1/.NET Framework target before implementation acceptance.
@@ -207,7 +207,7 @@ The owner SID is established **before** the ordinary runtime creates or opens th
 
 **Canonical provisioning record**
 
-- Use a separate machine-wide protected record at `%ProgramData%\\LocalAI\\CoordinationEnrollment\\v1\\owner-enrollment.json`. This is separate from the writable transaction journal directory so a runtime owner that can append journal records cannot replace or delete its own trust anchor.
+- Use a separate machine-wide protected record at `%ProgramData%\LocalAI\CoordinationEnrollment\v1\owner-enrollment.json`. This is separate from the writable transaction journal directory so a runtime owner that can append journal records cannot replace or delete its own trust anchor.
 - Provision the record only through a deliberate installer/owner-authorized administrative provisioning operation. Ordinary LocalAI startup/admission is read-only and must not create, enroll, rewrite or rotate the owner record automatically.
 - The record contains schema/version, stable host identity, coordinator name/version, canonical owner SID, the exact approved principal SID/right set for Mutex and journal access, provisioning identity and timestamp, policy revision, and a canonical-content digest or authenticated integrity value.
 - The record and its directory are owned by SYSTEM or the explicitly enrolled provisioning principal. Their protected DACL grants read-only access to the enrolled runtime owner SID and required OS services; write/delete/owner-change rights are restricted to SYSTEM and the designated provisioning principal. The runtime owner SID has no write, delete-child or DACL-modification right on this enrollment path. Do not allow inherited write/delete from parent directories, Users, Authenticated Users or Everyone.
