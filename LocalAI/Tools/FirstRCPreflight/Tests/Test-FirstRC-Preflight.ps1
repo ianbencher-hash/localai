@@ -119,6 +119,9 @@ $collectorText = Get-Content -LiteralPath $collector -Raw
 foreach ($forbidden in @('Invoke-WebRequest','Invoke-RestMethod','System.Net.Http','Start-Process','Stop-Process','New-Service','Set-NetFirewall','Set-NetIPsec','Set-ItemProperty','Remove-Item')) {
     Assert-True (-not $collectorText.Contains($forbidden)) ('Forbidden operation token found in collector: ' + $forbidden)
 }
+$collectorText = Get-Content -LiteralPath $collector -Raw
+Assert-True (-not $collectorText.Contains('Active candidate: state PID')) 'State PID plus executable path must not be overstated as exact process-instance proof.'
+Assert-True ($collectorText.Contains('exact process-instance continuity remains Unverified')) 'Process-instance uncertainty must be explicitly reported.'
 $batText = Get-Content -LiteralPath $bat -Raw
 Assert-True ($batText.Contains('-NoProfile')) 'BAT launcher must use NoProfile.'
 Assert-True ($batText.Contains('-ExecutionPolicy Bypass')) 'BAT launcher must use the documented process-scoped execution-policy bypass.'

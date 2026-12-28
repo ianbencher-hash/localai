@@ -130,7 +130,7 @@ User-facing steps
 
 CI kit packaging
 ----------------
-The Windows CI workflow packages the four user-facing files into
+The Windows CI workflow packages the six kit payload files into
 FirstRC_Offline_Preflight_Kit.zip. The ZIP contains KIT_CONTENTS_SHA256.json,
 which records the byte size and SHA-256 of each of the six payload files.
 FirstRC_Offline_Preflight_Kit.sha256.txt is a separate SHA-256/size/source-commit

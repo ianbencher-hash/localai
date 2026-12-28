@@ -523,6 +523,8 @@ function Invoke-FirstRcPreflight {
         ModelBytes=$null
         ModelSha256=''
         ProcessId=$null
+        StateStartedAt=''
+        ObservedProcessCreationTimeUtc=''
         ProcessMatch='Unverified'
         ProfilePath=''
         ProfileSha256=''
@@ -721,6 +723,8 @@ function Invoke-FirstRcPreflight {
                     ModelBytes=$stateModelObservation.Bytes
                     ModelSha256=$stateModelObservation.Sha256
                     ProcessId=$(if ($null -ne $state.PSObject.Properties['ProcessId']) { [int]$state.ProcessId } else { $null })
+                    StateStartedAt=$(if ($null -ne $state.PSObject.Properties['StartedAt']) { [string]$state.StartedAt } else { '' })
+                    ObservedProcessCreationTimeUtc=''
                     ProcessMatch='Not yet correlated; see process and listener evidence below.'
                     ProfilePath=$profileRelative
                     ProfileSha256=$(if ($profileObservation) { $profileObservation.Sha256 } else { '' })
@@ -738,6 +742,7 @@ function Invoke-FirstRcPreflight {
                 Status='Unverified'
                 Source='Exact configured KoboldCpp state file was absent.'
                 ModelFile='';ModelBytes=$null;ModelSha256='';ProcessId=$null
+                StateStartedAt='';ObservedProcessCreationTimeUtc=''
                 ProcessMatch='Unverified';ProfilePath='';ProfileSha256=''
                 ProfileFacts=$null
                 TemplateIdentity='Not verified.'
@@ -761,7 +766,8 @@ function Invoke-FirstRcPreflight {
     if ($null -ne $baselineSummary.ProcessId -and $null -ne $processSnapshot.Processes) {
         $baselinePidMatches = @($processSnapshot.Processes | Where-Object { $_.ProcessId -eq [int]$baselineSummary.ProcessId })
         if ($baselinePidMatches.Count -eq 1 -and $baselinePidMatches[0].MatchedConfiguredKoboldExecutable) {
-            $baselineSummary.ProcessMatch = 'Active candidate: state PID and configured KoboldCpp executable path both match the observed process.'
+            $baselineSummary.ObservedProcessCreationTimeUtc = [string]$baselinePidMatches[0].CreationTimeUtc
+            $baselineSummary.ProcessMatch = 'Limited candidate correlation: state PID and executable path match. The launcher state record has no exact process-creation FILETIME; exact process-instance continuity remains Unverified.'
         } elseif ($baselinePidMatches.Count -eq 1) {
             $baselineSummary.ProcessMatch = 'PID exists, but executable identity does not match the configured KoboldCpp path.'
         } else {
@@ -858,6 +864,10 @@ function Invoke-FirstRcPreflight {
     $summaryLines.Add(('Status: {0}' -f $baselineSummary.Status))
     $summaryLines.Add(('Model: {0}' -f $baselineSummary.ModelFile))
     $summaryLines.Add(('Model SHA256: {0}' -f $baselineSummary.ModelSha256))
+    $summaryLines.Add(('State StartedAt: {0}' -f $baselineSummary.StateStartedAt))
+    $summaryLines.Add(('Recorded ProcessId: {0}' -f $baselineSummary.ProcessId))
+    $summaryLines.Add(('Observed process creation UTC: {0}' -f $baselineSummary.ObservedProcessCreationTimeUtc))
+    $summaryLines.Add(('Process match: {0}' -f $baselineSummary.ProcessMatch))
     $summaryLines.Add(('Profile: {0}' -f $baselineSummary.ProfilePath))
     $summaryLines.Add(('Template: {0}' -f $baselineSummary.TemplateIdentity))
     $summaryLines.Add(('Preset: {0}' -f $baselineSummary.PresetIdentity))
