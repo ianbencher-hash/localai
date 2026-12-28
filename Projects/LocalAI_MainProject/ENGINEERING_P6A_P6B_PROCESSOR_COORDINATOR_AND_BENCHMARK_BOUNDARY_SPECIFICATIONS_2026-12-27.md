@@ -549,7 +549,7 @@ All identified BR routes are mandatory P6-B consumers:
 | BR-16 | Retry/resume/cancel/recovery for any benchmark route | Re-enter P6-B and P6-A; allocate new AttemptId; preserve prior attempts and plan. |
 
 Non-benchmark consumers:
-- IR-01 Open WebUI/direct chat.
+- IR-01 LocalAI AI Assistant direct chat is supported via HGC InteractiveRequest; Open WebUI direct-runtime generation remains unsupported/unavailable as a protected LocalAI route until actual request-level admission is proven or the supported direct path is prevented and QC verifies prevention.
 - IR-02 exploratory PipelineRunner single request.
 - IR-03 ordinary fixed workflow stages.
 - IR-04 future ordinary RPG turns.
@@ -764,7 +764,7 @@ No automatic merge/release/target install is inferred from a passing CI result.
 
 **PM review requested**
 - Confirm the recommended HGC split between interactive request leases and benchmark session leases.
-- Confirm fail-fast Busy/Blocked rather than silent queue for R1.
+- PM Decision 2026-12-28-05 settles fail-fast Busy, no hidden queue/auto-retry, exact prompt preservation, explicit retry and RequestId/AdmissionAttemptId/DispatchId semantics. Design/QC must review the user-facing presentation and independently verify the transport/process-start oracles.
 - Confirm Global Mutex + protected ProgramData journal as the preferred Windows implementation direction, subject to Windows PowerShell 5.1 API proof and QC review.
 - Confirm owner-SID enrollment policy; cross-SID recovery is intentionally not invented here.
 
