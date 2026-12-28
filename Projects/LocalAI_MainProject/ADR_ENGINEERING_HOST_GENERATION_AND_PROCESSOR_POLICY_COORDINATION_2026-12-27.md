@@ -115,7 +115,9 @@ The exact final names are implementation identifiers and may be revised before i
 Microsoft documents separate Windows session namespaces and the Global prefix for cross-session kernel objects. A named system Mutex can coordinate process ownership and reports an abandoned state when an owner terminates abruptly. On Windows it must be created with explicit MutexSecurity/ACL rather than accepting the default broad access. Sources:
 - https://learn.microsoft.com/en-us/windows/desktop/TermServ/kernel-object-namespaces
 - https://learn.microsoft.com/en-us/dotnet/standard/threading/mutexes
-- https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutexacl.create
+- https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutex.-ctor?view=netframework-4.8
+- https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutex.openexisting?view=netframework-4.8.1
+- https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutex.getaccesscontrol?view=netframework-4.8.1
 
 The current implementation model is synchronous Windows PowerShell 5.1. Mutex acquisition and release must occur on the same owning thread. Do not introduce async/runspace migration across the lease lifetime. If later orchestration requires thread-independent ownership, select the ProgramData file-handle/LockFileEx alternative or a broker service rather than releasing a Mutex from a different thread.
 
@@ -129,6 +131,61 @@ The current implementation model is synchronous Windows PowerShell 5.1. Mutex ac
 - If the caller SID does not match the authorized owner SID, object access is denied or the coordinator returns OwnerSidMismatch. The request fails before baseline reads, policy writes or generation.
 - A process under another SID must not adopt, overwrite, restore or clear another SID's transaction. It may report that recovery is blocked by the recorded owner if a safe status record is available; otherwise AccessDenied itself is a fail-closed condition.
 - A separate cross-SID emergency recovery authority is not defined by this ADR. It requires an explicit future PM/owner decision and test contract.
+
+### 5.2.1 Windows PowerShell 5.1 / .NET Framework 4.8 create/open contract
+
+The selected design is a Windows/.NET Framework named-mutex path, not an unspecified modern .NET ACL helper. The intended supported runtime is Windows PowerShell 5.1 on .NET Framework 4.8. The framework APIs/types that must be available and validated are:
+
+- `System.Threading.Mutex`, including the constructor overload taking `initiallyOwned`, `name`, `createdNew` and `MutexSecurity`;
+- `System.Threading.Mutex.OpenExisting(String, MutexRights)`;
+- `System.Threading.Mutex.GetAccessControl()` and, only in an explicit provisioning/maintenance operation, `SetAccessControl(MutexSecurity)`;
+- `System.Security.AccessControl.MutexSecurity`, `MutexAccessRule`, `AccessControlSections` and `System.Security.Principal.SecurityIdentifier`;
+- `MutexRights.Synchronize`, `Modify`, `ReadPermissions` and the additional provisioning rights only when required.
+
+Do not implicitly depend on the separate `System.Threading.AccessControl` NuGet package or its `MutexAcl.Create` helper. That is a different API surface from the .NET Framework 4.8 Mutex constructor and must not be assumed installed in the user's Windows PowerShell target.
+
+**Owner enrollment is a provisioning decision.** The expected LocalAI owner SID must already exist in a protected configuration/enrollment record before coordinator-object creation. The first process to create the mutex cannot nominate itself as owner, add its own SID to the authorized list or expand the allow-list. If owner enrollment is missing, ambiguous or inconsistent with the protected ProgramData record, fail closed before attempting a generation lease.
+
+**New-object creation path**
+
+1. Construct a `MutexSecurity` descriptor using the pre-enrolled expected owner SID and only the explicitly approved service/SYSTEM principals. Add explicit allow rules for the minimum runtime rights required; do not grant broad write/control access to `Everyone`, `Authenticated Users` or arbitrary interactive users.
+2. Attempt atomic named-object creation through the .NET Framework `Mutex(Boolean, String, Boolean, MutexSecurity)` constructor using the fixed versioned Global name. Keep `initiallyOwned=false`; acquiring ownership is a separate operation after ACL verification.
+3. Require `createdNew == true` for the new-object branch. Read the newly-created object's actual security descriptor back with `GetAccessControl()`; verify the expected owner and the complete DACL against the approved policy before using it.
+4. If creation reports that the named object already exists, do not treat the supplied `MutexSecurity` as applied. Route to the existing-object verification branch below.
+5. If ACL inspection or verification fails, dispose the handle and fail closed. Do not repair/relabel an existing object automatically during ordinary admission.
+
+**Existing-object open/verification path**
+
+The constructor's `MutexSecurity` parameter applies only when a new named object is created; when an object already exists, the supplied descriptor is ignored and does not rewrite the existing DACL. Therefore:
+
+1. Open the pre-existing object using `Mutex.OpenExisting(name, rights)` with the minimal rights required for this lifecycle: `Synchronize` to wait/acquire, `Modify` to release ownership, and `ReadPermissions` to inspect the descriptor. Add no broader right merely to make a failing open succeed.
+2. Read the actual owner and DACL through `GetAccessControl()`. Compare the complete relevant descriptor/ACE set against the approved owner-SID and access policy, including explicit/inherited rules and any broad or unexpected principals.
+3. A wrong owner, unexpected write/control ACE, unsafe inheritance/ACL state, missing required rights, or inability to inspect the descriptor is a hard failure. Return `CoordinatorUnavailable` / `Blocked`; do not wait, use the object, silently rewrite its DACL, or fall back to a workspace-local lock.
+4. A concurrent create/open race is resolved by the kernel's named-object creation result: exactly one process observes new creation; all others must verify the already-existing object's descriptor before trusting it. An object created by an unexpected principal is not accepted merely because its name matches.
+
+Routine admission must not call `SetAccessControl` to make a hostile or unexpected pre-existing object appear compatible. ACL reprovisioning is a separate, owner-authorized maintenance operation that preserves evidence and verifies the result before any LocalAI generation is allowed.
+
+**Protected ProgramData state root**
+
+The durable state root (illustratively `%ProgramData%\\LocalAI\\Coordination\\v1\\`) is separately provisioned and verified; the named mutex DACL does not protect the journal directory/files.
+
+- Establish the directory owner and explicit DACL from the pre-enrolled owner SID and approved OS principal set. Protect inheritance as required so an unexpected parent ACE cannot grant broad write/delete rights.
+- Use Windows directory/file security descriptors and verify actual owner, DACL and inheritance after both creation and every open of the existing root. The exact APIs must be exercised on the supported Windows PowerShell 5.1/.NET Framework target before implementation acceptance.
+- Reject missing roots that cannot be safely provisioned, wrong owner, broad/unexpected write or delete ACEs, redirected paths, reparse points or unexpected parent/root identity. Resolve and verify the canonical local ProgramData path; do not follow a junction/symlink to another location.
+- Journal files and temp/replace operations inherit only the verified directory policy. Preserve atomic/durable write, flush/readback, prior-record retention and forensic handling of corrupt/unknown schema. Never use a workspace-local fallback if ProgramData is unavailable.
+- No journal or power transaction is created merely to validate the ACL contract; actual target provisioning/tests are future gated.
+
+**Synchronous owner-thread lifecycle**
+
+A Windows Mutex is thread-affine. The thread that successfully acquires it must release it.
+
+- Record `[System.Threading.Thread]::CurrentThread.ManagedThreadId` immediately before/at successful acquisition; retain the value in the in-memory lease owner record.
+- Use a synchronous lexical `try/finally` lifetime. The same thread performs WaitOne/acquisition, transaction work while ownership is held, and ReleaseMutex. Assert the current ManagedThreadId equals the recorded owner thread before release.
+- Do not use `Start-Job`, another runspace, async callbacks/await, thread-pool continuations, yielded control or any operation that can migrate the release path to another OS thread while the mutex is owned.
+- If owner-thread identity is lost or differs, do not attempt cross-thread release. Preserve the durable transaction state, record the lifecycle fault, and enter the authorized abandoned/recovery path after the owning thread/process has actually relinquished ownership.
+- `AbandonedMutexException` means the waiting thread acquired the abandoned mutex. It must inspect the durable journal while it owns the mutex; abandoned does not mean free/clean. Recover only when the recorded and current SID are the pre-authorized owner SID and the transaction state is unambiguously safe. Foreign-SID takeover remains prohibited.
+
+These contracts are architectural requirements and future verification gates. They do not claim Windows PowerShell 5.1 runtime validation has occurred in this PR.
 
 ### 5.3 Durable journal and lease identity
 
@@ -298,6 +355,13 @@ It cannot honestly promise that an unrelated power utility can never race betwee
 | ADR-QC-18 | Gateway/Open WebUI direct path attempts bypass | Request is rejected or serialized by the same host admission |
 | ADR-QC-19 | Current PowerShell path attempts release from another thread | Contract prevents thread switch or uses approved alternative coordinator |
 | ADR-QC-20 | Repeated open/close/crash/recovery loops | No false Free state, leaked ownership or journal deletion |
+| ADR-QC-21 | New Global mutex provisioning | Only pre-enrolled owner/SYSTEM principals receive approved rights; createdNew is true and read-back owner/DACL exactly match; no self-enrollment or broad write ACE |
+| ADR-QC-22 | Concurrent create/open race | One creator owns provisioning; every opener verifies the existing descriptor before waiting; unexpected ACL means fail closed |
+| ADR-QC-23 | Existing object with compatible DACL | OpenExisting uses only Synchronize/Modify/ReadPermissions as needed; actual owner and DACL are inspected and accepted |
+| ADR-QC-24 | Existing object with hostile, broad or mismatched DACL | Admission returns blocked/unavailable; no silent SetAccessControl repair, no wait, no generation, no workspace-lock fallback |
+| ADR-QC-25 | ProgramData root provisioning and reopen | Verified expected owner, protected inheritance and approved ACEs; reparse/redirect/broad-write conditions fail closed before journal/policy/generation |
+| ADR-QC-26 | Mutex release occurs on a different ManagedThreadId | Cross-thread release is not attempted; state is preserved and recovery/blocker handling remains fail-closed |
+| ADR-QC-27 | Abandoned mutex observed | Waiting thread owns the mutex; it inspects journal and permits recovery only for the pre-enrolled same SID; foreign SID cannot take over |
 
 ## 12. External technical references
 
@@ -317,3 +381,24 @@ It cannot honestly promise that an unrelated power utility can never race betwee
 - No UI technology is selected.
 - No multi-account concurrent LocalAI operation is supported.
 - No claim is made that the current target or PR #16 is installed or runtime-qualified.
+
+
+## 14. PM Decision 2026-12-28-05 — R1 state and request-admission contract
+
+The ADR adopts the product-facing contract detailed in the Engineering Crosswalk §§2.5–2.6 and Route Inventory §11. It does not claim implementation or target validation.
+
+### 14.1 Visible workspace alias
+
+The visible R1 label is **Tools**; its stable internal workspace identity remains **Other**. Existing persisted workspace IDs and source identities are not renamed. Tools is a display alias only, not a sixth workspace.
+
+### 14.2 Action-specific headline state
+
+The HGC/capability facade preserves implementation, availability, permission, qualification, use eligibility, roadmap and functional disposition as independent data. A universal `Ready` flag is not authoritative. For each requested action, derive the headline state with this precedence: Not permitted; Blocked (unknown/unverifiable state, failed integrity/health or durable recovery blocker); Busy (temporary generation-lane exclusion); Disabled; Unavailable/deferred; Setup required; Manual use only; Available. Qualification cannot override permission, Blocked, Busy, Disabled or Setup required. Manual direct chat may remain permitted even when automatic model routing lacks an exact qualified envelope.
+
+### 14.3 Busy and duplicate-safe request lifecycle
+
+Busy rejects before dispatch and is not queued. Preserve the exact unsent payload/hash and require an explicit user retry. `RequestId` remains stable for the same submitted intent and preserved payload; each admission decision has a unique `AdmissionAttemptId`; an accepted transport handoff has a unique `DispatchId`. Busy has no DispatchId and proves zero generation dispatch/process starts. A dispatch that may have started but lost its response becomes `OutcomeUnknown`; reconcile against that same DispatchId and never blindly resend. Duplicate reconnect/submission for the same RequestId and payload returns/reconciles the recorded outcome. Only proven pre-handoff failure plus explicit user retry permits another dispatch under the same request lineage.
+
+### 14.4 Open WebUI status
+
+Open WebUI direct-runtime generation remains unsupported/unavailable as a protected LocalAI route until the actual generation request path is proven to pass this HGC or the unsupported direct path is prevented in the supported product configuration and independently verified. Startup wrappers and pre-checks are not admission. AI Assistant direct single-model chat remains a supported first-class route through ordinary HGC InteractiveRequest admission.
