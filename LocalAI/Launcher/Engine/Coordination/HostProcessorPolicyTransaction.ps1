@@ -126,7 +126,7 @@ function New-LocalAIHgcProcessorPolicyRecord {
         SchemaVersion=1;Status='BaselineCaptured';RequestedMaximumPerformancePercent=$MaximumPerformancePercent
         OriginalSchemeGuid=$Scheme.ToString();SchemeReadAt=(Get-Date).ToUniversalTime().ToString('o')
         PowerApiScope='CurrentUser';OriginalAC=$OriginalAC;OriginalDC=$OriginalDC;AppliedAC=$appliedAC;AppliedDC=$appliedDC
-        RestoreIntentAt='';RestoredVerifiedAt='';AppliedVerifiedAt='';SchemeChangeBeforeApply='';SchemeIntegrityIssue='';ActiveSchemeReadError=''
+        RestoreIntentAt='';RestoredVerifiedAt='';AppliedVerifiedAt='';RestoreSuppressedReason='';SchemeChangeBeforeApply='';SchemeIntegrityIssue='';ActiveSchemeReadError=''
         ActiveSchemeRechecks=@();ActiveSchemeAtRestore='';ActiveSchemeAtRestoreFinal='';ActiveSchemeChangedAtRestore=$false
         AC=[pscustomobject]@{
             OriginalValue=$OriginalAC;AppliedValue=$appliedAC;Status='NotApplied'
@@ -395,7 +395,7 @@ function Recover-LocalAIHgcAbandonedBenchmarkTransaction {
         RecoveryOwnerProcessCreationFileTimeUtc=[Int64](Get-Process -Id $PID).StartTime.ToUniversalTime().ToFileTimeUtc()
         PriorOwnerPid=[int]$Active.OwnerPid;PriorOwnerProcessCreationFileTimeUtc=[Int64]$Active.ProcessCreationFileTimeUtc
         PriorOwnerProcessDisposition=$pidDisposition;AbandonedMutexObserved=[bool]$AbandonedMutexObserved
-        StartedAt=$now;Status='InProgress'
+        StartedAt=$now;CompletedAt='';Status='InProgress'
     })
     $Active.RecoveryAttempts=$attempts
     $Active.UnresolvedBlocker='Same-OwnerSid policy-only recovery is in progress; the original transaction identity is retained.'
@@ -649,7 +649,7 @@ function Complete-LocalAIHostProcessorPolicyTransaction {
     try { Save-LocalAIHgcActiveJournalState -ActivePath $Lease.ActivePath -Active $active }
     catch { return [pscustomobject]@{Status='BlockedUnresolved';Durable=$false;Restored=$false;Reason=('Session stop intent could not be durably recorded: '+$_.Exception.Message);Outcome=$Outcome} }
     $restore=Restore-LocalAIHgcProcessorPolicyTransaction -Active $active -ActivePath $Lease.ActivePath -JournalRoot $Lease.JournalRoot
-    if (-not [bool]$restore.Durable) { return [pscustomobject]@{Status='BlockedUnresolved';Durable=$false;Restored=$false;Reason=[string]$restore.Reason;Outcome=$Outcome} }
+    if (-not [bool]$restore.Durable) { return [pscustomobject]@{Status='BlockedUnresolved';Durable=$false;Restored=$false;Reason=([string]$restore.Reason);Outcome=$Outcome} }
     $terminalState=if($restore.Restored){'RestoredVerified'}else{'BlockedUnresolved'}
     $terminalOutcome=if($restore.Restored){$Outcome}else{'RestoreFailed'}
     $active.State='BenchmarkFinalizationPreparing'
