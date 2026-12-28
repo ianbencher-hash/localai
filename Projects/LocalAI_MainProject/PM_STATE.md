@@ -2271,7 +2271,7 @@ PM authorized OM-ORD-024 (Engineering documentary recovery/resource/P6-B contrac
 
 ## 28. PM Decision 18 — OM-ORD-024/025 reconciliation and first-RC architecture revision
 
-PM completed independent reconciliation of the OM-ORD-024 Engineering report and OM-ORD-025 Design report. PM Decision 18 is recorded at Issue #5 comment [8144XXXXXX] (publication locator pending post-commit verification). Exact PM-owned artifact: `ASSESSMENTS/PM_DECISION_OM024_025_RECONCILED_FIRST_RC_ARCHITECTURE_REVISION_2026-12-28.md`, commit `1a8e008f6b81413f3fa09e6193918f2dc5dc964c`, blob `dd2fc42ae43e113c77d1edc2c1ffadc2549afa69`.
+PM completed independent reconciliation of the OM-ORD-024 Engineering report and OM-ORD-025 Design report. PM Decision 18 is recorded at Issue #5 comment [8144576273](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8144576273) (publication locator pending post-commit verification). Exact PM-owned artifact: `ASSESSMENTS/PM_DECISION_OM024_025_RECONCILED_FIRST_RC_ARCHITECTURE_REVISION_2026-12-28.md`, commit `1a8e008f6b81413f3fa09e6193918f2dc5dc964c`, blob `dd2fc42ae43e113c77d1edc2c1ffadc2549afa69`.
 
 **Departmental evidence:**
 - OM-ORD-024 Engineering receipt [8144213443] PASS; report [8144442700] PARTIAL / documentary contract proposed / not implemented or target-verified. Its five-state resource table passes at documentary-contract level and Broker ProcessFactory replacement is internally coherent as proposed text. Guardian/service comparison is complete but intentionally selects no supervisor.
