@@ -4,6 +4,49 @@
 **Exact parent:** PR29 d4596c0ff8af72c4b917d7da743e894eb2271477  
 **Scope:** source/CI only. This ledger is a current checkpoint, not an assertion that FRC-IMPL-004 is complete.
 
+## PM40 / FRC-IMPL-005A Phase A checkpoint
+
+**Authority:** PM Decision 40 and FRC-IMPL-005A. **Starting pin:** PR32 `0c11928431939dd0eff02a97bf4f4d2c0766a8a5`. **PR29 base:** `d4596c0ff8af72c4b917d7da743e894eb2271477`. **Evidence head:** `6412ba110ceee62ac32ad56303b4ef2c8912f27b`.
+
+P6-A is implemented as a policy-only HGC benchmark-session transaction:
+- Reuses the pre-provisioned Global mutex, verified enrollment/owner context and protected active journal. The mutex remains owned by the same synchronous PowerShell thread for the complete policy lease.
+- Captures the active scheme GUID and AC/DC baselines only after mutex acquisition. Independently applies `min(original, requested ceiling)`; a stricter original value is never raised.
+- Persists and canonically reads back Prepared state before the first setting write. Each side has independent intent, compare-before-write, write, exact readback and durable event.
+- Restores each side independently only when its current value remains exactly the LocalAI-applied value. Preserves external changes. Restores against the recorded scheme GUID without switching the user's active scheme.
+- Same-OwnerSid recovery checks prior PID and process-creation identity, rejects a live exact prior owner, distinguishes PID reuse and requires zero generation/process-dispatch evidence.
+- Terminal state stays blocked on ambiguous or non-durable outcomes. Required event append and active-state readback precede `RestoredVerified`.
+- Interactive leases do no processor-policy API access. P6-A leases explicitly retain `GenerationPermitted=false`, `GenerationPermitIssued=false`, `P6BRequired=true`. Generation remains denied.
+
+### Phase A source pins at the evidence head
+
+| Path | Blob |
+|---|---|
+| `HostGenerationCoordinator.ps1` | `6dafb04122df246a65026af53a4639d92005a82a` |
+| `HostProcessorPolicyTransaction.ps1` | `cbdb0bd3bc9a3bcc160e3d06d479a8494c0f5efd` |
+| `Test-HostProcessorPolicyTransaction.ps1` | `6847dc6bb2f895372d9c37bf5f1265527358fa12` |
+| `test-first-rc-preflight.yml` | `04814a8685f43b097a7addf29309f322d78beae0` |
+| Out-of-scope `Test-PipelineIntegrationContract.ps1` (unchanged) | `8b94369fa49c0009721d2331719c5e167cf1fac1` |
+
+### Windows PowerShell 5.1 evidence
+
+[Exact-head PR run #52409687698](https://github.com/ianbencher-hash/localai/actions/runs/52409687698), head `6412ba110ceee62ac32ad56303b4ef2c8912f27b`:
+
+| Suite | Assertions |
+|---|---:|
+| Stage 0 preflight | 48 passed |
+| Existing HGC/Gateway | 46 passed |
+| Gateway route | 7 passed |
+| Gateway evidence integrity | 50 passed |
+| **P6-A transaction/recovery** | **70 passed** |
+
+The P6-A test exercises actual HGC/provider control flow with deterministic enrollment, process-identity, journal and fake per-user power API seams. It additionally uses a disposable real Global mutex to test production `GetAccessControl()` owner/DACL readback and rejects an extra Everyone ACE. A separate PowerShell process calls actual HGC admission from a second workspace while the parent holds the mutex; the child receives `Busy`.
+
+The overall PR run is **failure**, not green. The subsequent pre-existing `Tests/FirstRC/Test-PipelineIntegrationContract.ps1:46` step asserts that P6-A is still unimplemented and also requires the old blocked-stub marker/no-enrollment behavior. Those checks directly contradict the newly authorized Phase A implementation. This file was one of the nine pre-existing PR32 paths but is **not** in FRC-IMPL-005A's authorized path list. It remains unchanged. Artifact build/upload was skipped; no artifact was produced by this run.
+
+**PM disposition required:** editing `Tests/FirstRC/Test-PipelineIntegrationContract.ps1` requires a separate scope decision. The implementation owner has not modified, bypassed or weakened that test. No further Phase A source change outside PM40's path list is authorized.
+
+No P6-B/Broker work, benchmark generation, target ACL/enrollment operation, real power API call, runtime/model launch, campaign activity, Open WebUI/`E:\RAG` access, protected 72-job campaign change, merge or release occurred.
+
 ## Integrated or partially integrated routes
 
 | Source path / entry | Route class | Current source treatment | Contract status |
@@ -32,10 +75,10 @@
 
 ## HGC / Gateway changes in this checkpoint
 
-- PR29's HGC benchmark-session entry point remains explicitly blocked because the P6-A transaction provider is not implemented. No new AC/DC transaction, power-policy access or benchmark-session lease is claimed in this branch.
-- ExecutionCampaignEngine checks for an authenticated same-session ProcessBroker before attempting HGC benchmark admission; no ProcessBroker source exists in the PR29 baseline, so all campaign phases fail before policy/runtime/generation.
-- Gateway contains an optional benchmark HTTP lease route for a future session, but that is not P6-B process-workload dispatch and cannot authorize current campaign work.
-- No Broker source file exists in this revision. Formal CLI benchmark admission remains unavailable.
+- P6-A Phase A is implemented as documented in the PM40 checkpoint above. It provides policy ownership only and does not authorize generation.
+- ExecutionCampaignEngine continues to require authenticated same-session ProcessBroker custody before benchmark admission. No ProcessBroker source exists in PR29/PR32, so formal campaign phases remain blocked before runtime, policy or generation.
+- The optional Gateway benchmark HTTP lease route is not P6-B process-workload dispatch and cannot authorize campaign inference.
+- Formal CLI benchmark admission remains unavailable until P6-B is separately authorized, implemented and accepted.
 
 ## Required remaining implementation before QC review
 
@@ -52,6 +95,7 @@
 ## Evidence and limitations
 
 - The accepted PR29 Gateway evidence-integrity baseline remains the exact parent.
-- Successor draft PR #32 exists. First exact-head Windows PowerShell 5.1 CI run #52397560569 failed in the pre-existing HGC contract step because the initial experimental HGC benchmark block was malformed. This branch is reverting that malformed block to the exact PR29 baseline and correcting the test/ledger to describe the genuine P6-A/P6-B block. A rerun is required.
-- The source parser and contract test added with this document are CI proposals until a Windows PowerShell 5.1 run succeeds.
-- No workstation, target, runtime, model, API, process, power-policy, campaign, Open WebUI, or E:\RAG operation was performed.
+- PR32 remains the single draft successor on the PR29 branch. Phase A's dedicated 70-assertion Windows PowerShell 5.1 suite passed on the exact head recorded above.
+- The full PR workflow is not green because the existing, out-of-scope pipeline integration test asserts the superseded P6-A stub. PM scope decision is required before modifying it.
+- CI does not establish target Windows power behavior, target mutex DACL/enrollment, target identity state, WFP, signing/revocation, or Broker custody. The P6-A test uses deterministic fixtures for target-only services and power APIs; only its disposable named-mutex DACL readback/contention is real Windows behavior.
+- No workstation, target, runtime, model, generation API, process launch, real power-setting write, campaign, Open WebUI or `E:\RAG` operation was performed.
