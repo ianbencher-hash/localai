@@ -1871,3 +1871,65 @@ The controlling PM decision and review disposition have been published:
 The user reports that OM is hired and onboarded. PM now expects OM to register and operationally dispatch the bounded Engineering correction assignment as the next tracked order, pinning current PR #18 head `f0155615410534980c1d70ddd609df7511bfb6c6`, the controlling PM Decision 05 and the accepted Design baseline. OM must track the corrected submission and subsequent Design/QC review receipts. This expectation does not imply the OM dispatch has already occurred.
 
 PR #18 remains open, draft and unmerged at the pinned head. No Executioner order has been issued.
+
+
+## PM intake verification — corrected Engineering architecture PR #18 / OM-ORD-003 (2026-12-28)
+
+**Status: Engineering correction submission received and structurally verified; awaiting OM's exact-revision pin and separate Design/QC delta-review dispatches. No final architecture acceptance.**
+
+### Live PR and changed-file verification
+
+Engineering's completion report is [Issue #5 comment 8133968643](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8133968643). PM independently re-fetched PR #18 and its changed-file list:
+- State: open, draft and unmerged.
+- Branch: `engineering-architecture-slate-2026-12-27`.
+- Exact current head: `be212e8d5d3183755f76da70a6f77037dbafb50c`.
+- Base: `main@3315fc1c6925b48257605dc89e6c93b48e67915c`, unchanged.
+- Exactly five changed paths, all Markdown architecture/rolling-slate documents; no code, configuration, installer or test-harness files.
+- Compare from prior reviewed head `f0155615410534980c1d70ddd609df7511bfb6c6` to corrected head is 10 commits ahead, 0 behind, with modifications confined to those same five paths.
+
+Corrected document blobs fetched from the live Engineering branch:
+- Crosswalk: `fdd77fca2a226c143161a19843e7ce65c099d6c5`.
+- Route inventory: `9b6af7426f4e588f1a552e8a464f63d3c0a9dff8`.
+- Host generation/processor-policy ADR: `2d5d3bde2d49555c451301c23679ffae53d641bd`.
+- P6-A/P6-B specifications: `0bf1e9e27ba4996f3200d3dd12e0ab618c686030`.
+- Engineering rolling slate: `b540b1d8068e30574da5547b438e1447379f2384`.
+
+The PR description has been updated with the corrected scope, artifact blobs, verification summary and stop boundary. Engineering's previous OM-ORD-001/002 reports remain explicitly limited to the older head; they are not treated as review or acceptance of this corrected revision.
+
+### PM independent structural checks performed on the corrected documents
+
+**ARCH-01:** PM parsed the canonical tables in Crosswalk §§5–6 independently:
+- 46 unique capability rows and 70 unique requirement rows.
+- 159 unique forward direct capability/requirement pairs and 159 unique reverse pairs.
+- Exact pair-set equality; no forward-only or reverse-only pairs in the corrected tables.
+- All 65 product requirements other than four explicit cross-cutting overlays and the project-governance gate have at least one direct capability mapping.
+- The accepted Design v0.1 source's GOV-002 row explicitly defines PM acceptance as a mandatory governance gate before Engineering architecture/implementation planning, supporting its treatment as governance rather than a product-capability pair. The crosswalk now separately lists GOV-001/GOV-003/GOV-004/NFR-005 as cross-cutting overlays and GOV-002 as the governance gate.
+- Crosswalk §10.4 documents a reproducible parse/set-equality procedure and records its result. QC must independently re-run/challenge the procedure and the 18-forward/14-actual-reverse disputed-pair decisions against the accepted source; PM's structural check is not independent QC acceptance.
+
+**ARCH-02:** PM independently confirmed CAP-RPG-01..04 are Later release and remain outside R1. Counts are 29 First release / 10 Later release / 5 Deferred / 2 Future possibility.
+
+**ARCH-03/04:** The corrected P6 spec now includes the typed `DispatchBenchmarkProcess` boundary for GT-08/GT-09, executable/argument/workload/attempt identity, PolicyVerified-before-ProcessStart, process creation identity and separate actual-boundary `ProcessStartCount == 0` oracles; HTTP routes retain separate `GenerationDispatchCount == 0` oracles. P6-A describes Windows PowerShell 5.1/.NET Framework 4.8 Mutex new/create versus existing-open ACL verification, explicit ProgramData protections, same-thread ownership and abandoned-owner recovery. These are architecture and future test contracts only; no P6 tests or target behavior were run.
+
+The P6 test package now enumerates **30 P6-A cases (P6A-T01..T30)** and **34 P6-B cases (P6B-T01..T34)**, expanded from the previously reviewed 24/29 sets. QC must review these full current lists, not carry forward its prior counts.
+
+**ARCH-05/06 and PM UX contracts:** The corrected documents state that Open WebUI direct-runtime generation remains unsupported/unavailable as a protected LocalAI route until actual request-level HGC admission is proven or the unsupported route is prevented and QC verifies prevention; AI Assistant direct chat remains supported through common admission. Route Inventory §10.4 now says the 25-action Qwen35Inference map is complete in §10.5. The Tools/Other alias, action-specific state resolver, fail-fast Busy, prompt preservation, RequestId/AdmissionAttemptId/DispatchId and OutcomeUnknown semantics are recorded.
+
+### Minor document-control observations for delta review
+
+These do not change the scope or overturn the structural checks, but should be reconciled in the affected-area review:
+- Engineering rolling slate §16.7 still describes its own corrected blob as “This correction-cycle commit; verify live blob after commit” although the final live blob is now known as `b540b1d8068e30574da5547b438e1447379f2384`.
+- Engineering rolling slate §16.8 still says the five-document correction “must be verified” and Engineering “must publish” before OM pins it, although the current report and live PR show that submission has occurred. The stop-point should be updated to a completed-submission / awaiting-OM-review state.
+- P6 specification currently places the appended §11 PM Decision contract before §10 Generation-transport baseline. Check/reorder the heading sequence for document consistency.
+- The expanded current P6-A/P6-B test counts (30/34) should be reflected wherever those suite totals are summarized.
+
+These are document-control/coherence checks, not evidence of implementation failure. QC owns the independent architecture/evidence verdict; Engineering owns any correction.
+
+### Next control point and authorization
+
+Engineering's OM-ORD-003 scope is complete from its side. OM must now pin the exact corrected revision above and separately dispatch:
+- Design delta review: OM-TRACK-005, limited to PM-ratified workspace/state/Busy/retry/Open WebUI/Tools UX affected areas.
+- Independent QC delta review: OM-TRACK-006, ARCH-01..ARCH-06, including the current 30/34 test contracts, exact mapping reconciliation, GT-08/09 process-start oracles, P6-A ACL/owner-thread feasibility and Open WebUI gate.
+
+At this PM checkpoint, Engineering's report references OM-TRACK-005/006 but separate dispatch records/delivery receipts are not yet present in the fetched Issue #5 comments. Do not assume the reviews have started or silently transfer the earlier head's reviews. PM will reconcile both new exact-head reports before deciding architecture acceptance.
+
+**Authorization remains unchanged:** PR #18 stays draft/open/unmerged. No implementation/source/PowerShell/BAT/configuration/installer/test-harness changes; no target tests or workstation/power operations; no runtime/model/process starts; no API/inference/qualification/benchmark/queue; no RAG/Prepared 72-job/ `E:\\RAG` changes; no merge, release or Executioner work. P6-A implementation still requires a separate PM order and independent verification before P6-B.
