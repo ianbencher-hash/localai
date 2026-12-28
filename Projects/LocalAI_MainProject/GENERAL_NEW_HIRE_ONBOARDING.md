@@ -244,27 +244,25 @@ Relevant historical source:
 
 The separate LocalAI launcher writes runtime state to `Launcher\State\koboldcpp-port-{port}.json`, including PID, executable and model path. That state file records the launched process/model identity; it is not the same as the per-model startup profile file.
 
-### 5.4 KoboldCpp screenshots and Jinja history
+### 5.4 KoboldCpp screenshots and the retired standalone benchmark settings
 
-The four supplied screenshots are historical, not a complete target-machine inventory:
+The four screenshots are historical evidence from December 20 and December 28, not a release configuration to reproduce.
 
-- December 20 standalone KoboldCpp v1.126.2 sampler screenshot: temperature 1.0, repeat penalty 1.0, top-p 0.95, top-k 20, top-a 0, typical 1, TFS 1, min-p 0, presence penalty 1.5, seed -1, range 360, slope 0.7, smoothing factor 0, smoothing curve 1, sampler order `6,0,1,3,4,2,5`, TNSigma 0.
-- December 20 context screenshot: context 16,384, default generation 2,048, Jinja checked, FastForwarding/ContextShift/SWA shown enabled; Jinja Thinking and Think Effort both displayed `default`; Lazy Tensors displayed `auto`.
-- December 28 Quick Launch screenshot: Vulkan, RX 6600M, GPU layers `-1`, context 16,384, ContextShift and FlashAttention checked; Jinja unchecked; browser launch checked; MMAP, remote tunnel and Force AutoFit unchecked. The model field is blank.
+The December 20 screenshots show standalone KoboldCpp v1.126.2 sampler values, Context 16,384, generation amount 2,048, Jinja enabled, Jinja Thinking/Think Effort set to `default`, and Lazy Tensors `auto`. The December 28 Quick Launch screenshot shows Vulkan on the RX 6600M, GPU layers `-1`, Context 16,384, ContextShift/FlashAttention enabled and Jinja disabled; its model field is blank.
 
-**Important historical benchmark instruction from the December 20 conversation:** the user said that the KoboldCpp launcher screenshot showing the thinking setting represented the exact settings used in all benchmarks of “that model.” They also said the first Nemotron benchmark should deliberately leave everything at untouched starting values before applying the same tuning instructions used with Phi, so the initial Nemotron run would serve as a fair untouched-default comparison. The conversation text does not identify the model behind “that model”; the user later confirmed they cannot currently remember which model was used for the Jinja experiment.
+The user clarifies that Jinja is off on standard startup and was manually enabled for an experiment. They now believe the screenshots relate to prior single-model benchmark runs performed outside LocalAI. Treat that as user-reported context, not recovered per-run provenance. PM Decision 36 retires these standalone screenshot settings and one-off comparisons as First-RC qualification inputs. **Do not spend additional work identifying the screenshot model, recreating those exact settings, normalizing the old sampler values or matching historical RunIds.** Retain old logs/screenshots as historical audit material; do not delete or rewrite them.
 
-The user clarifies that Jinja is **off on standard startup** and was manually enabled for testing. Do not treat the December 20 Jinja-on screenshot as the normal startup profile. The model used in that experiment remains unknown. The user believes the sampler settings shown in standalone KoboldCpp were the same settings used via LocalAI presets, but this is user-reported, not a verified model/profile mapping.
+The December 20 conversation records the historical intent: one settings envelope applied to the benchmarks for an unidentified model, and the first Nemotron run was intended to use untouched startup defaults as a control before applying Phi-aligned tuning. That historical experimental design need not be reproduced for First-RC.
 
-**Do not merge two different configuration layers:**
+**New generated benchmark evidence supersedes the old standalone comparisons.** Each new matrix cell must identify its actual model/GGUF hash, runtime executable/version/hash, LocalAI startup-profile path/hash and effective launch settings, generation-profile/preset hash and actual request sampler values, benchmark/scene and prompt identity, context/output budgets, token counts, finish/truncation reason, and run/queue/plan identity. Preserve raw request/response evidence and integrity hashes. Qualification must come from the new runs, not a guessed mapping of old screenshots.
 
-1. **Model-load/startup profile:** GGUF path/hash, backend, GPU layers, context, threads, port, host, projector, browser and runtime/template flags. LocalAI's launcher source at PR16 creates per-model files under `Config\\ModelProfiles\\KoboldCpp`. Its source fallback profile is Vulkan, GPU layers `-1`, context 4,096, port 5001, loopback host and a thread override. The launch argument builder does not pass Jinja, Jinja Thinking, Think Effort or Lazy Tensors flags.
-2. **Generation/request preset:** temperature, top-p, top-k, repetition/presence penalties and other sampler values supplied per generation request. These are stored separately under `Config\\GenerationProfiles\\KoboldCpp`.
+The user-supplied KoboldCpp profile ZIP contains 17 JSON files: seven per-model root startup profiles, each explicitly marked starter/not benchmarked, and ten variants for five models. The seven root profiles use the same initial envelope: Vulkan, GPU layers `-1`, Context 4,096, Port 5001, Host 127.0.0.1, browser launch enabled and no explicit thread count. The variants are `CONTROL-CTX3072` and `SPEC-A-CTX6144`, with context size as the intended changed field. The ZIP is a source of candidate profile/matrix inputs, not proof of exact current workstation bytes or qualification. Archive SHA-256: `a87aafb6b13665bdc8fc0a0f7ac4e504cce0e00097c6c77c081d0e7af587399f`.
 
-The December 20/28 standalone screenshots show context 16,384 and default/max output 2,048, while the LocalAI launch source fallback is 4,096. A local per-model profile may override that fallback, but Stage 0 did not establish which profile was in use. Therefore the benchmark screenshot cannot be assumed reproducible by LocalAI-managed startup. A screenshot can document one historical model's test envelope; it cannot identify that model when its filename/model field is blank.
+Keep the two configuration layers distinct for new runs:
+1. **Model-load/startup profile:** GGUF path/hash, backend, GPU layers, context, threads, port, host, projector and runtime settings.
+2. **Generation/request preset:** temperature, top-p, top-k, penalties and other request-time sampler values.
 
-The sampler values happen to correlate with five fields in the committed Ornith profile. This is only correlation. Do not infer the Jinja test model or benchmark model from that match. The exact local `ModelProfiles\\KoboldCpp` JSON and matching historical RunId are needed to reconstruct the startup envelope.
-
+No screenshot-specific legacy condition is a First-RC blocker. The exact identity and settings of each new matrix run remain mandatory provenance.
 ### 5.5 Runtime separation
 
 - KoboldCpp is the established GGUF runtime for the original model inventory and the legacy Workbench.
@@ -543,6 +541,7 @@ The accepted first-RC recovery boundary is same-live-HGC exact observer-handle t
 - PM Decision 33 accepted the narrow packaging correction and PR-event artifact, while PR #27 remained draft/unmerged: [comment 8161186536](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161186536).
 - PM Decision 34 accepted the Stage 0 inventory as an observation set only, kept readiness `SETUP REQUIRED / NOT QUALIFIED`, and prohibited further workstation operations: [comment 8161365181](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161365181).
 - PM Decision 35 reconciled all ten required Stage 0 hash observations against exact source/runtime identities. Nine source/config files match the intended PR16/PR26 bytes after Windows CRLF conversion; the KoboldCpp executable hash and 91,750,726-byte size match the official upstream v1.126.2 `koboldcpp-nocuda.exe` asset. PM35 keeps the complete Kobold model/profile/template/preset qualification envelope unresolved: [comment 8162909007](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8162909007).
+- PM Decision 36 retires the old December 20/28 standalone screenshot settings and one-off comparison as First-RC qualification inputs. Their unknown model/RunId need not be recovered; the generated benchmark matrix is the new qualification source: [comment 8163619738](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8163619738).
 - FRC-IMPL-003 separately authorizes source/CI work to replace metadata-only Gateway no-bypass validation with signed evidence locators and actual evidence-byte SHA-256/length recomputation, signer-chain/revocation/expiry checks and fail-closed tests: [comment 8162909659](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8162909659). The resulting PR #29 is open/draft and not yet accepted.
 - PM supplemental reconciliation of the user's Qwen path, RustingStrata history and Kobold settings: [comment 8161548166](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8161548166).
 
@@ -561,7 +560,7 @@ Current canonical `main` was rechecked as `1fb1448b3d5cefcb42e8e716bb8e1d9432af4
 | #26 | `2274c5906a6f2b9a7bb4f83d54fb7296d2803375` | Frozen, open/draft/unmerged Stage 0 plus HGC/Gateway source proposal. PM32 did not accept the broad implementation batch. |
 | #27 | `ddfcfa8aa095caec1c5ea356f260381a2c73de36` | Six-file package correction only, open/draft/unmerged; narrow FRC-IMPL-002 deliverable accepted by PM33. |
 | #28 | `e01b951f5f66970e8c752307226b07488e507be9` | General onboarding and PM State refresh, documentation-only; user authorized the resulting review/merge. |
-| #29 | `e4b3812786fb7187db62b06098ba77f375467b39` | FRC-IMPL-003 Gateway evidence-integrity implementation and Windows CI, open/draft; PM review pending. |
+| #29 | `28dead214693e4c0adade6662e49fef3f0b7d0c0` | FRC-IMPL-003 Gateway evidence-integrity implementation and Windows CI, open/draft; latest exact-head CI pending. |
 
 PR #27 is stacked on PR #26, not on `main`. Do not merge, rebase, force-push or repin protected predecessors under a generic onboarding instruction. Verify the current relationship before a new order.
 
@@ -572,17 +571,20 @@ PR #27 is stacked on PR #26, not on `main`. Do not merge, rebase, force-push or 
 - The required Qwen3.6 GGUF was not found at the allowlisted direct child path; the later user-provided nested path is recorded above.
 - RustingStrata v1.8.9 executable hash matched its pin; the user confirms it had previously worked, but that history is not broader First-RC qualification.
 - PM35 reconciled all ten required unverified entries: nine files match the pinned PR16/PR26 source bytes exactly after the documented LF-to-CRLF conversion; the installed 91,750,726-byte KoboldCpp executable matches the official upstream v1.126.2 asset SHA-256. These are not unresolved hash mismatches.
-- The KoboldCpp expected-state/profile identity remains absent from the Stage 0 report. The full GGUF + local startup profile + template/thinking flags + request sampler + context/output envelope + matching accepted qualification RunId is still not established.
+- The KoboldCpp expected-state/profile identity remains absent from the Stage 0 report. PM Decision 36 removes the requirement to reconstruct the historical standalone screenshot envelope. New generated benchmark cells must instead bind exact GGUF/runtime/startup-profile/generation-preset/scenario and context/output identities.
 - The collector reported no workspace changes, runtime launches, API probes, inference, process control, firewall/ACL/CNG/TPM/power changes, Open WebUI data access, external RAG access or campaign/config changes.
 
 ### 12.8 Current PM next action and stop conditions
 
-PM35 completed the source-side reconciliation of all ten required Stage 0 hash observations. The next authorized source/CI action is **FRC-IMPL-003**: implement and test signed Gateway evidence integrity as a separate PR. PR #29 is the current draft implementation and still requires Windows CI and PM review. It must prove actual positive/negative evidence bytes, not just a 64-hex-character aggregate field.
+PM35 completed the source-side reconciliation of all ten required Stage 0 hash observations. PM Decision 36 supersedes PM35's historical Kobold screenshot recovery gate. The unidentified model/RunId behind old standalone screenshots does not need to be recovered; those settings and one-off comparisons are retired from First-RC qualification.
 
-The independent **KoboldCpp baseline recovery gate remains open**. The exact model GGUF, local `Config\\ModelProfiles\\KoboldCpp` file, effective Jinja/Thinking/Lazy-Tensors/template settings, sampler profile, context/output envelope and matching accepted historical qualification RunId must be identified before KoboldCpp is claimed as the first-RC fallback. The December 20 screenshot is a benchmark setting envelope for an unidentified model, not a global default.
+The next bounded source/CI action is to finish [FRC-IMPL-003 / PR #29](https://github.com/ianbencher-hash/localai/pull/29) and accept/reject the signed Gateway evidence-integrity contract. After acceptance, dispatch the separate PipelineRunner/HGC/P6-B/Broker integration. Its scope should include generated benchmark-matrix construction, exact per-run provenance, serial execution, durable checkpoints, controlled recovery and semantic analysis.
 
-No new target operation is authorized by PM35/FRC-IMPL-003. Do not broadly scan, move/copy model files, repair config, launch a runtime, probe APIs, run WFP enforcement tests or start qualification without a separately issued target order. PipelineRunner remains deferred until the Gateway evidence contract is accepted. The 72-hour offline demonstration clock has not started.
+The user's intended large overnight matrix is compatible with the architecture: hundreds of jobs are acceptable where quality requires them, but execution remains serial through the protected HGC/Broker route. The canonical main-branch legacy standalone queue currently contains 60 completed jobs (37 Completed, 23 CompletedWithWarnings). The December 23 80-job nightly revision remains a draft/specification, not an installed or preflighted queue. Preserve the separately prepared 72-job campaign without modification. Do not equate the legacy standalone benchmark runner with an already qualified protected first-RC route.
 
+The user-supplied 17-profile ZIP is candidate seed material only: seven unbenchmarked startup profiles and ten context variants. Each new run still requires exact model/GGUF, runtime, startup profile, sampler/preset, scenario and context/output provenance.
+
+No new target operation is authorized by PM36. No WFP enforcement test, runtime launch, model/profile/config modification, workstation scan, campaign reset, protected PR merge/release or 72-hour acceptance demo is authorized by this policy update. The 72-hour clock has not started.
 ---
 
 ## 13. Related workstreams and what not to confuse
