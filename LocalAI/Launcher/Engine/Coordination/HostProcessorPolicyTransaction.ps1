@@ -413,7 +413,7 @@ function Recover-LocalAIHgcAbandonedBenchmarkTransaction {
     $terminalOutcome=if($restoration.Restored){'RecoveredAfterOwnerExit'}else{'OutcomeUnknown'}
     $Active.State='BenchmarkRecoveryFinalizationPreparing'
     $Active.Outcome=$terminalOutcome
-    $Active.UnresolvedBlocker=if($restoration.Restored){''}{[string]$restoration.Reason}
+    $Active.UnresolvedBlocker=if($restoration.Restored){''}else{[string]$restoration.Reason}
     $Active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
     try {
         # Keep a non-free state until the recovery event is durable.
@@ -562,7 +562,7 @@ function Start-LocalAIHostProcessorPolicyTransaction {
         $terminalState=if($restore.Restored){'RestoredVerified'}else{'BlockedUnresolved'}
         $active.State='BenchmarkApplyFailureFinalizationPreparing'
         $active.Outcome=if($restore.Restored){'RejectedBeforeDispatch'}else{'OutcomeUnknown'}
-        $active.UnresolvedBlocker=if($restore.Restored){''}{'P6-A policy apply/rollback remains unresolved: '+$restore.Reason}
+        $active.UnresolvedBlocker=if($restore.Restored){''}else{'P6-A policy apply/rollback remains unresolved: '+$restore.Reason}
         $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
         try {
             Save-LocalAIHgcActiveJournalState -ActivePath $ActivePath -Active $active
@@ -654,7 +654,7 @@ function Complete-LocalAIHostProcessorPolicyTransaction {
     $terminalOutcome=if($restore.Restored){$Outcome}else{'RestoreFailed'}
     $active.State='BenchmarkFinalizationPreparing'
     $active.Outcome=$terminalOutcome
-    $active.UnresolvedBlocker=if($restore.Restored){''}{[string]$restore.Reason}
+    $active.UnresolvedBlocker=if($restore.Restored){''}else{[string]$restore.Reason}
     $active.CompletedAt=(Get-Date).ToUniversalTime().ToString('o')
     $active.UpdatedAt=$active.CompletedAt
     $active.SessionErrorSummary=$ErrorSummary
