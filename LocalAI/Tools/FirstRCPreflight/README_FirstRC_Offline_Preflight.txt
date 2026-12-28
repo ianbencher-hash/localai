@@ -126,3 +126,17 @@ User-facing steps
 5. Keep the report folder intact. Share only after reviewing/redacting any
    locally identifying process SID or path information.
 6. Do not treat Unverified as Passed or Ready.
+
+
+CI kit packaging
+----------------
+The Windows CI workflow packages the four user-facing files into
+FirstRC_Offline_Preflight_Kit.zip. The ZIP contains KIT_CONTENTS_SHA256.json,
+which records the byte size and SHA-256 of each of the four payload files.
+FirstRC_Offline_Preflight_Kit.sha256.txt is a separate SHA-256/size/source-commit
+receipt for the complete ZIP.
+
+When target execution is separately authorized, extract the ZIP's contents
+directly into C:\LocalAI\Tools\FirstRCPreflight (or the actual verified LocalAI
+workspace's Tools\FirstRCPreflight directory). Do not nest the kit inside an
+extra directory: the BAT and its manifest must remain side by side.
