@@ -281,3 +281,30 @@ Remaining material findings:
 Regression checks PASS: 46 capabilities, 70 requirements, 159/159 exact direct pairs, zero unmapped direct product requirements, roadmap 29/10/5/2, all RPG capabilities Later release and outside R1, and all 25 Qwen35Inference options mapped. P6 §10 remains before §11 and is byte-for-byte identical to the prior pinned P6 §10 block. QC parsed 31 unique P6-A and 44 unique P6-B IDs with no gaps/duplicates; all 75 remain proposed and unexecuted.
 
 Full evidence and official API references are in the canonical report. QC did not modify Engineering/Design documents, execute tests, create a harness, or perform target/runtime/power/ProgramData/Mutex/API/inference/benchmark/queue/RAG operations. PR #18 remains open, draft and unmerged; PM final architecture acceptance remains pending.
+
+
+## 12. Engineering Architecture PM07 Delta Review — PR #18 (2026-12-28)
+
+**Review record:** QC-ENG-ARCH-004 / OM-ORD-010.  
+**Canonical report:** `EngineeringArchitectureReview/QC_ENGINEERING_ARCHITECTURE_PM07_DELTA_REVIEW_2026-12-28.md`  
+**Report blob:** `fe66dc52b1d294bc76effd324419afba817f8d70`  
+**Exact reviewed PR #18 head:** `e77ed09c41971d3208715ead26d22c0dda7e1eba`; base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`. All five order-pinned document blobs were re-fetched at this head and matched.
+
+**Disposition: PARTIAL.** QC confirms the PM07 suspended-process sequence, six T36 fault windows/evidence fields, repeated T37/T38 Busy/retry identity, T43 HTTP/process boundary and no-handoff rules, T45 Stage 1 precedence, and 31/45/76 test accounting at the static/proposed-test level. The following material gaps remain:
+
+- **T36 / Job Object lifetime:** the ProcessFactory retains a sole production Job Object handle with KILL_ON_JOB_CLOSE. On coordinator death, closing the last handle terminates associated processes and destroys the Job Object. The next coordinator's required job-inspection step has no surviving handle or alternative exit-proof path specified. T36 is therefore PARTIAL until the design defines a recovery steward/retained handle or a complete post-destruction process-identity/exit proof.
+- **Mutex rights matrix:** exact matrix is now present, but it requires SYSTEM ownership for the LocalAI/Coordination parent directories while the selected non-SYSTEM virtual-service provisioner receives no WRITE_OWNER or SeRestorePrivilege. The described provisioner cannot create those SYSTEM-owned directories under the permissions specified. Microsoft confirms new objects take their owner from the creator token and setting another owner requires the relevant privilege/rights. A supported least-privilege provisioning context must be defined.
+- **Signed enrollment / key custody:** the RSA/CNG and explicit rotation/loss/compromise proposal is materially improved. However, signed revision/sequence alone is not rollback protection absent an independent trusted high-water/revocation state; the CNG key object itself lacks a complete owner/DACL/provider-specific security contract and proposed negative test.
+- **Open WebUI:** request-boundary mediation or effective direct-path prevention remains a future hard gate, not demonstrated by documentation.
+
+PASS regressions:
+- 31 unique consecutive P6-A IDs and 45 unique consecutive P6-B IDs; 76 total proposed, no gaps/duplicates, none executed.
+- 46 capabilities, 70 requirements, 159/159 exact direct mapping pairs, zero unmapped direct product requirements.
+- Roadmap 29/10/5/2; all four RPG capabilities Later release and outside R1.
+- 25 distinct Qwen35Inference options 1–25.
+- P6 §10 remains before §11 and byte-for-byte identical to the preceding reviewed P6 §10 block.
+- Engineering slate §§16.8/17.7 are corrected as historical/current handoffs; §18 is an as-submission checkpoint.
+
+QC independently recommends **Option C** (short trigger with authoritative links and exact pins) as the default handoff style; Option B for unrecorded nuance; Option A only when durable sources are unavailable or materially incomplete. The canonical report contains the detailed example template.
+
+No P6 test, harness, implementation, target process, ProgramData/Mutex/ACL/key provisioning, power/runtime/model/API/inference/qualification/benchmark/queue/campaign/RAG operation was performed. Engineering and Design artifacts were not modified. PR #18 remains open, draft and unmerged; PM final architecture acceptance remains pending.
