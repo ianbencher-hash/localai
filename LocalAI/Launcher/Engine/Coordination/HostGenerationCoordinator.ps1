@@ -13,6 +13,7 @@ $script:LocalAIHgcMutexName = 'Global\LocalAI.HostGenerationCoordinator.v1'
 $script:LocalAIHgcSettingGuid = 'bc5038f7-23e0-4960-96da-33abaf5935ec'
 $script:LocalAIHgcSubgroupGuid = '54533251-82be-4824-96c1-47b60b740d00'
 $script:LocalAIHgcSchemaVersion = 1
+if (-not (Get-Variable -Name LocalAIHgcPowerTestAdapter -Scope Script -ErrorAction SilentlyContinue)) { $script:LocalAIHgcPowerTestAdapter = $null }
 
 function ConvertTo-LocalAIHgcCanonicalValue {
     param([AllowNull()]$Value)
@@ -877,7 +878,6 @@ function Assert-LocalAIHgcBenchmarkLeaseOwnerThread {
     if (-not $script:LocalAIHgcActiveLeases.ContainsKey([string]$Lease.LeaseId) -or -not [object]::ReferenceEquals($script:LocalAIHgcActiveLeases[[string]$Lease.LeaseId],$Lease)) { throw 'HGC benchmark lease is not the active in-process owner record.' }
     if ([int]$Lease.OwnerThreadId -ne [System.Threading.Thread]::CurrentThread.ManagedThreadId -or [int]$Lease.OwnerPid -ne $PID) { throw 'HGC benchmark lease crossed its process/thread ownership boundary.' }
     if ([bool]$Lease.Released) { throw 'HGC benchmark lease was already released.' }
-    if ([bool]$Lease.Blocked) { throw 'HGC benchmark session has an unresolved generation outcome. No new dispatch is permitted.' }
 }
 function Save-LocalAIHgcBenchmarkState {
     param([Parameter(Mandatory=$true)]$Lease,[Parameter(Mandatory=$true)]$Active)
@@ -1013,6 +1013,7 @@ function Start-LocalAIHgcBenchmarkHttpDispatch {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)]$SessionLease,[Parameter(Mandatory=$true)]$Origin,[Parameter(Mandatory=$true)][string]$Route,[Parameter(Mandatory=$true)][string]$PayloadSha256)
     Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $SessionLease
+    if ([bool]$SessionLease.Blocked) { throw 'HGC benchmark session has an unresolved generation outcome. No new dispatch is permitted.' }
     $originCheck=Test-LocalAIHgcOrigin -Origin $Origin -PayloadSha256 $PayloadSha256
     if(-not $originCheck.Valid -or $originCheck.OriginKind -notin @('BenchmarkCampaign','FormalQualification')){throw ('Invalid benchmark dispatch origin: '+(@($originCheck.Errors)-join ','))}
     if($Route -notin @('/v1/chat/completions','/chat/completions','/v1/messages','/api/v1/generate','/api/v1/generate/stream')){throw ('Benchmark route is not allowlisted: '+$Route)}
