@@ -4,12 +4,16 @@ on:
   pull_request:
     paths:
       - "LocalAI/Tools/FirstRCPreflight/**"
+      - "LocalAI/Launcher/Engine/Coordination/**"
+      - "Tests/FirstRC/**"
       - ".github/workflows/test-first-rc-preflight.yml"
   push:
     branches:
       - first-rc-implementation-2026-12-28
     paths:
       - "LocalAI/Tools/FirstRCPreflight/**"
+      - "LocalAI/Launcher/Engine/Coordination/**"
+      - "Tests/FirstRC/**"
       - ".github/workflows/test-first-rc-preflight.yml"
 
 permissions:
@@ -37,6 +41,16 @@ jobs:
             throw ('Expected test script was not found: ' + $test)
           }
           & $test
+      - name: Validate HGC and Generation Gateway contracts
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $hgcTest = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-HostGenerationCoordinator.ps1'
+          $gatewayTest = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-GenerationGateway.ps1'
+          foreach ($testPath in @($hgcTest,$gatewayTest)) {
+            if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) { throw ('Required First-RC test was not found: ' + $testPath) }
+            & $testPath
+          }
       - name: Build hash-closed offline preflight kit
         shell: powershell
         run: |
@@ -48,8 +62,6 @@ jobs:
             'FirstRC_OfflinePreflight.bat',
             'FirstRC_OfflinePreflight.ps1',
             'FirstRC_OfflineArtifactManifest.json',
-            'FirstRC_OfflineInventory_Report_Schema.json',
-            'KNOWN_UNVERIFIED_DEPENDENCIES.txt',
             'README_FirstRC_Offline_Preflight.txt'
           )
           $payload = @()
@@ -66,7 +78,7 @@ jobs:
             SchemaVersion = 1
             SourceCommit = (git -C $env:GITHUB_WORKSPACE rev-parse HEAD)
             PayloadFiles = @($payload)
-            ManifestNote = 'Hashes cover the four listed payload files; this manifest is not self-hashed.'
+            ManifestNote = 'Hashes cover the six listed payload files; this manifest is not self-hashed.'
           }
           $contents | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $stage 'KIT_CONTENTS_SHA256.json') -Encoding UTF8
           $zipPath = Join-Path $env:GITHUB_WORKSPACE 'FirstRC_Offline_Preflight_Kit.zip'
