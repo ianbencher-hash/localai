@@ -114,7 +114,7 @@ This is read-only source/documentation feasibility work only. No:
 - implementation, adapter prototype, API/server modification, test harness, test execution or benchmark;
 - target workstation/runtime inspection, process/API operation, server launch/stop, model load/inference or runtime install/build/download;
 - provisioning, power policy, ProgramData, Mutex, ACL, CNG, TPM, key or service/session operation;
-- queue/campaign/qualification change or execution, RAG/\`E:\RAG\` modification, merge, release or Executioner activity.
+- queue/campaign/qualification change or execution, RAG / E:\RAG modification, merge, release or Executioner activity.
 
 Preserve the F-via-D architecture-refinement direction without final acceptance. HGC remains the sole host-wide admission and outcome authority; no direct runtime bypass, hidden queue or parallel server slot may override it. No per-request Stop promise is permitted until the exact adapter can cancel and reconcile the request. A disconnected HTTP stream is not proof of cancellation. Keep same-OwnerSid power restoration and benchmark-only processor policy unchanged.
 
