@@ -30,6 +30,7 @@ function Complete-LocalAIHostProcessorPolicyTransaction {
         $item=$raw[$i]
         $properties=@($item.PSObject.Properties | ForEach-Object Name)
         Write-Host ('P6A_COMPLETE_CORE_OUTPUT[{0}]: TYPE={1}; PROPERTIES={2}' -f $i,$item.GetType().FullName,($properties -join ','))
+        if($item -is [scriptblock]){Write-Host ('P6A_COMPLETE_CORE_SCRIPT: '+$item.ToString())}
     }
     return $raw
 }
