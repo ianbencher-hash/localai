@@ -47,7 +47,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $hgcTest = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-HostGenerationCoordinator.ps1'
           $gatewayTest = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-GenerationGateway.ps1'
-          foreach ($testPath in @($hgcTest,$gatewayTest)) {
+          $gatewayEvidenceTest = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-GatewayEvidenceIntegrity.ps1'
+          foreach ($testPath in @($hgcTest,$gatewayTest,$gatewayEvidenceTest)) {
             if (-not (Test-Path -LiteralPath $testPath -PathType Leaf)) { throw ('Required First-RC test was not found: ' + $testPath) }
             & $testPath
           }
