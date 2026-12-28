@@ -2239,3 +2239,15 @@ No implementation, prototypes, code edits, tests/harness/CI, target inspection, 
 **Next:** PM16 explicitly authorizes OM to register and dispatch QC-ENG-ARCH-007 as one targeted, read-only exact-pin review of this revision and the retained PARTIAL findings. QC reports directly to PM. PM alone decides final architecture acceptance. No further Design action under OM-ORD-022-R1; no new Engineering staffing is dispatched.
 
 **Preserve/stop:** Product Goal-Line v0.1.0, PM11/13/14/15, PR16/18 unchanged, model/runtime identities, qualification history, Open WebUI data, `E:\RAG` and prepared 72-job campaign. No implementation, prototypes, tests/harness/CI, target/process/service/Open WebUI inspection, endpoint/API/runtime/model operations, install/build/launch/inference/qualification, power/provisioning, RAG, campaign changes, PR16/18 edits, merge, release, second Engineering department or Executioner work.
+
+## QC-ENG-ARCH-007 / OM-ORD-023 — targeted independent review of PM16
+
+PM Decision 16 explicitly authorized the targeted QC follow-up. OM formally dispatched **OM-ORD-023** to QC at Issue #5 comment [8143492631](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8143492631). The dispatch is a read-only documentary/source review of the exact PM16 revision, not implementation, testing or target authorization.
+
+**Exact review target:** PM16 document commit `8d10a160f182d3da412291ae576df8076779dad3`, blob `54faaf4d36bbcffa93014ebe1e9d384f64f96091`; PM publication [8143478903](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8143478903). PM16 is reconciled first-RC architecture submitted for targeted QC; final architecture acceptance remains WITHHELD.
+
+**QC review scope:** authority/provenance; ingress and WFP ALE including same-user CLI residual; HGC/P6-B/Broker process and IPC ownership; ProcessExecutionId/ResumeThread/DispatchId handshake; observer/guardian/service/logoff recovery and BlockedUnresolved; descendants/output/GPU/Vulkan/same-OwnerSid resource return; exact cancellation identity and no Stop promise; Design's critical failure taxonomy, six-case/five-dimension scoring, N/A/repetition/reviewer rules and unchanged promotion threshold; eight-stage offline evidence ladder and future 72-hour schedule; model/runtime identity maturity and remaining P6-A/no-bypass/target gates.
+
+**Current status:** QC exact-pin receipt PENDING; substantive review not verified as begun. QC must independently re-fetch the complete pins and live PR states/path sets before review. Any mismatch is a hard stop and requires PM repinning. QC reports directly to PM. Engineering and Design remain STOPPED after their separate addenda. No further Design action under OM-ORD-022-R1.
+
+**Preserve/stop:** PM14/15/16 and accepted Product Goal-Line; PR16/18 unmodified; model/runtime identities and qualification history; Open WebUI data; `E:\RAG`; prepared 72-job campaign. No implementation, source edits, tests/harness/CI, target/process/service/Open WebUI inspection, runtime/power/RAG/campaign operations, merge, release or Executioner work.
