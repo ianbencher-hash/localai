@@ -1,0 +1,115 @@
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+
+function Assert-True {
+    param([bool]$Condition,[string]$Message)
+    if (-not $Condition) { throw ('ASSERTION FAILED: ' + $Message) }
+}
+
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$collector = Join-Path (Split-Path -Parent $here) 'FirstRC_OfflinePreflight.ps1'
+$bat = Join-Path (Split-Path -Parent $here) 'FirstRC_OfflinePreflight.bat'
+$manifestFile = Join-Path (Split-Path -Parent $here) 'FirstRC_OfflineArtifactManifest.json'
+
+$tokens = $null
+$parseErrors = $null
+[void][System.Management.Automation.Language.Parser]::ParseFile($collector,[ref]$tokens,[ref]$parseErrors)
+Assert-True ($parseErrors.Count -eq 0) ('Collector parser errors: ' + (($parseErrors | ForEach-Object Message) -join '; '))
+
+$testRoot = Join-Path $env:TEMP ('FirstRC-Preflight-Test-' + [Guid]::NewGuid().ToString('N'))
+$workspace = Join-Path $testRoot 'workspace'
+$reports = Join-Path $testRoot 'reports'
+New-Item -ItemType Directory -Path $workspace -Force | Out-Null
+New-Item -ItemType Directory -Path $reports -Force | Out-Null
+$goodPath = Join-Path $workspace 'Fixture\good.bin'
+$mismatchPath = Join-Path $workspace 'Fixture\mismatch.bin'
+New-Item -ItemType Directory -Path (Split-Path -Parent $goodPath) -Force | Out-Null
+[System.IO.File]::WriteAllText($goodPath,'first-rc-preflight-fixture')
+[System.IO.File]::WriteAllText($mismatchPath,'different-fixture')
+
+$goodHash = (Get-FileHash -LiteralPath $goodPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$customManifest = Join-Path $testRoot 'test-manifest.json'
+$manifest = [pscustomobject]@{
+    ManifestId='LOCALAI_FIRST_RC_OFFLINE_PREFLIGHT'
+    SchemaVersion=1
+    Items=@(
+        [pscustomobject]@{Id='good';Path='Fixture/good.bin';Required=$true;ExpectedSha256=$goodHash;Purpose='Known positive test fixture.'},
+        [pscustomobject]@{Id='mismatch';Path='Fixture/mismatch.bin';Required=$true;ExpectedSha256=('0'*64);Purpose='Known negative hash fixture.'},
+        [pscustomobject]@{Id='missing';Path='Fixture/missing.bin';Required=$true;ExpectedSha256=$goodHash;Purpose='Known missing required fixture.'},
+        [pscustomobject]@{Id='optional-missing';Path='Fixture/optional.bin';Required=$false;ExpectedSha256='';Purpose='Known optional missing fixture.'},
+        [pscustomobject]@{Id='not-applicable';Path='';Required=$false;Applicable=$false;ExpectedSha256='';Purpose='Known scope exclusion fixture.'}
+    )
+}
+$manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $customManifest -Encoding UTF8
+
+. $collector
+$goodDigest = Get-ReadOnlySha256 -Path $goodPath -Label 'test-good'
+Assert-True ($goodDigest.Sha256 -eq $goodHash) 'Read-only streaming SHA-256 must match Get-FileHash.'
+Assert-True ($goodDigest.Bytes -eq (Get-Item $goodPath).Length) 'Hasher byte count must match file size.'
+
+$badRelativeRejected = $false
+try { [void](Resolve-ContainedWorkspacePath -Root $workspace -RelativePath '..\outside.bin') }
+catch { $badRelativeRejected = $true }
+Assert-True $badRelativeRejected 'Path traversal must be rejected.'
+
+$workspaceBefore = @(
+    Get-ChildItem -LiteralPath $workspace -File -Recurse |
+        ForEach-Object {
+            [pscustomobject]@{
+                Path=$_.FullName.Substring($workspace.Length)
+                Length=$_.Length
+                Hash=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+            }
+        }
+)
+$result = Invoke-FirstRcPreflight -WorkspaceRoot $workspace -ReportRoot $reports -ManifestPath $customManifest -SkipHardwareSnapshot -SkipDynamicDiscovery
+Assert-True (Test-Path -LiteralPath $result.JsonPath -PathType Leaf) 'JSON report must be created in the separate report root.'
+Assert-True (Test-Path -LiteralPath $result.TextPath -PathType Leaf) 'Text report must be created in the separate report root.'
+Assert-True (Test-Path -LiteralPath $result.LogPath -PathType Leaf) 'Log must be created in the separate report root.'
+Assert-True ($result.ArtifactAssessment -eq 'Blocked') 'Required mismatch/missing fixtures must block artifact assessment.'
+Assert-True ($result.OverallFirstRcReadiness -eq 'Blocked') 'Overall readiness must preserve the blocked result.'
+Assert-True ($result.Report.NoChangeGuarantee.WorkspaceFilesCreatedOrChanged -eq $false) 'Report must state that workspace files were not changed.'
+Assert-True ($result.Report.NoChangeGuarantee.NetworkRequestsMade -eq $false) 'Report must state that no network request was made.'
+Assert-True ($result.Report.NoChangeGuarantee.RuntimeApisProbed -eq $false) 'Report must state that no runtime API was probed.'
+Assert-True ($result.Report.LocalAiProcessesAndListeners.ProcessCommandLinesCollected -eq $false) 'Process command lines must not be collected.'
+
+$byId = @{}
+foreach ($artifact in $result.Report.Artifacts) { $byId[[string]$artifact.Id] = $artifact }
+Assert-True ($byId.good.Status -eq 'Verified') 'Known hash fixture must be verified.'
+Assert-True ($byId.mismatch.Status -eq 'Mismatch') 'Known wrong hash fixture must be marked mismatch.'
+Assert-True ($byId.missing.Status -eq 'Missing') 'Missing required fixture must be marked missing.'
+Assert-True ($byId.'optional-missing'.Status -eq 'Missing') 'Optional absent fixture must remain explicitly missing.'
+Assert-True ($byId.'not-applicable'.Status -eq 'Not applicable') 'Explicit scope exclusion must be reported as not applicable.'
+
+$workspaceAfter = @(
+    Get-ChildItem -LiteralPath $workspace -File -Recurse |
+        ForEach-Object {
+            [pscustomobject]@{
+                Path=$_.FullName.Substring($workspace.Length)
+                Length=$_.Length
+                Hash=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+            }
+        }
+)
+Assert-True ($workspaceBefore.Count -eq $workspaceAfter.Count) 'Collector must not create or delete any file in the workspace.'
+for ($i=0; $i -lt $workspaceBefore.Count; $i++) {
+    Assert-True ($workspaceBefore[$i].Path -eq $workspaceAfter[$i].Path) 'Workspace path list must remain unchanged.'
+    Assert-True ($workspaceBefore[$i].Hash -eq $workspaceAfter[$i].Hash) 'Workspace file bytes must remain unchanged.'
+}
+
+$collectorText = Get-Content -LiteralPath $collector -Raw
+foreach ($forbidden in @('Invoke-WebRequest','Invoke-RestMethod','System.Net.Http','Start-Process','Stop-Process','New-Service','Set-NetFirewall','Set-NetIPsec','Set-ItemProperty','Remove-Item')) {
+    Assert-True (-not $collectorText.Contains($forbidden)) ('Forbidden operation token found in collector: ' + $forbidden)
+}
+$batText = Get-Content -LiteralPath $bat -Raw
+Assert-True ($batText.Contains('-NoProfile')) 'BAT launcher must use NoProfile.'
+Assert-True ($batText.Contains('-ExecutionPolicy Bypass')) 'BAT launcher must use the documented process-scoped execution-policy bypass.'
+Assert-True ($batText.Contains('pause')) 'BAT launcher must pause so the window does not vanish.'
+
+Write-Host 'FIRST-RC PREFLIGHT TESTS PASS' -ForegroundColor Green
+Write-Host 'Assertions: parser, streaming hash, path containment, pinned match, mismatch, missing, optional missing, report outputs, no-workspace-change, no-network/no-runtime API, no-process-commandline, launcher contract.'
+Write-Host ('Temporary fixture root: {0}' -f $testRoot)
+Remove-Item -LiteralPath $testRoot -Recurse -Force

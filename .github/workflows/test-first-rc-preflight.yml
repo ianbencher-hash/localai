@@ -1,0 +1,30 @@
+name: First-RC Stage 0 Offline Preflight
+
+on:
+  pull_request:
+    paths:
+      - "LocalAI/Tools/FirstRCPreflight/**"
+      - ".github/workflows/test-first-rc-preflight.yml"
+  push:
+    branches:
+      - first-rc-implementation-2026-12-28
+    paths:
+      - "LocalAI/Tools/FirstRCPreflight/**"
+      - ".github/workflows/test-first-rc-preflight.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-51-preflight:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout candidate source
+        uses: actions/checkout@v4
+
+      - name: Validate Stage 0 preflight collector and no-change contract
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $test = Join-Path $env:GITHUB_WORKSPACE 'LocalAI\Tools\FirstRCPreflight\Tests\Test-FirstRCPreflight.ps1'
+          & $test
