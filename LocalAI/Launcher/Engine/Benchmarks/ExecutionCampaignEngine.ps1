@@ -1052,7 +1052,7 @@ function Get-ECQwenSceneContextPlan {
     return $plan
 }
 function Invoke-ECQwenJob {
-    param($Runtime,$Job,$SceneInfo)
+    param($Runtime,$Job,$SceneInfo,$BenchmarkSessionLease)
     $scene=$SceneInfo.Scene
     $plan=Get-ECQwenSceneContextPlan -Runtime $Runtime -Scene $scene
     if([int]$plan.ContextTokens -ne [int]$Runtime.Context){
@@ -1088,8 +1088,11 @@ function Invoke-ECQwenJob {
         foreach($p in $Job.Parameters.PSObject.Properties){$body[$p.Name]=$p.Value}
         $requestJson=ConvertTo-ECJson -Object $body
     }
+    if($null -eq $BenchmarkSessionLease){throw 'Qwen benchmark generation requires the active HGC BenchmarkSession lease.'}
+    $origin=New-ECBenchmarkGenerationOrigin -Job $Job -StageId 'qwen_generation' -ParentOperationId ([string]$Job.JobId)
     $start=Get-Date
-    $response=Invoke-RestMethod -Uri ($Runtime.Api+'/v1/chat/completions') -Method Post -ContentType 'application/json' -Body $requestJson -TimeoutSec 3600
+    $gateway=Invoke-LocalAIGenerationThroughGateway -WorkspaceRoot $script:ECWorkspace -RuntimeId 'RustingStrata-1.8.9-Vulkan' -Route '/v1/chat/completions' -Request $body -Origin $origin -TimeoutSeconds 3600 -BenchmarkSessionLease $BenchmarkSessionLease
+    $response=$gateway.Response
     $choice=@(Get-ECProperty -Object $response -Name 'choices' -Default @())|Select-Object -First 1
     if($null -eq $choice){throw 'Qwen completion returned no choice.'}
     $message=Get-ECProperty -Object $choice -Name 'message' -Default $null
@@ -1158,6 +1161,8 @@ function Invoke-ECQwenJob {
         ActualPromptTokens=$actualPrompt;PromptCountParityPassed=[bool]$promptCountParityPassed;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
         PacingPromptTokens=$pacingPromptTokens;PacingPromptTokenSource=$pacingPromptTokenSource;PacingCompletionTokens=$pacingCompletionTokens;PacingCompletionTokenSource=$pacingCompletionTokenSource;PacingTokenUsageStatus=$pacingTokenUsageStatus
         Request=$body;RequestJSON=$requestJson;RequestSHA256=$requestSha;RequestContractSHA256=$requestSha;Response=$response
+        ParentOperationId=[string]$origin.ParentOperationId;StageId=[string]$origin.StageId;RequestId=[string]$gateway.RequestId;AdmissionAttemptId=[string]$gateway.AdmissionAttemptId;DispatchId=[string]$gateway.DispatchId;PayloadSHA256=[string]$gateway.PayloadSha256;BenchmarkSessionLeaseId=[string]$BenchmarkSessionLease.LeaseId
+        GatewayRuntimeIdentity=$gateway.RuntimeIdentity;GatewayNoBypassEvidence=$gateway.NoBypassEvidence
         TemplateIdentitySHA256=$templateIdentity
         RuntimeBuildInfo=$runtimeBuildInfo;RuntimeBuildInfoSHA256=$runtimeBuildInfoSha
         RuntimeArguments=$runtimeArguments;RuntimeEnvironment=$runtimeEnvironment
@@ -1199,7 +1204,8 @@ function Invoke-ECQwenPhase {
             Write-Host ('Held all queued jobs for '+$modelId+'; Qwen runtime definition/gate failed before generation: '+$failure) -ForegroundColor Red
             continue
         }
-        $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent)
+        $benchmarkLease=Begin-ECBenchmarkSession -Phase $Phase -Job $modelJobs[0]
+        $runtimeStopConfirmed=$true;$sessionOutcome='Completed'
         $previousRunId=''
         if(Test-Path -LiteralPath $runtime.StatePath -PathType Leaf){
             try{$previousRunId=[string](Get-Content -LiteralPath $runtime.StatePath -Raw -Encoding UTF8|ConvertFrom-Json).RunId}catch{}
@@ -1231,7 +1237,7 @@ function Invoke-ECQwenPhase {
                 $job.Status='Running';$job.Attempts=[int]$job.Attempts+1;$job.StartedAt=(Get-Date).ToString('o');Save-ECCampaignState -State $live
                 try{
                     $sceneInfo=Get-ECScene -SceneId ([string]$job.SceneId)
-                    $record=Invoke-ECQwenJob -Runtime $runtime -Job $job -SceneInfo $sceneInfo
+                    $record=Invoke-ECQwenJob -Runtime $runtime -Job $job -SceneInfo $sceneInfo -BenchmarkSessionLease $benchmarkLease
                     $job.RunId=$record.RunId;$job.EvidencePath=$record.EvidencePath;$job.CompletedAt=$record.CompletedAt
                     if($record.Status -eq 'Completed'){$job.Status='Completed'}else{$job.Status='CompletedWithWarnings';$job.LastError=($record.Warnings -join '; ')}
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
@@ -1265,10 +1271,12 @@ function Invoke-ECQwenPhase {
                 try{$liveState=Get-Content -LiteralPath $runtime.StatePath -Raw -Encoding UTF8|ConvertFrom-Json;$newRunId=[string]$liveState.RunId;$newPid=[int]$liveState.ProcessId}catch{}
             }
             if($newPid -gt 0 -and $newRunId -ne $previousRunId){
-                try{Stop-ECQwenRuntime -Runtime $runtime|Out-Null}catch{Write-Host ('CRITICAL: new Qwen run unload/stop cleanup not confirmed; owner state retained for recovery. '+$_.Exception.Message) -ForegroundColor Red}
+                try{Stop-ECQwenRuntime -Runtime $runtime|Out-Null}catch{$runtimeStopConfirmed=$false;$sessionOutcome='OutcomeUnknown';Write-Host ('CRITICAL: new Qwen run unload/stop cleanup not confirmed; owner state retained for recovery. '+$_.Exception.Message) -ForegroundColor Red}
             }
-            try{$restore=Restore-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace;Write-Host ('Processor ceiling restore: '+$restore.Status+' | '+$restore.Message) -ForegroundColor Green}
-            catch{Write-Host ('CRITICAL: exact processor ceiling restore failed; recovery journal preserved: '+$_.Exception.Message) -ForegroundColor Red;throw}
+            if($null -ne $benchmarkLease){
+                if([bool]$benchmarkLease.Blocked){$sessionOutcome='OutcomeUnknown'}
+                Complete-ECBenchmarkSession -Lease $benchmarkLease -Outcome $sessionOutcome -ErrorSummary $(if($runtimeStopConfirmed){''}else{'Qwen runtime stop/owner reconciliation was not confirmed.'}) | Out-Null
+            }
         }
     }
 }
