@@ -1,9 +1,60 @@
 # LocalAI Main Project — Rolling PM State
 
-**Last updated:** 2026-12-28 (PM Decision 18 reconciled OM-ORD-024/025; final architecture acceptance and implementation/target authorization remain withheld).
+**Last updated:** 2026-12-28 (PM Decision 19 integrated; controlled PM-owned architecture revision is the next PM deliverable; final architecture acceptance and implementation/target authorization remain withheld).
 **Record type:** Live PM continuity / operational state  
 **Repository:** `ianbencher-hash/localai`  
 **Status:** Working state record on the continuity-document PR branch. This file is not a source-code change and grants no target-machine authorization.
+
+## Current PM checkpoint — 2026-12-28 (PM Decision 19; QC-ENG-ARCH-008 disposition)
+
+**This is the controlling current PM checkpoint.** It supersedes older operational snapshots and any stale “next action” or “await” wording elsewhere in this historical record where they conflict. Earlier dated material remains evidence/provenance, not current authority.
+
+### Current authority and disposition
+
+- **Latest PM authority:** PM Decision 19, Issue #5 [comment 8145233225](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8145233225). It accepts QC-ENG-ARCH-008 as an independent **PARTIAL** review. PM18 remains the predecessor documentary proposal, read together with PM19's corrections. Final first-RC architecture acceptance remains **WITHHELD**.
+- **QC-ENG-ARCH-008 receipt:** [Issue #5 comment 8144920683](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8144920683), PASS exact-pin receipt.
+- **QC-ENG-ARCH-008 report:** [Issue #5 comment 8145104792](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8145104792), overall PARTIAL; report commit `77fff3f0144dc1ea5f5017f50f1dc28d6a4b1a63`, exact blob `fafc90273b89e22d5e623b11a5cdd7e5cc8ad185`.
+- **PM18 predecessor:** [Issue #5 comment 8144576273](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8144576273), commit `1a8e008f6b81413f3fa09e6193918f2dc5dc964c`, blob `dd2fc42ae43e113c77d1edc2c1ffadc2549afa69`. PM18 is not silently rewritten; PM19 is a subsequent controlling decision.
+- PM19 is documentary policy/architecture direction, not implementation evidence, target evidence, or final architecture acceptance.
+
+### PM19 architecture decisions now controlling
+
+1. **Creation-time Job association is the required replacement candidate.** The next controlled architecture revision must replace the old separate post-return `AssignProcessToJobObject` sequence with `STARTUPINFOEX` + `PROC_THREAD_ATTRIBUTE_JOB_LIST` and `CreateProcessW(EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED)`. Broker first creates the dedicated unnamed, non-inheritable Job and configures/read-backs `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. No `JOB_OBJECT_LIMIT_BREAKAWAY_OK`, `JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK`, `CREATE_BREAKAWAY_FROM_JOB`, unsuspended start or old-sequence fallback is permitted. Following successful API return, Broker verifies exact process membership and Job limits before durable `ProcessStartedInJob`; the primary thread remains suspended through the established HGC resume-boundary acknowledgement.
+2. **The in-flight CreateProcessW interruption remains explicitly unresolved.** PM19 does not claim a transactional/rollback guarantee if Broker dies while `CreateProcessW` itself is executing, before a durable result or usable `PROCESS_INFORMATION` exists. Record `CreationOutcomeUnknown / ChildStateUnknown`; do not infer no child, Job containment, or safety from absent process information or an empty Job list. No blind retry, fallback, new DispatchId, admission, policy restore, resource reuse or `InteractiveReady` while unresolved.
+3. **HGC's recovery observation is narrow and read-only.** Only if same-session HGC remains alive, the exact Broker process object is signalled, durable `ProcessLaunchIntent` exists, exactly one candidate matches the full available launch identity, and the journal confirms no durable `ResumeThreadCallEntered`, may HGC perform recovery-only observation. Its process handle rights are limited to `SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION`; it receives no Job handle and no terminate/suspend/resume rights. This does not change Broker's sole normal ownership of ProcessFactory and process/thread/Job control.
+4. **First-RC supervisor choice is unchanged.** No independent per-user Recovery Guardian and no Session 0 SCM service. Warm residency is not required; system stability and fail-closed recovery take priority.
+5. **Planned session exit requires an explicit clean shutdown boundary.** While same-session HGC/Broker are alive: stop new admissions, drain/resolve attempts, gracefully stop/unload the persistent interactive server/model (outside the bounded CLI worker Job), wait on the exact retained server process handle, track descendants separately, and durably reconcile output, outcome, P6-A policy restoration and adapter/device/resource evidence. If incomplete, record `ShutdownBlocked / BlockedUnresolved`; an OS logoff before the clean boundary is unplanned loss.
+6. **Unplanned session loss fails closed.** Unresolved attempt/server/resource state becomes `UnknownOrUnstable / BlockedUnresolved` unless fresh exact evidence narrows it. No post-logoff observer, automatic containment, process-name/PID kill, automatic VRAM purge or restart is assumed. No admission/generation, policy restore, reuse or `InteractiveReady` while unresolved. If exact safe state cannot be established after owner relaunch, require an owner-directed controlled Windows restart before further LocalAI work.
+7. The five PM18 resource categories remain unchanged: `ExpectedWarmIdle`, `ObservedPassiveResidency`, `ActiveOrphanOrWork`, `UnknownOrUnstable`, and `ExitedButResourceStateUnknown`. Lifecycle substate `PreResumeSuspendedOrphan` does not create a sixth resource category.
+
+### Required PM-owned follow-through
+
+The next PM deliverable is a **controlled, document-only architecture revision** integrating PM19 through the exact dependent locations below. This is PM-owned follow-through, not a department order and not implementation authorization.
+
+- PR18 P6 §§4.5–4.5.3.
+- Process-start and no-handoff oracle.
+- P6B-T30–T36 and T43.
+- ADR §5.2.4.
+- Engineering Rolling Slate §§17.4 and 18.
+
+The revision must preserve PM18's valid decisions, integrate PM19's corrections, explicitly distinguish successful-return Job-list association from the undocumented in-flight interruption, carry the exact no-breakaway invariants, define the limited HGC observation and planned/unplanned session-loss states, and retain the existing five resource categories.
+
+**After the controlled revision is prepared and exact-pinned, PM must separately decide whether to dispatch a targeted independent QC follow-up.** No post-PM19 QC order is currently issued or active. Do not describe a department as awaiting work, and do not treat the absence of a department order as cancelling PM's own required next deliverable.
+
+### Live repository state re-fetched for this checkpoint
+
+- Canonical `main`: `1fb1448b3d5cefcb42e8e716bb8e1d9432af4765`.
+- PM continuity PR #9: open, draft, unmerged; branch `project-continuity-context-2026-12-26`; head `651f7a292fe3a5cda03d51d078fd64a778e86785`; base `main@7e4764ae7cb26f31debb9ca440d52af37dd91248`; 26 changed paths. Pre-update `PM_STATE.md` blob: `f61cd49b7b620a6a14b7adfe560992ae6a7e816a`. This checkpoint is being recorded on PR #9 only; it does not update `main`.
+- PR #16: open, non-draft, unmerged; head `83e9dcbe8155a8b91d1af60bc308428c88c38c61`; base `qwen36-semantic-pilot-readiness-v0.1@64e15eebab04608872ad076198a9189541f9000f`; 30 changed paths.
+- PR #18: open, draft, unmerged; head `e77ed09c41971d3208715ead26d22c0dda7e1eba`; base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`; five changed Markdown paths. Its architecture documents remain predecessor inputs; they are not changed by this checkpoint.
+- PR #19: open, draft, unmerged; head `823cdc37801ac108eff7f3a7eab4d4d0f127ca79`; base `main@3315fc1c6925b48257605dc89e6c93b48e67915c`; one changed path (OM ledger).
+- These are point-in-time source references. Re-fetch all relevant refs, complete changed-path sets and exact blob pins before any subsequent revision or QC dispatch. Stop on any mismatch.
+
+### Authorization and preservation boundary
+
+- PM19 issues no new Engineering, Design or QC department order. This checkpoint also issues none.
+- No architecture edit to PR #18, no other PR edits, no source implementation, tests, CI, target/workstation/process/service inspection, runtime operation, model/API/inference start, target install, RAG/`E:\\RAG` modification, campaign activity, merge, release or Executioner work is authorized by this checkpoint.
+- Preserve PM14–PM19, QC-ENG-ARCH-007/008, PR #9/#16/#18/#19 and their pinned inputs, model/runtime identities, qualification history, Open WebUI data, `E:\\RAG`, and the prepared 72-job campaign.
 
 ## Mandatory startup procedure for continuity chats
 
@@ -18,9 +69,9 @@
 
 A handover, memory summary or previous chat's final response is a locator for this procedure, not an authority source.
 
-## Current PM checkpoint — 2026-12-27
+## Historical PM checkpoint — 2026-12-27 (superseded by the 2026-12-28 PM19 checkpoint)
 
-**This section supersedes older operational snapshots and status statements elsewhere in this historical record unless a later PM checkpoint explicitly supersedes it.** Earlier sections remain for provenance and must not be read as current status without checking their dates and later amendments.
+**Historical snapshot only.** This section records the PM state at its dated checkpoint. It is superseded by the current PM19 checkpoint above wherever status, authority, pins or next action differ. Retain the following text for provenance; do not treat dated 'current' labels inside it as live status.
 
 ### Current authority and document state
 
