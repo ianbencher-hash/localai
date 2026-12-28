@@ -431,6 +431,8 @@ It cannot honestly promise that an unrelated power utility can never race betwee
 - Microsoft, .NET Framework 4.8 Mutex constructor and MutexSecurity overload: https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutex.-ctor?view=netframework-4.8
 - Microsoft, .NET Framework named Mutex OpenExisting and rights: https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutex.openexisting?view=netframework-4.8.1
 - Microsoft, Mutex.GetAccessControl: https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutex.getaccesscontrol?view=netframework-4.8.1
+- Microsoft, WaitHandleCannotBeOpenedException (named synchronization object not found/incompatible): https://learn.microsoft.com/en-us/dotnet/api/system.threading.waithandlecannotbeopenedexception?view=netframework-4.8
+- Microsoft, MutexRights enumeration: https://learn.microsoft.com/en-us/dotnet/api/system.security.accesscontrol.mutexrights?view=netframework-4.8
 - Microsoft, Mutex.SetAccessControl (provisioning/maintenance only): https://learn.microsoft.com/en-us/dotnet/api/system.threading.mutex.setaccesscontrol?view=netframework-4.8.1
 - Microsoft, PowerSetActiveScheme (current-user scope): https://learn.microsoft.com/en-us/windows/win32/api/powersetting/nf-powersetting-powersetactivescheme
 - Microsoft, PowerGetActiveScheme: https://learn.microsoft.com/en-us/windows/win32/api/powersetting/nf-powersetting-powergetactivescheme
