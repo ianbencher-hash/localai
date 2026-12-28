@@ -224,6 +224,9 @@ These are architecture and future acceptance requirements. No target ProgramData
 12. If any apply step fails, dispatch zero model-generation requests. Attempt safe rollback of any already-applied side using compare-before-restore; preserve partial/unknown journal and block if cleanup is unresolved.
 
 **Restore sequence**
+
+A benchmark processor transaction must not enter restoration while an inference child may still be running or its state is unknown. Require every ProcessExecutionId from the active attempt to be confirmed exited and its available output/exit evidence and attempt outcome durably recorded first. ChildStateUnknown/BlockedUnresolved retains the applied policy and durable host blocker; do not restore AC/DC and do not admit generation until authorized process/attempt reconciliation completes.
+
 1. Stop admitting further generation for this benchmark session.
 2. Persist RestoreIntent.
 3. Read active scheme and current AC/DC values independently.
@@ -260,7 +263,10 @@ Recommended schema (field names illustrative; required semantic content is norma
 | AC | originalValue, computedAppliedValue, applyIntentAt, preWriteObservedValue, applyWriteStatus, appliedReadbackValue, appliedVerifiedAt, restoreObservedValue, restoreIntentAt, restoreWriteStatus, restoredReadbackValue, restoreVerifiedAt, sideStatus, conflictReason |
 | DC | Same per-field structure as AC |
 | Execution | jobId/qualificationUnitId, caseId/sceneId/turnId, attemptId, stageId/generationIds, firstGenerationAt, generationCount |
-| Recovery | recoveryState, priorOwnerIdentity, recoveryOwnerSid, recoveryAttempts[], lastRecoveryReason |
+| Process | processExecutionId, workloadId, processLaunchIntentId/launchIntentAt, routeId/GT-08-or-GT-09, executableCanonicalPath/hash/version/build, argumentVectorHash, workingDirectoryCanonicalPath, environmentIdentityHash, processId, processCreationFileTime/StartTimeUtc, ownerSid, sessionId, parentProcessId/parentCreationIdentity, jobObjectIdentity, jobMembershipState, createdSuspendedAt/resumedAt, processLifecycleState, exitTime/exitCode/terminationReason, stdout/stderr/outputRefsAndHashes |
+| Enrollment reference | ownerEnrollmentRevision, ownerEnrollmentDigest, verifiedOwnerSid, verifiedApprovedPrincipalPolicyRevision, enrollmentVerifiedAt |
+
+| Recovery | recoveryState, priorOwnerIdentity, recoveryOwnerSid, recoveryAttempts[], lastRecoveryReason, childState, childDiscoveryEvidenceRefs[], jobRecoveryState, processReconciliationState |
 | Terminal | transactionStatus, unresolvedBlocker, restoredVerifiedAt, terminalAt, evidenceRefs |
 
 The journal must not assume a campaign ID is present. Standalone formal qualification is valid with originKind=FormalQualification and a unique qualificationRunId.
@@ -286,6 +292,7 @@ Recommended field-side statuses: NotApplied, ApplyIntent, AppliedVerified, Apply
 | DC restore conflict | Preserve DC external value; still attempt safe AC restore |
 | Restore write/readback fails | Preserve journal and block all later LocalAI generation |
 | Owner process crashes | OS releases transient mutex; durable journal drives authorized same-SID recovery |
+| Owner process crashes while an inference child may survive | Keep host blocker; do not restore processor policy or admit any LocalAI generation until the exact child is confirmed exited and process/attempt evidence is reconciled. Ambiguous child remains ChildStateUnknown/BlockedUnresolved. |
 | Journal corrupt/unknown schema | No generation; preserve forensic copy/state; block |
 | External utility races a write | Detect if observable, preserve later external value, retain uncertainty; do not claim atomic prevention |
 
@@ -329,6 +336,8 @@ P6-A is eligible for QC acceptance only when all of the following are independen
 
 **P6A-AC-05 Crash and identity recovery**
 - Owner process termination yields an observable abandoned coordinator state and preserved journal.
+- A durable ProcessLaunchIntent/ProcessStartedInJob record identifies any in-flight process workload; recovery proves its child exited or stops the exact proven child before P6-A restore.
+- Ambiguous/missing child identity preserves ChildStateUnknown/BlockedUnresolved; policy is not restored and generation remains blocked.
 - Same owner SID can recover only through validated identity and safe comparison.
 - Different SID cannot recover.
 - Corrupt/missing journal, unknown schema and PID reuse fail closed.
