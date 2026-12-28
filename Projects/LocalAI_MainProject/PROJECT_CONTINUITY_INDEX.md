@@ -262,3 +262,17 @@ Engineering OM-ORD-017 completed with PARTIAL FEASIBILITY at Issue #5 comment 81
 Design defines first-RC chat/Qwen/baseline fallback, one bounded stateful RPG, observable quality/compact benchmark rubric, benchmark classes, server/model end-state matrix, offline bundle and truthful Stop UX. Engineering maps exact chat/UI and Qwen/RustingStrata routes, HGC admission, user-session Broker/persistent server/CLI worker separation, lifecycle evidence/benchmark return, offline dependencies and a minimal vertical slice. Reports go independently to PM. PM reconciles one exact architecture revision before mandatory targeted QC. No implementation or target authorization is granted.
 
 PM_STATE is the authoritative operational record. Exact main/PR #16/PR #18/RustingStrata/KoboldCpp source pins and all stop boundaries are in PM Decision 13 and PM_STATE.
+
+
+
+## 23. Reconciled first-RC architecture and targeted QC (2026-12-28)
+
+PM Decision 14: ASSESSMENTS/PM_DECISION_RECONCILED_FIRST_RC_ARCHITECTURE_2026-12-28.md, blob 042a3b6b4c5a7132dd8809f2b0f991c081b53528, commit 3608c6fe635f5b8b4288ce11249d7e66aafb9185. Reconciles Design OM-ORD-018 [8140068817], Engineering OM-ORD-019 [8141162481], and historical frontend/backend context [8141808330]. Submitted for targeted independent QC; not final architecture acceptance.
+
+The reconciled baseline preserves PM11 Option F via Option D: first-class AI Assistant; KoboldCpp baseline fallback; Qwen3.6/RustingStrata v1.8.9 source-feasible candidate; HGC/Generation Gateway sole supported generation boundary; persistent interactive server/model; separately supervised technical/CLI worker; bounded RPG pilot; compact comparative quality pack; offline bundle. Qwen4 deferred. PM ratifies the proposed semantic promotion threshold (>=3/4 every dimension, no critical failure, no more than five weighted points below baseline) and 72-hour offline acceptance demonstration; neither has been executed.
+
+Open WebUI provenance: user-recalled historical frontend/KoboldCpp backend and initial RAG indexing; canonical-main ChatEnvironment co-starts/configures both apps but does not prove request routing; current target endpoint/provider and HGC mediation unknown. Do not claim Open WebUI unused/unconfigured; do not assume current traffic is HGC-protected. Keep Single Model Launcher/KoboldCpp distinct.
+
+PM adopts retained process-handle / signalled process-object / exit-status evidence as authoritative for exact process termination, with descendant tracking. API health is service readiness, not process-exit proof. Request cancellation, unload, server shutdown, forced termination and resource recovery remain separate.
+
+No second Engineering department now. PM may decide after QC/final architecture disposition. PM authorizes OM to dispatch targeted read-only QC of Decision 14; no implementation, tests, target inspection, database/log/API collection, runtime/power/RAG, E:\RAG, campaign, merge, release or Executioner work is authorized. PM_STATE is authoritative for full restrictions and exact pins.
