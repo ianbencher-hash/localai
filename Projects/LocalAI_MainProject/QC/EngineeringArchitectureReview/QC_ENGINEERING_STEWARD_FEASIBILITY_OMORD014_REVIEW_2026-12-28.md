@@ -230,7 +230,7 @@ These are QC recommendations for later authorized test design, not an instructio
 
 ## 6. Document coherence and PM Decision 11 relationship
 
-The five PR #18 documents still reflect the earlier HGC/ProcessFactory and service-Steward assumptions. Their pinned text remains valid evidence of what OM-ORD-014 challenged; it must not be silently rewritten or described as incorporating PM Decision 11.
+The five PR #18 documents predate PM Decision 11 and retain the HGC/P6-owned ProcessFactory contract; they do not encode the later HGC / Runtime-Process Broker / persistent-server separation. The service-Steward deployment proposal appears in the OM-ORD-013 Engineering note, not as a selected component in the pinned PR documents. The pinned text remains valid evidence of what OM-ORD-014 challenged; it must not be silently rewritten or described as incorporating PM Decision 11.
 
 Specific control points:
 - ADR §4.3 requires common request ingress and says a script-level wrapper is insufficient where Open WebUI can call a runtime directly.
