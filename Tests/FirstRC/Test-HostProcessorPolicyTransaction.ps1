@@ -274,7 +274,7 @@ foreach($side in @('AC','DC')){$old.ProcessorPolicy.$side.ApplyWriteAttempted=$t
 $script:FakePower.Values[$script:OriginalScheme.ToString()].AC=[UInt32]80
 $script:FakePower.Values[$script:OriginalScheme.ToString()].DC=[UInt32]80
 $script:PriorOwnerProcessIdentity=[pscustomobject]@{QuerySucceeded=$true;Exists=$false;ProcessId=424242}
-$recovery=Recover-LocalAIHgcAbandonedBenchmarkTransaction -Active $old -ActivePath $script:FixtureActivePath -JournalRoot $script:FixtureRoot -CurrentOwnerSid $script:CurrentSid -AbandonedMutexObserved
+$recovery=Recover-LocalAIHgcAbandonedBenchmarkTransaction -Active $old -ActivePath $script:FixtureActivePath -JournalRoot $script:FixtureRoot -CurrentOwnerSid $script:CurrentSid -AbandonedMutexObserved $true
 Assert-Equal $true $recovery.Recovered 'same-SID recovery after previous owner exits'
 $recovered=Get-TestActive
 Assert-Equal 'original-transaction' $recovered.TransactionId 'recovery preserves transaction identity'
