@@ -21,6 +21,21 @@ foreach($path in @($script:HgcPath,$script:ProviderPath)){
 . $script:HgcPath
 . $script:ProviderPath
 
+$script:RestoreCore = (Get-Command Restore-LocalAIHgcProcessorPolicyTransaction -CommandType Function).ScriptBlock
+function Restore-LocalAIHgcProcessorPolicyTransaction {
+    param([Parameter(Mandatory=$true)]$Active,[Parameter(Mandatory=$true)][string]$ActivePath,[Parameter(Mandatory=$true)][string]$JournalRoot)
+    $raw=@(& $script:RestoreCore -Active $Active -ActivePath $ActivePath -JournalRoot $JournalRoot)
+    Write-Host ('P6A_RESTORE_CORE_OUTPUT_COUNT: '+$raw.Count)
+    for($i=0;$i -lt $raw.Count;$i++){
+        $item=$raw[$i]
+        $properties=@($item.PSObject.Properties | ForEach-Object Name)
+        Write-Host ('P6A_RESTORE_CORE_OUTPUT[{0}]: TYPE={1}; PROPERTIES={2}' -f $i,$item.GetType().FullName,($properties -join ','))
+        if($item -is [scriptblock]){Write-Host ('P6A_RESTORE_CORE_SCRIPT: '+$item.ToString())}
+    }
+    if($raw.Count -ne 1){throw ('Restore core emitted '+$raw.Count+' pipeline objects; expected exactly one durable result.')}
+    return $raw[0]
+}
+
 
 function Get-LocalAIHgcEnrollmentTrust { param([string]$WorkspaceRoot) return $script:FixtureContext }
 function Get-LocalAIHgcJournalRoot { param([string]$ProvisioningPrincipalSid) return $script:FixtureRoot }
