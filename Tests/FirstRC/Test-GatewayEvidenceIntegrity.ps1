@@ -72,6 +72,8 @@ $positivePath = Join-Path $evidenceRoot 'positive.json'
 $negativePath = Join-Path $evidenceRoot 'negative.json'
 Write-NoBomJson -Path $positivePath -Value $positive
 Write-NoBomJson -Path $negativePath -Value $negative
+Write-NoBomJson -Path $positivePath -Value $positive
+Write-NoBomJson -Path $negativePath -Value $negative
 $positiveBytes = [System.IO.File]::ReadAllBytes($positivePath)
 $negativeBytes = [System.IO.File]::ReadAllBytes($negativePath)
 
