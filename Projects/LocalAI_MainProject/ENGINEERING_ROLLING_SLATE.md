@@ -706,11 +706,11 @@ P6 §10 generation-transport baseline now precedes §11 PM05/PM06 product-facing
 
 The slate's own blob identity is resolved from its containing Git tree and recorded only in external PR/OM/PM pins; it is intentionally not included in this document. The same applies to the current self-blob value for this revision.
 
-### 17.7 Engineering submission and next gates
+### 17.7 Engineering correction complete — OM review handoff
 
-Engineering has completed the OM-ORD-006 documentation correction on the existing PR #18 branch and is performing its final exact-revision readback. The receipt was acknowledged at Issue #5 comment `8134528520`. Before submission, Engineering must confirm all five final blobs, exact branch head/base, changed paths, source-table equality and roadmap, P6 test accounting, section order, all process/Mutex branches, T19 alternatives, and request-lifecycle contracts against the saved GitHub contents.
+Engineering has completed the OM-ORD-006 correction across the five pinned Markdown documents and independently re-fetched/re-read the saved GitHub contents. Crosswalk equality/roadmap, Qwen35Inference route map, Mutex enrollment/create/open branches, ProcessFactory ownership, process-creation-gap recovery, T19 alternatives, request lifecycle, section order and P6 test-ID/count consistency have passed Engineering's source-level checks. No proposed test has been executed.
 
-After the coherent update is pinned externally, Engineering will post the final branch/head/base and five blob identities, changed-area summary, reconciled P6 IDs/totals, key branch decisions, remaining unknowns and no-execution confirmation to Issue #5. PR #18 remains open, draft and unmerged. OM must then re-fetch and pin the exact head before dispatching the separate QC delta review and targeted Design confirmation. PM retains final architecture acceptance.
+The exact branch/head/base and five final artifact blob identities are maintained in PR #18 and the Engineering completion report on Issue #5; the rolling slate intentionally does not embed its own blob SHA. PR #18 remains open, draft and unmerged. The next control point is OM's re-fetch/pin of this exact revision and the separate QC delta review plus targeted Design confirmation. PM retains final architecture acceptance.
 
 ### 17.8 PM06 corrected artifact blobs (external revision record)
 
