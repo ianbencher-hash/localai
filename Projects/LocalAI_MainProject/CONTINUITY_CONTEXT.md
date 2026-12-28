@@ -263,3 +263,26 @@ The comprehensive RPG end-of-session checkpoint is taken on the last round of th
 Capability classification uses two axes: **functional disposition** (retain, integrate differently, redesign, replace, archive, new) and **roadmap status** (first release, later release, deferred, future possibility). The current PM/QC/Design/Engineering structure provides principles for authority, independent verification, handoffs and human approval; it is not a mandatory first-release product feature. Any book/simulation purpose remains a philosophical hypothesis/future possibility, separate from observable organizational evidence and not a proven core product purpose.
 
 These requirements guide the comprehensive Design goal-line. They do not approve implementation or target activity. The goal-line must be reviewed and accepted by PM before Engineering defines implementation architecture or bounded orders.
+
+
+## 8. Broker/HGC failure and process-boundary clarification — PM Decision 21 (2026-12-28)
+
+PM Decision 21, Issue #5 comment [8146343272](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8146343272), accepts QC-ENG-ARCH-009 as PARTIAL with no FAIL. The following are the PM-selected requirements for a separate controlled documentary revision; they are **not yet final architecture acceptance, implementation or target proof**.
+
+### HGC loss while Broker survives
+
+HGC remains the only admission/outcome/retry/lease authority; Broker remains the only normal process/thread/Job control owner. Broker cannot accept new prepare/launch/resume work without live authenticated HGC authorization. If the one-use durable resume acknowledgement was not validated, Broker must not resume; it may clean up only its exact suspended child through retained handles and must confirm exit. If the acknowledgement was already validated, that single authorized resume may proceed exactly once despite subsequent HGC loss. A bounded workload already resumed continues under existing Broker/Job supervision to terminal process/descendant/output evidence; HGC loss alone is not cancellation. Broker retains facts but cannot declare outcome, authorize retry, release the lane/P6-A lease or restore policy. Relaunched HGC reattaches to the same ProcessExecutionId/MessageId and reconciles the existing journal. Unresolved evidence remains OutcomeUnknown/BlockedUnresolved. No independent Guardian or Session 0 service is added.
+
+### Restricted HGC recovery observation
+
+HGC observer rights remain SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION. Positive recovery observation requires a durable, integrity-protected Broker ProcessStartedInJob record with exact PID/creation FILETIME and matching launch/Job identity evidence. HGC rechecks exact PID/creation identity and uses only documented limited-rights observations. Launch hashes, working-directory/environment identity and workload IDs are compared from the durable Broker record against HGC's immutable intent; HGC does not claim to read remote command line, working directory or environment. If the durable identity record or any required independent fact is unavailable, incomplete or ambiguous, no candidate is promoted and the state remains UnknownOrUnstable/BlockedUnresolved. No PROCESS_VM_READ, control or Job rights are added.
+
+### Resume authorization versus native API evidence
+
+The HGC-side durable event is named ResumeAuthorizationCommitted and its counter ResumeAuthorizationCommitCount. One DispatchId identifies the single-use authorized attempt, but its existence is not proof of native ResumeThread API entry or child resumption. Broker separately records actual ResumeThreadApiEntered and ResumeThreadApiReturned evidence/counters; ProcessResumedCount advances only when the native return reports previous suspend count exactly 1. Uncertain Broker evidence remains OutcomeUnknown under the same DispatchId, without retry or resource reuse.
+
+### Standard-stream handle inheritance
+
+Use PROC_THREAD_ATTRIBUTE_HANDLE_LIST with the existing STARTUPINFOEX Job-list attribute and STARTF_USESTDHANDLES. Whitelist only child stdout/stderr capture handles and an adapter-defined stdin handle where required. The exact selected child-side handles are inheritable and bInheritHandles=TRUE is used only with that list. Job, Broker control, IPC and journal handles remain non-inheritable and excluded. Failure is pre-CreateProcessW fail-closed; there is no broad-inheritance fallback.
+
+The next PM action is a separate PM-owned documentary revision of the three PR #20 dependent documents, stacked on exact PR #20 head. PR #20 itself and all earlier pinned PRs remain unchanged. A separate exact-pin QC follow-up is required after the new revision. No implementation, test construction/execution, target operation or release authorization follows from PM Decision 21.
