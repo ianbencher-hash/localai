@@ -310,7 +310,7 @@ function Get-CimInstance {
 $positiveBytes = [System.IO.File]::ReadAllBytes($positivePath)
 $negativeBytes = [System.IO.File]::ReadAllBytes($negativePath)
 $policyVerifiedAt = $now.AddMinutes(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",[System.Globalization.CultureInfo]::InvariantCulture)
-$policyExpiresAt = $now.AddHours(24).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",[System.Globalization.CultureInfo]::InvariantCulture)
+$policyExpiresAt = $now.AddHours(23).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",[System.Globalization.CultureInfo]::InvariantCulture)
 $policyText = @"
 @{
     SchemaVersion = 1
