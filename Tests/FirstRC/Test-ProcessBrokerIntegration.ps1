@@ -115,6 +115,11 @@ function Write-T36Point1Diagnostics {
  $brokerHasExited=$false;$brokerProcessExit='<not exited>'
  if($null -ne $brokerProcess){try{$brokerProcess.Refresh();$brokerHasExited=[bool]$brokerProcess.HasExited;if($brokerHasExited){$brokerProcessExit=[string]$brokerProcess.ExitCode}}catch{$brokerProcessExit=('<process state read failed: '+$_.Exception.Message+')')}}
  $workerError=[string](Get-T36Property $Worker.Result 'Error' '<missing>')
+ $workerErrorType=[string](Get-T36Property $Worker.Result 'ErrorType' '<missing>')
+ $workerErrorStackTrace=[string](Get-T36Property $Worker.Result 'ErrorStackTrace' '<missing>')
+ $workerErrorPosition=[string](Get-T36Property $Worker.Result 'ErrorPosition' '<missing>')
+ $workerErrorExceptionText=[string](Get-T36Property $Worker.Result 'ErrorExceptionText' '<missing>')
+ $workerErrorInner=[string](Get-T36Property $Worker.Result 'ErrorInnerException' '<missing>')
  $workerStatus=[string](Get-T36Property $Worker.Result 'Status' '<missing>')
  $workerStdout=Read-T36DiagnosticLog -Path $Worker.Stdout
  $workerStderr=Read-T36DiagnosticLog -Path $Worker.Stderr
@@ -129,6 +134,11 @@ function Write-T36Point1Diagnostics {
   ('HGC.WorkerProcessExitCode='+$workerProcessExit)
   ('HGC.WorkerResultStatus='+$workerStatus)
   'HGC.WorkerResultError.BEGIN'
+  ('ExceptionType='+$workerErrorType)
+  ('Position='+$workerErrorPosition)
+  ('ScriptStackTrace='+$workerErrorStackTrace)
+  ('InnerException='+$workerErrorInner)
+  ('ExceptionText='+$workerErrorExceptionText)
   $workerError
   'HGC.WorkerResultError.END'
   ('HGC.WorkerStdoutPath='+[string]$Worker.Stdout)
@@ -393,6 +403,11 @@ catch {
  if($null -ne $active -and [string]$active.State -eq 'BlockedUnresolved'){$status='BlockedUnresolved'}
  $record=[pscustomobject]@{
   Status=$status;Error=[string]$_.Exception.Message
+  ErrorType=[string]$_.Exception.GetType().FullName
+  ErrorStackTrace=[string]$_.ScriptStackTrace
+  ErrorPosition=[string]$_.InvocationInfo.PositionMessage
+  ErrorExceptionText=[string]$_.Exception.ToString()
+  ErrorInnerException=[string](Get-T36Property -Object $_.Exception.InnerException -Name 'Message' -Default '')
   ActiveState=[string](Get-T36Property -Object $active -Name 'State' -Default '')
   ProcessLaunchIntentState=[string](Get-T36Property -Object $active -Name 'ProcessLaunchIntentState' -Default '')
   ProcessExecutionId=[string](Get-T36Property -Object $active -Name 'ProcessExecutionId' -Default '')
