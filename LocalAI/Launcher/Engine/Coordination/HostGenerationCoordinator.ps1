@@ -928,6 +928,19 @@ function Assert-LocalAIHgcBenchmarkLeaseOwnerThread {
 
 
 
+function Invoke-LocalAIHgcBrokerTestLossBarrierInternal {
+    param([Parameter(Mandatory=$true)][ValidateRange(1,16)][int]$Stage)
+    $configured=[int]0
+    if([int]::TryParse([string]$env:LOCALAI_P6B_TEST_HGC_LOSS_STAGE,[ref]$configured) -and $configured -eq $Stage){
+        if($env:GITHUB_ACTIONS -ne 'true' -or $env:LOCALAI_P6B_TEST_HARNESS -ne '1'){
+            throw 'P6B HGC loss barriers are available only in the disposable Windows CI test build.'
+        }
+        [Console]::Error.WriteLine(('P6B_T36_HGC_LOSS_BARRIER stage={0}' -f $Stage))
+        [Console]::Error.Flush()
+        [System.Environment]::Exit(160+$Stage)
+    }
+}
+
 # Phase B internal fixture handoff. This entry is not called by product routes.
 # It accepts two immutable DeterministicNoInference fixture IDs only.
 function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
@@ -977,6 +990,7 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
     $connection=Connect-LocalAIProcessBroker -ExpectedBrokerInstanceId $ExpectedBrokerInstanceId
     $observer=$null
     try {
+        $active.State='ProcessWorkloadInProgress'
         $active.ProcessLaunchIntentState='IntentPreparing'
         $active.ProcessExecutionId=$executionId
         $active.WorkloadId=$workloadId
@@ -1013,6 +1027,7 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
         $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
         Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
 
+        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 1
         $preparePayload=[pscustomobject]@{
             WorkloadKind='DeterministicNoInference';OriginKind='DeterministicNoInference'
             FixtureId=$FixtureId;RequestId=[string]$Lease.RequestId
@@ -1061,6 +1076,7 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
         }
         Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $processStartedEvent
         $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $active.State='ProcessWorkloadInProgress'
         $active.ProcessLaunchIntentState='PreparedContainedWorkload'
         $active.ProcessStartedInJob=$record
         $active.ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256
@@ -1070,6 +1086,7 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
         $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
         Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
 
+        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 2
         $dispatchId=[Guid]::NewGuid().ToString('N')
         $authEvent=[pscustomobject]@{
             SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
@@ -1092,6 +1109,7 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
         if ([int]$verify.ResumeAuthorizationCommitCount -ne 1 -or [string]$verify.ProcessDispatchId -ne $dispatchId -or [string]$verify.ResumeAuthorizationEventId -ne $authEvent.EventId) {
             throw 'HGC ResumeAuthorizationCommitted readback failed.'
         }
+        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 3
         $ackEvent=[pscustomobject]@{
             SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
             EventType='ResumeBoundaryRecorded';LeaseId=$Lease.LeaseId;RequestId=$Lease.RequestId
@@ -1117,6 +1135,7 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
             ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256
             AcknowledgementSha256=$ackHash;ResumeBoundaryEventId=$ackEvent.EventId
         })
+        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 4
         $resume=Receive-LocalAIProcessBrokerMessage -Connection $connection -AllowedType @('ResumeResult')
         $resumePayload=$resume.Payload
         if ([string]$resumePayload.ProcessExecutionId -ne $executionId -or [string]$resumePayload.PrepareMessageId -ne $prepareMessageId -or [string]$resumePayload.DispatchId -ne $dispatchId) {
@@ -1142,6 +1161,7 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
         }
         Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $resumeEvent
         Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
+        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 6
         if ([int]$active.BrokerResumeThreadApiEntryCount -ne 1 -or [int]$active.BrokerResumeThreadApiReturnCount -ne 1 -or [int]$active.PreviousSuspendCount -ne 1 -or [int]$active.ProcessResumedCount -ne 1) {
             throw 'Broker did not prove exactly one native ResumeThread entry, return and actual unsuspension.'
         }
@@ -1227,4 +1247,85 @@ function Close-LocalAIHgcNoInferenceBrokerFixtureInternal {
     if ($null -ne $TerminalEvidence.ObserverHandle) { $TerminalEvidence.ObserverHandle.Dispose() }
     Close-LocalAIProcessBrokerConnection -Connection $Fixture.Connection
     return [pscustomobject]@{Status='TerminalEvidenceReconciled';DispatchId=$Fixture.DispatchId;ProcessExecutionId=$Fixture.ProcessExecutionId;NoGenerationPermit=$true;P6BRequired=$true}
+}
+
+
+function Complete-LocalAIHgcNoInferenceBrokerFixtureLeaseInternal {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)]$Lease,[Parameter(Mandatory=$true)]$Fixture,[Parameter(Mandatory=$true)]$TerminalEvidence)
+    Assert-LocalAIHgcLeaseOwnerThread -Lease $Lease
+    if([string]$TerminalEvidence.Status -ne 'TerminalEvidenceReconciled'){throw 'HGC cannot complete the host lease while process/descendant/output evidence remains unresolved.'}
+    if([string]$TerminalEvidence.ExitCode -eq ''){throw 'HGC terminal exit code is missing.'}
+    $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if([string]$active.LeaseId -ne [string]$Lease.LeaseId -or [string]$active.State -ne 'ProcessWorkloadInProgress'){
+        throw 'HGC active journal does not match this process-workload lease.'
+    }
+    if([int]$active.HttpGenerationDispatchCount -ne 0 -or [int]$active.HttpRequestBytesCommittedCount -ne 0 -or -not [string]::IsNullOrWhiteSpace([string]$active.DispatchId)){
+        throw 'Process fixture completion cannot be confused with or follow HTTP generation dispatch.'
+    }
+    if([int]$active.ResumeAuthorizationCommitCount -ne 1 -or [int]$active.BrokerResumeThreadApiEntryCount -ne 1 -or [int]$active.BrokerResumeThreadApiReturnCount -ne 1 -or [int]$active.ProcessResumedCount -ne 1 -or [int]$active.PreviousSuspendCount -ne 1){
+        throw 'HGC cannot release the lane without exact one-use resume entry/return/unsuspension evidence.'
+    }
+    if([string]$active.ProcessTerminalEvidenceSha256 -ne [string]$TerminalEvidence.TerminalSha256 -or -not [bool]$active.ProcessChildExited){
+        throw 'HGC terminal evidence is not durably matched to the active process workload.'
+    }
+    $released=$false
+    try{
+        $event=[pscustomobject]@{
+            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
+            EventType='DeterministicNoInferenceProcessFixtureCompleted';LeaseId=$Lease.LeaseId
+            RequestId=$Lease.RequestId;AdmissionAttemptId=$Lease.AdmissionAttemptId;ProcessExecutionId=$Fixture.ProcessExecutionId
+            WorkloadId=$Fixture.WorkloadId;AttemptId=$Fixture.AttemptId;MessageId=$Fixture.PrepareMessageId
+            ProcessDispatchId=$Fixture.DispatchId;TerminalEvidenceSha256=$TerminalEvidence.TerminalSha256
+            ExitCode=[UInt32]$TerminalEvidence.ExitCode;StdoutSha256=$TerminalEvidence.Terminal.Stdout.Sha256
+            StderrSha256=$TerminalEvidence.Terminal.Stderr.Sha256
+            HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0
+            GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true
+        }
+        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $event
+        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $active.State='Free';$active.Outcome='DeterministicNoInferenceCompleted'
+        $active.ProcessFixtureCompletionEventId=$event.EventId
+        $active.LeaseReleasedAt=(Get-Date).ToUniversalTime().ToString('o')
+        $active.UnresolvedBlocker=''
+        $active.GenerationPermitted=$false;$active.GenerationPermitIssued=$false;$active.P6BRequired=$true
+        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+        Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
+        $readBack=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if([string]$readBack.State -ne 'Free' -or [string]$readBack.ProcessFixtureCompletionEventId -ne [string]$event.EventId){throw 'HGC process-fixture terminal journal readback failed.'}
+        $Lease.Released=$true
+        $script:LocalAIHgcActiveLeases.Remove([string]$Lease.LeaseId)
+        $Lease.Mutex.ReleaseMutex();$Lease.Mutex.Dispose();$Lease.Mutex=$null
+        $released=$true
+        if($null -ne $Fixture.ObserverHandle){$Fixture.ObserverHandle.Dispose()}
+        if($null -ne $TerminalEvidence.ObserverHandle){$TerminalEvidence.ObserverHandle.Dispose()}
+        Close-LocalAIProcessBrokerConnection -Connection $Fixture.Connection
+        return [pscustomobject]@{Status='DeterministicNoInferenceCompleted';LeaseReleased=$true;ProcessExecutionId=$Fixture.ProcessExecutionId;ProcessDispatchId=$Fixture.DispatchId;GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true}
+    }catch{
+        if(-not $released){
+            $blockerDurable=$false
+            try{
+                $blocker=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+                if([string]$blocker.LeaseId -eq [string]$Lease.LeaseId){
+                    $blocker.State='BlockedUnresolved';$blocker.Outcome='OutcomeUnknown'
+                    $blocker.UnresolvedBlocker='HGC process-fixture terminal journal commit failed. Do not reuse this host lane.'
+                    $blocker.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+                    Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $blocker
+                    $blockerDurable=$true
+                }
+            }catch{}
+            if($blockerDurable){
+                $Lease.Blocked=$true;$Lease.Released=$true
+                $script:LocalAIHgcActiveLeases.Remove([string]$Lease.LeaseId)
+                try{$Lease.Mutex.ReleaseMutex()}catch{}
+                try{$Lease.Mutex.Dispose()}catch{}
+                $Lease.Mutex=$null
+            }else{
+                $Lease.Blocked=$true
+                if(-not (Get-Variable -Name LocalAIHgcRetainedMutexes -Scope Script -ErrorAction SilentlyContinue)){$script:LocalAIHgcRetainedMutexes=New-Object System.Collections.ArrayList}
+                [void]$script:LocalAIHgcRetainedMutexes.Add($Lease.Mutex)
+            }
+        }
+        throw
+    }
 }
