@@ -16,7 +16,7 @@ $script:SummaryPath=$env:GITHUB_STEP_SUMMARY
 $script:Point1CheckpointOnly=(
  $env:GITHUB_ACTIONS -eq 'true' -and
  $env:GITHUB_EVENT_NAME -eq 'pull_request' -and
- $env:GITHUB_HEAD_REF -eq 'first-rc-p6b-t36-staging-2026-12-29'
+ $env:GITHUB_HEAD_REF -in @('first-rc-p6b-t36-staging-2026-12-29','first-rc-hgc-nullstring-fix-2026-12-29')
 )
 function Assert-T36 {param([bool]$Condition,[string]$Message);$script:AssertionCount++;if(-not $Condition){throw('T36_ASSERTION_FAILED: '+$Message)};Write-Host('T36_ASSERTION_PASS: '+$Message)}
 function Get-FileSha256 {param([string]$Path);if([string]::IsNullOrWhiteSpace($Path)-or -not(Test-Path -LiteralPath $Path -PathType Leaf)){return ''};return(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
@@ -59,6 +59,38 @@ function Compile-T36Shim {
  return [pscustomobject]@{Path=$dll;Sha256=(Get-FileSha256 $dll);CompileExitCode=$exit}
 }
 function New-T36CaseRoot {param([int]$Point,[string]$Phase);$p=Join-Path $env:RUNNER_TEMP ('P6B_T36_'+$Phase+'_'+$Point+'_'+[Guid]::NewGuid().ToString('N'));New-Item -ItemType Directory -Path $p -Force|Out-Null;return $p}
+function Test-T36NullStringFileReplaceBinding {
+ param([Parameter(Mandatory=$true)][string]$CaseRoot)
+ $probeRoot=[System.IO.Path]::GetFullPath((Join-Path $CaseRoot 'NullStringFileReplaceBinding'))
+ New-Item -ItemType Directory -Path $probeRoot -Force|Out-Null
+ $bareNullSource=Join-Path $probeRoot 'bare-null-source.tmp'
+ $bareNullDestination=Join-Path $probeRoot 'bare-null-destination.json'
+ $bareNullBackup=Join-Path $probeRoot 'bare-null-backup.json'
+ $bareNullSourceContent='bare-null-source-content'
+ $bareNullDestinationContent='bare-null-destination-content'
+ [System.IO.File]::WriteAllText($bareNullSource,$bareNullSourceContent)
+ [System.IO.File]::WriteAllText($bareNullDestination,$bareNullDestinationContent)
+ $bareNullException=$null
+ try{[System.IO.File]::Replace($bareNullSource,$bareNullDestination,$null)}catch{$bareNullException=$_.Exception}
+ Assert-T36 ($null -ne $bareNullException) 'Windows PowerShell 5.1: File.Replace rejects a bare $null backup argument'
+ $bareNullCause=$bareNullException.GetBaseException()
+ Assert-T36 ($bareNullCause -is [System.ArgumentException]) 'Bare $null File.Replace failure is an invalid-path argument rejection'
+ Assert-T36 ([System.IO.File]::Exists($bareNullSource) -and [System.IO.File]::Exists($bareNullDestination)) 'Bare $null failure leaves disposable source and destination files in place'
+ Assert-T36 ([System.IO.File]::ReadAllText($bareNullSource) -ceq $bareNullSourceContent -and [System.IO.File]::ReadAllText($bareNullDestination) -ceq $bareNullDestinationContent) 'Bare $null failure leaves both disposable file contents unchanged'
+ Assert-T36 (-not [System.IO.File]::Exists($bareNullBackup)) 'Bare $null failure creates no backup file'
+ $nullStringSource=Join-Path $probeRoot 'nullstring-source.tmp'
+ $nullStringDestination=Join-Path $probeRoot 'nullstring-destination.json'
+ $nullStringBackup=Join-Path $probeRoot 'nullstring-backup.json'
+ $nullStringSourceContent='nullstring-source-content'
+ [System.IO.File]::WriteAllText($nullStringSource,$nullStringSourceContent)
+ [System.IO.File]::WriteAllText($nullStringDestination,'nullstring-destination-content')
+ try{[System.IO.File]::Replace($nullStringSource,$nullStringDestination,[System.Management.Automation.Language.NullString]::Value)}
+ catch{throw('T36 NullString.Value File.Replace control failed: '+$_.Exception.ToString())}
+ Assert-T36 (-not [System.IO.File]::Exists($nullStringSource) -and [System.IO.File]::Exists($nullStringDestination)) 'NullString.Value replacement consumes source and preserves destination path'
+ Assert-T36 ([System.IO.File]::ReadAllText($nullStringDestination) -ceq $nullStringSourceContent) 'NullString.Value replacement writes the source content to destination'
+ Assert-T36 (-not [System.IO.File]::Exists($nullStringBackup)) 'NullString.Value replacement creates no backup file'
+ Write-Host ('T36_NULLSTRING_BINDING_PROBE: bare-null inner exception='+$bareNullCause.GetType().FullName+'; message='+$bareNullCause.Message+'; NullString.Value replacement=success; backup=absent; probeRoot='+$probeRoot)
+}
 function Set-T36CaseEnvironment {
  param([string]$CaseRoot,[string]$ShimPath)
  $env:GITHUB_ACTIONS='true';$env:LOCALAI_P6B_TEST_HARNESS='1'
@@ -312,18 +344,19 @@ $hgcGitBlobShaExitCode=[int]$LASTEXITCODE
 $script:T36HgcSourceGitBlobSha1=([string]$hgcGitBlobShaOutput).Trim().ToLowerInvariant()
 if($hgcGitBlobShaExitCode -ne 0){throw('T36 git hash-object failed for pinned HGC source; exit='+$hgcGitBlobShaExitCode)}
 if($script:T36HgcSourceGitBlobSha1 -notmatch '^[0-9a-f]{40}$'){throw('T36 git hash-object returned malformed HGC blob SHA-1: '+$script:T36HgcSourceGitBlobSha1)}
-if($script:T36HgcSourceGitBlobSha1 -ne '4cdd1efdd880d13b1d267ab1b634eb33bfe00d19'){throw('T36 HGC Git blob SHA-1 differs from the pinned dependency: '+$script:T36HgcSourceGitBlobSha1)}
+if($script:T36HgcSourceGitBlobSha1 -ne 'b77d0e61eff0941476e74e45f66145f4b5eba9e0'){throw('T36 HGC Git blob SHA-1 differs from the pinned dependency: '+$script:T36HgcSourceGitBlobSha1)}
 $script:T36HgcReplaceLine=494
 $script:T36HgcReplaceLineText=[IO.File]::ReadAllLines($script:T36HgcSourcePath)[$script:T36HgcReplaceLine-1]
-if($script:T36HgcReplaceLineText -notmatch '^\s*\[System\.IO\.File\]::Replace\(\$temporaryPath,\$Path,\$null\)\s*$'){throw 'T36 HGC File.Replace call-site does not match the pinned three-argument expression.'}
+if($script:T36HgcReplaceLineText -notmatch '^\s*\[System\.IO\.File\]::Replace\(\$temporaryPath,\$Path,\[System\.Management\.Automation\.Language\.NullString\]::Value\)\s*$'){throw 'T36 HGC File.Replace call-site does not match the pinned NullString.Value three-argument expression.'}
 function Get-T36ReplacePathFacts {
  param([Parameter(Mandatory=$true)][string]$Value)
- $full='';$root='';$parent='';$exists=$false;$parentExists=$false
- try{$full=[IO.Path]::GetFullPath($Value)}catch{$full='<GetFullPath failed: '+$_.Exception.Message+'>'}
- try{$root=[IO.Path]::GetPathRoot($Value)}catch{$root='<GetPathRoot failed: '+$_.Exception.Message+'>'}
- try{$parent=Split-Path -LiteralPath $Value -Parent -ErrorAction Stop}catch{$parent='<Split-Path failed: '+$_.Exception.Message+'>'}
- try{$exists=[bool](Test-Path -LiteralPath $Value -PathType Leaf -ErrorAction Stop)}catch{}
- try{$parentExists=[bool](Test-Path -LiteralPath $parent -PathType Container -ErrorAction Stop)}catch{}
+ $full=[System.IO.Path]::GetFullPath($Value)
+ $root=[System.IO.Path]::GetPathRoot($full)
+ $parent=[System.IO.Path]::GetDirectoryName($full)
+ if([string]::IsNullOrWhiteSpace($parent)){throw('T36 could not resolve the parent directory for HGC File.Replace path: '+$full)}
+ $exists=[bool][System.IO.File]::Exists($full)
+ $parentExists=[bool][System.IO.Directory]::Exists($parent)
+ if(-not $parentExists){throw('T36 HGC File.Replace parent directory does not exist: '+$parent)}
  return [pscustomobject]@{Value=[string]$Value;Length=[int]$Value.Length;RuntimeType=[string]$Value.GetType().FullName;FullPath=$full;PathRoot=$root;ParentPath=$parent;LeafExists=$exists;ParentDirectoryExists=$parentExists}
 }
 $captureAction={
@@ -348,7 +381,7 @@ $captureAction={
    DestinationPath=$destination.Value;DestinationPathLength=$destination.Length;DestinationPathType=$destination.RuntimeType
    DestinationFullPath=$destination.FullPath;DestinationPathRoot=$destination.PathRoot;DestinationParentPath=$destination.ParentPath
    DestinationFileExists=$destination.LeafExists;DestinationParentExists=$destination.ParentDirectoryExists
-   BackupPathArgumentIndex=2;BackupPathExpression='$null';BackupPathValue=$null;BackupPathIsNull=$true;BackupPathType='<null>'
+   BackupPathArgumentIndex=2;BackupPathExpression='[System.Management.Automation.Language.NullString]::Value';BackupPathExpressionRuntimeType='System.Management.Automation.Language.NullString';BackupPathBindingEvidence='Disposable Windows PowerShell 5.1 File.Replace control; pre-call breakpoint does not observe the evaluated argument'
   }
   $script:T36AtomicWriteCount++
  }catch{
@@ -828,11 +861,13 @@ try{
  Assert-T36 ($env:GITHUB_ACTIONS -eq 'true') 'GitHub Actions CI environment confirmed'
  Assert-T36 ($env:LOCALAI_P6B_TEST_HARNESS -eq '1') 'P6B test harness flag confirmed'
  Assert-T36 (-not [string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) 'RUNNER_TEMP is available'
- $script:Compiler=Initialize-VsX64Compiler
- $script:ClPath=$script:Compiler.ClPath
+  if($env:GITHUB_HEAD_REF -eq 'first-rc-hgc-nullstring-fix-2026-12-29'){Assert-T36 ($script:Point1CheckpointOnly) 'T36 correction PR is constrained to point-1 checkpoint mode'}
  $controllerRoot=Join-Path $env:RUNNER_TEMP ('P6B_T36_CONTROLLER_'+[Guid]::NewGuid().ToString('N'))
- New-Item -ItemType Directory -Path $controllerRoot -Force|Out-Null
- $controllerShim=Compile-T36Shim -CaseRoot $controllerRoot
+  New-Item -ItemType Directory -Path $controllerRoot -Force|Out-Null
+  Test-T36NullStringFileReplaceBinding -CaseRoot $controllerRoot
+  $script:Compiler=Initialize-VsX64Compiler
+  $script:ClPath=$script:Compiler.ClPath
+  $controllerShim=Compile-T36Shim -CaseRoot $controllerRoot
  Set-T36CaseEnvironment -CaseRoot $controllerRoot -ShimPath $controllerShim.Path
  Remove-Item Env:LOCALAI_P6B_TESTHARNESS_SWITCH -ErrorAction SilentlyContinue
  Assert-T36 (Test-Path -LiteralPath $script:BrokerHostPath -PathType Leaf) 'ProcessBrokerHost source exists'
@@ -847,7 +882,7 @@ try{
  $pinned=@(
   @('LocalAI/Launcher/Engine/Coordination/ProcessBrokerClient.ps1','82ce18c4d30d1eb8cac8f5442efaeec78b62610f'),
   @('LocalAI/Launcher/Engine/Coordination/ProcessBrokerProtocol.ps1','948bc863eccca988c1ad17a47ee0d85348e5b4ae'),
-  @('LocalAI/Launcher/Engine/Coordination/HostGenerationCoordinator.ps1','4cdd1efdd880d13b1d267ab1b634eb33bfe00d19'),
+  @('LocalAI/Launcher/Engine/Coordination/HostGenerationCoordinator.ps1','b77d0e61eff0941476e74e45f66145f4b5eba9e0'),
   @('Tests/FirstRC/Test-ProcessBroker.ps1','8ede28dac4c88aa7a7fd13c1be34c1293f59fe9f'),
   @('Tests/FirstRC/Test-PipelineIntegrationContract.ps1','eec4158252b1379e45141bde6206b2444d5030e2')
  )

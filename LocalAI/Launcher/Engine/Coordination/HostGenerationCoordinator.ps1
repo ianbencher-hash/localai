@@ -491,7 +491,7 @@ function Write-LocalAIHgcAtomicJson {
         $stream.Dispose()
         $stream = $null
         if (Test-Path -LiteralPath $Path -PathType Leaf) {
-            [System.IO.File]::Replace($temporaryPath,$Path,$null)
+            [System.IO.File]::Replace($temporaryPath,$Path,[System.Management.Automation.Language.NullString]::Value)
         } else {
             [System.IO.File]::Move($temporaryPath,$Path)
         }
