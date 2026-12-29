@@ -98,7 +98,13 @@ try{
     $beforeWorker=Invoke-LeaseWorker -ConversationId $before.Metadata.ConversationId -RequestId 'abandon-before' -Mode 'AbandonBeforeDispatch'
     Assert-True ($beforeWorker.Status -eq 'Admitted') 'Crash worker acquired pre-dispatch lease.'
     $afterBefore=Enter-Qwen36InteractiveLease -ConversationId $before.Metadata.ConversationId -RequestId 'after-before' -PayloadSha256 ('b'*64) -BasePath $root
-    Assert-True ($afterBefore.Status -eq 'Admitted') 'Abandoned pre-dispatch lease is recovered and the lane becomes available.'
+    if($afterBefore.Status -ne 'Admitted'){
+        Write-Host ('PRE-DISPATCH RECOVERY DIAGNOSTIC: status='+[string]$afterBefore.Status+'; reason='+[string]$afterBefore.Reason) -ForegroundColor Yellow
+        Write-Host ('ACTIVE LEASE: '+(ConvertTo-Json -InputObject (Get-Qwen36LeaseActive -BasePath $root) -Compress -Depth 8)) -ForegroundColor Yellow
+        $leaseEvents=Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath
+        Write-Host ('LEASE EVENTS: '+(ConvertTo-Json -InputObject @($leaseEvents|Select-Object -Last 5) -Compress -Depth 8)) -ForegroundColor Yellow
+    }
+    Assert-True ($afterBefore.Status -eq 'Admitted') ('Abandoned pre-dispatch lease is recovered; status='+[string]$afterBefore.Status+'; reason='+[string]$afterBefore.Reason)
     $eventsBefore=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
     Assert-True (@($eventsBefore|Where-Object {$_.EventType -eq 'LeaseRejectedBeforeDispatch' -and $_.Data.RequestId -eq 'abandon-before'}).Count -eq 1) 'Pre-dispatch crash is recorded as rejected and never replayed.'
     Complete-Qwen36InteractiveLease -Lease $afterBefore.Lease -Outcome RejectedBeforeDispatch -Reason 'Synthetic pre-dispatch recovery cleanup.'
