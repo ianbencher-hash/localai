@@ -225,7 +225,7 @@ function Test-ProductionEnrollmentTrustFixtures {
         Assert-Throws { Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $workspace } 'coordinator and trust-metadata signer mismatch fails closed'
         $script:TrustFixtureSignerMismatch=$false
 
-        [System.IO.File]::WriteAllText($enrollmentPath,'{ malformed enrollment',[System.Text.UTF8Encoding]::new($false)
+        [System.IO.File]::WriteAllText($enrollmentPath,'{ malformed enrollment',[System.Text.UTF8Encoding]::new($false))
         Assert-Throws { Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $workspace } 'malformed enrollment JSON fails closed'
         $wrongOwner=New-TrustFixtureUnsignedEnrollment -OwnerSid 'S-1-5-18'
         Write-TrustFixtureEnrollment -Unsigned $wrongOwner
