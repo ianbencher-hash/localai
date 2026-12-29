@@ -194,6 +194,16 @@ namespace LocalAI.ProcessBroker {
                 };
             } finally { process.Dispose(); }
         }
+        public static BrokerPeerIdentity GetProcessIdentityFromHandle(SafeFileHandle process) {
+            int pid=checked((int)GetProcessId(process));
+            FILETIME creation,exit,kernel,user;
+            if(!GetProcessTimes(process,out creation,out exit,out kernel,out user)) throw LastError("GetProcessTimes exact retained process handle failed.");
+            StringBuilder path=new StringBuilder(32768); uint size=(uint)path.Capacity;
+            if(!QueryFullProcessImageNameW(process,0,path,ref size)) throw LastError("QueryFullProcessImageNameW exact retained process handle failed.");
+            uint session; if(!ProcessIdToSessionId((uint)pid,out session)) throw LastError("ProcessIdToSessionId exact retained process handle failed.");
+            string full=Path.GetFullPath(path.ToString());
+            return new BrokerPeerIdentity {ProcessId=pid,ProcessCreationFileTimeUtc=creation.Value,OwnerSid=GetSid(process),SessionId=checked((int)session),ExecutablePath=full,ExecutableSha256=HashFile(full)};
+        }
         public static BrokerPeerIdentity GetCurrentProcessIdentity() { return GetProcessIdentity(System.Diagnostics.Process.GetCurrentProcess().Id); }
 
         private static void CreateCapturePipe(out SafeFileHandle read,out SafeFileHandle write) {
@@ -269,6 +279,7 @@ namespace LocalAI.ProcessBroker {
                 if(!ok) throw new Win32Exception(createError,"CreateProcessW(EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED) failed.");
                 created=true;
                 if(pi.hProcess==IntPtr.Zero || pi.hThread==IntPtr.Zero || pi.dwProcessId==0) throw new InvalidOperationException("CreateProcessW returned invalid PROCESS_INFORMATION.");
+                if(nativeBoundary!=null) nativeBoundary("AfterCreateProcessWReturnBeforeVerification");
                 SafeFileHandle process=new SafeFileHandle(pi.hProcess,true);
                 SafeFileHandle thread=new SafeFileHandle(pi.hThread,true);
                 bool inJob;
