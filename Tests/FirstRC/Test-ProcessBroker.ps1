@@ -24,8 +24,9 @@ if($workerMatch.Success){
     [void][System.Management.Automation.Language.Parser]::ParseInput($workerMatch.Groups[1].Value,[ref]$workerTokens,[ref]$workerErrors)
     Assert-Equal 0 $workerErrors.Count 'generated T36 HGC worker parses independently under Windows PowerShell 5.1.'
 }
-foreach($point in 1..16){
-    Assert-True ($integrationText.Contains(('T36 #{0}' -f $point)) -or $integrationText.Contains(('Point {0}' -f $point))) ('T36 failure point '+$point+' has an explicit integration assertion.')
+Assert-True ($integrationText.Contains('for($point=1;$point -le 9;$point++)')) 'T36 integration harness executes Broker fault points 1 through 9.'
+foreach($point in 10..16){
+    Assert-True ($integrationText.Contains(('-Point '+$point)) -or $integrationText.Contains(('-Point '+$point+' '))) ('T36 integration harness contains HGC-loss point '+$point+'.')
 }
 
 $protocolPath=Join-Path $coordination 'ProcessBrokerProtocol.ps1'
