@@ -20,6 +20,7 @@ foreach($path in @($script:HgcPath,$script:ProviderPath)){
 }
 . $script:HgcPath
 . $script:ProviderPath
+$script:OwnerProcessIdentityCore=(Get-Command Get-LocalAIHgcOwnerProcessIdentity -CommandType Function).ScriptBlock
 
 $script:RestoreCore = (Get-Command Restore-LocalAIHgcProcessorPolicyTransaction -CommandType Function).ScriptBlock
 function Restore-LocalAIHgcProcessorPolicyTransaction {
@@ -51,6 +52,7 @@ function Write-LocalAIHgcAtomicJson {
     [void]($script:JournalWriteCount++)
     [void]$script:Trace.Add(('JournalWrite:{0}:{1}' -f $script:JournalWriteCount,[string]$Value.State))
     if($script:FailJournalWriteAt -eq $script:JournalWriteCount){throw 'Injected journal write failure.'}
+    if(-not [string]::IsNullOrWhiteSpace([string]$script:FailJournalState) -and [string]$Value.State -eq $script:FailJournalState){throw ('Injected journal-state durability failure: '+$script:FailJournalState)}
     $copy=$Value
     if($script:CorruptJournalWriteAt -eq $script:JournalWriteCount){$copy=$Value.PSObject.Copy();$copy.State='InjectedReadbackCorruption'}
     $json=ConvertTo-LocalAIHgcCanonicalJson -Value $copy
@@ -70,10 +72,22 @@ function Add-LocalAIHgcJournalEvent {
     try{$stream=[System.IO.File]::Open($script:FixtureEventPath,[System.IO.FileMode]::Append,[System.IO.FileAccess]::Write,[System.IO.FileShare]::Read);$stream.Write($bytes,0,$bytes.Length);$stream.Flush($true)}
     finally{if($null -ne $stream){$stream.Dispose()}}
 }
-function Get-LocalAIHgcPowerActiveScheme { [void]$script:Trace.Add('PowerRead:ActiveScheme');return [Guid]$script:FakePower.ActiveScheme }
+function Get-TestFilePowerState { return (Get-Content -LiteralPath $script:PowerStateFile -Raw -Encoding UTF8 | ConvertFrom-Json) }
+function Save-TestFilePowerState { param($State) [System.IO.File]::WriteAllText($script:PowerStateFile,(ConvertTo-Json -InputObject $State -Depth 5 -Compress),[System.Text.UTF8Encoding]::new($false)) }
+function Get-LocalAIHgcPowerActiveScheme {
+    [void]$script:Trace.Add('PowerRead:ActiveScheme')
+    if(-not [string]::IsNullOrWhiteSpace([string]$script:PowerStateFile)){return [Guid](Get-TestFilePowerState).Scheme}
+    return [Guid]$script:FakePower.ActiveScheme
+}
 function Get-LocalAIHgcPowerIndex {
     param([Guid]$Scheme,[ValidateSet('AC','DC')][string]$Side)
     [void]$script:Trace.Add(('PowerRead:{0}' -f $Side))
+    if(-not [string]::IsNullOrWhiteSpace([string]$script:PowerStateFile)){
+        $state=Get-TestFilePowerState
+        $active=Get-TestActive
+        if($script:RestoreReadbackMismatchSide -eq $Side -and [string]$active.State -eq 'BenchmarkRestoreInProgress'){return [UInt32]$script:RestoreReadbackMismatchValue}
+        return [UInt32]$state.$Side
+    }
     $key=$Scheme.ToString()
     if(-not $script:FakePower.Values.ContainsKey($key)){throw 'Unknown fake power scheme.'}
     return [UInt32]$script:FakePower.Values[$key][$Side]
@@ -82,12 +96,24 @@ function Set-LocalAIHgcPowerIndex {
     param([Guid]$Scheme,[ValidateSet('AC','DC')][string]$Side,[ValidateRange(0,100)][UInt32]$Value)
     [void]$script:Trace.Add(('PowerWrite:{0}:{1}' -f $Side,$Value));[void]($script:PowerWriteCount++)
     if($script:FailPowerWriteSide -eq $Side){throw ('Injected '+$Side+' write failure.')}
+    if(-not [string]::IsNullOrWhiteSpace([string]$script:PowerStateFile)){
+        $active=Get-TestActive
+        $isRestore=([string]$active.State -eq 'BenchmarkRestoreInProgress' -and [string]$active.ProcessorPolicy.$Side.Status -eq 'RestoreIntent')
+        if($isRestore -and $script:FailRestoreWriteSide -eq $Side){throw ('Injected '+$Side+' restore-write failure.')}
+        $state=Get-TestFilePowerState
+        $actual=$Value
+        if($script:ReadbackMismatchSide -eq $Side){$actual=[UInt32]$script:ReadbackMismatchValue}
+        $state.$Side=[UInt32]$actual
+        $state.WriteCount=[int]$state.WriteCount+1
+        Save-TestFilePowerState $state
+        return
+    }
     $actual=$Value
     if($script:ReadbackMismatchSide -eq $Side){$actual=[UInt32]$script:ReadbackMismatchValue}
     $script:FakePower.Values[$Scheme.ToString()][$Side]=$actual
     if($script:SwitchSchemeAfterWriteSide -eq $Side){$script:FakePower.ActiveScheme=$script:OtherScheme}
 }
-function Get-LocalAIHgcOwnerProcessIdentity { param([int]$ProcessId) return $script:PriorOwnerProcessIdentity }
+function Get-LocalAIHgcOwnerProcessIdentity { param([int]$ProcessId) if($script:UseRealOwnerProcessIdentity){return (& $script:OwnerProcessIdentityCore -ProcessId $ProcessId)};return $script:PriorOwnerProcessIdentity }
 
 function New-TestOrigin { param([string]$WorkspaceId='workspace-fixture') return [pscustomobject]@{OriginKind='BenchmarkCampaign';RequestId=([Guid]::NewGuid().ToString('N'));WorkspaceId=$WorkspaceId;CampaignId='campaign-fixture';JobId='job-fixture';AttemptId='attempt-fixture';StageId='stage-fixture'} }
 function New-TestFreeActive {
@@ -130,14 +156,14 @@ function Reset-TestScenario {
     $script:Trace=New-Object System.Collections.ArrayList
     $script:JournalWriteCount=0;$script:PowerWriteCount=0
     $script:FailJournalWriteAt=0;$script:CorruptJournalWriteAt=0;$script:FailEventType='';$script:FailedEventInjected=$false
-    $script:CorruptJournal=$false;$script:FailPowerWriteSide='';$script:ReadbackMismatchSide='';$script:ReadbackMismatchValue=75;$script:SwitchSchemeAfterWriteSide=''
+    $script:CorruptJournal=$false;$script:FailPowerWriteSide='';$script:FailRestoreWriteSide='';$script:ReadbackMismatchSide='';$script:ReadbackMismatchValue=75;$script:RestoreReadbackMismatchSide='';$script:RestoreReadbackMismatchValue=74;$script:FailJournalState='';$script:PowerStateFile='';$script:UseRealOwnerProcessIdentity=$false;$script:SwitchSchemeAfterWriteSide=''
     $script:PriorOwnerProcessIdentity=[pscustomobject]@{QuerySucceeded=$true;Exists=$true;ProcessId=$PID;ProcessCreationFileTimeUtc=$creation;OwnerSid=$script:CurrentSid}
     $seed=New-TestFreeActive
     [System.IO.File]::WriteAllText($script:FixtureActivePath,(ConvertTo-LocalAIHgcCanonicalJson -Value $seed),[System.Text.UTF8Encoding]::new($false))
 }
 function Invoke-TestBenchmarkBegin { param([string]$WorkspaceRoot='C:\LocalAI-Test-A'); return Begin-LocalAIBenchmarkSession -WorkspaceRoot $WorkspaceRoot -Origin (New-TestOrigin -WorkspaceId $WorkspaceRoot) -MaximumPerformancePercent 80 -FrozenPolicyHash ('b'*64) -FrozenPlanHash ('a'*64) }
 function Get-TestActive { return (Get-Content -LiteralPath $script:FixtureActivePath -Raw -Encoding UTF8 | ConvertFrom-Json) }
-function Get-TestPowerValue { param([string]$Side,[Guid]$Scheme=$script:OriginalScheme); return [UInt32]$script:FakePower.Values[$Scheme.ToString()][$Side] }
+function Get-TestPowerValue { param([string]$Side,[Guid]$Scheme=$script:OriginalScheme); if(-not [string]::IsNullOrWhiteSpace([string]$script:PowerStateFile)){return [UInt32](Get-TestFilePowerState).$Side};return [UInt32]$script:FakePower.Values[$Scheme.ToString()][$Side] }
 
 function Test-MutexSecurityReadback {
     $mutexName='Global\LocalAI.P6A.SecurityFixture.'+[Guid]::NewGuid().ToString('N')
