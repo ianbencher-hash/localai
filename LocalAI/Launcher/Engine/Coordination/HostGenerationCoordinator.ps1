@@ -1336,11 +1336,14 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
         if(-not$ownsMutex){throw 'Restarted HGC cannot reacquire the host-wide mutex; reconciliation remains blocked.'}
         $journal=Read-LocalAIHgcJournal -JournalRoot $journalRoot
         $active=$journal.Active
-        if([string]$active.State -ne 'ProcessWorkloadInProgress' -or [string]$active.ProcessExecutionId -ne $ProcessExecutionId -or [string]$active.ProcessPrepareMessageId -ne $PrepareMessageId -or [string]$active.ProcessRecordSha256 -ne $ProcessRecordSha256){
+        $activeRecordHash=if($null -ne $active.PSObject.Properties['ProcessRecordSha256']){[string]$active.ProcessRecordSha256}else{''}
+        $activeObserverTransferred=if($null -ne $active.PSObject.Properties['ObserverTransferred']){[bool]$active.ObserverTransferred}else{$false}
+        $activeProcessRecord=if($null -ne $active.PSObject.Properties['ProcessStartedInJob']){$active.ProcessStartedInJob}else{$null}
+        if([string]$active.State -ne 'ProcessWorkloadInProgress' -or [string]$active.ProcessExecutionId -ne $ProcessExecutionId -or [string]$active.ProcessPrepareMessageId -ne $PrepareMessageId -or $activeRecordHash -ne $ProcessRecordSha256){
             throw 'Restart reconciliation does not match durable ProcessExecutionId, PrepareMessageId and ProcessStartedInJob hash.'
         }
         if([string]::IsNullOrWhiteSpace($ProcessRecordSha256)){
-            if([string]$active.ProcessLaunchIntentState -ne 'IntentCommitted' -or [int]$active.ResumeAuthorizationCommitCount -ne 0 -or [bool]$active.ObserverTransferred -or $null -ne $active.ProcessStartedInJob){
+            if([string]$active.ProcessLaunchIntentState -ne 'IntentCommitted' -or [int]$active.ResumeAuthorizationCommitCount -ne 0 -or $activeObserverTransferred -or $null -ne $activeProcessRecord){
                 throw 'Only a durable pre-send IntentCommitted record with no ProcessStartedInJob or observer may use the PrepareNotAccepted path.'
             }
         }else{
@@ -1395,6 +1398,10 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
             if([string]$verify.State -ne 'Free' -or [string]$verify.ProcessLaunchIntentState -ne 'NotAcceptedReconciled' -or [string]$verify.BrokerNotAcceptedProofSha256 -ne $proofHash){
                 throw 'HGC ProcessLaunchNotAccepted terminal readback failed.'
             }
+            return [pscustomobject]@{Status='PrepareNotAcceptedReconciled';ProcessExecutionId=$ProcessExecutionId;PrepareMessageId=$PrepareMessageId;BrokerInstanceId=$ExpectedBrokerInstanceId;BrokerNotAcceptedProofSha256=$proofHash;ProcessStartCount=0;ProcessCreatedCount=0;LeaseReleased=$true;GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true}
+            Close-LocalAIProcessBrokerConnection -Connection $connection
+            $connection=$null
+            $mutex.ReleaseMutex();$mutex.Dispose();$mutex=$null;$ownsMutex=$false
             return [pscustomobject]@{Status='PrepareNotAcceptedReconciled';ProcessExecutionId=$ProcessExecutionId;PrepareMessageId=$PrepareMessageId;BrokerInstanceId=$ExpectedBrokerInstanceId;BrokerNotAcceptedProofSha256=$proofHash;ProcessStartCount=0;ProcessCreatedCount=0;LeaseReleased=$true;GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true}
         }
         if([string]$p.BrokerInstanceId -ne $ExpectedBrokerInstanceId -or [string]$p.ProcessExecutionId -ne $ProcessExecutionId -or [string]$p.PrepareMessageId -ne $PrepareMessageId -or [string]$p.ProcessRecordSha256 -ne $ProcessRecordSha256){
