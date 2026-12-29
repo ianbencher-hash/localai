@@ -99,3 +99,66 @@ No P6-B/Broker work, benchmark generation, target ACL/enrollment operation, real
 - The full PR workflow is not green because the existing, out-of-scope pipeline integration test asserts the superseded P6-A stub. PM scope decision is required before modifying it.
 - CI does not establish target Windows power behavior, target mutex DACL/enrollment, target identity state, WFP, signing/revocation, or Broker custody. The P6-A test uses deterministic fixtures for target-only services and power APIs; only its disposable named-mutex DACL readback/contention is real Windows behavior.
 - No workstation, target, runtime, model, generation API, process launch, real power-setting write, campaign, Open WebUI or `E:\RAG` operation was performed.
+
+
+## Phase B — ProcessBroker primitive (Decision 46)
+
+**Scope:** source/CI only. This entry does not authorize target installation, runtime routing, inference, campaigns, QC, merge or release.
+
+### Authorized implementation paths
+
+- \`LocalAI/Launcher/Engine/Coordination/ProcessBrokerProtocol.ps1\` — fixed, versioned, size-bounded, canonical typed IPC messages; MessageId and payload SHA-256 validation; peer-identity native helpers.
+- \`LocalAI/Launcher/Engine/Coordination/ProcessFactory.ps1\` — Broker-private native factory. Uses explicit CreateProcessW with CREATE_SUSPENDED, STARTUPINFOEX HANDLE_LIST and creation-time PROC_THREAD_ATTRIBUTE_JOB_LIST; KILL_ON_JOB_CLOSE; breakaway disabled; sanitized environment; exact process/thread/job/pipe handle ownership; restricted observer-handle duplication; one ResumeThread implementation.
+- \`LocalAI/Launcher/Engine/Coordination/ProcessBrokerHost.ps1\` — fixed same-session named-pipe Broker. Authenticates HGC PID/creation time, OwnerSid, session, executable path/hash and HGC script path/hash; owns process handles, Job Objects, capture pipes, output spools and append-only Broker event journal. Accepts only the deterministic no-inference test fixtures in Phase B CI.
+- \`LocalAI/Launcher/Engine/Coordination/ProcessBrokerClient.ps1\` — HGC-side fixed-endpoint client. Authenticates the live Broker server identity and instance nonce; verifies restricted observer handles; does not import ProcessFactory or create processes.
+- \`LocalAI/Launcher/Engine/Coordination/HostGenerationCoordinator.ps1\` — internal fixture-only ProcessLaunchIntent, ProcessStartedInJob match, one-use ResumeAuthorizationCommitted/ResumeBoundaryRecorded acknowledgement, terminal evidence reconciliation, same-live-Broker restart attachment, and fail-closed unresolved state. Not called from PipelineEngine, PipelineRunner, GenerationGateway, Qwen/RustingStrata or StandaloneBenchmarks.
+- \`Tests/FirstRC/Test-ProcessBroker.ps1\` — PS5.1 parser/protocol/native-factory contract tests, including the generated HGC worker parser.
+- \`Tests/FirstRC/Test-ProcessBrokerIntegration.ps1\` — separate Broker and HGC worker process integration harness for T36 points 1–16, with disposable roots, mutexes, deterministic fixtures and CI-only fault barriers.
+- \`.github/workflows/test-first-rc-preflight.yml\` — executes both Broker test suites in the Windows PowerShell 5.1 job.
+- \`Tests/FirstRC/Test-PipelineIntegrationContract.ps1\` — explicit Phase B negative-route boundary checks.
+- This ledger.
+
+### Invariants and ownership
+
+1. ProcessFactory is private to BrokerHost. HGC-side code and protocol messages cannot invoke CreateProcessW, ResumeThread or arbitrary executable launch.
+2. The child is created suspended and contained in its Job at creation time. The Job has KILL_ON_JOB_CLOSE and no breakaway flags. The child receives only explicit standard handles; Broker owns stdout/stderr read ends and durable spools.
+3. HGC and Broker authenticate each other against the actual named-pipe peer process identity (PID and creation FILETIME), owner token SID, session, executable path/hash, package script path/hash, Broker instance ID and nonce.
+4. HGC receives only a duplicated observer handle with SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION (0x00101000). Process identity and exit are verified through that exact handle. No HGC PID reopen or process scan is used for recovery.
+5. Broker counters are tracked per ProcessExecutionId: ProcessFactory/CreateProcessW entry, successful return, ResumeThread API entry, ResumeThread API return, previous suspend count and actual resumption. Broker-global counters are separate and never substitute for per-workload counts.
+6. HGC commits ProcessLaunchIntent before sending Prepare. The Broker returns a negative PrepareNotAccepted proof only if the exact Prepare MessageId was never observed and no CreateProcessW call occurred. A seen-but-unretained MessageId is OutcomeUnknown, never NotAccepted.
+7. HGC persists ProcessStartedInJob before one-use ResumeAuthorizationCommitted and ResumeBoundaryRecorded. Broker calls ResumeThread at most once and records entry, API return and actual resumption separately.
+8. Broker terminal evidence is valid only after exact child exit, Job active process count zero, stdout/stderr capture complete, durable spool files, lengths and SHA-256. HGC cross-checks the terminal record against the exact restricted observer handle and the durable spool bytes.
+9. HGC restart reacquires the host mutex, authenticates the same live Broker instance, and queries by the original ProcessExecutionId and Prepare MessageId. It requires a fresh observer-handle transfer and exact record hash. If that Broker is missing or different, HGC persists BlockedUnresolved. No PID reopen/process-scan fallback.
+10. Any ambiguous IPC, resume, output, Job or journal outcome remains blocked. No automatic retry, duplicate CreateProcessW or second ResumeThread is allowed.
+11. Phase B has no generation permit. P6-A processor policy remains separate and policy-only. No model/runtime production route is wired to ProcessBroker.
+12. All ProcessBroker/T36 tests run only in the disposable hosted Windows CI harness. The two fixed fixture workloads are deterministic no-inference scripts, not application runtime commands.
+
+### T36 failure-injection crosswalk
+
+| Point | Injected boundary | Required disposition |
+|---:|---|---|
+| 1 | Broker receives Prepare / durable launch intent accepted, before CreateProcessW entry | No create call; HGC remains unresolved if Broker dies |
+| 2 | CreateProcessW call entry, before native result | One entry, no successful return; no retry |
+| 3 | CreateProcessW returns, before Job/identity/record verification | Exact Job kill-on-close containment; HGC unresolved if Broker dies |
+| 4 | ProcessStartedInJob durable, before HGC prepared handoff | No resume authorization; suspended child contained/terminated on Broker loss |
+| 5 | Prepared handoff and observer transfer, before HGC authorization | No resume authorization; HGC/Broker loss reconciles or blocks |
+| 6 | HGC durable one-use authorization/ack is sent, before Broker acknowledgement validation | No second authorization; Broker loss remains unresolved |
+| 7 | Broker ResumeThread API entry, before API return | Distinct entry evidence; never retry ResumeThread |
+| 8 | ResumeThread API returned, before durable return evidence | OutcomeUnknown until exact Broker/observer evidence can be reconciled |
+| 9 | Child/Job exit, before terminal evidence commit | No terminal success without Broker terminal record and output custody |
+| 10 | HGC exits after durable intent, before Prepare send | Only same-live-Broker PrepareNotAccepted proof may release the lane |
+| 11 | HGC exits after Broker prepared/contained response, before resume authorization | Suspended child cleanup and terminal reconciliation, no resume |
+| 12 | HGC exits after authorization commit, before ack reaches Broker | Broker/HGC reconcile exact state; no duplicate ResumeThread |
+| 13 | Broker terminates HGC after validating the acknowledgement, before ResumeThread | Broker completes the single authorized resume; new HGC reattaches to the same Broker |
+| 14 | Broker terminates HGC at ResumeThread API entry | No retry; same Broker/observer evidence determines actual outcome |
+| 15 | HGC exits after durable ResumeResult reconciliation | New HGC reattaches and completes terminal/output reconciliation |
+| 16 | HGC exits a second time after same-Broker reattachment | Third HGC process reattaches to the same Broker and completes the same workload |
+
+The Windows integration suite must print an explicit PASS marker for every point 1–16 and a total assertion count. T36 is not complete based on static source assertions alone.
+
+### Verification boundary / limitations
+
+- CI tests use real disposable Windows processes, native process handles, named pipes, Job Objects, file-backed test journals, and deterministic no-inference fixtures.
+- They do not test production model execution, Qwen/KoboldCpp routes, any generation permit, inference, campaign execution, target-machine enrollment/provisioning, protected target data or target ProgramData ACLs.
+- CI host identity is not target-device qualification. Production packaging/signing and protected ProgramData deployment remain separately qualified release concerns.
+- Phase C and Phase D remain unauthorized. PR32 remains open/draft/unmerged until separately directed.
