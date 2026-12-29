@@ -123,7 +123,12 @@ Assert-True (-not $brokerProtocol.Contains('CreateProcessW')) 'Typed Broker prot
 Assert-True ($brokerFactory.Contains('CREATE_SUSPENDED')) 'Private ProcessFactory creates suspended processes.'
 Assert-True ($brokerFactory.Contains('PROC_THREAD_ATTRIBUTE_JOB_LIST')) 'Private ProcessFactory attaches the Job at creation time.'
 Assert-True ($brokerFactory.Contains('KILL_ON_JOB_CLOSE')) 'Private ProcessFactory verifies Job kill-on-close.'
-Assert-True ($brokerFactory.Contains('0x00101000')) 'Observer transfer uses the restricted synchronize/query-information mask.'
+$observerQueryMaskDeclared = [regex]::IsMatch($brokerFactory,'(?m)\bprivate\s+const\s+uint\s+PROCESS_QUERY_LIMITED_INFORMATION\s*=\s*0x0*1000\b')
+Assert-True $observerQueryMaskDeclared 'ProcessFactory declares PROCESS_QUERY_LIMITED_INFORMATION as 0x1000.'
+$observerSynchronizeMaskDeclared = [regex]::IsMatch($brokerFactory,'(?m)\bprivate\s+const\s+uint\s+SYNCHRONIZE\s*=\s*0x0*100000\b')
+Assert-True $observerSynchronizeMaskDeclared 'ProcessFactory declares SYNCHRONIZE as 0x00100000.'
+$observerRightsPassedToDuplicate = [regex]::IsMatch($brokerFactory,'(?s)\buint\s+rights\s*=\s*(?:SYNCHRONIZE\s*\|\s*PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_QUERY_LIMITED_INFORMATION\s*\|\s*SYNCHRONIZE)\s*;\s*if\s*\(\s*!\s*DuplicateHandle\s*\(\s*GetCurrentProcess\s*\(\s*\)\s*,\s*sourceProcessHandle\s*,\s*target\.DangerousGetHandle\s*\(\s*\)\s*,\s*out\s+remote\s*,\s*rights\s*,')
+Assert-True $observerRightsPassedToDuplicate 'DuplicateHandle desired access is the bitwise OR of the two named observer-rights constants.'
 Assert-True ($brokerHgc.Contains('ProcessWorkloadInProgress')) 'HGC journals ProcessBroker work in a distinct host-lane state.'
 Assert-True ($brokerHgc.Contains('GenerationPermitted=$false')) 'HGC Broker fixture path explicitly retains no generation permit.'
 Assert-True ($brokerHgc.Contains('GenerationPermitIssued=$false')) 'HGC Broker fixture path explicitly records no permit issuance.'

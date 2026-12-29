@@ -137,7 +137,12 @@ Assert-True ($factoryText.Contains('JOB_LIST')) 'private ProcessFactory uses cre
 Assert-True ($factoryText.Contains('HANDLE_LIST')) 'private ProcessFactory uses explicit PROC_THREAD_ATTRIBUTE_HANDLE_LIST'
 Assert-True ($factoryText.Contains('JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE')) 'private ProcessFactory sets Job kill-on-close'
 Assert-True ($factoryText.Contains('DuplicateHandle')) 'private ProcessFactory transfers restricted observer handles'
-Assert-True ($factoryText.Contains('0x00101000')) 'observer handle access mask is exactly SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION'
+$observerQueryMaskDeclared = [regex]::IsMatch($factoryText,'(?m)\bprivate\s+const\s+uint\s+PROCESS_QUERY_LIMITED_INFORMATION\s*=\s*0x0*1000\b')
+Assert-True $observerQueryMaskDeclared 'ProcessFactory declares PROCESS_QUERY_LIMITED_INFORMATION as 0x1000.'
+$observerSynchronizeMaskDeclared = [regex]::IsMatch($factoryText,'(?m)\bprivate\s+const\s+uint\s+SYNCHRONIZE\s*=\s*0x0*100000\b')
+Assert-True $observerSynchronizeMaskDeclared 'ProcessFactory declares SYNCHRONIZE as 0x00100000.'
+$observerRightsPassedToDuplicate = [regex]::IsMatch($factoryText,'(?s)\buint\s+rights\s*=\s*(?:SYNCHRONIZE\s*\|\s*PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_QUERY_LIMITED_INFORMATION\s*\|\s*SYNCHRONIZE)\s*;\s*if\s*\(\s*!\s*DuplicateHandle\s*\(\s*GetCurrentProcess\s*\(\s*\)\s*,\s*sourceProcessHandle\s*,\s*target\.DangerousGetHandle\s*\(\s*\)\s*,\s*out\s+remote\s*,\s*rights\s*,')
+Assert-True $observerRightsPassedToDuplicate 'DuplicateHandle desired access is the bitwise OR of the two named observer-rights constants.'
 Assert-True ($factoryText.Contains('ResumeThread')) 'private ProcessFactory contains the sole native ResumeThread implementation'
 Assert-True (-not $factoryText.Contains('AssignProcessToJobObject')) 'private ProcessFactory has no post-creation Job assignment fallback'
 Assert-True (-not $factoryText.Contains('Start-Process')) 'private ProcessFactory does not use the PowerShell process launcher'
