@@ -1,0 +1,125 @@
+[CmdletBinding()]
+param()
+Set-StrictMode -Version 2.0
+$ErrorActionPreference='Stop'
+$root=Split-Path -Parent $PSScriptRoot
+$coordination=Join-Path $root 'LocalAI\Launcher\Engine\Coordination'
+$script:AssertionCount=0
+function Assert-True {param([bool]$Condition,[string]$Message);$script:AssertionCount++;if(-not$Condition){throw('ASSERTION FAILED: '+$Message)}}
+function Assert-Equal {param($Expected,$Actual,[string]$Message);$script:AssertionCount++;if([string]$Expected -cne [string]$Actual){throw("ASSERTION FAILED: $Message expected=[$Expected] actual=[$Actual]")}}
+function Assert-Throws {param([scriptblock]$Action,[string]$Message);$threw=$false;try{&$Action}catch{$threw=$true};Assert-True $threw $Message}
+foreach($name in @('ProcessBrokerProtocol.ps1','ProcessFactory.ps1','ProcessBrokerHost.ps1','ProcessBrokerClient.ps1')){
+    $path=Join-Path $coordination $name
+    Assert-True (Test-Path -LiteralPath $path -PathType Leaf) ('Broker source file exists: '+$name)
+    $tokens=$null;$errors=$null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$errors)
+    Assert-Equal 0 $errors.Count ('Windows PowerShell 5.1 parser accepts '+$name)
+}
+$protocolPath=Join-Path $coordination 'ProcessBrokerProtocol.ps1'
+$factoryPath=Join-Path $coordination 'ProcessFactory.ps1'
+$hostPath=Join-Path $coordination 'ProcessBrokerHost.ps1'
+$clientPath=Join-Path $coordination 'ProcessBrokerClient.ps1'
+$protocolText=Get-Content -LiteralPath $protocolPath -Raw
+$factoryText=Get-Content -LiteralPath $factoryPath -Raw
+$hostText=Get-Content -LiteralPath $hostPath -Raw
+$clientText=Get-Content -LiteralPath $clientPath -Raw
+. $protocolPath
+Assert-Equal 'LocalAI.ProcessBroker.v1' $script:LocalAIProcessBrokerPipeName 'protocol endpoint is fixed and versioned'
+Assert-Equal 1 $script:LocalAIProcessBrokerProtocolVersion 'protocol version is fixed to v1'
+Assert-Equal 65536 $script:LocalAIProcessBrokerMaximumMessageBytes 'protocol frame limit is fixed at 64 KiB'
+$payload=[pscustomobject]@{Zeta='last';Alpha='first';Sequence=7;Flags=@($true,$false)}
+$messageId=[Guid]::NewGuid().ToString('N')
+$message=New-LocalAIProcessBrokerMessage -MessageType Ping -MessageId $messageId -Payload $payload
+$stream=New-Object System.IO.MemoryStream
+Write-LocalAIProcessBrokerFrame -Stream $stream -Message $message
+$bytes=$stream.ToArray()
+$stream.Dispose()
+$readStream=New-Object System.IO.MemoryStream(,$bytes)
+$roundtrip=Read-LocalAIProcessBrokerFrame -Stream $readStream
+Assert-Equal 'Ping' $roundtrip.MessageType 'typed protocol round-trip preserves message type'
+Assert-Equal $messageId $roundtrip.MessageId 'typed protocol round-trip preserves MessageId'
+Assert-Equal $message.PayloadSha256 $roundtrip.PayloadSha256 'typed protocol round-trip preserves canonical payload hash'
+Assert-Equal 'first' $roundtrip.Payload.Alpha 'canonical payload retains Alpha value'
+Assert-Equal 'last' $roundtrip.Payload.Zeta 'canonical payload retains Zeta value'
+$readStream.Dispose()
+
+$tampered=New-LocalAIProcessBrokerMessage -MessageType Ping -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{Value='before'})
+$tampered.Payload.Value='after'
+$badStream=New-Object System.IO.MemoryStream
+Write-LocalAIProcessBrokerFrame -Stream $badStream -Message $tampered
+$badBytes=$badStream.ToArray();$badStream.Dispose()
+$badRead=New-Object System.IO.MemoryStream(,$badBytes)
+Assert-Throws { Read-LocalAIProcessBrokerFrame -Stream $badRead } 'tampered payload bytes fail canonical SHA-256 validation'
+$badRead.Dispose()
+
+$unsupported=New-LocalAIProcessBrokerMessage -MessageType ArbitraryProcessLaunch -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{})
+$unsupportedStream=New-Object System.IO.MemoryStream
+Write-LocalAIProcessBrokerFrame -Stream $unsupportedStream -Message $unsupported
+$unsupportedBytes=$unsupportedStream.ToArray();$unsupportedStream.Dispose()
+$unsupportedRead=New-Object System.IO.MemoryStream(,$unsupportedBytes)
+Assert-Throws { Read-LocalAIProcessBrokerFrame -Stream $unsupportedRead } 'unsupported message type is rejected before dispatch'
+$unsupportedRead.Dispose()
+
+$badId=[pscustomobject]@{ProtocolVersion=1;MessageType='Ping';MessageId='not-a-guid';Payload=[pscustomobject]@{};PayloadSha256=(Get-LocalAIProcessBrokerSha256 -Text '{}')}
+$badIdStream=New-Object System.IO.MemoryStream
+Write-LocalAIProcessBrokerFrame -Stream $badIdStream -Message $badId
+$badIdBytes=$badIdStream.ToArray();$badIdStream.Dispose()
+$badIdRead=New-Object System.IO.MemoryStream(,$badIdBytes)
+Assert-Throws { Read-LocalAIProcessBrokerFrame -Stream $badIdRead } 'noncanonical MessageId is rejected'
+$badIdRead.Dispose()
+
+$largePrefix=[BitConverter]::GetBytes([int]65537)
+$largeRead=New-Object System.IO.MemoryStream(,$largePrefix)
+Assert-Throws { Read-LocalAIProcessBrokerFrame -Stream $largeRead } 'oversized protocol frame is rejected before allocation'
+$largeRead.Dispose()
+
+$nonCanonicalId=[Guid]::NewGuid().ToString('N')
+$nonCanonicalPayload=[pscustomobject]@{Alpha='a';Zulu='z'}
+$nonCanonicalHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $nonCanonicalPayload)
+$unordered=[ordered]@{MessageId=$nonCanonicalId;MessageType='Ping';ProtocolVersion=1;Payload=$nonCanonicalPayload;PayloadSha256=$nonCanonicalHash}
+$unorderedJson=ConvertTo-Json -InputObject $unordered -Depth 16 -Compress
+$unorderedBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($unorderedJson)
+$unorderedFrame=[BitConverter]::GetBytes([int]$unorderedBytes.Length)+$unorderedBytes
+$unorderedRead=New-Object System.IO.MemoryStream(,$unorderedFrame)
+Assert-Throws { Read-LocalAIProcessBrokerFrame -Stream $unorderedRead } 'noncanonical frame property order is rejected'
+$unorderedRead.Dispose()
+
+$identity=[LocalAI.ProcessBroker.ProcessBrokerProtocolNative]::GetCurrentIdentity()
+Assert-True ($identity.ProcessId -eq $PID) 'native peer identity reports current process PID'
+Assert-True ($identity.ProcessCreationFileTimeUtc -gt 0) 'native peer identity reports process creation FILETIME'
+Assert-True (-not [string]::IsNullOrWhiteSpace([string]$identity.OwnerSid)) 'native peer identity reports token OwnerSid'
+Assert-True ($identity.SessionId -ge 0) 'native peer identity reports Windows session'
+Assert-True (Test-Path -LiteralPath $identity.ExecutablePath -PathType Leaf) 'native peer identity reports an existing executable path'
+Assert-Equal ((Get-FileHash -LiteralPath $identity.ExecutablePath -Algorithm SHA256).Hash.ToLowerInvariant()) $identity.ExecutableSha256 'native peer executable SHA-256 is independently reproducible'
+
+Assert-True ($factoryText.Contains('CreateProcessW')) 'private ProcessFactory owns native CreateProcessW'
+Assert-True ($factoryText.Contains('CREATE_SUSPENDED')) 'private ProcessFactory requires CREATE_SUSPENDED'
+Assert-True ($factoryText.Contains('EXTENDED_STARTUPINFO_PRESENT')) 'private ProcessFactory requires STARTUPINFOEX'
+Assert-True ($factoryText.Contains('JOB_LIST')) 'private ProcessFactory uses creation-time PROC_THREAD_ATTRIBUTE_JOB_LIST'
+Assert-True ($factoryText.Contains('HANDLE_LIST')) 'private ProcessFactory uses explicit PROC_THREAD_ATTRIBUTE_HANDLE_LIST'
+Assert-True ($factoryText.Contains('JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE')) 'private ProcessFactory sets Job kill-on-close'
+Assert-True ($factoryText.Contains('DuplicateHandle')) 'private ProcessFactory transfers restricted observer handles'
+Assert-True ($factoryText.Contains('SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION')) 'observer handle access mask is restricted'
+Assert-True ($factoryText.Contains('ResumeThread')) 'private ProcessFactory contains the sole native ResumeThread implementation'
+Assert-True (-not $factoryText.Contains('AssignProcessToJobObject')) 'private ProcessFactory has no post-creation Job assignment fallback'
+Assert-True (-not $factoryText.Contains('Start-Process')) 'private ProcessFactory does not use the PowerShell process launcher'
+Assert-True (-not $factoryText.Contains('ProcessStartInfo')) 'private ProcessFactory has no configurable ProcessStartInfo path'
+Assert-True (-not $clientText.Contains('ProcessFactory.ps1')) 'HGC-side ProcessBroker client never imports private ProcessFactory'
+Assert-True (-not $clientText.Contains('CreateProcessW')) 'HGC-side ProcessBroker client cannot invoke process creation'
+Assert-True (-not $protocolText.Contains('CreateProcessW')) 'typed protocol has no native process-creation surface'
+Assert-True ($hostText.Contains('DeterministicNoInference')) 'Broker Phase B CI host accepts only bounded deterministic no-inference fixtures'
+Assert-True ($hostText.Contains('stdout-stderr-exit7')) 'Broker fixture allowlist includes stdout/stderr/exit-code fixture'
+Assert-True ($hostText.Contains('descendant-custody')) 'Broker fixture allowlist includes descendant custody fixture'
+Assert-True (-not $hostText.Contains('Qwen')) 'Broker host is not wired to Qwen runtime routing'
+Assert-True (-not $hostText.Contains('KoboldCpp')) 'Broker host is not wired to KoboldCpp runtime routing'
+Assert-True (-not $hostText.Contains('GenerationPermitIssued=$true')) 'Broker host cannot issue a generation permit'
+Assert-True ($hostText.Contains('ResumeAuthorizationValidated')) 'Broker requires one validated durable ResumeBoundaryRecorded acknowledgement'
+Assert-True ($hostText.Contains('ResumeThreadApiEntered')) 'Broker records ResumeThread API entry separately'
+Assert-True ($hostText.Contains('ResumeThreadApiReturned')) 'Broker records ResumeThread API return separately'
+Assert-True ($hostText.Contains('ProcessResumedCount')) 'Broker maintains a separate actual-resumption counter'
+Assert-True ($hostText.Contains('CloseRemoteHandle')) 'Broker can close the remote duplicate if observer handoff fails'
+Assert-True ($protocolText.Contains('PayloadSha256')) 'protocol binds canonical payload hash'
+Assert-True ($protocolText.Contains('canonical form')) 'protocol rejects noncanonical frame encodings'
+Assert-True ($clientText.Contains('ExpectedBrokerInstanceId')) 'HGC can reattach only to an expected live Broker instance'
+Write-Host 'FIRST-RC PROCESSBROKER UNIT / STATIC CONTRACT TESTS PASS'
+Write-Host ('PROCESSBROKER_UNIT_ASSERTION_COUNT: ' + $script:AssertionCount)
