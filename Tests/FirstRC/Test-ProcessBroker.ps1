@@ -113,7 +113,7 @@ Assert-True ($factoryText.Contains('JOB_LIST')) 'private ProcessFactory uses cre
 Assert-True ($factoryText.Contains('HANDLE_LIST')) 'private ProcessFactory uses explicit PROC_THREAD_ATTRIBUTE_HANDLE_LIST'
 Assert-True ($factoryText.Contains('JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE')) 'private ProcessFactory sets Job kill-on-close'
 Assert-True ($factoryText.Contains('DuplicateHandle')) 'private ProcessFactory transfers restricted observer handles'
-Assert-True ($factoryText.Contains('SYNCHRONIZE|PROCESS_QUERY_LIMITED_INFORMATION')) 'observer handle access mask is restricted'
+Assert-True ($factoryText.Contains('0x00101000')) 'observer handle access mask is exactly SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION'
 Assert-True ($factoryText.Contains('ResumeThread')) 'private ProcessFactory contains the sole native ResumeThread implementation'
 Assert-True (-not $factoryText.Contains('AssignProcessToJobObject')) 'private ProcessFactory has no post-creation Job assignment fallback'
 Assert-True (-not $factoryText.Contains('Start-Process')) 'private ProcessFactory does not use the PowerShell process launcher'
