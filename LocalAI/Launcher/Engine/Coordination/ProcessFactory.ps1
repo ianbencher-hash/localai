@@ -8,7 +8,6 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using System.IO.Pipes;
-using System.IO.Pipes.Safe;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Security.Cryptography;
