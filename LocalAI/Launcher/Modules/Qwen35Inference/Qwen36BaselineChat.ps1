@@ -221,9 +221,83 @@ function Recover-Qwen36ConversationPendingRequest {
     return [pscustomobject]@{Status='RequestPending';Recovered=$false;Reason='Prepared request is awaiting lease recovery; no new generation is permitted.'}
 }
 
+function Get-Qwen36RuntimeIdentityForTurn {
+    param(
+        [Parameter(Mandatory=$true)][string]$StatePath,
+        [Parameter(Mandatory=$true)][string]$ExpectedApiBaseUri,
+        [Parameter(Mandatory=$true)][string]$ExpectedApiModelId,
+        [scriptblock]$RuntimeValidator=$null
+    )
+    if($null -ne $RuntimeValidator){$runtime=& $RuntimeValidator -StatePath $StatePath}
+    else{$runtime=Assert-Qwen36InteractiveRuntime -StatePath $StatePath}
+    if($null -eq $runtime){throw 'Runtime identity validator returned no runtime record.'}
+    if([string]$runtime.ApiBaseUri -cne $ExpectedApiBaseUri){throw 'The verified RustingStrata API endpoint differs from the console endpoint. Generation is blocked.'}
+    if([string]$runtime.ApiModelId -cne $ExpectedApiModelId){throw 'The verified Qwen API model differs from the console model. Generation is blocked.'}
+    if([int]$runtime.ContextTokens -ne 4096 -or [int]$runtime.Slots -ne 1){throw 'The verified runtime no longer satisfies the fixed 4096-context / one-slot contract.'}
+    return $runtime
+}
+
+function Recover-Qwen36ConversationUnknownAcknowledgement {
+    param([Parameter(Mandatory=$true)][string]$ConversationId,[string]$BasePath='')
+    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $prepared=@($conversation.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledgementPrepared'})
+    if($prepared.Count -eq 0){return [pscustomobject]@{Status='NoPendingAcknowledgement';Recovered=$false}}
+    $intent=$prepared[$prepared.Count-1]
+    $requestId=[string]$intent.Data.RequestId
+    $finalized=@($conversation.Events|Where-Object {
+        $eventRequestId=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+        ($eventRequestId -ceq $requestId) -and $_.EventType -eq 'RequestOutcomeUnknownAcknowledged'
+    })
+    if($finalized.Count -gt 0){
+        if([string]$conversation.Metadata.Status -ne 'Active'){
+            Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Recovered the durable acknowledgement of an unknown outcome; the request was not replayed.' -RequestId $requestId -BasePath $BasePath
+        }
+        return [pscustomobject]@{Status='Acknowledged';Recovered=$true;RequestId=$requestId}
+    }
+    $active=Get-Qwen36LeaseActive -BasePath $BasePath
+    if([string]$active.RequestId -cne $requestId -or [string]$active.ConversationId -cne $ConversationId){
+        throw 'The pending conversation acknowledgement does not match the durable global lease identity; generation remains blocked.'
+    }
+    if([string]$active.Status -eq 'OutcomeUnknown'){
+        Resolve-Qwen36UnknownLease -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $BasePath -ExpectedRequestId $requestId -ExpectedConversationId $ConversationId
+    }elseif([string]$active.Status -eq 'Free'){
+        $leasePaths=Get-Qwen36LeasePaths -BasePath $BasePath
+        $leaseEvents=@(Read-Qwen36EventLog -Path $leasePaths.EventsPath)
+        $globalAcknowledgement=@($leaseEvents|Where-Object {
+            $eventRequestId=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+            ($eventRequestId -ceq $requestId) -and $_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry'
+        })
+        if($globalAcknowledgement.Count -eq 0){throw 'Global lease is free but lacks the matching durable no-retry acknowledgement; generation remains blocked.'}
+    }else{
+        throw ('The lease is not in a recoverable acknowledgement state: '+[string]$active.Status)
+    }
+    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $finalized=@($conversation.Events|Where-Object {
+        $eventRequestId=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+        ($eventRequestId -ceq $requestId) -and $_.EventType -eq 'RequestOutcomeUnknownAcknowledged'
+    })
+    if($finalized.Count -eq 0){
+        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{RequestId=$requestId;AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true;RecoveredFromPreparedAcknowledgement=$true}) -BasePath $BasePath)
+    }
+    Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'The prior request remains unknown and was not replayed; its explicit no-retry acknowledgement is durable.' -RequestId $requestId -BasePath $BasePath
+    return [pscustomobject]@{Status='Acknowledged';Recovered=$true;RequestId=$requestId}
+}
+
 function Send-Qwen36ConversationTurn {
-    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$UserText,[Parameter(Mandatory=$true)][string]$ApiBaseUri,[Parameter(Mandatory=$true)][string]$ApiModelId,[string]$BasePath='')
+    param(
+        [Parameter(Mandatory=$true)][string]$ConversationId,
+        [Parameter(Mandatory=$true)][string]$UserText,
+        [Parameter(Mandatory=$true)][string]$StatePath,
+        [Parameter(Mandatory=$true)][string]$ApiBaseUri,
+        [Parameter(Mandatory=$true)][string]$ApiModelId,
+        [string]$BasePath='',
+        [scriptblock]$RuntimeValidator=$null,
+        [scriptblock]$CountTokenProvider=$null,
+        [scriptblock]$CompletionTransport=$null
+    )
     if([string]::IsNullOrWhiteSpace($UserText)){throw 'Message cannot be empty.'}
+    [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath)
+    $verifiedRuntime=Get-Qwen36RuntimeIdentityForTurn -StatePath $StatePath -ExpectedApiBaseUri $ApiBaseUri -ExpectedApiModelId $ApiModelId -RuntimeValidator $RuntimeValidator
     $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
     if([string]$conversation.Metadata.Status -eq 'RequestPending'){
         $recovery=Recover-Qwen36ConversationPendingRequest -ConversationId $ConversationId -BasePath $BasePath
@@ -241,7 +315,8 @@ function Send-Qwen36ConversationTurn {
         Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'ParityMismatch' -Reason (@($parity.Errors)-join '; ') -BasePath $BasePath
         throw ('Qwen count/completion message parity failed; no generation dispatched: '+(@($parity.Errors)-join '; '))
     }
-    $inputTokens=Get-Qwen36InputTokenCount -ApiBaseUri $ApiBaseUri -CountRequest $countRequest
+    if($null -ne $CountTokenProvider){$inputTokens=[int](& $CountTokenProvider -ApiBaseUri $ApiBaseUri -CountRequest $countRequest)}
+    else{$inputTokens=Get-Qwen36InputTokenCount -ApiBaseUri $ApiBaseUri -CountRequest $countRequest}
     $budget=Get-Qwen36InteractiveContextBudget -InputTokens $inputTokens
     if(-not $budget.Fits){
         [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPreflightFailed' -Data ([ordered]@{InputTokens=$inputTokens;RequiredTokens=$budget.RequiredTokens;ContextTokens=$budget.ContextTokens;Reason='Request plus output budget, 384-token template reserve and 192-token safety margin exceeds 4096.'}) -BasePath $BasePath)
@@ -259,12 +334,22 @@ function Send-Qwen36ConversationTurn {
     }
     $lease=$leaseAdmission.Lease;$dispatchEntered=$false;$leaseFinalized=$false;$conversationTerminalWritten=$false
     try{
+        # Revalidate process ownership and the complete API identity contract immediately before dispatch.
+        $dispatchRuntime=Get-Qwen36RuntimeIdentityForTurn -StatePath $StatePath -ExpectedApiBaseUri $ApiBaseUri -ExpectedApiModelId $ApiModelId -RuntimeValidator $RuntimeValidator
+        if([string]$dispatchRuntime.ApiBaseUri -cne [string]$verifiedRuntime.ApiBaseUri -or [string]$dispatchRuntime.ApiModelId -cne [string]$verifiedRuntime.ApiModelId){
+            throw 'RustingStrata runtime identity changed between count preflight and generation dispatch.'
+        }
         $dispatchId=Start-Qwen36InteractiveDispatch -Lease $lease -Route '/v1/chat/completions'
         $dispatchEntered=$true
-        $encoding=New-Object System.Text.UTF8Encoding($false);$requestBytes=$encoding.GetBytes($completionRequest.RequestJson)
-        $http=Invoke-Qwen36InteractiveHttpRequest -Uri ($ApiBaseUri+'/v1/chat/completions') -RequestBytes $requestBytes -TimeoutSeconds 3600 -OnBytesCommitted {
+        $onBytesCommitted={
             param($ByteCount)
             Set-Qwen36InteractiveRequestBytesCommitted -Lease $lease -ByteCount $ByteCount
+        }.GetNewClosure()
+        if($null -ne $CompletionTransport){
+            $http=& $CompletionTransport -Uri ($ApiBaseUri+'/v1/chat/completions') -RequestJson $completionRequest.RequestJson -OnBytesCommitted $onBytesCommitted
+        }else{
+            $encoding=New-Object System.Text.UTF8Encoding($false);$requestBytes=$encoding.GetBytes($completionRequest.RequestJson)
+            $http=Invoke-Qwen36InteractiveHttpRequest -Uri ($ApiBaseUri+'/v1/chat/completions') -RequestBytes $requestBytes -TimeoutSeconds 3600 -OnBytesCommitted $onBytesCommitted
         }
         if($http.HttpStatus -lt 200 -or $http.HttpStatus -ge 300){
             [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;ResponseBody=$http.Body;Reason='Runtime returned a terminal HTTP error response; no retry was made.'}) -BasePath $BasePath)
@@ -340,13 +425,26 @@ function Send-Qwen36ConversationTurn {
 
 function Resolve-Qwen36ConversationUnknownOutcome {
     param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$Confirmation,[string]$BasePath='')
+    $required='I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
+    if($Confirmation -cne $required){throw 'Exact unknown-outcome acknowledgement text did not match; the conversation remains blocked.'}
     $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
-    if([string]$conversation.Metadata.Status -cne 'OutcomeUnknown'){throw 'This conversation is not marked OutcomeUnknown.'}
     $active=Get-Qwen36LeaseActive -BasePath $BasePath
-    if([string]$active.RequestId -cne [string]$conversation.Metadata.LastRequestId -or [string]$active.ConversationId -cne $ConversationId){throw 'The global unresolved lease does not match this conversation request.'}
-    Resolve-Qwen36UnknownLease -Confirmation $Confirmation -BasePath $BasePath
-    [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{RequestId=[string]$active.RequestId;AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true}) -BasePath $BasePath)
-    Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'The prior request remains unknown and was not replayed; the operator explicitly acknowledged the uncertainty.' -RequestId ([string]$active.RequestId) -BasePath $BasePath
+    $requestId=[string]$conversation.Metadata.LastRequestId
+    if([string]$conversation.Metadata.Status -eq 'Active'){
+        $already=@($conversation.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $requestId})
+        if($already.Count -gt 0){return}
+    }
+    if([string]$conversation.Metadata.Status -cne 'OutcomeUnknown' -and [string]$active.Status -ne 'Free'){
+        throw 'This conversation is not awaiting acknowledgement of an unknown outcome.'
+    }
+    if([string]$active.RequestId -cne $requestId -or [string]$active.ConversationId -cne $ConversationId){
+        throw 'The global unresolved lease does not match this conversation request.'
+    }
+    $prepared=@($conversation.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledgementPrepared' -and [string]$_.Data.RequestId -ceq $requestId})
+    if($prepared.Count -eq 0){
+        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -Data ([ordered]@{RequestId=$requestId;PreparedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true;Acknowledgement='User explicitly acknowledged that the request outcome is unknown and it must not be replayed.'}) -BasePath $BasePath)
+    }
+    [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath)
 }
 
 function Start-Qwen36ConversationConsole {
@@ -370,14 +468,14 @@ function Start-Qwen36ConversationConsole {
             '1' {
                 $conversation=New-Qwen36Conversation -BasePath $root
                 Write-Host ('Created conversation '+$conversation.Metadata.ConversationId) -ForegroundColor Green
-                Invoke-Qwen36ConversationConsole -ConversationId $conversation.Metadata.ConversationId -ApiBaseUri $runtime.ApiBaseUri -ApiModelId $runtime.ApiModelId -BasePath $root
+                Invoke-Qwen36ConversationConsole -ConversationId $conversation.Metadata.ConversationId -StatePath $StatePath -ApiBaseUri $runtime.ApiBaseUri -ApiModelId $runtime.ApiModelId -BasePath $root
             }
             '2' {
                 $items=@(Get-Qwen36ConversationList -BasePath $root)
                 if($items.Count -eq 0){Write-Host 'No saved conversations.' -ForegroundColor Yellow;continue}
                 foreach($item in $items){Write-Host ('{0}  {1}  {2}' -f $item.ConversationId,$item.Status,$item.UpdatedAtUtc)}
                 $id=Read-Host 'Conversation ID'
-                try{Invoke-Qwen36ConversationConsole -ConversationId $id -ApiBaseUri $runtime.ApiBaseUri -ApiModelId $runtime.ApiModelId -BasePath $root}catch{Write-Host $_.Exception.Message -ForegroundColor Red;[void](Read-Host 'Press Enter')}
+                try{Invoke-Qwen36ConversationConsole -ConversationId $id -StatePath $StatePath -ApiBaseUri $runtime.ApiBaseUri -ApiModelId $runtime.ApiModelId -BasePath $root}catch{Write-Host $_.Exception.Message -ForegroundColor Red;[void](Read-Host 'Press Enter')}
             }
             '3' {
                 $id=Read-Host 'Conversation ID'
@@ -398,7 +496,7 @@ function Start-Qwen36ConversationConsole {
 }
 
 function Invoke-Qwen36ConversationConsole {
-    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$ApiBaseUri,[Parameter(Mandatory=$true)][string]$ApiModelId,[string]$BasePath='')
+    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$StatePath,[Parameter(Mandatory=$true)][string]$ApiBaseUri,[Parameter(Mandatory=$true)][string]$ApiModelId,[string]$BasePath='')
     $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
     Write-Host ''
     Write-Host ('Conversation '+$ConversationId+' | Status '+$conversation.Metadata.Status) -ForegroundColor Cyan
@@ -413,7 +511,7 @@ function Invoke-Qwen36ConversationConsole {
         if($inputText -ceq '/back'){return}
         if([string]::IsNullOrWhiteSpace($inputText)){continue}
         try{
-            $result=Send-Qwen36ConversationTurn -ConversationId $ConversationId -UserText $inputText -ApiBaseUri $ApiBaseUri -ApiModelId $ApiModelId -BasePath $BasePath
+            $result=Send-Qwen36ConversationTurn -ConversationId $ConversationId -UserText $inputText -StatePath $StatePath -ApiBaseUri $ApiBaseUri -ApiModelId $ApiModelId -BasePath $BasePath
             Write-Host ''
             Write-Host $result.Text -ForegroundColor Green
             Write-Host ('[tokens '+$result.InputTokens+' + 768 output + 384 template reserve + 192 safety; context 4096]') -ForegroundColor DarkGray

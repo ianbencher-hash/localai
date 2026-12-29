@@ -76,6 +76,171 @@ try{
     Assert-True ($exact.Fits -and $exact.RequiredTokens -eq 4096 -and $exact.RemainingTokens -eq 0) 'Exact 4096-token budget boundary is accepted.'
     Assert-True (-not $over.Fits -and $over.RequiredTokens -eq 4097 -and $over.ContextTokens -eq 4096) 'One token over the fixed context is rejected.'
 
+    # Exercise the complete production Send-Qwen36ConversationTurn path with synthetic transports.
+    $script:syntheticRuntimeChecks=0
+    $script:syntheticCountCalls=New-Object System.Collections.ArrayList
+    $script:syntheticCompletionCalls=New-Object System.Collections.ArrayList
+    $runtimeValidator={
+        param($StatePath)
+        $script:syntheticRuntimeChecks++
+        return [pscustomobject]@{
+            ApiBaseUri='http://127.0.0.1:8081'
+            ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL'
+            ContextTokens=4096
+            Slots=1
+        }
+    }
+    $countProvider={
+        param($ApiBaseUri,$CountRequest)
+        if($ApiBaseUri -cne 'http://127.0.0.1:8081'){throw 'Synthetic count provider received an unexpected API base URI.'}
+        [void]$script:syntheticCountCalls.Add($CountRequest)
+        return 128
+    }
+    $successTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        if($Uri -cne 'http://127.0.0.1:8081/v1/chat/completions'){throw ('Unexpected synthetic completion URI: '+$Uri)}
+        $parsed=ConvertFrom-Json -InputObject $RequestJson -ErrorAction Stop
+        [void]$script:syntheticCompletionCalls.Add($parsed)
+        $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+        & $OnBytesCommitted -ByteCount $requestBytes.Length
+        $answer='Synthetic answer '+$script:syntheticCompletionCalls.Count
+        $payload=[ordered]@{
+            choices=@([ordered]@{message=[ordered]@{role='assistant';content=$answer};finish_reason='stop'})
+            usage=[ordered]@{prompt_tokens=128}
+        }
+        $body=ConvertTo-Json -InputObject $payload -Depth 12 -Compress
+        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
+    }
+    $sendConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Synthetic end-to-end system prompt.'
+    $sendOne=Send-Qwen36ConversationTurn -ConversationId $sendConversation.Metadata.ConversationId -UserText 'First end-to-end user turn.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport
+    $sendTwo=Send-Qwen36ConversationTurn -ConversationId $sendConversation.Metadata.ConversationId -UserText 'Second end-to-end user turn.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport
+    Assert-True ($sendOne.Text -eq 'Synthetic answer 1' -and $sendTwo.Text -eq 'Synthetic answer 2') 'Actual send orchestration returns both synthetic assistant responses.'
+    Assert-True ($script:syntheticRuntimeChecks -eq 4) 'Runtime identity is revalidated before preflight and again before each generation dispatch.'
+    Assert-True ($script:syntheticCountCalls.Count -eq 2 -and $script:syntheticCompletionCalls.Count -eq 2) 'Two user turns each perform exactly one count request and one completion dispatch.'
+    $secondCountMessages=@($script:syntheticCountCalls[1].Body.messages)
+    $secondCompletionMessages=@($script:syntheticCompletionCalls[1].messages)
+    Assert-True ($secondCountMessages.Count -eq 3 -and $secondCompletionMessages.Count -eq 4) 'Second complete send carries the entire first turn plus the second user turn.'
+    Assert-True ($secondCountMessages[0].content -eq 'First end-to-end user turn.' -and $secondCountMessages[1].content -eq 'Synthetic answer 1' -and $secondCountMessages[2].content -eq 'Second end-to-end user turn.') 'Second count-token payload contains the exact ordered conversation history.'
+    Assert-True ($secondCompletionMessages[0].role -eq 'system' -and $secondCompletionMessages[1].content -eq 'First end-to-end user turn.' -and $secondCompletionMessages[3].content -eq 'Second end-to-end user turn.') 'Second completion payload carries matching system and full ordered history.'
+    $sendHistory=@(Get-Qwen36ConversationHistory -ConversationId $sendConversation.Metadata.ConversationId -BasePath $root)
+    Assert-True ($sendHistory.Count -eq 4 -and $sendHistory[3].content -eq 'Synthetic answer 2') 'Both actual sends are durably saved and reopen as complete history.'
+    $sendConversationEvents=@(Get-Qwen36Conversation -ConversationId $sendConversation.Metadata.ConversationId -BasePath $root).Events
+    $sendRequestIds=@($sendConversationEvents|Where-Object {$_.EventType -eq 'RequestPrepared'}|ForEach-Object {[string]$_.Data.RequestId})
+    $sendLeaseEvents=@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)|Where-Object {$sendRequestIds -contains [string]$_.Data.RequestId})
+    Assert-True (@($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveDispatchStarted'}).Count -eq 2) 'Exactly one generation dispatch is recorded for each successful send.'
+    Assert-True (@($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveRequestBytesCommitted'}).Count -eq 2 -and @($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveCompleted'}).Count -eq 2) 'Both successful sends commit request bytes and finish with durable terminal lease events.'
+
+    # Context rejection runs through Send itself and must not acquire/dispatch a generation.
+    $overContextConversation=New-Qwen36Conversation -BasePath $root
+    $overContextCount={param($ApiBaseUri,$CountRequest) return 2753}
+    $script:overContextCompletionCalls=0
+    $mustNotDispatch={param($Uri,$RequestJson,$OnBytesCommitted) $script:overContextCompletionCalls++;throw 'Completion transport must not be called for over-context requests.'}
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $overContextConversation.Metadata.ConversationId -UserText 'Too long for the fixed context.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $overContextCount -CompletionTransport $mustNotDispatch
+    } 'Actual send path rejects over-context input before generation.'
+    $overEvents=@(Get-Qwen36Conversation -ConversationId $overContextConversation.Metadata.ConversationId -BasePath $root).Events
+    Assert-True ($script:overContextCompletionCalls -eq 0 -and @($overEvents|Where-Object {$_.EventType -eq 'RequestPreflightFailed'}).Count -eq 1) 'Over-context send records preflight failure and performs no completion dispatch.'
+
+    # A runtime identity change between count and completion must fail closed before dispatch.
+    $driftConversation=New-Qwen36Conversation -BasePath $root
+    $script:driftValidationCalls=0
+    $driftValidator={
+        param($StatePath)
+        $script:driftValidationCalls++
+        if($script:driftValidationCalls -ge 2){throw 'Synthetic runtime identity changed before generation dispatch.'}
+        return [pscustomobject]@{ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ContextTokens=4096;Slots=1}
+    }
+    $script:driftCompletionCalls=0
+    $driftTransport={param($Uri,$RequestJson,$OnBytesCommitted) $script:driftCompletionCalls++;throw 'Drifted runtime must not receive a generation request.'}
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $driftConversation.Metadata.ConversationId -UserText 'Runtime identity drift test.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $driftValidator -CountTokenProvider $countProvider -CompletionTransport $driftTransport
+    } 'Actual send revalidates runtime identity immediately before dispatch.'
+    $driftLease=Get-Qwen36LeaseActive -BasePath $root
+    Assert-True ($script:driftValidationCalls -eq 2 -and $script:driftCompletionCalls -eq 0 -and $driftLease.Status -eq 'Free') 'Runtime drift releases only a pre-dispatch lease and sends no generation.'
+
+    # Hold the actual named mutex in another process and verify Send returns Busy without dispatch.
+    $busySendConversation=New-Qwen36Conversation -BasePath $root
+    $holdResultPath=Join-Path $root 'send-busy-holder.json'
+    $holdReleasePath=Join-Path $root 'send-busy-release.signal'
+    $holdArguments=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',[string]$busySendConversation.Metadata.ConversationId,'-RequestId','send-busy-holder','-Mode','HoldForBusy','-ResultPath',$holdResultPath,'-ReleasePath',$holdReleasePath)
+    $holdProcess=Start-Process -FilePath $powerShellExe -ArgumentList $holdArguments -PassThru -WindowStyle Hidden
+    try{
+        $holdDeadline=[DateTime]::UtcNow.AddSeconds(15)
+        while(-not(Test-Path -LiteralPath $holdResultPath -PathType Leaf) -and -not $holdProcess.HasExited -and [DateTime]::UtcNow -lt $holdDeadline){Start-Sleep -Milliseconds 100}
+        Assert-True (Test-Path -LiteralPath $holdResultPath -PathType Leaf) 'Separate worker acquired the named lease before testing Send Busy.'
+        $holdResult=Get-Content -LiteralPath $holdResultPath -Raw -Encoding UTF8|ConvertFrom-Json
+        Assert-True ($holdResult.Status -eq 'Admitted') 'Separate Busy-holder process was admitted.'
+        $beforeBusyCompletionCount=$script:syntheticCompletionCalls.Count
+        Assert-Throws {
+            Send-Qwen36ConversationTurn -ConversationId $busySendConversation.Metadata.ConversationId -UserText 'This request must be Busy.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport
+        } 'Actual Send path fails closed when another participating process owns the generation lease.'
+        Assert-True ($script:syntheticCompletionCalls.Count -eq $beforeBusyCompletionCount) 'Busy send does not enter the completion transport or dispatch generation.'
+    }finally{
+        Set-Content -LiteralPath $holdReleasePath -Value 'release' -Encoding ASCII
+        if(-not $holdProcess.HasExited){[void]$holdProcess.WaitForExit(15000)}
+    }
+
+    # Actual send transport ambiguity after bytes commit must persist OutcomeUnknown and never replay.
+    $unknownSendConversation=New-Qwen36Conversation -BasePath $root
+    $script:ambiguousTransportCalls=0
+    $ambiguousTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $script:ambiguousTransportCalls++
+        $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+        & $OnBytesCommitted -ByteCount $requestBytes.Length
+        throw 'Synthetic connection loss after request bytes were committed.'
+    }
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $unknownSendConversation.Metadata.ConversationId -UserText 'Ambiguous request must never be replayed.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $ambiguousTransport
+    } 'Actual send marks a post-dispatch transport loss as unresolved.'
+    $unknownMetadata=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
+    $unknownActive=Get-Qwen36LeaseActive -BasePath $root
+    Assert-True ($unknownMetadata.Metadata.Status -eq 'OutcomeUnknown' -and $unknownActive.Status -eq 'OutcomeUnknown') 'Ambiguous actual send durably blocks both conversation and participating-client lease.'
+    $countCallsBeforeBlockedRetry=$script:syntheticCountCalls.Count
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $unknownSendConversation.Metadata.ConversationId -UserText 'Do not replay the previous request.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $ambiguousTransport
+    } 'A second actual send is refused while the original result is unresolved.'
+    Assert-True ($script:ambiguousTransportCalls -eq 1 -and $script:syntheticCountCalls.Count -eq $countCallsBeforeBlockedRetry) 'Unresolved request is never counted or dispatched again.'
+
+    # Simulate process death after the global lease is cleared but before conversation finalization.
+    $unknownRequestId=[string]$unknownMetadata.Metadata.LastRequestId
+    [void](Add-Qwen36ConversationEvent -ConversationId $unknownSendConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -Data ([ordered]@{RequestId=$unknownRequestId;PreparedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true;Acknowledgement='Synthetic test operator acknowledged unknown outcome; do not replay.'}) -BasePath $root)
+    Resolve-Qwen36UnknownLease -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root -ExpectedRequestId $unknownRequestId -ExpectedConversationId $unknownSendConversation.Metadata.ConversationId
+    $afterSimulatedCrash=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
+    Assert-True ($afterSimulatedCrash.Metadata.Status -eq 'OutcomeUnknown' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Free') 'Crash fixture is in the exact intermediate state: global lease cleared, conversation not finalized.'
+    $ackRecovery=Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
+    $afterAckRecovery=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
+    $ackEvents=@($afterAckRecovery.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -eq $unknownRequestId})
+    $globalAckEvents=@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)|Where-Object {$_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry' -and [string]$_.Data.RequestId -eq $unknownRequestId})
+    Assert-True ($ackRecovery.Status -eq 'Acknowledged' -and $afterAckRecovery.Metadata.Status -eq 'Active' -and $ackEvents.Count -eq 1) 'Recovery completes conversation acknowledgement after the simulated crash.'
+    Assert-True ($globalAckEvents.Count -eq 1) 'Unknown-outcome acknowledgement is idempotent and has one global durable acknowledgement.'
+    [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root)
+    Resolve-Qwen36ConversationUnknownOutcome -ConversationId $unknownSendConversation.Metadata.ConversationId -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root
+    $idempotentAckEvents=@((Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root).Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -eq $unknownRequestId})
+    Assert-True ($idempotentAckEvents.Count -eq 1) 'Repeating the explicit acknowledgement is idempotent and adds no duplicate journal event.'
+    Assert-True (@(Get-Qwen36ConversationHistory -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root).Count -eq 0) 'Acknowledging an unknown outcome does not invent or replay an assistant response.'
+    $postAckCountIndex=$script:syntheticCountCalls.Count
+    $continued=Send-Qwen36ConversationTurn -ConversationId $unknownSendConversation.Metadata.ConversationId -UserText 'Continue with a new request after acknowledgement.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport
+    $continuationMessages=@($script:syntheticCountCalls[$postAckCountIndex].Body.messages)
+    Assert-True ($continued.Text -like 'Synthetic answer*' -and $continuationMessages.Count -eq 1 -and $continuationMessages[0].content -eq 'Continue with a new request after acknowledgement.') 'A new post-acknowledgement turn continues without replaying the unknown user request.'
+
+    # A terminal HTTP response is preserved as failure and is never automatically retried.
+    $terminalConversation=New-Qwen36Conversation -BasePath $root
+    $script:terminalTransportCalls=0
+    $terminalTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $script:terminalTransportCalls++
+        $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+        & $OnBytesCommitted -ByteCount $requestBytes.Length
+        $body='{"error":"synthetic terminal failure"}'
+        return [pscustomobject]@{HttpStatus=503;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
+    }
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $terminalConversation.Metadata.ConversationId -UserText 'Terminal failure should be persisted.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $terminalTransport
+    } 'Actual send handles a terminal synthetic HTTP failure.'
+    $terminalReopened=Get-Qwen36Conversation -ConversationId $terminalConversation.Metadata.ConversationId -BasePath $root
+    Assert-True ($script:terminalTransportCalls -eq 1 -and $terminalReopened.Metadata.Status -eq 'Active' -and @($terminalReopened.Events|Where-Object {$_.EventType -eq 'RequestTerminalFailure'}).Count -eq 1) 'Terminal failure is durably recorded once and does not become an automatic retry.'
+
     # Tampering with a stored event is detected by the hash chain.
     $tamper=New-Qwen36Conversation -BasePath $root
     [void](Add-Qwen36ConversationEvent -ConversationId $tamper.Metadata.ConversationId -EventType 'TestRecord' -Data ([ordered]@{Value='OriginalValue'}) -BasePath $root)

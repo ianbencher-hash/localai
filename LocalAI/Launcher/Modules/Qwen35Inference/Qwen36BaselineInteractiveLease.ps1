@@ -222,7 +222,12 @@ function Complete-Qwen36InteractiveLease {
 }
 
 function Resolve-Qwen36UnknownLease {
-    param([Parameter(Mandatory=$true)][string]$Confirmation,[string]$BasePath='')
+    param(
+        [Parameter(Mandatory=$true)][string]$Confirmation,
+        [string]$BasePath='',
+        [string]$ExpectedRequestId='',
+        [string]$ExpectedConversationId=''
+    )
     $required='I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
     if ($Confirmation -cne $required) { throw 'Exact unknown-outcome acknowledgement did not match; the lease remains blocked.' }
     $paths=Get-Qwen36LeasePaths -BasePath $BasePath
@@ -233,10 +238,29 @@ function Resolve-Qwen36UnknownLease {
         catch [System.Threading.AbandonedMutexException] { $owns=$true }
         if (-not $owns) { throw 'Cannot reconcile while another participating interactive client holds the generation lane.' }
         $active=Get-Qwen36LeaseActive -BasePath $BasePath
-        if ([string]$active.Status -cne 'OutcomeUnknown') { throw ('No unresolved unknown outcome exists; current lease status='+[string]$active.Status) }
-        [void](Write-Qwen36LeaseEvent -BasePath $BasePath -EventType 'UnknownOutcomeAcknowledgedWithoutRetry' -Data ([ordered]@{RequestId=$active.RequestId;ConversationId=$active.ConversationId;DispatchId=$active.DispatchId;ResponseSha256=$active.ResponseSha256;AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o')}))
+        if(-not [string]::IsNullOrWhiteSpace($ExpectedRequestId) -and [string]$active.RequestId -cne $ExpectedRequestId){
+            throw 'The active lease request does not match the conversation acknowledgement intent.'
+        }
+        if(-not [string]::IsNullOrWhiteSpace($ExpectedConversationId) -and [string]$active.ConversationId -cne $ExpectedConversationId){
+            throw 'The active lease conversation does not match the conversation acknowledgement intent.'
+        }
+        $leaseEvents=@(Read-Qwen36EventLog -Path $paths.EventsPath)
+        $alreadyAcknowledged=@($leaseEvents|Where-Object {
+            $eventRequestId=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+            ($eventRequestId -ceq [string]$active.RequestId) -and $_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry'
+        })
+        if([string]$active.Status -eq 'Free'){
+            if($alreadyAcknowledged.Count -gt 0){return [pscustomobject]@{Status='AlreadyAcknowledged';RequestId=[string]$active.RequestId;ConversationId=[string]$active.ConversationId}}
+            throw 'Lease is free but has no matching durable no-retry acknowledgement; it cannot be reconciled automatically.'
+        }
+        if([string]$active.Status -cne 'OutcomeUnknown') { throw ('No unresolved unknown outcome exists; current lease status='+[string]$active.Status) }
+        if($alreadyAcknowledged.Count -eq 0){
+            [void](Write-Qwen36LeaseEvent -BasePath $BasePath -EventType 'UnknownOutcomeAcknowledgedWithoutRetry' -Data ([ordered]@{RequestId=$active.RequestId;ConversationId=$active.ConversationId;DispatchId=$active.DispatchId;ResponseSha256=$active.ResponseSha256;AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o')}))
+        }
+        # The conversation's acknowledgement intent is already durable before this global block is released.
         $active.Status='Free';$active.Outcome='OutcomeUnknownAcknowledged';$active.Reason='Operator acknowledged unknown outcome; no replay was made.'
         Set-Qwen36LeaseActive -State $active -BasePath $BasePath
+        return [pscustomobject]@{Status='Acknowledged';RequestId=[string]$active.RequestId;ConversationId=[string]$active.ConversationId}
     } finally {
         if ($owns) { try { $mutex.ReleaseMutex() } catch { } }
         $mutex.Dispose()
