@@ -140,6 +140,8 @@ function Write-T36Point1Diagnostics {
   ('ScriptStackTrace='+$workerErrorStackTrace)
   ('InnerException='+$workerErrorInner)
   ('AtomicWriteFailure='+$(if($null -ne $atomicFailure){ConvertTo-Json -InputObject $atomicFailure -Depth 8 -Compress}else{'<none>'}))
+  ('AtomicReplaceCallCount='+[string](Get-T36Property $Worker.Result 'AtomicReplaceCallCount' 0))
+  ('AtomicReplaceCalls='+$(ConvertTo-Json -InputObject (Get-T36Property $Worker.Result 'AtomicReplaceCalls' @()) -Depth 12 -Compress))
   ('ExceptionText='+$workerErrorExceptionText)
   $workerError
   'HGC.WorkerResultError.END'
@@ -301,29 +303,62 @@ function Get-T36Property {
  return $property.Value
 }
 $script:T36AtomicWriteFailure=$null
-$script:T36RealWriteAtomic=(Get-Item -LiteralPath Function:\Write-LocalAIHgcAtomicJson).ScriptBlock
-function Write-LocalAIHgcAtomicJson {
- param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)]$Value)
- try{
-  & $script:T36RealWriteAtomic -Path $Path -Value $Value
- }catch{
-  $fullPath='';$parentPath='';$exists=$false;$directoryExists=$false
-  try{$fullPath=[IO.Path]::GetFullPath($Path)}catch{$fullPath='<GetFullPath failed: '+$_.Exception.Message+'>'}
-  try{$parentPath=Split-Path -Parent $Path}catch{$parentPath='<Split-Path failed: '+$_.Exception.Message+'>'}
-  try{$exists=Test-Path -LiteralPath $Path -PathType Leaf}catch{}
-  try{$directoryExists=Test-Path -LiteralPath $parentPath -PathType Container}catch{}
-  $script:T36AtomicWriteFailure=[pscustomobject]@{
-   Path=[string]$Path;PathLength=[int]([string]$Path).Length;FullPath=[string]$fullPath
-   ParentPath=[string]$parentPath;TargetFileExists=[bool]$exists;ParentDirectoryExists=[bool]$directoryExists
-   ExceptionType=[string]$_.Exception.GetType().FullName;ExceptionMessage=[string]$_.Exception.Message
-   ScriptStackTrace=[string]$_.ScriptStackTrace;PositionMessage=[string]$_.InvocationInfo.PositionMessage
-   ExceptionText=[string]$_.Exception.ToString()
-  }
-  throw
- }
- $script:T36AtomicWriteCount++
- Write-T36JournalTrace -Kind 'HgcAtomicJsonFlushedAndReadBack' -Path $Path
+$script:T36AtomicReplaceCalls=New-Object System.Collections.ArrayList
+$script:T36HgcSourcePath=[IO.Path]::GetFullPath($hgcPath)
+$script:T36HgcSourceSha256=(Get-FileHash -LiteralPath $script:T36HgcSourcePath -Algorithm SHA256).Hash.ToLowerInvariant()
+$script:T36HgcReplaceLine=494
+$script:T36HgcReplaceLineText=[IO.File]::ReadAllLines($script:T36HgcSourcePath)[$script:T36HgcReplaceLine-1]
+if($script:T36HgcSourceSha256 -ne '4cdd1efdd880d13b1d267ab1b634eb33bfe00d19'){throw 'T36 HGC source SHA differs from the pinned dependency.'}
+if($script:T36HgcReplaceLineText -notmatch '^\s*\[System\.IO\.File\]::Replace\(\$temporaryPath,\$Path,\$null\)\s*$'){throw 'T36 HGC File.Replace call-site does not match the pinned three-argument expression.'}
+function Get-T36ReplacePathFacts {
+ param([Parameter(Mandatory=$true)][string]$Value)
+ $full='';$root='';$parent='';$exists=$false;$parentExists=$false
+ try{$full=[IO.Path]::GetFullPath($Value)}catch{$full='<GetFullPath failed: '+$_.Exception.Message+'>'}
+ try{$root=[IO.Path]::GetPathRoot($Value)}catch{$root='<GetPathRoot failed: '+$_.Exception.Message+'>'}
+ try{$parent=Split-Path -LiteralPath $Value -Parent -ErrorAction Stop}catch{$parent='<Split-Path failed: '+$_.Exception.Message+'>'}
+ try{$exists=[bool](Test-Path -LiteralPath $Value -PathType Leaf -ErrorAction Stop)}catch{}
+ try{$parentExists=[bool](Test-Path -LiteralPath $parent -PathType Container -ErrorAction Stop)}catch{}
+ return [pscustomobject]@{Value=[string]$Value;Length=[int]$Value.Length;RuntimeType=[string]$Value.GetType().FullName;FullPath=$full;PathRoot=$root;ParentPath=$parent;LeafExists=$exists;ParentDirectoryExists=$parentExists}
 }
+$captureAction={
+ try{
+  $frames=@(Get-PSCallStack)
+  $functionFrameFound=[bool](@($frames|Where-Object{[string]$_.FunctionName -eq 'Write-LocalAIHgcAtomicJson'}).Count -gt 0)
+  if(-not $functionFrameFound){throw 'Breakpoint call stack did not identify the live HGC writer function frame.'}
+  $sourceValue=Get-Variable -Name 'temporaryPath' -ValueOnly -ErrorAction Stop
+  $destinationValue=Get-Variable -Name 'Path' -ValueOnly -ErrorAction Stop
+  if($null -eq $sourceValue -or $null -eq $destinationValue){throw 'HGC call-site local argument resolved to null.'}
+  $source=Get-T36ReplacePathFacts -Value ([string]$sourceValue)
+  $destination=Get-T36ReplacePathFacts -Value ([string]$destinationValue)
+  $callStack=@($frames|ForEach-Object{[string]$_.FunctionName+'|'+[string]$_.ScriptName+'|'+[string]$_.ScriptLineNumber})
+  $call=[pscustomobject]@{
+   CaptureStatus='Captured';CaptureMechanism='WindowsPowerShell5.1 Set-PSBreakpoint line Action';LocalArgumentAccessConfirmed=$true
+   FunctionName='Write-LocalAIHgcAtomicJson';FunctionFrameFound=$functionFrameFound
+   CallSequence=[int]($script:T36AtomicReplaceCalls.Count+1);CapturedAtUtc=(Get-Date).ToUniversalTime().ToString('o');CallStack=$callStack
+   HgcSourcePath=$script:T36HgcSourcePath;HgcSourceSha256=$script:T36HgcSourceSha256;HgcCallSiteLine=494;HgcCallSiteText=$script:T36HgcReplaceLineText
+   TemporarySourcePath=$source.Value;TemporarySourcePathLength=$source.Length;TemporarySourcePathType=$source.RuntimeType
+   TemporarySourceFullPath=$source.FullPath;TemporarySourcePathRoot=$source.PathRoot;TemporarySourceParentPath=$source.ParentPath
+   TemporarySourceExists=$source.LeafExists;TemporarySourceParentExists=$source.ParentDirectoryExists
+   DestinationPath=$destination.Value;DestinationPathLength=$destination.Length;DestinationPathType=$destination.RuntimeType
+   DestinationFullPath=$destination.FullPath;DestinationPathRoot=$destination.PathRoot;DestinationParentPath=$destination.ParentPath
+   DestinationFileExists=$destination.LeafExists;DestinationParentExists=$destination.ParentDirectoryExists
+   BackupPathArgumentIndex=2;BackupPathExpression='$null';BackupPathValue=$null;BackupPathIsNull=$true;BackupPathType='<null>'
+  }
+  $script:T36AtomicWriteCount++
+ }catch{
+  $call=[pscustomobject]@{
+   CaptureStatus='LocalArgumentCaptureFailed';CaptureMechanism='WindowsPowerShell5.1 Set-PSBreakpoint line Action'
+   LocalArgumentAccessConfirmed=$false;FunctionName='Write-LocalAIHgcAtomicJson'
+   CallSequence=[int]($script:T36AtomicReplaceCalls.Count+1);CapturedAtUtc=(Get-Date).ToUniversalTime().ToString('o')
+   HgcSourcePath=$script:T36HgcSourcePath;HgcSourceSha256=$script:T36HgcSourceSha256;HgcCallSiteLine=494;HgcCallSiteText=$script:T36HgcReplaceLineText
+   CaptureErrorType=[string]$_.Exception.GetType().FullName;CaptureError=[string]$_.Exception.ToString()
+  }
+ }
+ [void]$script:T36AtomicReplaceCalls.Add($call)
+ $script:T36AtomicWriteFailure=$call
+}
+$script:T36AtomicReplaceBreakpoint=Set-PSBreakpoint -Script $script:T36HgcSourcePath -Line $script:T36HgcReplaceLine -Action $captureAction -ErrorAction Stop
+if($null -eq $script:T36AtomicReplaceBreakpoint){throw 'T36 could not install the HGC File.Replace line breakpoint.'}
 function Add-LocalAIHgcJournalEvent {
  param([Parameter(Mandatory=$true)][string]$JournalRoot,[Parameter(Mandatory=$true)]$Event)
  & $script:T36RealAddJournalEvent -JournalRoot $JournalRoot -Event $Event
@@ -353,6 +388,8 @@ try {
    ResumePreviousSuspendCount=[int]$fixture.ResumeResult.PreviousSuspendCount
    ActiveState=[string]$active.State;ProcessLaunchIntentState=[string]$active.ProcessLaunchIntentState
    HgcAtomicWriteCount=[int]$script:T36AtomicWriteCount;HgcJournalEventWriteCount=[int]$script:T36EventWriteCount
+   AtomicWriteFailure=$script:T36AtomicWriteFailure;AtomicReplaceCallCount=[int]$script:T36AtomicReplaceCalls.Count
+   AtomicReplaceCalls=@($script:T36AtomicReplaceCalls.ToArray())
    GenerationPermitted=[bool]$active.GenerationPermitted;GenerationPermitIssued=[bool]$active.GenerationPermitIssued;P6BRequired=[bool]$active.P6BRequired
   })
   exit 0
@@ -367,6 +404,8 @@ try {
     ActiveState=[string]$active.State;ProcessLaunchIntentState=[string]$active.ProcessLaunchIntentState
     GenerationPermitted=[bool]$active.GenerationPermitted;GenerationPermitIssued=[bool]$active.GenerationPermitIssued;P6BRequired=[bool]$active.P6BRequired
     HgcAtomicWriteCount=[int]$script:T36AtomicWriteCount;HgcJournalEventWriteCount=[int]$script:T36EventWriteCount
+   AtomicWriteFailure=$script:T36AtomicWriteFailure;AtomicReplaceCallCount=[int]$script:T36AtomicReplaceCalls.Count
+   AtomicReplaceCalls=@($script:T36AtomicReplaceCalls.ToArray())
    })
    exit 0
   }
@@ -389,6 +428,8 @@ try {
    ActiveDispatchId=[string]$active.ProcessDispatchId;GenerationPermitted=[bool]$active.GenerationPermitted
    GenerationPermitIssued=[bool]$active.GenerationPermitIssued;P6BRequired=[bool]$active.P6BRequired
    HgcAtomicWriteCount=[int]$script:T36AtomicWriteCount;HgcJournalEventWriteCount=[int]$script:T36EventWriteCount
+   AtomicWriteFailure=$script:T36AtomicWriteFailure;AtomicReplaceCallCount=[int]$script:T36AtomicReplaceCalls.Count
+   AtomicReplaceCalls=@($script:T36AtomicReplaceCalls.ToArray())
   }
   if([bool]$config.CompleteAfterRecovery){
    $terminal=$null
@@ -427,6 +468,8 @@ catch {
   ErrorExceptionText=[string]$_.Exception.ToString()
   ErrorInnerException=[string](Get-T36Property -Object $_.Exception.InnerException -Name 'Message' -Default '')
   AtomicWriteFailure=$script:T36AtomicWriteFailure
+  AtomicReplaceCallCount=[int]$script:T36AtomicReplaceCalls.Count
+  AtomicReplaceCalls=@($script:T36AtomicReplaceCalls.ToArray())
   ActiveState=[string](Get-T36Property -Object $active -Name 'State' -Default '')
   ProcessLaunchIntentState=[string](Get-T36Property -Object $active -Name 'ProcessLaunchIntentState' -Default '')
   ProcessExecutionId=[string](Get-T36Property -Object $active -Name 'ProcessExecutionId' -Default '')
@@ -438,6 +481,8 @@ catch {
   GenerationPermitIssued=[bool](Get-T36Property -Object $active -Name 'GenerationPermitIssued' -Default $false)
   P6BRequired=[bool](Get-T36Property -Object $active -Name 'P6BRequired' -Default $true)
   HgcAtomicWriteCount=[int]$script:T36AtomicWriteCount;HgcJournalEventWriteCount=[int]$script:T36EventWriteCount
+   AtomicWriteFailure=$script:T36AtomicWriteFailure;AtomicReplaceCallCount=[int]$script:T36AtomicReplaceCalls.Count
+   AtomicReplaceCalls=@($script:T36AtomicReplaceCalls.ToArray())
  }
  Write-T36WorkerResult $record
  exit 0
