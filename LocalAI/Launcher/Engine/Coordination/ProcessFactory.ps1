@@ -374,10 +374,11 @@ namespace LocalAI.ProcessBroker {
             SafeFileHandle target=OpenProcess(PROCESS_DUP_HANDLE,false,(uint)targetPid);
             if(target==null || target.IsInvalid) return;
             try {
-                IntPtr ignored;
+                IntPtr localDuplicate;
                 using(SafeFileHandle remote=new SafeFileHandle(new IntPtr(remoteHandle),false)) {
-                    DuplicateHandle(target.DangerousGetHandle(),remote,GetCurrentProcess(),out ignored,0,false,0x00000001);
+                    if(!DuplicateHandle(target.DangerousGetHandle(),remote,GetCurrentProcess(),out localDuplicate,0,false,0x00000001)) throw LastError("DuplicateHandle(DUPLICATE_CLOSE_SOURCE) failed.");
                 }
+                if(localDuplicate!=IntPtr.Zero) CloseHandle(localDuplicate);
             } finally { target.Dispose(); }
         }
         public static string GetProcessImagePathFromHandle(SafeFileHandle process) {
