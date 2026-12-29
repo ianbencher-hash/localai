@@ -110,7 +110,7 @@ function Write-T36Point1Diagnostics {
  param([string]$Label,$Broker,$Worker)
  $workerProcess=$Worker.Process
  $workerHasExited=$false;$workerProcessExit='<not exited>'
- if($null -ne $workerProcess){try{$workerProcess.Refresh();$workerHasExited=[bool]$workerProcess.HasExited;if($workerHasExited){$workerProcessExit=[string]$workerProcess.ExitCode}}catch{$workerProcessExit=('<process state read failed: '+$_.Exception.Message+')')}}
+ if($null -ne $workerProcess){try{$workerProcess.Refresh();$workerHasExited=[bool]$workerProcess.HasExited;if($workerHasExited){$workerProcessExit=[string]$workerProcess.ExitCode;if([string]::IsNullOrWhiteSpace($workerProcessExit)){$workerProcessExit=[string]$Worker.ExitCode}}}catch{$workerProcessExit=('<process state read failed: '+$_.Exception.Message+')')}}
  $brokerProcess=$Broker.Process
  $brokerHasExited=$false;$brokerProcessExit='<not exited>'
  if($null -ne $brokerProcess){try{$brokerProcess.Refresh();$brokerHasExited=[bool]$brokerProcess.HasExited;if($brokerHasExited){$brokerProcessExit=[string]$brokerProcess.ExitCode}}catch{$brokerProcessExit=('<process state read failed: '+$_.Exception.Message+')')}}
@@ -230,7 +230,8 @@ $hgcPath = Join-Path $env:GITHUB_WORKSPACE 'LocalAI\Launcher\Engine\Coordination
 if (-not (Test-Path -LiteralPath $hgcPath -PathType Leaf)) { throw 'Pinned HGC source is missing.' }
 New-Item -ItemType Directory -Path $workspaceRoot -Force | Out-Null
 . $hgcPath
-$script:T36ProvisioningSid = 'S-1-5-18'
+# Use a case-only provisioning SID distinct from the HGC's fixed SYSTEM ACL principal.
+$script:T36ProvisioningSid = 'S-1-5-32-544'
 $script:LocalAIHgcMutexName = 'Local\LocalAI.P6B.T36.' + [string]$config.CaseId
 $script:T36AtomicWriteCount = 0
 $script:T36EventWriteCount = 0
