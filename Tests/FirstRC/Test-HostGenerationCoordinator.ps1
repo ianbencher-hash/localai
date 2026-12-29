@@ -161,7 +161,8 @@ function Test-ProductionEnrollmentTrustFixtures {
         function Get-AuthenticodeSignature {
             param([string]$FilePath)
             $signer = $script:TrustFixtureCertificate
-            if ([string]::Equals($FilePath,$script:TrustFixturePath,[StringComparison]::OrdinalIgnoreCase) -and $script:TrustFixtureSignerMismatch) { $signer = $script:TrustFixtureOtherCertificate }
+            $filePathLower=$FilePath.TrimEnd('\').ToLowerInvariant()
+            if ($filePathLower.EndsWith('\config\trust\coordinationreleasetrust.psd1') -and $script:TrustFixtureSignerMismatch) { $signer = $script:TrustFixtureOtherCertificate }
             return [pscustomobject]@{Status='Valid';SignerCertificate=$signer}
         }
         function Test-LocalAIHgcExplicitAcl {
