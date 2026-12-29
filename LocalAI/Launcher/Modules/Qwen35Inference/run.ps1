@@ -37,6 +37,17 @@ $release189GatePath = Join-Path $stateRoot 'Qwen36RustingStrata189Gate.json'
 $release189StatePath = Join-Path $stateRoot 'Qwen36RustingStrata189Server.json'
 $experimentalBuildScript = Join-Path $WorkspaceRoot 'Tools\Qwen35RuntimeKit\Build_RustingStrataExperimental.ps1'
 
+$baselineConversationStorePath = Join-Path $ModuleRoot 'Qwen36BaselineConversationStore.ps1'
+$baselineInteractiveLeasePath = Join-Path $ModuleRoot 'Qwen36BaselineInteractiveLease.ps1'
+$baselineChatPath = Join-Path $ModuleRoot 'Qwen36BaselineChat.ps1'
+foreach ($baselinePath in @($baselineConversationStorePath,$baselineInteractiveLeasePath,$baselineChatPath)) {
+    if (-not (Test-Path -LiteralPath $baselinePath -PathType Leaf)) { throw ('Required experimental Qwen chat component is missing: '+$baselinePath) }
+}
+. $baselineConversationStorePath
+. $baselineInteractiveLeasePath
+. $baselineChatPath
+
+
 function Get-ModelRootPath {
     $relative = 'Models\GGUF'
     if ($launcherConfig.PSObject.Properties.Name -contains 'ModelRoot' -and -not [string]::IsNullOrWhiteSpace([string]$launcherConfig.ModelRoot)) { $relative = [string]$launcherConfig.ModelRoot }
@@ -598,6 +609,7 @@ while ($true) {
     Write-Host ' 19. Start Qwen3.6 on RustingStrata v1.8.9; reuse accepted smoke (no inference)'
     Write-Host ' 20. Unload Qwen3.6 and stop the exact owned RustingStrata 1.8.9 process'
     Write-Host ' 21. Run short RustingStrata 1.8.9 technical benchmark'
+    Write-Host ' 22. Experimental multi-turn Qwen3.6 chat (requires the 1.8.9 server already running)'
     Write-Host '  0. Return to main launcher'
     Write-Host ''
     $choice = Read-Host 'Select an option'
@@ -624,6 +636,7 @@ while ($true) {
             '19' { Start-RustingStrata189Qwen36; [void](Read-Host 'Press Enter to return') }
             '20' { Stop-RustingStrata189Qwen36; [void](Read-Host 'Press Enter to return') }
             '21' { Run-RustingStrata189TechnicalBenchmark; [void](Read-Host 'Press Enter to return') }
+            '22' { Start-Qwen36ConversationConsole -StatePath $release189StatePath; [void](Read-Host 'Press Enter to return') }
             '0' { return }
             default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 }
         }

@@ -1,0 +1,82 @@
+name: Baseline Qwen3.6 chat and conversation persistence
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - baseline-qwen-chat-rpg-2026-12-29
+    paths:
+      - "LocalAI/Launcher/Modules/Qwen35Inference/**"
+      - "Tests/Baseline/**"
+      - "LocalAI/Documentation/EXPERIMENTAL_QWEN36_INTERACTIVE_CHAT.md"
+      - ".github/workflows/test-baseline-qwen-chat-rpg.yml"
+  pull_request:
+    branches:
+      - baseline-qwen-chat-rpg-2026-12-29
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-51:
+    runs-on: windows-latest
+    steps:
+      - name: Check out exact baseline source with parent history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Parse new interactive source and Qwen module entry with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
+          }
+          $paths = @(
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineConversationStore.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/run.ps1",
+            "Tests/Baseline/Test-Qwen36ChatPersistence.ps1",
+            "Tests/Baseline/Qwen36LeaseWorker.ps1"
+          )
+          foreach ($relative in $paths) {
+            $path = Join-Path $PWD $relative
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ("Required source missing: " + $relative) }
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            if (@($errors).Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ("{0}:{1}:{2}: {3}" -f $relative, $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Message) }
+              throw ("Windows PowerShell 5.1 parser failed: " + $relative)
+            }
+            Write-Host ("PASS: {0}" -f $relative) -ForegroundColor Green
+          }
+          $modulePath = Join-Path $PWD "LocalAI/Launcher/Modules/Qwen35Inference/module.json"
+          $module = Get-Content -LiteralPath $modulePath -Raw -Encoding UTF8 | ConvertFrom-Json
+          foreach ($relative in $module.RequiredPaths) {
+            $path = Join-Path (Join-Path $PWD "LocalAI") $relative
+            if (-not (Test-Path -LiteralPath $path)) { throw ("Qwen module registration points to a missing path: " + $relative) }
+          }
+          Write-Host "PASS: Qwen module metadata and every RequiredPaths entry resolve." -ForegroundColor Green
+
+      - name: Run synthetic conversation, request parity, context, lease and crash recovery tests
+        shell: powershell
+        run: |
+          & ".\Tests\Baseline\Test-Qwen36ChatPersistence.ps1"
+          if ($LASTEXITCODE -ne 0) { throw ("Baseline Qwen3.6 synthetic tests failed with exit code {0}." -f $LASTEXITCODE) }
+
+      - name: Enforce source boundary against PR8 parent
+        shell: powershell
+        run: |
+          $parent = "64e15eebab04608872ad076198a9189541f9000f"
+          $protected = @(
+            "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
+            "LocalAI/Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1",
+            "LocalAI/Config/InferenceRuntimes/Qwen35RuntimeRegistry.json",
+            "LocalAI/Config/Benchmarks"
+          )
+          & git diff --exit-code $parent HEAD -- $protected
+          if ($LASTEXITCODE -ne 0) { throw "Protected Qwen lifecycle, benchmark engine/manifests or runtime registry changed." }
+          Write-Host "PASS: protected PR8 runtime lifecycle, benchmark engine/configuration and runtime registry are unchanged." -ForegroundColor Green

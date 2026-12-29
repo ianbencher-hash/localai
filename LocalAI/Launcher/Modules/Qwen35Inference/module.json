@@ -15,6 +15,9 @@
     "Launcher\\Modules\\Qwen35Inference\\RustingStrataLifecycle.ps1",
     "Launcher\\Modules\\Qwen35Inference\\Hash_Qwen36Model.ps1",
     "Tools\\Qwen35RuntimeKit\\Build_RustingStrataExperimental.ps1",
-    "Launcher\\Modules\\Qwen35Inference\\Qwen4RustingStrataLifecycle.ps1"
+    "Launcher\\Modules\\Qwen35Inference\\Qwen4RustingStrataLifecycle.ps1",
+    "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineConversationStore.ps1",
+    "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineInteractiveLease.ps1",
+    "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineChat.ps1"
   ]
 }
