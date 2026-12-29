@@ -29,17 +29,22 @@ function Write-Qwen36AtomicJson {
     param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)]$Value)
     $directory = Split-Path -Parent $Path
     if (-not (Test-Path -LiteralPath $directory -PathType Container)) { New-Item -ItemType Directory -Path $directory -Force | Out-Null }
-    $temporary = Join-Path $directory ('.' + [IO.Path]::GetFileName($Path) + '.' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    $nonce=[Guid]::NewGuid().ToString('N')
+    $temporary = Join-Path $directory ('.' + [IO.Path]::GetFileName($Path) + '.' + $nonce + '.tmp')
+    $backup = Join-Path $directory ('.' + [IO.Path]::GetFileName($Path) + '.' + $nonce + '.bak')
     $encoding = New-Object System.Text.UTF8Encoding($false)
     $bytes = $encoding.GetBytes((ConvertTo-Qwen36CompactJson -Value $Value))
+    $replacementSucceeded=$false
     try {
         [IO.File]::WriteAllBytes($temporary,$bytes)
-        if (Test-Path -LiteralPath $Path -PathType Leaf) { [IO.File]::Replace($temporary,$Path,$null) }
+        if (Test-Path -LiteralPath $Path -PathType Leaf) { [IO.File]::Replace($temporary,$Path,$backup) }
         else { [IO.File]::Move($temporary,$Path) }
         $readBack = [IO.File]::ReadAllBytes($Path)
         if ((Get-Qwen36Sha256Bytes -Bytes $readBack) -ne (Get-Qwen36Sha256Bytes -Bytes $bytes)) { throw ('Atomic JSON readback hash mismatch: ' + $Path) }
+        $replacementSucceeded=$true
     } finally {
         if (Test-Path -LiteralPath $temporary -PathType Leaf) { Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue }
+        if ($replacementSucceeded -and (Test-Path -LiteralPath $backup -PathType Leaf)) { Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue }
     }
 }
 function Get-Qwen36EventBaseRecord {
