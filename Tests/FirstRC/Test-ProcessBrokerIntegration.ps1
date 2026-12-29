@@ -19,6 +19,9 @@ $script:Point1CheckpointOnly=(
  $env:GITHUB_HEAD_REF -in @('first-rc-p6b-t36-staging-2026-12-29','first-rc-hgc-nullstring-fix-2026-12-29')
 )
 function Assert-T36 {param([bool]$Condition,[string]$Message);$script:AssertionCount++;if(-not $Condition){throw('T36_ASSERTION_FAILED: '+$Message)};Write-Host('T36_ASSERTION_PASS: '+$Message)}
+$outerHarnessTokens=$null;$outerHarnessParseErrors=$null
+[void][System.Management.Automation.Language.Parser]::ParseFile($PSCommandPath,[ref]$outerHarnessTokens,[ref]$outerHarnessParseErrors)
+Assert-T36 ($outerHarnessParseErrors.Count -eq 0) 'T36 outer integration harness parses independently under Windows PowerShell 5.1'
 function Get-FileSha256 {param([string]$Path);if([string]::IsNullOrWhiteSpace($Path)-or -not(Test-Path -LiteralPath $Path -PathType Leaf)){return ''};return(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
 function Read-JsonLines {param([string]$Path);if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return ,@()};$items=New-Object System.Collections.ArrayList;foreach($line in @(Get-Content -LiteralPath $Path -Encoding UTF8)){if(-not [string]::IsNullOrWhiteSpace([string]$line)){[void]$items.Add(($line|ConvertFrom-Json -ErrorAction Stop))}};return ,$items.ToArray()}
 function Read-JsonFile {param([string]$Path);if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return $null};return(Get-Content -LiteralPath $Path -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop)}
@@ -351,7 +354,8 @@ $hgcGitBlobShaExitCode=[int]$LASTEXITCODE
 $script:T36HgcSourceGitBlobSha1=([string]$hgcGitBlobShaOutput).Trim().ToLowerInvariant()
 if($hgcGitBlobShaExitCode -ne 0){throw('T36 git hash-object failed for pinned HGC source; exit='+$hgcGitBlobShaExitCode)}
 if($script:T36HgcSourceGitBlobSha1 -notmatch '^[0-9a-f]{40}$'){throw('T36 git hash-object returned malformed HGC blob SHA-1: '+$script:T36HgcSourceGitBlobSha1)}
-if($script:T36HgcSourceGitBlobSha1 -ne 'b77d0e61eff0941476e74e45f66145f4b5eba9e0'){throw('T36 HGC Git blob SHA-1 differs from the pinned dependency: '+$script:T36HgcSourceGitBlobSha1)}
+if($script:T36HgcSourceGitBlobSha1 -ne 'b51c2d41e1f39246e45fa6e210ba556e18d27d5c'){throw('T36 HGC Git blob SHA-1 differs from the pinned dependency: '+$script:T36HgcSourceGitBlobSha1)}
+Write-Host ('T36_HGC_SOURCE_IDENTITY: gitBlobSha1='+$script:T36HgcSourceGitBlobSha1+'; sourceSha256='+$script:T36HgcSourceSha256)
 $script:T36HgcReplaceLine=494
 $script:T36HgcReplaceLineText=[IO.File]::ReadAllLines($script:T36HgcSourcePath)[$script:T36HgcReplaceLine-1]
 if($script:T36HgcReplaceLineText -notmatch '^\s*\[System\.IO\.File\]::Replace\(\$temporaryPath,\$Path,\[System\.Management\.Automation\.Language\.NullString\]::Value\)\s*$'){throw 'T36 HGC File.Replace call-site does not match the pinned NullString.Value three-argument expression.'}
@@ -413,6 +417,67 @@ function Add-LocalAIHgcJournalEvent {
  Write-T36JournalTrace -Kind 'HgcEventAppendFlushed' -Path (Join-Path $JournalRoot 'events.jsonl')
 }
 function Get-T36ActiveJournal {$path=Join-Path (Join-Path $script:T36CaseRoot 'hgc') 'Journal\active.json';if(-not(Test-Path -LiteralPath $path -PathType Leaf)){return $null};return(Get-Content -LiteralPath $path -Raw -Encoding UTF8|ConvertFrom-Json)}
+
+function Get-T36ProcessBrokerSchemaDefaults {
+ return [ordered]@{
+  ProcessLaunchIntentState='NotStarted';ProcessExecutionId='';WorkloadId='';ProcessAttemptId=''
+  ProcessPrepareMessageId='';ProcessLaunchIntent=$null;ProcessLaunchIntentSha256='';ProcessLaunchIntentEventId=''
+  ProcessStartCount=0;ProcessCreatedCount=0;ProcessStartedInJob=$null;ProcessRecordSha256=''
+  BrokerGlobalProcessStartCount=0;BrokerGlobalProcessCreatedCount=0;ObserverTransferred=$false
+  ObserverAccessMask=0;ProcessStartedInJobEventId=''
+  ResumeAuthorizationCommitCount=0;PreviousSuspendCount=0;BrokerResumeThreadApiEntryCount=0
+  BrokerResumeThreadApiReturnCount=0;ProcessResumedCount=0;ProcessDispatchId='';BrokerInstanceId=''
+  BrokerPid=0;BrokerCreationFileTimeUtc=0;ResumeAuthorizationCommitted=$false;ResumeAuthorizationEventId=''
+  ResumeBoundaryRecorded=$false;ResumeBoundaryRecordedEventId='';ResumeBoundaryRecordedSha256='';BrokerResumeResultSha256=''
+  GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true
+  ProcessTerminalEvidence=$null;ProcessTerminalEvidenceSha256='';ProcessTerminalEvidenceEventId=''
+  ProcessChildExited=$false;ProcessExitCode=$null;ProcessSpoolEvidence=$null;ProcessLaunchNotAcceptedEventId=''
+  BrokerNotAcceptedProofSha256='';LastHgcRecoveryEventId='';ProcessFixtureCompletionEventId=''
+  LastProcessBrokerFailureEventId=''
+ }
+}
+function Assert-T36InitialProcessBrokerSchema {
+ param([Parameter(Mandatory=$true)]$Active)
+ if($null -eq $Active){throw 'T36 initial active journal is missing immediately after lease admission.'}
+ if([int]$Active.SchemaVersion -ne 1){throw ('T36 initial active SchemaVersion must remain 1; actual='+[string]$Active.SchemaVersion)}
+ $defaults=Get-T36ProcessBrokerSchemaDefaults
+ if($defaults.Count -ne 46){throw ('T36 harness schema inventory must contain exactly 46 fields; actual='+$defaults.Count)}
+ foreach($name in @($defaults.Keys)){
+  $property=$Active.PSObject.Properties[[string]$name]
+  if($null -eq $property){throw ('T36 initial active journal is missing ProcessBroker schema property: '+[string]$name)}
+  $expected=$defaults[$name];$actual=$property.Value
+  if($null -eq $expected){
+   if($null -ne $actual){throw ('T36 initial active property must be null: '+[string]$name)}
+  }elseif($expected -is [string]){
+   if($actual -isnot [string] -or [string]$actual -cne [string]$expected){throw ('T36 initial active string default mismatch: '+[string]$name)}
+  }elseif($expected -is [bool]){
+   if($actual -isnot [bool] -or [bool]$actual -ne [bool]$expected){throw ('T36 initial active Boolean default mismatch: '+[string]$name)}
+  }else{
+   if($null -eq $actual -or $actual -is [bool]){throw ('T36 initial active numeric default has the wrong type: '+[string]$name)}
+   try{$actualNumber=[Int64]$actual}catch{throw ('T36 initial active numeric default is not numeric: '+[string]$name)}
+   if($actualNumber -ne [Int64]$expected){throw ('T36 initial active numeric default mismatch: '+[string]$name)}
+  }
+ }
+ $sourceText=Get-Content -LiteralPath $hgcPath -Raw -Encoding UTF8
+ $constructorMatch=[regex]::Match($sourceText,'(?s)\$newState\s*=\s*\[pscustomobject\]@\{(.*?)\r?\n\s{8}\}')
+ if(-not $constructorMatch.Success){throw 'T36 could not locate the initial HGC $newState constructor for source-level schema verification.'}
+ $constructorNames=@([regex]::Matches($constructorMatch.Groups[1].Value,'(?:^|[;\r\n])\s*([A-Za-z_]\w*)\s*=')|ForEach-Object{$_.Groups[1].Value})
+ foreach($name in @($defaults.Keys)){
+  $declared=@($constructorNames|Where-Object{$_ -ceq [string]$name}).Count
+  if($declared -ne 1){throw ('T36 HGC initial constructor must declare '+[string]$name+' exactly once; actual='+$declared)}
+ }
+ $assignmentMatches=[regex]::Matches($sourceText,'(?im)\$(?:active|unresolved)\.([A-Za-z_]\w*)\s*=')
+ $lifecycleNames=@($assignmentMatches|ForEach-Object{$_.Groups[1].Value}|Where-Object{
+  $_ -match '^(Process|Workload|Broker|Observer|Resume|Previous|LastProcess)' -or
+  $_ -in @('GenerationPermitted','GenerationPermitIssued','P6BRequired','LastHgcRecoveryEventId')
+ }|Where-Object{$_ -ne 'ProcessCreationFileTimeUtc'}|Sort-Object -Unique)
+ $unexpected=@($lifecycleNames|Where-Object{$defaults.Keys -notcontains $_})
+ $missing=@($defaults.Keys|Where-Object{$lifecycleNames -notcontains $_})
+ if($unexpected.Count -gt 0){throw ('T36 HGC lifecycle writes fields outside the approved ProcessBroker schema: '+($unexpected -join ','))}
+ if($missing.Count -gt 0){throw ('T36 HGC lifecycle writes are not fully represented in initial constructor: '+($missing -join ','))}
+ return [pscustomobject]@{Verified=$true;Count=[int]$defaults.Count;Names=@($defaults.Keys)}
+}
+$script:T36InitialProcessBrokerSchemaEvidence=$null
 function Write-T36WorkerResult {
  param([Parameter(Mandatory=$true)]$Value)
  $path=[IO.Path]::GetFullPath([string]$config.ResultPath);$json=ConvertTo-Json -InputObject $Value -Depth 40
@@ -426,6 +491,7 @@ try {
   $origin=[pscustomobject]@{OriginKind='InteractiveRequest';RequestId=[Guid]::NewGuid().ToString('N');WorkspaceId=[string]$config.CaseId;ConversationId=[string]$config.CaseId;TurnId=[string]$config.CaseId}
   $admission=Acquire-LocalAIInteractiveGenerationLease -WorkspaceRoot $workspaceRoot -Origin $origin -PayloadSha256 ('0'*64)
   if([string]$admission.Status -ne 'Admitted'){throw('HGC fixture lease admission failed: '+[string]$admission.Reason)}
+  $script:T36InitialProcessBrokerSchemaEvidence=Assert-T36InitialProcessBrokerSchema -Active (Get-T36ActiveJournal)
   $fixture=Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal -Lease $admission.Lease -FixtureId ([string]$config.FixtureId) -ExpectedBrokerInstanceId ([string]$config.BrokerInstanceId)
   $active=Get-T36ActiveJournal
   Write-T36WorkerResult ([pscustomobject]@{
@@ -523,6 +589,10 @@ catch {
   ProcessExecutionId=[string](Get-T36Property -Object $active -Name 'ProcessExecutionId' -Default '')
   PrepareMessageId=[string](Get-T36Property -Object $active -Name 'ProcessPrepareMessageId' -Default '')
   ProcessRecordSha256=[string](Get-T36Property -Object $active -Name 'ProcessRecordSha256' -Default '')
+  LastProcessBrokerFailureEventId=[string](Get-T36Property -Object $active -Name 'LastProcessBrokerFailureEventId' -Default '')
+  InitialProcessBrokerSchemaVerified=[bool]($null -ne $script:T36InitialProcessBrokerSchemaEvidence -and [bool]$script:T36InitialProcessBrokerSchemaEvidence.Verified)
+  InitialProcessBrokerSchemaCount=[int](Get-T36Property -Object $script:T36InitialProcessBrokerSchemaEvidence -Name 'Count' -Default 0)
+  InitialProcessBrokerSchemaNames=@(Get-T36Property -Object $script:T36InitialProcessBrokerSchemaEvidence -Name 'Names' -Default @())
   DispatchId=[string](Get-T36Property -Object $active -Name 'ProcessDispatchId' -Default '')
   ResumeAuthorizationCommitCount=[int](Get-T36Property -Object $active -Name 'ResumeAuthorizationCommitCount' -Default 0)
   GenerationPermitted=[bool](Get-T36Property -Object $active -Name 'GenerationPermitted' -Default $false)
@@ -622,6 +692,7 @@ function Invoke-T36BrokerCrashPoint {
 
   if($Point -eq 1){
    [void](Write-T36Point1Diagnostics -Label 'immediately after HGC worker return' -Broker $broker -Worker $fixture)
+   Assert-T36 ($fixture.ExitCode -eq 0 -and $null -ne $fixture.Result) 'Broker point 1: HGC worker wrote its failure result'
    $deadline=(Get-Date).AddSeconds(20)
    while((Get-Date) -lt $deadline){
     $broker.Process.Refresh()
@@ -633,9 +704,23 @@ function Invoke-T36BrokerCrashPoint {
    $active=Get-T36Active -CaseRoot $case
    Assert-T36SafetyState -Active $active -Label 'Broker point 1'
    Assert-T36NoRetry -CaseRoot $case -Label 'Broker point 1' -Active $active
+   Assert-T36 ([bool]$fixture.Result.InitialProcessBrokerSchemaVerified -and [int]$fixture.Result.InitialProcessBrokerSchemaCount -eq 46) 'Broker point 1: all 46 ProcessBroker properties were verified in persisted initial active JSON before fixture dispatch'
+   Assert-T36 (@($fixture.Result.InitialProcessBrokerSchemaNames).Count -eq 46 -and @($fixture.Result.InitialProcessBrokerSchemaNames|Select-Object -Unique).Count -eq 46) 'Broker point 1: initial schema evidence contains 46 unique property names'
    Assert-T36 ([string]$active.ProcessLaunchIntentState -eq 'OutcomeUnknown') 'Broker point 1: durable HGC intent is unresolved after interrupted Prepare IPC'
    Assert-T36 ([string]$active.State -notin @('Free','RestoredVerified')) 'Broker point 1: no premature HGC/P6-A release'
-   Assert-T36 ($fixture.ExitCode -eq 0 -and $null -ne $fixture.Result) 'Broker point 1: HGC worker wrote its failure result'
+   $point1Events=Get-T36HgcEvents $case
+   $intentEvents=@($point1Events|Where-Object{[string]$_.EventType -eq 'ProcessLaunchIntentCommitted'})
+   $unknownEvents=@($point1Events|Where-Object{[string]$_.EventType -eq 'ProcessBrokerInteractionOutcomeUnknown'})
+   Assert-T36 ($intentEvents.Count -eq 1) 'Broker point 1: exactly one durable ProcessLaunchIntentCommitted event is available for lineage comparison'
+   Assert-T36 ($unknownEvents.Count -eq 1) 'Broker point 1: exactly one durable ProcessBrokerInteractionOutcomeUnknown event was committed'
+   $intentEvent=$intentEvents[0];$unknownEvent=$unknownEvents[0]
+   Assert-T36 ([string]$active.ProcessLaunchIntentEventId -ceq [string]$intentEvent.EventId) 'Broker point 1: persisted active state identifies the exact committed intent EventId'
+   Assert-T36 ([string]$intentEvent.ProcessExecutionId -ceq [string]$active.ProcessExecutionId -and [string]$intentEvent.MessageId -ceq [string]$active.ProcessPrepareMessageId) 'Broker point 1: intent event matches the exact persisted execution and Prepare message IDs'
+   Assert-T36 ([string]$unknownEvent.ProcessExecutionId -ceq [string]$active.ProcessExecutionId -and [string]$unknownEvent.WorkloadId -ceq [string]$active.WorkloadId -and [string]$unknownEvent.AttemptId -ceq [string]$active.ProcessAttemptId -and [string]$unknownEvent.PrepareMessageId -ceq [string]$active.ProcessPrepareMessageId) 'Broker point 1: outcome-unknown event correlates to the exact execution/workload/attempt/Prepare lineage'
+   Assert-T36 ([string]$unknownEvent.ProcessDispatchId -ceq [string]$active.ProcessDispatchId) 'Broker point 1: outcome-unknown event preserves the exact active ProcessDispatchId lineage'
+   Assert-T36 ([string]$active.ProcessDispatchId -ceq '') 'Broker point 1: no DispatchId was allocated before CreateProcessW entry'
+   Assert-T36 ([string]$active.LastProcessBrokerFailureEventId -ceq [string]$unknownEvent.EventId) 'Broker point 1: reloaded persisted active JSON contains the exact ProcessBrokerInteractionOutcomeUnknown EventId'
+   Assert-T36 ([string]$fixture.Result.LastProcessBrokerFailureEventId -ceq [string]$unknownEvent.EventId) 'Broker point 1: worker readback independently reports the same persisted failure EventId'
    Assert-T36 ([bool]$fixture.Result.HgcOriginalJournalWriterCapturedBeforeWrapper) 'Broker point 1: original HGC journal event writer ScriptBlock captured before instrumented replacement'
    Assert-T36 ($point1Diagnostics.WorkerStatus -eq 'WorkerFailed') 'Broker point 1: HGC worker reports WorkerFailed, not a fabricated success'
    Assert-T36 (-not [string]::IsNullOrWhiteSpace($point1Diagnostics.WorkerError) -and $point1Diagnostics.WorkerError -ne '<missing>') 'Broker point 1: HGC worker supplied a non-empty exception message'
@@ -889,10 +974,13 @@ try{
  Assert-T36 ([int]$identity.ProcessId -eq $PID) 'controller identity is exact orchestrator process'
  [IO.File]::WriteAllText($script:WorkerPath,$workerContent,(New-Object Text.UTF8Encoding($false)))
  Assert-T36 (Test-Path -LiteralPath $script:WorkerPath -PathType Leaf) 'literal HGC worker materialized under RUNNER_TEMP'
+ $workerTokens=$null;$workerParseErrors=$null
+ [void][System.Management.Automation.Language.Parser]::ParseFile($script:WorkerPath,[ref]$workerTokens,[ref]$workerParseErrors)
+ Assert-T36 ($workerParseErrors.Count -eq 0) 'T36 generated HGC worker parses independently under Windows PowerShell 5.1'
  $pinned=@(
   @('LocalAI/Launcher/Engine/Coordination/ProcessBrokerClient.ps1','82ce18c4d30d1eb8cac8f5442efaeec78b62610f'),
   @('LocalAI/Launcher/Engine/Coordination/ProcessBrokerProtocol.ps1','948bc863eccca988c1ad17a47ee0d85348e5b4ae'),
-  @('LocalAI/Launcher/Engine/Coordination/HostGenerationCoordinator.ps1','b77d0e61eff0941476e74e45f66145f4b5eba9e0'),
+  @('LocalAI/Launcher/Engine/Coordination/HostGenerationCoordinator.ps1','b51c2d41e1f39246e45fa6e210ba556e18d27d5c'),
   @('Tests/FirstRC/Test-ProcessBroker.ps1','8ede28dac4c88aa7a7fd13c1be34c1293f59fe9f'),
   @('Tests/FirstRC/Test-PipelineIntegrationContract.ps1','eec4158252b1379e45141bde6206b2444d5030e2')
  )
