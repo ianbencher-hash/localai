@@ -1418,6 +1418,7 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
             DispatchId='';Released=$false;RecoveryAttached=$true;Blocked=$false
         }
         $script:LocalAIHgcActiveLeases[[string]$lease.LeaseId]=$lease
+        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 7
         $mutex=$null;$ownsMutex=$false
         $fixture=[pscustomobject]@{
             Connection=$connection;ObserverHandle=$observer;BrokerInstanceId=$ExpectedBrokerInstanceId
@@ -1484,10 +1485,16 @@ function Complete-LocalAIHgcNoInferenceBrokerFixtureLeaseInternal {
     $returns=[int]$active.BrokerResumeThreadApiReturnCount
     $resumed=[int]$active.ProcessResumedCount
     $previous=[int]$active.PreviousSuspendCount
+    $brokerResumeValidated=[bool]$TerminalEvidence.BrokerEvidence.ResumeAuthorizationValidated
+    $brokerResumeCalled=[bool]$TerminalEvidence.BrokerEvidence.ResumeCalled
     if($auth -eq 0){
-        if($entries -ne 0 -or $returns -ne 0 -or $resumed -ne 0 -or $previous -ne 0){throw 'HGC has resume activity without a committed one-use authorization.'}
+        if($brokerResumeValidated -or $brokerResumeCalled -or $entries -ne 0 -or $returns -ne 0 -or $resumed -ne 0 -or $previous -ne 0){throw 'Broker reports resume activity without a committed HGC one-use authorization.'}
     }elseif($auth -eq 1){
-        if($entries -ne 1 -or $returns -ne 1 -or $resumed -ne 1 -or $previous -ne 1){throw 'HGC cannot release without exactly one returned native ResumeThread and actual resumption.'}
+        if($brokerResumeValidated){
+            if(-not $brokerResumeCalled -or $entries -ne 1 -or $returns -ne 1 -or $resumed -ne 1 -or $previous -ne 1){throw 'Validated HGC authorization must produce exactly one native ResumeThread call and actual resumption.'}
+        }else{
+            if($brokerResumeCalled -or $entries -ne 0 -or $returns -ne 0 -or $resumed -ne 0 -or $previous -ne 0){throw 'An unvalidated HGC authorization must not have any native resume activity.'}
+        }
     }else{throw 'HGC resume authorization commit count is outside the zero-or-one contract.'}
     if([string]$active.ProcessTerminalEvidenceSha256 -ne [string]$TerminalEvidence.TerminalSha256 -or -not [bool]$active.ProcessChildExited -or [int]$TerminalEvidence.Terminal.JobActiveProcessCount -ne 0){
         throw 'Terminal evidence is not durably matched to exact process exit and Job emptiness.'
