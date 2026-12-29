@@ -1,6 +1,6 @@
 # PM Implementation Order: General Assistant + Qwen RPG Demonstrator
 
-**Order:** PM Decision 88 / Baseline Demonstrator Implementation Order  
+**Order:** PM Decision 87 / Baseline Demonstrator Implementation Order  
 **Issued:** 2026-12-30  
 **Target demonstration window:** 2027-01-03 to 2027-01-04 (owner-stated target: approximately 4–5 days)  
 **Repository:** `ianbencher-hash/localai`  
