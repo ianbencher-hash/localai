@@ -1,14 +1,44 @@
 [CmdletBinding()]
-param([switch]$TestHarness,[string]$TestRoot='',[ValidateRange(0,16)][int]$FaultPoint=0,[ValidateRange(0,16)][int]$HgcLossPoint=0)
+param([switch]$TestHarness,[string]$TestRoot='',[string]$BoundaryShimPath='',[ValidateRange(0,16)][int]$FaultPoint=0,[ValidateRange(0,16)][int]$HgcLossPoint=0)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $sourceRoot=Split-Path -Parent $PSCommandPath
+if($TestHarness){
+ if($env:GITHUB_ACTIONS -ne 'true' -or $env:LOCALAI_P6B_TEST_HARNESS -ne '1'){throw 'TestHarness requires both GitHub Actions and LOCALAI_P6B_TEST_HARNESS=1.'}
+ if([string]::IsNullOrWhiteSpace($TestRoot) -or [string]::IsNullOrWhiteSpace($BoundaryShimPath)){throw 'TestHarness requires an isolated TestRoot and an explicit BoundaryShimPath.'}
+ if([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP) -or [string]::IsNullOrWhiteSpace($env:LOCALAI_P6B_CASE_ROOT) -or
+    [string]::IsNullOrWhiteSpace($env:LOCALAI_P6B_BOUNDARY_EVIDENCE_PATH) -or
+    [string]::IsNullOrWhiteSpace($env:LOCALAI_P6B_BOUNDARY_OBSERVER_PID)){throw 'TestHarness requires RUNNER_TEMP, case root, case-local native evidence path and controller observer PID.'}
+ $runnerRoot=[IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd('\')+'\'
+ $caseRoot=[IO.Path]::GetFullPath($env:LOCALAI_P6B_CASE_ROOT).TrimEnd('\')+'\'
+ $testRootFull=[IO.Path]::GetFullPath($TestRoot)
+ $shimFull=[IO.Path]::GetFullPath($BoundaryShimPath)
+ $evidenceFull=[IO.Path]::GetFullPath($env:LOCALAI_P6B_BOUNDARY_EVIDENCE_PATH)
+ $observerPid=0
+ if(-not [int]::TryParse([string]$env:LOCALAI_P6B_BOUNDARY_OBSERVER_PID,[ref]$observerPid) -or $observerPid -le 0){throw 'Controller observer PID is invalid.'}
+ if(-not $caseRoot.StartsWith($runnerRoot,[StringComparison]::OrdinalIgnoreCase) -or
+    -not $testRootFull.StartsWith($caseRoot,[StringComparison]::OrdinalIgnoreCase) -or
+    -not $shimFull.StartsWith($caseRoot,[StringComparison]::OrdinalIgnoreCase) -or
+    -not $evidenceFull.StartsWith($caseRoot,[StringComparison]::OrdinalIgnoreCase) -or
+    -not(Test-Path -LiteralPath $shimFull -PathType Leaf)){throw 'TestRoot, evidence file and compiled native shim must be beneath this isolated RUNNER_TEMP case directory.'}
+ if(-not [string]::Equals([IO.Path]::GetFullPath($env:LOCALAI_P6B_NATIVE_BOUNDARY_SHIM_PATH),$shimFull,[StringComparison]::OrdinalIgnoreCase)){throw 'The explicit shim path parameter and environment path differ.'}
+ $script:Root=$testRootFull
+ New-Item -ItemType Directory -Path $script:Root -Force|Out-Null
+ $env:LOCALAI_P6B_NATIVE_BOUNDARY_SHIM_PATH=$shimFull
+ $env:LOCALAI_P6B_TESTHARNESS_SWITCH='1'
+}else{
+ if($FaultPoint -ne 0 -or $HgcLossPoint -ne 0 -or $TestRoot -or $BoundaryShimPath -or
+    $env:LOCALAI_P6B_TEST_HARNESS -eq '1' -or $env:LOCALAI_P6B_TESTHARNESS_SWITCH -eq '1' -or
+    $env:LOCALAI_P6B_NATIVE_BOUNDARY_SHIM_PATH -or $env:LOCALAI_P6B_BOUNDARY_EVIDENCE_PATH -or
+    $env:LOCALAI_P6B_BOUNDARY_OBSERVER_PID){throw 'Test controls and native boundary shim are unavailable in production Broker mode.'}
+ $script:Root=Join-Path $env:ProgramData 'LocalAI\ProcessBroker\v1'
+ if(-not(Test-Path -LiteralPath $script:Root -PathType Container)){throw 'Protected Broker journal root is not provisioned.'}
+ $rootItem=Get-Item -LiteralPath $script:Root -Force
+ if($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Broker journal root reparse point rejected.'}
+ if(-not(Get-Acl -LiteralPath $script:Root).AreAccessRulesProtected){throw 'Broker journal root DACL must be protected.'}
+}
 . (Join-Path $sourceRoot 'ProcessBrokerProtocol.ps1')
 . (Join-Path $sourceRoot 'ProcessFactory.ps1')
-if($TestHarness -and $env:GITHUB_ACTIONS -ne 'true'){throw 'TestHarness is CI-only.'}
-if((-not $TestHarness) -and ($FaultPoint -ne 0 -or $HgcLossPoint -ne 0 -or $TestRoot)){throw 'Test controls are unavailable in production host mode.'}
-if($TestHarness){if(-not $TestRoot){throw 'TestRoot required.'};$script:Root=[IO.Path]::GetFullPath($TestRoot);New-Item -ItemType Directory -Path $script:Root -Force|Out-Null}
-else{$script:Root=Join-Path $env:ProgramData 'LocalAI\ProcessBroker\v1';if(-not(Test-Path -LiteralPath $script:Root -PathType Container)){throw 'Protected Broker journal root is not provisioned.'};$rootItem=Get-Item -LiteralPath $script:Root -Force;if($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Broker journal root reparse point rejected.'};if(-not(Get-Acl -LiteralPath $script:Root).AreAccessRulesProtected){throw 'Broker journal root DACL must be protected.'}}
 $script:Instance=[Guid]::NewGuid().ToString('N');$script:Nonce=[Guid]::NewGuid().ToString('N')
 $script:Identity=[LocalAI.ProcessBroker.ProcessBrokerNative]::GetCurrentProcessIdentity()
 $script:Exe=[IO.Path]::GetFullPath((Join-Path $PSHOME 'powershell.exe'))
@@ -33,6 +63,21 @@ function Write-BrokerJson {
  $read=Get-Content -LiteralPath $Path -Raw -Encoding UTF8;if((Get-BrokerHash $read)-ne(Get-BrokerHash $json)){throw 'Broker journal readback mismatch.'};return (Get-BrokerHash $json)
 }
 function Test-Fault {param([int]$Point,[string]$Boundary);if($TestHarness -and $script:FaultPoint -eq $Point){[Console]::Error.WriteLine("P6B_T36_BROKER_FAULT $Point $Boundary");[Console]::Error.Flush();[Environment]::Exit(80+$Point)}}
+function Add-TestBoundaryEvidence {
+ param([Parameter(Mandatory=$true)][string]$Boundary,[hashtable]$Data=@{})
+ if(-not $TestHarness){throw 'Test boundary side-channel evidence is unavailable outside TestHarness.'}
+ $path=[IO.Path]::GetFullPath($env:LOCALAI_P6B_BOUNDARY_EVIDENCE_PATH)
+ $case=[IO.Path]::GetFullPath($env:LOCALAI_P6B_CASE_ROOT).TrimEnd('\')+'\'
+ if(-not $path.StartsWith($case,[StringComparison]::OrdinalIgnoreCase)){throw 'Test boundary evidence path escaped the current case directory.'}
+ $record=[ordered]@{
+  event='BrokerManagedBoundary';boundary=$Boundary;occurredAt=(Get-Date).ToUniversalTime().ToString('o')
+  brokerInstanceId=$script:Instance;brokerPid=$PID;data=$Data
+ }
+ $json=ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $record
+ $bytes=(New-Object Text.UTF8Encoding($false)).GetBytes($json+[Environment]::NewLine)
+ $stream=New-Object IO.FileStream($path,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::Read)
+ try{$stream.Write($bytes,0,$bytes.Length);$stream.Flush($true)}finally{$stream.Dispose()}
+}
 function Assert-Peer {
  param($Advertised,$Actual)
  foreach($f in @('ProcessId','ProcessCreationFileTimeUtc','OwnerSid','SessionId','ExecutablePath','ExecutableSha256')){if([string]$Advertised.$f -ne [string]$Actual.$f){throw ('HGC peer identity mismatch: '+$f)}}
@@ -98,8 +143,35 @@ function Invoke-Prepare {
  [void](Add-BrokerEvent 'ProcessLaunchIntentAccepted' $id $p.WorkloadId $p.AttemptId '' $mid @{IntentSha256=$p.IntentSha256;FixtureId=$p.FixtureId})
  $callback=[Action[string]]{
   param($boundary)
-  if($boundary -eq 'CreateProcessWEntry'){$script:ProcessStartCount++;$script:CurrentCreateProcessStartCount++;[void](Add-BrokerEvent 'ProcessCreateCallEntered' $id $p.WorkloadId $p.AttemptId '' $mid @{ProcessStartCount=$script:CurrentCreateProcessStartCount;BrokerGlobalProcessStartCount=$script:ProcessStartCount});Test-Fault 2 'CreateProcessWEntryBeforeResult'}
-  elseif($boundary -eq 'AfterCreateProcessWReturnBeforeVerification'){$script:ProcessCreatedCount++;$script:CurrentCreateProcessCreatedCount++;[void](Add-BrokerEvent 'ProcessCreateCallReturned' $id $p.WorkloadId $p.AttemptId '' $mid @{ProcessCreatedCount=$script:CurrentCreateProcessCreatedCount;BrokerGlobalProcessCreatedCount=$script:ProcessCreatedCount});Test-Fault 3 'CreateProcessWReturnBeforeJobAndRecordVerification'}
+  if($boundary -like 'CreateProcessWNativeResultHeldBeforeManagedReturn|*'){
+   $values=@{}
+   foreach($part in $boundary.Split('|')){$pair=$part.Split('=',2);if($pair.Count -eq 2){$values[$pair[0]]=$pair[1]}}
+   Add-TestBoundaryEvidence -Boundary 'CreateProcessWNativeResultCapturedAndReturnHeld' -Data @{
+    NativeSuccess=([string]$values.ok -eq '1');NativeLastError=[int64]$values.last_error
+    NativeProcessId=[int64]$values.pid;NativeThreadId=[int64]$values.tid
+    NativeProcessCreationFileTimeUtc=[int64]$values.creation;ControllerObserverHandle=[int64]$values.observer
+    ControllerObserverDuplicateError=[int64]$values.observer_error;EvidenceDurable=([string]$values.evidence_durable -eq '1')
+   }
+   $script:ProcessStartCount++;$script:CurrentCreateProcessStartCount++
+   [void](Add-BrokerEvent 'ProcessCreateNativeResultHeldBeforeManagedReturn' $id $p.WorkloadId $p.AttemptId '' $mid @{
+    ProcessStartCount=$script:CurrentCreateProcessStartCount;BrokerGlobalProcessStartCount=$script:ProcessStartCount
+    NativeResultHeldBeforeManagedReturn=$true;NativeSuccess=([string]$values.ok -eq '1')
+    NativeLastError=[int64]$values.last_error;NativeProcessId=[int64]$values.pid;NativeThreadId=[int64]$values.tid
+    NativeProcessCreationFileTimeUtc=[int64]$values.creation;ControllerObserverHandle=[int64]$values.observer
+    ControllerObserverDuplicateError=[int64]$values.observer_error
+   })
+   if($script:FaultPoint -eq 2){
+    if([string]$values.ok -ne '1' -or [int64]$values.pid -le 0 -or [int64]$values.tid -le 0 -or [int64]$values.creation -le 0 -or [int64]$values.observer -le 0 -or [int64]$values.observer_error -ne 0 -or [string]$values.evidence_durable -ne '1'){[Console]::Error.WriteLine('P6B_T36_NATIVE_SHIM_ORACLE_FAILED point=2');[Console]::Error.Flush();[Environment]::Exit(197)}
+    Test-Fault 2 'CreateProcessWNativeResultHeldBeforeManagedReturn'
+   }
+  }
+  elseif($boundary -eq 'CreateProcessWEntry'){$script:ProcessStartCount++;$script:CurrentCreateProcessStartCount++;[void](Add-BrokerEvent 'ProcessCreateCallEntered' $id $p.WorkloadId $p.AttemptId '' $mid @{ProcessStartCount=$script:CurrentCreateProcessStartCount;BrokerGlobalProcessStartCount=$script:ProcessStartCount;DirectKernel32PreCallMarker=$true})}
+  elseif($boundary -eq 'AfterCreateProcessWReturnBeforeVerification'){
+   Add-TestBoundaryEvidence -Boundary 'CreateProcessWNativeResultReturnedToProcessFactoryBeforeVerification' -Data @{ProcessExecutionId=$id;ProcessStartCount=$script:CurrentCreateProcessStartCount}
+   $script:ProcessCreatedCount++;$script:CurrentCreateProcessCreatedCount++
+   [void](Add-BrokerEvent 'ProcessCreateCallReturned' $id $p.WorkloadId $p.AttemptId '' $mid @{ProcessCreatedCount=$script:CurrentCreateProcessCreatedCount;BrokerGlobalProcessCreatedCount=$script:ProcessCreatedCount})
+   Test-Fault 3 'CreateProcessWReturnBeforeJobAndRecordVerification'
+  }
  }
  $started=[LocalAI.ProcessBroker.ProcessBrokerNative]::CreateSuspendedContainedProcess($app,('"'+$app+'" '+$args),$working,$jobId,$callback)
  try{
@@ -112,6 +184,7 @@ function Invoke-Prepare {
    ProcessExecutionId=$id;WorkloadId=$p.WorkloadId;AttemptId=$p.AttemptId;PrepareMessageId=$mid;RequestId=$p.RequestId;AdmissionAttemptId=$p.AdmissionAttemptId
    IntentSha256=$p.IntentSha256;PayloadSha256=$p.PayloadSha256;ProcessId=$started.ProcessId;ProcessCreationFileTimeUtc=$started.ProcessCreationFileTimeUtc
    ParentBrokerPid=$PID;ParentBrokerCreationFileTimeUtc=$script:Identity.ProcessCreationFileTimeUtc
+   BrokerExecutablePath=$script:Identity.ExecutablePath;BrokerExecutableSha256=$script:Identity.ExecutableSha256
    OwnerSid=$child.OwnerSid;SessionId=$child.SessionId;ExecutablePath=$child.ExecutablePath;ExecutableSha256=$child.ExecutableSha256
    JobIdentity=$jobId;JobMembershipVerified=$started.IsInJob;JobLimitFlags=$started.JobLimitFlags;KillOnJobClose=[bool](($started.JobLimitFlags-band 0x2000)-ne 0)
    BreakawayEnabled=[bool](($started.JobLimitFlags-band 0x1800)-ne 0);ArgumentVectorSha256=$argHash;WorkingDirectory=$working;WorkingDirectorySha256=$workingHash
@@ -121,13 +194,13 @@ function Invoke-Prepare {
   $rh=Write-BrokerJson $recPath $record
   if((Get-BrokerHash (Get-Content -LiteralPath $recPath -Raw -Encoding UTF8))-ne$rh){throw 'ProcessStartedInJob readback mismatch.'}
   [void](Add-BrokerEvent 'ProcessStartedInJobCommitted' $id $p.WorkloadId $p.AttemptId '' $mid @{RecordSha256=$rh;ProcessId=$started.ProcessId;ProcessCreationFileTimeUtc=$started.ProcessCreationFileTimeUtc})
-  $w=[pscustomobject]@{ProcessExecutionId=$id;WorkloadId=$p.WorkloadId;AttemptId=$p.AttemptId;PrepareMessageId=$mid;DispatchId='';Started=$started;Record=$record;RecordSha256=$rh;TerminalPath=$terminalPath;Terminal=$null;TerminalSha256='';TerminalDurable=$false;ResumeAuthorizationValidated=$false;ResumeCalled=$false;ResumeApiEntered=$false;ResumeApiReturned=$false;ResumeApiEntryCount=0;ResumeApiReturnCount=0;ProcessResumedCount=0}
+  $w=[pscustomobject]@{ProcessExecutionId=$id;WorkloadId=$p.WorkloadId;AttemptId=$p.AttemptId;PrepareMessageId=$mid;DispatchId='';Started=$started;Record=$record;RecordSha256=$rh;TerminalPath=$terminalPath;Terminal=$null;TerminalSha256='';TerminalDurable=$false;ResumeAuthorizationValidated=$false;ResumeCalled=$false;ResumeApiEntered=$false;ResumeApiReturned=$false;ResumeApiEntryCount=0;ResumeApiReturnCount=0;PreviousSuspendCount=0;ProcessResumedCount=0}
   $script:Workloads[$id]=$w
   Test-Fault 4 'ProcessStartedInJobBeforePreparedHandoff'
   $observer=[LocalAI.ProcessBroker.ProcessBrokerNative]::DuplicateRestrictedObserverToProcess($ClientPid,$started.ProcessHandle)
   $reply=New-LocalAIProcessBrokerMessage -MessageType PreparedContainedWorkload -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{Status='PreparedContainedWorkload';BrokerInstanceId=$script:Instance;BrokerPid=$PID;BrokerCreationFileTimeUtc=$script:Identity.ProcessCreationFileTimeUtc;ProcessRecord=$record;ProcessRecordSha256=$rh;ObserverHandleValue=$observer;ObserverAccessMask=0x00101000;ProcessStartCount=$record.ProcessStartCount;ProcessCreatedCount=$record.ProcessCreatedCount;BrokerGlobalProcessStartCount=$script:ProcessStartCount;BrokerGlobalProcessCreatedCount=$script:ProcessCreatedCount})
   try{Write-LocalAIProcessBrokerFrame -Stream $Pipe -Message $reply}catch{[LocalAI.ProcessBroker.ProcessBrokerNative]::CloseRemoteHandle($ClientPid,$observer);throw}
-  Test-Fault 5 'PreparedWorkloadAndObserverTransferredBeforeAuthorization'
+  # Point 5 is injected only after HGC sends Ping, proving it accepted and journaled the observer handoff.
  }catch{
   if($started){try{[void][LocalAI.ProcessBroker.ProcessBrokerNative]::TerminateExactJobAndWait($started.JobHandle,10000)}catch{};try{$started.Dispose()}catch{}}
   throw
@@ -143,11 +216,42 @@ function Invoke-ResumeAck {
  if([int]$p.ResumeAuthorizationCommitCount -ne 1 -or -not[bool]$p.Durable -or $p.ProcessRecordSha256 -ne $w.RecordSha256 -or $p.AcknowledgementSha256 -notmatch '^[0-9a-f]{64}$'){throw 'ResumeBoundaryRecorded durable evidence mismatch.'}
  $w.ResumeAuthorizationValidated=$true;$w.DispatchId=$p.DispatchId
  [void](Add-BrokerEvent 'ResumeBoundaryRecordedValidated' $id $w.WorkloadId $w.AttemptId $w.DispatchId $w.PrepareMessageId @{AckMessageId=$Message.MessageId;AcknowledgementSha256=$p.AcknowledgementSha256})
- if($TestHarness -and $script:HgcLossPoint -eq 13){[LocalAI.ProcessBroker.ProcessBrokerNative]::TerminatePeerProcessForTest($ClientPid)}
+ if($TestHarness -and $script:HgcLossPoint -eq 13){
+  [LocalAI.ProcessBroker.ProcessBrokerNative]::TerminatePeerProcessForTest($ClientPid)
+  Add-TestBoundaryEvidence -Boundary 'HgcPeerTerminationConfirmedBeforeResumeThreadShimEntry' -Data @{HgcLossPoint=13;HgcPid=$ClientPid}
+ }
  $cb=[Action[string]]{
   param($boundary)
-  if($boundary -eq 'ResumeThreadApiEntered'){$w.ResumeApiEntered=$true;$w.ResumeApiEntryCount++;$script:ResumeEntryCount++;[void](Add-BrokerEvent 'ResumeThreadApiEntered' $id $w.WorkloadId $w.AttemptId $w.DispatchId $w.PrepareMessageId @{BrokerResumeThreadApiEntryCount=$w.ResumeApiEntryCount;BrokerGlobalResumeThreadApiEntryCount=$script:ResumeEntryCount});if($TestHarness -and $script:HgcLossPoint -eq 14){[LocalAI.ProcessBroker.ProcessBrokerNative]::TerminatePeerProcessForTest($ClientPid)};Test-Fault 7 'ResumeThreadApiEnteredBeforeReturn'}
-  elseif($boundary -like 'ResumeThreadApiReturned:*'){$previous=[UInt32]($boundary.Split(':')[1]);$w.ResumeApiReturned=$true;$w.ResumeApiReturnCount++;$script:ResumeReturnCount++;if($previous -eq 1){$w.ProcessResumedCount++;$script:ProcessResumedCount++};Test-Fault 8 'ResumeThreadApiReturnedBeforeDurableReturnEvidence';[void](Add-BrokerEvent 'ResumeThreadApiReturned' $id $w.WorkloadId $w.AttemptId $w.DispatchId $w.PrepareMessageId @{PreviousSuspendCount=$previous;BrokerResumeThreadApiReturnCount=$w.ResumeApiReturnCount;ProcessResumedCount=$w.ProcessResumedCount;BrokerGlobalResumeThreadApiReturnCount=$script:ResumeReturnCount;BrokerGlobalProcessResumedCount=$script:ProcessResumedCount})}
+  if($boundary -like 'ResumeThreadNativeResultHeldBeforeManagedReturn|*'){
+   $values=@{}
+   foreach($part in $boundary.Split('|')){$pair=$part.Split('=',2);if($pair.Count -eq 2){$values[$pair[0]]=$pair[1]}}
+   $previous=[UInt32]$values.previous_suspend_count
+   if($previous -ne 1 -or [int64]$values.pid -le 0 -or [int64]$values.tid -le 0 -or [string]$values.evidence_durable -ne '1'){[Console]::Error.WriteLine(('P6B_T36_NATIVE_SHIM_ORACLE_FAILED point={0} previousSuspendCount={1} pid={2} tid={3} evidenceDurable={4}' -f $(if($script:FaultPoint -eq 7){7}elseif($script:HgcLossPoint -eq 14){14}else{0}),$previous,$values.pid,$values.tid,$values.evidence_durable));[Console]::Error.Flush();[Environment]::Exit(197)}
+   Add-TestBoundaryEvidence -Boundary 'ResumeThreadNativeResultCapturedAndReturnHeld' -Data @{
+    PreviousSuspendCount=$previous;NativeLastError=[int64]$values.last_error;NativeProcessId=[int64]$values.pid
+    NativeThreadId=[int64]$values.tid;EvidenceDurable=([string]$values.evidence_durable -eq '1')
+   }
+   $w.ResumeApiEntered=$true;$w.ResumeApiEntryCount++;$script:ResumeEntryCount++
+   [void](Add-BrokerEvent 'ResumeThreadNativeResultHeldBeforeManagedReturn' $id $w.WorkloadId $w.AttemptId $w.DispatchId $w.PrepareMessageId @{
+    BrokerResumeThreadApiEntryCount=$w.ResumeApiEntryCount;BrokerGlobalResumeThreadApiEntryCount=$script:ResumeEntryCount
+    NativeResultHeldBeforeManagedReturn=$true;PreviousSuspendCount=$previous
+   })
+   $w.PreviousSuspendCount=$previous
+   if($script:HgcLossPoint -eq 14){
+    [LocalAI.ProcessBroker.ProcessBrokerNative]::TerminatePeerProcessForTest($ClientPid)
+    Add-TestBoundaryEvidence -Boundary 'HgcPeerTerminationConfirmedWhileNativeResultHeld' -Data @{HgcLossPoint=14;HgcPid=$ClientPid;PreviousSuspendCount=$previous}
+   }
+   Test-Fault 7 'ResumeThreadNativeResultHeldBeforeManagedReturn'
+  }
+  elseif($boundary -eq 'ResumeThreadApiEntered'){$w.ResumeApiEntered=$true;$w.ResumeApiEntryCount++;$script:ResumeEntryCount++;[void](Add-BrokerEvent 'ResumeThreadApiEntered' $id $w.WorkloadId $w.AttemptId $w.DispatchId $w.PrepareMessageId @{BrokerResumeThreadApiEntryCount=$w.ResumeApiEntryCount;BrokerGlobalResumeThreadApiEntryCount=$script:ResumeEntryCount;DirectKernel32PreCallMarker=$true})}
+  elseif($boundary -like 'ResumeThreadApiReturned:*'){
+   $previous=[UInt32]($boundary.Split(':')[1])
+   Add-TestBoundaryEvidence -Boundary 'ResumeThreadNativeResultReturnedToProcessFactoryBeforeBrokerEvidence' -Data @{PreviousSuspendCount=$previous;DispatchId=$w.DispatchId}
+   $w.ResumeApiReturned=$true;$w.ResumeApiReturnCount++;$script:ResumeReturnCount++
+   if($previous -eq 1){$w.ProcessResumedCount++;$script:ProcessResumedCount++}
+   Test-Fault 8 'ResumeThreadApiReturnedBeforeDurableReturnEvidence'
+   [void](Add-BrokerEvent 'ResumeThreadApiReturned' $id $w.WorkloadId $w.AttemptId $w.DispatchId $w.PrepareMessageId @{PreviousSuspendCount=$previous;BrokerResumeThreadApiReturnCount=$w.ResumeApiReturnCount;ProcessResumedCount=$w.ProcessResumedCount;BrokerGlobalResumeThreadApiReturnCount=$script:ResumeReturnCount;BrokerGlobalProcessResumedCount=$script:ProcessResumedCount})
+  }
  }
  $w.ResumeCalled=$true;$previous=[LocalAI.ProcessBroker.ProcessBrokerNative]::ResumePrimaryThreadOnce($w.Started.PrimaryThreadHandle,$cb)
  Write-LocalAIProcessBrokerFrame -Stream $Pipe -Message (New-LocalAIProcessBrokerMessage -MessageType ResumeResult -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{Status=$(if($previous -eq 1){'ProcessResumed'}else{'OutcomeUnknown'});ProcessExecutionId=$id;PrepareMessageId=$w.PrepareMessageId;DispatchId=$w.DispatchId;PreviousSuspendCount=$previous;BrokerResumeThreadApiEntryCount=$w.ResumeApiEntryCount;BrokerResumeThreadApiReturnCount=$w.ResumeApiReturnCount;ProcessResumedCount=$w.ProcessResumedCount;BrokerGlobalResumeThreadApiEntryCount=$script:ResumeEntryCount;BrokerGlobalResumeThreadApiReturnCount=$script:ResumeReturnCount;BrokerGlobalProcessResumedCount=$script:ProcessResumedCount}))
@@ -178,7 +282,7 @@ function Invoke-Query {
  if($prepareId -ne $w.PrepareMessageId){throw 'Query requires original prepare MessageId.'}
  Update-Terminal $w
  $observer=[LocalAI.ProcessBroker.ProcessBrokerNative]::DuplicateRestrictedObserverToProcess($ClientPid,$w.Started.ProcessHandle)
- $reply=New-LocalAIProcessBrokerMessage -MessageType WorkloadEvidence -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{BrokerInstanceId=$script:Instance;ProcessExecutionId=$w.ProcessExecutionId;PrepareMessageId=$w.PrepareMessageId;ProcessRecord=$w.Record;EnvironmentIdentitySha256=$w.Record.EnvironmentIdentitySha256;ProcessRecordSha256=$w.RecordSha256;ObserverHandleValue=$observer;ObserverAccessMask=0x00101000;ResumeAuthorizationValidated=$w.ResumeAuthorizationValidated;ResumeCalled=$w.ResumeCalled;ResumeApiEntered=$w.ResumeApiEntered;ResumeApiReturned=$w.ResumeApiReturned;ResumeThreadApiEntryCount=$w.ResumeApiEntryCount;ResumeThreadApiReturnCount=$w.ResumeApiReturnCount;ProcessResumedCount=$w.ProcessResumedCount;ProcessStartCount=$w.Record.ProcessStartCount;ProcessCreatedCount=$w.Record.ProcessCreatedCount;BrokerGlobalResumeThreadApiEntryCount=$script:ResumeEntryCount;BrokerGlobalResumeThreadApiReturnCount=$script:ResumeReturnCount;BrokerGlobalProcessResumedCount=$script:ProcessResumedCount;BrokerGlobalProcessStartCount=$script:ProcessStartCount;BrokerGlobalProcessCreatedCount=$script:ProcessCreatedCount;TerminalDurable=$w.TerminalDurable;Terminal=$w.Terminal;TerminalSha256=$w.TerminalSha256})
+ $reply=New-LocalAIProcessBrokerMessage -MessageType WorkloadEvidence -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{BrokerInstanceId=$script:Instance;ProcessExecutionId=$w.ProcessExecutionId;PrepareMessageId=$w.PrepareMessageId;ProcessRecord=$w.Record;EnvironmentIdentitySha256=$w.Record.EnvironmentIdentitySha256;ProcessRecordSha256=$w.RecordSha256;ObserverHandleValue=$observer;ObserverAccessMask=0x00101000;ResumeAuthorizationValidated=$w.ResumeAuthorizationValidated;ResumeCalled=$w.ResumeCalled;ResumeApiEntered=$w.ResumeApiEntered;ResumeApiReturned=$w.ResumeApiReturned;ResumeThreadApiEntryCount=$w.ResumeApiEntryCount;ResumeThreadApiReturnCount=$w.ResumeApiReturnCount;PreviousSuspendCount=$w.PreviousSuspendCount;ProcessResumedCount=$w.ProcessResumedCount;ProcessStartCount=$w.Record.ProcessStartCount;ProcessCreatedCount=$w.Record.ProcessCreatedCount;BrokerGlobalResumeThreadApiEntryCount=$script:ResumeEntryCount;BrokerGlobalResumeThreadApiReturnCount=$script:ResumeReturnCount;BrokerGlobalProcessResumedCount=$script:ProcessResumedCount;BrokerGlobalProcessStartCount=$script:ProcessStartCount;BrokerGlobalProcessCreatedCount=$script:ProcessCreatedCount;TerminalDurable=$w.TerminalDurable;Terminal=$w.Terminal;TerminalSha256=$w.TerminalSha256})
  try{Write-LocalAIProcessBrokerFrame -Stream $Pipe -Message $reply}catch{[LocalAI.ProcessBroker.ProcessBrokerNative]::CloseRemoteHandle($ClientPid,$observer);throw}
 }
 function Invoke-BrokerConnection {
@@ -210,7 +314,7 @@ function Invoke-BrokerConnection {
     'PrepareContainedWorkload' {$pending=[string]$m.Payload.ProcessExecutionId;try{Invoke-Prepare $pipe $clientProcessId $m}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
     'ResumeBoundaryRecorded' {$pending=[string]$m.Payload.ProcessExecutionId;try{Invoke-ResumeAck $pipe $clientProcessId $m}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
     'QueryWorkload' {try{Invoke-Query $pipe $clientProcessId $m}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
-    'Ping' {Write-LocalAIProcessBrokerFrame -Stream $pipe -Message (New-LocalAIProcessBrokerMessage -MessageType Pong -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{BrokerInstanceId=$script:Instance;BrokerPid=$PID}))}
+    'Ping' {Test-Fault 5 'PreparedWorkloadAndObserverTransferredBeforeAuthorization';Write-LocalAIProcessBrokerFrame -Stream $pipe -Message (New-LocalAIProcessBrokerMessage -MessageType Pong -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{BrokerInstanceId=$script:Instance;BrokerPid=$PID}))}
     default {Send-Rejected $pipe 'MessageTypeNotAccepted' $mid}
    }
   }

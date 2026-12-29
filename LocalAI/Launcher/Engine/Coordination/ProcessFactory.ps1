@@ -136,6 +136,41 @@ namespace LocalAI.ProcessBroker {
         [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentProcess();
         [DllImport("kernel32.dll",SetLastError=true)] private static extern bool CloseHandle(IntPtr handle);
 
+        // The path is substituted by the PowerShell loader only for this explicit
+        // CI TestHarness process. Production never loads or calls this DLL.
+        private const string BoundaryShimPath = "__BOUNDARY_SHIM_PATH__";
+        [UnmanagedFunctionPointer(CallingConvention.StdCall,CharSet=CharSet.Unicode)]
+        private delegate void NativeBoundaryCallback([MarshalAs(UnmanagedType.LPWStr)] string marker);
+        [DllImport(BoundaryShimPath,EntryPoint="LocalAI_CreateProcessW",SetLastError=true,CharSet=CharSet.Unicode,CallingConvention=CallingConvention.StdCall)]
+        private static extern bool BoundaryShimCreateProcessW(string app,StringBuilder command,IntPtr procAttrs,IntPtr threadAttrs,bool inherit,uint flags,IntPtr env,string cwd,ref STARTUPINFOEX startup,out PROCESS_INFORMATION pi,NativeBoundaryCallback callback);
+        [DllImport(BoundaryShimPath,EntryPoint="LocalAI_ResumeThread",SetLastError=true,CallingConvention=CallingConvention.StdCall)]
+        private static extern uint BoundaryShimResumeThread(SafeFileHandle thread,NativeBoundaryCallback callback);
+
+        private static bool IsCiBoundaryShimActive() {
+            string explicitSwitch=Environment.GetEnvironmentVariable("LOCALAI_P6B_TESTHARNESS_SWITCH");
+            string harnessFlag=Environment.GetEnvironmentVariable("LOCALAI_P6B_TEST_HARNESS");
+            if(!String.Equals(explicitSwitch,"1",StringComparison.Ordinal) &&
+               !String.Equals(harnessFlag,"1",StringComparison.Ordinal)) return false;
+            if(!String.Equals(explicitSwitch,"1",StringComparison.Ordinal) ||
+               !String.Equals(harnessFlag,"1",StringComparison.Ordinal))
+                throw new InvalidOperationException("P6B native boundary shim requires -TestHarness and LOCALAI_P6B_TEST_HARNESS=1 together.");
+            string runner=Environment.GetEnvironmentVariable("RUNNER_TEMP");
+            string caseRoot=Environment.GetEnvironmentVariable("LOCALAI_P6B_CASE_ROOT");
+            string configured=Environment.GetEnvironmentVariable("LOCALAI_P6B_NATIVE_BOUNDARY_SHIM_PATH");
+            if(!String.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"),"true",StringComparison.Ordinal) ||
+               String.IsNullOrWhiteSpace(runner) || String.IsNullOrWhiteSpace(caseRoot) || String.IsNullOrWhiteSpace(configured))
+                throw new InvalidOperationException("P6B native boundary shim activation requires GitHub Actions, the explicit harness flag, case root and shim path.");
+            string full=Path.GetFullPath(configured);
+            string expected=Path.GetFullPath(BoundaryShimPath);
+            string runnerFull=Path.GetFullPath(runner).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
+            string caseFull=Path.GetFullPath(caseRoot).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
+            if(!String.Equals(full,expected,StringComparison.OrdinalIgnoreCase) ||
+               !full.StartsWith(runnerFull,StringComparison.OrdinalIgnoreCase) ||
+               !full.StartsWith(caseFull,StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+                throw new InvalidOperationException("P6B native boundary shim path is not the explicit compiled file beneath this RUNNER_TEMP case directory.");
+            return true;
+        }
+
         private static Exception LastError(string message) { return new Win32Exception(Marshal.GetLastWin32Error(),message); }
         public static SafePipeHandle CreateAndConnectServerPipe(string ownerSid) {
             IntPtr sd=IntPtr.Zero;
@@ -304,8 +339,16 @@ namespace LocalAI.ProcessBroker {
                 StringBuilder command=new StringBuilder(commandLine);
                 string environmentHash;
                 environmentBlock=BuildChildEnvironmentBlock(out environmentHash);
-                if(nativeBoundary!=null) nativeBoundary("CreateProcessWEntry");
-                bool ok=CreateProcessW(appPath,command,IntPtr.Zero,IntPtr.Zero,true,EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED|CREATE_UNICODE_ENVIRONMENT,environmentBlock,workingDirectory,ref startup,out pi);
+                bool ok;
+                if(IsCiBoundaryShimActive()) {
+                    NativeBoundaryCallback bridge=null;
+                    if(nativeBoundary!=null) bridge=delegate(string marker){nativeBoundary(marker);};
+                    ok=BoundaryShimCreateProcessW(appPath,command,IntPtr.Zero,IntPtr.Zero,true,EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED|CREATE_UNICODE_ENVIRONMENT,environmentBlock,workingDirectory,ref startup,out pi,bridge);
+                    GC.KeepAlive(bridge);
+                } else {
+                    if(nativeBoundary!=null) nativeBoundary("CreateProcessWEntry");
+                    ok=CreateProcessW(appPath,command,IntPtr.Zero,IntPtr.Zero,true,EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED|CREATE_UNICODE_ENVIRONMENT,environmentBlock,workingDirectory,ref startup,out pi);
+                }
                 int createError=Marshal.GetLastWin32Error();
                 if(!ok) throw new Win32Exception(createError,"CreateProcessW(EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED|CREATE_UNICODE_ENVIRONMENT) failed.");
                 created=true;
@@ -367,9 +410,21 @@ namespace LocalAI.ProcessBroker {
             } finally { target.Dispose(); }
         }
         public static uint ResumePrimaryThreadOnce(SafeFileHandle thread,Action<string> nativeBoundary) {
-            if(nativeBoundary!=null) nativeBoundary("ResumeThreadApiEntered");
-            uint result=ResumeThread(thread);
+            uint result;
+            if(IsCiBoundaryShimActive()) {
+                NativeBoundaryCallback bridge=null;
+                if(nativeBoundary!=null) bridge=delegate(string marker){nativeBoundary(marker);};
+                result=BoundaryShimResumeThread(thread,bridge);
+                GC.KeepAlive(bridge);
+            } else {
+                if(nativeBoundary!=null) nativeBoundary("ResumeThreadApiEntered");
+                result=ResumeThread(thread);
+            }
             if(result==0xffffffff) throw LastError("ResumeThread failed.");
+            // In TestHarness mode this callback occurs only after the shim's
+            // native-result-held callback has returned and the P/Invoke result
+            // has reached ProcessFactory. T36 point 8 is therefore distinct
+            // from point 7/14 and precedes Broker durable return evidence.
             if(nativeBoundary!=null) nativeBoundary("ResumeThreadApiReturned:"+result.ToString());
             return result;
         }
@@ -439,6 +494,17 @@ namespace LocalAI.ProcessBroker {
     }
 }
 '@
+    $shimPath = ''
+    if ($env:LOCALAI_P6B_TEST_HARNESS -eq '1') {
+        if ($env:GITHUB_ACTIONS -ne 'true' -or [string]::IsNullOrWhiteSpace($env:LOCALAI_P6B_NATIVE_BOUNDARY_SHIM_PATH)) {
+            throw 'P6B CI TestHarness requires an explicit compiled native boundary shim path.'
+        }
+        $shimPath = [IO.Path]::GetFullPath($env:LOCALAI_P6B_NATIVE_BOUNDARY_SHIM_PATH)
+    } else {
+        $shimPath = 'C:\__LOCALAI_P6B_BOUNDARY_SHIM_NOT_LOADED__.dll'
+    }
+    $escapedShimPath = $shimPath.Replace('\','\\').Replace('"','\"')
+    $source = $source.Replace('__BOUNDARY_SHIM_PATH__',$escapedShimPath)
     Add-Type -TypeDefinition $source -Language CSharp -ErrorAction Stop
 }
 function Get-LocalAIProcessBrokerNativeIdentity {
