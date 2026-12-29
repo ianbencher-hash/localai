@@ -1104,6 +1104,9 @@ function Start-Qwen36Server {
         return $state
     }
     $expectedSmokeText='QWEN36_RUNTIME_OK'
+    # A fresh smoke inference is a formal qualification generation and cannot use the
+    # legacy direct HTTP route. Reuse only the separately accepted historical record.
+    throw 'Fresh Qwen3.6 smoke generation is disabled until an authenticated HGC/P6-B dispatch path is provided. No direct HTTP inference fallback is permitted.'
     # Fallback is retained for explicit technical qualification only. The semantic pilot
     # controller always supplies a previously verified smoke record and never enters this block.
     # This is a transport + visible-completion check, not a model-quality benchmark.
