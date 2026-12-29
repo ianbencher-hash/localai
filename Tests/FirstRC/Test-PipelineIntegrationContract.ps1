@@ -116,7 +116,7 @@ Assert-True ($brokerHost.Contains('DeterministicNoInference')) 'Phase B Broker h
 Assert-True ($brokerHost.Contains('FixtureId')) 'Phase B Broker requires a fixed workload fixture identity.'
 Assert-True (-not $brokerHost.Contains('GenerationPermitIssued=$true')) 'Phase B Broker cannot issue a generation permit.'
 Assert-True ($brokerHost.Contains('ResumeAuthorizationValidated')) 'Phase B Broker requires durable HGC one-use resume authorization.'
-Assert-True ($brokerHost.Contains('ProcessTerminalEvidenceCommitted')) 'Phase B Broker durably commits child/output terminal evidence.'
+Assert-True ($brokerHost.Contains('function Update-Terminal') -and $brokerHost.Contains('TerminalDurable=$true') -and $brokerHost.Contains('JobActiveProcessCount=0') -and $brokerHost.Contains('StdoutSha256') -and $brokerHost.Contains('StderrSha256')) 'Phase B Broker durably commits exact child exit, Job emptiness and both output spool hashes.'
 Assert-True (-not $brokerClient.Contains('ProcessFactory.ps1')) 'HGC-side Broker client never imports the private native ProcessFactory.'
 Assert-True (-not $brokerClient.Contains('CreateProcessW')) 'HGC-side Broker client has no native process-creation entry point.'
 Assert-True (-not $brokerProtocol.Contains('CreateProcessW')) 'Typed Broker protocol exposes no process-creation method.'
