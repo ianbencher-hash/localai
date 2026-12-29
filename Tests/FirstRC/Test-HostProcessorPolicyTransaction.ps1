@@ -609,7 +609,7 @@ foreach($side in @('AC','DC')){
     $state=[pscustomobject]@{Scheme=$script:OriginalScheme.ToString();AC=[UInt32]80;DC=[UInt32]80;WriteCount=2}
     [System.IO.File]::WriteAllText($script:PowerStateFile,(ConvertTo-Json -InputObject $state -Compress),[System.Text.UTF8Encoding]::new($false))
     $script:RestoreReadbackMismatchSide=$side
-    $restoreMismatch=Complete-LocalAIHgcBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
+    $restoreMismatch=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
     Assert-Equal 'BlockedUnresolved' $restoreMismatch.Status ($side+' restore readback mismatch remains blocked')
     Assert-Equal 'RestoreFailed' (Get-TestActive).ProcessorPolicy.$side.Status ($side+' restore readback mismatch is journaled')
 }
