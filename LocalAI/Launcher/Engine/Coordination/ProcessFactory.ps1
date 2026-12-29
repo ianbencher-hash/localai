@@ -365,6 +365,14 @@ namespace LocalAI.ProcessBroker {
                 return new BrokerCaptureResult{Path=path,Bytes=bytes,Sha256=hash,Durable=true};
             },TaskCreationOptions.LongRunning);
         }
+        public static void TerminatePeerProcessForTest(int pid) {
+            SafeFileHandle process=OpenProcess(0x0001,false,(uint)pid);
+            if(process==null || process.IsInvalid) throw LastError("OpenProcess(PROCESS_TERMINATE) for HGC-loss test barrier failed.");
+            try {
+                if(!TerminateProcess(process,0xB4)) throw LastError("TerminateProcess for HGC-loss test barrier failed.");
+                if(WaitForSingleObject(process,5000)!=WAIT_OBJECT_0) throw new InvalidOperationException("HGC-loss test barrier did not confirm exact peer exit.");
+            } finally { process.Dispose(); }
+        }
         public static bool WaitForJobEmpty(SafeFileHandle job,int timeoutMilliseconds) {
             DateTime deadline=DateTime.UtcNow.AddMilliseconds(timeoutMilliseconds);
             while(DateTime.UtcNow<deadline){if(GetJobActiveProcessCount(job)==0)return true;Thread.Sleep(25);}
