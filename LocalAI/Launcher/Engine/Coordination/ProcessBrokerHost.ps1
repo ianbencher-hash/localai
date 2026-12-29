@@ -127,7 +127,6 @@ function Invoke-Prepare {
   $reply=New-LocalAIProcessBrokerMessage -MessageType PreparedContainedWorkload -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{Status='PreparedContainedWorkload';BrokerInstanceId=$script:Instance;BrokerPid=$PID;BrokerCreationFileTimeUtc=$script:Identity.ProcessCreationFileTimeUtc;ProcessRecord=$record;ProcessRecordSha256=$rh;ObserverHandleValue=$observer;ObserverAccessMask=0x00101000;ProcessStartCount=$script:ProcessStartCount;ProcessCreatedCount=$script:ProcessCreatedCount})
   try{Write-LocalAIProcessBrokerFrame -Stream $Pipe -Message $reply}catch{[LocalAI.ProcessBroker.ProcessBrokerNative]::CloseRemoteHandle($ClientPid,$observer);throw}
   Test-Fault 5 'PreparedWorkloadAndObserverTransferredBeforeAuthorization'
-  Test-Fault 6 'HgcAuthorizationCommittedBeforeAckValidation'
  }catch{
   if($started){try{[void][LocalAI.ProcessBroker.ProcessBrokerNative]::TerminateExactJobAndWait($started.JobHandle,10000)}catch{};try{$started.Dispose()}catch{}}
   throw
@@ -135,6 +134,7 @@ function Invoke-Prepare {
 }
 function Invoke-ResumeAck {
  param($Pipe,$Message)
+ Test-Fault 6 'HgcAuthorizationCommittedBeforeBrokerAckValidation'
  $p=$Message.Payload;$id=[string]$p.ProcessExecutionId;$w=Get-Workload $id
  if($w.ResumeAuthorizationValidated -or $w.ResumeCalled){throw 'Second ResumeThread authorization/call rejected.'}
  if($p.PrepareMessageId -ne $w.PrepareMessageId){throw 'ResumeBoundaryRecorded prepare MessageId mismatch.'}
@@ -160,7 +160,7 @@ function Invoke-Query {
  try{Write-LocalAIProcessBrokerFrame -Stream $Pipe -Message $reply}catch{[LocalAI.ProcessBroker.ProcessBrokerNative]::CloseRemoteHandle($ClientPid,$observer);throw}
 }
 function Invoke-BrokerConnection {
- $c=Connect-AuthenticatedHgc;$pipe=$c.Pipe;$pid=[int]$c.ClientPid;$pending=''
+ $c=Connect-AuthenticatedHgc;$pipe=$c.Pipe;$clientProcessId=[int]$c.ClientPid;$pending=''
  try{
   while($pipe.IsConnected){
    try{$m=Read-LocalAIProcessBrokerFrame -Stream $pipe}catch{break}
@@ -168,12 +168,23 @@ function Invoke-BrokerConnection {
    if($script:Seen.ContainsKey($mid)){
     $old=$script:Seen[$mid]
     if($old.PayloadSha256 -ne $ph -or $old.Type -ne $m.MessageType){Send-Rejected $pipe 'MessageIdReplayPayloadConflict' $mid;break}
-    if($m.MessageType -eq 'QueryWorkload'){Invoke-Query $pipe $pid $m}else{Send-Rejected $pipe 'DuplicateMessageAlreadyReconciled' $mid}
+    if($m.MessageType -eq 'QueryWorkload'){Invoke-Query $pipe $clientProcessId $m}
+    elseif($m.MessageType -eq 'PrepareContainedWorkload'){
+     $existing=Get-Workload ([string]$m.Payload.ProcessExecutionId)
+     if($existing.PrepareMessageId -ne $mid){Send-Rejected $pipe 'PrepareMessageIdConflict' $mid}
+     else{
+      $observer=[LocalAI.ProcessBroker.ProcessBrokerNative]::DuplicateRestrictedObserverToProcess($clientProcessId,$existing.Started.ProcessHandle)
+      $replay=New-LocalAIProcessBrokerMessage -MessageType PreparedContainedWorkload -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{Status='PreparedContainedWorkload';BrokerInstanceId=$script:Instance;BrokerPid=$PID;BrokerCreationFileTimeUtc=$script:Identity.ProcessCreationFileTimeUtc;ProcessRecord=$existing.Record;ProcessRecordSha256=$existing.RecordSha256;ObserverHandleValue=$observer;ObserverAccessMask=0x00101000;IdempotentReplay=$true;ProcessStartCount=$script:ProcessStartCount;ProcessCreatedCount=$script:ProcessCreatedCount})
+      try{Write-LocalAIProcessBrokerFrame -Stream $pipe -Message $replay}catch{[LocalAI.ProcessBroker.ProcessBrokerNative]::CloseRemoteHandle($clientProcessId,$observer);throw}
+     }
+    }
+    elseif($m.MessageType -eq 'ResumeBoundaryRecorded'){Invoke-Query -Pipe $pipe -ClientPid $clientProcessId -Message $m}
+    else{Send-Rejected $pipe 'DuplicateMessageAlreadyReconciled' $mid}
     continue
    }
    $script:Seen[$mid]=[pscustomobject]@{PayloadSha256=$ph;Type=$m.MessageType}
    switch([string]$m.MessageType){
-    'PrepareContainedWorkload' {try{Invoke-Prepare $pipe $pid $m;$pending=[string]$m.Payload.ProcessExecutionId}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
+    'PrepareContainedWorkload' {try{Invoke-Prepare $pipe $clientProcessId $m;$pending=[string]$m.Payload.ProcessExecutionId}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
     'ResumeBoundaryRecorded' {try{Invoke-ResumeAck $pipe $m;$pending=[string]$m.Payload.ProcessExecutionId}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
     'QueryWorkload' {try{Invoke-Query $pipe $pid $m}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
     'Ping' {Write-LocalAIProcessBrokerFrame -Stream $pipe -Message (New-LocalAIProcessBrokerMessage -MessageType Pong -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{BrokerInstanceId=$script:Instance;BrokerPid=$PID}))}
