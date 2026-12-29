@@ -143,7 +143,7 @@ foreach($relativePath in $noBrokerRuntimePaths){
     Assert-True (-not $runtimeSource.Contains('Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal')) ('No production runtime route calls the test-only Broker fixture: '+$relativePath)
 }
 $brokerIntegrationTest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Test-ProcessBrokerIntegration.ps1') -Raw
-Assert-True ($brokerIntegrationTest.Contains('Invoke-T36BrokerCrashPoint -Point $Point')) 'T36 integration harness executes the Broker crash-point matrix.'
+Assert-True ($brokerIntegrationTest.Contains('Invoke-T36BrokerCrashPoint -Point $point')) 'T36 integration harness executes the Broker crash-point matrix.'
 Assert-True ($brokerIntegrationTest.Contains('Invoke-T36HgcLossPoint -Point 10')) 'T36 integration harness covers pre-send HGC loss.'
 Assert-True ($brokerIntegrationTest.Contains('Invoke-T36HgcLossPoint -Point 16 -SecondRestart')) 'T36 integration harness covers a second HGC restart.'
 
