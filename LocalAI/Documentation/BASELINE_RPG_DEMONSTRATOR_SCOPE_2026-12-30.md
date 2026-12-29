@@ -124,11 +124,11 @@ Reuse the intent of `BM-DISTILL-001` and `BM-DISTILL-CONTINUATION-001`:
 
 For the demo, deterministic state selection should do most of the memory work. A Qwen distillation checkpoint may produce a readable scene/continuity summary, but it cannot delete or rewrite ledger facts. A separate helper model is deferred until it demonstrates incremental value.
 
-## 6. Context profiles and the 64K observation
+## 6. Context profiles and the 64K option
 
 The current Qwen baseline is fixed at 4096 in several source locations: server startup uses an explicit `--ctx`, lifecycle validation checks API `/props`, saved runtime state records the context, and the chat budget/metadata enforce 4096. A menu-only change would therefore be incorrect.
 
-Decision 84 authorizes these startup profiles:
+The owner has asked that we not be overly conservative about context. PM therefore expands the selectable startup profiles to:
 
 | Profile | Context | Status |
 |---|---:|---|
@@ -136,10 +136,15 @@ Decision 84 authorizes these startup profiles:
 | Extended | 8,192 | New; requires target qualification |
 | RPG | 16,384 | Provisional intended RPG profile; requires target qualification |
 | Deep | 32,768 | Experimental; requires target qualification |
+| Very deep | 65,536 | Experimental; included for deliberate testing, not a recommended default |
 
-The selected value must be carried in runtime state and conversation/campaign metadata, compared with the live API, and used by token preflight. Changing context requires a fresh server launch with the selected `--ctx`; it is not a live setting. Do not stop a pre-existing runtime unless its ownership is positively established for this route.
+There is now model/runtime evidence supporting a cautious 64K experiment. The official Qwen3.6 model card specifies 35B total parameters with 3B active and a native 262,144-token context: https://huggingface.co/Qwen/Qwen3.6-35B-A3B. The separate Qwen3.8-27B card describes a dense 27B model, so the owner's recollection that Qwen3.8 was dense is consistent with the published card: https://huggingface.co/Qwen/Qwen3.8-27B.
 
-The 64K report the owner recalls is an anecdote about an unidentified Qwen version and likely different NVIDIA hardware. It is not evidence for this exact Qwen3.6 GGUF, RustingStrata build, Vulkan route, 8 GB RX 6600M and 16 GB system RAM. Keep 64K out of the first profile set. It can be revisited after the 32K option is understood and actual memory headroom is recorded.
+More importantly, the version-specific RustingStrata v1.8.9 documentation (the version installed on the OMEN) supports Qwen3.5/3.6, exposes `--ctx` as the KV-cache size, and documents host-backed KV-cache behaviour for Qwen3.6 on Vulkan. Its usage notes estimate 1.4 GB for a q4 cache at 262K tokens on its reference Qwen3.6 configuration and explicitly warn that the load does not check available host RAM; the operator must size context and slots to fit. The same documentation's high-context reference examples use other GPUs/hosts and do not qualify this OMEN: https://github.com/RustingStudio/RustingStrata/blob/v1.8.9/docs/USAGE.md and https://github.com/RustingStudio/RustingStrata/blob/v1.8.9/docs/MODELS.md.
+
+Therefore 64K is a reasonable selectable experiment, not a demonstrated OMEN capability. The previous anecdote about 64K on an unidentified Qwen and likely NVIDIA hardware remains unverified and is not used as evidence. The model's native context limit is not a hardware guarantee. For this laptop, the relevant constraints include the exact Qwen3.6 GGUF, RustingStrata v1.8.9, Vulkan's host-visible/GTT cache path, available system RAM, dedicated VRAM, memory headroom for the running OS/browser and the observed latency/stability. Do not estimate target fit from model-card context or from a different machine.
+
+The selected value must be carried in runtime state and conversation/campaign metadata, compared with the live API, and used by token preflight. Changing context requires a fresh server launch with the selected `--ctx`; it is not a live setting. Do not stop a pre-existing runtime unless its ownership is positively established for this route. For 64K, record live API `/props`, exact runtime/model identity, host RAM and GPU memory observations where available, process stability, prompt count, completion status and whether the request completed. If the process fails, OOMs or becomes unstable, mark that profile unqualified and preserve 4096 as the fallback. Do not add KV quantization, MTP or other tuning knobs as part of this profile increment.
 
 Retain the existing 768 output, 384 template reserve and 192 safety margin for the first profile implementation unless a separately reviewed change is required. No silent truncation. Distinguish prompt/context rejection from output-cap exhaustion and ambiguous empty responses.
 
