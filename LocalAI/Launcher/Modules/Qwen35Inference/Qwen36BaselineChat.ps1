@@ -249,7 +249,8 @@ function Recover-Qwen36ConversationUnknownAcknowledgement {
         ($eventRequestId -ceq $requestId) -and $_.EventType -eq 'RequestOutcomeUnknownAcknowledged'
     })
     if($finalized.Count -gt 0){
-        if([string]$conversation.Metadata.Status -ne 'Active'){
+        # A previous acknowledgement must never overwrite a later request's Pending/OutcomeUnknown state.
+        if([string]$conversation.Metadata.LastRequestId -ceq $requestId -and [string]$conversation.Metadata.Status -eq 'OutcomeUnknown'){
             Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Recovered the durable acknowledgement of an unknown outcome; the request was not replayed.' -RequestId $requestId -BasePath $BasePath
         }
         return [pscustomobject]@{Status='Acknowledged';Recovered=$true;RequestId=$requestId}
@@ -279,7 +280,9 @@ function Recover-Qwen36ConversationUnknownAcknowledgement {
     if($finalized.Count -eq 0){
         [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{RequestId=$requestId;AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true;RecoveredFromPreparedAcknowledgement=$true}) -BasePath $BasePath)
     }
-    Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'The prior request remains unknown and was not replayed; its explicit no-retry acknowledgement is durable.' -RequestId $requestId -BasePath $BasePath
+    if([string]$conversation.Metadata.LastRequestId -ceq $requestId){
+        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'The prior request remains unknown and was not replayed; its explicit no-retry acknowledgement is durable.' -RequestId $requestId -BasePath $BasePath
+    }
     return [pscustomobject]@{Status='Acknowledged';Recovered=$true;RequestId=$requestId}
 }
 

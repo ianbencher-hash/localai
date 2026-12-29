@@ -223,6 +223,11 @@ try{
     $continued=Send-Qwen36ConversationTurn -ConversationId $unknownSendConversation.Metadata.ConversationId -UserText 'Continue with a new request after acknowledgement.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport
     $continuationMessages=@($script:syntheticCountCalls[$postAckCountIndex].Body.messages)
     Assert-True ($continued.Text -like 'Synthetic answer*' -and $continuationMessages.Count -eq 1 -and $continuationMessages[0].content -eq 'Continue with a new request after acknowledgement.') 'A new post-acknowledgement turn continues without replaying the unknown user request.'
+    [void](Add-Qwen36ConversationEvent -ConversationId $unknownSendConversation.Metadata.ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{RequestId='later-pending-request';UserText='A later request has not yet completed.'}) -BasePath $root)
+    Set-Qwen36ConversationStatus -ConversationId $unknownSendConversation.Metadata.ConversationId -Status 'RequestPending' -Reason 'Synthetic later request is still pending.' -RequestId 'later-pending-request' -BasePath $root
+    [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root)
+    $laterPending=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
+    Assert-True ($laterPending.Metadata.Status -eq 'RequestPending' -and $laterPending.Metadata.LastRequestId -eq 'later-pending-request') 'A completed older acknowledgement cannot overwrite the state of a later pending request.'
 
     # A terminal HTTP response is preserved as failure and is never automatically retried.
     $terminalConversation=New-Qwen36Conversation -BasePath $root
