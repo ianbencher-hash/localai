@@ -214,3 +214,17 @@ This legacy mode must remain optional and must not block the first Qwen RPG demo
 6. **After a playable Qwen RPG:** return to the existing Kestrel role experiments and add the legacy one-helper KoboldCpp mode as a separate increment.
 
 The success criterion is a convincing, playable local assistant and RPG with trustworthy persistent state. It is not the number of agents in the process diagram.
+
+
+## 10. Later support-role and implementation-order records
+
+This document should be read alongside two addenda prepared after the further historical-design review:
+
+- `BASELINE_RPG_SUPPORT_ROLE_AND_TOKEN_RELIEF_2026-12-30.md`: preserves the support-model token-relief objective, measured downstream-workload contract, anti-overcompression stop rule, existing deterministic calculator, Gemma MTP/drafter distinction, and same-Gemma main/helper option.
+- `BASELINE_DEMO_IMPLEMENTATION_ORDER_2026-12-30.md`: the bounded implementation order for the 4–5 day General Assistant + Qwen RPG demonstrator, including separate Design, Engineering, QC, Order Management and PM gates.
+
+Important refinements:
+- Helper distillation is intended to reduce **total downstream work**, not merely create shorter prose. Preserve the immutable source and canonical event ledger. Require 100% coverage of declared task obligations and stop further compression if required meaning/provenance would be lost or positive net token relief disappears. If the packet still cannot fit, split work into bounded tasks rather than compressing indefinitely. No approved numeric compression percentage was found in the prior source records.
+- The existing calculation verifier is implemented and should be reused; the Qwen RPG route does not automatically call the Pipeline Runner's optional calculation-claim extraction stage today.
+- Gemma MTP is an inference accelerator, not a semantic helper role. Its target/runtime support is not qualified for the current Qwen/RustingStrata path. Preserve it for a separate later KoboldCpp/Gemma test.
+- Legacy role selection must allow the same model to act as both main and support model in separate serial stages (for example Gemma main plus Gemma continuity distiller). That second call is not independent corroboration.
