@@ -50,7 +50,7 @@ if ($beginIndex -ge 0) {
     $enrollmentIndex = $hgcText.IndexOf('Get-LocalAIHgcEnrollmentTrust',$beginIndex,[System.StringComparison]::Ordinal)
     $mutexOpenIndex = $hgcText.IndexOf('Open-LocalAIHgcVerifiedMutex',$beginIndex,[System.StringComparison]::Ordinal)
     $mutexWaitIndex = $hgcText.IndexOf('$ownsMutex=$mutex.WaitOne(0)',$beginIndex,[System.StringComparison]::Ordinal)
-    $policyStartIndex = $hgcText.IndexOf('Start-LocalAIHostProcessorPolicyTransaction',$beginIndex,[System.StringComparison]::Ordinal)
+    $policyStartIndex = $hgcText.IndexOf('$begin=Start-LocalAIHostProcessorPolicyTransaction',$beginIndex,[System.StringComparison]::Ordinal)
 }
 Assert-True (($beginIndex -ge 0) -and ($enrollmentIndex -gt $beginIndex) -and ($mutexOpenIndex -gt $enrollmentIndex) -and ($mutexWaitIndex -gt $mutexOpenIndex) -and ($policyStartIndex -gt $mutexWaitIndex)) 'Benchmark-session admission must verify enrolled OwnerSid and acquire the host-wide mutex before starting the P6-A policy transaction.'
 
@@ -63,6 +63,10 @@ Assert-True (($providerStartIndex -ge 0) -and ($providerBaselineReadIndex -gt $p
 Assert-True ($providerText.Contains('GenerationPermitIssued=$false;GenerationPermitted=$false;P6BRequired=$true')) 'The P6-A journal must record no generation permit and retain the P6-B requirement.'
 Assert-True ($providerText.Contains('GenerationPermitted=$false;P6BRequired=$true;Released=$false')) 'A P6-A BenchmarkSession lease must remain policy-only and explicitly require P6-B.'
 Assert-True ($providerText -notmatch '(?im)GenerationPermitted\s*=\s*\$true') 'The P6-A provider must not grant a generation permit.'
+Assert-True ($providerText.Contains('P6-A BenchmarkSession is policy ownership only. P6-B ProcessBroker dispatch authorization is absent; benchmark generation is denied.')) 'The HGC benchmark lease owner guard must continue to deny generation until P6-B is accepted.'
+$gatewayBenchmarkGuardIndex = $gatewayText.IndexOf('Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $BenchmarkSessionLease',[System.StringComparison]::Ordinal)
+$gatewayBenchmarkDispatchIndex = $gatewayText.IndexOf('Start-LocalAIHgcBenchmarkHttpDispatch -SessionLease $lease',[System.StringComparison]::Ordinal)
+Assert-True ($gatewayBenchmarkGuardIndex -ge 0 -and $gatewayBenchmarkDispatchIndex -gt $gatewayBenchmarkGuardIndex) 'Gateway must enforce the P6-B generation-denial guard before entering benchmark HTTP dispatch.'
 Assert-True (-not $hgcText.Contains('P6-A host-wide processor transaction provider is not yet implemented')) 'The superseded P6-A-unimplemented stub must not remain in the HGC contract.'
 
 Assert-True (-not (Test-Path -LiteralPath $brokerPath -PathType Leaf)) 'This revision must report the current Broker implementation gap, not silently claim P6-B is present.'
