@@ -103,6 +103,50 @@ $standaloneGuard=$standaloneText.IndexOf('Legacy StandaloneBenchmarks is unavail
 $standaloneGeneration=$standaloneText.IndexOf('Invoke-LocalAIChatCompletion')
 Assert-True ($standaloneGuard -ge 0 -and $standaloneGeneration -gt $standaloneGuard) 'Standalone benchmark generation must be protected-off ahead of the legacy direct call.'
 
+
+# Phase B boundary: ProcessBroker is an internal HGC primitive and is not
+# connected to any runtime, PipelineRunner or generation route in this phase.
+$phaseBRoot=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$brokerProtocol=Get-Content -LiteralPath (Join-Path $phaseBRoot 'LocalAI\Launcher\Engine\Coordination\ProcessBrokerProtocol.ps1') -Raw
+$brokerFactory=Get-Content -LiteralPath (Join-Path $phaseBRoot 'LocalAI\Launcher\Engine\Coordination\ProcessFactory.ps1') -Raw
+$brokerHost=Get-Content -LiteralPath (Join-Path $phaseBRoot 'LocalAI\Launcher\Engine\Coordination\ProcessBrokerHost.ps1') -Raw
+$brokerClient=Get-Content -LiteralPath (Join-Path $phaseBRoot 'LocalAI\Launcher\Engine\Coordination\ProcessBrokerClient.ps1') -Raw
+$brokerHgc=Get-Content -LiteralPath (Join-Path $phaseBRoot 'LocalAI\Launcher\Engine\Coordination\HostGenerationCoordinator.ps1') -Raw
+Assert-True ($brokerHost.Contains('DeterministicNoInference')) 'Phase B Broker host is constrained to deterministic no-inference workloads.'
+Assert-True ($brokerHost.Contains('FixtureId')) 'Phase B Broker requires a fixed workload fixture identity.'
+Assert-True (-not $brokerHost.Contains('GenerationPermitIssued=$true')) 'Phase B Broker cannot issue a generation permit.'
+Assert-True ($brokerHost.Contains('ResumeAuthorizationValidated')) 'Phase B Broker requires durable HGC one-use resume authorization.'
+Assert-True ($brokerHost.Contains('ProcessTerminalEvidenceCommitted')) 'Phase B Broker durably commits child/output terminal evidence.'
+Assert-True (-not $brokerClient.Contains('ProcessFactory.ps1')) 'HGC-side Broker client never imports the private native ProcessFactory.'
+Assert-True (-not $brokerClient.Contains('CreateProcessW')) 'HGC-side Broker client has no native process-creation entry point.'
+Assert-True (-not $brokerProtocol.Contains('CreateProcessW')) 'Typed Broker protocol exposes no process-creation method.'
+Assert-True ($brokerFactory.Contains('CREATE_SUSPENDED')) 'Private ProcessFactory creates suspended processes.'
+Assert-True ($brokerFactory.Contains('PROC_THREAD_ATTRIBUTE_JOB_LIST')) 'Private ProcessFactory attaches the Job at creation time.'
+Assert-True ($brokerFactory.Contains('KILL_ON_JOB_CLOSE')) 'Private ProcessFactory verifies Job kill-on-close.'
+Assert-True ($brokerFactory.Contains('0x00101000')) 'Observer transfer uses the restricted synchronize/query-information mask.'
+Assert-True ($brokerHgc.Contains('ProcessWorkloadInProgress')) 'HGC journals ProcessBroker work in a distinct host-lane state.'
+Assert-True ($brokerHgc.Contains('GenerationPermitted=$false')) 'HGC Broker fixture path explicitly retains no generation permit.'
+Assert-True ($brokerHgc.Contains('GenerationPermitIssued=$false')) 'HGC Broker fixture path explicitly records no permit issuance.'
+$noBrokerRuntimePaths=@(
+ 'LocalAI\Launcher\Engine\PipelineEngine.ps1',
+ 'LocalAI\Launcher\Modules\PipelineRunner\run.ps1',
+ 'LocalAI\Launcher\Engine\Coordination\GenerationGateway.ps1',
+ 'LocalAI\Launcher\Modules\Qwen35Inference\RustingStrataLifecycle.ps1',
+ 'LocalAI\Launcher\Modules\StandaloneBenchmarks\run.ps1'
+)
+foreach($relativePath in $noBrokerRuntimePaths){
+    $absolutePath=Join-Path $phaseBRoot $relativePath
+    $runtimeSource=Get-Content -LiteralPath $absolutePath -Raw
+    Assert-True (-not $runtimeSource.Contains('ProcessBrokerClient.ps1')) ('No production runtime route imports ProcessBrokerClient: '+$relativePath)
+    Assert-True (-not $runtimeSource.Contains('ProcessBrokerHost.ps1')) ('No production runtime route launches ProcessBrokerHost: '+$relativePath)
+    Assert-True (-not $runtimeSource.Contains('ProcessFactory.ps1')) ('No production runtime route imports ProcessFactory: '+$relativePath)
+    Assert-True (-not $runtimeSource.Contains('Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal')) ('No production runtime route calls the test-only Broker fixture: '+$relativePath)
+}
+$brokerIntegrationTest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Test-ProcessBrokerIntegration.ps1') -Raw
+Assert-True ($brokerIntegrationTest.Contains('Invoke-T36BrokerCrashPoint -Point $Point')) 'T36 integration harness executes the Broker crash-point matrix.'
+Assert-True ($brokerIntegrationTest.Contains('Invoke-T36HgcLossPoint -Point 10')) 'T36 integration harness covers pre-send HGC loss.'
+Assert-True ($brokerIntegrationTest.Contains('Invoke-T36HgcLossPoint -Point 16 -SecondRestart')) 'T36 integration harness covers a second HGC restart.'
+
 Write-Host 'FIRST-RC PIPELINERUNNER / GENERATION-ROUTE CONTRACT TESTS PASS' -ForegroundColor Green
 Write-Host ('PIPELINE_INTEGRATION_ASSERTION_COUNT: ' + $script:AssertionCount)
 Write-Host 'Validated PS5.1 parsing, P6-A enrolled-owner and mutex-before-policy ordering, policy-only/no-generation lease fields, common Gateway routing, parent/stage identity, benchmark Broker fail-closed ordering, and Qwen3.6 direct-smoke suppression. No target, runtime, process, campaign, power API or Open WebUI operation was performed.'
