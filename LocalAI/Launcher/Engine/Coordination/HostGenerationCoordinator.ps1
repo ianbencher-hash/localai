@@ -1193,6 +1193,7 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
             ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
             PrepareMessageId=$prepareMessageId;DispatchId=$dispatchId
             ProcessRecord=$record;ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256
+            BrokerInstanceId=[string]$connection.BrokerInstanceId
             ResumeResult=$resumePayload;FixtureId=$FixtureId
         }
     } catch {
@@ -1250,11 +1251,11 @@ function Get-LocalAIHgcNoInferenceBrokerFixtureEvidenceInternal {
         if([string]$p.($pair[0]) -ne [string]$pair[1]){throw ('Broker evidence lineage mismatch: '+$pair[0])}
     }
     $recordHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $p.ProcessRecord)
-    if($recordHash -ne [string]$Fixture.ProcessRecordSha256){throw 'Broker ProcessStartedInJob canonical record hash mismatch during terminal reconciliation.'}
+    if($recordHash -ne [string]$Fixture.ProcessRecordSha256){throw 'Broker ProcessStartedInJob canonical SHA-256 mismatch.'}
     $observer=ConvertFrom-LocalAIProcessBrokerObserverHandle -HandleValue ([Int64]$p.ObserverHandleValue) -AccessMask ([int]$p.ObserverAccessMask)
     $identity=Get-LocalAIProcessBrokerObserverIdentity -ObserverHandle $observer
     foreach($field in @('ProcessId','ProcessCreationFileTimeUtc','OwnerSid','SessionId','ExecutablePath','ExecutableSha256')){
-        if([string]$identity.$field -ne [string]$Fixture.ProcessRecord.$field){$observer.Dispose();throw ('Exact observer identity mismatch during terminal reconciliation: '+$field)}
+        if([string]$identity.$field -ne [string]$Fixture.ProcessRecord.$field){$observer.Dispose();throw ('Exact observer identity mismatch: '+$field)}
     }
     if(-not [bool]$p.TerminalDurable -or $null -eq $p.Terminal -or [string]$p.TerminalSha256 -notmatch '^[0-9a-f]{64}$'){
         $observer.Dispose()
@@ -1265,22 +1266,22 @@ function Get-LocalAIHgcNoInferenceBrokerFixtureEvidenceInternal {
     foreach($streamName in @('Stdout','Stderr')){
         $streamEvidence=$p.Terminal.$streamName
         if(-not [bool]$streamEvidence.Durable -or [string]$streamEvidence.Sha256 -notmatch '^[0-9a-f]{64}$' -or -not(Test-Path -LiteralPath ([string]$streamEvidence.Path) -PathType Leaf)){
-            $observer.Dispose();throw ('Broker '+$streamName+' output spool is absent or not durable.')
+            $observer.Dispose();throw ('Broker '+$streamName+' spool is absent or not durable.')
         }
         $actualHash=(Get-FileHash -LiteralPath ([string]$streamEvidence.Path) -Algorithm SHA256).Hash.ToLowerInvariant()
         if($actualHash -ne [string]$streamEvidence.Sha256){$observer.Dispose();throw ('Broker '+$streamName+' spool SHA-256 mismatch.')}
     }
-    if(-not (Test-LocalAIProcessBrokerObserverExited -ObserverHandle $observer)){
+    if(-not(Test-LocalAIProcessBrokerObserverExited -ObserverHandle $observer)){
         $observer.Dispose()
-        return [pscustomobject]@{Status='BlockedUnresolved';TerminalDurable=$true;Reason='Broker terminal evidence conflicts with the exact restricted observer handle.'}
+        return [pscustomobject]@{Status='BlockedUnresolved';TerminalDurable=$true;Reason='Broker terminal record conflicts with the exact restricted observer handle.'}
     }
     $exitCode=Get-LocalAIProcessBrokerObserverExitCode -ObserverHandle $observer
     if([UInt32]$exitCode -ne [UInt32]$p.Terminal.ExitCode -or [int]$p.Terminal.JobActiveProcessCount -ne 0 -or -not [bool]$p.Terminal.ProcessExited){
-        $observer.Dispose();throw 'Exact observer wait/exit code conflicts with Broker terminal evidence or Job emptiness.'
+        $observer.Dispose();throw 'Exact observer exit state conflicts with Broker terminal evidence or Job emptiness.'
     }
     $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
     if([string]$active.State -ne 'ProcessWorkloadInProgress' -or [string]$active.ProcessExecutionId -ne [string]$Fixture.ProcessExecutionId -or [string]$active.ProcessRecordSha256 -ne [string]$Fixture.ProcessRecordSha256){
-        $observer.Dispose();throw 'HGC active journal does not match the terminal ProcessExecutionId and ProcessStartedInJob record.'
+        $observer.Dispose();throw 'HGC active journal does not match exact ProcessExecutionId and ProcessStartedInJob record.'
     }
     $event=[pscustomobject]@{
         SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
@@ -1288,20 +1289,18 @@ function Get-LocalAIHgcNoInferenceBrokerFixtureEvidenceInternal {
         AdmissionAttemptId=$Lease.AdmissionAttemptId;ProcessExecutionId=$Fixture.ProcessExecutionId
         WorkloadId=$Fixture.WorkloadId;AttemptId=$Fixture.AttemptId;PrepareMessageId=$Fixture.PrepareMessageId
         ProcessDispatchId=$Fixture.DispatchId;BrokerInstanceId=$Fixture.BrokerInstanceId
-        BrokerTerminalSha256=$p.TerminalSha256;ProcessExitCode=[UInt32]$exitCode
-        JobActiveProcessCount=0;StdoutSha256=$p.Terminal.Stdout.Sha256;StderrSha256=$p.Terminal.Stderr.Sha256
+        BrokerTerminalSha256=$p.TerminalSha256;ProcessExitCode=[UInt32]$exitCode;JobActiveProcessCount=0
+        StdoutSha256=$p.Terminal.Stdout.Sha256;StderrSha256=$p.Terminal.Stderr.Sha256
         BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
         BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount
-        ProcessResumedCount=[int]$p.ProcessResumedCount
-        HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0
+        ProcessResumedCount=[int]$p.ProcessResumedCount;HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0
         GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true
     }
     Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $event
     $active.ProcessTerminalEvidence=$p.Terminal
     $active.ProcessTerminalEvidenceSha256=[string]$p.TerminalSha256
     $active.ProcessTerminalEvidenceEventId=$event.EventId
-    $active.ProcessChildExited=$true
-    $active.ProcessExitCode=[UInt32]$exitCode
+    $active.ProcessChildExited=$true;$active.ProcessExitCode=[UInt32]$exitCode
     $active.ProcessSpoolEvidence=@{Stdout=$p.Terminal.Stdout;Stderr=$p.Terminal.Stderr}
     $active.BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
     $active.BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount
@@ -1309,10 +1308,7 @@ function Get-LocalAIHgcNoInferenceBrokerFixtureEvidenceInternal {
     $active.ProcessLaunchIntentState='TerminalEvidenceReconciled'
     $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
     Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-    return [pscustomobject]@{
-        Status='TerminalEvidenceReconciled';Terminal=$p.Terminal;TerminalSha256=$p.TerminalSha256
-        ExitCode=[UInt32]$exitCode;ObserverHandle=$observer;BrokerEvidence=$p
-    }
+    return [pscustomobject]@{Status='TerminalEvidenceReconciled';Terminal=$p.Terminal;TerminalSha256=$p.TerminalSha256;ExitCode=[UInt32]$exitCode;ObserverHandle=$observer;BrokerEvidence=$p}
 }
 
 function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
@@ -1324,8 +1320,7 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
         [Parameter(Mandatory=$true)][string]$PrepareMessageId,
         [Parameter(Mandatory=$true)][string]$ProcessRecordSha256
     )
-    $mutex=$null;$ownsMutex=$false;$connection=$null;$observer=$null
-    $journal=$null;$journalRoot=''
+    $mutex=$null;$ownsMutex=$false;$connection=$null;$observer=$null;$journal=$null;$journalRoot=''
     try{
         if(-not(Get-Command -Name Connect-LocalAIProcessBroker -ErrorAction SilentlyContinue)){
             $clientPath=Join-Path $script:LocalAIHgcSourceRoot 'ProcessBrokerClient.ps1'
@@ -1334,7 +1329,7 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
         }
         $context=Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $WorkspaceRoot
         $current=$context.Identity
-        if([string]$context.OwnerSid -ne [string]$current.OwnerSid){throw 'Restarted HGC token OwnerSid does not match enrollment OwnerSid.'}
+        if([string]$context.OwnerSid -ne [string]$current.OwnerSid){throw 'Restarted HGC token OwnerSid differs from enrolled OwnerSid.'}
         $journalRoot=Get-LocalAIHgcJournalRoot -ProvisioningPrincipalSid $context.ProvisioningPrincipalSid
         $mutex=Open-LocalAIHgcVerifiedMutex -EnrollmentContext $context
         try{$ownsMutex=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$ownsMutex=$true}
@@ -1345,17 +1340,17 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
             throw 'Restart reconciliation does not match durable ProcessExecutionId, PrepareMessageId and ProcessStartedInJob hash.'
         }
         if([string]$active.BrokerInstanceId -ne $ExpectedBrokerInstanceId -or [int]$active.ResumeAuthorizationCommitCount -notin @(0,1)){
-            throw 'Restart reconciliation is not bound to the same live Broker instance or valid authorization count.'
+            throw 'Restart reconciliation is not bound to the same Broker instance or a valid authorization count.'
         }
         if([string]$active.HostId -ne [string]$current.HostId -or [string]$active.OwnerSid -ne [string]$current.OwnerSid -or [int]$active.SessionId -ne [int]$current.SessionId){
             throw 'Restarted HGC host, OwnerSid or SessionId differs from the durable process workload.'
         }
         if([int]$active.HttpGenerationDispatchCount -ne 0 -or [int]$active.HttpRequestBytesCommittedCount -ne 0 -or -not [string]::IsNullOrWhiteSpace([string]$active.DispatchId)){
-            throw 'ProcessBroker recovery found an HTTP generation dispatch. Fail closed.'
+            throw 'ProcessBroker recovery found HTTP generation dispatch. Fail closed.'
         }
         $connection=Connect-LocalAIProcessBroker -ExpectedBrokerInstanceId $ExpectedBrokerInstanceId
         if([int]$active.BrokerPid -ne [int]$connection.BrokerPid -or [Int64]$active.BrokerCreationFileTimeUtc -ne [Int64]$connection.BrokerIdentity.ProcessCreationFileTimeUtc){
-            throw 'Authenticated Broker PID/creation FILETIME differs from durable same-instance Broker identity.'
+            throw 'Authenticated Broker PID/creation identity differs from the durable same-instance Broker.'
         }
         $queryId=[Guid]::NewGuid().ToString('N')
         Send-LocalAIProcessBrokerMessage -Connection $connection -MessageType QueryWorkload -MessageId $queryId -Payload ([pscustomobject]@{
@@ -1367,7 +1362,7 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
             throw 'Reattached Broker evidence differs from exact pre-loss HGC lineage.'
         }
         $recordHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $p.ProcessRecord)
-        if($recordHash -ne $ProcessRecordSha256){throw 'Reattached Broker ProcessStartedInJob canonical SHA-256 mismatch.'}
+        if($recordHash -ne $ProcessRecordSha256){throw 'Reattached ProcessStartedInJob canonical hash mismatch.'}
         foreach($pair in @(
             @('ParentBrokerPid',[int]$connection.BrokerPid),
             @('ParentBrokerCreationFileTimeUtc',[Int64]$connection.BrokerIdentity.ProcessCreationFileTimeUtc),
@@ -1379,17 +1374,17 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
             if([string]$p.ProcessRecord.($pair[0]) -ne [string]$pair[1]){throw ('Reattached ProcessStartedInJob identity mismatch: '+$pair[0])}
         }
         if([int]$active.ResumeAuthorizationCommitCount -eq 0 -and ([bool]$p.ResumeAuthorizationValidated -or [bool]$p.ResumeCalled -or [int]$p.ResumeThreadApiEntryCount -ne 0)){
-            throw 'Broker reports resume activity without the HGC durable authorization commit.'
+            throw 'Broker reports resume activity without the HGC durable one-use authorization.'
         }
         if([int]$p.ResumeThreadApiEntryCount -gt 1 -or [int]$p.ResumeThreadApiReturnCount -gt 1 -or [int]$p.ProcessResumedCount -gt 1){
-            throw 'Broker reported more than one native ResumeThread attempt or actual resumption.'
+            throw 'Broker reported more than one ResumeThread attempt or actual resumption.'
         }
         $observer=ConvertFrom-LocalAIProcessBrokerObserverHandle -HandleValue ([Int64]$p.ObserverHandleValue) -AccessMask ([int]$p.ObserverAccessMask)
         $identity=Get-LocalAIProcessBrokerObserverIdentity -ObserverHandle $observer
         foreach($field in @('ProcessId','ProcessCreationFileTimeUtc','OwnerSid','SessionId','ExecutablePath','ExecutableSha256')){
-            if([string]$identity.$field -ne [string]$p.ProcessRecord.$field){throw ('Fresh restricted observer identity mismatch after HGC restart: '+$field)}
+            if([string]$identity.$field -ne [string]$p.ProcessRecord.$field){throw ('Fresh observer identity mismatch after HGC restart: '+$field)}
         }
-        $recoveryEvent=[pscustomobject]@{
+        $event=[pscustomobject]@{
             SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
             EventType='ProcessBrokerHgcRecoveryReattached';LeaseId=$active.LeaseId;RequestId=$active.RequestId
             AdmissionAttemptId=$active.AdmissionAttemptId;ProcessExecutionId=$ProcessExecutionId;WorkloadId=$active.WorkloadId
@@ -1401,10 +1396,10 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
             BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount;ProcessResumedCount=[int]$p.ProcessResumedCount
             ObserverAccessMask=0x00101000;FreshObserverTransferred=$true
         }
-        Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event $recoveryEvent
+        Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event $event
         $active.OwnerPid=[int]$current.ProcessId;$active.ProcessCreationFileTimeUtc=[Int64]$current.ProcessCreationFileTimeUtc
         $active.SessionId=[int]$current.SessionId;$active.ManagedThreadId=[int]$current.ManagedThreadId
-        $active.RecoveryState='SameLiveBrokerReattached';$active.LastHgcRecoveryEventId=$recoveryEvent.EventId
+        $active.RecoveryState='SameLiveBrokerReattached';$active.LastHgcRecoveryEventId=$event.EventId
         $active.BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
         $active.BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount
         $active.ProcessResumedCount=[int]$p.ProcessResumedCount
@@ -1432,29 +1427,26 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
         if($null -ne $observer){try{$observer.Dispose()}catch{}}
         if($null -ne $connection){Close-LocalAIProcessBrokerConnection -Connection $connection}
         if($ownsMutex -and $null -ne $mutex){
-            $blockerDurable=$false
+            $durable=$false
             try{
                 if($null -ne $journal -and $null -ne $journal.Active -and [string]$journal.Active.State -eq 'ProcessWorkloadInProgress'){
-                    $blocked=$journal.Active
-                    $blocked.State='BlockedUnresolved';$blocked.Outcome='OutcomeUnknown'
-                    $blocked.UnresolvedBlocker='HGC restart could not authenticate and reattach to the exact same live Broker instance. PID reopen and process scan are forbidden.'
+                    $blocked=$journal.Active;$blocked.State='BlockedUnresolved';$blocked.Outcome='OutcomeUnknown'
+                    $blocked.UnresolvedBlocker='HGC could not reattach to exact same live Broker. PID reopen/process scan fallback is forbidden.'
                     $blocked.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-                    $event=[pscustomobject]@{
+                    $blockedEvent=[pscustomobject]@{
                         SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
                         EventType='ProcessBrokerHgcRecoveryBlocked';ProcessExecutionId=$ProcessExecutionId
                         PrepareMessageId=$PrepareMessageId;ExpectedBrokerInstanceId=$ExpectedBrokerInstanceId
                         Reason=$blocked.UnresolvedBlocker
                     }
-                    Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event $event
-                    Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $blocked
-                    $blockerDurable=$true
+                    Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event $blockedEvent
+                    Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $blocked;$durable=$true
                 }
             }catch{}
-            if($blockerDurable){try{$mutex.ReleaseMutex();$ownsMutex=$false}catch{}}
+            if($durable){try{$mutex.ReleaseMutex();$ownsMutex=$false}catch{}}
             else{
                 if(-not(Get-Variable -Name LocalAIHgcRetainedMutexes -Scope Script -ErrorAction SilentlyContinue)){$script:LocalAIHgcRetainedMutexes=New-Object System.Collections.ArrayList}
-                [void]$script:LocalAIHgcRetainedMutexes.Add($mutex)
-                $mutex=$null;$ownsMutex=$false
+                [void]$script:LocalAIHgcRetainedMutexes.Add($mutex);$mutex=$null;$ownsMutex=$false
             }
         }
         if($null -ne $mutex){try{$mutex.Dispose()}catch{}}
@@ -1465,7 +1457,7 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
 function Close-LocalAIHgcNoInferenceBrokerFixtureInternal {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)]$Fixture,[Parameter(Mandatory=$true)]$TerminalEvidence)
-    if([string]$TerminalEvidence.Status -ne 'TerminalEvidenceReconciled'){throw 'Cannot close the fixture while terminal evidence remains unresolved.'}
+    if([string]$TerminalEvidence.Status -ne 'TerminalEvidenceReconciled'){throw 'Cannot close fixture while terminal evidence is unresolved.'}
     if($null -ne $Fixture.ObserverHandle){$Fixture.ObserverHandle.Dispose()}
     if($null -ne $TerminalEvidence.ObserverHandle){$TerminalEvidence.ObserverHandle.Dispose()}
     Close-LocalAIProcessBrokerConnection -Connection $Fixture.Connection
@@ -1476,28 +1468,26 @@ function Complete-LocalAIHgcNoInferenceBrokerFixtureLeaseInternal {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)]$Lease,[Parameter(Mandatory=$true)]$Fixture,[Parameter(Mandatory=$true)]$TerminalEvidence)
     Assert-LocalAIHgcLeaseOwnerThread -Lease $Lease
-    if([string]$TerminalEvidence.Status -ne 'TerminalEvidenceReconciled'){throw 'Cannot release HGC while child, Job or output evidence remains unresolved.'}
+    if([string]$TerminalEvidence.Status -ne 'TerminalEvidenceReconciled'){throw 'Cannot release HGC while child, Job or output evidence is unresolved.'}
     $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
     if([string]$active.LeaseId -ne [string]$Lease.LeaseId -or [string]$active.State -ne 'ProcessWorkloadInProgress'){throw 'HGC active journal does not match this process workload.'}
-    if([int]$active.HttpGenerationDispatchCount -ne 0 -or [int]$active.HttpRequestBytesCommittedCount -ne 0 -or -not [string]::IsNullOrWhiteSpace([string]$active.DispatchId)){throw 'Process fixture completion cannot follow or conflate HTTP generation dispatch.'}
-    $auth=[int]$active.ResumeAuthorizationCommitCount
-    $entries=[int]$active.BrokerResumeThreadApiEntryCount
-    $returns=[int]$active.BrokerResumeThreadApiReturnCount
-    $resumed=[int]$active.ProcessResumedCount
+    if([int]$active.HttpGenerationDispatchCount -ne 0 -or [int]$active.HttpRequestBytesCommittedCount -ne 0 -or -not [string]::IsNullOrWhiteSpace([string]$active.DispatchId)){throw 'Process fixture cannot follow or conflate HTTP generation dispatch.'}
+    $auth=[int]$active.ResumeAuthorizationCommitCount;$entries=[int]$active.BrokerResumeThreadApiEntryCount
+    $returns=[int]$active.BrokerResumeThreadApiReturnCount;$resumed=[int]$active.ProcessResumedCount
     $previous=[int]$active.PreviousSuspendCount
     $brokerResumeValidated=[bool]$TerminalEvidence.BrokerEvidence.ResumeAuthorizationValidated
     $brokerResumeCalled=[bool]$TerminalEvidence.BrokerEvidence.ResumeCalled
     if($auth -eq 0){
-        if($brokerResumeValidated -or $brokerResumeCalled -or $entries -ne 0 -or $returns -ne 0 -or $resumed -ne 0 -or $previous -ne 0){throw 'Broker reports resume activity without a committed HGC one-use authorization.'}
+        if($brokerResumeValidated -or $brokerResumeCalled -or $entries -ne 0 -or $returns -ne 0 -or $resumed -ne 0 -or $previous -ne 0){throw 'Broker reports resume activity without HGC authorization.'}
     }elseif($auth -eq 1){
         if($brokerResumeValidated){
-            if(-not $brokerResumeCalled -or $entries -ne 1 -or $returns -ne 1 -or $resumed -ne 1 -or $previous -ne 1){throw 'Validated HGC authorization must produce exactly one native ResumeThread call and actual resumption.'}
+            if(-not $brokerResumeCalled -or $entries -ne 1 -or $returns -ne 1 -or $resumed -ne 1 -or $previous -ne 1){throw 'Validated authorization must produce exactly one native resume and actual resumption.'}
         }else{
-            if($brokerResumeCalled -or $entries -ne 0 -or $returns -ne 0 -or $resumed -ne 0 -or $previous -ne 0){throw 'An unvalidated HGC authorization must not have any native resume activity.'}
+            if($brokerResumeCalled -or $entries -ne 0 -or $returns -ne 0 -or $resumed -ne 0 -or $previous -ne 0){throw 'Unvalidated authorization cannot have native resume activity.'}
         }
-    }else{throw 'HGC resume authorization commit count is outside the zero-or-one contract.'}
+    }else{throw 'HGC resume authorization count is outside zero-or-one.'}
     if([string]$active.ProcessTerminalEvidenceSha256 -ne [string]$TerminalEvidence.TerminalSha256 -or -not [bool]$active.ProcessChildExited -or [int]$TerminalEvidence.Terminal.JobActiveProcessCount -ne 0){
-        throw 'Terminal evidence is not durably matched to exact process exit and Job emptiness.'
+        throw 'Terminal evidence does not prove exact child exit and Job emptiness.'
     }
     $released=$false
     try{
@@ -1507,22 +1497,21 @@ function Complete-LocalAIHgcNoInferenceBrokerFixtureLeaseInternal {
             RequestId=$Lease.RequestId;AdmissionAttemptId=$Lease.AdmissionAttemptId;ProcessExecutionId=$Fixture.ProcessExecutionId
             WorkloadId=$Fixture.WorkloadId;AttemptId=$Fixture.AttemptId;PrepareMessageId=$Fixture.PrepareMessageId
             ProcessDispatchId=$Fixture.DispatchId;ResumeAuthorizationCommitCount=$auth
-            BrokerResumeThreadApiEntryCount=$entries;BrokerResumeThreadApiReturnCount=$returns
-            ProcessResumedCount=$resumed;TerminalEvidenceSha256=$TerminalEvidence.TerminalSha256
-            ExitCode=[UInt32]$TerminalEvidence.ExitCode;StdoutSha256=$TerminalEvidence.Terminal.Stdout.Sha256
-            StderrSha256=$TerminalEvidence.Terminal.Stderr.Sha256;HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0
+            BrokerResumeThreadApiEntryCount=$entries;BrokerResumeThreadApiReturnCount=$returns;ProcessResumedCount=$resumed
+            TerminalEvidenceSha256=$TerminalEvidence.TerminalSha256;ExitCode=[UInt32]$TerminalEvidence.ExitCode
+            StdoutSha256=$TerminalEvidence.Terminal.Stdout.Sha256;StderrSha256=$TerminalEvidence.Terminal.Stderr.Sha256
+            HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0
             GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true
         }
         Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $event
         $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
         $active.State='Free';$active.Outcome='DeterministicNoInferenceCompleted'
-        $active.ProcessFixtureCompletionEventId=$event.EventId
-        $active.LeaseReleasedAt=(Get-Date).ToUniversalTime().ToString('o')
+        $active.ProcessFixtureCompletionEventId=$event.EventId;$active.LeaseReleasedAt=(Get-Date).ToUniversalTime().ToString('o')
         $active.UnresolvedBlocker='';$active.GenerationPermitted=$false;$active.GenerationPermitIssued=$false;$active.P6BRequired=$true
         $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
         Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
         $readBack=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        if([string]$readBack.State -ne 'Free' -or [string]$readBack.ProcessFixtureCompletionEventId -ne [string]$event.EventId){throw 'HGC terminal journal readback failed.'}
+        if([string]$readBack.State -ne 'Free' -or [string]$readBack.ProcessFixtureCompletionEventId -ne [string]$event.EventId){throw 'HGC completion journal readback failed.'}
         $Lease.Released=$true;$script:LocalAIHgcActiveLeases.Remove([string]$Lease.LeaseId)
         $Lease.Mutex.ReleaseMutex();$Lease.Mutex.Dispose();$Lease.Mutex=$null;$released=$true
         if($null -ne $Fixture.ObserverHandle){$Fixture.ObserverHandle.Dispose()}
@@ -1536,997 +1525,7 @@ function Complete-LocalAIHgcNoInferenceBrokerFixtureLeaseInternal {
                 $blocked=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
                 if([string]$blocked.LeaseId -eq [string]$Lease.LeaseId){
                     $blocked.State='BlockedUnresolved';$blocked.Outcome='OutcomeUnknown'
-                    $blocked.UnresolvedBlocker='HGC process-fixture terminal journal commit failed; do not reuse this host lane.'
-                    $blocked.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-                    Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $blocked;$durable=$true
-                }
-            }catch{}
-            if($durable){
-                $Lease.Blocked=$true;$Lease.Released=$true;$script:LocalAIHgcActiveLeases.Remove([string]$Lease.LeaseId)
-                try{$Lease.Mutex.ReleaseMutex()}catch{};try{$Lease.Mutex.Dispose()}catch{};$Lease.Mutex=$null
-            }else{
-                $Lease.Blocked=$true
-                if(-not(Get-Variable -Name LocalAIHgcRetainedMutexes -Scope Script -ErrorAction SilentlyContinue)){$script:LocalAIHgcRetainedMutexes=New-Object System.Collections.ArrayList}
-                [void]$script:LocalAIHgcRetainedMutexes.Add($Lease.Mutex)
-            }
-        }
-        throw
-    }
-}
-) { throw 'Broker ProcessStartedInJob record hash is invalid.' }
-        if([int]$record.ProcessStartCount -ne 1 -or [int]$record.ProcessCreatedCount -ne 1 -or [int]$prepared.Payload.ProcessStartCount -ne 1 -or [int]$prepared.Payload.ProcessCreatedCount -ne 1){
-            throw 'Broker did not prove exactly one ProcessFactory/CreateProcessW entry and one successful native return for this ProcessExecutionId.'
-        }
-        if([string]$record.EnvironmentIdentitySha256 -notmatch '^[0-9a-f]{64}
-        if (-not [bool]$record.CreatedSuspended -or -not [bool]$record.JobMembershipVerified -or -not [bool]$record.KillOnJobClose -or [bool]$record.BreakawayEnabled) {
-            throw 'Broker prepared process failed suspended creation-time Job containment requirements.'
-        }
-        if ([string]$record.OwnerSid -ne [string]$Lease.OwnerSid -or [int]$record.SessionId -ne [int]$connection.ClientIdentity.SessionId) {
-            throw 'Broker child OwnerSid or SessionId differs from the authenticated HGC session.'
-        }
-        $expectedChildExe=[System.IO.Path]::GetFullPath((Join-Path $PSHOME 'powershell.exe'))
-        $expectedChildHash=(Get-FileHash -LiteralPath $expectedChildExe -Algorithm SHA256).Hash.ToLowerInvariant()
-        if(-not [string]::Equals([string]$record.ExecutablePath,$expectedChildExe,[StringComparison]::OrdinalIgnoreCase) -or [string]$record.ExecutableSha256 -ne $expectedChildHash){
-            throw 'Broker child executable path/hash differs from the fixed no-inference fixture executable.'
-        }
-        if([int]$record.ParentBrokerPid -ne [int]$connection.BrokerPid -or [Int64]$record.ParentBrokerCreationFileTimeUtc -ne [Int64]$connection.BrokerIdentity.ProcessCreationFileTimeUtc){
-            throw 'ProcessStartedInJob parent Broker identity differs from the authenticated live pipe server.'
-        }
-        if([string]$record.BrokerExecutablePath -ne [string]$connection.BrokerIdentity.ExecutablePath -or [string]$record.BrokerExecutableSha256 -ne [string]$connection.BrokerIdentity.ExecutableSha256){
-            throw 'ProcessStartedInJob Broker executable identity differs from the authenticated live pipe server.'
-        }
-        if([UInt32]$record.JobLimitFlags -ne [UInt32]0x2000){throw 'Broker Job limit flags are not exactly KILL_ON_JOB_CLOSE with breakaway disabled.'}
-        $computedRecordHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $record)
-        if($computedRecordHash -ne [string]$prepared.Payload.ProcessRecordSha256){throw 'Broker ProcessStartedInJob canonical record hash mismatch.'}
-        if ([int]$prepared.Payload.ObserverAccessMask -ne 0x00101000) { throw 'Broker observer handle rights are not exactly SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION.' }
-        $observer=ConvertFrom-LocalAIProcessBrokerObserverHandle -HandleValue ([Int64]$prepared.Payload.ObserverHandleValue) -AccessMask ([int]$prepared.Payload.ObserverAccessMask)
-        $observerIdentity=Get-LocalAIProcessBrokerObserverIdentity -ObserverHandle $observer
-        foreach($field in @('ProcessId','ProcessCreationFileTimeUtc','OwnerSid','SessionId','ExecutablePath','ExecutableSha256')) {
-            if ([string]$observerIdentity.$field -ne [string]$record.$field) { throw ('Exact transferred observer handle differs from ProcessStartedInJob: '+$field) }
-        }
-
-        # The record and exact observer handle are matched before HGC commits
-        # the one-use authorization. No PID is reopened or searched.
-        $processStartedEvent=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='ProcessStartedInJobMatched';LeaseId=$Lease.LeaseId;RequestId=$Lease.RequestId
-            AdmissionAttemptId=$Lease.AdmissionAttemptId;ProcessExecutionId=$executionId;WorkloadId=$workloadId
-            AttemptId=$attemptId;MessageId=$prepareMessageId;BrokerInstanceId=$connection.BrokerInstanceId
-            ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256;ProcessId=[int]$record.ProcessId
-            ProcessCreationFileTimeUtc=[Int64]$record.ProcessCreationFileTimeUtc
-            ObserverAccessMask=0x00101000;ObserverTransferred=$true
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $processStartedEvent
-        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $active.State='ProcessWorkloadInProgress'
-        $active.ProcessLaunchIntentState='PreparedContainedWorkload'
-        $active.ProcessStartedInJob=$record
-        $active.ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256
-        $active.ObserverTransferred=$true
-        $active.ObserverAccessMask=0x00101000
-        $active.ProcessStartedInJobEventId=$processStartedEvent.EventId
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-
-        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 2
-        # Confirm the same Broker is still live after observer transfer and
-        # before creating a one-use authorization. No PID reopen is involved.
-        $pingId=[Guid]::NewGuid().ToString('N')
-        Send-LocalAIProcessBrokerMessage -Connection $connection -MessageType Ping -MessageId $pingId -Payload ([pscustomobject]@{BrokerInstanceId=$connection.BrokerInstanceId;ProcessExecutionId=$executionId})
-        $pong=Receive-LocalAIProcessBrokerMessage -Connection $connection -AllowedType @('Pong')
-        if([string]$pong.Payload.BrokerInstanceId -ne [string]$connection.BrokerInstanceId){throw 'Broker liveness Pong belongs to another Broker instance.'}
-        $dispatchId=[Guid]::NewGuid().ToString('N')
-        $authEvent=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='ResumeAuthorizationCommitted';LeaseId=$Lease.LeaseId;RequestId=$Lease.RequestId
-            AdmissionAttemptId=$Lease.AdmissionAttemptId;PayloadSha256=$Lease.PayloadSha256
-            DispatchId=$dispatchId;ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
-            MessageId=$prepareMessageId;ProcessStartedInJobSha256=[string]$prepared.Payload.ProcessRecordSha256
-            ResumeAuthorizationCommitCount=1
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $authEvent
-        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $active.ResumeAuthorizationCommitted=$true
-        $active.ResumeAuthorizationCommitCount=1
-        $active.ProcessDispatchId=$dispatchId
-        $active.ProcessLaunchIntentState='ResumeAuthorizationCommitted'
-        $active.ResumeAuthorizationEventId=$authEvent.EventId
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-        $verify=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ([int]$verify.ResumeAuthorizationCommitCount -ne 1 -or [string]$verify.ProcessDispatchId -ne $dispatchId -or [string]$verify.ResumeAuthorizationEventId -ne $authEvent.EventId) {
-            throw 'HGC ResumeAuthorizationCommitted readback failed.'
-        }
-        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 3
-        $ackEvent=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='ResumeBoundaryRecorded';LeaseId=$Lease.LeaseId;RequestId=$Lease.RequestId
-            AdmissionAttemptId=$Lease.AdmissionAttemptId;DispatchId=$dispatchId
-            ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
-            PrepareMessageId=$prepareMessageId;ResumeAuthorizationEventId=$authEvent.EventId
-            ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256;ResumeAuthorizationCommitCount=1;Durable=$true
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $ackEvent
-        $ackJson=ConvertTo-LocalAIHgcCanonicalJson -Value $ackEvent
-        $ackHash=Get-LocalAIHgcSha256Text -Text $ackJson
-        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $active.ResumeBoundaryRecorded=$true
-        $active.ResumeBoundaryRecordedEventId=$ackEvent.EventId
-        $active.ResumeBoundaryRecordedSha256=$ackHash
-        $active.ProcessLaunchIntentState='ResumeBoundaryRecorded'
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-        Send-LocalAIProcessBrokerMessage -Connection $connection -MessageType ResumeBoundaryRecorded -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{
-            ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
-            PrepareMessageId=$prepareMessageId;DispatchId=$dispatchId
-            ResumeAuthorizationCommitCount=1;Durable=$true
-            ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256
-            AcknowledgementSha256=$ackHash;ResumeBoundaryEventId=$ackEvent.EventId
-        })
-        $resume=Receive-LocalAIProcessBrokerMessage -Connection $connection -AllowedType @('ResumeResult')
-        $resumePayload=$resume.Payload
-        if ([string]$resumePayload.ProcessExecutionId -ne $executionId -or [string]$resumePayload.PrepareMessageId -ne $prepareMessageId -or [string]$resumePayload.DispatchId -ne $dispatchId) {
-            throw 'Broker ResumeResult lineage does not match the one-use HGC authorization.'
-        }
-        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $active.BrokerResumeThreadApiEntryCount=[int]$resumePayload.BrokerResumeThreadApiEntryCount
-        $active.BrokerResumeThreadApiReturnCount=[int]$resumePayload.BrokerResumeThreadApiReturnCount
-        $active.ProcessResumedCount=[int]$resumePayload.ProcessResumedCount
-        $active.PreviousSuspendCount=[int]$resumePayload.PreviousSuspendCount
-        $active.BrokerResumeResultSha256=Get-LocalAIHgcSha256Text -Text (ConvertTo-LocalAIHgcCanonicalJson -Value $resumePayload)
-        $active.ProcessLaunchIntentState=[string]$resumePayload.Status
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        $resumeEvent=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='BrokerResumeResultReconciled';LeaseId=$Lease.LeaseId;RequestId=$Lease.RequestId
-            AdmissionAttemptId=$Lease.AdmissionAttemptId;DispatchId=$dispatchId;ProcessExecutionId=$executionId
-            WorkloadId=$workloadId;AttemptId=$attemptId;PrepareMessageId=$prepareMessageId
-            BrokerResumeThreadApiEntryCount=$active.BrokerResumeThreadApiEntryCount
-            BrokerResumeThreadApiReturnCount=$active.BrokerResumeThreadApiReturnCount
-            PreviousSuspendCount=$active.PreviousSuspendCount;ProcessResumedCount=$active.ProcessResumedCount
-            BrokerResumeResultSha256=$active.BrokerResumeResultSha256
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $resumeEvent
-        Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 6
-        if ([int]$active.BrokerResumeThreadApiEntryCount -ne 1 -or [int]$active.BrokerResumeThreadApiReturnCount -ne 1 -or [int]$active.PreviousSuspendCount -ne 1 -or [int]$active.ProcessResumedCount -ne 1) {
-            throw 'Broker did not prove exactly one native ResumeThread entry, return and actual unsuspension.'
-        }
-        return [pscustomobject]@{
-            Status='ResumedContainedWorkload';Connection=$connection;ObserverHandle=$observer
-            ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
-            PrepareMessageId=$prepareMessageId;DispatchId=$dispatchId
-            ProcessRecord=$record;ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256
-            ResumeResult=$resumePayload;FixtureId=$FixtureId
-        }
-    } catch {
-        # Preserve an exact observer handle while this HGC process is alive.
-        # It is never reconstructed by reopening the ProcessId.
-        if($null -ne $observer){
-            if(-not (Get-Variable -Name LocalAIHgcRetainedObserverHandles -Scope Script -ErrorAction SilentlyContinue)){$script:LocalAIHgcRetainedObserverHandles=@{}}
-            $script:LocalAIHgcRetainedObserverHandles[$executionId]=$observer
-            $observer=$null
-        }
-        try{
-            if(Test-Path -LiteralPath $Lease.ActivePath -PathType Leaf){
-                $unresolved=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-                if([string]$unresolved.LeaseId -eq [string]$Lease.LeaseId -and [string]$unresolved.ProcessExecutionId -eq $executionId){
-                    $unresolved.ProcessLaunchIntentState='OutcomeUnknown'
-                    $unresolved.Outcome='OutcomeUnknown'
-                    $unresolved.UnresolvedBlocker='ProcessBroker IPC was interrupted. Preserve the exact ProcessExecutionId and DispatchId; do not retry or release the HGC lane.'
-                    $unresolved.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-                    $unknownEvent=[pscustomobject]@{
-                        SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-                        EventType='ProcessBrokerInteractionOutcomeUnknown';LeaseId=$Lease.LeaseId
-                        ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
-                        PrepareMessageId=$prepareMessageId;ProcessDispatchId=$unresolved.ProcessDispatchId
-                        ResumeAuthorizationCommitCount=$unresolved.ResumeAuthorizationCommitCount
-                        ResumeBoundaryRecorded=[bool]$unresolved.ResumeBoundaryRecorded
-                    }
-                    Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $unknownEvent
-                    $unresolved.LastProcessBrokerFailureEventId=$unknownEvent.EventId
-                    Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $unresolved
-                }
-            }
-        }catch{}
-        Close-LocalAIProcessBrokerConnection -Connection $connection
-        # A failed IPC operation is never rewritten as NotSent or retried here.
-        throw
-    }
-}
-function Get-LocalAIHgcNoInferenceBrokerFixtureEvidenceInternal {
-    [CmdletBinding()]
-    param([Parameter(Mandatory=$true)]$Lease,[Parameter(Mandatory=$true)]$Fixture)
-    Assert-LocalAIHgcLeaseOwnerThread -Lease $Lease
-    if($null -eq $Fixture.Connection -or [bool]$Fixture.Connection.Closed){throw 'Terminal reconciliation requires the same live authenticated Broker connection.'}
-    $queryId=[Guid]::NewGuid().ToString('N')
-    Send-LocalAIProcessBrokerMessage -Connection $Fixture.Connection -MessageType QueryWorkload -MessageId $queryId -Payload ([pscustomobject]@{
-        ProcessExecutionId=$Fixture.ProcessExecutionId;PrepareMessageId=$Fixture.PrepareMessageId
-    })
-    $reply=Receive-LocalAIProcessBrokerMessage -Connection $Fixture.Connection -AllowedType @('WorkloadEvidence')
-    $p=$reply.Payload
-    foreach($pair in @(
-        @('BrokerInstanceId',[string]$Fixture.BrokerInstanceId),
-        @('ProcessExecutionId',[string]$Fixture.ProcessExecutionId),
-        @('PrepareMessageId',[string]$Fixture.PrepareMessageId),
-        @('ProcessRecordSha256',[string]$Fixture.ProcessRecordSha256)
-    )){
-        if([string]$p.($pair[0]) -ne [string]$pair[1]){throw ('Broker evidence lineage mismatch: '+$pair[0])}
-    }
-    $recordHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $p.ProcessRecord)
-    if($recordHash -ne [string]$Fixture.ProcessRecordSha256){throw 'Broker ProcessStartedInJob canonical record hash mismatch during terminal reconciliation.'}
-    $observer=ConvertFrom-LocalAIProcessBrokerObserverHandle -HandleValue ([Int64]$p.ObserverHandleValue) -AccessMask ([int]$p.ObserverAccessMask)
-    $identity=Get-LocalAIProcessBrokerObserverIdentity -ObserverHandle $observer
-    foreach($field in @('ProcessId','ProcessCreationFileTimeUtc','OwnerSid','SessionId','ExecutablePath','ExecutableSha256')){
-        if([string]$identity.$field -ne [string]$Fixture.ProcessRecord.$field){$observer.Dispose();throw ('Exact observer identity mismatch during terminal reconciliation: '+$field)}
-    }
-    if(-not [bool]$p.TerminalDurable -or $null -eq $p.Terminal -or [string]$p.TerminalSha256 -notmatch '^[0-9a-f]{64}$'){
-        $observer.Dispose()
-        return [pscustomobject]@{Status='BlockedUnresolved';TerminalDurable=$false;Reason='Broker has not durably reconciled child exit, Job emptiness and both output streams.'}
-    }
-    $terminalJson=ConvertTo-LocalAIHgcCanonicalJson -Value $p.Terminal
-    if((Get-LocalAIHgcSha256Text -Text $terminalJson) -ne [string]$p.TerminalSha256){$observer.Dispose();throw 'Broker terminal evidence SHA-256 mismatch.'}
-    foreach($streamName in @('Stdout','Stderr')){
-        $streamEvidence=$p.Terminal.$streamName
-        if(-not [bool]$streamEvidence.Durable -or [string]$streamEvidence.Sha256 -notmatch '^[0-9a-f]{64}$' -or -not(Test-Path -LiteralPath ([string]$streamEvidence.Path) -PathType Leaf)){
-            $observer.Dispose();throw ('Broker '+$streamName+' output spool is absent or not durable.')
-        }
-        $actualHash=(Get-FileHash -LiteralPath ([string]$streamEvidence.Path) -Algorithm SHA256).Hash.ToLowerInvariant()
-        if($actualHash -ne [string]$streamEvidence.Sha256){$observer.Dispose();throw ('Broker '+$streamName+' spool SHA-256 mismatch.')}
-    }
-    if(-not (Test-LocalAIProcessBrokerObserverExited -ObserverHandle $observer)){
-        $observer.Dispose()
-        return [pscustomobject]@{Status='BlockedUnresolved';TerminalDurable=$true;Reason='Broker terminal evidence conflicts with the exact restricted observer handle.'}
-    }
-    $exitCode=Get-LocalAIProcessBrokerObserverExitCode -ObserverHandle $observer
-    if([UInt32]$exitCode -ne [UInt32]$p.Terminal.ExitCode -or [int]$p.Terminal.JobActiveProcessCount -ne 0 -or -not [bool]$p.Terminal.ProcessExited){
-        $observer.Dispose();throw 'Exact observer wait/exit code conflicts with Broker terminal evidence or Job emptiness.'
-    }
-    $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if([string]$active.State -ne 'ProcessWorkloadInProgress' -or [string]$active.ProcessExecutionId -ne [string]$Fixture.ProcessExecutionId -or [string]$active.ProcessRecordSha256 -ne [string]$Fixture.ProcessRecordSha256){
-        $observer.Dispose();throw 'HGC active journal does not match the terminal ProcessExecutionId and ProcessStartedInJob record.'
-    }
-    $event=[pscustomobject]@{
-        SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-        EventType='ProcessFixtureTerminalEvidenceReconciled';LeaseId=$Lease.LeaseId;RequestId=$Lease.RequestId
-        AdmissionAttemptId=$Lease.AdmissionAttemptId;ProcessExecutionId=$Fixture.ProcessExecutionId
-        WorkloadId=$Fixture.WorkloadId;AttemptId=$Fixture.AttemptId;PrepareMessageId=$Fixture.PrepareMessageId
-        ProcessDispatchId=$Fixture.DispatchId;BrokerInstanceId=$Fixture.BrokerInstanceId
-        BrokerTerminalSha256=$p.TerminalSha256;ProcessExitCode=[UInt32]$exitCode
-        JobActiveProcessCount=0;StdoutSha256=$p.Terminal.Stdout.Sha256;StderrSha256=$p.Terminal.Stderr.Sha256
-        BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
-        BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount
-        ProcessResumedCount=[int]$p.ProcessResumedCount
-        HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0
-        GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true
-    }
-    Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $event
-    $active.ProcessTerminalEvidence=$p.Terminal
-    $active.ProcessTerminalEvidenceSha256=[string]$p.TerminalSha256
-    $active.ProcessTerminalEvidenceEventId=$event.EventId
-    $active.ProcessChildExited=$true
-    $active.ProcessExitCode=[UInt32]$exitCode
-    $active.ProcessSpoolEvidence=@{Stdout=$p.Terminal.Stdout;Stderr=$p.Terminal.Stderr}
-    $active.BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
-    $active.BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount
-    $active.ProcessResumedCount=[int]$p.ProcessResumedCount
-    $active.ProcessLaunchIntentState='TerminalEvidenceReconciled'
-    $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-    Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-    return [pscustomobject]@{
-        Status='TerminalEvidenceReconciled';Terminal=$p.Terminal;TerminalSha256=$p.TerminalSha256
-        ExitCode=[UInt32]$exitCode;ObserverHandle=$observer;BrokerEvidence=$p
-    }
-}
-
-function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)][string]$WorkspaceRoot,
-        [Parameter(Mandatory=$true)][string]$ExpectedBrokerInstanceId,
-        [Parameter(Mandatory=$true)][string]$ProcessExecutionId,
-        [Parameter(Mandatory=$true)][string]$PrepareMessageId,
-        [Parameter(Mandatory=$true)][string]$ProcessRecordSha256
-    )
-    $mutex=$null;$ownsMutex=$false;$connection=$null;$observer=$null
-    $journal=$null;$journalRoot=''
-    try{
-        if(-not(Get-Command -Name Connect-LocalAIProcessBroker -ErrorAction SilentlyContinue)){
-            $clientPath=Join-Path $script:LocalAIHgcSourceRoot 'ProcessBrokerClient.ps1'
-            if(-not(Test-Path -LiteralPath $clientPath -PathType Leaf)){throw 'Fixed ProcessBroker client is unavailable.'}
-            . $clientPath
-        }
-        $context=Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $WorkspaceRoot
-        $current=$context.Identity
-        if([string]$context.OwnerSid -ne [string]$current.OwnerSid){throw 'Restarted HGC token OwnerSid does not match enrollment OwnerSid.'}
-        $journalRoot=Get-LocalAIHgcJournalRoot -ProvisioningPrincipalSid $context.ProvisioningPrincipalSid
-        $mutex=Open-LocalAIHgcVerifiedMutex -EnrollmentContext $context
-        try{$ownsMutex=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$ownsMutex=$true}
-        if(-not$ownsMutex){throw 'Restarted HGC cannot reacquire the host-wide mutex; reconciliation remains blocked.'}
-        $journal=Read-LocalAIHgcJournal -JournalRoot $journalRoot
-        $active=$journal.Active
-        if([string]$active.State -ne 'ProcessWorkloadInProgress' -or [string]$active.ProcessExecutionId -ne $ProcessExecutionId -or [string]$active.ProcessPrepareMessageId -ne $PrepareMessageId -or [string]$active.ProcessRecordSha256 -ne $ProcessRecordSha256){
-            throw 'Restart reconciliation does not match durable ProcessExecutionId, PrepareMessageId and ProcessStartedInJob hash.'
-        }
-        if([string]$active.BrokerInstanceId -ne $ExpectedBrokerInstanceId -or [int]$active.ResumeAuthorizationCommitCount -notin @(0,1)){
-            throw 'Restart reconciliation is not bound to the same live Broker instance or valid authorization count.'
-        }
-        if([string]$active.HostId -ne [string]$current.HostId -or [string]$active.OwnerSid -ne [string]$current.OwnerSid -or [int]$active.SessionId -ne [int]$current.SessionId){
-            throw 'Restarted HGC host, OwnerSid or SessionId differs from the durable process workload.'
-        }
-        if([int]$active.HttpGenerationDispatchCount -ne 0 -or [int]$active.HttpRequestBytesCommittedCount -ne 0 -or -not [string]::IsNullOrWhiteSpace([string]$active.DispatchId)){
-            throw 'ProcessBroker recovery found an HTTP generation dispatch. Fail closed.'
-        }
-        $connection=Connect-LocalAIProcessBroker -ExpectedBrokerInstanceId $ExpectedBrokerInstanceId
-        if([int]$active.BrokerPid -ne [int]$connection.BrokerPid -or [Int64]$active.BrokerCreationFileTimeUtc -ne [Int64]$connection.BrokerIdentity.ProcessCreationFileTimeUtc){
-            throw 'Authenticated Broker PID/creation FILETIME differs from durable same-instance Broker identity.'
-        }
-        $queryId=[Guid]::NewGuid().ToString('N')
-        Send-LocalAIProcessBrokerMessage -Connection $connection -MessageType QueryWorkload -MessageId $queryId -Payload ([pscustomobject]@{
-            ProcessExecutionId=$ProcessExecutionId;PrepareMessageId=$PrepareMessageId
-        })
-        $reply=Receive-LocalAIProcessBrokerMessage -Connection $connection -AllowedType @('WorkloadEvidence')
-        $p=$reply.Payload
-        if([string]$p.BrokerInstanceId -ne $ExpectedBrokerInstanceId -or [string]$p.ProcessExecutionId -ne $ProcessExecutionId -or [string]$p.PrepareMessageId -ne $PrepareMessageId -or [string]$p.ProcessRecordSha256 -ne $ProcessRecordSha256){
-            throw 'Reattached Broker evidence differs from exact pre-loss HGC lineage.'
-        }
-        $recordHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $p.ProcessRecord)
-        if($recordHash -ne $ProcessRecordSha256){throw 'Reattached Broker ProcessStartedInJob canonical SHA-256 mismatch.'}
-        foreach($pair in @(
-            @('ParentBrokerPid',[int]$connection.BrokerPid),
-            @('ParentBrokerCreationFileTimeUtc',[Int64]$connection.BrokerIdentity.ProcessCreationFileTimeUtc),
-            @('BrokerExecutablePath',[string]$connection.BrokerIdentity.ExecutablePath),
-            @('BrokerExecutableSha256',[string]$connection.BrokerIdentity.ExecutableSha256),
-            @('OwnerSid',[string]$current.OwnerSid),
-            @('SessionId',[int]$current.SessionId)
-        )){
-            if([string]$p.ProcessRecord.($pair[0]) -ne [string]$pair[1]){throw ('Reattached ProcessStartedInJob identity mismatch: '+$pair[0])}
-        }
-        if([int]$active.ResumeAuthorizationCommitCount -eq 0 -and ([bool]$p.ResumeAuthorizationValidated -or [bool]$p.ResumeCalled -or [int]$p.ResumeThreadApiEntryCount -ne 0)){
-            throw 'Broker reports resume activity without the HGC durable authorization commit.'
-        }
-        if([int]$p.ResumeThreadApiEntryCount -gt 1 -or [int]$p.ResumeThreadApiReturnCount -gt 1 -or [int]$p.ProcessResumedCount -gt 1){
-            throw 'Broker reported more than one native ResumeThread attempt or actual resumption.'
-        }
-        $observer=ConvertFrom-LocalAIProcessBrokerObserverHandle -HandleValue ([Int64]$p.ObserverHandleValue) -AccessMask ([int]$p.ObserverAccessMask)
-        $identity=Get-LocalAIProcessBrokerObserverIdentity -ObserverHandle $observer
-        foreach($field in @('ProcessId','ProcessCreationFileTimeUtc','OwnerSid','SessionId','ExecutablePath','ExecutableSha256')){
-            if([string]$identity.$field -ne [string]$p.ProcessRecord.$field){throw ('Fresh restricted observer identity mismatch after HGC restart: '+$field)}
-        }
-        $recoveryEvent=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='ProcessBrokerHgcRecoveryReattached';LeaseId=$active.LeaseId;RequestId=$active.RequestId
-            AdmissionAttemptId=$active.AdmissionAttemptId;ProcessExecutionId=$ProcessExecutionId;WorkloadId=$active.WorkloadId
-            AttemptId=$active.ProcessAttemptId;PrepareMessageId=$PrepareMessageId;BrokerInstanceId=$ExpectedBrokerInstanceId
-            BrokerPid=$connection.BrokerPid;BrokerCreationFileTimeUtc=$connection.BrokerIdentity.ProcessCreationFileTimeUtc
-            ReattachedHgcPid=$current.ProcessId;ReattachedHgcCreationFileTimeUtc=$current.ProcessCreationFileTimeUtc
-            ResumeAuthorizationValidated=[bool]$p.ResumeAuthorizationValidated;ResumeCalled=[bool]$p.ResumeCalled
-            BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
-            BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount;ProcessResumedCount=[int]$p.ProcessResumedCount
-            ObserverAccessMask=0x00101000;FreshObserverTransferred=$true
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event $recoveryEvent
-        $active.OwnerPid=[int]$current.ProcessId;$active.ProcessCreationFileTimeUtc=[Int64]$current.ProcessCreationFileTimeUtc
-        $active.SessionId=[int]$current.SessionId;$active.ManagedThreadId=[int]$current.ManagedThreadId
-        $active.RecoveryState='SameLiveBrokerReattached';$active.LastHgcRecoveryEventId=$recoveryEvent.EventId
-        $active.BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
-        $active.BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount
-        $active.ProcessResumedCount=[int]$p.ProcessResumedCount
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
-        $lease=[pscustomobject]@{
-            LeaseId=[string]$active.LeaseId;RequestId=[string]$active.RequestId;AdmissionAttemptId=[string]$active.AdmissionAttemptId
-            PayloadSha256=[string]$active.PayloadSha256;Origin=$active.Origin;WorkspaceRoot=[string]$active.WorkspaceRoot
-            JournalRoot=$journalRoot;ActivePath=$journal.ActivePath;Mutex=$mutex
-            OwnerThreadId=[int]$current.ManagedThreadId;OwnerPid=[int]$current.ProcessId;OwnerSid=[string]$current.OwnerSid
-            DispatchId='';Released=$false;RecoveryAttached=$true;Blocked=$false
-        }
-        $script:LocalAIHgcActiveLeases[[string]$lease.LeaseId]=$lease
-        $mutex=$null;$ownsMutex=$false
-        $fixture=[pscustomobject]@{
-            Connection=$connection;ObserverHandle=$observer;BrokerInstanceId=$ExpectedBrokerInstanceId
-            ProcessExecutionId=$ProcessExecutionId;WorkloadId=[string]$active.WorkloadId
-            AttemptId=[string]$active.ProcessAttemptId;PrepareMessageId=$PrepareMessageId
-            DispatchId=[string]$active.ProcessDispatchId;ProcessRecord=$p.ProcessRecord
-            ProcessRecordSha256=$ProcessRecordSha256
-        }
-        return [pscustomobject]@{Status='ReattachedToSameLiveBroker';Lease=$lease;Fixture=$fixture;WorkloadEvidence=$p;NoPidReopen=$true;NoProcessScan=$true}
-    }catch{
-        if($null -ne $observer){try{$observer.Dispose()}catch{}}
-        if($null -ne $connection){Close-LocalAIProcessBrokerConnection -Connection $connection}
-        if($ownsMutex -and $null -ne $mutex){
-            $blockerDurable=$false
-            try{
-                if($null -ne $journal -and $null -ne $journal.Active -and [string]$journal.Active.State -eq 'ProcessWorkloadInProgress'){
-                    $blocked=$journal.Active
-                    $blocked.State='BlockedUnresolved';$blocked.Outcome='OutcomeUnknown'
-                    $blocked.UnresolvedBlocker='HGC restart could not authenticate and reattach to the exact same live Broker instance. PID reopen and process scan are forbidden.'
-                    $blocked.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-                    $event=[pscustomobject]@{
-                        SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-                        EventType='ProcessBrokerHgcRecoveryBlocked';ProcessExecutionId=$ProcessExecutionId
-                        PrepareMessageId=$PrepareMessageId;ExpectedBrokerInstanceId=$ExpectedBrokerInstanceId
-                        Reason=$blocked.UnresolvedBlocker
-                    }
-                    Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event $event
-                    Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $blocked
-                    $blockerDurable=$true
-                }
-            }catch{}
-            if($blockerDurable){try{$mutex.ReleaseMutex();$ownsMutex=$false}catch{}}
-            else{
-                if(-not(Get-Variable -Name LocalAIHgcRetainedMutexes -Scope Script -ErrorAction SilentlyContinue)){$script:LocalAIHgcRetainedMutexes=New-Object System.Collections.ArrayList}
-                [void]$script:LocalAIHgcRetainedMutexes.Add($mutex)
-                $mutex=$null;$ownsMutex=$false
-            }
-        }
-        if($null -ne $mutex){try{$mutex.Dispose()}catch{}}
-        throw
-    }
-}
-
-function Close-LocalAIHgcNoInferenceBrokerFixtureInternal {
-    [CmdletBinding()]
-    param([Parameter(Mandatory=$true)]$Fixture,[Parameter(Mandatory=$true)]$TerminalEvidence)
-    if([string]$TerminalEvidence.Status -ne 'TerminalEvidenceReconciled'){throw 'Cannot close the fixture while terminal evidence remains unresolved.'}
-    if($null -ne $Fixture.ObserverHandle){$Fixture.ObserverHandle.Dispose()}
-    if($null -ne $TerminalEvidence.ObserverHandle){$TerminalEvidence.ObserverHandle.Dispose()}
-    Close-LocalAIProcessBrokerConnection -Connection $Fixture.Connection
-    return [pscustomobject]@{Status='TerminalEvidenceReconciled';ProcessExecutionId=$Fixture.ProcessExecutionId;ProcessDispatchId=$Fixture.DispatchId;NoGenerationPermit=$true;P6BRequired=$true}
-}
-
-function Complete-LocalAIHgcNoInferenceBrokerFixtureLeaseInternal {
-    [CmdletBinding()]
-    param([Parameter(Mandatory=$true)]$Lease,[Parameter(Mandatory=$true)]$Fixture,[Parameter(Mandatory=$true)]$TerminalEvidence)
-    Assert-LocalAIHgcLeaseOwnerThread -Lease $Lease
-    if([string]$TerminalEvidence.Status -ne 'TerminalEvidenceReconciled'){throw 'Cannot release HGC while child, Job or output evidence remains unresolved.'}
-    $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if([string]$active.LeaseId -ne [string]$Lease.LeaseId -or [string]$active.State -ne 'ProcessWorkloadInProgress'){throw 'HGC active journal does not match this process workload.'}
-    if([int]$active.HttpGenerationDispatchCount -ne 0 -or [int]$active.HttpRequestBytesCommittedCount -ne 0 -or -not [string]::IsNullOrWhiteSpace([string]$active.DispatchId)){throw 'Process fixture completion cannot follow or conflate HTTP generation dispatch.'}
-    $auth=[int]$active.ResumeAuthorizationCommitCount
-    $entries=[int]$active.BrokerResumeThreadApiEntryCount
-    $returns=[int]$active.BrokerResumeThreadApiReturnCount
-    $resumed=[int]$active.ProcessResumedCount
-    $previous=[int]$active.PreviousSuspendCount
-    if($auth -eq 0){
-        if($entries -ne 0 -or $returns -ne 0 -or $resumed -ne 0 -or $previous -ne 0){throw 'HGC has resume activity without a committed one-use authorization.'}
-    }elseif($auth -eq 1){
-        if($entries -ne 1 -or $returns -ne 1 -or $resumed -ne 1 -or $previous -ne 1){throw 'HGC cannot release without exactly one returned native ResumeThread and actual resumption.'}
-    }else{throw 'HGC resume authorization commit count is outside the zero-or-one contract.'}
-    if([string]$active.ProcessTerminalEvidenceSha256 -ne [string]$TerminalEvidence.TerminalSha256 -or -not [bool]$active.ProcessChildExited -or [int]$TerminalEvidence.Terminal.JobActiveProcessCount -ne 0){
-        throw 'Terminal evidence is not durably matched to exact process exit and Job emptiness.'
-    }
-    $released=$false
-    try{
-        $event=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='DeterministicNoInferenceProcessFixtureCompleted';LeaseId=$Lease.LeaseId
-            RequestId=$Lease.RequestId;AdmissionAttemptId=$Lease.AdmissionAttemptId;ProcessExecutionId=$Fixture.ProcessExecutionId
-            WorkloadId=$Fixture.WorkloadId;AttemptId=$Fixture.AttemptId;PrepareMessageId=$Fixture.PrepareMessageId
-            ProcessDispatchId=$Fixture.DispatchId;ResumeAuthorizationCommitCount=$auth
-            BrokerResumeThreadApiEntryCount=$entries;BrokerResumeThreadApiReturnCount=$returns
-            ProcessResumedCount=$resumed;TerminalEvidenceSha256=$TerminalEvidence.TerminalSha256
-            ExitCode=[UInt32]$TerminalEvidence.ExitCode;StdoutSha256=$TerminalEvidence.Terminal.Stdout.Sha256
-            StderrSha256=$TerminalEvidence.Terminal.Stderr.Sha256;HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0
-            GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $event
-        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $active.State='Free';$active.Outcome='DeterministicNoInferenceCompleted'
-        $active.ProcessFixtureCompletionEventId=$event.EventId
-        $active.LeaseReleasedAt=(Get-Date).ToUniversalTime().ToString('o')
-        $active.UnresolvedBlocker='';$active.GenerationPermitted=$false;$active.GenerationPermitIssued=$false;$active.P6BRequired=$true
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-        $readBack=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        if([string]$readBack.State -ne 'Free' -or [string]$readBack.ProcessFixtureCompletionEventId -ne [string]$event.EventId){throw 'HGC terminal journal readback failed.'}
-        $Lease.Released=$true;$script:LocalAIHgcActiveLeases.Remove([string]$Lease.LeaseId)
-        $Lease.Mutex.ReleaseMutex();$Lease.Mutex.Dispose();$Lease.Mutex=$null;$released=$true
-        if($null -ne $Fixture.ObserverHandle){$Fixture.ObserverHandle.Dispose()}
-        if($null -ne $TerminalEvidence.ObserverHandle){$TerminalEvidence.ObserverHandle.Dispose()}
-        Close-LocalAIProcessBrokerConnection -Connection $Fixture.Connection
-        return [pscustomobject]@{Status='DeterministicNoInferenceCompleted';LeaseReleased=$true;ProcessExecutionId=$Fixture.ProcessExecutionId;ProcessDispatchId=$Fixture.DispatchId;ResumeAuthorizationCommitCount=$auth;GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true}
-    }catch{
-        if(-not $released){
-            $durable=$false
-            try{
-                $blocked=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-                if([string]$blocked.LeaseId -eq [string]$Lease.LeaseId){
-                    $blocked.State='BlockedUnresolved';$blocked.Outcome='OutcomeUnknown'
-                    $blocked.UnresolvedBlocker='HGC process-fixture terminal journal commit failed; do not reuse this host lane.'
-                    $blocked.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-                    Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $blocked;$durable=$true
-                }
-            }catch{}
-            if($durable){
-                $Lease.Blocked=$true;$Lease.Released=$true;$script:LocalAIHgcActiveLeases.Remove([string]$Lease.LeaseId)
-                try{$Lease.Mutex.ReleaseMutex()}catch{};try{$Lease.Mutex.Dispose()}catch{};$Lease.Mutex=$null
-            }else{
-                $Lease.Blocked=$true
-                if(-not(Get-Variable -Name LocalAIHgcRetainedMutexes -Scope Script -ErrorAction SilentlyContinue)){$script:LocalAIHgcRetainedMutexes=New-Object System.Collections.ArrayList}
-                [void]$script:LocalAIHgcRetainedMutexes.Add($Lease.Mutex)
-            }
-        }
-        throw
-    }
-}
-){throw 'Broker sanitized child environment identity hash is missing or invalid.'}
-        if (-not [bool]$record.CreatedSuspended -or -not [bool]$record.JobMembershipVerified -or -not [bool]$record.KillOnJobClose -or [bool]$record.BreakawayEnabled) {
-            throw 'Broker prepared process failed suspended creation-time Job containment requirements.'
-        }
-        if ([string]$record.OwnerSid -ne [string]$Lease.OwnerSid -or [int]$record.SessionId -ne [int]$connection.ClientIdentity.SessionId) {
-            throw 'Broker child OwnerSid or SessionId differs from the authenticated HGC session.'
-        }
-        $expectedChildExe=[System.IO.Path]::GetFullPath((Join-Path $PSHOME 'powershell.exe'))
-        $expectedChildHash=(Get-FileHash -LiteralPath $expectedChildExe -Algorithm SHA256).Hash.ToLowerInvariant()
-        if(-not [string]::Equals([string]$record.ExecutablePath,$expectedChildExe,[StringComparison]::OrdinalIgnoreCase) -or [string]$record.ExecutableSha256 -ne $expectedChildHash){
-            throw 'Broker child executable path/hash differs from the fixed no-inference fixture executable.'
-        }
-        if([int]$record.ParentBrokerPid -ne [int]$connection.BrokerPid -or [Int64]$record.ParentBrokerCreationFileTimeUtc -ne [Int64]$connection.BrokerIdentity.ProcessCreationFileTimeUtc){
-            throw 'ProcessStartedInJob parent Broker identity differs from the authenticated live pipe server.'
-        }
-        if([string]$record.BrokerExecutablePath -ne [string]$connection.BrokerIdentity.ExecutablePath -or [string]$record.BrokerExecutableSha256 -ne [string]$connection.BrokerIdentity.ExecutableSha256){
-            throw 'ProcessStartedInJob Broker executable identity differs from the authenticated live pipe server.'
-        }
-        if([UInt32]$record.JobLimitFlags -ne [UInt32]0x2000){throw 'Broker Job limit flags are not exactly KILL_ON_JOB_CLOSE with breakaway disabled.'}
-        $computedRecordHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $record)
-        if($computedRecordHash -ne [string]$prepared.Payload.ProcessRecordSha256){throw 'Broker ProcessStartedInJob canonical record hash mismatch.'}
-        if ([int]$prepared.Payload.ObserverAccessMask -ne 0x00101000) { throw 'Broker observer handle rights are not exactly SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION.' }
-        $observer=ConvertFrom-LocalAIProcessBrokerObserverHandle -HandleValue ([Int64]$prepared.Payload.ObserverHandleValue) -AccessMask ([int]$prepared.Payload.ObserverAccessMask)
-        $observerIdentity=Get-LocalAIProcessBrokerObserverIdentity -ObserverHandle $observer
-        foreach($field in @('ProcessId','ProcessCreationFileTimeUtc','OwnerSid','SessionId','ExecutablePath','ExecutableSha256')) {
-            if ([string]$observerIdentity.$field -ne [string]$record.$field) { throw ('Exact transferred observer handle differs from ProcessStartedInJob: '+$field) }
-        }
-
-        # The record and exact observer handle are matched before HGC commits
-        # the one-use authorization. No PID is reopened or searched.
-        $processStartedEvent=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='ProcessStartedInJobMatched';LeaseId=$Lease.LeaseId;RequestId=$Lease.RequestId
-            AdmissionAttemptId=$Lease.AdmissionAttemptId;ProcessExecutionId=$executionId;WorkloadId=$workloadId
-            AttemptId=$attemptId;MessageId=$prepareMessageId;BrokerInstanceId=$connection.BrokerInstanceId
-            ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256;ProcessId=[int]$record.ProcessId
-            ProcessCreationFileTimeUtc=[Int64]$record.ProcessCreationFileTimeUtc
-            ObserverAccessMask=0x00101000;ObserverTransferred=$true
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $processStartedEvent
-        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $active.State='ProcessWorkloadInProgress'
-        $active.ProcessLaunchIntentState='PreparedContainedWorkload'
-        $active.ProcessStartedInJob=$record
-        $active.ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256
-        $active.ObserverTransferred=$true
-        $active.ObserverAccessMask=0x00101000
-        $active.ProcessStartedInJobEventId=$processStartedEvent.EventId
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-
-        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 2
-        # Confirm the same Broker is still live after observer transfer and
-        # before creating a one-use authorization. No PID reopen is involved.
-        $pingId=[Guid]::NewGuid().ToString('N')
-        Send-LocalAIProcessBrokerMessage -Connection $connection -MessageType Ping -MessageId $pingId -Payload ([pscustomobject]@{BrokerInstanceId=$connection.BrokerInstanceId;ProcessExecutionId=$executionId})
-        $pong=Receive-LocalAIProcessBrokerMessage -Connection $connection -AllowedType @('Pong')
-        if([string]$pong.Payload.BrokerInstanceId -ne [string]$connection.BrokerInstanceId){throw 'Broker liveness Pong belongs to another Broker instance.'}
-        $dispatchId=[Guid]::NewGuid().ToString('N')
-        $authEvent=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='ResumeAuthorizationCommitted';LeaseId=$Lease.LeaseId;RequestId=$Lease.RequestId
-            AdmissionAttemptId=$Lease.AdmissionAttemptId;PayloadSha256=$Lease.PayloadSha256
-            DispatchId=$dispatchId;ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
-            MessageId=$prepareMessageId;ProcessStartedInJobSha256=[string]$prepared.Payload.ProcessRecordSha256
-            ResumeAuthorizationCommitCount=1
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $authEvent
-        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $active.ResumeAuthorizationCommitted=$true
-        $active.ResumeAuthorizationCommitCount=1
-        $active.ProcessDispatchId=$dispatchId
-        $active.ProcessLaunchIntentState='ResumeAuthorizationCommitted'
-        $active.ResumeAuthorizationEventId=$authEvent.EventId
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-        $verify=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ([int]$verify.ResumeAuthorizationCommitCount -ne 1 -or [string]$verify.ProcessDispatchId -ne $dispatchId -or [string]$verify.ResumeAuthorizationEventId -ne $authEvent.EventId) {
-            throw 'HGC ResumeAuthorizationCommitted readback failed.'
-        }
-        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 3
-        $ackEvent=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='ResumeBoundaryRecorded';LeaseId=$Lease.LeaseId;RequestId=$Lease.RequestId
-            AdmissionAttemptId=$Lease.AdmissionAttemptId;DispatchId=$dispatchId
-            ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
-            PrepareMessageId=$prepareMessageId;ResumeAuthorizationEventId=$authEvent.EventId
-            ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256;ResumeAuthorizationCommitCount=1;Durable=$true
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $ackEvent
-        $ackJson=ConvertTo-LocalAIHgcCanonicalJson -Value $ackEvent
-        $ackHash=Get-LocalAIHgcSha256Text -Text $ackJson
-        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $active.ResumeBoundaryRecorded=$true
-        $active.ResumeBoundaryRecordedEventId=$ackEvent.EventId
-        $active.ResumeBoundaryRecordedSha256=$ackHash
-        $active.ProcessLaunchIntentState='ResumeBoundaryRecorded'
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-        Send-LocalAIProcessBrokerMessage -Connection $connection -MessageType ResumeBoundaryRecorded -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{
-            ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
-            PrepareMessageId=$prepareMessageId;DispatchId=$dispatchId
-            ResumeAuthorizationCommitCount=1;Durable=$true
-            ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256
-            AcknowledgementSha256=$ackHash;ResumeBoundaryEventId=$ackEvent.EventId
-        })
-        $resume=Receive-LocalAIProcessBrokerMessage -Connection $connection -AllowedType @('ResumeResult')
-        $resumePayload=$resume.Payload
-        if ([string]$resumePayload.ProcessExecutionId -ne $executionId -or [string]$resumePayload.PrepareMessageId -ne $prepareMessageId -or [string]$resumePayload.DispatchId -ne $dispatchId) {
-            throw 'Broker ResumeResult lineage does not match the one-use HGC authorization.'
-        }
-        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $active.BrokerResumeThreadApiEntryCount=[int]$resumePayload.BrokerResumeThreadApiEntryCount
-        $active.BrokerResumeThreadApiReturnCount=[int]$resumePayload.BrokerResumeThreadApiReturnCount
-        $active.ProcessResumedCount=[int]$resumePayload.ProcessResumedCount
-        $active.PreviousSuspendCount=[int]$resumePayload.PreviousSuspendCount
-        $active.BrokerResumeResultSha256=Get-LocalAIHgcSha256Text -Text (ConvertTo-LocalAIHgcCanonicalJson -Value $resumePayload)
-        $active.ProcessLaunchIntentState=[string]$resumePayload.Status
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        $resumeEvent=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='BrokerResumeResultReconciled';LeaseId=$Lease.LeaseId;RequestId=$Lease.RequestId
-            AdmissionAttemptId=$Lease.AdmissionAttemptId;DispatchId=$dispatchId;ProcessExecutionId=$executionId
-            WorkloadId=$workloadId;AttemptId=$attemptId;PrepareMessageId=$prepareMessageId
-            BrokerResumeThreadApiEntryCount=$active.BrokerResumeThreadApiEntryCount
-            BrokerResumeThreadApiReturnCount=$active.BrokerResumeThreadApiReturnCount
-            PreviousSuspendCount=$active.PreviousSuspendCount;ProcessResumedCount=$active.ProcessResumedCount
-            BrokerResumeResultSha256=$active.BrokerResumeResultSha256
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $resumeEvent
-        Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 6
-        if ([int]$active.BrokerResumeThreadApiEntryCount -ne 1 -or [int]$active.BrokerResumeThreadApiReturnCount -ne 1 -or [int]$active.PreviousSuspendCount -ne 1 -or [int]$active.ProcessResumedCount -ne 1) {
-            throw 'Broker did not prove exactly one native ResumeThread entry, return and actual unsuspension.'
-        }
-        return [pscustomobject]@{
-            Status='ResumedContainedWorkload';Connection=$connection;ObserverHandle=$observer
-            ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
-            PrepareMessageId=$prepareMessageId;DispatchId=$dispatchId
-            ProcessRecord=$record;ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256
-            ResumeResult=$resumePayload;FixtureId=$FixtureId
-        }
-    } catch {
-        # Preserve an exact observer handle while this HGC process is alive.
-        # It is never reconstructed by reopening the ProcessId.
-        if($null -ne $observer){
-            if(-not (Get-Variable -Name LocalAIHgcRetainedObserverHandles -Scope Script -ErrorAction SilentlyContinue)){$script:LocalAIHgcRetainedObserverHandles=@{}}
-            $script:LocalAIHgcRetainedObserverHandles[$executionId]=$observer
-            $observer=$null
-        }
-        try{
-            if(Test-Path -LiteralPath $Lease.ActivePath -PathType Leaf){
-                $unresolved=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-                if([string]$unresolved.LeaseId -eq [string]$Lease.LeaseId -and [string]$unresolved.ProcessExecutionId -eq $executionId){
-                    $unresolved.ProcessLaunchIntentState='OutcomeUnknown'
-                    $unresolved.Outcome='OutcomeUnknown'
-                    $unresolved.UnresolvedBlocker='ProcessBroker IPC was interrupted. Preserve the exact ProcessExecutionId and DispatchId; do not retry or release the HGC lane.'
-                    $unresolved.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-                    $unknownEvent=[pscustomobject]@{
-                        SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-                        EventType='ProcessBrokerInteractionOutcomeUnknown';LeaseId=$Lease.LeaseId
-                        ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
-                        PrepareMessageId=$prepareMessageId;ProcessDispatchId=$unresolved.ProcessDispatchId
-                        ResumeAuthorizationCommitCount=$unresolved.ResumeAuthorizationCommitCount
-                        ResumeBoundaryRecorded=[bool]$unresolved.ResumeBoundaryRecorded
-                    }
-                    Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $unknownEvent
-                    $unresolved.LastProcessBrokerFailureEventId=$unknownEvent.EventId
-                    Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $unresolved
-                }
-            }
-        }catch{}
-        Close-LocalAIProcessBrokerConnection -Connection $connection
-        # A failed IPC operation is never rewritten as NotSent or retried here.
-        throw
-    }
-}
-function Get-LocalAIHgcNoInferenceBrokerFixtureEvidenceInternal {
-    [CmdletBinding()]
-    param([Parameter(Mandatory=$true)]$Lease,[Parameter(Mandatory=$true)]$Fixture)
-    Assert-LocalAIHgcLeaseOwnerThread -Lease $Lease
-    if($null -eq $Fixture.Connection -or [bool]$Fixture.Connection.Closed){throw 'Terminal reconciliation requires the same live authenticated Broker connection.'}
-    $queryId=[Guid]::NewGuid().ToString('N')
-    Send-LocalAIProcessBrokerMessage -Connection $Fixture.Connection -MessageType QueryWorkload -MessageId $queryId -Payload ([pscustomobject]@{
-        ProcessExecutionId=$Fixture.ProcessExecutionId;PrepareMessageId=$Fixture.PrepareMessageId
-    })
-    $reply=Receive-LocalAIProcessBrokerMessage -Connection $Fixture.Connection -AllowedType @('WorkloadEvidence')
-    $p=$reply.Payload
-    foreach($pair in @(
-        @('BrokerInstanceId',[string]$Fixture.BrokerInstanceId),
-        @('ProcessExecutionId',[string]$Fixture.ProcessExecutionId),
-        @('PrepareMessageId',[string]$Fixture.PrepareMessageId),
-        @('ProcessRecordSha256',[string]$Fixture.ProcessRecordSha256)
-    )){
-        if([string]$p.($pair[0]) -ne [string]$pair[1]){throw ('Broker evidence lineage mismatch: '+$pair[0])}
-    }
-    $recordHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $p.ProcessRecord)
-    if($recordHash -ne [string]$Fixture.ProcessRecordSha256){throw 'Broker ProcessStartedInJob canonical record hash mismatch during terminal reconciliation.'}
-    $observer=ConvertFrom-LocalAIProcessBrokerObserverHandle -HandleValue ([Int64]$p.ObserverHandleValue) -AccessMask ([int]$p.ObserverAccessMask)
-    $identity=Get-LocalAIProcessBrokerObserverIdentity -ObserverHandle $observer
-    foreach($field in @('ProcessId','ProcessCreationFileTimeUtc','OwnerSid','SessionId','ExecutablePath','ExecutableSha256')){
-        if([string]$identity.$field -ne [string]$Fixture.ProcessRecord.$field){$observer.Dispose();throw ('Exact observer identity mismatch during terminal reconciliation: '+$field)}
-    }
-    if(-not [bool]$p.TerminalDurable -or $null -eq $p.Terminal -or [string]$p.TerminalSha256 -notmatch '^[0-9a-f]{64}$'){
-        $observer.Dispose()
-        return [pscustomobject]@{Status='BlockedUnresolved';TerminalDurable=$false;Reason='Broker has not durably reconciled child exit, Job emptiness and both output streams.'}
-    }
-    $terminalJson=ConvertTo-LocalAIHgcCanonicalJson -Value $p.Terminal
-    if((Get-LocalAIHgcSha256Text -Text $terminalJson) -ne [string]$p.TerminalSha256){$observer.Dispose();throw 'Broker terminal evidence SHA-256 mismatch.'}
-    foreach($streamName in @('Stdout','Stderr')){
-        $streamEvidence=$p.Terminal.$streamName
-        if(-not [bool]$streamEvidence.Durable -or [string]$streamEvidence.Sha256 -notmatch '^[0-9a-f]{64}$' -or -not(Test-Path -LiteralPath ([string]$streamEvidence.Path) -PathType Leaf)){
-            $observer.Dispose();throw ('Broker '+$streamName+' output spool is absent or not durable.')
-        }
-        $actualHash=(Get-FileHash -LiteralPath ([string]$streamEvidence.Path) -Algorithm SHA256).Hash.ToLowerInvariant()
-        if($actualHash -ne [string]$streamEvidence.Sha256){$observer.Dispose();throw ('Broker '+$streamName+' spool SHA-256 mismatch.')}
-    }
-    if(-not (Test-LocalAIProcessBrokerObserverExited -ObserverHandle $observer)){
-        $observer.Dispose()
-        return [pscustomobject]@{Status='BlockedUnresolved';TerminalDurable=$true;Reason='Broker terminal evidence conflicts with the exact restricted observer handle.'}
-    }
-    $exitCode=Get-LocalAIProcessBrokerObserverExitCode -ObserverHandle $observer
-    if([UInt32]$exitCode -ne [UInt32]$p.Terminal.ExitCode -or [int]$p.Terminal.JobActiveProcessCount -ne 0 -or -not [bool]$p.Terminal.ProcessExited){
-        $observer.Dispose();throw 'Exact observer wait/exit code conflicts with Broker terminal evidence or Job emptiness.'
-    }
-    $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if([string]$active.State -ne 'ProcessWorkloadInProgress' -or [string]$active.ProcessExecutionId -ne [string]$Fixture.ProcessExecutionId -or [string]$active.ProcessRecordSha256 -ne [string]$Fixture.ProcessRecordSha256){
-        $observer.Dispose();throw 'HGC active journal does not match the terminal ProcessExecutionId and ProcessStartedInJob record.'
-    }
-    $event=[pscustomobject]@{
-        SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-        EventType='ProcessFixtureTerminalEvidenceReconciled';LeaseId=$Lease.LeaseId;RequestId=$Lease.RequestId
-        AdmissionAttemptId=$Lease.AdmissionAttemptId;ProcessExecutionId=$Fixture.ProcessExecutionId
-        WorkloadId=$Fixture.WorkloadId;AttemptId=$Fixture.AttemptId;PrepareMessageId=$Fixture.PrepareMessageId
-        ProcessDispatchId=$Fixture.DispatchId;BrokerInstanceId=$Fixture.BrokerInstanceId
-        BrokerTerminalSha256=$p.TerminalSha256;ProcessExitCode=[UInt32]$exitCode
-        JobActiveProcessCount=0;StdoutSha256=$p.Terminal.Stdout.Sha256;StderrSha256=$p.Terminal.Stderr.Sha256
-        BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
-        BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount
-        ProcessResumedCount=[int]$p.ProcessResumedCount
-        HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0
-        GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true
-    }
-    Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $event
-    $active.ProcessTerminalEvidence=$p.Terminal
-    $active.ProcessTerminalEvidenceSha256=[string]$p.TerminalSha256
-    $active.ProcessTerminalEvidenceEventId=$event.EventId
-    $active.ProcessChildExited=$true
-    $active.ProcessExitCode=[UInt32]$exitCode
-    $active.ProcessSpoolEvidence=@{Stdout=$p.Terminal.Stdout;Stderr=$p.Terminal.Stderr}
-    $active.BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
-    $active.BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount
-    $active.ProcessResumedCount=[int]$p.ProcessResumedCount
-    $active.ProcessLaunchIntentState='TerminalEvidenceReconciled'
-    $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-    Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-    return [pscustomobject]@{
-        Status='TerminalEvidenceReconciled';Terminal=$p.Terminal;TerminalSha256=$p.TerminalSha256
-        ExitCode=[UInt32]$exitCode;ObserverHandle=$observer;BrokerEvidence=$p
-    }
-}
-
-function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory=$true)][string]$WorkspaceRoot,
-        [Parameter(Mandatory=$true)][string]$ExpectedBrokerInstanceId,
-        [Parameter(Mandatory=$true)][string]$ProcessExecutionId,
-        [Parameter(Mandatory=$true)][string]$PrepareMessageId,
-        [Parameter(Mandatory=$true)][string]$ProcessRecordSha256
-    )
-    $mutex=$null;$ownsMutex=$false;$connection=$null;$observer=$null
-    $journal=$null;$journalRoot=''
-    try{
-        if(-not(Get-Command -Name Connect-LocalAIProcessBroker -ErrorAction SilentlyContinue)){
-            $clientPath=Join-Path $script:LocalAIHgcSourceRoot 'ProcessBrokerClient.ps1'
-            if(-not(Test-Path -LiteralPath $clientPath -PathType Leaf)){throw 'Fixed ProcessBroker client is unavailable.'}
-            . $clientPath
-        }
-        $context=Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $WorkspaceRoot
-        $current=$context.Identity
-        if([string]$context.OwnerSid -ne [string]$current.OwnerSid){throw 'Restarted HGC token OwnerSid does not match enrollment OwnerSid.'}
-        $journalRoot=Get-LocalAIHgcJournalRoot -ProvisioningPrincipalSid $context.ProvisioningPrincipalSid
-        $mutex=Open-LocalAIHgcVerifiedMutex -EnrollmentContext $context
-        try{$ownsMutex=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$ownsMutex=$true}
-        if(-not$ownsMutex){throw 'Restarted HGC cannot reacquire the host-wide mutex; reconciliation remains blocked.'}
-        $journal=Read-LocalAIHgcJournal -JournalRoot $journalRoot
-        $active=$journal.Active
-        if([string]$active.State -ne 'ProcessWorkloadInProgress' -or [string]$active.ProcessExecutionId -ne $ProcessExecutionId -or [string]$active.ProcessPrepareMessageId -ne $PrepareMessageId -or [string]$active.ProcessRecordSha256 -ne $ProcessRecordSha256){
-            throw 'Restart reconciliation does not match durable ProcessExecutionId, PrepareMessageId and ProcessStartedInJob hash.'
-        }
-        if([string]$active.BrokerInstanceId -ne $ExpectedBrokerInstanceId -or [int]$active.ResumeAuthorizationCommitCount -notin @(0,1)){
-            throw 'Restart reconciliation is not bound to the same live Broker instance or valid authorization count.'
-        }
-        if([string]$active.HostId -ne [string]$current.HostId -or [string]$active.OwnerSid -ne [string]$current.OwnerSid -or [int]$active.SessionId -ne [int]$current.SessionId){
-            throw 'Restarted HGC host, OwnerSid or SessionId differs from the durable process workload.'
-        }
-        if([int]$active.HttpGenerationDispatchCount -ne 0 -or [int]$active.HttpRequestBytesCommittedCount -ne 0 -or -not [string]::IsNullOrWhiteSpace([string]$active.DispatchId)){
-            throw 'ProcessBroker recovery found an HTTP generation dispatch. Fail closed.'
-        }
-        $connection=Connect-LocalAIProcessBroker -ExpectedBrokerInstanceId $ExpectedBrokerInstanceId
-        if([int]$active.BrokerPid -ne [int]$connection.BrokerPid -or [Int64]$active.BrokerCreationFileTimeUtc -ne [Int64]$connection.BrokerIdentity.ProcessCreationFileTimeUtc){
-            throw 'Authenticated Broker PID/creation FILETIME differs from durable same-instance Broker identity.'
-        }
-        $queryId=[Guid]::NewGuid().ToString('N')
-        Send-LocalAIProcessBrokerMessage -Connection $connection -MessageType QueryWorkload -MessageId $queryId -Payload ([pscustomobject]@{
-            ProcessExecutionId=$ProcessExecutionId;PrepareMessageId=$PrepareMessageId
-        })
-        $reply=Receive-LocalAIProcessBrokerMessage -Connection $connection -AllowedType @('WorkloadEvidence')
-        $p=$reply.Payload
-        if([string]$p.BrokerInstanceId -ne $ExpectedBrokerInstanceId -or [string]$p.ProcessExecutionId -ne $ProcessExecutionId -or [string]$p.PrepareMessageId -ne $PrepareMessageId -or [string]$p.ProcessRecordSha256 -ne $ProcessRecordSha256){
-            throw 'Reattached Broker evidence differs from exact pre-loss HGC lineage.'
-        }
-        $recordHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $p.ProcessRecord)
-        if($recordHash -ne $ProcessRecordSha256){throw 'Reattached Broker ProcessStartedInJob canonical SHA-256 mismatch.'}
-        foreach($pair in @(
-            @('ParentBrokerPid',[int]$connection.BrokerPid),
-            @('ParentBrokerCreationFileTimeUtc',[Int64]$connection.BrokerIdentity.ProcessCreationFileTimeUtc),
-            @('BrokerExecutablePath',[string]$connection.BrokerIdentity.ExecutablePath),
-            @('BrokerExecutableSha256',[string]$connection.BrokerIdentity.ExecutableSha256),
-            @('OwnerSid',[string]$current.OwnerSid),
-            @('SessionId',[int]$current.SessionId)
-        )){
-            if([string]$p.ProcessRecord.($pair[0]) -ne [string]$pair[1]){throw ('Reattached ProcessStartedInJob identity mismatch: '+$pair[0])}
-        }
-        if([int]$active.ResumeAuthorizationCommitCount -eq 0 -and ([bool]$p.ResumeAuthorizationValidated -or [bool]$p.ResumeCalled -or [int]$p.ResumeThreadApiEntryCount -ne 0)){
-            throw 'Broker reports resume activity without the HGC durable authorization commit.'
-        }
-        if([int]$p.ResumeThreadApiEntryCount -gt 1 -or [int]$p.ResumeThreadApiReturnCount -gt 1 -or [int]$p.ProcessResumedCount -gt 1){
-            throw 'Broker reported more than one native ResumeThread attempt or actual resumption.'
-        }
-        $observer=ConvertFrom-LocalAIProcessBrokerObserverHandle -HandleValue ([Int64]$p.ObserverHandleValue) -AccessMask ([int]$p.ObserverAccessMask)
-        $identity=Get-LocalAIProcessBrokerObserverIdentity -ObserverHandle $observer
-        foreach($field in @('ProcessId','ProcessCreationFileTimeUtc','OwnerSid','SessionId','ExecutablePath','ExecutableSha256')){
-            if([string]$identity.$field -ne [string]$p.ProcessRecord.$field){throw ('Fresh restricted observer identity mismatch after HGC restart: '+$field)}
-        }
-        $recoveryEvent=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='ProcessBrokerHgcRecoveryReattached';LeaseId=$active.LeaseId;RequestId=$active.RequestId
-            AdmissionAttemptId=$active.AdmissionAttemptId;ProcessExecutionId=$ProcessExecutionId;WorkloadId=$active.WorkloadId
-            AttemptId=$active.ProcessAttemptId;PrepareMessageId=$PrepareMessageId;BrokerInstanceId=$ExpectedBrokerInstanceId
-            BrokerPid=$connection.BrokerPid;BrokerCreationFileTimeUtc=$connection.BrokerIdentity.ProcessCreationFileTimeUtc
-            ReattachedHgcPid=$current.ProcessId;ReattachedHgcCreationFileTimeUtc=$current.ProcessCreationFileTimeUtc
-            ResumeAuthorizationValidated=[bool]$p.ResumeAuthorizationValidated;ResumeCalled=[bool]$p.ResumeCalled
-            BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
-            BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount;ProcessResumedCount=[int]$p.ProcessResumedCount
-            ObserverAccessMask=0x00101000;FreshObserverTransferred=$true
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event $recoveryEvent
-        $active.OwnerPid=[int]$current.ProcessId;$active.ProcessCreationFileTimeUtc=[Int64]$current.ProcessCreationFileTimeUtc
-        $active.SessionId=[int]$current.SessionId;$active.ManagedThreadId=[int]$current.ManagedThreadId
-        $active.RecoveryState='SameLiveBrokerReattached';$active.LastHgcRecoveryEventId=$recoveryEvent.EventId
-        $active.BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
-        $active.BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount
-        $active.ProcessResumedCount=[int]$p.ProcessResumedCount
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
-        $lease=[pscustomobject]@{
-            LeaseId=[string]$active.LeaseId;RequestId=[string]$active.RequestId;AdmissionAttemptId=[string]$active.AdmissionAttemptId
-            PayloadSha256=[string]$active.PayloadSha256;Origin=$active.Origin;WorkspaceRoot=[string]$active.WorkspaceRoot
-            JournalRoot=$journalRoot;ActivePath=$journal.ActivePath;Mutex=$mutex
-            OwnerThreadId=[int]$current.ManagedThreadId;OwnerPid=[int]$current.ProcessId;OwnerSid=[string]$current.OwnerSid
-            DispatchId='';Released=$false;RecoveryAttached=$true;Blocked=$false
-        }
-        $script:LocalAIHgcActiveLeases[[string]$lease.LeaseId]=$lease
-        $mutex=$null;$ownsMutex=$false
-        $fixture=[pscustomobject]@{
-            Connection=$connection;ObserverHandle=$observer;BrokerInstanceId=$ExpectedBrokerInstanceId
-            ProcessExecutionId=$ProcessExecutionId;WorkloadId=[string]$active.WorkloadId
-            AttemptId=[string]$active.ProcessAttemptId;PrepareMessageId=$PrepareMessageId
-            DispatchId=[string]$active.ProcessDispatchId;ProcessRecord=$p.ProcessRecord
-            ProcessRecordSha256=$ProcessRecordSha256
-        }
-        return [pscustomobject]@{Status='ReattachedToSameLiveBroker';Lease=$lease;Fixture=$fixture;WorkloadEvidence=$p;NoPidReopen=$true;NoProcessScan=$true}
-    }catch{
-        if($null -ne $observer){try{$observer.Dispose()}catch{}}
-        if($null -ne $connection){Close-LocalAIProcessBrokerConnection -Connection $connection}
-        if($ownsMutex -and $null -ne $mutex){
-            $blockerDurable=$false
-            try{
-                if($null -ne $journal -and $null -ne $journal.Active -and [string]$journal.Active.State -eq 'ProcessWorkloadInProgress'){
-                    $blocked=$journal.Active
-                    $blocked.State='BlockedUnresolved';$blocked.Outcome='OutcomeUnknown'
-                    $blocked.UnresolvedBlocker='HGC restart could not authenticate and reattach to the exact same live Broker instance. PID reopen and process scan are forbidden.'
-                    $blocked.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-                    $event=[pscustomobject]@{
-                        SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-                        EventType='ProcessBrokerHgcRecoveryBlocked';ProcessExecutionId=$ProcessExecutionId
-                        PrepareMessageId=$PrepareMessageId;ExpectedBrokerInstanceId=$ExpectedBrokerInstanceId
-                        Reason=$blocked.UnresolvedBlocker
-                    }
-                    Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event $event
-                    Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $blocked
-                    $blockerDurable=$true
-                }
-            }catch{}
-            if($blockerDurable){try{$mutex.ReleaseMutex();$ownsMutex=$false}catch{}}
-            else{
-                if(-not(Get-Variable -Name LocalAIHgcRetainedMutexes -Scope Script -ErrorAction SilentlyContinue)){$script:LocalAIHgcRetainedMutexes=New-Object System.Collections.ArrayList}
-                [void]$script:LocalAIHgcRetainedMutexes.Add($mutex)
-                $mutex=$null;$ownsMutex=$false
-            }
-        }
-        if($null -ne $mutex){try{$mutex.Dispose()}catch{}}
-        throw
-    }
-}
-
-function Close-LocalAIHgcNoInferenceBrokerFixtureInternal {
-    [CmdletBinding()]
-    param([Parameter(Mandatory=$true)]$Fixture,[Parameter(Mandatory=$true)]$TerminalEvidence)
-    if([string]$TerminalEvidence.Status -ne 'TerminalEvidenceReconciled'){throw 'Cannot close the fixture while terminal evidence remains unresolved.'}
-    if($null -ne $Fixture.ObserverHandle){$Fixture.ObserverHandle.Dispose()}
-    if($null -ne $TerminalEvidence.ObserverHandle){$TerminalEvidence.ObserverHandle.Dispose()}
-    Close-LocalAIProcessBrokerConnection -Connection $Fixture.Connection
-    return [pscustomobject]@{Status='TerminalEvidenceReconciled';ProcessExecutionId=$Fixture.ProcessExecutionId;ProcessDispatchId=$Fixture.DispatchId;NoGenerationPermit=$true;P6BRequired=$true}
-}
-
-function Complete-LocalAIHgcNoInferenceBrokerFixtureLeaseInternal {
-    [CmdletBinding()]
-    param([Parameter(Mandatory=$true)]$Lease,[Parameter(Mandatory=$true)]$Fixture,[Parameter(Mandatory=$true)]$TerminalEvidence)
-    Assert-LocalAIHgcLeaseOwnerThread -Lease $Lease
-    if([string]$TerminalEvidence.Status -ne 'TerminalEvidenceReconciled'){throw 'Cannot release HGC while child, Job or output evidence remains unresolved.'}
-    $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if([string]$active.LeaseId -ne [string]$Lease.LeaseId -or [string]$active.State -ne 'ProcessWorkloadInProgress'){throw 'HGC active journal does not match this process workload.'}
-    if([int]$active.HttpGenerationDispatchCount -ne 0 -or [int]$active.HttpRequestBytesCommittedCount -ne 0 -or -not [string]::IsNullOrWhiteSpace([string]$active.DispatchId)){throw 'Process fixture completion cannot follow or conflate HTTP generation dispatch.'}
-    $auth=[int]$active.ResumeAuthorizationCommitCount
-    $entries=[int]$active.BrokerResumeThreadApiEntryCount
-    $returns=[int]$active.BrokerResumeThreadApiReturnCount
-    $resumed=[int]$active.ProcessResumedCount
-    $previous=[int]$active.PreviousSuspendCount
-    if($auth -eq 0){
-        if($entries -ne 0 -or $returns -ne 0 -or $resumed -ne 0 -or $previous -ne 0){throw 'HGC has resume activity without a committed one-use authorization.'}
-    }elseif($auth -eq 1){
-        if($entries -ne 1 -or $returns -ne 1 -or $resumed -ne 1 -or $previous -ne 1){throw 'HGC cannot release without exactly one returned native ResumeThread and actual resumption.'}
-    }else{throw 'HGC resume authorization commit count is outside the zero-or-one contract.'}
-    if([string]$active.ProcessTerminalEvidenceSha256 -ne [string]$TerminalEvidence.TerminalSha256 -or -not [bool]$active.ProcessChildExited -or [int]$TerminalEvidence.Terminal.JobActiveProcessCount -ne 0){
-        throw 'Terminal evidence is not durably matched to exact process exit and Job emptiness.'
-    }
-    $released=$false
-    try{
-        $event=[pscustomobject]@{
-            SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
-            EventType='DeterministicNoInferenceProcessFixtureCompleted';LeaseId=$Lease.LeaseId
-            RequestId=$Lease.RequestId;AdmissionAttemptId=$Lease.AdmissionAttemptId;ProcessExecutionId=$Fixture.ProcessExecutionId
-            WorkloadId=$Fixture.WorkloadId;AttemptId=$Fixture.AttemptId;PrepareMessageId=$Fixture.PrepareMessageId
-            ProcessDispatchId=$Fixture.DispatchId;ResumeAuthorizationCommitCount=$auth
-            BrokerResumeThreadApiEntryCount=$entries;BrokerResumeThreadApiReturnCount=$returns
-            ProcessResumedCount=$resumed;TerminalEvidenceSha256=$TerminalEvidence.TerminalSha256
-            ExitCode=[UInt32]$TerminalEvidence.ExitCode;StdoutSha256=$TerminalEvidence.Terminal.Stdout.Sha256
-            StderrSha256=$TerminalEvidence.Terminal.Stderr.Sha256;HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0
-            GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true
-        }
-        Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $event
-        $active=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        $active.State='Free';$active.Outcome='DeterministicNoInferenceCompleted'
-        $active.ProcessFixtureCompletionEventId=$event.EventId
-        $active.LeaseReleasedAt=(Get-Date).ToUniversalTime().ToString('o')
-        $active.UnresolvedBlocker='';$active.GenerationPermitted=$false;$active.GenerationPermitIssued=$false;$active.P6BRequired=$true
-        $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
-        Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
-        $readBack=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-        if([string]$readBack.State -ne 'Free' -or [string]$readBack.ProcessFixtureCompletionEventId -ne [string]$event.EventId){throw 'HGC terminal journal readback failed.'}
-        $Lease.Released=$true;$script:LocalAIHgcActiveLeases.Remove([string]$Lease.LeaseId)
-        $Lease.Mutex.ReleaseMutex();$Lease.Mutex.Dispose();$Lease.Mutex=$null;$released=$true
-        if($null -ne $Fixture.ObserverHandle){$Fixture.ObserverHandle.Dispose()}
-        if($null -ne $TerminalEvidence.ObserverHandle){$TerminalEvidence.ObserverHandle.Dispose()}
-        Close-LocalAIProcessBrokerConnection -Connection $Fixture.Connection
-        return [pscustomobject]@{Status='DeterministicNoInferenceCompleted';LeaseReleased=$true;ProcessExecutionId=$Fixture.ProcessExecutionId;ProcessDispatchId=$Fixture.DispatchId;ResumeAuthorizationCommitCount=$auth;GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true}
-    }catch{
-        if(-not $released){
-            $durable=$false
-            try{
-                $blocked=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
-                if([string]$blocked.LeaseId -eq [string]$Lease.LeaseId){
-                    $blocked.State='BlockedUnresolved';$blocked.Outcome='OutcomeUnknown'
-                    $blocked.UnresolvedBlocker='HGC process-fixture terminal journal commit failed; do not reuse this host lane.'
+                    $blocked.UnresolvedBlocker='HGC terminal fixture journal commit failed; do not reuse this host lane.'
                     $blocked.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
                     Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $blocked;$durable=$true
                 }
