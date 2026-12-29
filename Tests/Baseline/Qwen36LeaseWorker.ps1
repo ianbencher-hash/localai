@@ -8,7 +8,8 @@ param(
 )
 $ErrorActionPreference='Stop'
 $here=Split-Path -Parent $MyInvocation.MyCommand.Path
-$moduleRoot=Join-Path (Split-Path -Parent $here) 'LocalAI\Launcher\Modules\Qwen35Inference'
+$repoRoot=[System.IO.Path]::GetFullPath((Join-Path $here '..\..'))
+$moduleRoot=Join-Path $repoRoot 'LocalAI\Launcher\Modules\Qwen35Inference'
 . (Join-Path $moduleRoot 'Qwen36BaselineConversationStore.ps1')
 . (Join-Path $moduleRoot 'Qwen36BaselineInteractiveLease.ps1')
 $payload=Get-Qwen36Sha256Text -Text $RequestId

@@ -13,7 +13,7 @@ function Assert-Throws {
     try{& $Action}catch{$threw=$true}
     Assert-True $threw $Message
 }
-$repoRoot=Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+$repoRoot=[System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $moduleRoot=Join-Path $repoRoot 'LocalAI\Launcher\Modules\Qwen35Inference'
 . (Join-Path $moduleRoot 'Qwen36BaselineConversationStore.ps1')
 . (Join-Path $moduleRoot 'Qwen36BaselineInteractiveLease.ps1')
