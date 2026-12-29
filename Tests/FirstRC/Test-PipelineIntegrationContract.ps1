@@ -13,6 +13,7 @@ function Assert-True {
 
 $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
 $hgcPath = Join-Path $root 'LocalAI\Launcher\Engine\Coordination\HostGenerationCoordinator.ps1'
+$providerPath = Join-Path $root 'LocalAI\Launcher\Engine\Coordination\HostProcessorPolicyTransaction.ps1'
 $gatewayPath = Join-Path $root 'LocalAI\Launcher\Engine\Coordination\GenerationGateway.ps1'
 $enginePath = Join-Path $root 'LocalAI\Launcher\Engine\PipelineEngine.ps1'
 $runnerPath = Join-Path $root 'LocalAI\Launcher\Modules\PipelineRunner\run.ps1'
@@ -21,7 +22,7 @@ $qwenLifecyclePath = Join-Path $root 'LocalAI\Launcher\Modules\Qwen35Inference\R
 $standalonePath = Join-Path $root 'LocalAI\Launcher\Modules\StandaloneBenchmarks\run.ps1'
 $brokerPath = Join-Path $root 'LocalAI\Launcher\Engine\Coordination\ProcessBroker.ps1'
 
-$sourcePaths = @($hgcPath,$gatewayPath,$enginePath,$runnerPath,$campaignPath,$qwenLifecyclePath,$standalonePath)
+$sourcePaths = @($hgcPath,$providerPath,$gatewayPath,$enginePath,$runnerPath,$campaignPath,$qwenLifecyclePath,$standalonePath)
 foreach ($path in $sourcePaths) {
     Assert-True (Test-Path -LiteralPath $path -PathType Leaf) ('Required source missing: ' + $path)
     $tokens=$null;$parseErrors=$null
@@ -30,6 +31,7 @@ foreach ($path in $sourcePaths) {
 }
 
 $hgcText = Get-Content -LiteralPath $hgcPath -Raw
+$providerText = Get-Content -LiteralPath $providerPath -Raw
 $gatewayText = Get-Content -LiteralPath $gatewayPath -Raw
 $engineText = Get-Content -LiteralPath $enginePath -Raw
 $runnerText = Get-Content -LiteralPath $runnerPath -Raw
@@ -40,13 +42,29 @@ $standaloneText = Get-Content -LiteralPath $standalonePath -Raw
 . $hgcPath
 
 $beginIndex = $hgcText.IndexOf('function Begin-LocalAIBenchmarkSession',[System.StringComparison]::Ordinal)
-$enrollmentIndex = $hgcText.IndexOf('Get-LocalAIHgcEnrollmentTrust',$beginIndex,[System.StringComparison]::Ordinal)
-$powerReadIndex = $hgcText.IndexOf('PowerGetActiveScheme',$beginIndex,[System.StringComparison]::Ordinal)
-$brokerGuard = $hgcText.IndexOf('P6-A host-wide processor transaction provider is not yet implemented',$beginIndex,[System.StringComparison]::Ordinal)
-Assert-True ($beginIndex -ge 0 -and $brokerGuard -gt $beginIndex) 'Benchmark session must fail closed while P6-A is not implemented.'
-Assert-True ($enrollmentIndex -lt 0 -and $powerReadIndex -lt 0) 'The blocked benchmark stub must not access OwnerSid enrollment or power-policy APIs.'
+$enrollmentIndex = -1
+$mutexOpenIndex = -1
+$mutexWaitIndex = -1
+$policyStartIndex = -1
+if ($beginIndex -ge 0) {
+    $enrollmentIndex = $hgcText.IndexOf('Get-LocalAIHgcEnrollmentTrust',$beginIndex,[System.StringComparison]::Ordinal)
+    $mutexOpenIndex = $hgcText.IndexOf('Open-LocalAIHgcVerifiedMutex',$beginIndex,[System.StringComparison]::Ordinal)
+    $mutexWaitIndex = $hgcText.IndexOf('$ownsMutex=$mutex.WaitOne(0)',$beginIndex,[System.StringComparison]::Ordinal)
+    $policyStartIndex = $hgcText.IndexOf('Start-LocalAIHostProcessorPolicyTransaction',$beginIndex,[System.StringComparison]::Ordinal)
+}
+Assert-True (($beginIndex -ge 0) -and ($enrollmentIndex -gt $beginIndex) -and ($mutexOpenIndex -gt $enrollmentIndex) -and ($mutexWaitIndex -gt $mutexOpenIndex) -and ($policyStartIndex -gt $mutexWaitIndex)) 'Benchmark-session admission must verify enrolled OwnerSid and acquire the host-wide mutex before starting the P6-A policy transaction.'
 
-Assert-True ($hgcText.Contains('P6-A host-wide processor transaction provider is not yet implemented')) 'The current HGC benchmark entrypoint must identify its actual P6-A blocker.'
+$providerStartIndex = $providerText.IndexOf('function Start-LocalAIHostProcessorPolicyTransaction',[System.StringComparison]::Ordinal)
+$providerBaselineReadIndex = -1
+if ($providerStartIndex -ge 0) {
+    $providerBaselineReadIndex = $providerText.IndexOf('$scheme=Get-LocalAIHgcPowerActiveScheme',$providerStartIndex,[System.StringComparison]::Ordinal)
+}
+Assert-True (($providerStartIndex -ge 0) -and ($providerBaselineReadIndex -gt $providerStartIndex) -and $providerText.Contains('PowerGetActiveScheme') -and $providerText.Contains('PowerReadACValueIndex') -and $providerText.Contains('PowerReadDCValueIndex')) 'The P6-A provider must perform its active-scheme and AC/DC baseline reads through the policy transaction after HGC ownership is acquired.'
+Assert-True ($providerText.Contains('GenerationPermitIssued=$false;GenerationPermitted=$false;P6BRequired=$true')) 'The P6-A journal must record no generation permit and retain the P6-B requirement.'
+Assert-True ($providerText.Contains('GenerationPermitted=$false;P6BRequired=$true;Released=$false')) 'A P6-A BenchmarkSession lease must remain policy-only and explicitly require P6-B.'
+Assert-True ($providerText -notmatch '(?im)GenerationPermitted\s*=\s*\$true') 'The P6-A provider must not grant a generation permit.'
+Assert-True (-not $hgcText.Contains('P6-A host-wide processor transaction provider is not yet implemented')) 'The superseded P6-A-unimplemented stub must not remain in the HGC contract.'
+
 Assert-True (-not (Test-Path -LiteralPath $brokerPath -PathType Leaf)) 'This revision must report the current Broker implementation gap, not silently claim P6-B is present.'
 
 Assert-True ($engineText.Contains('. $hgcPath') -and $engineText.Contains('. $gatewayPath')) 'PipelineEngine must load the common HGC/Gateway boundary.'
@@ -81,7 +99,6 @@ $standaloneGuard=$standaloneText.IndexOf('Legacy StandaloneBenchmarks is unavail
 $standaloneGeneration=$standaloneText.IndexOf('Invoke-LocalAIChatCompletion')
 Assert-True ($standaloneGuard -ge 0 -and $standaloneGeneration -gt $standaloneGuard) 'Standalone benchmark generation must be protected-off ahead of the legacy direct call.'
 
-
 Write-Host 'FIRST-RC PIPELINERUNNER / GENERATION-ROUTE CONTRACT TESTS PASS' -ForegroundColor Green
 Write-Host ('PIPELINE_INTEGRATION_ASSERTION_COUNT: ' + $script:AssertionCount)
-Write-Host 'Validated PS5.1 parser, common Gateway routing, parent/stage identity, P6-A pure policy rules, benchmark Broker fail-closed ordering, and Qwen3.6 direct-smoke suppression. No target, runtime, process, campaign, power API or Open WebUI operation was performed.'
+Write-Host 'Validated PS5.1 parsing, P6-A enrolled-owner and mutex-before-policy ordering, policy-only/no-generation lease fields, common Gateway routing, parent/stage identity, benchmark Broker fail-closed ordering, and Qwen3.6 direct-smoke suppression. No target, runtime, process, campaign, power API or Open WebUI operation was performed.'
