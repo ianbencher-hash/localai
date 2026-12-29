@@ -81,3 +81,72 @@ function Close-LocalAIProcessBrokerConnection {
         if($null -ne $Connection.Pipe){$Connection.Pipe.Dispose()}
     }
 }
+
+
+if(-not ('LocalAI.ProcessBroker.ProcessBrokerObserverNative' -as [type])){
+$observerSource=@'
+using System;
+using System.IO;
+using System.Text;
+using System.Security.Principal;
+using System.Security.Cryptography;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+namespace LocalAI.ProcessBroker {
+ public sealed class ProcessBrokerObserverIdentity {
+  public int ProcessId {get;set;}
+  public long ProcessCreationFileTimeUtc {get;set;}
+  public string OwnerSid {get;set;}
+  public int SessionId {get;set;}
+  public string ExecutablePath {get;set;}
+  public string ExecutableSha256 {get;set;}
+ }
+ public static class ProcessBrokerObserverNative {
+  private const uint WAIT_OBJECT_0=0, WAIT_TIMEOUT=258;
+  [StructLayout(LayoutKind.Sequential)] private struct FT {public uint Low,High;public long Value{get{return ((long)High<<32)|Low;}}}
+  [StructLayout(LayoutKind.Sequential)] private struct TU {public IntPtr Sid;public uint Attributes;}
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern uint WaitForSingleObject(SafeFileHandle h,uint ms);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool GetExitCodeProcess(SafeFileHandle h,out uint code);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern uint GetProcessId(SafeFileHandle h);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool GetProcessTimes(SafeFileHandle p,out FT c,out FT e,out FT k,out FT u);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool QueryFullProcessImageNameW(SafeFileHandle p,uint flags,StringBuilder path,ref uint size);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool ProcessIdToSessionId(uint pid,out uint session);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool OpenProcessToken(SafeFileHandle process,uint access,out SafeFileHandle token);
+  [DllImport("advapi32.dll",SetLastError=true)] private static extern bool GetTokenInformation(SafeFileHandle token,int infoClass,IntPtr buffer,int length,out int needed);
+  private static Exception Err(string message){return new Win32Exception(Marshal.GetLastWin32Error(),message);}
+  private static string GetSid(SafeFileHandle process){
+   SafeFileHandle token;if(!OpenProcessToken(process,8,out token))throw Err("OpenProcessToken on restricted observer failed.");
+   try{int n=0;GetTokenInformation(token,1,IntPtr.Zero,0,out n);if(n<=0)throw Err("GetTokenInformation TokenUser size failed.");IntPtr b=Marshal.AllocHGlobal(n);
+    try{if(!GetTokenInformation(token,1,b,n,out n))throw Err("GetTokenInformation TokenUser failed.");TU u=(TU)Marshal.PtrToStructure(b,typeof(TU));return new SecurityIdentifier(u.Sid).Value;}finally{Marshal.FreeHGlobal(b);}
+   }finally{token.Dispose();}
+  }
+  public static int WaitState(SafeFileHandle process){uint result=WaitForSingleObject(process,0);if(result==WAIT_OBJECT_0)return 1;if(result==WAIT_TIMEOUT)return 0;throw Err("WaitForSingleObject on restricted observer failed.");}
+  public static uint GetExitCode(SafeFileHandle process){uint code;if(!GetExitCodeProcess(process,out code))throw Err("GetExitCodeProcess on restricted observer failed.");return code;}
+  public static ProcessBrokerObserverIdentity GetIdentity(SafeFileHandle process){
+   int pid=checked((int)GetProcessId(process));FT c,e,k,u;if(!GetProcessTimes(process,out c,out e,out k,out u))throw Err("GetProcessTimes on restricted observer failed.");
+   StringBuilder path=new StringBuilder(32768);uint n=(uint)path.Capacity;if(!QueryFullProcessImageNameW(process,0,path,ref n))throw Err("QueryFullProcessImageNameW on restricted observer failed.");
+   uint session;if(!ProcessIdToSessionId((uint)pid,out session))throw Err("ProcessIdToSessionId on restricted observer failed.");
+   string full=Path.GetFullPath(path.ToString());using(FileStream fs=new FileStream(full,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(SHA256 sha=SHA256.Create()){
+    byte[] bytes=sha.ComputeHash(fs);StringBuilder hash=new StringBuilder();foreach(byte value in bytes)hash.Append(value.ToString("x2"));
+    return new ProcessBrokerObserverIdentity{ProcessId=pid,ProcessCreationFileTimeUtc=c.Value,OwnerSid=GetSid(process),SessionId=checked((int)session),ExecutablePath=full,ExecutableSha256=hash.ToString()};
+   }
+  }
+ }
+}
+'@
+Add-Type -TypeDefinition $observerSource -Language CSharp -ErrorAction Stop
+}
+function Get-LocalAIProcessBrokerObserverIdentity {
+    param([Parameter(Mandatory=$true)][Microsoft.Win32.SafeHandles.SafeFileHandle]$ObserverHandle)
+    return [LocalAI.ProcessBroker.ProcessBrokerObserverNative]::GetIdentity($ObserverHandle)
+}
+function Test-LocalAIProcessBrokerObserverExited {
+    param([Parameter(Mandatory=$true)][Microsoft.Win32.SafeHandles.SafeFileHandle]$ObserverHandle)
+    return ([LocalAI.ProcessBroker.ProcessBrokerObserverNative]::WaitState($ObserverHandle) -eq 1)
+}
+function Get-LocalAIProcessBrokerObserverExitCode {
+    param([Parameter(Mandatory=$true)][Microsoft.Win32.SafeHandles.SafeFileHandle]$ObserverHandle)
+    if(-not (Test-LocalAIProcessBrokerObserverExited -ObserverHandle $ObserverHandle)){throw 'Exact observer handle does not yet signal process exit.'}
+    return [UInt32][LocalAI.ProcessBroker.ProcessBrokerObserverNative]::GetExitCode($ObserverHandle)
+}
