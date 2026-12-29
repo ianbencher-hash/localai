@@ -68,18 +68,27 @@ function Read-LocalAIProcessBrokerFrame {
     $bytes=Read-LocalAIProcessBrokerExact -Stream $Stream -Count $length
     $json=(New-Object System.Text.UTF8Encoding($false,$true)).GetString($bytes)
     $message=ConvertFrom-Json -InputObject $json -ErrorAction Stop
-    Assert-LocalAIProcessBrokerMessage -Message $message
+    Assert-LocalAIProcessBrokerMessage -Message $message -RawJson $json
     return $message
 }
 function Assert-LocalAIProcessBrokerMessage {
-    param([Parameter(Mandatory=$true)]$Message)
+    param([Parameter(Mandatory=$true)]$Message,[string]$RawJson='')
     if([int]$Message.ProtocolVersion -ne $script:LocalAIProcessBrokerProtocolVersion){throw 'ProcessBroker protocol version mismatch.'}
     if([string]$Message.MessageType -notin @('BrokerChallenge','AuthenticateClient','Authenticated','PrepareContainedWorkload','PreparedContainedWorkload','ResumeBoundaryRecorded','ResumeResult','QueryWorkload','WorkloadEvidence','BrokerRejected','Ping','Pong','ShutdownForTest')){throw 'ProcessBroker message type is unsupported.'}
     $messageId=[string]$Message.MessageId
     $parsed=[Guid]::Empty
     if(-not [Guid]::TryParseExact($messageId,'N',[ref]$parsed)){throw 'ProcessBroker MessageId is missing or not a canonical GUID.'}
     if($null -eq $Message.PSObject.Properties['Payload'] -or $null -eq $Message.PSObject.Properties['PayloadSha256']){throw 'ProcessBroker frame requires a typed Payload and its canonical SHA-256.'}
-    if([string]$Message.PayloadSha256 -notmatch '^[0-9a-f]{64}
+    if([string]$Message.PayloadSha256 -notmatch '^[0-9a-f]{64}$'){throw 'ProcessBroker PayloadSha256 is invalid.'}
+    $actualPayloadHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $Message.Payload)
+    if($actualPayloadHash -ne [string]$Message.PayloadSha256){throw 'ProcessBroker canonical payload SHA-256 mismatch.'}
+    if(-not [string]::IsNullOrEmpty($RawJson)){
+        $canonicalFrame=ConvertTo-LocalAIProcessBrokerCanonicalJson -Value ([ordered]@{
+            ProtocolVersion=[int]$Message.ProtocolVersion;MessageType=[string]$Message.MessageType
+            MessageId=$messageId;Payload=$Message.Payload;PayloadSha256=[string]$Message.PayloadSha256
+        })
+        if($canonicalFrame -cne $RawJson){throw 'ProcessBroker frame JSON is not in canonical form.'}
+    }
 }
 function New-LocalAIProcessBrokerMessage {
     param([Parameter(Mandatory=$true)][string]$MessageType,[Parameter(Mandatory=$true)][string]$MessageId,[Parameter(Mandatory=$true)]$Payload)
