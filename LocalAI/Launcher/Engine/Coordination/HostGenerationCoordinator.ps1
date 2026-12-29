@@ -61,6 +61,14 @@ function Get-LocalAIHgcSha256Text {
     finally { $sha.Dispose() }
 }
 
+function Test-LocalAIHgcSha256Digest {
+    [CmdletBinding()]
+    param([AllowNull()][string]$Digest)
+
+    if ($null -eq $Digest) { return $false }
+    return ($Digest -cmatch '\A[0-9a-f]{64}\z')
+}
+
 function Get-LocalAIHgcCurrentIdentity {
     $windowsIdentity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
     if ($null -eq $windowsIdentity -or $null -eq $windowsIdentity.User) {
@@ -1050,7 +1058,9 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
         )) {
             if ([string]$record.($pair[0]) -ne [string]$pair[1]) { throw ('Broker ProcessStartedInJob lineage mismatch: '+$pair[0]) }
         }
-        if ([string]$prepared.Payload.ProcessRecordSha256 -notmatch '^[0-9a-f]{64}
+        if (-not (Test-LocalAIHgcSha256Digest -Digest ([string]$prepared.Payload.ProcessRecordSha256))) {
+            throw 'Broker ProcessStartedInJob SHA-256 must be exactly 64 lowercase hexadecimal characters.'
+        }
         if (-not [bool]$record.CreatedSuspended -or -not [bool]$record.JobMembershipVerified -or -not [bool]$record.KillOnJobClose -or [bool]$record.BreakawayEnabled) {
             throw 'Broker prepared process failed suspended creation-time Job containment requirements.'
         }

@@ -21,13 +21,31 @@ function Assert-Throws {
 $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
 $hgcPath = Join-Path $root 'LocalAI\Launcher\Engine\Coordination\HostGenerationCoordinator.ps1'
 $gatewayPath = Join-Path $root 'LocalAI\Launcher\Engine\Coordination\GenerationGateway.ps1'
+$coordinationRoot = Join-Path $root 'LocalAI\Launcher\Engine\Coordination'
+$phaseBTestRoot = Join-Path $root 'Tests\FirstRC'
 
-foreach ($file in @($hgcPath,$gatewayPath)) {
-    Assert-True (Test-Path -LiteralPath $file -PathType Leaf) ('Required source file missing: ' + $file)
+$parserFiles = @(
+    $hgcPath,
+    $gatewayPath,
+    (Join-Path $coordinationRoot 'HostProcessorPolicyTransaction.ps1'),
+    (Join-Path $coordinationRoot 'ProcessBrokerClient.ps1'),
+    (Join-Path $coordinationRoot 'ProcessBrokerHost.ps1'),
+    (Join-Path $coordinationRoot 'ProcessBrokerProtocol.ps1'),
+    (Join-Path $coordinationRoot 'ProcessFactory.ps1'),
+    $MyInvocation.MyCommand.Path,
+    (Join-Path $phaseBTestRoot 'Test-HostProcessorPolicyTransaction.ps1'),
+    (Join-Path $phaseBTestRoot 'Test-PipelineIntegrationContract.ps1'),
+    (Join-Path $phaseBTestRoot 'Test-ProcessBroker.ps1')
+)
+
+foreach ($file in $parserFiles) {
+    Assert-True (Test-Path -LiteralPath $file -PathType Leaf) ('Required Phase B parser input is missing: ' + $file)
     $tokens=$null;$parseErrors=$null
     [void][System.Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$parseErrors)
-    Assert-True ($parseErrors.Count -eq 0) ('Parser errors in ' + [System.IO.Path]::GetFileName($file) + ': ' + (($parseErrors | ForEach-Object Message) -join '; '))
+    Assert-True (@($parseErrors).Count -eq 0) ('Parser errors in ' + [System.IO.Path]::GetFileName($file) + ': ' + (($parseErrors | ForEach-Object Message) -join '; '))
 }
+Write-Host ('P6B_PRESENT_FILE_PARSER_COUNT: ' + $parserFiles.Count)
+Write-Host 'P6B_T36_INTEGRATION_HARNESS_PRESENT: False (deferred; absent from the verified remote branch)'
 
 . $hgcPath
 . $gatewayPath
@@ -37,6 +55,15 @@ $canonicalB = ConvertTo-LocalAIHgcCanonicalJson -Value ([pscustomobject]@{a=1;b=
 Assert-True ($canonicalA -eq $canonicalB) 'Canonical JSON must be independent of input property order.'
 Assert-True ($canonicalA -eq '{"a":1,"b":2}') 'Canonical JSON must use deterministic ordinal key order.'
 Assert-True ((Get-LocalAIHgcSha256Text -Text '') -eq 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855') 'SHA-256 helper must match the standard empty-string digest.'
+
+$validSha256 = '0123456789abcdef' * 4
+Assert-True (Test-LocalAIHgcSha256Digest -Digest $validSha256) 'Exactly 64 lowercase hexadecimal characters must be accepted as a canonical SHA-256 digest.'
+Assert-True (-not (Test-LocalAIHgcSha256Digest -Digest ('a' * 63))) 'A 63-character digest must be rejected.'
+Assert-True (-not (Test-LocalAIHgcSha256Digest -Digest ('a' * 65))) 'A 65-character digest must be rejected.'
+Assert-True (-not (Test-LocalAIHgcSha256Digest -Digest ('g' + ('0' * 63)))) 'A 64-character digest containing a non-hex character must be rejected.'
+Assert-True (-not (Test-LocalAIHgcSha256Digest -Digest ($validSha256 + "`n"))) 'A digest with a trailing newline must be rejected.'
+Assert-True (-not (Test-LocalAIHgcSha256Digest -Digest ($validSha256 + ' '))) 'A digest with trailing whitespace must be rejected.'
+Assert-True (-not (Test-LocalAIHgcSha256Digest -Digest $null)) 'A null digest must be rejected.'
 
 $validWorkflowOrigin = [pscustomobject]@{
     OriginKind='WorkflowStage'
