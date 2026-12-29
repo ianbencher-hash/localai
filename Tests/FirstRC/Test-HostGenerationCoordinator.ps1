@@ -11,6 +11,13 @@ function Assert-True {
     if (-not $Condition) { throw ('ASSERTION FAILED: ' + $Message) }
 }
 
+function Assert-Throws {
+    param([scriptblock]$Action,[string]$Message)
+    $didThrow=$false
+    try { & $Action } catch { $didThrow=$true }
+    Assert-True $didThrow $Message
+}
+
 $root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
 $hgcPath = Join-Path $root 'LocalAI\Launcher\Engine\Coordination\HostGenerationCoordinator.ps1'
 $gatewayPath = Join-Path $root 'LocalAI\Launcher\Engine\Coordination\GenerationGateway.ps1'
