@@ -1001,6 +1001,7 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
         $active.ProcessStartCount=0
         $active.ProcessCreatedCount=0
         $active.ResumeAuthorizationCommitCount=0
+        $active.PreviousSuspendCount=0
         $active.BrokerResumeThreadApiEntryCount=0
         $active.BrokerResumeThreadApiReturnCount=0
         $active.ProcessResumedCount=0
