@@ -128,7 +128,7 @@ namespace LocalAI.ProcessBroker {
         [DllImport("kernel32.dll",SetLastError=true)] private static extern bool GetExitCodeProcess(SafeFileHandle process,out uint code);
         [DllImport("kernel32.dll",SetLastError=true)] private static extern bool GetProcessTimes(SafeFileHandle process,out FILETIME creation,out FILETIME exit,out FILETIME kernel,out FILETIME user);
         [DllImport("kernel32.dll",SetLastError=true)] private static extern uint GetProcessId(SafeFileHandle process);
-        [DllImport("kernel32.dll",SetLastError=true)] private static extern bool QueryFullProcessImageNameW(SafeFileHandle process,uint flags,StringBuilder path,ref uint size);
+        [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Unicode)] private static extern bool QueryFullProcessImageNameW(SafeFileHandle process,uint flags,StringBuilder path,ref uint size);
         [DllImport("kernel32.dll",SetLastError=true)] private static extern bool ProcessIdToSessionId(uint pid,out uint session);
         [DllImport("kernel32.dll",SetLastError=true)] private static extern SafeFileHandle OpenProcess(uint access,bool inherit,uint pid);
         [DllImport("kernel32.dll",SetLastError=true)] private static extern bool OpenProcessToken(SafeFileHandle process,uint access,out SafeFileHandle token);

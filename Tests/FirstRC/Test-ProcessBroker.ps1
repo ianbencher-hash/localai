@@ -118,6 +118,17 @@ Assert-True (-not [string]::IsNullOrWhiteSpace([string]$identity.OwnerSid)) 'nat
 Assert-True ($identity.SessionId -ge 0) 'native peer identity reports Windows session'
 Assert-True (Test-Path -LiteralPath $identity.ExecutablePath -PathType Leaf) 'native peer identity reports an existing executable path'
 Assert-Equal ((Get-FileHash -LiteralPath $identity.ExecutablePath -Algorithm SHA256).Hash.ToLowerInvariant()) $identity.ExecutableSha256 'native peer executable SHA-256 is independently reproducible'
+Write-Host 'PROCESSBROKER_PROTOCOL_IDENTITY: PASS'
+
+Assert-True ($protocolText.Contains('CharSet=CharSet.Unicode')) 'Protocol QueryFullProcessImageNameW uses Unicode character-set marshaling'
+Assert-True ($factoryText.Contains('CharSet=CharSet.Unicode')) 'ProcessFactory QueryFullProcessImageNameW uses Unicode character-set marshaling'
+
+. $factoryPath
+$factoryIdentity=Get-LocalAIProcessBrokerNativeIdentity
+Assert-Equal $PID $factoryIdentity.ProcessId 'ProcessFactory current-process identity reports current process PID'
+Assert-True (Test-Path -LiteralPath $factoryIdentity.ExecutablePath -PathType Leaf) 'ProcessFactory current-process identity reports an existing executable path'
+Assert-Equal ((Get-FileHash -LiteralPath $factoryIdentity.ExecutablePath -Algorithm SHA256).Hash.ToLowerInvariant()) $factoryIdentity.ExecutableSha256 'ProcessFactory executable SHA-256 is independently reproducible'
+Write-Host 'PROCESSBROKER_FACTORY_IDENTITY: PASS'
 
 Assert-True ($factoryText.Contains('CreateProcessW')) 'private ProcessFactory owns native CreateProcessW'
 Assert-True ($factoryText.Contains('CREATE_SUSPENDED')) 'private ProcessFactory requires CREATE_SUSPENDED'

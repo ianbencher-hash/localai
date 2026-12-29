@@ -124,7 +124,7 @@ namespace LocalAI.ProcessBroker {
   [DllImport("kernel32.dll",SetLastError=true)] private static extern bool GetNamedPipeClientProcessId(SafePipeHandle h,out uint pid);
   [DllImport("kernel32.dll",SetLastError=true)] private static extern SafeFileHandle OpenProcess(uint a,bool i,uint p);
   [DllImport("kernel32.dll",SetLastError=true)] private static extern bool GetProcessTimes(SafeFileHandle p,out FT c,out FT e,out FT k,out FT u);
-  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool QueryFullProcessImageNameW(SafeFileHandle p,uint f,StringBuilder b,ref uint n);
+  [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Unicode)] private static extern bool QueryFullProcessImageNameW(SafeFileHandle p,uint f,StringBuilder b,ref uint n);
   [DllImport("kernel32.dll",SetLastError=true)] private static extern bool ProcessIdToSessionId(uint p,out uint s);
   [DllImport("kernel32.dll",SetLastError=true)] private static extern bool OpenProcessToken(SafeFileHandle p,uint a,out SafeFileHandle t);
   [DllImport("advapi32.dll",SetLastError=true)] private static extern bool GetTokenInformation(SafeFileHandle t,int c,IntPtr b,int n,out int need);
