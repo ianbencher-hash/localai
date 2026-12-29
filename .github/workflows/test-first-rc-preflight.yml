@@ -97,12 +97,20 @@ jobs:
             $payload += [pscustomobject]@{ Path=$name; Bytes=[Int64]$info.Length; Sha256=$hash }
             Copy-Item -LiteralPath $inputPath -Destination (Join-Path $stage $name)
           }
+          if ($names.Count -ne 4 -or $payload.Count -ne $names.Count) {
+            throw ('The offline preflight kit must hash exactly four payload files; names=' + $names.Count + ', payload=' + $payload.Count)
+          }
+          $manifestNote = 'Hashes cover the four listed payload files; this manifest is not self-hashed.'
+          if ($manifestNote -notmatch 'four listed payload files') { throw 'Offline kit manifest note does not match its four-file payload contract.' }
           $contents = [pscustomobject]@{
             PackageId = 'LOCALAI_FIRST_RC_OFFLINE_PREFLIGHT_KIT'
             SchemaVersion = 1
             SourceCommit = (git -C $env:GITHUB_WORKSPACE rev-parse HEAD)
             PayloadFiles = @($payload)
-            ManifestNote = 'Hashes cover the six listed payload files; this manifest is not self-hashed.'
+            ManifestNote = $manifestNote
+          }
+          if ($contents.PayloadFiles.Count -ne $names.Count -or $contents.ManifestNote -ne $manifestNote) {
+            throw 'Embedded offline kit manifest does not match the actual four-file payload list.'
           }
           $contents | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $stage 'KIT_CONTENTS_SHA256.json') -Encoding UTF8
           $zipPath = Join-Path $env:GITHUB_WORKSPACE 'FirstRC_Offline_Preflight_Kit.zip'
