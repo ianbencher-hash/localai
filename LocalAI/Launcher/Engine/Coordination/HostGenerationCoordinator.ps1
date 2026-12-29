@@ -1318,7 +1318,7 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
         [Parameter(Mandatory=$true)][string]$ExpectedBrokerInstanceId,
         [Parameter(Mandatory=$true)][string]$ProcessExecutionId,
         [Parameter(Mandatory=$true)][string]$PrepareMessageId,
-        [Parameter(Mandatory=$true)][string]$ProcessRecordSha256
+        [string]$ProcessRecordSha256=''
     )
     $mutex=$null;$ownsMutex=$false;$connection=$null;$observer=$null;$journal=$null;$journalRoot=''
     try{
@@ -1339,6 +1339,15 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
         if([string]$active.State -ne 'ProcessWorkloadInProgress' -or [string]$active.ProcessExecutionId -ne $ProcessExecutionId -or [string]$active.ProcessPrepareMessageId -ne $PrepareMessageId -or [string]$active.ProcessRecordSha256 -ne $ProcessRecordSha256){
             throw 'Restart reconciliation does not match durable ProcessExecutionId, PrepareMessageId and ProcessStartedInJob hash.'
         }
+        if([string]::IsNullOrWhiteSpace($ProcessRecordSha256)){
+            if([string]$active.ProcessLaunchIntentState -ne 'IntentCommitted' -or [int]$active.ResumeAuthorizationCommitCount -ne 0 -or [bool]$active.ObserverTransferred -or $null -ne $active.ProcessStartedInJob){
+                throw 'Only a durable pre-send IntentCommitted record with no ProcessStartedInJob or observer may use the PrepareNotAccepted path.'
+            }
+        }else{
+            if([string]$active.ProcessLaunchIntentState -notin @('PreparedContainedWorkload','ResumeAuthorizationCommitted','ResumeBoundaryRecorded','OutcomeUnknown','ProcessResumed','TerminalEvidenceReconciled')){
+                throw 'ProcessStartedInJob recovery requires a durable prepared/authorization state.'
+            }
+        }
         if([string]$active.BrokerInstanceId -ne $ExpectedBrokerInstanceId -or [int]$active.ResumeAuthorizationCommitCount -notin @(0,1)){
             throw 'Restart reconciliation is not bound to the same Broker instance or a valid authorization count.'
         }
@@ -1358,6 +1367,36 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
         })
         $reply=Receive-LocalAIProcessBrokerMessage -Connection $connection -AllowedType @('WorkloadEvidence')
         $p=$reply.Payload
+        if([string]::IsNullOrWhiteSpace($ProcessRecordSha256)){
+            if([string]$p.Status -ne 'PrepareNotAccepted' -or [string]$p.BrokerInstanceId -ne $ExpectedBrokerInstanceId -or [string]$p.ProcessExecutionId -ne $ProcessExecutionId -or [string]$p.PrepareMessageId -ne $PrepareMessageId -or -not [bool]$p.NoCreateCallObserved -or -not [bool]$p.NoObserverTransferred -or [int]$p.ProcessStartCount -ne 0 -or [int]$p.ProcessCreatedCount -ne 0){
+                throw 'Broker did not provide a definitive no-Prepare-acceptance/no-CreateProcessW proof for the exact intent.'
+            }
+            $proofHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $p)
+            $notAcceptedEvent=[pscustomobject]@{
+                SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
+                EventType='ProcessLaunchNotAcceptedReconciled';LeaseId=$active.LeaseId;RequestId=$active.RequestId
+                AdmissionAttemptId=$active.AdmissionAttemptId;ProcessExecutionId=$ProcessExecutionId
+                WorkloadId=$active.WorkloadId;AttemptId=$active.ProcessAttemptId;PrepareMessageId=$PrepareMessageId
+                BrokerInstanceId=$ExpectedBrokerInstanceId;BrokerNotAcceptedProofSha256=$proofHash
+                ProcessStartCount=0;ProcessCreatedCount=0;ResumeAuthorizationCommitCount=0
+                HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0
+                GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true
+            }
+            Add-LocalAIHgcJournalEvent -JournalRoot $journalRoot -Event $notAcceptedEvent
+            $active.State='Free';$active.Outcome='ProcessLaunchNotAccepted'
+            $active.ProcessLaunchIntentState='NotAcceptedReconciled'
+            $active.ProcessLaunchNotAcceptedEventId=$notAcceptedEvent.EventId
+            $active.BrokerNotAcceptedProofSha256=$proofHash
+            $active.UnresolvedBlocker='';$active.GenerationPermitted=$false;$active.GenerationPermitIssued=$false;$active.P6BRequired=$true
+            $active.LeaseReleasedAt=(Get-Date).ToUniversalTime().ToString('o')
+            $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+            Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
+            $verify=Get-Content -LiteralPath $journal.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if([string]$verify.State -ne 'Free' -or [string]$verify.ProcessLaunchIntentState -ne 'NotAcceptedReconciled' -or [string]$verify.BrokerNotAcceptedProofSha256 -ne $proofHash){
+                throw 'HGC ProcessLaunchNotAccepted terminal readback failed.'
+            }
+            return [pscustomobject]@{Status='PrepareNotAcceptedReconciled';ProcessExecutionId=$ProcessExecutionId;PrepareMessageId=$PrepareMessageId;BrokerInstanceId=$ExpectedBrokerInstanceId;BrokerNotAcceptedProofSha256=$proofHash;ProcessStartCount=0;ProcessCreatedCount=0;LeaseReleased=$true;GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true}
+        }
         if([string]$p.BrokerInstanceId -ne $ExpectedBrokerInstanceId -or [string]$p.ProcessExecutionId -ne $ProcessExecutionId -or [string]$p.PrepareMessageId -ne $PrepareMessageId -or [string]$p.ProcessRecordSha256 -ne $ProcessRecordSha256){
             throw 'Reattached Broker evidence differs from exact pre-loss HGC lineage.'
         }
