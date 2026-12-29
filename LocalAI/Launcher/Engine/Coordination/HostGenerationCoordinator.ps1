@@ -1399,7 +1399,6 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
             if([string]$verify.State -ne 'Free' -or [string]$verify.ProcessLaunchIntentState -ne 'NotAcceptedReconciled' -or [string]$verify.BrokerNotAcceptedProofSha256 -ne $proofHash){
                 throw 'HGC ProcessLaunchNotAccepted terminal readback failed.'
             }
-            return [pscustomobject]@{Status='PrepareNotAcceptedReconciled';ProcessExecutionId=$ProcessExecutionId;PrepareMessageId=$PrepareMessageId;BrokerInstanceId=$ExpectedBrokerInstanceId;BrokerNotAcceptedProofSha256=$proofHash;ProcessStartCount=0;ProcessCreatedCount=0;LeaseReleased=$true;GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true}
             Close-LocalAIProcessBrokerConnection -Connection $connection
             $connection=$null
             $mutex.ReleaseMutex();$mutex.Dispose();$mutex=$null;$ownsMutex=$false
