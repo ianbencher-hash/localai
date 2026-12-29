@@ -120,6 +120,7 @@ function Write-T36Point1Diagnostics {
  $workerErrorPosition=[string](Get-T36Property $Worker.Result 'ErrorPosition' '<missing>')
  $workerErrorExceptionText=[string](Get-T36Property $Worker.Result 'ErrorExceptionText' '<missing>')
  $workerErrorInner=[string](Get-T36Property $Worker.Result 'ErrorInnerException' '<missing>')
+ $atomicFailure=Get-T36Property $Worker.Result 'AtomicWriteFailure' $null
  $workerStatus=[string](Get-T36Property $Worker.Result 'Status' '<missing>')
  $workerStdout=Read-T36DiagnosticLog -Path $Worker.Stdout
  $workerStderr=Read-T36DiagnosticLog -Path $Worker.Stderr
@@ -138,6 +139,7 @@ function Write-T36Point1Diagnostics {
   ('Position='+$workerErrorPosition)
   ('ScriptStackTrace='+$workerErrorStackTrace)
   ('InnerException='+$workerErrorInner)
+  ('AtomicWriteFailure='+$(if($null -ne $atomicFailure){ConvertTo-Json -InputObject $atomicFailure -Depth 8 -Compress}else{'<none>'}))
   ('ExceptionText='+$workerErrorExceptionText)
   $workerError
   'HGC.WorkerResultError.END'
@@ -298,14 +300,30 @@ function Get-T36Property {
  if($null -eq $property){return $Default}
  return $property.Value
 }
+$script:T36AtomicWriteFailure=$null
 $script:T36RealWriteAtomic=(Get-Item -LiteralPath Function:\Write-LocalAIHgcAtomicJson).ScriptBlock
 function Write-LocalAIHgcAtomicJson {
  param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)]$Value)
- & $script:T36RealWriteAtomic -Path $Path -Value $Value
+ try{
+  & $script:T36RealWriteAtomic -Path $Path -Value $Value
+ }catch{
+  $fullPath='';$parentPath='';$exists=$false;$directoryExists=$false
+  try{$fullPath=[IO.Path]::GetFullPath($Path)}catch{$fullPath='<GetFullPath failed: '+$_.Exception.Message+'>'}
+  try{$parentPath=Split-Path -Parent $Path}catch{$parentPath='<Split-Path failed: '+$_.Exception.Message+'>'}
+  try{$exists=Test-Path -LiteralPath $Path -PathType Leaf}catch{}
+  try{$directoryExists=Test-Path -LiteralPath $parentPath -PathType Container}catch{}
+  $script:T36AtomicWriteFailure=[pscustomobject]@{
+   Path=[string]$Path;PathLength=[int]([string]$Path).Length;FullPath=[string]$fullPath
+   ParentPath=[string]$parentPath;TargetFileExists=[bool]$exists;ParentDirectoryExists=[bool]$directoryExists
+   ExceptionType=[string]$_.Exception.GetType().FullName;ExceptionMessage=[string]$_.Exception.Message
+   ScriptStackTrace=[string]$_.ScriptStackTrace;PositionMessage=[string]$_.InvocationInfo.PositionMessage
+   ExceptionText=[string]$_.Exception.ToString()
+  }
+  throw
+ }
  $script:T36AtomicWriteCount++
  Write-T36JournalTrace -Kind 'HgcAtomicJsonFlushedAndReadBack' -Path $Path
 }
-$script:T36RealAddJournalEvent=(Get-Item -LiteralPath Function:\Add-LocalAIHgcJournalEvent).ScriptBlock
 function Add-LocalAIHgcJournalEvent {
  param([Parameter(Mandatory=$true)][string]$JournalRoot,[Parameter(Mandatory=$true)]$Event)
  & $script:T36RealAddJournalEvent -JournalRoot $JournalRoot -Event $Event
@@ -408,6 +426,7 @@ catch {
   ErrorPosition=[string]$_.InvocationInfo.PositionMessage
   ErrorExceptionText=[string]$_.Exception.ToString()
   ErrorInnerException=[string](Get-T36Property -Object $_.Exception.InnerException -Name 'Message' -Default '')
+  AtomicWriteFailure=$script:T36AtomicWriteFailure
   ActiveState=[string](Get-T36Property -Object $active -Name 'State' -Default '')
   ProcessLaunchIntentState=[string](Get-T36Property -Object $active -Name 'ProcessLaunchIntentState' -Default '')
   ProcessExecutionId=[string](Get-T36Property -Object $active -Name 'ProcessExecutionId' -Default '')
