@@ -97,6 +97,20 @@ function Enter-Qwen36InteractiveLease {
         try{$ownsMutex=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$ownsMutex=$true;$abandoned=$true}
         if(-not $ownsMutex){$mutex.Dispose();return [pscustomobject]@{Status='Busy';Lease=$null;Reason='Another participating interactive client holds the Qwen generation lane. No dispatch was made.'}}
         $active=Get-Qwen36LeaseActive -BasePath $BasePath
+        if(-not $abandoned -and [string]$active.Status -ne 'Free'){
+            $recordedOwnerPid=0
+            try{$recordedOwnerPid=[int]$active.OwnerPid}catch{$recordedOwnerPid=0}
+            if($recordedOwnerPid -gt 0){
+                $recordedOwner=Get-Process -Id $recordedOwnerPid -ErrorAction SilentlyContinue
+                if($null -eq $recordedOwner){
+                    # Some Windows PowerShell/.NET shutdown paths close the mutex handle
+                    # without surfacing AbandonedMutexException to the next waiter.
+                    # A missing recorded owner PID proves that this lease process is gone;
+                    # a reused/live PID remains present and therefore blocks recovery.
+                    $abandoned=$true
+                }
+            }
+        }
         if($abandoned -and [string]$active.Status -ne 'Free'){
             $recovery=Complete-Qwen36AbandonedLease -Active $active -BasePath $BasePath
             if($recovery.Status -eq 'BlockedUnresolved'){
