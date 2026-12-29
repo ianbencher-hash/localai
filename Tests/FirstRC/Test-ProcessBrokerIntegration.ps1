@@ -13,6 +13,11 @@ $script:FactoryPath=Join-Path $script:CoordinationRoot 'ProcessFactory.ps1'
 $script:WorkerPath=Join-Path $env:RUNNER_TEMP 'P6B_T36_HgcWorker.ps1'
 $script:ShimSourcePath=Join-Path $script:RepoRoot 'Tests\FirstRC\Native\ProcessBrokerBoundaryShim.c'
 $script:SummaryPath=$env:GITHUB_STEP_SUMMARY
+$script:Point1CheckpointOnly=(
+ $env:GITHUB_ACTIONS -eq 'true' -and
+ $env:GITHUB_EVENT_NAME -eq 'pull_request' -and
+ $env:GITHUB_HEAD_REF -eq 'first-rc-p6b-t36-staging-2026-12-29'
+)
 function Assert-T36 {param([bool]$Condition,[string]$Message);$script:AssertionCount++;if(-not $Condition){throw('T36_ASSERTION_FAILED: '+$Message)};Write-Host('T36_ASSERTION_PASS: '+$Message)}
 function Get-FileSha256 {param([string]$Path);if([string]::IsNullOrWhiteSpace($Path)-or -not(Test-Path -LiteralPath $Path -PathType Leaf)){return ''};return(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
 function Read-JsonLines {param([string]$Path);if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){return ,@()};$items=New-Object System.Collections.ArrayList;foreach($line in @(Get-Content -LiteralPath $Path -Encoding UTF8)){if(-not [string]::IsNullOrWhiteSpace([string]$line)){[void]$items.Add(($line|ConvertFrom-Json -ErrorAction Stop))}};return ,$items.ToArray()}
@@ -95,6 +100,62 @@ function Invoke-T36Worker {
   $result=Read-JsonFile -Path $resultPath
   return [pscustomobject]@{Process=$process;ExitCode=$exit;Result=$result;ResultPath=$resultPath;Stdout=$stdout;Stderr=$stderr;Config=$config}
  }finally{Clear-T36WorkerEnvironment}
+}
+function Read-T36DiagnosticLog {
+ param([string]$Path)
+ if([string]::IsNullOrWhiteSpace($Path) -or -not(Test-Path -LiteralPath $Path -PathType Leaf)){return '<file absent>'}
+ try{return [IO.File]::ReadAllText($Path)}catch{return ('<read failed: '+$_.Exception.Message+'>')}
+}
+function Write-T36Point1Diagnostics {
+ param([string]$Label,$Broker,$Worker)
+ $workerProcess=$Worker.Process
+ $workerHasExited=$false;$workerProcessExit='<not exited>'
+ if($null -ne $workerProcess){try{$workerProcess.Refresh();$workerHasExited=[bool]$workerProcess.HasExited;if($workerHasExited){$workerProcessExit=[string]$workerProcess.ExitCode}}catch{$workerProcessExit=('<process state read failed: '+$_.Exception.Message+')')}}
+ $brokerProcess=$Broker.Process
+ $brokerHasExited=$false;$brokerProcessExit='<not exited>'
+ if($null -ne $brokerProcess){try{$brokerProcess.Refresh();$brokerHasExited=[bool]$brokerProcess.HasExited;if($brokerHasExited){$brokerProcessExit=[string]$brokerProcess.ExitCode}}catch{$brokerProcessExit=('<process state read failed: '+$_.Exception.Message+')')}}
+ $workerError=[string](Get-T36Property $Worker.Result 'Error' '<missing>')
+ $workerStatus=[string](Get-T36Property $Worker.Result 'Status' '<missing>')
+ $workerStdout=Read-T36DiagnosticLog -Path $Worker.Stdout
+ $workerStderr=Read-T36DiagnosticLog -Path $Worker.Stderr
+ $brokerStdout=Read-T36DiagnosticLog -Path $Broker.Stdout
+ $brokerStderr=Read-T36DiagnosticLog -Path $Broker.Stderr
+ $body=@(
+  ('P6B_T36_POINT1_DIAGNOSTICS_BEGIN label='+$Label)
+  ('CaseRoot='+$Broker.Root)
+  ('HGC.WorkerPid='+$(if($null -ne $workerProcess){$workerProcess.Id}else{'<missing>'}))
+  ('HGC.WorkerExitCode='+[string]$Worker.ExitCode)
+  ('HGC.WorkerProcessHasExited='+[string]$workerHasExited)
+  ('HGC.WorkerProcessExitCode='+$workerProcessExit)
+  ('HGC.WorkerResultStatus='+$workerStatus)
+  'HGC.WorkerResultError.BEGIN'
+  $workerError
+  'HGC.WorkerResultError.END'
+  ('HGC.WorkerStdoutPath='+[string]$Worker.Stdout)
+  'HGC.WorkerStdout.BEGIN'
+  $workerStdout
+  'HGC.WorkerStdout.END'
+  ('HGC.WorkerStderrPath='+[string]$Worker.Stderr)
+  'HGC.WorkerStderr.BEGIN'
+  $workerStderr
+  'HGC.WorkerStderr.END'
+  ('Broker.Pid='+[string]$Broker.Pid)
+  ('Broker.HasExited='+[string]$brokerHasExited)
+  ('Broker.ExitCode='+$brokerProcessExit)
+  ('Broker.StdoutPath='+[string]$Broker.Stdout)
+  'Broker.Stdout.BEGIN'
+  $brokerStdout
+  'Broker.Stdout.END'
+  ('Broker.StderrPath='+[string]$Broker.Stderr)
+  'Broker.Stderr.BEGIN'
+  $brokerStderr
+  'Broker.Stderr.END'
+  'P6B_T36_POINT1_DIAGNOSTICS_END'
+ )
+ $text=$body -join [Environment]::NewLine
+ Write-Host $text
+ if(-not [string]::IsNullOrWhiteSpace($script:SummaryPath)){try{[IO.File]::AppendAllText($script:SummaryPath,$text+[Environment]::NewLine,(New-Object Text.UTF8Encoding($false)))}catch{Write-Warning ('Could not append point-1 diagnostics to GITHUB_STEP_SUMMARY: '+$_.Exception.Message)}}
+ return [pscustomobject]@{WorkerError=$workerError;WorkerStatus=$workerStatus;WorkerHasExited=$workerHasExited;WorkerProcessExitCode=$workerProcessExit;BrokerHasExited=$brokerHasExited;BrokerExitCode=$brokerProcessExit;BrokerStdout=$brokerStdout;BrokerStderr=$brokerStderr}
 }
 function Get-T36Active {param([string]$CaseRoot);return(Read-JsonFile -Path (Join-Path (Join-Path $CaseRoot 'hgc') 'Journal\active.json'))}
 function Get-T36NativeEvents {param([string]$CaseRoot);return @(Read-JsonLines -Path (Join-Path $CaseRoot 'native-boundary-evidence.jsonl'))}
@@ -432,6 +493,47 @@ function Invoke-T36BrokerCrashPoint {
   $broker=Start-T36Broker -CaseRoot $case -ShimPath $shim.Path -FaultPoint $Point -HgcLossPoint 0
   $caseId=[Guid]::NewGuid().ToString('N')
   $fixture=Invoke-T36Worker -CaseRoot $case -CaseId $caseId -WorkspaceRoot (Join-Path $case 'workspace') -Action 'Fixture' -BrokerInstanceId $broker.InstanceId -FixtureId 'stdout-stderr-exit7' -TimeoutSeconds 50
+
+  if($Point -eq 1){
+   [void](Write-T36Point1Diagnostics -Label 'immediately after HGC worker return' -Broker $broker -Worker $fixture)
+   $deadline=(Get-Date).AddSeconds(20)
+   while((Get-Date) -lt $deadline){
+    $broker.Process.Refresh()
+    if($broker.Process.HasExited){break}
+    Start-Sleep -Milliseconds 100
+   }
+   $broker.Process.Refresh()
+   $point1Diagnostics=Write-T36Point1Diagnostics -Label 'final state before any Broker cleanup' -Broker $broker -Worker $fixture
+   $active=Get-T36Active -CaseRoot $case
+   Assert-T36SafetyState -Active $active -Label 'Broker point 1'
+   Assert-T36NoRetry -CaseRoot $case -Label 'Broker point 1' -Active $active
+   Assert-T36 ([string]$active.ProcessLaunchIntentState -eq 'OutcomeUnknown') 'Broker point 1: durable HGC intent is unresolved after interrupted Prepare IPC'
+   Assert-T36 ([string]$active.State -notin @('Free','RestoredVerified')) 'Broker point 1: no premature HGC/P6-A release'
+   Assert-T36 ($fixture.ExitCode -eq 0 -and $null -ne $fixture.Result) 'Broker point 1: HGC worker wrote its failure result'
+   Assert-T36 ($point1Diagnostics.WorkerStatus -eq 'WorkerFailed') 'Broker point 1: HGC worker reports WorkerFailed, not a fabricated success'
+   Assert-T36 (-not [string]::IsNullOrWhiteSpace($point1Diagnostics.WorkerError) -and $point1Diagnostics.WorkerError -ne '<missing>') 'Broker point 1: HGC worker supplied a non-empty exception message'
+   $ipcErrorPattern='(?i)(System\.IO\.(IOException|EndOfStreamException)|IOException|pipe.{0,50}(closed|broken|ended)|(?:closed|broken|ended).{0,50}pipe|forcibly closed|transport connection|unexpected end of stream|unable to read data|connection (?:reset|aborted|closed))'
+   Assert-T36 ($point1Diagnostics.WorkerError -match $ipcErrorPattern) 'Broker point 1: HGC error specifically identifies interrupted named-pipe/stream IPC'
+   $faultMarker='P6B_T36_BROKER_FAULT 1 DurableHgcIntentBeforeCreateProcessWEntry'
+   $markerMatches=[regex]::Matches($point1Diagnostics.BrokerStderr,[regex]::Escape($faultMarker))
+   Assert-T36 ($markerMatches.Count -eq 1) 'Broker point 1: exact Test-Fault marker appears once in Broker stderr'
+   Assert-T36 $point1Diagnostics.BrokerHasExited 'Broker point 1: Broker process has exited before cleanup'
+   Assert-T36 ([string]$point1Diagnostics.BrokerExitCode -eq '81') 'Broker point 1: Broker exited with the exact injected fault code 81'
+   $native=Get-T36NativeEvents $case
+   $createEntry=@($native|Where-Object{[string]$_.event -eq 'CreateProcessWShimEntered'})
+   $createResult=@($native|Where-Object{[string]$_.event -eq 'CreateProcessWNativeResultCaptured'})
+   Assert-T36 ($createEntry.Count -eq 0) 'Broker point 1: zero CreateProcessW native shim entries'
+   Assert-T36 ($createResult.Count -eq 0) 'Broker point 1: zero CreateProcessW native results'
+   $brokerEvents=Get-T36BrokerEvents $case
+   $createEvents=@($brokerEvents|Where-Object{[string]$_.EventType -in @('ProcessCreateCallEntered','ProcessCreateCallReturned','ProcessCreateNativeResultHeldBeforeManagedReturn')})
+   Assert-T36 ($createEvents.Count -eq 0) 'Broker point 1: zero Broker process-create events'
+   Assert-T36BrokerFaultJournal -Point 1 -CaseRoot $case -Active $active -Broker $broker
+   Assert-T36JournalDurability -CaseRoot $case -Label 'Broker point 1'
+   $hashes=Get-T36EvidenceHashes -CaseRoot $case -BrokerRoot $broker.Root
+   Add-T36PointResult -Point 1 -Phase $phase -Status 'PASS' -Details 'durable HGC intent; worker reports interrupted IPC; exact Broker fault marker and exit 81; zero CreateProcessW entry/native calls' -AssertionStart $start -CaseRoot $case -Hashes $hashes
+   return
+  }
+
   if($Point -eq 9){
    Assert-T36 ($fixture.ExitCode -eq 0 -and $null -ne $fixture.Result -and [string]$fixture.Result.Status -eq 'FixtureReturned') 'Broker point 9: HGC fixture returned after child resume'
    $active=Get-T36Active -CaseRoot $case;$child=Get-T36NativeChild -CaseRoot $case
@@ -457,7 +559,6 @@ function Invoke-T36BrokerCrashPoint {
   Assert-T36JournalDurability -CaseRoot $case -Label ("Broker point "+$Point)
   $hashes=Get-T36EvidenceHashes -CaseRoot $case -BrokerRoot $broker.Root
   $detail=switch($Point){
-   1 {'durable intent; no CreateProcessW entry'}
    2 {'real CreateProcessW success captured; shim return held before ProcessFactory'}
    3 {'native result returned to ProcessFactory; Broker died before Job/record verification'}
    4 {'ProcessStartedInJob durable; Broker died before HGC observer handoff'}
@@ -673,15 +774,21 @@ try{
  }
  for($point=1;$point -le 9;$point++){
   Invoke-T36PointGuard -Point $point -Phase 'Broker-loss' -Action { Invoke-T36BrokerCrashPoint -Point $point }
+  if($script:Point1CheckpointOnly){break}
  }
- Invoke-T36PointGuard -Point 10 -Phase 'HGC-loss-restart' -Action { Invoke-T36HgcLossPoint -Point 10 }
+ if($script:Point1CheckpointOnly){
+  $outcome='POINT1_CHECKPOINT_AWAITING_PM_REVIEW'
+  $failure='P6B_T36_PM_REVIEW_HOLD: point 1 diagnostic only; points 2-16 deliberately not executed pending PM review.'
+ }else{
+  Invoke-T36PointGuard -Point 10 -Phase 'HGC-loss-restart' -Action { Invoke-T36HgcLossPoint -Point 10 }
  Invoke-T36PointGuard -Point 11 -Phase 'HGC-loss-restart' -Action { Invoke-T36HgcLossPoint -Point 11 }
  Invoke-T36PointGuard -Point 12 -Phase 'HGC-loss-restart' -Action { Invoke-T36HgcLossPoint -Point 12 }
  Invoke-T36PointGuard -Point 13 -Phase 'HGC-loss-restart' -Action { Invoke-T36HgcLossPoint -Point 13 }
  Invoke-T36PointGuard -Point 14 -Phase 'HGC-loss-restart' -Action { Invoke-T36HgcLossPoint -Point 14 }
  Invoke-T36PointGuard -Point 15 -Phase 'HGC-loss-restart' -Action { Invoke-T36HgcLossPoint -Point 15 }
  Invoke-T36PointGuard -Point 16 -Phase 'HGC-loss-restart' -Action { Invoke-T36HgcLossPoint -Point 16 -SecondRestart }
- $outcome='PASS'
+  $outcome='PASS'
+ }
 }
 catch{
  $failure=[string]$_.Exception.Message
@@ -691,7 +798,7 @@ finally{
  for($point=1;$point -le 16;$point++){
   if(@($script:PointResults|Where-Object{[int]$_.Point -eq $point}).Count -eq 0){
    $phase=if($point -le 9){'Broker-loss'}else{'HGC-loss-restart'}
-   $detail=if([string]::IsNullOrWhiteSpace($failure)){'No result emitted before runner stopped'}else{'Stopped after earlier failure: '+$failure}
+   $detail=if($script:Point1CheckpointOnly -and $failure -like 'P6B_T36_PM_REVIEW_HOLD:*'){'Intentionally held after point-1 diagnostic checkpoint; pending PM review.'}elseif([string]::IsNullOrWhiteSpace($failure)){'No result emitted before runner stopped'}else{'Stopped after earlier failure: '+$failure}
    Add-T36PointResult -Point $point -Phase $phase -Status 'NOT RUN' -Details $detail -AssertionStart $script:AssertionCount
   }
  }
