@@ -85,3 +85,62 @@ function New-LocalAIProcessBrokerMessage {
     $canonical=ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $message
     return [pscustomobject]([ordered]@{ProtocolVersion=$script:LocalAIProcessBrokerProtocolVersion;MessageType=$MessageType;MessageId=$MessageId;Payload=$Payload;PayloadSha256=(Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $Payload))})
 }
+
+
+if(-not ('LocalAI.ProcessBroker.ProcessBrokerProtocolNative' -as [type])){
+$nativeSource=@'
+using System;
+using System.IO;
+using System.Text;
+using System.Security.Principal;
+using System.Security.Cryptography;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+namespace LocalAI.ProcessBroker {
+ public sealed class ProcessBrokerProtocolPeerIdentity {
+  public int ProcessId {get;set;}
+  public long ProcessCreationFileTimeUtc {get;set;}
+  public string OwnerSid {get;set;}
+  public int SessionId {get;set;}
+  public string ExecutablePath {get;set;}
+  public string ExecutableSha256 {get;set;}
+ }
+ public static class ProcessBrokerProtocolNative {
+  [StructLayout(LayoutKind.Sequential)] private struct FT { public uint Low,High; public long Value {get{return ((long)High<<32)|Low;}} }
+  [StructLayout(LayoutKind.Sequential)] private struct TU { public IntPtr Sid; public uint Attributes; }
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool GetNamedPipeServerProcessId(SafePipeHandle h,out uint pid);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool GetNamedPipeClientProcessId(SafePipeHandle h,out uint pid);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern SafeFileHandle OpenProcess(uint a,bool i,uint p);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool GetProcessTimes(SafeFileHandle p,out FT c,out FT e,out FT k,out FT u);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool QueryFullProcessImageNameW(SafeFileHandle p,uint f,StringBuilder b,ref uint n);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool ProcessIdToSessionId(uint p,out uint s);
+  [DllImport("kernel32.dll",SetLastError=true)] private static extern bool OpenProcessToken(SafeFileHandle p,uint a,out SafeFileHandle t);
+  [DllImport("advapi32.dll",SetLastError=true)] private static extern bool GetTokenInformation(SafeFileHandle t,int c,IntPtr b,int n,out int need);
+  private static Exception Err(string m){return new Win32Exception(Marshal.GetLastWin32Error(),m);}
+  public static int GetServerPid(SafePipeHandle h){uint p;if(!GetNamedPipeServerProcessId(h,out p))throw Err("GetNamedPipeServerProcessId failed.");return checked((int)p);}
+  public static int GetClientPid(SafePipeHandle h){uint p;if(!GetNamedPipeClientProcessId(h,out p))throw Err("GetNamedPipeClientProcessId failed.");return checked((int)p);}
+  private static string TokenSid(SafeFileHandle p){
+   SafeFileHandle t;if(!OpenProcessToken(p,8,out t))throw Err("OpenProcessToken failed.");
+   try {int n=0;GetTokenInformation(t,1,IntPtr.Zero,0,out n);if(n<=0)throw Err("GetTokenInformation size failed.");IntPtr b=Marshal.AllocHGlobal(n);
+    try{if(!GetTokenInformation(t,1,b,n,out n))throw Err("GetTokenInformation failed.");TU u=(TU)Marshal.PtrToStructure(b,typeof(TU));return new SecurityIdentifier(u.Sid).Value;}finally{Marshal.FreeHGlobal(b);}
+   } finally{t.Dispose();}
+  }
+  public static ProcessBrokerProtocolPeerIdentity GetIdentity(int pid){
+   using(SafeFileHandle p=OpenProcess(0x1000,false,(uint)pid)){
+    if(p==null||p.IsInvalid)throw Err("OpenProcess limited query failed.");
+    FT c,e,k,u;if(!GetProcessTimes(p,out c,out e,out k,out u))throw Err("GetProcessTimes failed.");
+    StringBuilder b=new StringBuilder(32768);uint n=(uint)b.Capacity;if(!QueryFullProcessImageNameW(p,0,b,ref n))throw Err("QueryFullProcessImageNameW failed.");
+    uint session;if(!ProcessIdToSessionId((uint)pid,out session))throw Err("ProcessIdToSessionId failed.");
+    string path=Path.GetFullPath(b.ToString());using(FileStream fs=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))using(SHA256 sha=SHA256.Create()){
+     byte[] hash=sha.ComputeHash(fs);StringBuilder h=new StringBuilder();foreach(byte v in hash)h.Append(v.ToString("x2"));
+     return new ProcessBrokerProtocolPeerIdentity{ProcessId=pid,ProcessCreationFileTimeUtc=c.Value,OwnerSid=TokenSid(p),SessionId=checked((int)session),ExecutablePath=path,ExecutableSha256=h.ToString()};
+    }
+   }
+  }
+  public static ProcessBrokerProtocolPeerIdentity GetCurrentIdentity(){return GetIdentity(System.Diagnostics.Process.GetCurrentProcess().Id);}
+ }
+}
+'@
+Add-Type -TypeDefinition $nativeSource -Language CSharp -ErrorAction Stop
+}
