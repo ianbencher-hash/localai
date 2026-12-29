@@ -279,7 +279,7 @@ function Test-LocalAIHgcExplicitAcl {
 }
 function Test-LocalAIHgcJournalFileAcl {
  param([string]$Path,[string]$OwnerSid,[string]$ProvisioningPrincipalSid)
- return $true
+ # Match the production verifier's output contract: validation stub emits no pipeline object.
 }
 function Get-T36Property {
  param($Object,[string]$Name,$Default=$null)
