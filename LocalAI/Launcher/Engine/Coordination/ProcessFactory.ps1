@@ -63,6 +63,7 @@ namespace LocalAI.ProcessBroker {
         private const uint SYNCHRONIZE=0x00100000;
         private const uint STARTF_USESTDHANDLES=0x00000100;
         private const uint EXTENDED_STARTUPINFO_PRESENT=0x00080000, CREATE_SUSPENDED=0x00000004, CREATE_UNICODE_ENVIRONMENT=0x00000400;
+        private const int PROC_THREAD_ATTRIBUTE_JOB_LIST=0x0002000D, PROC_THREAD_ATTRIBUTE_HANDLE_LIST=0x00020002;
         private const uint HANDLE_FLAG_INHERIT=0x00000001;
         private const uint JOB_OBJECT_LIMIT_BREAKAWAY_OK=0x00000800, JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK=0x00001000, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE=0x00002000;
         private const int JobObjectExtendedLimitInformation=9, JobObjectBasicAccountingInformation=1;
@@ -290,7 +291,7 @@ namespace LocalAI.ProcessBroker {
                 Marshal.WriteIntPtr(handleArray,0,stdin.DangerousGetHandle());
                 Marshal.WriteIntPtr(handleArray,IntPtr.Size,stdoutWrite.DangerousGetHandle());
                 Marshal.WriteIntPtr(handleArray,IntPtr.Size*2,stderrWrite.DangerousGetHandle());
-                IntPtr jobAttribute=new IntPtr(0x0002000D),handleAttribute=new IntPtr(0x00020002);
+                IntPtr jobAttribute=new IntPtr(PROC_THREAD_ATTRIBUTE_JOB_LIST),handleAttribute=new IntPtr(PROC_THREAD_ATTRIBUTE_HANDLE_LIST);
                 if(!UpdateProcThreadAttribute(attributeList,0,jobAttribute,jobArray,new IntPtr(IntPtr.Size),IntPtr.Zero,IntPtr.Zero)) throw LastError("UpdateProcThreadAttribute(JOB_LIST) failed.");
                 if(!UpdateProcThreadAttribute(attributeList,0,handleAttribute,handleArray,new IntPtr(IntPtr.Size*3),IntPtr.Zero,IntPtr.Zero)) throw LastError("UpdateProcThreadAttribute(HANDLE_LIST) failed.");
 
