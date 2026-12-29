@@ -1101,6 +1101,12 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
         Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
 
         Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 2
+        # Confirm the same Broker is still live after observer transfer and
+        # before creating a one-use authorization. No PID reopen is involved.
+        $pingId=[Guid]::NewGuid().ToString('N')
+        Send-LocalAIProcessBrokerMessage -Connection $connection -MessageType Ping -MessageId $pingId -Payload ([pscustomobject]@{BrokerInstanceId=$connection.BrokerInstanceId;ProcessExecutionId=$executionId})
+        $pong=Receive-LocalAIProcessBrokerMessage -Connection $connection -AllowedType @('Pong')
+        if([string]$pong.Payload.BrokerInstanceId -ne [string]$connection.BrokerInstanceId){throw 'Broker liveness Pong belongs to another Broker instance.'}
         $dispatchId=[Guid]::NewGuid().ToString('N')
         $authEvent=[pscustomobject]@{
             SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
@@ -1186,9 +1192,36 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
             ResumeResult=$resumePayload;FixtureId=$FixtureId
         }
     } catch {
-        if($null -ne $observer){try{$observer.Dispose()}catch{}}
+        # Preserve an exact observer handle while this HGC process is alive.
+        # It is never reconstructed by reopening the ProcessId.
+        if($null -ne $observer){
+            if(-not (Get-Variable -Name LocalAIHgcRetainedObserverHandles -Scope Script -ErrorAction SilentlyContinue)){$script:LocalAIHgcRetainedObserverHandles=@{}}
+            $script:LocalAIHgcRetainedObserverHandles[$executionId]=$observer
+            $observer=$null
+        }
+        try{
+            if(Test-Path -LiteralPath $Lease.ActivePath -PathType Leaf){
+                $unresolved=Get-Content -LiteralPath $Lease.ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+                if([string]$unresolved.LeaseId -eq [string]$Lease.LeaseId -and [string]$unresolved.ProcessExecutionId -eq $executionId){
+                    $unresolved.ProcessLaunchIntentState='OutcomeUnknown'
+                    $unresolved.Outcome='OutcomeUnknown'
+                    $unresolved.UnresolvedBlocker='ProcessBroker IPC was interrupted. Preserve the exact ProcessExecutionId and DispatchId; do not retry or release the HGC lane.'
+                    $unresolved.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
+                    $unknownEvent=[pscustomobject]@{
+                        SchemaVersion=1;EventId=[Guid]::NewGuid().ToString('N');OccurredAt=(Get-Date).ToUniversalTime().ToString('o')
+                        EventType='ProcessBrokerInteractionOutcomeUnknown';LeaseId=$Lease.LeaseId
+                        ProcessExecutionId=$executionId;WorkloadId=$workloadId;AttemptId=$attemptId
+                        PrepareMessageId=$prepareMessageId;ProcessDispatchId=$unresolved.ProcessDispatchId
+                        ResumeAuthorizationCommitCount=$unresolved.ResumeAuthorizationCommitCount
+                        ResumeBoundaryRecorded=[bool]$unresolved.ResumeBoundaryRecorded
+                    }
+                    Add-LocalAIHgcJournalEvent -JournalRoot $Lease.JournalRoot -Event $unknownEvent
+                    $unresolved.LastProcessBrokerFailureEventId=$unknownEvent.EventId
+                    Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $unresolved
+                }
+            }
+        }catch{}
         Close-LocalAIProcessBrokerConnection -Connection $connection
-        # Preserve the durable HGC intent/authorization state for reconciliation.
         # A failed IPC operation is never rewritten as NotSent or retried here.
         throw
     }
