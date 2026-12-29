@@ -185,9 +185,9 @@ function Invoke-BrokerConnection {
    }
    $script:Seen[$mid]=[pscustomobject]@{PayloadSha256=$ph;Type=$m.MessageType}
    switch([string]$m.MessageType){
-    'PrepareContainedWorkload' {try{Invoke-Prepare $pipe $clientProcessId $m;$pending=[string]$m.Payload.ProcessExecutionId}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
-    'ResumeBoundaryRecorded' {try{Invoke-ResumeAck $pipe $clientProcessId $m;$pending=[string]$m.Payload.ProcessExecutionId}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
-    'QueryWorkload' {try{Invoke-Query $pipe $pid $m}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
+    'PrepareContainedWorkload' {$pending=[string]$m.Payload.ProcessExecutionId;try{Invoke-Prepare $pipe $clientProcessId $m}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
+    'ResumeBoundaryRecorded' {$pending=[string]$m.Payload.ProcessExecutionId;try{Invoke-ResumeAck $pipe $clientProcessId $m}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
+    'QueryWorkload' {try{Invoke-Query $pipe $clientProcessId $m}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
     'Ping' {Write-LocalAIProcessBrokerFrame -Stream $pipe -Message (New-LocalAIProcessBrokerMessage -MessageType Pong -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{BrokerInstanceId=$script:Instance;BrokerPid=$PID}))}
     default {Send-Rejected $pipe 'MessageTypeNotAccepted' $mid}
    }
