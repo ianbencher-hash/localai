@@ -68,6 +68,24 @@ jobs:
           $test = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-HostProcessorPolicyTransaction.ps1'
           if (-not (Test-Path -LiteralPath $test -PathType Leaf)) { throw ('Required P6-A transaction test was not found: ' + $test) }
           & $test
+      - name: Validate ProcessBroker protocol and native ProcessFactory
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $test = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-ProcessBroker.ps1'
+          if (-not (Test-Path -LiteralPath $test -PathType Leaf)) { throw ('Required ProcessBroker test was not found: ' + $test) }
+          & $test
+
+      - name: Validate ProcessBroker T36 failure-injection integration
+        shell: powershell
+        env:
+          LOCALAI_P6B_TEST_HARNESS: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $test = Join-Path $env:GITHUB_WORKSPACE 'Tests\FirstRC\Test-ProcessBrokerIntegration.ps1'
+          if (-not (Test-Path -LiteralPath $test -PathType Leaf)) { throw ('Required ProcessBroker integration test was not found: ' + $test) }
+          & $test
+
       - name: Validate PipelineRunner and Generation Gateway integration contract
         shell: powershell
         run: |
