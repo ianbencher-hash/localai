@@ -15,6 +15,19 @@ foreach($name in @('ProcessBrokerProtocol.ps1','ProcessFactory.ps1','ProcessBrok
     [void][System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$errors)
     Assert-Equal 0 $errors.Count ('Windows PowerShell 5.1 parser accepts '+$name)
 }
+$integrationPath=Join-Path $repoRoot 'Tests\FirstRC\Test-ProcessBrokerIntegration.ps1'
+$integrationText=Get-Content -LiteralPath $integrationPath -Raw
+$workerMatch=[regex]::Match($integrationText,"(?s)\`$workerContent\s*=\s*@'\r?\n(.*?)\r?\n'@")
+Assert-True $workerMatch.Success 'T36 integration worker is embedded as a literal PowerShell here-string.'
+if($workerMatch.Success){
+    $workerTokens=$null;$workerErrors=$null
+    [void][System.Management.Automation.Language.Parser]::ParseInput($workerMatch.Groups[1].Value,[ref]$workerTokens,[ref]$workerErrors)
+    Assert-Equal 0 $workerErrors.Count 'generated T36 HGC worker parses independently under Windows PowerShell 5.1.'
+}
+foreach($point in 1..16){
+    Assert-True ($integrationText.Contains(('T36 #{0}' -f $point)) -or $integrationText.Contains(('Point {0}' -f $point))) ('T36 failure point '+$point+' has an explicit integration assertion.')
+}
+
 $protocolPath=Join-Path $coordination 'ProcessBrokerProtocol.ps1'
 $factoryPath=Join-Path $coordination 'ProcessFactory.ps1'
 $hostPath=Join-Path $coordination 'ProcessBrokerHost.ps1'
