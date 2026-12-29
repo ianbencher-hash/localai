@@ -1056,6 +1056,20 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
         if ([string]$record.OwnerSid -ne [string]$Lease.OwnerSid -or [int]$record.SessionId -ne [int]$connection.ClientIdentity.SessionId) {
             throw 'Broker child OwnerSid or SessionId differs from the authenticated HGC session.'
         }
+        $expectedChildExe=[System.IO.Path]::GetFullPath((Join-Path $PSHOME 'powershell.exe'))
+        $expectedChildHash=(Get-FileHash -LiteralPath $expectedChildExe -Algorithm SHA256).Hash.ToLowerInvariant()
+        if(-not [string]::Equals([string]$record.ExecutablePath,$expectedChildExe,[StringComparison]::OrdinalIgnoreCase) -or [string]$record.ExecutableSha256 -ne $expectedChildHash){
+            throw 'Broker child executable path/hash differs from the fixed no-inference fixture executable.'
+        }
+        if([int]$record.ParentBrokerPid -ne [int]$connection.BrokerPid -or [Int64]$record.ParentBrokerCreationFileTimeUtc -ne [Int64]$connection.BrokerIdentity.ProcessCreationFileTimeUtc){
+            throw 'ProcessStartedInJob parent Broker identity differs from the authenticated live pipe server.'
+        }
+        if([string]$record.BrokerExecutablePath -ne [string]$connection.BrokerIdentity.ExecutablePath -or [string]$record.BrokerExecutableSha256 -ne [string]$connection.BrokerIdentity.ExecutableSha256){
+            throw 'ProcessStartedInJob Broker executable identity differs from the authenticated live pipe server.'
+        }
+        if([UInt32]$record.JobLimitFlags -ne [UInt32]0x2000){throw 'Broker Job limit flags are not exactly KILL_ON_JOB_CLOSE with breakaway disabled.'}
+        $computedRecordHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $record)
+        if($computedRecordHash -ne [string]$prepared.Payload.ProcessRecordSha256){throw 'Broker ProcessStartedInJob canonical record hash mismatch.'}
         if ([int]$prepared.Payload.ObserverAccessMask -ne 0x00101000) { throw 'Broker observer handle rights are not exactly SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION.' }
         $observer=ConvertFrom-LocalAIProcessBrokerObserverHandle -HandleValue ([Int64]$prepared.Payload.ObserverHandleValue) -AccessMask ([int]$prepared.Payload.ObserverAccessMask)
         $observerIdentity=Get-LocalAIProcessBrokerObserverIdentity -ObserverHandle $observer
@@ -1135,7 +1149,6 @@ function Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal {
             ProcessRecordSha256=[string]$prepared.Payload.ProcessRecordSha256
             AcknowledgementSha256=$ackHash;ResumeBoundaryEventId=$ackEvent.EventId
         })
-        Invoke-LocalAIHgcBrokerTestLossBarrierInternal -Stage 4
         $resume=Receive-LocalAIProcessBrokerMessage -Connection $connection -AllowedType @('ResumeResult')
         $resumePayload=$resume.Payload
         if ([string]$resumePayload.ProcessExecutionId -ne $executionId -or [string]$resumePayload.PrepareMessageId -ne $prepareMessageId -or [string]$resumePayload.DispatchId -ne $dispatchId) {
@@ -1239,6 +1252,59 @@ function Get-LocalAIHgcNoInferenceBrokerFixtureEvidenceInternal {
     Write-LocalAIHgcAtomicJson -Path $Lease.ActivePath -Value $active
     return [pscustomobject]@{Status='TerminalEvidenceReconciled';Terminal=$terminal;TerminalSha256=$p.TerminalSha256;ExitCode=[UInt32]$exitCode;ObserverHandle=$observer}
 }
+function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][string]$JournalRoot,
+        [Parameter(Mandatory=$true)][string]$ActivePath,
+        [Parameter(Mandatory=$true)][string]$ExpectedBrokerInstanceId,
+        [Parameter(Mandatory=$true)][string]$ProcessExecutionId,
+        [Parameter(Mandatory=$true)][string]$PrepareMessageId,
+        [Parameter(Mandatory=$true)][string]$ProcessRecordSha256
+    )
+    if(-not (Get-Command -Name Connect-LocalAIProcessBroker -ErrorAction SilentlyContinue)){
+        $clientPath=Join-Path $script:LocalAIHgcSourceRoot 'ProcessBrokerClient.ps1'
+        if(-not (Test-Path -LiteralPath $clientPath -PathType Leaf)){throw 'The fixed ProcessBroker client is unavailable for restart reconciliation.'}
+        . $clientPath
+    }
+    $active=Get-Content -LiteralPath $ActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if([string]$active.State -ne 'ProcessWorkloadInProgress' -or [string]$active.ProcessExecutionId -ne $ProcessExecutionId -or [string]$active.ProcessPrepareMessageId -ne $PrepareMessageId -or [string]$active.ProcessRecordSha256 -ne $ProcessRecordSha256){
+        throw 'Restart reconciliation request does not match the durable HGC ProcessExecutionId/MessageId/record hash.'
+    }
+    if([string]$active.BrokerInstanceId -ne $ExpectedBrokerInstanceId -or [int]$active.ResumeAuthorizationCommitCount -ne 1){
+        throw 'Restart reconciliation is not bound to the same live Broker and single committed HGC authorization.'
+    }
+    $connection=$null;$observer=$null
+    try{
+        $connection=Connect-LocalAIProcessBroker -ExpectedBrokerInstanceId $ExpectedBrokerInstanceId
+        $queryId=[Guid]::NewGuid().ToString('N')
+        Send-LocalAIProcessBrokerMessage -Connection $connection -MessageType QueryWorkload -MessageId $queryId -Payload ([pscustomobject]@{ProcessExecutionId=$ProcessExecutionId;PrepareMessageId=$PrepareMessageId})
+        $reply=Receive-LocalAIProcessBrokerMessage -Connection $connection -AllowedType @('WorkloadEvidence')
+        $p=$reply.Payload
+        if([string]$p.BrokerInstanceId -ne $ExpectedBrokerInstanceId -or [string]$p.ProcessExecutionId -ne $ProcessExecutionId -or [string]$p.PrepareMessageId -ne $PrepareMessageId -or [string]$p.ProcessRecordSha256 -ne $ProcessRecordSha256){
+            throw 'Reattached Broker evidence differs from the exact pre-loss HGC lineage.'
+        }
+        $recordHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $p.ProcessRecord)
+        if($recordHash -ne $ProcessRecordSha256){throw 'Reattached Broker ProcessStartedInJob record canonical hash mismatch.'}
+        $observer=ConvertFrom-LocalAIProcessBrokerObserverHandle -HandleValue ([Int64]$p.ObserverHandleValue) -AccessMask ([int]$p.ObserverAccessMask)
+        $identity=Get-LocalAIProcessBrokerObserverIdentity -ObserverHandle $observer
+        foreach($field in @('ProcessId','ProcessCreationFileTimeUtc','OwnerSid','SessionId','ExecutablePath','ExecutableSha256')){
+            if([string]$identity.$field -ne [string]$p.ProcessRecord.$field){throw ('Fresh restricted observer identity mismatch after HGC restart: '+$field)}
+        }
+        return [pscustomobject]@{
+            Status='ReattachedToSameLiveBroker';Connection=$connection;ObserverHandle=$observer
+            BrokerInstanceId=$ExpectedBrokerInstanceId;ProcessExecutionId=$ProcessExecutionId
+            PrepareMessageId=$PrepareMessageId;ProcessRecord=$p.ProcessRecord;ProcessRecordSha256=$ProcessRecordSha256
+            WorkloadEvidence=$p;QueryMessageId=$queryId;NoPidReopen=$true;NoProcessScan=$true
+        }
+    }catch{
+        if($null -ne $observer){try{$observer.Dispose()}catch{}}
+        if($null -ne $connection){Close-LocalAIProcessBrokerConnection -Connection $connection}
+        # No fallback OpenProcess, PID scan or persisted-record-only recovery.
+        throw
+    }
+}
+
 function Close-LocalAIHgcNoInferenceBrokerFixtureInternal {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)]$Fixture,[Parameter(Mandatory=$true)]$TerminalEvidence)
