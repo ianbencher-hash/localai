@@ -1,12 +1,12 @@
 [CmdletBinding()]
-param([switch]$TestHarness,[string]$TestRoot='',[ValidateRange(0,16)][int]$FaultPoint=0)
+param([switch]$TestHarness,[string]$TestRoot='',[ValidateRange(0,16)][int]$FaultPoint=0,[ValidateRange(0,16)][int]$HgcLossPoint=0)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 $sourceRoot=Split-Path -Parent $PSCommandPath
 . (Join-Path $sourceRoot 'ProcessBrokerProtocol.ps1')
 . (Join-Path $sourceRoot 'ProcessFactory.ps1')
 if($TestHarness -and $env:GITHUB_ACTIONS -ne 'true'){throw 'TestHarness is CI-only.'}
-if((-not $TestHarness) -and ($FaultPoint -ne 0 -or $TestRoot)){throw 'Test controls are unavailable in production host mode.'}
+if((-not $TestHarness) -and ($FaultPoint -ne 0 -or $HgcLossPoint -ne 0 -or $TestRoot)){throw 'Test controls are unavailable in production host mode.'}
 if($TestHarness){if(-not $TestRoot){throw 'TestRoot required.'};$script:Root=[IO.Path]::GetFullPath($TestRoot);New-Item -ItemType Directory -Path $script:Root -Force|Out-Null}
 else{$script:Root=Join-Path $env:ProgramData 'LocalAI\ProcessBroker\v1';if(-not(Test-Path -LiteralPath $script:Root -PathType Container)){throw 'Protected Broker journal root is not provisioned.'};$rootItem=Get-Item -LiteralPath $script:Root -Force;if($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Broker journal root reparse point rejected.'};if(-not(Get-Acl -LiteralPath $script:Root).AreAccessRulesProtected){throw 'Broker journal root DACL must be protected.'}}
 $script:Instance=[Guid]::NewGuid().ToString('N');$script:Nonce=[Guid]::NewGuid().ToString('N')
@@ -15,7 +15,7 @@ $script:Exe=[IO.Path]::GetFullPath((Join-Path $PSHOME 'powershell.exe'))
 if(-not[string]::Equals($script:Identity.ExecutablePath,$script:Exe,[StringComparison]::OrdinalIgnoreCase)){throw 'Broker executable identity is not canonical Windows PowerShell 5.1.'}
 $script:HostPath=[IO.Path]::GetFullPath($PSCommandPath);$script:HostHash=(Get-FileHash -LiteralPath $script:HostPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $script:OwnerSid=[string]$script:Identity.OwnerSid;$script:SessionId=[int]$script:Identity.SessionId
-$script:Workloads=@{};$script:Seen=@{};$script:FaultPoint=$FaultPoint
+$script:Workloads=@{};$script:Seen=@{};$script:FaultPoint=$FaultPoint;$script:HgcLossPoint=$HgcLossPoint
 $script:ProcessStartCount=0;$script:ProcessCreatedCount=0;$script:ResumeEntryCount=0;$script:ResumeReturnCount=0;$script:ProcessResumedCount=0
 function Get-BrokerHash {param([string]$Text)return Get-LocalAIProcessBrokerSha256 -Text $Text}
 function Add-BrokerEvent {
@@ -133,7 +133,7 @@ function Invoke-Prepare {
  }
 }
 function Invoke-ResumeAck {
- param($Pipe,$Message)
+ param($Pipe,[int]$ClientPid,$Message)
  Test-Fault 6 'HgcAuthorizationCommittedBeforeBrokerAckValidation'
  $p=$Message.Payload;$id=[string]$p.ProcessExecutionId;$w=Get-Workload $id
  if($w.ResumeAuthorizationValidated -or $w.ResumeCalled){throw 'Second ResumeThread authorization/call rejected.'}
@@ -142,9 +142,10 @@ function Invoke-ResumeAck {
  if([int]$p.ResumeAuthorizationCommitCount -ne 1 -or -not[bool]$p.Durable -or $p.ProcessRecordSha256 -ne $w.RecordSha256 -or $p.AcknowledgementSha256 -notmatch '^[0-9a-f]{64}$'){throw 'ResumeBoundaryRecorded durable evidence mismatch.'}
  $w.ResumeAuthorizationValidated=$true;$w.DispatchId=$p.DispatchId
  [void](Add-BrokerEvent 'ResumeBoundaryRecordedValidated' $id $w.WorkloadId $w.AttemptId $w.DispatchId $w.PrepareMessageId @{AckMessageId=$Message.MessageId;AcknowledgementSha256=$p.AcknowledgementSha256})
+ if($TestHarness -and $script:HgcLossPoint -eq 13){[LocalAI.ProcessBroker.ProcessBrokerNative]::TerminatePeerProcessForTest($ClientPid)}
  $cb=[Action[string]]{
   param($boundary)
-  if($boundary -eq 'ResumeThreadApiEntered'){$w.ResumeApiEntered=$true;$script:ResumeEntryCount++;[void](Add-BrokerEvent 'ResumeThreadApiEntered' $id $w.WorkloadId $w.AttemptId $w.DispatchId $w.PrepareMessageId @{BrokerResumeThreadApiEntryCount=$script:ResumeEntryCount});Test-Fault 7 'ResumeThreadApiEnteredBeforeReturn'}
+  if($boundary -eq 'ResumeThreadApiEntered'){$w.ResumeApiEntered=$true;$script:ResumeEntryCount++;[void](Add-BrokerEvent 'ResumeThreadApiEntered' $id $w.WorkloadId $w.AttemptId $w.DispatchId $w.PrepareMessageId @{BrokerResumeThreadApiEntryCount=$script:ResumeEntryCount});if($TestHarness -and $script:HgcLossPoint -eq 14){[LocalAI.ProcessBroker.ProcessBrokerNative]::TerminatePeerProcessForTest($ClientPid)};Test-Fault 7 'ResumeThreadApiEnteredBeforeReturn'}
   elseif($boundary -like 'ResumeThreadApiReturned:*'){$previous=[UInt32]($boundary.Split(':')[1]);$w.ResumeApiReturned=$true;$script:ResumeReturnCount++;if($previous -eq 1){$script:ProcessResumedCount++};Test-Fault 8 'ResumeThreadApiReturnedBeforeDurableReturnEvidence';[void](Add-BrokerEvent 'ResumeThreadApiReturned' $id $w.WorkloadId $w.AttemptId $w.DispatchId $w.PrepareMessageId @{PreviousSuspendCount=$previous;BrokerResumeThreadApiReturnCount=$script:ResumeReturnCount;ProcessResumedCount=$script:ProcessResumedCount})}
  }
  $w.ResumeCalled=$true;$previous=[LocalAI.ProcessBroker.ProcessBrokerNative]::ResumePrimaryThreadOnce($w.Started.PrimaryThreadHandle,$cb)
@@ -185,7 +186,7 @@ function Invoke-BrokerConnection {
    $script:Seen[$mid]=[pscustomobject]@{PayloadSha256=$ph;Type=$m.MessageType}
    switch([string]$m.MessageType){
     'PrepareContainedWorkload' {try{Invoke-Prepare $pipe $clientProcessId $m;$pending=[string]$m.Payload.ProcessExecutionId}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
-    'ResumeBoundaryRecorded' {try{Invoke-ResumeAck $pipe $m;$pending=[string]$m.Payload.ProcessExecutionId}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
+    'ResumeBoundaryRecorded' {try{Invoke-ResumeAck $pipe $clientProcessId $m;$pending=[string]$m.Payload.ProcessExecutionId}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
     'QueryWorkload' {try{Invoke-Query $pipe $pid $m}catch{Send-Rejected $pipe $_.Exception.Message $mid}}
     'Ping' {Write-LocalAIProcessBrokerFrame -Stream $pipe -Message (New-LocalAIProcessBrokerMessage -MessageType Pong -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{BrokerInstanceId=$script:Instance;BrokerPid=$PID}))}
     default {Send-Rejected $pipe 'MessageTypeNotAccepted' $mid}
