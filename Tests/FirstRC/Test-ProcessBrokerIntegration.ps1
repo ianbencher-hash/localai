@@ -306,9 +306,15 @@ $script:T36AtomicWriteFailure=$null
 $script:T36AtomicReplaceCalls=New-Object System.Collections.ArrayList
 $script:T36HgcSourcePath=[IO.Path]::GetFullPath($hgcPath)
 $script:T36HgcSourceSha256=(Get-FileHash -LiteralPath $script:T36HgcSourcePath -Algorithm SHA256).Hash.ToLowerInvariant()
+$script:T36HgcSourceRelativePath='LocalAI/Launcher/Engine/Coordination/HostGenerationCoordinator.ps1'
+$hgcGitBlobShaOutput=& git -C $env:GITHUB_WORKSPACE hash-object -- $script:T36HgcSourceRelativePath
+$hgcGitBlobShaExitCode=[int]$LASTEXITCODE
+$script:T36HgcSourceGitBlobSha1=([string]$hgcGitBlobShaOutput).Trim().ToLowerInvariant()
+if($hgcGitBlobShaExitCode -ne 0){throw('T36 git hash-object failed for pinned HGC source; exit='+$hgcGitBlobShaExitCode)}
+if($script:T36HgcSourceGitBlobSha1 -notmatch '^[0-9a-f]{40}$'){throw('T36 git hash-object returned malformed HGC blob SHA-1: '+$script:T36HgcSourceGitBlobSha1)}
+if($script:T36HgcSourceGitBlobSha1 -ne '4cdd1efdd880d13b1d267ab1b634eb33bfe00d19'){throw('T36 HGC Git blob SHA-1 differs from the pinned dependency: '+$script:T36HgcSourceGitBlobSha1)}
 $script:T36HgcReplaceLine=494
 $script:T36HgcReplaceLineText=[IO.File]::ReadAllLines($script:T36HgcSourcePath)[$script:T36HgcReplaceLine-1]
-if($script:T36HgcSourceSha256 -ne '4cdd1efdd880d13b1d267ab1b634eb33bfe00d19'){throw 'T36 HGC source SHA differs from the pinned dependency.'}
 if($script:T36HgcReplaceLineText -notmatch '^\s*\[System\.IO\.File\]::Replace\(\$temporaryPath,\$Path,\$null\)\s*$'){throw 'T36 HGC File.Replace call-site does not match the pinned three-argument expression.'}
 function Get-T36ReplacePathFacts {
  param([Parameter(Mandatory=$true)][string]$Value)
@@ -335,7 +341,7 @@ $captureAction={
    CaptureStatus='Captured';CaptureMechanism='WindowsPowerShell5.1 Set-PSBreakpoint line Action';LocalArgumentAccessConfirmed=$true
    FunctionName='Write-LocalAIHgcAtomicJson';FunctionFrameFound=$functionFrameFound
    CallSequence=[int]($script:T36AtomicReplaceCalls.Count+1);CapturedAtUtc=(Get-Date).ToUniversalTime().ToString('o');CallStack=$callStack
-   HgcSourcePath=$script:T36HgcSourcePath;HgcSourceSha256=$script:T36HgcSourceSha256;HgcCallSiteLine=494;HgcCallSiteText=$script:T36HgcReplaceLineText
+   HgcSourcePath=$script:T36HgcSourcePath;HgcSourceRelativePath=$script:T36HgcSourceRelativePath;HgcSourceGitBlobSha1=$script:T36HgcSourceGitBlobSha1;HgcSourceSha256=$script:T36HgcSourceSha256;HgcCallSiteLine=494;HgcCallSiteText=$script:T36HgcReplaceLineText
    TemporarySourcePath=$source.Value;TemporarySourcePathLength=$source.Length;TemporarySourcePathType=$source.RuntimeType
    TemporarySourceFullPath=$source.FullPath;TemporarySourcePathRoot=$source.PathRoot;TemporarySourceParentPath=$source.ParentPath
    TemporarySourceExists=$source.LeafExists;TemporarySourceParentExists=$source.ParentDirectoryExists
@@ -350,7 +356,7 @@ $captureAction={
    CaptureStatus='LocalArgumentCaptureFailed';CaptureMechanism='WindowsPowerShell5.1 Set-PSBreakpoint line Action'
    LocalArgumentAccessConfirmed=$false;FunctionName='Write-LocalAIHgcAtomicJson'
    CallSequence=[int]($script:T36AtomicReplaceCalls.Count+1);CapturedAtUtc=(Get-Date).ToUniversalTime().ToString('o')
-   HgcSourcePath=$script:T36HgcSourcePath;HgcSourceSha256=$script:T36HgcSourceSha256;HgcCallSiteLine=494;HgcCallSiteText=$script:T36HgcReplaceLineText
+   HgcSourcePath=$script:T36HgcSourcePath;HgcSourceRelativePath=$script:T36HgcSourceRelativePath;HgcSourceGitBlobSha1=$script:T36HgcSourceGitBlobSha1;HgcSourceSha256=$script:T36HgcSourceSha256;HgcCallSiteLine=494;HgcCallSiteText=$script:T36HgcReplaceLineText
    CaptureErrorType=[string]$_.Exception.GetType().FullName;CaptureError=[string]$_.Exception.ToString()
   }
  }
