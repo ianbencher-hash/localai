@@ -147,11 +147,13 @@ function Test-ProductionEnrollmentTrustFixtures {
         $parentRights = @{$current.OwnerSid=1179809;'S-1-5-18'=2032127;$provisioningSid=2032127}
         $enrollmentDirectoryRights = @{$current.OwnerSid=1179809;'S-1-5-18'=2032127;$provisioningSid=1966563}
         $enrollmentFileRights = @{$current.OwnerSid=1179777;'S-1-5-18'=2032127;$provisioningSid=2032007}
-        $script:TrustFixtureAclPolicy = @{}
-        $script:TrustFixtureAclPolicy[(Join-Path $programDataRoot 'LocalAI')] = [pscustomobject]@{OwnerSid='S-1-5-18';Rights=$parentRights}
-        $script:TrustFixtureAclPolicy[(Join-Path $programDataRoot 'LocalAI\CoordinationEnrollment')] = [pscustomobject]@{OwnerSid='S-1-5-18';Rights=$parentRights}
-        $script:TrustFixtureAclPolicy[$enrollmentDirectory] = [pscustomobject]@{OwnerSid=$provisioningSid;Rights=$enrollmentDirectoryRights}
-        $script:TrustFixtureAclPolicy[$enrollmentPath] = [pscustomobject]@{OwnerSid=$provisioningSid;Rights=$enrollmentFileRights}
+        $script:TrustFixtureAclPolicy = [pscustomobject]@{
+            LocalAIParent=[pscustomobject]@{OwnerSid='S-1-5-18';Rights=$parentRights}
+            EnrollmentParent=[pscustomobject]@{OwnerSid='S-1-5-18';Rights=$parentRights}
+            EnrollmentDirectory=[pscustomobject]@{OwnerSid=$provisioningSid;Rights=$enrollmentDirectoryRights}
+            EnrollmentFile=[pscustomobject]@{OwnerSid=$provisioningSid;Rights=$enrollmentFileRights}
+        }
+        $script:TrustFixtureAclFailureSuffix=''
 
         # Test seams: CI cannot establish the production Authenticode chain or
         # separately provisioned ProgramData security. The production function
@@ -165,9 +167,14 @@ function Test-ProductionEnrollmentTrustFixtures {
         function Test-LocalAIHgcExplicitAcl {
             param([string]$Path,[string]$ExpectedOwnerSid,[hashtable]$ExpectedRights)
             $script:TrustFixtureAclCallCount++
-            if ([string]::Equals($Path,$script:TrustFixtureAclFailurePath,[StringComparison]::OrdinalIgnoreCase)) { throw ('Injected disposable ACL/policy mismatch: '+$Path) }
-            if (-not $script:TrustFixtureAclPolicy.ContainsKey($Path)) { throw ('Unexpected protected ACL path in fixture: '+$Path) }
-            $expected=$script:TrustFixtureAclPolicy[$Path]
+            $pathLower=$Path.TrimEnd('\').ToLowerInvariant()
+            if (-not [string]::IsNullOrWhiteSpace([string]$script:TrustFixtureAclFailureSuffix) -and $pathLower.EndsWith([string]$script:TrustFixtureAclFailureSuffix)) { throw ('Injected disposable ACL/policy mismatch: '+$Path) }
+            $expected=$null
+            if ($pathLower.EndsWith('\programdata\localai\coordinationenrollment\v1\owner-enrollment.json')) { $expected=$script:TrustFixtureAclPolicy.EnrollmentFile }
+            elseif ($pathLower.EndsWith('\programdata\localai\coordinationenrollment\v1')) { $expected=$script:TrustFixtureAclPolicy.EnrollmentDirectory }
+            elseif ($pathLower.EndsWith('\programdata\localai\coordinationenrollment')) { $expected=$script:TrustFixtureAclPolicy.EnrollmentParent }
+            elseif ($pathLower.EndsWith('\programdata\localai')) { $expected=$script:TrustFixtureAclPolicy.LocalAIParent }
+            if ($null -eq $expected) { throw ('Unexpected protected ACL path in fixture: '+$Path) }
             if ($ExpectedOwnerSid -ne [string]$expected.OwnerSid -or $ExpectedRights.Count -ne $expected.Rights.Count) { throw ('Protected ACL owner/ACE-count policy mismatch: '+$Path) }
             foreach ($sid in $expected.Rights.Keys) {
                 if (-not $ExpectedRights.ContainsKey([string]$sid) -or [Int64]$ExpectedRights[[string]$sid] -ne [Int64]$expected.Rights[[string]$sid]) { throw ('Protected ACL rights policy mismatch for '+$sid+' at '+$Path) }
@@ -242,7 +249,7 @@ function Test-ProductionEnrollmentTrustFixtures {
         Assert-Throws { Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $workspace } 'post-signature enrollment tampering fails RSA verification'
 
         Write-TrustFixtureEnrollment -Unsigned $unsigned
-        $script:TrustFixtureAclFailurePath=$enrollmentDirectory
+        $script:TrustFixtureAclFailureSuffix='\programdata\localai\coordinationenrollment\v1'
         Assert-Throws { Get-LocalAIHgcEnrollmentTrust -WorkspaceRoot $workspace } 'enrollment-directory ACL/policy mismatch fails closed'
     }
     finally {
