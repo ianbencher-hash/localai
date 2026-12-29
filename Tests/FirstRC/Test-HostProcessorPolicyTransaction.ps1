@@ -242,6 +242,116 @@ if([string]$begin.Status -ne 'Busy'){exit 7}
     Assert-True ((@($output)-join [Environment]::NewLine).Contains('STATUS:Busy')) ('HGC fails fast across a different workspace and process on the same Global mutex: '+$WorkspaceRoot)
 }
 
+
+function Test-ActualOwnerProcessIdentity {
+    $exe=Join-Path $PSHOME 'powershell.exe'
+    $child=Start-Process -FilePath $exe -ArgumentList '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Start-Sleep -Seconds 60"' -PassThru -WindowStyle Hidden
+    try {
+        $observed=Get-Process -Id $child.Id -ErrorAction Stop
+        try { $expectedCreation=[Int64]$observed.StartTime.ToUniversalTime().ToFileTimeUtc() } finally { $observed.Dispose() }
+        $identity=& $script:OwnerProcessIdentityCore -ProcessId ([int]$child.Id)
+        Assert-True ([bool]$identity.QuerySucceeded) 'production owner-process identity query completes for a disposable live child'
+        Assert-True ([bool]$identity.Exists) 'production owner-process identity reports the child exists'
+        Assert-Equal ([int]$child.Id) ([int]$identity.ProcessId) 'production owner-process identity returns exact PID'
+        Assert-Equal $expectedCreation ([Int64]$identity.ProcessCreationFileTimeUtc) 'production owner-process identity returns exact creation FILETIME'
+        Assert-Equal $script:CurrentSid ([string]$identity.OwnerSid) 'production owner-process identity returns actual child OwnerSid'
+        Write-Host ('P6A_REAL_OWNER_PROCESS_IDENTITY: PID='+$identity.ProcessId+' creationFileTimeUtc='+$identity.ProcessCreationFileTimeUtc+' OwnerSid='+$identity.OwnerSid)
+    }
+    finally {
+        try { Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue } catch { }
+        try { $child.WaitForExit() } catch { }
+        try { $child.Dispose() } catch { }
+    }
+}
+
+function Invoke-TestProcessInterruption {
+    param([ValidateSet('Apply','Restore')][string]$Mode)
+    $childPath=Join-Path $script:FixtureRoot 'p6a-crash-child.ps1'
+    $markerPath=Join-Path $script:FixtureRoot 'crash.marker'
+    $childText=@'
+param([string]$HgcPath,[string]$FixtureRoot,[string]$MutexName,[string]$PowerPath,[string]$MarkerPath,[string]$Mode)
+Set-StrictMode -Version 2.0
+$ErrorActionPreference='Stop'
+. $HgcPath
+$providerPath=Join-Path (Split-Path -Parent $HgcPath) 'HostProcessorPolicyTransaction.ps1'
+. $providerPath
+$script:LocalAIHgcMutexName=$MutexName
+$script:ChildActivePath=Join-Path $FixtureRoot 'active.json'
+$script:ChildEventPath=Join-Path $FixtureRoot 'events.jsonl'
+function Get-LocalAIHgcEnrollmentTrust {
+    param([string]$WorkspaceRoot)
+    $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $process=Get-Process -Id $PID -ErrorAction Stop
+    try { $creation=[Int64]$process.StartTime.ToUniversalTime().ToFileTimeUtc() } finally { $process.Dispose() }
+    $active=Get-Content -LiteralPath $script:ChildActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    return [pscustomobject]@{
+        OwnerSid=$sid;ProvisioningPrincipalSid='S-1-5-18'
+        Identity=[pscustomobject]@{
+            HostId=[string]$active.HostId;OwnerSid=$sid;ProcessId=$PID;ProcessCreationFileTimeUtc=$creation
+            SessionId=[System.Diagnostics.Process]::GetCurrentProcess().SessionId
+            ManagedThreadId=[System.Threading.Thread]::CurrentThread.ManagedThreadId
+        }
+    }
+}
+function Get-LocalAIHgcJournalRoot { param([string]$ProvisioningPrincipalSid) return $FixtureRoot }
+function Open-LocalAIHgcVerifiedMutex { param($EnrollmentContext) return [System.Threading.Mutex]::OpenExisting($script:LocalAIHgcMutexName) }
+function Read-LocalAIHgcJournal {
+    param([string]$JournalRoot)
+    $active=Get-Content -LiteralPath $script:ChildActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    return [pscustomobject]@{RootManifest=$null;Active=$active;ActivePath=$script:ChildActivePath}
+}
+function Write-LocalAIHgcAtomicJson {
+    param([string]$Path,$Value)
+    $json=ConvertTo-LocalAIHgcCanonicalJson -Value $Value
+    [System.IO.File]::WriteAllText($Path,[string]$json,[System.Text.UTF8Encoding]::new($false))
+}
+function Add-LocalAIHgcJournalEvent {
+    param([string]$JournalRoot,$Event)
+    $json=ConvertTo-LocalAIHgcCanonicalJson -Value $Event
+    $bytes=([System.Text.UTF8Encoding]::new($false)).GetBytes($json+[Environment]::NewLine)
+    $stream=[System.IO.File]::Open($script:ChildEventPath,[System.IO.FileMode]::Append,[System.IO.FileAccess]::Write,[System.IO.FileShare]::Read)
+    try { $stream.Write($bytes,0,$bytes.Length);$stream.Flush($true) } finally { $stream.Dispose() }
+}
+function Get-ChildPowerState { return (Get-Content -LiteralPath $PowerPath -Raw -Encoding UTF8 | ConvertFrom-Json) }
+function Save-ChildPowerState { param($State) [System.IO.File]::WriteAllText($PowerPath,(ConvertTo-Json -InputObject $State -Depth 5 -Compress),[System.Text.UTF8Encoding]::new($false)) }
+function Get-LocalAIHgcPowerActiveScheme { return [Guid](Get-ChildPowerState).Scheme }
+function Get-LocalAIHgcPowerIndex { param([Guid]$Scheme,[ValidateSet('AC','DC')][string]$Side) $state=Get-ChildPowerState;return [UInt32]$state.$Side }
+function Set-LocalAIHgcPowerIndex {
+    param([Guid]$Scheme,[ValidateSet('AC','DC')][string]$Side,[ValidateRange(0,100)][UInt32]$Value)
+    $state=Get-ChildPowerState
+    $state.$Side=[UInt32]$Value
+    $state.WriteCount=[int]$state.WriteCount+1
+    Save-ChildPowerState $state
+    $active=Get-Content -LiteralPath $script:ChildActivePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($Mode -eq 'Apply' -and $Side -eq 'AC' -and [string]$active.ProcessorPolicy.AC.Status -eq 'ApplyIntent') {
+        [System.IO.File]::WriteAllText($MarkerPath,'Apply',[System.Text.Encoding]::UTF8)
+        [System.Environment]::Exit(73)
+    }
+    if ($Mode -eq 'Restore' -and [string]$active.State -eq 'BenchmarkRestoreInProgress' -and [string]$active.ProcessorPolicy.$Side.Status -eq 'RestoreIntent') {
+        [System.IO.File]::WriteAllText($MarkerPath,('Restore:'+ $Side),[System.Text.Encoding]::UTF8)
+        [System.Environment]::Exit(74)
+    }
+}
+$origin=[pscustomobject]@{
+    OriginKind='BenchmarkCampaign';RequestId=([Guid]::NewGuid().ToString('N'))
+    WorkspaceId='C:\P6A-Crash-Child';CampaignId='crash-fixture';JobId='crash-job'
+    AttemptId='crash-attempt';StageId='crash-stage'
+}
+$begin=Begin-LocalAIBenchmarkSession -WorkspaceRoot 'C:\P6A-Crash-Child' -Origin $origin -MaximumPerformancePercent 80 -FrozenPolicyHash ('b'*64) -FrozenPlanHash ('a'*64)
+if ([string]$begin.Status -ne 'Admitted') { [Console]::Error.WriteLine('Unexpected child admission: '+[string]$begin.Status+' '+[string]$begin.Reason);[System.Environment]::Exit(91) }
+if ($Mode -eq 'Restore') { $null=Complete-LocalAIBenchmarkSession -Lease $begin.Lease -Outcome NoInferenceCompleted }
+[System.Environment]::Exit(92)
+'@
+    [System.IO.File]::WriteAllText($childPath,$childText,[System.Text.UTF8Encoding]::new($false))
+    $arguments='-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$childPath+'" -HgcPath "'+$script:HgcPath+'" -FixtureRoot "'+$script:FixtureRoot+'" -MutexName "'+$script:FixtureMutexName+'" -PowerPath "'+$script:PowerStateFile+'" -MarkerPath "'+$markerPath+'" -Mode '+$Mode
+    $exe=Join-Path $PSHOME 'powershell.exe'
+    $process=Start-Process -FilePath $exe -ArgumentList $arguments -PassThru -WindowStyle Hidden
+    try { $process.WaitForExit();$exitCode=[int]$process.ExitCode } finally { $process.Dispose() }
+    Assert-True (Test-Path -LiteralPath $markerPath -PathType Leaf) ('file-backed fake power API reached the '+$Mode+' interruption boundary')
+    Assert-Equal $(if($Mode -eq 'Apply'){73}else{74}) $exitCode ('owning PowerShell process terminated inside the fake '+$Mode+' API call')
+    return (Get-Content -LiteralPath $markerPath -Raw)
+}
+
 # 1. Apply/readback ordering, min(original, ceiling), held mutex and P6-B generation gate.
 Reset-TestScenario 55 100
 $r=Invoke-TestBenchmarkBegin
