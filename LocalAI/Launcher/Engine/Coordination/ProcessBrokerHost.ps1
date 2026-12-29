@@ -154,8 +154,28 @@ function Invoke-ResumeAck {
 }
 function Invoke-Query {
  param($Pipe,[int]$ClientPid,$Message)
- $p=$Message.Payload;$w=Get-Workload ([string]$p.ProcessExecutionId)
- if($p.PrepareMessageId -ne $w.PrepareMessageId){throw 'Query requires original prepare MessageId.'}
+ $p=$Message.Payload
+ $execution=[string]$p.ProcessExecutionId
+ $prepareId=[string]$p.PrepareMessageId
+ if(-not $script:Workloads.ContainsKey($execution)){
+  # A negative acknowledgement is valid only when this still-live Broker
+  # has never observed the exact Prepare MessageId. Seen-but-unretained is
+  # ambiguous and must not be misreported as NotAccepted.
+  if($script:Seen.ContainsKey($prepareId)){throw 'Broker observed Prepare MessageId but has no retained workload; acceptance is OutcomeUnknown.'}
+  $reply=New-LocalAIProcessBrokerMessage -MessageType WorkloadEvidence -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{
+   Status='PrepareNotAccepted';BrokerInstanceId=$script:Instance
+   ProcessExecutionId=$execution;PrepareMessageId=$prepareId
+   ProcessStartCount=0;ProcessCreatedCount=0
+   BrokerGlobalProcessStartCount=$script:ProcessStartCount;BrokerGlobalProcessCreatedCount=$script:ProcessCreatedCount
+   ResumeAuthorizationValidated=$false;ResumeCalled=$false
+   ResumeThreadApiEntryCount=0;ResumeThreadApiReturnCount=0;ProcessResumedCount=0
+   NoCreateCallObserved=$true;NoObserverTransferred=$true
+  })
+  Write-LocalAIProcessBrokerFrame -Stream $Pipe -Message $reply
+  return
+ }
+ $w=Get-Workload $execution
+ if($prepareId -ne $w.PrepareMessageId){throw 'Query requires original prepare MessageId.'}
  Update-Terminal $w
  $observer=[LocalAI.ProcessBroker.ProcessBrokerNative]::DuplicateRestrictedObserverToProcess($ClientPid,$w.Started.ProcessHandle)
  $reply=New-LocalAIProcessBrokerMessage -MessageType WorkloadEvidence -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{BrokerInstanceId=$script:Instance;ProcessExecutionId=$w.ProcessExecutionId;PrepareMessageId=$w.PrepareMessageId;ProcessRecord=$w.Record;ProcessRecordSha256=$w.RecordSha256;ObserverHandleValue=$observer;ObserverAccessMask=0x00101000;ResumeAuthorizationValidated=$w.ResumeAuthorizationValidated;ResumeCalled=$w.ResumeCalled;ResumeApiEntered=$w.ResumeApiEntered;ResumeApiReturned=$w.ResumeApiReturned;ResumeThreadApiEntryCount=$w.ResumeApiEntryCount;ResumeThreadApiReturnCount=$w.ResumeApiReturnCount;ProcessResumedCount=$w.ProcessResumedCount;ProcessStartCount=$w.Record.ProcessStartCount;ProcessCreatedCount=$w.Record.ProcessCreatedCount;BrokerGlobalResumeThreadApiEntryCount=$script:ResumeEntryCount;BrokerGlobalResumeThreadApiReturnCount=$script:ResumeReturnCount;BrokerGlobalProcessResumedCount=$script:ProcessResumedCount;BrokerGlobalProcessStartCount=$script:ProcessStartCount;BrokerGlobalProcessCreatedCount=$script:ProcessCreatedCount;TerminalDurable=$w.TerminalDurable;Terminal=$w.Terminal;TerminalSha256=$w.TerminalSha256})
