@@ -104,7 +104,7 @@ function Invoke-Prepare {
  try{
   $started.StdoutCapture=[LocalAI.ProcessBroker.ProcessBrokerNative]::StartCapture($started.StdoutReadHandle,$outPath)
   $started.StderrCapture=[LocalAI.ProcessBroker.ProcessBrokerNative]::StartCapture($started.StderrReadHandle,$errPath)
-  $child=[LocalAI.ProcessBroker.ProcessBrokerNative]::GetProcessIdentity($started.ProcessId)
+  $child=[LocalAI.ProcessBroker.ProcessBrokerNative]::GetProcessIdentityFromHandle($started.ProcessHandle)
   if($child.OwnerSid -ne $script:OwnerSid -or [int]$child.SessionId -ne $script:SessionId){throw 'Created child OwnerSid/SessionId mismatch.'}
   $record=[pscustomobject]@{
    SchemaVersion=1;EventType='ProcessStartedInJob';BrokerInstanceId=$script:Instance;BrokerIdentity=$script:Identity
