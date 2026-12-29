@@ -693,7 +693,8 @@ function Invoke-LocalAIGenerationThroughGateway {
         [Parameter(Mandatory=$true)]$Request,
         [Parameter(Mandatory=$true)]$Origin,
         [ValidateRange(1,3600)][int]$TimeoutSeconds=3600,
-        [string]$ApiKey=''
+        [string]$ApiKey='',
+        [AllowNull()]$BenchmarkSessionLease=$null
     )
 
     if ($ApiKey.IndexOf([char]13) -ge 0 -or $ApiKey.IndexOf([char]10) -ge 0) {
@@ -727,21 +728,36 @@ function Invoke-LocalAIGenerationThroughGateway {
         Uri=$endpoint.Uri.AbsoluteUri
     }
 
-    $admission = Acquire-LocalAIInteractiveGenerationLease -WorkspaceRoot ([System.IO.Path]::GetFullPath($WorkspaceRoot)) -Origin ([pscustomobject]$boundOrigin) -PayloadSha256 $payloadHash
-    if ($admission.Status -ne 'Admitted' -or $null -eq $admission.Lease) {
-        $failure = [System.InvalidOperationException]::new(('Gateway admission {0}: {1}' -f $admission.Status,$admission.Reason))
-        $failure.Data['HgcAdmission'] = $admission
-        throw $failure
+    $isBenchmark = ([string]$boundOrigin.OriginKind -in @('BenchmarkCampaign','FormalQualification'))
+    if ($isBenchmark -and $null -eq $BenchmarkSessionLease) {
+        throw 'Benchmark generation requires the active HGC BenchmarkSession lease. Direct benchmark transport is unavailable.'
     }
-
-    $lease = $admission.Lease
+    if (-not $isBenchmark -and $null -ne $BenchmarkSessionLease) {
+        throw 'A benchmark-session lease cannot be used for an interactive/workflow origin.'
+    }
+    if ($isBenchmark) {
+        Assert-LocalAIHgcBenchmarkLeaseOwnerThread -Lease $BenchmarkSessionLease
+        $lease = $BenchmarkSessionLease
+    } else {
+        $admission = Acquire-LocalAIInteractiveGenerationLease -WorkspaceRoot ([System.IO.Path]::GetFullPath($WorkspaceRoot)) -Origin ([pscustomobject]$boundOrigin) -PayloadSha256 $payloadHash
+        if ($admission.Status -ne 'Admitted' -or $null -eq $admission.Lease) {
+            $failure = [System.InvalidOperationException]::new(('Gateway admission {0}: {1}' -f $admission.Status,$admission.Reason))
+            $failure.Data['HgcAdmission'] = $admission
+            throw $failure
+        }
+        $lease = $admission.Lease
+    }
     $dispatch = $null
     $requestStream = $null
     $response = $null
     $finalized = $false
     try {
         # HGC allocates DispatchId at actual HTTP generation transport entry.
-        $dispatch = Start-LocalAIHgcHttpDispatch -Lease $lease -Route $Route
+        if ($isBenchmark) {
+            $dispatch = Start-LocalAIHgcBenchmarkHttpDispatch -SessionLease $lease -Origin ([pscustomobject]$boundOrigin) -Route $Route -PayloadSha256 $payloadHash
+        } else {
+            $dispatch = Start-LocalAIHgcHttpDispatch -Lease $lease -Route $Route
+        }
         $webRequest = [System.Net.HttpWebRequest]::Create($endpoint.Uri)
         $webRequest.Method = 'POST'
         $webRequest.ContentType = 'application/json; charset=utf-8'
@@ -762,14 +778,22 @@ function Invoke-LocalAIGenerationThroughGateway {
         $requestStream.Dispose()
         $requestStream = $null
 
-        [void](Record-LocalAIHgcHttpRequestBytesCommitted -Lease $lease -ByteCount $requestBytes.Length)
+        if ($isBenchmark) {
+            [void](Record-LocalAIHgcBenchmarkRequestBytesCommitted -SessionLease $lease -ByteCount $requestBytes.Length)
+        } else {
+            [void](Record-LocalAIHgcHttpRequestBytesCommitted -Lease $lease -ByteCount $requestBytes.Length)
+        }
 
         try { $response = [System.Net.HttpWebResponse]$webRequest.GetResponse() }
         catch [System.Net.WebException] {
             $failedResponse = Get-LocalAIGatewayWebExceptionResponse -Exception $_.Exception
             if ($null -eq $failedResponse) { throw }
             $terminal = 'HTTP-response:' + [string]$failedResponse.StatusCode + ':' + [string]$failedResponse.Sha256
-            [void](Complete-LocalAIInteractiveGenerationLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $failedResponse.Sha256 -TerminalEvidenceRef $terminal -ErrorSummary ('HTTP ' + $failedResponse.StatusCode + ' ' + $failedResponse.StatusDescription))
+            if ($isBenchmark) {
+                [void](Complete-LocalAIHgcBenchmarkHttpDispatch -SessionLease $lease -Outcome TerminalFailure -ResponseSha256 $failedResponse.Sha256 -TerminalEvidenceRef $terminal -ErrorSummary ('HTTP ' + $failedResponse.StatusCode + ' ' + $failedResponse.StatusDescription))
+            } else {
+                [void](Complete-LocalAIInteractiveGenerationLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $failedResponse.Sha256 -TerminalEvidenceRef $terminal -ErrorSummary ('HTTP ' + $failedResponse.StatusCode + ' ' + $failedResponse.StatusDescription))
+            }
             $finalized = $true
             $error = [System.InvalidOperationException]::new(('Runtime returned terminal HTTP status {0} {1}.' -f $failedResponse.StatusCode,$failedResponse.StatusDescription))
             $error.Data['HttpStatus'] = $failedResponse.StatusCode
@@ -785,13 +809,21 @@ function Invoke-LocalAIGenerationThroughGateway {
         try { $parsed = $data.Text | ConvertFrom-Json -ErrorAction Stop }
         catch {
             $terminal = 'HTTP-malformed-json:' + [string]$data.StatusCode + ':' + [string]$data.Sha256
-            [void](Complete-LocalAIInteractiveGenerationLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $data.Sha256 -TerminalEvidenceRef $terminal -ErrorSummary 'Runtime returned a terminal response with invalid JSON.')
+            if ($isBenchmark) {
+                [void](Complete-LocalAIHgcBenchmarkHttpDispatch -SessionLease $lease -Outcome TerminalFailure -ResponseSha256 $data.Sha256 -TerminalEvidenceRef $terminal -ErrorSummary 'Runtime returned a terminal response with invalid JSON.')
+            } else {
+                [void](Complete-LocalAIInteractiveGenerationLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $data.Sha256 -TerminalEvidenceRef $terminal -ErrorSummary 'Runtime returned a terminal response with invalid JSON.')
+            }
             $finalized = $true
             throw 'Runtime returned a terminal HTTP response with invalid JSON. No automatic retry was made.'
         }
 
         $terminalEvidence = 'HTTP-response:' + [string]$data.StatusCode + ':' + [string]$data.Sha256
-        [void](Complete-LocalAIInteractiveGenerationLease -Lease $lease -Outcome Completed -ResponseSha256 $data.Sha256 -TerminalEvidenceRef $terminalEvidence)
+        if ($isBenchmark) {
+            [void](Complete-LocalAIHgcBenchmarkHttpDispatch -SessionLease $lease -Outcome Completed -ResponseSha256 $data.Sha256 -TerminalEvidenceRef $terminalEvidence)
+        } else {
+            [void](Complete-LocalAIInteractiveGenerationLease -Lease $lease -Outcome Completed -ResponseSha256 $data.Sha256 -TerminalEvidenceRef $terminalEvidence)
+        }
         $finalized = $true
 
         return [pscustomobject]@{
@@ -811,7 +843,7 @@ function Invoke-LocalAIGenerationThroughGateway {
     }
     catch {
         $failure = $_
-        if (-not $finalized -and $null -ne $lease -and -not [bool]$lease.Released) {
+        if (-not $finalized -and $null -ne $lease -and ($isBenchmark -or -not [bool]$lease.Released)) {
             try {
                 if ([string]::IsNullOrWhiteSpace([string]$lease.DispatchId)) {
                     try {
@@ -821,7 +853,13 @@ function Invoke-LocalAIGenerationThroughGateway {
                         }
                     } catch { }
                 }
-                if ([string]::IsNullOrWhiteSpace([string]$lease.DispatchId)) {
+                if ($isBenchmark) {
+                    if ([string]::IsNullOrWhiteSpace([string]$lease.DispatchId)) {
+                        [void](Complete-LocalAIHgcBenchmarkHttpDispatch -SessionLease $lease -Outcome RejectedBeforeDispatch -ErrorSummary $failure.Exception.Message)
+                    } else {
+                        [void](Complete-LocalAIHgcBenchmarkHttpDispatch -SessionLease $lease -Outcome OutcomeUnknown -ErrorSummary $failure.Exception.Message)
+                    }
+                } elseif ([string]::IsNullOrWhiteSpace([string]$lease.DispatchId)) {
                     [void](Complete-LocalAIInteractiveGenerationLease -Lease $lease -Outcome RejectedBeforeDispatch -ErrorSummary $failure.Exception.Message)
                 } else {
                     [void](Complete-LocalAIInteractiveGenerationLease -Lease $lease -Outcome OutcomeUnknown -ErrorSummary $failure.Exception.Message)

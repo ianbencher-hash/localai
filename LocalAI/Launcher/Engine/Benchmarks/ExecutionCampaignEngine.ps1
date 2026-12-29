@@ -40,6 +40,53 @@ if($script:ECConfig.PSObject.Properties.Name -contains 'KoboldCppPort' -and [int
 $script:ECApiKey=''
 if($script:ECConfig.PSObject.Properties.Name -contains 'KoboldCppApiKey'){$script:ECApiKey=[string]$script:ECConfig.KoboldCppApiKey}
 
+function New-ECBenchmarkGenerationOrigin {
+    param([Parameter(Mandatory=$true)]$Job,[Parameter(Mandatory=$true)][string]$StageId,[string]$ParentOperationId='')
+    $parent=if([string]::IsNullOrWhiteSpace($ParentOperationId)){[string]$Job.JobId}else{$ParentOperationId}
+    return [pscustomobject]@{
+        OriginKind='BenchmarkCampaign';RequestId=[Guid]::NewGuid().ToString('N')
+        WorkspaceId='LocalAI.ExecutionCampaign';CampaignId=[string]$script:ECManifest.CampaignId
+        JobId=[string]$Job.JobId;AttemptId=([string]$Job.Attempts+'-'+[Guid]::NewGuid().ToString('N'))
+        StageId=$StageId;ParentOperationId=$parent;StageRole=[string](Get-ECProperty -Object $Job -Name 'Role' -Default $Job.Phase)
+        StageSequence=1;QualificationLink='LegacyExecutionCampaign'
+    }
+}
+function Begin-ECBenchmarkSession {
+    param([Parameter(Mandatory=$true)][string]$Phase,[Parameter(Mandatory=$true)]$Job)
+    $brokerPath=Join-Path $PSScriptRoot '..\Coordination\ProcessBroker.ps1'
+    if(-not(Test-Path -LiteralPath $brokerPath -PathType Leaf)){
+        throw 'Protected benchmark admission is unavailable: the P6-B same-session ProcessBroker implementation is not present. No runtime launch, processor-policy change or generation dispatch was attempted.'
+    }
+    . $brokerPath
+    if(-not (Get-Command -Name Get-LocalAIProcessBrokerStatus -ErrorAction SilentlyContinue)){
+        throw 'Protected benchmark admission is unavailable: ProcessBroker did not expose its authenticated live-session status contract.'
+    }
+    $brokerStatus=Get-LocalAIProcessBrokerStatus -WorkspaceRoot $script:ECWorkspace
+    if(-not [bool]$brokerStatus.Authenticated -or -not [bool]$brokerStatus.Ready){
+        throw ('Protected benchmark admission is blocked by ProcessBroker: '+[string]$brokerStatus.Reason)
+    }
+    $origin=[pscustomobject]@{
+        OriginKind='BenchmarkCampaign';RequestId=[Guid]::NewGuid().ToString('N')
+        WorkspaceId='LocalAI.ExecutionCampaign';CampaignId=[string]$script:ECManifest.CampaignId
+        JobId=[string]$Job.JobId;AttemptId=('session-'+[Guid]::NewGuid().ToString('N'))
+        StageId=($Phase+'_session');ParentOperationId=[string]$Job.JobId;StageRole='BenchmarkSession'
+    }
+    $policyJson=ConvertTo-ECJson -Object $script:ECManifest.ExecutionPolicy
+    $policyHash=Get-ECHashText -Text $policyJson
+    $admission=Begin-LocalAIBenchmarkSession -WorkspaceRoot $script:ECWorkspace -Origin $origin -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent) -FrozenPolicyHash $policyHash -FrozenPlanHash $script:ECManifestHash
+    if([string]$admission.Status -ne 'Admitted' -or $null -eq $admission.Lease){throw ('HGC benchmark session admission '+[string]$admission.Status+': '+[string]$admission.Reason+'. No generation or campaign attempt was dispatched.')}
+    Write-Host ('HGC benchmark session admitted: '+[string]$admission.Lease.LeaseId+' | phase='+$Phase+' | plan='+$script:ECManifestHash) -ForegroundColor Cyan
+    return $admission.Lease
+}
+function Complete-ECBenchmarkSession {
+    param([Parameter(Mandatory=$true)]$Lease,[string]$Outcome='Completed',[string]$ErrorSummary='')
+    $result=Complete-LocalAIBenchmarkSession -Lease $Lease -Outcome $Outcome -ErrorSummary $ErrorSummary
+    $color='Red';if([string]$result.Status -eq 'RestoredVerified'){$color='Green'}
+    Write-Host ('HGC benchmark session finalization: '+[string]$result.Status+' | policy='+[string]$result.ProcessorPolicyStatus+' | outcome='+[string]$result.Outcome) -ForegroundColor $color
+    if([string]$result.Status -ne 'RestoredVerified'){throw ('HGC benchmark session remains blocked: '+[string]$result.Reason)}
+    return $result
+}
+
 function Get-ECListenerPid {
     param([int]$Port)
     try {
@@ -639,7 +686,7 @@ function Save-ECRunRecord {
     return $Record
 }
 function Invoke-ECLegacyJob {
-    param($Job,$Model,$Binding,$SceneInfo=$null)
+    param($Job,$Model,$Binding,$SceneInfo=$null,$BenchmarkSessionLease)
     if($null -eq $SceneInfo){if([string]$Job.Phase -eq 'BM_DISTILL_GEMMA_COMPARE'){$SceneInfo=Get-ECDistillContinuationSceneInfo -Job $Job}else{$SceneInfo=Get-ECScene -SceneId ([string]$Job.SceneId)}}
     $runtimeContext=Get-LocalAIActiveModelContext -WorkspaceRoot $script:ECWorkspace -BaseUrl $script:ECBaseUrl -Port ([int]([uri]$script:ECBaseUrl).Port)
     if(-not [string]::Equals([string]$runtimeContext.ModelFile,[string]$Binding.ModelFile,[StringComparison]::OrdinalIgnoreCase)){throw 'Runtime API/model identity mismatch.'}
@@ -648,8 +695,10 @@ function Invoke-ECLegacyJob {
     if([string]$Job.Phase -in @('BM_DISTILL_GEMMA_COMPARE','GEMMA_G4_VIABILITY_3072')){$requiredContext=3072}
     $plan=Get-ECContextPlan -ModelId ([string]$Job.ModelId) -ModelFile ([string]$Binding.ModelFile) -Profile $resolved.Profile -SceneInfo $sceneInfo -RequiredContextTokens $requiredContext
     $preset=[pscustomobject]@{Id=[string]$Job.PresetId;Name=[string]$Job.PresetId;Parameters=$Job.Parameters}
+    if($null -eq $BenchmarkSessionLease){throw 'Legacy benchmark generation requires the active HGC BenchmarkSession lease.'}
+    $origin=New-ECBenchmarkGenerationOrigin -Job $Job -StageId 'legacy_generation' -ParentOperationId ([string]$Job.JobId)
     $start=Get-Date
-    $result=Invoke-LocalAIChatCompletion -BaseUrl $script:ECBaseUrl -ModelId ([string]$runtimeContext.ModelId) -SystemPrompt ([string]$sceneInfo.Scene.SystemPrompt) -UserPrompt ([string]$sceneInfo.Scene.UserPrompt) -Preset $preset -ModelProfile $resolved.Profile -MaxTokens ([int]$sceneInfo.Scene.MaxTokens) -TimeoutSeconds 3600 -ApiKey $script:ECApiKey -RequireFullOutputBudget
+    $result=Invoke-LocalAIChatCompletion -WorkspaceRoot $script:ECWorkspace -Origin $origin -BenchmarkSessionLease $BenchmarkSessionLease -RuntimeId 'KoboldCpp' -BaseUrl $script:ECBaseUrl -ModelId ([string]$runtimeContext.ModelId) -SystemPrompt ([string]$sceneInfo.Scene.SystemPrompt) -UserPrompt ([string]$sceneInfo.Scene.UserPrompt) -Preset $preset -ModelProfile $resolved.Profile -MaxTokens ([int]$sceneInfo.Scene.MaxTokens) -TimeoutSeconds 3600 -ApiKey $script:ECApiKey -RequireFullOutputBudget
     $choice=@(Get-ECProperty -Object $result.Response -Name 'choices' -Default @())|Select-Object -First 1
     $message=Get-ECProperty -Object $choice -Name 'message' -Default $null
     $trace=Get-ECProperty -Object $message -Name 'reasoning_content' -Default $null
@@ -670,6 +719,7 @@ function Invoke-ECLegacyJob {
         ModelProfileId=$Binding.Profile.Id;ModelProfileSHA256=(Get-ECSha256 -Path $Binding.ProfilePath);ModelProfileLastWriteTimeUtc=$profileInfo.LastWriteTimeUtc.ToString('o')
         RuntimeId='KoboldCpp';RuntimeExecutable=(Join-Path $script:ECWorkspace ([string]$script:ECConfig.KoboldCppExecutable));RuntimeSHA256=(Get-ECSha256 -Path (Join-Path $script:ECWorkspace ([string]$script:ECConfig.KoboldCppExecutable)));ApiModelId=$runtimeContext.ModelId;SceneId=$Job.SceneId;ScenePath=$sceneInfo.Path;SceneSHA256=$sceneInfo.SHA256
         PromptSHA256=$plan.PromptSHA256;PresetId=$Job.PresetId;PresetParameters=$Job.Parameters;PresetApplicationStatus='Serialized in API request; runtime effect not independently confirmed'
+        ParentOperationId=[string]$origin.ParentOperationId;StageId=[string]$origin.StageId;RequestId=[string]$result.RequestId;AdmissionAttemptId=[string]$result.AdmissionAttemptId;DispatchId=[string]$result.DispatchId;PayloadSHA256=[string]$result.PayloadSha256;BenchmarkSessionLeaseId=[string]$BenchmarkSessionLease.LeaseId
         Repetition=$Job.Repetition;ContextPlan=$plan;ContextTokens=$plan.ContextTokens;Request=$result.Request;Response=$result.Response
         RequestSHA256=(Get-ECHashText -Text (ConvertTo-ECJson -Object $result.Request));PromptTokens=$result.PromptTokens;PromptTokenSource=[string]$result.PromptTokenSource;RequestedMaxTokens=$result.RequestedMaxTokens
         AppliedMaxTokens=$result.AppliedMaxTokens;CompletionTokens=$result.CompletionTokens;CompletionTokenSource=[string]$result.CompletionTokenSource;TokenUsageStatus=if($null -ne $result.PromptTokens -and $null -ne $result.CompletionTokens){'Complete'}elseif($null -ne $result.PromptTokens -or $null -ne $result.CompletionTokens){'Partial'}else{'Unavailable'};FinishReason=$result.FinishReason;WasTruncated=[bool]$result.WasTruncated
@@ -700,11 +750,8 @@ function Invoke-ECLegacyPhase {
     $state=Get-ECState
     $queued=@($state.Jobs|Where-Object {$_.Phase -eq $Phase -and $_.Status -eq 'Queued'})
     if($queued.Count -eq 0){Write-Host ('No queued jobs in '+$Phase+'.') -ForegroundColor Yellow;return}
-    $ceiling=$null
-    if(($queued.Count -ge 6 -or $Phase -in @('BM_DISTILL_GEMMA_COMPARE','GEMMA_G4_VIABILITY_3072')) -and (Test-Path -LiteralPath $script:ECCeilingPath -PathType Leaf)){
-        $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent 80
-        Write-Host ('Temporary processor ceiling applied: AC='+$ceiling.AppliedAC+'%, DC='+$ceiling.AppliedDC+'%. This is not a TDP limit.') -ForegroundColor Yellow
-    }
+    $benchmarkLease=Begin-ECBenchmarkSession -Phase $Phase -Job $queued[0]
+    $sessionOutcome='Completed'
     try{
         $modelIds=@($queued|Select-Object -ExpandProperty ModelId -Unique)
         foreach($modelId in $modelIds){
@@ -724,7 +771,8 @@ function Invoke-ECLegacyPhase {
                     }
                     $sceneInfo=$null
                     if([string]$Phase -eq 'BM_DISTILL_GEMMA_COMPARE'){$sceneInfo=Get-ECDistillContinuationSceneInfo -Job $job}
-                    $result=Invoke-ECLegacyJob -Job $job -Model $model -Binding $binding -SceneInfo $sceneInfo
+                    if([bool]$benchmarkLease.Blocked){throw 'HGC benchmark session is blocked by an unresolved prior dispatch; no additional campaign job may enter.'}
+                    $result=Invoke-ECLegacyJob -Job $job -Model $model -Binding $binding -SceneInfo $sceneInfo -BenchmarkSessionLease $benchmarkLease
                     $job.RunId=$result.RunId;$job.EvidencePath=$result.EvidencePath;$job.CompletedAt=(Get-Date).ToString('o')
                     if($result.Status -eq 'Completed'){$job.Status='Completed'}else{$job.Status='CompletedWithWarnings';$job.LastError=$result.Failure}
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
@@ -751,10 +799,8 @@ function Invoke-ECLegacyPhase {
             }
         }
     }finally{
-        if($null -ne $ceiling){
-            $restore=Restore-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace
-            Write-Host ('Temporary processor ceiling restore: '+$restore.Status+' | '+$restore.Message) -ForegroundColor Green
-        }
+        if([bool]$benchmarkLease.Blocked){$sessionOutcome='OutcomeUnknown'}
+        Complete-ECBenchmarkSession -Lease $benchmarkLease -Outcome $sessionOutcome -ErrorSummary $(if($sessionOutcome -eq 'OutcomeUnknown'){'At least one legacy benchmark dispatch remains unresolved.'}else{''}) | Out-Null
     }
 }
 function Get-ECQwenSupportedContextTiers {
@@ -1014,7 +1060,7 @@ function Get-ECQwenSceneContextPlan {
     return $plan
 }
 function Invoke-ECQwenJob {
-    param($Runtime,$Job,$SceneInfo)
+    param($Runtime,$Job,$SceneInfo,$BenchmarkSessionLease)
     $scene=$SceneInfo.Scene
     $plan=Get-ECQwenSceneContextPlan -Runtime $Runtime -Scene $scene
     if([int]$plan.ContextTokens -ne [int]$Runtime.Context){
@@ -1050,8 +1096,11 @@ function Invoke-ECQwenJob {
         foreach($p in $Job.Parameters.PSObject.Properties){$body[$p.Name]=$p.Value}
         $requestJson=ConvertTo-ECJson -Object $body
     }
+    if($null -eq $BenchmarkSessionLease){throw 'Qwen benchmark generation requires the active HGC BenchmarkSession lease.'}
+    $origin=New-ECBenchmarkGenerationOrigin -Job $Job -StageId 'qwen_generation' -ParentOperationId ([string]$Job.JobId)
     $start=Get-Date
-    $response=Invoke-RestMethod -Uri ($Runtime.Api+'/v1/chat/completions') -Method Post -ContentType 'application/json' -Body $requestJson -TimeoutSec 3600
+    $gateway=Invoke-LocalAIGenerationThroughGateway -WorkspaceRoot $script:ECWorkspace -RuntimeId 'RustingStrata-1.8.9-Vulkan' -Route '/v1/chat/completions' -Request $body -Origin $origin -TimeoutSeconds 3600 -BenchmarkSessionLease $BenchmarkSessionLease
+    $response=$gateway.Response
     $choice=@(Get-ECProperty -Object $response -Name 'choices' -Default @())|Select-Object -First 1
     if($null -eq $choice){throw 'Qwen completion returned no choice.'}
     $message=Get-ECProperty -Object $choice -Name 'message' -Default $null
@@ -1120,6 +1169,8 @@ function Invoke-ECQwenJob {
         ActualPromptTokens=$actualPrompt;PromptCountParityPassed=[bool]$promptCountParityPassed;RequestedMaxTokens=$scene.MaxTokens;CompletionTokens=$completion;ContextFitConfirmed=[bool]$actualFit
         PacingPromptTokens=$pacingPromptTokens;PacingPromptTokenSource=$pacingPromptTokenSource;PacingCompletionTokens=$pacingCompletionTokens;PacingCompletionTokenSource=$pacingCompletionTokenSource;PacingTokenUsageStatus=$pacingTokenUsageStatus
         Request=$body;RequestJSON=$requestJson;RequestSHA256=$requestSha;RequestContractSHA256=$requestSha;Response=$response
+        ParentOperationId=[string]$origin.ParentOperationId;StageId=[string]$origin.StageId;RequestId=[string]$gateway.RequestId;AdmissionAttemptId=[string]$gateway.AdmissionAttemptId;DispatchId=[string]$gateway.DispatchId;PayloadSHA256=[string]$gateway.PayloadSha256;BenchmarkSessionLeaseId=[string]$BenchmarkSessionLease.LeaseId
+        GatewayRuntimeIdentity=$gateway.RuntimeIdentity;GatewayNoBypassEvidence=$gateway.NoBypassEvidence
         TemplateIdentitySHA256=$templateIdentity
         RuntimeBuildInfo=$runtimeBuildInfo;RuntimeBuildInfoSHA256=$runtimeBuildInfoSha
         RuntimeArguments=$runtimeArguments;RuntimeEnvironment=$runtimeEnvironment
@@ -1161,7 +1212,8 @@ function Invoke-ECQwenPhase {
             Write-Host ('Held all queued jobs for '+$modelId+'; Qwen runtime definition/gate failed before generation: '+$failure) -ForegroundColor Red
             continue
         }
-        $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent)
+        $benchmarkLease=Begin-ECBenchmarkSession -Phase $Phase -Job $modelJobs[0]
+        $runtimeStopConfirmed=$true;$sessionOutcome='Completed'
         $previousRunId=''
         if(Test-Path -LiteralPath $runtime.StatePath -PathType Leaf){
             try{$previousRunId=[string](Get-Content -LiteralPath $runtime.StatePath -Raw -Encoding UTF8|ConvertFrom-Json).RunId}catch{}
@@ -1193,7 +1245,7 @@ function Invoke-ECQwenPhase {
                 $job.Status='Running';$job.Attempts=[int]$job.Attempts+1;$job.StartedAt=(Get-Date).ToString('o');Save-ECCampaignState -State $live
                 try{
                     $sceneInfo=Get-ECScene -SceneId ([string]$job.SceneId)
-                    $record=Invoke-ECQwenJob -Runtime $runtime -Job $job -SceneInfo $sceneInfo
+                    $record=Invoke-ECQwenJob -Runtime $runtime -Job $job -SceneInfo $sceneInfo -BenchmarkSessionLease $benchmarkLease
                     $job.RunId=$record.RunId;$job.EvidencePath=$record.EvidencePath;$job.CompletedAt=$record.CompletedAt
                     if($record.Status -eq 'Completed'){$job.Status='Completed'}else{$job.Status='CompletedWithWarnings';$job.LastError=($record.Warnings -join '; ')}
                     $job.AttemptHistory=@($job.AttemptHistory)+@([pscustomobject]@{Attempt=$job.Attempts;RunId=$job.RunId;Status=$job.Status;EvidencePath=$job.EvidencePath;CompletedAt=$job.CompletedAt;Error=$job.LastError})
@@ -1227,10 +1279,12 @@ function Invoke-ECQwenPhase {
                 try{$liveState=Get-Content -LiteralPath $runtime.StatePath -Raw -Encoding UTF8|ConvertFrom-Json;$newRunId=[string]$liveState.RunId;$newPid=[int]$liveState.ProcessId}catch{}
             }
             if($newPid -gt 0 -and $newRunId -ne $previousRunId){
-                try{Stop-ECQwenRuntime -Runtime $runtime|Out-Null}catch{Write-Host ('CRITICAL: new Qwen run unload/stop cleanup not confirmed; owner state retained for recovery. '+$_.Exception.Message) -ForegroundColor Red}
+                try{Stop-ECQwenRuntime -Runtime $runtime|Out-Null}catch{$runtimeStopConfirmed=$false;$sessionOutcome='OutcomeUnknown';Write-Host ('CRITICAL: new Qwen run unload/stop cleanup not confirmed; owner state retained for recovery. '+$_.Exception.Message) -ForegroundColor Red}
             }
-            try{$restore=Restore-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace;Write-Host ('Processor ceiling restore: '+$restore.Status+' | '+$restore.Message) -ForegroundColor Green}
-            catch{Write-Host ('CRITICAL: exact processor ceiling restore failed; recovery journal preserved: '+$_.Exception.Message) -ForegroundColor Red;throw}
+            if($null -ne $benchmarkLease){
+                if([bool]$benchmarkLease.Blocked){$sessionOutcome='OutcomeUnknown'}
+                Complete-ECBenchmarkSession -Lease $benchmarkLease -Outcome $sessionOutcome -ErrorSummary $(if($runtimeStopConfirmed){''}else{'Qwen runtime stop/owner reconciliation was not confirmed.'}) | Out-Null
+            }
         }
     }
 }
@@ -1358,6 +1412,7 @@ function Resume-ECHeldLane {
     Save-ECCampaignState -State $state
 }
 function Invoke-ECQwen4TechnicalQualification {
+    throw 'Qwen4 technical qualification is outside the first-RC model/runtime scope and has no authenticated HGC/P6-B Broker path. It is unavailable in protected mode.'
     Assert-ECNoKoboldRuntime
     $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent)
     try{
@@ -1699,13 +1754,11 @@ function Invoke-ECKestrelDirectGemma {
     }
     $runnerPath=Join-Path $script:ECWorkspace 'Launcher\Modules\PipelineRunner\run.ps1'
     if(-not(Test-Path -LiteralPath $runnerPath -PathType Leaf)){throw 'PipelineRunner module is missing.'}
-    $ceiling=$null
-    if(Test-Path -LiteralPath $script:ECCeilingPath -PathType Leaf){
-        $ceiling=Start-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace -MaximumPerformancePercent ([int]$script:ECManifest.ExecutionPolicy.ProcessorMaximumPerformanceCeilingPercent)
-    }
     $job.Status='Running';$job.Attempts=[int]$job.Attempts+1;$job.StartedAt=(Get-Date).ToString('o');Save-ECCampaignState -State $state
+    $benchmarkLease=Begin-ECBenchmarkSession -Phase 'KESTREL_DIRECT_GEMMA' -Job $job
+    $sessionOutcome='Completed'
     try{
-        $returned=@(& $runnerPath -WorkspaceRoot $script:ECWorkspace -ModuleRoot (Split-Path -Parent $runnerPath) -RunPipelineId ([string]$ready.Definition.Id) -RunBenchmarkCampaignId ([string]$script:ECManifest.KestrelDirectComparator.CampaignId) -RunBenchmarkConditionRole 'DirectGemma' -RunBenchmarkCampaignJobId ([string]$job.JobId) -RunBenchmarkReplicationIndex 1 -RunNonInteractiveBenchmark)
+        $returned=@(& $runnerPath -WorkspaceRoot $script:ECWorkspace -ModuleRoot (Split-Path -Parent $runnerPath) -RunPipelineId ([string]$ready.Definition.Id) -RunBenchmarkCampaignId ([string]$script:ECManifest.KestrelDirectComparator.CampaignId) -RunBenchmarkConditionRole 'DirectGemma' -RunBenchmarkCampaignJobId ([string]$job.JobId) -RunBenchmarkReplicationIndex 1 -RunBenchmarkSessionLease $benchmarkLease -RunNonInteractiveBenchmark)
         $summary=@($returned|Where-Object {$null -ne $_ -and $null -ne $_.PSObject.Properties['RunJsonPath']}|Select-Object -Last 1)
         if($summary.Count -ne 1 -or -not(Test-Path -LiteralPath ([string]$summary[0].RunJsonPath) -PathType Leaf)){throw 'PipelineRunner returned no durable run archive.'}
         $runPath=[string]$summary[0].RunJsonPath
@@ -1750,10 +1803,8 @@ function Invoke-ECKestrelDirectGemma {
         Save-ECCampaignState -State $state
         throw
     }finally{
-        if($null -ne $ceiling){
-            $restore=Restore-LocalAITemporaryProcessorCeiling -WorkspaceRoot $script:ECWorkspace
-            Write-Host ('Direct Gemma temporary processor ceiling restore: '+$restore.Status+' | '+$restore.Message) -ForegroundColor Green
-        }
+        if([bool]$benchmarkLease.Blocked){$sessionOutcome='OutcomeUnknown'}
+        Complete-ECBenchmarkSession -Lease $benchmarkLease -Outcome $sessionOutcome -ErrorSummary $(if($sessionOutcome -eq 'OutcomeUnknown'){'Direct Gemma pipeline dispatch or downstream process cleanup remains unresolved.'}else{''}) | Out-Null
     }
 }
 
