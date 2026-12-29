@@ -85,7 +85,7 @@ function Get-LocalAIHgcPowerIndex {
     if(-not [string]::IsNullOrWhiteSpace([string]$script:PowerStateFile)){
         $state=Get-TestFilePowerState
         $active=Get-TestActive
-        if($script:RestoreReadbackMismatchSide -eq $Side -and [string]$active.State -eq 'BenchmarkRestoreInProgress'){return [UInt32]$script:RestoreReadbackMismatchValue}
+        if($script:RestoreReadbackMismatchSide -eq $Side -and [string]$active.State -eq 'BenchmarkRestoreInProgress' -and [string]$active.ProcessorPolicy.$Side.Status -eq 'RestoreIntent'){return [UInt32]$script:RestoreReadbackMismatchValue}
         return [UInt32]$state.$Side
     }
     $key=$Scheme.ToString()
@@ -96,10 +96,10 @@ function Set-LocalAIHgcPowerIndex {
     param([Guid]$Scheme,[ValidateSet('AC','DC')][string]$Side,[ValidateRange(0,100)][UInt32]$Value)
     [void]$script:Trace.Add(('PowerWrite:{0}:{1}' -f $Side,$Value));[void]($script:PowerWriteCount++)
     if($script:FailPowerWriteSide -eq $Side){throw ('Injected '+$Side+' write failure.')}
+    $activeBeforeWrite=Get-TestActive
+    $isRestoreWrite=([string]$activeBeforeWrite.State -eq 'BenchmarkRestoreInProgress' -and [string]$activeBeforeWrite.ProcessorPolicy.$Side.Status -eq 'RestoreIntent')
+    if($isRestoreWrite -and $script:FailRestoreWriteSide -eq $Side){throw ('Injected '+$Side+' restore-write failure.')}
     if(-not [string]::IsNullOrWhiteSpace([string]$script:PowerStateFile)){
-        $active=Get-TestActive
-        $isRestore=([string]$active.State -eq 'BenchmarkRestoreInProgress' -and [string]$active.ProcessorPolicy.$Side.Status -eq 'RestoreIntent')
-        if($isRestore -and $script:FailRestoreWriteSide -eq $Side){throw ('Injected '+$Side+' restore-write failure.')}
         $state=Get-TestFilePowerState
         $actual=$Value
         if($script:ReadbackMismatchSide -eq $Side){$actual=[UInt32]$script:ReadbackMismatchValue}
@@ -510,6 +510,131 @@ $script:FakePower.Values[$script:OriginalScheme.ToString()].AC=[UInt32]80
 $script:FakePower.Values[$script:OriginalScheme.ToString()].DC=[UInt32]80
 $reuseRecovery=Recover-LocalAIHgcAbandonedBenchmarkTransaction -Active $reused -ActivePath $script:FixtureActivePath -JournalRoot $script:FixtureRoot -CurrentOwnerSid $script:CurrentSid
 Assert-Equal $true $reuseRecovery.Recovered 'PID reuse is distinguished by process creation identity'
+
+
+# R1: validate the production owner-process identity helper against a real child.
+Test-ActualOwnerProcessIdentity
+
+# R3: reproduce process death after the file-backed fake API changes AC but
+# before the transaction provider receives a return from that API call.
+Reset-TestScenario 100 100
+$script:PowerStateFile=Join-Path $script:FixtureRoot 'file-power-state.json'
+[System.IO.File]::WriteAllText($script:PowerStateFile,(ConvertTo-Json -InputObject ([pscustomobject]@{Scheme=$script:OriginalScheme.ToString();AC=[UInt32]100;DC=[UInt32]100;WriteCount=0}) -Compress),[System.Text.UTF8Encoding]::new($false))
+$script:UseRealOwnerProcessIdentity=$true
+$null=Invoke-TestProcessInterruption -Mode Apply
+$crashedActive=Get-TestActive
+Assert-Equal 'ApplyIntent' $crashedActive.ProcessorPolicy.AC.Status 'crash leaves durable AC ApplyIntent'
+Assert-Equal $false $crashedActive.ProcessorPolicy.AC.ApplyWriteAttempted 'ApplyWriteAttempted is not falsely claimed durable before native return'
+Assert-Equal ([UInt32]80) (Get-TestPowerValue 'AC') 'file-backed fake API applied AC before child process exit'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'DC') 'DC remains at baseline after AC-boundary process exit'
+$powerWritesAtCrash=[int](Get-TestFilePowerState).WriteCount
+Assert-Equal 1 $powerWritesAtCrash 'apply crash fixture records exactly one completed fake API write'
+$blockedRootOne=Invoke-TestBenchmarkBegin -WorkspaceRoot 'D:\P6A-Crash-Recovery-Root-One'
+Assert-Equal 'BlockedUnresolved' $blockedRootOne.Status 'ambiguous apply recovery fails closed at a different workspace root'
+$blockedAfterApply=Get-TestActive
+Assert-Equal 'BlockedUnresolved' $blockedAfterApply.State 'ambiguous apply recovery leaves a durable host-wide blocker'
+Assert-Equal 'ExternalConflict' $blockedAfterApply.ProcessorPolicy.AC.Status 'unproven applied value is preserved as an external conflict'
+Assert-Equal ([UInt32]80) (Get-TestPowerValue 'AC') 'ambiguous AC value is preserved without speculative restore'
+Assert-Equal $powerWritesAtCrash ([int](Get-TestFilePowerState).WriteCount) 'ambiguous recovery makes no fake power writes'
+$blockedRootTwo=Invoke-TestBenchmarkBegin -WorkspaceRoot 'E:\P6A-Crash-Recovery-Root-Two'
+Assert-Equal 'BlockedUnresolved' $blockedRootTwo.Status 'same machine-wide blocker denies a second workspace root'
+Assert-Equal $powerWritesAtCrash ([int](Get-TestFilePowerState).WriteCount) 'second-root denial performs no processor-setting write'
+
+# An interrupted restore is reconciled only because ApplyWriteAttempted was
+# durable and the observed AC value is exactly its recorded original value.
+Reset-TestScenario 100 100
+$script:PowerStateFile=Join-Path $script:FixtureRoot 'file-power-state.json'
+[System.IO.File]::WriteAllText($script:PowerStateFile,(ConvertTo-Json -InputObject ([pscustomobject]@{Scheme=$script:OriginalScheme.ToString();AC=[UInt32]100;DC=[UInt32]100;WriteCount=0}) -Compress),[System.Text.UTF8Encoding]::new($false))
+$script:UseRealOwnerProcessIdentity=$true
+$null=Invoke-TestProcessInterruption -Mode Restore
+$restoreCrashActive=Get-TestActive
+Assert-Equal 'RestoreIntent' $restoreCrashActive.ProcessorPolicy.AC.Status 'restore crash leaves durable AC RestoreIntent'
+Assert-Equal $true $restoreCrashActive.ProcessorPolicy.AC.ApplyWriteAttempted 'prior apply attempt is durably evidenced before restore interruption'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'AC') 'restore fake API changed AC to original before child exit'
+Assert-Equal ([UInt32]80) (Get-TestPowerValue 'DC') 'DC remains applied at restore interruption boundary'
+$afterRestoreCrash=Invoke-TestBenchmarkBegin -WorkspaceRoot 'D:\P6A-Restore-Recovery-Root'
+Assert-Equal 'Admitted' $afterRestoreCrash.Status 'same-owner recovery completes interrupted restoration before a new policy lease'
+Assert-True ((Get-Content -LiteralPath $script:FixtureEventPath -Raw).Contains('BenchmarkPolicyTransactionRecovered')) 'interrupted restore recovery appends its recovery event'
+Assert-Equal ([UInt32]80) (Get-TestPowerValue 'AC') 'new policy applies only after interrupted restoration is reconciled'
+$restoreCrashComplete=Complete-LocalAIBenchmarkSession -Lease $afterRestoreCrash.Lease -Outcome NoInferenceCompleted
+Assert-Equal 'RestoredVerified' $restoreCrashComplete.Status 'post-recovery policy lease completes normally'
+
+# OutcomeUnknown is a durable hold: no restore writes and no other workspace
+# may take a new lease while the unresolved active record remains.
+Reset-TestScenario 100 100
+$r=Invoke-TestBenchmarkBegin
+$writesBeforeUnknown=$script:PowerWriteCount
+$unknown=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome OutcomeUnknown -ErrorSummary 'Injected ambiguous completion.'
+Assert-Equal 'BlockedUnresolved' $unknown.Status 'OutcomeUnknown completion remains blocked'
+$unknownActive=Get-TestActive
+Assert-Equal 'OutcomeUnknown' $unknownActive.Outcome 'OutcomeUnknown is durable in the active journal'
+Assert-Equal 'HeldForReconciliation' $unknownActive.ProcessorPolicy.Status 'OutcomeUnknown holds the processor policy'
+Assert-True (-not [string]::IsNullOrWhiteSpace([string]$unknownActive.ProcessorPolicy.RestoreSuppressedReason)) 'OutcomeUnknown records why restore is suppressed'
+Assert-Equal ([UInt32]80) (Get-TestPowerValue 'AC') 'OutcomeUnknown leaves applied AC untouched'
+Assert-Equal ([UInt32]80) (Get-TestPowerValue 'DC') 'OutcomeUnknown leaves applied DC untouched'
+Assert-Equal $writesBeforeUnknown $script:PowerWriteCount 'OutcomeUnknown adds no restore writes'
+$unknownBlockedRoot=Invoke-TestBenchmarkBegin -WorkspaceRoot 'E:\P6A-OutcomeUnknown-Root'
+Assert-Equal 'BlockedUnresolved' $unknownBlockedRoot.Status 'OutcomeUnknown blocks reuse from another workspace'
+Assert-Equal $writesBeforeUnknown $script:PowerWriteCount 'blocked OutcomeUnknown reuse performs no policy writes'
+
+# AC-side apply failure complements the existing DC-side failure coverage.
+Reset-TestScenario 100 100
+$script:FailPowerWriteSide='AC'
+$acApplyFailure=Invoke-TestBenchmarkBegin
+Assert-Equal 'Blocked' $acApplyFailure.Status 'AC write failure blocks benchmark admission'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'AC') 'AC failed apply leaves original unchanged'
+Assert-Equal ([UInt32]100) (Get-TestPowerValue 'DC') 'DC is not attempted after AC apply failure'
+Assert-Equal 'RestoredVerified' (Get-TestActive).State 'AC apply failure is durably finalized after safe rollback'
+
+# A failed AC or DC restore does not suppress the other side's safe restore.
+foreach($side in @('AC','DC')){
+    Reset-TestScenario 100 100
+    $r=Invoke-TestBenchmarkBegin
+    $script:FailRestoreWriteSide=$side
+    $restoreFailure=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
+    Assert-Equal 'BlockedUnresolved' $restoreFailure.Status ($side+' restore-write failure leaves a blocker')
+    $active=Get-TestActive
+    Assert-Equal 'RestoreFailed' $active.ProcessorPolicy.$side.Status ($side+' restore-write failure is recorded')
+    $other=if($side -eq 'AC'){'DC'}else{'AC'}
+    Assert-Equal 'RestoreVerified' $active.ProcessorPolicy.$other.Status ($other+' safe restore is independently attempted')
+    Assert-Equal ([UInt32]100) (Get-TestPowerValue $other) ($other+' value is restored despite '+$side+' failure')
+}
+
+# Restore-readback mismatches are injected on both sides using a file-backed
+# fake API read seam, without calling any Windows power API.
+foreach($side in @('AC','DC')){
+    Reset-TestScenario 100 100
+    $r=Invoke-TestBenchmarkBegin
+    $script:PowerStateFile=Join-Path $script:FixtureRoot 'file-power-state.json'
+    $state=[pscustomobject]@{Scheme=$script:OriginalScheme.ToString();AC=[UInt32]80;DC=[UInt32]80;WriteCount=2}
+    [System.IO.File]::WriteAllText($script:PowerStateFile,(ConvertTo-Json -InputObject $state -Compress),[System.Text.UTF8Encoding]::new($false))
+    $script:RestoreReadbackMismatchSide=$side
+    $restoreMismatch=Complete-LocalAIHgcBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
+    Assert-Equal 'BlockedUnresolved' $restoreMismatch.Status ($side+' restore readback mismatch remains blocked')
+    Assert-Equal 'RestoreFailed' (Get-TestActive).ProcessorPolicy.$side.Status ($side+' restore readback mismatch is journaled')
+}
+
+# A restore-intent event failure is nondurable and retains the same-thread mutex.
+Reset-TestScenario 100 100
+$r=Invoke-TestBenchmarkBegin
+$script:FailEventType='ProcessorPolicyRestoreIntent'
+$restoreIntentFailure=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
+Assert-Equal 'BlockedUnresolved' $restoreIntentFailure.Status 'restore-intent event failure remains unresolved'
+Assert-Equal 1 $script:LocalAIHgcRetainedMutexes.Count 'nondurable restore intent retains the owned mutex handle'
+Assert-True ([bool]$r.Lease.Blocked -and $null -ne $r.Lease.Mutex) 'nondurable restore intent blocks and retains the lease mutex'
+Test-ChildMutexBusy -WorkspaceRoot 'D:\P6A-Restore-Intent-Retained'
+
+# If final terminal-event append and fallback blocker persistence both fail,
+# the in-process owner retains the global mutex and another process remains Busy.
+Reset-TestScenario 100 100
+$r=Invoke-TestBenchmarkBegin
+$script:FailEventType='BenchmarkSessionFinalized'
+$script:FailJournalState='BlockedUnresolved'
+$undurableBlocker=Complete-LocalAIBenchmarkSession -Lease $r.Lease -Outcome NoInferenceCompleted
+Assert-Equal 'BlockedUnresolved' $undurableBlocker.Status 'failed terminal blocker persistence returns BlockedUnresolved'
+Assert-Equal $false $undurableBlocker.Durable 'failed terminal blocker persistence is explicitly nondurable'
+Assert-Equal 1 $script:LocalAIHgcRetainedMutexes.Count 'failed durable blocker retains the host mutex'
+Test-ChildMutexBusy -WorkspaceRoot 'D:\P6A-Terminal-Failure-Retained'
 
 # 10. Product source contracts: no self-provisioning, scheme switch, or child dispatch in P6-A.
 $hgcText=Get-Content -LiteralPath $script:HgcPath -Raw
