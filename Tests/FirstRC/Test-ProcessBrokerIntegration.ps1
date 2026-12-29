@@ -276,6 +276,13 @@ $hgcPath = Join-Path $env:GITHUB_WORKSPACE 'LocalAI\Launcher\Engine\Coordination
 if (-not (Test-Path -LiteralPath $hgcPath -PathType Leaf)) { throw 'Pinned HGC source is missing.' }
 New-Item -ItemType Directory -Path $workspaceRoot -Force | Out-Null
 . $hgcPath
+# Retain the original HGC event writer before installing the instrumented wrapper.
+$script:T36HgcOriginalJournalWriterCapturedBeforeWrapper=$false
+$originalJournalEventCommand=Get-Command -Name Add-LocalAIHgcJournalEvent -CommandType Function -ErrorAction Stop
+if($null -eq $originalJournalEventCommand -or $null -eq $originalJournalEventCommand.ScriptBlock){throw 'T36 original HGC journal event writer is missing or has no ScriptBlock after dot-sourcing.'}
+$script:T36RealAddJournalEvent=$originalJournalEventCommand.ScriptBlock
+if($null -eq $script:T36RealAddJournalEvent){throw 'T36 failed to retain the original HGC journal event writer ScriptBlock.'}
+$script:T36HgcOriginalJournalWriterCapturedBeforeWrapper=$true
 # Use a case-only provisioning SID distinct from the HGC's fixed SYSTEM ACL principal.
 $script:T36ProvisioningSid = 'S-1-5-32-544'
 $script:LocalAIHgcMutexName = 'Local\LocalAI.P6B.T36.' + [string]$config.CaseId
@@ -400,6 +407,7 @@ $script:T36AtomicReplaceBreakpoint=Set-PSBreakpoint -Script $script:T36HgcSource
 if($null -eq $script:T36AtomicReplaceBreakpoint){throw 'T36 could not install the HGC File.Replace line breakpoint.'}
 function Add-LocalAIHgcJournalEvent {
  param([Parameter(Mandatory=$true)][string]$JournalRoot,[Parameter(Mandatory=$true)]$Event)
+ if(-not [bool]$script:T36HgcOriginalJournalWriterCapturedBeforeWrapper -or $null -eq $script:T36RealAddJournalEvent){throw 'T36 original HGC journal event writer was not captured before instrumented replacement.'}
  & $script:T36RealAddJournalEvent -JournalRoot $JournalRoot -Event $Event
  $script:T36EventWriteCount++
  Write-T36JournalTrace -Kind 'HgcEventAppendFlushed' -Path (Join-Path $JournalRoot 'events.jsonl')
@@ -501,6 +509,7 @@ catch {
  if($null -ne $active -and [string]$active.State -eq 'BlockedUnresolved'){$status='BlockedUnresolved'}
  $record=[pscustomobject]@{
   Status=$status;Error=[string]$_.Exception.Message
+  HgcOriginalJournalWriterCapturedBeforeWrapper=[bool]$script:T36HgcOriginalJournalWriterCapturedBeforeWrapper
   ErrorType=[string]$_.Exception.GetType().FullName
   ErrorStackTrace=[string]$_.ScriptStackTrace
   ErrorPosition=[string]$_.InvocationInfo.PositionMessage
@@ -627,6 +636,7 @@ function Invoke-T36BrokerCrashPoint {
    Assert-T36 ([string]$active.ProcessLaunchIntentState -eq 'OutcomeUnknown') 'Broker point 1: durable HGC intent is unresolved after interrupted Prepare IPC'
    Assert-T36 ([string]$active.State -notin @('Free','RestoredVerified')) 'Broker point 1: no premature HGC/P6-A release'
    Assert-T36 ($fixture.ExitCode -eq 0 -and $null -ne $fixture.Result) 'Broker point 1: HGC worker wrote its failure result'
+   Assert-T36 ([bool]$fixture.Result.HgcOriginalJournalWriterCapturedBeforeWrapper) 'Broker point 1: original HGC journal event writer ScriptBlock captured before instrumented replacement'
    Assert-T36 ($point1Diagnostics.WorkerStatus -eq 'WorkerFailed') 'Broker point 1: HGC worker reports WorkerFailed, not a fabricated success'
    Assert-T36 (-not [string]::IsNullOrWhiteSpace($point1Diagnostics.WorkerError) -and $point1Diagnostics.WorkerError -ne '<missing>') 'Broker point 1: HGC worker supplied a non-empty exception message'
    $ipcErrorPattern='(?i)(System\.IO\.(IOException|EndOfStreamException)|IOException|pipe.{0,50}(closed|broken|ended)|(?:closed|broken|ended).{0,50}pipe|forcibly closed|transport connection|unexpected end of stream|unable to read data|connection (?:reset|aborted|closed))'
