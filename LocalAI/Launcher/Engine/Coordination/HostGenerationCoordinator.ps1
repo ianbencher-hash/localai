@@ -1450,6 +1450,7 @@ function Connect-LocalAIHgcProcessBrokerRecoveryInternal {
         $active.BrokerResumeThreadApiEntryCount=[int]$p.ResumeThreadApiEntryCount
         $active.BrokerResumeThreadApiReturnCount=[int]$p.ResumeThreadApiReturnCount
         $active.ProcessResumedCount=[int]$p.ProcessResumedCount
+        $active.PreviousSuspendCount=[UInt32]$p.PreviousSuspendCount
         $active.UpdatedAt=(Get-Date).ToUniversalTime().ToString('o')
         Write-LocalAIHgcAtomicJson -Path $journal.ActivePath -Value $active
         $lease=[pscustomobject]@{
