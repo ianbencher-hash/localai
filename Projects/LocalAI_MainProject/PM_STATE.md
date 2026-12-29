@@ -1,12 +1,29 @@
 # LocalAI Project Manager State
 
-**Live status snapshot:** 2026-12-28 (documentary refresh; see live Issue #5 comments for newer decisions)  
+**Live status snapshot:** 2026-12-29 (baseline-first priority and explicit First-RC pause/resumption boundary)  
 **Repository:** [ianbencher-hash/localai](https://github.com/ianbencher-hash/localai)  
 **Canonical file:** `Projects/LocalAI_MainProject/PM_STATE.md` on `main`  
 **Purpose:** Current PM control record for continuity chats and participating project roles. The Git history of this file records state changes. This is public-safe project information, not a conversation transcript.
-**New-hire guide:** [GENERAL_NEW_HIRE_ONBOARDING.md](GENERAL_NEW_HIRE_ONBOARDING.md) — consolidated project mission, historical requirements, machine/model context, architectural direction, role boundaries and current First-RC stop conditions.
+**New-hire guide:** [GENERAL_NEW_HIRE_ONBOARDING.md](GENERAL_NEW_HIRE_ONBOARDING.md) — consolidated project mission, historical requirements, machine/model context, architectural direction, role boundaries and First-RC stop conditions.
+**Baseline workstream boundary:** [BASELINE_WORKSTREAM_BOUNDARY.md](BASELINE_WORKSTREAM_BOUNDARY.md) — exact PR7/PR8 source substrate, planned baseline branch cut, First-RC pause point, VM handover pointer and resumption procedure. Start here for the baseline assignment.
 
 > **New-session instruction:** Read this file from the live `main` branch before proposing or executing LocalAI work. Then verify the current `main` SHA, relevant branch heads, PR status/comments, and any newer user decisions. Do not treat this dated snapshot as proof of target-machine state. Update this file whenever a PM response or decision changes project scope, status, authorization, evidence, risks, or next action.
+
+
+## 0.1 Active delivery priority and workstream boundary (2026-12-29)
+
+The Project Owner has reprioritized the immediate delivery goal: provide a modest, usable LocalAI baseline within days. The active delivery work item is [Issue #35](https://github.com/ianbencher-hash/localai/issues/35). First-RC/P6-B/T36 hardening, broad qualification and optimization are paused as delivery blockers, not cancelled or accepted.
+
+Read [BASELINE_WORKSTREAM_BOUNDARY.md](BASELINE_WORKSTREAM_BOUNDARY.md) before starting baseline work. It is the indexed source of truth for:
+- Qwen3.6 baseline scope and the user-reported 1.8.8/1.8.9 runtime facts;
+- the proposed child branch from PR #8 exact head 64e15eebab04608872ad076198a9189541f9000f;
+- the separate new Baseline Implementation Owner and paused First-RC Implementation Owner;
+- the outstanding PR34 Decision 75/78 parser-only gate and the exact resume sequence.
+
+The baseline implementation branch is **not yet created**. It may be cut only after PM resolves the route proposal in Issue #35 and revalidates PR #8's exact head. PR #7 and PR #8 stay open/unmerged and unchanged. PR #32, #33 and #34 remain open/draft/unmerged and unchanged.
+
+**VM / CI distinction:** the PR34 parser-only gate still needs the disposable Windows PowerShell 5.1 Desktop environment described at the end of "Project Manager Onboarding (7)". That gate is paused and is not a prerequisite for baseline coding. Baseline source/CI validation should use the existing GitHub Actions Windows PowerShell 5.1 route. Actual Qwen runtime/chat behavior must later be verified on the user's target laptop under separate explicit authorization; CI or a parser VM cannot establish it.
+
 
 ## 1. Authority and source hierarchy
 
@@ -22,11 +39,13 @@ Use this order when reconciling conflicting project information:
 
 Label statements as confirmed, user-reported, inferred, planned, untested or superseded. Never promote a static check, synthetic test or CI result into a target-machine PASS.
 
-## 2. Current PM directive (2026-12-28)
+## 2. First-RC architecture and prior scope snapshot (2026-12-28; immediate delivery priority superseded 2026-12-29)
 
 ### Controlling First-RC status
 
-The controlling status is PM Decisions 31–36 and FRC-IMPL-001/002/003 in [Issue #5](https://github.com/ianbencher-hash/localai/issues/5). These later decisions supersede the December 26 launcher-suppression order below as the current active work direction.
+This section preserves the First-RC governance and evidence history. It is no longer the immediate delivery workstream while the baseline in Issue #35 is implemented. The current First-RC pause and exact resumption point are recorded in [BASELINE_WORKSTREAM_BOUNDARY.md](BASELINE_WORKSTREAM_BOUNDARY.md). The First-RC technical decisions and prohibitions remain in force when that workstream resumes.
+
+The controlling First-RC status is PM Decisions 31–36 and FRC-IMPL-001/002/003 in [Issue #5](https://github.com/ianbencher-hash/localai/issues/5).
 
 - **PM31** accepted the reconciled first-RC architecture as the implementation baseline. This is not target qualification, merge permission or release acceptance: [comment 8158558491](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8158558491).
 - **FRC-IMPL-001** authorized one First-RC Implementation workstream for bounded source work, disposable CI and offline artifact preparation, with one accountable integration owner: [comment 8158574916](https://github.com/ianbencher-hash/localai/issues/5#issuecomment-8158574916).
