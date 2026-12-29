@@ -39,14 +39,49 @@ function Get-T36ProcessTerminationEvidence {
  try{$waitCompleted=[bool]$Process.WaitForExit($waitMilliseconds)}catch{throw ('T36 retained Broker Process.WaitForExit(timeout) failed: '+$_.Exception.Message)}
  if(-not $waitCompleted){throw ('T36 retained Broker Process did not exit within '+$TimeoutSeconds+' seconds; PID='+$retainedPid)}
  try{[void]$Process.WaitForExit();$Process.Refresh()}catch{throw ('T36 retained Broker Process.WaitForExit() finalization failed: '+$_.Exception.Message)}
- $hasExited=$false
- try{$hasExited=[bool]$Process.HasExited}catch{throw ('T36 retained Broker Process.HasExited read failed: '+$_.Exception.Message)}
- if(-not $hasExited){throw ('T36 retained Broker Process still reports HasExited=false after WaitForExit; PID='+$retainedPid)}
- $exitCodeValue=$null
- try{$exitCodeValue=$Process.ExitCode}catch{throw ('T36 retained Broker Process.ExitCode read failed: '+$_.Exception.Message)}
- if($null -eq $exitCodeValue){throw 'T36 retained Broker Process.ExitCode returned null after process termination.'}
- if($exitCodeValue -isnot [int]){throw ('T36 retained Broker Process.ExitCode is not Int32: '+$exitCodeValue.GetType().FullName)}
- return [pscustomobject]@{ProcessId=$retainedPid;HasExited=$true;ExitCode=[int]$exitCodeValue;ExitCodeType=$exitCodeValue.GetType().FullName;WaitForExitCompleted=$true;EvidenceSource='Retained System.Diagnostics.Process object; WaitForExit(timeout), WaitForExit(), Refresh(), HasExited and ExitCode'}
+ $hasExitedBeforeQuery=$false
+ try{$hasExitedBeforeQuery=[bool]$Process.HasExited}catch{throw ('T36 retained Broker Process.HasExited read failed before retained-handle query: '+$_.Exception.Message)}
+ if(-not $hasExitedBeforeQuery){throw ('T36 retained Broker Process still reports HasExited=false after WaitForExit; PID='+$retainedPid)}
+ if($null -eq ('LocalAI.T36.ProcessHandleExitCodeNative' -as [type])){
+  $nativeSource=@'
+using System;
+using System.Runtime.InteropServices;
+namespace LocalAI.T36 {
+ public static class ProcessHandleExitCodeNative {
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern UInt32 GetProcessId(IntPtr hProcess);
+  [DllImport("kernel32.dll", SetLastError = true)]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  public static extern bool GetExitCodeProcess(IntPtr hProcess, out UInt32 lpExitCode);
+ }
+}
+'@
+  try{[void](Add-Type -TypeDefinition $nativeSource -Language CSharp -ErrorAction Stop)}catch{throw ('T36 retained-handle Win32 declarations could not be loaded: '+$_.Exception.Message)}
+ }
+ $processHandle=[IntPtr]::Zero
+ try{$processHandle=[IntPtr]$Process.Handle}catch{throw ('T36 could not obtain Handle from the retained Broker Process object: '+$_.Exception.Message)}
+ if($processHandle -eq [IntPtr]::Zero){throw 'T36 retained Broker Process object returned a zero handle.'}
+ $handleProcessId=[UInt32]0
+ try{$handleProcessId=[LocalAI.T36.ProcessHandleExitCodeNative]::GetProcessId($processHandle)}catch{throw ('T36 GetProcessId failed on the retained Broker Process handle: '+$_.Exception.Message)}
+ if($handleProcessId -eq [UInt32]0){
+  $win32Error=[System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+  throw ('T36 GetProcessId returned zero for the retained Broker Process handle; Win32Error='+$win32Error)
+ }
+ if([UInt64]$handleProcessId -ne [UInt64]$ExpectedProcessId){throw ('T36 retained Broker Process handle PID mismatch: expected='+$ExpectedProcessId+' actual='+$handleProcessId)}
+ $exitCodeValue=[UInt32]0
+ $exitCodeQuerySucceeded=$false
+ try{$exitCodeQuerySucceeded=[bool][LocalAI.T36.ProcessHandleExitCodeNative]::GetExitCodeProcess($processHandle,[ref]$exitCodeValue)}catch{throw ('T36 GetExitCodeProcess failed on the retained Broker Process handle: '+$_.Exception.Message)}
+ if(-not $exitCodeQuerySucceeded){
+  $win32Error=[System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+  throw ('T36 GetExitCodeProcess returned FALSE for the retained Broker Process handle; Win32Error='+$win32Error)
+ }
+ try{$Process.Refresh()}catch{throw ('T36 retained Broker Process.Refresh() failed after GetExitCodeProcess: '+$_.Exception.Message)}
+ $finalRetainedPid=[int]$Process.Id
+ if($finalRetainedPid -ne $ExpectedProcessId){throw ('T36 retained Broker Process object PID changed after handle query: expected='+$ExpectedProcessId+' actual='+$finalRetainedPid)}
+ $hasExitedAfterQuery=$false
+ try{$hasExitedAfterQuery=[bool]$Process.HasExited}catch{throw ('T36 retained Broker Process.HasExited read failed after retained-handle query: '+$_.Exception.Message)}
+ if(-not $hasExitedAfterQuery){throw ('T36 retained Broker Process reports HasExited=false after GetExitCodeProcess; PID='+$finalRetainedPid)}
+ return [pscustomobject]@{ProcessId=$retainedPid;HandleProcessId=[UInt32]$handleProcessId;HasExited=$true;ExitCode=[UInt32]$exitCodeValue;ExitCodeType=$exitCodeValue.GetType().FullName;WaitForExitCompleted=$true;EvidenceSource='Retained System.Diagnostics.Process.Handle; GetProcessId(handle) matched original Broker PID; GetExitCodeProcess(handle); WaitForExit(timeout), WaitForExit(), HasExited before and after query'}
 }
 function Initialize-VsX64Compiler {
  $pf=[Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)
@@ -176,18 +211,7 @@ function Write-T36Point1Diagnostics {
   try{$brokerProcess.Refresh();$brokerHasExited=[bool]$brokerProcess.HasExited}catch{}
   $brokerProcessExit='<exit code read failed: '+$BrokerExitReadFailure+'>'
  }elseif($null -ne $brokerProcess){
-  try{
-   $brokerProcess.Refresh();$brokerHasExited=[bool]$brokerProcess.HasExited
-   if($brokerHasExited){
-    [void]$brokerProcess.WaitForExit();$brokerProcess.Refresh()
-    $observedExitCode=$brokerProcess.ExitCode
-    if($null -eq $observedExitCode){throw 'Process.ExitCode returned null after HasExited=true and WaitForExit().'}
-    if($observedExitCode -isnot [int]){throw ('Process.ExitCode is not Int32: '+$observedExitCode.GetType().FullName)}
-    $brokerProcessExit=[string][int]$observedExitCode
-    $brokerExitCodeType=$observedExitCode.GetType().FullName
-    $brokerExitEvidenceSource='Retained System.Diagnostics.Process object; WaitForExit(), Refresh(), HasExited and ExitCode'
-   }
-  }catch{$brokerProcessExit='<exit code read failed: '+$_.Exception.Message+'>'}
+  try{$brokerProcess.Refresh();$brokerHasExited=[bool]$brokerProcess.HasExited;if($brokerHasExited){$brokerProcessExit='<not captured: retained-handle query pending>'}}catch{$brokerProcessExit='<process state read failed: '+$_.Exception.Message+'>'}
  }
  if([string]::IsNullOrWhiteSpace($brokerProcessExit)){$brokerProcessExit='<exit code read failed: empty value>'}
  $workerError=[string](Get-T36Property $Worker.Result 'Error' '<missing>')
@@ -262,10 +286,10 @@ function Assert-T36Point1IpcDisconnectProvenance {
  Assert-T36 ([string]$WorkerResult.ErrorType -ceq 'System.Management.Automation.RuntimeException') 'Broker point 1: exact protocol throw is surfaced as PowerShell RuntimeException'
  Assert-T36 ([string]$WorkerResult.ErrorPosition -match '(?i)ProcessBrokerProtocol\.ps1:58 char:25') 'Broker point 1: error position points to ProcessBrokerProtocol.ps1 line 58'
  $stack=[string]$WorkerResult.ErrorStackTrace
- Assert-T36 ($stack -match '(?im)^at Read-LocalAIProcessBrokerExact, .*[/\\]ProcessBrokerProtocol\.ps1: line 58$') 'Broker point 1: stack trace identifies Read-LocalAIProcessBrokerExact at protocol line 58'
- Assert-T36 ($stack -match '(?im)^at Read-LocalAIProcessBrokerFrame, .*[/\\]ProcessBrokerProtocol\.ps1: line 65$') 'Broker point 1: stack trace identifies the framed protocol reader caller at line 65'
- Assert-T36 ($stack -match '(?im)^at Receive-LocalAIProcessBrokerMessage, .*[/\\]ProcessBrokerClient\.ps1: line 67$') 'Broker point 1: stack trace identifies the ProcessBroker client receive boundary'
- Assert-T36 ($stack -match '(?im)^at Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal, .*[/\\]HostGenerationCoordinator\.ps1: line 1063$') 'Broker point 1: stack trace identifies the HGC ProcessBroker fixture caller'
+ Assert-T36 ($stack -match '(?im)^at Read-LocalAIProcessBrokerExact, .*ProcessBrokerProtocol[.]ps1: line 58$') 'Broker point 1: stack trace identifies Read-LocalAIProcessBrokerExact at protocol line 58'
+ Assert-T36 ($stack -match '(?im)^at Read-LocalAIProcessBrokerFrame, .*ProcessBrokerProtocol[.]ps1: line 65$') 'Broker point 1: stack trace identifies the framed protocol reader caller at line 65'
+ Assert-T36 ($stack -match '(?im)^at Receive-LocalAIProcessBrokerMessage, .*ProcessBrokerClient[.]ps1: line 67$') 'Broker point 1: stack trace identifies the ProcessBroker client receive boundary'
+ Assert-T36 ($stack -match '(?im)^at Invoke-LocalAIHgcNoInferenceBrokerFixtureInternal, .*HostGenerationCoordinator[.]ps1: line 1063$') 'Broker point 1: stack trace identifies the HGC ProcessBroker fixture caller'
  Assert-T36 ([string]$WorkerResult.ErrorExceptionText -like ('*'+$expectedMessage+'*')) 'Broker point 1: exception serialization preserves the exact protocol message'
 }
 function Get-T36Active {param([string]$CaseRoot);return(Read-JsonFile -Path (Join-Path (Join-Path $CaseRoot 'hgc') 'Journal\active.json'))}
@@ -789,10 +813,11 @@ function Invoke-T36BrokerCrashPoint {
    Assert-T36 ($markerMatches.Count -eq 1) 'Broker point 1: exact Test-Fault marker appears once in Broker stderr'
    Assert-T36 $point1Diagnostics.BrokerHasExited 'Broker point 1: retained Broker Process object reports HasExited=true before cleanup'
    Assert-T36 ($null -ne $brokerExitEvidence) 'Broker point 1: retained Broker Process termination evidence was captured'
-   Assert-T36 ($brokerExitEvidence.ProcessId -eq $broker.Pid -and $brokerExitEvidence.WaitForExitCompleted) 'Broker point 1: exit evidence belongs to the exact retained Broker PID and completed WaitForExit'
-   Assert-T36 ($brokerExitEvidence.ExitCode -is [int] -and $brokerExitEvidence.ExitCodeType -eq 'System.Int32') 'Broker point 1: retained Broker exit code is a concrete numeric Int32'
-   Assert-T36 ([int]$brokerExitEvidence.ExitCode -eq 81) 'Broker point 1: retained Broker Process object reports exact injected exit code 81'
-   Assert-T36 ([string]$point1Diagnostics.BrokerExitCode -ceq '81' -and [string]$point1Diagnostics.BrokerExitCodeType -ceq 'System.Int32') 'Broker point 1: diagnostics read back numeric Broker exit code 81 and its type'
+   Assert-T36 ($brokerExitEvidence.ProcessId -eq $broker.Pid -and $brokerExitEvidence.WaitForExitCompleted) 'Broker point 1: termination wait belongs to the exact retained Broker Process object and PID'
+   Assert-T36 ([UInt32]$brokerExitEvidence.HandleProcessId -eq [UInt32]$broker.Pid) 'Broker point 1: GetProcessId confirms the retained Process.Handle belongs to the original Broker PID'
+   Assert-T36 ($brokerExitEvidence.ExitCode -is [UInt32] -and $brokerExitEvidence.ExitCodeType -eq 'System.UInt32' -and $brokerExitEvidence.HasExited) 'Broker point 1: retained-handle query returned a concrete UInt32 after confirmed termination'
+   Assert-T36 ([UInt32]$brokerExitEvidence.ExitCode -eq [UInt32]81) 'Broker point 1: GetExitCodeProcess on the retained Broker handle reports exact injected exit code 81'
+   Assert-T36 ([string]$point1Diagnostics.BrokerExitCode -ceq '81' -and [string]$point1Diagnostics.BrokerExitCodeType -ceq 'System.UInt32' -and $point1Diagnostics.BrokerHasExited) 'Broker point 1: diagnostics read back retained-handle exit code 81, UInt32 type and HasExited=true'
    $native=Get-T36NativeEvents $case
    $createEntry=@($native|Where-Object{[string]$_.event -eq 'CreateProcessWShimEntered'})
    $createResult=@($native|Where-Object{[string]$_.event -eq 'CreateProcessWNativeResultCaptured'})
