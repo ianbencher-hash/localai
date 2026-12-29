@@ -491,7 +491,7 @@ function Write-LocalAIHgcAtomicJson {
         $stream.Dispose()
         $stream = $null
         if (Test-Path -LiteralPath $Path -PathType Leaf) {
-            [System.IO.File]::Replace($temporaryPath,$Path,$null)
+            [System.IO.File]::Replace($temporaryPath,$Path,[System.Management.Automation.Language.NullString]::Value)
         } else {
             [System.IO.File]::Move($temporaryPath,$Path)
         }
@@ -582,6 +582,21 @@ function Acquire-LocalAIInteractiveGenerationLease {
             WorkspaceRoot=[System.IO.Path]::GetFullPath($WorkspaceRoot);Origin=$Origin
             RequestId=[string]$Origin.RequestId;AdmissionAttemptId=$admissionAttemptId
             PayloadSha256=$PayloadSha256.ToLowerInvariant();DispatchId='';DispatchState='NotEntered'
+            # P6B ProcessBroker lifecycle lineage starts neutral and remains fail-closed.
+            ProcessLaunchIntentState='NotStarted';ProcessExecutionId='';WorkloadId='';ProcessAttemptId=''
+            ProcessPrepareMessageId='';ProcessLaunchIntent=$null;ProcessLaunchIntentSha256='';ProcessLaunchIntentEventId=''
+            ProcessStartCount=0;ProcessCreatedCount=0;ProcessStartedInJob=$null;ProcessRecordSha256=''
+            BrokerGlobalProcessStartCount=0;BrokerGlobalProcessCreatedCount=0;ObserverTransferred=$false
+            ObserverAccessMask=0;ProcessStartedInJobEventId=''
+            ResumeAuthorizationCommitCount=0;PreviousSuspendCount=0;BrokerResumeThreadApiEntryCount=0
+            BrokerResumeThreadApiReturnCount=0;ProcessResumedCount=0;ProcessDispatchId='';BrokerInstanceId=''
+            BrokerPid=0;BrokerCreationFileTimeUtc=0;ResumeAuthorizationCommitted=$false;ResumeAuthorizationEventId=''
+            ResumeBoundaryRecorded=$false;ResumeBoundaryRecordedEventId='';ResumeBoundaryRecordedSha256='';BrokerResumeResultSha256=''
+            GenerationPermitted=$false;GenerationPermitIssued=$false;P6BRequired=$true
+            ProcessTerminalEvidence=$null;ProcessTerminalEvidenceSha256='';ProcessTerminalEvidenceEventId=''
+            ProcessChildExited=$false;ProcessExitCode=$null;ProcessSpoolEvidence=$null;ProcessLaunchNotAcceptedEventId=''
+            BrokerNotAcceptedProofSha256='';LastHgcRecoveryEventId='';ProcessFixtureCompletionEventId=''
+            LastProcessBrokerFailureEventId=''
             HttpGenerationDispatchCount=0;HttpRequestBytesCommittedCount=0;HttpRequestBytesCommitted=0
             Outcome='InProgress';TerminalEvidenceRef='';ResponseSha256='';ErrorSummary='';LeaseReleasedAt=''
             UnresolvedBlocker='';LastEventId='';UpdatedAt=$now
