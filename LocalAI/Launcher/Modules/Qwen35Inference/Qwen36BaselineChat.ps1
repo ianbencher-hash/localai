@@ -344,7 +344,7 @@ function Send-Qwen36ConversationTurn {
         $onBytesCommitted={
             param($ByteCount)
             Set-Qwen36InteractiveRequestBytesCommitted -Lease $lease -ByteCount $ByteCount
-        }.GetNewClosure()
+        }
         if($null -ne $CompletionTransport){
             $http=& $CompletionTransport -Uri ($ApiBaseUri+'/v1/chat/completions') -RequestJson $completionRequest.RequestJson -OnBytesCommitted $onBytesCommitted
         }else{
