@@ -310,9 +310,11 @@ namespace LocalAI.ProcessBroker {
                 int createError=Marshal.GetLastWin32Error();
                 if(!ok) throw new Win32Exception(createError,"CreateProcessW(EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED|CREATE_UNICODE_ENVIRONMENT) failed.");
                 created=true;
-                if(pi.hProcess==IntPtr.Zero || pi.hThread==IntPtr.Zero || pi.dwProcessId==0) throw new InvalidOperationException("CreateProcessW returned invalid PROCESS_INFORMATION.");
-                process=new SafeFileHandle(pi.hProcess,true);pi.hProcess=IntPtr.Zero;
-                thread=new SafeFileHandle(pi.hThread,true);pi.hThread=IntPtr.Zero;
+                // Adopt every non-zero native handle before validating the full
+                // PROCESS_INFORMATION tuple so partial native returns cannot leak.
+                if(pi.hProcess!=IntPtr.Zero){process=new SafeFileHandle(pi.hProcess,true);pi.hProcess=IntPtr.Zero;}
+                if(pi.hThread!=IntPtr.Zero){thread=new SafeFileHandle(pi.hThread,true);pi.hThread=IntPtr.Zero;}
+                if(process==null || process.IsInvalid || thread==null || thread.IsInvalid || pi.dwProcessId==0) throw new InvalidOperationException("CreateProcessW returned invalid PROCESS_INFORMATION.");
                 if(nativeBoundary!=null) nativeBoundary("AfterCreateProcessWReturnBeforeVerification");
 
                 bool inJob;
