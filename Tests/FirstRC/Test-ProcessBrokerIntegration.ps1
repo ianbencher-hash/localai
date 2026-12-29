@@ -481,8 +481,6 @@ catch {
   GenerationPermitIssued=[bool](Get-T36Property -Object $active -Name 'GenerationPermitIssued' -Default $false)
   P6BRequired=[bool](Get-T36Property -Object $active -Name 'P6BRequired' -Default $true)
   HgcAtomicWriteCount=[int]$script:T36AtomicWriteCount;HgcJournalEventWriteCount=[int]$script:T36EventWriteCount
-   AtomicWriteFailure=$script:T36AtomicWriteFailure;AtomicReplaceCallCount=[int]$script:T36AtomicReplaceCalls.Count
-   AtomicReplaceCalls=@($script:T36AtomicReplaceCalls.ToArray())
  }
  Write-T36WorkerResult $record
  exit 0
