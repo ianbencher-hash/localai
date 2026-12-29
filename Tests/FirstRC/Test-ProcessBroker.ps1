@@ -8,6 +8,17 @@ $script:AssertionCount=0
 function Assert-True {param([bool]$Condition,[string]$Message);$script:AssertionCount++;if(-not$Condition){throw('ASSERTION FAILED: '+$Message)}}
 function Assert-Equal {param($Expected,$Actual,[string]$Message);$script:AssertionCount++;if([string]$Expected -cne [string]$Actual){throw("ASSERTION FAILED: $Message expected=[$Expected] actual=[$Actual]")}}
 function Assert-Throws {param([scriptblock]$Action,[string]$Message);$threw=$false;try{&$Action}catch{$threw=$true};Assert-True $threw $Message}
+function New-TestRawBrokerFrame {
+    param([string]$Json)
+    $bytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($Json)
+    $prefix=[BitConverter]::GetBytes([int]$bytes.Length)
+    $stream=New-Object System.IO.MemoryStream
+    $stream.Write($prefix,0,$prefix.Length)
+    $stream.Write($bytes,0,$bytes.Length)
+    $stream.Position=0
+    return $stream
+}
+
 foreach($name in @('ProcessBrokerProtocol.ps1','ProcessFactory.ps1','ProcessBrokerHost.ps1','ProcessBrokerClient.ps1')){
     $path=Join-Path $coordination $name
     Assert-True (Test-Path -LiteralPath $path -PathType Leaf) ('Broker source file exists: '+$name)
@@ -59,26 +70,20 @@ $readStream.Dispose()
 
 $tampered=New-LocalAIProcessBrokerMessage -MessageType Ping -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{Value='before'})
 $tampered.Payload.Value='after'
-$badStream=New-Object System.IO.MemoryStream
-Write-LocalAIProcessBrokerFrame -Stream $badStream -Message $tampered
-$badBytes=$badStream.ToArray();$badStream.Dispose()
-$badRead=New-Object System.IO.MemoryStream(,$badBytes)
+$badJson=ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $tampered
+$badRead=New-TestRawBrokerFrame -Json $badJson
 Assert-Throws { Read-LocalAIProcessBrokerFrame -Stream $badRead } 'tampered payload bytes fail canonical SHA-256 validation'
 $badRead.Dispose()
 
 $unsupported=New-LocalAIProcessBrokerMessage -MessageType ArbitraryProcessLaunch -MessageId ([Guid]::NewGuid().ToString('N')) -Payload ([pscustomobject]@{})
-$unsupportedStream=New-Object System.IO.MemoryStream
-Write-LocalAIProcessBrokerFrame -Stream $unsupportedStream -Message $unsupported
-$unsupportedBytes=$unsupportedStream.ToArray();$unsupportedStream.Dispose()
-$unsupportedRead=New-Object System.IO.MemoryStream(,$unsupportedBytes)
+$unsupportedJson=ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $unsupported
+$unsupportedRead=New-TestRawBrokerFrame -Json $unsupportedJson
 Assert-Throws { Read-LocalAIProcessBrokerFrame -Stream $unsupportedRead } 'unsupported message type is rejected before dispatch'
 $unsupportedRead.Dispose()
 
 $badId=[pscustomobject]@{ProtocolVersion=1;MessageType='Ping';MessageId='not-a-guid';Payload=[pscustomobject]@{};PayloadSha256=(Get-LocalAIProcessBrokerSha256 -Text '{}')}
-$badIdStream=New-Object System.IO.MemoryStream
-Write-LocalAIProcessBrokerFrame -Stream $badIdStream -Message $badId
-$badIdBytes=$badIdStream.ToArray();$badIdStream.Dispose()
-$badIdRead=New-Object System.IO.MemoryStream(,$badIdBytes)
+$badIdJson=ConvertTo-LocalAIProcessBrokerCanonicalJson -Value $badId
+$badIdRead=New-TestRawBrokerFrame -Json $badIdJson
 Assert-Throws { Read-LocalAIProcessBrokerFrame -Stream $badIdRead } 'noncanonical MessageId is rejected'
 $badIdRead.Dispose()
 
@@ -93,10 +98,13 @@ $nonCanonicalHash=Get-LocalAIProcessBrokerSha256 -Text (ConvertTo-LocalAIProcess
 $unordered=[ordered]@{MessageId=$nonCanonicalId;MessageType='Ping';ProtocolVersion=1;Payload=$nonCanonicalPayload;PayloadSha256=$nonCanonicalHash}
 $unorderedJson=ConvertTo-Json -InputObject $unordered -Depth 16 -Compress
 $unorderedBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($unorderedJson)
-$unorderedFrame=[BitConverter]::GetBytes([int]$unorderedBytes.Length)+$unorderedBytes
-$unorderedRead=New-Object System.IO.MemoryStream(,$unorderedFrame)
-Assert-Throws { Read-LocalAIProcessBrokerFrame -Stream $unorderedRead } 'noncanonical frame property order is rejected'
-$unorderedRead.Dispose()
+$unorderedStream=New-Object System.IO.MemoryStream
+$unorderedPrefix=[BitConverter]::GetBytes([int]$unorderedBytes.Length)
+$unorderedStream.Write($unorderedPrefix,0,$unorderedPrefix.Length)
+$unorderedStream.Write($unorderedBytes,0,$unorderedBytes.Length)
+$unorderedStream.Position=0
+Assert-Throws { Read-LocalAIProcessBrokerFrame -Stream $unorderedStream } 'noncanonical frame property order is rejected'
+$unorderedStream.Dispose()
 
 $identity=[LocalAI.ProcessBroker.ProcessBrokerProtocolNative]::GetCurrentIdentity()
 Assert-True ($identity.ProcessId -eq $PID) 'native peer identity reports current process PID'
