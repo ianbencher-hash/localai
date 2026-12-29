@@ -6,6 +6,7 @@ if(-not ('LocalAI.ProcessBroker.ProcessBrokerNative' -as [type])){
 $source=@'
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.IO.Pipes;
 using System.IO.Pipes.Safe;
 using System.Runtime.InteropServices;
@@ -44,6 +45,7 @@ namespace LocalAI.ProcessBroker {
         public long ProcessCreationFileTimeUtc { get; internal set; }
         public string JobIdentity { get; internal set; }
         public uint JobLimitFlags { get; internal set; }
+        public string EnvironmentIdentitySha256 { get; internal set; }
         public bool IsInJob { get; internal set; }
         public Task<BrokerCaptureResult> StdoutCapture { get; internal set; }
         public Task<BrokerCaptureResult> StderrCapture { get; internal set; }
@@ -60,7 +62,7 @@ namespace LocalAI.ProcessBroker {
         private const uint PROCESS_QUERY_LIMITED_INFORMATION=0x1000, PROCESS_DUP_HANDLE=0x0040;
         private const uint SYNCHRONIZE=0x00100000;
         private const uint STARTF_USESTDHANDLES=0x00000100;
-        private const uint EXTENDED_STARTUPINFO_PRESENT=0x00080000, CREATE_SUSPENDED=0x00000004;
+        private const uint EXTENDED_STARTUPINFO_PRESENT=0x00080000, CREATE_SUSPENDED=0x00000004, CREATE_UNICODE_ENVIRONMENT=0x00000400;
         private const uint HANDLE_FLAG_INHERIT=0x00000001;
         private const uint JOB_OBJECT_LIMIT_BREAKAWAY_OK=0x00000800, JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK=0x00001000, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE=0x00002000;
         private const int JobObjectExtendedLimitInformation=9, JobObjectBasicAccountingInformation=1;
@@ -232,10 +234,36 @@ namespace LocalAI.ProcessBroker {
                 return info.BasicLimitInformation.LimitFlags;
             } finally { Marshal.FreeHGlobal(buffer); }
         }
+        private static IntPtr BuildChildEnvironmentBlock(out string environmentSha256) {
+            string[] allowlist=new string[] {
+                "SystemRoot","WINDIR","SystemDrive","ProgramData","PATH","TEMP","TMP",
+                "ComSpec","PATHEXT","USERPROFILE","HOMEDRIVE","HOMEPATH","APPDATA","LOCALAPPDATA"
+            };
+            SortedDictionary<string,string> values=new SortedDictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach(string name in allowlist) {
+                string value=Environment.GetEnvironmentVariable(name);
+                if(value!=null) values[name]=value;
+            }
+            if(!values.ContainsKey("SystemRoot") && values.ContainsKey("WINDIR")) values["SystemRoot"]=values["WINDIR"];
+            if(!values.ContainsKey("SystemRoot")) throw new InvalidOperationException("The child environment allowlist has no SystemRoot.");
+            StringBuilder block=new StringBuilder();
+            foreach(KeyValuePair<string,string> pair in values) block.Append(pair.Key).Append('=').Append(pair.Value).Append('\0');
+            block.Append('\0');
+            byte[] bytes=Encoding.Unicode.GetBytes(block.ToString());
+            using(SHA256 sha=SHA256.Create()) {
+                byte[] hash=sha.ComputeHash(bytes);StringBuilder hex=new StringBuilder();foreach(byte value in hash)hex.Append(value.ToString("x2"));environmentSha256=hex.ToString();
+            }
+            IntPtr memory=Marshal.AllocHGlobal(bytes.Length);
+            Marshal.Copy(bytes,0,memory,bytes.Length);
+            return memory;
+        }
+
         public static BrokerStartedProcess CreateSuspendedContainedProcess(string appPath,string commandLine,string workingDirectory,string jobIdentity,Action<string> nativeBoundary) {
             SafeFileHandle job=null,stdin=null,stdoutRead=null,stdoutWrite=null,stderrRead=null,stderrWrite=null;
-            IntPtr attributeList=IntPtr.Zero,jobArray=IntPtr.Zero,handleArray=IntPtr.Zero;
-            PROCESS_INFORMATION pi=new PROCESS_INFORMATION(); bool created=false;
+            SafeFileHandle process=null,thread=null;
+            IntPtr attributeList=IntPtr.Zero,jobArray=IntPtr.Zero,handleArray=IntPtr.Zero,environmentBlock=IntPtr.Zero;
+            PROCESS_INFORMATION pi=new PROCESS_INFORMATION();
+            bool created=false,transferred=false,attributesInitialized=false;
             try {
                 job=CreateJobObjectW(IntPtr.Zero,null);
                 if(job==null || job.IsInvalid) throw LastError("Create unnamed Job Object failed.");
@@ -256,6 +284,7 @@ namespace LocalAI.ProcessBroker {
                 InitializeProcThreadAttributeList(IntPtr.Zero,2,0,ref size);
                 attributeList=Marshal.AllocHGlobal(size);
                 if(!InitializeProcThreadAttributeList(attributeList,2,0,ref size)) throw LastError("InitializeProcThreadAttributeList failed.");
+                attributesInitialized=true;
                 jobArray=Marshal.AllocHGlobal(IntPtr.Size); Marshal.WriteIntPtr(jobArray,job.DangerousGetHandle());
                 handleArray=Marshal.AllocHGlobal(IntPtr.Size*3);
                 Marshal.WriteIntPtr(handleArray,0,stdin.DangerousGetHandle());
@@ -273,44 +302,55 @@ namespace LocalAI.ProcessBroker {
                 startup.StartupInfo.hStdError=stderrWrite.DangerousGetHandle();
                 startup.lpAttributeList=attributeList;
                 StringBuilder command=new StringBuilder(commandLine);
+                string environmentHash;
+                environmentBlock=BuildChildEnvironmentBlock(out environmentHash);
                 if(nativeBoundary!=null) nativeBoundary("CreateProcessWEntry");
-                bool ok=CreateProcessW(appPath,command,IntPtr.Zero,IntPtr.Zero,true,EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED,IntPtr.Zero,workingDirectory,ref startup,out pi);
+                bool ok=CreateProcessW(appPath,command,IntPtr.Zero,IntPtr.Zero,true,EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED|CREATE_UNICODE_ENVIRONMENT,environmentBlock,workingDirectory,ref startup,out pi);
                 int createError=Marshal.GetLastWin32Error();
-                if(!ok) throw new Win32Exception(createError,"CreateProcessW(EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED) failed.");
+                if(!ok) throw new Win32Exception(createError,"CreateProcessW(EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED|CREATE_UNICODE_ENVIRONMENT) failed.");
                 created=true;
                 if(pi.hProcess==IntPtr.Zero || pi.hThread==IntPtr.Zero || pi.dwProcessId==0) throw new InvalidOperationException("CreateProcessW returned invalid PROCESS_INFORMATION.");
+                process=new SafeFileHandle(pi.hProcess,true);pi.hProcess=IntPtr.Zero;
+                thread=new SafeFileHandle(pi.hThread,true);pi.hThread=IntPtr.Zero;
                 if(nativeBoundary!=null) nativeBoundary("AfterCreateProcessWReturnBeforeVerification");
-                SafeFileHandle process=new SafeFileHandle(pi.hProcess,true);
-                SafeFileHandle thread=new SafeFileHandle(pi.hThread,true);
+
                 bool inJob;
-                if(!IsProcessInJob(process,job,out inJob) || !inJob) { process.Dispose();thread.Dispose();throw LastError("Exact created process is not in the creation-time Job Object."); }
-                BrokerPeerIdentity identity=GetProcessIdentity((int)pi.dwProcessId);
+                if(!IsProcessInJob(process,job,out inJob) || !inJob) throw LastError("Exact created process is not in the creation-time Job Object.");
+                BrokerPeerIdentity identity=GetProcessIdentityFromHandle(process);
                 FILETIME creation,exit,kernel,user;
-                if(!GetProcessTimes(process,out creation,out exit,out kernel,out user)) { process.Dispose();thread.Dispose();throw LastError("GetProcessTimes failed for created child."); }
-                if(identity.ProcessId!=(int)pi.dwProcessId || identity.ProcessCreationFileTimeUtc!=creation.Value) { process.Dispose();thread.Dispose();throw new InvalidOperationException("Created child PID/creation identity readback mismatch."); }
+                if(!GetProcessTimes(process,out creation,out exit,out kernel,out user)) throw LastError("GetProcessTimes exact created process handle failed.");
+                if(identity.ProcessId!=checked((int)GetProcessId(process)) || identity.ProcessCreationFileTimeUtc!=creation.Value) throw new InvalidOperationException("Created child PID/creation identity readback mismatch.");
                 uint verifiedFlags=ReadJobFlags(job);
-                if((verifiedFlags&JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)==0 || (verifiedFlags&(JOB_OBJECT_LIMIT_BREAKAWAY_OK|JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK))!=0) { process.Dispose();thread.Dispose();throw new InvalidOperationException("Created child Job limit readback failed."); }
-                return new BrokerStartedProcess {
+                if((verifiedFlags&JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)==0 || (verifiedFlags&(JOB_OBJECT_LIMIT_BREAKAWAY_OK|JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK))!=0) throw new InvalidOperationException("Created child Job limit readback failed.");
+
+                BrokerStartedProcess result=new BrokerStartedProcess {
                     ProcessHandle=process,PrimaryThreadHandle=thread,JobHandle=job,
                     StdoutReadHandle=stdoutRead,StderrReadHandle=stderrRead,
-                    ProcessId=(int)pi.dwProcessId,ProcessCreationFileTimeUtc=creation.Value,
-                    JobIdentity=jobIdentity,JobLimitFlags=verifiedFlags,IsInJob=true
+                    ProcessId=identity.ProcessId,ProcessCreationFileTimeUtc=creation.Value,
+                    JobIdentity=jobIdentity,JobLimitFlags=verifiedFlags,EnvironmentIdentitySha256=environmentHash,IsInJob=true
                 };
+                process=null;thread=null;job=null;stdoutRead=null;stderrRead=null;
+                transferred=true;
+                return result;
             } catch {
-                if(created && pi.hProcess!=IntPtr.Zero) { try { using(SafeFileHandle h=new SafeFileHandle(pi.hProcess,true)) { TerminateProcess(h,0xB0); WaitForSingleObject(h,5000); } } catch {} }
-                if(job!=null && !job.IsInvalid) { try { TerminateJobObject(job,0xB1); } catch {} }
+                if(created && job!=null && !job.IsInvalid) { try { TerminateJobObject(job,0xB1); } catch {} }
+                else if(process!=null && !process.IsInvalid) { try { TerminateProcess(process,0xB0);WaitForSingleObject(process,5000); } catch {} }
                 throw;
             } finally {
-                if(attributeList!=IntPtr.Zero) { try { DeleteProcThreadAttributeList(attributeList); } catch {} Marshal.FreeHGlobal(attributeList); }
+                if(attributesInitialized && attributeList!=IntPtr.Zero) { try { DeleteProcThreadAttributeList(attributeList); } catch {} }
+                if(attributeList!=IntPtr.Zero) Marshal.FreeHGlobal(attributeList);
                 if(jobArray!=IntPtr.Zero) Marshal.FreeHGlobal(jobArray);
                 if(handleArray!=IntPtr.Zero) Marshal.FreeHGlobal(handleArray);
+                if(environmentBlock!=IntPtr.Zero) Marshal.FreeHGlobal(environmentBlock);
                 if(stdin!=null) stdin.Dispose();
                 if(stdoutWrite!=null) stdoutWrite.Dispose();
                 if(stderrWrite!=null) stderrWrite.Dispose();
-                // Ownership of Job/read handles transfers only after a successful return.
-                // The caller adopts these handles; on exceptions they are closed here.
-                if(!created) {
-                    if(job!=null) job.Dispose(); if(stdoutRead!=null) stdoutRead.Dispose(); if(stderrRead!=null) stderrRead.Dispose();
+                if(!transferred) {
+                    if(process!=null) process.Dispose();
+                    if(thread!=null) thread.Dispose();
+                    if(job!=null) job.Dispose();
+                    if(stdoutRead!=null) stdoutRead.Dispose();
+                    if(stderrRead!=null) stderrRead.Dispose();
                 }
             }
         }
