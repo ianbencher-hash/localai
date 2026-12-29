@@ -296,9 +296,10 @@ $workflowText=Get-Content -LiteralPath $workflowPath -Raw
 $namesBlock=[regex]::Match($workflowText,'(?s)\$names\s*=\s*@\((.*?)\)')
 $payloadNameCount=0
 if ($namesBlock.Success) { $payloadNameCount=[regex]::Matches($namesBlock.Groups[1].Value,"'[^']+'").Count }
-$manifestNoteMatch=[regex]::Match($workflowText,"ManifestNote\s*=\s*'([^']+)'")
+$manifestNoteAssignment=[regex]::Match($workflowText,'(?m)^\s*\$manifestNote\s*=\s*''([^'']+)''')
+$manifestNoteProperty=[regex]::Match($workflowText,'(?m)^\s*ManifestNote\s*=\s*\$manifestNote\b')
 Assert-True ($payloadNameCount -eq 4) 'offline kit workflow declares exactly four payload files'
-Assert-True ($manifestNoteMatch.Success -and $manifestNoteMatch.Groups[1].Value.Contains('four listed payload files')) 'offline kit manifest note accurately says four listed payload files'
+Assert-True ($manifestNoteAssignment.Success -and $manifestNoteAssignment.Groups[1].Value.Contains('four listed payload files') -and $manifestNoteProperty.Success) 'offline kit manifest note accurately describes four listed payload files and is bound into the manifest'
 
 Write-Host 'FIRST-RC HGC / GATEWAY TESTS PASS' -ForegroundColor Green
 Write-Host ('HGC_GATEWAY_ASSERTION_COUNT: ' + $script:AssertionCount)
