@@ -47,7 +47,8 @@ try{
     Assert-True ($history[0].role -eq 'user' -and $history[1].role -eq 'assistant' -and $history[2].role -eq 'user' -and $history[3].role -eq 'assistant') 'Conversation role order is preserved.'
     Assert-True ($history[0].content -eq 'First question.' -and $history[3].content -eq 'Second answer.') 'Conversation message content is preserved.'
     Assert-True ($reopened.Events.Count -eq 5) 'Creation and four append-only events remain present.'
-    Assert-True ((Get-Qwen36ConversationList -BasePath $root).Count -eq 1) 'Saved conversation appears in the conversation list.'
+    $conversationList=@(Get-Qwen36ConversationList -BasePath $root)
+    Assert-True ($conversationList.Count -eq 1) 'Saved conversation appears in the conversation list.'
 
     # Multi-turn token-count and completion builders must contain identical system/history content.
     $system='Synthetic system prompt.'
