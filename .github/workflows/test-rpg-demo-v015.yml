@@ -8,6 +8,7 @@ on:
       - "LocalAI/Tools/RpgResponseBudgetV015/**"
       - "Tests/Baseline/**"
       - ".github/workflows/test-rpg-demo-v015.yml"
+      - ".gitattributes"
   workflow_dispatch:
 permissions:
   contents: read
