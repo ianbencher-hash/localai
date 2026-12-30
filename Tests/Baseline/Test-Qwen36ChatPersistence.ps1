@@ -189,6 +189,31 @@ try{
     Assert-True (@($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveDispatchStarted'}).Count -eq 2) 'Exactly one generation dispatch is recorded for each successful send.'
     Assert-True (@($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveRequestBytesCommitted'}).Count -eq 2 -and @($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveCompleted'}).Count -eq 2) 'Both successful sends commit request bytes and finish with durable terminal lease events.'
 
+    # Empty visible output ending at the completion ceiling must retain usage diagnostics and never retry.
+    $emptyConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Synthetic empty-visible response test.'
+    $script:emptyCompletionCalls=0
+    $emptyCount={param($ApiBaseUri,$CountRequest) return 128}
+    $emptyTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $script:emptyCompletionCalls++
+        $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+        & $OnBytesCommitted -ByteCount $requestBytes.Length
+        $payload=[ordered]@{
+            choices=@([ordered]@{message=[ordered]@{role='assistant';content='';reasoning_content='synthetic hidden reasoning text'};finish_reason='length'})
+            usage=[ordered]@{prompt_tokens=128;completion_tokens=768;completion_tokens_details=[ordered]@{reasoning_tokens=700}}
+        }
+        $body=ConvertTo-Json -InputObject $payload -Depth 12 -Compress
+        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
+    }
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $emptyConversation.Metadata.ConversationId -UserText 'Generate a complete response.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $emptyCount -CompletionTransport $emptyTransport -MinimumVisibleTokens 128
+    } 'Empty visible response ending at length is rejected as an incomplete result.'
+    $emptyEvents=@(Get-Qwen36Conversation -ConversationId $emptyConversation.Metadata.ConversationId -BasePath $root).Events
+    $emptyFailure=@($emptyEvents|Where-Object{$_.EventType -eq 'RequestTerminalFailure'})[-1]
+    Assert-True ($script:emptyCompletionCalls -eq 1 -and $emptyFailure.Data.FinishReason -eq 'length' -and [int]$emptyFailure.Data.CompletionTokens -eq 768 -and [bool]$emptyFailure.Data.VisibleContentEmpty) 'Empty visible failure records finish_reason=length, completion_tokens=768 and visible-content-empty status after exactly one generation.'
+    Assert-True ([int]$emptyFailure.Data.ReasoningContentCharacters -eq 'synthetic hidden reasoning text'.Length -and [int]$emptyFailure.Data.ReasoningContentTokens -eq 700 -and [int]$emptyFailure.Data.RequestMaxTokens -eq 768 -and [int]$emptyFailure.Data.ThinkingBudgetTokens -eq 640 -and [int]$emptyFailure.Data.HttpStatus -eq 200) 'Empty visible failure records reasoning metadata, request/thinking budgets and HTTP status without persisting reasoning text.'
+    Assert-True ($null -eq $emptyFailure.Data.PSObject.Properties['ReasoningText'] -and $null -eq $emptyFailure.Data.PSObject.Properties['ResponseBody']) 'Ordinary failure telemetry does not store private reasoning or the full response body.'
+
     # Context rejection runs through Send itself and must not acquire/dispatch a generation.
     $overContextConversation=New-Qwen36Conversation -BasePath $root
     $overContextCount={param($ApiBaseUri,$CountRequest) return 2753}
