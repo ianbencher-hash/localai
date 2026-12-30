@@ -1,13 +1,13 @@
 {
   "Id": "qwen35-inference-benchmarks",
   "Name": "Qwen 35B Inference and Runtime Benchmarks",
-  "Description": "Qwen-family runtime lifecycle and selectable experimental Qwen3.6 interactive context profiles; RustingStrata 1.8.9 remains the baseline route.",
+  "Description": "Qwen-family runtime lifecycle, selectable Qwen3.6 context profiles, durable Qwen-only RPG campaign ledger and experimental conversational workflows; RustingStrata 1.8.9 is the baseline route.",
   "EntryPoint": "run.ps1",
   "Enabled": true,
   "Order": 23,
   "VersionMajor": 0,
   "VersionMinor": 2,
-  "VersionPatch": 12,
+  "VersionPatch": 13,
   "RequiredPaths": [
     "Config\\InferenceRuntimes\\Qwen35RuntimeRegistry.json",
     "Config\\Launcher.json",
@@ -18,6 +18,8 @@
     "Launcher\\Modules\\Qwen35Inference\\Qwen4RustingStrataLifecycle.ps1",
     "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineConversationStore.ps1",
     "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineInteractiveLease.ps1",
-    "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineChat.ps1"
+    "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineChat.ps1",
+    "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineCampaignStore.ps1",
+    "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineRpg.ps1"
   ]
 }
