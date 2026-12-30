@@ -114,7 +114,7 @@ try {
     $locationProposal=[ordered]@{operation='SetCurrentLocation';data=[ordered]@{Location='cantina on Ord Mantell'};source_event_ids=@([string]$locationEvent.EventId);evidence_quote='I arrive at the cantina on Ord Mantell'}
     $locationStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $locationProposal -BasePath $root
     $locationAfter=Confirm-Qwen36RpgStateProposal -CampaignId $id -ProposalId $locationStored.ProposalId -Confirmation 'CONFIRM' -BasePath $root
-    Assert-True ($locationAfter.Projection.CurrentLocation.Value -eq 'Cantina, Ord Mantell') 'Dalen current location is updated only from the user-authored player action.'
+    Assert-True ($locationAfter.Projection.CurrentLocation.Value -eq 'cantina on Ord Mantell') 'Dalen current location is updated only from the user-authored player action.'
 
     $timeEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='dalen-time-turn';PlayerText='The current local ship time is 18:00.'}) -OperationId 'dalen-time-turn' -BasePath $root
     $timeProposal=[ordered]@{operation='SetCurrentInWorldTime';data=[ordered]@{TimeText='18:00';TimeStatus='Known'};source_event_ids=@([string]$timeEvent.EventId);evidence_quote='The current local ship time is 18:00'}
