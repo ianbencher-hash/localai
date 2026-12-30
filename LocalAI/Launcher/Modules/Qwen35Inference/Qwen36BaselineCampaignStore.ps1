@@ -9,6 +9,12 @@ function Get-Qwen36RpgField {
     if($null -ne $p){return $p.Value}
     return $Default
 }
+function Test-Qwen36RpgHasField {
+    param($Object,[string]$Name)
+    if($null -eq $Object){return $false}
+    if($Object -is [System.Collections.IDictionary]){return [bool]$Object.Contains($Name)}
+    return ($null -ne $Object.PSObject.Properties[$Name])
+}
 function Get-Qwen36RpgCampaignRoot {
     param([string]$BasePath='')
     Join-Path (Get-Qwen36BaselineDataRoot -BasePath $BasePath) 'Campaigns'
@@ -25,9 +31,10 @@ function New-Qwen36RpgProjection {
         SchemaVersion=1;CampaignId=$CampaignId;CampaignName=$Name;Status='Active';ConversationId=$ConversationId
         ModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId='RustingStrata-1.8.9-Vulkan'
         ContextTokens=$ContextTokens;ContextProfileId=$ContextProfileId;TurnNumber=0;CreatedAtUtc='';UpdatedAtUtc=''
-        ChronologyStatus='Unknown';CurrentInWorldTime=$null
+        ChronologyStatus='Unknown';Chronology=@();CurrentInWorldTime=[ordered]@{Status='Unknown';Value=$null;SourceEventIds=@()}
         CurrentLocation=[ordered]@{Status='Unknown';Value=$null;SourceEventIds=@()}
-        Credits=[ordered]@{BalanceStatus='Unknown';Balance=$null;NetRecordedMovement=[decimal]0;Transactions=@()}
+        CharacterPositionStatus='Unknown';CharacterPositions=@()
+        Credits=[ordered]@{BalanceStatus='Unknown';Balance=$null;BalanceSourceEventIds=@();NetRecordedMovement=[decimal]0;Transactions=@()}
         InventoryStatus='Unknown';Inventory=@()
         RelationshipStatus='Unknown';Relationships=@();NpcKnowledge=@{};Facts=@();UnresolvedThreads=@();RecentTurns=@()
         PendingProposals=@();LastEventSequence=0;LastEventSha256=''
@@ -36,7 +43,7 @@ function New-Qwen36RpgProjection {
 function Get-Qwen36RpgSourceText {
     param($Event)
     $parts=New-Object System.Collections.ArrayList
-    foreach($field in @('PlayerText','UserText','FactText','Statement','Description','Text')){
+    foreach($field in @('PlayerText','UserText','FactText','Statement','Description','Text','Narration')){
         $v=Get-Qwen36RpgField -Object $Event.Data -Name $field -Default ''
         if(-not [string]::IsNullOrWhiteSpace([string]$v)){[void]$parts.Add([string]$v)}
     }
@@ -49,7 +56,7 @@ function Test-Qwen36RpgStateProposal {
     $ids=@(Get-Qwen36RpgField -Object $Proposal -Name 'SourceEventIds' -Default (Get-Qwen36RpgField -Object $Proposal -Name 'source_event_ids' -Default @()))
     $quote=[string](Get-Qwen36RpgField -Object $Proposal -Name 'EvidenceQuote' -Default (Get-Qwen36RpgField -Object $Proposal -Name 'evidence_quote' -Default ''))
     $errors=New-Object System.Collections.ArrayList
-    $allowed=@('SetCurrentLocation','SetCreditsBalance','RecordCreditTransaction','AddInventoryItem','RecordNpcKnowledge','SetRelationship','AddUnresolvedThread','ResolveUnresolvedThread','RecordFact')
+    $allowed=@('SetCurrentLocation','SetCurrentInWorldTime','RecordChronologyEvent','SetCharacterPosition','SetCreditsBalance','RecordCreditTransaction','AddInventoryItem','RecordNpcKnowledge','SetRelationship','AddUnresolvedThread','ResolveUnresolvedThread','RecordFact')
     if($allowed -notcontains $op){[void]$errors.Add('Unsupported operation: '+$op)}
     if($null -eq $data){[void]$errors.Add('Proposal data is missing.')}
     if($ids.Count -lt 1){[void]$errors.Add('At least one source event ID is required.')}
@@ -66,12 +73,42 @@ function Test-Qwen36RpgStateProposal {
     }
     if($null -ne $data){
         switch($op){
-            'SetCurrentLocation' {if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'Location' ''))){[void]$errors.Add('Location is required.')}}
-            'SetCreditsBalance' {try{$b=[decimal](Get-Qwen36RpgField $data 'Balance');if($b -lt 0){[void]$errors.Add('Balance cannot be negative.')}}catch{[void]$errors.Add('Balance must be a valid decimal.')}}
+            'SetCurrentLocation' {
+                if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'Location' ''))){[void]$errors.Add('Location is required.')}
+                if(@($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('Current location requires an explicit user-authored player-turn source; model narration cannot move Dalen.')}
+            }
+            'SetCurrentInWorldTime' {
+                $time=[string](Get-Qwen36RpgField $data 'TimeText' '')
+                $status=[string](Get-Qwen36RpgField $data 'TimeStatus' '')
+                if([string]::IsNullOrWhiteSpace($time)){[void]$errors.Add('Current in-world time text is required.')}
+                if($status -notin @('Known','Approximate','Disputed')){[void]$errors.Add('Current time status must be Known, Approximate or Disputed.')}
+            }
+            'RecordChronologyEvent' {
+                if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'Description' ''))){[void]$errors.Add('Chronology event Description is required.')}
+                $timeStatus=[string](Get-Qwen36RpgField $data 'TimeStatus' 'Unknown')
+                if($timeStatus -notin @('Known','Approximate','Unknown','Disputed')){[void]$errors.Add('Chronology TimeStatus is unsupported.')}
+                $timeText=[string](Get-Qwen36RpgField $data 'InWorldTimeText' '')
+                if($timeStatus -in @('Known','Approximate') -and [string]::IsNullOrWhiteSpace($timeText)){[void]$errors.Add('Known or approximate chronology requires explicit in-world time text.')}
+                $relation=[string](Get-Qwen36RpgField $data 'RelationToPrevious' 'Unknown')
+                if($relation -notin @('Before','After','Simultaneous','Unknown','Disputed')){[void]$errors.Add('Chronology relation is unsupported.')}
+            }
+            'SetCharacterPosition' {
+                $character=[string](Get-Qwen36RpgField $data 'CharacterName' '')
+                $position=[string](Get-Qwen36RpgField $data 'Position' '')
+                $presence=[string](Get-Qwen36RpgField $data 'PresenceStatus' 'Present')
+                if([string]::IsNullOrWhiteSpace($character) -or [string]::IsNullOrWhiteSpace($position)){[void]$errors.Add('CharacterName and Position are required.')}
+                if($presence -notin @('Present','Absent','Uncertain')){[void]$errors.Add('PresenceStatus must be Present, Absent or Uncertain.')}
+                if($character -ieq 'Dalen' -and @($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('Dalen position can only be sourced from the user-authored player turn, not model narration.')}
+            }
+            'SetCreditsBalance' {
+                if(-not (Test-Qwen36RpgHasField -Object $data -Name 'Balance')){[void]$errors.Add('Balance field is required.')}
+                else{try{$b=[decimal](Get-Qwen36RpgField $data 'Balance');if($b -lt 0){[void]$errors.Add('Balance cannot be negative.')}}catch{[void]$errors.Add('Balance must be a valid decimal.')}}
+            }
             'RecordCreditTransaction' {
                 if([string](Get-Qwen36RpgField $data 'Type' '') -notin @('Debit','Credit')){[void]$errors.Add('Transaction Type must be Debit or Credit.')}
                 try{$a=[decimal](Get-Qwen36RpgField $data 'Amount');if($a -le 0){[void]$errors.Add('Transaction amount must be positive.')}}catch{[void]$errors.Add('Transaction Amount must be a positive decimal.')}
                 foreach($f in @('Payer','Payee','Reason')){if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data $f ''))){[void]$errors.Add($f+' is required.')}}
+                if([string](Get-Qwen36RpgField $data 'Payer' '') -ieq 'Dalen' -and @($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('A Dalen-paid transaction requires an explicit user-authored player-turn source.')}
                 if([string](Get-Qwen36RpgField $data 'Type' '') -eq 'Debit' -and [string]$Projection.Credits.BalanceStatus -eq 'Known'){
                     try{if([decimal](Get-Qwen36RpgField $data 'Amount') -gt [decimal]$Projection.Credits.Balance){[void]$errors.Add('Debit exceeds the confirmed current credit balance.')}}catch{}
                 }
@@ -80,6 +117,7 @@ function Test-Qwen36RpgStateProposal {
                 if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'Name' ''))){[void]$errors.Add('Item Name is required.')}
                 try{$q=[int](Get-Qwen36RpgField $data 'Quantity');if($q -lt 1 -or $q -gt 1000000){[void]$errors.Add('Quantity must be 1..1,000,000.')}}catch{[void]$errors.Add('Quantity must be an integer.')}
                 if([string](Get-Qwen36RpgField $data 'Owner' '') -notin @('Dalen','NPC','World','Unknown')){[void]$errors.Add('Owner must be Dalen, NPC, World or Unknown.')}
+                if([string](Get-Qwen36RpgField $data 'Owner' '') -ieq 'Dalen' -and @($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('Dalen inventory ownership requires explicit user-authored player-turn evidence.')}
             }
             'RecordNpcKnowledge' {
                 foreach($f in @('NpcName','Statement')){if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data $f ''))){[void]$errors.Add($f+' is required.')}}
@@ -106,6 +144,9 @@ function Add-Qwen36RpgProjectionCommittedChange {
     $at=[string]$Event.AtUtc
     switch($op){
         'SetCurrentLocation' {$Projection.CurrentLocation=[ordered]@{Status='UserConfirmed';Value=[string]$d.Location;SourceEventIds=$sources;UpdatedAtUtc=$at}}
+        'SetCurrentInWorldTime' {$Projection.CurrentInWorldTime=[ordered]@{Status=[string]$d.TimeStatus;Value=[string]$d.TimeText;SourceEventIds=$sources;UpdatedAtUtc=$at}}
+        'RecordChronologyEvent' {$Projection.ChronologyStatus='PartiallyKnown';$Projection.Chronology=@($Projection.Chronology)+@([ordered]@{ChronologyId=$proposalId;Description=[string]$d.Description;InWorldTimeText=[string]$d.InWorldTimeText;TimeStatus=[string](Get-Qwen36RpgField $d 'TimeStatus' 'Unknown');RelationToPrevious=[string](Get-Qwen36RpgField $d 'RelationToPrevious' 'Unknown');SourceEventIds=$sources;Status='UserConfirmed';RecordedAtUtc=$at})}
+        'SetCharacterPosition' {$Projection.CharacterPositionStatus='PartiallyKnown';$Projection.CharacterPositions=@($Projection.CharacterPositions)+@([ordered]@{PositionId=$proposalId;CharacterName=[string]$d.CharacterName;Position=[string]$d.Position;PresenceStatus=[string](Get-Qwen36RpgField $d 'PresenceStatus' 'Present');SourceEventIds=$sources;Status='UserConfirmed';RecordedAtUtc=$at})}
         'SetCreditsBalance' {$Projection.Credits.BalanceStatus='Known';$Projection.Credits.Balance=[decimal]$d.Balance;$Projection.Credits.BalanceSourceEventIds=$sources;$Projection.Credits.BalanceUpdatedAtUtc=$at}
         'RecordCreditTransaction' {
             $amount=[decimal]$d.Amount;$signed=if([string]$d.Type -eq 'Debit'){- $amount}else{$amount}
