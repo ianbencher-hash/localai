@@ -121,7 +121,7 @@ function Get-Qwen36InteractiveContextBudget {
 }
 
 function Assert-Qwen36InteractiveRuntime {
-    param([Parameter(Mandatory=$true)][string]$StatePath,[scriptblock]$ApiInvoker=$null,[scriptblock]$OwnershipValidator=$null)
+    param([Parameter(Mandatory=$true)][string]$StatePath,[scriptblock]$ApiInvoker=$null,[scriptblock]$OwnershipValidator=$null,[string]$AcceptedSmokeRunId='')
     if(-not(Test-Path -LiteralPath $StatePath -PathType Leaf)){throw 'Qwen3.6 RustingStrata 1.8.9 is not started. Return to the Qwen menu and use the existing 1.8.9 start option first.'}
     $state=Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8|ConvertFrom-Json
     $contextTokens=4096
@@ -129,7 +129,11 @@ function Assert-Qwen36InteractiveRuntime {
     $profile=Get-Qwen36ContextProfile -ContextTokens $contextTokens
     if([string]$state.Status -cne 'Running' -or [string]$state.RuntimeId -cne 'RustingStrata-1.8.9-Vulkan' -or [string]$state.ApiModelId -cne 'Qwen3.6-35B-A3B-UD-Q2_K_XL'){throw 'Saved Qwen lifecycle state does not identify the approved running RustingStrata 1.8.9 / Qwen3.6 route.'}
     if($null -ne $state.PSObject.Properties['ContextProfileId'] -and [string]$state.ContextProfileId -cne [string]$profile.Id){throw 'Saved Qwen lifecycle context profile ID and context token count disagree.'}
-    if([string]$state.SmokeStatus -cne 'Passed' -or -not [bool]$state.SmokeEvidenceReused -or [string]$state.SmokeEvidenceRunId -cne (Get-Qwen36AcceptedTechnicalSmokeRunId)){throw 'The server state does not prove reuse of the accepted Qwen3.6 1.8.9 technical smoke record.'}
+    if([string]::IsNullOrWhiteSpace($AcceptedSmokeRunId)){
+        if(-not (Get-Command Get-Qwen36AcceptedTechnicalSmokeRunId -ErrorAction SilentlyContinue)){throw 'Accepted Qwen technical smoke identity provider is unavailable.'}
+        $AcceptedSmokeRunId=Get-Qwen36AcceptedTechnicalSmokeRunId
+    }
+    if([string]$state.SmokeStatus -cne 'Passed' -or -not [bool]$state.SmokeEvidenceReused -or [string]$state.SmokeEvidenceRunId -cne $AcceptedSmokeRunId){throw 'The server state does not prove reuse of the accepted Qwen3.6 1.8.9 technical smoke record.'}
     if($null -ne $OwnershipValidator){$owner=& $OwnershipValidator -State $state}else{$owner=Get-Qwen36Ownership -State $state}
     if(-not $owner.Exists -or -not $owner.Owned){throw ('Qwen runtime process ownership check failed: '+[string]$owner.Reason)}
     if($null -ne $ApiInvoker){$health=& $ApiInvoker -Uri ([string]$state.ApiBaseUri+'/health') -Method Get -TimeoutSec 5}else{$health=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/health') -Method Get -TimeoutSec 5}
