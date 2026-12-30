@@ -55,7 +55,8 @@ jobs:
           if ($fixture.fixtureStatus -ne "OwnerPastedResponseAvailable_RawPromptIncomplete" -or $null -ne $fixture.provenance.rawPrompt -or $null -ne $fixture.provenance.rawPromptSha256 -or $null -ne $fixture.provenance.rawResponse -or $null -ne $fixture.provenance.rawResponseSha256) { throw "Raw prompt/API bytes must remain pending." }
           $transcription = $fixture.ownerPastedResponseTranscription
           if ($transcription.status -ne "Available_NotRawApiResponseBytes" -or $transcription.provenance.sourceIssueCommentId -ne 8233377072) { throw "Owner-pasted transcription attribution/status mismatch." }
-          $transcriptionPath = Join-Path $PWD ([string]$transcription.serialization.file -replace '/', [System.IO.Path]::DirectorySeparatorChar)
+          $transcriptionPackageRoot = Join-Path $PWD "LocalAI/Tools/RpgResponseBudgetV015"
+          $transcriptionPath = Join-Path $transcriptionPackageRoot ([string]$transcription.serialization.file -replace '/', [System.IO.Path]::DirectorySeparatorChar)
           $expectedText = [string]$transcription.text + [char]10
           $encoding = New-Object System.Text.UTF8Encoding($false)
           $expectedBytes = $encoding.GetBytes($expectedText)
