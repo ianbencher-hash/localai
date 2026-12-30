@@ -121,6 +121,10 @@ jobs:
           }
           & git fetch --no-tags origin ("refs/heads/{0}:refs/remotes/origin/{0}" -f $parentBranch)
           if ($LASTEXITCODE -ne 0) { throw "Could not fetch the accepted PM101 baseline branch." }
+          & git fetch --no-tags origin $expectedParent
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch the authorized PM101 base commit by SHA." }
+          & git cat-file -e ($expectedParent + "^{commit}")
+          if ($LASTEXITCODE -ne 0) { throw "The authorized PM101 base commit object is not available after fetch." }
           $parent = "refs/remotes/origin/" + $parentBranch
           & git merge-base --is-ancestor $expectedParent $parent
           $expectedIsAncestorExit = $LASTEXITCODE
