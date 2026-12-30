@@ -1,201 +1,241 @@
 [CmdletBinding()]
 param(
     [string]$WorkspaceRoot='C:\LocalAI',
-    [string]$PackageRoot=$PSScriptRoot
+    [string]$PackageRoot=$PSScriptRoot,
+    [switch]$TestMode,
+    [ValidateSet('AfterPrepared','AfterFirstReplacementBeforeProgress')]
+    [string]$TestFailpoint='',
+    [string]$TestFailpointMarkerPath=''
 )
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 
-function Get-BaselineDemoHash {
-    param([Parameter(Mandatory=$true)][string]$Path)
-    (Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
-}
-function Write-BaselineDemoJsonAtomic {
-    param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)]$Value)
-    $parent=Split-Path -Parent $Path
-    if(-not(Test-Path -LiteralPath $parent -PathType Container)){New-Item -ItemType Directory -Path $parent -Force|Out-Null}
-    $temp=$Path+'.tmp-'+[Guid]::NewGuid().ToString('N')
-    $json=ConvertTo-Json -InputObject $Value -Depth 30
-    [System.IO.File]::WriteAllText($temp,$json,(New-Object System.Text.UTF8Encoding($false)))
-    if(Test-Path -LiteralPath $Path -PathType Leaf){$replaceBackup=$Path+'.baseline-demo-replace-backup-'+[Guid]::NewGuid().ToString('N')
-        [System.IO.File]::Replace($temp,$Path,$replaceBackup,$true)
-        if(Test-Path -LiteralPath $replaceBackup -PathType Leaf){Remove-Item -LiteralPath $replaceBackup -Force}}
-    else{[System.IO.File]::Move($temp,$Path)}
-}
-function Get-BaselineDemoContainedPath {
-    param([string]$Root,[string]$RelativePath,[string]$Label)
-    if([string]::IsNullOrWhiteSpace($RelativePath) -or [System.IO.Path]::IsPathRooted($RelativePath) -or $RelativePath.Contains(':') -or $RelativePath -match '(^|[\\/])\.\.?([\\/]|$)'){
-        throw ($Label+' contains a rooted, traversing or non-canonical path.')
+# Bootstrap is deliberately self-contained: the shared guard is not loaded until its
+# own complete ancestor chain and final file have been checked for reparse points.
+function Assert-BaselineDemoBootstrapPath {
+    param([string]$Path)
+    $full=[System.IO.Path]::GetFullPath($Path)
+    $volumeRoot=[System.IO.Path]::GetPathRoot($full)
+    if([string]::IsNullOrWhiteSpace($volumeRoot)){throw 'Bootstrap path has no filesystem root.'}
+    $current=$volumeRoot
+    if(([System.IO.File]::GetAttributes($current) -band [System.IO.FileAttributes]::ReparsePoint) -ne 0){throw 'Bootstrap filesystem root is a reparse point.'}
+    $tail=$full.Substring($volumeRoot.Length)
+    $parts=@($tail.Split([char[]]@([System.IO.Path]::DirectorySeparatorChar,[System.IO.Path]::AltDirectorySeparatorChar),[System.StringSplitOptions]::RemoveEmptyEntries))
+    foreach($part in $parts){
+        $current=Join-Path $current $part
+        $attributes=[System.IO.File]::GetAttributes($current)
+        if(($attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0){throw ('Bootstrap rejected a reparse-point component: '+$current)}
     }
-    $full=[System.IO.Path]::GetFullPath((Join-Path $Root ($RelativePath -replace '/', [System.IO.Path]::DirectorySeparatorChar)))
-    $prefix=$Root.TrimEnd('\')+'\'
-    if(-not $full.StartsWith($prefix,[System.StringComparison]::OrdinalIgnoreCase)){throw ($Label+' escaped its allowed root.')}
-    return $full
 }
-function Restore-BaselineDemoTransaction {
-    param([string]$Root,[string]$TransactionDirectory,[string]$TransactionPath)
-    $tx=Get-Content -LiteralPath $TransactionPath -Raw -Encoding UTF8|ConvertFrom-Json
-    foreach($item in @($tx.Files)){
-        $target=Get-BaselineDemoContainedPath -Root $Root -RelativePath ([string]$item.RelativePath) -Label 'Rollback target'
-        $currentExists=Test-Path -LiteralPath $target -PathType Leaf
-        if([bool]$item.ExistedBefore){
-            $backup=Get-BaselineDemoContainedPath -Root $TransactionDirectory -RelativePath ('original/'+[string]$item.BackupRelativePath) -Label 'Rollback backup'
-            if(-not(Test-Path -LiteralPath $backup -PathType Leaf)){throw ('Original backup is missing: '+$item.RelativePath)}
-            if((Get-BaselineDemoHash -Path $backup) -cne [string]$item.OriginalSha256){throw ('Original backup hash mismatch: '+$item.RelativePath)}
-            if($currentExists){
-                $currentHash=Get-BaselineDemoHash -Path $target
-                if($currentHash -ceq [string]$item.OriginalSha256){continue}
-                if($currentHash -cne [string]$item.InstalledSha256){throw ('Rollback refused because the installed file changed after installation: '+$item.RelativePath)}
-            }else{
-                throw ('Rollback refused because an originally existing file is now missing: '+$item.RelativePath)
-            }
-            $restoreTemp=$target+'.restore-'+[Guid]::NewGuid().ToString('N')
-            Copy-Item -LiteralPath $backup -Destination $restoreTemp
-            if((Get-BaselineDemoHash -Path $restoreTemp) -cne [string]$item.OriginalSha256){throw ('Restored staging copy failed its hash: '+$item.RelativePath)}
-            $replaceBackup=$target+'.baseline-demo-replace-backup-'+[Guid]::NewGuid().ToString('N')
-            [System.IO.File]::Replace($restoreTemp,$target,$replaceBackup,$true)
-            if((Get-BaselineDemoHash -Path $target) -cne [string]$item.OriginalSha256){throw ('Rollback verification failed: '+$item.RelativePath)}
-            if(Test-Path -LiteralPath $replaceBackup -PathType Leaf){Remove-Item -LiteralPath $replaceBackup -Force}
-        }else{
-            if(-not $currentExists){continue}
-            $currentHash=Get-BaselineDemoHash -Path $target
-            if($currentHash -cne [string]$item.InstalledSha256){throw ('Rollback refused because a new file changed after installation: '+$item.RelativePath)}
-            Remove-Item -LiteralPath $target -Force
-            if(Test-Path -LiteralPath $target){throw ('Newly introduced file could not be removed: '+$item.RelativePath)}
-        }
+$scriptDirectory=[System.IO.Path]::GetFullPath($PSScriptRoot)
+[void](Assert-BaselineDemoBootstrapPath -Path $scriptDirectory)
+$filesystemGuardPath=Join-Path $scriptDirectory 'BaselineDemoFilesystem.ps1'
+[void](Assert-BaselineDemoBootstrapPath -Path $filesystemGuardPath)
+. $filesystemGuardPath
+[void](Assert-BaselineDemoNoReparsePoints -Path $filesystemGuardPath)
+
+function Invoke-BaselineDemoTestFailpoint {
+    param([string]$Name)
+    if($TestFailpoint -cne $Name){return}
+    if(-not $TestMode -or $env:LOCALAI_BASELINE_DEMO_TEST_MODE -cne 'ENABLED' -or [string]::IsNullOrWhiteSpace($TestFailpointMarkerPath)){
+        throw 'Test failpoints require explicit TestMode, the isolated test environment flag, and a marker path.'
     }
-    $tx.Status='RolledBack'
-    $tx.RolledBackAtUtc=[DateTime]::UtcNow.ToString('o')
-    Write-BaselineDemoJsonAtomic -Path $TransactionPath -Value $tx
+    $marker=[System.IO.Path]::GetFullPath($TestFailpointMarkerPath)
+    $markerParent=Split-Path -Parent $marker
+    [void](Ensure-BaselineDemoDirectory -Path $markerParent)
+    [void](Assert-BaselineDemoNoReparsePoints -Path $marker -AllowMissingTail)
+    [System.IO.File]::WriteAllText($marker,('FAILPOINT:'+ $Name),(New-Object System.Text.UTF8Encoding($false)))
+    Write-Host ('BASELINE_DEMO_TEST_FAILPOINT_REACHED: '+$Name) -ForegroundColor Yellow
+    while($true){Start-Sleep -Milliseconds 250}
+}
+if(($TestMode -or -not [string]::IsNullOrWhiteSpace($TestFailpoint) -or -not [string]::IsNullOrWhiteSpace($TestFailpointMarkerPath)) -and
+   ($env:LOCALAI_BASELINE_DEMO_TEST_MODE -cne 'ENABLED' -or -not $TestMode -or [string]::IsNullOrWhiteSpace($TestFailpoint))){
+    throw 'Test-only parameters are inert unless invoked by the isolated adversarial test harness.'
 }
 
 $workspace=[System.IO.Path]::GetFullPath($WorkspaceRoot)
 $package=[System.IO.Path]::GetFullPath($PackageRoot)
-if(-not(Test-Path -LiteralPath $workspace -PathType Container)){throw ('Workspace root does not exist: '+$workspace)}
-$workspaceItem=Get-Item -LiteralPath $workspace -Force
-if(($workspaceItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0){throw 'Workspace root must not be a reparse point.'}
-if(-not(Test-Path -LiteralPath $package -PathType Container)){throw ('Package root does not exist: '+$package)}
-$manifestPath=Join-Path $package 'manifest.json'
-if(-not(Test-Path -LiteralPath $manifestPath -PathType Leaf)){throw 'Package manifest.json is missing.'}
-$manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8|ConvertFrom-Json
-if([int]$manifest.SchemaVersion -ne 1 -or [string]$manifest.PackageId -cne 'LOCALAI_BASELINE_QWEN_RPG_DEMO' -or [string]$manifest.PackageVersion -cne '0.1.0'){throw 'Baseline demo package identity, version or schema mismatch.'}
-$expectedPaths=@(
-    'Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1',
-    'Launcher/Modules/Qwen35Inference/Qwen36BaselineConversationStore.ps1',
-    'Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1',
-    'Launcher/Modules/Qwen35Inference/Qwen36BaselineCampaignStore.ps1',
-    'Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1',
-    'Launcher/Modules/Qwen35Inference/run.ps1',
-    'Launcher/Modules/Qwen35Inference/module.json'
-)
+if($package.TrimEnd('\') -ine $scriptDirectory.TrimEnd('\')){throw 'PackageRoot must be the directory containing this installer and its shared filesystem guard.'}
+[void](Assert-BaselineDemoNoReparsePoints -Path $workspace)
+if(-not [System.IO.Directory]::Exists($workspace)){throw ('Workspace root does not exist: '+$workspace)}
+[void](Assert-BaselineDemoNoReparsePoints -Path $package)
+if(-not [System.IO.Directory]::Exists($package)){throw ('Package root does not exist: '+$package)}
+
+$manifestPath=Get-BaselineDemoContainedPath -Root $package -RelativePath 'manifest.json' -Label 'Package manifest'
+if(-not [System.IO.File]::Exists($manifestPath)){throw 'Package manifest.json is missing.'}
+$manifest=Read-BaselineDemoJsonSafe -Path $manifestPath
+if([int]$manifest.SchemaVersion -ne 1 -or
+   [string]$manifest.PackageId -cne $script:BaselineDemoPackageId -or
+   [string]$manifest.PackageVersion -cne $script:BaselineDemoPackageVersion -or
+   [string]$manifest.SourceBranch -cne 'baseline-qwen-chat-rpg-2026-12-29' -or
+   [string]$manifest.SourceCommit -notmatch '^[0-9a-fA-F]{40}$' -or
+   [string]$manifest.AcceptedQwenSourceCommit -cne '0e7a6c3e71adb3b00257f99ff5cf581f9f872cde'){
+    throw 'Baseline demo package identity, version, source or schema mismatch.'
+}
+$manifestHash=Get-BaselineDemoHash -Path $manifestPath
+$helperRecord=@($manifest.SupportFiles|Where-Object{[string]$_.Path -ceq 'BaselineDemoFilesystem.ps1'})
+if($helperRecord.Count -ne 1){throw 'Manifest must identify exactly one shared filesystem-guard support file.'}
+$helperInfo=Get-Item -LiteralPath $filesystemGuardPath -Force
+if([Int64]$helperInfo.Length -ne [Int64]$helperRecord[0].Bytes -or
+   (Get-BaselineDemoHash -Path $filesystemGuardPath) -cne ([string]$helperRecord[0].Sha256).ToLowerInvariant()){
+    throw 'Loaded filesystem guard does not match the package support-file hash.'
+}
+
+$expectedPaths=@($script:BaselineDemoPayloadPaths)
 $entries=@($manifest.PayloadFiles)
 $manifestPaths=@($entries|ForEach-Object{[string]$_.Path})
-if($entries.Count -ne $expectedPaths.Count -or @($manifestPaths|Select-Object -Unique).Count -ne $expectedPaths.Count){throw 'Baseline demo package must contain exactly seven unique allowlisted module files.'}
+if($entries.Count -ne 7 -or @($manifestPaths|Select-Object -Unique).Count -ne 7){throw 'Baseline demo package must contain exactly seven unique allowlisted module files.'}
 foreach($expected in $expectedPaths){if($manifestPaths -cnotcontains $expected){throw ('Baseline package omitted an allowlisted file: '+$expected)}}
+$entryByPath=@{}
 foreach($entry in $entries){
     $relative=[string]$entry.Path
-    if($relative -notin $expectedPaths){throw ('Package contains an unapproved payload path: '+$relative)}
+    if($relative -cnotin $expectedPaths){throw ('Package contains an unapproved payload path: '+$relative)}
+    if([string]$entry.Sha256 -notmatch '^[0-9a-fA-F]{64}$' -or [Int64]$entry.Bytes -lt 0){throw ('Payload metadata is malformed: '+$relative)}
+    $entryByPath[$relative]=$entry
     $payloadPath=Get-BaselineDemoContainedPath -Root (Join-Path $package 'payload') -RelativePath $relative -Label 'Package payload'
-    if(-not(Test-Path -LiteralPath $payloadPath -PathType Leaf)){throw ('Package payload is missing: '+$relative)}
-    $info=Get-Item -LiteralPath $payloadPath -Force
-    if(($info.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0){throw ('Package payload cannot be a reparse point: '+$relative)}
-    if([Int64]$info.Length -ne [Int64]$entry.Bytes -or (Get-BaselineDemoHash -Path $payloadPath) -cne ([string]$entry.Sha256).ToLowerInvariant()){throw ('Package payload integrity mismatch: '+$relative)}
+    if(-not [System.IO.File]::Exists($payloadPath)){throw ('Package payload is missing: '+$relative)}
+    $payloadInfo=Get-Item -LiteralPath $payloadPath -Force
+    if(($payloadInfo.Attributes -band [System.IO.FileAttributes]::Directory) -ne 0 -or
+       [Int64]$payloadInfo.Length -ne [Int64]$entry.Bytes -or
+       (Get-BaselineDemoHash -Path $payloadPath) -cne ([string]$entry.Sha256).ToLowerInvariant()){
+        throw ('Package payload integrity mismatch: '+$relative)
+    }
 }
-# Verify all module-required dependencies after combining current files and the incoming payload.
-$moduleEntry=$entries|Where-Object{$_.Path -eq 'Launcher/Modules/Qwen35Inference/module.json'}|Select-Object -First 1
-$modulePayload=Get-BaselineDemoContainedPath -Root (Join-Path $package 'payload') -RelativePath ([string]$moduleEntry.Path) -Label 'Module manifest'
-$module=Get-Content -LiteralPath $modulePayload -Raw -Encoding UTF8|ConvertFrom-Json
+$modulePayload=Get-BaselineDemoContainedPath -Root (Join-Path $package 'payload') -RelativePath 'Launcher/Modules/Qwen35Inference/module.json' -Label 'Module manifest'
+$module=Read-BaselineDemoJsonSafe -Path $modulePayload
 foreach($required in @($module.RequiredPaths)){
-    $requiredPath=Get-BaselineDemoContainedPath -Root $workspace -RelativePath ([string]$required) -Label 'Module prerequisite'
-    $relativeFromPackage=Join-Path (Join-Path $package 'payload') ([string]$required)
-    if(-not(Test-Path -LiteralPath $requiredPath -PathType Leaf) -and -not(Test-Path -LiteralPath $relativeFromPackage -PathType Leaf)){
+    $relative=[string]$required -replace '\\','/'
+    Assert-BaselineDemoRelativePath -RelativePath $relative -Label 'Module prerequisite'
+    $targetRequired=Get-BaselineDemoContainedPath -Root $workspace -RelativePath $relative -Label 'Module prerequisite'
+    $packagedRequired=Get-BaselineDemoContainedPath -Root (Join-Path $package 'payload') -RelativePath $relative -Label 'Packaged module prerequisite' -AllowMissingTail
+    if(-not [System.IO.File]::Exists($targetRequired) -and -not [System.IO.File]::Exists($packagedRequired)){
         throw ('Qwen module prerequisite is missing from both target and package: '+$required)
     }
 }
 
 $installId=[Guid]::NewGuid().ToString('N')
-$transactionRoot=Join-Path $workspace 'Tools\BaselineDemo\Backups'
-$transactionDirectory=Join-Path $transactionRoot $installId
+$backupRoot=Join-Path $workspace 'Tools\BaselineDemo\Backups'
+$transactionDirectory=Join-Path $backupRoot $installId
 $backupFiles=Join-Path $transactionDirectory 'original'
-$stageRoot=Join-Path $workspace ('Tools\BaselineDemo\Staging\'+$installId)
-New-Item -ItemType Directory -Path $backupFiles -Force|Out-Null
-New-Item -ItemType Directory -Path $stageRoot -Force|Out-Null
+$stagingBase=Join-Path $workspace 'Tools\BaselineDemo\Staging'
+$stageRoot=Join-Path $stagingBase $installId
+[void](Ensure-BaselineDemoDirectory -Path $backupFiles)
+[void](Ensure-BaselineDemoDirectory -Path $stageRoot)
 $fileRecords=New-Object System.Collections.ArrayList
+$transactionPath=Join-Path $transactionDirectory 'transaction.json'
+$transaction=$null
 try{
-    foreach($entry in $entries){
-        $relative=[string]$entry.Path
-        $target=Get-BaselineDemoContainedPath -Root $workspace -RelativePath $relative -Label 'Install target'
+    foreach($relative in $expectedPaths){
+        $entry=$entryByPath[$relative]
+        $target=Get-BaselineDemoContainedPath -Root $workspace -RelativePath $relative -Label 'Install target' -AllowMissingTail
         $payloadPath=Get-BaselineDemoContainedPath -Root (Join-Path $package 'payload') -RelativePath $relative -Label 'Install payload'
-        $parent=Split-Path -Parent $target
-        if(-not(Test-Path -LiteralPath $parent -PathType Container)){New-Item -ItemType Directory -Path $parent -Force|Out-Null}
-        $targetExists=Test-Path -LiteralPath $target -PathType Leaf
+        $targetParent=Split-Path -Parent $target
+        [void](Ensure-BaselineDemoDirectory -Path $targetParent)
+        [void](Assert-BaselineDemoNoReparsePoints -Path $target -AllowMissingTail)
+        $targetExists=[System.IO.File]::Exists($target)
         $originalHash=''
-        $backupRelative=$relative
+        $originalBytes=[Int64]-1
         if($targetExists){
-            $targetItem=Get-Item -LiteralPath $target -Force
-            if(($targetItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0){throw ('Install target cannot be a reparse point: '+$relative)}
+            $targetInfo=Get-Item -LiteralPath $target -Force
+            if(($targetInfo.Attributes -band [System.IO.FileAttributes]::Directory) -ne 0){throw ('Install target is not a file: '+$relative)}
             $originalHash=Get-BaselineDemoHash -Path $target
-            $backupPath=Get-BaselineDemoContainedPath -Root $backupFiles -RelativePath $backupRelative -Label 'Backup target'
-            $backupParent=Split-Path -Parent $backupPath
-            if(-not(Test-Path -LiteralPath $backupParent -PathType Container)){New-Item -ItemType Directory -Path $backupParent -Force|Out-Null}
-            Copy-Item -LiteralPath $target -Destination $backupPath
-            if((Get-BaselineDemoHash -Path $backupPath) -cne $originalHash){throw ('Backup verification failed: '+$relative)}
+            $originalBytes=[Int64]$targetInfo.Length
+            $backupPath=Get-BaselineDemoContainedPath -Root $backupFiles -RelativePath $relative -Label 'Original backup target' -AllowMissingTail
+            [void](Ensure-BaselineDemoDirectory -Path (Split-Path -Parent $backupPath))
+            Copy-BaselineDemoFileSafe -Source $target -Destination $backupPath
+            if((Get-BaselineDemoHash -Path $backupPath) -cne $originalHash){throw ('Original backup verification failed: '+$relative)}
         }
-        $stagePath=Get-BaselineDemoContainedPath -Root $stageRoot -RelativePath $relative -Label 'Staging target'
-        $stageParent=Split-Path -Parent $stagePath
-        if(-not(Test-Path -LiteralPath $stageParent -PathType Container)){New-Item -ItemType Directory -Path $stageParent -Force|Out-Null}
-        Copy-Item -LiteralPath $payloadPath -Destination $stagePath
-        if((Get-BaselineDemoHash -Path $stagePath) -cne ([string]$entry.Sha256).ToLowerInvariant()){throw ('Staged payload hash mismatch: '+$relative)}
-        [void]$fileRecords.Add([pscustomobject]@{RelativePath=$relative;ExistedBefore=$targetExists;OriginalSha256=$originalHash;BackupRelativePath=$backupRelative;InstalledSha256=([string]$entry.Sha256).ToLowerInvariant();Bytes=[Int64]$entry.Bytes})
+        $stagePath=Get-BaselineDemoContainedPath -Root $stageRoot -RelativePath $relative -Label 'Staging target' -AllowMissingTail
+        [void](Ensure-BaselineDemoDirectory -Path (Split-Path -Parent $stagePath))
+        Copy-BaselineDemoFileSafe -Source $payloadPath -Destination $stagePath
+        if((Get-BaselineDemoHash -Path $stagePath) -cne ([string]$entry.Sha256).ToLowerInvariant()){throw ('Staged payload verification failed: '+$relative)}
+        [void]$fileRecords.Add([pscustomobject]@{
+            RelativePath=$relative
+            BackupRelativePath=$relative
+            ExistedBefore=[bool]$targetExists
+            OriginalSha256=$originalHash
+            OriginalBytes=$originalBytes
+            InstalledSha256=([string]$entry.Sha256).ToLowerInvariant()
+            InstalledBytes=[Int64]$entry.Bytes
+            InstallProgress='Pending'
+            RollbackProgress='Pending'
+        })
     }
     $transaction=[pscustomobject]@{
-        SchemaVersion=1
-        PackageId=[string]$manifest.PackageId
+        SchemaVersion=$script:BaselineDemoTransactionSchemaVersion
+        PackageId=$script:BaselineDemoPackageId
+        PackageVersion=$script:BaselineDemoPackageVersion
         InstallId=$installId
-        SourceCommit=[string]$manifest.SourceCommit
         WorkspaceRoot=$workspace
+        SourceCommit=[string]$manifest.SourceCommit
+        PackageManifestSha256=$manifestHash
+        FilesystemHelperSha256=([string]$helperRecord[0].Sha256).ToLowerInvariant()
         Status='Prepared'
         PreparedAtUtc=[DateTime]::UtcNow.ToString('o')
         InstalledAtUtc=''
+        RollingBackAtUtc=''
         RolledBackAtUtc=''
         Files=@($fileRecords.ToArray())
     }
-    $transactionPath=Join-Path $transactionDirectory 'transaction.json'
     Write-BaselineDemoJsonAtomic -Path $transactionPath -Value $transaction
-    foreach($record in $transaction.Files){
+    Invoke-BaselineDemoTestFailpoint -Name 'AfterPrepared'
+    $transaction.Status='Installing'
+    Write-BaselineDemoJsonAtomic -Path $transactionPath -Value $transaction
+
+    for($index=0;$index -lt $transaction.Files.Count;$index++){
+        $record=$transaction.Files[$index]
         $relative=[string]$record.RelativePath
-        $target=Get-BaselineDemoContainedPath -Root $workspace -RelativePath $relative -Label 'Install target'
-        $stagePath=Get-BaselineDemoContainedPath -Root $stageRoot -RelativePath $relative -Label 'Staging target'
-        if(Test-Path -LiteralPath $target -PathType Leaf){
-            $temp=$target+'.baseline-demo-new-'+$installId
-            Copy-Item -LiteralPath $stagePath -Destination $temp
-            if((Get-BaselineDemoHash -Path $temp) -cne [string]$record.InstalledSha256){throw ('Final staging hash mismatch: '+$relative)}
-            $replaceBackup=$target+'.baseline-demo-replace-backup-'+$installId
+        $target=Get-BaselineDemoContainedPath -Root $workspace -RelativePath $relative -Label 'Install target' -AllowMissingTail
+        $stagePath=Get-BaselineDemoContainedPath -Root $stageRoot -RelativePath $relative -Label 'Staged source'
+        $currentExists=[System.IO.File]::Exists($target)
+        if([bool]$record.ExistedBefore){
+            if(-not $currentExists -or (Get-BaselineDemoHash -Path $target) -cne [string]$record.OriginalSha256){throw ('Install target changed after backup; refusing replacement: '+$relative)}
+        }elseif($currentExists){throw ('A file appeared at a previously absent install target: '+$relative)}
+        $temp=$target+'.install-'+$installId
+        [void](Assert-BaselineDemoNoReparsePoints -Path $stagePath)
+        [void](Assert-BaselineDemoNoReparsePoints -Path (Split-Path -Parent $target))
+        [void](Assert-BaselineDemoNoReparsePoints -Path $temp -AllowMissingTail)
+        Copy-BaselineDemoFileSafe -Source $stagePath -Destination $temp
+        if((Get-BaselineDemoHash -Path $temp) -cne [string]$record.InstalledSha256){throw ('Install staging hash mismatch: '+$relative)}
+        if($currentExists){
+            $replaceBackup=$target+'.install-replacement-backup-'+$installId
+            [void](Assert-BaselineDemoNoReparsePoints -Path $target)
+            [void](Assert-BaselineDemoNoReparsePoints -Path $replaceBackup -AllowMissingTail)
             [System.IO.File]::Replace($temp,$target,$replaceBackup,$true)
+            if((Get-BaselineDemoHash -Path $replaceBackup) -cne [string]$record.OriginalSha256){throw ('Replacement backup hash mismatch: '+$relative)}
+            Remove-BaselineDemoFileSafe -Path $replaceBackup
         }else{
-            $temp=$target+'.baseline-demo-new-'+$installId
-            Copy-Item -LiteralPath $stagePath -Destination $temp
-            if((Get-BaselineDemoHash -Path $temp) -cne [string]$record.InstalledSha256){throw ('Final staging hash mismatch: '+$relative)}
+            [void](Assert-BaselineDemoNoReparsePoints -Path $target -AllowMissingTail)
             [System.IO.File]::Move($temp,$target)
         }
-        if((Get-BaselineDemoHash -Path $target) -cne [string]$record.InstalledSha256){throw ('Installed file failed SHA-256 verification: '+$relative)}
-        if(Test-Path -LiteralPath ($target+'.baseline-demo-replace-backup-'+$installId) -PathType Leaf){Remove-Item -LiteralPath ($target+'.baseline-demo-replace-backup-'+$installId) -Force}
+        if((Get-BaselineDemoHash -Path $target) -cne [string]$record.InstalledSha256){throw ('Installed file hash mismatch: '+$relative)}
+        if($index -eq 0){Invoke-BaselineDemoTestFailpoint -Name 'AfterFirstReplacementBeforeProgress'}
+        $record.InstallProgress='Installed'
+        Write-BaselineDemoJsonAtomic -Path $transactionPath -Value $transaction
     }
     foreach($required in @($module.RequiredPaths)){
-        $requiredPath=Get-BaselineDemoContainedPath -Root $workspace -RelativePath ([string]$required) -Label 'Post-install module prerequisite'
-        if(-not(Test-Path -LiteralPath $requiredPath -PathType Leaf)){throw ('Post-install Qwen module prerequisite missing: '+$required)}
+        $relative=[string]$required -replace '\\','/'
+        $requiredPath=Get-BaselineDemoContainedPath -Root $workspace -RelativePath $relative -Label 'Post-install module prerequisite'
+        if(-not [System.IO.File]::Exists($requiredPath)){throw ('Post-install Qwen module prerequisite missing: '+$required)}
     }
     $transaction.Status='Installed'
     $transaction.InstalledAtUtc=[DateTime]::UtcNow.ToString('o')
     Write-BaselineDemoJsonAtomic -Path $transactionPath -Value $transaction
-    Write-Host ('Baseline Qwen RPG demo installed transactionally. InstallId: '+$installId) -ForegroundColor Green
-    Write-Host ('Backup: '+$transactionDirectory) -ForegroundColor DarkGray
+    Remove-BaselineDemoDirectoryTreeSafe -Path $stageRoot
+    Write-Host ('Baseline Qwen RPG demo installed. Package v0.1.1. InstallId: '+$installId) -ForegroundColor Green
+    Write-Host ('Transaction: '+$transactionDirectory) -ForegroundColor DarkGray
     Write-Output $installId
 }catch{
-    if(Test-Path -LiteralPath (Join-Path $transactionDirectory 'transaction.json') -PathType Leaf){
-        try{Restore-BaselineDemoTransaction -Root $workspace -TransactionDirectory $transactionDirectory -TransactionPath (Join-Path $transactionDirectory 'transaction.json')}catch{Write-Warning ('Automatic rollback also failed: '+$_.Exception.Message)}
+    if([System.IO.File]::Exists($transactionPath)){
+        try{
+            $rollbackScript=Join-Path $scriptDirectory 'Rollback-BaselineDemo.ps1'
+            [void](Assert-BaselineDemoNoReparsePoints -Path $rollbackScript)
+            & $rollbackScript -WorkspaceRoot $workspace -InstallId $installId | Out-Null
+        }catch{Write-Warning ('Automatic recovery did not complete; transaction and backups are retained: '+$_.Exception.Message)}
     }
     throw
 }finally{
-    if(Test-Path -LiteralPath $stageRoot -PathType Container){Remove-Item -LiteralPath $stageRoot -Recurse -Force -ErrorAction SilentlyContinue}
+    if($null -ne $transaction -and $transaction.Status -in @('Installed','RolledBack') -and [System.IO.Directory]::Exists($stageRoot)){
+        try{Remove-BaselineDemoDirectoryTreeSafe -Path $stageRoot}catch{Write-Warning ('Staging cleanup was deferred: '+$_.Exception.Message)}
+    }
 }
