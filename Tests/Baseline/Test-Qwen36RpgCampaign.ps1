@@ -102,9 +102,10 @@ try {
     $timelineAfter=Confirm-Qwen36RpgStateProposal -CampaignId $id -ProposalId $timelineStored.ProposalId -Confirmation 'CONFIRM' -BasePath $root
     Assert-True ($timelineAfter.Projection.ChronologyStatus -eq 'PartiallyKnown' -and @($timelineAfter.Projection.Chronology).Count -eq 1 -and $timelineAfter.Projection.Chronology[0].TimeStatus -eq 'Approximate') 'Chronology preserves approximate time and source evidence without inventing an absolute clock.'
 
-    $positionNarrationEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'CampaignTurnCompleted' -Data ([ordered]@{Narration='Mara stands beside the cantina entrance.'}) -OperationId 'mara-position-evidence' -BasePath $root
+    $positionNarrationEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'NarrationEvidenceRecorded' -Data ([ordered]@{Narration='Mara stands beside the cantina entrance.'}) -OperationId 'mara-position-evidence' -BasePath $root
     $maraPosition=[ordered]@{operation='SetCharacterPosition';data=[ordered]@{CharacterName='Mara';Position='cantina entrance';PresenceStatus='Present'};source_event_ids=@([string]$positionNarrationEvent.EventId);evidence_quote='Mara stands beside the cantina entrance'}
     $maraPositionStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $maraPosition -BasePath $root
+    Assert-True ($maraPositionStored.Status -eq 'PendingConfirmation') 'NPC position proposal is source-backed and awaits confirmation.'
     $positionAfter=Confirm-Qwen36RpgStateProposal -CampaignId $id -ProposalId $maraPositionStored.ProposalId -Confirmation 'CONFIRM' -BasePath $root
     Assert-True (@($positionAfter.Projection.CharacterPositions|Where-Object{$_.CharacterName -eq 'Mara' -and $_.Position -eq 'Cantina entrance'}).Count -eq 1) 'NPC position requires source-backed proposal and explicit user confirmation.'
     $dalenPosition=[ordered]@{operation='SetCharacterPosition';data=[ordered]@{CharacterName='Dalen';Position='cantina entrance';PresenceStatus='Present'};source_event_ids=@([string]$positionNarrationEvent.EventId);evidence_quote='Mara stands beside the cantina entrance'}
