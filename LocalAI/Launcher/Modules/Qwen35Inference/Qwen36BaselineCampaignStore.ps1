@@ -245,7 +245,7 @@ function Store-Qwen36RpgStateProposal {
     $c=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
     $v=Test-Qwen36RpgStateProposal -Proposal $Proposal -Events $c.Events -Projection $c.Projection
     $id=[Guid]::NewGuid().ToString('N')
-    $record=[ordered]@{ProposalId=$id;Operation=$v.Operation;Data=$v.Data;SourceEventIds=$v.SourceEventIds;EvidenceQuote=$v.EvidenceQuote;Status=$(if($v.Valid){'PendingConfirmation'}else{'Invalid'});RequiresUserConfirmation=$true;ValidationErrors=@($v.Errors);CreatedAtUtc=[DateTime]::UtcNow.ToString('o')}
+    $record=[ordered]@{ProposalId=$id;Operation=$v.Operation;Data=$v.Data;SourceEventIds=$v.SourceEventIds;EvidenceQuote=$v.EvidenceQuote;Status=$(if($v.Valid){'PendingConfirmation'}else{'Invalid'});RequiresUserConfirmation=$true;ValidationErrors=@($v.Errors);CreatedAtUtc=[DateTime]::UtcNow.ToString('o');UpdatedAtUtc=[DateTime]::UtcNow.ToString('o');StatusReason=''}
     [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalStored' -Data ([ordered]@{Proposal=$record}) -OperationId ('proposal-stored-'+$id) -BasePath $BasePath)
     [pscustomobject]$record
 }
