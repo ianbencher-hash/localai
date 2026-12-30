@@ -184,16 +184,30 @@ function Assert-OutsideTreeHashes {
 function Start-TestInstallerFailpoint {
     param([string]$Workspace,[string]$Package,[string]$Failpoint,[string]$MarkerPath)
     $installerPath=Join-Path $Package 'Install-BaselineDemo.ps1'
-    $arguments='-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$installerPath+'" -WorkspaceRoot "'+$Workspace+'" -TestMode -TestFailpoint '+$Failpoint+' -TestFailpointMarkerPath "'+$MarkerPath+'"'
+    $stdoutPath=$MarkerPath+'.stdout.log'
+    $stderrPath=$MarkerPath+'.stderr.log'
+    $arguments=@(
+        '-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
+        '-File','"'+$installerPath+'"',
+        '-WorkspaceRoot','"'+$Workspace+'"',
+        '-TestMode',
+        '-TestFailpoint',$Failpoint,
+        '-TestFailpointMarkerPath','"'+$MarkerPath+'"'
+    )
     $prior=$env:LOCALAI_BASELINE_DEMO_TEST_MODE
     $env:LOCALAI_BASELINE_DEMO_TEST_MODE='ENABLED'
     $process=$null
     try{
-        $process=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $arguments -PassThru -WindowStyle Hidden
+        $process=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $arguments -WorkingDirectory $Package -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
         $seen=$false
         for($i=0;$i -lt 300;$i++){
             if([System.IO.File]::Exists($MarkerPath)){$seen=$true;break}
-            if($process.HasExited){throw ('Installer child exited before failpoint '+$Failpoint+' with code '+$process.ExitCode)}
+            if($process.HasExited){
+                $out='';$err=''
+                if(Test-Path -LiteralPath $stdoutPath){$out=Get-Content -LiteralPath $stdoutPath -Raw}
+                if(Test-Path -LiteralPath $stderrPath){$err=Get-Content -LiteralPath $stderrPath -Raw}
+                throw ('Installer child exited before failpoint '+$Failpoint+' with code '+$process.ExitCode+'. stdout='+$out+' stderr='+$err)
+            }
             Start-Sleep -Milliseconds 50
         }
         Assert-CrashTrue $seen ('Installer child reached hard-interruption failpoint '+$Failpoint)
