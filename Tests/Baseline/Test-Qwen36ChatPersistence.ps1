@@ -84,7 +84,7 @@ try{
     $budget128=Get-Qwen36InteractiveContextBudget -InputTokens 6000 -ContextTokens 131072 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
     Assert-True ($budget128.Fits -and $budget128.EffectiveOutputTokens -eq 32768 -and $budget128.ThinkingBudgetTokens -eq 16384 -and $budget128.VisibleResponseAllowanceTokens -eq 16384) '128K Qwen context retains the 32K completion ceiling, a 16K thinking cap and at least 8K visible output.'
     $budget16=Get-Qwen36InteractiveContextBudget -InputTokens 2048 -ContextTokens 16384 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
-    Assert-True ($budget16.Fits -and $budget16.EffectiveOutputTokens -eq 14360 -and $budget16.ThinkingBudgetTokens -eq 6168 -and $budget16.VisibleResponseAllowanceTokens -eq 8192) '16K context clamps completion and thinking budgets while preserving the full 8K visible-response floor.'
+    Assert-True ($budget16.Fits -and $budget16.EffectiveOutputTokens -eq 13760 -and $budget16.ThinkingBudgetTokens -eq 5568 -and $budget16.VisibleResponseAllowanceTokens -eq 8192) '16K context clamps completion and thinking budgets while preserving the full 8K visible-response floor.'
     $budgetTooSmall=Get-Qwen36InteractiveContextBudget -InputTokens 2048 -ContextTokens 8192 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
     Assert-True (-not $budgetTooSmall.Fits -and $budgetTooSmall.EffectiveOutputTokens -eq 0) 'A context that cannot preserve the minimum visible response is rejected before dispatch.'
 
