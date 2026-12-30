@@ -78,7 +78,7 @@ if(-not(Test-Path -LiteralPath $package -PathType Container)){throw ('Package ro
 $manifestPath=Join-Path $package 'manifest.json'
 if(-not(Test-Path -LiteralPath $manifestPath -PathType Leaf)){throw 'Package manifest.json is missing.'}
 $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8|ConvertFrom-Json
-if([int]$manifest.SchemaVersion -ne 1 -or [string]$manifest.PackageId -cne 'LOCALAI_BASELINE_QWEN_RPG_DEMO'){throw 'Baseline demo package identity/schema mismatch.'}
+if([int]$manifest.SchemaVersion -ne 1 -or [string]$manifest.PackageId -cne 'LOCALAI_BASELINE_QWEN_RPG_DEMO' -or [string]$manifest.PackageVersion -cne '0.1.0'){throw 'Baseline demo package identity, version or schema mismatch.'}
 $expectedPaths=@(
     'Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1',
     'Launcher/Modules/Qwen35Inference/Qwen36BaselineConversationStore.ps1',
