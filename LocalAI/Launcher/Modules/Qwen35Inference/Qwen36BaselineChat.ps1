@@ -237,6 +237,117 @@ function Invoke-Qwen36InteractiveHttpRequest {
     }
 }
 
+function Invoke-Qwen36InteractiveStreamingHttpRequest {
+    param(
+        [Parameter(Mandatory=$true)][string]$Uri,
+        [Parameter(Mandatory=$true)][byte[]]$RequestBytes,
+        [int]$TimeoutSeconds=3600,
+        [scriptblock]$OnBytesCommitted=$null,
+        [scriptblock]$ProgressCallback=$null,
+        [string]$ApiBaseUri=''
+    )
+    $request=[System.Net.HttpWebRequest]::Create($Uri)
+    $request.Method='POST'
+    $request.ContentType='application/json; charset=utf-8'
+    $request.Accept='text/event-stream'
+    $request.UserAgent='LocalAI-Qwen36-RPG/1'
+    $request.Timeout=$TimeoutSeconds*1000
+    $request.ReadWriteTimeout=$TimeoutSeconds*1000
+    $request.AllowAutoRedirect=$false
+    $request.Proxy=$null
+    $request.ContentLength=[Int64]$RequestBytes.Length
+    $stream=$null;$response=$null;$reader=$null
+    $watch=[System.Diagnostics.Stopwatch]::StartNew()
+    $content=New-Object System.Text.StringBuilder
+    $reasoning=New-Object System.Text.StringBuilder
+    $finishReason=''
+    $usage=$null
+    $timings=$null
+    $httpStatus=0
+    $firstVisibleToken=$false
+    $lastSlotPoll=[DateTime]::MinValue
+    try{
+        $stream=$request.GetRequestStream()
+        $stream.Write($RequestBytes,0,$RequestBytes.Length)
+        $stream.Flush()
+        if($null -ne $OnBytesCommitted){& $OnBytesCommitted -ByteCount $RequestBytes.Length}
+        $stream.Dispose();$stream=$null
+        $response=[System.Net.HttpWebResponse]$request.GetResponse()
+        $httpStatus=[int]$response.StatusCode
+        $reader=New-Object System.IO.StreamReader($response.GetResponseStream(),[System.Text.Encoding]::UTF8,$true)
+        while($true){
+            $readTask=$reader.ReadLineAsync()
+            while(-not $readTask.Wait(500)){
+                $slotProgress=$null
+                if(-not [string]::IsNullOrWhiteSpace($ApiBaseUri) -and (([DateTime]::UtcNow-$lastSlotPoll).TotalSeconds -ge 2)){
+                    $lastSlotPoll=[DateTime]::UtcNow
+                    try{
+                        $slots=Invoke-RestMethod -Uri ($ApiBaseUri.TrimEnd('/')+'/slots') -Method Get -TimeoutSec 1
+                        $slotItems=@($slots)
+                        if($slotItems.Count -gt 0){
+                            $nPrompt=[int](Get-Qwen36InteractiveProperty -Object $slotItems[0] -Name 'n_prompt_tokens' -Default 0)
+                            $nProcessed=[int](Get-Qwen36InteractiveProperty -Object $slotItems[0] -Name 'n_prompt_tokens_processed' -Default 0)
+                            if($nPrompt -gt 0){$slotProgress=[pscustomobject]@{PromptTokens=$nPrompt;PromptTokensProcessed=$nProcessed;PrefillPercent=[Math]::Min(100,[Math]::Max(0,[int](100.0*$nProcessed/$nPrompt)))}}
+                        }
+                    }catch{}
+                }
+                if($null -ne $ProgressCallback){
+                    $stage=if($firstVisibleToken){'Generating response'}else{'Prompt prefill / waiting for first visible token'}
+                    & $ProgressCallback ([pscustomobject]@{Stage=$stage;ElapsedSeconds=$watch.Elapsed.TotalSeconds;GeneratedCharacters=$content.Length;Prefill=$slotProgress})
+                }
+            }
+            $line=$readTask.GetAwaiter().GetResult()
+            if($null -eq $line){break}
+            if([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith(':')){continue}
+            if(-not $line.StartsWith('data:')){continue}
+            $data=$line.Substring(5).Trim()
+            if($data -ceq '[DONE]'){break}
+            if([string]::IsNullOrWhiteSpace($data)){continue}
+            try{$chunk=ConvertFrom-Json -InputObject $data -ErrorAction Stop}catch{throw ('RustingStrata returned a malformed streamed data frame: '+$_.Exception.Message)}
+            $chunkUsage=Get-Qwen36InteractiveProperty -Object $chunk -Name 'usage' -Default $null
+            if($null -ne $chunkUsage){$usage=$chunkUsage}
+            $chunkTimings=Get-Qwen36InteractiveProperty -Object $chunk -Name 'timings' -Default $null
+            if($null -ne $chunkTimings){$timings=$chunkTimings}
+            foreach($choice in @(Get-Qwen36InteractiveProperty -Object $chunk -Name 'choices' -Default @())){
+                $delta=Get-Qwen36InteractiveProperty -Object $choice -Name 'delta' -Default $null
+                if($null -ne $delta){
+                    $visibleDelta=[string](Get-Qwen36InteractiveProperty -Object $delta -Name 'content' -Default '')
+                    $reasoningDelta=[string](Get-Qwen36InteractiveProperty -Object $delta -Name 'reasoning_content' -Default '')
+                    if(-not [string]::IsNullOrEmpty($visibleDelta)){[void]$content.Append($visibleDelta);$firstVisibleToken=$true}
+                    if(-not [string]::IsNullOrEmpty($reasoningDelta)){[void]$reasoning.Append($reasoningDelta)}
+                }
+                $candidateFinish=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '')
+                if(-not [string]::IsNullOrWhiteSpace($candidateFinish)){$finishReason=$candidateFinish}
+            }
+            if($null -ne $ProgressCallback){
+                $stage=if($firstVisibleToken){'Generating response'}else{'Prompt prefill / model reasoning'}
+                & $ProgressCallback ([pscustomobject]@{Stage=$stage;ElapsedSeconds=$watch.Elapsed.TotalSeconds;GeneratedCharacters=$content.Length;Prefill=$null})
+            }
+        }
+        $message=[ordered]@{role='assistant';content=$content.ToString()}
+        if($reasoning.Length -gt 0){$message.reasoning_content=$reasoning.ToString()}
+        $finalChoice=[ordered]@{index=0;message=$message;finish_reason=$finishReason}
+        $payload=[ordered]@{choices=@($finalChoice)}
+        if($null -ne $usage){$payload.usage=$usage}
+        if($null -ne $timings){$payload.timings=$timings}
+        $body=ConvertTo-Json -InputObject $payload -Depth 30 -Compress
+        return [pscustomobject]@{HttpStatus=$httpStatus;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=$response.Headers;Streamed=$true;ElapsedSeconds=$watch.Elapsed.TotalSeconds}
+    } catch [System.Net.WebException] {
+        if($null -ne $_.Exception.Response){
+            $errorResponse=[System.Net.HttpWebResponse]$_.Exception.Response
+            $status=[int]$errorResponse.StatusCode;$headers=$errorResponse.Headers
+            $errorReader=New-Object System.IO.StreamReader($errorResponse.GetResponseStream(),[System.Text.Encoding]::UTF8,$true)
+            try{$body=$errorReader.ReadToEnd()}finally{$errorReader.Dispose();$errorResponse.Dispose()}
+            return [pscustomobject]@{HttpStatus=$status;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=$headers;IsHttpError=$true;Streamed=$false}
+        }
+        throw
+    } finally {
+        if($null -ne $reader){try{$reader.Dispose()}catch{}}
+        if($null -ne $stream){try{$stream.Dispose()}catch{}}
+        if($null -ne $response){try{$response.Dispose()}catch{}}
+    }
+}
+
 function Recover-Qwen36ConversationPendingRequest {
     param([Parameter(Mandatory=$true)][string]$ConversationId,[string]$BasePath='')
     $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
