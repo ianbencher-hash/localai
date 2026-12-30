@@ -43,7 +43,11 @@ jobs:
             "LocalAI/Launcher/Modules/Qwen35Inference/run.ps1",
             "Tests/Baseline/Test-Qwen36ChatPersistence.ps1",
             "Tests/Baseline/Test-Qwen36RpgCampaign.ps1",
-            "Tests/Baseline/Qwen36LeaseWorker.ps1"
+            "Tests/Baseline/Test-BaselineDemoPackage.ps1",
+            "Tests/Baseline/Qwen36LeaseWorker.ps1",
+            "LocalAI/Tools/BaselineDemo/Install-BaselineDemo.ps1",
+            "LocalAI/Tools/BaselineDemo/Rollback-BaselineDemo.ps1",
+            "LocalAI/Tools/BaselineDemo/Build-BaselineDemoKit.ps1"
           )
           foreach ($relative in $paths) {
             $path = Join-Path $PWD $relative
@@ -72,6 +76,29 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw ("Baseline Qwen3.6 chat tests failed with exit code {0}." -f $LASTEXITCODE) }
           & ".\Tests\Baseline\Test-Qwen36RpgCampaign.ps1"
           if ($LASTEXITCODE -ne 0) { throw ("Baseline Qwen3.6 RPG campaign tests failed with exit code {0}." -f $LASTEXITCODE) }
+
+      - name: Test reversible Baseline demo installer and rollback in disposable directories
+        shell: powershell
+        run: |
+          & ".\Tests\Baseline\Test-BaselineDemoPackage.ps1"
+          if ($LASTEXITCODE -ne 0) { throw ("Baseline demo package tests failed with exit code {0}." -f $LASTEXITCODE) }
+
+      - name: Build hash-closed Baseline Qwen RPG demo kit
+        shell: powershell
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit'
+          & ".\LocalAI\Tools\BaselineDemo\Build-BaselineDemoKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $output
+          if ($LASTEXITCODE -ne 0) { throw ("Baseline demo package build failed with exit code {0}." -f $LASTEXITCODE) }
+
+      - name: Upload Baseline Qwen RPG demo kit and external SHA-256 receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: Baseline_Qwen_RPG_Demo_Kit
+          path: |
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit.zip
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit.zip.sha256.txt
+          if-no-files-found: error
+          compression-level: 0
 
       - name: Enforce source boundary against PR8 parent
         shell: powershell
