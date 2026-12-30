@@ -95,6 +95,10 @@ function Assert-BaselineDemoTransaction {
 
 function Get-BaselineDemoValidatedActions {
     param([Parameter(Mandatory=$true)]$Transaction,[Parameter(Mandatory=$true)][string]$TransactionDirectory,[Parameter(Mandatory=$true)][string]$Workspace)
+    $stagingBase=Join-Path (Join-Path $Workspace 'Tools\BaselineDemo') 'Staging'
+    [void](Assert-BaselineDemoNoReparsePoints -Path $stagingBase -AllowMissingTail)
+    $stagingDirectory=Join-Path $stagingBase ([string]$Transaction.InstallId)
+    [void](Assert-BaselineDemoNoReparsePoints -Path $stagingDirectory -AllowMissingTail)
     $actions=New-Object System.Collections.ArrayList
     foreach($item in @($Transaction.Files)){
         $relative=[string]$item.RelativePath
@@ -114,6 +118,10 @@ function Get-BaselineDemoValidatedActions {
             if([System.IO.File]::Exists($unexpectedBackup)){throw ('Unexpected backup exists for a file absent before install: '+$relative)}
         }
         [void](Assert-BaselineDemoNoReparsePoints -Path $target -AllowMissingTail)
+        $restoreTemp=$target+'.restore-'+[string]$Transaction.InstallId
+        $replaceBackup=$target+'.rollback-replacement-backup-'+[string]$Transaction.InstallId
+        [void](Assert-BaselineDemoNoReparsePoints -Path $restoreTemp -AllowMissingTail)
+        [void](Assert-BaselineDemoNoReparsePoints -Path $replaceBackup -AllowMissingTail)
         $exists=[System.IO.File]::Exists($target)
         $currentHash=''
         $currentBytes=[Int64]-1
