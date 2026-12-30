@@ -133,6 +133,8 @@ try{
 
     # Exercise the complete production Send-Qwen36ConversationTurn path with synthetic transports.
     $script:syntheticRuntimeChecks=0
+    $script:syntheticProgressStages=New-Object System.Collections.ArrayList
+    $progressRecorder={param($ProgressState)[void]$script:syntheticProgressStages.Add([string]$ProgressState.Stage)}
     $script:syntheticCountCalls=New-Object System.Collections.ArrayList
     $script:syntheticCompletionCalls=New-Object System.Collections.ArrayList
     $runtimeValidator={
@@ -167,11 +169,12 @@ try{
         return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
     }
     $sendConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Synthetic end-to-end system prompt.'
-    $sendOne=Send-Qwen36ConversationTurn -ConversationId $sendConversation.Metadata.ConversationId -UserText 'First end-to-end user turn.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport
+    $sendOne=Send-Qwen36ConversationTurn -ConversationId $sendConversation.Metadata.ConversationId -UserText 'First end-to-end user turn.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport -ProgressCallback $progressRecorder -ProgressCallback $progressRecorder
     $sendTwo=Send-Qwen36ConversationTurn -ConversationId $sendConversation.Metadata.ConversationId -UserText 'Second end-to-end user turn.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport
     Assert-True ($sendOne.Text -eq 'Synthetic answer 1' -and $sendTwo.Text -eq 'Synthetic answer 2') 'Actual send orchestration returns both synthetic assistant responses.'
     Assert-True ($script:syntheticRuntimeChecks -eq 4) 'Runtime identity is revalidated before preflight and again before each generation dispatch.'
     Assert-True ($script:syntheticCountCalls.Count -eq 4 -and $script:syntheticCompletionCalls.Count -eq 2) 'Two user turns each perform an initial and effective-budget count plus one completion dispatch.'
+    Assert-True (@($script:syntheticProgressStages|Where-Object{$_ -eq 'Preparing request'}).Count -eq 2 -and @($script:syntheticProgressStages|Where-Object{$_ -eq 'Prompt counted'}).Count -eq 2 -and @($script:syntheticProgressStages|Where-Object{$_ -eq 'Prompt prefill / waiting for first token'}).Count -eq 2 -and @($script:syntheticProgressStages|Where-Object{$_ -eq 'Validating response'}).Count -eq 2) 'Injected turns report preparation, token counting, prefill/waiting and validation progress stages.'
     $secondCountMessages=@($script:syntheticCountCalls[3].Body.messages)
     $secondCompletionMessages=@($script:syntheticCompletionCalls[1].messages)
     Assert-True ($secondCountMessages.Count -eq 3 -and $secondCompletionMessages.Count -eq 4) 'Second complete send carries the entire first turn plus the second user turn.'
