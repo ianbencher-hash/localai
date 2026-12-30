@@ -37,7 +37,7 @@ function Restore-BaselineDemoTransaction {
         $target=Get-BaselineDemoContainedPath -Root $Root -RelativePath ([string]$item.RelativePath) -Label 'Rollback target'
         $currentExists=Test-Path -LiteralPath $target -PathType Leaf
         if([bool]$item.ExistedBefore){
-            $backup=Get-BaselineDemoContainedPath -Root $TransactionDirectory -RelativePath ([string]$item.BackupRelativePath) -Label 'Rollback backup'
+            $backup=Get-BaselineDemoContainedPath -Root $TransactionDirectory -RelativePath ('original/'+[string]$item.BackupRelativePath) -Label 'Rollback backup'
             if(-not(Test-Path -LiteralPath $backup -PathType Leaf)){throw ('Original backup is missing: '+$item.RelativePath)}
             if((Get-BaselineDemoHash -Path $backup) -cne [string]$item.OriginalSha256){throw ('Original backup hash mismatch: '+$item.RelativePath)}
             if($currentExists){
@@ -152,6 +152,8 @@ try{
         WorkspaceRoot=$workspace
         Status='Prepared'
         PreparedAtUtc=[DateTime]::UtcNow.ToString('o')
+        InstalledAtUtc=''
+        RolledBackAtUtc=''
         Files=@($fileRecords.ToArray())
     }
     $transactionPath=Join-Path $transactionDirectory 'transaction.json'
