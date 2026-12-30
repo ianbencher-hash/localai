@@ -87,7 +87,7 @@ jobs:
         shell: powershell
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'RPG_Response_Budget_Qwen36_Kit_v0.1.4'
-          & ".\LocalAI\Tools\RpgResponseBudget\Build-RpgResponseBudgetKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $output
+          & ".\LocalAI\Tools\RpgResponseBudgetV014\Build-RpgResponseBudgetKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) { throw ("v0.1.4 package build failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload offline Qwen3.6 RPG response budget kit and SHA-256 receipt
