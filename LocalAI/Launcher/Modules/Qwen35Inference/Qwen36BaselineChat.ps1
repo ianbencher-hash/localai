@@ -67,6 +67,47 @@ function Get-Qwen36InteractiveSemanticProfile {
     return $profile
 }
 
+function ConvertTo-Qwen36InteractiveSemanticProfileSnapshot {
+    param([Parameter(Mandatory=$true)]$Profile)
+    if($null -eq $Profile){throw 'Qwen3.6 semantic profile is missing.'}
+    if([string](Get-Qwen36InteractiveProperty -Object $Profile -Name 'PresetId' -Default '') -cne 'QWEN36-THINK-BASE'){
+        throw 'Qwen3.6 semantic profile snapshot does not identify QWEN36-THINK-BASE.'
+    }
+    $thinking=[string](Get-Qwen36InteractiveProperty -Object $Profile -Name 'Thinking' -Default '')
+    if($thinking -notin @('On','On/default')){throw 'Qwen3.6 semantic profile snapshot has an unsupported Thinking value.'}
+    $numbers=[ordered]@{}
+    foreach($field in @('Temperature','TopP','TopK','MinP','PresencePenalty','RepetitionPenalty')){
+        $property=$Profile.PSObject.Properties[$field]
+        if($null -eq $property){throw ('Qwen3.6 semantic profile snapshot is missing required setting: '+$field)}
+        $value=$property.Value
+        if($value -isnot [System.ValueType] -or $value -is [bool]){throw ('Qwen3.6 semantic profile setting must be a JSON number: '+$field)}
+        try{$number=[double]$value}catch{throw ('Qwen3.6 semantic profile setting is not numeric: '+$field)}
+        if([double]::IsNaN($number) -or [double]::IsInfinity($number)){throw ('Qwen3.6 semantic profile setting must be finite: '+$field)}
+        $numbers[$field]=$number
+    }
+    if($numbers.Temperature -lt 0){throw 'Qwen3.6 semantic profile Temperature must be non-negative.'}
+    if($numbers.TopP -lt 0 -or $numbers.TopP -gt 1){throw 'Qwen3.6 semantic profile TopP must be between 0 and 1.'}
+    if($numbers.TopK -lt 0 -or $numbers.TopK -gt [int]::MaxValue -or [Math]::Truncate($numbers.TopK) -ne $numbers.TopK){throw 'Qwen3.6 semantic profile TopK must be a positive 32-bit integer.'}
+    if($numbers.MinP -lt 0 -or $numbers.MinP -gt 1){throw 'Qwen3.6 semantic profile MinP must be between 0 and 1.'}
+    if($numbers.RepetitionPenalty -le 0){throw 'Qwen3.6 semantic profile RepetitionPenalty must be greater than zero.'}
+    return [pscustomobject]@{
+        PresetId='QWEN36-THINK-BASE'
+        Thinking=$thinking
+        Temperature=[double]$numbers.Temperature
+        TopP=[double]$numbers.TopP
+        TopK=[int]$numbers.TopK
+        MinP=[double]$numbers.MinP
+        PresencePenalty=[double]$numbers.PresencePenalty
+        RepetitionPenalty=[double]$numbers.RepetitionPenalty
+    }
+}
+
+function Get-Qwen36InteractiveSemanticProfileSnapshot {
+    param([string]$RegistryPath='')
+    $profile=Get-Qwen36InteractiveSemanticProfile -RegistryPath $RegistryPath
+    return (ConvertTo-Qwen36InteractiveSemanticProfileSnapshot -Profile $profile)
+}
+
 function New-Qwen36MessagesCountRequest {
     param([string]$ApiModelId,[string]$SystemPrompt,[object[]]$History,[int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,[int]$ThinkingBudgetTokens=$script:Qwen36InteractiveThinkingBudgetTokens)
     $messages=@()
@@ -87,8 +128,12 @@ function New-Qwen36MessagesCountRequest {
 }
 
 function New-Qwen36CompletionRequest {
-    param([string]$ApiModelId,[string]$SystemPrompt,[object[]]$History,[string]$UserText,[int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,[int]$ThinkingBudgetTokens=$script:Qwen36InteractiveThinkingBudgetTokens,[string]$RegistryPath='')
-    $semanticProfile=Get-Qwen36InteractiveSemanticProfile -RegistryPath $RegistryPath
+    param([string]$ApiModelId,[string]$SystemPrompt,[object[]]$History,[string]$UserText,[int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,[int]$ThinkingBudgetTokens=$script:Qwen36InteractiveThinkingBudgetTokens,[string]$RegistryPath='',[object]$SemanticProfileSnapshot=$null)
+    if($null -ne $SemanticProfileSnapshot){
+        $selectedProfile=ConvertTo-Qwen36InteractiveSemanticProfileSnapshot -Profile $SemanticProfileSnapshot
+    }else{
+        $selectedProfile=Get-Qwen36InteractiveSemanticProfileSnapshot -RegistryPath $RegistryPath
+    }
     $messages=@()
     foreach($message in @($History)){
         $role=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'role' -Default '')
@@ -106,19 +151,19 @@ function New-Qwen36CompletionRequest {
         stream=$true
         thinking_budget=$ThinkingBudgetTokens
         chat_template_kwargs=[ordered]@{enable_thinking=$true;preserve_thinking=$true;thinking_budget=$ThinkingBudgetTokens}
-        temperature=[double]$semanticProfile.Temperature
-        top_p=[double]$semanticProfile.TopP
-        top_k=[int]$semanticProfile.TopK
-        min_p=[double]$semanticProfile.MinP
-        presence_penalty=[double]$semanticProfile.PresencePenalty
+        temperature=[double]$selectedProfile.Temperature
+        top_p=[double]$selectedProfile.TopP
+        top_k=[int]$selectedProfile.TopK
+        min_p=[double]$selectedProfile.MinP
+        presence_penalty=[double]$selectedProfile.PresencePenalty
         frequency_penalty=0
-        repeat_penalty=[double]$semanticProfile.RepetitionPenalty
+        repeat_penalty=[double]$selectedProfile.RepetitionPenalty
     }
-    return [pscustomobject]@{Body=$body;RequestJson=(ConvertTo-Qwen36CompactJson -Value $body);Messages=@($messages)}
+    return [pscustomobject]@{Body=$body;RequestJson=(ConvertTo-Qwen36CompactJson -Value $body);Messages=@($messages);SemanticProfileSnapshot=$selectedProfile}
 }
 
 function Test-Qwen36InteractiveMessageParity {
-    param($CountRequest,$CompletionRequest)
+    param($CountRequest,$CompletionRequest,[object]$SemanticProfileSnapshot=$null)
     $errors=New-Object System.Collections.ArrayList
     $countBody=$CountRequest.Body;$completionBody=$CompletionRequest.Body
     $countSystem=[string](Get-Qwen36InteractiveProperty -Object $countBody -Name 'system' -Default '')
@@ -145,12 +190,66 @@ function Test-Qwen36InteractiveMessageParity {
     $templateKwargs=Get-Qwen36InteractiveProperty -Object $completionBody -Name 'chat_template_kwargs' -Default $null
     if(-not [bool](Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'preserve_thinking' -Default $false)){[void]$errors.Add('CompletionPreserveThinkingNotEnabled')}
     if([int](Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'thinking_budget' -Default 0) -ne $completionThinkingBudget){[void]$errors.Add('CompletionThinkingBudgetMismatch')}
-    if([double](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'temperature' -Default -1) -ne 1){[void]$errors.Add('TemperatureProfileMismatch')}
-    if([double](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'top_p' -Default -1) -ne 0.95){[void]$errors.Add('TopPProfileMismatch')}
-    if([int](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'top_k' -Default -1) -ne 20){[void]$errors.Add('TopKProfileMismatch')}
-    if([double](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'presence_penalty' -Default -1) -ne 1.5){[void]$errors.Add('PresencePenaltyProfileMismatch')}
-    if([double](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'repeat_penalty' -Default -1) -ne 1){[void]$errors.Add('RepeatPenaltyProfileMismatch')}
-    return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray());CountMessageCount=$countMessages.Count;CompletionMessageCount=$generationMessages.Count}
+
+    $snapshotProperty=$null
+    if($null -ne $CompletionRequest){$snapshotProperty=$CompletionRequest.PSObject.Properties['SemanticProfileSnapshot']}
+    $profileSnapshot=$null
+    if($null -ne $SemanticProfileSnapshot){
+        try{$profileSnapshot=ConvertTo-Qwen36InteractiveSemanticProfileSnapshot -Profile $SemanticProfileSnapshot}
+        catch{[void]$errors.Add(('ExpectedSemanticProfileSnapshotInvalid: '+$_.Exception.Message))}
+        if($null -eq $snapshotProperty){
+            [void]$errors.Add('SemanticProfileSnapshotMissing')
+        }else{
+            try{
+                $requestSnapshot=ConvertTo-Qwen36InteractiveSemanticProfileSnapshot -Profile $snapshotProperty.Value
+                if([string]$requestSnapshot.PresetId -cne [string]$profileSnapshot.PresetId -or [string]$requestSnapshot.Thinking -cne [string]$profileSnapshot.Thinking){
+                    [void]$errors.Add('RequestSemanticProfileSnapshotMismatch')
+                }
+                foreach($profileField in @('Temperature','TopP','TopK','MinP','PresencePenalty','RepetitionPenalty')){
+                    if([double]$requestSnapshot.$profileField -ne [double]$profileSnapshot.$profileField){[void]$errors.Add('RequestSemanticProfileSnapshotMismatch')}
+                }
+            }catch{[void]$errors.Add(('RequestSemanticProfileSnapshotInvalid: '+$_.Exception.Message))}
+        }
+    }elseif($null -eq $snapshotProperty){
+        [void]$errors.Add('SemanticProfileSnapshotMissing')
+    }else{
+        try{$profileSnapshot=ConvertTo-Qwen36InteractiveSemanticProfileSnapshot -Profile $snapshotProperty.Value}
+        catch{[void]$errors.Add(('SemanticProfileSnapshotInvalid: '+$_.Exception.Message))}
+    }
+    $samplerFields=@(
+        [pscustomobject]@{Body='temperature';Profile='Temperature';Error='TemperatureProfileMismatch'},
+        [pscustomobject]@{Body='top_p';Profile='TopP';Error='TopPProfileMismatch'},
+        [pscustomobject]@{Body='top_k';Profile='TopK';Error='TopKProfileMismatch'},
+        [pscustomobject]@{Body='min_p';Profile='MinP';Error='MinPProfileMismatch'},
+        [pscustomobject]@{Body='presence_penalty';Profile='PresencePenalty';Error='PresencePenaltyProfileMismatch'},
+        [pscustomobject]@{Body='repeat_penalty';Profile='RepetitionPenalty';Error='RepeatPenaltyProfileMismatch'}
+    )
+    if($null -ne $profileSnapshot){
+        foreach($field in $samplerFields){
+            $actual=Get-Qwen36InteractiveProperty -Object $completionBody -Name $field.Body -Default $null
+            if($null -eq $actual -or $actual -isnot [System.ValueType] -or $actual -is [bool] -or [double]$actual -ne [double]$profileSnapshot.($field.Profile)){[void]$errors.Add([string]$field.Error)}
+        }
+    }
+    $frequencyPenalty=Get-Qwen36InteractiveProperty -Object $completionBody -Name 'frequency_penalty' -Default $null
+    if($null -eq $frequencyPenalty -or $frequencyPenalty -isnot [System.ValueType] -or $frequencyPenalty -is [bool] -or [double]$frequencyPenalty -ne 0){[void]$errors.Add('FrequencyPenaltyBackendConstantMismatch')}
+    $completionStream=Get-Qwen36InteractiveProperty -Object $completionBody -Name 'stream' -Default $null
+    if($completionStream -isnot [bool] -or -not [bool]$completionStream){[void]$errors.Add('CompletionStreamNotEnabled')}
+    try{
+        $serializedBody=ConvertFrom-Json -InputObject ([string](Get-Qwen36InteractiveProperty -Object $CompletionRequest -Name 'RequestJson' -Default '')) -ErrorAction Stop
+        if($null -ne $profileSnapshot){
+            foreach($field in $samplerFields){
+                $serializedValue=Get-Qwen36InteractiveProperty -Object $serializedBody -Name $field.Body -Default $null
+                if($null -eq $serializedValue -or $serializedValue -isnot [System.ValueType] -or $serializedValue -is [bool] -or [double]$serializedValue -ne [double]$profileSnapshot.($field.Profile)){
+                    [void]$errors.Add(('Serialized'+$field.Error))
+                }
+            }
+        }
+        $serializedFrequencyPenalty=Get-Qwen36InteractiveProperty -Object $serializedBody -Name 'frequency_penalty' -Default $null
+        if($null -eq $serializedFrequencyPenalty -or $serializedFrequencyPenalty -isnot [System.ValueType] -or $serializedFrequencyPenalty -is [bool] -or [double]$serializedFrequencyPenalty -ne 0){[void]$errors.Add('SerializedFrequencyPenaltyBackendConstantMismatch')}
+        $serializedStream=Get-Qwen36InteractiveProperty -Object $serializedBody -Name 'stream' -Default $null
+        if($serializedStream -isnot [bool] -or -not [bool]$serializedStream){[void]$errors.Add('SerializedCompletionStreamNotEnabled')}
+    }catch{[void]$errors.Add('CompletionRequestJsonInvalid')}
+    return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray());CountMessageCount=$countMessages.Count;CompletionMessageCount=$generationMessages.Count;SemanticProfilePresetId=$(if($null -ne $profileSnapshot){[string]$profileSnapshot.PresetId}else{''})}
 }
 
 $script:LocalAIRpgDefaultCompletionTokens = 16384
@@ -316,6 +415,13 @@ function Get-Qwen36InteractivePrefillProgress {
     return [pscustomobject]@{PromptTokens=$nPrompt;PromptTokensProcessed=$nProcessed;PrefillPercent=$percent}
 }
 
+function Test-Qwen36InteractiveHasProperty {
+    param($Object,[string]$Name)
+    if($null -eq $Object){return $false}
+    if($Object -is [System.Collections.IDictionary]){return $Object.Contains($Name)}
+    return ($null -ne $Object.PSObject.Properties[$Name])
+}
+
 function New-Qwen36InteractiveStreamAccumulator {
     return [pscustomobject]@{
         VisibleContent=(New-Object System.Text.StringBuilder)
@@ -364,6 +470,102 @@ function Get-Qwen36InteractiveStreamCompleteness {
     return [pscustomobject]@{Complete=$true;Reason='Complete';FinishReason=[string]$Accumulator.FinishReason}
 }
 
+function Read-Qwen36InteractiveStreamingResponse {
+    param(
+        [Parameter(Mandatory=$true)][System.IO.TextReader]$Reader,
+        [string]$ContentType='',
+        [scriptblock]$ProgressCallback=$null,
+        [string]$ApiBaseUri='',
+        [System.Diagnostics.Stopwatch]$Watch=$null
+    )
+    $mediaType=([string]$ContentType -split ';',2)[0].Trim().ToLowerInvariant()
+    if($mediaType -cne 'text/event-stream'){
+        $raw=$Reader.ReadToEnd()
+        return [pscustomobject]@{
+            Body=$raw
+            Streamed=$false
+            StreamComplete=$false
+            StreamCompletenessReason='UnexpectedNonSseResponse'
+            StreamDoneReceived=$false
+        }
+    }
+    $accumulator=New-Qwen36InteractiveStreamAccumulator
+    $eventData=New-Object System.Text.StringBuilder
+    $firstVisibleToken=$false
+    $lastSlotPoll=[DateTime]::MinValue
+    $frameError=''
+    while($true){
+        try{$readTask=$Reader.ReadLineAsync()}catch{$frameError='StreamReadFailure';break}
+        while($true){
+            try{$readComplete=$readTask.Wait(500)}catch{$frameError='StreamReadFailure';break}
+            if($readComplete){break}
+            $slotProgress=$null
+            if(-not [string]::IsNullOrWhiteSpace($ApiBaseUri) -and (([DateTime]::UtcNow-$lastSlotPoll).TotalSeconds -ge 2)){
+                $lastSlotPoll=[DateTime]::UtcNow
+                try{
+                    $slots=Invoke-RestMethod -Uri ($ApiBaseUri.TrimEnd('/')+'/slots') -Method Get -TimeoutSec 1
+                    $slotProgress=Get-Qwen36InteractivePrefillProgress -Slots $slots
+                }catch{}
+            }
+            if($null -ne $ProgressCallback){
+                $elapsed=if($null -ne $Watch){$Watch.Elapsed.TotalSeconds}else{0}
+                $stage=if($firstVisibleToken){'Generating response'}else{'Prompt prefill / waiting for first visible token'}
+                & $ProgressCallback ([pscustomobject]@{Stage=$stage;ElapsedSeconds=$elapsed;GeneratedCharacters=$accumulator.VisibleContent.Length;Prefill=$slotProgress})
+            }
+        }
+        if(-not [string]::IsNullOrWhiteSpace($frameError)){break}
+        try{$line=$readTask.GetAwaiter().GetResult()}catch{$frameError='StreamReadFailure';break}
+        if($null -eq $line){break}
+        if([string]::IsNullOrWhiteSpace($line)){
+            if($eventData.Length -gt 0){
+                $frameText=$eventData.ToString()
+                [void]$eventData.Clear()
+                try{
+                    if([string]::IsNullOrWhiteSpace($frameText)){throw 'SSE data frame is empty.'}
+                    $chunk=ConvertFrom-Json -InputObject $frameText -ErrorAction Stop
+                    $chunkState=Add-Qwen36InteractiveStreamChunk -Accumulator $accumulator -Chunk $chunk
+                    if($chunkState.HasVisibleContent){$firstVisibleToken=$true}
+                }catch{
+                    $frameError='MalformedDataFrame'
+                    break
+                }
+            }
+            continue
+        }
+        if($line.StartsWith(':')){continue}
+        if($line.StartsWith('event:') -or $line.StartsWith('id:') -or $line.StartsWith('retry:')){continue}
+        if(-not $line.StartsWith('data:')){
+            $frameError='MalformedSseFrame'
+            break
+        }
+        $data=$line.Substring(5)
+        if($data.StartsWith(' ')){$data=$data.Substring(1)}
+        if($data -ceq '[DONE]'){
+            if($eventData.Length -gt 0){
+                $frameError='TruncatedSseFrame'
+                break
+            }
+            $accumulator.DoneReceived=$true
+            break
+        }
+        if($eventData.Length -gt 0){[void]$eventData.Append([char]10)}
+        [void]$eventData.Append($data)
+    }
+    if($eventData.Length -gt 0 -and [string]::IsNullOrWhiteSpace($frameError)){$frameError='TruncatedSseFrame'}
+    $completeness=Get-Qwen36InteractiveStreamCompleteness -Accumulator $accumulator
+    if(-not [string]::IsNullOrWhiteSpace($frameError)){
+        $completeness=[pscustomobject]@{Complete=$false;Reason=$frameError;FinishReason=[string]$accumulator.FinishReason}
+    }
+    $body=ConvertTo-Qwen36InteractiveStreamResponse -Accumulator $accumulator
+    return [pscustomobject]@{
+        Body=$body
+        Streamed=$true
+        StreamComplete=[bool]$completeness.Complete
+        StreamCompletenessReason=[string]$completeness.Reason
+        StreamDoneReceived=[bool]$accumulator.DoneReceived
+    }
+}
+
 function ConvertTo-Qwen36InteractiveStreamResponse {
     param([Parameter(Mandatory=$true)]$Accumulator)
     $message=[ordered]@{role='assistant';content=$Accumulator.VisibleContent.ToString()}
@@ -395,10 +597,7 @@ function Invoke-Qwen36InteractiveStreamingHttpRequest {
     $request.ContentLength=[Int64]$RequestBytes.Length
     $stream=$null;$response=$null;$reader=$null
     $watch=[System.Diagnostics.Stopwatch]::StartNew()
-    $accumulator=New-Qwen36InteractiveStreamAccumulator
     $httpStatus=0
-    $firstVisibleToken=$false
-    $lastSlotPoll=[DateTime]::MinValue
     try{
         $stream=$request.GetRequestStream()
         $stream.Write($RequestBytes,0,$RequestBytes.Length)
@@ -408,47 +607,8 @@ function Invoke-Qwen36InteractiveStreamingHttpRequest {
         $response=[System.Net.HttpWebResponse]$request.GetResponse()
         $httpStatus=[int]$response.StatusCode
         $reader=New-Object System.IO.StreamReader($response.GetResponseStream(),[System.Text.Encoding]::UTF8,$true)
-        while($true){
-            $readTask=$reader.ReadLineAsync()
-            while(-not $readTask.Wait(500)){
-                $slotProgress=$null
-                if(-not [string]::IsNullOrWhiteSpace($ApiBaseUri) -and (([DateTime]::UtcNow-$lastSlotPoll).TotalSeconds -ge 2)){
-                    $lastSlotPoll=[DateTime]::UtcNow
-                    try{
-                        $slots=Invoke-RestMethod -Uri ($ApiBaseUri.TrimEnd('/')+'/slots') -Method Get -TimeoutSec 1
-                        $slotProgress=Get-Qwen36InteractivePrefillProgress -Slots $slots
-                    }catch{}
-                }
-                if($null -ne $ProgressCallback){
-                    $stage=if($firstVisibleToken){'Generating response'}else{'Prompt prefill / waiting for first visible token'}
-                    & $ProgressCallback ([pscustomobject]@{Stage=$stage;ElapsedSeconds=$watch.Elapsed.TotalSeconds;GeneratedCharacters=$accumulator.VisibleContent.Length;Prefill=$slotProgress})
-                }
-            }
-            $line=$readTask.GetAwaiter().GetResult()
-            if($null -eq $line){break}
-            if([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith(':')){continue}
-            if(-not $line.StartsWith('data:')){
-                if($line.TrimStart().StartsWith('{') -and $accumulator.VisibleContent.Length -eq 0 -and $accumulator.ReasoningContent.Length -eq 0){
-                    $raw=$line+$reader.ReadToEnd()
-                    $null=$raw|ConvertFrom-Json -ErrorAction Stop
-                    return [pscustomobject]@{HttpStatus=$httpStatus;Body=$raw;Sha256=(Get-Qwen36Sha256Text -Text $raw);Headers=$response.Headers;Streamed=$false;ElapsedSeconds=$watch.Elapsed.TotalSeconds}
-                }
-                continue
-            }
-            $data=$line.Substring(5).Trim()
-            if($data -ceq '[DONE]'){$accumulator.DoneReceived=$true;break}
-            if([string]::IsNullOrWhiteSpace($data)){continue}
-            try{$chunk=ConvertFrom-Json -InputObject $data -ErrorAction Stop}catch{throw ('RustingStrata returned a malformed streamed data frame: '+$_.Exception.Message)}
-            $chunkState=Add-Qwen36InteractiveStreamChunk -Accumulator $accumulator -Chunk $chunk
-            if($chunkState.HasVisibleContent){$firstVisibleToken=$true}
-            if($null -ne $ProgressCallback){
-                $stage=if($firstVisibleToken){'Generating response'}else{'Prompt prefill / model reasoning'}
-                & $ProgressCallback ([pscustomobject]@{Stage=$stage;ElapsedSeconds=$watch.Elapsed.TotalSeconds;GeneratedCharacters=$accumulator.VisibleContent.Length;Prefill=$null})
-            }
-        }
-        $completeness=Get-Qwen36InteractiveStreamCompleteness -Accumulator $accumulator
-        $body=ConvertTo-Qwen36InteractiveStreamResponse -Accumulator $accumulator
-        return [pscustomobject]@{HttpStatus=$httpStatus;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=$response.Headers;Streamed=$true;StreamComplete=[bool]$completeness.Complete;StreamCompletenessReason=[string]$completeness.Reason;StreamDoneReceived=[bool]$accumulator.DoneReceived;ElapsedSeconds=$watch.Elapsed.TotalSeconds}
+        $streamResult=Read-Qwen36InteractiveStreamingResponse -Reader $reader -ContentType ([string]$response.ContentType) -ProgressCallback $ProgressCallback -ApiBaseUri $ApiBaseUri -Watch $watch
+        return [pscustomobject]@{HttpStatus=$httpStatus;Body=$streamResult.Body;Sha256=(Get-Qwen36Sha256Text -Text ([string]$streamResult.Body));Headers=$response.Headers;Streamed=[bool]$streamResult.Streamed;StreamComplete=[bool]$streamResult.StreamComplete;StreamCompletenessReason=[string]$streamResult.StreamCompletenessReason;StreamDoneReceived=[bool]$streamResult.StreamDoneReceived;ElapsedSeconds=$watch.Elapsed.TotalSeconds}
     } catch [System.Net.WebException] {
         if($null -ne $_.Exception.Response){
             $errorResponse=[System.Net.HttpWebResponse]$_.Exception.Response
@@ -637,6 +797,8 @@ function Send-Qwen36ConversationTurn {
         [scriptblock]$RuntimeValidator=$null,
         [scriptblock]$CountTokenProvider=$null,
         [scriptblock]$CompletionTransport=$null,
+        [scriptblock]$CompletionRequestBuilder=$null,
+        [string]$RegistryPath='',
         [switch]$UseContextOverride,
         [string]$SystemPromptOverride='',
         [object[]]$HistoryOverride=@(),
@@ -675,9 +837,17 @@ function Send-Qwen36ConversationTurn {
     $countHistory=@($history) + @([ordered]@{role='user';content=$UserText})
     $requestedMaxTokens=[int]$script:Qwen36InteractiveMaxTokens
     $requestedThinkingBudget=[int]$script:Qwen36InteractiveThinkingBudgetTokens
+    try{$semanticProfileSnapshot=Get-Qwen36InteractiveSemanticProfileSnapshot -RegistryPath $RegistryPath}
+    catch{
+        $profileFailure=$_.Exception.Message
+        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPreflightFailed' -Data ([ordered]@{FailureCode='SemanticProfileInvalid';PresetId='QWEN36-THINK-BASE';Reason=$profileFailure;CountDispatchEntered=$false;GenerationDispatched=$false}) -BasePath $BasePath)
+        throw ('Qwen semantic registry profile validation failed before token counting or generation dispatch: '+$profileFailure)
+    }
     $countRequest=New-Qwen36MessagesCountRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $countHistory -MaxTokens $requestedMaxTokens -ThinkingBudgetTokens $requestedThinkingBudget
-    $completionRequest=New-Qwen36CompletionRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $history -UserText $UserText -MaxTokens $requestedMaxTokens -ThinkingBudgetTokens $requestedThinkingBudget
-    $parity=Test-Qwen36InteractiveMessageParity -CountRequest $countRequest -CompletionRequest $completionRequest
+    $completionRequestArguments=@{ApiModelId=$ApiModelId;SystemPrompt=$effectiveSystemPrompt;History=$history;UserText=$UserText;MaxTokens=$requestedMaxTokens;ThinkingBudgetTokens=$requestedThinkingBudget;SemanticProfileSnapshot=$semanticProfileSnapshot}
+    if($null -ne $CompletionRequestBuilder){$completionRequest=& $CompletionRequestBuilder @completionRequestArguments}
+    else{$completionRequest=New-Qwen36CompletionRequest @completionRequestArguments}
+    $parity=Test-Qwen36InteractiveMessageParity -CountRequest $countRequest -CompletionRequest $completionRequest -SemanticProfileSnapshot $semanticProfileSnapshot
     if(-not $parity.Passed){
         [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestParityMismatch' -Data ([ordered]@{Errors=@($parity.Errors);CountRequestSha256=(Get-Qwen36Sha256Text -Text $countRequest.RequestJson);CompletionRequestSha256=(Get-Qwen36Sha256Text -Text $completionRequest.RequestJson)}) -BasePath $BasePath)
         Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'ParityMismatch' -Reason (@($parity.Errors)-join '; ') -BasePath $BasePath
@@ -692,9 +862,15 @@ function Send-Qwen36ConversationTurn {
         throw ('Context preflight rejected the request: input='+$inputTokens+'; required at least='+$budget.RequiredTokens+'; context='+$contextTokens+'; minimum visible response='+$MinimumVisibleTokens+'. No generation was sent and no text was truncated.')
     }
     $countRequest=New-Qwen36MessagesCountRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $countHistory -MaxTokens ([int]$budget.EffectiveOutputTokens) -ThinkingBudgetTokens ([int]$budget.ThinkingBudgetTokens)
-    $completionRequest=New-Qwen36CompletionRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $history -UserText $UserText -MaxTokens ([int]$budget.EffectiveOutputTokens) -ThinkingBudgetTokens ([int]$budget.ThinkingBudgetTokens)
-    $parity=Test-Qwen36InteractiveMessageParity -CountRequest $countRequest -CompletionRequest $completionRequest
-    if(-not $parity.Passed){throw ('Qwen effective-budget request parity failed before dispatch: '+(@($parity.Errors)-join '; '))}
+    $completionRequestArguments=@{ApiModelId=$ApiModelId;SystemPrompt=$effectiveSystemPrompt;History=$history;UserText=$UserText;MaxTokens=[int]$budget.EffectiveOutputTokens;ThinkingBudgetTokens=[int]$budget.ThinkingBudgetTokens;SemanticProfileSnapshot=$semanticProfileSnapshot}
+    if($null -ne $CompletionRequestBuilder){$completionRequest=& $CompletionRequestBuilder @completionRequestArguments}
+    else{$completionRequest=New-Qwen36CompletionRequest @completionRequestArguments}
+    $parity=Test-Qwen36InteractiveMessageParity -CountRequest $countRequest -CompletionRequest $completionRequest -SemanticProfileSnapshot $semanticProfileSnapshot
+    if(-not $parity.Passed){
+        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestParityMismatch' -Data ([ordered]@{Errors=@($parity.Errors);CountRequestSha256=(Get-Qwen36Sha256Text -Text $countRequest.RequestJson);CompletionRequestSha256=(Get-Qwen36Sha256Text -Text $completionRequest.RequestJson);ProfilePresetId=[string]$semanticProfileSnapshot.PresetId}) -BasePath $BasePath)
+        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'ParityMismatch' -Reason (@($parity.Errors)-join '; ') -BasePath $BasePath
+        throw ('Qwen effective-budget request parity failed before dispatch: '+(@($parity.Errors)-join '; '))
+    }
     if($null -ne $CountTokenProvider){$verifiedInputTokens=[int](& $CountTokenProvider -ApiBaseUri $ApiBaseUri -CountRequest $countRequest)}
     else{$verifiedInputTokens=Get-Qwen36InputTokenCount -ApiBaseUri $ApiBaseUri -CountRequest $countRequest}
     if($verifiedInputTokens -ne $inputTokens){throw ('Qwen prompt token count changed between target-budget preflight and effective-budget parity check ('+$inputTokens+' -> '+$verifiedInputTokens+'). No generation was dispatched.')}
@@ -748,22 +924,65 @@ function Send-Qwen36ConversationTurn {
         }
         $httpWasStreamed=[bool](Get-Qwen36InteractiveProperty -Object $http -Name 'Streamed' -Default $false)
         $httpStreamComplete=[bool](Get-Qwen36InteractiveProperty -Object $http -Name 'StreamComplete' -Default $false)
-        if($httpWasStreamed -and -not $httpStreamComplete){
-            $partialChoices=@(Get-Qwen36InteractiveProperty -Object $response -Name 'choices' -Default @())
-            $partialChoice=if($partialChoices.Count -gt 0){$partialChoices[0]}else{$null}
-            $partialMessage=Get-Qwen36InteractiveProperty -Object $partialChoice -Name 'message' -Default $null
-            $partialUsage=Get-Qwen36InteractiveProperty -Object $response -Name 'usage' -Default $null
-            $partialDetails=Get-Qwen36InteractiveProperty -Object $partialUsage -Name 'completion_tokens_details' -Default $null
-            $partialText=[string](Get-Qwen36InteractiveProperty -Object $partialMessage -Name 'content' -Default '')
-            $partialReasoning=[string](Get-Qwen36InteractiveProperty -Object $partialMessage -Name 'reasoning_content' -Default '')
-            $partialFinishReason=[string](Get-Qwen36InteractiveProperty -Object $partialChoice -Name 'finish_reason' -Default '')
-            $streamReason=[string](Get-Qwen36InteractiveProperty -Object $http -Name 'StreamCompletenessReason' -Default 'StreamIncomplete')
-            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=$partialFinishReason;CompletionTokens=Get-Qwen36InteractiveProperty -Object $partialUsage -Name 'completion_tokens' -Default $null;ReasoningContentCharacters=$partialReasoning.Length;ReasoningContentTokens=Get-Qwen36InteractiveProperty -Object $partialDetails -Name 'reasoning_tokens' -Default $null;PartialVisibleContentCharacters=$partialText.Length;VisibleContentPersisted=$false;StreamDoneReceived=[bool](Get-Qwen36InteractiveProperty -Object $http -Name 'StreamDoneReceived' -Default $false);StreamCompletenessReason=$streamReason;Budget=(Get-Qwen36InteractiveBudgetTelemetry -InputTokens $inputTokens -Budget $budget -ContextTokens $contextTokens -ContextProfileId $contextProfile.Id);Reason='Stream ended without a complete assistant response. Partial content was not saved and will not be reused.'}) -BasePath $BasePath)
+        $httpStreamDoneReceived=[bool](Get-Qwen36InteractiveProperty -Object $http -Name 'StreamDoneReceived' -Default $false)
+        $partialChoices=@(Get-Qwen36InteractiveProperty -Object $response -Name 'choices' -Default @())
+        $partialChoice=if($partialChoices.Count -gt 0){$partialChoices[0]}else{$null}
+        $partialMessage=Get-Qwen36InteractiveProperty -Object $partialChoice -Name 'message' -Default $null
+        $partialUsage=Get-Qwen36InteractiveProperty -Object $response -Name 'usage' -Default $null
+        $partialDetails=Get-Qwen36InteractiveProperty -Object $partialUsage -Name 'completion_tokens_details' -Default $null
+        $partialText=[string](Get-Qwen36InteractiveProperty -Object $partialMessage -Name 'content' -Default '')
+        $partialReasoning=[string](Get-Qwen36InteractiveProperty -Object $partialMessage -Name 'reasoning_content' -Default '')
+        $partialFinishReason=[string](Get-Qwen36InteractiveProperty -Object $partialChoice -Name 'finish_reason' -Default '')
+        $streamReason=[string](Get-Qwen36InteractiveProperty -Object $http -Name 'StreamCompletenessReason' -Default '')
+        if(-not (Test-Qwen36InteractiveHasProperty -Object $http -Name 'Streamed')){$streamReason='MissingStreamedMetadata'}
+        elseif(-not $httpWasStreamed){
+            if([string]::IsNullOrWhiteSpace($streamReason) -or $streamReason -ceq 'Complete'){$streamReason='NonStreamedResponse'}
+        }elseif(-not (Test-Qwen36InteractiveHasProperty -Object $http -Name 'StreamComplete')){
+            $streamReason='MissingStreamCompletenessMetadata'
+        }elseif(-not $httpStreamComplete){
+            if([string]::IsNullOrWhiteSpace($streamReason) -or $streamReason -ceq 'Complete'){$streamReason='IncompleteStream'}
+        }elseif(-not (Test-Qwen36InteractiveHasProperty -Object $http -Name 'StreamDoneReceived')){
+            $streamReason='MissingDoneSentinelMetadata'
+        }elseif(-not $httpStreamDoneReceived){
+            $streamReason='MissingDoneSentinel'
+        }elseif(-not (Test-Qwen36InteractiveHasProperty -Object $http -Name 'StreamCompletenessReason') -or $streamReason -cne 'Complete'){
+            $streamReason='StreamCompletenessNotConfirmed'
+        }elseif($partialFinishReason -cne 'stop'){
+            $streamReason='UnexpectedFinishReason'
+        }
+        if(-not $httpWasStreamed -or -not $httpStreamComplete -or -not $httpStreamDoneReceived -or $streamReason -cne 'Complete' -or $partialFinishReason -cne 'stop'){
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{
+                RequestId=$requestId
+                UserText=$UserText
+                HttpStatus=$http.HttpStatus
+                ResponseSha256=$http.Sha256
+                FinishReason=$partialFinishReason
+                CompletionTokens=Get-Qwen36InteractiveProperty -Object $partialUsage -Name 'completion_tokens' -Default $null
+                VisibleContentEmpty=[string]::IsNullOrWhiteSpace($partialText)
+                ReasoningContentCharacters=$partialReasoning.Length
+                ReasoningContentTokens=Get-Qwen36InteractiveProperty -Object $partialDetails -Name 'reasoning_tokens' -Default $null
+                RequestMaxTokens=$budget.EffectiveOutputTokens
+                ThinkingBudgetTokens=$budget.ThinkingBudgetTokens
+                InputTokens=$inputTokens
+                RequestedOutputTokens=$budget.RequestedOutputTokens
+                TemplateReserveTokens=$budget.TemplateReserveTokens
+                SafetyMarginTokens=$budget.SafetyMarginTokens
+                ContextTokens=$contextTokens
+                ContextProfileId=$contextProfile.Id
+                PartialVisibleContentCharacters=$partialText.Length
+                VisibleContentPersisted=$false
+                Streamed=$httpWasStreamed
+                StreamComplete=$httpStreamComplete
+                StreamDoneReceived=$httpStreamDoneReceived
+                StreamCompletenessReason=$streamReason
+                Budget=(Get-Qwen36InteractiveBudgetTelemetry -InputTokens $inputTokens -Budget $budget -ContextTokens $contextTokens -ContextProfileId $contextProfile.Id)
+                Reason='The production completion route requires a complete SSE response with finish_reason=stop and [DONE]. Partial content was not saved or reused.'
+            }) -BasePath $BasePath)
             $conversationTerminalWritten=$true
-            Complete-Qwen36InteractiveLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus -Reason ('Incomplete streamed response: '+$streamReason)
+            Complete-Qwen36InteractiveLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus -Reason ('SSE completeness contract failed: '+$streamReason)
             $leaseFinalized=$true
-            Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Incomplete streamed response discarded; no partial assistant text was saved or replayed.' -RequestId $requestId -BasePath $BasePath
-            throw ('RustingStrata stream was incomplete ('+$streamReason+'). Partial text was discarded; no automatic retry was made.')
+            Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Incomplete or unverified SSE response discarded; no partial assistant text was saved or replayed.' -RequestId $requestId -BasePath $BasePath
+            throw ('RustingStrata response did not satisfy the required SSE completion contract ('+$streamReason+'). Partial text was discarded; no automatic retry was made.')
         }
         $choices=@(Get-Qwen36InteractiveProperty -Object $response -Name 'choices' -Default @())
         if($choices.Count -lt 1){

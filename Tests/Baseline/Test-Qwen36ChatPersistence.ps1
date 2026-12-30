@@ -29,7 +29,7 @@ if(-not(Test-Path -LiteralPath $WorkerScript -PathType Leaf)){throw ('Lease work
 $root=Join-Path $env:TEMP ('LocalAI-Baseline-Qwen36-'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root -Force|Out-Null
 
-    # Prove production request construction consumes live registry values, not copied constants.
+    # Prove registry snapshots flow through production parity and the dispatched request.
     $registryPath=Join-Path $repoRoot 'LocalAI\Config\InferenceRuntimes\Qwen35RuntimeRegistry.json'
     $registryObject=Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8|ConvertFrom-Json
     $registryModel=@($registryObject.Models|Where-Object{$_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL'})[0]
@@ -41,8 +41,37 @@ New-Item -ItemType Directory -Path $root -Force|Out-Null
     $registryModel.SemanticEntryProfile.RepetitionPenalty=1.07
     $modifiedRegistryPath=Join-Path $root 'modified-qwen-runtime-registry.json'
     [System.IO.File]::WriteAllText($modifiedRegistryPath,(ConvertTo-Json -InputObject $registryObject -Depth 30),(New-Object System.Text.UTF8Encoding($false)))
+    $defaultSnapshot=Get-Qwen36InteractiveSemanticProfileSnapshot
+    $defaultCount=New-Qwen36MessagesCountRequest -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -SystemPrompt 'Registry flow test.' -History @([ordered]@{role='user';content='Test settings.'}) -MaxTokens 512 -ThinkingBudgetTokens 128
+    $defaultRequest=New-Qwen36CompletionRequest -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -SystemPrompt 'Registry flow test.' -History @() -UserText 'Test settings.' -MaxTokens 512 -ThinkingBudgetTokens 128 -SemanticProfileSnapshot $defaultSnapshot
+    $defaultParity=Test-Qwen36InteractiveMessageParity -CountRequest $defaultCount -CompletionRequest $defaultRequest
+    Assert-True ($defaultParity.Passed) 'Default QWEN36-THINK-BASE profile passes the production request parity validator.'
     $registryDrivenRequest=New-Qwen36CompletionRequest -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -SystemPrompt 'Registry flow test.' -History @() -UserText 'Test settings.' -MaxTokens 512 -ThinkingBudgetTokens 128 -RegistryPath $modifiedRegistryPath
-    Assert-True ([double]$registryDrivenRequest.Body.temperature -eq 0.73 -and [double]$registryDrivenRequest.Body.top_p -eq 0.87 -and [int]$registryDrivenRequest.Body.top_k -eq 37 -and [double]$registryDrivenRequest.Body.min_p -eq 0.03 -and [double]$registryDrivenRequest.Body.presence_penalty -eq 0.4 -and [double]$registryDrivenRequest.Body.repeat_penalty -eq 1.07) 'Modified registry sampler values flow into the actual production completion request body.'
+    $registryDrivenCount=New-Qwen36MessagesCountRequest -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -SystemPrompt 'Registry flow test.' -History @([ordered]@{role='user';content='Test settings.'}) -MaxTokens 512 -ThinkingBudgetTokens 128
+    $registryDrivenParity=Test-Qwen36InteractiveMessageParity -CountRequest $registryDrivenCount -CompletionRequest $registryDrivenRequest
+    Assert-True ([double]$registryDrivenRequest.Body.temperature -eq 0.73 -and [double]$registryDrivenRequest.Body.top_p -eq 0.87 -and [int]$registryDrivenRequest.Body.top_k -eq 37 -and [double]$registryDrivenRequest.Body.min_p -eq 0.03 -and [double]$registryDrivenRequest.Body.presence_penalty -eq 0.4 -and [double]$registryDrivenRequest.Body.repeat_penalty -eq 1.07 -and $registryDrivenParity.Passed) 'Modified registry sampler values and min_p pass the production profile-driven parity validator.'
+    $typedProfileRequest=New-Qwen36CompletionRequest -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -SystemPrompt 'Registry flow test.' -History @() -UserText 'Test settings.' -MaxTokens 512 -ThinkingBudgetTokens 128 -RegistryPath $modifiedRegistryPath
+    $typedProfileRequest.Body.min_p=[string]$typedProfileRequest.Body.min_p
+    $typedProfileParity=Test-Qwen36InteractiveMessageParity -CountRequest $registryDrivenCount -CompletionRequest $typedProfileRequest
+    Assert-True (-not $typedProfileParity.Passed -and $typedProfileParity.Errors -contains 'MinPProfileMismatch') 'A string-valued sampler field is rejected even when its numeric text matches the profile.'
+    $tamperedJsonRequest=New-Qwen36CompletionRequest -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -SystemPrompt 'Registry flow test.' -History @() -UserText 'Test settings.' -MaxTokens 512 -ThinkingBudgetTokens 128 -RegistryPath $modifiedRegistryPath
+    $tamperedJsonBody=ConvertFrom-Json -InputObject $tamperedJsonRequest.RequestJson
+    $tamperedJsonBody.min_p=0.031
+    $tamperedJsonRequest.RequestJson=ConvertTo-Qwen36CompactJson -Value $tamperedJsonBody
+    $tamperedJsonParity=Test-Qwen36InteractiveMessageParity -CountRequest $registryDrivenCount -CompletionRequest $tamperedJsonRequest
+    Assert-True (-not $tamperedJsonParity.Passed -and $tamperedJsonParity.Errors -contains 'SerializedMinPProfileMismatch') 'Serialized dispatch JSON is checked independently against the selected registry profile.'
+    $modifiedInvalidObject=Get-Content -LiteralPath $modifiedRegistryPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $invalidModel=@($modifiedInvalidObject.Models|Where-Object{$_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL'})[0]
+    $invalidModel.SemanticEntryProfile.TopK=-1
+    $invalidRegistryPath=Join-Path $root 'invalid-qwen-runtime-registry.json'
+    [System.IO.File]::WriteAllText($invalidRegistryPath,(ConvertTo-Json -InputObject $modifiedInvalidObject -Depth 30),(New-Object System.Text.UTF8Encoding($false)))
+    Assert-Throws { Get-Qwen36InteractiveSemanticProfileSnapshot -RegistryPath $invalidRegistryPath } 'Invalid registry sampler values fail during snapshot validation.'
+    $missingProfileObject=Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $missingProfileModel=@($missingProfileObject.Models|Where-Object{$_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL'})[0]
+    [void]$missingProfileModel.SemanticEntryProfile.PSObject.Properties.Remove('MinP')
+    $missingProfilePath=Join-Path $root 'missing-minp-qwen-runtime-registry.json'
+    [System.IO.File]::WriteAllText($missingProfilePath,(ConvertTo-Json -InputObject $missingProfileObject -Depth 30),(New-Object System.Text.UTF8Encoding($false)))
+    Assert-Throws { Get-Qwen36InteractiveSemanticProfileSnapshot -RegistryPath $missingProfilePath } 'A missing required sampler field is rejected during profile snapshot validation.'
 $powerShellExe=Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function Invoke-LeaseWorker {
     param([string]$ConversationId,[string]$RequestId,[string]$Mode)
@@ -126,6 +155,28 @@ try{
     $streamComplete.DoneReceived=$true
     $streamComplete.FinishReason='stop'
     Assert-True ((Get-Qwen36InteractiveStreamCompleteness -Accumulator $streamComplete).Complete) 'Only a stop finish reason followed by [DONE] satisfies streamed completion.'
+    $validChunk=ConvertTo-Json -InputObject ([ordered]@{choices=@([ordered]@{index=0;delta=[ordered]@{content='SSE accepted'};finish_reason='stop'})}) -Depth 12 -Compress
+    $validSse='data: '+$validChunk+[Environment]::NewLine+[Environment]::NewLine+'data: [DONE]'+[Environment]::NewLine+[Environment]::NewLine
+    $validSseReader=[System.IO.StringReader]::new($validSse)
+    $validSseResponse=Read-Qwen36InteractiveStreamingResponse -Reader $validSseReader -ContentType 'text/event-stream; charset=utf-8'
+    $validSseBody=ConvertFrom-Json -InputObject $validSseResponse.Body
+    Assert-True ($validSseResponse.Streamed -and $validSseResponse.StreamComplete -and $validSseResponse.StreamDoneReceived -and $validSseBody.choices[0].finish_reason -eq 'stop') 'Production SSE reader accepts a correctly framed stop-plus-DONE response.'
+    $rawJsonReader=[System.IO.StringReader]::new('{"choices":[{"message":{"role":"assistant","content":"raw JSON"},"finish_reason":"stop"}]}')
+    $rawJsonResponse=Read-Qwen36InteractiveStreamingResponse -Reader $rawJsonReader -ContentType 'application/json'
+    Assert-True (-not $rawJsonResponse.Streamed -and -not $rawJsonResponse.StreamComplete -and $rawJsonResponse.StreamCompletenessReason -eq 'UnexpectedNonSseResponse') 'Production SSE reader rejects an unexpected 2xx JSON response body.'
+    $missingDoneReader=[System.IO.StringReader]::new('data: '+$validChunk+[Environment]::NewLine+[Environment]::NewLine)
+    $missingDoneResponse=Read-Qwen36InteractiveStreamingResponse -Reader $missingDoneReader -ContentType 'text/event-stream'
+    Assert-True ($missingDoneResponse.Streamed -and -not $missingDoneResponse.StreamComplete -and -not $missingDoneResponse.StreamDoneReceived -and $missingDoneResponse.StreamCompletenessReason -eq 'MissingDoneSentinel') 'Production SSE reader rejects EOF after finish_reason=stop when [DONE] is absent.'
+    $malformedSseReader=[System.IO.StringReader]::new('data: {not-json}'+[Environment]::NewLine+[Environment]::NewLine)
+    $malformedSseResponse=Read-Qwen36InteractiveStreamingResponse -Reader $malformedSseReader -ContentType 'text/event-stream'
+    Assert-True (-not $malformedSseResponse.StreamComplete -and $malformedSseResponse.StreamCompletenessReason -eq 'MalformedDataFrame') 'Production SSE reader rejects malformed JSON event frames.'
+    $truncatedSseReader=[System.IO.StringReader]::new('data: '+$validChunk)
+    $truncatedSseResponse=Read-Qwen36InteractiveStreamingResponse -Reader $truncatedSseReader -ContentType 'text/event-stream'
+    Assert-True (-not $truncatedSseResponse.StreamComplete -and $truncatedSseResponse.StreamCompletenessReason -eq 'TruncatedSseFrame') 'Production SSE reader rejects an unterminated final SSE event.'
+    $lengthChunk=ConvertTo-Json -InputObject ([ordered]@{choices=@([ordered]@{index=0;delta=[ordered]@{};finish_reason='length'})}) -Depth 12 -Compress
+    $lengthSseReader=[System.IO.StringReader]::new('data: '+$lengthChunk+[Environment]::NewLine+[Environment]::NewLine+'data: [DONE]'+[Environment]::NewLine+[Environment]::NewLine)
+    $lengthSseResponse=Read-Qwen36InteractiveStreamingResponse -Reader $lengthSseReader -ContentType 'text/event-stream'
+    Assert-True (-not $lengthSseResponse.StreamComplete -and $lengthSseResponse.StreamDoneReceived -and $lengthSseResponse.StreamCompletenessReason -eq 'CompletionLimitReached') 'Production SSE reader rejects [DONE] when the terminal finish reason is length.'
     $prefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{n_prompt_tokens=800;n_prompt_tokens_processed=200})
     Assert-True ($prefill.PromptTokens -eq 800 -and $prefill.PromptTokensProcessed -eq 200 -and $prefill.PrefillPercent -eq 25) 'RustingStrata slot telemetry reports its measured 25 percent prompt-prefill progress.'
     $noPrefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{state='idle'})
@@ -220,7 +271,7 @@ try{
             usage=[ordered]@{prompt_tokens=128}
         }
         $body=ConvertTo-Json -InputObject $payload -Depth 12 -Compress
-        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
+        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{};Streamed=$true;StreamComplete=$true;StreamCompletenessReason='Complete';StreamDoneReceived=$true}
     }
     $sendConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Synthetic end-to-end system prompt.'
     $sendOne=Send-Qwen36ConversationTurn -ConversationId $sendConversation.Metadata.ConversationId -UserText 'First end-to-end user turn.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport -ProgressCallback $progressRecorder
@@ -245,6 +296,68 @@ try{
     Assert-True (@($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveDispatchStarted'}).Count -eq 2) 'Exactly one generation dispatch is recorded for each successful send.'
     Assert-True (@($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveRequestBytesCommitted'}).Count -eq 2 -and @($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveCompleted'}).Count -eq 2) 'Both successful sends commit request bytes and finish with durable terminal lease events.'
 
+
+    # Exercise altered registry settings through actual Send validation and dispatch.
+    $registrySendConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Modified registry end-to-end test.'
+    $script:registryDispatchedBody=$null
+    $script:registryCountCalls=0
+    $script:registryCountRequests=New-Object System.Collections.ArrayList
+    $baselineRegistryObject=Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $changingRegistryCount={
+        param($ApiBaseUri,$CountRequest)
+        $script:registryCountCalls++
+        [void]$script:registryCountRequests.Add($CountRequest)
+        if($script:registryCountCalls -eq 1){
+            [System.IO.File]::WriteAllText($modifiedRegistryPath,(ConvertTo-Json -InputObject $baselineRegistryObject -Depth 30),(New-Object System.Text.UTF8Encoding($false)))
+        }
+        return 128
+    }.GetNewClosure()
+    $registrySendTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+        & $OnBytesCommitted -ByteCount $requestBytes.Length
+        $script:registryDispatchedBody=ConvertFrom-Json -InputObject $RequestJson -ErrorAction Stop
+        $body=ConvertTo-Json -InputObject ([ordered]@{choices=@([ordered]@{message=[ordered]@{role='assistant';content='Modified registry accepted.'};finish_reason='stop'});usage=[ordered]@{prompt_tokens=128}}) -Depth 12 -Compress
+        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{};Streamed=$true;StreamComplete=$true;StreamCompletenessReason='Complete';StreamDoneReceived=$true}
+    }
+    $registrySendResult=Send-Qwen36ConversationTurn -ConversationId $registrySendConversation.Metadata.ConversationId -UserText 'Use the altered registry profile.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $changingRegistryCount -CompletionTransport $registrySendTransport -RegistryPath $modifiedRegistryPath
+    Assert-True ($registrySendResult.Text -eq 'Modified registry accepted.' -and [double]$script:registryDispatchedBody.temperature -eq 0.73 -and [double]$script:registryDispatchedBody.top_p -eq 0.87 -and [int]$script:registryDispatchedBody.top_k -eq 37 -and [double]$script:registryDispatchedBody.min_p -eq 0.03 -and [double]$script:registryDispatchedBody.presence_penalty -eq 0.4 -and [double]$script:registryDispatchedBody.repeat_penalty -eq 1.07) 'The six altered registry sampler values reach the dispatched completion body unchanged.'
+    Assert-True ($script:registryCountCalls -eq 2) 'The registry snapshot survives both count passes without rereading a changed registry file.'
+    Assert-True ($null -eq (Get-Qwen36InteractiveProperty -Object $script:registryCountRequests[0].Body -Name 'temperature' -Default $null) -and $null -eq (Get-Qwen36InteractiveProperty -Object $script:registryCountRequests[0].Body -Name 'min_p' -Default $null)) 'Sampler profile fields remain off the token-count route.'
+
+    # A body/profile mismatch is durably rejected before token count and generation dispatch.
+    $badProfileConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Profile mismatch must fail before token count.'
+    $script:badProfileCountCalls=0
+    $script:badProfileDispatchCalls=0
+    $badProfileCount={param($ApiBaseUri,$CountRequest)$script:badProfileCountCalls++;return 128}
+    $badProfileTransport={param($Uri,$RequestJson,$OnBytesCommitted)$script:badProfileDispatchCalls++;throw 'Mismatched profile request must never dispatch.'}
+    $tamperingBuilder={
+        param($ApiModelId,$SystemPrompt,$History,$UserText,$MaxTokens,$ThinkingBudgetTokens,$SemanticProfileSnapshot)
+        $candidate=New-Qwen36CompletionRequest -ApiModelId $ApiModelId -SystemPrompt $SystemPrompt -History $History -UserText $UserText -MaxTokens $MaxTokens -ThinkingBudgetTokens $ThinkingBudgetTokens -SemanticProfileSnapshot $SemanticProfileSnapshot
+        $candidate.Body.min_p=[double]$candidate.Body.min_p+0.01
+        return $candidate
+    }
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $badProfileConversation.Metadata.ConversationId -UserText 'Tampered sampler must be rejected.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $badProfileCount -CompletionTransport $badProfileTransport -CompletionRequestBuilder $tamperingBuilder
+    } 'Production Send rejects a completion body that diverges from its selected registry profile.'
+    $badProfileEvents=@(Get-Qwen36Conversation -ConversationId $badProfileConversation.Metadata.ConversationId -BasePath $root).Events
+    $badProfileMismatch=@($badProfileEvents|Where-Object{$_.EventType -eq 'RequestParityMismatch'})[-1]
+    Assert-True ($script:badProfileCountCalls -eq 0 -and $script:badProfileDispatchCalls -eq 0 -and $badProfileMismatch.Data.Errors -contains 'MinPProfileMismatch') 'Profile mismatch is durable and rejected before token counting or dispatch.'
+    Assert-True ((Get-Qwen36Conversation -ConversationId $badProfileConversation.Metadata.ConversationId -BasePath $root).Metadata.Status -eq 'ParityMismatch') 'Profile mismatch leaves the conversation paused in ParityMismatch.'
+
+    # A missing or invalid registry field fails before the count provider or generation transport.
+    $invalidProfileConversation=New-Qwen36Conversation -BasePath $root
+    $script:invalidProfileCountCalls=0
+    $script:invalidProfileDispatchCalls=0
+    $invalidProfileCount={param($ApiBaseUri,$CountRequest)$script:invalidProfileCountCalls++;return 128}
+    $invalidProfileTransport={param($Uri,$RequestJson,$OnBytesCommitted)$script:invalidProfileDispatchCalls++;throw 'Invalid registry must never dispatch.'}
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $invalidProfileConversation.Metadata.ConversationId -UserText 'Invalid registry profile must be blocked.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $invalidProfileCount -CompletionTransport $invalidProfileTransport -RegistryPath $invalidRegistryPath
+    } 'Production Send rejects invalid registry profile settings before token counting.'
+    $invalidProfileEvents=@(Get-Qwen36Conversation -ConversationId $invalidProfileConversation.Metadata.ConversationId -BasePath $root).Events
+    $invalidProfileFailure=@($invalidProfileEvents|Where-Object{$_.EventType -eq 'RequestPreflightFailed'})[-1]
+    Assert-True ($script:invalidProfileCountCalls -eq 0 -and $script:invalidProfileDispatchCalls -eq 0 -and $invalidProfileFailure.Data.FailureCode -eq 'SemanticProfileInvalid' -and -not [bool]$invalidProfileFailure.Data.GenerationDispatched) 'Invalid registry failure is explicit, durable and pre-dispatch.'
+
     # Empty visible output ending at the completion ceiling must retain usage diagnostics and never retry.
     $emptyConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Synthetic empty-visible response test.'
     $script:emptyCompletionCalls=0
@@ -259,7 +372,7 @@ try{
             usage=[ordered]@{prompt_tokens=128;completion_tokens=768;completion_tokens_details=[ordered]@{reasoning_tokens=700}}
         }
         $body=ConvertTo-Json -InputObject $payload -Depth 12 -Compress
-        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
+        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{};Streamed=$true;StreamComplete=$false;StreamCompletenessReason='CompletionLimitReached';StreamDoneReceived=$true}
     }
     Assert-Throws {
         Send-Qwen36ConversationTurn -ConversationId $emptyConversation.Metadata.ConversationId -UserText 'Generate a complete response.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $emptyCount -CompletionTransport $emptyTransport -MinimumVisibleTokens 128
@@ -294,6 +407,83 @@ try{
     $incompleteHistory=@(Get-Qwen36ConversationHistory -ConversationId $incompleteConversation.Metadata.ConversationId -BasePath $root)
     Assert-True ($script:incompleteCompletionCalls -eq 1 -and $incompleteFailure.Data.StreamCompletenessReason -eq 'MissingDoneSentinel' -and [bool]$incompleteFailure.Data.VisibleContentPersisted -eq $false -and [int]$incompleteFailure.Data.PartialVisibleContentCharacters -eq 'This is only a partial answer.'.Length) 'Incomplete stream failure records reason and partial character count after one dispatch, without storing partial content.'
     Assert-True ($incompleteHistory.Count -eq 0 -and @($incompleteConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestResponseReceived'}).Count -eq 0) 'Incomplete streamed text is absent from reusable conversation history and successful response events.'
+
+
+    # A 2xx raw JSON completion body cannot pass the production stream boundary.
+    foreach($rawCase in @(
+        [pscustomobject]@{Name='missing finish reason';FinishReason=$null},
+        [pscustomobject]@{Name='finish stop without DONE';FinishReason='stop'},
+        [pscustomobject]@{Name='unexpected finish reason';FinishReason='length'}
+    )){
+        $rawConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt ('Raw JSON '+$rawCase.Name)
+        $script:rawJsonCalls=0
+        $rawJsonTransport={
+            param($Uri,$RequestJson,$OnBytesCommitted)
+            $script:rawJsonCalls++
+            $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+            & $OnBytesCommitted -ByteCount $requestBytes.Length
+            $choice=[ordered]@{message=[ordered]@{role='assistant';content='Must not be saved.'}}
+            if($null -ne $rawCase.FinishReason){$choice.finish_reason=$rawCase.FinishReason}
+            $body=ConvertTo-Json -InputObject ([ordered]@{choices=@($choice);usage=[ordered]@{prompt_tokens=128;completion_tokens=12}}) -Depth 12 -Compress
+            return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{};Streamed=$false;StreamComplete=$false;StreamCompletenessReason='UnexpectedNonSseResponse';StreamDoneReceived=$false}
+        }.GetNewClosure()
+        Assert-Throws {
+            Send-Qwen36ConversationTurn -ConversationId $rawConversation.Metadata.ConversationId -UserText 'Reject raw JSON.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $rawJsonTransport
+        } ('Production Send rejects 2xx raw JSON with '+$rawCase.Name+'.')
+        $rawAfter=Get-Qwen36Conversation -ConversationId $rawConversation.Metadata.ConversationId -BasePath $root
+        $rawFailure=@($rawAfter.Events|Where-Object{$_.EventType -eq 'RequestTerminalFailure'})[-1]
+        Assert-True ($script:rawJsonCalls -eq 1 -and $rawAfter.Metadata.Status -eq 'Active' -and $rawFailure.Data.StreamCompletenessReason -eq 'UnexpectedNonSseResponse' -and -not [bool]$rawFailure.Data.VisibleContentPersisted) ('Raw JSON '+$rawCase.Name+' is terminally rejected and not saved.')
+        Assert-True (@(Get-Qwen36ConversationHistory -ConversationId $rawConversation.Metadata.ConversationId -BasePath $root).Count -eq 0) ('Raw JSON '+$rawCase.Name+' does not enter reusable history.')
+    }
+
+    # Missing or false transport metadata cannot be used to bypass the production send gate.
+    $metadataCases=@(
+        [pscustomobject]@{Name='missing Streamed and completeness metadata';Mode='missing-all'},
+        [pscustomobject]@{Name='missing StreamComplete metadata';Mode='missing-complete'},
+        [pscustomobject]@{Name='Streamed false';Mode='false'},
+        [pscustomobject]@{Name='missing DONE metadata';Mode='missing-done'},
+        [pscustomobject]@{Name='DONE not received';Mode='false-done'},
+        [pscustomobject]@{Name='StreamComplete false despite Complete reason';Mode='false-complete'},
+        [pscustomobject]@{Name='finish reason is not stop despite Complete metadata';Mode='bad-finish'}
+    )
+    foreach($metadataCase in $metadataCases){
+        $metadataConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt ('Stream metadata '+$metadataCase.Name)
+        $metadataTransport={
+            param($Uri,$RequestJson,$OnBytesCommitted)
+            $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+            & $OnBytesCommitted -ByteCount $requestBytes.Length
+            $metadataFinishReason=if($metadataCase.Mode -eq 'bad-finish'){'length'}else{'stop'}
+            $body=ConvertTo-Json -InputObject ([ordered]@{choices=@([ordered]@{message=[ordered]@{role='assistant';content='Unverified stream output.'};finish_reason=$metadataFinishReason});usage=[ordered]@{prompt_tokens=128}}) -Depth 12 -Compress
+            $result=[ordered]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
+            switch($metadataCase.Mode){
+                'missing-all' {}
+                'missing-complete' {$result.Streamed=$true;$result.StreamDoneReceived=$true;$result.StreamCompletenessReason='Complete'}
+                'false' {$result.Streamed=$false;$result.StreamComplete=$false;$result.StreamCompletenessReason='UnexpectedNonSseResponse';$result.StreamDoneReceived=$false}
+                'missing-done' {$result.Streamed=$true;$result.StreamComplete=$true;$result.StreamCompletenessReason='Complete'}
+                'false-done' {$result.Streamed=$true;$result.StreamComplete=$true;$result.StreamCompletenessReason='Complete';$result.StreamDoneReceived=$false}
+                'false-complete' {$result.Streamed=$true;$result.StreamComplete=$false;$result.StreamCompletenessReason='Complete';$result.StreamDoneReceived=$true}
+                'bad-finish' {$result.Streamed=$true;$result.StreamComplete=$true;$result.StreamCompletenessReason='Complete';$result.StreamDoneReceived=$true}
+            }
+            return [pscustomobject]$result
+        }.GetNewClosure()
+        Assert-Throws {
+            Send-Qwen36ConversationTurn -ConversationId $metadataConversation.Metadata.ConversationId -UserText 'Reject incomplete stream metadata.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $metadataTransport
+        } ('Production Send rejects custom transport case: '+$metadataCase.Name+'.')
+        $metadataAfter=Get-Qwen36Conversation -ConversationId $metadataConversation.Metadata.ConversationId -BasePath $root
+        $metadataFailure=@($metadataAfter.Events|Where-Object{$_.EventType -eq 'RequestTerminalFailure'})[-1]
+        $expectedMetadataFailureReason=switch($metadataCase.Mode){
+            'missing-all' {'MissingStreamedMetadata'}
+            'missing-complete' {'MissingStreamCompletenessMetadata'}
+            'false' {'UnexpectedNonSseResponse'}
+            'missing-done' {'MissingDoneSentinelMetadata'}
+            'false-done' {'MissingDoneSentinel'}
+            'false-complete' {'IncompleteStream'}
+            'bad-finish' {'UnexpectedFinishReason'}
+        }
+        $expectedFinish=if($metadataCase.Mode -eq 'bad-finish'){'length'}else{'stop'}
+        Assert-True ($metadataAfter.Metadata.Status -eq 'Active' -and $metadataFailure.Data.VisibleContentPersisted -eq $false -and $metadataFailure.Data.FinishReason -eq $expectedFinish -and $metadataFailure.Data.StreamCompletenessReason -eq $expectedMetadataFailureReason) ('Custom transport case '+$metadataCase.Name+' is terminal and cannot commit visible text.')
+        Assert-True (@(Get-Qwen36ConversationHistory -ConversationId $metadataConversation.Metadata.ConversationId -BasePath $root).Count -eq 0) ('Custom transport case '+$metadataCase.Name+' never enters reusable history.')
+    }
 
     # Context rejection runs through Send itself and must not acquire/dispatch a generation.
     $overContextConversation=New-Qwen36Conversation -BasePath $root
