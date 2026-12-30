@@ -131,8 +131,7 @@ function Ensure-BaselineDemoDirectory {
                 throw ('A required directory is a reparse point: ' + $candidate)
             }
         } catch {
-            $missing = ($_.Exception -is [System.IO.FileNotFoundException]) -or
-                       ($_.Exception -is [System.IO.DirectoryNotFoundException])
+            $missing = Test-BaselineDemoMissingPathException -Exception $_.Exception
             if (-not $missing) { throw }
         }
         if (-not $exists) {
