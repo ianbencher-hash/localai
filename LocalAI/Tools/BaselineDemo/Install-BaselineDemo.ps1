@@ -176,6 +176,7 @@ try{
         InstalledAtUtc=''
         RollingBackAtUtc=''
         RolledBackAtUtc=''
+        TransactionIdentitySha256=''
         Files=@($fileRecords.ToArray())
     }
     $transaction.TransactionIdentitySha256=Get-BaselineDemoTransactionIdentitySha256 -Transaction $transaction
