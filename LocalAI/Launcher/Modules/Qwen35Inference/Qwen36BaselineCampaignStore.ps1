@@ -234,7 +234,29 @@ function Get-Qwen36RpgCampaignProjection {
             }
             'CampaignStatusChanged' {$p.Status=[string]$d.Status}
             'CampaignTurnCompleted' {
-                $turn=[ordered]@{TurnId=[string]$d.TurnId;TurnNumber=[int]$d.TurnNumber;PlayerText=[string]$d.PlayerText;Narration=[string]$d.Narration;AssistantJson=[string]$d.AssistantJson;RequestId=[string]$d.RequestId;ContextPacketSha256=[string]$d.ContextPacketSha256;SourceEventIds=@([string]$d.PlayerTurnEventId);AtUtc=[string]$e.AtUtc}
+                $turn=[ordered]@{
+                    TurnId=[string]$d.TurnId
+                    TurnNumber=[int]$d.TurnNumber
+                    PlayerText=[string]$d.PlayerText
+                    Narration=[string]$d.Narration
+                    AssistantJson=[string]$d.AssistantJson
+                    RequestId=[string]$d.RequestId
+                    ContextPacketSha256=[string]$d.ContextPacketSha256
+                    InputTokens=[int](Get-Qwen36RpgField $d 'InputTokens' 0)
+                    ActualPromptTokens=[int](Get-Qwen36RpgField $d 'ActualPromptTokens' 0)
+                    OutputTokens=(Get-Qwen36RpgField $d 'OutputTokens' $null)
+                    ContextTokens=[int](Get-Qwen36RpgField $d 'ContextTokens' 0)
+                    ContextProfileId=[string](Get-Qwen36RpgField $d 'ContextProfileId' '')
+                    ContextBudget=(Get-Qwen36RpgField $d 'ContextBudget' $null)
+                    ContextPacketVersion=[int](Get-Qwen36RpgField $d 'ContextPacketVersion' 1)
+                    IncludedSourceEventIds=@(Get-Qwen36RpgField $d 'IncludedSourceEventIds' @())
+                    ReferencedStateSourceEventIds=@(Get-Qwen36RpgField $d 'ReferencedStateSourceEventIds' @())
+                    RecentSourceWindowEventIds=@(Get-Qwen36RpgField $d 'RecentSourceWindowEventIds' @())
+                    ExcludedSourceEventIds=@(Get-Qwen36RpgField $d 'ExcludedSourceEventIds' @())
+                    ExcludedReason=[string](Get-Qwen36RpgField $d 'ExcludedReason' '')
+                    SourceEventIds=@([string]$d.PlayerTurnEventId)
+                    AtUtc=[string]$e.AtUtc
+                }
                 $p.TurnNumber=[Math]::Max([int]$p.TurnNumber,[int]$turn.TurnNumber);$p.RecentTurns=@($p.RecentTurns)+@($turn)
                 if($p.RecentTurns.Count -gt 8){$p.RecentTurns=@($p.RecentTurns[($p.RecentTurns.Count-8)..($p.RecentTurns.Count-1)])}
                 $p.Status='Active'
