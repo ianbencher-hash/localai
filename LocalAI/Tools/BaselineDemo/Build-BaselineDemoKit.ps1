@@ -36,7 +36,8 @@ if([System.IO.Directory]::Exists($output)){Remove-BaselineDemoDirectoryTreeSafe 
 
 $sourceCommit=(git -C $workspace rev-parse HEAD).Trim().ToLowerInvariant()
 if($LASTEXITCODE -ne 0 -or $sourceCommit -notmatch '^[0-9a-f]{40}$'){throw 'Could not resolve exact repository source commit.'}
-$expectedCommit=[string]$env:GITHUB_SHA
+$expectedCommit=[string]$env:SOURCE_COMMIT_SHA
+if([string]::IsNullOrWhiteSpace($expectedCommit)){$expectedCommit=[string]$env:GITHUB_SHA}
 if(-not [string]::IsNullOrWhiteSpace($expectedCommit) -and $expectedCommit -match '^[0-9a-fA-F]{40}$' -and $sourceCommit -cne $expectedCommit.ToLowerInvariant()){
     throw 'Checked-out source commit does not match the workflow head.'
 }
