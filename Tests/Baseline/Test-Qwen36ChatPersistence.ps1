@@ -81,6 +81,14 @@ try{
     $over=Get-Qwen36InteractiveContextBudget -InputTokens 2753 -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
     Assert-True ($exact.Fits -and $exact.RequiredTokens -eq 4096 -and $exact.RemainingTokens -eq 0) 'Exact 4096-token budget boundary is accepted.'
     Assert-True ($over.Fits -and $over.EffectiveOutputTokens -eq 767 -and $over.VisibleResponseAllowanceTokens -ge 384 -and $over.RequiredTokens -eq 4096) 'One token beyond the requested completion target is clamped to the remaining context while preserving visible output.'
+    $genericBudget=Get-LocalAIRpgResponseBudget -InputTokens 1000 -ContextTokens 32768
+    Assert-True ($genericBudget.Fits -and $genericBudget.RequestedOutputTokens -eq 16384 -and $genericBudget.EffectiveOutputTokens -eq 16384 -and $genericBudget.ThinkingBudgetTokens -eq 0 -and $genericBudget.VisibleResponseAllowanceTokens -eq 16384) 'Shared non-Qwen RPG policy defaults to a 16K completion allowance without an unrequested thinking budget.'
+    $genericClamp=Get-LocalAIRpgResponseBudget -InputTokens 1000 -ContextTokens 10000
+    Assert-True ($genericClamp.Fits -and $genericClamp.EffectiveOutputTokens -eq 8424 -and $genericClamp.VisibleResponseAllowanceTokens -eq 8424) 'Shared non-Qwen RPG policy clamps completion to actual remaining context after reserves.'
+    $prefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{n_prompt_tokens=800;n_prompt_tokens_processed=200})
+    Assert-True ($prefill.PromptTokens -eq 800 -and $prefill.PromptTokensProcessed -eq 200 -and $prefill.PrefillPercent -eq 25) 'RustingStrata slot telemetry reports its measured 25 percent prompt-prefill progress.'
+    $noPrefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{state='idle'})
+    Assert-True ($null -eq $noPrefill) 'Unavailable prefill counters produce no fabricated percentage.'
     $budget128=Get-Qwen36InteractiveContextBudget -InputTokens 6000 -ContextTokens 131072 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
     Assert-True ($budget128.Fits -and $budget128.EffectiveOutputTokens -eq 32768 -and $budget128.ThinkingBudgetTokens -eq 16384 -and $budget128.VisibleResponseAllowanceTokens -eq 16384) '128K Qwen context retains the 32K completion ceiling, a 16K thinking cap and at least 8K visible output.'
     $budget16=Get-Qwen36InteractiveContextBudget -InputTokens 2048 -ContextTokens 16384 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
