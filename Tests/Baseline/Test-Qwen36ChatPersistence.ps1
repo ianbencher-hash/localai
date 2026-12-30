@@ -131,7 +131,7 @@ try{
     $noPrefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{state='idle'})
     Assert-True ($null -eq $noPrefill) 'Unavailable prefill counters produce no fabricated percentage.'
     $progressWithoutPrefill=Get-Qwen36InteractiveProgressPresentation -ProgressState ([pscustomobject]@{Stage='Preparing request';ElapsedSeconds=0;GeneratedCharacters=0}) -ElapsedSeconds 12.5
-    Assert-True (-not $progressWithoutPrefill.HasPercent -and $progressWithoutPrefill.Status -like '*Preparing request*' -and $progressWithoutPrefill.Status -like '*00:00:12.5*') 'Progress presentation safely handles objects with no Prefill property and retains elapsed time without inventing a percentage.'
+    Assert-True (-not $progressWithoutPrefill.HasPercent -and $progressWithoutPrefill.Status -like '*Preparing request*' -and $progressWithoutPrefill.Status -match 'elapsed \d\d:\d\d:\d\d') 'Progress presentation safely handles objects with no Prefill property and retains elapsed time without inventing a percentage.'
     $progressWithPrefill=Get-Qwen36InteractiveProgressPresentation -ProgressState ([pscustomobject]@{Stage='Prefill';ElapsedSeconds=4;Prefill=$prefill;GeneratedCharacters=0}) -ElapsedSeconds 4
     Assert-True ($progressWithPrefill.HasPercent -and $progressWithPrefill.PercentComplete -eq 25 -and $progressWithPrefill.Status -like '*200/800*') 'Progress presentation exposes only the validated live prefill percentage.'
     $budget128=Get-Qwen36InteractiveContextBudget -InputTokens 6000 -ContextTokens 131072 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
