@@ -95,10 +95,83 @@ try {
     Assert-True (@($npcAfter.Projection.NpcKnowledge['Mara']).Count -eq 2 -and @($npcAfter.Projection.NpcKnowledge['Sella']).Count -eq 1) 'An NPC knowledge update changes only the named NPC knowledge partition.'
 
     # Context packets contain the authoritative projection, explicit source IDs and bounded recent history.
+    # Force the item source outside the recent raw-event window. Canonical state still references it.
+    for($i=0;$i -lt 28;$i++){
+        [void](Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'CampaignDiagnostic' -Data ([ordered]@{DiagnosticIndex=$i}) -OperationId ('campaign-diagnostic-'+$i) -BasePath $root)
+    }
     $turnEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='packet-test-turn';PlayerText='I ask what happened next.'}) -OperationId 'packet-test-turn' -BasePath $root
     $packet=Get-Qwen36RpgContextPacket -Campaign (Get-Qwen36RpgCampaign -CampaignId $id -BasePath $root) -CurrentTurnEvent $turnEvent
-    Assert-True ($packet.PacketVersion -eq 1 -and $packet.PacketSha256 -match '^[0-9a-f]{64}$') 'Context packet has a version and reproducible SHA-256 identity.'
+    Assert-True ($packet.PacketVersion -eq 1 -and $packet.PacketSha256 -match '^[0-9a-f]{64}
+
+    # Dalen agency guard rejects model-authored player actions and permits world/NPC narration.
+    Assert-True ((Test-Qwen36RpgDalenAgency -Narration 'The dock officer waits for your answer.').Passed) 'Neutral NPC narration passes the agency guard.'
+    Assert-True (-not (Test-Qwen36RpgDalenAgency -Narration 'Dalen walks into the cantina and orders a drink.').Passed) 'The agency guard rejects an unstated Dalen action.'
+
+    # Full Qwen RPG turn loop with synthetic count/completion transports; no network or runtime is used.
+    $turnConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 4096 -SystemPrompt 'Synthetic RPG transcript.'
+    $turnCampaign=New-Qwen36RpgCampaign -CampaignName 'Turn loop fixture' -ConversationId $turnConversation.Metadata.ConversationId -ContextTokens 4096 -BasePath $root
+    $script:fakeRpgResponse='{"narration":"The dock officer looks toward the sealed cargo ramp and waits for Dalen to respond.","state_proposals":[]}'
+    $script:lastRpgCompletionRequest=$null
+    $runtimeValidator={param($StatePath) return [pscustomobject]@{ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ContextTokens=4096;ContextProfileId='CTX4096';Slots=1}}
+    $countProvider={param($ApiBaseUri,$CountRequest) return 256}
+    $completionTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $script:lastRpgCompletionRequest=ConvertFrom-Json -InputObject $RequestJson -ErrorAction Stop
+        $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+        & $OnBytesCommitted -ByteCount $requestBytes.Length
+        $payload=[ordered]@{choices=@([ordered]@{message=[ordered]@{role='assistant';content=$script:fakeRpgResponse};finish_reason='stop'});usage=[ordered]@{prompt_tokens=256;completion_tokens=32}}
+        $body=ConvertTo-Json -InputObject $payload -Depth 12 -Compress
+        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
+    }
+    $turn1=Invoke-Qwen36RpgTurn -CampaignId $turnCampaign.Metadata.CampaignId -PlayerText 'I ask the dock officer whether the cargo is cleared.' -StatePath 'synthetic-runtime.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $completionTransport
+    Assert-True ($turn1.TurnNumber -eq 1 -and $turn1.Narration -like 'The dock officer*') 'One player input produces one accepted Qwen RPG turn and returns only validated narration.'
+    $afterTurn1=Get-Qwen36RpgCampaign -CampaignId $turnCampaign.Metadata.CampaignId -BasePath $root
+    Assert-True ($afterTurn1.Projection.TurnNumber -eq 1 -and $afterTurn1.Events.EventType -contains 'CampaignTurnCompleted') 'Accepted RPG turn is durably persisted in the campaign event ledger.'
+    Assert-True ($script:lastRpgCompletionRequest.messages[0].content -like '*PLAYER AGENCY IS ABSOLUTE*') 'The Qwen generation receives the explicit player-agency contract.'
+    Assert-True (@($script:lastRpgCompletionRequest.messages).Count -eq 2) 'First RPG turn uses compact campaign context without replaying an unrelated chat transcript.'
+
+    $turn2=Invoke-Qwen36RpgTurn -CampaignId $turnCampaign.Metadata.CampaignId -PlayerText 'I ask who owns the sealed cargo.' -StatePath 'synthetic-runtime.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $completionTransport
+    Assert-True ($turn2.TurnNumber -eq 2) 'A second player input advances the campaign exactly one turn.'
+    Assert-True (@($script:lastRpgCompletionRequest.messages).Count -eq 4 -and $script:lastRpgCompletionRequest.messages[1].content -eq 'I ask the dock officer whether the cargo is cleared.') 'Second turn includes only the bounded recent accepted RPG turn and the new player input.'
+    Assert-True ($script:lastRpgCompletionRequest.messages[2].content -like '{"narration"*') 'Recent assistant history is the exact previous accepted JSON response.'
+
+    # Invalid structured output is recorded as rejected; it is never automatically retried or applied.
+    $script:fakeRpgResponse='not-json'
+    Assert-Throws {
+        Invoke-Qwen36RpgTurn -CampaignId $turnCampaign.Metadata.CampaignId -PlayerText 'I ask for an update.' -StatePath 'synthetic-runtime.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $completionTransport
+    } 'Malformed model output is rejected without automatic retry.'
+    $afterInvalid=Get-Qwen36RpgCampaign -CampaignId $turnCampaign.Metadata.CampaignId -BasePath $root
+    Assert-True ($afterInvalid.Projection.TurnNumber -eq 2 -and @($afterInvalid.Events|Where-Object{$_.EventType -eq 'CampaignTurnRejected'}).Count -eq 1) 'Rejected output does not advance or mutate canonical campaign state.'
+
+    # An ambiguous post-dispatch loss remains OutcomeUnknown and blocks replay.
+    $script:unknownCompletion={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+        & $OnBytesCommitted -ByteCount $requestBytes.Length
+        throw 'Synthetic transport loss after request bytes were committed.'
+    }
+    Assert-Throws {
+        Invoke-Qwen36RpgTurn -CampaignId $turnCampaign.Metadata.CampaignId -PlayerText 'I ask one more question.' -StatePath 'synthetic-runtime.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $unknownCompletion
+    } 'An ambiguous post-dispatch outcome stops the RPG turn.'
+    $unknown=Get-Qwen36RpgCampaign -CampaignId $turnCampaign.Metadata.CampaignId -BasePath $root
+    Assert-True ($unknown.Projection.Status -eq 'OutcomeUnknown') 'Campaign becomes OutcomeUnknown after an ambiguous committed request.'
+    Assert-Throws { Invoke-Qwen36RpgTurn -CampaignId $turnCampaign.Metadata.CampaignId -PlayerText 'Do not replay.' -StatePath 'synthetic-runtime.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $completionTransport } 'Campaign refuses new generation while a prior outcome is unresolved.'
+
+    Write-Host 'BASELINE QWEN36 RPG CAMPAIGN TESTS PASS' -ForegroundColor Green
+    Write-Host ('RPG_ASSERTION_COUNT: '+$assertions)
+    exit 0
+}catch{
+    Write-Host ('BASELINE QWEN36 RPG TEST FAILURE: '+$_.Exception.Message) -ForegroundColor Red
+    Write-Host $_.ScriptStackTrace -ForegroundColor DarkGray
+    exit 1
+}finally{
+    if(Test-Path -LiteralPath $root -PathType Container){Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue}
+}
+) 'Context packet has a version and reproducible SHA-256 identity.'
     Assert-True (@($packet.IncludedSourceEventIds) -contains [string]$turnEvent.EventId) 'Current player-turn source event is included in the prompt source catalogue.'
+    Assert-True (@($packet.ReferencedStateSourceEventIds) -contains [string]$playerEvent.EventId -and @($packet.IncludedSourceEventIds) -contains [string]$playerEvent.EventId) 'A source event referenced by canonical inventory state remains included even after leaving the recent 24-event window.'
+    Assert-True ($packet.SystemPrompt.Contains('I pick up the datapad and keep it.') -and $packet.SystemPrompt.Contains([string]$playerEvent.EventId)) 'Older canonical facts retain exact source text and source-event identity in the context catalogue.'
+    Assert-True (@($packet.ExcludedSourceEventIds).Count -gt 0) 'Unreferenced older events are excluded from the context packet with an explicit omitted-ID list.'
     Assert-True ($packet.SystemPrompt.Contains('"BalanceStatus":"Unknown"') -or $packet.SystemPrompt.Contains('BalanceStatus') ) 'Context packet includes canonical balance status rather than a guessed value.'
 
     # Dalen agency guard rejects model-authored player actions and permits world/NPC narration.
