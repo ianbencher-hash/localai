@@ -191,11 +191,14 @@ function Start-TestInstallerFailpoint {
         return ("'" + $Value.Replace("'","''") + "'")
     }
     $wrapperPath=$MarkerPath+'.child.ps1'
-    $wrapperBody='$env:LOCALAI_BASELINE_DEMO_TEST_MODE=''ENABLED''; & '+(ConvertTo-TestPowerShellLiteral -Value $installerPath)+
+    $wrapperBody='$env:LOCALAI_BASELINE_DEMO_TEST_MODE=''ENABLED''; $ErrorActionPreference=''Stop''; try { Write-Output (''FAILPOINT_CHILD_ARGS workspace=''+ '+(ConvertTo-TestPowerShellLiteral -Value $Workspace)+
+        '+ '' marker=''+ '+(ConvertTo-TestPowerShellLiteral -Value $MarkerPath)+
+        '+ '' failpoint=''+ '+(ConvertTo-TestPowerShellLiteral -Value $Failpoint)+
+        '); & '+(ConvertTo-TestPowerShellLiteral -Value $installerPath)+
         ' -WorkspaceRoot '+(ConvertTo-TestPowerShellLiteral -Value $Workspace)+
         ' -TestMode -TestFailpoint '+(ConvertTo-TestPowerShellLiteral -Value $Failpoint)+
         ' -TestFailpointMarkerPath '+(ConvertTo-TestPowerShellLiteral -Value $MarkerPath)+
-        '; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}'
+        ' } catch { [Console]::Error.WriteLine(''FAILPOINT_CHILD_EXCEPTION: ''+$_.Exception.ToString()); [Console]::Error.WriteLine(''FAILPOINT_CHILD_STACK: ''+$_.ScriptStackTrace); exit 97 }'
     [System.IO.File]::WriteAllText($wrapperPath,$wrapperBody,(New-Object System.Text.UTF8Encoding($false)))
     $arguments=@('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File','"'+$wrapperPath+'"')
     $prior=$env:LOCALAI_BASELINE_DEMO_TEST_MODE
