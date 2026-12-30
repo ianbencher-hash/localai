@@ -123,8 +123,7 @@ $stageRoot=Join-Path $stagingBase $installId
 [void](Ensure-BaselineDemoDirectory -Path $backupFiles)
 [void](Ensure-BaselineDemoDirectory -Path $stageRoot)
 $fileRecords=New-Object System.Collections.ArrayList
-$transaction.TransactionIdentitySha256=Get-BaselineDemoTransactionIdentitySha256 -Transaction $transaction
-    $transactionPath=Join-Path $transactionDirectory 'transaction.json'
+$transactionPath=Join-Path $transactionDirectory 'transaction.json'
 $transaction=$null
 try{
     foreach($relative in $expectedPaths){
@@ -179,6 +178,7 @@ try{
         RolledBackAtUtc=''
         Files=@($fileRecords.ToArray())
     }
+    $transaction.TransactionIdentitySha256=Get-BaselineDemoTransactionIdentitySha256 -Transaction $transaction
     Write-BaselineDemoJsonAtomic -Path $transactionPath -Value $transaction
     Invoke-BaselineDemoTestFailpoint -Name 'AfterPrepared'
     $transaction.Status='Installing'
