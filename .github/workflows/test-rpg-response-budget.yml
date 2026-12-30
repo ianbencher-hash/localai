@@ -6,7 +6,7 @@ on:
       - baseline-rpg-response-budget-qwen-settings-2026-12-30
     paths:
       - "LocalAI/Launcher/Modules/Qwen35Inference/**"
-      - "LocalAI/Tools/RpgResponseBudget/**"
+      - "LocalAI/Tools/RpgResponseBudgetV014/**"
       - "Tests/Baseline/**"
       - ".github/workflows/test-rpg-response-budget.yml"
   pull_request:
@@ -14,7 +14,7 @@ on:
       - baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix
     paths:
       - "LocalAI/Launcher/Modules/Qwen35Inference/**"
-      - "LocalAI/Tools/RpgResponseBudget/**"
+      - "LocalAI/Tools/RpgResponseBudgetV014/**"
       - "Tests/Baseline/**"
       - ".github/workflows/test-rpg-response-budget.yml"
   workflow_dispatch:
@@ -46,11 +46,11 @@ jobs:
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1",
             "Tests/Baseline/Test-Qwen36ChatPersistence.ps1",
             "Tests/Baseline/Test-Qwen36RpgCampaign.ps1",
-            "LocalAI/Tools/RpgResponseBudget/BaselineDemoFilesystem.ps1",
-            "LocalAI/Tools/RpgResponseBudget/Install-BaselineDemo.ps1",
-            "LocalAI/Tools/RpgResponseBudget/Rollback-BaselineDemo.ps1",
-            "LocalAI/Tools/RpgResponseBudget/Build-RpgResponseBudgetKit.ps1",
-            "Tests/Baseline/Test-RpgResponseBudgetPackage.ps1"
+            "LocalAI/Tools/RpgResponseBudgetV014/BaselineDemoFilesystem.ps1",
+            "LocalAI/Tools/RpgResponseBudgetV014/Install-BaselineDemo.ps1",
+            "LocalAI/Tools/RpgResponseBudgetV014/Rollback-BaselineDemo.ps1",
+            "LocalAI/Tools/RpgResponseBudgetV014/Build-RpgResponseBudgetKit.ps1",
+            "Tests/Baseline/Test-RpgResponseBudgetV014Package.ps1"
           )
           foreach ($relative in $paths) {
             $path = Join-Path $PWD $relative
@@ -77,25 +77,25 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw ("Test failed with exit code {0}: {1}" -f $LASTEXITCODE, $testScript) }
           }
 
-      - name: Run v0.1.3 install, rollback and adversarial package tests in disposable workspaces
+      - name: Run v0.1.4 install, rollback and adversarial package tests in disposable workspaces
         shell: powershell
         run: |
-          & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\Tests\Baseline\Test-RpgResponseBudgetPackage.ps1"
-          if ($LASTEXITCODE -ne 0) { throw ("v0.1.3 package tests failed with exit code {0}." -f $LASTEXITCODE) }
+          & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\Tests\Baseline\Test-RpgResponseBudgetV014Package.ps1"
+          if ($LASTEXITCODE -ne 0) { throw ("v0.1.4 package tests failed with exit code {0}." -f $LASTEXITCODE) }
 
-      - name: Build hash-closed Qwen3.6 RPG response budget kit v0.1.3
+      - name: Build hash-closed Qwen3.6 RPG response budget kit v0.1.4
         shell: powershell
         run: |
-          $output = Join-Path $env:RUNNER_TEMP 'RPG_Response_Budget_Qwen36_Kit_v0.1.3'
+          $output = Join-Path $env:RUNNER_TEMP 'RPG_Response_Budget_Qwen36_Kit_v0.1.4'
           & ".\LocalAI\Tools\RpgResponseBudget\Build-RpgResponseBudgetKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $output
-          if ($LASTEXITCODE -ne 0) { throw ("v0.1.3 package build failed with exit code {0}." -f $LASTEXITCODE) }
+          if ($LASTEXITCODE -ne 0) { throw ("v0.1.4 package build failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload offline Qwen3.6 RPG response budget kit and SHA-256 receipt
         uses: actions/upload-artifact@v4
         with:
-          name: RPG_Response_Budget_Qwen36_Kit_v0.1.3
+          name: RPG_Response_Budget_Qwen36_Kit_v0.1.4
           path: |
-            ${{ runner.temp }}/RPG_Response_Budget_Qwen36_Kit_v0.1.3.zip
-            ${{ runner.temp }}/RPG_Response_Budget_Qwen36_Kit_v0.1.3.zip.sha256.txt
+            ${{ runner.temp }}/RPG_Response_Budget_Qwen36_Kit_v0.1.4.zip
+            ${{ runner.temp }}/RPG_Response_Budget_Qwen36_Kit_v0.1.4.zip.sha256.txt
           if-no-files-found: error
           compression-level: 0
