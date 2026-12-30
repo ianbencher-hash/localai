@@ -63,7 +63,7 @@ try {
         operation='RecordCreditTransaction'
         data=[ordered]@{Type='Debit';Amount=5;Payer='Dalen';Payee='vendor';Reason='docking pass'}
         source_event_ids=@([string]$creditEvent.EventId)
-        evidence_quote='I hand the vendor 5 credits'
+        evidence_quote='I hand the vendor 5 credits for the docking pass'
     }
     $creditStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $creditProposal -BasePath $root
     Assert-True ($creditStored.Status -eq 'PendingConfirmation') 'A transaction with exact amount, payer, payee and reason passes structural validation.'
