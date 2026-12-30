@@ -123,6 +123,28 @@ The supplied example of Engineering returning to PM therefore routes to the **Pr
 - A hard boundary or authorization must be restated in the receiving order; do not assume it survives a chat transition.
 - If the recipient cannot be named, stop the handoff and ask PM to route it. Do not send it to everyone.
 
+### PM-to-controller response rule: Option C goes at the end
+
+This rule applies to the Project Manager's own user-facing project responses, not only departmental handoffs.
+
+Whenever PM materially advances the workstream by issuing or amending an order, making a decision, reviewing or receiving a handoff, changing project documentation, reporting a milestone, resolving a blocker, or directing the next department, the PM response to the Project Owner **must end with a complete Option C handoff**. Do not leave the routing block implied in the body or assume that a link to the order is enough.
+
+The closing Option C is addressed to the human controller and must:
+- summarize the actual disposition and the one next action;
+- identify the controlling decision/order and exact source/document pin where applicable;
+- distinguish verified evidence from reported evidence and unknowns;
+- name the accountable next owner;
+- state **Human controller — GIVE THIS HANDOFF TO:** followed by one exact receiving chat/department/owner;
+- state the purpose at that destination;
+- include the demonstrator goal check and rolling ~40-hour/calendar outlook where relevant;
+- repeat any authorization boundary or stop condition needed at the next transition.
+
+The closing Option C is not a substitute for PM doing work already authorized and executable in the current turn. PM must make the decision or perform the documentation/order action first, then end with the handoff for the next owner or required controller action. Do not assign PM's own preparation to a fictitious separate PM worker. When the next action genuinely belongs to PM, execute it in the same response where authority permits; route the resulting next gate to its actual recipient. When the next step requires the Project Owner, the exact recipient is the **human controller / Project Owner** and the requested decision or authorization must be stated.
+
+A response that reports project progress or issues a project order but omits the final Option C is incomplete. Exceptions are limited to: (a) the Project Owner explicitly asks for a different response format, or (b) a purely conversational acknowledgement that does not advance, decide, route or report project work. When uncertain, include Option C.
+
+The final Option C must be the last substantive section of the PM response. No follow-up question, summary, sign-off or unrelated text should appear after it.
+
 ## 5. Indexing: make the goal and protocol impossible to miss
 
 This protocol is controlling operating guidance for the baseline workstream and must be indexed, not buried:
