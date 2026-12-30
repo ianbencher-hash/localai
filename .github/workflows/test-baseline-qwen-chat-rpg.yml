@@ -111,7 +111,7 @@ jobs:
       - name: Enforce PM Decision 101 package-only source boundary
         shell: powershell
         run: |
-          $parent = "4fec072e6a7696074ccc14cc8c2d9d76919d95d"
+          $parent = "baseline-qwen-chat-rpg-2026-12-29"
           $allowed = @(
             ".github/workflows/test-baseline-qwen-chat-rpg.yml",
             "LocalAI/Tools/BaselineDemo/BaselineDemoFilesystem.ps1",
@@ -122,9 +122,9 @@ jobs:
             "Tests/Baseline/Test-BaselineDemoPackage.ps1"
           )
           $changed = @(git diff --name-only $parent HEAD)
-          if ($LASTEXITCODE -ne 0) { throw "Could not resolve the PM92 source-boundary comparison." }
+          if ($LASTEXITCODE -ne 0) { throw "Could not resolve the PM101 source-boundary comparison." }
           foreach ($path in $changed) {
-            if ($allowed -cnotcontains $path) { throw ("PM92 package-only scope violation: " + $path) }
+            if ($allowed -cnotcontains $path) { throw ("PM101 package-only scope violation: " + $path) }
           }
           $protectedPayload = @(
             "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
@@ -136,8 +136,8 @@ jobs:
             "LocalAI/Launcher/Modules/Qwen35Inference/module.json"
           )
           & git diff --exit-code $parent HEAD -- $protectedPayload
-          if ($LASTEXITCODE -ne 0) { throw "The seven Qwen/RPG payload files changed during PM92 corrections." }
-          Write-Host "PASS: PM92 changes remain within the authorized installer/package/test scope." -ForegroundColor Green
+          if ($LASTEXITCODE -ne 0) { throw "The seven Qwen/RPG payload files changed during PM101 correction." }
+          Write-Host "PASS: PM101 changes remain within the authorized installer/package/test scope." -ForegroundColor Green
 
       - name: Enforce source boundary against PR8 parent
         shell: powershell
