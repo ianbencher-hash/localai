@@ -63,7 +63,17 @@ jobs:
           try { $expectedHash = ([System.BitConverter]::ToString($hashAlgorithm.ComputeHash($expectedBytes))).Replace("-", "").ToLowerInvariant() } finally { $hashAlgorithm.Dispose() }
           if ($transcription.serialization.encoding -ne "UTF-8" -or $transcription.serialization.byteOrderMark -ne "absent" -or $transcription.serialization.lineEnding -ne "LF" -or $transcription.serialization.finalNewline -ne $true) { throw "Transcription serialization contract mismatch." }
           if ($expectedBytes.Length -ne [int]$transcription.serialization.byteLength -or $expectedHash -cne [string]$transcription.serialization.sha256) { throw "Embedded transcription byte count/SHA-256 mismatch." }
-          if (-not (Test-Path -LiteralPath $transcriptionPath -PathType Leaf) -or (Get-FileHash -LiteralPath $transcriptionPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedHash) { throw "Standalone transcript file hash mismatch." }
+          $actualBytes = [System.IO.File]::ReadAllBytes($transcriptionPath)
+          $actualHash = (Get-FileHash -LiteralPath $transcriptionPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $attributes = (git check-attr text eol -- $transcription.serialization.file | Out-String).Trim()
+          $indexEol = (git ls-files --eol -- $transcription.serialization.file | Out-String).Trim()
+          Write-Host ("TRANSCRIPT_EXPECTED_BYTES=" + $expectedBytes.Length)
+          Write-Host ("TRANSCRIPT_ACTUAL_BYTES=" + $actualBytes.Length)
+          Write-Host ("TRANSCRIPT_EXPECTED_SHA256=" + $expectedHash)
+          Write-Host ("TRANSCRIPT_ACTUAL_SHA256=" + $actualHash)
+          Write-Host ("TRANSCRIPT_GIT_ATTRIBUTE=" + $attributes)
+          Write-Host ("TRANSCRIPT_GIT_INDEX_EOL=" + $indexEol)
+          if ($actualHash -cne $expectedHash) { throw "Standalone transcript file SHA-256 mismatch." }
           if ([System.IO.File]::ReadAllText($transcriptionPath,[System.Text.Encoding]::UTF8) -cne $expectedText) { throw "Standalone transcript does not match fixture text." }
           Write-Host "Owner-pasted response transcription verified; raw prompt/API bytes remain pending." -ForegroundColor Yellow
       - name: Run chat and RPG synthetic tests
