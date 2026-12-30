@@ -168,7 +168,8 @@ function Invoke-Qwen36RpgTurn {
         [string]$BasePath='',
         [scriptblock]$RuntimeValidator=$null,
         [scriptblock]$CountTokenProvider=$null,
-        [scriptblock]$CompletionTransport=$null
+        [scriptblock]$CompletionTransport=$null,
+        [scriptblock]$ProgressCallback=$null
     )
     if([string]::IsNullOrWhiteSpace($PlayerText)){throw 'Player turn cannot be empty.'}
     $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
@@ -210,10 +211,12 @@ function Invoke-Qwen36RpgTurn {
             UseContextOverride=$true
             SystemPromptOverride=[string]$packet.SystemPrompt
             HistoryOverride=@($packet.History)
+            MinimumVisibleTokens=8192
         }
         if($null -ne $RuntimeValidator){$sendArgs.RuntimeValidator=$RuntimeValidator}
         if($null -ne $CountTokenProvider){$sendArgs.CountTokenProvider=$CountTokenProvider}
         if($null -ne $CompletionTransport){$sendArgs.CompletionTransport=$CompletionTransport}
+        if($null -ne $ProgressCallback){$sendArgs.ProgressCallback=$ProgressCallback}
         $result=Send-Qwen36ConversationTurn @sendArgs
     }catch{
         $failure=$_.Exception.Message
@@ -361,6 +364,7 @@ function Invoke-Qwen36RpgCampaignConsole {
         $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
         Show-Qwen36RpgCampaignState -Campaign $campaign
         Write-Host ''
+        Write-Host ('Context profile: '+[int]$Runtime.ContextTokens+' tokens | RPG visible-response floor: 8192 tokens') -ForegroundColor DarkGray
         Write-Host ' 1. Enter Dalen action / dialogue'
         Write-Host ' 2. Review pending state proposals'
         Write-Host ' 3. Rebuild derived state projection'
@@ -386,12 +390,27 @@ function Invoke-Qwen36RpgCampaignConsole {
                 $playerText=Read-Host 'Dalen (your action / dialogue)'
                 if([string]::IsNullOrWhiteSpace($playerText)){continue}
                 try{
-                    $result=Invoke-Qwen36RpgTurn -CampaignId $CampaignId -PlayerText $playerText -StatePath $StatePath -ApiBaseUri ([string]$Runtime.ApiBaseUri) -ApiModelId ([string]$Runtime.ApiModelId) -BasePath $BasePath
+                    $progressWatch=[System.Diagnostics.Stopwatch]::StartNew()
+                    $progressCallback={
+                        param($progressState)
+                        $elapsed=if($null -ne $progressState.PSObject.Properties['ElapsedSeconds'] -and [double]$progressState.ElapsedSeconds -gt 0){[double]$progressState.ElapsedSeconds}else{$progressWatch.Elapsed.TotalSeconds}
+                        $status=[string]$progressState.Stage+' | elapsed '+([TimeSpan]::FromSeconds($elapsed).ToString('hh\\:mm\\:ss'))
+                        $percent=$null
+                        if($null -ne $progressState.Prefill -and $null -ne $progressState.Prefill.PSObject.Properties['PrefillPercent']){
+                            $percent=[int]$progressState.Prefill.PrefillPercent
+                            $status+=' | prefill '+[int]$progressState.Prefill.PromptTokensProcessed+'/'+[int]$progressState.Prefill.PromptTokens
+                        }elseif($null -ne $progressState.GeneratedCharacters){$status+=' | visible chars '+[int]$progressState.GeneratedCharacters}
+                        if($null -ne $percent){Write-Progress -Activity 'Qwen RPG turn' -Status $status -PercentComplete $percent}
+                        else{Write-Progress -Activity 'Qwen RPG turn' -Status $status}
+                    }
+                    & $progressCallback ([pscustomobject]@{Stage='Preparing RPG context';ElapsedSeconds=0;GeneratedCharacters=0})
+                    $result=Invoke-Qwen36RpgTurn -CampaignId $CampaignId -PlayerText $playerText -StatePath $StatePath -ApiBaseUri ([string]$Runtime.ApiBaseUri) -ApiModelId ([string]$Runtime.ApiModelId) -BasePath $BasePath -ProgressCallback $progressCallback
+                    Write-Progress -Activity 'Qwen RPG turn' -Completed
                     Write-Host ''
                     Write-Host $result.Narration -ForegroundColor Green
                     Write-Host ('[Turn '+$result.TurnNumber+' | '+$result.InputTokens+' input tokens | context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
                     if(@($result.Proposals).Count -gt 0){Write-Host ('State proposals returned: '+@($result.Proposals).Count+'; none are applied automatically.') -ForegroundColor Yellow}
-                }catch{Write-Host ('RPG turn stopped: '+$_.Exception.Message) -ForegroundColor Red}
+                }catch{Write-Progress -Activity 'Qwen RPG turn' -Completed;Write-Host ('RPG turn stopped: '+$_.Exception.Message) -ForegroundColor Red}
                 [void](Read-Host 'Press Enter')
             }
             '2' {Review-Qwen36RpgPendingProposals -CampaignId $CampaignId -BasePath $BasePath;[void](Read-Host 'Press Enter')}
