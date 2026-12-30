@@ -261,7 +261,7 @@ $workspaceFileDefault = Join-Path $tempRoot 'WorkspaceFileDefault'
 $workspaceFileExplicit = Join-Path $tempRoot 'WorkspaceFileExplicit'
 $script:installer = Join-Path $repoRoot 'LocalAI\Tools\RpgResponseBudgetV014\Install-BaselineDemo.ps1'
 $script:rollback = Join-Path $repoRoot 'LocalAI\Tools\RpgResponseBudgetV014\Rollback-BaselineDemo.ps1'
-$builder = Join-Path $repoRoot 'LocalAI\Tools\RpgResponseBudgetV014\Build-RpgResponseBudgetV014Kit.ps1'
+$builder = Join-Path $repoRoot 'LocalAI\Tools\RpgResponseBudgetV014\Build-RpgResponseBudgetKit.ps1'
 
 try {
     New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
