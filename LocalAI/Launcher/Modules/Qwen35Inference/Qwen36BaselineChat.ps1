@@ -746,7 +746,9 @@ function Send-Qwen36ConversationTurn {
             Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'The last request returned malformed terminal JSON. It was not retried.' -RequestId $requestId -BasePath $BasePath
             throw 'RustingStrata returned malformed JSON. No automatic retry was made.'
         }
-        if($http.Streamed -eq $true -and ($null -eq $http.PSObject.Properties['StreamComplete'] -or -not [bool]$http.StreamComplete)){
+        $httpWasStreamed=[bool](Get-Qwen36InteractiveProperty -Object $http -Name 'Streamed' -Default $false)
+        $httpStreamComplete=[bool](Get-Qwen36InteractiveProperty -Object $http -Name 'StreamComplete' -Default $false)
+        if($httpWasStreamed -and -not $httpStreamComplete){
             $partialChoices=@(Get-Qwen36InteractiveProperty -Object $response -Name 'choices' -Default @())
             $partialChoice=if($partialChoices.Count -gt 0){$partialChoices[0]}else{$null}
             $partialMessage=Get-Qwen36InteractiveProperty -Object $partialChoice -Name 'message' -Default $null
