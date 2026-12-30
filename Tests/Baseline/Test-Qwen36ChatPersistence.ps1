@@ -85,6 +85,15 @@ try{
     Assert-True ($genericBudget.Fits -and $genericBudget.RequestedOutputTokens -eq 16384 -and $genericBudget.EffectiveOutputTokens -eq 16384 -and $genericBudget.ThinkingBudgetTokens -eq 0 -and $genericBudget.VisibleResponseAllowanceTokens -eq 16384) 'Shared non-Qwen RPG policy defaults to a 16K completion allowance without an unrequested thinking budget.'
     $genericClamp=Get-LocalAIRpgResponseBudget -InputTokens 1000 -ContextTokens 10000
     Assert-True ($genericClamp.Fits -and $genericClamp.EffectiveOutputTokens -eq 8424 -and $genericClamp.VisibleResponseAllowanceTokens -eq 8424) 'Shared non-Qwen RPG policy clamps completion to actual remaining context after reserves.'
+    $streamAccumulator=New-Qwen36InteractiveStreamAccumulator
+    $streamFirst=ConvertFrom-Json -InputObject '{"choices":[{"index":0,"delta":{"content":"Hello","reasoning_content":"private "},"finish_reason":null}]}'
+    $streamSecond=ConvertFrom-Json -InputObject '{"choices":[{"index":0,"delta":{"content":" world","reasoning_content":"reasoning"},"finish_reason":"stop"}],"usage":{"prompt_tokens":80,"completion_tokens":12,"completion_tokens_details":{"reasoning_tokens":4}},"timings":{"prompt_ms":50,"predicted_ms":120}}'
+    $streamStateOne=Add-Qwen36InteractiveStreamChunk -Accumulator $streamAccumulator -Chunk $streamFirst
+    $streamStateTwo=Add-Qwen36InteractiveStreamChunk -Accumulator $streamAccumulator -Chunk $streamSecond
+    $streamResponse=ConvertFrom-Json -InputObject (ConvertTo-Qwen36InteractiveStreamResponse -Accumulator $streamAccumulator)
+    Assert-True ($streamStateOne.GeneratedCharacters -eq 5 -and $streamStateTwo.GeneratedCharacters -eq 11 -and $streamStateTwo.FinishReason -eq 'stop') 'Stream accumulator tracks visible deltas and terminal finish reason across separate SSE chunks.'
+    Assert-True ($streamResponse.choices[0].message.content -eq 'Hello world' -and $streamResponse.choices[0].message.reasoning_content -eq 'private reasoning') 'Stream accumulator returns exact visible and separate reasoning content for controlled post-stream validation.'
+    Assert-True ($streamResponse.usage.prompt_tokens -eq 80 -and $streamResponse.usage.completion_tokens_details.reasoning_tokens -eq 4 -and $streamResponse.timings.predicted_ms -eq 120) 'Stream accumulator preserves terminal usage, reasoning-token and timing metadata.'
     $prefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{n_prompt_tokens=800;n_prompt_tokens_processed=200})
     Assert-True ($prefill.PromptTokens -eq 800 -and $prefill.PromptTokensProcessed -eq 200 -and $prefill.PrefillPercent -eq 25) 'RustingStrata slot telemetry reports its measured 25 percent prompt-prefill progress.'
     $noPrefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{state='idle'})
