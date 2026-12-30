@@ -624,6 +624,34 @@ try {
         Remove-TestJunction -LinkPath $symbolFile
     }
 
+    # When Windows permits file symbolic links, protect transaction.json itself as well.
+    $workspaceTransactionFileLink=Join-Path $tempRoot 'WorkspaceTransactionFileLink'
+    New-TestWorkspace -Root $workspaceTransactionFileLink -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $transactionFileLinkId=Invoke-TestInstall -Workspace $workspaceTransactionFileLink -Package $packageDirectory
+    $transactionFileLinkDirectory=Get-TestTransactionDirectory -Workspace $workspaceTransactionFileLink -InstallId $transactionFileLinkId
+    $transactionFileLinkPath=Join-Path $transactionFileLinkDirectory 'transaction.json'
+    $outsideTransactionFile=Join-Path $tempRoot 'OutsideTransactionRecord.json'
+    Move-Item -LiteralPath $transactionFileLinkPath -Destination $outsideTransactionFile
+    $transactionFileLinkCreated=$false
+    try{
+        New-Item -ItemType SymbolicLink -Path $transactionFileLinkPath -Target $outsideTransactionFile -ErrorAction Stop|Out-Null
+        $transactionFileLinkCreated=$true
+    }catch{
+        Write-Host ('TRANSACTION_FILE_SYMLINK_TEST_SKIPPED: '+$_.Exception.Message) -ForegroundColor DarkYellow
+        Move-Item -LiteralPath $outsideTransactionFile -Destination $transactionFileLinkPath
+    }
+    if($transactionFileLinkCreated){
+        [void]$script:testJunctions.Add($transactionFileLinkPath)
+        $outsideTransactionFileHash=Get-TestSha256 -Path $outsideTransactionFile
+        $transactionFileTargets=Get-WorkspacePayloadHashes -Workspace $workspaceTransactionFileLink -Entries $entries
+        Assert-PathThrows { Invoke-TestRollback -Workspace $workspaceTransactionFileLink -InstallId $transactionFileLinkId } 'Transaction.json file symlink is rejected before transaction contents are read.'
+        Assert-PathTrue ((Get-TestSha256 -Path $outsideTransactionFile) -ceq $outsideTransactionFileHash) 'Transaction.json symlink rejection leaves the external record unchanged.'
+        Assert-WorkspacePayloadHashes -Workspace $workspaceTransactionFileLink -Entries $entries -Expected $transactionFileTargets -Context 'Transaction.json symlink rejection leaves targets unchanged'
+        Remove-TestJunction -LinkPath $transactionFileLinkPath
+        Move-Item -LiteralPath $outsideTransactionFile -Destination $transactionFileLinkPath
+        Invoke-TestRollback -Workspace $workspaceTransactionFileLink -InstallId $transactionFileLinkId
+    }
+
     # Hard-kill two independent Prepared transactions. Default recovery must stop
     # on ambiguity; explicit recovery of either transaction must be safe and repeatable.
     $workspaceCrashPrepared=Join-Path $tempRoot 'WorkspaceCrashPrepared'
