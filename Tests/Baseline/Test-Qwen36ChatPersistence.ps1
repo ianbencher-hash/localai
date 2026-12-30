@@ -18,10 +18,31 @@ $moduleRoot=Join-Path $repoRoot 'LocalAI\Launcher\Modules\Qwen35Inference'
 . (Join-Path $moduleRoot 'Qwen36BaselineConversationStore.ps1')
 . (Join-Path $moduleRoot 'Qwen36BaselineInteractiveLease.ps1')
 . (Join-Path $moduleRoot 'Qwen36BaselineChat.ps1')
+    $semanticProfile=Get-Qwen36InteractiveSemanticProfile
+    Assert-True ($semanticProfile.PresetId -eq 'QWEN36-THINK-BASE' -and [double]$semanticProfile.Temperature -eq 1 -and [double]$semanticProfile.TopP -eq 0.95 -and [int]$semanticProfile.TopK -eq 20 -and [double]$semanticProfile.MinP -eq 0 -and [double]$semanticProfile.PresencePenalty -eq 1.5 -and [double]$semanticProfile.RepetitionPenalty -eq 1) 'Qwen semantic request parameters are sourced from the existing QWEN36-THINK-BASE registry profile.'
+Assert-True ($script:Qwen36InteractiveMaxTokens -eq 32768) 'Production Qwen3.6 RPG completion ceiling defaults to 32K.'
+# Keep legacy synthetic lifecycle fixtures small; separate assertions cover the production 32K default.
+$script:Qwen36InteractiveMaxTokens=768
+$script:Qwen36InteractiveMinimumVisibleTokens=128
 if([string]::IsNullOrWhiteSpace($WorkerScript)){$WorkerScript=Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'Qwen36LeaseWorker.ps1'}
 if(-not(Test-Path -LiteralPath $WorkerScript -PathType Leaf)){throw ('Lease worker script missing: '+$WorkerScript)}
 $root=Join-Path $env:TEMP ('LocalAI-Baseline-Qwen36-'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root -Force|Out-Null
+
+    # Prove production request construction consumes live registry values, not copied constants.
+    $registryPath=Join-Path $repoRoot 'LocalAI\Config\InferenceRuntimes\Qwen35RuntimeRegistry.json'
+    $registryObject=Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $registryModel=@($registryObject.Models|Where-Object{$_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL'})[0]
+    $registryModel.SemanticEntryProfile.Temperature=0.73
+    $registryModel.SemanticEntryProfile.TopP=0.87
+    $registryModel.SemanticEntryProfile.TopK=37
+    $registryModel.SemanticEntryProfile.MinP=0.03
+    $registryModel.SemanticEntryProfile.PresencePenalty=0.4
+    $registryModel.SemanticEntryProfile.RepetitionPenalty=1.07
+    $modifiedRegistryPath=Join-Path $root 'modified-qwen-runtime-registry.json'
+    [System.IO.File]::WriteAllText($modifiedRegistryPath,(ConvertTo-Json -InputObject $registryObject -Depth 30),(New-Object System.Text.UTF8Encoding($false)))
+    $registryDrivenRequest=New-Qwen36CompletionRequest -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -SystemPrompt 'Registry flow test.' -History @() -UserText 'Test settings.' -MaxTokens 512 -ThinkingBudgetTokens 128 -RegistryPath $modifiedRegistryPath
+    Assert-True ([double]$registryDrivenRequest.Body.temperature -eq 0.73 -and [double]$registryDrivenRequest.Body.top_p -eq 0.87 -and [int]$registryDrivenRequest.Body.top_k -eq 37 -and [double]$registryDrivenRequest.Body.min_p -eq 0.03 -and [double]$registryDrivenRequest.Body.presence_penalty -eq 0.4 -and [double]$registryDrivenRequest.Body.repeat_penalty -eq 1.07) 'Modified registry sampler values flow into the actual production completion request body.'
 $powerShellExe=Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function Invoke-LeaseWorker {
     param([string]$ConversationId,[string]$RequestId,[string]$Mode)
@@ -71,24 +92,71 @@ try{
     Assert-True (-not $mismatch.Passed -and @($mismatch.Errors|Where-Object {$_ -like 'ContentMismatchAtMessage*'}).Count -gt 0) 'Changed content in an earlier turn fails parity.'
 
     # Exact fixed-context boundary; no truncation or context growth.
-    $exact=Get-Qwen36InteractiveContextBudget -InputTokens 2752
-    $over=Get-Qwen36InteractiveContextBudget -InputTokens 2753
+    $exact=Get-Qwen36InteractiveContextBudget -InputTokens 2752 -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
+    $over=Get-Qwen36InteractiveContextBudget -InputTokens 2753 -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
     Assert-True ($exact.Fits -and $exact.RequiredTokens -eq 4096 -and $exact.RemainingTokens -eq 0) 'Exact 4096-token budget boundary is accepted.'
-    Assert-True (-not $over.Fits -and $over.RequiredTokens -eq 4097 -and $over.ContextTokens -eq 4096) 'One token over the fixed context is rejected.'
+    Assert-True ($over.Fits -and $over.EffectiveOutputTokens -eq 767 -and $over.VisibleResponseAllowanceTokens -ge 384 -and $over.RequiredTokens -eq 4096) 'One token beyond the requested completion target is clamped to the remaining context while preserving visible output.'
+    $genericBudget=Get-LocalAIRpgResponseBudget -InputTokens 1000 -ContextTokens 32768
+    Assert-True ($genericBudget.Fits -and $genericBudget.RequestedOutputTokens -eq 16384 -and $genericBudget.EffectiveOutputTokens -eq 16384 -and $genericBudget.ThinkingBudgetTokens -eq 0 -and $genericBudget.VisibleResponseAllowanceTokens -eq 16384) 'Shared non-Qwen RPG policy defaults to a 16K completion allowance without an unrequested thinking budget.'
+    $genericClamp=Get-LocalAIRpgResponseBudget -InputTokens 1000 -ContextTokens 10000
+    Assert-True ($genericClamp.Fits -and $genericClamp.EffectiveOutputTokens -eq 8424 -and $genericClamp.VisibleResponseAllowanceTokens -eq 8424) 'Shared non-Qwen RPG policy clamps completion to actual remaining context after reserves.'
+    $streamAccumulator=New-Qwen36InteractiveStreamAccumulator
+    $streamFirst=ConvertFrom-Json -InputObject '{"choices":[{"index":0,"delta":{"content":"Hello","reasoning_content":"private "},"finish_reason":null}]}'
+    $streamSecond=ConvertFrom-Json -InputObject '{"choices":[{"index":0,"delta":{"content":" world","reasoning_content":"reasoning"},"finish_reason":"stop"}],"usage":{"prompt_tokens":80,"completion_tokens":12,"completion_tokens_details":{"reasoning_tokens":4}},"timings":{"prompt_ms":50,"predicted_ms":120}}'
+    $streamStateOne=Add-Qwen36InteractiveStreamChunk -Accumulator $streamAccumulator -Chunk $streamFirst
+    $streamStateTwo=Add-Qwen36InteractiveStreamChunk -Accumulator $streamAccumulator -Chunk $streamSecond
+    $streamResponse=ConvertFrom-Json -InputObject (ConvertTo-Qwen36InteractiveStreamResponse -Accumulator $streamAccumulator)
+    Assert-True ($streamStateOne.GeneratedCharacters -eq 5 -and $streamStateTwo.GeneratedCharacters -eq 11 -and $streamStateTwo.FinishReason -eq 'stop') 'Stream accumulator tracks visible deltas and terminal finish reason across separate SSE chunks.'
+    Assert-True ($streamResponse.choices[0].message.content -eq 'Hello world' -and $streamResponse.choices[0].message.reasoning_content -eq 'private reasoning') 'Stream accumulator returns exact visible and separate reasoning content for controlled post-stream validation.'
+    Assert-True ($streamResponse.usage.prompt_tokens -eq 80 -and $streamResponse.usage.completion_tokens_details.reasoning_tokens -eq 4 -and $streamResponse.timings.predicted_ms -eq 120) 'Stream accumulator preserves terminal usage, reasoning-token and timing metadata.'
+    $streamMissingDone=New-Qwen36InteractiveStreamAccumulator
+    $streamMissingDone.FinishReason='stop'
+    $missingDoneState=Get-Qwen36InteractiveStreamCompleteness -Accumulator $streamMissingDone
+    Assert-True (-not $missingDoneState.Complete -and $missingDoneState.Reason -eq 'MissingDoneSentinel') 'A stream reaching EOF without the [DONE] sentinel is explicitly incomplete even when it has a stop finish reason.'
+    $streamMissingFinish=New-Qwen36InteractiveStreamAccumulator
+    $streamMissingFinish.DoneReceived=$true
+    $missingFinishState=Get-Qwen36InteractiveStreamCompleteness -Accumulator $streamMissingFinish
+    Assert-True (-not $missingFinishState.Complete -and $missingFinishState.Reason -eq 'UnexpectedFinishReason') 'A stream with [DONE] but no terminal finish reason is explicitly incomplete.'
+    $streamLength=New-Qwen36InteractiveStreamAccumulator
+    $streamLength.DoneReceived=$true
+    $streamLength.FinishReason='length'
+    $lengthState=Get-Qwen36InteractiveStreamCompleteness -Accumulator $streamLength
+    Assert-True (-not $lengthState.Complete -and $lengthState.Reason -eq 'CompletionLimitReached') 'A stream ending at the completion limit is not accepted as a complete assistant response.'
+    $streamComplete=New-Qwen36InteractiveStreamAccumulator
+    $streamComplete.DoneReceived=$true
+    $streamComplete.FinishReason='stop'
+    Assert-True ((Get-Qwen36InteractiveStreamCompleteness -Accumulator $streamComplete).Complete) 'Only a stop finish reason followed by [DONE] satisfies streamed completion.'
+    $prefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{n_prompt_tokens=800;n_prompt_tokens_processed=200})
+    Assert-True ($prefill.PromptTokens -eq 800 -and $prefill.PromptTokensProcessed -eq 200 -and $prefill.PrefillPercent -eq 25) 'RustingStrata slot telemetry reports its measured 25 percent prompt-prefill progress.'
+    $noPrefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{state='idle'})
+    Assert-True ($null -eq $noPrefill) 'Unavailable prefill counters produce no fabricated percentage.'
+    $progressWithoutPrefill=Get-Qwen36InteractiveProgressPresentation -ProgressState ([pscustomobject]@{Stage='Preparing request';ElapsedSeconds=0;GeneratedCharacters=0}) -ElapsedSeconds 12.5
+    $progressWithoutPrefillText=[string]$progressWithoutPrefill.Status
+    Assert-True (-not [bool]$progressWithoutPrefill.HasPercent -and $progressWithoutPrefillText.Contains('Preparing request') -and $progressWithoutPrefillText.Contains('elapsed')) ('Progress presentation safely handles objects with no Prefill property, suppresses percentages and retains elapsed time. Actual status: '+$progressWithoutPrefillText)
+    $progressWithPrefill=Get-Qwen36InteractiveProgressPresentation -ProgressState ([pscustomobject]@{Stage='Prefill';ElapsedSeconds=4;Prefill=$prefill;GeneratedCharacters=0}) -ElapsedSeconds 4
+    Assert-True ($progressWithPrefill.HasPercent -and $progressWithPrefill.PercentComplete -eq 25 -and $progressWithPrefill.Status -like '*200/800*') 'Progress presentation exposes only the validated live prefill percentage.'
+    $budget128=Get-Qwen36InteractiveContextBudget -InputTokens 6000 -ContextTokens 131072 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
+    Assert-True ($budget128.Fits -and $budget128.EffectiveOutputTokens -eq 32768 -and $budget128.ThinkingBudgetTokens -eq 16384 -and $budget128.VisibleResponseAllowanceTokens -eq 16384) '128K Qwen context retains the 32K completion ceiling, a 16K thinking cap and at least 8K visible output.'
+    $budget16=Get-Qwen36InteractiveContextBudget -InputTokens 2048 -ContextTokens 16384 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
+    Assert-True ($budget16.Fits -and $budget16.EffectiveOutputTokens -eq 13760 -and $budget16.ThinkingBudgetTokens -eq 5568 -and $budget16.VisibleResponseAllowanceTokens -eq 8192) '16K context clamps completion and thinking budgets while preserving the full 8K visible-response floor.'
+    $budgetTooSmall=Get-Qwen36InteractiveContextBudget -InputTokens 2048 -ContextTokens 8192 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
+    Assert-True (-not $budgetTooSmall.Fits -and $budgetTooSmall.EffectiveOutputTokens -eq 0) 'A context that cannot preserve the minimum visible response is rejected before dispatch.'
 
     # Context profile catalogue, dynamic token budgets and the synthetic live /props gate.
     $profiles=@(Get-Qwen36ContextProfiles)
-    Assert-True ($profiles.Count -eq 5) 'Exactly five authorized Qwen3.6 startup context profiles are available.'
+    Assert-True ($profiles.Count -eq 6) 'Six authorized Qwen3.6 startup context profiles are available, including the 128K qualification target.'
     Assert-True (@($profiles|Where-Object {$_.ContextTokens -eq 4096 -and -not $_.Experimental -and $_.Status -eq 'KnownTargetDemonstratedFallback'}).Count -eq 1) 'Only 4K is the known target-demonstrated fallback.'
     Assert-True (@($profiles|Where-Object {$_.ContextTokens -eq 16384 -and $_.Status -eq 'ProvisionalRpgProfile'}).Count -eq 1) '16K is the provisional RPG profile, not target-qualified.'
+    Assert-True (@($profiles|Where-Object {$_.ContextTokens -eq 131072 -and $_.Status -eq 'TargetQualificationRequired' -and $_.Experimental}).Count -eq 1) '128K is present as the intended complex-RPG target but remains unqualified on the target machine.'
     foreach($profile in $profiles){
         $exactInput=[int]$profile.ContextTokens-768-384-192
-        $exactBudget=Get-Qwen36InteractiveContextBudget -InputTokens $exactInput -ContextTokens ([int]$profile.ContextTokens)
-        $overBudget=Get-Qwen36InteractiveContextBudget -InputTokens ($exactInput+1) -ContextTokens ([int]$profile.ContextTokens)
+        $exactBudget=Get-Qwen36InteractiveContextBudget -InputTokens $exactInput -ContextTokens ([int]$profile.ContextTokens) -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
+        $overBudget=Get-Qwen36InteractiveContextBudget -InputTokens ($exactInput+1) -ContextTokens ([int]$profile.ContextTokens) -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
         Assert-True ($exactBudget.Fits -and $exactBudget.RequiredTokens -eq $profile.ContextTokens -and $exactBudget.RemainingTokens -eq 0) ('Exact token boundary accepted for '+$profile.Id+'.')
-        Assert-True (-not $overBudget.Fits -and $overBudget.RequiredTokens -eq ($profile.ContextTokens+1)) ('One token over boundary rejected for '+$profile.Id+'.')
+        Assert-True ($overBudget.Fits -and $overBudget.EffectiveOutputTokens -eq 767 -and $overBudget.RequiredTokens -eq $profile.ContextTokens) ('One token beyond requested output is clamped within '+$profile.Id+'.')
     }
     Assert-Throws { Get-Qwen36ContextProfile -ContextTokens 12288 } 'Unsupported context sizes are rejected rather than rounded.'
+    Assert-True ((Get-Qwen36ContextProfile -ContextTokens 131072).Id -eq 'CTX131072') 'The exact 128K context profile resolves without rounding.'
     $profileStatePath=Join-Path $root 'synthetic-8192-runtime.json'
     $profileState=[pscustomobject]@{SchemaVersion=1;Status='Running';RuntimeId='RustingStrata-1.8.9-Vulkan';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ApiBaseUri='http://127.0.0.1:8081';ContextTokens=8192;ContextProfileId='CTX8192';ApiContextTokens=8192;SmokeStatus='Passed';SmokeEvidenceReused=$true;SmokeEvidenceRunId='20261225_064253_897_debbbe0a'}
     Write-Qwen36AtomicJson -Path $profileStatePath -Value $profileState
@@ -119,6 +187,8 @@ try{
 
     # Exercise the complete production Send-Qwen36ConversationTurn path with synthetic transports.
     $script:syntheticRuntimeChecks=0
+    $script:syntheticProgressStages=New-Object System.Collections.ArrayList
+    $progressRecorder={param($ProgressState)[void]$script:syntheticProgressStages.Add([string]$ProgressState.Stage)}
     $script:syntheticCountCalls=New-Object System.Collections.ArrayList
     $script:syntheticCompletionCalls=New-Object System.Collections.ArrayList
     $runtimeValidator={
@@ -153,23 +223,77 @@ try{
         return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
     }
     $sendConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Synthetic end-to-end system prompt.'
-    $sendOne=Send-Qwen36ConversationTurn -ConversationId $sendConversation.Metadata.ConversationId -UserText 'First end-to-end user turn.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport
-    $sendTwo=Send-Qwen36ConversationTurn -ConversationId $sendConversation.Metadata.ConversationId -UserText 'Second end-to-end user turn.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport
+    $sendOne=Send-Qwen36ConversationTurn -ConversationId $sendConversation.Metadata.ConversationId -UserText 'First end-to-end user turn.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport -ProgressCallback $progressRecorder
+    $sendTwo=Send-Qwen36ConversationTurn -ConversationId $sendConversation.Metadata.ConversationId -UserText 'Second end-to-end user turn.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport -ProgressCallback $progressRecorder
     Assert-True ($sendOne.Text -eq 'Synthetic answer 1' -and $sendTwo.Text -eq 'Synthetic answer 2') 'Actual send orchestration returns both synthetic assistant responses.'
     Assert-True ($script:syntheticRuntimeChecks -eq 4) 'Runtime identity is revalidated before preflight and again before each generation dispatch.'
-    Assert-True ($script:syntheticCountCalls.Count -eq 2 -and $script:syntheticCompletionCalls.Count -eq 2) 'Two user turns each perform exactly one count request and one completion dispatch.'
-    $secondCountMessages=@($script:syntheticCountCalls[1].Body.messages)
+    Assert-True ($script:syntheticCountCalls.Count -eq 4 -and $script:syntheticCompletionCalls.Count -eq 2) 'Two user turns each perform an initial and effective-budget count plus one completion dispatch.'
+    Assert-True (@($script:syntheticProgressStages|Where-Object{$_ -eq 'Preparing request'}).Count -eq 2 -and @($script:syntheticProgressStages|Where-Object{$_ -eq 'Prompt counted'}).Count -eq 2 -and @($script:syntheticProgressStages|Where-Object{$_ -eq 'Prompt prefill / waiting for first token'}).Count -eq 2 -and @($script:syntheticProgressStages|Where-Object{$_ -eq 'Validating response'}).Count -eq 2) 'Injected turns report preparation, token counting, prefill/waiting and validation progress stages.'
+    $secondCountMessages=@($script:syntheticCountCalls[3].Body.messages)
     $secondCompletionMessages=@($script:syntheticCompletionCalls[1].messages)
     Assert-True ($secondCountMessages.Count -eq 3 -and $secondCompletionMessages.Count -eq 4) 'Second complete send carries the entire first turn plus the second user turn.'
+    Assert-True ([int]$script:syntheticCountCalls[3].Body.max_tokens -eq [int]$script:syntheticCompletionCalls[1].max_tokens -and [int]$script:syntheticCountCalls[3].Body.thinking.budget_tokens -eq [int]$script:syntheticCompletionCalls[1].thinking_budget) 'Effective count and completion requests carry identical output and thinking budgets.'
     Assert-True ($secondCountMessages[0].content -eq 'First end-to-end user turn.' -and $secondCountMessages[1].content -eq 'Synthetic answer 1' -and $secondCountMessages[2].content -eq 'Second end-to-end user turn.') 'Second count-token payload contains the exact ordered conversation history.'
     Assert-True ($secondCompletionMessages[0].role -eq 'system' -and $secondCompletionMessages[1].content -eq 'First end-to-end user turn.' -and $secondCompletionMessages[3].content -eq 'Second end-to-end user turn.') 'Second completion payload carries matching system and full ordered history.'
     $sendHistory=@(Get-Qwen36ConversationHistory -ConversationId $sendConversation.Metadata.ConversationId -BasePath $root)
     Assert-True ($sendHistory.Count -eq 4 -and $sendHistory[3].content -eq 'Synthetic answer 2') 'Both actual sends are durably saved and reopen as complete history.'
     $sendConversationEvents=@(Get-Qwen36Conversation -ConversationId $sendConversation.Metadata.ConversationId -BasePath $root).Events
+    $successfulResponseEvent=@($sendConversationEvents|Where-Object{$_.EventType -eq 'RequestResponseReceived'})[-1]
+    Assert-True ([int]$successfulResponseEvent.Data.Budget.InputTokens -eq 128 -and [int]$successfulResponseEvent.Data.Budget.RequestedOutputTokens -eq [int]$script:Qwen36InteractiveMaxTokens -and [int]$successfulResponseEvent.Data.Budget.EffectiveOutputTokens -eq [int]$script:Qwen36InteractiveMaxTokens -and [int]$successfulResponseEvent.Data.Budget.TemplateReserveTokens -eq 384 -and [int]$successfulResponseEvent.Data.Budget.SafetyMarginTokens -eq 192) 'Successful response record persists the complete input/output/thinking/reserve/context budget telemetry.'
     $sendRequestIds=@($sendConversationEvents|Where-Object {$_.EventType -eq 'RequestPrepared'}|ForEach-Object {[string]$_.Data.RequestId})
     $sendLeaseEvents=@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)|Where-Object {$sendRequestIds -contains [string]$_.Data.RequestId})
     Assert-True (@($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveDispatchStarted'}).Count -eq 2) 'Exactly one generation dispatch is recorded for each successful send.'
     Assert-True (@($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveRequestBytesCommitted'}).Count -eq 2 -and @($sendLeaseEvents|Where-Object {$_.EventType -eq 'InteractiveCompleted'}).Count -eq 2) 'Both successful sends commit request bytes and finish with durable terminal lease events.'
+
+    # Empty visible output ending at the completion ceiling must retain usage diagnostics and never retry.
+    $emptyConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Synthetic empty-visible response test.'
+    $script:emptyCompletionCalls=0
+    $emptyCount={param($ApiBaseUri,$CountRequest) return 128}
+    $emptyTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $script:emptyCompletionCalls++
+        $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+        & $OnBytesCommitted -ByteCount $requestBytes.Length
+        $payload=[ordered]@{
+            choices=@([ordered]@{message=[ordered]@{role='assistant';content='';reasoning_content='synthetic hidden reasoning text'};finish_reason='length'})
+            usage=[ordered]@{prompt_tokens=128;completion_tokens=768;completion_tokens_details=[ordered]@{reasoning_tokens=700}}
+        }
+        $body=ConvertTo-Json -InputObject $payload -Depth 12 -Compress
+        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
+    }
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $emptyConversation.Metadata.ConversationId -UserText 'Generate a complete response.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $emptyCount -CompletionTransport $emptyTransport -MinimumVisibleTokens 128
+    } 'Empty visible response ending at length is rejected as an incomplete result.'
+    $emptyEvents=@(Get-Qwen36Conversation -ConversationId $emptyConversation.Metadata.ConversationId -BasePath $root).Events
+    $emptyFailure=@($emptyEvents|Where-Object{$_.EventType -eq 'RequestTerminalFailure'})[-1]
+    Assert-True ($script:emptyCompletionCalls -eq 1 -and $emptyFailure.Data.FinishReason -eq 'length' -and [int]$emptyFailure.Data.CompletionTokens -eq 768 -and [bool]$emptyFailure.Data.VisibleContentEmpty) 'Empty visible failure records finish_reason=length, completion_tokens=768 and visible-content-empty status after exactly one generation.'
+    Assert-True ([int]$emptyFailure.Data.ReasoningContentCharacters -eq 'synthetic hidden reasoning text'.Length -and [int]$emptyFailure.Data.ReasoningContentTokens -eq 700 -and [int]$emptyFailure.Data.RequestMaxTokens -eq 768 -and [int]$emptyFailure.Data.ThinkingBudgetTokens -eq 640 -and [int]$emptyFailure.Data.HttpStatus -eq 200) 'Empty visible failure records reasoning metadata, request/thinking budgets and HTTP status without persisting reasoning text.'
+    Assert-True ([int]$emptyFailure.Data.Budget.InputTokens -eq 128 -and [int]$emptyFailure.Data.Budget.RequestedOutputTokens -eq 768 -and [int]$emptyFailure.Data.Budget.EffectiveOutputTokens -eq 768 -and [int]$emptyFailure.Data.Budget.TemplateReserveTokens -eq 384 -and [int]$emptyFailure.Data.Budget.SafetyMarginTokens -eq 192 -and [int]$emptyFailure.Data.Budget.ContextTokens -eq 4096) 'Terminal failure record repeats input, requested/effective completion, thinking, template/safety reserves and context in its structured budget telemetry.'
+    Assert-True ($null -eq $emptyFailure.Data.PSObject.Properties['ReasoningText'] -and $null -eq $emptyFailure.Data.PSObject.Properties['ResponseBody']) 'Ordinary failure telemetry does not store private reasoning or the full response body.'
+
+    # Incomplete SSE output must be discarded before it can enter chat history.
+    $incompleteConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Synthetic incomplete stream test.'
+    $script:incompleteCompletionCalls=0
+    $incompleteTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $script:incompleteCompletionCalls++
+        $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+        & $OnBytesCommitted -ByteCount $requestBytes.Length
+        $payload=[ordered]@{
+            choices=@([ordered]@{message=[ordered]@{role='assistant';content='This is only a partial answer.'};finish_reason='stop'})
+            usage=[ordered]@{prompt_tokens=128;completion_tokens=20}
+        }
+        $body=ConvertTo-Json -InputObject $payload -Depth 12 -Compress
+        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{};Streamed=$true;StreamComplete=$false;StreamCompletenessReason='MissingDoneSentinel';StreamDoneReceived=$false}
+    }
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $incompleteConversation.Metadata.ConversationId -UserText 'Return a complete reply.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $emptyCount -CompletionTransport $incompleteTransport -MinimumVisibleTokens 128
+    } 'An incomplete SSE response is rejected before assistant text can be committed.'
+    $incompleteConversationAfter=Get-Qwen36Conversation -ConversationId $incompleteConversation.Metadata.ConversationId -BasePath $root
+    $incompleteFailure=@($incompleteConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestTerminalFailure'})[-1]
+    $incompleteHistory=@(Get-Qwen36ConversationHistory -ConversationId $incompleteConversation.Metadata.ConversationId -BasePath $root)
+    Assert-True ($script:incompleteCompletionCalls -eq 1 -and $incompleteFailure.Data.StreamCompletenessReason -eq 'MissingDoneSentinel' -and [bool]$incompleteFailure.Data.VisibleContentPersisted -eq $false -and [int]$incompleteFailure.Data.PartialVisibleContentCharacters -eq 'This is only a partial answer.'.Length) 'Incomplete stream failure records reason and partial character count after one dispatch, without storing partial content.'
+    Assert-True ($incompleteHistory.Count -eq 0 -and @($incompleteConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestResponseReceived'}).Count -eq 0) 'Incomplete streamed text is absent from reusable conversation history and successful response events.'
 
     # Context rejection runs through Send itself and must not acquire/dispatch a generation.
     $overContextConversation=New-Qwen36Conversation -BasePath $root
@@ -177,7 +301,7 @@ try{
     $script:overContextCompletionCalls=0
     $mustNotDispatch={param($Uri,$RequestJson,$OnBytesCommitted) $script:overContextCompletionCalls++;throw 'Completion transport must not be called for over-context requests.'}
     Assert-Throws {
-        Send-Qwen36ConversationTurn -ConversationId $overContextConversation.Metadata.ConversationId -UserText 'Too long for the fixed context.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $overContextCount -CompletionTransport $mustNotDispatch
+        Send-Qwen36ConversationTurn -ConversationId $overContextConversation.Metadata.ConversationId -UserText 'Too long for the visible response floor.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $overContextCount -CompletionTransport $mustNotDispatch -MinimumVisibleTokens 1024
     } 'Actual send path rejects over-context input before generation.'
     $overEvents=@(Get-Qwen36Conversation -ConversationId $overContextConversation.Metadata.ConversationId -BasePath $root).Events
     Assert-True ($script:overContextCompletionCalls -eq 0 -and @($overEvents|Where-Object {$_.EventType -eq 'RequestPreflightFailed'}).Count -eq 1) 'Over-context send records preflight failure and performs no completion dispatch.'

@@ -22,6 +22,7 @@ permissions:
 
 jobs:
   windows-powershell-51:
+    if: github.event_name != 'pull_request' || github.head_ref != 'baseline-rpg-response-budget-qwen-settings-2026-12-30'
     runs-on: windows-latest
     env:
       SOURCE_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

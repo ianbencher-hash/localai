@@ -168,7 +168,8 @@ function Invoke-Qwen36RpgTurn {
         [string]$BasePath='',
         [scriptblock]$RuntimeValidator=$null,
         [scriptblock]$CountTokenProvider=$null,
-        [scriptblock]$CompletionTransport=$null
+        [scriptblock]$CompletionTransport=$null,
+        [scriptblock]$ProgressCallback=$null
     )
     if([string]::IsNullOrWhiteSpace($PlayerText)){throw 'Player turn cannot be empty.'}
     $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
@@ -210,10 +211,12 @@ function Invoke-Qwen36RpgTurn {
             UseContextOverride=$true
             SystemPromptOverride=[string]$packet.SystemPrompt
             HistoryOverride=@($packet.History)
+            MinimumVisibleTokens=8192
         }
         if($null -ne $RuntimeValidator){$sendArgs.RuntimeValidator=$RuntimeValidator}
         if($null -ne $CountTokenProvider){$sendArgs.CountTokenProvider=$CountTokenProvider}
         if($null -ne $CompletionTransport){$sendArgs.CompletionTransport=$CompletionTransport}
+        if($null -ne $ProgressCallback){$sendArgs.ProgressCallback=$ProgressCallback}
         $result=Send-Qwen36ConversationTurn @sendArgs
     }catch{
         $failure=$_.Exception.Message
@@ -225,6 +228,7 @@ function Invoke-Qwen36RpgTurn {
         }
         throw
     }
+    if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Validating complete RPG response';ElapsedSeconds=0;GeneratedCharacters=0})}
     if([string]$result.FinishReason -cne 'stop'){
         [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=[string]$result.RequestId;FinishReason=[string]$result.FinishReason;Reason='Generation did not finish with stop; output is not accepted as a complete RPG turn.';NoAutomaticRetry=$true}) -OperationId ('rpg-turn-incomplete-'+$turnId) -BasePath $BasePath)
         throw ('RPG turn output is incomplete (finish_reason='+[string]$result.FinishReason+'). It was saved in the conversation but not accepted into the campaign ledger.')
@@ -245,6 +249,7 @@ function Invoke-Qwen36RpgTurn {
         [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=[string]$result.RequestId;Reason='Narration appears to author an unstated Dalen action or dialogue.';AgencyMatches=@($agency.Matches);ResponseSha256=[string]$result.ResponseSha256;NoAutomaticRetry=$true}) -OperationId ('rpg-turn-agency-rejected-'+$turnId) -BasePath $BasePath)
         throw ('Narration rejected by player-agency gate: '+(@($agency.Matches)-join ', '))
     }
+    if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Saving validated campaign ledger';ElapsedSeconds=0;GeneratedCharacters=0})}
     [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnCompleted' -Data ([ordered]@{
         TurnId=$turnId
         TurnNumber=$turnNumber
@@ -261,6 +266,11 @@ function Invoke-Qwen36RpgTurn {
         ContextProfileId=[string]$result.ContextProfileId
         ContextBudget=[ordered]@{
             RequestedOutputTokens=[int]$result.Budget.RequestedOutputTokens
+            EffectiveOutputTokens=[int]$result.Budget.EffectiveOutputTokens
+            ThinkingBudgetTokens=[int]$result.Budget.ThinkingBudgetTokens
+            MinimumVisibleTokens=[int]$result.Budget.MinimumVisibleTokens
+            VisibleResponseAllowanceTokens=[int]$result.Budget.VisibleResponseAllowanceTokens
+            AvailableOutputTokens=[int]$result.Budget.AvailableOutputTokens
             TemplateReserveTokens=[int]$result.Budget.TemplateReserveTokens
             SafetyMarginTokens=[int]$result.Budget.SafetyMarginTokens
             RequiredTokens=[int]$result.Budget.RequiredTokens
@@ -275,11 +285,15 @@ function Invoke-Qwen36RpgTurn {
         ExcludedSourceEventIds=@($packet.ExcludedSourceEventIds)
         ExcludedReason=[string]$packet.ExcludedReason
         FinishReason=[string]$result.FinishReason
+        HttpStatus=[int]$result.HttpStatus
+        Timings=$result.Timings
+        ElapsedSeconds=$result.ElapsedSeconds
     }) -OperationId ('rpg-turn-completed-'+$turnId) -BasePath $BasePath)
     $stored=New-Object System.Collections.ArrayList
     foreach($proposal in $proposals){
         [void]$stored.Add((Store-Qwen36RpgStateProposal -CampaignId $CampaignId -Proposal $proposal -BasePath $BasePath))
     }
+    if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Campaign ledger saved';ElapsedSeconds=0;GeneratedCharacters=0})}
     return [pscustomobject]@{
         CampaignId=$CampaignId
         TurnId=$turnId
@@ -293,6 +307,9 @@ function Invoke-Qwen36RpgTurn {
         ContextPacketSha256=[string]$packet.PacketSha256
         ContextBudget=$result.Budget
         OutputTokens=$result.OutputTokens
+        ElapsedSeconds=$result.ElapsedSeconds
+        HttpStatus=$result.HttpStatus
+        FinishReason=$result.FinishReason
     }
 }
 
@@ -361,6 +378,7 @@ function Invoke-Qwen36RpgCampaignConsole {
         $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
         Show-Qwen36RpgCampaignState -Campaign $campaign
         Write-Host ''
+        Write-Host ('Context profile: '+[int]$Runtime.ContextTokens+' tokens | RPG visible-response floor: 8192 tokens') -ForegroundColor DarkGray
         Write-Host ' 1. Enter Dalen action / dialogue'
         Write-Host ' 2. Review pending state proposals'
         Write-Host ' 3. Rebuild derived state projection'
@@ -386,12 +404,22 @@ function Invoke-Qwen36RpgCampaignConsole {
                 $playerText=Read-Host 'Dalen (your action / dialogue)'
                 if([string]::IsNullOrWhiteSpace($playerText)){continue}
                 try{
-                    $result=Invoke-Qwen36RpgTurn -CampaignId $CampaignId -PlayerText $playerText -StatePath $StatePath -ApiBaseUri ([string]$Runtime.ApiBaseUri) -ApiModelId ([string]$Runtime.ApiModelId) -BasePath $BasePath
+                    $progressWatch=[System.Diagnostics.Stopwatch]::StartNew()
+                    $progressCallback={
+                        param($progressState)
+                        $elapsed=if($null -ne $progressState.PSObject.Properties['ElapsedSeconds'] -and [double]$progressState.ElapsedSeconds -gt 0){[double]$progressState.ElapsedSeconds}else{$progressWatch.Elapsed.TotalSeconds}
+                        $presentation=Get-Qwen36InteractiveProgressPresentation -ProgressState $progressState -ElapsedSeconds $progressWatch.Elapsed.TotalSeconds
+                        if($presentation.HasPercent){Write-Progress -Activity 'Qwen RPG turn' -Status $presentation.Status -PercentComplete $presentation.PercentComplete}
+                        else{Write-Progress -Activity 'Qwen RPG turn' -Status $presentation.Status}
+                    }
+                    & $progressCallback ([pscustomobject]@{Stage='Preparing RPG context';ElapsedSeconds=0;GeneratedCharacters=0})
+                    $result=Invoke-Qwen36RpgTurn -CampaignId $CampaignId -PlayerText $playerText -StatePath $StatePath -ApiBaseUri ([string]$Runtime.ApiBaseUri) -ApiModelId ([string]$Runtime.ApiModelId) -BasePath $BasePath -ProgressCallback $progressCallback
+                    Write-Progress -Activity 'Qwen RPG turn' -Completed
                     Write-Host ''
                     Write-Host $result.Narration -ForegroundColor Green
-                    Write-Host ('[Turn '+$result.TurnNumber+' | '+$result.InputTokens+' input tokens | context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
+                    Write-Host ('[Turn '+$result.TurnNumber+' | input '+$result.InputTokens+' | output '+$result.ContextBudget.EffectiveOutputTokens+'/'+$result.ContextBudget.RequestedOutputTokens+' | thinking '+$result.ContextBudget.ThinkingBudgetTokens+' | visible '+$result.ContextBudget.VisibleResponseAllowanceTokens+' | elapsed '+([TimeSpan]::FromSeconds([double]$result.ElapsedSeconds).ToString('c'))+' | context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
                     if(@($result.Proposals).Count -gt 0){Write-Host ('State proposals returned: '+@($result.Proposals).Count+'; none are applied automatically.') -ForegroundColor Yellow}
-                }catch{Write-Host ('RPG turn stopped: '+$_.Exception.Message) -ForegroundColor Red}
+                }catch{Write-Progress -Activity 'Qwen RPG turn' -Completed;Write-Host ('RPG turn stopped: '+$_.Exception.Message) -ForegroundColor Red}
                 [void](Read-Host 'Press Enter')
             }
             '2' {Review-Qwen36RpgPendingProposals -CampaignId $CampaignId -BasePath $BasePath;[void](Read-Host 'Press Enter')}
@@ -408,9 +436,10 @@ function Start-Qwen36RpgConsole {
     Write-Host ''
     Write-Host 'QWEN3.6 RPG DEMONSTRATOR' -ForegroundColor Cyan
     Write-Host 'Qwen-only | one generation per player turn | append-only campaign state | Dalen remains user-controlled'
-    if([int]$runtime.ContextTokens -eq 4096){Write-Host '4K is the only target-demonstrated context fallback; the RPG will be heavily constrained.' -ForegroundColor Yellow}
-    elseif([int]$runtime.ContextTokens -eq 16384){Write-Host '16K RPG profile selected; target qualification remains a separate PM gate.' -ForegroundColor Yellow}
-    else{Write-Host 'Selected context profile is experimental and has not been target-qualified.' -ForegroundColor Yellow}
+    if([int]$runtime.ContextTokens -eq 4096){Write-Host '4K is a technical fallback only; it cannot satisfy the RPG 8K visible-response floor.' -ForegroundColor Yellow}
+    elseif([int]$runtime.ContextTokens -eq 16384){Write-Host '16K is a constrained profile; complex RPG target is 128K. Target qualification is performed separately by the Project Owner.' -ForegroundColor Yellow}
+    elseif([int]$runtime.ContextTokens -eq 131072){Write-Host '128K complex-RPG target selected; target qualification is the Project Owner offline task.' -ForegroundColor Yellow}
+    else{Write-Host 'Selected context profile is an intermediate candidate; target qualification is the Project Owner offline task.' -ForegroundColor Yellow}
     while($true){
         Write-Host ''
         Write-Host ' 1. New campaign'

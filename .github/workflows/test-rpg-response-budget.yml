@@ -1,0 +1,101 @@
+name: RPG response budget and Qwen settings
+
+on:
+  push:
+    branches:
+      - baseline-rpg-response-budget-qwen-settings-2026-12-30
+    paths:
+      - "LocalAI/Launcher/Modules/Qwen35Inference/**"
+      - "LocalAI/Tools/RpgResponseBudgetV014/**"
+      - "Tests/Baseline/**"
+      - ".github/workflows/test-rpg-response-budget.yml"
+  pull_request:
+    branches:
+      - baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix
+    paths:
+      - "LocalAI/Launcher/Modules/Qwen35Inference/**"
+      - "LocalAI/Tools/RpgResponseBudgetV014/**"
+      - "Tests/Baseline/**"
+      - ".github/workflows/test-rpg-response-budget.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-51:
+    runs-on: windows-latest
+    env:
+      SOURCE_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out exact implementation branch head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Parse Qwen RPG source and tests with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
+            throw ("Expected Windows PowerShell 5.1; found " + $PSVersionTable.PSVersion)
+          }
+          $paths = @(
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1",
+            "Tests/Baseline/Test-Qwen36ChatPersistence.ps1",
+            "Tests/Baseline/Test-Qwen36RpgCampaign.ps1",
+            "LocalAI/Tools/RpgResponseBudgetV014/BaselineDemoFilesystem.ps1",
+            "LocalAI/Tools/RpgResponseBudgetV014/Install-BaselineDemo.ps1",
+            "LocalAI/Tools/RpgResponseBudgetV014/Rollback-BaselineDemo.ps1",
+            "LocalAI/Tools/RpgResponseBudgetV014/Build-RpgResponseBudgetKit.ps1",
+            "Tests/Baseline/Test-RpgResponseBudgetV014Package.ps1"
+          )
+          foreach ($relative in $paths) {
+            $path = Join-Path $PWD $relative
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ("Required source missing: " + $relative) }
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            if (@($errors).Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ("{0}:{1}:{2}: {3}" -f $relative, $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Message) }
+              throw ("PowerShell 5.1 parser failed: " + $relative)
+            }
+            Write-Host ("PASS: " + $relative) -ForegroundColor Green
+          }
+
+      - name: Run synthetic chat, budget, lease and RPG campaign tests
+        shell: powershell
+        run: |
+          $testScripts = @(
+            ".\Tests\Baseline\Test-Qwen36ChatPersistence.ps1",
+            ".\Tests\Baseline\Test-Qwen36RpgCampaign.ps1"
+          )
+          foreach ($testScript in $testScripts) {
+            & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $testScript
+            if ($LASTEXITCODE -ne 0) { throw ("Test failed with exit code {0}: {1}" -f $LASTEXITCODE, $testScript) }
+          }
+
+      - name: Run v0.1.4 install, rollback and adversarial package tests in disposable workspaces
+        shell: powershell
+        run: |
+          & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\Tests\Baseline\Test-RpgResponseBudgetV014Package.ps1"
+          if ($LASTEXITCODE -ne 0) { throw ("v0.1.4 package tests failed with exit code {0}." -f $LASTEXITCODE) }
+
+      - name: Build hash-closed Qwen3.6 RPG response budget kit v0.1.4
+        shell: powershell
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'RPG_Response_Budget_Qwen36_Kit_v0.1.4'
+          & ".\LocalAI\Tools\RpgResponseBudgetV014\Build-RpgResponseBudgetKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $output
+          if ($LASTEXITCODE -ne 0) { throw ("v0.1.4 package build failed with exit code {0}." -f $LASTEXITCODE) }
+
+      - name: Upload offline Qwen3.6 RPG response budget kit and SHA-256 receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: RPG_Response_Budget_Qwen36_Kit_v0.1.4
+          path: |
+            ${{ runner.temp }}/RPG_Response_Budget_Qwen36_Kit_v0.1.4.zip
+            ${{ runner.temp }}/RPG_Response_Budget_Qwen36_Kit_v0.1.4.zip.sha256.txt
+          if-no-files-found: error
+          compression-level: 0
