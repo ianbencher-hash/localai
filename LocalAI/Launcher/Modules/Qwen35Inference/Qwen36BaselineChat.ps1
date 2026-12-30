@@ -276,6 +276,17 @@ function Invoke-Qwen36InteractiveHttpRequest {
     }
 }
 
+function Get-Qwen36InteractivePrefillProgress {
+    param($Slots)
+    $slotItems=@($Slots)
+    if($slotItems.Count -lt 1){return $null}
+    $nPrompt=[int](Get-Qwen36InteractiveProperty -Object $slotItems[0] -Name 'n_prompt_tokens' -Default 0)
+    $nProcessed=[int](Get-Qwen36InteractiveProperty -Object $slotItems[0] -Name 'n_prompt_tokens_processed' -Default 0)
+    if($nPrompt -lt 1 -or $nProcessed -lt 0){return $null}
+    $percent=[Math]::Min(100,[Math]::Max(0,[int](100.0*$nProcessed/$nPrompt)))
+    return [pscustomobject]@{PromptTokens=$nPrompt;PromptTokensProcessed=$nProcessed;PrefillPercent=$percent}
+}
+
 function Invoke-Qwen36InteractiveStreamingHttpRequest {
     param(
         [Parameter(Mandatory=$true)][string]$Uri,
@@ -322,12 +333,7 @@ function Invoke-Qwen36InteractiveStreamingHttpRequest {
                     $lastSlotPoll=[DateTime]::UtcNow
                     try{
                         $slots=Invoke-RestMethod -Uri ($ApiBaseUri.TrimEnd('/')+'/slots') -Method Get -TimeoutSec 1
-                        $slotItems=@($slots)
-                        if($slotItems.Count -gt 0){
-                            $nPrompt=[int](Get-Qwen36InteractiveProperty -Object $slotItems[0] -Name 'n_prompt_tokens' -Default 0)
-                            $nProcessed=[int](Get-Qwen36InteractiveProperty -Object $slotItems[0] -Name 'n_prompt_tokens_processed' -Default 0)
-                            if($nPrompt -gt 0){$slotProgress=[pscustomobject]@{PromptTokens=$nPrompt;PromptTokensProcessed=$nProcessed;PrefillPercent=[Math]::Min(100,[Math]::Max(0,[int](100.0*$nProcessed/$nPrompt)))}}
-                        }
+                        $slotProgress=Get-Qwen36InteractivePrefillProgress -Slots $slots
                     }catch{}
                 }
                 if($null -ne $ProgressCallback){
