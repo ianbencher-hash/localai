@@ -1,6 +1,42 @@
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 
+function Add-Qwen36RpgReferencedIds {
+    param([System.Collections.ArrayList]$Target,[hashtable]$Seen,$Records)
+    foreach($record in @($Records)){
+        foreach($sourceId in @(Get-Qwen36RpgField -Object $record -Name 'SourceEventIds' -Default @())){
+            $id=[string]$sourceId
+            if(-not [string]::IsNullOrWhiteSpace($id) -and -not $Seen.ContainsKey($id)){
+                $Seen[$id]=$true
+                [void]$Target.Add($id)
+            }
+        }
+    }
+}
+function Get-Qwen36RpgReferencedSourceEventIds {
+    param([Parameter(Mandatory=$true)]$Projection)
+    $ids=New-Object System.Collections.ArrayList
+    $seen=@{}
+    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Facts)
+    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Credits.Transactions)
+    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.CurrentLocation)
+    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Inventory)
+    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Relationships)
+    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.UnresolvedThreads)
+    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.RecentTurns)
+    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.PendingProposals)
+    if($Projection.NpcKnowledge -is [System.Collections.IDictionary]){
+        foreach($npcName in $Projection.NpcKnowledge.Keys){
+            Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.NpcKnowledge[$npcName])
+        }
+    }else{
+        foreach($property in $Projection.NpcKnowledge.PSObject.Properties){
+            Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($property.Value)
+        }
+    }
+    @($ids.ToArray())
+}
+
 function Get-Qwen36RpgContextPacket {
     param([Parameter(Mandatory=$true)]$Campaign,[Parameter(Mandatory=$true)]$CurrentTurnEvent)
     $projection=$Campaign.Projection
@@ -8,16 +44,25 @@ function Get-Qwen36RpgContextPacket {
     foreach($key in $projection.Keys){if($key -cne 'RecentTurns'){$state[$key]=$projection[$key]}}
     $events=@($Campaign.Events)
     $window=24
-    $included=@()
-    if($events.Count -le $window){$included=$events}else{$included=@($events[($events.Count-$window)..($events.Count-1)])}
+    $tail=@()
+    if($events.Count -le $window){$tail=@($events)}else{$tail=@($events[($events.Count-$window)..($events.Count-1)])}
+    $tailIds=@($tail|ForEach-Object{[string]$_.EventId})
+    $referencedIds=@(Get-Qwen36RpgReferencedSourceEventIds -Projection $projection)
+    $wanted=@{}
+    foreach($id in $tailIds){$wanted[[string]$id]=$true}
+    foreach($id in $referencedIds){$wanted[[string]$id]=$true}
+    $included=@($events|Where-Object{$wanted.ContainsKey([string]$_.EventId)})
     $includedIds=@($included|ForEach-Object{[string]$_.EventId})
+    foreach($id in $referencedIds){
+        if($includedIds -notcontains [string]$id){throw ('Canonical RPG projection refers to a missing source event: '+[string]$id)}
+    }
+    if($includedIds -notcontains [string]$CurrentTurnEvent.EventId){throw 'Current player turn is missing from the bounded context packet source catalogue.'}
     $sourceCatalog=New-Object System.Collections.ArrayList
     foreach($event in $included){
         $sourceText=Get-Qwen36RpgSourceText -Event $event
         [void]$sourceCatalog.Add([ordered]@{EventId=[string]$event.EventId;EventType=[string]$event.EventType;AtUtc=[string]$event.AtUtc;SourceText=$sourceText})
     }
-    $excluded=@()
-    if($events.Count -gt $window){$excluded=@($events[0..($events.Count-$window-1)]|ForEach-Object{[string]$_.EventId})}
+    $excluded=@($events|Where-Object{$includedIds -notcontains [string]$_.EventId}|ForEach-Object{[string]$_.EventId})
     $recent=@()
     foreach($turn in @($projection.RecentTurns)){
         $recent+=@([ordered]@{role='user';content=[string]$turn.PlayerText})
@@ -78,8 +123,10 @@ $catalogJson
         CampaignId=[string]$Campaign.Metadata.CampaignId
         TurnEventId=[string]$CurrentTurnEvent.EventId
         IncludedSourceEventIds=$includedIds
+        ReferencedStateSourceEventIds=$referencedIds
+        RecentSourceWindowEventIds=$tailIds
         ExcludedSourceEventIds=$excluded
-        ExcludedReason='Older raw events are outside the bounded source catalogue; canonical projection facts and recent turns remain included where relevant.'
+        ExcludedReason='Unreferenced older raw events remain excluded; all source events referenced by canonical state plus the recent 24-event window are included.'
         RecentHistoryCount=$recent.Count
         SystemPrompt=$systemPrompt
         History=@($recent)
@@ -89,6 +136,8 @@ $catalogJson
         PacketVersion=1
         PacketSha256=$packetHash
         IncludedSourceEventIds=$includedIds
+        ReferencedStateSourceEventIds=$referencedIds
+        RecentSourceWindowEventIds=$tailIds
         ExcludedSourceEventIds=$excluded
         ExcludedReason=[string]$packet.ExcludedReason
         SystemPrompt=$systemPrompt
