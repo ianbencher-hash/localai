@@ -186,14 +186,18 @@ function Start-TestInstallerFailpoint {
     $installerPath=Join-Path $Package 'Install-BaselineDemo.ps1'
     $stdoutPath=$MarkerPath+'.stdout.log'
     $stderrPath=$MarkerPath+'.stderr.log'
-    $arguments=@(
-        '-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
-        '-File','"'+$installerPath+'"',
-        '-WorkspaceRoot','"'+$Workspace+'"',
-        '-TestMode',
-        '-TestFailpoint',$Failpoint,
-        '-TestFailpointMarkerPath','"'+$MarkerPath+'"'
-    )
+    function ConvertTo-TestPowerShellLiteral {
+        param([string]$Value)
+        return ("'" + $Value.Replace("'","''") + "'")
+    }
+    $wrapperPath=$MarkerPath+'.child.ps1'
+    $wrapperBody='$env:LOCALAI_BASELINE_DEMO_TEST_MODE=''ENABLED''; & '+(ConvertTo-TestPowerShellLiteral -Value $installerPath)+
+        ' -WorkspaceRoot '+(ConvertTo-TestPowerShellLiteral -Value $Workspace)+
+        ' -TestMode -TestFailpoint '+(ConvertTo-TestPowerShellLiteral -Value $Failpoint)+
+        ' -TestFailpointMarkerPath '+(ConvertTo-TestPowerShellLiteral -Value $MarkerPath)+
+        '; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}'
+    [System.IO.File]::WriteAllText($wrapperPath,$wrapperBody,(New-Object System.Text.UTF8Encoding($false)))
+    $arguments=@('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File','"'+$wrapperPath+'"')
     $prior=$env:LOCALAI_BASELINE_DEMO_TEST_MODE
     $env:LOCALAI_BASELINE_DEMO_TEST_MODE='ENABLED'
     $process=$null
