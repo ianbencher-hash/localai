@@ -100,7 +100,6 @@ $receipt=@(
 foreach($entry in $payloadEntries){$receipt+=('- '+$entry.Path+' | Bytes='+$entry.Bytes+' | SHA256='+$entry.Sha256)}
 $receipt+=('SupportFile: BaselineDemoFilesystem.ps1 | Bytes='+$helperInfo.Length+' | SHA256='+$helperHash)
 $receiptPath=$zipPath+'.sha256.txt'
-WriteAllTextMarker:
 [System.IO.File]::WriteAllLines($receiptPath,$receipt,(New-Object System.Text.UTF8Encoding($false)))
 [void](Assert-BaselineDemoNoReparsePoints -Path $receiptPath)
 Write-Host ('BASELINE_DEMO_PACKAGE_BYTES: '+$zipInfo.Length)
