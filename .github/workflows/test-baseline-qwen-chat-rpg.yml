@@ -23,16 +23,23 @@ permissions:
 jobs:
   windows-powershell-51:
     runs-on: windows-latest
+    env:
+      SOURCE_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Check out exact baseline source with parent history
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Parse new interactive source and Qwen module entry with Windows PowerShell 5.1
         shell: powershell
         run: |
+          $actualSourceCommit = ([string](git rev-parse HEAD)).Trim().ToLowerInvariant()
+          if ($LASTEXITCODE -ne 0 -or $actualSourceCommit -cne ([string]$env:SOURCE_COMMIT_SHA).ToLowerInvariant()) {
+            throw ("Checkout does not match exact source head: " + $actualSourceCommit)
+          }
           if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
             throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
           }
