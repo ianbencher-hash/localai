@@ -91,16 +91,16 @@ jobs:
       - name: Build hash-closed Baseline Qwen RPG demo kit
         shell: powershell
         run: |
-          $output = Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit'
+          $output = Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.0'
           & ".\LocalAI\Tools\BaselineDemo\Build-BaselineDemoKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) { throw ("Baseline demo package build failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload Baseline Qwen RPG demo kit and external SHA-256 receipt
         uses: actions/upload-artifact@v4
         with:
-          name: Baseline_Qwen_RPG_Demo_Kit
+          name: Baseline_Qwen_RPG_Demo_Kit_v0.1.0
           path: |
-            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit.zip
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.0.zip
             ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit.zip.sha256.txt
           if-no-files-found: error
           compression-level: 0
