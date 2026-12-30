@@ -101,7 +101,7 @@ jobs:
           name: Baseline_Qwen_RPG_Demo_Kit_v0.1.0
           path: |
             ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.0.zip
-            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit.zip.sha256.txt
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.0.zip.sha256.txt
           if-no-files-found: error
           compression-level: 0
 
