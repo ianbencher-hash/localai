@@ -231,3 +231,23 @@ function Remove-BaselineDemoDirectoryTreeSafe {
     [void](Assert-BaselineDemoNoReparsePoints -Path $full)
     [System.IO.Directory]::Delete($full,$false)
 }
+
+function Get-BaselineDemoSha256Text {
+    param([Parameter(Mandatory=$true)][string]$Text)
+    $encoding=New-Object System.Text.UTF8Encoding($false)
+    $sha=[System.Security.Cryptography.SHA256]::Create()
+    try{return ([BitConverter]::ToString($sha.ComputeHash($encoding.GetBytes($Text)))).Replace('-','').ToLowerInvariant()}
+    finally{$sha.Dispose()}
+}
+
+function Get-BaselineDemoTransactionIdentitySha256 {
+    param([Parameter(Mandatory=$true)]$Transaction)
+    $lines=New-Object System.Collections.ArrayList
+    foreach($field in @('SchemaVersion','PackageId','PackageVersion','InstallId','WorkspaceRoot','SourceCommit','PackageManifestSha256','FilesystemHelperSha256')){
+        [void]$lines.Add($field+'='+[string]$Transaction.$field)
+    }
+    foreach($item in @($Transaction.Files|Sort-Object RelativePath)){
+        [void]$lines.Add(([string]$item.RelativePath)+'|'+([string]$item.BackupRelativePath)+'|'+([string]$item.ExistedBefore)+'|'+([string]$item.OriginalSha256)+'|'+([string]$item.OriginalBytes)+'|'+([string]$item.InstalledSha256)+'|'+([string]$item.InstalledBytes))
+    }
+    return Get-BaselineDemoSha256Text -Text (@($lines.ToArray()) -join [Environment]::NewLine)
+}
