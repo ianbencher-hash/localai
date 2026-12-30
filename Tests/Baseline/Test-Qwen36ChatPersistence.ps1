@@ -173,6 +173,9 @@ try{
     $truncatedSseReader=[System.IO.StringReader]::new('data: '+$validChunk)
     $truncatedSseResponse=Read-Qwen36InteractiveStreamingResponse -Reader $truncatedSseReader -ContentType 'text/event-stream'
     Assert-True (-not $truncatedSseResponse.StreamComplete -and $truncatedSseResponse.StreamCompletenessReason -eq 'TruncatedSseFrame') 'Production SSE reader rejects an unterminated final SSE event.'
+    $truncatedDoneReader=[System.IO.StringReader]::new('data: '+$validChunk+[Environment]::NewLine+[Environment]::NewLine+'data: [DONE]'+[Environment]::NewLine)
+    $truncatedDoneResponse=Read-Qwen36InteractiveStreamingResponse -Reader $truncatedDoneReader -ContentType 'text/event-stream'
+    Assert-True (-not $truncatedDoneResponse.StreamComplete -and -not $truncatedDoneResponse.StreamDoneReceived -and $truncatedDoneResponse.StreamCompletenessReason -eq 'TruncatedDoneSentinel') 'Production SSE reader rejects EOF before the [DONE] event delimiter.'
     $lengthChunk=ConvertTo-Json -InputObject ([ordered]@{choices=@([ordered]@{index=0;delta=[ordered]@{};finish_reason='length'})}) -Depth 12 -Compress
     $lengthSseReader=[System.IO.StringReader]::new('data: '+$lengthChunk+[Environment]::NewLine+[Environment]::NewLine+'data: [DONE]'+[Environment]::NewLine+[Environment]::NewLine)
     $lengthSseResponse=Read-Qwen36InteractiveStreamingResponse -Reader $lengthSseReader -ContentType 'text/event-stream'
@@ -300,14 +303,13 @@ try{
     # Exercise altered registry settings through actual Send validation and dispatch.
     $registrySendConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Modified registry end-to-end test.'
     $script:registryDispatchedBody=$null
-    $script:registryCountCalls=0
-    $script:registryCountRequests=New-Object System.Collections.ArrayList
+    $registryCountState=[pscustomobject]@{Count=0;Requests=(New-Object System.Collections.ArrayList)}
     $baselineRegistryObject=Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8|ConvertFrom-Json
     $changingRegistryCount={
         param($ApiBaseUri,$CountRequest)
-        $script:registryCountCalls++
-        [void]$script:registryCountRequests.Add($CountRequest)
-        if($script:registryCountCalls -eq 1){
+        $registryCountState.Count=[int]$registryCountState.Count+1
+        [void]$registryCountState.Requests.Add($CountRequest)
+        if($registryCountState.Count -eq 1){
             [System.IO.File]::WriteAllText($modifiedRegistryPath,(ConvertTo-Json -InputObject $baselineRegistryObject -Depth 30),(New-Object System.Text.UTF8Encoding($false)))
         }
         return 128
@@ -322,8 +324,8 @@ try{
     }
     $registrySendResult=Send-Qwen36ConversationTurn -ConversationId $registrySendConversation.Metadata.ConversationId -UserText 'Use the altered registry profile.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $changingRegistryCount -CompletionTransport $registrySendTransport -RegistryPath $modifiedRegistryPath
     Assert-True ($registrySendResult.Text -eq 'Modified registry accepted.' -and [double]$script:registryDispatchedBody.temperature -eq 0.73 -and [double]$script:registryDispatchedBody.top_p -eq 0.87 -and [int]$script:registryDispatchedBody.top_k -eq 37 -and [double]$script:registryDispatchedBody.min_p -eq 0.03 -and [double]$script:registryDispatchedBody.presence_penalty -eq 0.4 -and [double]$script:registryDispatchedBody.repeat_penalty -eq 1.07) 'The six altered registry sampler values reach the dispatched completion body unchanged.'
-    Assert-True ($script:registryCountCalls -eq 2) 'The registry snapshot survives both count passes without rereading a changed registry file.'
-    Assert-True ($null -eq (Get-Qwen36InteractiveProperty -Object $script:registryCountRequests[0].Body -Name 'temperature' -Default $null) -and $null -eq (Get-Qwen36InteractiveProperty -Object $script:registryCountRequests[0].Body -Name 'min_p' -Default $null)) 'Sampler profile fields remain off the token-count route.'
+    Assert-True ($registryCountState.Count -eq 2) 'The registry snapshot survives both count passes without rereading a changed registry file.'
+    Assert-True ($registryCountState.Requests.Count -eq 2 -and $null -eq (Get-Qwen36InteractiveProperty -Object $registryCountState.Requests[0].Body -Name 'temperature' -Default $null) -and $null -eq (Get-Qwen36InteractiveProperty -Object $registryCountState.Requests[0].Body -Name 'min_p' -Default $null)) 'Sampler profile fields remain off the token-count route.'
 
     # A body/profile mismatch is durably rejected before token count and generation dispatch.
     $badProfileConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Profile mismatch must fail before token count.'
@@ -416,10 +418,10 @@ try{
         [pscustomobject]@{Name='unexpected finish reason';FinishReason='length'}
     )){
         $rawConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt ('Raw JSON '+$rawCase.Name)
-        $script:rawJsonCalls=0
+        $rawJsonState=[pscustomobject]@{Calls=0}
         $rawJsonTransport={
             param($Uri,$RequestJson,$OnBytesCommitted)
-            $script:rawJsonCalls++
+            $rawJsonState.Calls=[int]$rawJsonState.Calls+1
             $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
             & $OnBytesCommitted -ByteCount $requestBytes.Length
             $choice=[ordered]@{message=[ordered]@{role='assistant';content='Must not be saved.'}}
@@ -432,7 +434,7 @@ try{
         } ('Production Send rejects 2xx raw JSON with '+$rawCase.Name+'.')
         $rawAfter=Get-Qwen36Conversation -ConversationId $rawConversation.Metadata.ConversationId -BasePath $root
         $rawFailure=@($rawAfter.Events|Where-Object{$_.EventType -eq 'RequestTerminalFailure'})[-1]
-        Assert-True ($script:rawJsonCalls -eq 1 -and $rawAfter.Metadata.Status -eq 'Active' -and $rawFailure.Data.StreamCompletenessReason -eq 'UnexpectedNonSseResponse' -and -not [bool]$rawFailure.Data.VisibleContentPersisted) ('Raw JSON '+$rawCase.Name+' is terminally rejected and not saved.')
+        Assert-True ($rawJsonState.Calls -eq 1 -and $rawAfter.Metadata.Status -eq 'Active' -and $rawFailure.Data.StreamCompletenessReason -eq 'UnexpectedNonSseResponse' -and -not [bool]$rawFailure.Data.VisibleContentPersisted) ('Raw JSON '+$rawCase.Name+' is terminally rejected and not saved.')
         Assert-True (@(Get-Qwen36ConversationHistory -ConversationId $rawConversation.Metadata.ConversationId -BasePath $root).Count -eq 0) ('Raw JSON '+$rawCase.Name+' does not enter reusable history.')
     }
 

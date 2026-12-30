@@ -493,6 +493,7 @@ function Read-Qwen36InteractiveStreamingResponse {
     $eventData=New-Object System.Text.StringBuilder
     $firstVisibleToken=$false
     $lastSlotPoll=[DateTime]::MinValue
+    $doneLineSeen=$false
     $frameError=''
     while($true){
         try{$readTask=$Reader.ReadLineAsync()}catch{$frameError='StreamReadFailure';break}
@@ -517,6 +518,10 @@ function Read-Qwen36InteractiveStreamingResponse {
         try{$line=$readTask.GetAwaiter().GetResult()}catch{$frameError='StreamReadFailure';break}
         if($null -eq $line){break}
         if([string]::IsNullOrWhiteSpace($line)){
+            if($doneLineSeen){
+                $accumulator.DoneReceived=$true
+                break
+            }
             if($eventData.Length -gt 0){
                 $frameText=$eventData.ToString()
                 [void]$eventData.Clear()
@@ -532,6 +537,10 @@ function Read-Qwen36InteractiveStreamingResponse {
             }
             continue
         }
+        if($doneLineSeen){
+            $frameError='MalformedDoneSentinelFrame'
+            break
+        }
         if($line.StartsWith(':')){continue}
         if($line.StartsWith('event:') -or $line.StartsWith('id:') -or $line.StartsWith('retry:')){continue}
         if(-not $line.StartsWith('data:')){
@@ -545,13 +554,14 @@ function Read-Qwen36InteractiveStreamingResponse {
                 $frameError='TruncatedSseFrame'
                 break
             }
-            $accumulator.DoneReceived=$true
-            break
+            $doneLineSeen=$true
+            continue
         }
         if($eventData.Length -gt 0){[void]$eventData.Append([char]10)}
         [void]$eventData.Append($data)
     }
     if($eventData.Length -gt 0 -and [string]::IsNullOrWhiteSpace($frameError)){$frameError='TruncatedSseFrame'}
+    if($doneLineSeen -and -not $accumulator.DoneReceived -and [string]::IsNullOrWhiteSpace($frameError)){$frameError='TruncatedDoneSentinel'}
     $completeness=Get-Qwen36InteractiveStreamCompleteness -Accumulator $accumulator
     if(-not [string]::IsNullOrWhiteSpace($frameError)){
         $completeness=[pscustomobject]@{Complete=$false;Reason=$frameError;FinishReason=[string]$accumulator.FinishReason}
