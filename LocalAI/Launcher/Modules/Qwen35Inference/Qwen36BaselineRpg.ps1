@@ -19,6 +19,10 @@ function Get-Qwen36RpgReferencedSourceEventIds {
     $seen=@{}
     Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Facts)
     Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Credits.Transactions)
+    foreach($balanceSourceId in @($Projection.Credits.BalanceSourceEventIds)){
+        $balanceId=[string]$balanceSourceId
+        if(-not [string]::IsNullOrWhiteSpace($balanceId) -and -not $seen.ContainsKey($balanceId)){$seen[$balanceId]=$true;[void]$ids.Add($balanceId)}
+    }
     Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.CurrentLocation)
     Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Inventory)
     Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Relationships)
@@ -82,7 +86,9 @@ PLAYER AGENCY IS ABSOLUTE:
 
 CANONICAL STATE:
 - The JSON below is the authoritative state projection rebuilt from the append-only campaign ledger.
-- A field marked Unknown is unknown. Never invent a credit balance, inventory, current location, in-world time or relationship value.
+- A field marked Unknown is unknown. Never invent a credit balance, inventory, current location, in-world time, chronology, character position or relationship value.
+- Chronology records preserve exact time text and whether time is known, approximate, unknown or disputed; do not infer absolute dates from event sequence.
+- Character/world position is per-character and source-bound. A character's position is not proof that another character is present.
 - The Ord Mantell meal is a historical event, not proof that the campaign's current location is Ord Mantell.
 - NPC knowledge is per-character. A fact known by Dalen or one NPC is not automatically known by another.
 - Preserve established facts, source attribution, chronology uncertainty, units, negations and disputed/unknown status.
@@ -100,7 +106,7 @@ Return only one valid JSON object, no Markdown fences and no text outside the JS
   "narration": "The scene text shown to the player.",
   "state_proposals": [
     {
-      "operation": "SetCurrentLocation | SetCreditsBalance | RecordCreditTransaction | AddInventoryItem | RecordNpcKnowledge | SetRelationship | AddUnresolvedThread | ResolveUnresolvedThread | RecordFact",
+      "operation": "SetCurrentLocation | SetCurrentInWorldTime | RecordChronologyEvent | SetCharacterPosition | SetCreditsBalance | RecordCreditTransaction | AddInventoryItem | RecordNpcKnowledge | SetRelationship | AddUnresolvedThread | ResolveUnresolvedThread | RecordFact",
       "data": {},
       "source_event_ids": ["an exact allowed event ID"],
       "evidence_quote": "an exact substring from the cited source event"
@@ -298,6 +304,12 @@ function Show-Qwen36RpgCampaignState {
     if([string]$p.CurrentLocation.Status -eq 'Unknown'){Write-Host 'Current location: UNKNOWN'}else{Write-Host ('Current location: '+$p.CurrentLocation.Value)}
     if([string]$p.Credits.BalanceStatus -eq 'Unknown'){Write-Host ('Credits balance: UNKNOWN; recorded net movement: '+$p.Credits.NetRecordedMovement)}else{Write-Host ('Credits balance: '+$p.Credits.Balance+'; recorded net movement: '+$p.Credits.NetRecordedMovement)}
     if(@($p.Inventory).Count -eq 0){Write-Host 'Inventory: UNKNOWN / no confirmed items'}else{foreach($item in $p.Inventory){Write-Host ('  '+$item.Quantity+' x '+$item.Name+' ('+$item.Owner+')')}}
+    if([string]$p.ChronologyStatus -eq 'Unknown'){Write-Host 'In-world chronology: UNKNOWN'}else{Write-Host ('In-world chronology: '+@($p.Chronology).Count+' confirmed event records')}
+    if([string]$p.CurrentInWorldTime.Status -eq 'Unknown'){Write-Host 'Current in-world time: UNKNOWN'}else{Write-Host ('Current in-world time: '+$p.CurrentInWorldTime.Value+' ('+$p.CurrentInWorldTime.Status+')')}
+    if([string]$p.CurrentLocation.Status -eq 'Unknown'){Write-Host 'Current location: UNKNOWN'}else{Write-Host ('Current location: '+$p.CurrentLocation.Value)}
+    if([string]$p.InventoryStatus -eq 'Unknown'){Write-Host 'Inventory completeness: UNKNOWN'}else{Write-Host ('Inventory completeness: '+$p.InventoryStatus)}
+    if([string]$p.RelationshipStatus -eq 'Unknown'){Write-Host 'Relationship coverage: UNKNOWN'}else{Write-Host ('Relationship coverage: '+$p.RelationshipStatus)}
+    Write-Host ('Character position records: '+@($p.CharacterPositions).Count)
     Write-Host ('NPC knowledge records: '+(@($p.NpcKnowledge.Keys).Count)+' characters with scoped records')
     Write-Host ('Unresolved threads: '+(@($p.UnresolvedThreads|Where-Object{$_.Status -eq 'Open'}).Count))
     Write-Host ('Pending state proposals: '+(@($p.PendingProposals|Where-Object{$_.Status -eq 'PendingConfirmation'}).Count))
