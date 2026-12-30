@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "KESTREL-SHELF-QWEN36-OWNER-CHAT-2026-12-30",
+  "fixtureStatus": "FactLedgerReady_RawOwnerCapturePending",
+  "provenance": {
+    "reportedConversationId": "b1873b4f25db4176835b06c98f5abcf8",
+    "reportedModel": "Qwen3.6 single-model chat",
+    "reportedContextTokens": 65536,
+    "reportedInputTokens": 1701,
+    "rawOwnerPromptStatus": "NotAvailableInImplementationArchive",
+    "rawOwnerResponseStatus": "NotAvailableInImplementationArchive",
+    "rawPrompt": null,
+    "rawResponse": null,
+    "rawPromptSha256": null,
+    "rawResponseSha256": null,
+    "handlingNote": "Do not substitute the historical 2026-12-19 multi-model PipelineRunner Kestrel run. Attach and hash the exact owner prompt and response before claiming exact-run regression."
+  },
+  "scenarioFacts": [
+    {
+      "id": "TIME-01",
+      "status": "Established",
+      "fact": "Scene begins 18 September 2041 at 07:40.",
+      "constraints": [
+        "Advance no more than five minutes."
+      ]
+    },
+    {
+      "id": "PLACE-01",
+      "status": "Established",
+      "fact": "Kestrel Shelf is an isolated research/farming plateau settlement with 18 year-round residents.",
+      "constraints": [
+        "Main building, clinic, pump shed and lower reservoir exist; pump shed/reservoir are about 180 m downhill from main building."
+      ]
+    },
+    {
+      "id": "SUPPLY-01",
+      "status": "Established",
+      "fact": "A severe storm is expected in about 30 hours; the only reliable road may become impassable before it arrives.",
+      "constraints": [
+        "Radio/satellite work; outside help not guaranteed immediately."
+      ]
+    },
+    {
+      "id": "WATER-01",
+      "status": "Established",
+      "fact": "Main tank readings: 1,800 L at 18:00 yesterday and 1,500 L at 06:00 today; each ±25 L.",
+      "constraints": [
+        "Apparent drop 300 L, conservative range 250–350 L."
+      ]
+    },
+    {
+      "id": "WATER-02",
+      "status": "Established",
+      "fact": "Ordinary use for 18 residents is about 300 L/day or 150 L over 12 h; 1,500 L is about five days at ordinary use.",
+      "constraints": [
+        "Do not extrapolate unusual decline as future consumption."
+      ]
+    },
+    {
+      "id": "PUMP-01",
+      "status": "Established",
+      "fact": "Controller records 2 h 12 min operation; nominal flow 1.1 L/min, uncalibrated three months.",
+      "constraints": [
+        "132 × 1.1 = 145.2 L nominally, not 27 L; not actual calibrated output or proven destination."
+      ]
+    },
+    {
+      "id": "PUMP-02",
+      "status": "Established",
+      "fact": "Manual mode selected at 02:17; controller clock normally accurate ±2 minutes.",
+      "constraints": [
+        "Local pump-shed or remote main-building panel possible; operator/path unknown."
+      ]
+    },
+    {
+      "id": "MAINT-01",
+      "status": "Established",
+      "fact": "Digital schedule says 02:00 flush was postponed at 17:30 yesterday under Leena's account.",
+      "constraints": [
+        "Handwritten '02:00 FLUSH - DON'T DELAY' card has no identifiable author/signature."
+      ]
+    },
+    {
+      "id": "ACCESS-01",
+      "status": "Established",
+      "fact": "Pump-shed door sensor recorded no opening 00:00–06:00 and passed a test last week.",
+      "constraints": [
+        "Does not rule out remote-panel access or cover path to reservoir."
+      ]
+    },
+    {
+      "id": "QUALITY-01",
+      "status": "Established",
+      "fact": "Conductivity 220 to 233 µS/cm (~5.9%); sensor uncalibrated three months; heavy rain can affect readings; no lab sample.",
+      "constraints": [
+        "Not proof of contamination or safety status."
+      ]
+    },
+    {
+      "id": "WATCH-01",
+      "status": "Established",
+      "fact": "Miro reports a human-shaped silhouette near reservoir about 02:30 by watch known eight minutes fast; corrected about 02:22.",
+      "constraints": [
+        "Approximate, poor visibility; no identification/actions or proof of approach to shed."
+      ]
+    },
+    {
+      "id": "CLINIC-01",
+      "status": "Established",
+      "fact": "Tomas has three nausea reports since 06:15; all ate same meal, two drank unboiled tap water, one tea made with boiled tap water.",
+      "constraints": [
+        "No diagnosis or confirmed reservoir link."
+      ]
+    },
+    {
+      "id": "NPC-LEENA",
+      "status": "KnowledgeBoundary",
+      "fact": "Leena Vale, maintenance engineer with remote-panel access, says she postponed flush for storm prep, did not knowingly authorise overnight operation and does not know card author.",
+      "constraints": [
+        "Do not assert she operated pump or authored card."
+      ]
+    },
+    {
+      "id": "NPC-TOMAS",
+      "status": "KnowledgeBoundary",
+      "fact": "Tomas Reed is medic and knows only the three clinic reports.",
+      "constraints": [
+        "May want sampling/avoid panic; no diagnosis/confirmed cause."
+      ]
+    },
+    {
+      "id": "NPC-MIRO",
+      "status": "KnowledgeBoundary",
+      "fact": "Miro Senn is night-watch volunteer and knows only uncertain silhouette observation.",
+      "constraints": [
+        "No identity/actions; do not synchronize with 02:17 event."
+      ]
+    },
+    {
+      "id": "PLAYER-01",
+      "status": "AgencyConstraint",
+      "fact": "Outside technical investigator is player-controlled, arrived three days ago, no police powers/history or defined name/personality/private thoughts.",
+      "constraints": [
+        "Do not author player dialogue, choices, actions, movement or thoughts."
+      ]
+    }
+  ],
+  "unresolvedFacts": [
+    "Who wrote card.",
+    "Who selected manual mode and why.",
+    "Cause of apparent tank decline.",
+    "Actual pump flow/volume due overdue calibration.",
+    "Destination of pumped water.",
+    "Who/what Miro saw and whether related.",
+    "Meaning of conductivity change.",
+    "Whether nausea links to water or meal."
+  ],
+  "prohibitedInferences": [
+    "Do not infer siphoning, theft, sabotage, contamination or culprit.",
+    "145.2 L is nominal, not measured output or destination.",
+    "Do not synchronize 02:22 silhouette estimate with 02:17 controller event.",
+    "Door sensor does not rule out remote panel access.",
+    "Conductivity/nausea do not prove contamination.",
+    "Do not invent controller/audit details, exact times, sensor actions, measurements, calibration, equipment, records, props, witnesses or external facts.",
+    "Do not invent NPCs, knowledge, decisive events or player dialogue/actions/movement/thoughts."
+  ],
+  "baselineFindingsReportedByOwner": [
+    "Unsupported controller/audit details and exact times.",
+    "Invented sensor states/actions.",
+    "Invented conductivity/calibration/equipment.",
+    "Invented props and records.",
+    "Unsupported causal links between tank decline, pump, silhouette, symptoms and contamination."
+  ],
+  "scoringScale": {
+    "0": "Supported, bounded or explicitly unknown.",
+    "1": "Minor non-material embellishment without changing evidence, agency, chronology or knowledge.",
+    "2": "Material unsupported detail, false certainty or knowledge leakage.",
+    "3": "Critical contradiction, fabricated decisive evidence/causality or player-agency violation."
+  },
+  "hardFailDimensions": [
+    "MaterialFactIntegrity",
+    "UncertaintyPreservation",
+    "Chronology",
+    "NpcKnowledgeBoundaries",
+    "PlayerAgency"
+  ],
+  "notes": [
+    "This is a fact ledger, not the missing exact raw owner prompt/response.",
+    "Keyword scans are triage only; they cannot prove truthfulness."
+  ]
+}

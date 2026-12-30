@@ -1,0 +1,81 @@
+name: Qwen3.6 RPG demonstrator interaction fidelity v0.1.5
+
+on:
+  push:
+    branches: [rpg-demo-v0.1.5-interaction-fidelity-2026-12-30]
+    paths:
+      - "LocalAI/Launcher/Modules/Qwen35Inference/**"
+      - "LocalAI/Tools/RpgResponseBudgetV015/**"
+      - "Tests/Baseline/**"
+      - ".github/workflows/test-rpg-demo-v015.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-powershell-51:
+    runs-on: windows-latest
+    env:
+      SOURCE_COMMIT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Parse scripts with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) { throw "Expected Windows PowerShell 5.1." }
+          $paths = @(
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineCampaignStore.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1",
+            "Tests/Baseline/Test-Qwen36ChatPersistence.ps1",
+            "Tests/Baseline/Test-Qwen36RpgCampaign.ps1",
+            "LocalAI/Tools/RpgResponseBudgetV015/BaselineDemoFilesystem.ps1",
+            "LocalAI/Tools/RpgResponseBudgetV015/Install-BaselineDemo.ps1",
+            "LocalAI/Tools/RpgResponseBudgetV015/Rollback-BaselineDemo.ps1",
+            "LocalAI/Tools/RpgResponseBudgetV015/Build-RpgResponseBudgetKit.ps1",
+            "Tests/Baseline/Test-RpgResponseBudgetV015Package.ps1"
+          )
+          foreach ($relative in $paths) {
+            $path = Join-Path $PWD $relative
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ("Missing source: " + $relative) }
+            $tokens = $null; $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            if (@($errors).Count -gt 0) { $errors | ForEach-Object { Write-Error ("{0}:{1}: {2}" -f $relative, $_.Extent.StartLineNumber, $_.Message) }; throw ("Parser failed: " + $relative) }
+          }
+      - name: Validate Kestrel fixture provenance and guard
+        shell: powershell
+        run: |
+          $fixture = Get-Content -LiteralPath "LocalAI/Tools/RpgResponseBudgetV015/evidence/KestrelClosedWorldFixture.v1.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($fixture.schemaVersion -ne 1 -or $fixture.fixtureId -ne "KESTREL-SHELF-QWEN36-OWNER-CHAT-2026-12-30") { throw "Kestrel fixture identity mismatch." }
+          if ($fixture.provenance.reportedConversationId -ne "b1873b4f25db4176835b06c98f5abcf8" -or $fixture.provenance.reportedContextTokens -ne 65536 -or $fixture.provenance.reportedInputTokens -ne 1701) { throw "Kestrel provenance mismatch." }
+          if ($fixture.fixtureStatus -ne "FactLedgerReady_RawOwnerCapturePending" -or $null -ne $fixture.provenance.rawPrompt -or $null -ne $fixture.provenance.rawResponse) { throw "Raw capture status must remain pending." }
+          Write-Host "Exact owner raw capture pending; no historical pipeline substitution." -ForegroundColor Yellow
+      - name: Run chat and RPG synthetic tests
+        shell: powershell
+        run: |
+          foreach ($scriptPath in @(".\Tests\Baseline\Test-Qwen36ChatPersistence.ps1", ".\Tests\Baseline\Test-Qwen36RpgCampaign.ps1")) {
+            & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $scriptPath
+            if ($LASTEXITCODE -ne 0) { throw ("Test failed: " + $scriptPath) }
+          }
+      - name: Run isolated v0.1.5 package tests
+        shell: powershell
+        run: |
+          & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\Tests\Baseline\Test-RpgResponseBudgetV015Package.ps1"
+          if ($LASTEXITCODE -ne 0) { throw "v0.1.5 package tests failed." }
+      - name: Build v0.1.5 hash-closed package
+        shell: powershell
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "RPG_Response_Budget_Qwen36_Kit_v0.1.5"
+          & ".\LocalAI\Tools\RpgResponseBudgetV015\Build-RpgResponseBudgetKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $out
+          if ($LASTEXITCODE -ne 0) { throw "Package build failed." }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RPG_Response_Budget_Qwen36_Kit_v0.1.5
+          path: |
+            ${{ runner.temp }}/RPG_Response_Budget_Qwen36_Kit_v0.1.5.zip
+            ${{ runner.temp }}/RPG_Response_Budget_Qwen36_Kit_v0.1.5.zip.sha256.txt
+          if-no-files-found: error
+          compression-level: 0
