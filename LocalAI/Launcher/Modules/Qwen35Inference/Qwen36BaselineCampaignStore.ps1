@@ -15,6 +15,16 @@ function Test-Qwen36RpgHasField {
     if($Object -is [System.Collections.IDictionary]){return [bool]$Object.Contains($Name)}
     return ($null -ne $Object.PSObject.Properties[$Name])
 }
+function ConvertTo-Qwen36RpgDecimal {
+    param([Parameter(Mandatory=$true)]$Value,[Parameter(Mandatory=$true)][string]$FieldName)
+    if($null -eq $Value){throw ($FieldName+' is required.')}
+    $text=''
+    if($Value -is [System.IFormattable]){$text=$Value.ToString($null,[System.Globalization.CultureInfo]::InvariantCulture)}else{$text=[string]$Value}
+    $styles=[System.Globalization.NumberStyles]::AllowLeadingWhite -bor [System.Globalization.NumberStyles]::AllowTrailingWhite -bor [System.Globalization.NumberStyles]::AllowLeadingSign -bor [System.Globalization.NumberStyles]::AllowDecimalPoint
+    $parsed=[decimal]0
+    if(-not [decimal]::TryParse($text,$styles,[System.Globalization.CultureInfo]::InvariantCulture,[ref]$parsed)){throw ($FieldName+' must be a valid invariant-culture decimal.')}
+    return $parsed
+}
 function Get-Qwen36RpgCampaignRoot {
     param([string]$BasePath='')
     Join-Path (Get-Qwen36BaselineDataRoot -BasePath $BasePath) 'Campaigns'
@@ -102,15 +112,15 @@ function Test-Qwen36RpgStateProposal {
             }
             'SetCreditsBalance' {
                 if(-not (Test-Qwen36RpgHasField -Object $data -Name 'Balance')){[void]$errors.Add('Balance field is required.')}
-                else{try{$b=[decimal](Get-Qwen36RpgField $data 'Balance');if($b -lt 0){[void]$errors.Add('Balance cannot be negative.')}}catch{[void]$errors.Add('Balance must be a valid decimal.')}}
+                else{try{$b=ConvertTo-Qwen36RpgDecimal -Value (Get-Qwen36RpgField $data 'Balance') -FieldName 'Balance';if($b -lt 0){[void]$errors.Add('Balance cannot be negative.')}}catch{[void]$errors.Add($_.Exception.Message)}}
             }
             'RecordCreditTransaction' {
                 if([string](Get-Qwen36RpgField $data 'Type' '') -notin @('Debit','Credit')){[void]$errors.Add('Transaction Type must be Debit or Credit.')}
-                try{$a=[decimal](Get-Qwen36RpgField $data 'Amount');if($a -le 0){[void]$errors.Add('Transaction amount must be positive.')}}catch{[void]$errors.Add('Transaction Amount must be a positive decimal.')}
+                try{$a=ConvertTo-Qwen36RpgDecimal -Value (Get-Qwen36RpgField $data 'Amount') -FieldName 'Transaction Amount';if($a -le 0){[void]$errors.Add('Transaction amount must be positive.')}}catch{[void]$errors.Add($_.Exception.Message)}
                 foreach($f in @('Payer','Payee','Reason')){if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data $f ''))){[void]$errors.Add($f+' is required.')}}
                 if([string](Get-Qwen36RpgField $data 'Payer' '') -ieq 'Dalen' -and @($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('A Dalen-paid transaction requires an explicit user-authored player-turn source.')}
                 if([string](Get-Qwen36RpgField $data 'Type' '') -eq 'Debit' -and [string]$Projection.Credits.BalanceStatus -eq 'Known'){
-                    try{if([decimal](Get-Qwen36RpgField $data 'Amount') -gt [decimal]$Projection.Credits.Balance){[void]$errors.Add('Debit exceeds the confirmed current credit balance.')}}catch{}
+                    try{if((ConvertTo-Qwen36RpgDecimal -Value (Get-Qwen36RpgField $data 'Amount') -FieldName 'Transaction Amount') -gt [decimal]$Projection.Credits.Balance){[void]$errors.Add('Debit exceeds the confirmed current credit balance.')}}catch{}
                 }
             }
             'AddInventoryItem' {
@@ -147,9 +157,9 @@ function Add-Qwen36RpgProjectionCommittedChange {
         'SetCurrentInWorldTime' {$Projection.CurrentInWorldTime=[ordered]@{Status=[string]$d.TimeStatus;Value=[string]$d.TimeText;SourceEventIds=$sources;UpdatedAtUtc=$at}}
         'RecordChronologyEvent' {$Projection.ChronologyStatus='PartiallyKnown';$Projection.Chronology=@($Projection.Chronology)+@([ordered]@{ChronologyId=$proposalId;Description=[string]$d.Description;InWorldTimeText=[string]$d.InWorldTimeText;TimeStatus=[string](Get-Qwen36RpgField $d 'TimeStatus' 'Unknown');RelationToPrevious=[string](Get-Qwen36RpgField $d 'RelationToPrevious' 'Unknown');SourceEventIds=$sources;Status='UserConfirmed';RecordedAtUtc=$at})}
         'SetCharacterPosition' {$Projection.CharacterPositionStatus='PartiallyKnown';$Projection.CharacterPositions=@($Projection.CharacterPositions)+@([ordered]@{PositionId=$proposalId;CharacterName=[string]$d.CharacterName;Position=[string]$d.Position;PresenceStatus=[string](Get-Qwen36RpgField $d 'PresenceStatus' 'Present');SourceEventIds=$sources;Status='UserConfirmed';RecordedAtUtc=$at})}
-        'SetCreditsBalance' {$Projection.Credits.BalanceStatus='Known';$Projection.Credits.Balance=[decimal]$d.Balance;$Projection.Credits.BalanceSourceEventIds=$sources;$Projection.Credits.BalanceUpdatedAtUtc=$at}
+        'SetCreditsBalance' {$Projection.Credits.BalanceStatus='Known';$Projection.Credits.Balance=(ConvertTo-Qwen36RpgDecimal -Value $d.Balance -FieldName 'Balance');$Projection.Credits.BalanceSourceEventIds=$sources;$Projection.Credits.BalanceUpdatedAtUtc=$at}
         'RecordCreditTransaction' {
-            $amount=[decimal]$d.Amount;$signed=if([string]$d.Type -eq 'Debit'){- $amount}else{$amount}
+            $amount=ConvertTo-Qwen36RpgDecimal -Value $d.Amount -FieldName 'Transaction Amount';$signed=if([string]$d.Type -eq 'Debit'){- $amount}else{$amount}
             $Projection.Credits.NetRecordedMovement=[decimal]$Projection.Credits.NetRecordedMovement+$signed
             if([string]$Projection.Credits.BalanceStatus -eq 'Known'){$Projection.Credits.Balance=[decimal]$Projection.Credits.Balance+$signed}
             $Projection.Credits.Transactions=@($Projection.Credits.Transactions)+@([ordered]@{TransactionId=$proposalId;Type=[string]$d.Type;Amount=$amount;Currency='credits';Payer=[string]$d.Payer;Payee=[string]$d.Payee;Reason=[string]$d.Reason;SourceEventIds=$sources;RecordedAtUtc=$at;BalanceAfterStatus=[string]$Projection.Credits.BalanceStatus;BalanceAfter=$Projection.Credits.Balance})
