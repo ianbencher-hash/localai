@@ -7,6 +7,7 @@ on:
       - baseline-qwen-chat-rpg-2026-12-29
     paths:
       - "LocalAI/Launcher/Modules/Qwen35Inference/**"
+      - "LocalAI/Tools/BaselineDemo/**"
       - "Tests/Baseline/**"
       - "LocalAI/Documentation/EXPERIMENTAL_QWEN36_INTERACTIVE_CHAT.md"
       - ".github/workflows/test-baseline-qwen-chat-rpg.yml"
@@ -72,15 +73,19 @@ jobs:
       - name: Run synthetic conversation, request parity, context, lease and crash recovery tests
         shell: powershell
         run: |
-          & ".\Tests\Baseline\Test-Qwen36ChatPersistence.ps1"
-          if ($LASTEXITCODE -ne 0) { throw ("Baseline Qwen3.6 chat tests failed with exit code {0}." -f $LASTEXITCODE) }
-          & ".\Tests\Baseline\Test-Qwen36RpgCampaign.ps1"
-          if ($LASTEXITCODE -ne 0) { throw ("Baseline Qwen3.6 RPG campaign tests failed with exit code {0}." -f $LASTEXITCODE) }
+          $testScripts = @(
+            ".\Tests\Baseline\Test-Qwen36ChatPersistence.ps1",
+            ".\Tests\Baseline\Test-Qwen36RpgCampaign.ps1"
+          )
+          foreach ($testScript in $testScripts) {
+            & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $testScript
+            if ($LASTEXITCODE -ne 0) { throw ("Baseline test failed with exit code {0}: {1}" -f $LASTEXITCODE, $testScript) }
+          }
 
       - name: Test reversible Baseline demo installer and rollback in disposable directories
         shell: powershell
         run: |
-          & ".\Tests\Baseline\Test-BaselineDemoPackage.ps1"
+          & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\Tests\Baseline\Test-BaselineDemoPackage.ps1"
           if ($LASTEXITCODE -ne 0) { throw ("Baseline demo package tests failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Build hash-closed Baseline Qwen RPG demo kit
@@ -110,7 +115,7 @@ jobs:
             "LocalAI/Config/Benchmarks"
           )
           & git diff --exit-code $parent HEAD -- $protected
-          if ($LASTEXITCODE -ne 0) { throw "Protected benchmark engine/manifests or runtime registry changed." }
+          if ($LASTEXITCODE -ne 0) { throw "Protected benchmark files/manifests or runtime registry changed." }
 
           # Context startup is the only authorized lifecycle edit. Preserve the exact
           # owner-aware unload/stop function byte-for-byte from the PR8 parent.
