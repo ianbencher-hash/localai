@@ -90,7 +90,7 @@ try{
     }
     Assert-Throws { Get-Qwen36ContextProfile -ContextTokens 12288 } 'Unsupported context sizes are rejected rather than rounded.'
     $profileStatePath=Join-Path $root 'synthetic-8192-runtime.json'
-    $profileState=[pscustomobject]@{SchemaVersion=1;Status='Running';RuntimeId='RustingStrata-1.8.9-Vulkan';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ApiBaseUri='http://127.0.0.1:8081';ContextTokens=8192;ContextProfileId='CTX8192';ApiContextTokens=8192;SmokeStatus='Passed';SmokeEvidenceReused=$true;SmokeEvidenceRunId=(Get-Qwen36AcceptedTechnicalSmokeRunId)}
+    $profileState=[pscustomobject]@{SchemaVersion=1;Status='Running';RuntimeId='RustingStrata-1.8.9-Vulkan';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ApiBaseUri='http://127.0.0.1:8081';ContextTokens=8192;ContextProfileId='CTX8192';ApiContextTokens=8192;SmokeStatus='Passed';SmokeEvidenceReused=$true;SmokeEvidenceRunId='20261225_064253_897_debbbe0a'}
     Write-Qwen36AtomicJson -Path $profileStatePath -Value $profileState
     $script:syntheticPropsContext=8192
     $profileApiInvoker={
