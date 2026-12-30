@@ -1,20 +1,29 @@
-# v0.1.5 Engineering / Architecture review contract
+# v0.1.5 Engineering / Architecture re-review contract
 
-**Status:** submitted for independent review; not yet reviewed or approved.
+**Status:** post-review amendment submitted for re-review; Engineering PASS has not yet been issued.
 
-## Interaction state machine
-- Active Dalen input: exact `/menu` opens controls; exact `/back` or `0` returns to RPG parent; whitespace ignored; everything else passed verbatim as player text. Case-sensitive, no trimming or prefix parsing, so `0 `, `/BACK`, `/back please` remain action text.
-- Campaign controls: `1` resumes; `2` reviews proposals; `3` rebuilds projection; `4` appears only for OutcomeUnknown and requires exact no-retry acknowledgement; exact `0` or `/back` returns to RPG parent.
-- Successful turn returns immediately to Dalen input, with no Enter pause or intermediate menu.
-- OutcomeUnknown blocks dispatch/replay until explicit RequestId-bound acknowledgement.
-- Chat: exact `/back` and `0` aliases; no prefix parsing.
+## 1. Kestrel response transcription provenance
+- The complete owner-pasted response transcription from Issue #41 comment 8233377072 is embedded in the fixture and distributed as `evidence/KestrelOwnerPastedResponseTranscription.v1.txt`.
+- Serialization is UTF-8 without BOM, LF line endings, exactly one final LF. Byte length and SHA-256 are recorded and checked by CI/package tests.
+- It is an attributed pasted transcription, not raw API response bytes. `rawResponse` and `rawResponseSha256` remain null.
+- The original prompt's opening evidence section is missing. `rawPrompt` and `rawPromptSha256` remain null. No reconstruction, exact-prompt replay claim or byte-identical capture claim is permitted.
+- Only a static owner-pasted-transcription assessment is supported by this evidence; exact-run regression remains incomplete.
 
-## Telemetry
-Display completion cap effective/requested separately from actual `usage.completion_tokens`, or “actual completion tokens not reported”; thinking budget, visible-response allowance, template reserve, safety margin, context and timings distinct. Never infer actual use from cap or render missing usage as zero. Preserve V014-REG-01 sampler provenance and V014-SSE-01 finish_reason=stop plus [DONE].
+## 2. Deterministic Kestrel scoring
+For every material claim, record exact output span, fact ID, verdict/materiality and a 0–3 severity for every applicable dimension. Dimension aggregation is the maximum material-claim severity, never an average. Any one claim scored 2 or 3 in MaterialFactIntegrity, UncertaintyPreservation, Chronology, NpcKnowledgeBoundaries or PlayerAgency is a hard failure regardless of the number of correct claims. Empty dimensions are NotScored; missing applicable scores make the assessment Incomplete. Keyword scans remain triage only.
 
-## Kestrel evaluation
-Keep raw single-model, separate preset/launch variants and end-to-end controller results distinct. Use fact ledger and claim-level rubric, preserve unknowns, chronology, nominal measurements, NPC boundaries and player agency. Keyword scans are triage only. Quality primary, resources descriptive.
-Exact owner capture `b1873b4f25db4176835b06c98f5abcf8` pending; the 19 December multi-model PipelineRunner run is not a substitute.
+## 3. OutcomeUnknown navigation
+While the campaign projection is OutcomeUnknown, the console automatically routes to campaign controls without asking for Dalen action text. Controls do not display Resume, proposal review or projection rebuild; only explicit no-retry acknowledgement and return-to-parent are available. Failed acknowledgement returns to acknowledgement controls, not the player-action prompt. After verified acknowledgement and campaign status Active, the ordinary Dalen prompt may resume.
 
-## Required Engineering response
-Review state transitions/command precedence, text collision/preservation, unknown-outcome ack/no-replay, telemetry/missing values, evaluation lanes/rubric and fixture provenance. Return findings, risks, adjustments and explicit pass/changes-requested verdict. Implementation is incomplete until this review is recorded.
+## 4. Campaign/conversation RequestId identity
+Before accepting acknowledgement, obtain the latest CampaignTurnOutcomeUnknown event RequestId and compare it exactly to conversation Metadata.LastRequestId. A mismatch must leave the campaign OutcomeUnknown and must not call the conversation acknowledgement resolver or append CampaignStatusChanged=Active. After resolver completion, re-read the conversation and require the same LastRequestId, Active status and matching RequestOutcomeUnknownAcknowledged event before appending CampaignStatusChanged=Active. Preserve the shared resolver's global lease/conversation checks. Support crash recovery when the conversation acknowledgement is already durable but the campaign status event is not, without duplicating the conversation acknowledgement.
+
+## Required synthetic evidence
+- OutcomeUnknown console-flow test proves no Dalen action prompt is issued and no action is dispatched before acknowledgement.
+- Mismatched campaign/conversation RequestId test proves no resolver call, no CampaignStatusChanged=Active and campaign remains OutcomeUnknown.
+- Matching RequestId positive control proves acknowledgement succeeds, then activates campaign.
+- Recovery/idempotency positive control proves an already-durable matching conversation acknowledgement can finish the campaign transition without a duplicate acknowledgement.
+- Preserve all existing v0.1.5 tests and V014-REG-01/V014-SSE-01 regression gates.
+
+## Boundaries
+Protect v0.1.4 / PR #43, accepted v0.1.2, seven payload ancestry, campaign data, benchmark data, model/runtime files, user environment and `E:\RAG`. Authority is source/tests/package only. No target installation, rollback, runtime operation, inference, campaign mutation, benchmark rerun, merge or release is authorized.

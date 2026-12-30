@@ -66,7 +66,8 @@ foreach($support in @(
     [pscustomobject]@{Source='Tools/RpgResponseBudgetV015/evidence/KestrelClosedWorldFixture.v1.json';Path='evidence/KestrelClosedWorldFixture.v1.json'},
     [pscustomobject]@{Source='Tools/RpgResponseBudgetV015/evidence/KestrelEvaluationProtocol.v1.md';Path='evidence/KestrelEvaluationProtocol.v1.md'},
     [pscustomobject]@{Source='Tools/RpgResponseBudgetV015/evidence/KestrelEvaluationReportTemplate.v1.md';Path='evidence/KestrelEvaluationReportTemplate.v1.md'},
-    [pscustomobject]@{Source='Tools/RpgResponseBudgetV015/evidence/V015EngineeringReviewContract.md';Path='evidence/V015EngineeringReviewContract.md'}
+    [pscustomobject]@{Source='Tools/RpgResponseBudgetV015/evidence/V015EngineeringReviewContract.md';Path='evidence/V015EngineeringReviewContract.md'},
+    [pscustomobject]@{Source='Tools/RpgResponseBudgetV015/evidence/KestrelOwnerPastedResponseTranscription.v1.txt';Path='evidence/KestrelOwnerPastedResponseTranscription.v1.txt'}
 )){
     $supportSource=Get-BaselineDemoContainedPath -Root (Join-Path $workspace 'LocalAI') -RelativePath ([string]$support.Source) -Label 'Evidence support source'
     if(-not [System.IO.File]::Exists($supportSource)){throw ('Required v0.1.5 evidence support file is missing: '+$support.Source)}

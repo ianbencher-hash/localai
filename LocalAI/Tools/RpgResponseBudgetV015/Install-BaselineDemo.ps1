@@ -83,9 +83,9 @@ if([Int64]$helperInfo.Length -ne [Int64]$helperRecord[0].Bytes -or
    (Get-BaselineDemoHash -Path $filesystemGuardPath) -cne ([string]$helperRecord[0].Sha256).ToLowerInvariant()){
     throw 'Loaded filesystem guard does not match the package support-file hash.'
 }
-$expectedSupportPaths=@('BaselineDemoFilesystem.ps1','evidence/KestrelClosedWorldFixture.v1.json','evidence/KestrelEvaluationProtocol.v1.md','evidence/KestrelEvaluationReportTemplate.v1.md','evidence/V015EngineeringReviewContract.md')
+$expectedSupportPaths=@('BaselineDemoFilesystem.ps1','evidence/KestrelClosedWorldFixture.v1.json','evidence/KestrelEvaluationProtocol.v1.md','evidence/KestrelEvaluationReportTemplate.v1.md','evidence/V015EngineeringReviewContract.md','evidence/KestrelOwnerPastedResponseTranscription.v1.txt')
 $supportPaths=@($manifest.SupportFiles|ForEach-Object{[string]$_.Path})
-if($supportPaths.Count -ne 5 -or @($supportPaths|Select-Object -Unique).Count -ne 5){throw 'v0.1.5 package must contain exactly five unique support/evidence files.'}
+if($supportPaths.Count -ne 6 -or @($supportPaths|Select-Object -Unique).Count -ne 6){throw 'v0.1.5 package must contain exactly six unique support/evidence files.'}
 foreach($expectedSupport in $expectedSupportPaths){if($supportPaths -cnotcontains $expectedSupport){throw ('Required v0.1.5 support file is missing: '+$expectedSupport)}}
 foreach($supportEntry in @($manifest.SupportFiles)){
     $relative=[string]$supportEntry.Path

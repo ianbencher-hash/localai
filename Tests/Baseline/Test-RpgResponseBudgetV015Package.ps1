@@ -286,13 +286,30 @@ try {
     Assert-True ([string]$manifest.PackageId -ceq 'LOCALAI_RPG_RESPONSE_BUDGET_QWEN36_V015') 'Manifest package identity is exact.'
     Assert-True ([string]$manifest.PackageVersion -ceq '0.1.5') 'Manifest records the explicit demo package version.'
     $supportFiles = @($manifest.SupportFiles)
-    Assert-True ($supportFiles.Count -eq 5) 'Manifest includes guard plus four v0.1.5 evidence assets.'
+    Assert-True ($supportFiles.Count -eq 6) 'Manifest includes guard plus five v0.1.5 evidence assets.'
     foreach($support in $supportFiles){
         $supportPath=Join-Path $packageDirectory ([string]$support.Path -replace '/', [System.IO.Path]::DirectorySeparatorChar)
         Assert-True (Test-Path -LiteralPath $supportPath -PathType Leaf) ('Support file exists: '+$support.Path)
         Assert-True ([Int64](Get-Item -LiteralPath $supportPath).Length -eq [Int64]$support.Bytes) ('Support bytes match manifest: '+$support.Path)
         Assert-True ((Get-TestSha256 -Path $supportPath) -ceq ([string]$support.Sha256).ToLowerInvariant()) ('Support SHA-256 matches manifest: '+$support.Path)
     }
+
+    $transcriptionManifest=@($supportFiles|Where-Object{[string]$_.Path -ceq 'evidence/KestrelOwnerPastedResponseTranscription.v1.txt'})
+    Assert-True ($transcriptionManifest.Count -eq 1) 'Package contains one owner-pasted Kestrel response transcription.'
+    $fixturePath=Join-Path $packageDirectory 'evidence/KestrelClosedWorldFixture.v1.json'
+    $fixture=Get-Content -LiteralPath $fixturePath -Raw -Encoding UTF8|ConvertFrom-Json
+    $transcription=$fixture.ownerPastedResponseTranscription
+    $transcriptionPath=Join-Path $packageDirectory ([string]$transcription.serialization.file)
+    $expectedText=[string]$transcription.text+[char]10
+    $expectedBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($expectedText)
+    Assert-True ($transcription.status -ceq 'Available_NotRawApiResponseBytes') 'Fixture labels text as transcription, not raw API response bytes.'
+    Assert-True ($fixture.fixtureStatus -ceq 'OwnerPastedResponseAvailable_RawPromptIncomplete') 'Fixture keeps original prompt incomplete.'
+    Assert-True ($null -eq $fixture.provenance.rawPrompt -and $null -eq $fixture.provenance.rawPromptSha256) 'Raw prompt/hash remain pending.'
+    Assert-True ($null -eq $fixture.provenance.rawResponse -and $null -eq $fixture.provenance.rawResponseSha256) 'Raw API response bytes/hash remain absent.'
+    Assert-True ($transcription.provenance.sourceIssueCommentId -eq 8233377072) 'Transcription provenance identifies PM evidence-transfer comment.'
+    Assert-True ($expectedBytes.Length -eq [int]$transcription.serialization.byteLength) 'UTF-8 serialized transcript byte length matches fixture.'
+    Assert-True ((Get-TestSha256 -Path $transcriptionPath) -ceq ([string]$transcription.serialization.sha256).ToLowerInvariant()) 'UTF-8 serialized transcript SHA-256 matches fixture.'
+    Assert-True ([System.IO.File]::ReadAllText($transcriptionPath,[System.Text.Encoding]::UTF8) -ceq $expectedText) 'Transcript file exactly matches fixture text plus one final LF.'
 
     Assert-True ([int]$manifest.SchemaVersion -eq 1) 'Manifest schema version is supported.'
     Assert-True ([string]$manifest.SourceCommit -match '^[0-9a-f]{40}$') 'Manifest records a full source commit.'

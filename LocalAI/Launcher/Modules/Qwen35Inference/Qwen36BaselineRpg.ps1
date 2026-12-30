@@ -385,43 +385,97 @@ function Show-Qwen36RpgCampaignState {
     Write-Host ('Unresolved threads: '+(@($p.UnresolvedThreads|Where-Object{$_.Status -eq 'Open'}).Count))
     Write-Host ('Pending state proposals: '+(@($p.PendingProposals|Where-Object{$_.Status -eq 'PendingConfirmation'}).Count))
 }
+function Assert-Qwen36RpgUnknownOutcomeRequestIdentity {
+    param([Parameter(Mandatory=$true)]$Campaign,[Parameter(Mandatory=$true)]$Conversation)
+    if([string]$Campaign.Projection.Status -cne 'OutcomeUnknown'){throw 'The RPG campaign is no longer awaiting an unknown-outcome acknowledgement.'}
+    $unknownEvents=@($Campaign.Events|Where-Object{$_.EventType -eq 'CampaignTurnOutcomeUnknown'})
+    if($unknownEvents.Count -lt 1){throw 'Campaign is marked OutcomeUnknown but has no matching unknown-outcome event.'}
+    $requestId=[string]$unknownEvents[$unknownEvents.Count-1].Data.RequestId
+    if([string]::IsNullOrWhiteSpace($requestId)){throw 'Latest campaign unknown-outcome event has no exact RequestId.'}
+    $conversationRequestId=[string]$Conversation.Metadata.LastRequestId
+    if($conversationRequestId -cne $requestId){throw ('Campaign RequestId does not match conversation LastRequestId. Campaign='+$requestId+'; conversation='+$conversationRequestId+'.')}
+    $conversationStatus=[string]$Conversation.Metadata.Status
+    if($conversationStatus -ceq 'OutcomeUnknown'){return $requestId}
+    if($conversationStatus -ceq 'Active'){
+        $acknowledged=@($Conversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $requestId})
+        if($acknowledged.Count -gt 0){return $requestId}
+    }
+    throw ('Conversation status '+$conversationStatus+' is not a matching unresolved or acknowledged request state.')
+}
+
 function Invoke-Qwen36RpgCampaignControls {
     param([Parameter(Mandatory=$true)][string]$CampaignId,[string]$BasePath='')
     while($true){
         $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+        $outcomeUnknown=([string]$campaign.Projection.Status -ceq 'OutcomeUnknown')
         Write-Host ''
         Write-Host 'CAMPAIGN CONTROLS' -ForegroundColor Cyan
-        Write-Host ' 1. Resume Dalen action / dialogue'
-        Write-Host ' 2. Review pending state proposals'
-        Write-Host ' 3. Rebuild derived state projection'
-        if([string]$campaign.Projection.Status -ceq 'OutcomeUnknown'){Write-Host ' 4. Acknowledge unknown outcome without retry'}
+        if($outcomeUnknown){
+            Write-Host 'Campaign is paused. No Dalen action is accepted until the unknown outcome is acknowledged.' -ForegroundColor Yellow
+            Write-Host ' 4. Acknowledge unknown outcome without retry'
+        }else{
+            Write-Host ' 1. Resume Dalen action / dialogue'
+            Write-Host ' 2. Review pending state proposals'
+            Write-Host ' 3. Rebuild derived state projection'
+        }
         Write-Host ' 0 or /back. Return to RPG menu'
         $choice=Read-Host 'Campaign controls'
         if($choice -ceq '0' -or $choice -ceq '/back'){return 'Back'}
         switch($choice){
-            '1' {return 'Resume'}
-            '2' {Review-Qwen36RpgPendingProposals -CampaignId $CampaignId -BasePath $BasePath}
-            '3' {[void](Save-Qwen36RpgCampaignProjection -CampaignId $CampaignId -BasePath $BasePath);Write-Host 'Projection rebuilt from append-only events.' -ForegroundColor Green}
+            '1' {
+                if($outcomeUnknown){Write-Host 'Resume is unavailable while the request outcome is unknown. Acknowledge without retry first.' -ForegroundColor Yellow;continue}
+                return 'Resume'
+            }
+            '2' {
+                if($outcomeUnknown){Write-Host 'Proposal review is unavailable until acknowledgement.' -ForegroundColor Yellow;continue}
+                Review-Qwen36RpgPendingProposals -CampaignId $CampaignId -BasePath $BasePath
+            }
+            '3' {
+                if($outcomeUnknown){Write-Host 'Projection rebuild is unavailable until acknowledgement.' -ForegroundColor Yellow;continue}
+                [void](Save-Qwen36RpgCampaignProjection -CampaignId $CampaignId -BasePath $BasePath)
+                Write-Host 'Projection rebuilt from append-only events.' -ForegroundColor Green
+            }
             '4' {
-                $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-                if([string]$campaign.Projection.Status -cne 'OutcomeUnknown'){Write-Host 'No unknown outcome is awaiting acknowledgement.' -ForegroundColor Yellow;continue}
-                Write-Host 'The prior generation outcome is unknown. It will not be replayed.' -ForegroundColor Yellow
-                $phrase=Read-Host 'Type exactly: I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
                 try{
-                    $unknownEvents=@($campaign.Events|Where-Object{$_.EventType -eq 'CampaignTurnOutcomeUnknown'})
-                    if($unknownEvents.Count -lt 1){throw 'Campaign is marked OutcomeUnknown but has no matching unknown-outcome event.'}
-                    $unknownRequestId=[string]$unknownEvents[$unknownEvents.Count-1].Data.RequestId
-                    if([string]::IsNullOrWhiteSpace($unknownRequestId)){throw 'Unknown-outcome event has no exact RequestId.'}
-                    Resolve-Qwen36ConversationUnknownOutcome -ConversationId ([string]$campaign.Metadata.ConversationId) -Confirmation $phrase -BasePath $BasePath
-                    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignStatusChanged' -Data ([ordered]@{Status='Active';Reason='User acknowledged the unknown prior outcome without replay.';RequestId=$unknownRequestId}) -OperationId ('campaign-unknown-ack-'+$unknownRequestId) -BasePath $BasePath)
+                    $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+                    if([string]$campaign.Projection.Status -cne 'OutcomeUnknown'){Write-Host 'No unknown outcome is awaiting acknowledgement.' -ForegroundColor Yellow;continue}
+                    $conversationId=[string]$campaign.Metadata.ConversationId
+                    $conversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
+                    $requestId=Assert-Qwen36RpgUnknownOutcomeRequestIdentity -Campaign $campaign -Conversation $conversation
+                    Write-Host 'The prior request outcome is unknown. It will not be replayed.' -ForegroundColor Yellow
+                    $phrase=Read-Host 'Type exactly: I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
+
+                    # Re-read both records immediately before invoking the shared resolver.
+                    $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+                    $conversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
+                    $confirmedRequestId=Assert-Qwen36RpgUnknownOutcomeRequestIdentity -Campaign $campaign -Conversation $conversation
+                    if($confirmedRequestId -cne $requestId){throw 'RequestId changed during acknowledgement; campaign remains paused.'}
+
+                    Resolve-Qwen36ConversationUnknownOutcome -ConversationId $conversationId -Confirmation $phrase -BasePath $BasePath
+
+                    # Do not append CampaignStatusChanged=Active until the same request's conversation acknowledgement is durable.
+                    $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+                    $conversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
+                    $verifiedRequestId=Assert-Qwen36RpgUnknownOutcomeRequestIdentity -Campaign $campaign -Conversation $conversation
+                    $acknowledged=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $requestId -and [bool]$_.Data.NoRetry})
+                    if($verifiedRequestId -cne $requestId -or [string]$conversation.Metadata.Status -cne 'Active' -or $acknowledged.Count -lt 1){
+                        throw 'Matching conversation no-retry acknowledgement is not durable; campaign remains paused.'
+                    }
+                    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignStatusChanged' -Data ([ordered]@{Status='Active';Reason='User acknowledged the matching unknown prior outcome without retry.';RequestId=$requestId}) -OperationId ('campaign-unknown-ack-'+$requestId) -BasePath $BasePath)
+                    $campaignAfter=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+                    if([string]$campaignAfter.Projection.Status -cne 'Active'){throw 'Campaign did not become Active after the durable matching acknowledgement.'}
                     Write-Host 'Unknown outcome acknowledged. The prior request was not replayed.' -ForegroundColor Yellow
                     return 'Resume'
                 }catch{Write-Host ('Acknowledgement failed: '+$_.Exception.Message) -ForegroundColor Red}
             }
-            default {Write-Host 'Invalid campaign control selection.' -ForegroundColor Yellow}
+            default {
+                if($outcomeUnknown){Write-Host 'Only the explicit no-retry acknowledgement or return-to-menu route is available.' -ForegroundColor Yellow}
+                else{Write-Host 'Invalid campaign control selection.' -ForegroundColor Yellow}
+            }
         }
     }
 }
+
 function Invoke-Qwen36RpgCampaignConsole {
     param([Parameter(Mandatory=$true)][string]$CampaignId,[Parameter(Mandatory=$true)][string]$StatePath,[Parameter(Mandatory=$true)]$Runtime,[string]$BasePath='')
     $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
@@ -429,6 +483,12 @@ function Invoke-Qwen36RpgCampaignConsole {
     while($true){
         $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
         Show-Qwen36RpgCampaignState -Campaign $campaign
+        if([string]$campaign.Projection.Status -ceq 'OutcomeUnknown'){
+            Write-Host 'Campaign actions are blocked. Acknowledge the unknown outcome without retry before continuing.' -ForegroundColor Yellow
+            $controlResult=Invoke-Qwen36RpgCampaignControls -CampaignId $CampaignId -BasePath $BasePath
+            if($controlResult -ceq 'Back'){return}
+            continue
+        }
         Write-Host ''
         Write-Host ('Context profile: '+[int]$Runtime.ContextTokens+' tokens | RPG visible-response floor: 8192 tokens') -ForegroundColor DarkGray
         $inputText=Read-Host 'Dalen action / dialogue (/menu controls; /back or 0 returns)'
