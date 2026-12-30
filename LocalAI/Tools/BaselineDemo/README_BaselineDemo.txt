@@ -1,6 +1,8 @@
 LOCALAI BASELINE QWEN RPG DEMO KIT
 ==================================
 
+Package version: 0.1.0
+
 Purpose
 -------
 This is a source package for the PM87 baseline Qwen RPG demonstrator. It updates
