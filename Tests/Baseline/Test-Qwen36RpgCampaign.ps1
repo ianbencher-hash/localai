@@ -88,9 +88,10 @@ try {
         operation='RecordNpcKnowledge'
         data=[ordered]@{NpcName='Mara';Statement='The courier changed the departure time.';KnowledgeKind='HeardFrom'}
         source_event_ids=@([string]$npcEvent.EventId)
-        evidence_quote='Mara tells Dalen that the courier changed the departure time'
+        evidence_quote='Mara tells Dalen that the courier changed the departure time.'
     }
     $npcStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $npcProposal -BasePath $root
+    Assert-True ($npcStored.Status -eq 'PendingConfirmation') 'NPC knowledge proposal requires complete exact evidence before confirmation.'
     $npcAfter=Confirm-Qwen36RpgStateProposal -CampaignId $id -ProposalId $npcStored.ProposalId -Confirmation 'CONFIRM' -BasePath $root
     Assert-True (@($npcAfter.Projection.NpcKnowledge['Mara']).Count -eq 2 -and @($npcAfter.Projection.NpcKnowledge['Sella']).Count -eq 1) 'An NPC knowledge update changes only the named NPC knowledge partition.'
 
