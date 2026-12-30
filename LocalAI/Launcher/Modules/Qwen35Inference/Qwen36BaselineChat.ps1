@@ -87,7 +87,8 @@ function New-Qwen36MessagesCountRequest {
 }
 
 function New-Qwen36CompletionRequest {
-    param([string]$ApiModelId,[string]$SystemPrompt,[object[]]$History,[string]$UserText,[int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,[int]$ThinkingBudgetTokens=$script:Qwen36InteractiveThinkingBudgetTokens)
+    param([string]$ApiModelId,[string]$SystemPrompt,[object[]]$History,[string]$UserText,[int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,[int]$ThinkingBudgetTokens=$script:Qwen36InteractiveThinkingBudgetTokens,[string]$RegistryPath='')
+    $semanticProfile=Get-Qwen36InteractiveSemanticProfile -RegistryPath $RegistryPath
     $messages=@()
     foreach($message in @($History)){
         $role=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'role' -Default '')
@@ -105,13 +106,13 @@ function New-Qwen36CompletionRequest {
         stream=$true
         thinking_budget=$ThinkingBudgetTokens
         chat_template_kwargs=[ordered]@{enable_thinking=$true;preserve_thinking=$true;thinking_budget=$ThinkingBudgetTokens}
-        temperature=1
-        top_p=0.95
-        top_k=20
-        min_p=0
-        presence_penalty=1.5
+        temperature=[double]$semanticProfile.Temperature
+        top_p=[double]$semanticProfile.TopP
+        top_k=[int]$semanticProfile.TopK
+        min_p=[double]$semanticProfile.MinP
+        presence_penalty=[double]$semanticProfile.PresencePenalty
         frequency_penalty=0
-        repeat_penalty=1
+        repeat_penalty=[double]$semanticProfile.RepetitionPenalty
     }
     return [pscustomobject]@{Body=$body;RequestJson=(ConvertTo-Qwen36CompactJson -Value $body);Messages=@($messages)}
 }
@@ -276,6 +277,34 @@ function Invoke-Qwen36InteractiveHttpRequest {
     }
 }
 
+function Get-Qwen36InteractiveProgressPresentation {
+    param($ProgressState,[double]$ElapsedSeconds=0)
+    $stageProperty=$ProgressState.PSObject.Properties['Stage']
+    $elapsedProperty=$ProgressState.PSObject.Properties['ElapsedSeconds']
+    $reportedElapsed=if($null -ne $elapsedProperty -and [double]$elapsedProperty.Value -gt 0){[double]$elapsedProperty.Value}else{[double]$ElapsedSeconds}
+    $stage=if($null -ne $stageProperty){[string]$stageProperty.Value}else{'Working'}
+    $status=$stage+' | elapsed '+([TimeSpan]::FromSeconds([Math]::Max(0,$reportedElapsed)).ToString('c'))
+    $percent=$null
+    $prefillProperty=$ProgressState.PSObject.Properties['Prefill']
+    if($null -ne $prefillProperty -and $null -ne $prefillProperty.Value){
+        $prefill=$prefillProperty.Value
+        $percentProperty=$prefill.PSObject.Properties['PrefillPercent']
+        if($null -ne $percentProperty){
+            $percent=[Math]::Min(100,[Math]::Max(0,[int]$percentProperty.Value))
+            $processedProperty=$prefill.PSObject.Properties['PromptTokensProcessed']
+            $promptProperty=$prefill.PSObject.Properties['PromptTokens']
+            if($null -ne $processedProperty -and $null -ne $promptProperty){
+                $status+=' | prefill '+[int]$processedProperty.Value+'/'+[int]$promptProperty.Value
+            }
+        }
+    }
+    if($null -eq $percent){
+        $generatedProperty=$ProgressState.PSObject.Properties['GeneratedCharacters']
+        if($null -ne $generatedProperty){$status+=' | visible chars '+[int]$generatedProperty.Value}
+    }
+    return [pscustomobject]@{Status=$status;HasPercent=($null -ne $percent);PercentComplete=$percent}
+}
+
 function Get-Qwen36InteractivePrefillProgress {
     param($Slots)
     $slotItems=@($Slots)
@@ -292,6 +321,7 @@ function New-Qwen36InteractiveStreamAccumulator {
         VisibleContent=(New-Object System.Text.StringBuilder)
         ReasoningContent=(New-Object System.Text.StringBuilder)
         FinishReason=''
+        DoneReceived=$false
         Usage=$null
         Timings=$null
     }
@@ -320,6 +350,18 @@ function Add-Qwen36InteractiveStreamChunk {
         HasVisibleContent=($Accumulator.VisibleContent.Length -gt 0)
         FinishReason=$Accumulator.FinishReason
     }
+}
+
+function Get-Qwen36InteractiveStreamCompleteness {
+    param([Parameter(Mandatory=$true)]$Accumulator)
+    if(-not [bool]$Accumulator.DoneReceived){
+        return [pscustomobject]@{Complete=$false;Reason='MissingDoneSentinel';FinishReason=[string]$Accumulator.FinishReason}
+    }
+    if([string]$Accumulator.FinishReason -cne 'stop'){
+        $reason=if([string]$Accumulator.FinishReason -ceq 'length'){'CompletionLimitReached'}else{'UnexpectedFinishReason'}
+        return [pscustomobject]@{Complete=$false;Reason=$reason;FinishReason=[string]$Accumulator.FinishReason}
+    }
+    return [pscustomobject]@{Complete=$true;Reason='Complete';FinishReason=[string]$Accumulator.FinishReason}
 }
 
 function ConvertTo-Qwen36InteractiveStreamResponse {
@@ -394,7 +436,7 @@ function Invoke-Qwen36InteractiveStreamingHttpRequest {
                 continue
             }
             $data=$line.Substring(5).Trim()
-            if($data -ceq '[DONE]'){break}
+            if($data -ceq '[DONE]'){$accumulator.DoneReceived=$true;break}
             if([string]::IsNullOrWhiteSpace($data)){continue}
             try{$chunk=ConvertFrom-Json -InputObject $data -ErrorAction Stop}catch{throw ('RustingStrata returned a malformed streamed data frame: '+$_.Exception.Message)}
             $chunkState=Add-Qwen36InteractiveStreamChunk -Accumulator $accumulator -Chunk $chunk
@@ -404,8 +446,9 @@ function Invoke-Qwen36InteractiveStreamingHttpRequest {
                 & $ProgressCallback ([pscustomobject]@{Stage=$stage;ElapsedSeconds=$watch.Elapsed.TotalSeconds;GeneratedCharacters=$accumulator.VisibleContent.Length;Prefill=$null})
             }
         }
+        $completeness=Get-Qwen36InteractiveStreamCompleteness -Accumulator $accumulator
         $body=ConvertTo-Qwen36InteractiveStreamResponse -Accumulator $accumulator
-        return [pscustomobject]@{HttpStatus=$httpStatus;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=$response.Headers;Streamed=$true;ElapsedSeconds=$watch.Elapsed.TotalSeconds}
+        return [pscustomobject]@{HttpStatus=$httpStatus;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=$response.Headers;Streamed=$true;StreamComplete=[bool]$completeness.Complete;StreamCompletenessReason=[string]$completeness.Reason;StreamDoneReceived=[bool]$accumulator.DoneReceived;ElapsedSeconds=$watch.Elapsed.TotalSeconds}
     } catch [System.Net.WebException] {
         if($null -ne $_.Exception.Response){
             $errorResponse=[System.Net.HttpWebResponse]$_.Exception.Response
@@ -702,6 +745,23 @@ function Send-Qwen36ConversationTurn {
             $leaseFinalized=$true
             Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'The last request returned malformed terminal JSON. It was not retried.' -RequestId $requestId -BasePath $BasePath
             throw 'RustingStrata returned malformed JSON. No automatic retry was made.'
+        }
+        if($http.Streamed -eq $true -and ($null -eq $http.PSObject.Properties['StreamComplete'] -or -not [bool]$http.StreamComplete)){
+            $partialChoices=@(Get-Qwen36InteractiveProperty -Object $response -Name 'choices' -Default @())
+            $partialChoice=if($partialChoices.Count -gt 0){$partialChoices[0]}else{$null}
+            $partialMessage=Get-Qwen36InteractiveProperty -Object $partialChoice -Name 'message' -Default $null
+            $partialUsage=Get-Qwen36InteractiveProperty -Object $response -Name 'usage' -Default $null
+            $partialDetails=Get-Qwen36InteractiveProperty -Object $partialUsage -Name 'completion_tokens_details' -Default $null
+            $partialText=[string](Get-Qwen36InteractiveProperty -Object $partialMessage -Name 'content' -Default '')
+            $partialReasoning=[string](Get-Qwen36InteractiveProperty -Object $partialMessage -Name 'reasoning_content' -Default '')
+            $partialFinishReason=[string](Get-Qwen36InteractiveProperty -Object $partialChoice -Name 'finish_reason' -Default '')
+            $streamReason=[string](Get-Qwen36InteractiveProperty -Object $http -Name 'StreamCompletenessReason' -Default 'StreamIncomplete')
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=$partialFinishReason;CompletionTokens=Get-Qwen36InteractiveProperty -Object $partialUsage -Name 'completion_tokens' -Default $null;ReasoningContentCharacters=$partialReasoning.Length;ReasoningContentTokens=Get-Qwen36InteractiveProperty -Object $partialDetails -Name 'reasoning_tokens' -Default $null;PartialVisibleContentCharacters=$partialText.Length;VisibleContentPersisted=$false;StreamDoneReceived=[bool](Get-Qwen36InteractiveProperty -Object $http -Name 'StreamDoneReceived' -Default $false);StreamCompletenessReason=$streamReason;Budget=(Get-Qwen36InteractiveBudgetTelemetry -InputTokens $inputTokens -Budget $budget -ContextTokens $contextTokens -ContextProfileId $contextProfile.Id);Reason='Stream ended without a complete assistant response. Partial content was not saved and will not be reused.'}) -BasePath $BasePath)
+            $conversationTerminalWritten=$true
+            Complete-Qwen36InteractiveLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus -Reason ('Incomplete streamed response: '+$streamReason)
+            $leaseFinalized=$true
+            Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Incomplete streamed response discarded; no partial assistant text was saved or replayed.' -RequestId $requestId -BasePath $BasePath
+            throw ('RustingStrata stream was incomplete ('+$streamReason+'). Partial text was discarded; no automatic retry was made.')
         }
         $choices=@(Get-Qwen36InteractiveProperty -Object $response -Name 'choices' -Default @())
         if($choices.Count -lt 1){
