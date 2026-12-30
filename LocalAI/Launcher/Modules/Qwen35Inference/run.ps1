@@ -40,12 +40,16 @@ $experimentalBuildScript = Join-Path $WorkspaceRoot 'Tools\Qwen35RuntimeKit\Buil
 $baselineConversationStorePath = Join-Path $ModuleRoot 'Qwen36BaselineConversationStore.ps1'
 $baselineInteractiveLeasePath = Join-Path $ModuleRoot 'Qwen36BaselineInteractiveLease.ps1'
 $baselineChatPath = Join-Path $ModuleRoot 'Qwen36BaselineChat.ps1'
-foreach ($baselinePath in @($baselineConversationStorePath,$baselineInteractiveLeasePath,$baselineChatPath)) {
-    if (-not (Test-Path -LiteralPath $baselinePath -PathType Leaf)) { throw ('Required experimental Qwen chat component is missing: '+$baselinePath) }
+$baselineCampaignStorePath = Join-Path $ModuleRoot 'Qwen36BaselineCampaignStore.ps1'
+$baselineRpgPath = Join-Path $ModuleRoot 'Qwen36BaselineRpg.ps1'
+foreach ($baselinePath in @($baselineConversationStorePath,$baselineInteractiveLeasePath,$baselineChatPath,$baselineCampaignStorePath,$baselineRpgPath)) {
+    if (-not (Test-Path -LiteralPath $baselinePath -PathType Leaf)) { throw ('Required baseline Qwen component is missing: '+$baselinePath) }
 }
 . $baselineConversationStorePath
 . $baselineInteractiveLeasePath
 . $baselineChatPath
+. $baselineCampaignStorePath
+. $baselineRpgPath
 
 
 function Get-ModelRootPath {
@@ -634,6 +638,7 @@ while ($true) {
     Write-Host ' 20. Unload Qwen3.6 and stop the exact owned RustingStrata 1.8.9 process'
     Write-Host ' 21. Run short RustingStrata 1.8.9 technical benchmark'
     Write-Host ' 22. Experimental multi-turn Qwen3.6 chat (requires the 1.8.9 server already running)'
+    Write-Host ' 23. Qwen-only baseline RPG demonstrator (persistent campaign; Dalen remains user-controlled)'
     Write-Host '  0. Return to main launcher'
     Write-Host ''
     $choice = Read-Host 'Select an option'
@@ -661,6 +666,7 @@ while ($true) {
             '20' { Stop-RustingStrata189Qwen36; [void](Read-Host 'Press Enter to return') }
             '21' { Run-RustingStrata189TechnicalBenchmark; [void](Read-Host 'Press Enter to return') }
             '22' { Start-Qwen36ConversationConsole -StatePath $release189StatePath; [void](Read-Host 'Press Enter to return') }
+            '23' { Start-Qwen36RpgConsole -StatePath $release189StatePath; [void](Read-Host 'Press Enter to return') }
             '0' { return }
             default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 }
         }
