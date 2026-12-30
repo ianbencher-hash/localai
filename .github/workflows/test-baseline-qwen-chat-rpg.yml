@@ -48,7 +48,8 @@ jobs:
             "Tests/Baseline/Qwen36LeaseWorker.ps1",
             "LocalAI/Tools/BaselineDemo/Install-BaselineDemo.ps1",
             "LocalAI/Tools/BaselineDemo/Rollback-BaselineDemo.ps1",
-            "LocalAI/Tools/BaselineDemo/Build-BaselineDemoKit.ps1"
+            "LocalAI/Tools/BaselineDemo/Build-BaselineDemoKit.ps1",
+            "LocalAI/Tools/BaselineDemo/BaselineDemoFilesystem.ps1"
           )
           foreach ($relative in $paths) {
             $path = Join-Path $PWD $relative
@@ -91,19 +92,50 @@ jobs:
       - name: Build hash-closed Baseline Qwen RPG demo kit
         shell: powershell
         run: |
-          $output = Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.0'
+          $output = Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.1'
           & ".\LocalAI\Tools\BaselineDemo\Build-BaselineDemoKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) { throw ("Baseline demo package build failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload Baseline Qwen RPG demo kit and external SHA-256 receipt
         uses: actions/upload-artifact@v4
         with:
-          name: Baseline_Qwen_RPG_Demo_Kit_v0.1.0
+          name: Baseline_Qwen_RPG_Demo_Kit_v0.1.1
           path: |
-            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.0.zip
-            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.0.zip.sha256.txt
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.1.zip
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.1.zip.sha256.txt
           if-no-files-found: error
           compression-level: 0
+
+      - name: Enforce PM Decision 92 package-only source boundary
+        shell: powershell
+        run: |
+          $parent = "2f3d291239d12f8c8a8fcde63adb7b531e1f9792"
+          $allowed = @(
+            ".github/workflows/test-baseline-qwen-chat-rpg.yml",
+            "LocalAI/Tools/BaselineDemo/BaselineDemoFilesystem.ps1",
+            "LocalAI/Tools/BaselineDemo/Build-BaselineDemoKit.ps1",
+            "LocalAI/Tools/BaselineDemo/Install-BaselineDemo.ps1",
+            "LocalAI/Tools/BaselineDemo/README_BaselineDemo.txt",
+            "LocalAI/Tools/BaselineDemo/Rollback-BaselineDemo.ps1",
+            "Tests/Baseline/Test-BaselineDemoPackage.ps1"
+          )
+          $changed = @(git diff --name-only $parent HEAD)
+          if ($LASTEXITCODE -ne 0) { throw "Could not resolve the PM92 source-boundary comparison." }
+          foreach ($path in $changed) {
+            if ($allowed -cnotcontains $path) { throw ("PM92 package-only scope violation: " + $path) }
+          }
+          $protectedPayload = @(
+            "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineConversationStore.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineCampaignStore.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/run.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/module.json"
+          )
+          & git diff --exit-code $parent HEAD -- $protectedPayload
+          if ($LASTEXITCODE -ne 0) { throw "The seven Qwen/RPG payload files changed during PM92 corrections." }
+          Write-Host "PASS: PM92 changes remain within the authorized installer/package/test scope." -ForegroundColor Green
 
       - name: Enforce source boundary against PR8 parent
         shell: powershell
