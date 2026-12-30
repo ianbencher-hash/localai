@@ -20,6 +20,16 @@ function Get-BaselineDemoCanonicalPath {
     return [System.IO.Path]::GetFullPath($Path)
 }
 
+function Test-BaselineDemoMissingPathException {
+    param([Parameter(Mandatory=$true)][System.Exception]$Exception)
+    $current=$Exception
+    while($null -ne $current){
+        if($current -is [System.IO.FileNotFoundException] -or $current -is [System.IO.DirectoryNotFoundException]){return $true}
+        $current=$current.InnerException
+    }
+    return $false
+}
+
 function Assert-BaselineDemoNoReparsePoints {
     [CmdletBinding()]
     param(
@@ -45,8 +55,7 @@ function Assert-BaselineDemoNoReparsePoints {
         try {
             $attributes = [System.IO.File]::GetAttributes($current)
         } catch {
-            $missing = ($_.Exception -is [System.IO.FileNotFoundException]) -or
-                       ($_.Exception -is [System.IO.DirectoryNotFoundException])
+            $missing = Test-BaselineDemoMissingPathException -Exception $_.Exception
             if ($missing -and $AllowMissingTail) { return $full }
             throw ('Cannot safely inspect filesystem component "' + $current + '": ' + $_.Exception.Message)
         }
