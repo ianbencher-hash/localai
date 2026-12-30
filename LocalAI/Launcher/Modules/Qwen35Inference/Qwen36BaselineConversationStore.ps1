@@ -95,13 +95,14 @@ function Get-Qwen36ConversationDirectory {
     return Join-Path (Join-Path (Get-Qwen36BaselineDataRoot -BasePath $BasePath) 'Conversations') $ConversationId
 }
 function New-Qwen36Conversation {
-    param([string]$BasePath='',[string]$SystemPrompt='You are a helpful local assistant. Answer directly, distinguish facts from uncertainty, and do not invent unsupported details.')
+    param([string]$BasePath='',[string]$SystemPrompt='You are a helpful local assistant. Answer directly, distinguish facts from uncertainty, and do not invent unsupported details.',[int]$ContextTokens=4096)
+    $profile=Get-Qwen36ContextProfile -ContextTokens $ContextTokens
     $root=Get-Qwen36BaselineDataRoot -BasePath $BasePath;$id=[Guid]::NewGuid().ToString('N')
     $directory=Join-Path (Join-Path $root 'Conversations') $id;New-Item -ItemType Directory -Path $directory -Force|Out-Null
     $now=[DateTime]::UtcNow.ToString('o')
-    $metadata=[pscustomobject]@{SchemaVersion=1;ConversationId=$id;Status='Active';ModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId='RustingStrata-1.8.9-Vulkan';ContextTokens=4096;SystemPrompt=$SystemPrompt;CreatedAtUtc=$now;UpdatedAtUtc=$now;LastRequestId='';StatusReason=''}
+    $metadata=[pscustomobject]@{SchemaVersion=1;ConversationId=$id;Status='Active';ModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId='RustingStrata-1.8.9-Vulkan';ContextTokens=$ContextTokens;ContextProfileId=[string]$profile.Id;ContextProfileStatus=[string]$profile.Status;SystemPrompt=$SystemPrompt;CreatedAtUtc=$now;UpdatedAtUtc=$now;LastRequestId='';StatusReason=''}
     Write-Qwen36AtomicJson -Path (Join-Path $directory 'conversation.json') -Value $metadata
-    [void](Write-Qwen36AppendOnlyEvent -Path (Join-Path $directory 'events.jsonl') -EventType 'ConversationCreated' -Data ([ordered]@{ConversationId=$id;ModelId=$metadata.ModelId;RuntimeId=$metadata.RuntimeId;ContextTokens=4096}))
+    [void](Write-Qwen36AppendOnlyEvent -Path (Join-Path $directory 'events.jsonl') -EventType 'ConversationCreated' -Data ([ordered]@{ConversationId=$id;ModelId=$metadata.ModelId;RuntimeId=$metadata.RuntimeId;ContextTokens=$ContextTokens;ContextProfileId=[string]$profile.Id}))
     return Get-Qwen36Conversation -ConversationId $id -BasePath $root
 }
 function Get-Qwen36Conversation {
@@ -111,6 +112,10 @@ function Get-Qwen36Conversation {
     if(-not(Test-Path -LiteralPath $metadataPath -PathType Leaf)){throw ('Conversation metadata not found: '+$ConversationId)}
     $metadata=Get-Content -LiteralPath $metadataPath -Raw -Encoding UTF8|ConvertFrom-Json
     if([int]$metadata.SchemaVersion -ne 1 -or [string]$metadata.ConversationId -cne $ConversationId){throw 'Conversation metadata identity/schema mismatch.'}
+    $contextTokens=4096
+    if($null -ne $metadata.PSObject.Properties['ContextTokens']){$contextTokens=[int]$metadata.ContextTokens}
+    $profile=Get-Qwen36ContextProfile -ContextTokens $contextTokens
+    if($null -ne $metadata.PSObject.Properties['ContextProfileId'] -and [string]$metadata.ContextProfileId -cne [string]$profile.Id){throw 'Conversation context profile ID does not match its saved context token count.'}
     $events=@(Read-Qwen36EventLog -Path $eventsPath)
     if($events.Count -lt 1 -or [string]$events[0].EventType -cne 'ConversationCreated'){throw 'Conversation event history is missing its creation record.'}
     return [pscustomobject]@{Metadata=$metadata;Events=$events;Directory=$directory;EventsPath=$eventsPath;MetadataPath=$metadataPath}
@@ -156,8 +161,8 @@ function Get-Qwen36ConversationList {
     foreach($directory in @(Get-ChildItem -LiteralPath $root -Directory|Sort-Object LastWriteTimeUtc -Descending)){
         $metadataPath=Join-Path $directory.FullName 'conversation.json'
         if(-not(Test-Path -LiteralPath $metadataPath -PathType Leaf)){continue}
-        try{$metadata=Get-Content -LiteralPath $metadataPath -Raw -Encoding UTF8|ConvertFrom-Json;if([int]$metadata.SchemaVersion -eq 1 -and [string]$metadata.ConversationId -eq $directory.Name){[void]$items.Add([pscustomobject]@{ConversationId=[string]$metadata.ConversationId;Status=[string]$metadata.Status;UpdatedAtUtc=[string]$metadata.UpdatedAtUtc;StatusReason=[string]$metadata.StatusReason})}}
-        catch{[void]$items.Add([pscustomobject]@{ConversationId=$directory.Name;Status='Corrupt';UpdatedAtUtc='';StatusReason=$_.Exception.Message})}
+        try{$metadata=Get-Content -LiteralPath $metadataPath -Raw -Encoding UTF8|ConvertFrom-Json;if([int]$metadata.SchemaVersion -eq 1 -and [string]$metadata.ConversationId -eq $directory.Name){$context=4096;if($null -ne $metadata.PSObject.Properties['ContextTokens']){$context=[int]$metadata.ContextTokens};$profile=Get-Qwen36ContextProfile -ContextTokens $context;[void]$items.Add([pscustomobject]@{ConversationId=[string]$metadata.ConversationId;Status=[string]$metadata.Status;UpdatedAtUtc=[string]$metadata.UpdatedAtUtc;StatusReason=[string]$metadata.StatusReason;ContextTokens=$context;ContextProfileId=[string]$profile.Id})}}
+        catch{[void]$items.Add([pscustomobject]@{ConversationId=$directory.Name;Status='Corrupt';UpdatedAtUtc='';StatusReason=$_.Exception.Message;ContextTokens=$null;ContextProfileId='Unknown'})}
     }
     return @($items.ToArray())
 }

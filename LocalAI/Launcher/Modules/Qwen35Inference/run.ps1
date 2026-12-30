@@ -238,11 +238,34 @@ function Qualify-RustingStrata189Qwen36 {
     [void](Invoke-Qwen36Preflight -WorkspaceRoot $WorkspaceRoot -Model $resolved.Definition -ModelPath $resolved.Path -Runtime $runtime -RunRoot $runRoot -GatePath $release189GatePath -HashWorkerScriptPath $hashWorkerScript)
 }
 function Start-RustingStrata189Qwen36 {
+    param([int]$ContextTokens=0)
     if (-not (Confirm-BenchmarkEnvironment)) { Write-Host 'RustingStrata 1.8.9 server start cancelled.' -ForegroundColor Yellow; return }
+    if($ContextTokens -eq 0){$ContextTokens=Read-Qwen36ContextProfileSelection}
+    $selectedProfile=Get-Qwen36ContextProfile -ContextTokens $ContextTokens
+    if(Test-Path -LiteralPath $release189StatePath -PathType Leaf){
+        $existingState=Get-Content -LiteralPath $release189StatePath -Raw -Encoding UTF8|ConvertFrom-Json
+        $existingOwner=Get-Qwen36Ownership -State $existingState
+        if($existingOwner.Exists){
+            if(-not $existingOwner.Owned){throw ('A live RustingStrata process is recorded but is not positively owned by this Qwen route. It will not be stopped: '+[string]$existingOwner.Reason)}
+            $existingContext=4096
+            if($null -ne $existingState.PSObject.Properties['ContextTokens']){$existingContext=[int]$existingState.ContextTokens}
+            if($existingContext -eq $ContextTokens){
+                $verified=Assert-Qwen36InteractiveRuntime -StatePath $release189StatePath
+                Write-Host ('Exact owned RustingStrata 1.8.9 process already runs at '+$ContextTokens+' tokens; reusing without restart.') -ForegroundColor Green
+                return $verified.State
+            }
+            Write-Host ('Changing context from '+$existingContext+' to '+$ContextTokens+' requires unload and restart of the exact owned process.') -ForegroundColor Yellow
+            $approval=Read-Host 'Type RESTART to unload/stop this exact owned server and start the selected profile'
+            if($approval -cne 'RESTART'){Write-Host 'Context change cancelled; existing runtime left untouched.' -ForegroundColor Yellow;return}
+            Stop-Qwen36Server -StatePath $release189StatePath
+            if(Test-Path -LiteralPath $release189StatePath -PathType Leaf){throw 'Previous Qwen state file remains after stop; new context start is blocked.'}
+        }
+    }
     $smokeRunId=Get-Qwen36AcceptedTechnicalSmokeRunId
     $smokePath=Resolve-Qwen36AcceptedSmokeRecordPath -WorkspaceRoot $WorkspaceRoot -RunId $smokeRunId
-    Write-Host ('Reusing accepted technical smoke '+$smokeRunId+'; no completion request will be sent.') -ForegroundColor Green
-    [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot -QualifiedSmokeRecordPath $smokePath -WaiveHistoricalEnvironmentMatch)
+    Write-Host ('Starting RustingStrata 1.8.9 with '+$selectedProfile.ContextTokens+' tokens; reusing runtime smoke '+$smokeRunId+'. No smoke completion request will be sent.') -ForegroundColor Green
+    if($selectedProfile.Experimental){Write-Host 'This context is not target-qualified. 4K remains the known-good fallback.' -ForegroundColor Yellow}
+    [void](Start-Qwen36Server -GatePath $release189GatePath -StatePath $release189StatePath -RunRoot $runRoot -ContextTokens $ContextTokens -QualifiedSmokeRecordPath $smokePath -WaiveHistoricalEnvironmentMatch)
 }
 function Stop-RustingStrata189Qwen36 {
     Stop-Qwen36Server -StatePath $release189StatePath
@@ -564,6 +587,7 @@ function Show-RuntimeStatus {
     Write-Host ('  Qwen3.6 RustingStrata 1.8.9 gate: {0}' -f $release189GateStatus)
     $release189LifecycleStatus=Get-Qwen36Status -StatePath $release189StatePath
     Write-Host ('  Qwen3.6 RustingStrata 1.8.9 lifecycle: {0} - {1}' -f $release189LifecycleStatus.Status,$release189LifecycleStatus.Message)
+    if(Test-Path -LiteralPath $release189StatePath -PathType Leaf){try{$state=Get-Content -LiteralPath $release189StatePath -Raw -Encoding UTF8|ConvertFrom-Json;Write-Host ('    Context: {0} ({1}); qualification: {2}; API /props verified: {3}' -f [int]$state.ContextTokens,[string]$state.ContextProfileId,[string]$state.ContextQualificationStatus,[bool]$state.ContextApiPropsVerified)}catch{Write-Host '    Context state unreadable.' -ForegroundColor Yellow}}
     $experimentalGateStatus='NotQualified'
     if (Test-Path -LiteralPath $experimentalGatePath -PathType Leaf) {
         try { $experimentalGate = Get-Content -LiteralPath $experimentalGatePath -Raw -Encoding UTF8 | ConvertFrom-Json; $experimentalGateStatus=[string]$experimentalGate.Status } catch { $experimentalGateStatus='UnreadableGateRecord' }
@@ -606,7 +630,7 @@ while ($true) {
     Write-Host ' 16. Run short experimental RustingStrata technical benchmark'
     Write-Host ' 17. Download RustingStrata v1.8.9 Windows x64 only'
     Write-Host ' 18. Qualify RustingStrata v1.8.9 + RX 6600M Vulkan (no model load)'
-    Write-Host ' 19. Start Qwen3.6 on RustingStrata v1.8.9; reuse accepted smoke (no inference)'
+    Write-Host ' 19. Start Qwen3.6 on RustingStrata v1.8.9 with startup context selection (4K-64K)'
     Write-Host ' 20. Unload Qwen3.6 and stop the exact owned RustingStrata 1.8.9 process'
     Write-Host ' 21. Run short RustingStrata 1.8.9 technical benchmark'
     Write-Host ' 22. Experimental multi-turn Qwen3.6 chat (requires the 1.8.9 server already running)'

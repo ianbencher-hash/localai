@@ -76,6 +76,47 @@ try{
     Assert-True ($exact.Fits -and $exact.RequiredTokens -eq 4096 -and $exact.RemainingTokens -eq 0) 'Exact 4096-token budget boundary is accepted.'
     Assert-True (-not $over.Fits -and $over.RequiredTokens -eq 4097 -and $over.ContextTokens -eq 4096) 'One token over the fixed context is rejected.'
 
+    # Context profile catalogue, dynamic token budgets and the synthetic live /props gate.
+    $profiles=@(Get-Qwen36ContextProfiles)
+    Assert-True ($profiles.Count -eq 5) 'Exactly five authorized Qwen3.6 startup context profiles are available.'
+    Assert-True (@($profiles|Where-Object {$_.ContextTokens -eq 4096 -and -not $_.Experimental -and $_.Status -eq 'KnownTargetDemonstratedFallback'}).Count -eq 1) 'Only 4K is the known target-demonstrated fallback.'
+    Assert-True (@($profiles|Where-Object {$_.ContextTokens -eq 16384 -and $_.Status -eq 'ProvisionalRpgProfile'}).Count -eq 1) '16K is the provisional RPG profile, not target-qualified.'
+    foreach($profile in $profiles){
+        $exactInput=[int]$profile.ContextTokens-768-384-192
+        $exactBudget=Get-Qwen36InteractiveContextBudget -InputTokens $exactInput -ContextTokens ([int]$profile.ContextTokens)
+        $overBudget=Get-Qwen36InteractiveContextBudget -InputTokens ($exactInput+1) -ContextTokens ([int]$profile.ContextTokens)
+        Assert-True ($exactBudget.Fits -and $exactBudget.RequiredTokens -eq $profile.ContextTokens -and $exactBudget.RemainingTokens -eq 0) ('Exact token boundary accepted for '+$profile.Id+'.')
+        Assert-True (-not $overBudget.Fits -and $overBudget.RequiredTokens -eq ($profile.ContextTokens+1)) ('One token over boundary rejected for '+$profile.Id+'.')
+    }
+    Assert-Throws { Get-Qwen36ContextProfile -ContextTokens 12288 } 'Unsupported context sizes are rejected rather than rounded.'
+    $profileStatePath=Join-Path $root 'synthetic-8192-runtime.json'
+    $profileState=[pscustomobject]@{SchemaVersion=1;Status='Running';RuntimeId='RustingStrata-1.8.9-Vulkan';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ApiBaseUri='http://127.0.0.1:8081';ContextTokens=8192;ContextProfileId='CTX8192';ApiContextTokens=8192;SmokeStatus='Passed';SmokeEvidenceReused=$true;SmokeEvidenceRunId=(Get-Qwen36AcceptedTechnicalSmokeRunId)}
+    Write-Qwen36AtomicJson -Path $profileStatePath -Value $profileState
+    $script:syntheticPropsContext=8192
+    $profileApiInvoker={
+        param($Uri,$Method,$TimeoutSec)
+        if($Uri -like '*/health'){return [pscustomobject]@{status='ok'}}
+        if($Uri -like '*/v1/models'){return [pscustomobject]@{data=@([pscustomobject]@{id='Qwen3.6-35B-A3B-UD-Q2_K_XL'})}}
+        if($Uri -like '*/props'){return [pscustomobject]@{default_generation_settings=[pscustomobject]@{n_ctx=$script:syntheticPropsContext};total_slots=1}}
+        throw ('Unexpected synthetic API URI: '+$Uri)
+    }
+    $profileOwnerValidator={param($State) return [pscustomobject]@{Exists=$true;Owned=$true;Reason='Synthetic owner identity accepted.'}}
+    $profileRuntime=Assert-Qwen36InteractiveRuntime -StatePath $profileStatePath -ApiInvoker $profileApiInvoker -OwnershipValidator $profileOwnerValidator
+    Assert-True ($profileRuntime.ContextTokens -eq 8192 -and $profileRuntime.ContextProfileId -eq 'CTX8192') 'Saved 8K runtime state and live API /props are accepted when they match exactly.'
+    $script:syntheticPropsContext=16384
+    Assert-Throws { Assert-Qwen36InteractiveRuntime -StatePath $profileStatePath -ApiInvoker $profileApiInvoker -OwnershipValidator $profileOwnerValidator } 'A live API /props context mismatch is rejected before any completion dispatch.'
+    $script:syntheticPropsContext=8192
+
+    $profileConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 16384
+    $reopenedProfileConversation=Get-Qwen36Conversation -ConversationId $profileConversation.Metadata.ConversationId -BasePath $root
+    Assert-True ($reopenedProfileConversation.Metadata.ContextTokens -eq 16384 -and $reopenedProfileConversation.Metadata.ContextProfileId -eq 'CTX16384') 'Saved conversation reopens with the exact selected context profile.'
+    $mismatchValidator={param($StatePath) return [pscustomobject]@{ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ContextTokens=8192;ContextProfileId='CTX8192';Slots=1}}
+    $script:mismatchCountCalls=0;$script:mismatchCompletionCalls=0
+    $mismatchCount={param($ApiBaseUri,$CountRequest)$script:mismatchCountCalls++;return 100}
+    $mismatchCompletion={param($Uri,$RequestJson,$OnBytesCommitted)$script:mismatchCompletionCalls++;throw 'A mismatched saved context must not dispatch.'}
+    Assert-Throws { Send-Qwen36ConversationTurn -ConversationId $profileConversation.Metadata.ConversationId -UserText 'Must not dispatch with a mismatched context.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $mismatchValidator -CountTokenProvider $mismatchCount -CompletionTransport $mismatchCompletion } 'Saved conversation context mismatch blocks the send path.'
+    Assert-True ($script:mismatchCountCalls -eq 0 -and $script:mismatchCompletionCalls -eq 0) 'Context mismatch blocks count and generation dispatch before any runtime request.'
+
     # Exercise the complete production Send-Qwen36ConversationTurn path with synthetic transports.
     $script:syntheticRuntimeChecks=0
     $script:syntheticCountCalls=New-Object System.Collections.ArrayList

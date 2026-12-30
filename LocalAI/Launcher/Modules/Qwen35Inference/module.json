@@ -1,13 +1,13 @@
 {
   "Id": "qwen35-inference-benchmarks",
   "Name": "Qwen 35B Inference and Runtime Benchmarks",
-  "Description": "Qwen-family runtime qualification and API lifecycle; RustingStrata 1.8.8 baseline plus 1.8.9 candidate; robust optional-field API smoke and separately gated Qwen4 PLE pilot.",
+  "Description": "Qwen-family runtime lifecycle and selectable experimental Qwen3.6 interactive context profiles; RustingStrata 1.8.9 remains the baseline route.",
   "EntryPoint": "run.ps1",
   "Enabled": true,
   "Order": 23,
   "VersionMajor": 0,
   "VersionMinor": 2,
-  "VersionPatch": 11,
+  "VersionPatch": 12,
   "RequiredPaths": [
     "Config\\InferenceRuntimes\\Qwen35RuntimeRegistry.json",
     "Config\\Launcher.json",

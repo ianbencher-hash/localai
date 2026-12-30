@@ -965,7 +965,8 @@ function Test-Qwen36QualifiedSmokeRecord {
 function Start-Qwen36Server {
     param([string]$GatePath,[string]$StatePath,[string]$RunRoot,[int]$ContextTokens=4096,[string]$QualifiedSmokeRecordPath='',[switch]$WaiveHistoricalEnvironmentMatch)
     $gate = Test-Qwen36Gate -GatePath $GatePath
-    if($ContextTokens -lt 1024 -or $ContextTokens -gt 4096){throw 'Qwen3.6 semantic context must be within the locally validated 1024..4096 range. A larger context requires a separate technical qualification.'}
+    $contextProfile=Get-Qwen36ContextProfile -ContextTokens $ContextTokens
+    if([string]$gate.RuntimeId -cne 'RustingStrata-1.8.9-Vulkan' -and $ContextTokens -ne 4096){throw 'Extended Qwen3.6 context profiles are authorized only for the RustingStrata 1.8.9 baseline route.'}
     if([string]$gate.RuntimeId -ceq 'RustingStrata-1.8.9-Vulkan'){
         if(-not $WaiveHistoricalEnvironmentMatch -or [string]::IsNullOrWhiteSpace($QualifiedSmokeRecordPath)){throw 'RustingStrata 1.8.9 requires the accepted reused smoke record. New inference fallback is disabled for this target.'}
         if([System.IO.Path]::GetFileName($QualifiedSmokeRecordPath) -cne ((Get-Qwen36AcceptedTechnicalSmokeRunId)+'.api-smoke.json')){throw 'RustingStrata 1.8.9 received a smoke file other than the accepted RunId.'}
@@ -989,7 +990,7 @@ function Start-Qwen36Server {
     $stderr = Join-Path $folder ($id+'.server.stderr.log')
     $serverArgs = @('serve','--model',[string]$gate.ModelPath,'--gpu','--backend','vulkan','--ctx',[string]$ContextTokens,'--threads','4','--addr','127.0.0.1:8081')
     $line = (@($serverArgs | ForEach-Object { ConvertTo-Qwen36Argument ([string]$_) }) -join ' ')
-    $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;ServerArguments=@($serverArgs);RendererMode='GGUF_DEFAULT_TEMPLATE';JinjaEnabled=$false;ChatTemplateOverride='';Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ContextTokens=[int]$ContextTokens;ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure='';ApiModelId='';SmokeStatus='NotRun';SmokeRepetitions=0;SmokeRecordPath='';SmokeEvidenceReused=$false;SmokeEvidenceRunId='';LastHealthStatus='NotChecked';StoppedAt='';StopPhase='NotStarted';StopFailurePhase='';StopFailure='';UnloadStatus='NotAttempted';UnloadResponse=$null;ProcessStopMethod='';StopUpdatedAt='';StopMessage=''}
+    $state = [pscustomobject]@{SchemaVersion=1;RunId=$id;Status='LaunchRequested';ModelId=[string]$gate.ModelId;ModelPath=[string]$gate.ModelPath;ModelSha256=[string]$gate.ModelSha256;RuntimeId=[string]$gate.RuntimeId;RuntimeEnvironment=$gate.RuntimeEnvironment;ServerArguments=@($serverArgs);RendererMode='GGUF_DEFAULT_TEMPLATE';JinjaEnabled=$false;ChatTemplateOverride='';Executable=[string]$gate.Executable;RuntimeSha256=[string]$gate.RuntimeSha256;ApiBaseUri='http://127.0.0.1:8081';Port=8081;ContextTokens=[int]$ContextTokens;ContextProfileId=[string]$contextProfile.Id;ContextProfileStatus=[string]$contextProfile.Status;ContextQualificationStatus=$(if($ContextTokens -eq 4096){'KnownTargetDemonstratedFallback'}else{'TargetQualificationRequired'});ContextApiPropsVerified=$false;SmokeEvidenceContextTokens=4096;SmokeEvidenceAppliesToSelectedContext=($ContextTokens -eq 4096);ProcessId=0;ProcessStartTimeUtc='';StdOutPath=$stdout;StdErrPath=$stderr;RequestedAt=(Get-Date).ToString('o');ResourceSamples=@();Failure='';ApiModelId='';SmokeStatus='NotRun';SmokeRepetitions=0;SmokeRecordPath='';SmokeEvidenceReused=$false;SmokeEvidenceRunId='';LastHealthStatus='NotChecked';StoppedAt='';StopPhase='NotStarted';StopFailurePhase='';StopFailure='';UnloadStatus='NotAttempted';UnloadResponse=$null;ProcessStopMethod='';StopUpdatedAt='';StopMessage=''}
     Set-Qwen36RecordProperty -Record $state -Name 'System' -Value (Get-Qwen36SystemSnapshot)
     Set-Qwen36RecordProperty -Record $state -Name 'LiveApiProps' -Value $null
     Set-Qwen36RecordProperty -Record $state -Name 'ApiContextTokens' -Value 0
@@ -1025,8 +1026,9 @@ function Start-Qwen36Server {
     $state.Status='Loading'
     Write-Qwen36Json -Record $state -Path $StatePath
 
-    Write-Host 'Loading Qwen3.6; sampling process and host memory while watching /health.' -ForegroundColor Cyan
+    Write-Host ('Loading Qwen3.6 '+$contextProfile.Label+'; selected --ctx is a startup property.') -ForegroundColor Cyan
     Write-Host 'No automatic restart or process termination on timeout.' -ForegroundColor Yellow
+    if($ContextTokens -gt 4096){Write-Host 'This profile remains experimental until a separate bounded target test is recorded.' -ForegroundColor Yellow}
     $deadline=(Get-Date).AddMinutes(10);$lastSample=(Get-Date).AddSeconds(-10);$nextNotice=(Get-Date).AddSeconds(30)
     $samples=New-Object System.Collections.ArrayList;$health=$null
     while ((Get-Date) -lt $deadline) {
@@ -1072,11 +1074,14 @@ function Start-Qwen36Server {
     if($null -eq $buildInfo -or [string]::IsNullOrWhiteSpace([string]$buildInfoText)){[void]$propsErrors.Add('/props build_info is missing')}
     if([string]$gate.RuntimeId -ceq 'RustingStrata-1.8.9-Vulkan' -and $buildInfoText -notmatch '(?<!\d)1\.8\.9(?!\d)'){[void]$propsErrors.Add('/props build_info does not identify RustingStrata 1.8.9')}
     Set-Qwen36RecordProperty -Record $state -Name 'ApiContextTokens' -Value $propsContext
+    Set-Qwen36RecordProperty -Record $state -Name 'ContextApiPropsVerified' -Value ($propsContext -eq $ContextTokens)
     Set-Qwen36RecordProperty -Record $state -Name 'ApiSlots' -Value $propsSlots
     Set-Qwen36RecordProperty -Record $state -Name 'RuntimeBuildInfo' -Value $buildInfo
     Set-Qwen36RecordProperty -Record $state -Name 'LiveApiProps' -Value $props
     Set-Qwen36RecordProperty -Record $state -Name 'System' -Value (Get-Qwen36SystemSnapshot)
     if($propsErrors.Count -gt 0){$state.Status='RuntimePropsIdentityMismatch';$state.Failure=(@($propsErrors.ToArray()) -join '; ');Write-Qwen36Json -Record $state -Path $StatePath;throw $state.Failure}
+    $state.ContextApiPropsVerified=$true
+    $state.ContextQualificationStatus=if($ContextTokens -eq 4096){'KnownTargetDemonstratedFallback'}else{'TargetQualificationRequired'}
 
     if(-not [string]::IsNullOrWhiteSpace($QualifiedSmokeRecordPath)){
         if($WaiveHistoricalEnvironmentMatch){$qualifiedSmoke=Test-Qwen36QualifiedSmokeRecord -SmokeRecordPath $QualifiedSmokeRecordPath -Gate $gate -ExpectedApiModelId $apiModel -WaiveHistoricalEnvironmentMatch}

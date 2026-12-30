@@ -3,6 +3,36 @@ Set-StrictMode -Version 2.0
 $script:Qwen36InteractiveMaxTokens = 768
 $script:Qwen36InteractiveContextTokens = 4096
 $script:Qwen36InteractiveTemplateReserve = 384
+
+function Get-Qwen36ContextProfiles {
+    return @(
+        [pscustomobject]@{Id='CTX4096';ContextTokens=4096;Label='4K baseline';Status='KnownTargetDemonstratedFallback';Experimental=$false}
+        [pscustomobject]@{Id='CTX8192';ContextTokens=8192;Label='8K extended';Status='Experimental';Experimental=$true}
+        [pscustomobject]@{Id='CTX16384';ContextTokens=16384;Label='16K RPG';Status='ProvisionalRpgProfile';Experimental=$true}
+        [pscustomobject]@{Id='CTX32768';ContextTokens=32768;Label='32K deep context';Status='Experimental';Experimental=$true}
+        [pscustomobject]@{Id='CTX65536';ContextTokens=65536;Label='64K very-deep context';Status='VeryDeepExperimental';Experimental=$true}
+    )
+}
+function Get-Qwen36ContextProfile {
+    param([Parameter(Mandatory=$true)][int]$ContextTokens)
+    $matches=@(Get-Qwen36ContextProfiles|Where-Object{[int]$_.ContextTokens -eq $ContextTokens})
+    if($matches.Count -ne 1){throw ('Unsupported Qwen3.6 startup context profile: '+$ContextTokens+'. Select 4096, 8192, 16384, 32768 or 65536.')}
+    return $matches[0]
+}
+function Read-Qwen36ContextProfileSelection {
+    Write-Host ''
+    Write-Host 'Qwen3.6 startup context profiles' -ForegroundColor Cyan
+    foreach($profile in @(Get-Qwen36ContextProfiles)){
+        $qualification=if($profile.ContextTokens -eq 4096){'known target-demonstrated fallback'}elseif($profile.ContextTokens -eq 16384){'provisional RPG choice; target qualification required'}else{'experimental; target qualification required'}
+        Write-Host (' {0,5}  {1,-23} {2}' -f $profile.ContextTokens,$profile.Label,$qualification)
+    }
+    Write-Host 'Context is a startup property, not a live API toggle.' -ForegroundColor Yellow
+    $value=Read-Host 'Context tokens (Enter = 4096 fallback)'
+    if([string]::IsNullOrWhiteSpace($value)){return 4096}
+    $parsed=0
+    if(-not [int]::TryParse($value,[ref]$parsed)){throw 'Context selection must be an integer token count.'}
+    return [int](Get-Qwen36ContextProfile -ContextTokens $parsed).ContextTokens
+}
 $script:Qwen36InteractiveSafetyMargin = 192
 
 function Get-Qwen36InteractiveProperty {
@@ -80,7 +110,8 @@ function Test-Qwen36InteractiveMessageParity {
 
 function Get-Qwen36InteractiveContextBudget {
     param([Parameter(Mandatory=$true)][int]$InputTokens,[int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,[int]$ContextTokens=$script:Qwen36InteractiveContextTokens,[int]$TemplateReserveTokens=$script:Qwen36InteractiveTemplateReserve,[int]$SafetyMarginTokens=$script:Qwen36InteractiveSafetyMargin)
-    if($InputTokens -lt 1 -or $MaxTokens -lt 1 -or $ContextTokens -ne 4096 -or $TemplateReserveTokens -ne 384 -or $SafetyMarginTokens -ne 192){throw 'Invalid Qwen interactive context-budget contract.'}
+    [void](Get-Qwen36ContextProfile -ContextTokens $ContextTokens)
+    if($InputTokens -lt 1 -or $MaxTokens -lt 1 -or $TemplateReserveTokens -ne 384 -or $SafetyMarginTokens -ne 192){throw 'Invalid Qwen interactive context-budget contract.'}
     $required=$InputTokens+$MaxTokens+$TemplateReserveTokens+$SafetyMarginTokens
     return [pscustomobject]@{
         InputTokens=$InputTokens;RequestedOutputTokens=$MaxTokens;TemplateReserveTokens=$TemplateReserveTokens
@@ -90,25 +121,29 @@ function Get-Qwen36InteractiveContextBudget {
 }
 
 function Assert-Qwen36InteractiveRuntime {
-    param([Parameter(Mandatory=$true)][string]$StatePath)
+    param([Parameter(Mandatory=$true)][string]$StatePath,[scriptblock]$ApiInvoker=$null,[scriptblock]$OwnershipValidator=$null)
     if(-not(Test-Path -LiteralPath $StatePath -PathType Leaf)){throw 'Qwen3.6 RustingStrata 1.8.9 is not started. Return to the Qwen menu and use the existing 1.8.9 start option first.'}
     $state=Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8|ConvertFrom-Json
-    if([string]$state.Status -cne 'Running' -or [string]$state.RuntimeId -cne 'RustingStrata-1.8.9-Vulkan' -or [string]$state.ApiModelId -cne 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -or [int]$state.ContextTokens -ne 4096){
-        throw 'Saved Qwen lifecycle state does not identify the approved running RustingStrata 1.8.9 / Qwen3.6 / 4096-token route.'
-    }
-    if([string]$state.SmokeStatus -cne 'Passed' -or -not [bool]$state.SmokeEvidenceReused -or [string]$state.SmokeEvidenceRunId -cne (Get-Qwen36AcceptedTechnicalSmokeRunId)){
-        throw 'The server state does not prove reuse of the accepted Qwen3.6 1.8.9 technical smoke record.'
-    }
-    $owner=Get-Qwen36Ownership -State $state
+    $contextTokens=4096
+    if($null -ne $state.PSObject.Properties['ContextTokens']){$contextTokens=[int]$state.ContextTokens}
+    $profile=Get-Qwen36ContextProfile -ContextTokens $contextTokens
+    if([string]$state.Status -cne 'Running' -or [string]$state.RuntimeId -cne 'RustingStrata-1.8.9-Vulkan' -or [string]$state.ApiModelId -cne 'Qwen3.6-35B-A3B-UD-Q2_K_XL'){throw 'Saved Qwen lifecycle state does not identify the approved running RustingStrata 1.8.9 / Qwen3.6 route.'}
+    if($null -ne $state.PSObject.Properties['ContextProfileId'] -and [string]$state.ContextProfileId -cne [string]$profile.Id){throw 'Saved Qwen lifecycle context profile ID and context token count disagree.'}
+    if([string]$state.SmokeStatus -cne 'Passed' -or -not [bool]$state.SmokeEvidenceReused -or [string]$state.SmokeEvidenceRunId -cne (Get-Qwen36AcceptedTechnicalSmokeRunId)){throw 'The server state does not prove reuse of the accepted Qwen3.6 1.8.9 technical smoke record.'}
+    if($null -ne $OwnershipValidator){$owner=& $OwnershipValidator -State $state}else{$owner=Get-Qwen36Ownership -State $state}
     if(-not $owner.Exists -or -not $owner.Owned){throw ('Qwen runtime process ownership check failed: '+[string]$owner.Reason)}
-    $health=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/health') -Method Get -TimeoutSec 5
+    if($null -ne $ApiInvoker){$health=& $ApiInvoker -Uri ([string]$state.ApiBaseUri+'/health') -Method Get -TimeoutSec 5}else{$health=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/health') -Method Get -TimeoutSec 5}
     if([string]$health.status -cne 'ok'){throw 'Qwen runtime /health did not report status=ok.'}
-    $models=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/v1/models') -Method Get -TimeoutSec 15
+    if($null -ne $ApiInvoker){$models=& $ApiInvoker -Uri ([string]$state.ApiBaseUri+'/v1/models') -Method Get -TimeoutSec 15}else{$models=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/v1/models') -Method Get -TimeoutSec 15}
     $items=@($models.data)
     if($items.Count -ne 1 -or [string]$items[0].id -cne 'Qwen3.6-35B-A3B-UD-Q2_K_XL'){throw 'Qwen runtime API model identity mismatch.'}
-    $props=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/props') -Method Get -TimeoutSec 15
-    if([int]$props.default_generation_settings.n_ctx -ne 4096 -or [int]$props.total_slots -ne 1){throw 'Qwen runtime /props must report the fixed 4096 context and exactly one API slot.'}
-    return [pscustomobject]@{State=$state;ApiBaseUri=([string]$state.ApiBaseUri);ApiModelId=[string]$items[0].id;ContextTokens=4096;Slots=1}
+    if($null -ne $ApiInvoker){$props=& $ApiInvoker -Uri ([string]$state.ApiBaseUri+'/props') -Method Get -TimeoutSec 15}else{$props=Invoke-RestMethod -Uri ([string]$state.ApiBaseUri+'/props') -Method Get -TimeoutSec 15}
+    $propsSettings=Get-Qwen36InteractiveProperty -Object $props -Name 'default_generation_settings' -Default $null
+    $propsContext=[int](Get-Qwen36InteractiveProperty -Object $propsSettings -Name 'n_ctx' -Default 0)
+    $propsSlots=[int](Get-Qwen36InteractiveProperty -Object $props -Name 'total_slots' -Default 0)
+    if($propsContext -ne $contextTokens -or $propsSlots -ne 1){throw ('Qwen runtime /props mismatch: expected context '+$contextTokens+' and one API slot; actual context '+$propsContext+' and slots '+$propsSlots+'.')}
+    if($null -ne $state.PSObject.Properties['ApiContextTokens'] -and [int]$state.ApiContextTokens -ne $contextTokens){throw 'Saved Qwen lifecycle ApiContextTokens differs from the selected startup profile.'}
+    return [pscustomobject]@{State=$state;ApiBaseUri=([string]$state.ApiBaseUri);ApiModelId=[string]$items[0].id;ContextTokens=$contextTokens;ContextProfileId=[string]$profile.Id;Slots=1}
 }
 
 function Get-Qwen36InputTokenCount {
@@ -233,7 +268,10 @@ function Get-Qwen36RuntimeIdentityForTurn {
     if($null -eq $runtime){throw 'Runtime identity validator returned no runtime record.'}
     if([string]$runtime.ApiBaseUri -cne $ExpectedApiBaseUri){throw 'The verified RustingStrata API endpoint differs from the console endpoint. Generation is blocked.'}
     if([string]$runtime.ApiModelId -cne $ExpectedApiModelId){throw 'The verified Qwen API model differs from the console model. Generation is blocked.'}
-    if([int]$runtime.ContextTokens -ne 4096 -or [int]$runtime.Slots -ne 1){throw 'The verified runtime no longer satisfies the fixed 4096-context / one-slot contract.'}
+    $profile=Get-Qwen36ContextProfile -ContextTokens ([int]$runtime.ContextTokens)
+    if($null -eq $runtime.PSObject.Properties['ContextProfileId']){$runtime|Add-Member -NotePropertyName ContextProfileId -NotePropertyValue ([string]$profile.Id)}
+    elseif([string]$runtime.ContextProfileId -cne [string]$profile.Id){throw 'Runtime context profile ID does not match the verified context token count.'}
+    if([int]$runtime.Slots -ne 1){throw 'The verified runtime no longer satisfies the one-slot interactive contract.'}
     return $runtime
 }
 
@@ -302,6 +340,11 @@ function Send-Qwen36ConversationTurn {
     [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath)
     $verifiedRuntime=Get-Qwen36RuntimeIdentityForTurn -StatePath $StatePath -ExpectedApiBaseUri $ApiBaseUri -ExpectedApiModelId $ApiModelId -RuntimeValidator $RuntimeValidator
     $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $contextTokens=[int]$conversation.Metadata.ContextTokens
+    $contextProfile=Get-Qwen36ContextProfile -ContextTokens $contextTokens
+    if([int]$verifiedRuntime.ContextTokens -ne $contextTokens -or [string]$verifiedRuntime.ContextProfileId -cne [string]$contextProfile.Id){
+        throw ('Saved conversation uses '+$contextTokens+' tokens ('+$contextProfile.Id+'), but the live server uses '+[int]$verifiedRuntime.ContextTokens+' tokens. Change the server startup profile or open a matching conversation. No request was dispatched.')
+    }
     if([string]$conversation.Metadata.Status -eq 'RequestPending'){
         $recovery=Recover-Qwen36ConversationPendingRequest -ConversationId $ConversationId -BasePath $BasePath
         if([string]$recovery.Status -ne 'Active'){throw ('Conversation remains blocked: '+[string]$recovery.Status+' '+[string]$recovery.Reason)}
@@ -320,14 +363,14 @@ function Send-Qwen36ConversationTurn {
     }
     if($null -ne $CountTokenProvider){$inputTokens=[int](& $CountTokenProvider -ApiBaseUri $ApiBaseUri -CountRequest $countRequest)}
     else{$inputTokens=Get-Qwen36InputTokenCount -ApiBaseUri $ApiBaseUri -CountRequest $countRequest}
-    $budget=Get-Qwen36InteractiveContextBudget -InputTokens $inputTokens
+    $budget=Get-Qwen36InteractiveContextBudget -InputTokens $inputTokens -ContextTokens $contextTokens
     if(-not $budget.Fits){
-        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPreflightFailed' -Data ([ordered]@{InputTokens=$inputTokens;RequiredTokens=$budget.RequiredTokens;ContextTokens=$budget.ContextTokens;Reason='Request plus output budget, 384-token template reserve and 192-token safety margin exceeds 4096.'}) -BasePath $BasePath)
-        throw ('Context preflight rejected the request: required='+$budget.RequiredTokens+'; context=4096. No generation was sent and no text was truncated.')
+        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPreflightFailed' -Data ([ordered]@{InputTokens=$inputTokens;RequiredTokens=$budget.RequiredTokens;ContextTokens=$budget.ContextTokens;ContextProfileId=$contextProfile.Id;Reason='Request plus output budget, 384-token template reserve and 192-token safety margin exceeds the selected startup context.'}) -BasePath $BasePath)
+        throw ('Context preflight rejected the request: required='+$budget.RequiredTokens+'; context='+$contextTokens+'. No generation was sent and no text was truncated.')
     }
     $requestId=[Guid]::NewGuid().ToString('N')
     $requestHash=Get-Qwen36Sha256Text -Text $completionRequest.RequestJson
-    [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;RequestSha256=$requestHash;InputTokens=$inputTokens;RequestedOutputTokens=$script:Qwen36InteractiveMaxTokens;TemplateReserveTokens=384;SafetyMarginTokens=192;ContextTokens=4096}) -BasePath $BasePath)
+    [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;RequestSha256=$requestHash;InputTokens=$inputTokens;RequestedOutputTokens=$script:Qwen36InteractiveMaxTokens;TemplateReserveTokens=384;SafetyMarginTokens=192;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id}) -BasePath $BasePath)
     Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'RequestPending' -Reason 'Request prepared; waiting for the experimental interactive generation lease.' -RequestId $requestId -BasePath $BasePath
     $leaseAdmission=Enter-Qwen36InteractiveLease -ConversationId $ConversationId -RequestId $requestId -PayloadSha256 $requestHash -BasePath $BasePath
     if([string]$leaseAdmission.Status -ne 'Admitted'){
@@ -339,8 +382,8 @@ function Send-Qwen36ConversationTurn {
     try{
         # Revalidate process ownership and the complete API identity contract immediately before dispatch.
         $dispatchRuntime=Get-Qwen36RuntimeIdentityForTurn -StatePath $StatePath -ExpectedApiBaseUri $ApiBaseUri -ExpectedApiModelId $ApiModelId -RuntimeValidator $RuntimeValidator
-        if([string]$dispatchRuntime.ApiBaseUri -cne [string]$verifiedRuntime.ApiBaseUri -or [string]$dispatchRuntime.ApiModelId -cne [string]$verifiedRuntime.ApiModelId){
-            throw 'RustingStrata runtime identity changed between count preflight and generation dispatch.'
+        if([string]$dispatchRuntime.ApiBaseUri -cne [string]$verifiedRuntime.ApiBaseUri -or [string]$dispatchRuntime.ApiModelId -cne [string]$verifiedRuntime.ApiModelId -or [int]$dispatchRuntime.ContextTokens -ne $contextTokens -or [string]$dispatchRuntime.ContextProfileId -cne [string]$contextProfile.Id){
+            throw 'RustingStrata runtime identity or context profile changed between count preflight and generation dispatch.'
         }
         $dispatchId=Start-Qwen36InteractiveDispatch -Lease $lease -Route '/v1/chat/completions'
         $dispatchEntered=$true
@@ -393,7 +436,7 @@ function Send-Qwen36ConversationTurn {
         $usage=Get-Qwen36InteractiveProperty -Object $response -Name 'usage' -Default $null
         $actualPrompt=Get-Qwen36InteractiveProperty -Object $usage -Name 'prompt_tokens' -Default $null
         if($null -eq $actualPrompt -or [int]$actualPrompt -ne $inputTokens){
-            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestResponseReceived' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;AssistantText=$assistantText;ReasoningText=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'reasoning_content' -Default '');HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');PreflightInputTokens=$inputTokens;ActualPromptTokens=[int]$actualPrompt;PromptCountParityPassed=$false;ContextTokens=4096;RequestSha256=$requestHash;DispatchId=$dispatchId}) -BasePath $BasePath)
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestResponseReceived' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;AssistantText=$assistantText;ReasoningText=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'reasoning_content' -Default '');HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');PreflightInputTokens=$inputTokens;ActualPromptTokens=[int]$actualPrompt;PromptCountParityPassed=$false;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;RequestSha256=$requestHash;DispatchId=$dispatchId}) -BasePath $BasePath)
             $conversationTerminalWritten=$true
             Complete-Qwen36InteractiveLease -Lease $lease -Outcome Completed -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus -Reason 'Terminal response received; prompt usage count differed from preflight.'
             $leaseFinalized=$true
@@ -405,7 +448,7 @@ function Send-Qwen36ConversationTurn {
         Complete-Qwen36InteractiveLease -Lease $lease -Outcome Completed -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus
         $leaseFinalized=$true
         Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason '' -RequestId $requestId -BasePath $BasePath
-        return [pscustomobject]@{RequestId=$requestId;Text=$assistantText;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');InputTokens=$inputTokens;Budget=$budget;ResponseSha256=$http.Sha256}
+        return [pscustomobject]@{RequestId=$requestId;Text=$assistantText;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');InputTokens=$inputTokens;Budget=$budget;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;ResponseSha256=$http.Sha256}
     }catch{
         $failure=$_.Exception.Message
         if(-not $leaseFinalized){
@@ -457,7 +500,8 @@ function Start-Qwen36ConversationConsole {
     Write-Host ''
     Write-Host 'EXPERIMENTAL QWEN3.6 CHAT' -ForegroundColor Cyan
     Write-Host 'This client serializes only participating LocalAI interactive clients. Other programs can still call RustingStrata directly.' -ForegroundColor Yellow
-    Write-Host ('Runtime: RustingStrata 1.8.9 | Context: 4096 | API slots: 1 | Model: '+$runtime.ApiModelId)
+    $profile=Get-Qwen36ContextProfile -ContextTokens ([int]$runtime.ContextTokens)
+    Write-Host ('Runtime: RustingStrata 1.8.9 | Context: '+$runtime.ContextTokens+' ('+$profile.Id+') | API slots: 1 | Model: '+$runtime.ApiModelId)
     Write-Host 'No runtime start, model load, or automatic retry will be performed by this chat entry.'
     while($true){
         Write-Host ''
@@ -469,7 +513,7 @@ function Start-Qwen36ConversationConsole {
         $choice=Read-Host 'Select'
         switch($choice){
             '1' {
-                $conversation=New-Qwen36Conversation -BasePath $root
+                $conversation=New-Qwen36Conversation -BasePath $root -ContextTokens ([int]$runtime.ContextTokens)
                 Write-Host ('Created conversation '+$conversation.Metadata.ConversationId) -ForegroundColor Green
                 Invoke-Qwen36ConversationConsole -ConversationId $conversation.Metadata.ConversationId -StatePath $StatePath -ApiBaseUri $runtime.ApiBaseUri -ApiModelId $runtime.ApiModelId -BasePath $root
             }
@@ -501,8 +545,10 @@ function Start-Qwen36ConversationConsole {
 function Invoke-Qwen36ConversationConsole {
     param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$StatePath,[Parameter(Mandatory=$true)][string]$ApiBaseUri,[Parameter(Mandatory=$true)][string]$ApiModelId,[string]$BasePath='')
     $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $runtime=Assert-Qwen36InteractiveRuntime -StatePath $StatePath
+    if([int]$conversation.Metadata.ContextTokens -ne [int]$runtime.ContextTokens){throw ('Saved conversation context '+[int]$conversation.Metadata.ContextTokens+' does not match live runtime context '+[int]$runtime.ContextTokens+'. No request was dispatched.')}
     Write-Host ''
-    Write-Host ('Conversation '+$ConversationId+' | Status '+$conversation.Metadata.Status) -ForegroundColor Cyan
+    Write-Host ('Conversation '+$ConversationId+' | Status '+$conversation.Metadata.Status+' | Context '+[int]$conversation.Metadata.ContextTokens) -ForegroundColor Cyan
     foreach($event in $conversation.Events){
         if([string]$event.EventType -eq 'RequestResponseReceived'){
             Write-Host ('YOU: '+[string]$event.Data.UserText)
@@ -517,7 +563,7 @@ function Invoke-Qwen36ConversationConsole {
             $result=Send-Qwen36ConversationTurn -ConversationId $ConversationId -UserText $inputText -StatePath $StatePath -ApiBaseUri $ApiBaseUri -ApiModelId $ApiModelId -BasePath $BasePath
             Write-Host ''
             Write-Host $result.Text -ForegroundColor Green
-            Write-Host ('[tokens '+$result.InputTokens+' + 768 output + 384 template reserve + 192 safety; context 4096]') -ForegroundColor DarkGray
+            Write-Host ('[tokens '+$result.InputTokens+' + 768 output + 384 template reserve + 192 safety; context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
         }catch{
             Write-Host ('Chat request stopped: '+$_.Exception.Message) -ForegroundColor Red
             if([string]((Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath).Metadata.Status) -in @('OutcomeUnknown','ParityMismatch')){
