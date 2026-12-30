@@ -5,8 +5,10 @@ Purpose
 -------
 This is a separate, hash-closed source update for the Qwen3.6 interactive RPG
 response-budget and progress implementation. It updates exactly seven files in
-the existing Qwen35Inference module. The accepted v0.1.2 package and its
-installer/backup namespace are not modified.
+the existing Qwen35Inference module. The installed v0.1.3 package, its
+Tools\RpgResponseBudget transaction history, and the accepted v0.1.2 package
+history are not modified. v0.1.4 uses its own Tools\RpgResponseBudgetV014
+backup/transaction namespace.
 
 Default target
 --------------
