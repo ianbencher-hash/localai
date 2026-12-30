@@ -454,6 +454,7 @@ function Send-Qwen36ConversationTurn {
         }
         $usage=Get-Qwen36InteractiveProperty -Object $response -Name 'usage' -Default $null
         $actualPrompt=Get-Qwen36InteractiveProperty -Object $usage -Name 'prompt_tokens' -Default $null
+        $actualCompletion=Get-Qwen36InteractiveProperty -Object $usage -Name 'completion_tokens' -Default $null
         if($null -eq $actualPrompt -or [int]$actualPrompt -ne $inputTokens){
             [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestResponseReceived' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;AssistantText=$assistantText;ReasoningText=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'reasoning_content' -Default '');HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');PreflightInputTokens=$inputTokens;ActualPromptTokens=[int]$actualPrompt;PromptCountParityPassed=$false;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;RequestSha256=$requestHash;DispatchId=$dispatchId}) -BasePath $BasePath)
             $conversationTerminalWritten=$true
@@ -467,7 +468,7 @@ function Send-Qwen36ConversationTurn {
         Complete-Qwen36InteractiveLease -Lease $lease -Outcome Completed -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus
         $leaseFinalized=$true
         Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason '' -RequestId $requestId -BasePath $BasePath
-        return [pscustomobject]@{RequestId=$requestId;Text=$assistantText;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');InputTokens=$inputTokens;Budget=$budget;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;ResponseSha256=$http.Sha256}
+        return [pscustomobject]@{RequestId=$requestId;Text=$assistantText;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');InputTokens=$inputTokens;OutputTokens=$actualCompletion;Budget=$budget;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;ResponseSha256=$http.Sha256}
     }catch{
         $failure=$_.Exception.Message
         if(-not $leaseFinalized){
