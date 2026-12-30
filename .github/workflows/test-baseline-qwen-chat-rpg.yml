@@ -34,11 +34,15 @@ jobs:
             throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
           }
           $paths = @(
+            "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineConversationStore.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineCampaignStore.ps1",
+            "LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/run.ps1",
             "Tests/Baseline/Test-Qwen36ChatPersistence.ps1",
+            "Tests/Baseline/Test-Qwen36RpgCampaign.ps1",
             "Tests/Baseline/Qwen36LeaseWorker.ps1"
           )
           foreach ($relative in $paths) {
@@ -65,7 +69,9 @@ jobs:
         shell: powershell
         run: |
           & ".\Tests\Baseline\Test-Qwen36ChatPersistence.ps1"
-          if ($LASTEXITCODE -ne 0) { throw ("Baseline Qwen3.6 synthetic tests failed with exit code {0}." -f $LASTEXITCODE) }
+          if ($LASTEXITCODE -ne 0) { throw ("Baseline Qwen3.6 chat tests failed with exit code {0}." -f $LASTEXITCODE) }
+          & ".\Tests\Baseline\Test-Qwen36RpgCampaign.ps1"
+          if ($LASTEXITCODE -ne 0) { throw ("Baseline Qwen3.6 RPG campaign tests failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Enforce source boundary against PR8 parent
         shell: powershell
