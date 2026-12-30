@@ -17,7 +17,9 @@ function Write-BaselineDemoJsonAtomic {
     $temp=$Path+'.tmp-'+[Guid]::NewGuid().ToString('N')
     $json=ConvertTo-Json -InputObject $Value -Depth 30
     [System.IO.File]::WriteAllText($temp,$json,(New-Object System.Text.UTF8Encoding($false)))
-    if(Test-Path -LiteralPath $Path -PathType Leaf){[System.IO.File]::Replace($temp,$Path,$null,$true)}
+    if(Test-Path -LiteralPath $Path -PathType Leaf){$replaceBackup=$Path+'.baseline-demo-replace-backup-'+[Guid]::NewGuid().ToString('N')
+        [System.IO.File]::Replace($temp,$Path,$replaceBackup,$true)
+        if(Test-Path -LiteralPath $replaceBackup -PathType Leaf){Remove-Item -LiteralPath $replaceBackup -Force}}
     else{[System.IO.File]::Move($temp,$Path)}
 }
 function Get-BaselineDemoContainedPath {
@@ -50,8 +52,10 @@ function Restore-BaselineDemoTransaction {
             $restoreTemp=$target+'.restore-'+[Guid]::NewGuid().ToString('N')
             Copy-Item -LiteralPath $backup -Destination $restoreTemp
             if((Get-BaselineDemoHash -Path $restoreTemp) -cne [string]$item.OriginalSha256){throw ('Restored staging copy failed its hash: '+$item.RelativePath)}
-            [System.IO.File]::Replace($restoreTemp,$target,$null,$true)
+            $replaceBackup=$target+'.baseline-demo-replace-backup-'+[Guid]::NewGuid().ToString('N')
+            [System.IO.File]::Replace($restoreTemp,$target,$replaceBackup,$true)
             if((Get-BaselineDemoHash -Path $target) -cne [string]$item.OriginalSha256){throw ('Rollback verification failed: '+$item.RelativePath)}
+            if(Test-Path -LiteralPath $replaceBackup -PathType Leaf){Remove-Item -LiteralPath $replaceBackup -Force}
         }else{
             if(-not $currentExists){continue}
             $currentHash=Get-BaselineDemoHash -Path $target
@@ -166,7 +170,8 @@ try{
             $temp=$target+'.baseline-demo-new-'+$installId
             Copy-Item -LiteralPath $stagePath -Destination $temp
             if((Get-BaselineDemoHash -Path $temp) -cne [string]$record.InstalledSha256){throw ('Final staging hash mismatch: '+$relative)}
-            [System.IO.File]::Replace($temp,$target,$null,$true)
+            $replaceBackup=$target+'.baseline-demo-replace-backup-'+$installId
+            [System.IO.File]::Replace($temp,$target,$replaceBackup,$true)
         }else{
             $temp=$target+'.baseline-demo-new-'+$installId
             Copy-Item -LiteralPath $stagePath -Destination $temp
@@ -174,6 +179,7 @@ try{
             [System.IO.File]::Move($temp,$target)
         }
         if((Get-BaselineDemoHash -Path $target) -cne [string]$record.InstalledSha256){throw ('Installed file failed SHA-256 verification: '+$relative)}
+        if(Test-Path -LiteralPath ($target+'.baseline-demo-replace-backup-'+$installId) -PathType Leaf){Remove-Item -LiteralPath ($target+'.baseline-demo-replace-backup-'+$installId) -Force}
     }
     foreach($required in @($module.RequiredPaths)){
         $requiredPath=Get-BaselineDemoContainedPath -Root $workspace -RelativePath ([string]$required) -Label 'Post-install module prerequisite'
