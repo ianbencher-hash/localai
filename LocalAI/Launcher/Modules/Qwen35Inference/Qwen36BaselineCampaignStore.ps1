@@ -100,7 +100,7 @@ function Add-Qwen36RpgProjectionCommittedChange {
     $d=$proposal.Data
     $op=[string]$proposal.Operation
     $sources=@($proposal.SourceEventIds)
-    $pid=[string]$proposal.ProposalId
+    $proposalId=[string]$proposal.ProposalId
     $at=[string]$Event.AtUtc
     switch($op){
         'SetCurrentLocation' {$Projection.CurrentLocation=[ordered]@{Status='UserConfirmed';Value=[string]$d.Location;SourceEventIds=$sources;UpdatedAtUtc=$at}}
@@ -109,17 +109,17 @@ function Add-Qwen36RpgProjectionCommittedChange {
             $amount=[decimal]$d.Amount;$signed=if([string]$d.Type -eq 'Debit'){- $amount}else{$amount}
             $Projection.Credits.NetRecordedMovement=[decimal]$Projection.Credits.NetRecordedMovement+$signed
             if([string]$Projection.Credits.BalanceStatus -eq 'Known'){$Projection.Credits.Balance=[decimal]$Projection.Credits.Balance+$signed}
-            $Projection.Credits.Transactions=@($Projection.Credits.Transactions)+@([ordered]@{TransactionId=$pid;Type=[string]$d.Type;Amount=$amount;Currency='credits';Payer=[string]$d.Payer;Payee=[string]$d.Payee;Reason=[string]$d.Reason;SourceEventIds=$sources;RecordedAtUtc=$at;BalanceAfterStatus=[string]$Projection.Credits.BalanceStatus;BalanceAfter=$Projection.Credits.Balance})
+            $Projection.Credits.Transactions=@($Projection.Credits.Transactions)+@([ordered]@{TransactionId=$proposalId;Type=[string]$d.Type;Amount=$amount;Currency='credits';Payer=[string]$d.Payer;Payee=[string]$d.Payee;Reason=[string]$d.Reason;SourceEventIds=$sources;RecordedAtUtc=$at;BalanceAfterStatus=[string]$Projection.Credits.BalanceStatus;BalanceAfter=$Projection.Credits.Balance})
         }
-        'AddInventoryItem' {$Projection.Inventory=@($Projection.Inventory)+@([ordered]@{ItemId=$pid;Name=[string]$d.Name;Quantity=[int]$d.Quantity;Owner=[string]$d.Owner;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
+        'AddInventoryItem' {$Projection.Inventory=@($Projection.Inventory)+@([ordered]@{ItemId=$proposalId;Name=[string]$d.Name;Quantity=[int]$d.Quantity;Owner=[string]$d.Owner;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
         'RecordNpcKnowledge' {
             $npc=[string]$d.NpcName;$current=@(Get-Qwen36RpgField $Projection.NpcKnowledge $npc @())
-            $Projection.NpcKnowledge[$npc]=@($current)+@([ordered]@{KnowledgeId=$pid;Statement=[string]$d.Statement;KnowledgeKind=[string]$d.KnowledgeKind;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})
+            $Projection.NpcKnowledge[$npc]=@($current)+@([ordered]@{KnowledgeId=$proposalId;Statement=[string]$d.Statement;KnowledgeKind=[string]$d.KnowledgeKind;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})
         }
-        'SetRelationship' {$Projection.Relationships=@($Projection.Relationships)+@([ordered]@{RelationshipId=$pid;NpcName=[string]$d.NpcName;Statement=[string]$d.Statement;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
-        'AddUnresolvedThread' {$Projection.UnresolvedThreads=@($Projection.UnresolvedThreads)+@([ordered]@{ThreadId=$pid;Description=[string]$d.Description;Status='Open';SourceEventIds=$sources;CreatedAtUtc=$at})}
+        'SetRelationship' {$Projection.Relationships=@($Projection.Relationships)+@([ordered]@{RelationshipId=$proposalId;NpcName=[string]$d.NpcName;Statement=[string]$d.Statement;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
+        'AddUnresolvedThread' {$Projection.UnresolvedThreads=@($Projection.UnresolvedThreads)+@([ordered]@{ThreadId=$proposalId;Description=[string]$d.Description;Status='Open';SourceEventIds=$sources;CreatedAtUtc=$at})}
         'ResolveUnresolvedThread' {foreach($thread in @($Projection.UnresolvedThreads)){if([string]$thread.ThreadId -ceq [string]$d.ThreadId){$thread.Status='Resolved';$thread.ResolvedAtUtc=$at;$thread.ResolutionSourceEventIds=$sources}}}
-        'RecordFact' {$Projection.Facts=@($Projection.Facts)+@([ordered]@{FactId=$pid;FactText=[string]$d.FactText;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
+        'RecordFact' {$Projection.Facts=@($Projection.Facts)+@([ordered]@{FactId=$proposalId;FactText=[string]$d.FactText;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
         default {throw ('Unsupported committed state change: '+$op)}
     }
     foreach($collectionName in @('PendingProposals')){
@@ -159,8 +159,8 @@ function Get-Qwen36RpgCampaignProjection {
             'StateProposalStored' {$p.PendingProposals=@($p.PendingProposals)+@($d.Proposal)}
             'StateProposalCommitted' {Add-Qwen36RpgProjectionCommittedChange -Projection $p -Event $e}
             'StateProposalRejected' {
-                $pid=[string]$d.ProposalId
-                for($i=0;$i -lt $p.PendingProposals.Count;$i++){if([string]$p.PendingProposals[$i].ProposalId -ceq $pid){$p.PendingProposals[$i].Status='Rejected';$p.PendingProposals[$i].StatusReason=[string]$d.Reason}}
+                $proposalId=[string]$d.ProposalId
+                for($i=0;$i -lt $p.PendingProposals.Count;$i++){if([string]$p.PendingProposals[$i].ProposalId -ceq $proposalId){$p.PendingProposals[$i].Status='Rejected';$p.PendingProposals[$i].StatusReason=[string]$d.Reason}}
             }
         }
         $p.LastEventSequence=[int]$e.Sequence;$p.LastEventSha256=[string]$e.EventSha256;$p.UpdatedAtUtc=[string]$e.AtUtc
