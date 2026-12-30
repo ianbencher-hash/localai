@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$WorkspaceRoot='C:\LocalAI',
-    [string]$PackageRoot=$PSScriptRoot,
+    [string]$PackageRoot='',
     [switch]$TestMode,
     [ValidateSet('AfterPrepared','AfterFirstReplacementBeforeProgress')]
     [string]$TestFailpoint='',
@@ -29,6 +29,9 @@ function Assert-BaselineDemoBootstrapPath {
 }
 $scriptDirectory=[System.IO.Path]::GetFullPath($PSScriptRoot)
 [void](Assert-BaselineDemoBootstrapPath -Path $scriptDirectory)
+if(-not $PSBoundParameters.ContainsKey('PackageRoot')){
+    $PackageRoot=$scriptDirectory
+}
 $filesystemGuardPath=Join-Path $scriptDirectory 'BaselineDemoFilesystem.ps1'
 [void](Assert-BaselineDemoBootstrapPath -Path $filesystemGuardPath)
 . $filesystemGuardPath
@@ -67,7 +70,7 @@ $manifest=Read-BaselineDemoJsonSafe -Path $manifestPath
 if([int]$manifest.SchemaVersion -ne 1 -or
    [string]$manifest.PackageId -cne $script:BaselineDemoPackageId -or
    [string]$manifest.PackageVersion -cne $script:BaselineDemoPackageVersion -or
-   [string]$manifest.SourceBranch -cne 'baseline-qwen-chat-rpg-2026-12-29' -or
+   [string]$manifest.SourceBranch -cne 'baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix' -or
    [string]$manifest.SourceCommit -notmatch '^[0-9a-fA-F]{40}$' -or
    [string]$manifest.AcceptedQwenSourceCommit -cne '0e7a6c3e71adb3b00257f99ff5cf581f9f872cde'){
     throw 'Baseline demo package identity, version, source or schema mismatch.'
@@ -225,7 +228,7 @@ try{
     $transaction.InstalledAtUtc=[DateTime]::UtcNow.ToString('o')
     Write-BaselineDemoJsonAtomic -Path $transactionPath -Value $transaction
     Remove-BaselineDemoDirectoryTreeSafe -Path $stageRoot
-    Write-Host ('Baseline Qwen RPG demo installed. Package v0.1.1. InstallId: '+$installId) -ForegroundColor Green
+    Write-Host ('Baseline Qwen RPG demo installed. Package v0.1.2. InstallId: '+$installId) -ForegroundColor Green
     Write-Host ('Transaction: '+$transactionDirectory) -ForegroundColor DarkGray
     Write-Output $installId
 }catch{
