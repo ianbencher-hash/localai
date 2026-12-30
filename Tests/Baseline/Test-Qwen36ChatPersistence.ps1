@@ -21,6 +21,11 @@ $moduleRoot=Join-Path $repoRoot 'LocalAI\Launcher\Modules\Qwen35Inference'
     $semanticProfile=Get-Qwen36InteractiveSemanticProfile
     Assert-True ($semanticProfile.PresetId -eq 'QWEN36-THINK-BASE' -and [double]$semanticProfile.Temperature -eq 1 -and [double]$semanticProfile.TopP -eq 0.95 -and [int]$semanticProfile.TopK -eq 20 -and [double]$semanticProfile.MinP -eq 0 -and [double]$semanticProfile.PresencePenalty -eq 1.5 -and [double]$semanticProfile.RepetitionPenalty -eq 1) 'Qwen semantic request parameters are sourced from the existing QWEN36-THINK-BASE registry profile.'
 Assert-True ($script:Qwen36InteractiveMaxTokens -eq 32768) 'Production Qwen3.6 RPG completion ceiling defaults to 32K.'
+Assert-True (Test-Qwen36InteractiveJsonInteger -Value ([int]16384)) 'A CLR integer representing a JSON integer passes the strict integer predicate.'
+Assert-True (-not (Test-Qwen36InteractiveJsonInteger -Value ([double]16384.0))) 'An integral-valued floating-point number is not accepted as a JSON integer.'
+Assert-True (-not (Test-Qwen36InteractiveJsonInteger -Value ([decimal]16384))) 'A decimal CLR value is not accepted as a JSON integer.'
+Assert-True (-not (Test-Qwen36InteractiveJsonInteger -Value '16384')) 'A numeric string is not accepted as a JSON integer.'
+Assert-True (-not (Test-Qwen36InteractiveJsonInteger -Value $true)) 'A Boolean is not accepted as a JSON integer.'
 # Keep legacy synthetic lifecycle fixtures small; separate assertions cover the production 32K default.
 $script:Qwen36InteractiveMaxTokens=768
 $script:Qwen36InteractiveMinimumVisibleTokens=128
@@ -388,14 +393,44 @@ try{
     Assert-True ($script:badProfileCountCalls -eq 0 -and $script:badProfileDispatchCalls -eq 0 -and $badProfileMismatch.Data.Errors -contains 'MinPProfileMismatch') 'Profile mismatch is durable and rejected before token counting or dispatch.'
     Assert-True ((Get-Qwen36Conversation -ConversationId $badProfileConversation.Metadata.ConversationId -BasePath $root).Metadata.Status -eq 'ParityMismatch') 'Profile mismatch leaves the conversation paused in ParityMismatch.'
 
+    # A numeric string in nested chat_template_kwargs.thinking_budget must fail even
+    # when Body and RequestJson contain the exact same value and recursive parity passes.
+    $thinkingBudgetSendState=[pscustomobject]@{CountCalls=0;DispatchCalls=0}
+    $thinkingBudgetStringBuilder={
+        param($ApiModelId,$SystemPrompt,$History,$UserText,$MaxTokens,$ThinkingBudgetTokens,$SemanticProfileSnapshot)
+        $candidate=New-Qwen36CompletionRequest -ApiModelId $ApiModelId -SystemPrompt $SystemPrompt -History $History -UserText $UserText -MaxTokens $MaxTokens -ThinkingBudgetTokens $ThinkingBudgetTokens -SemanticProfileSnapshot $SemanticProfileSnapshot
+        $candidate.Body.chat_template_kwargs.thinking_budget=[string]$candidate.Body.thinking_budget
+        $candidate.RequestJson=ConvertTo-Qwen36CompactJson -Value $candidate.Body
+        return $candidate
+    }.GetNewClosure()
+    $thinkingBudgetStringCount={
+        param($ApiBaseUri,$CountRequest)
+        $thinkingBudgetSendState.CountCalls=[int]$thinkingBudgetSendState.CountCalls+1
+        return 128
+    }.GetNewClosure()
+    $thinkingBudgetStringTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $thinkingBudgetSendState.DispatchCalls=[int]$thinkingBudgetSendState.DispatchCalls+1
+        throw 'A string-typed nested thinking_budget must never reach generation dispatch.'
+    }.GetNewClosure()
+    $thinkingBudgetStringConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Nested thinking_budget numeric-string test.'
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $thinkingBudgetStringConversation.Metadata.ConversationId -UserText 'Reject numeric string in nested thinking budget.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $thinkingBudgetStringCount -CompletionTransport $thinkingBudgetStringTransport -CompletionRequestBuilder $thinkingBudgetStringBuilder
+    } 'Production Send rejects a numeric string in nested chat_template_kwargs.thinking_budget.'
+    $thinkingBudgetStringEvents=@(Get-Qwen36Conversation -ConversationId $thinkingBudgetStringConversation.Metadata.ConversationId -BasePath $root).Events
+    $thinkingBudgetStringMismatch=@($thinkingBudgetStringEvents|Where-Object{$_.EventType -eq 'RequestParityMismatch'})[-1]
+    Assert-True ($null -ne $thinkingBudgetStringMismatch -and $thinkingBudgetStringMismatch.Data.Errors -contains 'CompletionThinkingBudgetMismatch') 'Nested thinking_budget string produces a durable, explicit parity failure.'
+    Assert-True ($thinkingBudgetSendState.CountCalls -eq 0 -and $thinkingBudgetSendState.DispatchCalls -eq 0 -and (Get-Qwen36Conversation -ConversationId $thinkingBudgetStringConversation.Metadata.ConversationId -BasePath $root).Metadata.Status -eq 'ParityMismatch') 'Identical string Body/RequestJson nested thinking_budget fails before count and generation dispatch.'
+
     # preserve_thinking is a required JSON Boolean true, not a truthy PowerShell value.
     # Keep the serialized JSON identical to the mutated Body so this isolates REG-02's type gate.
-    $preserveBuilderState=[pscustomobject]@{Value=$true}
+    $preserveBuilderState=[pscustomobject]@{Value=$true;RemoveProperty=$false}
     $preserveSendState=[pscustomobject]@{CountCalls=0;DispatchCalls=0}
     $preserveThinkingBuilder={
         param($ApiModelId,$SystemPrompt,$History,$UserText,$MaxTokens,$ThinkingBudgetTokens,$SemanticProfileSnapshot)
         $candidate=New-Qwen36CompletionRequest -ApiModelId $ApiModelId -SystemPrompt $SystemPrompt -History $History -UserText $UserText -MaxTokens $MaxTokens -ThinkingBudgetTokens $ThinkingBudgetTokens -SemanticProfileSnapshot $SemanticProfileSnapshot
-        $candidate.Body.chat_template_kwargs.preserve_thinking=$preserveBuilderState.Value
+        if($preserveBuilderState.RemoveProperty){[void]$candidate.Body.chat_template_kwargs.Remove('preserve_thinking')}
+        else{$candidate.Body.chat_template_kwargs.preserve_thinking=$preserveBuilderState.Value}
         $candidate.RequestJson=ConvertTo-Qwen36CompactJson -Value $candidate.Body
         return $candidate
     }.GetNewClosure()
@@ -410,15 +445,17 @@ try{
         throw 'Invalid preserve_thinking metadata must never reach generation dispatch.'
     }.GetNewClosure()
     $preserveThinkingCases=@(
-        [pscustomobject]@{Name='Boolean false';Value=$false},
-        [pscustomobject]@{Name='string false';Value='false'},
-        [pscustomobject]@{Name='string true';Value='true'},
-        [pscustomobject]@{Name='arbitrary non-empty string';Value='preserved'},
-        [pscustomobject]@{Name='integer one';Value=1},
-        [pscustomobject]@{Name='null';Value=$null}
+        [pscustomobject]@{Name='Boolean false';Value=$false;RemoveProperty=$false},
+        [pscustomobject]@{Name='string false';Value='false';RemoveProperty=$false},
+        [pscustomobject]@{Name='string true';Value='true';RemoveProperty=$false},
+        [pscustomobject]@{Name='arbitrary non-empty string';Value='preserved';RemoveProperty=$false},
+        [pscustomobject]@{Name='integer one';Value=1;RemoveProperty=$false},
+        [pscustomobject]@{Name='null';Value=$null;RemoveProperty=$false},
+        [pscustomobject]@{Name='missing property';Value=$null;RemoveProperty=$true}
     )
     foreach($preserveThinkingCase in $preserveThinkingCases){
         $preserveBuilderState.Value=$preserveThinkingCase.Value
+        $preserveBuilderState.RemoveProperty=[bool]$preserveThinkingCase.RemoveProperty
         $preserveConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt ('Invalid preserve_thinking '+$preserveThinkingCase.Name)
         Assert-Throws {
             Send-Qwen36ConversationTurn -ConversationId $preserveConversation.Metadata.ConversationId -UserText 'Reject invalid preserve_thinking type.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $preserveCountProvider -CompletionTransport $preserveCompletionTransport -CompletionRequestBuilder $preserveThinkingBuilder

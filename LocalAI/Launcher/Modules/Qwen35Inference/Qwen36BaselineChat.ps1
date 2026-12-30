@@ -67,9 +67,9 @@ function Test-Qwen36InteractiveJsonNumber {
 
 function Test-Qwen36InteractiveJsonInteger {
     param($Value)
-    if(-not (Test-Qwen36InteractiveJsonNumber -Value $Value)){return $false}
-    $number=[double]$Value
-    return ([Math]::Truncate($number) -eq $number)
+    if($null -eq $Value -or $Value -is [bool]){return $false}
+    $typeName=[string]$Value.GetType().FullName
+    return ($typeName -match '^System\.(Byte|SByte|Int16|UInt16|Int32|UInt32|Int64|UInt64)$')
 }
 
 function Test-Qwen36InteractiveJsonValueParity {
@@ -280,7 +280,12 @@ function Test-Qwen36InteractiveMessageParity {
     $templateKwargs=Get-Qwen36InteractiveProperty -Object $completionBody -Name 'chat_template_kwargs' -Default $null
     $preserveThinking=Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'preserve_thinking' -Default $null
     if($preserveThinking -isnot [bool] -or -not [bool]$preserveThinking){[void]$errors.Add('CompletionPreserveThinkingNotEnabled')}
-    if([int](Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'thinking_budget' -Default 0) -ne $completionThinkingBudget){[void]$errors.Add('CompletionThinkingBudgetMismatch')}
+    $templateThinkingBudget=Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'thinking_budget' -Default $null
+    if(-not (Test-Qwen36InteractiveJsonInteger -Value $templateThinkingBudget)){
+        [void]$errors.Add('CompletionThinkingBudgetMismatch')
+    }elseif([decimal]$templateThinkingBudget -ne [decimal]$completionThinkingBudget){
+        [void]$errors.Add('CompletionThinkingBudgetMismatch')
+    }
 
     $snapshotProperty=$null
     if($null -ne $CompletionRequest){$snapshotProperty=$CompletionRequest.PSObject.Properties['SemanticProfileSnapshot']}
