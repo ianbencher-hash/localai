@@ -116,11 +116,12 @@ jobs:
           & git fetch --no-tags origin ("refs/heads/{0}:refs/remotes/origin/{0}" -f $parentBranch)
           if ($LASTEXITCODE -ne 0) { throw "Could not fetch the accepted PM101 baseline branch." }
           $parent = "refs/remotes/origin/" + $parentBranch
-          $resolvedParentLines = @(git rev-parse $parent)
-          $revParseExitCode = $LASTEXITCODE
-          $resolvedParent = ([string]($resolvedParentLines -join "")).Trim()
-          if ($revParseExitCode -ne 0 -or -not [string]::Equals($resolvedParent, $expectedParent, [System.StringComparison]::Ordinal)) {
-            throw ("Accepted baseline branch moved or resolved unexpectedly: " + $resolvedParent)
+          & git merge-base --is-ancestor $expectedParent $parent
+          $expectedIsAncestorExit = $LASTEXITCODE
+          & git merge-base --is-ancestor $parent $expectedParent
+          $resolvedIsAncestorExit = $LASTEXITCODE
+          if ($expectedIsAncestorExit -ne 0 -or $resolvedIsAncestorExit -ne 0) {
+            throw "Accepted baseline branch moved or does not resolve to the authorized exact base commit."
           }
           $allowed = @(
             ".github/workflows/test-baseline-qwen-chat-rpg.yml",
