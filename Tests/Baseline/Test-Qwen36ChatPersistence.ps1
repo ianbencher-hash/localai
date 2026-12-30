@@ -21,6 +21,7 @@ $moduleRoot=Join-Path $repoRoot 'LocalAI\Launcher\Modules\Qwen35Inference'
 Assert-True ($script:Qwen36InteractiveMaxTokens -eq 32768) 'Production Qwen3.6 RPG completion ceiling defaults to 32K.'
 # Keep legacy synthetic lifecycle fixtures small; separate assertions cover the production 32K default.
 $script:Qwen36InteractiveMaxTokens=768
+$script:Qwen36InteractiveMinimumVisibleTokens=128
 if([string]::IsNullOrWhiteSpace($WorkerScript)){$WorkerScript=Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'Qwen36LeaseWorker.ps1'}
 if(-not(Test-Path -LiteralPath $WorkerScript -PathType Leaf)){throw ('Lease worker script missing: '+$WorkerScript)}
 $root=Join-Path $env:TEMP ('LocalAI-Baseline-Qwen36-'+[Guid]::NewGuid().ToString('N'))
