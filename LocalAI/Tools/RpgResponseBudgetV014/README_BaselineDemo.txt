@@ -21,10 +21,13 @@ Included changes
   thinking budget is bounded so it cannot consume that allowance.
 - 128K (131,072) Qwen context profile is included as the intended complex-RPG
   target. 16K/32K/64K remain constrained/intermediate profiles, not equivalents.
-- QWEN36-THINK-BASE sampling values are loaded from the existing runtime registry.
+- QWEN36-THINK-BASE sampler values are read from the live registry and are used directly in the production request body.
 - preserve_thinking=true and bounded thinking_budget are sent explicitly.
 - Streamed generation shows elapsed time and actual prefill progress when
-  RustingStrata exposes it through /slots. No guessed ETA or fabricated percent.
+  RustingStrata exposes it through /slots. Missing optional progress fields are safe.
+- An SSE response is accepted only after a terminal finish_reason=stop and the
+  [DONE] sentinel. EOF, missing finish reason and finish_reason=length are
+  recorded as incomplete; partial chat text is discarded and never reused.
 - Finish reason, completion usage, reasoning metadata, HTTP status, response
   hash, context/output budget and available timing telemetry are recorded.
 - Empty visible output ending with finish_reason=length is rejected and
