@@ -18,6 +18,9 @@ $moduleRoot=Join-Path $repoRoot 'LocalAI\Launcher\Modules\Qwen35Inference'
 . (Join-Path $moduleRoot 'Qwen36BaselineConversationStore.ps1')
 . (Join-Path $moduleRoot 'Qwen36BaselineInteractiveLease.ps1')
 . (Join-Path $moduleRoot 'Qwen36BaselineChat.ps1')
+Assert-True ($script:Qwen36InteractiveMaxTokens -eq 32768) 'Production Qwen3.6 RPG completion ceiling defaults to 32K.'
+# Keep legacy synthetic lifecycle fixtures small; separate assertions cover the production 32K default.
+$script:Qwen36InteractiveMaxTokens=768
 if([string]::IsNullOrWhiteSpace($WorkerScript)){$WorkerScript=Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'Qwen36LeaseWorker.ps1'}
 if(-not(Test-Path -LiteralPath $WorkerScript -PathType Leaf)){throw ('Lease worker script missing: '+$WorkerScript)}
 $root=Join-Path $env:TEMP ('LocalAI-Baseline-Qwen36-'+[Guid]::NewGuid().ToString('N'))
@@ -83,7 +86,7 @@ try{
     Assert-True (@($profiles|Where-Object {$_.ContextTokens -eq 16384 -and $_.Status -eq 'ProvisionalRpgProfile'}).Count -eq 1) '16K is the provisional RPG profile, not target-qualified.'
     Assert-True (@($profiles|Where-Object {$_.ContextTokens -eq 131072 -and $_.Status -eq 'TargetQualificationRequired' -and $_.Experimental}).Count -eq 1) '128K is present as the intended complex-RPG target but remains unqualified on the target machine.'
     foreach($profile in $profiles){
-        $exactInput=[int]$profile.ContextTokens-32768-384-192
+        $exactInput=[int]$profile.ContextTokens-768-384-192
         $exactBudget=Get-Qwen36InteractiveContextBudget -InputTokens $exactInput -ContextTokens ([int]$profile.ContextTokens)
         $overBudget=Get-Qwen36InteractiveContextBudget -InputTokens ($exactInput+1) -ContextTokens ([int]$profile.ContextTokens)
         Assert-True ($exactBudget.Fits -and $exactBudget.RequiredTokens -eq $profile.ContextTokens -and $exactBudget.RemainingTokens -eq 0) ('Exact token boundary accepted for '+$profile.Id+'.')
