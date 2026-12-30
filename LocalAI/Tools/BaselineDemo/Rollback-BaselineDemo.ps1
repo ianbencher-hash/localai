@@ -39,7 +39,7 @@ function Assert-BaselineDemoTransaction {
         [string]$RequestedInstallId=''
     )
     $directoryName=Split-Path -Leaf $TransactionDirectory
-    foreach($name in @('SchemaVersion','PackageId','PackageVersion','InstallId','WorkspaceRoot','SourceCommit','PackageManifestSha256','FilesystemHelperSha256','Status','PreparedAtUtc','InstalledAtUtc','RollingBackAtUtc','RolledBackAtUtc','Files')){
+    foreach($name in @('SchemaVersion','PackageId','PackageVersion','InstallId','WorkspaceRoot','SourceCommit','PackageManifestSha256','FilesystemHelperSha256','TransactionIdentitySha256','Status','PreparedAtUtc','InstalledAtUtc','RollingBackAtUtc','RolledBackAtUtc','Files')){
         if(-not(Test-BaselineDemoHasProperty -Object $Transaction -Name $name)){throw ('Transaction record is missing required field: '+$name)}
     }
     if([int]$Transaction.SchemaVersion -ne $script:BaselineDemoTransactionSchemaVersion){throw 'Transaction schema version is unsupported.'}
@@ -51,6 +51,7 @@ function Assert-BaselineDemoTransaction {
     if([string]$Transaction.SourceCommit -notmatch '^[0-9a-fA-F]{40}$'){throw 'Transaction SourceCommit is not a full commit SHA.'}
     if([string]$Transaction.PackageManifestSha256 -notmatch '^[0-9a-fA-F]{64}$'){throw 'Transaction package manifest hash is malformed.'}
     if([string]$Transaction.FilesystemHelperSha256 -notmatch '^[0-9a-fA-F]{64}$' -or [string]$Transaction.FilesystemHelperSha256 -cne $filesystemHelperHash){throw 'Transaction filesystem-helper hash does not match the loaded package guard.'}
+    if([string]$Transaction.TransactionIdentitySha256 -notmatch '^[0-9a-fA-F]{64}$' -or [string]$Transaction.TransactionIdentitySha256 -cne (Get-BaselineDemoTransactionIdentitySha256 -Transaction $Transaction)){throw 'Transaction immutable identity digest does not match its fields.'}
     $allowedStatuses=@('Prepared','Installing','Installed','RollingBack','RolledBack')
     if([string]$Transaction.Status -cnotin $allowedStatuses){throw ('Transaction status is not a recognized state: '+[string]$Transaction.Status)}
     try{[void][DateTimeOffset]::Parse([string]$Transaction.PreparedAtUtc,[Globalization.CultureInfo]::InvariantCulture)}catch{throw 'Transaction PreparedAtUtc is malformed.'}
@@ -136,6 +137,13 @@ function Get-BaselineDemoValidatedActions {
         }
         [void]$actions.Add([pscustomobject]@{Action=$action;Item=$item;Target=$target;Backup=$backup;CurrentHash=$currentHash})
     }
+    if([string]$Transaction.Status -eq 'Prepared'){
+        foreach($action in $actions){
+            if(([bool]$action.Item.ExistedBefore -and $action.Action -ne 'Unchanged') -or (-not [bool]$action.Item.ExistedBefore -and $action.Action -ne 'AlreadyMissing')){
+                throw 'Prepared transaction contains a target mutation; refusing an unexpected pre-install state.'
+            }
+        }
+    }
     return @($actions.ToArray())
 }
 
@@ -159,7 +167,7 @@ foreach($directoryItem in @(Get-ChildItem -LiteralPath $backupRoot -Force)){
     Assert-BaselineDemoTransaction -Transaction $tx -TransactionDirectory $directoryPath -Workspace $workspace -RequestedInstallId ''
     $helperHash=[string]$tx.FilesystemHelperSha256
     if($helperHash -cne $filesystemHelperHash){throw 'Transaction references a different shared filesystem guard.'}
-    [void](Get-BaselineDemoValidatedActions -Transaction $tx -TransactionDirectory $directoryPath -Workspace $workspace)
+
     [void]$transactions.Add([pscustomobject]@{Directory=$directoryPath;Path=$transactionPath;Info=$tx})
 }
 if($transactions.Count -lt 1){throw 'No Baseline demo transaction is available.'}
@@ -192,6 +200,8 @@ if([string]$tx.Status -eq 'RolledBack'){
 # Revalidate the full transaction and all backups/targets immediately before the first write.
 Assert-BaselineDemoTransaction -Transaction $tx -TransactionDirectory $selected.Directory -Workspace $workspace -RequestedInstallId $(if([string]::IsNullOrWhiteSpace($InstallId)){''}else{$InstallId})
 $actions=@(Get-BaselineDemoValidatedActions -Transaction $tx -TransactionDirectory $selected.Directory -Workspace $workspace)
+if([string]$tx.Status -eq 'Installed' -and @($tx.Files|Where-Object{[string]$_.InstallProgress -ne 'Installed'}).Count -ne 0){throw 'Installed transaction has incomplete per-file installation progress.'}
+if([string]$tx.Status -eq 'Prepared' -and @($tx.Files|Where-Object{[string]$_.InstallProgress -ne 'Pending'}).Count -ne 0){throw 'Prepared transaction has non-pending per-file installation progress.'}
 $tx.Status='RollingBack'
 $tx.RollingBackAtUtc=[DateTime]::UtcNow.ToString('o')
 $transactionPath=$selected.Path
