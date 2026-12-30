@@ -122,7 +122,8 @@ $stageRoot=Join-Path $stagingBase $installId
 [void](Ensure-BaselineDemoDirectory -Path $backupFiles)
 [void](Ensure-BaselineDemoDirectory -Path $stageRoot)
 $fileRecords=New-Object System.Collections.ArrayList
-$transactionPath=Join-Path $transactionDirectory 'transaction.json'
+$transaction.TransactionIdentitySha256=Get-BaselineDemoTransactionIdentitySha256 -Transaction $transaction
+    $transactionPath=Join-Path $transactionDirectory 'transaction.json'
 $transaction=$null
 try{
     foreach($relative in $expectedPaths){
