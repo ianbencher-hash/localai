@@ -5,8 +5,10 @@
 **Target demonstration window:** 2027-01-03 to 2027-01-04 (owner-stated target: approximately 4–5 days)  
 **Repository:** `ianbencher-hash/localai`  
 **Branch:** `baseline-qwen-chat-rpg-2026-12-29`  
-**Exact starting head:** `509a363c956faf5262f139dd26549aa8081e452c`  
-**Accepted Qwen chat source ancestor:** `0e7a6c3e71adb3b00257f99ff5cf581f9f872cde`
+**Original order snapshot head:** `509a363c956faf5262f139dd26549aa8081e452c` (superseded; do not use as the implementation pin)  
+**Accepted implementation start head per PM Decision 87 receipt:** `e8620bdbfbfa4920a6294472427f18f99350946e`  
+**Accepted Qwen chat source ancestor:** `0e7a6c3e71adb3b00257f99ff5cf581f9f872cde`  
+**Required operating protocol:** [Option C handoffs, department routing and rolling 40-hour goal control](BASELINE_WORKSTREAM_OPERATING_PROTOCOL_OPTION_C_AND_40H_GOAL_2026-12-30.md). Every department must use the routing and goal-check rules in that protocol.
 
 ## 1. Mission and delivery promise
 
@@ -174,29 +176,48 @@ Do not modify:
 
 Do not merge or release.
 
-## 9. Department ownership and sequence
+## 9. Department ownership, routing and sequence
 
-### Design — requirements lock
-Deliverable: confirm the RPG first-demo acceptance contract and the preserved specialist/support-role backlog against this order. Design may identify conflicts, but cannot expand the first-demo scope without PM review.
+Read this order together with [BASELINE_WORKSTREAM_OPERATING_PROTOCOL_OPTION_C_AND_40H_GOAL_2026-12-30.md](BASELINE_WORKSTREAM_OPERATING_PROTOCOL_OPTION_C_AND_40H_GOAL_2026-12-30.md). That protocol is mandatory for every department and commissioned owner on this workstream.
 
-### Order Management — tracking
-Track one work item per ordered stage with exact owner/department, branch/head, dependency, deliverable, prohibited scope, stop condition and acceptance status. Do not report a planned item as implemented; do not silently merge Design, Engineering and QC acceptance into one status.
+### Department responsibilities
 
-### Engineering — bounded implementation
-Start at exact branch head `509a363c956faf5262f139dd26549aa8081e452c`.
+- **PM:** Owns scope, order, priority, commissioning, acceptance and authorization. PM reviews incoming handoffs and issues the next order; it is not a separate external worker to whom PM assigns its own preparation.
+- **Design:** Confirms requirements, architecture, role boundaries and acceptance criteria. It preserves broader specialist/support-role intent as backlog and returns scope decisions to PM.
+- **Order Management (OM):** Tracks each bounded stage with exact owner, recipient, branch/head, dependency, deliverable, evidence, prohibited scope, stop condition and acceptance status. OM routes work but does not grant technical acceptance.
+- **Engineering:** Owns technical analysis, source-level feasibility, integration constraints and technical integrity. It may own source/CI completion when explicitly named in the active order.
+- **Implementations:** A separately commissioned delivery department hired/assigned by PM for bounded implementation work. It executes only the named source/package changes, tests and rollback duties. Each order must say whether Engineering or Implementations is the actual execution owner; do not infer a transfer between them.
+- **Benchmarking:** Owns benchmark methodology, workload/scene definitions, model/runtime measurement and analysis for specifically authorized experiments. Benchmark results inform PM/Design but do not replace source acceptance, QC or target qualification outside the tested experiment.
+- **QC:** Independently verifies the exact submitted head and artifact, Windows PowerShell 5.1 compatibility, tests, persistence/idempotency, context/state/agency invariants, hard boundaries and rollback. Engineering/Implementations cannot self-approve through QC.
+- **Executioner:** Legacy department label. For the current baseline workstream, Implementations is the default commissioned delivery department and Executioner is not a default assignee. This does not imply that every historical Executioner responsibility or record has been migrated. Reactivation requires an explicit PM order defining the bounded function and its relationship to Benchmarking and Implementations.
 
-1. Context profile contract and synthetic tests.
-2. Versioned campaign schema, append-only events, save/load and rebuildable state projection.
-3. Qwen RPG turn assembly/entry, structured proposals and deterministic commit/confirmation.
-4. Demo regression fixture and reversible installer/package.
+The exact owner named in the latest PM order controls. This paragraph does not reassign the current PM87 source/CI work from its named owner.
 
-Engineering must stop after submitting source, tests and handoff evidence for PM review. No target installation/runtime tests or target profile restarts are included in this source order.
+### Ordered sequence
 
-### QC — independent acceptance
-QC checks the exact source head and complete changed-file list, Windows PowerShell 5.1 parsing, synthetic tests, persistence/idempotency, context profile invariants, no-dispatch behavior on mismatch, state authority, NPC knowledge isolation, player agency, token-budget accounting and rollback path. QC must independently inspect false-PASS/semantic-vs-mechanical boundaries. An Engineering green check is not QC acceptance.
+1. **Design — requirements lock:** confirm the first-demo acceptance contract and preserved specialist/support-role backlog against this order. Return conflicts to PM; do not expand first-demo scope unilaterally.
+2. **Order Management — tracking:** split the work into bounded items with named owner, named receiving chat, branch/head, dependency, deliverable, evidence, stop condition and Option C return route.
+3. **Engineering or Implementations — bounded execution:** the order must name exactly one accountable source/package owner. For the current PM87 workstream, follow the named owner in the latest order/PM amendment. Work only on the authorized branch and exact source boundary. Submit source, tests, package and full handoff evidence.
+4. **QC — independent acceptance:** inspect the exact final submitted commit and artifact hashes. Re-run or verify the required source/CI and semantic checks independently. If defects are found, return them through PM/OM to the named implementer; check the corrected exact head afterward.
+5. **Benchmarking — only when separately ordered:** execute only the specified benchmark/evaluation experiment and report its exact environment, workload, raw evidence and limits. Do not insert broad benchmarking into the source/CI critical path without PM authorization.
+6. **PM — acceptance and next authorization:** review exact source/CI/QC evidence. Only after acceptance may PM issue a separate owner-facing target-install and OMEN runtime test procedure. No merge or release is implied.
 
-### PM — review and release decision
-PM reviews exact branch/source/CI/QC evidence. Only after acceptance does PM issue a separate owner-facing target-install and OMEN runtime test procedure. No merge or release is implied.
+### Mandatory Option C and human routing
+
+Every department leaving a work item must produce the standard Option C handoff defined in the operating protocol. At minimum it must state: disposition; one executable next action; authority; exact source identity and changed files; prior evidence and what it does not prove; deliverable plus hashes; preserve/control/stop conditions; accountable owner; and the goal check.
+
+It must also contain these literal routing fields:
+
+- **Human controller — GIVE THIS HANDOFF TO:** [one exact receiving chat/department/owner].
+- **Purpose at destination:** [the one decision or action expected].
+
+For an Engineering or Implementations return on this baseline workstream, the default recipient is the **active Project Manager chat**. PM then issues the separate QC work order when the submission is ready. The owner in the handoff may still be Engineering or Implementations; owner and recipient are different fields. Do not make the human controller infer the destination or broadcast the handoff to all departments.
+
+### Rolling goal check
+
+Every order, department start response, milestone receipt and Option C handoff must repeat the goal anchor and state: (1) which demonstrator acceptance item it advances/protects; (2) the next observable proof; (3) the critical-path dependency it unlocks; (4) what is deliberately deferred; and (5) effort estimate/actuals where evidenced plus calendar risk to Jan 3–4.
+
+Maintain a rolling forecast of the next approximately **40 aggregate team working-hours**. It is a forward-looking effort horizon, not a new deadline or assumed capacity. Keep it separate from the Jan 3–4 calendar target. Do not invent consumed/remaining hours; establish an evidence-backed baseline before reporting totals. Refresh the forecast after each major handoff, failed gate, scope change or vertical-slice milestone. Every checkpoint must say what visible demo state the next ~40 team-hours are expected to produce and what can be cut without weakening the core acceptance contract.
 
 ## 10. 4–5 day delivery priorities
 
@@ -229,3 +250,5 @@ Stop and report a blocker rather than broaden scope if:
 - a failure path invents an assistant answer or automatically retries an ambiguous generation.
 
 The first demo is successful when the user can visibly operate both modes and demonstrate persistent, auditable RPG state. It is not measured by the number of models or stages in a diagram.
+
+The goal and routing requirements in the operating protocol remain mandatory at every subsequent department transition. A department handoff that omits the named human recipient or the rolling goal check is incomplete and must be returned for correction.
