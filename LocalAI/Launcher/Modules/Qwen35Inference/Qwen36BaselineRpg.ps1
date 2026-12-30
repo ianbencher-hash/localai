@@ -228,6 +228,7 @@ function Invoke-Qwen36RpgTurn {
         }
         throw
     }
+    if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Validating complete RPG response';ElapsedSeconds=0;GeneratedCharacters=0})}
     if([string]$result.FinishReason -cne 'stop'){
         [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=[string]$result.RequestId;FinishReason=[string]$result.FinishReason;Reason='Generation did not finish with stop; output is not accepted as a complete RPG turn.';NoAutomaticRetry=$true}) -OperationId ('rpg-turn-incomplete-'+$turnId) -BasePath $BasePath)
         throw ('RPG turn output is incomplete (finish_reason='+[string]$result.FinishReason+'). It was saved in the conversation but not accepted into the campaign ledger.')
@@ -248,6 +249,7 @@ function Invoke-Qwen36RpgTurn {
         [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=[string]$result.RequestId;Reason='Narration appears to author an unstated Dalen action or dialogue.';AgencyMatches=@($agency.Matches);ResponseSha256=[string]$result.ResponseSha256;NoAutomaticRetry=$true}) -OperationId ('rpg-turn-agency-rejected-'+$turnId) -BasePath $BasePath)
         throw ('Narration rejected by player-agency gate: '+(@($agency.Matches)-join ', '))
     }
+    if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Saving validated campaign ledger';ElapsedSeconds=0;GeneratedCharacters=0})}
     [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnCompleted' -Data ([ordered]@{
         TurnId=$turnId
         TurnNumber=$turnNumber
@@ -290,6 +292,7 @@ function Invoke-Qwen36RpgTurn {
     foreach($proposal in $proposals){
         [void]$stored.Add((Store-Qwen36RpgStateProposal -CampaignId $CampaignId -Proposal $proposal -BasePath $BasePath))
     }
+    if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Campaign ledger saved';ElapsedSeconds=0;GeneratedCharacters=0})}
     return [pscustomobject]@{
         CampaignId=$CampaignId
         TurnId=$turnId
