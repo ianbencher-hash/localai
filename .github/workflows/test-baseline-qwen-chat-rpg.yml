@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - baseline-qwen-chat-rpg-2026-12-29
+      - baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix
     paths:
       - "LocalAI/Launcher/Modules/Qwen35Inference/**"
       - "LocalAI/Tools/BaselineDemo/**"
@@ -14,6 +15,7 @@ on:
   pull_request:
     branches:
       - baseline-qwen-chat-rpg-2026-12-29
+      - baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix
 
 permissions:
   contents: read
@@ -92,24 +94,24 @@ jobs:
       - name: Build hash-closed Baseline Qwen RPG demo kit
         shell: powershell
         run: |
-          $output = Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.1'
+          $output = Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.2'
           & ".\LocalAI\Tools\BaselineDemo\Build-BaselineDemoKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) { throw ("Baseline demo package build failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload Baseline Qwen RPG demo kit and external SHA-256 receipt
         uses: actions/upload-artifact@v4
         with:
-          name: Baseline_Qwen_RPG_Demo_Kit_v0.1.1
+          name: Baseline_Qwen_RPG_Demo_Kit_v0.1.2
           path: |
-            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.1.zip
-            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.1.zip.sha256.txt
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.2.zip
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.2.zip.sha256.txt
           if-no-files-found: error
           compression-level: 0
 
-      - name: Enforce PM Decision 92 package-only source boundary
+      - name: Enforce PM Decision 101 package-only source boundary
         shell: powershell
         run: |
-          $parent = "2f3d291239d12f8c8a8fcde63adb7b531e1f9792"
+          $parent = "4fec072e6a7696074ccc14cc8c2d9d76919d95d"
           $allowed = @(
             ".github/workflows/test-baseline-qwen-chat-rpg.yml",
             "LocalAI/Tools/BaselineDemo/BaselineDemoFilesystem.ps1",
