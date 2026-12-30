@@ -212,3 +212,22 @@ function Read-BaselineDemoJsonSafe {
     [void](Assert-BaselineDemoNoReparsePoints -Path $Path)
     return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop)
 }
+
+function Remove-BaselineDemoDirectoryTreeSafe {
+    param([Parameter(Mandatory=$true)][string]$Path)
+    $full=Get-BaselineDemoCanonicalPath -Path $Path
+    [void](Assert-BaselineDemoNoReparsePoints -Path $full)
+    if(-not [System.IO.Directory]::Exists($full)){return}
+    $items=@(Get-ChildItem -LiteralPath $full -Force -ErrorAction Stop)
+    foreach($item in $items){
+        $child=[System.IO.Path]::GetFullPath($item.FullName)
+        [void](Assert-BaselineDemoNoReparsePoints -Path $child)
+        if(($item.Attributes -band [System.IO.FileAttributes]::Directory) -ne 0){
+            Remove-BaselineDemoDirectoryTreeSafe -Path $child
+        }else{
+            Remove-BaselineDemoFileSafe -Path $child
+        }
+    }
+    [void](Assert-BaselineDemoNoReparsePoints -Path $full)
+    [System.IO.Directory]::Delete($full,$false)
+}
