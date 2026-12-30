@@ -181,8 +181,8 @@ function Invoke-Qwen36RpgTurn {
     $packet=Get-Qwen36RpgContextPacket -Campaign $campaign -CurrentTurnEvent $playerEvent
     $sourceReasons=New-Object System.Collections.ArrayList
     foreach($sourceId in @($packet.IncludedSourceEventIds)){
-        $isCanonical=@($packet.ReferencedStateSourceEventIds -contains [string]$sourceId).Count -gt 0
-        $isRecent=@($packet.RecentSourceWindowEventIds -contains [string]$sourceId).Count -gt 0
+        $isCanonical=($packet.ReferencedStateSourceEventIds -contains [string]$sourceId)
+        $isRecent=($packet.RecentSourceWindowEventIds -contains [string]$sourceId)
         $reason=if($isCanonical -and $isRecent){'CanonicalStateReferenceAndRecentSourceWindow'}elseif($isCanonical){'CanonicalStateReference'}else{'RecentSourceWindow'}
         [void]$sourceReasons.Add([ordered]@{EventId=[string]$sourceId;Reason=$reason})
     }
