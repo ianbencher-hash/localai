@@ -179,7 +179,26 @@ function Invoke-Qwen36RpgTurn {
     $playerEvent=Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId=$turnId;TurnNumber=$turnNumber;PlayerText=$PlayerText;Actor='UserControlledDalen'}) -OperationId ('player-turn-prepared-'+$turnId) -BasePath $BasePath
     $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
     $packet=Get-Qwen36RpgContextPacket -Campaign $campaign -CurrentTurnEvent $playerEvent
-    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'RpgContextPacketPrepared' -Data ([ordered]@{TurnId=$turnId;PacketVersion=$packet.PacketVersion;PacketSha256=$packet.PacketSha256;IncludedSourceEventIds=@($packet.IncludedSourceEventIds);ExcludedSourceEventIds=@($packet.ExcludedSourceEventIds);ExcludedReason=$packet.ExcludedReason;RecentHistoryCount=@($packet.History).Count}) -OperationId ('rpg-context-packet-'+$turnId) -BasePath $BasePath)
+    $sourceReasons=New-Object System.Collections.ArrayList
+    foreach($sourceId in @($packet.IncludedSourceEventIds)){
+        $isCanonical=@($packet.ReferencedStateSourceEventIds -contains [string]$sourceId).Count -gt 0
+        $isRecent=@($packet.RecentSourceWindowEventIds -contains [string]$sourceId).Count -gt 0
+        $reason=if($isCanonical -and $isRecent){'CanonicalStateReferenceAndRecentSourceWindow'}elseif($isCanonical){'CanonicalStateReference'}else{'RecentSourceWindow'}
+        [void]$sourceReasons.Add([ordered]@{EventId=[string]$sourceId;Reason=$reason})
+    }
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'RpgContextPacketPrepared' -Data ([ordered]@{
+        TurnId=$turnId
+        PacketVersion=$packet.PacketVersion
+        PacketSha256=$packet.PacketSha256
+        IncludedSourceEventIds=@($packet.IncludedSourceEventIds)
+        ReferencedStateSourceEventIds=@($packet.ReferencedStateSourceEventIds)
+        RecentSourceWindowEventIds=@($packet.RecentSourceWindowEventIds)
+        IncludedSourceEventReasons=@($sourceReasons.ToArray())
+        ExcludedSourceEventIds=@($packet.ExcludedSourceEventIds)
+        ExcludedReason=$packet.ExcludedReason
+        SelectionPolicy='Recent24EventsPlusAllCanonicalProjectionSourceReferences'
+        RecentHistoryCount=@($packet.History).Count
+    }) -OperationId ('rpg-context-packet-'+$turnId) -BasePath $BasePath)
     try{
         $sendArgs=@{
             ConversationId=[string]$campaign.Metadata.ConversationId
@@ -236,8 +255,25 @@ function Invoke-Qwen36RpgTurn {
         ContextPacketSha256=[string]$packet.PacketSha256
         PlayerTurnEventId=[string]$playerEvent.EventId
         InputTokens=[int]$result.InputTokens
+        ActualPromptTokens=[int]$result.InputTokens
+        OutputTokens=$result.OutputTokens
         ContextTokens=[int]$result.ContextTokens
         ContextProfileId=[string]$result.ContextProfileId
+        ContextBudget=[ordered]@{
+            RequestedOutputTokens=[int]$result.Budget.RequestedOutputTokens
+            TemplateReserveTokens=[int]$result.Budget.TemplateReserveTokens
+            SafetyMarginTokens=[int]$result.Budget.SafetyMarginTokens
+            RequiredTokens=[int]$result.Budget.RequiredTokens
+            ContextTokens=[int]$result.Budget.ContextTokens
+            RemainingTokens=[int]$result.Budget.RemainingTokens
+            Fits=[bool]$result.Budget.Fits
+        }
+        ContextPacketVersion=[int]$packet.PacketVersion
+        IncludedSourceEventIds=@($packet.IncludedSourceEventIds)
+        ReferencedStateSourceEventIds=@($packet.ReferencedStateSourceEventIds)
+        RecentSourceWindowEventIds=@($packet.RecentSourceWindowEventIds)
+        ExcludedSourceEventIds=@($packet.ExcludedSourceEventIds)
+        ExcludedReason=[string]$packet.ExcludedReason
         FinishReason=[string]$result.FinishReason
     }) -OperationId ('rpg-turn-completed-'+$turnId) -BasePath $BasePath)
     $stored=New-Object System.Collections.ArrayList
@@ -255,6 +291,8 @@ function Invoke-Qwen36RpgTurn {
         ContextTokens=[int]$result.ContextTokens
         ContextProfileId=[string]$result.ContextProfileId
         ContextPacketSha256=[string]$packet.PacketSha256
+        ContextBudget=$result.Budget
+        OutputTokens=$result.OutputTokens
     }
 }
 
