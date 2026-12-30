@@ -245,6 +245,8 @@ function Get-Qwen36RpgCampaignProjection {
                     InputTokens=[int](Get-Qwen36RpgField $d 'InputTokens' 0)
                     ActualPromptTokens=[int](Get-Qwen36RpgField $d 'ActualPromptTokens' 0)
                     OutputTokens=(Get-Qwen36RpgField $d 'OutputTokens' $null)
+                    ActualCompletionTokensReported=[bool](Get-Qwen36RpgField $d 'ActualCompletionTokensReported' ($null -ne (Get-Qwen36RpgField $d 'OutputTokens' $null)))
+                    ActualCompletionTokens=(Get-Qwen36RpgField $d 'ActualCompletionTokens' (Get-Qwen36RpgField $d 'OutputTokens' $null))
                     ContextTokens=[int](Get-Qwen36RpgField $d 'ContextTokens' 0)
                     ContextProfileId=[string](Get-Qwen36RpgField $d 'ContextProfileId' '')
                     ContextBudget=(Get-Qwen36RpgField $d 'ContextBudget' $null)

@@ -171,7 +171,7 @@ try {
     $afterTurn1=Get-Qwen36RpgCampaign -CampaignId $turnCampaign.Metadata.CampaignId -BasePath $root
     Assert-True ($afterTurn1.Projection.TurnNumber -eq 1 -and $afterTurn1.Events.EventType -contains 'CampaignTurnCompleted') 'Accepted RPG turn is durably persisted in the campaign event ledger.'
     $completedTurnEvent=@($afterTurn1.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted'})[-1]
-    Assert-True ([int]$completedTurnEvent.Data.InputTokens -eq 256 -and [int]$completedTurnEvent.Data.OutputTokens -eq 32) 'RPG event ledger records actual prompt and completion token usage.'
+    Assert-True ([int]$completedTurnEvent.Data.InputTokens -eq 256 -and [int]$completedTurnEvent.Data.OutputTokens -eq 32 -and [bool]$completedTurnEvent.Data.ActualCompletionTokensReported -and [int]$completedTurnEvent.Data.ActualCompletionTokens -eq 32) 'RPG journal records actual completion usage distinctly from cap.'
     Assert-True ([int]$script:lastRpgCompletionRequest.max_tokens -ge 8192 -and [int]$script:lastRpgCompletionRequest.chat_template_kwargs.thinking_budget -le 16384) 'RPG request preserves at least the configured visible response floor and caps thinking separately.'
     Assert-True ([int]$completedTurnEvent.Data.ContextBudget.RequiredTokens -le [int]$completedTurnEvent.Data.ContextBudget.ContextTokens -and [bool]$completedTurnEvent.Data.ContextBudget.Fits) 'RPG event ledger records a fitting context budget with reserves.'
     $packetEvent=@($afterTurn1.Events|Where-Object{$_.EventType -eq 'RpgContextPacketPrepared'})[-1]
@@ -206,6 +206,51 @@ try {
     Assert-True ($unknown.Projection.Status -eq 'OutcomeUnknown') 'Campaign becomes OutcomeUnknown after an ambiguous committed request.'
     Assert-Throws { Invoke-Qwen36RpgTurn -CampaignId $turnCampaign.Metadata.CampaignId -PlayerText 'Do not replay.' -StatePath 'synthetic-runtime.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $completionTransport } 'Campaign refuses new generation while a prior outcome is unresolved.'
 
+    Assert-True ((Get-Qwen36RpgConsoleInputKind -InputText '/menu') -ceq 'Menu') 'Exact /menu opens controls.'
+    Assert-True ((Get-Qwen36RpgConsoleInputKind -InputText '/back') -ceq 'Back') 'Exact /back returns to RPG parent.'
+    Assert-True ((Get-Qwen36RpgConsoleInputKind -InputText '0') -ceq 'Back') 'Exact 0 returns to RPG parent.'
+    Assert-True ((Get-Qwen36RpgConsoleInputKind -InputText '0 ') -ceq 'Action') 'Whitespace variants remain player text.'
+    Assert-True ((Get-Qwen36RpgConsoleInputKind -InputText '/back please') -ceq 'Action') 'No command prefix parsing.'
+    Assert-True ((Get-Qwen36RpgConsoleInputKind -InputText '/Menu') -ceq 'Action') 'Command matching is case-sensitive.'
+    Assert-True ((Get-Qwen36RpgConsoleInputKind -InputText '   ') -ceq 'Empty') 'Whitespace-only input does not dispatch.'
+    Assert-True ((Get-Qwen36RpgCompletionUsageLabel -OutputTokens 32) -ceq 'actual completion tokens 32') 'RPG labels actual completion usage separately.'
+    Assert-True ((Get-Qwen36RpgCompletionUsageLabel -OutputTokens $null) -ceq 'actual completion tokens not reported') 'RPG does not infer usage from cap.'
+
+    $displayCampaign=New-Qwen36RpgCampaign -CampaignName 'Location display fixture' -ConversationId (New-Qwen36Conversation -BasePath $root -ContextTokens 16384).Metadata.ConversationId -ContextTokens 16384 -BasePath $root
+    $script:displayLines=New-Object System.Collections.ArrayList
+    function Write-Host { param([AllowNull()][object]$Object,[ConsoleColor]$ForegroundColor,[switch]$NoNewline) [void]$script:displayLines.Add([string]$Object) }
+    try { Show-Qwen36RpgCampaignState -Campaign (Get-Qwen36RpgCampaign -CampaignId $displayCampaign.Metadata.CampaignId -BasePath $root) }
+    finally { Remove-Item Function:\Write-Host -ErrorAction SilentlyContinue }
+    $locationLines=@($script:displayLines|Where-Object{$_ -like 'Current location:*'})
+    Assert-True ($locationLines.Count -eq 1 -and $locationLines[0] -ceq 'Current location: UNKNOWN') 'Current location appears once and Unknown is preserved.'
+
+    $consoleConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 16384
+    $consoleCampaign=New-Qwen36RpgCampaign -CampaignName 'Immediate continuation fixture' -ConversationId $consoleConversation.Metadata.ConversationId -ContextTokens 16384 -BasePath $root
+    $script:consoleInputQueue=New-Object System.Collections.Queue
+    foreach($value in @('I examine the controller log.','I ask Leena about the postponed flush.','/menu','2','3','1','/back')){$script:consoleInputQueue.Enqueue($value)}
+    $script:consoleReadPrompts=New-Object System.Collections.ArrayList
+    $script:consoleTurnInputs=New-Object System.Collections.ArrayList
+    $script:consoleReviewCalls=0
+    $script:consoleRebuildCalls=0
+    function Read-Host { param([string]$Prompt) [void]$script:consoleReadPrompts.Add($Prompt); if($script:consoleInputQueue.Count -eq 0){throw ('Unexpected prompt: '+$Prompt)}; return [string]$script:consoleInputQueue.Dequeue() }
+    function Invoke-Qwen36RpgTurn {
+        param($CampaignId,$PlayerText,$StatePath,$ApiBaseUri,$ApiModelId,$BasePath,$ProgressCallback)
+        [void]$script:consoleTurnInputs.Add([string]$PlayerText)
+        return [pscustomobject]@{TurnNumber=$script:consoleTurnInputs.Count;Narration='Synthetic NPC response.';InputTokens=100;OutputTokens=32;Proposals=@();ContextBudget=[pscustomobject]@{EffectiveOutputTokens=1024;RequestedOutputTokens=2048;ThinkingBudgetTokens=256;VisibleResponseAllowanceTokens=768};ElapsedSeconds=1.25;ContextTokens=16384;ContextProfileId='CTX16384'}
+    }
+    function Review-Qwen36RpgPendingProposals {param([string]$CampaignId,[string]$BasePath='') $script:consoleReviewCalls++}
+    function Save-Qwen36RpgCampaignProjection {param([string]$CampaignId,[string]$BasePath='') $script:consoleRebuildCalls++; return [pscustomobject]@{Status='Fresh'}}
+    Invoke-Qwen36RpgCampaignConsole -CampaignId $consoleCampaign.Metadata.CampaignId -StatePath 'synthetic-runtime.json' -Runtime ([pscustomobject]@{ContextTokens=16384;ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL'}) -BasePath $root
+    Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue
+    Assert-True ($script:consoleTurnInputs.Count -eq 2 -and $script:consoleTurnInputs[0] -ceq 'I examine the controller log.' -and $script:consoleTurnInputs[1] -ceq 'I ask Leena about the postponed flush.') 'Second player action reaches the turn handler immediately after first turn.'
+    Assert-True ($script:consoleReviewCalls -eq 1 -and $script:consoleRebuildCalls -eq 1) 'Menu controls route review and projection rebuild.'
+    Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -match 'Press Enter'}).Count -eq 0) 'No post-turn Enter pause consumes the next action.'
+    Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -match '/menu controls; /back or 0 returns'}).Count -eq 4) 'Dalen prompt resumes immediately after successful turns and controls.'
+
+    $script:consoleInputQueue=New-Object System.Collections.Queue
+    $script:consoleInputQueue.Enqueue('0')
+    Invoke-Qwen36RpgCampaignConsole -CampaignId $consoleCampaign.Metadata.CampaignId -StatePath 'synthetic-runtime.json' -Runtime ([pscustomobject]@{ContextTokens=16384;ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL'}) -BasePath $root
+    Assert-True ($script:consoleTurnInputs.Count -eq 2) 'The active-prompt 0 alias returns without dispatching another turn.'
     Write-Host 'BASELINE QWEN36 RPG CAMPAIGN TESTS PASS' -ForegroundColor Green
     Write-Host ('RPG_ASSERTION_COUNT: '+$assertions)
     exit 0

@@ -457,6 +457,13 @@ try{
     Assert-True ($resolved.Status -eq 'Admitted') 'Explicit no-retry acknowledgement reopens the generation lane.'
     Complete-Qwen36InteractiveLease -Lease $resolved.Lease -Outcome RejectedBeforeDispatch -Reason 'Synthetic unknown-outcome recovery cleanup.'
 
+    Assert-True (Test-Qwen36ChatReturnCommand -InputText '/back') 'Chat /back returns to the parent menu.'
+    Assert-True (Test-Qwen36ChatReturnCommand -InputText '0') 'Chat 0 is an exact return alias.'
+    Assert-True (-not (Test-Qwen36ChatReturnCommand -InputText '0 ')) 'Chat input is not trimmed for command matching.'
+    Assert-True (-not (Test-Qwen36ChatReturnCommand -InputText '/back please')) 'Chat does not parse command prefixes.'
+    Assert-True (-not (Test-Qwen36ChatReturnCommand -InputText '/BACK')) 'Chat command matching is case-sensitive.'
+    Assert-True ((Get-Qwen36ChatCompletionUsageLabel -OutputTokens 32) -ceq 'actual completion tokens 32') 'Chat actual usage is shown separately from cap.'
+    Assert-True ((Get-Qwen36ChatCompletionUsageLabel -OutputTokens $null) -ceq 'actual completion tokens not reported') 'Chat missing usage is not represented as zero.'
     Write-Host 'BASELINE QWEN36 CHAT/PERSISTENCE TESTS PASS' -ForegroundColor Green
     Write-Host ('BASELINE_ASSERTION_COUNT: '+$assertions)
     exit 0

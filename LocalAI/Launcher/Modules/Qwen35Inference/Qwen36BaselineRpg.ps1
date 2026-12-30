@@ -262,6 +262,8 @@ function Invoke-Qwen36RpgTurn {
         InputTokens=[int]$result.InputTokens
         ActualPromptTokens=[int]$result.InputTokens
         OutputTokens=$result.OutputTokens
+        ActualCompletionTokensReported=($null -ne $result.OutputTokens)
+        ActualCompletionTokens=$result.OutputTokens
         ContextTokens=[int]$result.ContextTokens
         ContextProfileId=[string]$result.ContextProfileId
         ContextBudget=[ordered]@{
@@ -307,6 +309,8 @@ function Invoke-Qwen36RpgTurn {
         ContextPacketSha256=[string]$packet.PacketSha256
         ContextBudget=$result.Budget
         OutputTokens=$result.OutputTokens
+        ActualCompletionTokensReported=($null -ne $result.OutputTokens)
+        ActualCompletionTokens=$result.OutputTokens
         ElapsedSeconds=$result.ElapsedSeconds
         HttpStatus=$result.HttpStatus
         FinishReason=$result.FinishReason
@@ -350,6 +354,19 @@ function Review-Qwen36RpgPendingProposals {
     }
 }
 
+function Get-Qwen36RpgConsoleInputKind {
+    param([AllowNull()][string]$InputText)
+    if($InputText -ceq '/menu'){return 'Menu'}
+    if($InputText -ceq '/back' -or $InputText -ceq '0'){return 'Back'}
+    if([string]::IsNullOrWhiteSpace($InputText)){return 'Empty'}
+    return 'Action'
+}
+function Get-Qwen36RpgCompletionUsageLabel {
+    param([AllowNull()]$OutputTokens)
+    $value=[string]$OutputTokens
+    if($value -notmatch '^\d+$'){return 'actual completion tokens not reported'}
+    return ('actual completion tokens '+$value)
+}
 function Show-Qwen36RpgCampaignState {
     param([Parameter(Mandatory=$true)]$Campaign)
     $p=$Campaign.Projection
@@ -361,7 +378,6 @@ function Show-Qwen36RpgCampaignState {
     if(@($p.Inventory).Count -eq 0){Write-Host 'Inventory: UNKNOWN / no confirmed items'}else{foreach($item in $p.Inventory){Write-Host ('  '+$item.Quantity+' x '+$item.Name+' ('+$item.Owner+')')}}
     if([string]$p.ChronologyStatus -eq 'Unknown'){Write-Host 'In-world chronology: UNKNOWN'}else{Write-Host ('In-world chronology: '+@($p.Chronology).Count+' confirmed event records')}
     if([string]$p.CurrentInWorldTime.Status -eq 'Unknown'){Write-Host 'Current in-world time: UNKNOWN'}else{Write-Host ('Current in-world time: '+$p.CurrentInWorldTime.Value+' ('+$p.CurrentInWorldTime.Status+')')}
-    if([string]$p.CurrentLocation.Status -eq 'Unknown'){Write-Host 'Current location: UNKNOWN'}else{Write-Host ('Current location: '+$p.CurrentLocation.Value)}
     if([string]$p.InventoryStatus -eq 'Unknown'){Write-Host 'Inventory completeness: UNKNOWN'}else{Write-Host ('Inventory completeness: '+$p.InventoryStatus)}
     if([string]$p.RelationshipStatus -eq 'Unknown'){Write-Host 'Relationship coverage: UNKNOWN'}else{Write-Host ('Relationship coverage: '+$p.RelationshipStatus)}
     Write-Host ('Character position records: '+@($p.CharacterPositions).Count)
@@ -369,7 +385,43 @@ function Show-Qwen36RpgCampaignState {
     Write-Host ('Unresolved threads: '+(@($p.UnresolvedThreads|Where-Object{$_.Status -eq 'Open'}).Count))
     Write-Host ('Pending state proposals: '+(@($p.PendingProposals|Where-Object{$_.Status -eq 'PendingConfirmation'}).Count))
 }
-
+function Invoke-Qwen36RpgCampaignControls {
+    param([Parameter(Mandatory=$true)][string]$CampaignId,[string]$BasePath='')
+    while($true){
+        $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+        Write-Host ''
+        Write-Host 'CAMPAIGN CONTROLS' -ForegroundColor Cyan
+        Write-Host ' 1. Resume Dalen action / dialogue'
+        Write-Host ' 2. Review pending state proposals'
+        Write-Host ' 3. Rebuild derived state projection'
+        if([string]$campaign.Projection.Status -ceq 'OutcomeUnknown'){Write-Host ' 4. Acknowledge unknown outcome without retry'}
+        Write-Host ' 0 or /back. Return to RPG menu'
+        $choice=Read-Host 'Campaign controls'
+        if($choice -ceq '0' -or $choice -ceq '/back'){return 'Back'}
+        switch($choice){
+            '1' {return 'Resume'}
+            '2' {Review-Qwen36RpgPendingProposals -CampaignId $CampaignId -BasePath $BasePath}
+            '3' {[void](Save-Qwen36RpgCampaignProjection -CampaignId $CampaignId -BasePath $BasePath);Write-Host 'Projection rebuilt from append-only events.' -ForegroundColor Green}
+            '4' {
+                $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+                if([string]$campaign.Projection.Status -cne 'OutcomeUnknown'){Write-Host 'No unknown outcome is awaiting acknowledgement.' -ForegroundColor Yellow;continue}
+                Write-Host 'The prior generation outcome is unknown. It will not be replayed.' -ForegroundColor Yellow
+                $phrase=Read-Host 'Type exactly: I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
+                try{
+                    $unknownEvents=@($campaign.Events|Where-Object{$_.EventType -eq 'CampaignTurnOutcomeUnknown'})
+                    if($unknownEvents.Count -lt 1){throw 'Campaign is marked OutcomeUnknown but has no matching unknown-outcome event.'}
+                    $unknownRequestId=[string]$unknownEvents[$unknownEvents.Count-1].Data.RequestId
+                    if([string]::IsNullOrWhiteSpace($unknownRequestId)){throw 'Unknown-outcome event has no exact RequestId.'}
+                    Resolve-Qwen36ConversationUnknownOutcome -ConversationId ([string]$campaign.Metadata.ConversationId) -Confirmation $phrase -BasePath $BasePath
+                    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignStatusChanged' -Data ([ordered]@{Status='Active';Reason='User acknowledged the unknown prior outcome without replay.';RequestId=$unknownRequestId}) -OperationId ('campaign-unknown-ack-'+$unknownRequestId) -BasePath $BasePath)
+                    Write-Host 'Unknown outcome acknowledged. The prior request was not replayed.' -ForegroundColor Yellow
+                    return 'Resume'
+                }catch{Write-Host ('Acknowledgement failed: '+$_.Exception.Message) -ForegroundColor Red}
+            }
+            default {Write-Host 'Invalid campaign control selection.' -ForegroundColor Yellow}
+        }
+    }
+}
 function Invoke-Qwen36RpgCampaignConsole {
     param([Parameter(Mandatory=$true)][string]$CampaignId,[Parameter(Mandatory=$true)][string]$StatePath,[Parameter(Mandatory=$true)]$Runtime,[string]$BasePath='')
     $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
@@ -379,53 +431,37 @@ function Invoke-Qwen36RpgCampaignConsole {
         Show-Qwen36RpgCampaignState -Campaign $campaign
         Write-Host ''
         Write-Host ('Context profile: '+[int]$Runtime.ContextTokens+' tokens | RPG visible-response floor: 8192 tokens') -ForegroundColor DarkGray
-        Write-Host ' 1. Enter Dalen action / dialogue'
-        Write-Host ' 2. Review pending state proposals'
-        Write-Host ' 3. Rebuild derived state projection'
-        Write-Host ' 0. Return to RPG menu'
-        $choice=Read-Host 'Select'
-        switch($choice){
-            '1' {
-                if([string]$campaign.Projection.Status -eq 'OutcomeUnknown'){
-                    Write-Host 'Campaign is blocked by an unresolved generation outcome. The prior request will not be replayed.' -ForegroundColor Yellow
-                    $phrase=Read-Host 'Type exactly: I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
-                    try{
-                        $unknownEvents=@($campaign.Events|Where-Object{$_.EventType -eq 'CampaignTurnOutcomeUnknown'})
-                        if($unknownEvents.Count -lt 1){throw 'Campaign is marked OutcomeUnknown but has no matching unknown-outcome event.'}
-                        $unknownRequestId=[string]$unknownEvents[$unknownEvents.Count-1].Data.RequestId
-                        if([string]::IsNullOrWhiteSpace($unknownRequestId)){throw 'Unknown-outcome event has no exact RequestId.'}
-                        Resolve-Qwen36ConversationUnknownOutcome -ConversationId ([string]$campaign.Metadata.ConversationId) -Confirmation $phrase -BasePath $BasePath
-                        [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignStatusChanged' -Data ([ordered]@{Status='Active';Reason='User acknowledged the unknown prior outcome without replay.';RequestId=$unknownRequestId}) -OperationId ('campaign-unknown-ack-'+$unknownRequestId) -BasePath $BasePath)
-                        Write-Host 'Unknown outcome acknowledged. The prior request was not replayed.' -ForegroundColor Yellow
-                    }catch{Write-Host ('Acknowledgement failed: '+$_.Exception.Message) -ForegroundColor Red}
-                    [void](Read-Host 'Press Enter')
-                    continue
-                }
-                $playerText=Read-Host 'Dalen (your action / dialogue)'
-                if([string]::IsNullOrWhiteSpace($playerText)){continue}
-                try{
-                    $progressWatch=[System.Diagnostics.Stopwatch]::StartNew()
-                    $progressCallback={
-                        param($progressState)
-                        $elapsed=if($null -ne $progressState.PSObject.Properties['ElapsedSeconds'] -and [double]$progressState.ElapsedSeconds -gt 0){[double]$progressState.ElapsedSeconds}else{$progressWatch.Elapsed.TotalSeconds}
-                        $presentation=Get-Qwen36InteractiveProgressPresentation -ProgressState $progressState -ElapsedSeconds $progressWatch.Elapsed.TotalSeconds
-                        if($presentation.HasPercent){Write-Progress -Activity 'Qwen RPG turn' -Status $presentation.Status -PercentComplete $presentation.PercentComplete}
-                        else{Write-Progress -Activity 'Qwen RPG turn' -Status $presentation.Status}
-                    }
-                    & $progressCallback ([pscustomobject]@{Stage='Preparing RPG context';ElapsedSeconds=0;GeneratedCharacters=0})
-                    $result=Invoke-Qwen36RpgTurn -CampaignId $CampaignId -PlayerText $playerText -StatePath $StatePath -ApiBaseUri ([string]$Runtime.ApiBaseUri) -ApiModelId ([string]$Runtime.ApiModelId) -BasePath $BasePath -ProgressCallback $progressCallback
-                    Write-Progress -Activity 'Qwen RPG turn' -Completed
-                    Write-Host ''
-                    Write-Host $result.Narration -ForegroundColor Green
-                    Write-Host ('[Turn '+$result.TurnNumber+' | input '+$result.InputTokens+' | output '+$result.ContextBudget.EffectiveOutputTokens+'/'+$result.ContextBudget.RequestedOutputTokens+' | thinking '+$result.ContextBudget.ThinkingBudgetTokens+' | visible '+$result.ContextBudget.VisibleResponseAllowanceTokens+' | elapsed '+([TimeSpan]::FromSeconds([double]$result.ElapsedSeconds).ToString('c'))+' | context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
-                    if(@($result.Proposals).Count -gt 0){Write-Host ('State proposals returned: '+@($result.Proposals).Count+'; none are applied automatically.') -ForegroundColor Yellow}
-                }catch{Write-Progress -Activity 'Qwen RPG turn' -Completed;Write-Host ('RPG turn stopped: '+$_.Exception.Message) -ForegroundColor Red}
-                [void](Read-Host 'Press Enter')
+        $inputText=Read-Host 'Dalen action / dialogue (/menu controls; /back or 0 returns)'
+        $inputKind=Get-Qwen36RpgConsoleInputKind -InputText $inputText
+        if($inputKind -ceq 'Back'){return}
+        if($inputKind -ceq 'Empty'){continue}
+        if($inputKind -ceq 'Menu'){
+            $controlResult=Invoke-Qwen36RpgCampaignControls -CampaignId $CampaignId -BasePath $BasePath
+            if($controlResult -ceq 'Back'){return}
+            continue
+        }
+        if([string]$campaign.Projection.Status -cne 'Active'){
+            Write-Host ('Campaign is '+[string]$campaign.Projection.Status+'. No player action was dispatched. Use /menu to review campaign controls or acknowledge an unknown outcome.') -ForegroundColor Yellow
+            continue
+        }
+        try{
+            $progressWatch=[System.Diagnostics.Stopwatch]::StartNew()
+            $progressCallback={
+                param($progressState)
+                $presentation=Get-Qwen36InteractiveProgressPresentation -ProgressState $progressState -ElapsedSeconds $progressWatch.Elapsed.TotalSeconds
+                if($presentation.HasPercent){Write-Progress -Activity 'Qwen RPG turn' -Status $presentation.Status -PercentComplete $presentation.PercentComplete}
+                else{Write-Progress -Activity 'Qwen RPG turn' -Status $presentation.Status}
             }
-            '2' {Review-Qwen36RpgPendingProposals -CampaignId $CampaignId -BasePath $BasePath;[void](Read-Host 'Press Enter')}
-            '3' {[void](Save-Qwen36RpgCampaignProjection -CampaignId $CampaignId -BasePath $BasePath);Write-Host 'Projection rebuilt from append-only events.' -ForegroundColor Green;[void](Read-Host 'Press Enter')}
-            '0' {return}
-            default {Write-Host 'Invalid selection.' -ForegroundColor Yellow}
+            & $progressCallback ([pscustomobject]@{Stage='Preparing RPG context';ElapsedSeconds=0;GeneratedCharacters=0})
+            $result=Invoke-Qwen36RpgTurn -CampaignId $CampaignId -PlayerText $inputText -StatePath $StatePath -ApiBaseUri ([string]$Runtime.ApiBaseUri) -ApiModelId ([string]$Runtime.ApiModelId) -BasePath $BasePath -ProgressCallback $progressCallback
+            Write-Progress -Activity 'Qwen RPG turn' -Completed
+            Write-Host ''
+            Write-Host $result.Narration -ForegroundColor Green
+            Write-Host ('[Turn '+$result.TurnNumber+' | input '+$result.InputTokens+' | completion cap effective/requested '+$result.ContextBudget.EffectiveOutputTokens+'/'+$result.ContextBudget.RequestedOutputTokens+' | '+(Get-Qwen36RpgCompletionUsageLabel -OutputTokens $result.OutputTokens)+' | thinking budget '+$result.ContextBudget.ThinkingBudgetTokens+' | visible-response allowance '+$result.ContextBudget.VisibleResponseAllowanceTokens+' | template reserve 384 | safety margin 192 | elapsed '+([TimeSpan]::FromSeconds([double]$result.ElapsedSeconds).ToString('c'))+' | context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
+            if(@($result.Proposals).Count -gt 0){Write-Host ('State proposals returned: '+@($result.Proposals).Count+'; none are applied automatically.') -ForegroundColor Yellow}
+        }catch{
+            Write-Progress -Activity 'Qwen RPG turn' -Completed
+            Write-Host ('RPG turn stopped: '+$_.Exception.Message) -ForegroundColor Red
         }
     }
 }

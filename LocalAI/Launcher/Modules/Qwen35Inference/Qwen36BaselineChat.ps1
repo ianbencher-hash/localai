@@ -904,6 +904,16 @@ function Start-Qwen36ConversationConsole {
     }
 }
 
+function Test-Qwen36ChatReturnCommand {
+    param([AllowNull()][string]$InputText)
+    return ($InputText -ceq '/back' -or $InputText -ceq '0')
+}
+function Get-Qwen36ChatCompletionUsageLabel {
+    param([AllowNull()]$OutputTokens)
+    $value=[string]$OutputTokens
+    if($value -notmatch '^\d+$'){return 'actual completion tokens not reported'}
+    return ('actual completion tokens '+$value)
+}
 function Invoke-Qwen36ConversationConsole {
     param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$StatePath,[Parameter(Mandatory=$true)][string]$ApiBaseUri,[Parameter(Mandatory=$true)][string]$ApiModelId,[string]$BasePath='')
     $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
@@ -918,8 +928,8 @@ function Invoke-Qwen36ConversationConsole {
         }
     }
     while($true){
-        $inputText=Read-Host 'You ( /back to return )'
-        if($inputText -ceq '/back'){return}
+        $inputText=Read-Host 'You (/back or 0 to return)'
+        if(Test-Qwen36ChatReturnCommand -InputText $inputText){return}
         if([string]::IsNullOrWhiteSpace($inputText)){continue}
         try{
             $progressWatch=[System.Diagnostics.Stopwatch]::StartNew()
@@ -935,7 +945,7 @@ function Invoke-Qwen36ConversationConsole {
             }finally{Write-Progress -Activity 'Qwen chat turn' -Completed}
             Write-Host ''
             Write-Host $result.Text -ForegroundColor Green
-            Write-Host ('[input '+$result.InputTokens+' | output '+$result.Budget.EffectiveOutputTokens+'/'+$result.Budget.RequestedOutputTokens+' | thinking '+$result.Budget.ThinkingBudgetTokens+' | visible allowance '+$result.Budget.VisibleResponseAllowanceTokens+' | reserves 384+192 | context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
+            Write-Host ('[input '+$result.InputTokens+' | completion cap effective/requested '+$result.Budget.EffectiveOutputTokens+'/'+$result.Budget.RequestedOutputTokens+' | '+(Get-Qwen36ChatCompletionUsageLabel -OutputTokens $result.OutputTokens)+' | thinking budget '+$result.Budget.ThinkingBudgetTokens+' | visible-response allowance '+$result.Budget.VisibleResponseAllowanceTokens+' | template reserve 384 | safety margin 192 | context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
         }catch{
             Write-Host ('Chat request stopped: '+$_.Exception.Message) -ForegroundColor Red
             if([string]((Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath).Metadata.Status) -in @('OutcomeUnknown','ParityMismatch')){
