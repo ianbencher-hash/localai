@@ -6,6 +6,7 @@ on:
     branches:
       - baseline-qwen-chat-rpg-2026-12-29
       - baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix
+      - baseline-rpg-response-budget-qwen-settings-2026-12-30
     paths:
       - "LocalAI/Launcher/Modules/Qwen35Inference/**"
       - "LocalAI/Tools/BaselineDemo/**"
@@ -16,6 +17,7 @@ on:
     branches:
       - baseline-qwen-chat-rpg-2026-12-29
       - baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix
+      - baseline-rpg-response-budget-qwen-settings-2026-12-30
 
 permissions:
   contents: read
