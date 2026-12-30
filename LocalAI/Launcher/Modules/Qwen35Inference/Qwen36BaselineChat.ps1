@@ -88,6 +88,7 @@ function New-Qwen36CompletionRequest {
     if([string]::IsNullOrWhiteSpace($UserText)){throw 'User message is empty.'}
     $messages+=,[ordered]@{role='user';content=$UserText}
     $generationMessages=@([ordered]@{role='system';content=$SystemPrompt}) + @($messages)
+    $semanticProfile=Get-Qwen36InteractiveSemanticProfile
     $body=[ordered]@{
         model=$ApiModelId
         messages=@($generationMessages)
@@ -95,13 +96,13 @@ function New-Qwen36CompletionRequest {
         stream=$true
         thinking_budget=$ThinkingBudgetTokens
         chat_template_kwargs=[ordered]@{enable_thinking=$true;preserve_thinking=$true;thinking_budget=$ThinkingBudgetTokens}
-        temperature=[double](Get-Qwen36InteractiveSemanticProfile).Temperature
-        top_p=[double](Get-Qwen36InteractiveSemanticProfile).TopP
-        top_k=[int](Get-Qwen36InteractiveSemanticProfile).TopK
-        min_p=[double](Get-Qwen36InteractiveSemanticProfile).MinP
-        presence_penalty=[double](Get-Qwen36InteractiveSemanticProfile).PresencePenalty
+        temperature=[double]$semanticProfile.Temperature
+        top_p=[double]$semanticProfile.TopP
+        top_k=[int]$semanticProfile.TopK
+        min_p=[double]$semanticProfile.MinP
+        presence_penalty=[double]$semanticProfile.PresencePenalty
         frequency_penalty=0
-        repeat_penalty=[double](Get-Qwen36InteractiveSemanticProfile).RepetitionPenalty
+        repeat_penalty=[double]$semanticProfile.RepetitionPenalty
     }
     return [pscustomobject]@{Body=$body;RequestJson=(ConvertTo-Qwen36CompactJson -Value $body);Messages=@($messages)}
 }
