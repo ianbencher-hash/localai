@@ -85,7 +85,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw ("Baseline test failed with exit code {0}: {1}" -f $LASTEXITCODE, $testScript) }
           }
 
-      - name: Test reversible Baseline demo installer and rollback in disposable directories
+      - name: Test installer -File launch, reversible install and rollback in disposable directories
         shell: powershell
         run: |
           & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\Tests\Baseline\Test-BaselineDemoPackage.ps1"
