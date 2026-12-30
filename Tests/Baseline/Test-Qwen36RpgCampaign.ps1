@@ -164,7 +164,7 @@ try {
         & $OnBytesCommitted -ByteCount $requestBytes.Length
         $payload=[ordered]@{choices=@([ordered]@{message=[ordered]@{role='assistant';content=$script:fakeRpgResponse};finish_reason='stop'});usage=[ordered]@{prompt_tokens=256;completion_tokens=32}}
         $body=ConvertTo-Json -InputObject $payload -Depth 12 -Compress
-        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
+        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{};Streamed=$true;StreamComplete=$true;StreamCompletenessReason='Complete';StreamDoneReceived=$true}
     }
     $turn1=Invoke-Qwen36RpgTurn -CampaignId $turnCampaign.Metadata.CampaignId -PlayerText 'I ask the dock officer whether the cargo is cleared.' -StatePath 'synthetic-runtime.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $completionTransport
     Assert-True ($turn1.TurnNumber -eq 1 -and $turn1.Narration -like 'The dock officer*') 'One player input produces one accepted Qwen RPG turn and returns only validated narration.'
