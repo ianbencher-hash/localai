@@ -113,6 +113,12 @@ jobs:
         run: |
           $parentBranch = "baseline-qwen-chat-rpg-2026-12-29"
           $expectedParent = "4fec072e6a7696074ccc14cc8c2d9d76919d95d"
+          $isShallow = [string](git rev-parse --is-shallow-repository)
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect repository history depth." }
+          if ($isShallow.Trim() -ceq "true") {
+            & git fetch --unshallow --no-tags origin
+            if ($LASTEXITCODE -ne 0) { throw "Could not fetch complete history for the accepted PM101 baseline." }
+          }
           & git fetch --no-tags origin ("refs/heads/{0}:refs/remotes/origin/{0}" -f $parentBranch)
           if ($LASTEXITCODE -ne 0) { throw "Could not fetch the accepted PM101 baseline branch." }
           $parent = "refs/remotes/origin/" + $parentBranch
