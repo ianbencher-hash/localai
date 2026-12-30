@@ -72,7 +72,7 @@ if([int]$manifest.SchemaVersion -ne 1 -or
    [string]$manifest.PackageVersion -cne $script:RpgResponseBudgetPackageVersion -or
    [string]$manifest.SourceBranch -cne 'baseline-rpg-response-budget-qwen-settings-2026-12-30' -or
    [string]$manifest.SourceCommit -notmatch '^[0-9a-fA-F]{40}$' -or
-   [string]$manifest.AcceptedQwenSourceCommit -cne '0e7a6c3e71adb3b00257f99ff5cf581f9f872cde'){
+   [string]$manifest.AcceptedQwenSourceCommit -cne '09503076bada039b07859c9eec296a0dc9e77e11'){
     throw 'Baseline demo package identity, version, source or schema mismatch.'
 }
 $manifestHash=Get-BaselineDemoHash -Path $manifestPath
@@ -228,7 +228,7 @@ try{
     $transaction.InstalledAtUtc=[DateTime]::UtcNow.ToString('o')
     Write-BaselineDemoJsonAtomic -Path $transactionPath -Value $transaction
     Remove-BaselineDemoDirectoryTreeSafe -Path $stageRoot
-    Write-Host ('Qwen3.6 RPG response budget installed. Package v0.1.2. InstallId: '+$installId) -ForegroundColor Green
+    Write-Host ('Qwen3.6 RPG response budget installed. Package v0.1.3. InstallId: '+$installId) -ForegroundColor Green
     Write-Host ('Transaction: '+$transactionDirectory) -ForegroundColor DarkGray
     Write-Output $installId
 }catch{
