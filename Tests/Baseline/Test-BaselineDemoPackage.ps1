@@ -70,7 +70,26 @@ function Invoke-TestInstall {
     param([string]$Workspace,[string]$Package)
     $installerPath = Join-Path $Package 'Install-BaselineDemo.ps1'
     $result = @(& $installerPath -WorkspaceRoot $Workspace)
-    $id = [string]($result | Where-Object { [string]$_ -match '^[0-9a-fA-F]{32}function Invoke-TestRollback {
+    $id = [string]($result | Where-Object { [string]$_ -match '^[0-9a-fA-F]{32}$' } | Select-Object -Last 1)
+    if ($id -notmatch '^[0-9a-fA-F]{32}$') { throw 'Installer did not return a valid 32-character InstallId.' }
+    return $id
+}
+function Invoke-TestInstallFileBoundary {
+    param([string]$Workspace,[string]$Package,[string]$PackageRoot)
+    $installerPath=Join-Path $Package 'Install-BaselineDemo.ps1'
+    $powershellPath=Join-Path $PSHOME 'powershell.exe'
+    if($PSBoundParameters.ContainsKey('PackageRoot')){
+        $output=@(& $powershellPath -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installerPath -WorkspaceRoot $Workspace -PackageRoot $PackageRoot 2>&1)
+    }else{
+        $output=@(& $powershellPath -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installerPath -WorkspaceRoot $Workspace 2>&1)
+    }
+    $exitCode=$LASTEXITCODE
+    if($exitCode -ne 0){throw ('Production powershell.exe -File installer exited with code '+$exitCode+'. Output: '+($output|Out-String))}
+    $id=[string]($output|ForEach-Object{[string]$_}|Where-Object{$_ -match '^[0-9a-fA-F]{32}$'}|Select-Object -Last 1)
+    if($id -notmatch '^[0-9a-fA-F]{32}$'){throw ('Production powershell.exe -File installer returned no valid InstallId. Output: '+($output|Out-String))}
+    return $id
+}
+function Invoke-TestRollback {
     param([string]$Workspace,[string]$InstallId)
     & $script:rollback -WorkspaceRoot $Workspace -InstallId $InstallId | Out-Null
 }
