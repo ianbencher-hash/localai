@@ -759,7 +759,22 @@ function Invoke-Qwen36ConversationConsole {
         if($inputText -ceq '/back'){return}
         if([string]::IsNullOrWhiteSpace($inputText)){continue}
         try{
-            $result=Send-Qwen36ConversationTurn -ConversationId $ConversationId -UserText $inputText -StatePath $StatePath -ApiBaseUri $ApiBaseUri -ApiModelId $ApiModelId -BasePath $BasePath
+            $progressWatch=[System.Diagnostics.Stopwatch]::StartNew()
+            $progressCallback={
+                param($progressState)
+                $elapsed=if($null -ne $progressState.PSObject.Properties['ElapsedSeconds'] -and [double]$progressState.ElapsedSeconds -gt 0){[double]$progressState.ElapsedSeconds}else{$progressWatch.Elapsed.TotalSeconds}
+                $status=[string]$progressState.Stage+' | elapsed '+([TimeSpan]::FromSeconds($elapsed).ToString('hh\:mm\:ss'))
+                $percent=$null
+                if($null -ne $progressState.Prefill -and $null -ne $progressState.Prefill.PSObject.Properties['PrefillPercent']){
+                    $percent=[int]$progressState.Prefill.PrefillPercent
+                    $status+=' | prefill '+[int]$progressState.Prefill.PromptTokensProcessed+'/'+[int]$progressState.Prefill.PromptTokens
+                }elseif($null -ne $progressState.GeneratedCharacters){$status+=' | visible chars '+[int]$progressState.GeneratedCharacters}
+                if($null -ne $percent){Write-Progress -Activity 'Qwen chat turn' -Status $status -PercentComplete $percent}
+                else{Write-Progress -Activity 'Qwen chat turn' -Status $status}
+            }
+            try{
+                $result=Send-Qwen36ConversationTurn -ConversationId $ConversationId -UserText $inputText -StatePath $StatePath -ApiBaseUri $ApiBaseUri -ApiModelId $ApiModelId -BasePath $BasePath -ProgressCallback $progressCallback
+            }finally{Write-Progress -Activity 'Qwen chat turn' -Completed}
             Write-Host ''
             Write-Host $result.Text -ForegroundColor Green
             Write-Host ('[tokens '+$result.InputTokens+' + '+$result.Budget.RequestedOutputTokens+' output + 384 template reserve + 192 safety; context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
