@@ -151,11 +151,11 @@ try {
     Assert-True (-not (Test-Qwen36RpgDalenAgency -Narration 'Dalen walks into the cantina and orders a drink.').Passed) 'The agency guard rejects an unstated Dalen action.'
 
     # Full Qwen RPG turn loop with synthetic count/completion transports; no network or runtime is used.
-    $turnConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 4096 -SystemPrompt 'Synthetic RPG transcript.'
-    $turnCampaign=New-Qwen36RpgCampaign -CampaignName 'Turn loop fixture' -ConversationId $turnConversation.Metadata.ConversationId -ContextTokens 4096 -BasePath $root
+    $turnConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 16384 -SystemPrompt 'Synthetic RPG transcript.'
+    $turnCampaign=New-Qwen36RpgCampaign -CampaignName 'Turn loop fixture' -ConversationId $turnConversation.Metadata.ConversationId -ContextTokens 16384 -BasePath $root
     $script:fakeRpgResponse='{"narration":"The dock officer looks toward the sealed cargo ramp and waits for Dalen to respond.","state_proposals":[]}'
     $script:lastRpgCompletionRequest=$null
-    $runtimeValidator={param($StatePath) return [pscustomobject]@{ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ContextTokens=4096;ContextProfileId='CTX4096';Slots=1}}
+    $runtimeValidator={param($StatePath) return [pscustomobject]@{ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ContextTokens=16384;ContextProfileId='CTX16384';Slots=1}}
     $countProvider={param($ApiBaseUri,$CountRequest) return 256}
     $completionTransport={
         param($Uri,$RequestJson,$OnBytesCommitted)
@@ -172,6 +172,7 @@ try {
     Assert-True ($afterTurn1.Projection.TurnNumber -eq 1 -and $afterTurn1.Events.EventType -contains 'CampaignTurnCompleted') 'Accepted RPG turn is durably persisted in the campaign event ledger.'
     $completedTurnEvent=@($afterTurn1.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted'})[-1]
     Assert-True ([int]$completedTurnEvent.Data.InputTokens -eq 256 -and [int]$completedTurnEvent.Data.OutputTokens -eq 32) 'RPG event ledger records actual prompt and completion token usage.'
+    Assert-True ([int]$script:lastRpgCompletionRequest.max_tokens -ge 8192 -and [int]$script:lastRpgCompletionRequest.chat_template_kwargs.thinking_budget -le 16384) 'RPG request preserves at least the configured visible response floor and caps thinking separately.'
     Assert-True ([int]$completedTurnEvent.Data.ContextBudget.RequiredTokens -le [int]$completedTurnEvent.Data.ContextBudget.ContextTokens -and [bool]$completedTurnEvent.Data.ContextBudget.Fits) 'RPG event ledger records a fitting context budget with reserves.'
     $packetEvent=@($afterTurn1.Events|Where-Object{$_.EventType -eq 'RpgContextPacketPrepared'})[-1]
     Assert-True ($packetEvent.Data.SelectionPolicy -eq 'Recent24EventsPlusAllCanonicalProjectionSourceReferences' -and @($packetEvent.Data.IncludedSourceEventReasons).Count -eq @($packetEvent.Data.IncludedSourceEventIds).Count) 'RPG packet event records why each source event was included.'
