@@ -1,0 +1,344 @@
+Set-StrictMode -Version 2.0
+$ErrorActionPreference='Stop'
+
+function Get-Qwen36RpgContextPacket {
+    param([Parameter(Mandatory=$true)]$Campaign,[Parameter(Mandatory=$true)]$CurrentTurnEvent)
+    $projection=$Campaign.Projection
+    $state=[ordered]@{}
+    foreach($key in $projection.Keys){if($key -cne 'RecentTurns'){$state[$key]=$projection[$key]}}
+    $events=@($Campaign.Events)
+    $window=24
+    $included=@()
+    if($events.Count -le $window){$included=$events}else{$included=@($events[($events.Count-$window)..($events.Count-1)])}
+    $includedIds=@($included|ForEach-Object{[string]$_.EventId})
+    $sourceCatalog=New-Object System.Collections.ArrayList
+    foreach($event in $included){
+        $sourceText=Get-Qwen36RpgSourceText -Event $event
+        [void]$sourceCatalog.Add([ordered]@{EventId=[string]$event.EventId;EventType=[string]$event.EventType;AtUtc=[string]$event.AtUtc;SourceText=$sourceText})
+    }
+    $excluded=@()
+    if($events.Count -gt $window){$excluded=@($events[0..($events.Count-$window-1)]|ForEach-Object{[string]$_.EventId})}
+    $recent=@()
+    foreach($turn in @($projection.RecentTurns)){
+        $recent+=@([ordered]@{role='user';content=[string]$turn.PlayerText})
+        $recent+=@([ordered]@{role='assistant';content=[string]$turn.AssistantJson})
+    }
+    $stateJson=ConvertTo-Qwen36CompactJson -Value $state
+    $catalogJson=ConvertTo-Qwen36CompactJson -Value @($sourceCatalog.ToArray())
+    $allowedJson=ConvertTo-Qwen36CompactJson -Value $includedIds
+    $systemPrompt=@"
+You are the game master and narrator for a persistent Star Wars RPG campaign. This is Qwen-only mode. You control NPCs and the world, never the player character Dalen.
+
+PLAYER AGENCY IS ABSOLUTE:
+- The user alone authors Dalen's speech, actions, movement, decisions, intentions and inner thoughts.
+- Never write that Dalen says, does, decides, moves, thinks, feels, agrees, attacks, accepts, pays or otherwise acts unless the user explicitly stated that action in the current or established campaign source.
+- You may describe NPCs and the world reacting to the player's declared action. Do not complete an unstated action for Dalen.
+- If an outcome depends on an unstated choice, stop at the decision point and ask the user.
+
+CANONICAL STATE:
+- The JSON below is the authoritative state projection rebuilt from the append-only campaign ledger.
+- A field marked Unknown is unknown. Never invent a credit balance, inventory, current location, in-world time or relationship value.
+- The Ord Mantell meal is a historical event, not proof that the campaign's current location is Ord Mantell.
+- NPC knowledge is per-character. A fact known by Dalen or one NPC is not automatically known by another.
+- Preserve established facts, source attribution, chronology uncertainty, units, negations and disputed/unknown status.
+
+STATE PROPOSALS:
+- State changes are suggestions only. The deterministic controller validates them and the user explicitly confirms every proposal before it changes canonical state.
+- Every proposal must cite one or more allowed source event IDs and an exact evidence quote that occurs in the cited source.
+- Do not propose facts that have no source evidence. Do not assume NPC knowledge without a source.
+- Credit amounts must be positive values with explicit Debit/Credit type, payer, payee and reason. An unknown current balance stays unknown after a transaction.
+- Available source event IDs: $allowedJson
+
+OUTPUT CONTRACT:
+Return only one valid JSON object, no Markdown fences and no text outside the JSON:
+{
+  "narration": "The scene text shown to the player.",
+  "state_proposals": [
+    {
+      "operation": "SetCurrentLocation | SetCreditsBalance | RecordCreditTransaction | AddInventoryItem | RecordNpcKnowledge | SetRelationship | AddUnresolvedThread | ResolveUnresolvedThread | RecordFact",
+      "data": {},
+      "source_event_ids": ["an exact allowed event ID"],
+      "evidence_quote": "an exact substring from the cited source event"
+    }
+  ]
+}
+- Use an empty state_proposals array when no canonical state change is justified.
+- Do not use Dalen's agency as a proposal. The user controls Dalen.
+- Narration should be immersive, but facts and NPC knowledge must remain source-bounded.
+- If required information is missing, ask a question in narration and leave the relevant state Unknown.
+
+AUTHORITATIVE CAMPAIGN STATE JSON:
+$stateJson
+
+SOURCE EVENT CATALOGUE (source text shown for citation; IDs must be copied exactly):
+$catalogJson
+"@
+    $packet=[ordered]@{
+        PacketVersion=1
+        CampaignId=[string]$Campaign.Metadata.CampaignId
+        TurnEventId=[string]$CurrentTurnEvent.EventId
+        IncludedSourceEventIds=$includedIds
+        ExcludedSourceEventIds=$excluded
+        ExcludedReason='Older raw events are outside the bounded source catalogue; canonical projection facts and recent turns remain included where relevant.'
+        RecentHistoryCount=$recent.Count
+        SystemPrompt=$systemPrompt
+        History=@($recent)
+    }
+    $packetHash=Get-Qwen36Sha256Text -Text (ConvertTo-Qwen36CompactJson -Value $packet)
+    return [pscustomobject]@{
+        PacketVersion=1
+        PacketSha256=$packetHash
+        IncludedSourceEventIds=$includedIds
+        ExcludedSourceEventIds=$excluded
+        ExcludedReason=[string]$packet.ExcludedReason
+        SystemPrompt=$systemPrompt
+        History=@($recent)
+    }
+}
+
+function Test-Qwen36RpgDalenAgency {
+    param([Parameter(Mandatory=$true)][string]$Narration)
+    $pattern='(?i)\bDalen\s+(?:says|said|asks|asked|decides|decided|chooses|chose|moves|moved|walks|walked|runs|ran|takes|took|draws|drew|fires|fired|hands|handed|opens|opened|enters|entered|leaves|left|thinks|thought|feels|felt|wants|wanted|agrees|agreed|attacks|attacked|pays|paid|accepts|accepted)\b'
+    $matches=[regex]::Matches($Narration,$pattern)
+    return [pscustomobject]@{Passed=($matches.Count -eq 0);Matches=@($matches|ForEach-Object{$_.Value})}
+}
+
+function Invoke-Qwen36RpgTurn {
+    param(
+        [Parameter(Mandatory=$true)][string]$CampaignId,
+        [Parameter(Mandatory=$true)][string]$PlayerText,
+        [Parameter(Mandatory=$true)][string]$StatePath,
+        [Parameter(Mandatory=$true)][string]$ApiBaseUri,
+        [Parameter(Mandatory=$true)][string]$ApiModelId,
+        [string]$BasePath='',
+        [scriptblock]$RuntimeValidator=$null,
+        [scriptblock]$CountTokenProvider=$null,
+        [scriptblock]$CompletionTransport=$null
+    )
+    if([string]::IsNullOrWhiteSpace($PlayerText)){throw 'Player turn cannot be empty.'}
+    $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+    if([string]$campaign.Projection.Status -cne 'Active'){throw ('Campaign is not Active; current status is '+[string]$campaign.Projection.Status+'.')}
+    if([string]$campaign.Metadata.RuntimeId -cne 'RustingStrata-1.8.9-Vulkan' -or [string]$campaign.Metadata.ModelId -cne 'Qwen3.6-35B-A3B-UD-Q2_K_XL'){throw 'This demonstrator supports only Qwen3.6 on RustingStrata 1.8.9.'}
+    $turnId=[Guid]::NewGuid().ToString('N')
+    $turnNumber=[int]$campaign.Projection.TurnNumber+1
+    $playerEvent=Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId=$turnId;TurnNumber=$turnNumber;PlayerText=$PlayerText;Actor='UserControlledDalen'}) -OperationId ('player-turn-prepared-'+$turnId) -BasePath $BasePath
+    $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+    $packet=Get-Qwen36RpgContextPacket -Campaign $campaign -CurrentTurnEvent $playerEvent
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'RpgContextPacketPrepared' -Data ([ordered]@{TurnId=$turnId;PacketVersion=$packet.PacketVersion;PacketSha256=$packet.PacketSha256;IncludedSourceEventIds=@($packet.IncludedSourceEventIds);ExcludedSourceEventIds=@($packet.ExcludedSourceEventIds);ExcludedReason=$packet.ExcludedReason;RecentHistoryCount=@($packet.History).Count}) -OperationId ('rpg-context-packet-'+$turnId) -BasePath $BasePath)
+    try{
+        $sendArgs=@{
+            ConversationId=[string]$campaign.Metadata.ConversationId
+            UserText=$PlayerText
+            StatePath=$StatePath
+            ApiBaseUri=$ApiBaseUri
+            ApiModelId=$ApiModelId
+            BasePath=$BasePath
+            UseContextOverride=$true
+            SystemPromptOverride=[string]$packet.SystemPrompt
+            HistoryOverride=@($packet.History)
+        }
+        if($null -ne $RuntimeValidator){$sendArgs.RuntimeValidator=$RuntimeValidator}
+        if($null -ne $CountTokenProvider){$sendArgs.CountTokenProvider=$CountTokenProvider}
+        if($null -ne $CompletionTransport){$sendArgs.CompletionTransport=$CompletionTransport}
+        $result=Send-Qwen36ConversationTurn @sendArgs
+    }catch{
+        $failure=$_.Exception.Message
+        $conversation=Get-Qwen36Conversation -ConversationId ([string]$campaign.Metadata.ConversationId) -BasePath $BasePath
+        if([string]$conversation.Metadata.Status -eq 'OutcomeUnknown'){
+            [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=[string]$conversation.Metadata.LastRequestId;Reason=$failure;NoReplay=$true}) -OperationId ('rpg-turn-unknown-'+$turnId) -BasePath $BasePath)
+        }else{
+            [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;Reason=$failure;NoAutomaticRetry=$true}) -OperationId ('rpg-turn-rejected-'+$turnId) -BasePath $BasePath)
+        }
+        throw
+    }
+    if([string]$result.FinishReason -cne 'stop'){
+        [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=[string]$result.RequestId;FinishReason=[string]$result.FinishReason;Reason='Generation did not finish with stop; output is not accepted as a complete RPG turn.';NoAutomaticRetry=$true}) -OperationId ('rpg-turn-incomplete-'+$turnId) -BasePath $BasePath)
+        throw ('RPG turn output is incomplete (finish_reason='+[string]$result.FinishReason+'). It was saved in the conversation but not accepted into the campaign ledger.')
+    }
+    try{$parsed=ConvertFrom-Json -InputObject ([string]$result.Text) -ErrorAction Stop}
+    catch{
+        [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=[string]$result.RequestId;Reason='Response did not satisfy strict JSON output contract.';ResponseSha256=[string]$result.ResponseSha256;NoAutomaticRetry=$true}) -OperationId ('rpg-turn-invalid-json-'+$turnId) -BasePath $BasePath)
+        throw 'Qwen RPG response was not valid strict JSON. No narration or state proposal was applied; no automatic retry was made.'
+    }
+    $narration=[string](Get-Qwen36RpgField -Object $parsed -Name 'narration' -Default '')
+    $proposals=@(Get-Qwen36RpgField -Object $parsed -Name 'state_proposals' -Default @())
+    if([string]::IsNullOrWhiteSpace($narration)){
+        [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=[string]$result.RequestId;Reason='Narration field is missing or blank.';ResponseSha256=[string]$result.ResponseSha256;NoAutomaticRetry=$true}) -OperationId ('rpg-turn-empty-narration-'+$turnId) -BasePath $BasePath)
+        throw 'Qwen RPG response contained no narration. No campaign state was changed.'
+    }
+    $agency=Test-Qwen36RpgDalenAgency -Narration $narration
+    if(-not $agency.Passed){
+        [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=[string]$result.RequestId;Reason='Narration appears to author an unstated Dalen action or dialogue.';AgencyMatches=@($agency.Matches);ResponseSha256=[string]$result.ResponseSha256;NoAutomaticRetry=$true}) -OperationId ('rpg-turn-agency-rejected-'+$turnId) -BasePath $BasePath)
+        throw ('Narration rejected by player-agency gate: '+(@($agency.Matches)-join ', '))
+    }
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnCompleted' -Data ([ordered]@{
+        TurnId=$turnId
+        TurnNumber=$turnNumber
+        PlayerText=$PlayerText
+        Narration=$narration
+        AssistantJson=[string]$result.Text
+        RequestId=[string]$result.RequestId
+        ContextPacketSha256=[string]$packet.PacketSha256
+        PlayerTurnEventId=[string]$playerEvent.EventId
+        InputTokens=[int]$result.InputTokens
+        ContextTokens=[int]$result.ContextTokens
+        ContextProfileId=[string]$result.ContextProfileId
+        FinishReason=[string]$result.FinishReason
+    }) -OperationId ('rpg-turn-completed-'+$turnId) -BasePath $BasePath)
+    $stored=New-Object System.Collections.ArrayList
+    foreach($proposal in $proposals){
+        [void]$stored.Add((Store-Qwen36RpgStateProposal -CampaignId $CampaignId -Proposal $proposal -BasePath $BasePath))
+    }
+    return [pscustomobject]@{
+        CampaignId=$CampaignId
+        TurnId=$turnId
+        TurnNumber=$turnNumber
+        RequestId=[string]$result.RequestId
+        Narration=$narration
+        Proposals=@($stored.ToArray())
+        InputTokens=[int]$result.InputTokens
+        ContextTokens=[int]$result.ContextTokens
+        ContextProfileId=[string]$result.ContextProfileId
+        ContextPacketSha256=[string]$packet.PacketSha256
+    }
+}
+
+function Get-Qwen36RpgProposalSummary {
+    param([Parameter(Mandatory=$true)]$Proposal)
+    $data=$Proposal.Data
+    switch([string]$Proposal.Operation){
+        'SetCurrentLocation' {return ('Set campaign current location to '+[string]$data.Location)}
+        'SetCreditsBalance' {return ('Set confirmed credit balance to '+[string]$data.Balance)}
+        'RecordCreditTransaction' {return ('Record '+[string]$data.Type+' of '+[string]$data.Amount+' credits; payer='+[string]$data.Payer+'; payee='+[string]$data.Payee+'; reason='+[string]$data.Reason)}
+        'AddInventoryItem' {return ('Add '+[string]$data.Quantity+' x '+[string]$data.Name+'; owner='+[string]$data.Owner)}
+        'RecordNpcKnowledge' {return ('Record knowledge for '+[string]$data.NpcName+': '+[string]$data.Statement)}
+        'SetRelationship' {return ('Record relationship context for '+[string]$data.NpcName+': '+[string]$data.Statement)}
+        'AddUnresolvedThread' {return ('Add unresolved thread: '+[string]$data.Description)}
+        'ResolveUnresolvedThread' {return ('Resolve thread '+[string]$data.ThreadId)}
+        'RecordFact' {return ('Record fact: '+[string]$data.FactText)}
+        default {return ('Unknown operation: '+[string]$Proposal.Operation)}
+    }
+}
+
+function Review-Qwen36RpgPendingProposals {
+    param([Parameter(Mandatory=$true)][string]$CampaignId,[string]$BasePath='')
+    $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+    foreach($proposal in @($campaign.Projection.PendingProposals|Where-Object{[string]$_.Status -eq 'PendingConfirmation'})){
+        Write-Host ''
+        Write-Host ('Proposal '+[string]$proposal.ProposalId) -ForegroundColor Cyan
+        Write-Host (Get-Qwen36RpgProposalSummary -Proposal $proposal)
+        Write-Host ('Evidence quote: '+[string]$proposal.EvidenceQuote) -ForegroundColor DarkGray
+        Write-Host ('Sources: '+(@($proposal.SourceEventIds)-join ', ')) -ForegroundColor DarkGray
+        $choice=Read-Host 'Type CONFIRM to apply; REJECT to reject; Enter to leave pending'
+        if($choice -ceq 'CONFIRM'){
+            try{[void](Confirm-Qwen36RpgStateProposal -CampaignId $CampaignId -ProposalId ([string]$proposal.ProposalId) -Confirmation 'CONFIRM' -BasePath $BasePath);Write-Host 'State change committed to the event ledger.' -ForegroundColor Green}
+            catch{Write-Host ('Proposal was not applied: '+$_.Exception.Message) -ForegroundColor Red}
+        }elseif($choice -ceq 'REJECT'){
+            [void](Reject-Qwen36RpgStateProposal -CampaignId $CampaignId -ProposalId ([string]$proposal.ProposalId) -BasePath $BasePath)
+            Write-Host 'Proposal rejected; canonical state unchanged.' -ForegroundColor Yellow
+        }
+    }
+}
+
+function Show-Qwen36RpgCampaignState {
+    param([Parameter(Mandatory=$true)]$Campaign)
+    $p=$Campaign.Projection
+    Write-Host ''
+    Write-Host ('Campaign: '+$Campaign.Metadata.CampaignName+' | Turn '+$p.TurnNumber+' | '+$p.Status) -ForegroundColor Cyan
+    Write-Host ('Context: '+$Campaign.Metadata.ContextTokens+' ('+$Campaign.Metadata.ContextProfileId+') | projection: '+$Campaign.ProjectionFreshness) -ForegroundColor DarkGray
+    if([string]$p.CurrentLocation.Status -eq 'Unknown'){Write-Host 'Current location: UNKNOWN'}else{Write-Host ('Current location: '+$p.CurrentLocation.Value)}
+    if([string]$p.Credits.BalanceStatus -eq 'Unknown'){Write-Host ('Credits balance: UNKNOWN; recorded net movement: '+$p.Credits.NetRecordedMovement)}else{Write-Host ('Credits balance: '+$p.Credits.Balance+'; recorded net movement: '+$p.Credits.NetRecordedMovement)}
+    if(@($p.Inventory).Count -eq 0){Write-Host 'Inventory: UNKNOWN / no confirmed items'}else{foreach($item in $p.Inventory){Write-Host ('  '+$item.Quantity+' x '+$item.Name+' ('+$item.Owner+')')}}
+    Write-Host ('NPC knowledge records: '+(@($p.NpcKnowledge.Keys).Count)+' characters with scoped records')
+    Write-Host ('Unresolved threads: '+(@($p.UnresolvedThreads|Where-Object{$_.Status -eq 'Open'}).Count))
+    Write-Host ('Pending state proposals: '+(@($p.PendingProposals|Where-Object{$_.Status -eq 'PendingConfirmation'}).Count))
+}
+
+function Invoke-Qwen36RpgCampaignConsole {
+    param([Parameter(Mandatory=$true)][string]$CampaignId,[Parameter(Mandatory=$true)][string]$StatePath,[Parameter(Mandatory=$true)]$Runtime,[string]$BasePath='')
+    $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+    if([int]$campaign.Metadata.ContextTokens -ne [int]$Runtime.ContextTokens){throw 'Campaign context does not match the live Qwen startup context. Open a matching campaign or restart using the campaign profile.'}
+    while($true){
+        $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+        Show-Qwen36RpgCampaignState -Campaign $campaign
+        Write-Host ''
+        Write-Host ' 1. Enter Dalen action / dialogue'
+        Write-Host ' 2. Review pending state proposals'
+        Write-Host ' 3. Rebuild derived state projection'
+        Write-Host ' 0. Return to RPG menu'
+        $choice=Read-Host 'Select'
+        switch($choice){
+            '1' {
+                if([string]$campaign.Projection.Status -eq 'OutcomeUnknown'){
+                    Write-Host 'Campaign is blocked by an unresolved generation outcome. The prior request will not be replayed.' -ForegroundColor Yellow
+                    $phrase=Read-Host 'Type exactly: I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
+                    try{
+                        Resolve-Qwen36ConversationUnknownOutcome -ConversationId ([string]$campaign.Metadata.ConversationId) -Confirmation $phrase -BasePath $BasePath
+                        [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignStatusChanged' -Data ([ordered]@{Status='Active';Reason='User acknowledged the unknown prior outcome without replay.'}) -OperationId ('campaign-unknown-ack-'+[string]$campaign.Metadata.LastRequestId) -BasePath $BasePath)
+                        Write-Host 'Unknown outcome acknowledged. The prior request was not replayed.' -ForegroundColor Yellow
+                    }catch{Write-Host ('Acknowledgement failed: '+$_.Exception.Message) -ForegroundColor Red}
+                    [void](Read-Host 'Press Enter')
+                    continue
+                }
+                $playerText=Read-Host 'Dalen (your action / dialogue)'
+                if([string]::IsNullOrWhiteSpace($playerText)){continue}
+                try{
+                    $result=Invoke-Qwen36RpgTurn -CampaignId $CampaignId -PlayerText $playerText -StatePath $StatePath -ApiBaseUri ([string]$Runtime.ApiBaseUri) -ApiModelId ([string]$Runtime.ApiModelId) -BasePath $BasePath
+                    Write-Host ''
+                    Write-Host $result.Narration -ForegroundColor Green
+                    Write-Host ('[Turn '+$result.TurnNumber+' | '+$result.InputTokens+' input tokens | context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
+                    if(@($result.Proposals).Count -gt 0){Write-Host ('State proposals returned: '+@($result.Proposals).Count+'; none are applied automatically.') -ForegroundColor Yellow}
+                }catch{Write-Host ('RPG turn stopped: '+$_.Exception.Message) -ForegroundColor Red}
+                [void](Read-Host 'Press Enter')
+            }
+            '2' {Review-Qwen36RpgPendingProposals -CampaignId $CampaignId -BasePath $BasePath;[void](Read-Host 'Press Enter')}
+            '3' {[void](Save-Qwen36RpgCampaignProjection -CampaignId $CampaignId -BasePath $BasePath);Write-Host 'Projection rebuilt from append-only events.' -ForegroundColor Green;[void](Read-Host 'Press Enter')}
+            '0' {return}
+            default {Write-Host 'Invalid selection.' -ForegroundColor Yellow}
+        }
+    }
+}
+
+function Start-Qwen36RpgConsole {
+    param([Parameter(Mandatory=$true)][string]$StatePath,[string]$BasePath='')
+    $runtime=Assert-Qwen36InteractiveRuntime -StatePath $StatePath
+    Write-Host ''
+    Write-Host 'QWEN3.6 RPG DEMONSTRATOR' -ForegroundColor Cyan
+    Write-Host 'Qwen-only | one generation per player turn | append-only campaign state | Dalen remains user-controlled'
+    if([int]$runtime.ContextTokens -eq 4096){Write-Host '4K is the only target-demonstrated context fallback; the RPG will be heavily constrained.' -ForegroundColor Yellow}
+    elseif([int]$runtime.ContextTokens -eq 16384){Write-Host '16K RPG profile selected; target qualification remains a separate PM gate.' -ForegroundColor Yellow}
+    else{Write-Host 'Selected context profile is experimental and has not been target-qualified.' -ForegroundColor Yellow}
+    while($true){
+        Write-Host ''
+        Write-Host ' 1. New campaign'
+        Write-Host ' 2. Open saved campaign'
+        Write-Host ' 3. List campaigns'
+        Write-Host ' 0. Return'
+        $choice=Read-Host 'Select'
+        switch($choice){
+            '1' {
+                $name=Read-Host 'Campaign name'
+                if([string]::IsNullOrWhiteSpace($name)){continue}
+                try{
+                    $conversation=New-Qwen36Conversation -BasePath $BasePath -ContextTokens ([int]$runtime.ContextTokens) -SystemPrompt 'Qwen3.6 RPG conversation archive. The append-only campaign ledger is authoritative; this transcript is an audit record.'
+                    $campaign=New-Qwen36RpgCampaign -CampaignName $name -ConversationId ([string]$conversation.Metadata.ConversationId) -ContextTokens ([int]$runtime.ContextTokens) -BasePath $BasePath
+                    Write-Host ('Created campaign '+$campaign.Metadata.CampaignId) -ForegroundColor Green
+                    Invoke-Qwen36RpgCampaignConsole -CampaignId ([string]$campaign.Metadata.CampaignId) -StatePath $StatePath -Runtime $runtime -BasePath $BasePath
+                }catch{Write-Host ('Campaign creation/open failed: '+$_.Exception.Message) -ForegroundColor Red;[void](Read-Host 'Press Enter')}
+            }
+            '2' {
+                $items=@(Get-Qwen36RpgCampaignList -BasePath $BasePath)
+                if($items.Count -eq 0){Write-Host 'No saved campaigns.' -ForegroundColor Yellow;continue}
+                foreach($item in $items){Write-Host ('{0} | {1} | turns {2} | {3}' -f $item.CampaignId,$item.CampaignName,$item.TurnNumber,$item.Status)}
+                $id=Read-Host 'Campaign ID'
+                try{Invoke-Qwen36RpgCampaignConsole -CampaignId $id -StatePath $StatePath -Runtime $runtime -BasePath $BasePath}catch{Write-Host $_.Exception.Message -ForegroundColor Red;[void](Read-Host 'Press Enter')}
+            }
+            '3' {
+                foreach($item in @(Get-Qwen36RpgCampaignList -BasePath $BasePath)){Write-Host ('{0} | {1} | turns {2} | context {3} | {4}' -f $item.CampaignId,$item.CampaignName,$item.TurnNumber,$item.ContextTokens,$item.Status)}
+                [void](Read-Host 'Press Enter')
+            }
+            '0' {return}
+            default {Write-Host 'Invalid selection.' -ForegroundColor Yellow}
+        }
+    }
+}
