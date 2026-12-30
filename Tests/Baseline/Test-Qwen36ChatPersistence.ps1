@@ -101,7 +101,7 @@ try{
         throw ('Unexpected synthetic API URI: '+$Uri)
     }
     $profileOwnerValidator={param($State) return [pscustomobject]@{Exists=$true;Owned=$true;Reason='Synthetic owner identity accepted.'}}
-    $profileRuntime=Assert-Qwen36InteractiveRuntime -StatePath $profileStatePath -ApiInvoker $profileApiInvoker -OwnershipValidator $profileOwnerValidator
+    $profileRuntime=Assert-Qwen36InteractiveRuntime -StatePath $profileStatePath -ApiInvoker $profileApiInvoker -OwnershipValidator $profileOwnerValidator -AcceptedSmokeRunId '20261225_064253_897_debbbe0a'
     Assert-True ($profileRuntime.ContextTokens -eq 8192 -and $profileRuntime.ContextProfileId -eq 'CTX8192') 'Saved 8K runtime state and live API /props are accepted when they match exactly.'
     $script:syntheticPropsContext=16384
     Assert-Throws { Assert-Qwen36InteractiveRuntime -StatePath $profileStatePath -ApiInvoker $profileApiInvoker -OwnershipValidator $profileOwnerValidator } 'A live API /props context mismatch is rejected before any completion dispatch.'
