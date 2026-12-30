@@ -78,17 +78,19 @@ try{
 
     # Context profile catalogue, dynamic token budgets and the synthetic live /props gate.
     $profiles=@(Get-Qwen36ContextProfiles)
-    Assert-True ($profiles.Count -eq 5) 'Exactly five authorized Qwen3.6 startup context profiles are available.'
+    Assert-True ($profiles.Count -eq 6) 'Six authorized Qwen3.6 startup context profiles are available, including the 128K qualification target.'
     Assert-True (@($profiles|Where-Object {$_.ContextTokens -eq 4096 -and -not $_.Experimental -and $_.Status -eq 'KnownTargetDemonstratedFallback'}).Count -eq 1) 'Only 4K is the known target-demonstrated fallback.'
     Assert-True (@($profiles|Where-Object {$_.ContextTokens -eq 16384 -and $_.Status -eq 'ProvisionalRpgProfile'}).Count -eq 1) '16K is the provisional RPG profile, not target-qualified.'
+    Assert-True (@($profiles|Where-Object {$_.ContextTokens -eq 131072 -and $_.Status -eq 'TargetQualificationRequired' -and $_.Experimental}).Count -eq 1) '128K is present as the intended complex-RPG target but remains unqualified on the target machine.'
     foreach($profile in $profiles){
-        $exactInput=[int]$profile.ContextTokens-768-384-192
+        $exactInput=[int]$profile.ContextTokens-32768-384-192
         $exactBudget=Get-Qwen36InteractiveContextBudget -InputTokens $exactInput -ContextTokens ([int]$profile.ContextTokens)
         $overBudget=Get-Qwen36InteractiveContextBudget -InputTokens ($exactInput+1) -ContextTokens ([int]$profile.ContextTokens)
         Assert-True ($exactBudget.Fits -and $exactBudget.RequiredTokens -eq $profile.ContextTokens -and $exactBudget.RemainingTokens -eq 0) ('Exact token boundary accepted for '+$profile.Id+'.')
         Assert-True (-not $overBudget.Fits -and $overBudget.RequiredTokens -eq ($profile.ContextTokens+1)) ('One token over boundary rejected for '+$profile.Id+'.')
     }
     Assert-Throws { Get-Qwen36ContextProfile -ContextTokens 12288 } 'Unsupported context sizes are rejected rather than rounded.'
+    Assert-True ((Get-Qwen36ContextProfile -ContextTokens 131072).Id -eq 'CTX131072') 'The exact 128K context profile resolves without rounding.'
     $profileStatePath=Join-Path $root 'synthetic-8192-runtime.json'
     $profileState=[pscustomobject]@{SchemaVersion=1;Status='Running';RuntimeId='RustingStrata-1.8.9-Vulkan';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';ApiBaseUri='http://127.0.0.1:8081';ContextTokens=8192;ContextProfileId='CTX8192';ApiContextTokens=8192;SmokeStatus='Passed';SmokeEvidenceReused=$true;SmokeEvidenceRunId='20261225_064253_897_debbbe0a'}
     Write-Qwen36AtomicJson -Path $profileStatePath -Value $profileState
