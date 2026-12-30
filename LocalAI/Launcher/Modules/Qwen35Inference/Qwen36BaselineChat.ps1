@@ -1,6 +1,8 @@
 Set-StrictMode -Version 2.0
 
 $script:Qwen36InteractiveMaxTokens = 32768
+$script:Qwen36InteractiveMinimumVisibleTokens = 1024
+$script:Qwen36InteractiveThinkingBudgetTokens = 16384
 $script:Qwen36InteractiveContextTokens = 4096
 $script:Qwen36InteractiveTemplateReserve = 384
 
@@ -44,7 +46,7 @@ function Get-Qwen36InteractiveProperty {
 }
 
 function New-Qwen36MessagesCountRequest {
-    param([string]$ApiModelId,[string]$SystemPrompt,[object[]]$History,[int]$MaxTokens=$script:Qwen36InteractiveMaxTokens)
+    param([string]$ApiModelId,[string]$SystemPrompt,[object[]]$History,[int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,[int]$ThinkingBudgetTokens=$script:Qwen36InteractiveThinkingBudgetTokens)
     $messages=@()
     foreach($message in @($History)){
         $role=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'role' -Default '')
@@ -57,13 +59,13 @@ function New-Qwen36MessagesCountRequest {
         system=$SystemPrompt
         messages=@($messages)
         max_tokens=$MaxTokens
-        thinking=[ordered]@{type='enabled'}
+        thinking=[ordered]@{type='enabled';budget_tokens=$ThinkingBudgetTokens}
     }
     return [pscustomobject]@{Body=$body;RequestJson=(ConvertTo-Qwen36CompactJson -Value $body);Messages=@($messages)}
 }
 
 function New-Qwen36CompletionRequest {
-    param([string]$ApiModelId,[string]$SystemPrompt,[object[]]$History,[string]$UserText,[int]$MaxTokens=$script:Qwen36InteractiveMaxTokens)
+    param([string]$ApiModelId,[string]$SystemPrompt,[object[]]$History,[string]$UserText,[int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,[int]$ThinkingBudgetTokens=$script:Qwen36InteractiveThinkingBudgetTokens)
     $messages=@()
     foreach($message in @($History)){
         $role=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'role' -Default '')
@@ -78,13 +80,15 @@ function New-Qwen36CompletionRequest {
         model=$ApiModelId
         messages=@($generationMessages)
         max_tokens=$MaxTokens
-        stream=$false
-        chat_template_kwargs=[ordered]@{enable_thinking=$true;preserve_thinking=$true;thinking_budget=16384}
+        stream=$true
+        thinking_budget=$ThinkingBudgetTokens
+        chat_template_kwargs=[ordered]@{enable_thinking=$true;preserve_thinking=$true;thinking_budget=$ThinkingBudgetTokens}
         temperature=1
         top_p=0.95
         top_k=20
         min_p=0
         presence_penalty=1.5
+        frequency_penalty=0
         repeat_penalty=1
     }
     return [pscustomobject]@{Body=$body;RequestJson=(ConvertTo-Qwen36CompactJson -Value $body);Messages=@($messages)}
@@ -109,12 +113,15 @@ function Test-Qwen36InteractiveMessageParity {
         if([string]$countMessages[$i].content -cne [string]$generationMessages[$i].content){[void]$errors.Add(('ContentMismatchAtMessage'+$i))}
     }
     if([int](Get-Qwen36InteractiveProperty -Object $countBody -Name 'max_tokens' -Default 0) -ne [int](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'max_tokens' -Default -1)){[void]$errors.Add('MaxTokensMismatch')}
+    $countThinkingBudget=[int](Get-Qwen36InteractiveProperty -Object (Get-Qwen36InteractiveProperty -Object $countBody -Name 'thinking' -Default $null) -Name 'budget_tokens' -Default -1)
+    $completionThinkingBudget=[int](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'thinking_budget' -Default -2)
+    if($countThinkingBudget -ne $completionThinkingBudget){[void]$errors.Add('ThinkingBudgetMismatch')}
     if([string](Get-Qwen36InteractiveProperty -Object (Get-Qwen36InteractiveProperty -Object $countBody -Name 'thinking' -Default $null) -Name 'type' -Default '') -cne 'enabled'){[void]$errors.Add('CountRouteThinkingNotEnabled')}
     $thinking=Get-Qwen36InteractiveProperty -Object (Get-Qwen36InteractiveProperty -Object $completionBody -Name 'chat_template_kwargs' -Default $null) -Name 'enable_thinking' -Default $false
     if($thinking -isnot [bool] -or -not [bool]$thinking){[void]$errors.Add('CompletionThinkingNotExplicitlyEnabled')}
     $templateKwargs=Get-Qwen36InteractiveProperty -Object $completionBody -Name 'chat_template_kwargs' -Default $null
     if(-not [bool](Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'preserve_thinking' -Default $false)){[void]$errors.Add('CompletionPreserveThinkingNotEnabled')}
-    if([int](Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'thinking_budget' -Default 0) -ne 16384){[void]$errors.Add('CompletionThinkingBudgetMismatch')}
+    if([int](Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'thinking_budget' -Default 0) -ne $completionThinkingBudget){[void]$errors.Add('CompletionThinkingBudgetMismatch')}
     if([double](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'temperature' -Default -1) -ne 1){[void]$errors.Add('TemperatureProfileMismatch')}
     if([double](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'top_p' -Default -1) -ne 0.95){[void]$errors.Add('TopPProfileMismatch')}
     if([int](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'top_k' -Default -1) -ne 20){[void]$errors.Add('TopKProfileMismatch')}
@@ -124,14 +131,38 @@ function Test-Qwen36InteractiveMessageParity {
 }
 
 function Get-Qwen36InteractiveContextBudget {
-    param([Parameter(Mandatory=$true)][int]$InputTokens,[int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,[int]$ContextTokens=$script:Qwen36InteractiveContextTokens,[int]$TemplateReserveTokens=$script:Qwen36InteractiveTemplateReserve,[int]$SafetyMarginTokens=$script:Qwen36InteractiveSafetyMargin)
+    param(
+        [Parameter(Mandatory=$true)][int]$InputTokens,
+        [int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,
+        [int]$ContextTokens=$script:Qwen36InteractiveContextTokens,
+        [int]$TemplateReserveTokens=$script:Qwen36InteractiveTemplateReserve,
+        [int]$SafetyMarginTokens=$script:Qwen36InteractiveSafetyMargin,
+        [int]$MinimumVisibleTokens=$script:Qwen36InteractiveMinimumVisibleTokens,
+        [int]$RequestedThinkingBudgetTokens=$script:Qwen36InteractiveThinkingBudgetTokens
+    )
     [void](Get-Qwen36ContextProfile -ContextTokens $ContextTokens)
-    if($InputTokens -lt 1 -or $MaxTokens -lt 1 -or $TemplateReserveTokens -ne 384 -or $SafetyMarginTokens -ne 192){throw 'Invalid Qwen interactive context-budget contract.'}
-    $required=$InputTokens+$MaxTokens+$TemplateReserveTokens+$SafetyMarginTokens
+    if($InputTokens -lt 1 -or $MaxTokens -lt 1 -or $TemplateReserveTokens -ne 384 -or $SafetyMarginTokens -ne 192 -or $MinimumVisibleTokens -lt 1 -or $RequestedThinkingBudgetTokens -lt 0){throw 'Invalid Qwen interactive context-budget contract.'}
+    $available=$ContextTokens-$InputTokens-$TemplateReserveTokens-$SafetyMarginTokens
+    $fits=($available -ge $MinimumVisibleTokens)
+    $effective=if($fits){[Math]::Min($MaxTokens,$available)}else{0}
+    $thinking=if($fits){[Math]::Min($RequestedThinkingBudgetTokens,[Math]::Max(0,$effective-$MinimumVisibleTokens))}else{0}
+    $visible=if($fits){$effective-$thinking}else{0}
+    $required=$InputTokens+$effective+$TemplateReserveTokens+$SafetyMarginTokens
+    if(-not $fits){$required=$InputTokens+$MinimumVisibleTokens+$TemplateReserveTokens+$SafetyMarginTokens}
     return [pscustomobject]@{
-        InputTokens=$InputTokens;RequestedOutputTokens=$MaxTokens;TemplateReserveTokens=$TemplateReserveTokens
-        SafetyMarginTokens=$SafetyMarginTokens;RequiredTokens=$required;ContextTokens=$ContextTokens
-        RemainingTokens=($ContextTokens-$required);Fits=($required -le $ContextTokens)
+        InputTokens=$InputTokens
+        RequestedOutputTokens=$MaxTokens
+        EffectiveOutputTokens=$effective
+        ThinkingBudgetTokens=$thinking
+        MinimumVisibleTokens=$MinimumVisibleTokens
+        VisibleResponseAllowanceTokens=$visible
+        TemplateReserveTokens=$TemplateReserveTokens
+        SafetyMarginTokens=$SafetyMarginTokens
+        RequiredTokens=$required
+        ContextTokens=$ContextTokens
+        AvailableOutputTokens=[Math]::Max(0,$available)
+        RemainingTokens=($ContextTokens-$required)
+        Fits=$fits
     }
 }
 
