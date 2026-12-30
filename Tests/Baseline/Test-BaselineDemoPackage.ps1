@@ -353,8 +353,241 @@ try {
     }
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $workspaceCorrupt 'Tools\BaselineDemo\Backups'))) 'Corrupt package preflight does not create a backup transaction.'
 
+
+    # Transaction metadata is untrusted input. Every malformed identity/path/list field
+    # must be rejected before a target or transaction backup is changed.
+    $workspaceTxTamper = Join-Path $tempRoot 'WorkspaceTransactionTamper'
+    New-TestWorkspace -Root $workspaceTxTamper -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $txTamperId = Invoke-TestInstall -Workspace $workspaceTxTamper -Package $packageDirectory
+    $txTamperDirectory = Get-TestTransactionDirectory -Workspace $workspaceTxTamper -InstallId $txTamperId
+    $txTamperPath = Join-Path $txTamperDirectory 'transaction.json'
+    $pristineTransactionText = [System.IO.File]::ReadAllText($txTamperPath,[Text.Encoding]::UTF8)
+    $pristineTransactionHash = Get-TestSha256 -Path $txTamperPath
+    $txTargetHashes = Get-WorkspacePayloadHashes -Workspace $workspaceTxTamper -Entries $entries
+    $transactionCases = @(
+        [pscustomobject]@{Name='InstallId';Mutator={param($t)$t.InstallId='11111111111111111111111111111111'}},
+        [pscustomobject]@{Name='PackageId';Mutator={param($t)$t.PackageId='FOREIGN_PACKAGE'}},
+        [pscustomobject]@{Name='PackageVersion';Mutator={param($t)$t.PackageVersion='9.9.9'}},
+        [pscustomobject]@{Name='WorkspaceRoot';Mutator={param($t)$t.WorkspaceRoot=([string]$t.WorkspaceRoot+'\redirected')}},
+        [pscustomobject]@{Name='SchemaVersion';Mutator={param($t)$t.SchemaVersion=99}},
+        [pscustomobject]@{Name='Status';Mutator={param($t)$t.Status='UnknownRecoveryState'}},
+        [pscustomobject]@{Name='SourceCommit';Mutator={param($t)$t.SourceCommit='NOT_A_COMMIT_SHA'}},
+        [pscustomobject]@{Name='TransactionIdentityDigest';Mutator={param($t)$t.TransactionIdentitySha256=('0'*64)}},
+        [pscustomobject]@{Name='TargetPath';Mutator={param($t)$t.Files[0].RelativePath='../../outside.txt'}},
+        [pscustomobject]@{Name='BackupPath';Mutator={param($t)$t.Files[0].BackupRelativePath='../../foreign/backup.bin'}},
+        [pscustomobject]@{Name='DuplicateFile';Mutator={param($t)$t.Files[1].RelativePath=$t.Files[0].RelativePath}},
+        [pscustomobject]@{Name='MissingFile';Mutator={param($t)$t.Files=@($t.Files|Select-Object -Skip 1)}},
+        [pscustomobject]@{Name='ExtraFile';Mutator={param($t)$t.Files=@($t.Files)+@($t.Files[0])}},
+        [pscustomobject]@{Name='MalformedInstalledHash';Mutator={param($t)$t.Files[0].InstalledSha256='NOT_A_SHA256'}},
+        [pscustomobject]@{Name='MalformedOriginalHash';Mutator={param($t)$t.Files[0].OriginalSha256='BAD'}}
+    )
+    foreach($case in $transactionCases){
+        $badTransaction=ConvertFrom-Json -InputObject $pristineTransactionText
+        & $case.Mutator $badTransaction
+        $badText=ConvertTo-Json -InputObject $badTransaction -Depth 40
+        [System.IO.File]::WriteAllText($txTamperPath,$badText,(New-Object System.Text.UTF8Encoding($false)))
+        Assert-TransactionThrows { Invoke-TestRollback -Workspace $workspaceTxTamper -InstallId $txTamperId } ('Tampered transaction '+$case.Name+' is rejected.')
+        Assert-WorkspacePayloadHashes -Workspace $workspaceTxTamper -Entries $entries -Expected $txTargetHashes -Context ('Transaction '+$case.Name+' rejection leaves every target unchanged')
+        [System.IO.File]::WriteAllText($txTamperPath,$pristineTransactionText,(New-Object System.Text.UTF8Encoding($false)))
+        Assert-TransactionTrue ((Get-TestSha256 -Path $txTamperPath) -ceq $pristineTransactionHash) ('Transaction '+$case.Name+' test restores exact metadata bytes.')
+    }
+    $txOriginalBackupPath=Get-TestPayloadPath -Root (Join-Path $txTamperDirectory 'original') -RelativePath ([string]$entries[0].Path)
+    $txOriginalBackupBytes=[System.IO.File]::ReadAllBytes($txOriginalBackupPath)
+    [System.IO.File]::AppendAllText($txOriginalBackupPath,([Environment]::NewLine+'TAMPERED_BACKUP_BYTES'),(New-Object System.Text.UTF8Encoding($false)))
+    Assert-TransactionThrows { Invoke-TestRollback -Workspace $workspaceTxTamper -InstallId $txTamperId } 'Changed backup bytes are rejected before target mutation.'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceTxTamper -Entries $entries -Expected $txTargetHashes -Context 'Changed backup rejection leaves all targets unchanged'
+    [System.IO.File]::WriteAllBytes($txOriginalBackupPath,$txOriginalBackupBytes)
+    Assert-TransactionTrue ((Get-TestSha256 -Path $txOriginalBackupPath) -ceq [string]$((ConvertFrom-Json -InputObject $pristineTransactionText).Files[0].OriginalSha256)) 'Original backup bytes are restored after the tamper test.'
+    Assert-TransactionTrue ((Get-TestSha256 -Path $txTamperPath) -ceq $pristineTransactionHash) 'Transaction record remains byte-identical after all tamper cases.'
+
+    # Component-wise reparse-point adversaries. Junctions are mandatory on Windows;
+    # no symbolic-link privilege/developer-mode assumption is made.
+    . $guardPath
+    $packageAlias=Join-Path $tempRoot 'PackageRootJunction'
+    New-TestJunction -LinkPath $packageAlias -TargetPath $packageDirectory
+    Assert-PathThrows { [void](Assert-BaselineDemoNoReparsePoints -Path $packageAlias) } 'Package-root junction is rejected by component-wise containment.'
+    Assert-PathThrows { [void](Get-BaselineDemoContainedPath -Root $packageAlias -RelativePath 'manifest.json' -Label 'Package root adversary') } 'Package manifest reads cannot traverse a package-root junction.'
+    Remove-TestJunction -LinkPath $packageAlias
+
+    $packageReparse=Join-Path $tempRoot 'PackagePayloadReparse'
+    New-Item -ItemType Directory -Path $packageReparse -Force|Out-Null
+    Copy-Item -Path (Join-Path $packageDirectory '*') -Destination $packageReparse -Recurse -Force
+    $outsidePayload=Join-Path $tempRoot 'OutsidePackagePayload'
+    $payloadLauncher=Join-Path (Join-Path $packageReparse 'payload') 'Launcher'
+    Copy-Item -LiteralPath $payloadLauncher -Destination $outsidePayload -Recurse -Force
+    Remove-Item -LiteralPath $payloadLauncher -Recurse -Force
+    New-TestJunction -LinkPath $payloadLauncher -TargetPath $outsidePayload
+    $outsidePayloadHashes=Get-OutsideTreeHashes -Root $outsidePayload
+    $workspacePayloadRedirect=Join-Path $tempRoot 'WorkspacePayloadRedirect'
+    New-TestWorkspace -Root $workspacePayloadRedirect -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $workspacePayloadBefore=Get-WorkspacePayloadHashes -Workspace $workspacePayloadRedirect -Entries $entries
+    Assert-PathThrows { Invoke-TestInstall -Workspace $workspacePayloadRedirect -Package $packageReparse } 'Payload ancestor junction is rejected before payload bytes are consumed.'
+    Assert-OutsideTreeHashes -Root $outsidePayload -Expected $outsidePayloadHashes -Context 'Payload junction rejection leaves outside package files unchanged'
+    Assert-WorkspacePayloadHashes -Workspace $workspacePayloadRedirect -Entries $entries -Expected $workspacePayloadBefore -Context 'Payload junction rejection leaves workspace targets unchanged'
+    Assert-PathTrue (-not (Test-Path -LiteralPath (Join-Path $workspacePayloadRedirect 'Tools\BaselineDemo\Backups'))) 'Payload junction rejection creates no workspace backup transaction.'
+    Remove-TestJunction -LinkPath $payloadLauncher
+
+    $workspaceRootActual=Join-Path $tempRoot 'WorkspaceRootActual'
+    New-TestWorkspace -Root $workspaceRootActual -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $workspaceRootAlias=Join-Path $tempRoot 'WorkspaceRootJunction'
+    New-TestJunction -LinkPath $workspaceRootAlias -TargetPath $workspaceRootActual
+    $workspaceRootBefore=Get-WorkspacePayloadHashes -Workspace $workspaceRootActual -Entries $entries
+    Assert-PathThrows { Invoke-TestInstall -Workspace $workspaceRootAlias -Package $packageDirectory } 'Workspace-root junction is rejected before installation.'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceRootActual -Entries $entries -Expected $workspaceRootBefore -Context 'Workspace-root junction rejection leaves all targets unchanged'
+    Remove-TestJunction -LinkPath $workspaceRootAlias
+
+    $workspaceTargetRedirect=Join-Path $tempRoot 'WorkspaceTargetRedirect'
+    New-TestWorkspace -Root $workspaceTargetRedirect -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $launcherTarget=Join-Path $workspaceTargetRedirect 'Launcher'
+    $outsideWorkspaceTarget=Join-Path $tempRoot 'OutsideWorkspaceTarget'
+    Move-Item -LiteralPath $launcherTarget -Destination $outsideWorkspaceTarget
+    New-TestJunction -LinkPath $launcherTarget -TargetPath $outsideWorkspaceTarget
+    $outsideTargetHashes=Get-OutsideTreeHashes -Root $outsideWorkspaceTarget
+    Assert-PathThrows { Invoke-TestInstall -Workspace $workspaceTargetRedirect -Package $packageDirectory } 'Workspace target ancestor junction is rejected before any replacement.'
+    Assert-OutsideTreeHashes -Root $outsideWorkspaceTarget -Expected $outsideTargetHashes -Context 'Workspace target junction rejection performs no outside write'
+    Remove-TestJunction -LinkPath $launcherTarget
+    Move-Item -LiteralPath $outsideWorkspaceTarget -Destination $launcherTarget
+
+    $workspaceBackupRedirect=Join-Path $tempRoot 'WorkspaceBackupRedirect'
+    New-TestWorkspace -Root $workspaceBackupRedirect -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $workspaceBackupBase=Join-Path $workspaceBackupRedirect 'Tools\BaselineDemo'
+    New-Item -ItemType Directory -Path $workspaceBackupBase -Force|Out-Null
+    $outsideBackups=Join-Path $tempRoot 'OutsideBackups'
+    New-Item -ItemType Directory -Path $outsideBackups -Force|Out-Null
+    $backupJunction=Join-Path $workspaceBackupBase 'Backups'
+    New-TestJunction -LinkPath $backupJunction -TargetPath $outsideBackups
+    $outsideBackupsBefore=Get-OutsideTreeHashes -Root $outsideBackups
+    $workspaceBackupBefore=Get-WorkspacePayloadHashes -Workspace $workspaceBackupRedirect -Entries $entries
+    Assert-PathThrows { Invoke-TestInstall -Workspace $workspaceBackupRedirect -Package $packageDirectory } 'Backups ancestor junction is rejected before a backup can be written.'
+    Assert-OutsideTreeHashes -Root $outsideBackups -Expected $outsideBackupsBefore -Context 'Backups junction rejection performs no outside write'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceBackupRedirect -Entries $entries -Expected $workspaceBackupBefore -Context 'Backups junction rejection leaves targets unchanged'
+    Remove-TestJunction -LinkPath $backupJunction
+
+    $workspaceStageRedirect=Join-Path $tempRoot 'WorkspaceStageRedirect'
+    New-TestWorkspace -Root $workspaceStageRedirect -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $workspaceStageBase=Join-Path $workspaceStageRedirect 'Tools\BaselineDemo'
+    New-Item -ItemType Directory -Path $workspaceStageBase -Force|Out-Null
+    $outsideStaging=Join-Path $tempRoot 'OutsideStaging'
+    New-Item -ItemType Directory -Path $outsideStaging -Force|Out-Null
+    $stagingJunction=Join-Path $workspaceStageBase 'Staging'
+    New-TestJunction -LinkPath $stagingJunction -TargetPath $outsideStaging
+    $outsideStagingBefore=Get-OutsideTreeHashes -Root $outsideStaging
+    $workspaceStageBefore=Get-WorkspacePayloadHashes -Workspace $workspaceStageRedirect -Entries $entries
+    Assert-PathThrows { Invoke-TestInstall -Workspace $workspaceStageRedirect -Package $packageDirectory } 'Staging ancestor junction is rejected before staging bytes are written.'
+    Assert-OutsideTreeHashes -Root $outsideStaging -Expected $outsideStagingBefore -Context 'Staging junction rejection performs no outside write'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceStageRedirect -Entries $entries -Expected $workspaceStageBefore -Context 'Staging junction rejection leaves targets unchanged'
+    Remove-TestJunction -LinkPath $stagingJunction
+
+    # Rollback independently rejects backup and target ancestor junctions before
+    # changing any installed payload bytes.
+    $workspaceRollbackBackupRedirect=Join-Path $tempRoot 'WorkspaceRollbackBackupRedirect'
+    New-TestWorkspace -Root $workspaceRollbackBackupRedirect -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $rollbackBackupId=Invoke-TestInstall -Workspace $workspaceRollbackBackupRedirect -Package $packageDirectory
+    $rollbackBackupTx=Get-TestTransactionDirectory -Workspace $workspaceRollbackBackupRedirect -InstallId $rollbackBackupId
+    $rollbackOriginal=Join-Path $rollbackBackupTx 'original'
+    $outsideRollbackBackup=Join-Path $tempRoot 'OutsideRollbackBackup'
+    Move-Item -LiteralPath $rollbackOriginal -Destination $outsideRollbackBackup
+    New-TestJunction -LinkPath $rollbackOriginal -TargetPath $outsideRollbackBackup
+    $outsideRollbackBackupHashes=Get-OutsideTreeHashes -Root $outsideRollbackBackup
+    $rollbackBackupTargetHashes=Get-WorkspacePayloadHashes -Workspace $workspaceRollbackBackupRedirect -Entries $entries
+    Assert-PathThrows { Invoke-TestRollback -Workspace $workspaceRollbackBackupRedirect -InstallId $rollbackBackupId } 'Rollback refuses a junction at the original-backup ancestor.'
+    Assert-OutsideTreeHashes -Root $outsideRollbackBackup -Expected $outsideRollbackBackupHashes -Context 'Rollback backup junction rejection leaves external backups unchanged'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceRollbackBackupRedirect -Entries $entries -Expected $rollbackBackupTargetHashes -Context 'Rollback backup junction rejection leaves targets unchanged'
+    Remove-TestJunction -LinkPath $rollbackOriginal
+    Move-Item -LiteralPath $outsideRollbackBackup -Destination $rollbackOriginal
+    Invoke-TestRollback -Workspace $workspaceRollbackBackupRedirect -InstallId $rollbackBackupId
+
+    $workspaceRollbackTargetRedirect=Join-Path $tempRoot 'WorkspaceRollbackTargetRedirect'
+    New-TestWorkspace -Root $workspaceRollbackTargetRedirect -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $rollbackTargetId=Invoke-TestInstall -Workspace $workspaceRollbackTargetRedirect -Package $packageDirectory
+    $rollbackLauncher=Join-Path $workspaceRollbackTargetRedirect 'Launcher'
+    $outsideRollbackTarget=Join-Path $tempRoot 'OutsideRollbackTarget'
+    Move-Item -LiteralPath $rollbackLauncher -Destination $outsideRollbackTarget
+    New-TestJunction -LinkPath $rollbackLauncher -TargetPath $outsideRollbackTarget
+    $outsideRollbackTargetHashes=Get-OutsideTreeHashes -Root $outsideRollbackTarget
+    Assert-PathThrows { Invoke-TestRollback -Workspace $workspaceRollbackTargetRedirect -InstallId $rollbackTargetId } 'Rollback refuses a target-ancestor junction before replacing or removing files.'
+    Assert-OutsideTreeHashes -Root $outsideRollbackTarget -Expected $outsideRollbackTargetHashes -Context 'Rollback target junction rejection leaves outside files unchanged'
+    Remove-TestJunction -LinkPath $rollbackLauncher
+    Move-Item -LiteralPath $outsideRollbackTarget -Destination $rollbackLauncher
+    Invoke-TestRollback -Workspace $workspaceRollbackTargetRedirect -InstallId $rollbackTargetId
+
+    # Directory symbolic links are tested when the runner permits their creation;
+    # junction coverage above is mandatory and does not rely on that privilege.
+    $symbolTarget=Join-Path $tempRoot 'SymbolicLinkTarget'
+    $symbolLink=Join-Path $tempRoot 'SymbolicLinkProbe'
+    New-Item -ItemType Directory -Path $symbolTarget -Force|Out-Null
+    try{
+        New-Item -ItemType SymbolicLink -Path $symbolLink -Target $symbolTarget -ErrorAction Stop|Out-Null
+        Assert-PathThrows { [void](Assert-BaselineDemoNoReparsePoints -Path $symbolLink) } 'Available directory symbolic links are rejected.'
+        Remove-TestJunction -LinkPath $symbolLink
+    }catch{
+        Write-Host ('SYMBOLIC_LINK_TEST_SKIPPED: '+$_.Exception.Message) -ForegroundColor DarkYellow
+        if(Test-Path -LiteralPath $symbolLink){Remove-Item -LiteralPath $symbolLink -Force -ErrorAction SilentlyContinue}
+    }
+
+    # Hard-kill two independent Prepared transactions. Default recovery must stop
+    # on ambiguity; explicit recovery of either transaction must be safe and repeatable.
+    $workspaceCrashPrepared=Join-Path $tempRoot 'WorkspaceCrashPrepared'
+    New-TestWorkspace -Root $workspaceCrashPrepared -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $preparedBefore=Get-WorkspacePayloadHashes -Workspace $workspaceCrashPrepared -Entries $entries
+    $markerPreparedOne=Join-Path $tempRoot 'FailpointPreparedOne.marker'
+    Start-TestInstallerFailpoint -Workspace $workspaceCrashPrepared -Package $packageDirectory -Failpoint 'AfterPrepared' -MarkerPath $markerPreparedOne
+    $backupRootPrepared=Join-Path $workspaceCrashPrepared 'Tools\BaselineDemo\Backups'
+    $preparedIdOne=[string](Get-ChildItem -LiteralPath $backupRootPrepared -Directory|Select-Object -First 1 -ExpandProperty Name)
+    $preparedTxOne=Get-TestTransactionDirectory -Workspace $workspaceCrashPrepared -InstallId $preparedIdOne
+    Assert-CrashTrue ([string]((Get-Content -LiteralPath (Join-Path $preparedTxOne 'transaction.json') -Raw|ConvertFrom-Json).Status) -ceq 'Prepared') 'Hard interruption after Prepared leaves durable Prepared state.'
+    $markerPreparedTwo=Join-Path $tempRoot 'FailpointPreparedTwo.marker'
+    Start-TestInstallerFailpoint -Workspace $workspaceCrashPrepared -Package $packageDirectory -Failpoint 'AfterPrepared' -MarkerPath $markerPreparedTwo
+    $preparedIds=@(Get-ChildItem -LiteralPath $backupRootPrepared -Directory|Select-Object -ExpandProperty Name)
+    Assert-CrashTrue ($preparedIds.Count -eq 2) 'Two independent unresolved transactions are recorded.'
+    Assert-TransactionThrows { Invoke-TestRollbackDefault -Workspace $workspaceCrashPrepared } 'Default recovery refuses multiple unresolved transactions instead of guessing.'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceCrashPrepared -Entries $entries -Expected $preparedBefore -Context 'Ambiguous default recovery changes no target files'
+    $preparedIdTwo=@($preparedIds|Where-Object{$_ -cne $preparedIdOne})[0]
+    Invoke-TestRollback -Workspace $workspaceCrashPrepared -InstallId $preparedIdTwo
+    Invoke-TestRollback -Workspace $workspaceCrashPrepared -InstallId $preparedIdOne
+    Invoke-TestRollback -Workspace $workspaceCrashPrepared -InstallId $preparedIdTwo
+    Assert-WorkspacePayloadHashes -Workspace $workspaceCrashPrepared -Entries $entries -Expected $preparedBefore -Context 'Explicit Prepared recovery restores every original byte'
+    foreach($id in @($preparedIdOne,$preparedIdTwo)){
+        $tx=Get-Content -LiteralPath (Join-Path (Get-TestTransactionDirectory -Workspace $workspaceCrashPrepared -InstallId $id) 'transaction.json') -Raw|ConvertFrom-Json
+        Assert-CrashTrue ([string]$tx.Status -ceq 'RolledBack') ('Prepared recovery reaches terminal state '+$id)
+        foreach($record in @($tx.Files|Where-Object{$_.ExistedBefore})){
+            $backup=Get-TestPayloadPath -Root (Join-Path (Get-TestTransactionDirectory -Workspace $workspaceCrashPrepared -InstallId $id) 'original') -RelativePath ([string]$record.BackupRelativePath)
+            Assert-CrashTrue ((Get-TestSha256 -Path $backup) -ceq [string]$record.OriginalSha256) ('Prepared recovery retains verified backup '+$record.RelativePath)
+        }
+    }
+
+    # Kill after the first filesystem replacement but before its progress commit.
+    # Default recovery must infer that post-replacement state from exact bytes/hash.
+    $workspaceCrashReplacing=Join-Path $tempRoot 'WorkspaceCrashReplacing'
+    New-TestWorkspace -Root $workspaceCrashReplacing -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $replacingBefore=Get-WorkspacePayloadHashes -Workspace $workspaceCrashReplacing -Entries $entries
+    $markerReplacing=Join-Path $tempRoot 'FailpointReplacing.marker'
+    Start-TestInstallerFailpoint -Workspace $workspaceCrashReplacing -Package $packageDirectory -Failpoint 'AfterFirstReplacementBeforeProgress' -MarkerPath $markerReplacing
+    $replacingBackupRoot=Join-Path $workspaceCrashReplacing 'Tools\BaselineDemo\Backups'
+    $replacingId=[string](Get-ChildItem -LiteralPath $replacingBackupRoot -Directory|Select-Object -First 1 -ExpandProperty Name)
+    $replacingTxDirectory=Get-TestTransactionDirectory -Workspace $workspaceCrashReplacing -InstallId $replacingId
+    $replacingTxPath=Join-Path $replacingTxDirectory 'transaction.json'
+    $replacingTx=Get-Content -LiteralPath $replacingTxPath -Raw|ConvertFrom-Json
+    Assert-CrashTrue ([string]$replacingTx.Status -ceq 'Installing') 'Replacement-loop interruption leaves durable Installing status.'
+    Assert-CrashTrue ([string]$replacingTx.Files[0].InstallProgress -ceq 'Pending') 'Failpoint occurs before first per-file progress commit.'
+    $firstTarget=Get-TestPayloadPath -Root $workspaceCrashReplacing -RelativePath ([string]$entries[0].Path)
+    Assert-CrashTrue ((Get-TestSha256 -Path $firstTarget) -ceq ([string]$entries[0].Sha256).ToLowerInvariant()) 'At least one target replacement completed before hard termination.'
+    Invoke-TestRollbackDefault -Workspace $workspaceCrashReplacing
+    Assert-WorkspacePayloadHashes -Workspace $workspaceCrashReplacing -Entries $entries -Expected $replacingBefore -Context 'Default interrupted-install recovery restores all targets'
+    $recoveredTx=Get-Content -LiteralPath $replacingTxPath -Raw|ConvertFrom-Json
+    Assert-CrashTrue ([string]$recoveredTx.Status -ceq 'RolledBack') 'Interrupted replacement recovery reaches RolledBack.'
+    foreach($record in @($recoveredTx.Files|Where-Object{$_.ExistedBefore})){
+        $backup=Get-TestPayloadPath -Root (Join-Path $replacingTxDirectory 'original') -RelativePath ([string]$record.BackupRelativePath)
+        Assert-CrashTrue ((Get-TestSha256 -Path $backup) -ceq [string]$record.OriginalSha256) ('Interrupted recovery retains backup '+$record.RelativePath)
+    }
+    Invoke-TestRollbackDefault -Workspace $workspaceCrashReplacing
+    Assert-WorkspacePayloadHashes -Workspace $workspaceCrashReplacing -Entries $entries -Expected $replacingBefore -Context 'Repeated default recovery is a safe no-op'
+
     Write-Host 'BASELINE DEMO PACKAGE TESTS PASS' -ForegroundColor Green
     Write-Host ('BASELINE_DEMO_PACKAGE_ASSERTION_COUNT: ' + $script:assertions)
+    Write-Host ('BASELINE_DEMO_PATH_ASSERTION_COUNT: ' + $script:pathAssertions)
+    Write-Host ('BASELINE_DEMO_TRANSACTION_ASSERTION_COUNT: ' + $script:transactionAssertions)
+    Write-Host ('BASELINE_DEMO_CRASH_ASSERTION_COUNT: ' + $script:crashAssertions)
 }
 catch {
     $failed = $true
