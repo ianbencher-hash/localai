@@ -28,6 +28,21 @@ if([string]::IsNullOrWhiteSpace($WorkerScript)){$WorkerScript=Join-Path (Split-P
 if(-not(Test-Path -LiteralPath $WorkerScript -PathType Leaf)){throw ('Lease worker script missing: '+$WorkerScript)}
 $root=Join-Path $env:TEMP ('LocalAI-Baseline-Qwen36-'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root -Force|Out-Null
+
+    # Prove production request construction consumes live registry values, not copied constants.
+    $registryPath=Join-Path $repoRoot 'LocalAI\Config\InferenceRuntimes\Qwen35RuntimeRegistry.json'
+    $registryObject=Get-Content -LiteralPath $registryPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $registryModel=@($registryObject.Models|Where-Object{$_.ModelId -eq 'Qwen3.6-35B-A3B-UD-Q2_K_XL'})[0]
+    $registryModel.SemanticEntryProfile.Temperature=0.73
+    $registryModel.SemanticEntryProfile.TopP=0.87
+    $registryModel.SemanticEntryProfile.TopK=37
+    $registryModel.SemanticEntryProfile.MinP=0.03
+    $registryModel.SemanticEntryProfile.PresencePenalty=0.4
+    $registryModel.SemanticEntryProfile.RepetitionPenalty=1.07
+    $modifiedRegistryPath=Join-Path $root 'modified-qwen-runtime-registry.json'
+    [System.IO.File]::WriteAllText($modifiedRegistryPath,(ConvertTo-Json -InputObject $registryObject -Depth 30),(New-Object System.Text.UTF8Encoding($false)))
+    $registryDrivenRequest=New-Qwen36CompletionRequest -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -SystemPrompt 'Registry flow test.' -History @() -UserText 'Test settings.' -MaxTokens 512 -ThinkingBudgetTokens 128 -RegistryPath $modifiedRegistryPath
+    Assert-True ([double]$registryDrivenRequest.Body.temperature -eq 0.73 -and [double]$registryDrivenRequest.Body.top_p -eq 0.87 -and [int]$registryDrivenRequest.Body.top_k -eq 37 -and [double]$registryDrivenRequest.Body.min_p -eq 0.03 -and [double]$registryDrivenRequest.Body.presence_penalty -eq 0.4 -and [double]$registryDrivenRequest.Body.repeat_penalty -eq 1.07) 'Modified registry sampler values flow into the actual production completion request body.'
 $powerShellExe=Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function Invoke-LeaseWorker {
     param([string]$ConversationId,[string]$RequestId,[string]$Mode)
@@ -94,10 +109,31 @@ try{
     Assert-True ($streamStateOne.GeneratedCharacters -eq 5 -and $streamStateTwo.GeneratedCharacters -eq 11 -and $streamStateTwo.FinishReason -eq 'stop') 'Stream accumulator tracks visible deltas and terminal finish reason across separate SSE chunks.'
     Assert-True ($streamResponse.choices[0].message.content -eq 'Hello world' -and $streamResponse.choices[0].message.reasoning_content -eq 'private reasoning') 'Stream accumulator returns exact visible and separate reasoning content for controlled post-stream validation.'
     Assert-True ($streamResponse.usage.prompt_tokens -eq 80 -and $streamResponse.usage.completion_tokens_details.reasoning_tokens -eq 4 -and $streamResponse.timings.predicted_ms -eq 120) 'Stream accumulator preserves terminal usage, reasoning-token and timing metadata.'
+    $streamMissingDone=New-Qwen36InteractiveStreamAccumulator
+    $streamMissingDone.FinishReason='stop'
+    $missingDoneState=Get-Qwen36InteractiveStreamCompleteness -Accumulator $streamMissingDone
+    Assert-True (-not $missingDoneState.Complete -and $missingDoneState.Reason -eq 'MissingDoneSentinel') 'A stream reaching EOF without the [DONE] sentinel is explicitly incomplete even when it has a stop finish reason.'
+    $streamMissingFinish=New-Qwen36InteractiveStreamAccumulator
+    $streamMissingFinish.DoneReceived=$true
+    $missingFinishState=Get-Qwen36InteractiveStreamCompleteness -Accumulator $streamMissingFinish
+    Assert-True (-not $missingFinishState.Complete -and $missingFinishState.Reason -eq 'UnexpectedFinishReason') 'A stream with [DONE] but no terminal finish reason is explicitly incomplete.'
+    $streamLength=New-Qwen36InteractiveStreamAccumulator
+    $streamLength.DoneReceived=$true
+    $streamLength.FinishReason='length'
+    $lengthState=Get-Qwen36InteractiveStreamCompleteness -Accumulator $streamLength
+    Assert-True (-not $lengthState.Complete -and $lengthState.Reason -eq 'CompletionLimitReached') 'A stream ending at the completion limit is not accepted as a complete assistant response.'
+    $streamComplete=New-Qwen36InteractiveStreamAccumulator
+    $streamComplete.DoneReceived=$true
+    $streamComplete.FinishReason='stop'
+    Assert-True ((Get-Qwen36InteractiveStreamCompleteness -Accumulator $streamComplete).Complete) 'Only a stop finish reason followed by [DONE] satisfies streamed completion.'
     $prefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{n_prompt_tokens=800;n_prompt_tokens_processed=200})
     Assert-True ($prefill.PromptTokens -eq 800 -and $prefill.PromptTokensProcessed -eq 200 -and $prefill.PrefillPercent -eq 25) 'RustingStrata slot telemetry reports its measured 25 percent prompt-prefill progress.'
     $noPrefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{state='idle'})
     Assert-True ($null -eq $noPrefill) 'Unavailable prefill counters produce no fabricated percentage.'
+    $progressWithoutPrefill=Get-Qwen36InteractiveProgressPresentation -ProgressState ([pscustomobject]@{Stage='Preparing request';ElapsedSeconds=0;GeneratedCharacters=0}) -ElapsedSeconds 12.5
+    Assert-True (-not $progressWithoutPrefill.HasPercent -and $progressWithoutPrefill.Status -like '*Preparing request*' -and $progressWithoutPrefill.Status -like '*00:00:12.5*') 'Progress presentation safely handles objects with no Prefill property and retains elapsed time without inventing a percentage.'
+    $progressWithPrefill=Get-Qwen36InteractiveProgressPresentation -ProgressState ([pscustomobject]@{Stage='Prefill';ElapsedSeconds=4;Prefill=$prefill;GeneratedCharacters=0}) -ElapsedSeconds 4
+    Assert-True ($progressWithPrefill.HasPercent -and $progressWithPrefill.PercentComplete -eq 25 -and $progressWithPrefill.Status -like '*200/800*') 'Progress presentation exposes only the validated live prefill percentage.'
     $budget128=Get-Qwen36InteractiveContextBudget -InputTokens 6000 -ContextTokens 131072 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
     Assert-True ($budget128.Fits -and $budget128.EffectiveOutputTokens -eq 32768 -and $budget128.ThinkingBudgetTokens -eq 16384 -and $budget128.VisibleResponseAllowanceTokens -eq 16384) '128K Qwen context retains the 32K completion ceiling, a 16K thinking cap and at least 8K visible output.'
     $budget16=Get-Qwen36InteractiveContextBudget -InputTokens 2048 -ContextTokens 16384 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
@@ -233,6 +269,30 @@ try{
     Assert-True ([int]$emptyFailure.Data.ReasoningContentCharacters -eq 'synthetic hidden reasoning text'.Length -and [int]$emptyFailure.Data.ReasoningContentTokens -eq 700 -and [int]$emptyFailure.Data.RequestMaxTokens -eq 768 -and [int]$emptyFailure.Data.ThinkingBudgetTokens -eq 640 -and [int]$emptyFailure.Data.HttpStatus -eq 200) 'Empty visible failure records reasoning metadata, request/thinking budgets and HTTP status without persisting reasoning text.'
     Assert-True ([int]$emptyFailure.Data.Budget.InputTokens -eq 128 -and [int]$emptyFailure.Data.Budget.RequestedOutputTokens -eq 768 -and [int]$emptyFailure.Data.Budget.EffectiveOutputTokens -eq 768 -and [int]$emptyFailure.Data.Budget.TemplateReserveTokens -eq 384 -and [int]$emptyFailure.Data.Budget.SafetyMarginTokens -eq 192 -and [int]$emptyFailure.Data.Budget.ContextTokens -eq 4096) 'Terminal failure record repeats input, requested/effective completion, thinking, template/safety reserves and context in its structured budget telemetry.'
     Assert-True ($null -eq $emptyFailure.Data.PSObject.Properties['ReasoningText'] -and $null -eq $emptyFailure.Data.PSObject.Properties['ResponseBody']) 'Ordinary failure telemetry does not store private reasoning or the full response body.'
+
+    # Incomplete SSE output must be discarded before it can enter chat history.
+    $incompleteConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Synthetic incomplete stream test.'
+    $script:incompleteCompletionCalls=0
+    $incompleteTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $script:incompleteCompletionCalls++
+        $requestBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($RequestJson)
+        & $OnBytesCommitted -ByteCount $requestBytes.Length
+        $payload=[ordered]@{
+            choices=@([ordered]@{message=[ordered]@{role='assistant';content='This is only a partial answer.'};finish_reason='stop'})
+            usage=[ordered]@{prompt_tokens=128;completion_tokens=20}
+        }
+        $body=ConvertTo-Json -InputObject $payload -Depth 12 -Compress
+        return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{};Streamed=$true;StreamComplete=$false;StreamCompletenessReason='MissingDoneSentinel';StreamDoneReceived=$false}
+    }
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $incompleteConversation.Metadata.ConversationId -UserText 'Return a complete reply.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $emptyCount -CompletionTransport $incompleteTransport -MinimumVisibleTokens 128
+    } 'An incomplete SSE response is rejected before assistant text can be committed.'
+    $incompleteConversationAfter=Get-Qwen36Conversation -ConversationId $incompleteConversation.Metadata.ConversationId -BasePath $root
+    $incompleteFailure=@($incompleteConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestTerminalFailure'})[-1]
+    $incompleteHistory=@(Get-Qwen36ConversationHistory -ConversationId $incompleteConversation.Metadata.ConversationId -BasePath $root)
+    Assert-True ($script:incompleteCompletionCalls -eq 1 -and $incompleteFailure.Data.StreamCompletenessReason -eq 'MissingDoneSentinel' -and [bool]$incompleteFailure.Data.VisibleContentPersisted -eq $false -and [int]$incompleteFailure.Data.PartialVisibleContentCharacters -eq 'This is only a partial answer.'.Length) 'Incomplete stream failure records reason and partial character count after one dispatch, without storing partial content.'
+    Assert-True ($incompleteHistory.Count -eq 0 -and @($incompleteConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestResponseReceived'}).Count -eq 0) 'Incomplete streamed text is absent from reusable conversation history and successful response events.'
 
     # Context rejection runs through Send itself and must not acquire/dispatch a generation.
     $overContextConversation=New-Qwen36Conversation -BasePath $root
