@@ -273,8 +273,12 @@ function Invoke-Qwen36RpgCampaignConsole {
                     Write-Host 'Campaign is blocked by an unresolved generation outcome. The prior request will not be replayed.' -ForegroundColor Yellow
                     $phrase=Read-Host 'Type exactly: I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
                     try{
+                        $unknownEvents=@($campaign.Events|Where-Object{$_.EventType -eq 'CampaignTurnOutcomeUnknown'})
+                        if($unknownEvents.Count -lt 1){throw 'Campaign is marked OutcomeUnknown but has no matching unknown-outcome event.'}
+                        $unknownRequestId=[string]$unknownEvents[$unknownEvents.Count-1].Data.RequestId
+                        if([string]::IsNullOrWhiteSpace($unknownRequestId)){throw 'Unknown-outcome event has no exact RequestId.'}
                         Resolve-Qwen36ConversationUnknownOutcome -ConversationId ([string]$campaign.Metadata.ConversationId) -Confirmation $phrase -BasePath $BasePath
-                        [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignStatusChanged' -Data ([ordered]@{Status='Active';Reason='User acknowledged the unknown prior outcome without replay.'}) -OperationId ('campaign-unknown-ack-'+[string]$campaign.Metadata.LastRequestId) -BasePath $BasePath)
+                        [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignStatusChanged' -Data ([ordered]@{Status='Active';Reason='User acknowledged the unknown prior outcome without replay.';RequestId=$unknownRequestId}) -OperationId ('campaign-unknown-ack-'+$unknownRequestId) -BasePath $BasePath)
                         Write-Host 'Unknown outcome acknowledged. The prior request was not replayed.' -ForegroundColor Yellow
                     }catch{Write-Host ('Acknowledgement failed: '+$_.Exception.Message) -ForegroundColor Red}
                     [void](Read-Host 'Press Enter')
