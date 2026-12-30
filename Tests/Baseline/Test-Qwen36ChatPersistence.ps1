@@ -74,8 +74,8 @@ try{
     Assert-True (-not $mismatch.Passed -and @($mismatch.Errors|Where-Object {$_ -like 'ContentMismatchAtMessage*'}).Count -gt 0) 'Changed content in an earlier turn fails parity.'
 
     # Exact fixed-context boundary; no truncation or context growth.
-    $exact=Get-Qwen36InteractiveContextBudget -InputTokens 2752
-    $over=Get-Qwen36InteractiveContextBudget -InputTokens 2753
+    $exact=Get-Qwen36InteractiveContextBudget -InputTokens 2752 -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
+    $over=Get-Qwen36InteractiveContextBudget -InputTokens 2753 -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
     Assert-True ($exact.Fits -and $exact.RequiredTokens -eq 4096 -and $exact.RemainingTokens -eq 0) 'Exact 4096-token budget boundary is accepted.'
     Assert-True (-not $over.Fits -and $over.RequiredTokens -eq 4097 -and $over.ContextTokens -eq 4096) 'One token over the fixed context is rejected.'
 
@@ -87,8 +87,8 @@ try{
     Assert-True (@($profiles|Where-Object {$_.ContextTokens -eq 131072 -and $_.Status -eq 'TargetQualificationRequired' -and $_.Experimental}).Count -eq 1) '128K is present as the intended complex-RPG target but remains unqualified on the target machine.'
     foreach($profile in $profiles){
         $exactInput=[int]$profile.ContextTokens-768-384-192
-        $exactBudget=Get-Qwen36InteractiveContextBudget -InputTokens $exactInput -ContextTokens ([int]$profile.ContextTokens)
-        $overBudget=Get-Qwen36InteractiveContextBudget -InputTokens ($exactInput+1) -ContextTokens ([int]$profile.ContextTokens)
+        $exactBudget=Get-Qwen36InteractiveContextBudget -InputTokens $exactInput -ContextTokens ([int]$profile.ContextTokens) -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
+        $overBudget=Get-Qwen36InteractiveContextBudget -InputTokens ($exactInput+1) -ContextTokens ([int]$profile.ContextTokens) -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
         Assert-True ($exactBudget.Fits -and $exactBudget.RequiredTokens -eq $profile.ContextTokens -and $exactBudget.RemainingTokens -eq 0) ('Exact token boundary accepted for '+$profile.Id+'.')
         Assert-True (-not $overBudget.Fits -and $overBudget.RequiredTokens -eq ($profile.ContextTokens+1)) ('One token over boundary rejected for '+$profile.Id+'.')
     }
@@ -162,10 +162,11 @@ try{
     $sendTwo=Send-Qwen36ConversationTurn -ConversationId $sendConversation.Metadata.ConversationId -UserText 'Second end-to-end user turn.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $successTransport
     Assert-True ($sendOne.Text -eq 'Synthetic answer 1' -and $sendTwo.Text -eq 'Synthetic answer 2') 'Actual send orchestration returns both synthetic assistant responses.'
     Assert-True ($script:syntheticRuntimeChecks -eq 4) 'Runtime identity is revalidated before preflight and again before each generation dispatch.'
-    Assert-True ($script:syntheticCountCalls.Count -eq 2 -and $script:syntheticCompletionCalls.Count -eq 2) 'Two user turns each perform exactly one count request and one completion dispatch.'
-    $secondCountMessages=@($script:syntheticCountCalls[1].Body.messages)
+    Assert-True ($script:syntheticCountCalls.Count -eq 4 -and $script:syntheticCompletionCalls.Count -eq 2) 'Two user turns each perform an initial and effective-budget count plus one completion dispatch.'
+    $secondCountMessages=@($script:syntheticCountCalls[3].Body.messages)
     $secondCompletionMessages=@($script:syntheticCompletionCalls[1].messages)
     Assert-True ($secondCountMessages.Count -eq 3 -and $secondCompletionMessages.Count -eq 4) 'Second complete send carries the entire first turn plus the second user turn.'
+    Assert-True ([int]$script:syntheticCountCalls[3].Body.max_tokens -eq [int]$script:syntheticCompletionCalls[1].max_tokens -and [int]$script:syntheticCountCalls[3].Body.thinking.budget_tokens -eq [int]$script:syntheticCompletionCalls[1].thinking_budget) 'Effective count and completion requests carry identical output and thinking budgets.'
     Assert-True ($secondCountMessages[0].content -eq 'First end-to-end user turn.' -and $secondCountMessages[1].content -eq 'Synthetic answer 1' -and $secondCountMessages[2].content -eq 'Second end-to-end user turn.') 'Second count-token payload contains the exact ordered conversation history.'
     Assert-True ($secondCompletionMessages[0].role -eq 'system' -and $secondCompletionMessages[1].content -eq 'First end-to-end user turn.' -and $secondCompletionMessages[3].content -eq 'Second end-to-end user turn.') 'Second completion payload carries matching system and full ordered history.'
     $sendHistory=@(Get-Qwen36ConversationHistory -ConversationId $sendConversation.Metadata.ConversationId -BasePath $root)
