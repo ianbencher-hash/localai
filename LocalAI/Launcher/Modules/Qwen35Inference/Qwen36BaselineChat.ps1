@@ -386,7 +386,7 @@ function Invoke-Qwen36InteractiveStreamingHttpRequest {
             if($null -eq $line){break}
             if([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith(':')){continue}
             if(-not $line.StartsWith('data:')){
-                if($line.TrimStart().StartsWith('{') -and $content.Length -eq 0 -and $accumulator.ReasoningContent.Length -eq 0){
+                if($line.TrimStart().StartsWith('{') -and $accumulator.VisibleContent.Length -eq 0 -and $accumulator.ReasoningContent.Length -eq 0){
                     $raw=$line+$reader.ReadToEnd()
                     $null=$raw|ConvertFrom-Json -ErrorAction Stop
                     return [pscustomobject]@{HttpStatus=$httpStatus;Body=$raw;Sha256=(Get-Qwen36Sha256Text -Text $raw);Headers=$response.Headers;Streamed=$false;ElapsedSeconds=$watch.Elapsed.TotalSeconds}
@@ -401,7 +401,7 @@ function Invoke-Qwen36InteractiveStreamingHttpRequest {
             if($chunkState.HasVisibleContent){$firstVisibleToken=$true}
             if($null -ne $ProgressCallback){
                 $stage=if($firstVisibleToken){'Generating response'}else{'Prompt prefill / model reasoning'}
-                & $ProgressCallback ([pscustomobject]@{Stage=$stage;ElapsedSeconds=$watch.Elapsed.TotalSeconds;GeneratedCharacters=$content.Length;Prefill=$null})
+                & $ProgressCallback ([pscustomobject]@{Stage=$stage;ElapsedSeconds=$watch.Elapsed.TotalSeconds;GeneratedCharacters=$accumulator.VisibleContent.Length;Prefill=$null})
             }
         }
         $body=ConvertTo-Qwen36InteractiveStreamResponse -Accumulator $accumulator
