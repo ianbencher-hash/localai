@@ -110,6 +110,7 @@ try {
     $manifestPath = Join-Path $packageDirectory 'manifest.json'
     $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-True ([string]$manifest.PackageId -ceq 'LOCALAI_BASELINE_QWEN_RPG_DEMO') 'Manifest package identity is exact.'
+    Assert-True ([string]$manifest.PackageVersion -ceq '0.1.0') 'Manifest records the explicit demo package version.'
     Assert-True ([int]$manifest.SchemaVersion -eq 1) 'Manifest schema version is supported.'
     Assert-True ([string]$manifest.SourceCommit -match '^[0-9a-f]{40}$') 'Manifest records a full source commit.'
     Assert-True ([string]$manifest.SourceBranch -ceq 'baseline-qwen-chat-rpg-2026-12-29') 'Manifest records the controlled baseline branch.'
@@ -139,6 +140,7 @@ try {
     $zipHash = Get-TestSha256 -Path $zipPath
     $receipt = Get-Content -LiteralPath $receiptPath -Raw -Encoding UTF8
     Assert-True ($receipt.Contains('ZIPSHA256: ' + $zipHash)) 'External receipt contains the exact ZIP SHA-256.'
+    Assert-True ($receipt.Contains('PackageVersion: ' + [string]$manifest.PackageVersion)) 'External receipt binds the ZIP to the explicit package version.'
     Assert-True ($receipt.Contains('SourceCommit: ' + [string]$manifest.SourceCommit)) 'External receipt binds the ZIP to the manifest source commit.'
 
     $module = Get-Content -LiteralPath (Get-TestPayloadPath -Root (Join-Path $packageDirectory 'payload') -RelativePath 'Launcher/Modules/Qwen35Inference/module.json') -Raw -Encoding UTF8 | ConvertFrom-Json
