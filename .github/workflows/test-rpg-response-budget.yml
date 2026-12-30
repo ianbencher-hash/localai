@@ -8,6 +8,13 @@ on:
       - "LocalAI/Launcher/Modules/Qwen35Inference/**"
       - "Tests/Baseline/**"
       - ".github/workflows/test-rpg-response-budget.yml"
+  pull_request:
+    branches:
+      - baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix
+    paths:
+      - "LocalAI/Launcher/Modules/Qwen35Inference/**"
+      - "Tests/Baseline/**"
+      - ".github/workflows/test-rpg-response-budget.yml"
   workflow_dispatch:
 
 permissions:
