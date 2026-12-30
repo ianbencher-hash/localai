@@ -408,21 +408,16 @@ function Invoke-Qwen36RpgCampaignConsole {
                     $progressCallback={
                         param($progressState)
                         $elapsed=if($null -ne $progressState.PSObject.Properties['ElapsedSeconds'] -and [double]$progressState.ElapsedSeconds -gt 0){[double]$progressState.ElapsedSeconds}else{$progressWatch.Elapsed.TotalSeconds}
-                        $status=[string]$progressState.Stage+' | elapsed '+([TimeSpan]::FromSeconds($elapsed).ToString('hh\\:mm\\:ss'))
-                        $percent=$null
-                        if($null -ne $progressState.Prefill -and $null -ne $progressState.Prefill.PSObject.Properties['PrefillPercent']){
-                            $percent=[int]$progressState.Prefill.PrefillPercent
-                            $status+=' | prefill '+[int]$progressState.Prefill.PromptTokensProcessed+'/'+[int]$progressState.Prefill.PromptTokens
-                        }elseif($null -ne $progressState.GeneratedCharacters){$status+=' | visible chars '+[int]$progressState.GeneratedCharacters}
-                        if($null -ne $percent){Write-Progress -Activity 'Qwen RPG turn' -Status $status -PercentComplete $percent}
-                        else{Write-Progress -Activity 'Qwen RPG turn' -Status $status}
+                        $presentation=Get-Qwen36InteractiveProgressPresentation -ProgressState $progressState -ElapsedSeconds $progressWatch.Elapsed.TotalSeconds
+                        if($presentation.HasPercent){Write-Progress -Activity 'Qwen RPG turn' -Status $presentation.Status -PercentComplete $presentation.PercentComplete}
+                        else{Write-Progress -Activity 'Qwen RPG turn' -Status $presentation.Status}
                     }
                     & $progressCallback ([pscustomobject]@{Stage='Preparing RPG context';ElapsedSeconds=0;GeneratedCharacters=0})
                     $result=Invoke-Qwen36RpgTurn -CampaignId $CampaignId -PlayerText $playerText -StatePath $StatePath -ApiBaseUri ([string]$Runtime.ApiBaseUri) -ApiModelId ([string]$Runtime.ApiModelId) -BasePath $BasePath -ProgressCallback $progressCallback
                     Write-Progress -Activity 'Qwen RPG turn' -Completed
                     Write-Host ''
                     Write-Host $result.Narration -ForegroundColor Green
-                    Write-Host ('[Turn '+$result.TurnNumber+' | input '+$result.InputTokens+' | output '+$result.ContextBudget.EffectiveOutputTokens+'/'+$result.ContextBudget.RequestedOutputTokens+' | thinking '+$result.ContextBudget.ThinkingBudgetTokens+' | visible '+$result.ContextBudget.VisibleResponseAllowanceTokens+' | elapsed '+([TimeSpan]::FromSeconds([double]$result.ElapsedSeconds).ToString('hh\\:mm\\:ss'))+' | context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
+                    Write-Host ('[Turn '+$result.TurnNumber+' | input '+$result.InputTokens+' | output '+$result.ContextBudget.EffectiveOutputTokens+'/'+$result.ContextBudget.RequestedOutputTokens+' | thinking '+$result.ContextBudget.ThinkingBudgetTokens+' | visible '+$result.ContextBudget.VisibleResponseAllowanceTokens+' | elapsed '+([TimeSpan]::FromSeconds([double]$result.ElapsedSeconds).ToString('c'))+' | context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
                     if(@($result.Proposals).Count -gt 0){Write-Host ('State proposals returned: '+@($result.Proposals).Count+'; none are applied automatically.') -ForegroundColor Yellow}
                 }catch{Write-Progress -Activity 'Qwen RPG turn' -Completed;Write-Host ('RPG turn stopped: '+$_.Exception.Message) -ForegroundColor Red}
                 [void](Read-Host 'Press Enter')
