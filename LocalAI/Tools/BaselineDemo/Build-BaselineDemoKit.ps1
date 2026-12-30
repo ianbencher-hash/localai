@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$WorkspaceRoot=$PWD.Path,
-    [string]$OutputDirectory=(Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.1')
+    [string]$OutputDirectory=(Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.2')
 )
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
@@ -36,7 +36,8 @@ if([System.IO.Directory]::Exists($output)){Remove-BaselineDemoDirectoryTreeSafe 
 
 $sourceCommit=(git -C $workspace rev-parse HEAD).Trim().ToLowerInvariant()
 if($LASTEXITCODE -ne 0 -or $sourceCommit -notmatch '^[0-9a-f]{40}$'){throw 'Could not resolve exact repository source commit.'}
-$expectedCommit=[string]$env:GITHUB_SHA
+$expectedCommit=[string]$env:SOURCE_COMMIT_SHA
+if([string]::IsNullOrWhiteSpace($expectedCommit)){$expectedCommit=[string]$env:GITHUB_SHA}
 if(-not [string]::IsNullOrWhiteSpace($expectedCommit) -and $expectedCommit -match '^[0-9a-fA-F]{40}$' -and $sourceCommit -cne $expectedCommit.ToLowerInvariant()){
     throw 'Checked-out source commit does not match the workflow head.'
 }
@@ -60,12 +61,12 @@ Copy-BaselineDemoFileSafe -Source $helperSource -Destination $helperDestination
 $helperInfo=Get-Item -LiteralPath $helperDestination -Force
 $helperHash=Get-BaselineDemoHash -Path $helperDestination
 
-$packageVersion='0.1.1'
+$packageVersion='0.1.2'
 $manifest=[pscustomobject]@{
     PackageId='LOCALAI_BASELINE_QWEN_RPG_DEMO'
     PackageVersion=$packageVersion
     SchemaVersion=1
-    SourceBranch='baseline-qwen-chat-rpg-2026-12-29'
+    SourceBranch='baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix'
     SourceCommit=$sourceCommit
     AcceptedQwenSourceCommit='0e7a6c3e71adb3b00257f99ff5cf581f9f872cde'
     ContextProfiles=@(4096,8192,16384,32768,65536)

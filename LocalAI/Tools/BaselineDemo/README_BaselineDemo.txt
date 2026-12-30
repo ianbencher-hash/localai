@@ -1,7 +1,7 @@
 LOCALAI BASELINE QWEN RPG DEMO KIT
 ==================================
 
-Package version: 0.1.1
+Package version: 0.1.2
 
 Purpose
 -------
@@ -29,6 +29,22 @@ first target replacement and commits per-file progress after each replacement.
 A transaction and its verified backups are retained under:
 
   <WorkspaceRoot>\Tools\BaselineDemo\Backups\<InstallId>
+
+
+Windows PowerShell 5.1 launch compatibility
+-------------------------------------------
+The installer is an advanced script launched by its package BAT through
+powershell.exe -File. Windows PowerShell 5.1 does not reliably populate
+$PSScriptRoot while binding default values for advanced scripts invoked through
+-File (PowerShell issue #4688). The PackageRoot parameter therefore has no
+$PSScriptRoot-based default. After script execution begins and the installer
+path has been bootstrap-validated, an omitted PackageRoot is set to that exact
+installer directory. An explicitly supplied PackageRoot remains supported and
+is still required to resolve to the installer and shared-guard directory.
+
+The v0.1.2 correction changes installer/package metadata, tests and package
+documentation only. The seven Qwen/RPG payload files remain byte-identical to
+the accepted v0.1.1 payload.
 
 State machine
 -------------
@@ -116,7 +132,7 @@ No runtime is started or stopped. No inference, WFP/firewall, driver, device,
 power, ACL, certificate, or target qualification operation is performed.
 Open WebUI, E:\RAG, model/runtime binaries, runtime registries, benchmark
 manifests, historical runs and the prepared 72-job campaign are outside the
-payload. The seven Qwen module files remain unchanged by the v0.1.1 hardening.
+payload. The seven Qwen module files remain byte-identical to the accepted v0.1.1 payload.
 
 The SHA-256 values in manifest.json and the external receipt verify byte
 consistency, not publisher authenticity. Keep the external SHA-256 receipt

@@ -74,6 +74,21 @@ function Invoke-TestInstall {
     if ($id -notmatch '^[0-9a-fA-F]{32}$') { throw 'Installer did not return a valid 32-character InstallId.' }
     return $id
 }
+function Invoke-TestInstallFileBoundary {
+    param([string]$Workspace,[string]$Package,[string]$PackageRoot)
+    $installerPath=Join-Path $Package 'Install-BaselineDemo.ps1'
+    $powershellPath=Join-Path $PSHOME 'powershell.exe'
+    if($PSBoundParameters.ContainsKey('PackageRoot')){
+        $output=@(& $powershellPath -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installerPath -WorkspaceRoot $Workspace -PackageRoot $PackageRoot 2>&1)
+    }else{
+        $output=@(& $powershellPath -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installerPath -WorkspaceRoot $Workspace 2>&1)
+    }
+    $exitCode=$LASTEXITCODE
+    if($exitCode -ne 0){throw ('Production powershell.exe -File installer exited with code '+$exitCode+'. Output: '+($output|Out-String))}
+    $id=[string]($output|ForEach-Object{[string]$_}|Where-Object{$_ -match '^[0-9a-fA-F]{32}$'}|Select-Object -Last 1)
+    if($id -notmatch '^[0-9a-fA-F]{32}$'){throw ('Production powershell.exe -File installer returned no valid InstallId. Output: '+($output|Out-String))}
+    return $id
+}
 function Invoke-TestRollback {
     param([string]$Workspace,[string]$InstallId)
     & $script:rollback -WorkspaceRoot $Workspace -InstallId $InstallId | Out-Null
@@ -242,6 +257,8 @@ $workspaceRestore = Join-Path $tempRoot 'WorkspaceRestore'
 $workspaceNew = Join-Path $tempRoot 'WorkspaceNew'
 $workspaceTamper = Join-Path $tempRoot 'WorkspaceTamper'
 $workspaceCorrupt = Join-Path $tempRoot 'WorkspaceCorrupt'
+$workspaceFileDefault = Join-Path $tempRoot 'WorkspaceFileDefault'
+$workspaceFileExplicit = Join-Path $tempRoot 'WorkspaceFileExplicit'
 $script:installer = Join-Path $repoRoot 'LocalAI\Tools\BaselineDemo\Install-BaselineDemo.ps1'
 $script:rollback = Join-Path $repoRoot 'LocalAI\Tools\BaselineDemo\Rollback-BaselineDemo.ps1'
 $builder = Join-Path $repoRoot 'LocalAI\Tools\BaselineDemo\Build-BaselineDemoKit.ps1'
@@ -267,7 +284,7 @@ try {
     $manifestPath = Join-Path $packageDirectory 'manifest.json'
     $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-True ([string]$manifest.PackageId -ceq 'LOCALAI_BASELINE_QWEN_RPG_DEMO') 'Manifest package identity is exact.'
-    Assert-True ([string]$manifest.PackageVersion -ceq '0.1.1') 'Manifest records the explicit demo package version.'
+    Assert-True ([string]$manifest.PackageVersion -ceq '0.1.2') 'Manifest records the explicit demo package version.'
     $supportFiles = @($manifest.SupportFiles)
     Assert-True ($supportFiles.Count -eq 1 -and [string]$supportFiles[0].Path -ceq 'BaselineDemoFilesystem.ps1') 'Manifest identifies exactly one shared filesystem support file.'
     Assert-True ([Int64](Get-Item -LiteralPath $guardPath).Length -eq [Int64]$supportFiles[0].Bytes) 'Shared filesystem guard byte count matches its manifest.'
@@ -275,7 +292,10 @@ try {
 
     Assert-True ([int]$manifest.SchemaVersion -eq 1) 'Manifest schema version is supported.'
     Assert-True ([string]$manifest.SourceCommit -match '^[0-9a-f]{40}$') 'Manifest records a full source commit.'
-    Assert-True ([string]$manifest.SourceBranch -ceq 'baseline-qwen-chat-rpg-2026-12-29') 'Manifest records the controlled baseline branch.'
+    if(-not [string]::IsNullOrWhiteSpace([string]$env:SOURCE_COMMIT_SHA)){
+        Assert-True ([string]$manifest.SourceCommit -ceq ([string]$env:SOURCE_COMMIT_SHA).ToLowerInvariant()) 'Manifest source commit equals the exact checked-out candidate head.'
+    }
+    Assert-True ([string]$manifest.SourceBranch -ceq 'baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix') 'Manifest records the controlled PackageRoot-correction branch.'
     $entries = @($manifest.PayloadFiles)
     $expectedPaths = @(
         'Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1',
@@ -309,6 +329,33 @@ try {
     $module = Get-Content -LiteralPath (Get-TestPayloadPath -Root (Join-Path $packageDirectory 'payload') -RelativePath 'Launcher/Modules/Qwen35Inference/module.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $requiredPaths = @($module.RequiredPaths)
     Assert-True ($requiredPaths.Count -gt 0) 'Qwen module declares prerequisite paths for installation preflight.'
+
+    # Exercise the production Windows PowerShell 5.1 -File boundary with PackageRoot omitted.
+    # A full install and official rollback proves the default resolves to the package directory.
+    New-TestWorkspace -Root $workspaceFileDefault -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $fileDefaultOriginalHashes=Get-WorkspacePayloadHashes -Workspace $workspaceFileDefault -Entries $entries
+    $fileDefaultId=Invoke-TestInstallFileBoundary -Workspace $workspaceFileDefault -Package $packageDirectory
+    Assert-InstalledPayload -Workspace $workspaceFileDefault -Entries $entries
+    $fileDefaultTxPath=Join-Path (Get-TestTransactionDirectory -Workspace $workspaceFileDefault -InstallId $fileDefaultId) 'transaction.json'
+    $fileDefaultTx=Get-Content -LiteralPath $fileDefaultTxPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-True ([string]$fileDefaultTx.Status -ceq 'Installed') 'Production -File launch without PackageRoot reaches Installed state.'
+    Invoke-TestRollback -Workspace $workspaceFileDefault -InstallId $fileDefaultId
+    Assert-WorkspacePayloadHashes -Workspace $workspaceFileDefault -Entries $entries -Expected $fileDefaultOriginalHashes -Context 'Production -File default-root install/rollback restores original bytes'
+    $fileDefaultTxAfter=Get-Content -LiteralPath $fileDefaultTxPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-True ([string]$fileDefaultTxAfter.Status -ceq 'RolledBack') 'Production -File default-root cycle completes official rollback.'
+
+    # Also exercise the explicit PackageRoot argument over the same external process boundary.
+    New-TestWorkspace -Root $workspaceFileExplicit -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $fileExplicitOriginalHashes=Get-WorkspacePayloadHashes -Workspace $workspaceFileExplicit -Entries $entries
+    $fileExplicitId=Invoke-TestInstallFileBoundary -Workspace $workspaceFileExplicit -Package $packageDirectory -PackageRoot $packageDirectory
+    Assert-InstalledPayload -Workspace $workspaceFileExplicit -Entries $entries
+    $fileExplicitTxPath=Join-Path (Get-TestTransactionDirectory -Workspace $workspaceFileExplicit -InstallId $fileExplicitId) 'transaction.json'
+    $fileExplicitTx=Get-Content -LiteralPath $fileExplicitTxPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-True ([string]$fileExplicitTx.Status -ceq 'Installed') 'Production -File launch accepts an explicit PackageRoot.'
+    Invoke-TestRollback -Workspace $workspaceFileExplicit -InstallId $fileExplicitId
+    Assert-WorkspacePayloadHashes -Workspace $workspaceFileExplicit -Entries $entries -Expected $fileExplicitOriginalHashes -Context 'Production -File explicit-root install/rollback restores original bytes'
+    $fileExplicitTxAfter=Get-Content -LiteralPath $fileExplicitTxPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-True ([string]$fileExplicitTxAfter.Status -ceq 'RolledBack') 'Production -File explicit-root cycle completes official rollback.'
 
     # Existing files are backed up and restored byte-for-byte.
     New-TestWorkspace -Root $workspaceRestore -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true

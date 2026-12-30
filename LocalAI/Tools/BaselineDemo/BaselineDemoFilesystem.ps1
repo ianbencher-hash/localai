@@ -2,7 +2,7 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 $script:BaselineDemoPackageId = 'LOCALAI_BASELINE_QWEN_RPG_DEMO'
-$script:BaselineDemoPackageVersion = '0.1.1'
+$script:BaselineDemoPackageVersion = '0.1.2'
 $script:BaselineDemoTransactionSchemaVersion = 2
 $script:BaselineDemoPayloadPaths = @(
     'Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1',

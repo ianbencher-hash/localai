@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - baseline-qwen-chat-rpg-2026-12-29
+      - baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix
     paths:
       - "LocalAI/Launcher/Modules/Qwen35Inference/**"
       - "LocalAI/Tools/BaselineDemo/**"
@@ -14,6 +15,7 @@ on:
   pull_request:
     branches:
       - baseline-qwen-chat-rpg-2026-12-29
+      - baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix
 
 permissions:
   contents: read
@@ -21,16 +23,23 @@ permissions:
 jobs:
   windows-powershell-51:
     runs-on: windows-latest
+    env:
+      SOURCE_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Check out exact baseline source with parent history
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Parse new interactive source and Qwen module entry with Windows PowerShell 5.1
         shell: powershell
         run: |
+          $actualSourceCommit = ([string](git rev-parse HEAD)).Trim().ToLowerInvariant()
+          if ($LASTEXITCODE -ne 0 -or $actualSourceCommit -cne ([string]$env:SOURCE_COMMIT_SHA).ToLowerInvariant()) {
+            throw ("Checkout does not match exact source head: " + $actualSourceCommit)
+          }
           if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) {
             throw ("Expected Windows PowerShell 5.1; found {0}." -f $PSVersionTable.PSVersion)
           }
@@ -83,7 +92,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw ("Baseline test failed with exit code {0}: {1}" -f $LASTEXITCODE, $testScript) }
           }
 
-      - name: Test reversible Baseline demo installer and rollback in disposable directories
+      - name: Test installer -File launch, reversible install and rollback in disposable directories
         shell: powershell
         run: |
           & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\Tests\Baseline\Test-BaselineDemoPackage.ps1"
@@ -92,24 +101,41 @@ jobs:
       - name: Build hash-closed Baseline Qwen RPG demo kit
         shell: powershell
         run: |
-          $output = Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.1'
+          $output = Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.2'
           & ".\LocalAI\Tools\BaselineDemo\Build-BaselineDemoKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $output
           if ($LASTEXITCODE -ne 0) { throw ("Baseline demo package build failed with exit code {0}." -f $LASTEXITCODE) }
 
       - name: Upload Baseline Qwen RPG demo kit and external SHA-256 receipt
         uses: actions/upload-artifact@v4
         with:
-          name: Baseline_Qwen_RPG_Demo_Kit_v0.1.1
+          name: Baseline_Qwen_RPG_Demo_Kit_v0.1.2
           path: |
-            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.1.zip
-            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.1.zip.sha256.txt
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.2.zip
+            ${{ runner.temp }}/Baseline_Qwen_RPG_Demo_Kit_v0.1.2.zip.sha256.txt
           if-no-files-found: error
           compression-level: 0
 
-      - name: Enforce PM Decision 92 package-only source boundary
+      - name: Enforce PM Decision 101 package-only source boundary
         shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          $parent = "2f3d291239d12f8c8a8fcde63adb7b531e1f9792"
+          $ownerRepo = "ianbencher-hash/localai"
+          $headers = @{
+            Authorization = ("Bearer " + $env:GITHUB_TOKEN)
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
+          $parentBranch = "baseline-qwen-chat-rpg-2026-12-29"
+          $expectedParent = "4fec072e6a7696074ccc14cc88c2d9d76919d95d"
+          $baselineRef = Invoke-RestMethod -Method Get -Headers $headers -Uri ("https://api.github.com/repos/{0}/git/ref/heads/{1}" -f $ownerRepo, $parentBranch)
+          $actualParent = [regex]::Replace([string]$baselineRef.object.sha, "[^0-9a-fA-F]", "").ToLowerInvariant()
+          if ($actualParent.Length -ne 40 -or $actualParent -cne $expectedParent) {
+            throw ("Accepted baseline branch moved: " + $actualParent)
+          }
+          $compare = Invoke-RestMethod -Method Get -Headers $headers -Uri ("https://api.github.com/repos/{0}/compare/{1}...{2}" -f $ownerRepo, $expectedParent, $env:SOURCE_HEAD_SHA)
+          if ([string]$compare.status -cne "ahead") { throw ("Expected package branch ahead of the accepted baseline; compare status: " + [string]$compare.status) }
           $allowed = @(
             ".github/workflows/test-baseline-qwen-chat-rpg.yml",
             "LocalAI/Tools/BaselineDemo/BaselineDemoFilesystem.ps1",
@@ -119,10 +145,10 @@ jobs:
             "LocalAI/Tools/BaselineDemo/Rollback-BaselineDemo.ps1",
             "Tests/Baseline/Test-BaselineDemoPackage.ps1"
           )
-          $changed = @(git diff --name-only $parent HEAD)
-          if ($LASTEXITCODE -ne 0) { throw "Could not resolve the PM92 source-boundary comparison." }
-          foreach ($path in $changed) {
-            if ($allowed -cnotcontains $path) { throw ("PM92 package-only scope violation: " + $path) }
+          $changed = @($compare.files | ForEach-Object { [string]$_.filename })
+          if ($changed.Count -eq 0) { throw "GitHub compare returned no changed paths for the PM101 candidate." }
+          foreach ($changedPath in $changed) {
+            if ($allowed -cnotcontains $changedPath) { throw ("PM101 package-only scope violation: " + $changedPath) }
           }
           $protectedPayload = @(
             "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1",
@@ -133,26 +159,39 @@ jobs:
             "LocalAI/Launcher/Modules/Qwen35Inference/run.ps1",
             "LocalAI/Launcher/Modules/Qwen35Inference/module.json"
           )
-          & git diff --exit-code $parent HEAD -- $protectedPayload
-          if ($LASTEXITCODE -ne 0) { throw "The seven Qwen/RPG payload files changed during PM92 corrections." }
-          Write-Host "PASS: PM92 changes remain within the authorized installer/package/test scope." -ForegroundColor Green
+          $payloadChanges = @($changed | Where-Object { $protectedPayload -ccontains $_ })
+          if ($payloadChanges.Count -gt 0) { throw ("Protected Qwen/RPG payload changed: " + ($payloadChanges -join ", ")) }
+          Write-Host ("PASS: PM101 API comparison is scoped to {0} authorized paths; all seven payload paths are unchanged." -f $changed.Count) -ForegroundColor Green
 
       - name: Enforce source boundary against PR8 parent
         shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
+          $ownerRepo = "ianbencher-hash/localai"
+          $headers = @{
+            Authorization = ("Bearer " + $env:GITHUB_TOKEN)
+            Accept = "application/vnd.github+json"
+            "X-GitHub-Api-Version" = "2022-11-28"
+          }
           $parent = "64e15eebab04608872ad076198a9189541f9000f"
-          $protected = @(
-            "LocalAI/Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1",
-            "LocalAI/Config/InferenceRuntimes/Qwen35RuntimeRegistry.json",
-            "LocalAI/Config/Benchmarks"
-          )
-          & git diff --exit-code $parent HEAD -- $protected
-          if ($LASTEXITCODE -ne 0) { throw "Protected benchmark files/manifests or runtime registry changed." }
+          $compare = Invoke-RestMethod -Method Get -Headers $headers -Uri ("https://api.github.com/repos/{0}/compare/{1}...{2}" -f $ownerRepo, $parent, $env:SOURCE_HEAD_SHA)
+          if ([string]$compare.status -cne "ahead") { throw ("Expected candidate ahead of PR8 parent; compare status: " + [string]$compare.status) }
+          $changed = @($compare.files | ForEach-Object { [string]$_.filename })
+          $violations = @($changed | Where-Object {
+            $_ -ceq "LocalAI/Launcher/Engine/Benchmarks/ExecutionCampaignEngine.ps1" -or
+            $_ -ceq "LocalAI/Config/InferenceRuntimes/Qwen35RuntimeRegistry.json" -or
+            $_ -ceq "LocalAI/Config/Benchmarks" -or
+            $_.StartsWith("LocalAI/Config/Benchmarks/", [System.StringComparison]::Ordinal)
+          })
+          if ($violations.Count -gt 0) { throw ("Protected benchmark files/manifests or runtime registry changed: " + ($violations -join ", ")) }
 
-          # Context startup is the only authorized lifecycle edit. Preserve the exact
-          # owner-aware unload/stop function byte-for-byte from the PR8 parent.
-          $parentLifecycle = git show ($parent + ":LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1") | Out-String
-          $currentLifecycle = Get-Content -LiteralPath "LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1" -Raw -Encoding UTF8
+          # Retrieve the exact PR8-parent lifecycle source through the Contents API.
+          $parentFile = Invoke-RestMethod -Method Get -Headers $headers -Uri ("https://api.github.com/repos/{0}/contents/LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1?ref={1}" -f $ownerRepo, $parent)
+          $parentLifecycle = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String(([string]$parentFile.content -replace '\s','')))
+          $currentFile = Invoke-RestMethod -Method Get -Headers $headers -Uri ("https://api.github.com/repos/{0}/contents/LocalAI/Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1?ref={1}" -f $ownerRepo, $env:SOURCE_HEAD_SHA)
+          $currentLifecycle = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String(([string]$currentFile.content -replace '\s','')))
           $stopPattern = '(?ms)^function Stop-Qwen36Server\s*\{.*?(?=^function Invoke-Qwen36Benchmark\s*\{)'
           $parentStop = [regex]::Match($parentLifecycle,$stopPattern).Value
           $currentStop = [regex]::Match($currentLifecycle,$stopPattern).Value
