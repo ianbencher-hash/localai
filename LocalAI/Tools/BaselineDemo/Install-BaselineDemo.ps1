@@ -119,6 +119,7 @@ $transactionDirectory=Join-Path $backupRoot $installId
 $backupFiles=Join-Path $transactionDirectory 'original'
 $stagingBase=Join-Path $workspace 'Tools\BaselineDemo\Staging'
 $stageRoot=Join-Path $stagingBase $installId
+[void](Assert-BaselineDemoNoReparsePoints -Path $stagingBase -AllowMissingTail)
 [void](Ensure-BaselineDemoDirectory -Path $backupFiles)
 [void](Ensure-BaselineDemoDirectory -Path $stageRoot)
 $fileRecords=New-Object System.Collections.ArrayList
