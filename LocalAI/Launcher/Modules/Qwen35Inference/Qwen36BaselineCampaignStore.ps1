@@ -1,0 +1,265 @@
+Set-StrictMode -Version 2.0
+$ErrorActionPreference='Stop'
+
+function Get-Qwen36RpgField {
+    param([Parameter(Mandatory=$true)]$Object,[Parameter(Mandatory=$true)][string]$Name,$Default=$null)
+    if($null -eq $Object){return $Default}
+    if($Object -is [System.Collections.IDictionary]){if($Object.Contains($Name)){return $Object[$Name]};return $Default}
+    $p=$Object.PSObject.Properties[$Name]
+    if($null -ne $p){return $p.Value}
+    return $Default
+}
+function Get-Qwen36RpgCampaignRoot {
+    param([string]$BasePath='')
+    Join-Path (Get-Qwen36BaselineDataRoot -BasePath $BasePath) 'Campaigns'
+}
+function Get-Qwen36RpgCampaignPaths {
+    param([Parameter(Mandatory=$true)][string]$CampaignId,[string]$BasePath='')
+    if($CampaignId -notmatch '^[0-9a-fA-F]{32}$'){throw 'RPG campaign ID is malformed.'}
+    $dir=Join-Path (Get-Qwen36RpgCampaignRoot -BasePath $BasePath) $CampaignId
+    [pscustomobject]@{Directory=$dir;MetadataPath=(Join-Path $dir 'campaign.json');EventsPath=(Join-Path $dir 'events.jsonl');ProjectionPath=(Join-Path $dir 'projection.json')}
+}
+function New-Qwen36RpgProjection {
+    param([string]$CampaignId,[string]$Name='',[string]$ConversationId='',[int]$ContextTokens=4096,[string]$ContextProfileId='CTX4096')
+    [ordered]@{
+        SchemaVersion=1;CampaignId=$CampaignId;CampaignName=$Name;Status='Active';ConversationId=$ConversationId
+        ModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId='RustingStrata-1.8.9-Vulkan'
+        ContextTokens=$ContextTokens;ContextProfileId=$ContextProfileId;TurnNumber=0;CreatedAtUtc='';UpdatedAtUtc=''
+        CurrentLocation=[ordered]@{Status='Unknown';Value=$null;SourceEventIds=@()}
+        Credits=[ordered]@{BalanceStatus='Unknown';Balance=$null;NetRecordedMovement=[decimal]0;Transactions=@()}
+        Inventory=@();Relationships=@();NpcKnowledge=@{};Facts=@();UnresolvedThreads=@();RecentTurns=@()
+        PendingProposals=@();LastEventSequence=0;LastEventSha256=''
+    }
+}
+function Get-Qwen36RpgSourceText {
+    param($Event)
+    $parts=New-Object System.Collections.ArrayList
+    foreach($field in @('PlayerText','UserText','FactText','Statement','Description','Text')){
+        $v=Get-Qwen36RpgField -Object $Event.Data -Name $field -Default ''
+        if(-not [string]::IsNullOrWhiteSpace([string]$v)){[void]$parts.Add([string]$v)}
+    }
+    @($parts.ToArray()) -join [Environment]::NewLine
+}
+function Test-Qwen36RpgStateProposal {
+    param([Parameter(Mandatory=$true)]$Proposal,[Parameter(Mandatory=$true)][array]$Events,[Parameter(Mandatory=$true)]$Projection)
+    $op=[string](Get-Qwen36RpgField -Object $Proposal -Name 'Operation' -Default (Get-Qwen36RpgField -Object $Proposal -Name 'operation' -Default ''))
+    $data=Get-Qwen36RpgField -Object $Proposal -Name 'Data' -Default (Get-Qwen36RpgField -Object $Proposal -Name 'data' -Default $null)
+    $ids=@(Get-Qwen36RpgField -Object $Proposal -Name 'SourceEventIds' -Default (Get-Qwen36RpgField -Object $Proposal -Name 'source_event_ids' -Default @()))
+    $quote=[string](Get-Qwen36RpgField -Object $Proposal -Name 'EvidenceQuote' -Default (Get-Qwen36RpgField -Object $Proposal -Name 'evidence_quote' -Default ''))
+    $errors=New-Object System.Collections.ArrayList
+    $allowed=@('SetCurrentLocation','SetCreditsBalance','RecordCreditTransaction','AddInventoryItem','RecordNpcKnowledge','SetRelationship','AddUnresolvedThread','ResolveUnresolvedThread','RecordFact')
+    if($allowed -notcontains $op){[void]$errors.Add('Unsupported operation: '+$op)}
+    if($null -eq $data){[void]$errors.Add('Proposal data is missing.')}
+    if($ids.Count -lt 1){[void]$errors.Add('At least one source event ID is required.')}
+    $matched=New-Object System.Collections.ArrayList
+    foreach($id in $ids){
+        $hit=@($Events|Where-Object {[string]$_.EventId -ceq [string]$id})
+        if($hit.Count -ne 1){[void]$errors.Add('Source event ID is missing or ambiguous: '+[string]$id)}else{[void]$matched.Add($hit[0])}
+    }
+    if([string]::IsNullOrWhiteSpace($quote)){[void]$errors.Add('An exact evidence quote is required.')}
+    elseif($matched.Count -gt 0){
+        $found=$false
+        foreach($event in $matched){if((Get-Qwen36RpgSourceText -Event $event).IndexOf($quote,[StringComparison]::OrdinalIgnoreCase) -ge 0){$found=$true}}
+        if(-not $found){[void]$errors.Add('Evidence quote does not occur in any cited source event.')}
+    }
+    if($null -ne $data){
+        switch($op){
+            'SetCurrentLocation' {if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'Location' ''))){[void]$errors.Add('Location is required.')}}
+            'SetCreditsBalance' {try{$b=[decimal](Get-Qwen36RpgField $data 'Balance');if($b -lt 0){[void]$errors.Add('Balance cannot be negative.')}}catch{[void]$errors.Add('Balance must be a valid decimal.')}}
+            'RecordCreditTransaction' {
+                if([string](Get-Qwen36RpgField $data 'Type' '') -notin @('Debit','Credit')){[void]$errors.Add('Transaction Type must be Debit or Credit.')}
+                try{$a=[decimal](Get-Qwen36RpgField $data 'Amount');if($a -le 0){[void]$errors.Add('Transaction amount must be positive.')}}catch{[void]$errors.Add('Transaction Amount must be a positive decimal.')}
+                foreach($f in @('Payer','Payee','Reason')){if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data $f ''))){[void]$errors.Add($f+' is required.')}}
+                if([string](Get-Qwen36RpgField $data 'Type' '') -eq 'Debit' -and [string]$Projection.Credits.BalanceStatus -eq 'Known'){
+                    try{if([decimal](Get-Qwen36RpgField $data 'Amount') -gt [decimal]$Projection.Credits.Balance){[void]$errors.Add('Debit exceeds the confirmed current credit balance.')}}catch{}
+                }
+            }
+            'AddInventoryItem' {
+                if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'Name' ''))){[void]$errors.Add('Item Name is required.')}
+                try{$q=[int](Get-Qwen36RpgField $data 'Quantity');if($q -lt 1 -or $q -gt 1000000){[void]$errors.Add('Quantity must be 1..1,000,000.')}}catch{[void]$errors.Add('Quantity must be an integer.')}
+                if([string](Get-Qwen36RpgField $data 'Owner' '') -notin @('Dalen','NPC','World','Unknown')){[void]$errors.Add('Owner must be Dalen, NPC, World or Unknown.')}
+            }
+            'RecordNpcKnowledge' {
+                foreach($f in @('NpcName','Statement')){if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data $f ''))){[void]$errors.Add($f+' is required.')}}
+                if([string](Get-Qwen36RpgField $data 'KnowledgeKind' '') -notin @('Witnessed','HeardFrom','Reported','DoesNotHaveEstablishedKnowledge','Uncertain')){[void]$errors.Add('KnowledgeKind is unsupported.')}
+            }
+            'SetRelationship' {foreach($f in @('NpcName','Statement')){if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data $f ''))){[void]$errors.Add($f+' is required.')}}}
+            'AddUnresolvedThread' {if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'Description' ''))){[void]$errors.Add('Thread Description is required.')}}
+            'ResolveUnresolvedThread' {
+                $tid=[string](Get-Qwen36RpgField $data 'ThreadId' '')
+                if([string]::IsNullOrWhiteSpace($tid) -or @($Projection.UnresolvedThreads|Where-Object{[string]$_.ThreadId -ceq $tid -and [string]$_.Status -eq 'Open'}).Count -ne 1){[void]$errors.Add('An existing open ThreadId is required.')}
+            }
+            'RecordFact' {if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'FactText' ''))){[void]$errors.Add('FactText is required.')}}
+        }
+    }
+    [pscustomobject]@{Valid=($errors.Count -eq 0);Errors=@($errors.ToArray());Operation=$op;Data=$data;SourceEventIds=$ids;EvidenceQuote=$quote}
+}
+function Add-Qwen36RpgProjectionCommittedChange {
+    param($Projection,$Event)
+    $proposal=$Event.Data.Proposal
+    $d=$proposal.Data
+    $op=[string]$proposal.Operation
+    $sources=@($proposal.SourceEventIds)
+    $pid=[string]$proposal.ProposalId
+    $at=[string]$Event.AtUtc
+    switch($op){
+        'SetCurrentLocation' {$Projection.CurrentLocation=[ordered]@{Status='UserConfirmed';Value=[string]$d.Location;SourceEventIds=$sources;UpdatedAtUtc=$at}}
+        'SetCreditsBalance' {$Projection.Credits.BalanceStatus='Known';$Projection.Credits.Balance=[decimal]$d.Balance;$Projection.Credits.BalanceSourceEventIds=$sources;$Projection.Credits.BalanceUpdatedAtUtc=$at}
+        'RecordCreditTransaction' {
+            $amount=[decimal]$d.Amount;$signed=if([string]$d.Type -eq 'Debit'){- $amount}else{$amount}
+            $Projection.Credits.NetRecordedMovement=[decimal]$Projection.Credits.NetRecordedMovement+$signed
+            if([string]$Projection.Credits.BalanceStatus -eq 'Known'){$Projection.Credits.Balance=[decimal]$Projection.Credits.Balance+$signed}
+            $Projection.Credits.Transactions=@($Projection.Credits.Transactions)+@([ordered]@{TransactionId=$pid;Type=[string]$d.Type;Amount=$amount;Currency='credits';Payer=[string]$d.Payer;Payee=[string]$d.Payee;Reason=[string]$d.Reason;SourceEventIds=$sources;RecordedAtUtc=$at;BalanceAfterStatus=[string]$Projection.Credits.BalanceStatus;BalanceAfter=$Projection.Credits.Balance})
+        }
+        'AddInventoryItem' {$Projection.Inventory=@($Projection.Inventory)+@([ordered]@{ItemId=$pid;Name=[string]$d.Name;Quantity=[int]$d.Quantity;Owner=[string]$d.Owner;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
+        'RecordNpcKnowledge' {
+            $npc=[string]$d.NpcName;$current=@(Get-Qwen36RpgField $Projection.NpcKnowledge $npc @())
+            $Projection.NpcKnowledge[$npc]=@($current)+@([ordered]@{KnowledgeId=$pid;Statement=[string]$d.Statement;KnowledgeKind=[string]$d.KnowledgeKind;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})
+        }
+        'SetRelationship' {$Projection.Relationships=@($Projection.Relationships)+@([ordered]@{RelationshipId=$pid;NpcName=[string]$d.NpcName;Statement=[string]$d.Statement;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
+        'AddUnresolvedThread' {$Projection.UnresolvedThreads=@($Projection.UnresolvedThreads)+@([ordered]@{ThreadId=$pid;Description=[string]$d.Description;Status='Open';SourceEventIds=$sources;CreatedAtUtc=$at})}
+        'ResolveUnresolvedThread' {foreach($thread in @($Projection.UnresolvedThreads)){if([string]$thread.ThreadId -ceq [string]$d.ThreadId){$thread.Status='Resolved';$thread.ResolvedAtUtc=$at;$thread.ResolutionSourceEventIds=$sources}}}
+        'RecordFact' {$Projection.Facts=@($Projection.Facts)+@([ordered]@{FactId=$pid;FactText=[string]$d.FactText;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
+        default {throw ('Unsupported committed state change: '+$op)}
+    }
+    foreach($collectionName in @('PendingProposals')){
+        $items=@($Projection[$collectionName])
+        for($i=0;$i -lt $items.Count;$i++){if([string]$items[$i].ProposalId -ceq $pid){$items[$i].Status='Committed';$items[$i].UpdatedAtUtc=$at}}
+        $Projection[$collectionName]=$items
+    }
+}
+function Get-Qwen36RpgCampaignProjection {
+    param([string]$CampaignId,[string]$MetadataPath,[string]$EventsPath)
+    $metadata=Get-Content -LiteralPath $MetadataPath -Raw -Encoding UTF8|ConvertFrom-Json
+    if([int]$metadata.SchemaVersion -ne 1 -or [string]$metadata.CampaignId -cne $CampaignId){throw 'RPG campaign metadata identity/schema mismatch.'}
+    $events=@(Read-Qwen36EventLog -Path $EventsPath)
+    if($events.Count -lt 2 -or [string]$events[0].EventType -cne 'CampaignCreated' -or [string]$events[1].EventType -cne 'ContinuityFactRecorded'){throw 'RPG ledger is missing its creation or accepted continuity seed event.'}
+    $p=New-Qwen36RpgProjection -CampaignId $CampaignId -Name ([string]$metadata.CampaignName) -ConversationId ([string]$metadata.ConversationId) -ContextTokens ([int]$metadata.ContextTokens) -ContextProfileId ([string]$metadata.ContextProfileId)
+    $p.CreatedAtUtc=[string]$metadata.CreatedAtUtc
+    foreach($e in $events){
+        $d=$e.Data
+        switch([string]$e.EventType){
+            'ContinuityFactRecorded' {
+                $p.Facts=@($p.Facts)+@([ordered]@{FactId=[string]$d.FactId;FactText=[string]$d.FactText;Status='Established';SourceEventIds=@([string]$e.EventId);InWorldTimeStatus='Unknown'})
+                $amount=[decimal]$d.Amount
+                $p.Credits.NetRecordedMovement=[decimal]$p.Credits.NetRecordedMovement-$amount
+                $p.Credits.Transactions=@($p.Credits.Transactions)+@([ordered]@{TransactionId=[string]$d.FactId;Type='Debit';Amount=$amount;Currency='credits';Payer='Dalen';Payee='UnknownMealProvider';Reason='Meal with Mara and Sella';SourceEventIds=@([string]$e.EventId);RecordedAtUtc=[string]$e.AtUtc;BalanceAfterStatus='Unknown';BalanceAfter=$null})
+                foreach($npc in @('Mara','Sella')){$p.NpcKnowledge[$npc]=@([ordered]@{KnowledgeId=('seed-meal-attendance-'+$npc.ToLowerInvariant());Statement='Participated in the Ord Mantell meal with Dalen.';KnowledgeKind='DirectParticipant';Status='Established';SourceEventIds=@([string]$e.EventId)})}
+            }
+            'CampaignStatusChanged' {$p.Status=[string]$d.Status}
+            'CampaignTurnCompleted' {
+                $turn=[ordered]@{TurnId=[string]$d.TurnId;TurnNumber=[int]$d.TurnNumber;PlayerText=[string]$d.PlayerText;Narration=[string]$d.Narration;AssistantJson=[string]$d.AssistantJson;RequestId=[string]$d.RequestId;ContextPacketSha256=[string]$d.ContextPacketSha256;SourceEventIds=@([string]$d.PlayerTurnEventId);AtUtc=[string]$e.AtUtc}
+                $p.TurnNumber=[Math]::Max([int]$p.TurnNumber,[int]$turn.TurnNumber);$p.RecentTurns=@($p.RecentTurns)+@($turn)
+                if($p.RecentTurns.Count -gt 8){$p.RecentTurns=@($p.RecentTurns[($p.RecentTurns.Count-8)..($p.RecentTurns.Count-1)])}
+                $p.Status='Active'
+            }
+            'CampaignTurnRejected' {$p.UpdatedAtUtc=[string]$e.AtUtc}
+            'CampaignTurnOutcomeUnknown' {$p.Status='OutcomeUnknown'}
+            'CampaignStatusChanged' {$p.Status=[string]$d.Status}
+            'StateProposalStored' {$p.PendingProposals=@($p.PendingProposals)+@($d.Proposal)}
+            'StateProposalCommitted' {Add-Qwen36RpgProjectionCommittedChange -Projection $p -Event $e}
+            'StateProposalRejected' {
+                $pid=[string]$d.ProposalId
+                for($i=0;$i -lt $p.PendingProposals.Count;$i++){if([string]$p.PendingProposals[$i].ProposalId -ceq $pid){$p.PendingProposals[$i].Status='Rejected';$p.PendingProposals[$i].StatusReason=[string]$d.Reason}}
+            }
+        }
+        $p.LastEventSequence=[int]$e.Sequence;$p.LastEventSha256=[string]$e.EventSha256;$p.UpdatedAtUtc=[string]$e.AtUtc
+    }
+    [pscustomobject]@{Metadata=$metadata;Projection=$p;Events=$events}
+}
+function Write-Qwen36RpgCampaignEvent {
+    param([string]$CampaignId,[string]$EventType,$Data,[string]$OperationId='',[string]$BasePath='')
+    $paths=Get-Qwen36RpgCampaignPaths -CampaignId $CampaignId -BasePath $BasePath
+    if(-not(Test-Path -LiteralPath $paths.MetadataPath -PathType Leaf)){throw 'Cannot append to a missing RPG campaign.'}
+    $mutex=New-Object System.Threading.Mutex($false,('Local\LocalAI.Baseline.RPG.Campaign.'+$CampaignId))
+    $held=$false
+    try{
+        try{$held=$mutex.WaitOne(15000)}catch [System.Threading.AbandonedMutexException]{$held=$true}
+        if(-not $held){throw 'Timed out waiting for campaign event-ledger mutex.'}
+        $payload=[ordered]@{}
+        if($Data -is [System.Collections.IDictionary]){foreach($k in $Data.Keys){$payload[[string]$k]=$Data[$k]}}else{foreach($prop in $Data.PSObject.Properties){$payload[[string]$prop.Name]=$prop.Value}}
+        if(-not [string]::IsNullOrWhiteSpace($OperationId)){
+            $payload.OperationId=$OperationId
+            $hash=Get-Qwen36Sha256Text -Text (ConvertTo-Qwen36CompactJson -Value $payload)
+            $matches=@(Read-Qwen36EventLog -Path $paths.EventsPath|Where-Object{[string](Get-Qwen36RpgField $_.Data 'OperationId' '') -ceq $OperationId})
+            if($matches.Count -gt 0){
+                $prior=$matches[0];$priorData=[ordered]@{}
+                foreach($k in $prior.Data.PSObject.Properties){if($k.Name -cne 'OperationPayloadSha256'){$priorData[$k.Name]=$k.Value}}
+                if([string]$prior.EventType -cne $EventType -or (Get-Qwen36Sha256Text -Text (ConvertTo-Qwen36CompactJson -Value $priorData)) -cne $hash){throw ('OperationId reused with different campaign data: '+$OperationId)}
+                return $prior
+            }
+            $payload.OperationPayloadSha256=$hash
+        }
+        $event=Write-Qwen36AppendOnlyEvent -Path $paths.EventsPath -EventType $EventType -Data $payload
+        $rebuilt=Get-Qwen36RpgCampaignProjection -CampaignId $CampaignId -MetadataPath $paths.MetadataPath -EventsPath $paths.EventsPath
+        Write-Qwen36AtomicJson -Path $paths.ProjectionPath -Value $rebuilt.Projection
+        return $event
+    }finally{if($held){try{$mutex.ReleaseMutex()}catch{}};$mutex.Dispose()}
+}
+function New-Qwen36RpgCampaign {
+    param([string]$CampaignName,[string]$ConversationId,[int]$ContextTokens,[string]$BasePath='')
+    if([string]::IsNullOrWhiteSpace($CampaignName)){throw 'Campaign name cannot be blank.'}
+    $profile=Get-Qwen36ContextProfile -ContextTokens $ContextTokens
+    $id=[Guid]::NewGuid().ToString('N');$paths=Get-Qwen36RpgCampaignPaths -CampaignId $id -BasePath $BasePath
+    New-Item -ItemType Directory -Path $paths.Directory -Force|Out-Null
+    $now=[DateTime]::UtcNow.ToString('o')
+    $meta=[pscustomobject]@{SchemaVersion=1;CampaignId=$id;CampaignName=$CampaignName;Status='Active';ConversationId=$ConversationId;ModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId='RustingStrata-1.8.9-Vulkan';ContextTokens=$ContextTokens;ContextProfileId=[string]$profile.Id;CreatedAtUtc=$now}
+    Write-Qwen36AtomicJson -Path $paths.MetadataPath -Value $meta
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'CampaignCreated' -Data ([ordered]@{CampaignName=$CampaignName;ConversationId=$ConversationId;ContextTokens=$ContextTokens;ContextProfileId=$profile.Id}) -OperationId ('campaign-created-'+$id) -BasePath $BasePath)
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'ContinuityFactRecorded' -Data ([ordered]@{FactId='seed-ord-mantell-meal-9-credits';FactText='Dalen paid 9 credits for a meal on Ord Mantell with Mara and Sella.';Amount=9;HistoricalLocation='Ord Mantell';Participants=@('Mara','Sella');InWorldTimeStatus='Unknown';CurrentLocationEffect='None';CurrentBalanceEffect='Unknown';SourceLabel='Accepted baseline project continuity seed'}) -OperationId 'seed-ord-mantell-meal-9-credits' -BasePath $BasePath)
+    Get-Qwen36RpgCampaign -CampaignId $id -BasePath $BasePath
+}
+function Save-Qwen36RpgCampaignProjection {
+    param([string]$CampaignId,[string]$BasePath='')
+    $paths=Get-Qwen36RpgCampaignPaths -CampaignId $CampaignId -BasePath $BasePath
+    $rebuilt=Get-Qwen36RpgCampaignProjection -CampaignId $CampaignId -MetadataPath $paths.MetadataPath -EventsPath $paths.EventsPath
+    Write-Qwen36AtomicJson -Path $paths.ProjectionPath -Value $rebuilt.Projection
+    return $rebuilt.Projection
+}
+function Get-Qwen36RpgCampaign {
+    param([string]$CampaignId,[string]$BasePath='')
+    $paths=Get-Qwen36RpgCampaignPaths -CampaignId $CampaignId -BasePath $BasePath
+    if(-not(Test-Path -LiteralPath $paths.MetadataPath -PathType Leaf)){throw ('RPG campaign not found: '+$CampaignId)}
+    $rebuilt=Get-Qwen36RpgCampaignProjection -CampaignId $CampaignId -MetadataPath $paths.MetadataPath -EventsPath $paths.EventsPath
+    $freshness='Missing'
+    if(Test-Path -LiteralPath $paths.ProjectionPath -PathType Leaf){
+        try{$saved=Get-Content -LiteralPath $paths.ProjectionPath -Raw -Encoding UTF8|ConvertFrom-Json;if([int]$saved.LastEventSequence -eq [int]$rebuilt.Projection.LastEventSequence -and [string]$saved.LastEventSha256 -ceq [string]$rebuilt.Projection.LastEventSha256){$freshness='Fresh'}else{$freshness='StaleRebuildable'}}catch{$freshness='CorruptRebuildable'}
+    }
+    [pscustomobject]@{Metadata=$rebuilt.Metadata;Projection=$rebuilt.Projection;Events=$rebuilt.Events;ProjectionFreshness=$freshness;Paths=$paths}
+}
+function Get-Qwen36RpgCampaignList {
+    param([string]$BasePath='')
+    $root=Get-Qwen36RpgCampaignRoot -BasePath $BasePath
+    if(-not(Test-Path -LiteralPath $root -PathType Container)){return @()}
+    $items=New-Object System.Collections.ArrayList
+    foreach($dir in @(Get-ChildItem -LiteralPath $root -Directory|Sort-Object LastWriteTimeUtc -Descending)){
+        try{$c=Get-Qwen36RpgCampaign -CampaignId $dir.Name -BasePath $BasePath;[void]$items.Add([pscustomobject]@{CampaignId=$dir.Name;CampaignName=[string]$c.Metadata.CampaignName;Status=[string]$c.Projection.Status;TurnNumber=[int]$c.Projection.TurnNumber;ContextTokens=[int]$c.Metadata.ContextTokens;ProjectionFreshness=$c.ProjectionFreshness})}
+        catch{[void]$items.Add([pscustomobject]@{CampaignId=$dir.Name;CampaignName='';Status='Corrupt';TurnNumber=0;ContextTokens=$null;ProjectionFreshness='Corrupt'})}
+    }
+    @($items.ToArray())
+}
+function Store-Qwen36RpgStateProposal {
+    param([string]$CampaignId,$Proposal,[string]$BasePath='')
+    $c=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+    $v=Test-Qwen36RpgStateProposal -Proposal $Proposal -Events $c.Events -Projection $c.Projection
+    $id=[Guid]::NewGuid().ToString('N')
+    $record=[ordered]@{ProposalId=$id;Operation=$v.Operation;Data=$v.Data;SourceEventIds=$v.SourceEventIds;EvidenceQuote=$v.EvidenceQuote;Status=$(if($v.Valid){'PendingConfirmation'}else{'Invalid'});RequiresUserConfirmation=$true;ValidationErrors=@($v.Errors);CreatedAtUtc=[DateTime]::UtcNow.ToString('o')}
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalStored' -Data ([ordered]@{Proposal=$record}) -OperationId ('proposal-stored-'+$id) -BasePath $BasePath)
+    [pscustomobject]$record
+}
+function Confirm-Qwen36RpgStateProposal {
+    param([string]$CampaignId,[string]$ProposalId,[string]$Confirmation,[string]$BasePath='')
+    if($Confirmation -cne 'CONFIRM'){throw 'Type exactly CONFIRM to apply this proposal.'}
+    $c=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+    $matches=@($c.Projection.PendingProposals|Where-Object{[string]$_.ProposalId -ceq $ProposalId -and [string]$_.Status -eq 'PendingConfirmation'})
+    if($matches.Count -ne 1){throw 'No valid pending proposal with that ID exists.'}
+    $p=$matches[0];$v=Test-Qwen36RpgStateProposal -Proposal ([ordered]@{Operation=$p.Operation;Data=$p.Data;SourceEventIds=$p.SourceEventIds;EvidenceQuote=$p.EvidenceQuote}) -Events $c.Events -Projection $c.Projection
+    if(-not $v.Valid){throw ('Proposal no longer passes deterministic validation: '+(@($v.Errors)-join '; '))}
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalCommitted' -Data ([ordered]@{ProposalId=$ProposalId;Proposal=$p;ConfirmedAtUtc=[DateTime]::UtcNow.ToString('o');ConfirmedBy='User'}) -OperationId ('proposal-committed-'+$ProposalId) -BasePath $BasePath)
+    Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+}
+function Reject-Qwen36RpgStateProposal {
+    param([string]$CampaignId,[string]$ProposalId,[string]$Reason='Rejected by user.',[string]$BasePath='')
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalRejected' -Data ([ordered]@{ProposalId=$ProposalId;Reason=$Reason;RejectedAtUtc=[DateTime]::UtcNow.ToString('o')}) -OperationId ('proposal-rejected-'+$ProposalId) -BasePath $BasePath)
+    Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+}
