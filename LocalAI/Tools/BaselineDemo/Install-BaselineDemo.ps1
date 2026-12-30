@@ -106,7 +106,7 @@ $module=Read-BaselineDemoJsonSafe -Path $modulePayload
 foreach($required in @($module.RequiredPaths)){
     $relative=[string]$required -replace '\\','/'
     Assert-BaselineDemoRelativePath -RelativePath $relative -Label 'Module prerequisite'
-    $targetRequired=Get-BaselineDemoContainedPath -Root $workspace -RelativePath $relative -Label 'Module prerequisite'
+    $targetRequired=Get-BaselineDemoContainedPath -Root $workspace -RelativePath $relative -Label 'Module prerequisite' -AllowMissingTail
     $packagedRequired=Get-BaselineDemoContainedPath -Root (Join-Path $package 'payload') -RelativePath $relative -Label 'Packaged module prerequisite' -AllowMissingTail
     if(-not [System.IO.File]::Exists($targetRequired) -and -not [System.IO.File]::Exists($packagedRequired)){
         throw ('Qwen module prerequisite is missing from both target and package: '+$required)
