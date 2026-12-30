@@ -7,6 +7,7 @@ $script:assertions = 0
 $script:pathAssertions = 0
 $script:transactionAssertions = 0
 $script:crashAssertions = 0
+$script:testJunctions = New-Object System.Collections.ArrayList
 $failed = $false
 
 function Assert-True {
@@ -134,6 +135,7 @@ function New-TestJunction {
     if($LASTEXITCODE -ne 0 -or -not [System.IO.Directory]::Exists($LinkPath)){throw ('Could not create required Windows junction: '+($output -join ' '))}
     $attributes=[System.IO.File]::GetAttributes($LinkPath)
     if(($attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0){throw ('Created junction is not marked as a reparse point: '+$LinkPath)}
+    [void]$script:testJunctions.Add($LinkPath)
 }
 function Remove-TestJunction {
     param([string]$LinkPath)
@@ -142,6 +144,7 @@ function Remove-TestJunction {
         if(($attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0){throw ('Refusing to remove a non-junction path as a test link: '+$LinkPath)}
         [System.IO.Directory]::Delete($LinkPath,$false)
     }
+    for($i=$script:testJunctions.Count-1;$i -ge 0;$i--){if([string]$script:testJunctions[$i] -ieq $LinkPath){$script:testJunctions.RemoveAt($i)}}
 }
 function Get-WorkspacePayloadHashes {
     param([string]$Workspace,[object[]]$Entries)
@@ -516,13 +519,16 @@ try {
     $symbolTarget=Join-Path $tempRoot 'SymbolicLinkTarget'
     $symbolLink=Join-Path $tempRoot 'SymbolicLinkProbe'
     New-Item -ItemType Directory -Path $symbolTarget -Force|Out-Null
+    $symbolCreated=$false
     try{
         New-Item -ItemType SymbolicLink -Path $symbolLink -Target $symbolTarget -ErrorAction Stop|Out-Null
-        Assert-PathThrows { [void](Assert-BaselineDemoNoReparsePoints -Path $symbolLink) } 'Available directory symbolic links are rejected.'
-        Remove-TestJunction -LinkPath $symbolLink
+        $symbolCreated=$true
     }catch{
         Write-Host ('SYMBOLIC_LINK_TEST_SKIPPED: '+$_.Exception.Message) -ForegroundColor DarkYellow
-        if(Test-Path -LiteralPath $symbolLink){Remove-Item -LiteralPath $symbolLink -Force -ErrorAction SilentlyContinue}
+    }
+    if($symbolCreated){
+        Assert-PathThrows { [void](Assert-BaselineDemoNoReparsePoints -Path $symbolLink) } 'Available directory symbolic links are rejected.'
+        Remove-TestJunction -LinkPath $symbolLink
     }
 
     # Hard-kill two independent Prepared transactions. Default recovery must stop
@@ -595,6 +601,9 @@ catch {
     Write-Host $_.ScriptStackTrace -ForegroundColor DarkGray
 }
 finally {
+    for($i=$script:testJunctions.Count-1;$i -ge 0;$i--){
+        try{Remove-TestJunction -LinkPath ([string]$script:testJunctions[$i])}catch{Write-Warning ('Test junction cleanup failed: '+$_.Exception.Message)}
+    }
     if (Test-Path -LiteralPath $tempRoot -PathType Container) {
         Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
