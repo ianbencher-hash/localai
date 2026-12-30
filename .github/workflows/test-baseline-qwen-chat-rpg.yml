@@ -111,7 +111,15 @@ jobs:
       - name: Enforce PM Decision 101 package-only source boundary
         shell: powershell
         run: |
-          $parent = "baseline-qwen-chat-rpg-2026-12-29"
+          $parentBranch = "baseline-qwen-chat-rpg-2026-12-29"
+          $expectedParent = "4fec072e6a7696074ccc14cc8c2d9d76919d95d"
+          & git fetch --no-tags origin ("refs/heads/{0}:refs/remotes/origin/{0}" -f $parentBranch)
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch the accepted PM101 baseline branch." }
+          $parent = "refs/remotes/origin/" + $parentBranch
+          $resolvedParent = [string](git rev-parse $parent)
+          if ($LASTEXITCODE -ne 0 -or $resolvedParent -cne $expectedParent) {
+            throw ("Accepted baseline branch moved or resolved unexpectedly: " + $resolvedParent)
+          }
           $allowed = @(
             ".github/workflows/test-baseline-qwen-chat-rpg.yml",
             "LocalAI/Tools/BaselineDemo/BaselineDemoFilesystem.ps1",
