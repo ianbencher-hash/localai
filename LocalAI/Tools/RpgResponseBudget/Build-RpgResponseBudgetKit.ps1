@@ -90,7 +90,7 @@ Compress-Archive -Path (Join-Path $output '*') -DestinationPath $zipPath -Compre
 $zipInfo=Get-Item -LiteralPath $zipPath
 $zipHash=Get-BaselineDemoHash -Path $zipPath
 $receipt=@(
-    'PackageId: LOCALAI_BASELINE_QWEN_RPG_DEMO',
+    'PackageId: LOCALAI_RPG_RESPONSE_BUDGET_QWEN36',
     ('PackageVersion: '+$packageVersion),
     ('SourceCommit: '+$sourceCommit),
     ('ZIPFile: '+$zipInfo.Name),
