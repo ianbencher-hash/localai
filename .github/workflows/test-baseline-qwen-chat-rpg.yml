@@ -113,19 +113,11 @@ jobs:
         run: |
           $parentBranch = "baseline-qwen-chat-rpg-2026-12-29"
           $expectedParent = "4fec072e6a7696074ccc14cc8c2d9d76919d95d"
-          $isShallow = [string](git rev-parse --is-shallow-repository)
-          if ($LASTEXITCODE -ne 0) { throw "Could not inspect repository history depth." }
-          if ($isShallow.Trim() -ceq "true") {
-            & git fetch --unshallow --no-tags origin
-            if ($LASTEXITCODE -ne 0) { throw "Could not fetch complete history for the accepted PM101 baseline." }
-          }
-          & git fetch --no-tags origin ("refs/heads/{0}:refs/remotes/origin/{0}" -f $parentBranch)
-          if ($LASTEXITCODE -ne 0) { throw "Could not fetch the accepted PM101 baseline branch." }
-          & git fetch --no-tags origin $expectedParent
-          if ($LASTEXITCODE -ne 0) { throw "Could not fetch the authorized PM101 base commit by SHA." }
+          $parent = "refs/remotes/origin/pm101-approved-base"
+          & git fetch --force --depth=1000 --no-tags origin ("refs/heads/{0}:{1}" -f $parentBranch, $parent)
+          if ($LASTEXITCODE -ne 0) { throw "Could not fetch complete accepted PM101 baseline history." }
           & git cat-file -e ($expectedParent + "^{commit}")
-          if ($LASTEXITCODE -ne 0) { throw "The authorized PM101 base commit object is not available after fetch." }
-          $parent = "refs/remotes/origin/" + $parentBranch
+          if ($LASTEXITCODE -ne 0) { throw "The authorized PM101 base commit object is not available after history fetch." }
           & git merge-base --is-ancestor $expectedParent $parent
           $expectedIsAncestorExit = $LASTEXITCODE
           & git merge-base --is-ancestor $parent $expectedParent
