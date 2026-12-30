@@ -59,6 +59,11 @@ function Get-Qwen36RpgSourceText {
     }
     @($parts.ToArray()) -join [Environment]::NewLine
 }
+function Test-Qwen36RpgTextEvidence {
+    param([string]$Value,[string]$Quote)
+    if([string]::IsNullOrWhiteSpace($Value) -or [string]::IsNullOrWhiteSpace($Quote)){return $false}
+    return ($Quote.IndexOf($Value,[System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+}
 function Test-Qwen36RpgStateProposal {
     param([Parameter(Mandatory=$true)]$Proposal,[Parameter(Mandatory=$true)][array]$Events,[Parameter(Mandatory=$true)]$Projection)
     $op=[string](Get-Qwen36RpgField -Object $Proposal -Name 'Operation' -Default (Get-Qwen36RpgField -Object $Proposal -Name 'operation' -Default ''))
@@ -84,21 +89,27 @@ function Test-Qwen36RpgStateProposal {
     if($null -ne $data){
         switch($op){
             'SetCurrentLocation' {
-                if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'Location' ''))){[void]$errors.Add('Location is required.')}
+                $location=[string](Get-Qwen36RpgField $data 'Location' '')
+                if([string]::IsNullOrWhiteSpace($location)){[void]$errors.Add('Location is required.')}
+                elseif(-not (Test-Qwen36RpgTextEvidence -Value $location -Quote $quote)){[void]$errors.Add('Location must occur in the exact cited source quote.')}
                 if(@($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('Current location requires an explicit user-authored player-turn source; model narration cannot move Dalen.')}
             }
             'SetCurrentInWorldTime' {
                 $time=[string](Get-Qwen36RpgField $data 'TimeText' '')
                 $status=[string](Get-Qwen36RpgField $data 'TimeStatus' '')
                 if([string]::IsNullOrWhiteSpace($time)){[void]$errors.Add('Current in-world time text is required.')}
+                elseif(-not (Test-Qwen36RpgTextEvidence -Value $time -Quote $quote)){[void]$errors.Add('Current in-world time must occur in the exact cited source quote.')}
                 if($status -notin @('Known','Approximate','Disputed')){[void]$errors.Add('Current time status must be Known, Approximate or Disputed.')}
             }
             'RecordChronologyEvent' {
-                if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'Description' ''))){[void]$errors.Add('Chronology event Description is required.')}
+                $description=[string](Get-Qwen36RpgField $data 'Description' '')
+                if([string]::IsNullOrWhiteSpace($description)){[void]$errors.Add('Chronology event Description is required.')}
+                elseif(-not (Test-Qwen36RpgTextEvidence -Value $description -Quote $quote)){[void]$errors.Add('Chronology event description must occur in the exact cited source quote.')}
                 $timeStatus=[string](Get-Qwen36RpgField $data 'TimeStatus' 'Unknown')
                 if($timeStatus -notin @('Known','Approximate','Unknown','Disputed')){[void]$errors.Add('Chronology TimeStatus is unsupported.')}
                 $timeText=[string](Get-Qwen36RpgField $data 'InWorldTimeText' '')
                 if($timeStatus -in @('Known','Approximate') -and [string]::IsNullOrWhiteSpace($timeText)){[void]$errors.Add('Known or approximate chronology requires explicit in-world time text.')}
+                if($timeStatus -in @('Known','Approximate') -and -not (Test-Qwen36RpgTextEvidence -Value $timeText -Quote $quote)){[void]$errors.Add('Chronology time text must occur in the exact cited source quote.')}
                 $relation=[string](Get-Qwen36RpgField $data 'RelationToPrevious' 'Unknown')
                 if($relation -notin @('Before','After','Simultaneous','Unknown','Disputed')){[void]$errors.Add('Chronology relation is unsupported.')}
             }
@@ -108,38 +119,59 @@ function Test-Qwen36RpgStateProposal {
                 $presence=[string](Get-Qwen36RpgField $data 'PresenceStatus' 'Present')
                 if([string]::IsNullOrWhiteSpace($character) -or [string]::IsNullOrWhiteSpace($position)){[void]$errors.Add('CharacterName and Position are required.')}
                 if($presence -notin @('Present','Absent','Uncertain')){[void]$errors.Add('PresenceStatus must be Present, Absent or Uncertain.')}
+                if(-not (Test-Qwen36RpgTextEvidence -Value $character -Quote $quote) -or -not (Test-Qwen36RpgTextEvidence -Value $position -Quote $quote)){[void]$errors.Add('Character name and position must occur in the exact cited source quote.')}
                 if($character -ieq 'Dalen' -and @($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('Dalen position can only be sourced from the user-authored player turn, not model narration.')}
             }
             'SetCreditsBalance' {
                 if(-not (Test-Qwen36RpgHasField -Object $data -Name 'Balance')){[void]$errors.Add('Balance field is required.')}
-                else{try{$b=ConvertTo-Qwen36RpgDecimal -Value (Get-Qwen36RpgField $data 'Balance') -FieldName 'Balance';if($b -lt 0){[void]$errors.Add('Balance cannot be negative.')}}catch{[void]$errors.Add($_.Exception.Message)}}
+                else{try{$rawBalance=Get-Qwen36RpgField $data 'Balance';$b=ConvertTo-Qwen36RpgDecimal -Value $rawBalance -FieldName 'Balance';if($b -lt 0){[void]$errors.Add('Balance cannot be negative.')};if(-not (Test-Qwen36RpgTextEvidence -Value ([string]$rawBalance) -Quote $quote)){[void]$errors.Add('Balance value must occur in the exact cited source quote.')}}catch{[void]$errors.Add($_.Exception.Message)}}
             }
             'RecordCreditTransaction' {
                 if([string](Get-Qwen36RpgField $data 'Type' '') -notin @('Debit','Credit')){[void]$errors.Add('Transaction Type must be Debit or Credit.')}
-                try{$a=ConvertTo-Qwen36RpgDecimal -Value (Get-Qwen36RpgField $data 'Amount') -FieldName 'Transaction Amount';if($a -le 0){[void]$errors.Add('Transaction amount must be positive.')}}catch{[void]$errors.Add($_.Exception.Message)}
+                try{$rawAmount=Get-Qwen36RpgField $data 'Amount';$a=ConvertTo-Qwen36RpgDecimal -Value $rawAmount -FieldName 'Transaction Amount';if($a -le 0){[void]$errors.Add('Transaction amount must be positive.')};if(-not (Test-Qwen36RpgTextEvidence -Value ([string]$rawAmount) -Quote $quote)){[void]$errors.Add('Transaction amount must occur in the exact cited source quote.')}}catch{[void]$errors.Add($_.Exception.Message)}
                 foreach($f in @('Payer','Payee','Reason')){if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data $f ''))){[void]$errors.Add($f+' is required.')}}
+                foreach($f in @('Payee','Reason')){$v=[string](Get-Qwen36RpgField $data $f '');if(-not [string]::IsNullOrWhiteSpace($v) -and -not (Test-Qwen36RpgTextEvidence -Value $v -Quote $quote)){[void]$errors.Add($f+' must occur in the exact cited source quote.')}}
                 if([string](Get-Qwen36RpgField $data 'Payer' '') -ieq 'Dalen' -and @($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('A Dalen-paid transaction requires an explicit user-authored player-turn source.')}
                 if([string](Get-Qwen36RpgField $data 'Type' '') -eq 'Debit' -and [string]$Projection.Credits.BalanceStatus -eq 'Known'){
                     try{if((ConvertTo-Qwen36RpgDecimal -Value (Get-Qwen36RpgField $data 'Amount') -FieldName 'Transaction Amount') -gt [decimal]$Projection.Credits.Balance){[void]$errors.Add('Debit exceeds the confirmed current credit balance.')}}catch{}
                 }
             }
             'AddInventoryItem' {
-                if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'Name' ''))){[void]$errors.Add('Item Name is required.')}
+                $itemName=[string](Get-Qwen36RpgField $data 'Name' '')
+                if([string]::IsNullOrWhiteSpace($itemName)){[void]$errors.Add('Item Name is required.')}
+                elseif(-not (Test-Qwen36RpgTextEvidence -Value $itemName -Quote $quote)){[void]$errors.Add('Inventory item name must occur in the exact cited source quote.')}
                 try{$q=[int](Get-Qwen36RpgField $data 'Quantity');if($q -lt 1 -or $q -gt 1000000){[void]$errors.Add('Quantity must be 1..1,000,000.')}}catch{[void]$errors.Add('Quantity must be an integer.')}
                 if([string](Get-Qwen36RpgField $data 'Owner' '') -notin @('Dalen','NPC','World','Unknown')){[void]$errors.Add('Owner must be Dalen, NPC, World or Unknown.')}
                 if([string](Get-Qwen36RpgField $data 'Owner' '') -ieq 'Dalen' -and @($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('Dalen inventory ownership requires explicit user-authored player-turn evidence.')}
             }
             'RecordNpcKnowledge' {
-                foreach($f in @('NpcName','Statement')){if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data $f ''))){[void]$errors.Add($f+' is required.')}}
+                foreach($f in @('NpcName','Statement')){
+                    $v=[string](Get-Qwen36RpgField $data $f '')
+                    if([string]::IsNullOrWhiteSpace($v)){[void]$errors.Add($f+' is required.')}
+                    elseif(-not (Test-Qwen36RpgTextEvidence -Value $v -Quote $quote)){[void]$errors.Add($f+' must occur in the exact cited source quote.')}
+                }
                 if([string](Get-Qwen36RpgField $data 'KnowledgeKind' '') -notin @('Witnessed','HeardFrom','Reported','DoesNotHaveEstablishedKnowledge','Uncertain')){[void]$errors.Add('KnowledgeKind is unsupported.')}
             }
-            'SetRelationship' {foreach($f in @('NpcName','Statement')){if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data $f ''))){[void]$errors.Add($f+' is required.')}}}
-            'AddUnresolvedThread' {if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'Description' ''))){[void]$errors.Add('Thread Description is required.')}}
+            'SetRelationship' {
+                $npc=[string](Get-Qwen36RpgField $data 'NpcName' '')
+                $statement=[string](Get-Qwen36RpgField $data 'Statement' '')
+                if([string]::IsNullOrWhiteSpace($npc) -or [string]::IsNullOrWhiteSpace($statement)){[void]$errors.Add('NpcName and Statement are required.')}
+                elseif(-not (Test-Qwen36RpgTextEvidence -Value $npc -Quote $quote) -or -not (Test-Qwen36RpgTextEvidence -Value $statement -Quote $quote)){[void]$errors.Add('Relationship NPC and statement must occur in the exact cited source quote.')}
+            }
+            'AddUnresolvedThread' {
+                $description=[string](Get-Qwen36RpgField $data 'Description' '')
+                if([string]::IsNullOrWhiteSpace($description)){[void]$errors.Add('Thread Description is required.')}
+                elseif(-not (Test-Qwen36RpgTextEvidence -Value $description -Quote $quote)){[void]$errors.Add('Thread description must occur in the exact cited source quote.')}
+            }
             'ResolveUnresolvedThread' {
                 $tid=[string](Get-Qwen36RpgField $data 'ThreadId' '')
                 if([string]::IsNullOrWhiteSpace($tid) -or @($Projection.UnresolvedThreads|Where-Object{[string]$_.ThreadId -ceq $tid -and [string]$_.Status -eq 'Open'}).Count -ne 1){[void]$errors.Add('An existing open ThreadId is required.')}
             }
-            'RecordFact' {if([string]::IsNullOrWhiteSpace([string](Get-Qwen36RpgField $data 'FactText' ''))){[void]$errors.Add('FactText is required.')}}
+            'RecordFact' {
+                $factText=[string](Get-Qwen36RpgField $data 'FactText' '')
+                if([string]::IsNullOrWhiteSpace($factText)){[void]$errors.Add('FactText is required.')}
+                elseif(-not (Test-Qwen36RpgTextEvidence -Value $factText -Quote $quote)){[void]$errors.Add('FactText must occur in the exact cited source quote.')}
+            }
         }
     }
     [pscustomobject]@{Valid=($errors.Count -eq 0);Errors=@($errors.ToArray());Operation=$op;Data=$data;SourceEventIds=$ids;EvidenceQuote=$quote}
