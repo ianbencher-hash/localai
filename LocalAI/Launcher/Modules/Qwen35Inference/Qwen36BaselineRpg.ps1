@@ -264,6 +264,11 @@ function Invoke-Qwen36RpgTurn {
         ContextProfileId=[string]$result.ContextProfileId
         ContextBudget=[ordered]@{
             RequestedOutputTokens=[int]$result.Budget.RequestedOutputTokens
+            EffectiveOutputTokens=[int]$result.Budget.EffectiveOutputTokens
+            ThinkingBudgetTokens=[int]$result.Budget.ThinkingBudgetTokens
+            MinimumVisibleTokens=[int]$result.Budget.MinimumVisibleTokens
+            VisibleResponseAllowanceTokens=[int]$result.Budget.VisibleResponseAllowanceTokens
+            AvailableOutputTokens=[int]$result.Budget.AvailableOutputTokens
             TemplateReserveTokens=[int]$result.Budget.TemplateReserveTokens
             SafetyMarginTokens=[int]$result.Budget.SafetyMarginTokens
             RequiredTokens=[int]$result.Budget.RequiredTokens
@@ -278,6 +283,8 @@ function Invoke-Qwen36RpgTurn {
         ExcludedSourceEventIds=@($packet.ExcludedSourceEventIds)
         ExcludedReason=[string]$packet.ExcludedReason
         FinishReason=[string]$result.FinishReason
+        HttpStatus=[int]$result.HttpStatus
+        Timings=$result.Timings
     }) -OperationId ('rpg-turn-completed-'+$turnId) -BasePath $BasePath)
     $stored=New-Object System.Collections.ArrayList
     foreach($proposal in $proposals){
