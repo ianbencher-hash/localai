@@ -133,7 +133,8 @@ function Get-Qwen36RpgCampaignProjection {
     $metadata=Get-Content -LiteralPath $MetadataPath -Raw -Encoding UTF8|ConvertFrom-Json
     if([int]$metadata.SchemaVersion -ne 1 -or [string]$metadata.CampaignId -cne $CampaignId){throw 'RPG campaign metadata identity/schema mismatch.'}
     $events=@(Read-Qwen36EventLog -Path $EventsPath)
-    if($events.Count -lt 2 -or [string]$events[0].EventType -cne 'CampaignCreated' -or [string]$events[1].EventType -cne 'ContinuityFactRecorded'){throw 'RPG ledger is missing its creation or accepted continuity seed event.'}
+    if($events.Count -lt 1 -or [string]$events[0].EventType -cne 'CampaignCreated'){throw 'RPG ledger is missing its campaign creation event.'}
+    if($events.Count -gt 1 -and [string]$events[1].EventType -cne 'ContinuityFactRecorded'){throw 'RPG ledger is missing its accepted continuity seed event.'}
     $p=New-Qwen36RpgProjection -CampaignId $CampaignId -Name ([string]$metadata.CampaignName) -ConversationId ([string]$metadata.ConversationId) -ContextTokens ([int]$metadata.ContextTokens) -ContextProfileId ([string]$metadata.ContextProfileId)
     $p.CreatedAtUtc=[string]$metadata.CreatedAtUtc
     foreach($e in $events){
@@ -155,7 +156,6 @@ function Get-Qwen36RpgCampaignProjection {
             }
             'CampaignTurnRejected' {$p.UpdatedAtUtc=[string]$e.AtUtc}
             'CampaignTurnOutcomeUnknown' {$p.Status='OutcomeUnknown'}
-            'CampaignStatusChanged' {$p.Status=[string]$d.Status}
             'StateProposalStored' {$p.PendingProposals=@($p.PendingProposals)+@($d.Proposal)}
             'StateProposalCommitted' {Add-Qwen36RpgProjectionCommittedChange -Projection $p -Event $e}
             'StateProposalRejected' {
