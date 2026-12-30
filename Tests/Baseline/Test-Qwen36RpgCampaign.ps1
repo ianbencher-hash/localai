@@ -96,31 +96,31 @@ try {
 
     # In-world chronology and character positions remain source-bound and explicitly confirmed.
     $timelineEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='timeline-user-turn';PlayerText='Mara reports that the courier left before dawn.'}) -OperationId 'timeline-user-turn' -BasePath $root
-    $timelineProposal=[ordered]@{operation='RecordChronologyEvent';data=[ordered]@{Description='The courier left before dawn.';InWorldTimeText='Before dawn';TimeStatus='Approximate';RelationToPrevious='Unknown'};source_event_ids=@([string]$timelineEvent.EventId);evidence_quote='the courier left before dawn'}
+    $timelineProposal=[ordered]@{operation='RecordChronologyEvent';data=[ordered]@{Description='the courier left before dawn';InWorldTimeText='Before dawn';TimeStatus='Approximate';RelationToPrevious='Unknown'};source_event_ids=@([string]$timelineEvent.EventId);evidence_quote='the courier left before dawn'}
     $timelineStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $timelineProposal -BasePath $root
     $timelineAfter=Confirm-Qwen36RpgStateProposal -CampaignId $id -ProposalId $timelineStored.ProposalId -Confirmation 'CONFIRM' -BasePath $root
     Assert-True ($timelineAfter.Projection.ChronologyStatus -eq 'PartiallyKnown' -and @($timelineAfter.Projection.Chronology).Count -eq 1 -and $timelineAfter.Projection.Chronology[0].TimeStatus -eq 'Approximate') 'Chronology preserves approximate time and source evidence without inventing an absolute clock.'
 
     $positionNarrationEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'CampaignTurnCompleted' -Data ([ordered]@{Narration='Mara stands beside the cantina entrance.'}) -OperationId 'mara-position-evidence' -BasePath $root
-    $maraPosition=[ordered]@{operation='SetCharacterPosition';data=[ordered]@{CharacterName='Mara';Position='Cantina entrance';PresenceStatus='Present'};source_event_ids=@([string]$positionNarrationEvent.EventId);evidence_quote='Mara stands beside the cantina entrance'}
+    $maraPosition=[ordered]@{operation='SetCharacterPosition';data=[ordered]@{CharacterName='Mara';Position='cantina entrance';PresenceStatus='Present'};source_event_ids=@([string]$positionNarrationEvent.EventId);evidence_quote='Mara stands beside the cantina entrance'}
     $maraPositionStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $maraPosition -BasePath $root
     $positionAfter=Confirm-Qwen36RpgStateProposal -CampaignId $id -ProposalId $maraPositionStored.ProposalId -Confirmation 'CONFIRM' -BasePath $root
     Assert-True (@($positionAfter.Projection.CharacterPositions|Where-Object{$_.CharacterName -eq 'Mara' -and $_.Position -eq 'Cantina entrance'}).Count -eq 1) 'NPC position requires source-backed proposal and explicit user confirmation.'
-    $dalenPosition=[ordered]@{operation='SetCharacterPosition';data=[ordered]@{CharacterName='Dalen';Position='Cantina entrance';PresenceStatus='Present'};source_event_ids=@([string]$positionNarrationEvent.EventId);evidence_quote='Mara stands beside the cantina entrance'}
+    $dalenPosition=[ordered]@{operation='SetCharacterPosition';data=[ordered]@{CharacterName='Dalen';Position='cantina entrance';PresenceStatus='Present'};source_event_ids=@([string]$positionNarrationEvent.EventId);evidence_quote='Mara stands beside the cantina entrance'}
     $dalenPositionInvalid=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $dalenPosition -BasePath $root
     Assert-True ($dalenPositionInvalid.Status -eq 'Invalid') 'Model narration cannot establish Dalen position without a user-authored player-turn source.'
 
     $locationEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='dalen-location-turn';PlayerText='I arrive at the cantina on Ord Mantell.'}) -OperationId 'dalen-location-turn' -BasePath $root
-    $locationProposal=[ordered]@{operation='SetCurrentLocation';data=[ordered]@{Location='Cantina, Ord Mantell'};source_event_ids=@([string]$locationEvent.EventId);evidence_quote='I arrive at the cantina on Ord Mantell'}
+    $locationProposal=[ordered]@{operation='SetCurrentLocation';data=[ordered]@{Location='cantina on Ord Mantell'};source_event_ids=@([string]$locationEvent.EventId);evidence_quote='I arrive at the cantina on Ord Mantell'}
     $locationStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $locationProposal -BasePath $root
     $locationAfter=Confirm-Qwen36RpgStateProposal -CampaignId $id -ProposalId $locationStored.ProposalId -Confirmation 'CONFIRM' -BasePath $root
     Assert-True ($locationAfter.Projection.CurrentLocation.Value -eq 'Cantina, Ord Mantell') 'Dalen current location is updated only from the user-authored player action.'
 
     $timeEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='dalen-time-turn';PlayerText='The current local ship time is 18:00.'}) -OperationId 'dalen-time-turn' -BasePath $root
-    $timeProposal=[ordered]@{operation='SetCurrentInWorldTime';data=[ordered]@{TimeText='18:00 local ship time';TimeStatus='Known'};source_event_ids=@([string]$timeEvent.EventId);evidence_quote='The current local ship time is 18:00'}
+    $timeProposal=[ordered]@{operation='SetCurrentInWorldTime';data=[ordered]@{TimeText='18:00';TimeStatus='Known'};source_event_ids=@([string]$timeEvent.EventId);evidence_quote='The current local ship time is 18:00'}
     $timeStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $timeProposal -BasePath $root
     $timeAfter=Confirm-Qwen36RpgStateProposal -CampaignId $id -ProposalId $timeStored.ProposalId -Confirmation 'CONFIRM' -BasePath $root
-    Assert-True ($timeAfter.Projection.CurrentInWorldTime.Value -eq '18:00 local ship time' -and $timeAfter.Projection.CurrentInWorldTime.Status -eq 'Known') 'Current in-world time is stored only with explicit source and confirmation.'
+    Assert-True ($timeAfter.Projection.CurrentInWorldTime.Value -eq '18:00' -and $timeAfter.Projection.CurrentInWorldTime.Status -eq 'Known') 'Current in-world time is stored only with explicit source and confirmation.'
 
     $missingBalance=[ordered]@{operation='SetCreditsBalance';data=[ordered]@{};source_event_ids=@([string]$timeEvent.EventId);evidence_quote='The current local ship time is 18:00'}
     $missingBalanceResult=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $missingBalance -BasePath $root
