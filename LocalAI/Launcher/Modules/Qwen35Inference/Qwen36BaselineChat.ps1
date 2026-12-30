@@ -559,6 +559,30 @@ function Recover-Qwen36ConversationUnknownAcknowledgement {
     return [pscustomobject]@{Status='Acknowledged';Recovered=$true;RequestId=$requestId}
 }
 
+function Get-Qwen36InteractiveBudgetTelemetry {
+    param(
+        [Parameter(Mandatory=$true)][int]$InputTokens,
+        [Parameter(Mandatory=$true)]$Budget,
+        [Parameter(Mandatory=$true)][int]$ContextTokens,
+        [Parameter(Mandatory=$true)][string]$ContextProfileId
+    )
+    return [ordered]@{
+        InputTokens=$InputTokens
+        RequestedOutputTokens=[int]$Budget.RequestedOutputTokens
+        EffectiveOutputTokens=[int]$Budget.EffectiveOutputTokens
+        ThinkingBudgetTokens=[int]$Budget.ThinkingBudgetTokens
+        MinimumVisibleTokens=[int]$Budget.MinimumVisibleTokens
+        VisibleResponseAllowanceTokens=[int]$Budget.VisibleResponseAllowanceTokens
+        AvailableOutputTokens=[int]$Budget.AvailableOutputTokens
+        TemplateReserveTokens=[int]$Budget.TemplateReserveTokens
+        SafetyMarginTokens=[int]$Budget.SafetyMarginTokens
+        ContextTokens=$ContextTokens
+        ContextProfileId=$ContextProfileId
+        RequiredTokens=[int]$Budget.RequiredTokens
+        Fits=[bool]$Budget.Fits
+    }
+}
+
 function Send-Qwen36ConversationTurn {
     param(
         [Parameter(Mandatory=$true)][string]$ConversationId,
@@ -663,7 +687,7 @@ function Send-Qwen36ConversationTurn {
         }
         if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Validating response';ElapsedSeconds=0;InputTokens=$inputTokens;GeneratedCharacters=0;EffectiveOutputTokens=$budget.EffectiveOutputTokens})}
         if($http.HttpStatus -lt 200 -or $http.HttpStatus -ge 300){
-            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;ResponseBody=$http.Body;Reason='Runtime returned a terminal HTTP error response; no retry was made.'}) -BasePath $BasePath)
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;ResponseBody=$http.Body;Budget=(Get-Qwen36InteractiveBudgetTelemetry -InputTokens $inputTokens -Budget $budget -ContextTokens $contextTokens -ContextProfileId $contextProfile.Id);Reason='Runtime returned a terminal HTTP error response; no retry was made.'}) -BasePath $BasePath)
             $conversationTerminalWritten=$true
             Complete-Qwen36InteractiveLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus -Reason 'Terminal HTTP error response.'
             $leaseFinalized=$true
@@ -672,7 +696,7 @@ function Send-Qwen36ConversationTurn {
         }
         try{$response=$http.Body|ConvertFrom-Json -ErrorAction Stop}
         catch{
-            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;Reason='Runtime returned malformed JSON; no retry was made.'}) -BasePath $BasePath)
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;Budget=(Get-Qwen36InteractiveBudgetTelemetry -InputTokens $inputTokens -Budget $budget -ContextTokens $contextTokens -ContextProfileId $contextProfile.Id);Reason='Runtime returned malformed JSON; no retry was made.'}) -BasePath $BasePath)
             $conversationTerminalWritten=$true
             Complete-Qwen36InteractiveLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus -Reason 'Malformed terminal JSON.'
             $leaseFinalized=$true
@@ -681,7 +705,7 @@ function Send-Qwen36ConversationTurn {
         }
         $choices=@(Get-Qwen36InteractiveProperty -Object $response -Name 'choices' -Default @())
         if($choices.Count -lt 1){
-            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;Reason='Runtime returned no completion choice.'}) -BasePath $BasePath)
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;Budget=(Get-Qwen36InteractiveBudgetTelemetry -InputTokens $inputTokens -Budget $budget -ContextTokens $contextTokens -ContextProfileId $contextProfile.Id);Reason='Runtime returned no completion choice.'}) -BasePath $BasePath)
             $conversationTerminalWritten=$true
             Complete-Qwen36InteractiveLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus -Reason 'No completion choice.'
             $leaseFinalized=$true
@@ -694,7 +718,7 @@ function Send-Qwen36ConversationTurn {
             $emptyUsage=Get-Qwen36InteractiveProperty -Object $response -Name 'usage' -Default $null
             $emptyDetails=Get-Qwen36InteractiveProperty -Object $emptyUsage -Name 'completion_tokens_details' -Default $null
             $emptyReasoning=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'reasoning_content' -Default '')
-            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');CompletionTokens=Get-Qwen36InteractiveProperty -Object $emptyUsage -Name 'completion_tokens' -Default $null;VisibleContentEmpty=$true;ReasoningContentCharacters=$emptyReasoning.Length;ReasoningContentTokens=Get-Qwen36InteractiveProperty -Object $emptyDetails -Name 'reasoning_tokens' -Default $null;RequestMaxTokens=$budget.EffectiveOutputTokens;ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;Reason='Runtime returned an empty visible assistant message.'}) -BasePath $BasePath)
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');CompletionTokens=Get-Qwen36InteractiveProperty -Object $emptyUsage -Name 'completion_tokens' -Default $null;VisibleContentEmpty=$true;ReasoningContentCharacters=$emptyReasoning.Length;ReasoningContentTokens=Get-Qwen36InteractiveProperty -Object $emptyDetails -Name 'reasoning_tokens' -Default $null;RequestMaxTokens=$budget.EffectiveOutputTokens;ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;InputTokens=$inputTokens;RequestedOutputTokens=$budget.RequestedOutputTokens;TemplateReserveTokens=$budget.TemplateReserveTokens;SafetyMarginTokens=$budget.SafetyMarginTokens;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;Budget=(Get-Qwen36InteractiveBudgetTelemetry -InputTokens $inputTokens -Budget $budget -ContextTokens $contextTokens -ContextProfileId $contextProfile.Id);Reason='Runtime returned an empty visible assistant message.'}) -BasePath $BasePath)
             $conversationTerminalWritten=$true
             Complete-Qwen36InteractiveLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus -Reason 'Empty visible assistant message.'
             $leaseFinalized=$true
@@ -708,7 +732,7 @@ function Send-Qwen36ConversationTurn {
             $mismatchReasoning=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'reasoning_content' -Default '')
             $mismatchUsage=Get-Qwen36InteractiveProperty -Object $response -Name 'usage' -Default $null
             $mismatchDetails=Get-Qwen36InteractiveProperty -Object $mismatchUsage -Name 'completion_tokens_details' -Default $null
-            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestResponseReceived' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;AssistantText=$assistantText;ReasoningContentCharacters=$mismatchReasoning.Length;ReasoningContentTokens=Get-Qwen36InteractiveProperty -Object $mismatchDetails -Name 'reasoning_tokens' -Default $null;VisibleContentEmpty=$false;CompletionTokens=$actualCompletion;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');PreflightInputTokens=$inputTokens;ActualPromptTokens=[int]$actualPrompt;PromptCountParityPassed=$false;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;RequestMaxTokens=$budget.EffectiveOutputTokens;ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;RequestSha256=$requestHash;DispatchId=$dispatchId}) -BasePath $BasePath)
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestResponseReceived' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;AssistantText=$assistantText;ReasoningContentCharacters=$mismatchReasoning.Length;ReasoningContentTokens=Get-Qwen36InteractiveProperty -Object $mismatchDetails -Name 'reasoning_tokens' -Default $null;VisibleContentEmpty=$false;CompletionTokens=$actualCompletion;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');PreflightInputTokens=$inputTokens;ActualPromptTokens=[int]$actualPrompt;PromptCountParityPassed=$false;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;RequestedOutputTokens=$budget.RequestedOutputTokens;RequestMaxTokens=$budget.EffectiveOutputTokens;ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;MinimumVisibleTokens=$budget.MinimumVisibleTokens;VisibleResponseAllowanceTokens=$budget.VisibleResponseAllowanceTokens;TemplateReserveTokens=$budget.TemplateReserveTokens;SafetyMarginTokens=$budget.SafetyMarginTokens;Budget=(Get-Qwen36InteractiveBudgetTelemetry -InputTokens $inputTokens -Budget $budget -ContextTokens $contextTokens -ContextProfileId $contextProfile.Id);RequestSha256=$requestHash;DispatchId=$dispatchId}) -BasePath $BasePath)
             $conversationTerminalWritten=$true
             Complete-Qwen36InteractiveLease -Lease $lease -Outcome Completed -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus -Reason 'Terminal response received; prompt usage count differed from preflight.'
             $leaseFinalized=$true
@@ -719,7 +743,7 @@ function Send-Qwen36ConversationTurn {
         $completionDetails=Get-Qwen36InteractiveProperty -Object $usage -Name 'completion_tokens_details' -Default $null
         $actualFinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '')
         $elapsedSeconds=Get-Qwen36InteractiveProperty -Object $http -Name 'ElapsedSeconds' -Default $null
-        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestResponseReceived' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;AssistantText=$assistantText;ReasoningContentCharacters=$reasoningContent.Length;ReasoningContentTokens=Get-Qwen36InteractiveProperty -Object $completionDetails -Name 'reasoning_tokens' -Default $null;VisibleContentEmpty=[string]::IsNullOrWhiteSpace($assistantText);CompletionTokens=$actualCompletion;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=$actualFinishReason;PreflightInputTokens=$inputTokens;ActualPromptTokens=$actualPrompt;PromptCountParityPassed=($null -ne $actualPrompt -and [int]$actualPrompt -eq $inputTokens);ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;RequestMaxTokens=$budget.EffectiveOutputTokens;ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;MinimumVisibleTokens=$budget.MinimumVisibleTokens;VisibleResponseAllowanceTokens=$budget.VisibleResponseAllowanceTokens;RequestSha256=$requestHash;DispatchId=$dispatchId;ElapsedSeconds=$elapsedSeconds;Timings=Get-Qwen36InteractiveProperty -Object $response -Name 'timings' -Default $null}) -BasePath $BasePath)
+        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestResponseReceived' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;AssistantText=$assistantText;ReasoningContentCharacters=$reasoningContent.Length;ReasoningContentTokens=Get-Qwen36InteractiveProperty -Object $completionDetails -Name 'reasoning_tokens' -Default $null;VisibleContentEmpty=[string]::IsNullOrWhiteSpace($assistantText);CompletionTokens=$actualCompletion;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=$actualFinishReason;PreflightInputTokens=$inputTokens;ActualPromptTokens=$actualPrompt;PromptCountParityPassed=($null -ne $actualPrompt -and [int]$actualPrompt -eq $inputTokens);ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;RequestedOutputTokens=$budget.RequestedOutputTokens;RequestMaxTokens=$budget.EffectiveOutputTokens;ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;MinimumVisibleTokens=$budget.MinimumVisibleTokens;VisibleResponseAllowanceTokens=$budget.VisibleResponseAllowanceTokens;AvailableOutputTokens=$budget.AvailableOutputTokens;TemplateReserveTokens=$budget.TemplateReserveTokens;SafetyMarginTokens=$budget.SafetyMarginTokens;Budget=(Get-Qwen36InteractiveBudgetTelemetry -InputTokens $inputTokens -Budget $budget -ContextTokens $contextTokens -ContextProfileId $contextProfile.Id);RequestSha256=$requestHash;DispatchId=$dispatchId;ElapsedSeconds=$elapsedSeconds;Timings=Get-Qwen36InteractiveProperty -Object $response -Name 'timings' -Default $null}) -BasePath $BasePath)
         $conversationTerminalWritten=$true
         Complete-Qwen36InteractiveLease -Lease $lease -Outcome Completed -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus
         $leaseFinalized=$true
