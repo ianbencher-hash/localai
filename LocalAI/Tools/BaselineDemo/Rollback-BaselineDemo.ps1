@@ -20,7 +20,9 @@ function Write-BaselineDemoJsonAtomic {
     param([string]$Path,$Value)
     $temp=$Path+'.tmp-'+[Guid]::NewGuid().ToString('N')
     [System.IO.File]::WriteAllText($temp,(ConvertTo-Json -InputObject $Value -Depth 30),(New-Object System.Text.UTF8Encoding($false)))
-    [System.IO.File]::Replace($temp,$Path,$null,$true)
+    $replaceBackup=$Path+'.baseline-demo-replace-backup-'+[Guid]::NewGuid().ToString('N')
+    [System.IO.File]::Replace($temp,$Path,$replaceBackup,$true)
+    if(Test-Path -LiteralPath $replaceBackup -PathType Leaf){Remove-Item -LiteralPath $replaceBackup -Force}
 }
 $workspace=[System.IO.Path]::GetFullPath($WorkspaceRoot)
 if(-not(Test-Path -LiteralPath $workspace -PathType Container)){throw 'Workspace root does not exist.'}
@@ -73,8 +75,10 @@ foreach($action in $actions){
             $temp=$action.Target+'.baseline-demo-restore-'+[Guid]::NewGuid().ToString('N')
             Copy-Item -LiteralPath $action.Backup -Destination $temp
             if((Get-BaselineDemoHash -Path $temp) -cne [string]$action.Item.OriginalSha256){throw ('Restore staging hash mismatch: '+$action.Item.RelativePath)}
-            [System.IO.File]::Replace($temp,$action.Target,$null,$true)
+            $replaceBackup=$action.Target+'.baseline-demo-replace-backup-'+[Guid]::NewGuid().ToString('N')
+            [System.IO.File]::Replace($temp,$action.Target,$replaceBackup,$true)
             if((Get-BaselineDemoHash -Path $action.Target) -cne [string]$action.Item.OriginalSha256){throw ('Restored file hash mismatch: '+$action.Item.RelativePath)}
+            if(Test-Path -LiteralPath $replaceBackup -PathType Leaf){Remove-Item -LiteralPath $replaceBackup -Force}
         }
         'Remove' {Remove-Item -LiteralPath $action.Target -Force;if(Test-Path -LiteralPath $action.Target){throw ('New file could not be removed: '+$action.Item.RelativePath)}}
     }
