@@ -123,8 +123,9 @@ jobs:
           $parentBranch = "baseline-qwen-chat-rpg-2026-12-29"
           $expectedParent = "4fec072e6a7696074ccc14cc8c2d9d76919d95d"
           $baselineRef = Invoke-RestMethod -Method Get -Headers $headers -Uri ("https://api.github.com/repos/{0}/git/ref/heads/{1}" -f $ownerRepo, $parentBranch)
-          if ([string]$baselineRef.object.sha -cne $expectedParent) {
-            throw ("Accepted baseline branch moved: " + [string]$baselineRef.object.sha)
+          $actualParent = [regex]::Replace([string]$baselineRef.object.sha, "[^0-9a-fA-F]", "").ToLowerInvariant()
+          if ($actualParent.Length -ne 40 -or $actualParent -cne $expectedParent) {
+            throw ("Accepted baseline branch moved: " + $actualParent)
           }
           $compare = Invoke-RestMethod -Method Get -Headers $headers -Uri ("https://api.github.com/repos/{0}/compare/{1}...{2}" -f $ownerRepo, $expectedParent, $env:SOURCE_HEAD_SHA)
           if ([string]$compare.status -cne "ahead") { throw ("Expected package branch ahead of the accepted baseline; compare status: " + [string]$compare.status) }
