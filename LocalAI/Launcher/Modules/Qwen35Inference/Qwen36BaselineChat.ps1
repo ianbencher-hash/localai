@@ -152,18 +152,21 @@ function Test-Qwen36InteractiveMessageParity {
     return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray());CountMessageCount=$countMessages.Count;CompletionMessageCount=$generationMessages.Count}
 }
 
-function Get-Qwen36InteractiveContextBudget {
+$script:LocalAIRpgDefaultCompletionTokens = 16384
+
+function Get-LocalAIRpgResponseBudget {
     param(
         [Parameter(Mandatory=$true)][int]$InputTokens,
-        [int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,
-        [int]$ContextTokens=$script:Qwen36InteractiveContextTokens,
-        [int]$TemplateReserveTokens=$script:Qwen36InteractiveTemplateReserve,
-        [int]$SafetyMarginTokens=$script:Qwen36InteractiveSafetyMargin,
-        [int]$MinimumVisibleTokens=$script:Qwen36InteractiveMinimumVisibleTokens,
-        [int]$RequestedThinkingBudgetTokens=$script:Qwen36InteractiveThinkingBudgetTokens
+        [int]$MaxTokens=$script:LocalAIRpgDefaultCompletionTokens,
+        [Parameter(Mandatory=$true)][int]$ContextTokens,
+        [int]$TemplateReserveTokens=384,
+        [int]$SafetyMarginTokens=192,
+        [int]$MinimumVisibleTokens=1024,
+        [int]$RequestedThinkingBudgetTokens=0
     )
-    [void](Get-Qwen36ContextProfile -ContextTokens $ContextTokens)
-    if($InputTokens -lt 1 -or $MaxTokens -lt 1 -or $TemplateReserveTokens -ne 384 -or $SafetyMarginTokens -ne 192 -or $MinimumVisibleTokens -lt 1 -or $RequestedThinkingBudgetTokens -lt 0){throw 'Invalid Qwen interactive context-budget contract.'}
+    if($InputTokens -lt 1 -or $ContextTokens -lt 1 -or $MaxTokens -lt 1 -or $TemplateReserveTokens -ne 384 -or $SafetyMarginTokens -ne 192 -or $MinimumVisibleTokens -lt 1 -or $RequestedThinkingBudgetTokens -lt 0){
+        throw 'Invalid shared RPG response-budget contract.'
+    }
     $available=$ContextTokens-$InputTokens-$TemplateReserveTokens-$SafetyMarginTokens
     $fits=($available -ge $MinimumVisibleTokens -and $MaxTokens -ge $MinimumVisibleTokens)
     $effective=if($fits){[Math]::Min($MaxTokens,$available)}else{0}
@@ -186,6 +189,20 @@ function Get-Qwen36InteractiveContextBudget {
         RemainingTokens=($ContextTokens-$required)
         Fits=$fits
     }
+}
+
+function Get-Qwen36InteractiveContextBudget {
+    param(
+        [Parameter(Mandatory=$true)][int]$InputTokens,
+        [int]$MaxTokens=$script:Qwen36InteractiveMaxTokens,
+        [int]$ContextTokens=$script:Qwen36InteractiveContextTokens,
+        [int]$TemplateReserveTokens=$script:Qwen36InteractiveTemplateReserve,
+        [int]$SafetyMarginTokens=$script:Qwen36InteractiveSafetyMargin,
+        [int]$MinimumVisibleTokens=$script:Qwen36InteractiveMinimumVisibleTokens,
+        [int]$RequestedThinkingBudgetTokens=$script:Qwen36InteractiveThinkingBudgetTokens
+    )
+    [void](Get-Qwen36ContextProfile -ContextTokens $ContextTokens)
+    return Get-LocalAIRpgResponseBudget -InputTokens $InputTokens -MaxTokens $MaxTokens -ContextTokens $ContextTokens -TemplateReserveTokens $TemplateReserveTokens -SafetyMarginTokens $SafetyMarginTokens -MinimumVisibleTokens $MinimumVisibleTokens -RequestedThinkingBudgetTokens $RequestedThinkingBudgetTokens
 }
 
 function Assert-Qwen36InteractiveRuntime {
