@@ -139,7 +139,11 @@ function New-TestJunction {
 }
 function Remove-TestJunction {
     param([string]$LinkPath)
-    if([System.IO.Directory]::Exists($LinkPath)){
+    if([System.IO.File]::Exists($LinkPath)){
+        $attributes=[System.IO.File]::GetAttributes($LinkPath)
+        if(($attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0){throw ('Refusing to remove a non-symbolic file path as a test link: '+$LinkPath)}
+        [System.IO.File]::Delete($LinkPath)
+    }elseif([System.IO.Directory]::Exists($LinkPath)){
         $attributes=[System.IO.File]::GetAttributes($LinkPath)
         if(($attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0){throw ('Refusing to remove a non-junction path as a test link: '+$LinkPath)}
         [System.IO.Directory]::Delete($LinkPath,$false)
@@ -535,6 +539,58 @@ try {
     Move-Item -LiteralPath $outsideRollbackTarget -Destination $rollbackLauncher
     Invoke-TestRollback -Workspace $workspaceRollbackTargetRedirect -InstallId $rollbackTargetId
 
+    # Transaction-directory junctions are rejected during discovery before records
+    # or targets are followed.
+    $workspaceTransactionDirectoryRedirect=Join-Path $tempRoot 'WorkspaceTransactionDirectoryRedirect'
+    New-TestWorkspace -Root $workspaceTransactionDirectoryRedirect -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $transactionDirectoryId=Invoke-TestInstall -Workspace $workspaceTransactionDirectoryRedirect -Package $packageDirectory
+    $transactionDirectory=Get-TestTransactionDirectory -Workspace $workspaceTransactionDirectoryRedirect -InstallId $transactionDirectoryId
+    $outsideTransactionDirectory=Join-Path $tempRoot 'OutsideTransactionDirectory'
+    Move-Item -LiteralPath $transactionDirectory -Destination $outsideTransactionDirectory
+    New-TestJunction -LinkPath $transactionDirectory -TargetPath $outsideTransactionDirectory
+    $outsideTransactionHashes=Get-OutsideTreeHashes -Root $outsideTransactionDirectory
+    $transactionDirectoryTargets=Get-WorkspacePayloadHashes -Workspace $workspaceTransactionDirectoryRedirect -Entries $entries
+    Assert-PathThrows { Invoke-TestRollback -Workspace $workspaceTransactionDirectoryRedirect -InstallId $transactionDirectoryId } 'Transaction-directory junction is rejected before transaction.json is read.'
+    Assert-OutsideTreeHashes -Root $outsideTransactionDirectory -Expected $outsideTransactionHashes -Context 'Transaction-directory junction rejection leaves external transaction bytes unchanged'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceTransactionDirectoryRedirect -Entries $entries -Expected $transactionDirectoryTargets -Context 'Transaction-directory junction rejection leaves targets unchanged'
+    Remove-TestJunction -LinkPath $transactionDirectory
+    Move-Item -LiteralPath $outsideTransactionDirectory -Destination $transactionDirectory
+    Invoke-TestRollback -Workspace $workspaceTransactionDirectoryRedirect -InstallId $transactionDirectoryId
+
+    # Rollback preflights both deterministic restore temp and replacement-backup
+    # leaf paths before changing any of the seven targets.
+    $workspaceRestoreTempRedirect=Join-Path $tempRoot 'WorkspaceRestoreTempRedirect'
+    New-TestWorkspace -Root $workspaceRestoreTempRedirect -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $restoreTempId=Invoke-TestInstall -Workspace $workspaceRestoreTempRedirect -Package $packageDirectory
+    $restoreTempTarget=Get-TestPayloadPath -Root $workspaceRestoreTempRedirect -RelativePath ([string]$entries[0].Path)
+    $restoreTempPath=$restoreTempTarget+'.restore-'+$restoreTempId
+    $outsideRestoreTemp=Join-Path $tempRoot 'OutsideRestoreTemp'
+    New-Item -ItemType Directory -Path $outsideRestoreTemp -Force|Out-Null
+    New-TestJunction -LinkPath $restoreTempPath -TargetPath $outsideRestoreTemp
+    $outsideRestoreTempHashes=Get-OutsideTreeHashes -Root $outsideRestoreTemp
+    $restoreTempTargets=Get-WorkspacePayloadHashes -Workspace $workspaceRestoreTempRedirect -Entries $entries
+    Assert-PathThrows { Invoke-TestRollback -Workspace $workspaceRestoreTempRedirect -InstallId $restoreTempId } 'Rollback restore-temp junction is rejected during the all-target preflight.'
+    Assert-OutsideTreeHashes -Root $outsideRestoreTemp -Expected $outsideRestoreTempHashes -Context 'Restore-temp junction rejection leaves outside directory unchanged'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceRestoreTempRedirect -Entries $entries -Expected $restoreTempTargets -Context 'Restore-temp junction rejection leaves every target unchanged'
+    Remove-TestJunction -LinkPath $restoreTempPath
+    Invoke-TestRollback -Workspace $workspaceRestoreTempRedirect -InstallId $restoreTempId
+
+    $workspaceReplaceBackupRedirect=Join-Path $tempRoot 'WorkspaceReplaceBackupRedirect'
+    New-TestWorkspace -Root $workspaceReplaceBackupRedirect -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
+    $replaceBackupId=Invoke-TestInstall -Workspace $workspaceReplaceBackupRedirect -Package $packageDirectory
+    $replaceBackupTarget=Get-TestPayloadPath -Root $workspaceReplaceBackupRedirect -RelativePath ([string]$entries[0].Path)
+    $replaceBackupPath=$replaceBackupTarget+'.rollback-replacement-backup-'+$replaceBackupId
+    $outsideReplaceBackup=Join-Path $tempRoot 'OutsideReplaceBackup'
+    New-Item -ItemType Directory -Path $outsideReplaceBackup -Force|Out-Null
+    New-TestJunction -LinkPath $replaceBackupPath -TargetPath $outsideReplaceBackup
+    $outsideReplaceBackupHashes=Get-OutsideTreeHashes -Root $outsideReplaceBackup
+    $replaceBackupTargets=Get-WorkspacePayloadHashes -Workspace $workspaceReplaceBackupRedirect -Entries $entries
+    Assert-PathThrows { Invoke-TestRollback -Workspace $workspaceReplaceBackupRedirect -InstallId $replaceBackupId } 'Rollback replacement-backup junction is rejected during the all-target preflight.'
+    Assert-OutsideTreeHashes -Root $outsideReplaceBackup -Expected $outsideReplaceBackupHashes -Context 'Replacement-backup junction rejection leaves outside directory unchanged'
+    Assert-WorkspacePayloadHashes -Workspace $workspaceReplaceBackupRedirect -Entries $entries -Expected $replaceBackupTargets -Context 'Replacement-backup junction rejection leaves every target unchanged'
+    Remove-TestJunction -LinkPath $replaceBackupPath
+    Invoke-TestRollback -Workspace $workspaceReplaceBackupRedirect -InstallId $replaceBackupId
+
     # Directory symbolic links are tested when the runner permits their creation;
     # junction coverage above is mandatory and does not rely on that privilege.
     $symbolTarget=Join-Path $tempRoot 'SymbolicLinkTarget'
@@ -548,8 +604,24 @@ try {
         Write-Host ('SYMBOLIC_LINK_TEST_SKIPPED: '+$_.Exception.Message) -ForegroundColor DarkYellow
     }
     if($symbolCreated){
+        [void]$script:testJunctions.Add($symbolLink)
         Assert-PathThrows { [void](Assert-BaselineDemoNoReparsePoints -Path $symbolLink) } 'Available directory symbolic links are rejected.'
         Remove-TestJunction -LinkPath $symbolLink
+    }
+    $outsideSymbolicFile=Join-Path $tempRoot 'OutsideSymbolicFile.txt'
+    [System.IO.File]::WriteAllText($outsideSymbolicFile,'outside-file-link-target',(New-Object System.Text.UTF8Encoding($false)))
+    $symbolFile=Join-Path $tempRoot 'SymbolicFileProbe.txt'
+    $symbolFileCreated=$false
+    try{
+        New-Item -ItemType SymbolicLink -Path $symbolFile -Target $outsideSymbolicFile -ErrorAction Stop|Out-Null
+        $symbolFileCreated=$true
+    }catch{
+        Write-Host ('FILE_SYMBOLIC_LINK_TEST_SKIPPED: '+$_.Exception.Message) -ForegroundColor DarkYellow
+    }
+    if($symbolFileCreated){
+        [void]$script:testJunctions.Add($symbolFile)
+        Assert-PathThrows { [void](Assert-BaselineDemoNoReparsePoints -Path $symbolFile) } 'Available file symbolic links are rejected.'
+        Remove-TestJunction -LinkPath $symbolFile
     }
 
     # Hard-kill two independent Prepared transactions. Default recovery must stop
