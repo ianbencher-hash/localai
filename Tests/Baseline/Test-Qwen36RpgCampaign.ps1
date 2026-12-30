@@ -241,7 +241,6 @@ try {
     function Review-Qwen36RpgPendingProposals {param([string]$CampaignId,[string]$BasePath='') $script:consoleReviewCalls++}
     function Save-Qwen36RpgCampaignProjection {param([string]$CampaignId,[string]$BasePath='') $script:consoleRebuildCalls++; return [pscustomobject]@{Status='Fresh'}}
     Invoke-Qwen36RpgCampaignConsole -CampaignId $consoleCampaign.Metadata.CampaignId -StatePath 'synthetic-runtime.json' -Runtime ([pscustomobject]@{ContextTokens=16384;ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL'}) -BasePath $root
-    Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue
     Assert-True ($script:consoleTurnInputs.Count -eq 2 -and $script:consoleTurnInputs[0] -ceq 'I examine the controller log.' -and $script:consoleTurnInputs[1] -ceq 'I ask Leena about the postponed flush.') 'Second player action reaches the turn handler immediately after first turn.'
     Assert-True ($script:consoleReviewCalls -eq 1 -and $script:consoleRebuildCalls -eq 1) 'Menu controls route review and projection rebuild.'
     Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -match 'Press Enter'}).Count -eq 0) 'No post-turn Enter pause consumes the next action.'
@@ -251,6 +250,7 @@ try {
     $script:consoleInputQueue.Enqueue('0')
     Invoke-Qwen36RpgCampaignConsole -CampaignId $consoleCampaign.Metadata.CampaignId -StatePath 'synthetic-runtime.json' -Runtime ([pscustomobject]@{ContextTokens=16384;ApiBaseUri='http://127.0.0.1:8081';ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL'}) -BasePath $root
     Assert-True ($script:consoleTurnInputs.Count -eq 2) 'The active-prompt 0 alias returns without dispatching another turn.'
+    Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue
     Write-Host 'BASELINE QWEN36 RPG CAMPAIGN TESTS PASS' -ForegroundColor Green
     Write-Host ('RPG_ASSERTION_COUNT: '+$assertions)
     exit 0
