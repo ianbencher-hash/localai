@@ -338,7 +338,10 @@ function Send-Qwen36ConversationTurn {
         [string]$BasePath='',
         [scriptblock]$RuntimeValidator=$null,
         [scriptblock]$CountTokenProvider=$null,
-        [scriptblock]$CompletionTransport=$null
+        [scriptblock]$CompletionTransport=$null,
+        [switch]$UseContextOverride,
+        [string]$SystemPromptOverride='',
+        [object[]]$HistoryOverride=@()
     )
     if([string]::IsNullOrWhiteSpace($UserText)){throw 'Message cannot be empty.'}
     [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath)
@@ -355,10 +358,22 @@ function Send-Qwen36ConversationTurn {
         $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
     }
     if([string]$conversation.Metadata.Status -ne 'Active'){throw ('Conversation status blocks generation: '+[string]$conversation.Metadata.Status+'. '+[string]$conversation.Metadata.StatusReason)}
-    $history=@(Get-Qwen36ConversationHistory -ConversationId $ConversationId -BasePath $BasePath)
+    if($UseContextOverride){
+        if([string]::IsNullOrWhiteSpace($SystemPromptOverride)){throw 'A context override requires a non-empty RPG system/context packet.'}
+        $history=@($HistoryOverride)
+        foreach($message in $history){
+            $role=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'role' -Default '')
+            $content=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'content' -Default '')
+            if($role -notin @('user','assistant') -or [string]::IsNullOrWhiteSpace($content)){throw 'Context override contains an invalid recent-turn message.'}
+        }
+        $effectiveSystemPrompt=$SystemPromptOverride
+    }else{
+        $history=@(Get-Qwen36ConversationHistory -ConversationId $ConversationId -BasePath $BasePath)
+        $effectiveSystemPrompt=[string]$conversation.Metadata.SystemPrompt
+    }
     $countHistory=@($history) + @([ordered]@{role='user';content=$UserText})
-    $countRequest=New-Qwen36MessagesCountRequest -ApiModelId $ApiModelId -SystemPrompt ([string]$conversation.Metadata.SystemPrompt) -History $countHistory
-    $completionRequest=New-Qwen36CompletionRequest -ApiModelId $ApiModelId -SystemPrompt ([string]$conversation.Metadata.SystemPrompt) -History $history -UserText $UserText
+    $countRequest=New-Qwen36MessagesCountRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $countHistory
+    $completionRequest=New-Qwen36CompletionRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $history -UserText $UserText
     $parity=Test-Qwen36InteractiveMessageParity -CountRequest $countRequest -CompletionRequest $completionRequest
     if(-not $parity.Passed){
         [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestParityMismatch' -Data ([ordered]@{Errors=@($parity.Errors);CountRequestSha256=(Get-Qwen36Sha256Text -Text $countRequest.RequestJson);CompletionRequestSha256=(Get-Qwen36Sha256Text -Text $completionRequest.RequestJson)}) -BasePath $BasePath)
