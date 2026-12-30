@@ -278,7 +278,8 @@ function Test-Qwen36InteractiveMessageParity {
     $thinking=Get-Qwen36InteractiveProperty -Object (Get-Qwen36InteractiveProperty -Object $completionBody -Name 'chat_template_kwargs' -Default $null) -Name 'enable_thinking' -Default $false
     if($thinking -isnot [bool] -or -not [bool]$thinking){[void]$errors.Add('CompletionThinkingNotExplicitlyEnabled')}
     $templateKwargs=Get-Qwen36InteractiveProperty -Object $completionBody -Name 'chat_template_kwargs' -Default $null
-    if(-not [bool](Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'preserve_thinking' -Default $false)){[void]$errors.Add('CompletionPreserveThinkingNotEnabled')}
+    $preserveThinking=Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'preserve_thinking' -Default $null
+    if($preserveThinking -isnot [bool] -or -not [bool]$preserveThinking){[void]$errors.Add('CompletionPreserveThinkingNotEnabled')}
     if([int](Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'thinking_budget' -Default 0) -ne $completionThinkingBudget){[void]$errors.Add('CompletionThinkingBudgetMismatch')}
 
     $snapshotProperty=$null

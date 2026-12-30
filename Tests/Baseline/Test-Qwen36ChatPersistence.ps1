@@ -388,6 +388,47 @@ try{
     Assert-True ($script:badProfileCountCalls -eq 0 -and $script:badProfileDispatchCalls -eq 0 -and $badProfileMismatch.Data.Errors -contains 'MinPProfileMismatch') 'Profile mismatch is durable and rejected before token counting or dispatch.'
     Assert-True ((Get-Qwen36Conversation -ConversationId $badProfileConversation.Metadata.ConversationId -BasePath $root).Metadata.Status -eq 'ParityMismatch') 'Profile mismatch leaves the conversation paused in ParityMismatch.'
 
+    # preserve_thinking is a required JSON Boolean true, not a truthy PowerShell value.
+    # Keep the serialized JSON identical to the mutated Body so this isolates REG-02's type gate.
+    $preserveBuilderState=[pscustomobject]@{Value=$true}
+    $preserveSendState=[pscustomobject]@{CountCalls=0;DispatchCalls=0}
+    $preserveThinkingBuilder={
+        param($ApiModelId,$SystemPrompt,$History,$UserText,$MaxTokens,$ThinkingBudgetTokens,$SemanticProfileSnapshot)
+        $candidate=New-Qwen36CompletionRequest -ApiModelId $ApiModelId -SystemPrompt $SystemPrompt -History $History -UserText $UserText -MaxTokens $MaxTokens -ThinkingBudgetTokens $ThinkingBudgetTokens -SemanticProfileSnapshot $SemanticProfileSnapshot
+        $candidate.Body.chat_template_kwargs.preserve_thinking=$preserveBuilderState.Value
+        $candidate.RequestJson=ConvertTo-Qwen36CompactJson -Value $candidate.Body
+        return $candidate
+    }.GetNewClosure()
+    $preserveCountProvider={
+        param($ApiBaseUri,$CountRequest)
+        $preserveSendState.CountCalls=[int]$preserveSendState.CountCalls+1
+        return 128
+    }.GetNewClosure()
+    $preserveCompletionTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $preserveSendState.DispatchCalls=[int]$preserveSendState.DispatchCalls+1
+        throw 'Invalid preserve_thinking metadata must never reach generation dispatch.'
+    }.GetNewClosure()
+    $preserveThinkingCases=@(
+        [pscustomobject]@{Name='Boolean false';Value=$false},
+        [pscustomobject]@{Name='string false';Value='false'},
+        [pscustomobject]@{Name='string true';Value='true'},
+        [pscustomobject]@{Name='arbitrary non-empty string';Value='preserved'},
+        [pscustomobject]@{Name='integer one';Value=1},
+        [pscustomobject]@{Name='null';Value=$null}
+    )
+    foreach($preserveThinkingCase in $preserveThinkingCases){
+        $preserveBuilderState.Value=$preserveThinkingCase.Value
+        $preserveConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt ('Invalid preserve_thinking '+$preserveThinkingCase.Name)
+        Assert-Throws {
+            Send-Qwen36ConversationTurn -ConversationId $preserveConversation.Metadata.ConversationId -UserText 'Reject invalid preserve_thinking type.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $preserveCountProvider -CompletionTransport $preserveCompletionTransport -CompletionRequestBuilder $preserveThinkingBuilder
+        } ('Production Send rejects preserve_thinking case: '+$preserveThinkingCase.Name+'.')
+        $preserveEvents=@(Get-Qwen36Conversation -ConversationId $preserveConversation.Metadata.ConversationId -BasePath $root).Events
+        $preserveMismatch=@($preserveEvents|Where-Object{$_.EventType -eq 'RequestParityMismatch'})[-1]
+        Assert-True ($null -ne $preserveMismatch -and $preserveMismatch.Data.Errors -contains 'CompletionPreserveThinkingNotEnabled') ('preserve_thinking '+$preserveThinkingCase.Name+' receives the dedicated strict Boolean validation error.')
+        Assert-True ($preserveSendState.CountCalls -eq 0 -and $preserveSendState.DispatchCalls -eq 0 -and (Get-Qwen36Conversation -ConversationId $preserveConversation.Metadata.ConversationId -BasePath $root).Metadata.Status -eq 'ParityMismatch') ('preserve_thinking '+$preserveThinkingCase.Name+' is durably rejected before token counting and dispatch.')
+    }
+
     # A missing or invalid registry field fails before the count provider or generation transport.
     $invalidProfileConversation=New-Qwen36Conversation -BasePath $root
     $script:invalidProfileCountCalls=0
