@@ -80,7 +80,7 @@ try{
     $exact=Get-Qwen36InteractiveContextBudget -InputTokens 2752 -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
     $over=Get-Qwen36InteractiveContextBudget -InputTokens 2753 -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
     Assert-True ($exact.Fits -and $exact.RequiredTokens -eq 4096 -and $exact.RemainingTokens -eq 0) 'Exact 4096-token budget boundary is accepted.'
-    Assert-True (-not $over.Fits -and $over.RequiredTokens -eq 4097 -and $over.ContextTokens -eq 4096) 'One token over the fixed context is rejected.'
+    Assert-True ($over.Fits -and $over.EffectiveOutputTokens -eq 767 -and $over.VisibleResponseAllowanceTokens -ge 384 -and $over.RequiredTokens -eq 4096) 'One token beyond the requested completion target is clamped to the remaining context while preserving visible output.'
 
     # Context profile catalogue, dynamic token budgets and the synthetic live /props gate.
     $profiles=@(Get-Qwen36ContextProfiles)
@@ -93,7 +93,7 @@ try{
         $exactBudget=Get-Qwen36InteractiveContextBudget -InputTokens $exactInput -ContextTokens ([int]$profile.ContextTokens) -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
         $overBudget=Get-Qwen36InteractiveContextBudget -InputTokens ($exactInput+1) -ContextTokens ([int]$profile.ContextTokens) -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
         Assert-True ($exactBudget.Fits -and $exactBudget.RequiredTokens -eq $profile.ContextTokens -and $exactBudget.RemainingTokens -eq 0) ('Exact token boundary accepted for '+$profile.Id+'.')
-        Assert-True (-not $overBudget.Fits -and $overBudget.RequiredTokens -eq ($profile.ContextTokens+1)) ('One token over boundary rejected for '+$profile.Id+'.')
+        Assert-True ($overBudget.Fits -and $overBudget.EffectiveOutputTokens -eq 767 -and $overBudget.RequiredTokens -eq $profile.ContextTokens) ('One token beyond requested output is clamped within '+$profile.Id+'.')
     }
     Assert-Throws { Get-Qwen36ContextProfile -ContextTokens 12288 } 'Unsupported context sizes are rejected rather than rounded.'
     Assert-True ((Get-Qwen36ContextProfile -ContextTokens 131072).Id -eq 'CTX131072') 'The exact 128K context profile resolves without rounding.'
