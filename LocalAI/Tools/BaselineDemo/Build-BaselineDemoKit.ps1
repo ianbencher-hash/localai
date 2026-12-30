@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$WorkspaceRoot=$PWD.Path,
-    [string]$OutputDirectory=(Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit')
+    [string]$OutputDirectory=(Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.0')
 )
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
@@ -35,8 +35,10 @@ foreach($relative in $relativePaths){
     $hash=(Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant()
     [void]$payloadEntries.Add([pscustomobject]@{Path=$relative.Replace('\','/');Bytes=[Int64]$info.Length;Sha256=$hash})
 }
+$packageVersion='0.1.0'
 $manifest=[pscustomobject]@{
     PackageId='LOCALAI_BASELINE_QWEN_RPG_DEMO'
+    PackageVersion=$packageVersion
     SchemaVersion=1
     SourceBranch='baseline-qwen-chat-rpg-2026-12-29'
     SourceCommit=$sourceCommit
@@ -59,6 +61,7 @@ $zipInfo=Get-Item -LiteralPath $zipPath
 $zipHash=(Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $receipt=@(
     'PackageId: LOCALAI_BASELINE_QWEN_RPG_DEMO',
+    ('PackageVersion: '+$packageVersion),
     ('SourceCommit: '+$sourceCommit),
     ('ZIPFile: '+$zipInfo.Name),
     ('ZIPBytes: '+$zipInfo.Length),
