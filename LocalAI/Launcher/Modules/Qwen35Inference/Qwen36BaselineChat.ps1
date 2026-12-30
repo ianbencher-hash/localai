@@ -1,6 +1,6 @@
 Set-StrictMode -Version 2.0
 
-$script:Qwen36InteractiveMaxTokens = 768
+$script:Qwen36InteractiveMaxTokens = 32768
 $script:Qwen36InteractiveContextTokens = 4096
 $script:Qwen36InteractiveTemplateReserve = 384
 
@@ -11,12 +11,13 @@ function Get-Qwen36ContextProfiles {
         [pscustomobject]@{Id='CTX16384';ContextTokens=16384;Label='16K RPG';Status='ProvisionalRpgProfile';Experimental=$true}
         [pscustomobject]@{Id='CTX32768';ContextTokens=32768;Label='32K deep context';Status='Experimental';Experimental=$true}
         [pscustomobject]@{Id='CTX65536';ContextTokens=65536;Label='64K very-deep context';Status='VeryDeepExperimental';Experimental=$true}
+        [pscustomobject]@{Id='CTX131072';ContextTokens=131072;Label='128K complex RPG target';Status='TargetQualificationRequired';Experimental=$true}
     )
 }
 function Get-Qwen36ContextProfile {
     param([Parameter(Mandatory=$true)][int]$ContextTokens)
     $matches=@(Get-Qwen36ContextProfiles|Where-Object{[int]$_.ContextTokens -eq $ContextTokens})
-    if($matches.Count -ne 1){throw ('Unsupported Qwen3.6 startup context profile: '+$ContextTokens+'. Select 4096, 8192, 16384, 32768 or 65536.')}
+    if($matches.Count -ne 1){throw ('Unsupported Qwen3.6 startup context profile: '+$ContextTokens+'. Select 4096, 8192, 16384, 32768, 65536 or 131072.')}
     return $matches[0]
 }
 function Read-Qwen36ContextProfileSelection {
@@ -27,7 +28,7 @@ function Read-Qwen36ContextProfileSelection {
         Write-Host (' {0,5}  {1,-23} {2}' -f $profile.ContextTokens,$profile.Label,$qualification)
     }
     Write-Host 'Context is a startup property, not a live API toggle.' -ForegroundColor Yellow
-    $value=Read-Host 'Context tokens (Enter = 4096 fallback)'
+    $value=Read-Host 'Context tokens (Enter = 4096 known fallback; 131072 = intended complex-RPG target)'
     if([string]::IsNullOrWhiteSpace($value)){return 4096}
     $parsed=0
     if(-not [int]::TryParse($value,[ref]$parsed)){throw 'Context selection must be an integer token count.'}
@@ -78,7 +79,13 @@ function New-Qwen36CompletionRequest {
         messages=@($generationMessages)
         max_tokens=$MaxTokens
         stream=$false
-        chat_template_kwargs=[ordered]@{enable_thinking=$true}
+        chat_template_kwargs=[ordered]@{enable_thinking=$true;preserve_thinking=$true;thinking_budget=16384}
+        temperature=1
+        top_p=0.95
+        top_k=20
+        min_p=0
+        presence_penalty=1.5
+        repeat_penalty=1
     }
     return [pscustomobject]@{Body=$body;RequestJson=(ConvertTo-Qwen36CompactJson -Value $body);Messages=@($messages)}
 }
@@ -105,6 +112,14 @@ function Test-Qwen36InteractiveMessageParity {
     if([string](Get-Qwen36InteractiveProperty -Object (Get-Qwen36InteractiveProperty -Object $countBody -Name 'thinking' -Default $null) -Name 'type' -Default '') -cne 'enabled'){[void]$errors.Add('CountRouteThinkingNotEnabled')}
     $thinking=Get-Qwen36InteractiveProperty -Object (Get-Qwen36InteractiveProperty -Object $completionBody -Name 'chat_template_kwargs' -Default $null) -Name 'enable_thinking' -Default $false
     if($thinking -isnot [bool] -or -not [bool]$thinking){[void]$errors.Add('CompletionThinkingNotExplicitlyEnabled')}
+    $templateKwargs=Get-Qwen36InteractiveProperty -Object $completionBody -Name 'chat_template_kwargs' -Default $null
+    if(-not [bool](Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'preserve_thinking' -Default $false)){[void]$errors.Add('CompletionPreserveThinkingNotEnabled')}
+    if([int](Get-Qwen36InteractiveProperty -Object $templateKwargs -Name 'thinking_budget' -Default 0) -ne 16384){[void]$errors.Add('CompletionThinkingBudgetMismatch')}
+    if([double](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'temperature' -Default -1) -ne 1){[void]$errors.Add('TemperatureProfileMismatch')}
+    if([double](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'top_p' -Default -1) -ne 0.95){[void]$errors.Add('TopPProfileMismatch')}
+    if([int](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'top_k' -Default -1) -ne 20){[void]$errors.Add('TopKProfileMismatch')}
+    if([double](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'presence_penalty' -Default -1) -ne 1.5){[void]$errors.Add('PresencePenaltyProfileMismatch')}
+    if([double](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'repeat_penalty' -Default -1) -ne 1){[void]$errors.Add('RepeatPenaltyProfileMismatch')}
     return [pscustomobject]@{Passed=($errors.Count -eq 0);Errors=@($errors.ToArray());CountMessageCount=$countMessages.Count;CompletionMessageCount=$generationMessages.Count}
 }
 
@@ -583,7 +598,7 @@ function Invoke-Qwen36ConversationConsole {
             $result=Send-Qwen36ConversationTurn -ConversationId $ConversationId -UserText $inputText -StatePath $StatePath -ApiBaseUri $ApiBaseUri -ApiModelId $ApiModelId -BasePath $BasePath
             Write-Host ''
             Write-Host $result.Text -ForegroundColor Green
-            Write-Host ('[tokens '+$result.InputTokens+' + 768 output + 384 template reserve + 192 safety; context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
+            Write-Host ('[tokens '+$result.InputTokens+' + '+$result.Budget.RequestedOutputTokens+' output + 384 template reserve + 192 safety; context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
         }catch{
             Write-Host ('Chat request stopped: '+$_.Exception.Message) -ForegroundColor Red
             if([string]((Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath).Metadata.Status) -in @('OutcomeUnknown','ParityMismatch')){
