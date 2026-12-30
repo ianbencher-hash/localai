@@ -287,6 +287,51 @@ function Get-Qwen36InteractivePrefillProgress {
     return [pscustomobject]@{PromptTokens=$nPrompt;PromptTokensProcessed=$nProcessed;PrefillPercent=$percent}
 }
 
+function New-Qwen36InteractiveStreamAccumulator {
+    return [pscustomobject]@{
+        VisibleContent=(New-Object System.Text.StringBuilder)
+        ReasoningContent=(New-Object System.Text.StringBuilder)
+        FinishReason=''
+        Usage=$null
+        Timings=$null
+    }
+}
+
+function Add-Qwen36InteractiveStreamChunk {
+    param([Parameter(Mandatory=$true)]$Accumulator,[Parameter(Mandatory=$true)]$Chunk)
+    $chunkUsage=Get-Qwen36InteractiveProperty -Object $Chunk -Name 'usage' -Default $null
+    if($null -ne $chunkUsage){$Accumulator.Usage=$chunkUsage}
+    $chunkTimings=Get-Qwen36InteractiveProperty -Object $Chunk -Name 'timings' -Default $null
+    if($null -ne $chunkTimings){$Accumulator.Timings=$chunkTimings}
+    foreach($choice in @(Get-Qwen36InteractiveProperty -Object $Chunk -Name 'choices' -Default @())){
+        $delta=Get-Qwen36InteractiveProperty -Object $choice -Name 'delta' -Default $null
+        if($null -ne $delta){
+            $visibleDelta=[string](Get-Qwen36InteractiveProperty -Object $delta -Name 'content' -Default '')
+            $reasoningDelta=[string](Get-Qwen36InteractiveProperty -Object $delta -Name 'reasoning_content' -Default '')
+            if(-not [string]::IsNullOrEmpty($visibleDelta)){[void]$Accumulator.VisibleContent.Append($visibleDelta)}
+            if(-not [string]::IsNullOrEmpty($reasoningDelta)){[void]$Accumulator.ReasoningContent.Append($reasoningDelta)}
+        }
+        $candidateFinish=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '')
+        if(-not [string]::IsNullOrWhiteSpace($candidateFinish)){$Accumulator.FinishReason=$candidateFinish}
+    }
+    return [pscustomobject]@{
+        GeneratedCharacters=$Accumulator.VisibleContent.Length
+        ReasoningCharacters=$Accumulator.ReasoningContent.Length
+        HasVisibleContent=($Accumulator.VisibleContent.Length -gt 0)
+        FinishReason=$Accumulator.FinishReason
+    }
+}
+
+function ConvertTo-Qwen36InteractiveStreamResponse {
+    param([Parameter(Mandatory=$true)]$Accumulator)
+    $message=[ordered]@{role='assistant';content=$Accumulator.VisibleContent.ToString()}
+    if($Accumulator.ReasoningContent.Length -gt 0){$message.reasoning_content=$Accumulator.ReasoningContent.ToString()}
+    $payload=[ordered]@{choices=@([ordered]@{index=0;message=$message;finish_reason=$Accumulator.FinishReason})}
+    if($null -ne $Accumulator.Usage){$payload.usage=$Accumulator.Usage}
+    if($null -ne $Accumulator.Timings){$payload.timings=$Accumulator.Timings}
+    return (ConvertTo-Json -InputObject $payload -Depth 30 -Compress)
+}
+
 function Invoke-Qwen36InteractiveStreamingHttpRequest {
     param(
         [Parameter(Mandatory=$true)][string]$Uri,
@@ -308,11 +353,7 @@ function Invoke-Qwen36InteractiveStreamingHttpRequest {
     $request.ContentLength=[Int64]$RequestBytes.Length
     $stream=$null;$response=$null;$reader=$null
     $watch=[System.Diagnostics.Stopwatch]::StartNew()
-    $content=New-Object System.Text.StringBuilder
-    $reasoning=New-Object System.Text.StringBuilder
-    $finishReason=''
-    $usage=$null
-    $timings=$null
+    $accumulator=New-Qwen36InteractiveStreamAccumulator
     $httpStatus=0
     $firstVisibleToken=$false
     $lastSlotPoll=[DateTime]::MinValue
@@ -338,14 +379,14 @@ function Invoke-Qwen36InteractiveStreamingHttpRequest {
                 }
                 if($null -ne $ProgressCallback){
                     $stage=if($firstVisibleToken){'Generating response'}else{'Prompt prefill / waiting for first visible token'}
-                    & $ProgressCallback ([pscustomobject]@{Stage=$stage;ElapsedSeconds=$watch.Elapsed.TotalSeconds;GeneratedCharacters=$content.Length;Prefill=$slotProgress})
+                    & $ProgressCallback ([pscustomobject]@{Stage=$stage;ElapsedSeconds=$watch.Elapsed.TotalSeconds;GeneratedCharacters=$accumulator.VisibleContent.Length;Prefill=$slotProgress})
                 }
             }
             $line=$readTask.GetAwaiter().GetResult()
             if($null -eq $line){break}
             if([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith(':')){continue}
             if(-not $line.StartsWith('data:')){
-                if($line.TrimStart().StartsWith('{') -and $content.Length -eq 0 -and $reasoning.Length -eq 0){
+                if($line.TrimStart().StartsWith('{') -and $content.Length -eq 0 -and $accumulator.ReasoningContent.Length -eq 0){
                     $raw=$line+$reader.ReadToEnd()
                     $null=$raw|ConvertFrom-Json -ErrorAction Stop
                     return [pscustomobject]@{HttpStatus=$httpStatus;Body=$raw;Sha256=(Get-Qwen36Sha256Text -Text $raw);Headers=$response.Headers;Streamed=$false;ElapsedSeconds=$watch.Elapsed.TotalSeconds}
@@ -356,33 +397,14 @@ function Invoke-Qwen36InteractiveStreamingHttpRequest {
             if($data -ceq '[DONE]'){break}
             if([string]::IsNullOrWhiteSpace($data)){continue}
             try{$chunk=ConvertFrom-Json -InputObject $data -ErrorAction Stop}catch{throw ('RustingStrata returned a malformed streamed data frame: '+$_.Exception.Message)}
-            $chunkUsage=Get-Qwen36InteractiveProperty -Object $chunk -Name 'usage' -Default $null
-            if($null -ne $chunkUsage){$usage=$chunkUsage}
-            $chunkTimings=Get-Qwen36InteractiveProperty -Object $chunk -Name 'timings' -Default $null
-            if($null -ne $chunkTimings){$timings=$chunkTimings}
-            foreach($choice in @(Get-Qwen36InteractiveProperty -Object $chunk -Name 'choices' -Default @())){
-                $delta=Get-Qwen36InteractiveProperty -Object $choice -Name 'delta' -Default $null
-                if($null -ne $delta){
-                    $visibleDelta=[string](Get-Qwen36InteractiveProperty -Object $delta -Name 'content' -Default '')
-                    $reasoningDelta=[string](Get-Qwen36InteractiveProperty -Object $delta -Name 'reasoning_content' -Default '')
-                    if(-not [string]::IsNullOrEmpty($visibleDelta)){[void]$content.Append($visibleDelta);$firstVisibleToken=$true}
-                    if(-not [string]::IsNullOrEmpty($reasoningDelta)){[void]$reasoning.Append($reasoningDelta)}
-                }
-                $candidateFinish=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '')
-                if(-not [string]::IsNullOrWhiteSpace($candidateFinish)){$finishReason=$candidateFinish}
-            }
+            $chunkState=Add-Qwen36InteractiveStreamChunk -Accumulator $accumulator -Chunk $chunk
+            if($chunkState.HasVisibleContent){$firstVisibleToken=$true}
             if($null -ne $ProgressCallback){
                 $stage=if($firstVisibleToken){'Generating response'}else{'Prompt prefill / model reasoning'}
                 & $ProgressCallback ([pscustomobject]@{Stage=$stage;ElapsedSeconds=$watch.Elapsed.TotalSeconds;GeneratedCharacters=$content.Length;Prefill=$null})
             }
         }
-        $message=[ordered]@{role='assistant';content=$content.ToString()}
-        if($reasoning.Length -gt 0){$message.reasoning_content=$reasoning.ToString()}
-        $finalChoice=[ordered]@{index=0;message=$message;finish_reason=$finishReason}
-        $payload=[ordered]@{choices=@($finalChoice)}
-        if($null -ne $usage){$payload.usage=$usage}
-        if($null -ne $timings){$payload.timings=$timings}
-        $body=ConvertTo-Json -InputObject $payload -Depth 30 -Compress
+        $body=ConvertTo-Qwen36InteractiveStreamResponse -Accumulator $accumulator
         return [pscustomobject]@{HttpStatus=$httpStatus;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=$response.Headers;Streamed=$true;ElapsedSeconds=$watch.Elapsed.TotalSeconds}
     } catch [System.Net.WebException] {
         if($null -ne $_.Exception.Response){
