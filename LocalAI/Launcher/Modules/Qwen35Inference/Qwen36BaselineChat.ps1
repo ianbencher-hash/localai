@@ -587,8 +587,7 @@ function Send-Qwen36ConversationTurn {
             param($ByteCount)
             Set-Qwen36InteractiveRequestBytesCommitted -Lease $lease -ByteCount $ByteCount
         }
-        if($null -ne $CompletionTransport){
-            if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Prompt prefill / waiting for first token';ElapsedSeconds=0;InputTokens=$inputTokens;GeneratedCharacters=0;EffectiveOutputTokens=$budget.EffectiveOutputTokens})}
+        if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Prompt prefill / waiting for first token';ElapsedSeconds=0;InputTokens=$inputTokens;GeneratedCharacters=0;EffectiveOutputTokens=$budget.EffectiveOutputTokens})}
         if($null -ne $CompletionTransport){
             $http=& $CompletionTransport -Uri ($ApiBaseUri+'/v1/chat/completions') -RequestJson $completionRequest.RequestJson -OnBytesCommitted $onBytesCommitted
         }else{
