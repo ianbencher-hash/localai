@@ -45,6 +45,83 @@ function Get-Qwen36InteractiveProperty {
     return $Default
 }
 
+function Get-Qwen36InteractiveJsonPropertyNames {
+    param($Object)
+    if($null -eq $Object){return @()}
+    if($Object -is [System.Collections.IDictionary]){return @($Object.Keys|ForEach-Object{[string]$_})}
+    if($Object -is [System.Management.Automation.PSCustomObject]){
+        return @($Object.PSObject.Properties|Where-Object{$_.MemberType -eq 'NoteProperty'}|ForEach-Object{[string]$_.Name})
+    }
+    return @()
+}
+
+function Test-Qwen36InteractiveJsonNumber {
+    param($Value)
+    if($null -eq $Value -or $Value -is [bool]){return $false}
+    if([string]$Value.GetType().FullName -notmatch '^System\.(Byte|SByte|Int16|UInt16|Int32|UInt32|Int64|UInt64|Single|Double|Decimal)$'){return $false}
+    try{
+        $number=[double]$Value
+        return (-not [double]::IsNaN($number) -and -not [double]::IsInfinity($number))
+    }catch{return $false}
+}
+
+function Test-Qwen36InteractiveJsonInteger {
+    param($Value)
+    if(-not (Test-Qwen36InteractiveJsonNumber -Value $Value)){return $false}
+    $number=[double]$Value
+    return ([Math]::Truncate($number) -eq $number)
+}
+
+function Test-Qwen36InteractiveJsonValueParity {
+    param($Expected,$Actual)
+    if($null -eq $Expected -or $null -eq $Actual){return ($null -eq $Expected -and $null -eq $Actual)}
+
+    $expectedIsArray=($Expected -is [System.Array]) -or (($Expected -is [System.Collections.IList]) -and $Expected -isnot [string] -and $Expected -isnot [System.Collections.IDictionary])
+    $actualIsArray=($Actual -is [System.Array]) -or (($Actual -is [System.Collections.IList]) -and $Actual -isnot [string] -and $Actual -isnot [System.Collections.IDictionary])
+    if($expectedIsArray -or $actualIsArray){
+        if(-not $expectedIsArray -or -not $actualIsArray -or $Expected.Count -ne $Actual.Count){return $false}
+        for($i=0;$i -lt $Expected.Count;$i++){
+            if(-not (Test-Qwen36InteractiveJsonValueParity -Expected $Expected[$i] -Actual $Actual[$i])){return $false}
+        }
+        return $true
+    }
+
+    $expectedIsObject=($Expected -is [System.Collections.IDictionary]) -or ($Expected -is [System.Management.Automation.PSCustomObject])
+    $actualIsObject=($Actual -is [System.Collections.IDictionary]) -or ($Actual -is [System.Management.Automation.PSCustomObject])
+    if($expectedIsObject -or $actualIsObject){
+        if(-not $expectedIsObject -or -not $actualIsObject){return $false}
+        $expectedNames=@(Get-Qwen36InteractiveJsonPropertyNames -Object $Expected)
+        $actualNames=@(Get-Qwen36InteractiveJsonPropertyNames -Object $Actual)
+        if($expectedNames.Count -ne $actualNames.Count){return $false}
+        foreach($name in $expectedNames){
+            if(-not ($actualNames -ccontains [string]$name)){return $false}
+            if($Expected -is [System.Collections.IDictionary]){$expectedValue=$Expected[$name]}
+            else{$expectedValue=$Expected.PSObject.Properties[[string]$name].Value}
+            if($Actual -is [System.Collections.IDictionary]){$actualValue=$Actual[$name]}
+            else{$actualValue=$Actual.PSObject.Properties[[string]$name].Value}
+            if(-not (Test-Qwen36InteractiveJsonValueParity -Expected $expectedValue -Actual $actualValue)){return $false}
+        }
+        return $true
+    }
+
+    if($Expected -is [string] -or $Actual -is [string]){
+        return ($Expected -is [string] -and $Actual -is [string] -and [string]$Expected -ceq [string]$Actual)
+    }
+    if($Expected -is [bool] -or $Actual -is [bool]){
+        return ($Expected -is [bool] -and $Actual -is [bool] -and [bool]$Expected -eq [bool]$Actual)
+    }
+
+    $expectedIsNumber=Test-Qwen36InteractiveJsonNumber -Value $Expected
+    $actualIsNumber=Test-Qwen36InteractiveJsonNumber -Value $Actual
+    if($expectedIsNumber -or $actualIsNumber){
+        if(-not $expectedIsNumber -or -not $actualIsNumber){return $false}
+        return ([double]$Expected -eq [double]$Actual)
+    }
+
+    if($Expected.GetType() -ne $Actual.GetType()){return $false}
+    return [bool]($Expected -eq $Actual)
+}
+
 function Get-Qwen36InteractiveSemanticProfile {
     param([string]$RegistryPath='')
     if(-not [string]::IsNullOrWhiteSpace($RegistryPath)){
@@ -168,7 +245,9 @@ function Test-Qwen36InteractiveMessageParity {
     $countBody=$CountRequest.Body;$completionBody=$CompletionRequest.Body
     $countSystem=[string](Get-Qwen36InteractiveProperty -Object $countBody -Name 'system' -Default '')
     $completionMessages=@(Get-Qwen36InteractiveProperty -Object $completionBody -Name 'messages' -Default @())
-    if([string](Get-Qwen36InteractiveProperty -Object $countBody -Name 'model' -Default '') -cne [string](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'model' -Default '')){[void]$errors.Add('ModelIdMismatch')}
+    $countModel=Get-Qwen36InteractiveProperty -Object $countBody -Name 'model' -Default $null
+    $completionModel=Get-Qwen36InteractiveProperty -Object $completionBody -Name 'model' -Default $null
+    if($countModel -isnot [string] -or $completionModel -isnot [string] -or [string]$countModel -cne [string]$completionModel){[void]$errors.Add('ModelIdMismatch')}
     if($completionMessages.Count -lt 2){[void]$errors.Add('CompletionMessagesMissingSystemOrUser')}
     elseif([string]$completionMessages[0].role -cne 'system' -or [string]$completionMessages[0].content -cne $countSystem){[void]$errors.Add('SystemMessageMismatch')}
     $countMessages=@(Get-Qwen36InteractiveProperty -Object $countBody -Name 'messages' -Default @())
@@ -180,10 +259,21 @@ function Test-Qwen36InteractiveMessageParity {
         if([string]$countMessages[$i].role -cne [string]$generationMessages[$i].role){[void]$errors.Add(('RoleMismatchAtMessage'+$i))}
         if([string]$countMessages[$i].content -cne [string]$generationMessages[$i].content){[void]$errors.Add(('ContentMismatchAtMessage'+$i))}
     }
-    if([int](Get-Qwen36InteractiveProperty -Object $countBody -Name 'max_tokens' -Default 0) -ne [int](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'max_tokens' -Default -1)){[void]$errors.Add('MaxTokensMismatch')}
-    $countThinkingBudget=[int](Get-Qwen36InteractiveProperty -Object (Get-Qwen36InteractiveProperty -Object $countBody -Name 'thinking' -Default $null) -Name 'budget_tokens' -Default -1)
-    $completionThinkingBudget=[int](Get-Qwen36InteractiveProperty -Object $completionBody -Name 'thinking_budget' -Default -2)
-    if($countThinkingBudget -ne $completionThinkingBudget){[void]$errors.Add('ThinkingBudgetMismatch')}
+    if(-not (Test-Qwen36InteractiveJsonValueParity -Expected $countMessages -Actual $generationMessages)){[void]$errors.Add('CountCompletionMessagePayloadMismatch')}
+    $countMaxTokens=Get-Qwen36InteractiveProperty -Object $countBody -Name 'max_tokens' -Default $null
+    $completionMaxTokens=Get-Qwen36InteractiveProperty -Object $completionBody -Name 'max_tokens' -Default $null
+    if(-not (Test-Qwen36InteractiveJsonInteger -Value $countMaxTokens) -or -not (Test-Qwen36InteractiveJsonInteger -Value $completionMaxTokens)){
+        [void]$errors.Add('MaxTokensMismatch')
+    }elseif([double]$countMaxTokens -lt 1 -or [double]$countMaxTokens -ne [double]$completionMaxTokens){
+        [void]$errors.Add('MaxTokensMismatch')
+    }
+    $countThinkingBudget=Get-Qwen36InteractiveProperty -Object (Get-Qwen36InteractiveProperty -Object $countBody -Name 'thinking' -Default $null) -Name 'budget_tokens' -Default $null
+    $completionThinkingBudget=Get-Qwen36InteractiveProperty -Object $completionBody -Name 'thinking_budget' -Default $null
+    if(-not (Test-Qwen36InteractiveJsonInteger -Value $countThinkingBudget) -or -not (Test-Qwen36InteractiveJsonInteger -Value $completionThinkingBudget)){
+        [void]$errors.Add('ThinkingBudgetMismatch')
+    }elseif([double]$countThinkingBudget -ne [double]$completionThinkingBudget){
+        [void]$errors.Add('ThinkingBudgetMismatch')
+    }
     if([string](Get-Qwen36InteractiveProperty -Object (Get-Qwen36InteractiveProperty -Object $countBody -Name 'thinking' -Default $null) -Name 'type' -Default '') -cne 'enabled'){[void]$errors.Add('CountRouteThinkingNotEnabled')}
     $thinking=Get-Qwen36InteractiveProperty -Object (Get-Qwen36InteractiveProperty -Object $completionBody -Name 'chat_template_kwargs' -Default $null) -Name 'enable_thinking' -Default $false
     if($thinking -isnot [bool] -or -not [bool]$thinking){[void]$errors.Add('CompletionThinkingNotExplicitlyEnabled')}
@@ -236,6 +326,7 @@ function Test-Qwen36InteractiveMessageParity {
     if($completionStream -isnot [bool] -or -not [bool]$completionStream){[void]$errors.Add('CompletionStreamNotEnabled')}
     try{
         $serializedBody=ConvertFrom-Json -InputObject ([string](Get-Qwen36InteractiveProperty -Object $CompletionRequest -Name 'RequestJson' -Default '')) -ErrorAction Stop
+        if(-not (Test-Qwen36InteractiveJsonValueParity -Expected $completionBody -Actual $serializedBody)){[void]$errors.Add('SerializedCompletionPayloadMismatch')}
         if($null -ne $profileSnapshot){
             foreach($field in $samplerFields){
                 $serializedValue=Get-Qwen36InteractiveProperty -Object $serializedBody -Name $field.Body -Default $null
@@ -427,6 +518,8 @@ function New-Qwen36InteractiveStreamAccumulator {
         VisibleContent=(New-Object System.Text.StringBuilder)
         ReasoningContent=(New-Object System.Text.StringBuilder)
         FinishReason=''
+        FinishReasonConflict=$false
+        ConflictingFinishReasons=(New-Object System.Collections.ArrayList)
         DoneReceived=$false
         Usage=$null
         Timings=$null
@@ -448,18 +541,29 @@ function Add-Qwen36InteractiveStreamChunk {
             if(-not [string]::IsNullOrEmpty($reasoningDelta)){[void]$Accumulator.ReasoningContent.Append($reasoningDelta)}
         }
         $candidateFinish=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '')
-        if(-not [string]::IsNullOrWhiteSpace($candidateFinish)){$Accumulator.FinishReason=$candidateFinish}
+        if(-not [string]::IsNullOrWhiteSpace($candidateFinish)){
+            if([string]::IsNullOrWhiteSpace([string]$Accumulator.FinishReason)){
+                $Accumulator.FinishReason=$candidateFinish
+            }elseif([string]$Accumulator.FinishReason -cne $candidateFinish){
+                $Accumulator.FinishReasonConflict=$true
+                if(-not @($Accumulator.ConflictingFinishReasons|Where-Object{[string]$_ -ceq $candidateFinish}).Count){[void]$Accumulator.ConflictingFinishReasons.Add($candidateFinish)}
+            }
+        }
     }
     return [pscustomobject]@{
         GeneratedCharacters=$Accumulator.VisibleContent.Length
         ReasoningCharacters=$Accumulator.ReasoningContent.Length
         HasVisibleContent=($Accumulator.VisibleContent.Length -gt 0)
         FinishReason=$Accumulator.FinishReason
+        FinishReasonConflict=[bool]$Accumulator.FinishReasonConflict
     }
 }
 
 function Get-Qwen36InteractiveStreamCompleteness {
     param([Parameter(Mandatory=$true)]$Accumulator)
+    if([bool]$Accumulator.FinishReasonConflict){
+        return [pscustomobject]@{Complete=$false;Reason='ConflictingFinishReasons';FinishReason=[string]$Accumulator.FinishReason;ConflictingFinishReasons=@($Accumulator.ConflictingFinishReasons.ToArray())}
+    }
     if(-not [bool]$Accumulator.DoneReceived){
         return [pscustomobject]@{Complete=$false;Reason='MissingDoneSentinel';FinishReason=[string]$Accumulator.FinishReason}
     }
@@ -932,9 +1036,12 @@ function Send-Qwen36ConversationTurn {
             Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'The last request returned malformed terminal JSON. It was not retried.' -RequestId $requestId -BasePath $BasePath
             throw 'RustingStrata returned malformed JSON. No automatic retry was made.'
         }
-        $httpWasStreamed=[bool](Get-Qwen36InteractiveProperty -Object $http -Name 'Streamed' -Default $false)
-        $httpStreamComplete=[bool](Get-Qwen36InteractiveProperty -Object $http -Name 'StreamComplete' -Default $false)
-        $httpStreamDoneReceived=[bool](Get-Qwen36InteractiveProperty -Object $http -Name 'StreamDoneReceived' -Default $false)
+        $httpStreamedMetadata=Get-Qwen36InteractiveProperty -Object $http -Name 'Streamed' -Default $null
+        $httpStreamCompleteMetadata=Get-Qwen36InteractiveProperty -Object $http -Name 'StreamComplete' -Default $null
+        $httpStreamDoneReceivedMetadata=Get-Qwen36InteractiveProperty -Object $http -Name 'StreamDoneReceived' -Default $null
+        $httpWasStreamed=($httpStreamedMetadata -is [bool] -and [bool]$httpStreamedMetadata)
+        $httpStreamComplete=($httpStreamCompleteMetadata -is [bool] -and [bool]$httpStreamCompleteMetadata)
+        $httpStreamDoneReceived=($httpStreamDoneReceivedMetadata -is [bool] -and [bool]$httpStreamDoneReceivedMetadata)
         $partialChoices=@(Get-Qwen36InteractiveProperty -Object $response -Name 'choices' -Default @())
         $partialChoice=if($partialChoices.Count -gt 0){$partialChoices[0]}else{$null}
         $partialMessage=Get-Qwen36InteractiveProperty -Object $partialChoice -Name 'message' -Default $null
@@ -945,14 +1052,19 @@ function Send-Qwen36ConversationTurn {
         $partialFinishReason=[string](Get-Qwen36InteractiveProperty -Object $partialChoice -Name 'finish_reason' -Default '')
         $streamReason=[string](Get-Qwen36InteractiveProperty -Object $http -Name 'StreamCompletenessReason' -Default '')
         if(-not (Test-Qwen36InteractiveHasProperty -Object $http -Name 'Streamed')){$streamReason='MissingStreamedMetadata'}
+        elseif($httpStreamedMetadata -isnot [bool]){$streamReason='InvalidStreamedMetadataType'}
         elseif(-not $httpWasStreamed){
             if([string]::IsNullOrWhiteSpace($streamReason) -or $streamReason -ceq 'Complete'){$streamReason='NonStreamedResponse'}
         }elseif(-not (Test-Qwen36InteractiveHasProperty -Object $http -Name 'StreamComplete')){
             $streamReason='MissingStreamCompletenessMetadata'
+        }elseif($httpStreamCompleteMetadata -isnot [bool]){
+            $streamReason='InvalidStreamCompleteMetadataType'
         }elseif(-not $httpStreamComplete){
             if([string]::IsNullOrWhiteSpace($streamReason) -or $streamReason -ceq 'Complete'){$streamReason='IncompleteStream'}
         }elseif(-not (Test-Qwen36InteractiveHasProperty -Object $http -Name 'StreamDoneReceived')){
             $streamReason='MissingDoneSentinelMetadata'
+        }elseif($httpStreamDoneReceivedMetadata -isnot [bool]){
+            $streamReason='InvalidStreamDoneReceivedMetadataType'
         }elseif(-not $httpStreamDoneReceived){
             $streamReason='MissingDoneSentinel'
         }elseif(-not (Test-Qwen36InteractiveHasProperty -Object $http -Name 'StreamCompletenessReason') -or $streamReason -cne 'Complete'){

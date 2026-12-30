@@ -116,6 +116,33 @@ try{
     Assert-True $parity.Passed 'Multi-turn count and completion messages match exactly.'
     Assert-True ($parity.CountMessageCount -eq 5 -and $parity.CompletionMessageCount -eq 5) 'All five non-system turns are represented in both requests.'
     Assert-True ($completion.Body.messages[0].role -eq 'system' -and $completion.Body.messages[5].content -eq $newUser) 'Completion request has system-first, ordered full history.'
+
+    # Every serialized dispatch field must remain identical to the validated in-memory body.
+    $serializedTamperCases=@(
+        [pscustomobject]@{Name='messages and message content';Field='messages'},
+        [pscustomobject]@{Name='model';Field='model'},
+        [pscustomobject]@{Name='larger max_tokens effective budget';Field='max_tokens'},
+        [pscustomobject]@{Name='thinking_budget';Field='thinking_budget'},
+        [pscustomobject]@{Name='chat_template_kwargs';Field='chat_template_kwargs'}
+    )
+    foreach($serializedTamperCase in $serializedTamperCases){
+        $serializedTamperPayload=ConvertFrom-Json -InputObject $completion.RequestJson -ErrorAction Stop
+        switch($serializedTamperCase.Field){
+            'messages' {$serializedTamperPayload.messages[1].content='Serialized user content diverges.'}
+            'model' {$serializedTamperPayload.model='Different serialized model.'}
+            'max_tokens' {$serializedTamperPayload.max_tokens=[int]$serializedTamperPayload.max_tokens+1}
+            'thinking_budget' {$serializedTamperPayload.thinking_budget=[int]$serializedTamperPayload.thinking_budget+1}
+            'chat_template_kwargs' {$serializedTamperPayload.chat_template_kwargs.enable_thinking=$false}
+        }
+        $serializedTamperRequest=[pscustomobject]@{
+            Body=$completion.Body
+            RequestJson=(ConvertTo-Qwen36CompactJson -Value $serializedTamperPayload)
+            SemanticProfileSnapshot=$completion.SemanticProfileSnapshot
+        }
+        $serializedTamperParity=Test-Qwen36InteractiveMessageParity -CountRequest $count -CompletionRequest $serializedTamperRequest
+        Assert-True (-not $serializedTamperParity.Passed -and @($serializedTamperParity.Errors|Where-Object{$_ -eq 'SerializedCompletionPayloadMismatch'}).Count -eq 1) ('Serialized '+$serializedTamperCase.Name+' tampering fails complete dispatch-payload parity.')
+    }
+
     $completion.Body.messages[2].content='Tampered assistant message.'
     $mismatch=Test-Qwen36InteractiveMessageParity -CountRequest $count -CompletionRequest $completion
     Assert-True (-not $mismatch.Passed -and @($mismatch.Errors|Where-Object {$_ -like 'ContentMismatchAtMessage*'}).Count -gt 0) 'Changed content in an earlier turn fails parity.'
@@ -180,6 +207,20 @@ try{
     $lengthSseReader=[System.IO.StringReader]::new('data: '+$lengthChunk+[Environment]::NewLine+[Environment]::NewLine+'data: [DONE]'+[Environment]::NewLine+[Environment]::NewLine)
     $lengthSseResponse=Read-Qwen36InteractiveStreamingResponse -Reader $lengthSseReader -ContentType 'text/event-stream'
     Assert-True (-not $lengthSseResponse.StreamComplete -and $lengthSseResponse.StreamDoneReceived -and $lengthSseResponse.StreamCompletenessReason -eq 'CompletionLimitReached') 'Production SSE reader rejects [DONE] when the terminal finish reason is length.'
+
+    foreach($finishConflictCase in @(
+        [pscustomobject]@{Name='length then stop';First='length';Second='stop'},
+        [pscustomobject]@{Name='stop then length';First='stop';Second='length'}
+    )){
+        $firstFinishChunk=ConvertTo-Json -InputObject ([ordered]@{choices=@([ordered]@{index=0;delta=[ordered]@{content='first'};finish_reason=$finishConflictCase.First})}) -Depth 12 -Compress
+        $secondFinishChunk=ConvertTo-Json -InputObject ([ordered]@{choices=@([ordered]@{index=0;delta=[ordered]@{content='second'};finish_reason=$finishConflictCase.Second})}) -Depth 12 -Compress
+        $conflictingFinishSse='data: '+$firstFinishChunk+[Environment]::NewLine+[Environment]::NewLine+'data: '+$secondFinishChunk+[Environment]::NewLine+[Environment]::NewLine+'data: [DONE]'+[Environment]::NewLine+[Environment]::NewLine
+        $conflictingFinishReader=[System.IO.StringReader]::new($conflictingFinishSse)
+        $conflictingFinishResponse=Read-Qwen36InteractiveStreamingResponse -Reader $conflictingFinishReader -ContentType 'text/event-stream'
+        $conflictingFinishBody=ConvertFrom-Json -InputObject $conflictingFinishResponse.Body
+        Assert-True ($conflictingFinishResponse.Streamed -and -not $conflictingFinishResponse.StreamComplete -and $conflictingFinishResponse.StreamDoneReceived -and $conflictingFinishResponse.StreamCompletenessReason -eq 'ConflictingFinishReasons' -and $conflictingFinishBody.choices[0].finish_reason -ceq $finishConflictCase.First) ('Production SSE reader preserves the first finish reason and rejects conflicting '+$finishConflictCase.Name+' metadata.')
+    }
+
     $prefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{n_prompt_tokens=800;n_prompt_tokens_processed=200})
     Assert-True ($prefill.PromptTokens -eq 800 -and $prefill.PromptTokensProcessed -eq 200 -and $prefill.PrefillPercent -eq 25) 'RustingStrata slot telemetry reports its measured 25 percent prompt-prefill progress.'
     $noPrefill=Get-Qwen36InteractivePrefillProgress -Slots @([pscustomobject]@{state='idle'})
@@ -446,7 +487,16 @@ try{
         [pscustomobject]@{Name='missing DONE metadata';Mode='missing-done'},
         [pscustomobject]@{Name='DONE not received';Mode='false-done'},
         [pscustomobject]@{Name='StreamComplete false despite Complete reason';Mode='false-complete'},
-        [pscustomobject]@{Name='finish reason is not stop despite Complete metadata';Mode='bad-finish'}
+        [pscustomobject]@{Name='finish reason is not stop despite Complete metadata';Mode='bad-finish'},
+        [pscustomobject]@{Name='Streamed string false';Mode='bad-streamed-string-false'},
+        [pscustomobject]@{Name='Streamed arbitrary string';Mode='bad-streamed-string-other'},
+        [pscustomobject]@{Name='Streamed integer';Mode='bad-streamed-integer'},
+        [pscustomobject]@{Name='StreamComplete string false';Mode='bad-complete-string-false'},
+        [pscustomobject]@{Name='StreamComplete arbitrary string';Mode='bad-complete-string-other'},
+        [pscustomobject]@{Name='StreamComplete integer';Mode='bad-complete-integer'},
+        [pscustomobject]@{Name='StreamDoneReceived string false';Mode='bad-done-string-false'},
+        [pscustomobject]@{Name='StreamDoneReceived arbitrary string';Mode='bad-done-string-other'},
+        [pscustomobject]@{Name='StreamDoneReceived integer';Mode='bad-done-integer'}
     )
     foreach($metadataCase in $metadataCases){
         $metadataConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt ('Stream metadata '+$metadataCase.Name)
@@ -456,15 +506,24 @@ try{
             & $OnBytesCommitted -ByteCount $requestBytes.Length
             $metadataFinishReason=if($metadataCase.Mode -eq 'bad-finish'){'length'}else{'stop'}
             $body=ConvertTo-Json -InputObject ([ordered]@{choices=@([ordered]@{message=[ordered]@{role='assistant';content='Unverified stream output.'};finish_reason=$metadataFinishReason});usage=[ordered]@{prompt_tokens=128}}) -Depth 12 -Compress
-            $result=[ordered]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{}}
+            $result=[ordered]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{};Streamed=$true;StreamComplete=$true;StreamCompletenessReason='Complete';StreamDoneReceived=$true}
             switch($metadataCase.Mode){
-                'missing-all' {}
-                'missing-complete' {$result.Streamed=$true;$result.StreamDoneReceived=$true;$result.StreamCompletenessReason='Complete'}
+                'missing-all' {$result.Remove('Streamed');$result.Remove('StreamComplete');$result.Remove('StreamCompletenessReason');$result.Remove('StreamDoneReceived')}
+                'missing-complete' {$result.Remove('StreamComplete')}
                 'false' {$result.Streamed=$false;$result.StreamComplete=$false;$result.StreamCompletenessReason='UnexpectedNonSseResponse';$result.StreamDoneReceived=$false}
-                'missing-done' {$result.Streamed=$true;$result.StreamComplete=$true;$result.StreamCompletenessReason='Complete'}
-                'false-done' {$result.Streamed=$true;$result.StreamComplete=$true;$result.StreamCompletenessReason='Complete';$result.StreamDoneReceived=$false}
-                'false-complete' {$result.Streamed=$true;$result.StreamComplete=$false;$result.StreamCompletenessReason='Complete';$result.StreamDoneReceived=$true}
-                'bad-finish' {$result.Streamed=$true;$result.StreamComplete=$true;$result.StreamCompletenessReason='Complete';$result.StreamDoneReceived=$true}
+                'missing-done' {$result.Remove('StreamDoneReceived')}
+                'false-done' {$result.StreamDoneReceived=$false}
+                'false-complete' {$result.StreamComplete=$false}
+                'bad-finish' {}
+                'bad-streamed-string-false' {$result.Streamed='false'}
+                'bad-streamed-string-other' {$result.Streamed='not-a-boolean'}
+                'bad-streamed-integer' {$result.Streamed=1}
+                'bad-complete-string-false' {$result.StreamComplete='false'}
+                'bad-complete-string-other' {$result.StreamComplete='truthy'}
+                'bad-complete-integer' {$result.StreamComplete=1}
+                'bad-done-string-false' {$result.StreamDoneReceived='false'}
+                'bad-done-string-other' {$result.StreamDoneReceived='yes'}
+                'bad-done-integer' {$result.StreamDoneReceived=1}
             }
             return [pscustomobject]$result
         }.GetNewClosure()
@@ -473,7 +532,7 @@ try{
         } ('Production Send rejects custom transport case: '+$metadataCase.Name+'.')
         $metadataAfter=Get-Qwen36Conversation -ConversationId $metadataConversation.Metadata.ConversationId -BasePath $root
         $metadataFailure=@($metadataAfter.Events|Where-Object{$_.EventType -eq 'RequestTerminalFailure'})[-1]
-        $expectedMetadataFailureReason=switch($metadataCase.Mode){
+        $expectedMetadataFailureReason=switch -Wildcard ($metadataCase.Mode){
             'missing-all' {'MissingStreamedMetadata'}
             'missing-complete' {'MissingStreamCompletenessMetadata'}
             'false' {'UnexpectedNonSseResponse'}
@@ -481,6 +540,9 @@ try{
             'false-done' {'MissingDoneSentinel'}
             'false-complete' {'IncompleteStream'}
             'bad-finish' {'UnexpectedFinishReason'}
+            'bad-streamed-*' {'InvalidStreamedMetadataType'}
+            'bad-complete-*' {'InvalidStreamCompleteMetadataType'}
+            'bad-done-*' {'InvalidStreamDoneReceivedMetadataType'}
         }
         $expectedFinish=if($metadataCase.Mode -eq 'bad-finish'){'length'}else{'stop'}
         Assert-True ($metadataAfter.Metadata.Status -eq 'Active' -and $metadataFailure.Data.VisibleContentPersisted -eq $false -and $metadataFailure.Data.FinishReason -eq $expectedFinish -and $metadataFailure.Data.StreamCompletenessReason -eq $expectedMetadataFailureReason) ('Custom transport case '+$metadataCase.Name+' is terminal and cannot commit visible text.')
