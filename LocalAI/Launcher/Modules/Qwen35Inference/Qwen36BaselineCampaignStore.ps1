@@ -124,7 +124,7 @@ function Add-Qwen36RpgProjectionCommittedChange {
     }
     foreach($collectionName in @('PendingProposals')){
         $items=@($Projection[$collectionName])
-        for($i=0;$i -lt $items.Count;$i++){if([string]$items[$i].ProposalId -ceq $pid){$items[$i].Status='Committed';$items[$i].UpdatedAtUtc=$at}}
+        for($i=0;$i -lt $items.Count;$i++){if([string]$items[$i].ProposalId -ceq $proposalId){$items[$i].Status='Committed';$items[$i].UpdatedAtUtc=$at}}
         $Projection[$collectionName]=$items
     }
 }
