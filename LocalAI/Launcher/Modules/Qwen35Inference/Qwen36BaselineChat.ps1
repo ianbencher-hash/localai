@@ -387,7 +387,9 @@ function Send-Qwen36ConversationTurn {
         [scriptblock]$CompletionTransport=$null,
         [switch]$UseContextOverride,
         [string]$SystemPromptOverride='',
-        [object[]]$HistoryOverride=@()
+        [object[]]$HistoryOverride=@(),
+        [int]$MinimumVisibleTokens=$script:Qwen36InteractiveMinimumVisibleTokens,
+        [scriptblock]$ProgressCallback=$null
     )
     if([string]::IsNullOrWhiteSpace($UserText)){throw 'Message cannot be empty.'}
     [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath)
@@ -417,9 +419,12 @@ function Send-Qwen36ConversationTurn {
         $history=@(Get-Qwen36ConversationHistory -ConversationId $ConversationId -BasePath $BasePath)
         $effectiveSystemPrompt=[string]$conversation.Metadata.SystemPrompt
     }
+    if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Preparing request';ElapsedSeconds=0;GeneratedCharacters=0})}
     $countHistory=@($history) + @([ordered]@{role='user';content=$UserText})
-    $countRequest=New-Qwen36MessagesCountRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $countHistory
-    $completionRequest=New-Qwen36CompletionRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $history -UserText $UserText
+    $requestedMaxTokens=[int]$script:Qwen36InteractiveMaxTokens
+    $requestedThinkingBudget=[int]$script:Qwen36InteractiveThinkingBudgetTokens
+    $countRequest=New-Qwen36MessagesCountRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $countHistory -MaxTokens $requestedMaxTokens -ThinkingBudgetTokens $requestedThinkingBudget
+    $completionRequest=New-Qwen36CompletionRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $history -UserText $UserText -MaxTokens $requestedMaxTokens -ThinkingBudgetTokens $requestedThinkingBudget
     $parity=Test-Qwen36InteractiveMessageParity -CountRequest $countRequest -CompletionRequest $completionRequest
     if(-not $parity.Passed){
         [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestParityMismatch' -Data ([ordered]@{Errors=@($parity.Errors);CountRequestSha256=(Get-Qwen36Sha256Text -Text $countRequest.RequestJson);CompletionRequestSha256=(Get-Qwen36Sha256Text -Text $completionRequest.RequestJson)}) -BasePath $BasePath)
@@ -428,14 +433,22 @@ function Send-Qwen36ConversationTurn {
     }
     if($null -ne $CountTokenProvider){$inputTokens=[int](& $CountTokenProvider -ApiBaseUri $ApiBaseUri -CountRequest $countRequest)}
     else{$inputTokens=Get-Qwen36InputTokenCount -ApiBaseUri $ApiBaseUri -CountRequest $countRequest}
-    $budget=Get-Qwen36InteractiveContextBudget -InputTokens $inputTokens -ContextTokens $contextTokens
+    if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Prompt counted';ElapsedSeconds=0;InputTokens=$inputTokens;GeneratedCharacters=0})}
+    $budget=Get-Qwen36InteractiveContextBudget -InputTokens $inputTokens -ContextTokens $contextTokens -MaxTokens $requestedMaxTokens -MinimumVisibleTokens $MinimumVisibleTokens -RequestedThinkingBudgetTokens $requestedThinkingBudget
     if(-not $budget.Fits){
-        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPreflightFailed' -Data ([ordered]@{InputTokens=$inputTokens;RequiredTokens=$budget.RequiredTokens;ContextTokens=$budget.ContextTokens;ContextProfileId=$contextProfile.Id;Reason='Request plus output budget, 384-token template reserve and 192-token safety margin exceeds the selected startup context.'}) -BasePath $BasePath)
-        throw ('Context preflight rejected the request: required='+$budget.RequiredTokens+'; context='+$contextTokens+'. No generation was sent and no text was truncated.')
+        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPreflightFailed' -Data ([ordered]@{InputTokens=$inputTokens;RequiredTokens=$budget.RequiredTokens;ContextTokens=$budget.ContextTokens;ContextProfileId=$contextProfile.Id;MinimumVisibleTokens=$MinimumVisibleTokens;AvailableOutputTokens=$budget.AvailableOutputTokens;Reason='The selected context cannot preserve the configured minimum visible response allowance after the 384-token template reserve and 192-token safety margin.'}) -BasePath $BasePath)
+        throw ('Context preflight rejected the request: input='+$inputTokens+'; required at least='+$budget.RequiredTokens+'; context='+$contextTokens+'; minimum visible response='+$MinimumVisibleTokens+'. No generation was sent and no text was truncated.')
     }
+    $countRequest=New-Qwen36MessagesCountRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $countHistory -MaxTokens ([int]$budget.EffectiveOutputTokens) -ThinkingBudgetTokens ([int]$budget.ThinkingBudgetTokens)
+    $completionRequest=New-Qwen36CompletionRequest -ApiModelId $ApiModelId -SystemPrompt $effectiveSystemPrompt -History $history -UserText $UserText -MaxTokens ([int]$budget.EffectiveOutputTokens) -ThinkingBudgetTokens ([int]$budget.ThinkingBudgetTokens)
+    $parity=Test-Qwen36InteractiveMessageParity -CountRequest $countRequest -CompletionRequest $completionRequest
+    if(-not $parity.Passed){throw ('Qwen effective-budget request parity failed before dispatch: '+(@($parity.Errors)-join '; '))}
+    if($null -ne $CountTokenProvider){$verifiedInputTokens=[int](& $CountTokenProvider -ApiBaseUri $ApiBaseUri -CountRequest $countRequest)}
+    else{$verifiedInputTokens=Get-Qwen36InputTokenCount -ApiBaseUri $ApiBaseUri -CountRequest $countRequest}
+    if($verifiedInputTokens -ne $inputTokens){throw ('Qwen prompt token count changed between target-budget preflight and effective-budget parity check ('+$inputTokens+' -> '+$verifiedInputTokens+'). No generation was dispatched.')}
     $requestId=[Guid]::NewGuid().ToString('N')
     $requestHash=Get-Qwen36Sha256Text -Text $completionRequest.RequestJson
-    [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;RequestSha256=$requestHash;InputTokens=$inputTokens;RequestedOutputTokens=$script:Qwen36InteractiveMaxTokens;TemplateReserveTokens=384;SafetyMarginTokens=192;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id}) -BasePath $BasePath)
+    [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;RequestSha256=$requestHash;InputTokens=$inputTokens;RequestedOutputTokens=$requestedMaxTokens;EffectiveOutputTokens=$budget.EffectiveOutputTokens;ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;MinimumVisibleTokens=$budget.MinimumVisibleTokens;VisibleResponseAllowanceTokens=$budget.VisibleResponseAllowanceTokens;TemplateReserveTokens=384;SafetyMarginTokens=192;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id}) -BasePath $BasePath)
     Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'RequestPending' -Reason 'Request prepared; waiting for the experimental interactive generation lease.' -RequestId $requestId -BasePath $BasePath
     $leaseAdmission=Enter-Qwen36InteractiveLease -ConversationId $ConversationId -RequestId $requestId -PayloadSha256 $requestHash -BasePath $BasePath
     if([string]$leaseAdmission.Status -ne 'Admitted'){
@@ -457,11 +470,14 @@ function Send-Qwen36ConversationTurn {
             Set-Qwen36InteractiveRequestBytesCommitted -Lease $lease -ByteCount $ByteCount
         }
         if($null -ne $CompletionTransport){
+            if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Prompt prefill / waiting for first token';ElapsedSeconds=0;InputTokens=$inputTokens;GeneratedCharacters=0;EffectiveOutputTokens=$budget.EffectiveOutputTokens})}
+        if($null -ne $CompletionTransport){
             $http=& $CompletionTransport -Uri ($ApiBaseUri+'/v1/chat/completions') -RequestJson $completionRequest.RequestJson -OnBytesCommitted $onBytesCommitted
         }else{
             $encoding=New-Object System.Text.UTF8Encoding($false);$requestBytes=$encoding.GetBytes($completionRequest.RequestJson)
-            $http=Invoke-Qwen36InteractiveHttpRequest -Uri ($ApiBaseUri+'/v1/chat/completions') -RequestBytes $requestBytes -TimeoutSeconds 3600 -OnBytesCommitted $onBytesCommitted
+            $http=Invoke-Qwen36InteractiveStreamingHttpRequest -Uri ($ApiBaseUri+'/v1/chat/completions') -RequestBytes $requestBytes -TimeoutSeconds 3600 -OnBytesCommitted $onBytesCommitted -ProgressCallback $ProgressCallback -ApiBaseUri $ApiBaseUri
         }
+        if($null -ne $ProgressCallback){& $ProgressCallback ([pscustomobject]@{Stage='Validating response';ElapsedSeconds=0;InputTokens=$inputTokens;GeneratedCharacters=0;EffectiveOutputTokens=$budget.EffectiveOutputTokens})}
         if($http.HttpStatus -lt 200 -or $http.HttpStatus -ge 300){
             [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;ResponseBody=$http.Body;Reason='Runtime returned a terminal HTTP error response; no retry was made.'}) -BasePath $BasePath)
             $conversationTerminalWritten=$true
@@ -491,7 +507,10 @@ function Send-Qwen36ConversationTurn {
         $choice=$choices[0];$message=Get-Qwen36InteractiveProperty -Object $choice -Name 'message' -Default $null
         $assistantText=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'content' -Default '')
         if([string]::IsNullOrWhiteSpace($assistantText)){
-            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;Reason='Runtime returned an empty visible assistant message.';ReasoningText=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'reasoning_content' -Default '')}) -BasePath $BasePath)
+            $emptyUsage=Get-Qwen36InteractiveProperty -Object $response -Name 'usage' -Default $null
+            $emptyDetails=Get-Qwen36InteractiveProperty -Object $emptyUsage -Name 'completion_tokens_details' -Default $null
+            $emptyReasoning=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'reasoning_content' -Default '')
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');CompletionTokens=Get-Qwen36InteractiveProperty -Object $emptyUsage -Name 'completion_tokens' -Default $null;VisibleContentEmpty=$true;ReasoningContentCharacters=$emptyReasoning.Length;ReasoningContentTokens=Get-Qwen36InteractiveProperty -Object $emptyDetails -Name 'reasoning_tokens' -Default $null;RequestMaxTokens=$budget.EffectiveOutputTokens;ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;Reason='Runtime returned an empty visible assistant message.'}) -BasePath $BasePath)
             $conversationTerminalWritten=$true
             Complete-Qwen36InteractiveLease -Lease $lease -Outcome TerminalFailure -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus -Reason 'Empty visible assistant message.'
             $leaseFinalized=$true
@@ -509,12 +528,15 @@ function Send-Qwen36ConversationTurn {
             Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'ParityMismatch' -Reason $(if($null -eq $actualPrompt){'Runtime response omitted usage.prompt_tokens; count-token parity is unverified.'}else{'Runtime usage.prompt_tokens='+[int]$actualPrompt+' differs from preflight input_tokens='+$inputTokens+'.'}) -RequestId $requestId -BasePath $BasePath
             throw 'Response saved, but runtime prompt-token count differs from preflight. Conversation paused for explicit parity acknowledgement.'
         }
-        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestResponseReceived' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;AssistantText=$assistantText;ReasoningText=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'reasoning_content' -Default '');HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');PreflightInputTokens=$inputTokens;ActualPromptTokens=$actualPrompt;PromptCountParityPassed=($null -ne $actualPrompt -and [int]$actualPrompt -eq $inputTokens);ContextTokens=4096;RequestSha256=$requestHash;DispatchId=$dispatchId}) -BasePath $BasePath)
+        $reasoningContent=[string](Get-Qwen36InteractiveProperty -Object $message -Name 'reasoning_content' -Default '')
+        $completionDetails=Get-Qwen36InteractiveProperty -Object $usage -Name 'completion_tokens_details' -Default $null
+        $actualFinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '')
+        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestResponseReceived' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;AssistantText=$assistantText;ReasoningContentCharacters=$reasoningContent.Length;ReasoningContentTokens=Get-Qwen36InteractiveProperty -Object $completionDetails -Name 'reasoning_tokens' -Default $null;VisibleContentEmpty=[string]::IsNullOrWhiteSpace($assistantText);CompletionTokens=$actualCompletion;HttpStatus=$http.HttpStatus;ResponseSha256=$http.Sha256;FinishReason=$actualFinishReason;PreflightInputTokens=$inputTokens;ActualPromptTokens=$actualPrompt;PromptCountParityPassed=($null -ne $actualPrompt -and [int]$actualPrompt -eq $inputTokens);ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;RequestMaxTokens=$budget.EffectiveOutputTokens;ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;MinimumVisibleTokens=$budget.MinimumVisibleTokens;VisibleResponseAllowanceTokens=$budget.VisibleResponseAllowanceTokens;RequestSha256=$requestHash;DispatchId=$dispatchId;Timings=Get-Qwen36InteractiveProperty -Object $response -Name 'timings' -Default $null}) -BasePath $BasePath)
         $conversationTerminalWritten=$true
         Complete-Qwen36InteractiveLease -Lease $lease -Outcome Completed -ResponseSha256 $http.Sha256 -HttpStatus $http.HttpStatus
         $leaseFinalized=$true
         Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason '' -RequestId $requestId -BasePath $BasePath
-        return [pscustomobject]@{RequestId=$requestId;Text=$assistantText;FinishReason=[string](Get-Qwen36InteractiveProperty -Object $choice -Name 'finish_reason' -Default '');InputTokens=$inputTokens;OutputTokens=$actualCompletion;Budget=$budget;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;ResponseSha256=$http.Sha256}
+        return [pscustomobject]@{RequestId=$requestId;Text=$assistantText;FinishReason=$actualFinishReason;InputTokens=$inputTokens;OutputTokens=$actualCompletion;Budget=$budget;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id;ResponseSha256=$http.Sha256;HttpStatus=$http.HttpStatus;Timings=(Get-Qwen36InteractiveProperty -Object $response -Name 'timings' -Default $null)}
     }catch{
         $failure=$_.Exception.Message
         if(-not $leaseFinalized){
