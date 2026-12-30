@@ -81,6 +81,12 @@ try{
     $over=Get-Qwen36InteractiveContextBudget -InputTokens 2753 -MaxTokens 768 -MinimumVisibleTokens 384 -RequestedThinkingBudgetTokens 384
     Assert-True ($exact.Fits -and $exact.RequiredTokens -eq 4096 -and $exact.RemainingTokens -eq 0) 'Exact 4096-token budget boundary is accepted.'
     Assert-True ($over.Fits -and $over.EffectiveOutputTokens -eq 767 -and $over.VisibleResponseAllowanceTokens -ge 384 -and $over.RequiredTokens -eq 4096) 'One token beyond the requested completion target is clamped to the remaining context while preserving visible output.'
+    $budget128=Get-Qwen36InteractiveContextBudget -InputTokens 6000 -ContextTokens 131072 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
+    Assert-True ($budget128.Fits -and $budget128.EffectiveOutputTokens -eq 32768 -and $budget128.ThinkingBudgetTokens -eq 16384 -and $budget128.VisibleResponseAllowanceTokens -eq 16384) '128K Qwen context retains the 32K completion ceiling, a 16K thinking cap and at least 8K visible output.'
+    $budget16=Get-Qwen36InteractiveContextBudget -InputTokens 2048 -ContextTokens 16384 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
+    Assert-True ($budget16.Fits -and $budget16.EffectiveOutputTokens -eq 14360 -and $budget16.ThinkingBudgetTokens -eq 6168 -and $budget16.VisibleResponseAllowanceTokens -eq 8192) '16K context clamps completion and thinking budgets while preserving the full 8K visible-response floor.'
+    $budgetTooSmall=Get-Qwen36InteractiveContextBudget -InputTokens 2048 -ContextTokens 8192 -MaxTokens 32768 -MinimumVisibleTokens 8192 -RequestedThinkingBudgetTokens 16384
+    Assert-True (-not $budgetTooSmall.Fits -and $budgetTooSmall.EffectiveOutputTokens -eq 0) 'A context that cannot preserve the minimum visible response is rejected before dispatch.'
 
     # Context profile catalogue, dynamic token budgets and the synthetic live /props gate.
     $profiles=@(Get-Qwen36ContextProfiles)
@@ -186,7 +192,7 @@ try{
     $script:overContextCompletionCalls=0
     $mustNotDispatch={param($Uri,$RequestJson,$OnBytesCommitted) $script:overContextCompletionCalls++;throw 'Completion transport must not be called for over-context requests.'}
     Assert-Throws {
-        Send-Qwen36ConversationTurn -ConversationId $overContextConversation.Metadata.ConversationId -UserText 'Too long for the fixed context.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $overContextCount -CompletionTransport $mustNotDispatch
+        Send-Qwen36ConversationTurn -ConversationId $overContextConversation.Metadata.ConversationId -UserText 'Too long for the visible response floor.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $overContextCount -CompletionTransport $mustNotDispatch -MinimumVisibleTokens 1024
     } 'Actual send path rejects over-context input before generation.'
     $overEvents=@(Get-Qwen36Conversation -ConversationId $overContextConversation.Metadata.ConversationId -BasePath $root).Events
     Assert-True ($script:overContextCompletionCalls -eq 0 -and @($overEvents|Where-Object {$_.EventType -eq 'RequestPreflightFailed'}).Count -eq 1) 'Over-context send records preflight failure and performs no completion dispatch.'
