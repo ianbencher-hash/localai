@@ -1098,10 +1098,39 @@ try{
         Assert-True ($racePending.Metadata.Status -eq 'RequestPending' -and $racePending.Metadata.LastRequestId -ceq $raceRequestId -and $raceAcquired.Count -eq 1) 'RequestPending is observable only after the exact first request has acquired the global lease.'
 
         $raceRecoveryPath=Join-Path $root 'same-conversation-admission-recovery.json'
+        $raceRecoveryStdoutPath=Join-Path $root 'same-conversation-admission-recovery.stdout.log'
+        $raceRecoveryStderrPath=Join-Path $root 'same-conversation-admission-recovery.stderr.log'
         $raceRecoveryArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',[string]$raceConversation.Metadata.ConversationId,'-RequestId','33333333333343338333333333333334','-Mode','RecoverPending','-ResultPath',$raceRecoveryPath)
-        $raceRecoveryProcess=Start-Process -FilePath $powerShellExe -ArgumentList $raceRecoveryArgs -PassThru -Wait -WindowStyle Hidden
-        Assert-True ($raceRecoveryProcess.ExitCode -eq 0 -and (Test-Path -LiteralPath $raceRecoveryPath -PathType Leaf)) 'Second process completes its same-ConversationId recovery attempt while the first request is paused.'
-        $raceRecoveryAttempt=Get-Content -LiteralPath $raceRecoveryPath -Raw -Encoding UTF8|ConvertFrom-Json
+        $raceRecoveryProcess=$null
+        $raceRecoveryLaunchError=''
+        try{
+            $raceRecoveryProcess=Start-Process -FilePath $powerShellExe -ArgumentList $raceRecoveryArgs -PassThru -Wait -WindowStyle Hidden -RedirectStandardOutput $raceRecoveryStdoutPath -RedirectStandardError $raceRecoveryStderrPath
+        }catch{
+            $raceRecoveryLaunchError=$_.Exception.Message
+        }
+        $raceRecoveryExitCode=-1
+        if($null -ne $raceRecoveryProcess){$raceRecoveryExitCode=[int]$raceRecoveryProcess.ExitCode}
+        $raceRecoveryDiagnostic=$null
+        $raceRecoveryDiagnosticReadError=''
+        if(Test-Path -LiteralPath $raceRecoveryPath -PathType Leaf){
+            try{
+                $raceRecoveryDiagnostic=Get-Content -LiteralPath $raceRecoveryPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop
+            }catch{
+                $raceRecoveryDiagnosticReadError=$_.Exception.Message
+            }
+        }
+        $raceRecoveryStdout=''
+        $raceRecoveryStderr=''
+        if(Test-Path -LiteralPath $raceRecoveryStdoutPath -PathType Leaf){$raceRecoveryStdout=[string](Get-Content -LiteralPath $raceRecoveryStdoutPath -Raw -Encoding UTF8)}
+        if(Test-Path -LiteralPath $raceRecoveryStderrPath -PathType Leaf){$raceRecoveryStderr=[string](Get-Content -LiteralPath $raceRecoveryStderrPath -Raw -Encoding UTF8)}
+        Write-Host ('SAME-CONVERSATION RECOVERY CHILD EXIT CODE: '+[string]$raceRecoveryExitCode) -ForegroundColor Yellow
+        Write-Host ('SAME-CONVERSATION RECOVERY CHILD DIAGNOSTIC: '+(ConvertTo-Json -InputObject $raceRecoveryDiagnostic -Compress -Depth 12)) -ForegroundColor Yellow
+        Write-Host ('SAME-CONVERSATION RECOVERY CHILD DIAGNOSTIC READ ERROR: '+$raceRecoveryDiagnosticReadError) -ForegroundColor Yellow
+        Write-Host ('SAME-CONVERSATION RECOVERY CHILD LAUNCH ERROR: '+$raceRecoveryLaunchError) -ForegroundColor Yellow
+        Write-Host ('SAME-CONVERSATION RECOVERY CHILD STDOUT: '+$raceRecoveryStdout) -ForegroundColor Yellow
+        Write-Host ('SAME-CONVERSATION RECOVERY CHILD STDERR: '+$raceRecoveryStderr) -ForegroundColor Yellow
+        Assert-True ($null -ne $raceRecoveryProcess -and $raceRecoveryExitCode -eq 0 -and $null -ne $raceRecoveryDiagnostic) ('Second process completes its same-ConversationId recovery attempt while the first request is paused. ExitCode='+[string]$raceRecoveryExitCode+' Diagnostic='+(ConvertTo-Json -InputObject $raceRecoveryDiagnostic -Compress -Depth 12)+' DiagnosticReadError='+$raceRecoveryDiagnosticReadError+' LaunchError='+$raceRecoveryLaunchError+' Stdout='+$raceRecoveryStdout+' Stderr='+$raceRecoveryStderr)
+        $raceRecoveryAttempt=$raceRecoveryDiagnostic
         $raceAfterSecond=Get-Qwen36Conversation -ConversationId $raceConversation.Metadata.ConversationId -BasePath $root
         $raceRejectedBeforeResume=@($raceAfterSecond.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $raceRequestId})
         Assert-True ($raceRecoveryAttempt.Status -eq 'RequestPending' -and -not [bool]$raceRecoveryAttempt.Recovered) 'Concurrent recovery sees the owned live lease and leaves the first request pending.'
