@@ -462,10 +462,13 @@ try {
     $script:consoleDisplayLines=New-Object System.Collections.ArrayList
     function Get-Qwen36Conversation {param([string]$ConversationId,[string]$BasePath='') return $script:fakeRpgConversation}
     function Resolve-Qwen36ConversationUnknownOutcome {
-        param([string]$ConversationId,[string]$Confirmation,[string]$BasePath='')
+        param([string]$ConversationId,[string]$Confirmation,[string]$BasePath='',[string]$ExpectedRequestId='')
         $script:resolveCallCount++
         if($Confirmation -cne 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'){throw 'Synthetic acknowledgement phrase mismatch.'}
         $requestId=[string]$script:fakeRpgConversation.Metadata.LastRequestId
+        if(-not [string]::IsNullOrWhiteSpace($ExpectedRequestId) -and $requestId -cne $ExpectedRequestId){
+            throw 'Synthetic resolver expected RequestId mismatch.'
+        }
         $existing=@($script:fakeRpgConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $requestId})
         $maxSequence=0
         foreach($existingEvent in @($script:fakeRpgConversation.Events)){
