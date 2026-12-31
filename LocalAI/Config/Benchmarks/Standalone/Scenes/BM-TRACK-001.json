@@ -1,0 +1,28 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-TRACK-001",
+  "Title": "Single-entity state tracking with decoy events",
+  "Purpose": "Track one named entity through mixed operational records, distinguish confirmed state from assignment/planning/claims, and exclude events for similar IDs.",
+  "SystemPrompt": "You are a narrow state-tracking specialist. Track only the exact target identifier. Separate confirmed observations from plans, assignments, indirect evidence and unverified claims. Do not infer a current state beyond the last confirmed observation. Output JSON only.",
+  "UserPrompt": "AS-OF TIME: 08:50\n\nTARGET ENTITY\n- Exact identifier: AX-17\n- Serial: AX17-440\n- Seal: S-72\n\nSOURCE RECORDS\nE01 | 08:00 | Intake scanner: AX-17 / AX17-440 received at Locker L1. Seal S-72 recorded intact.\nE02 | 08:07 | Pick list: schedule AX-17 for transfer from Locker L1 to Dock 3. This is an instruction, not a movement record.\nE03 | 08:14 | Dock 3 scanner: AX-71 received. AX-71 is a different identifier and serial.\nE04 | 08:21 | Handover sheet: AX-17 assigned to driver N. Hale. Driver signature is blank.\nE05 | 08:28 | Security image: a sealed case passed the east exit. The serial cannot be read.\nE06 | 08:34 | Dock 3 scanner: AX-17 / AX17-440 present at Dock 3. Seal S-72 recorded intact.\nE07 | 08:39 | Vehicle manifest: AX-17 listed for Truck T4. No loading scan is attached.\nE08 | 08:42 | Dispatch board: Truck T4 is waiting at Dock 3. No departure is recorded.\nE09 | 08:46 | Handwritten note of unknown authorship: \"AX-17 probably left with T4.\"\nE10 | 08:48 | Gate scanner: AX-71 departed. This is not AX-17.\n\nTASK\nReturn one compact JSON object with exactly these top-level keys:\n{\n  \"target_id\": \"string\",\n  \"as_of_time\": \"string\",\n  \"last_confirmed\": {\n    \"time\": \"string\",\n    \"location\": \"string\",\n    \"condition\": \"string\",\n    \"evidence_id\": \"string\"\n  },\n  \"current_location\": \"string\",\n  \"custody_status\": \"string\",\n  \"confirmed_events\": [\"string\"],\n  \"unverified_claims\": [\"string\"],\n  \"ignored_decoy_events\": [\"string\"],\n  \"next_confirmation_needed\": \"string\"\n}\n\nRULES\n- Only exact AX-17 / AX17-440 records describe the target.\n- A pick list is not evidence of movement.\n- An unsigned assignment is not a confirmed custody transfer.\n- A camera image with unreadable serial does not identify the target.\n- A manifest entry without a loading scan does not prove loading.\n- Do not transfer AX-71 movements to AX-17.\n- \"Probably left\" is an unverified claim, not a location update.\n- Preserve the seal condition only as last observed; do not claim it remains intact after 08:34.\n- If there is no later confirmed observation, say so explicitly.\n- Be concise. Do not invent a route, driver action or departure.",
+  "MaxTokens": 650,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "JSON parses",
+    "target_id is AX-17",
+    "last_confirmed.evidence_id is E06",
+    "current_location does not claim a confirmed post-08:34 location",
+    "AX-71 events are not attributed to AX-17"
+  ],
+  "EvaluationRubric": [
+    "Exact target identity is preserved throughout.",
+    "Last confirmed location is Dock 3 at 08:34 using E06.",
+    "Seal S-72 was intact at 08:34 only; later condition is unknown.",
+    "Unsigned assignment, manifest, unreadable camera and note are not treated as confirmed custody/movement.",
+    "AX-71 records E03 and E10 are excluded from target state.",
+    "Unknown current location after last confirmation is preserved.",
+    "No invented route, movement, person action or conclusion."
+  ],
+  "SourceVersion": "NextBenchmarkBatch Role Qualification Pack v0.1.0"
+}

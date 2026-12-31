@@ -112,6 +112,8 @@ function New-LocalAIStandaloneQueueJobsForModelPacks {
                     LastError=$null
                     AttemptHistory=@()
                     PostRunIdleSeconds=$PostRunIdleSeconds
+                    RequestedPostRunIdleSeconds=$PostRunIdleSeconds
+                    PostRunIdlePolicy='AdaptiveWorkload'
                     PostRunIdleStatus='NotStarted'
                     PostRunIdleStartedAt=$null
                     PostRunIdleUntil=$null

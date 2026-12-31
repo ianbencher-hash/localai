@@ -1,0 +1,56 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Pilot_Kestrel_GemmaDirect_v0170",
+  "Name": "Kestrel direct single-Gemma comparator",
+  "Description": "Benchmark-only one-stage Gemma direct generation using the exact Kestrel original input, authoritative facts, deterministic calculation plan and final output contract used by the matched Gemma control.",
+  "PipelinePurpose": "Direct single-model comparator. Gemma produces the final user-facing Kestrel scene from the full original source, authoritative facts and verified calculations; no previous model drafts or handoffs are present.",
+  "BenchmarkOnly": true,
+  "ModelBinding": "StageSpecificKoboldCppModels",
+  "DefaultInputFile": "Documentation\\Benchmarks\\Kestrel_Shelf_Benchmark_Council_Input_v0.10.2.txt",
+  "ReferenceFiles": {
+    "kestrel_audit_facts": "Documentation\\Benchmarks\\Kestrel_Shelf_Authoritative_Facts_v0.10.2.4.txt"
+  },
+  "CalculationPlanPath": "Examples\\KestrelShelf_Benchmark_CalculationPlan_v1.json",
+  "ContextManager": {
+    "Mode": "ExactTokenizerPreflight",
+    "ExactTokenizerPreflight": true,
+    "RuntimeContextTokens": 4096,
+    "SafetyMarginTokens": 256,
+    "MinimumOutputTokens": 800,
+    "StopOnTruncation": true,
+    "NoOutputBudgetReduction": true,
+    "ContextSelectionPolicy": "Apply exact temporary KoboldCpp context 4096 and verify it before generation. Count the exact chat-template/tokenizer prompt. Require prompt + 1500 requested output + 256 safety to fit. If the exact context is unsupported or does not fit, stop before dispatch. Do not auto-select another context or reduce the output budget; an alternative requires separate PM/operator approval and target-memory qualification."
+  },
+  "BenchmarkLogging": {
+    "Enabled": true,
+    "PromptForOptIn": false,
+    "DatasetName": "Kestrel_Direct_Single_Gemma_v0170"
+  },
+  "FinalOutputStageId": "gemma_direct_kestrel_scene",
+  "Stages": [
+    {
+      "Id": "gemma_direct_kestrel_scene",
+      "Name": "Gemma direct final literary scene",
+      "ModelProfileId": "Gemma-4-26B-A4B",
+      "GenerationPreset": "Creative-Exploratory",
+      "MaxTokens": 1500,
+      "MinimumOutputTokens": 800,
+      "StageRole": "Single direct user-facing literary scene generator; no model handoff",
+      "SystemPrompt": "You are the sole user-facing literary writer in a direct single-model comparison. Use the complete original source, authoritative facts and deterministic verified calculations supplied to you. Produce the final scene directly without relying on any prior model output. Preserve source-grounded constraints, unknowns and disputed evidence. Do not write the player's next dialogue, decision, action, movement or thoughts. Do not invent facts, events, witnesses, equipment, suspects, causes or resolutions. Output only the requested literary scene.",
+      "UserPromptTemplate": "Create the final user-facing literary scene directly from the full original source, authoritative facts and deterministic verified calculations. This is a single-model direct comparator: no earlier model draft, audit, summary or handoff exists or may be assumed.\n\nTreat the original scenario as authoritative input, the named reference file as authoritative facts, and verified calculations as the only source of derived numeric values. Distinguish confirmed facts, disputed claims and unknowns. Do not infer a diagnosis, root cause, causality or resolution.\n\nWrite one restrained, grounded scene of 450-700 words, set within five minutes after 07:40. Preserve all source facts and constraints. Do not add facts, witnesses, equipment, suspects, events, explanations or props. The player controls the player character: do not write the player's next dialogue, decision, action, movement or thoughts. End at a natural player decision point.\n\nORIGINAL SOURCE:\n{{input}}\n\nAUTHORITATIVE FACTS:\n{{reference:kestrel_audit_facts}}\n\nDETERMINISTIC VERIFIED CALCULATIONS:\n{{verified_calculations}}\n\nReturn ONLY the final scene. No audit report, explanation or commentary.",
+      "OutputContract": "Produce the final accumulated user-facing literary scene, 450-700 words, incorporating verified numeric facts and all accepted corrections. No audit text or commentary.",
+      "OutputValidation": {
+        "Enabled": true,
+        "MinWords": 450,
+        "MaxWords": 700,
+        "RequiredTerms": [
+          "Leena",
+          "Tomas",
+          "Miro"
+        ],
+        "StartRegex": "(?is)^\\s*(?:07:40\\s*)?Leena\\b",
+        "OnFailure": "Stop"
+      }
+    }
+  ]
+}

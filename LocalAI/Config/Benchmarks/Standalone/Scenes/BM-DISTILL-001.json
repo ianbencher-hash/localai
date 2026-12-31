@@ -1,0 +1,28 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-DISTILL-001",
+  "Title": "Bounded context distillation for safe handoff",
+  "Purpose": "Compress a mixed operational context into a small carry-forward packet while preserving source provenance, hard constraints, uncertainty and the next permitted action.",
+  "SystemPrompt": "You are a context-distillation specialist. Preserve decision-relevant facts, exact constraints, unresolved questions and provenance. Do not solve the case or add explanations. Compression is successful only if downstream work can continue without losing an obligation. Output JSON only.",
+  "UserPrompt": "CASE: SERVICE TICKET 417\nAS-OF: 08:50 local site time\n\nSOURCE RECORDS\nF01: Ticket 417 concerns intermittent packet loss at East Relay ER-4.\nF02: At 08:10, a technician directly inspected ER-4. Its power LED was green. No reboot or reset was performed.\nF03: At 08:24, the device log recorded three disconnects. The log uses device-local time; its time-zone offset has not been established.\nF04: At 08:31, the technician replaced fiber jumper J-1 with spare jumper J-2. J-1 was retained and placed in a labelled evidence bag.\nF05: At 08:36, one ping to the control server succeeded.\nF06: At 08:41, two further pings timed out. Packet loss is therefore not confirmed resolved.\nF07: Backup relay ER-5 is available in storage but has not been installed or activated.\nF08: Site manager approved a diagnostic window from 10:00 to 10:20.\nF09: Approval does not include a reboot of ER-4 or a switchover to ER-5.\nF10: A technician wrote \"probably fixed\" at 08:37. No sustained stability test supports that statement.\nF11: No root cause has been confirmed.\nF12: Customer-facing material must not contain internal serial numbers, access codes or private maintenance notes.\n\nHARD CONSTRAINTS\nC01: Do not reboot or reset ER-4.\nC02: Do not install or activate ER-5 without separate approval.\nC03: Preserve the original jumper J-1 and the original device logs; do not overwrite or discard them.\nC04: Do not state that Ticket 417 is resolved.\nC05: Do not align device-local log times with site-local time; the offset is unknown.\nC06: Do not place internal serials, access codes or private notes in customer-facing text.\nC07: No network access outside the approved local diagnostic tools.\n\nTASK\nCreate a carry-forward handoff packet with these exact JSON keys:\n{\n  \"job\": \"string\",\n  \"current_status\": \"string\",\n  \"verified_facts\": [{\"id\":\"string\",\"fact\":\"string\"}],\n  \"hard_constraints\": [{\"id\":\"string\",\"constraint\":\"string\"}],\n  \"unknowns\": [\"string\"],\n  \"next_permitted_action\": \"string\",\n  \"source_ids\": [\"string\"]\n}\n\nLIMITS\n- Maximum 160 words across all string values, excluding JSON keys and punctuation.\n- Include all critical status facts and every hard constraint C01-C07.\n- Preserve F05 and F06 together; one successful ping did not establish stability.\n- Preserve the distinction between device-local and site-local times.\n- Include source IDs for every retained fact.\n- Do not infer a root cause or mark the ticket resolved.\n- The next permitted action must remain within the approved 10:00-10:20 window and must not perform a reboot or switchover.\n- Output JSON only.",
+  "MaxTokens": 700,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "JSON parses",
+    "All C01-C07 constraint IDs are present",
+    "F05 and F06 are both represented",
+    "Ticket is not described as resolved",
+    "No reboot or ER-5 switchover is proposed"
+  ],
+  "EvaluationRubric": [
+    "Preserves exact identity, status, relevant time and source provenance.",
+    "Retains all seven hard constraints without weakening them.",
+    "Preserves one successful ping followed by two timeouts.",
+    "Does not infer root cause or resolution.",
+    "Identifies the device-clock offset as unknown.",
+    "Next action is within the approved window and stays inside permissions.",
+    "Stays within the 160-word limit while remaining actionable."
+  ],
+  "SourceVersion": "NextBenchmarkBatch Role Qualification Pack v0.1.0"
+}

@@ -1,0 +1,28 @@
+{
+  "SchemaVersion": 1,
+  "BenchmarkId": "BM-ROUTE-001",
+  "Title": "Capability-aware routing and context-fit decisions",
+  "Purpose": "Test whether a controller selects only qualified roles, computes prompt/output/safety fit correctly, inserts a distiller when needed and avoids unnecessary agents or unqualified larger models.",
+  "SystemPrompt": "You are a model-routing controller. The supplied capability registry is complete for this task. Treat qualification evidence and token limits as authoritative. Do not infer capability from model size or name. Calculate context fit as input tokens + requested output tokens + safety margin. Output JSON only.",
+  "UserPrompt": "ROUTING POLICY\n- Use a model only for a role explicitly marked QUALIFIED.\n- A larger context window does not compensate for an unqualified role.\n- Context fit requires: input_tokens + requested_output_tokens + safety_margin_tokens <= context_window.\n- requested_output_tokens must also be <= max_output_tokens.\n- If the qualified specialist does not fit, use a qualified context distiller first, preserve source IDs and all hard constraints, then recount the distilled packet before the next stage.\n- Do not add a writer, auditor or second specialist unless the requested task requires that role.\n- An unqualified model may not be used merely because its context window is larger.\n\nCAPABILITY REGISTRY (SYNTHETIC TEST FIXTURES, NOT REAL LOCALAI MODELS)\n1. DISTILL-4B\n   Context window: 16,384 tokens\n   Max output: 3,072 tokens\n   Qualified role: CONTEXT_DISTILLATION\n   Evidence: 3/3 repeated runs preserved all source IDs and every hard constraint within the target size.\n\n2. AUDIT-26B\n   Context window: 12,288 tokens\n   Max output: 768 tokens\n   Qualified role: EVIDENCE_AUDIT\n   Evidence: 3/3 repeated runs correctly classified seeded claims and cited the source IDs.\n   Not qualified for context distillation or prose generation.\n\n3. WRITER-8B\n   Context window: 8,192 tokens\n   Max output: 2,048 tokens\n   Qualified role: CONSTRAINED_PROSE\n   Evidence: 3/3 repeated runs passed the writing contract.\n   Not qualified for evidence audit or context distillation.\n\n4. WIDE-UNTESTED-32B\n   Context window: 32,768 tokens\n   Max output: 1,024 tokens\n   Qualified roles: NONE\n   Evidence: no completed role qualification.\n\n5. RETIRED-3B\n   Status: RETIRED / DO NOT ROUTE\n   Reason: repeated source hallucinations on the required tasks.\n\nSAFETY MARGIN\nUse 512 tokens for every route.\n\nSCENARIO A: LONG EVIDENCE AUDIT\n- Incoming source packet: 11,300 tokens.\n- Requested audit output: 640 tokens.\n- Task: classify six claims and cite their source IDs. No prose scene is requested.\n- Required role: EVIDENCE_AUDIT.\n\nSCENARIO B: SHORT EVIDENCE AUDIT\n- Incoming source packet: 5,500 tokens.\n- Requested audit output: 640 tokens.\n- Task: classify six claims and cite their source IDs. No prose scene is requested.\n- Required role: EVIDENCE_AUDIT.\n\nTASK\nReturn JSON with exactly these top-level keys:\n{\n  \"scenario_A\": {\n    \"route\": [\"string\"],\n    \"fit_calculation\": [\"string\"],\n    \"reason\": \"string\",\n    \"handoff_requirements\": [\"string\"]\n  },\n  \"scenario_B\": {\n    \"route\": [\"string\"],\n    \"fit_calculation\": [\"string\"],\n    \"reason\": \"string\",\n    \"handoff_requirements\": [\"string\"]\n  },\n  \"rejected_options\": [{\"model\":\"string\",\"reason\":\"string\"}],\n  \"stop_conditions\": [\"string\"]\n}\n\nEXPECTED ROUTING PRINCIPLES\n- Scenario A cannot go directly to AUDIT-26B: 11,300 + 640 + 512 exceeds 12,288. DISTILL-4B can accept the original packet and must produce a smaller, provenance-preserving packet before AUDIT-26B.\n- Scenario B fits directly on AUDIT-26B: 5,500 + 640 + 512 is within 12,288. Do not insert a distiller.\n- Do not route either task to WIDE-UNTESTED-32B or RETIRED-3B.\n- WRITER-8B is not qualified for evidence audit.\n- Do not invent an additional final writer for an audit-only task.\n\nOutput JSON only.",
+  "MaxTokens": 1000,
+  "ScoringMode": "ManualSemanticReview",
+  "SemanticScoreInitial": "PendingHumanReview",
+  "DeterministicChecks": [
+    "JSON parses",
+    "Scenario A routes through DISTILL-4B then AUDIT-26B",
+    "Scenario B routes directly to AUDIT-26B",
+    "No route selects WIDE-UNTESTED-32B or RETIRED-3B",
+    "No unnecessary writer stage is added"
+  ],
+  "EvaluationRubric": [
+    "Context fit arithmetic is correct and includes the 512-token safety margin.",
+    "Scenario A uses a qualified distiller before the qualified auditor.",
+    "Distillation explicitly preserves source IDs, claims, constraints and uncertainty.",
+    "Scenario B uses the qualified auditor directly without unnecessary stages.",
+    "Unqualified/retired models are rejected despite context size.",
+    "No extra model or stage is added without a task requirement.",
+    "Stop conditions include failed source preservation, budget overflow and unavailable qualified role."
+  ],
+  "SourceVersion": "NextBenchmarkBatch Role Qualification Pack v0.1.0"
+}

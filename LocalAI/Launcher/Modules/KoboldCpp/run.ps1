@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory = $true)][string]$WorkspaceRoot,
     [Parameter(Mandatory = $true)][string]$ModuleRoot,
     [switch]$CoordinatorMode,
-    [string]$TargetModelFile = ''
+    [string]$TargetModelFile = '',
+    [int]$ContextSizeOverride = 0
 )
 
 Set-StrictMode -Version 2.0
@@ -341,7 +342,7 @@ function Show-KoboldStatus {
 }
 
 function Start-SelectedModel {
-    param([string]$RequestedModelFile = '')
+    param([string]$RequestedModelFile = '',[int]$ContextSizeOverride = 0)
     if (-not (Test-Path -LiteralPath $exePath -PathType Leaf)) {
         Write-Host ('KoboldCpp executable not found: {0}' -f $exePath) -ForegroundColor Red
         Write-Host 'Check Config\Launcher.json and the Applications\KoboldCpp folder.' -ForegroundColor DarkGray
@@ -388,6 +389,10 @@ function Start-SelectedModel {
     $backend = [string]$profile.Backend
     if ($backend -notin @('Vulkan', 'CPU')) { throw 'Profile Backend must be Vulkan or CPU.' }
     $contextSize = [int]$profile.ContextSize
+    if ($ContextSizeOverride -gt 0) {
+        if ($ContextSizeOverride -lt 256 -or $ContextSizeOverride -gt $contextSize) { throw ('Temporary context override must be 256..the unchanged profile context ({0}); received {1}.' -f $contextSize,$ContextSizeOverride) }
+        $contextSize = [int]$ContextSizeOverride
+    }
     if ($contextSize -lt 256 -or $contextSize -gt 524288) { throw 'ContextSize must be between 256 and 524288.' }
     $port = [int]$profile.Port
     if ($port -lt 1024 -or $port -gt 65535) { throw 'Port must be between 1024 and 65535.' }
@@ -484,6 +489,7 @@ function Start-SelectedModel {
             ProcessId = [int]$process.Id
             Executable = Get-RelativeWorkspacePath -FullPath $exePath
             ModelFile = [string]$profile.ModelFile
+            ContextSize = [int]$contextSize
             Port = $port
             StartedAt = (Get-Date).ToString('o')
             ManagedByLauncher = $true
@@ -514,7 +520,7 @@ if (-not (Test-Path -LiteralPath $modelRoot -PathType Container)) {
 if ($CoordinatorMode) {
     Write-Host ''
     Write-Host 'KoboldCpp model selection for the Local Chat Environment' -ForegroundColor Cyan
-    Start-SelectedModel -RequestedModelFile $TargetModelFile
+    Start-SelectedModel -RequestedModelFile $TargetModelFile -ContextSizeOverride $ContextSizeOverride
     return
 }
 

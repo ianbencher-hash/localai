@@ -9,6 +9,8 @@
     "Config\\GenerationProfiles\\KoboldCpp",
     "Launcher\\Engine\\PipelineEngine.ps1",
     "Launcher\\Modules\\RuntimeManager\\run.ps1",
-    "Launcher\\Modules\\KoboldCpp\\run.ps1"
+    "Launcher\\Modules\\KoboldCpp\\run.ps1",
+    "Launcher\\Engine\\SelectedModelConfiguration.ps1",
+    "Launcher\\Engine\\Compute\\ThermalPacing.ps1"
   ]
 }
