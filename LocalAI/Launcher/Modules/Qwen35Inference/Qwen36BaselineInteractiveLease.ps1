@@ -374,7 +374,16 @@ function Complete-Qwen36AbandonedLease {
                 NoAutomaticRetry=$true
             }) -BasePath $BasePath)
         }
-        [void](Ensure-Qwen36ConversationActiveStatusEvent -ConversationId $conversationId -RequestId $requestId -Reason 'Prepared request was proven not dispatched after its lease owner exited; it was not replayed.' -BasePath $BasePath)
+        $preparedRequestStatusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $requestId
+        $allowPriorRequestIdentity=(
+            [string]$conversation.Metadata.Status -ceq 'Active' -and
+            $preparedRequestStatusHistory.Events.Count -eq 0
+        )
+        if($allowPriorRequestIdentity){
+            [void](Ensure-Qwen36ConversationActiveStatusEvent -ConversationId $conversationId -RequestId $requestId -Reason 'Prepared request was proven not dispatched after its lease owner exited; it was not replayed.' -BasePath $BasePath -AllowPriorRequestIdentity)
+        }else{
+            [void](Ensure-Qwen36ConversationActiveStatusEvent -ConversationId $conversationId -RequestId $requestId -Reason 'Prepared request was proven not dispatched after its lease owner exited; it was not replayed.' -BasePath $BasePath)
+        }
         $verifiedConversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
         $verifiedRejections=@($verifiedConversation.Events|Where-Object{
             $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId

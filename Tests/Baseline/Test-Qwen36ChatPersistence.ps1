@@ -807,10 +807,34 @@ try{
     Assert-True ($preparedOnlyWorker.Status -eq 'AbandonAfterRequestPrepared') 'Worker exits after RequestPrepared is appended but before RequestPending metadata/status is written.'
     $preparedOnlyPending=Get-Qwen36Conversation -ConversationId $preparedOnlyConversation.Metadata.ConversationId -BasePath $root
     Assert-True ($preparedOnlyPending.Metadata.Status -eq 'Active' -and $preparedOnlyPending.Metadata.LastRequestId -ne $preparedOnlyRequestId) 'Partial request-preparation fixture retains prior Active metadata before recovery.'
+    $script:realPreparedOnlyAppendWriter=(Get-Command Write-Qwen36AppendOnlyEvent).ScriptBlock
+    $script:preparedOnlyFailedEventsPath=[string]$preparedOnlyPending.EventsPath
+    function Write-Qwen36AppendOnlyEvent {
+        param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)][string]$EventType,[Parameter(Mandatory=$true)]$Data)
+        if([string]::Equals($Path,$script:preparedOnlyFailedEventsPath,[StringComparison]::OrdinalIgnoreCase) -and
+           $EventType -ceq 'ConversationStatusChanged' -and [string]$Data.Status -ceq 'Active' -and
+           [string]$Data.RequestId -ceq $script:preparedOnlyRequestId){
+            throw 'Synthetic prepared-only Active status-event append failure after prior-identity metadata repair.'
+        }
+        & $script:realPreparedOnlyAppendWriter -Path $Path -EventType $EventType -Data $Data
+    }
+    try{
+        $preparedOnlyFailedRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    }finally{
+        Remove-Item Function:\Write-Qwen36AppendOnlyEvent -ErrorAction SilentlyContinue
+        Set-Item -Path Function:\Write-Qwen36AppendOnlyEvent -Value $script:realPreparedOnlyAppendWriter
+    }
+    $preparedOnlyFailedAfter=Get-Qwen36Conversation -ConversationId $preparedOnlyConversation.Metadata.ConversationId -BasePath $root
+    $preparedOnlyFailedActive=Get-Qwen36LeaseActive -BasePath $root
+    $preparedOnlyFailedGlobal=Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath
+    Assert-True ($preparedOnlyFailedRecovery.Status -eq 'BlockedUnresolved' -and $preparedOnlyFailedActive.Status -eq 'Acquired' -and
+        $preparedOnlyFailedAfter.Metadata.Status -eq 'Active' -and $preparedOnlyFailedAfter.Metadata.LastRequestId -ceq $preparedOnlyRequestId -and
+        @($preparedOnlyFailedAfter.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $preparedOnlyRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 0 -and
+        @($preparedOnlyFailedGlobal|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $preparedOnlyRequestId}).Count -eq 0) 'Prepared-only identity-repair event failure keeps the exact global lease Acquired and writes no global rejection.'
     $preparedOnlyRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
     $preparedOnlyAfter=Get-Qwen36Conversation -ConversationId $preparedOnlyConversation.Metadata.ConversationId -BasePath $root
     $preparedOnlyActive=Get-Qwen36LeaseActive -BasePath $root
-    Assert-True ($preparedOnlyRecovery.Status -eq 'RecoveredBeforeDispatch' -and $preparedOnlyActive.Status -eq 'Free') 'Prepared-only crash is safely recovered as not dispatched despite the absent RequestPending status event.'
+    Assert-True ($preparedOnlyRecovery.Status -eq 'RecoveredBeforeDispatch' -and $preparedOnlyActive.Status -eq 'Free') 'Prepared-only crash is safely recovered as not dispatched only after status repair is durable.'
     Assert-True (@($preparedOnlyAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $preparedOnlyRequestId}).Count -eq 1 -and $preparedOnlyAfter.Metadata.LastRequestId -ceq $preparedOnlyRequestId) 'Prepared-only crash receives one durable rejection and restores exact request metadata identity.'
     Assert-True (@($preparedOnlyAfter.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $preparedOnlyRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 1) 'Prepared-only recovery appends exactly one Active status event after its missing RequestPending write.'
 
