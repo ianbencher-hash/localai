@@ -556,6 +556,8 @@ PM owns these follow-through actions even when no department is currently implem
 - [Engineering PASS on b98 #8256023518](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256023518)
 - [PM workflow preflight/order #8256232388](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256232388)
 - [Implementation workflow-only return #8256446063](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256446063)
+- [Engineering PASS on controlled CI workflow #8256539472](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256539472)
+- [PM controlled tag/CI gate #8257675487](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8257675487)
 - [PM New Game timeline disposition #8256435509](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256435509)
 
 ### V0.1.6 abandoned-lease recovery
