@@ -347,6 +347,153 @@ function Get-Qwen36RpgCampaignList {
     }
     @($items.ToArray())
 }
+
+function Resolve-Qwen36RpgCampaignAbandonedLease {
+    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$RequestId,[Parameter(Mandatory=$true)]$Lease,[string]$BasePath='')
+    $root=Get-Qwen36RpgCampaignRoot -BasePath $BasePath
+    if(-not(Test-Path -LiteralPath $root -PathType Container)){
+        return [pscustomobject]@{Status='NoLinkedCampaign';CampaignId='';RequestId=$RequestId}
+    }
+    $matches=New-Object System.Collections.ArrayList
+    foreach($directory in @(Get-ChildItem -LiteralPath $root -Directory)){
+        $metadataPath=Join-Path $directory.FullName 'campaign.json'
+        if(-not(Test-Path -LiteralPath $metadataPath -PathType Leaf)){
+            throw ('Cannot prove RPG campaign linkage because campaign metadata is missing: '+$directory.Name)
+        }
+        try{$metadata=Get-Content -LiteralPath $metadataPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop}
+        catch{throw ('Cannot prove RPG campaign linkage because campaign metadata is corrupt ('+$directory.Name+'): '+$_.Exception.Message)}
+        if([int]$metadata.SchemaVersion -ne 1 -or [string]$metadata.CampaignId -cne [string]$directory.Name){
+            throw ('Cannot prove RPG campaign linkage because campaign metadata identity is invalid: '+$directory.Name)
+        }
+        if([string]$metadata.ConversationId -ceq $ConversationId){[void]$matches.Add([string]$directory.Name)}
+    }
+    if($matches.Count -eq 0){return [pscustomobject]@{Status='NoLinkedCampaign';CampaignId='';RequestId=$RequestId}}
+    if($matches.Count -ne 1){throw ('ConversationId maps to '+$matches.Count+' RPG campaigns; campaign outcome is ambiguous.')}
+    $campaignId=[string]$matches[0]
+    $campaign=Get-Qwen36RpgCampaign -CampaignId $campaignId -BasePath $BasePath
+    if([string]$campaign.Metadata.ConversationId -cne $ConversationId){throw 'RPG campaign ConversationId changed during abandoned-lease reconciliation.'}
+    $links=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnRequestLinked' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    if($links.Count -eq 0){
+        return [pscustomobject]@{Status='NoExactTurnLink';CampaignId=$campaignId;RequestId=$RequestId}
+    }
+    if($links.Count -ne 1){throw 'RPG campaign has duplicate RequestId-to-turn link records; campaign outcome is ambiguous.'}
+    $link=$links[0].Data
+    $turnId=[string]$link.TurnId
+    $playerTurnEventId=[string]$link.PlayerTurnEventId
+    if([string]$link.ConversationId -cne $ConversationId -or
+       [string]::IsNullOrWhiteSpace($turnId) -or
+       [string]::IsNullOrWhiteSpace($playerTurnEventId)){
+        throw 'RPG turn link does not contain an exact ConversationId, TurnId and PlayerTurnEventId.'
+    }
+    $playerEvents=@($campaign.Events|Where-Object{
+        [string]$_.EventId -ceq $playerTurnEventId -and $_.EventType -eq 'PlayerTurnPrepared' -and [string]$_.Data.TurnId -ceq $turnId
+    })
+    if($playerEvents.Count -ne 1){throw 'RPG turn link does not resolve to exactly one matching PlayerTurnPrepared event.'}
+    $unknown=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    if($unknown.Count -gt 0){
+        foreach($event in $unknown){
+            if([string]$event.Data.TurnId -cne $turnId -or [string]$event.Data.PlayerTurnEventId -cne $playerTurnEventId){
+                throw 'Existing CampaignTurnOutcomeUnknown record conflicts with the exact RequestId-to-turn link.'
+            }
+        }
+        return [pscustomobject]@{Status='AlreadyOutcomeUnknown';CampaignId=$campaignId;TurnId=$turnId;PlayerTurnEventId=$playerTurnEventId;RequestId=$RequestId}
+    }
+    $completed=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnCompleted' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    $rejected=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnRejected' -and [string]$_.Data.TurnId -ceq $turnId
+    })
+    if($completed.Count -gt 0 -or $rejected.Count -gt 0){
+        throw 'RPG campaign already contains a completed or rejected record for the linked turn; unknown-outcome recovery would conflict.'
+    }
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $campaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{
+        TurnId=$turnId
+        PlayerTurnEventId=$playerTurnEventId
+        RequestId=$RequestId
+        ConversationId=$ConversationId
+        LeaseId=[string]$Lease.LeaseId
+        DispatchId=[string]$Lease.DispatchId
+        OwnerPid=[int]$Lease.OwnerPid
+        Reason='The exact linked generation request entered dispatch and has no durable terminal conversation event. No replay is allowed.'
+        NoReplay=$true
+        RecoveredFromAbandonedLease=$true
+    }) -OperationId ('campaign-turn-unknown-lease-'+$RequestId) -BasePath $BasePath)
+    return [pscustomobject]@{Status='OutcomeUnknown';CampaignId=$campaignId;TurnId=$turnId;PlayerTurnEventId=$playerTurnEventId;RequestId=$RequestId}
+}
+
+
+function Complete-Qwen36RpgCampaignUnknownAcknowledgement {
+    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$RequestId,[string]$BasePath='')
+    $root=Get-Qwen36RpgCampaignRoot -BasePath $BasePath
+    if(-not(Test-Path -LiteralPath $root -PathType Container)){
+        return [pscustomobject]@{Status='NoLinkedCampaign';CampaignId='';RequestId=$RequestId}
+    }
+    $matches=New-Object System.Collections.ArrayList
+    foreach($directory in @(Get-ChildItem -LiteralPath $root -Directory)){
+        $metadataPath=Join-Path $directory.FullName 'campaign.json'
+        if(-not(Test-Path -LiteralPath $metadataPath -PathType Leaf)){throw ('Cannot prove campaign acknowledgement linkage because metadata is missing: '+$directory.Name)}
+        try{$metadata=Get-Content -LiteralPath $metadataPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop}
+        catch{throw ('Cannot prove campaign acknowledgement linkage because metadata is corrupt ('+$directory.Name+'): '+$_.Exception.Message)}
+        if([int]$metadata.SchemaVersion -ne 1 -or [string]$metadata.CampaignId -cne [string]$directory.Name){
+            throw ('Cannot prove campaign acknowledgement linkage because metadata identity is invalid: '+$directory.Name)
+        }
+        if([string]$metadata.ConversationId -ceq $ConversationId){[void]$matches.Add([string]$directory.Name)}
+    }
+    if($matches.Count -eq 0){return [pscustomobject]@{Status='NoLinkedCampaign';CampaignId='';RequestId=$RequestId}}
+    if($matches.Count -ne 1){throw 'ConversationId maps to multiple RPG campaigns during no-retry acknowledgement.'}
+    $campaignId=[string]$matches[0]
+    $campaign=Get-Qwen36RpgCampaign -CampaignId $campaignId -BasePath $BasePath
+    if([string]$campaign.Metadata.ConversationId -cne $ConversationId){throw 'Campaign ConversationId changed during no-retry acknowledgement.'}
+    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    if([string]$conversation.Metadata.LastRequestId -cne $RequestId -or [string]$conversation.Metadata.Status -cne 'Active'){
+        throw 'Conversation metadata does not identify the exact acknowledged RequestId as Active; campaign acknowledgement is not applied.'
+    }
+    $acknowledged=@($conversation.Events|Where-Object{
+        $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+        $_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and $rid -ceq $RequestId -and
+        $null -ne $_.Data.PSObject.Properties['NoRetry'] -and [bool]$_.Data.NoRetry
+    })
+    if($acknowledged.Count -ne 1){throw 'Matching conversation no-retry acknowledgement is not durable exactly once.'}
+    $links=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnRequestLinked' -and [string]$_.Data.RequestId -ceq $RequestId -and [string]$_.Data.ConversationId -ceq $ConversationId
+    })
+    if($links.Count -eq 0){return [pscustomobject]@{Status='NoExactTurnLink';CampaignId=$campaignId;RequestId=$RequestId}}
+    if($links.Count -ne 1){throw 'RPG campaign request link is ambiguous during no-retry acknowledgement.'}
+    $link=$links[0].Data
+    $turnId=[string]$link.TurnId
+    $playerTurnEventId=[string]$link.PlayerTurnEventId
+    if([string]::IsNullOrWhiteSpace($turnId) -or [string]::IsNullOrWhiteSpace($playerTurnEventId)){throw 'RPG campaign request link lacks TurnId or PlayerTurnEventId.'}
+    $playerEvents=@($campaign.Events|Where-Object{
+        [string]$_.EventId -ceq $playerTurnEventId -and $_.EventType -eq 'PlayerTurnPrepared' -and [string]$_.Data.TurnId -ceq $turnId
+    })
+    if($playerEvents.Count -ne 1){throw 'RPG campaign no-retry link does not resolve to exactly one matching PlayerTurnPrepared event.'}
+    $unknown=@($campaign.Events|Where-Object{
+        $_.EventType -eq 'CampaignTurnOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    if($unknown.Count -eq 0){return [pscustomobject]@{Status='NoUnknownCampaignTurn';CampaignId=$campaignId;RequestId=$RequestId}}
+    if($unknown.Count -ne 1 -or
+       [string]$unknown[0].Data.TurnId -cne $turnId -or
+       [string]$unknown[0].Data.PlayerTurnEventId -cne $playerTurnEventId){
+        throw 'Campaign unknown-outcome record does not match the exact acknowledged RequestId-to-turn link.'
+    }
+    if([string]$campaign.Projection.Status -eq 'Active'){
+        return [pscustomobject]@{Status='AlreadyActive';CampaignId=$campaignId;RequestId=$RequestId;TurnId=$turnId}
+    }
+    if([string]$campaign.Projection.Status -cne 'OutcomeUnknown'){
+        throw ('Campaign status is not recoverable after exact acknowledgement: '+[string]$campaign.Projection.Status)
+    }
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $campaignId -EventType 'CampaignStatusChanged' -Data ([ordered]@{
+        Status='Active';Reason='User acknowledged the matching unknown prior outcome without retry.';RequestId=$RequestId
+        TurnId=$turnId;PlayerTurnEventId=$playerTurnEventId
+    }) -OperationId ('campaign-unknown-ack-'+$RequestId) -BasePath $BasePath)
+    return [pscustomobject]@{Status='CampaignReactivated';CampaignId=$campaignId;RequestId=$RequestId;TurnId=$turnId;PlayerTurnEventId=$playerTurnEventId}
+}
+
 function Store-Qwen36RpgStateProposal {
     param([string]$CampaignId,$Proposal,[string]$BasePath='')
     $c=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath

@@ -18,6 +18,7 @@ $moduleRoot=Join-Path $repoRoot 'LocalAI\Launcher\Modules\Qwen35Inference'
 . (Join-Path $moduleRoot 'Qwen36BaselineConversationStore.ps1')
 . (Join-Path $moduleRoot 'Qwen36BaselineInteractiveLease.ps1')
 . (Join-Path $moduleRoot 'Qwen36BaselineChat.ps1')
+. (Join-Path $moduleRoot 'Qwen36BaselineCampaignStore.ps1')
     $semanticProfile=Get-Qwen36InteractiveSemanticProfile
     Assert-True ($semanticProfile.PresetId -eq 'QWEN36-THINK-BASE' -and [double]$semanticProfile.Temperature -eq 1 -and [double]$semanticProfile.TopP -eq 0.95 -and [int]$semanticProfile.TopK -eq 20 -and [double]$semanticProfile.MinP -eq 0 -and [double]$semanticProfile.PresencePenalty -eq 1.5 -and [double]$semanticProfile.RepetitionPenalty -eq 1) 'Qwen semantic request parameters are sourced from the existing QWEN36-THINK-BASE registry profile.'
 Assert-True ($script:Qwen36InteractiveMaxTokens -eq 32768) 'Production Qwen3.6 RPG completion ceiling defaults to 32K.'
@@ -83,7 +84,13 @@ function Invoke-LeaseWorker {
     $resultPath=Join-Path $root ($RequestId+'.worker.json')
     $argumentList=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',$ConversationId,'-RequestId',$RequestId,'-Mode',$Mode,'-ResultPath',$resultPath)
     $process=Start-Process -FilePath $powerShellExe -ArgumentList $argumentList -PassThru -Wait -WindowStyle Hidden
-    if($process.ExitCode -ne 0){throw ('Lease worker exited with '+$process.ExitCode+' ('+$Mode+').')}
+    if($process.ExitCode -ne 0){
+        $workerDiagnostic='No worker diagnostic file was produced.'
+        if(Test-Path -LiteralPath $resultPath -PathType Leaf){
+            try{$workerDiagnostic=[string](Get-Content -LiteralPath $resultPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop|ForEach-Object{$_.Error})}catch{}
+        }
+        throw ('Lease worker exited with '+$process.ExitCode+' ('+$Mode+'): '+$workerDiagnostic)
+    }
     if(-not(Test-Path -LiteralPath $resultPath -PathType Leaf)){throw ('Lease worker produced no result ('+$Mode+').')}
     return (Get-Content -LiteralPath $resultPath -Raw -Encoding UTF8|ConvertFrom-Json)
 }
@@ -699,17 +706,19 @@ try{
     } 'A second actual send is refused while the original result is unresolved.'
     Assert-True ($script:ambiguousTransportCalls -eq 1 -and $script:syntheticCountCalls.Count -eq $countCallsBeforeBlockedRetry) 'Unresolved request is never counted or dispatched again.'
 
-    # Simulate process death after the global lease is cleared but before conversation finalization.
+    # Simulate process death after the global no-retry acknowledgement is recorded but before conversation finalization.
     $unknownRequestId=[string]$unknownMetadata.Metadata.LastRequestId
     [void](Add-Qwen36ConversationEvent -ConversationId $unknownSendConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -Data ([ordered]@{RequestId=$unknownRequestId;PreparedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true;Acknowledgement='Synthetic test operator acknowledged unknown outcome; do not replay.'}) -BasePath $root)
     Resolve-Qwen36UnknownLease -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root -ExpectedRequestId $unknownRequestId -ExpectedConversationId $unknownSendConversation.Metadata.ConversationId
+    $blockedDuringAckFinalization=Enter-Qwen36InteractiveLease -ConversationId ([Guid]::NewGuid().ToString('N')) -RequestId '44444444444444448444444444444444' -PayloadSha256 ('e'*64) -BasePath $root
+    Assert-True ($blockedDuringAckFinalization.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'OutcomeUnknown') 'A second client cannot enter after global acknowledgement but before the conversation no-retry record is durable.'
     $afterSimulatedCrash=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
-    Assert-True ($afterSimulatedCrash.Metadata.Status -eq 'OutcomeUnknown' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Free') 'Crash fixture is in the exact intermediate state: global lease cleared, conversation not finalized.'
+    Assert-True ($afterSimulatedCrash.Metadata.Status -eq 'OutcomeUnknown' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'OutcomeUnknown') 'The global lease remains blocked until the conversation no-retry acknowledgement is durable.'
     $ackRecovery=Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
     $afterAckRecovery=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
     $ackEvents=@($afterAckRecovery.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -eq $unknownRequestId})
     $globalAckEvents=@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)|Where-Object {$_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry' -and [string]$_.Data.RequestId -eq $unknownRequestId})
-    Assert-True ($ackRecovery.Status -eq 'Acknowledged' -and $afterAckRecovery.Metadata.Status -eq 'Active' -and $ackEvents.Count -eq 1) 'Recovery completes conversation acknowledgement after the simulated crash.'
+    Assert-True ($ackRecovery.Status -eq 'Acknowledged' -and $afterAckRecovery.Metadata.Status -eq 'Active' -and $ackEvents.Count -eq 1 -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Free') 'Recovery completes conversation acknowledgement before releasing the global generation lane.'
     Assert-True ($globalAckEvents.Count -eq 1) 'Unknown-outcome acknowledgement is idempotent and has one global durable acknowledgement.'
     [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root)
     Resolve-Qwen36ConversationUnknownOutcome -ConversationId $unknownSendConversation.Metadata.ConversationId -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root
@@ -762,7 +771,8 @@ try{
 
     # Process exit before dispatch is safely recovered without inference or replay.
     $before=New-Qwen36Conversation -BasePath $root
-    $beforeWorker=Invoke-LeaseWorker -ConversationId $before.Metadata.ConversationId -RequestId 'abandon-before' -Mode 'AbandonBeforeDispatch'
+    $beforeRequestId='11111111111141118111111111111111'
+    $beforeWorker=Invoke-LeaseWorker -ConversationId $before.Metadata.ConversationId -RequestId $beforeRequestId -Mode 'AbandonBeforeDispatch'
     Assert-True ($beforeWorker.Status -eq 'Admitted') 'Crash worker acquired pre-dispatch lease.'
     $afterBefore=Enter-Qwen36InteractiveLease -ConversationId $before.Metadata.ConversationId -RequestId 'after-before' -PayloadSha256 ('b'*64) -BasePath $root
     if($afterBefore.Status -ne 'Admitted'){
@@ -773,21 +783,235 @@ try{
     }
     Assert-True ($afterBefore.Status -eq 'Admitted') ('Abandoned pre-dispatch lease is recovered; status='+[string]$afterBefore.Status+'; reason='+[string]$afterBefore.Reason)
     $eventsBefore=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
-    Assert-True (@($eventsBefore|Where-Object {$_.EventType -eq 'LeaseRejectedBeforeDispatch' -and $_.Data.RequestId -eq 'abandon-before'}).Count -eq 1) 'Pre-dispatch crash is recorded as rejected and never replayed.'
+    Assert-True (@($eventsBefore|Where-Object {$_.EventType -eq 'LeaseRejectedBeforeDispatch' -and $_.Data.RequestId -eq $beforeRequestId}).Count -eq 1) 'Pre-dispatch crash is recorded as rejected and never replayed.'
+    $beforeConversationAfter=Get-Qwen36Conversation -ConversationId $before.Metadata.ConversationId -BasePath $root
+    Assert-True ($beforeConversationAfter.Metadata.Status -eq 'Active' -and @($beforeConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $beforeRequestId}).Count -eq 1) 'Abandoned pre-dispatch recovery reconciles its exact conversation and does not leave it RequestPending.'
     Complete-Qwen36InteractiveLease -Lease $afterBefore.Lease -Outcome RejectedBeforeDispatch -Reason 'Synthetic pre-dispatch recovery cleanup.'
+
+    # Owner-supplied incident identity fixture: seven-record conversation history,
+    # original chat request, original lease identity and the three duplicate global
+    # outcome observations. The test directly exercises source reconciliation without
+    # requiring the old PID to exist on the GitHub runner.
+    $incidentConversationId='b1873b4f25db4176835b06c98f5abcf8'
+    $incidentRequestId='911f413bd7ce4892acd81b21b0615324'
+    $incidentLeaseId='73dd75f8706b4ac5bfd8ace95a214e5c'
+    $incidentDispatchId='c651178a532445f8b1271bfa6eacf8a3'
+    $incidentPayloadSha='87159465ced796700b008b659498ce1a57bad36d0e075b8aa8f2ef0a08f064da'
+    $incidentConversationDirectory=Get-Qwen36ConversationDirectory -ConversationId $incidentConversationId -BasePath $root
+    New-Item -ItemType Directory -Path $incidentConversationDirectory -Force|Out-Null
+    $incidentMetadata=[pscustomobject]@{
+        SchemaVersion=1
+        ConversationId=$incidentConversationId
+        Status='RequestPending'
+        ModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL'
+        RuntimeId='RustingStrata-1.8.9-Vulkan'
+        ContextTokens=65536
+        ContextProfileId='CTX65536'
+        ContextProfileStatus='VeryDeepExperimental'
+        SystemPrompt='Ordinary local assistant system prompt; synthetic incident fixture.'
+        CreatedAtUtc='2026-12-30T18:31:17.8200756Z'
+        UpdatedAtUtc='2026-12-30T18:36:54.0238286Z'
+        LastRequestId=$incidentRequestId
+        StatusReason='Request prepared; waiting for the experimental interactive generation lease.'
+    }
+    $incidentMetadataPath=Join-Path $incidentConversationDirectory 'conversation.json'
+    $incidentEventsPath=Join-Path $incidentConversationDirectory 'events.jsonl'
+    Write-Qwen36AtomicJson -Path $incidentMetadataPath -Value $incidentMetadata
+    $priorSuccessfulRequestId='bd61971c880b42a09d92aaca6ab2a866'
+    $priorSuccessfulRequestSha='19811ca2483d6fc25a001ab549dc38ca6edf85754093ce951ee1a29c0ed29bbe'
+    [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'ConversationCreated' -Data ([ordered]@{
+        ConversationId=$incidentConversationId;ModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL';RuntimeId='RustingStrata-1.8.9-Vulkan';ContextTokens=65536;ContextProfileId='CTX65536'
+    }))
+    [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'RequestPrepared' -Data ([ordered]@{
+        RequestId=$priorSuccessfulRequestId;UserText='Synthetic representation of earlier successful chat request.'
+        RequestSha256=$priorSuccessfulRequestSha;InputTokens=1701;RequestedOutputTokens=32768;EffectiveOutputTokens=32768
+        ThinkingBudgetTokens=16384;ContextTokens=65536;ContextProfileId='CTX65536'
+    }))
+    [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{
+        Status='RequestPending';Reason='Earlier request prepared.';RequestId=$priorSuccessfulRequestId
+    }))
+    [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'RequestResponseReceived' -Data ([ordered]@{
+        RequestId=$priorSuccessfulRequestId;UserText='Synthetic representation of earlier successful chat request.'
+        AssistantText='Synthetic durable visible response for the earlier request.'
+        HttpStatus=200;ResponseSha256='e9e3073ed2bf0495c73794fe4e1d50a57a85855ea9862be6441fe01fb0ad913e'
+        FinishReason='stop';PromptCountParityPassed=$true;CompletionTokens=5703
+    }))
+    [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{
+        Status='Active';Reason='Earlier request completed.';RequestId=$priorSuccessfulRequestId
+    }))
+    [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'RequestPrepared' -Data ([ordered]@{
+        RequestId=$incidentRequestId;UserText='0';RequestSha256=$incidentPayloadSha;InputTokens=2542
+        RequestedOutputTokens=32768;EffectiveOutputTokens=32768;ThinkingBudgetTokens=16384
+        ContextTokens=65536;ContextProfileId='CTX65536'
+    }))
+    [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{
+        Status='RequestPending';Reason='Request prepared; waiting for the experimental interactive generation lease.';RequestId=$incidentRequestId
+    }))
+    [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'InteractiveLeaseAcquired' -Data ([ordered]@{
+        LeaseId=$incidentLeaseId;RequestId=$incidentRequestId;ConversationId=$incidentConversationId
+        PayloadSha256=$incidentPayloadSha;OwnerPid=14280;OwnerThreadId=16
+    }))
+    [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'InteractiveDispatchStarted' -Data ([ordered]@{
+        RequestId=$incidentRequestId;ConversationId=$incidentConversationId;DispatchId=$incidentDispatchId
+        Route='/v1/chat/completions';PayloadSha256=$incidentPayloadSha
+    }))
+    [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'InteractiveRequestBytesCommitted' -Data ([ordered]@{
+        RequestId=$incidentRequestId;DispatchId=$incidentDispatchId;ByteCount=12415
+    }))
+    $incidentUnknownReason='The lease owner exited after entering HTTP dispatch without durable terminal response evidence.'
+    foreach($duplicateNumber in 1..3){
+        [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'LeaseOutcomeUnknownAfterOwnerExit' -Data ([ordered]@{
+            RequestId=$incidentRequestId;ConversationId=$incidentConversationId;Reason=$incidentUnknownReason
+        }))
+    }
+    $incidentActive=[pscustomobject]@{
+        SchemaVersion=1;Status='OutcomeUnknown';LeaseId=$incidentLeaseId;RequestId=$incidentRequestId
+        ConversationId=$incidentConversationId;PayloadSha256=$incidentPayloadSha;OwnerPid=14280;OwnerThreadId=16
+        AcquiredAtUtc='2026-12-30T18:36:54.0464637Z';UpdatedAtUtc='2026-12-31T00:51:52.6276868Z'
+        DispatchId=$incidentDispatchId;RequestBytesCommitted=12415;Outcome='OutcomeUnknown'
+        ResponseSha256='';HttpStatus=0;Reason=$incidentUnknownReason;TerminalAtUtc=''
+    }
+    Set-Qwen36LeaseActive -State $incidentActive -BasePath $root
+    $incidentRecovery=Complete-Qwen36AbandonedLease -Active (Get-Qwen36LeaseActive -BasePath $root) -BasePath $root
+    $incidentConversationAfter=Get-Qwen36Conversation -ConversationId $incidentConversationId -BasePath $root
+    $incidentLeaseEvents=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
+    Assert-True ($incidentRecovery.Status -eq 'BlockedUnresolved' -and $incidentConversationAfter.Metadata.Status -eq 'OutcomeUnknown' -and $incidentConversationAfter.Metadata.LastRequestId -ceq $incidentRequestId) 'Owner-supplied original ordinary-chat request is reconciled by its exact RequestId and ConversationId.'
+    Assert-True (@($incidentConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestResponseReceived' -and [string]$_.Data.RequestId -ceq $priorSuccessfulRequestId}).Count -eq 1 -and @($incidentConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestResponseReceived' -and [string]$_.Data.RequestId -ceq $incidentRequestId}).Count -eq 0) 'The earlier bd619... terminal response is not misattributed to the later 911f... unresolved request.'
+    Assert-True (@($incidentConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $incidentRequestId}).Count -eq 1) 'Incident recovery appends exactly one RequestOutcomeUnknown to the original conversation.'
+    Assert-True (@($incidentLeaseEvents|Where-Object{$_.EventType -eq 'LeaseOutcomeUnknownAfterOwnerExit' -and [string]$_.Data.RequestId -ceq $incidentRequestId}).Count -eq 3) 'Incident recovery preserves the three historical global unknown observations without appending a fourth.'
+    Assert-True ([string](Get-Qwen36LeaseActive -BasePath $root).RequestId -ceq $incidentRequestId -and [string](Get-Qwen36LeaseActive -BasePath $root).LeaseId -ceq $incidentLeaseId) 'Incident recovery preserves the exact original global lease identity.'
+    Resolve-Qwen36ConversationUnknownOutcome -ConversationId $incidentConversationId -ExpectedRequestId $incidentRequestId -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root
+    $incidentAcknowledged=Get-Qwen36Conversation -ConversationId $incidentConversationId -BasePath $root
+    Assert-True ($incidentAcknowledged.Metadata.Status -eq 'Active' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Free') 'Incident no-retry acknowledgement finalizes the exact conversation before releasing the global lease.'
 
     # Process exit after dispatch is unresolved and blocks the next participating client.
     $unknown=New-Qwen36Conversation -BasePath $root
-    $unknownWorker=Invoke-LeaseWorker -ConversationId $unknown.Metadata.ConversationId -RequestId 'abandon-after' -Mode 'AbandonAfterDispatch'
+    $unknownRequestId='22222222222242228222222222222222'
+    $unknownWorker=Invoke-LeaseWorker -ConversationId $unknown.Metadata.ConversationId -RequestId $unknownRequestId -Mode 'AbandonAfterDispatch'
     Assert-True ($unknownWorker.Status -eq 'Admitted') 'Crash worker acquired lease before dispatch.'
     $blocked=Enter-Qwen36InteractiveLease -ConversationId $unknown.Metadata.ConversationId -RequestId 'must-not-enter' -PayloadSha256 ('c'*64) -BasePath $root
     Assert-True ($blocked.Status -eq 'BlockedUnresolved') 'Abandoned post-dispatch lease becomes OutcomeUnknown and blocks generation.'
     $active=Get-Qwen36LeaseActive -BasePath $root
-    Assert-True ($active.Status -eq 'OutcomeUnknown' -and $active.RequestId -eq 'abandon-after') 'Unresolved request identity remains durable.'
-    Resolve-Qwen36UnknownLease -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root
+    Assert-True ($active.Status -eq 'OutcomeUnknown' -and $active.RequestId -eq $unknownRequestId) 'Unresolved request identity remains durable.'
+    $unknownConversationAfter=Get-Qwen36Conversation -ConversationId $unknown.Metadata.ConversationId -BasePath $root
+    Assert-True ($unknownConversationAfter.Metadata.Status -eq 'OutcomeUnknown' -and $unknownConversationAfter.Metadata.LastRequestId -eq $unknownRequestId) 'Abandoned post-dispatch recovery reconciles the exact prior conversation.'
+    Assert-True (@($unknownConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $unknownRequestId}).Count -eq 1) 'The exact prior conversation receives one durable RequestOutcomeUnknown event.'
+
+    [void](Recover-Qwen36AbandonedInteractiveLease -BasePath $root)
+    [void](Recover-Qwen36AbandonedInteractiveLease -BasePath $root)
+    $unknownLeaseEvents=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
+    Assert-True (@($unknownLeaseEvents|Where-Object{$_.EventType -eq 'LeaseOutcomeUnknownAfterOwnerExit' -and [string]$_.Data.RequestId -ceq $unknownRequestId}).Count -eq 1) 'Repeated recovery does not append duplicate global unknown-outcome events.'
+    $unknownConversationAfter=Get-Qwen36Conversation -ConversationId $unknown.Metadata.ConversationId -BasePath $root
+    Assert-True (@($unknownConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $unknownRequestId}).Count -eq 1) 'Repeated recovery does not append duplicate conversation unknown-outcome events.'
+
+    # The next unrelated client is rejected before generation dispatch and carries the
+    # blocking lease identity separately from its own RequestId.
+    $foreignConversation=New-Qwen36Conversation -BasePath $root
+    $script:foreignGenerationDispatches=0
+    $foreignTransport={
+        param($Uri,$RequestJson,$OnBytesCommitted)
+        $script:foreignGenerationDispatches++
+        throw 'A new request blocked by an unresolved prior lease must not reach generation transport.'
+    }
+    Assert-Throws {
+        Send-Qwen36ConversationTurn -ConversationId $foreignConversation.Metadata.ConversationId -UserText 'Separate triggering client request.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $foreignTransport
+    } 'A new unrelated chat request is refused while the old lease remains unresolved.'
+    $foreignAfter=Get-Qwen36Conversation -ConversationId $foreignConversation.Metadata.ConversationId -BasePath $root
+    $foreignRejected=@($foreignAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq [string]$foreignAfter.Metadata.LastRequestId})
+    Assert-True ($script:foreignGenerationDispatches -eq 0 -and $foreignAfter.Metadata.Status -eq 'Active' -and $foreignRejected.Count -eq 1) 'The new request is durably rejected before dispatch and never sent to generation.'
+    Assert-True ([string]$foreignRejected[0].Data.BlockingLease.RequestId -ceq $unknownRequestId -and [string]$foreignRejected[0].Data.BlockingLease.ConversationId -ceq $unknown.Metadata.ConversationId -and [string]$foreignRejected[0].Data.RequestId -cne $unknownRequestId) 'The triggering request and blocking prior lease identity remain distinct.'
+    Assert-True ((Get-Qwen36LeaseActive -BasePath $root).RequestId -ceq $unknownRequestId) 'A rejected triggering request cannot overwrite the original global lease identity.'
+
+    # Process identity distinguishes the exact owner from a reused PID and legacy
+    # records whose live PID cannot be correlated to a process-start timestamp.
+    $currentProcess=[System.Diagnostics.Process]::GetCurrentProcess()
+    try{$currentStart=$currentProcess.StartTime.ToUniversalTime().ToString('o')}finally{$currentProcess.Dispose()}
+    $sameOwner=[pscustomobject]@{OwnerPid=$PID;OwnerProcessStartTimeUtc=$currentStart}
+    $reusedOwner=[pscustomobject]@{OwnerPid=$PID;OwnerProcessStartTimeUtc='2000-01-01T00:00:00.0000000Z'}
+    $legacyOwner=[pscustomobject]@{OwnerPid=$PID}
+    Assert-True ((Get-Qwen36LeaseOwnerState -Active $sameOwner).State -ceq 'Running') 'Matching PID and process-start timestamp identify the original live owner.'
+    Assert-True ((Get-Qwen36LeaseOwnerState -Active $reusedOwner).State -ceq 'PidReused') 'A live PID with a different process-start timestamp is identified as PID reuse.'
+    Assert-True ((Get-Qwen36LeaseOwnerState -Active $legacyOwner).State -ceq 'IdentityUnavailable') 'A legacy live PID without process-start identity fails closed.'
+
+    # The acknowledgement control presents the exact global identity and requires
+    # the operator to select that RequestId before entering the no-retry phrase.
+    $script:menuInputQueue=New-Object System.Collections.Queue
+    $script:menuInputQueue.Enqueue($unknownRequestId)
+    $script:menuInputQueue.Enqueue('I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT')
+    function Read-Host {param([string]$Prompt) if($script:menuInputQueue.Count -eq 0){throw 'Unexpected no-retry acknowledgement prompt.'};return [string]$script:menuInputQueue.Dequeue()}
+    function Write-Host {param([AllowNull()][object]$Object,[ConsoleColor]$ForegroundColor,[switch]$NoNewline)}
+    $menuAck=Invoke-Qwen36InteractiveLeaseAcknowledgement -BasePath $root
+    Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue
+    Remove-Item Function:\Write-Host -ErrorAction SilentlyContinue
+    Assert-True ($menuAck -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Free') 'Chat menu no-retry route releases the lane only after exact identity-bound durable acknowledgement.'
+    $acknowledgedConversation=Get-Qwen36Conversation -ConversationId $unknown.Metadata.ConversationId -BasePath $root
+    Assert-True ($acknowledgedConversation.Metadata.Status -eq 'Active' -and @($acknowledgedConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $unknownRequestId -and [bool]$_.Data.NoRetry}).Count -eq 1) 'Menu acknowledgement is durable in the original conversation journal before new requests are admitted.'
     $resolved=Enter-Qwen36InteractiveLease -ConversationId $unknown.Metadata.ConversationId -RequestId 'new-after-ack' -PayloadSha256 ('d'*64) -BasePath $root
     Assert-True ($resolved.Status -eq 'Admitted') 'Explicit no-retry acknowledgement reopens the generation lane.'
     Complete-Qwen36InteractiveLease -Lease $resolved.Lease -Outcome RejectedBeforeDispatch -Reason 'Synthetic unknown-outcome recovery cleanup.'
+
+    # Recovery must fail closed when the prior conversation journal is corrupt or missing.
+    $corruptConversation=New-Qwen36Conversation -BasePath $root
+    $corruptRequestId=[Guid]::NewGuid().ToString('N')
+    $corruptWorker=Invoke-LeaseWorker -ConversationId $corruptConversation.Metadata.ConversationId -RequestId $corruptRequestId -Mode 'AbandonAfterDispatch'
+    Assert-True ($corruptWorker.Status -eq 'Admitted') 'Corrupt-journal worker acquired and dispatched its synthetic prepared request.'
+    $corruptRaw=[IO.File]::ReadAllText($corruptConversation.EventsPath)
+    $corruptRaw=$corruptRaw.Replace($corruptRequestId,'ffffffffffffffffffffffffffffffff')
+    [IO.File]::WriteAllText($corruptConversation.EventsPath,$corruptRaw,(New-Object System.Text.UTF8Encoding($false)))
+    $corruptRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    $corruptActive=Get-Qwen36LeaseActive -BasePath $root
+    Assert-True ($corruptRecovery.Status -eq 'BlockedUnresolved' -and -not [bool]$corruptRecovery.RecoveryVerified -and $corruptActive.Status -ne 'Free' -and $corruptActive.RequestId -ceq $corruptRequestId) 'Corrupt prior conversation journal leaves the exact global lease blocked.'
+    $corruptActive.Status='Free';$corruptActive.Outcome='SyntheticTestCleanup';Set-Qwen36LeaseActive -State $corruptActive -BasePath $root
+
+    $missingConversation=New-Qwen36Conversation -BasePath $root
+    $missingRequestId=[Guid]::NewGuid().ToString('N')
+    $missingWorker=Invoke-LeaseWorker -ConversationId $missingConversation.Metadata.ConversationId -RequestId $missingRequestId -Mode 'AbandonAfterDispatch'
+    Assert-True ($missingWorker.Status -eq 'Admitted') 'Missing-journal worker acquired and dispatched its synthetic prepared request.'
+    Remove-Item -LiteralPath $missingConversation.EventsPath -Force
+    $missingRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    $missingActive=Get-Qwen36LeaseActive -BasePath $root
+    Assert-True ($missingRecovery.Status -eq 'BlockedUnresolved' -and -not [bool]$missingRecovery.RecoveryVerified -and $missingActive.Status -ne 'Free' -and $missingActive.RequestId -ceq $missingRequestId) 'Missing prior conversation journal leaves the exact global lease blocked.'
+    $missingActive.Status='Free';$missingActive.Outcome='SyntheticTestCleanup';Set-Qwen36LeaseActive -State $missingActive -BasePath $root
+
+    $mismatchConversation=New-Qwen36Conversation -BasePath $root
+    $otherConversation=New-Qwen36Conversation -BasePath $root
+    $mismatchRequestId=[Guid]::NewGuid().ToString('N')
+    $mismatchWorker=Invoke-LeaseWorker -ConversationId $mismatchConversation.Metadata.ConversationId -RequestId $mismatchRequestId -Mode 'AbandonAfterDispatch'
+    Assert-True ($mismatchWorker.Status -eq 'Admitted') 'Identity-mismatch worker acquired and dispatched its synthetic prepared request.'
+    $mismatchActive=Get-Qwen36LeaseActive -BasePath $root
+    $mismatchActive.ConversationId=[string]$otherConversation.Metadata.ConversationId
+    Set-Qwen36LeaseActive -State $mismatchActive -BasePath $root
+    $identityMismatchRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    $identityMismatchActive=Get-Qwen36LeaseActive -BasePath $root
+    Assert-True ($identityMismatchRecovery.Status -eq 'BlockedUnresolved' -and -not [bool]$identityMismatchRecovery.RecoveryVerified -and $identityMismatchActive.Status -ne 'Free' -and $identityMismatchActive.RequestId -ceq $mismatchRequestId) 'Mismatched RequestId/ConversationId identity leaves the global lease blocked.'
+    $identityMismatchActive.Status='Free';$identityMismatchActive.Outcome='SyntheticTestCleanup';Set-Qwen36LeaseActive -State $identityMismatchActive -BasePath $root
+
+    # If the unknown conversation event is appended but metadata persistence fails,
+    # the global lane remains blocked; a later recovery completes metadata idempotently.
+    $persistenceConversation=New-Qwen36Conversation -BasePath $root
+    $persistenceRequestId=[Guid]::NewGuid().ToString('N')
+    $persistenceWorker=Invoke-LeaseWorker -ConversationId $persistenceConversation.Metadata.ConversationId -RequestId $persistenceRequestId -Mode 'AbandonAfterDispatch'
+    Assert-True ($persistenceWorker.Status -eq 'Admitted') 'Persistence-failure worker acquired and dispatched its synthetic prepared request.'
+    $script:realAtomicWriter=(Get-Command Write-Qwen36AtomicJson).ScriptBlock
+    $script:failedMetadataPath=[string]$persistenceConversation.MetadataPath
+    function Write-Qwen36AtomicJson {
+        param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)]$Value)
+        if([string]::Equals($Path,$script:failedMetadataPath,[StringComparison]::OrdinalIgnoreCase)){
+            throw 'Synthetic conversation metadata atomic-persistence failure.'
+        }
+        & $script:realAtomicWriter -Path $Path -Value $Value
+    }
+    $persistenceFailure=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    $persistenceActive=Get-Qwen36LeaseActive -BasePath $root
+    $persistenceIntermediate=Get-Qwen36Conversation -ConversationId $persistenceConversation.Metadata.ConversationId -BasePath $root
+    Assert-True ($persistenceFailure.Status -eq 'BlockedUnresolved' -and -not [bool]$persistenceFailure.RecoveryVerified -and $persistenceActive.Status -eq 'OutcomeUnknown') 'Failed conversation metadata persistence does not release the global lane.'
+    Assert-True ($persistenceIntermediate.Metadata.Status -eq 'RequestPending' -and @($persistenceIntermediate.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $persistenceRequestId}).Count -eq 1) 'The durable unknown event is retained while failed metadata persistence is reported.'
+    Remove-Item Function:\Write-Qwen36AtomicJson -ErrorAction SilentlyContinue
+    Set-Item -Path Function:\Write-Qwen36AtomicJson -Value $script:realAtomicWriter
+    $persistenceRetry=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    $persistenceAfter=Get-Qwen36Conversation -ConversationId $persistenceConversation.Metadata.ConversationId -BasePath $root
+    Assert-True ($persistenceRetry.Status -eq 'BlockedUnresolved' -and [bool]$persistenceRetry.RecoveryVerified -and $persistenceAfter.Metadata.Status -eq 'OutcomeUnknown') 'Retry after persistence failure completes metadata recovery without releasing the unknown lease.'
+    Assert-True (@($persistenceAfter.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $persistenceRequestId}).Count -eq 1) 'Retry after persistence failure does not duplicate the conversation unknown event.'
 
     Assert-True (Test-Qwen36ChatReturnCommand -InputText '/back') 'Chat /back returns to the parent menu.'
     Assert-True (Test-Qwen36ChatReturnCommand -InputText '0') 'Chat 0 is an exact return alias.'

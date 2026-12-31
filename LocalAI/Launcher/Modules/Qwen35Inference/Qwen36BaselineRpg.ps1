@@ -200,9 +200,19 @@ function Invoke-Qwen36RpgTurn {
         SelectionPolicy='Recent24EventsPlusAllCanonicalProjectionSourceReferences'
         RecentHistoryCount=@($packet.History).Count
     }) -OperationId ('rpg-context-packet-'+$turnId) -BasePath $BasePath)
+    $requestId=[Guid]::NewGuid().ToString('N')
+
     try{
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRequestLinked' -Data ([ordered]@{
+        RequestId=$requestId
+        ConversationId=[string]$campaign.Metadata.ConversationId
+        TurnId=$turnId
+        PlayerTurnEventId=[string]$playerEvent.EventId
+        ContextPacketSha256=[string]$packet.PacketSha256
+    }) -OperationId ('rpg-turn-request-link-'+$requestId) -BasePath $BasePath)
         $sendArgs=@{
             ConversationId=[string]$campaign.Metadata.ConversationId
+            RequestIdOverride=$requestId
             UserText=$PlayerText
             StatePath=$StatePath
             ApiBaseUri=$ApiBaseUri
@@ -221,10 +231,41 @@ function Invoke-Qwen36RpgTurn {
     }catch{
         $failure=$_.Exception.Message
         $conversation=Get-Qwen36Conversation -ConversationId ([string]$campaign.Metadata.ConversationId) -BasePath $BasePath
-        if([string]$conversation.Metadata.Status -eq 'OutcomeUnknown'){
-            [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=[string]$conversation.Metadata.LastRequestId;Reason=$failure;NoReplay=$true}) -OperationId ('rpg-turn-unknown-'+$turnId) -BasePath $BasePath)
+        $prepared=@($conversation.Events|Where-Object{
+            $_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        $requestRejected=@($conversation.Events|Where-Object{
+            $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        $requestLink=@((Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath).Events|Where-Object{
+            $_.EventType -eq 'CampaignTurnRequestLinked' -and [string]$_.Data.RequestId -ceq $requestId -and
+            [string]$_.Data.ConversationId -ceq [string]$campaign.Metadata.ConversationId -and
+            [string]$_.Data.TurnId -ceq $turnId -and [string]$_.Data.PlayerTurnEventId -ceq [string]$playerEvent.EventId
+        })
+        $isExactUnknown=(
+            [string]$conversation.Metadata.Status -ceq 'OutcomeUnknown' -and
+            [string]$conversation.Metadata.LastRequestId -ceq $requestId -and
+            $prepared.Count -eq 1 -and $requestLink.Count -eq 1
+        )
+        if($isExactUnknown){
+            [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{
+                TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;RequestId=$requestId
+                ConversationId=[string]$campaign.Metadata.ConversationId;Reason=$failure;NoReplay=$true
+            }) -OperationId ('rpg-turn-unknown-'+$turnId) -BasePath $BasePath)
         }else{
-            [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data ([ordered]@{TurnId=$turnId;PlayerTurnEventId=[string]$playerEvent.EventId;Reason=$failure;NoAutomaticRetry=$true}) -OperationId ('rpg-turn-rejected-'+$turnId) -BasePath $BasePath)
+            $rejectData=[ordered]@{
+                TurnId=$turnId
+                PlayerTurnEventId=[string]$playerEvent.EventId
+                AttemptRequestId=$requestId
+                Reason=$failure
+                NoAutomaticRetry=$true
+                GenerationDispatched=$false
+            }
+            if($requestRejected.Count -eq 1){
+                $rejectData.RequestId=$requestId
+                $rejectData.BlockingLease=$requestRejected[0].Data.BlockingLease
+            }
+            [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignTurnRejected' -Data $rejectData -OperationId ('rpg-turn-rejected-'+$turnId) -BasePath $BasePath)
         }
         throw
     }
@@ -406,13 +447,21 @@ function Assert-Qwen36RpgUnknownOutcomeRequestIdentity {
 function Invoke-Qwen36RpgCampaignControls {
     param([Parameter(Mandatory=$true)][string]$CampaignId,[string]$BasePath='')
     while($true){
+        # Recover or diagnose the global lease before deriving campaign control options.
+        $blockingLease=Get-Qwen36UnresolvedLeaseDisplay -BasePath $BasePath
         $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
         $outcomeUnknown=([string]$campaign.Projection.Status -ceq 'OutcomeUnknown')
         Write-Host ''
         Write-Host 'CAMPAIGN CONTROLS' -ForegroundColor Cyan
         if($outcomeUnknown){
-            Write-Host 'Campaign is paused. No Dalen action is accepted until the unknown outcome is acknowledged.' -ForegroundColor Yellow
-            Write-Host ' 4. Acknowledge unknown outcome without retry'
+            Write-Host 'Campaign is paused. No Dalen action is accepted until the matching turn is acknowledged.' -ForegroundColor Yellow
+            Write-Host ' 4. Acknowledge this campaign turn without retry'
+        }elseif($null -ne $blockingLease){
+            Write-Host ('The shared generation lane is blocked by prior RequestId '+$blockingLease.RequestId+' in conversation '+$blockingLease.ConversationId+'.') -ForegroundColor Yellow
+            Write-Host ('OwnerPid '+$blockingLease.OwnerPid+' | LeaseId '+$blockingLease.LeaseId+' | DispatchId '+$blockingLease.DispatchId+' | '+$blockingLease.Status)
+            Write-Host ('AcquiredAtUtc: '+$blockingLease.AcquiredAtUtc+' | UpdatedAtUtc: '+$blockingLease.UpdatedAtUtc)
+            Write-Host ('Recovery: '+$blockingLease.RecoveryStatus+'. '+$blockingLease.RecoveryReason) -ForegroundColor Yellow
+            Write-Host ' 4. Inspect / acknowledge the blocking request without retry'
         }else{
             Write-Host ' 1. Resume Dalen action / dialogue'
             Write-Host ' 2. Review pending state proposals'
@@ -423,22 +472,53 @@ function Invoke-Qwen36RpgCampaignControls {
         if($choice -ceq '0' -or $choice -ceq '/back'){return 'Back'}
         switch($choice){
             '1' {
-                if($outcomeUnknown){Write-Host 'Resume is unavailable while the request outcome is unknown. Acknowledge without retry first.' -ForegroundColor Yellow;continue}
+                if($outcomeUnknown -or $null -ne $blockingLease){
+                    Write-Host 'Resume is unavailable while a prior request blocks the shared generation lane.' -ForegroundColor Yellow
+                    continue
+                }
                 return 'Resume'
             }
             '2' {
-                if($outcomeUnknown){Write-Host 'Proposal review is unavailable until acknowledgement.' -ForegroundColor Yellow;continue}
+                if($outcomeUnknown -or $null -ne $blockingLease){
+                    Write-Host 'Proposal review is unavailable until the global lease is reconciled.' -ForegroundColor Yellow
+                    continue
+                }
                 Review-Qwen36RpgPendingProposals -CampaignId $CampaignId -BasePath $BasePath
             }
             '3' {
-                if($outcomeUnknown){Write-Host 'Projection rebuild is unavailable until acknowledgement.' -ForegroundColor Yellow;continue}
+                if($outcomeUnknown -or $null -ne $blockingLease){
+                    Write-Host 'Projection rebuild is unavailable until the global lease is reconciled.' -ForegroundColor Yellow
+                    continue
+                }
                 [void](Save-Qwen36RpgCampaignProjection -CampaignId $CampaignId -BasePath $BasePath)
                 Write-Host 'Projection rebuilt from append-only events.' -ForegroundColor Green
             }
             '4' {
                 try{
+                    $blockingLease=Get-Qwen36UnresolvedLeaseDisplay -BasePath $BasePath
                     $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-                    if([string]$campaign.Projection.Status -cne 'OutcomeUnknown'){Write-Host 'No unknown outcome is awaiting acknowledgement.' -ForegroundColor Yellow;continue}
+                    if([string]$campaign.Projection.Status -cne 'OutcomeUnknown'){
+                        if($null -eq $blockingLease){
+                            Write-Host 'No unresolved or blocked global lease is awaiting acknowledgement.' -ForegroundColor Yellow
+                            continue
+                        }
+                        if([string]$blockingLease.Status -cne 'OutcomeUnknown' -or -not [bool]$blockingLease.RecoveryVerified){
+                            Write-Host ('Acknowledgement is unavailable. Recovery status: '+$blockingLease.RecoveryStatus+'. '+$blockingLease.RecoveryReason) -ForegroundColor Red
+                            Write-Host 'The global lease remains blocked. No request was replayed.' -ForegroundColor Yellow
+                            continue
+                        }
+                        Write-Host 'The following prior request is the global blocker. It is not automatically attached to this campaign.' -ForegroundColor Yellow
+                        Write-Host ('RequestId: '+$blockingLease.RequestId)
+                        Write-Host ('ConversationId: '+$blockingLease.ConversationId)
+                        Write-Host ('OwnerPid: '+$blockingLease.OwnerPid+' | LeaseId: '+$blockingLease.LeaseId+' | DispatchId: '+$blockingLease.DispatchId)
+                        Write-Host ('AcquiredAtUtc: '+$blockingLease.AcquiredAtUtc+' | UpdatedAtUtc: '+$blockingLease.UpdatedAtUtc)
+                        $selectedRequestId=Read-Host 'Type the exact blocking RequestId to select it for no-retry acknowledgement'
+                        if($selectedRequestId -cne [string]$blockingLease.RequestId){throw 'Selected RequestId did not match. The campaign and global lease remain unchanged.'}
+                        $globalPhrase=Read-Host 'Type exactly: I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
+                        Resolve-Qwen36ConversationUnknownOutcome -ConversationId ([string]$blockingLease.ConversationId) -ExpectedRequestId ([string]$blockingLease.RequestId) -Confirmation $globalPhrase -BasePath $BasePath
+                        Write-Host 'The blocking request was acknowledged without retry. This campaign was not associated with that prior RequestId.' -ForegroundColor Yellow
+                        return 'Resume'
+                    }
                     $conversationId=[string]$campaign.Metadata.ConversationId
                     $conversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
                     $requestId=Assert-Qwen36RpgUnknownOutcomeRequestIdentity -Campaign $campaign -Conversation $conversation
@@ -451,25 +531,18 @@ function Invoke-Qwen36RpgCampaignControls {
                     $confirmedRequestId=Assert-Qwen36RpgUnknownOutcomeRequestIdentity -Campaign $campaign -Conversation $conversation
                     if($confirmedRequestId -cne $requestId){throw 'RequestId changed during acknowledgement; campaign remains paused.'}
 
-                    Resolve-Qwen36ConversationUnknownOutcome -ConversationId $conversationId -Confirmation $phrase -BasePath $BasePath
+                    Resolve-Qwen36ConversationUnknownOutcome -ConversationId $conversationId -ExpectedRequestId $requestId -Confirmation $phrase -BasePath $BasePath
 
-                    # Do not append CampaignStatusChanged=Active until the same request's conversation acknowledgement is durable.
-                    $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-                    $conversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
-                    $verifiedRequestId=Assert-Qwen36RpgUnknownOutcomeRequestIdentity -Campaign $campaign -Conversation $conversation
-                    $acknowledged=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $requestId -and [bool]$_.Data.NoRetry})
-                    if($verifiedRequestId -cne $requestId -or [string]$conversation.Metadata.Status -cne 'Active' -or $acknowledged.Count -lt 1){
-                        throw 'Matching conversation no-retry acknowledgement is not durable; campaign remains paused.'
-                    }
-                    [void](Write-Qwen36RpgCampaignEvent -CampaignId $CampaignId -EventType 'CampaignStatusChanged' -Data ([ordered]@{Status='Active';Reason='User acknowledged the matching unknown prior outcome without retry.';RequestId=$requestId}) -OperationId ('campaign-unknown-ack-'+$requestId) -BasePath $BasePath)
+                    # Resolver finalizes the campaign only after the same request's conversation
+                    # and global no-retry acknowledgements are both durable.
                     $campaignAfter=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-                    if([string]$campaignAfter.Projection.Status -cne 'Active'){throw 'Campaign did not become Active after the durable matching acknowledgement.'}
+                    if([string]$campaignAfter.Projection.Status -cne 'Active'){throw 'Campaign did not become Active after the durable matching no-retry acknowledgement.'}
                     Write-Host 'Unknown outcome acknowledged. The prior request was not replayed.' -ForegroundColor Yellow
                     return 'Resume'
                 }catch{Write-Host ('Acknowledgement failed: '+$_.Exception.Message) -ForegroundColor Red}
             }
             default {
-                if($outcomeUnknown){Write-Host 'Only the explicit no-retry acknowledgement or return-to-menu route is available.' -ForegroundColor Yellow}
+                if($outcomeUnknown -or $null -ne $blockingLease){Write-Host 'Only the explicit no-retry acknowledgement or return-to-menu route is available.' -ForegroundColor Yellow}
                 else{Write-Host 'Invalid campaign control selection.' -ForegroundColor Yellow}
             }
         }
@@ -481,10 +554,14 @@ function Invoke-Qwen36RpgCampaignConsole {
     $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
     if([int]$campaign.Metadata.ContextTokens -ne [int]$Runtime.ContextTokens){throw 'Campaign context does not match the live Qwen startup context. Open a matching campaign or restart using the campaign profile.'}
     while($true){
+        $blockingLease=Get-Qwen36UnresolvedLeaseDisplay -BasePath $BasePath
         $campaign=Get-Qwen36RpgCampaign -CampaignId $CampaignId -BasePath $BasePath
         Show-Qwen36RpgCampaignState -Campaign $campaign
-        if([string]$campaign.Projection.Status -ceq 'OutcomeUnknown'){
-            Write-Host 'Campaign actions are blocked. Acknowledge the unknown outcome without retry before continuing.' -ForegroundColor Yellow
+        if([string]$campaign.Projection.Status -ceq 'OutcomeUnknown' -or $null -ne $blockingLease){
+            if($null -ne $blockingLease){
+                Write-Host ('Shared generation lease: '+$blockingLease.RequestId+' | '+$blockingLease.Status+' | '+$blockingLease.RecoveryStatus) -ForegroundColor Yellow
+            }
+            Write-Host 'Campaign actions are blocked until the matching prior request is reconciled and, where applicable, explicitly acknowledged without retry.' -ForegroundColor Yellow
             $controlResult=Invoke-Qwen36RpgCampaignControls -CampaignId $CampaignId -BasePath $BasePath
             if($controlResult -ceq 'Back'){return}
             continue
@@ -522,6 +599,10 @@ function Invoke-Qwen36RpgCampaignConsole {
         }catch{
             Write-Progress -Activity 'Qwen RPG turn' -Completed
             Write-Host ('RPG turn stopped: '+$_.Exception.Message) -ForegroundColor Red
+            $blockingLease=Get-Qwen36UnresolvedLeaseDisplay -BasePath $BasePath
+            if($null -ne $blockingLease){
+                Write-Host ('No generation was dispatched for this action. The blocker is prior RequestId '+$blockingLease.RequestId+' in conversation '+$blockingLease.ConversationId+'. Use /menu, then option 4, to inspect and acknowledge that exact request without retry.') -ForegroundColor Yellow
+            }
         }
     }
 }
