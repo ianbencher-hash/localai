@@ -946,7 +946,8 @@ try{
         $afterInvalidRecovery=Get-Qwen36Conversation -ConversationId $fixture.ConversationId -BasePath $fixture.BasePath
         $activeAfterInvalidRecovery=Get-Qwen36LeaseActive -BasePath $fixture.BasePath
         $expectedMetadataStatus='OutcomeUnknown'
-        if($null -ne $case.MetadataStatus){$expectedMetadataStatus=[string]$case.MetadataStatus}
+        $caseMetadataStatusProperty=$case.PSObject.Properties['MetadataStatus']
+        if($null -ne $caseMetadataStatusProperty){$expectedMetadataStatus=[string]$caseMetadataStatusProperty.Value}
         Assert-True ($afterInvalidRecovery.Metadata.Status -eq $expectedMetadataStatus -and
             $activeAfterInvalidRecovery.Status -eq 'OutcomeUnknown' -and $activeAfterInvalidRecovery.RequestId -ceq $fixture.RequestId) ('Malformed '+$case.Name+' evidence does not advance conversation metadata or release the global lease.')
         $competingAdmission=Enter-Qwen36InteractiveLease -ConversationId $fixture.ConversationId -RequestId ([Guid]::NewGuid().ToString('N')) -PayloadSha256 ('f'*64) -BasePath $fixture.BasePath
