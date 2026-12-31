@@ -51,6 +51,18 @@ The old PM_STATE snapshot dated 2026-12-26 is stale for this handover. Do not us
 
 The assistant continuing this record is acting as Project Manager. Do not inherit Implementation's role, departmental status, or continuity counter. PM retains active ownership during departmental pauses and after each department's handoff: assess the evidence, reconcile concurrent workstreams, decide the next authorized gate, maintain the timeline, and keep the PM-to-PM record current. Conversation numbering is continuity metadata only and does not alter project authority or Option C governance.
 
+### 0.4 Recent PM continuity lineage
+
+The available GitHub record shows these recent continuity checkpoints and handoffs:
+
+- **2026-12-30 PM continuity checkpoint** — Issue #35 comment [#8232558786](https://github.com/ianbencher-hash/localai/issues/35#issuecomment-8232558786) records adoption of PM Decision 110 and a live-state reconciliation. It explicitly kept the then-current Jan 3–4 demonstrator target and described PM's next follow-through after v0.1.4 QC. That schedule snapshot was later superseded by the Project Owner's Jan 2 baseline direction; do not revive the old date.
+- **PM continuity chat 14 / PM Decision 118** — Issue #35 comment [#8240234637](https://github.com/ianbencher-hash/localai/issues/35#issuecomment-8240234637) attributes the additional RustingStrata/client lifecycle facts to chat 14 and moves Issue #45 lease recovery ahead of Issue #42 context/KV qualification. This establishes the recovery-first priority and preserves the distinction between the interactive client lease owner and the inference server.
+- **2026-12-31 append-only recovery handover** — Issue #45 comment [#8243630673](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8243630673) explicitly instructed the next PM session to preserve prior incident/source evidence, corrected an Implementation misunderstanding about the required workflow-file edit, and restated the strict Implementation → Engineering → PM CI/package → QC sequence.
+- **2026-12-31 PM-to-PM handover / PR #47** — Issue #35 comment [#8256541055](https://github.com/ianbencher-hash/localai/issues/35#issuecomment-8256541055) announced the first Dec 31 PM handover draft, then at branch head `6fe0777325ffb48e9e6e0faf6bde600cecb54781`. PR #47 is still the same documentation-only handover; subsequent PM updates advanced its branch to the current head recorded in this document.
+- **Current thread: PM continuity chat (18)** — the user explicitly corrected the role/number drift in this conversation. The latest verified source of the current KESTREL-02 gate is Issue #45 and the current exact-head run, not the older handover snapshot.
+
+A repository search found no separate GitHub handover/comment artifacts explicitly labelled PM continuity chats 16 or 17. Do not infer missing chat contents or assign them project authority. The relevant project decisions and current gate evidence are preserved through the linked issue comments and the live exact refs.
+
 ---
 
 ## 1. Executive status — 2026-12-31
