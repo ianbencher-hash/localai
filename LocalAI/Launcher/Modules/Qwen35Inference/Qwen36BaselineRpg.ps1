@@ -1,46 +1,6 @@
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 
-function Add-Qwen36RpgReferencedIds {
-    param([System.Collections.ArrayList]$Target,[hashtable]$Seen,$Records)
-    foreach($record in @($Records)){
-        foreach($sourceId in @(Get-Qwen36RpgField -Object $record -Name 'SourceEventIds' -Default @())){
-            $id=[string]$sourceId
-            if(-not [string]::IsNullOrWhiteSpace($id) -and -not $Seen.ContainsKey($id)){
-                $Seen[$id]=$true
-                [void]$Target.Add($id)
-            }
-        }
-    }
-}
-function Get-Qwen36RpgReferencedSourceEventIds {
-    param([Parameter(Mandatory=$true)]$Projection)
-    $ids=New-Object System.Collections.ArrayList
-    $seen=@{}
-    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Facts)
-    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Credits.Transactions)
-    foreach($balanceSourceId in @($Projection.Credits.BalanceSourceEventIds)){
-        $balanceId=[string]$balanceSourceId
-        if(-not [string]::IsNullOrWhiteSpace($balanceId) -and -not $seen.ContainsKey($balanceId)){$seen[$balanceId]=$true;[void]$ids.Add($balanceId)}
-    }
-    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.CurrentLocation)
-    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Inventory)
-    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Relationships)
-    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.UnresolvedThreads)
-    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.RecentTurns)
-    Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.PendingProposals)
-    if($Projection.NpcKnowledge -is [System.Collections.IDictionary]){
-        foreach($npcName in $Projection.NpcKnowledge.Keys){
-            Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.NpcKnowledge[$npcName])
-        }
-    }else{
-        foreach($property in $Projection.NpcKnowledge.PSObject.Properties){
-            Add-Qwen36RpgReferencedIds -Target $ids -Seen $seen -Records @($property.Value)
-        }
-    }
-    @($ids.ToArray())
-}
-
 function Get-Qwen36RpgContextPacket {
     param([Parameter(Mandatory=$true)]$Campaign,[Parameter(Mandatory=$true)]$CurrentTurnEvent)
     $projection=$Campaign.Projection
@@ -51,7 +11,7 @@ function Get-Qwen36RpgContextPacket {
     $tail=@()
     if($events.Count -le $window){$tail=@($events)}else{$tail=@($events[($events.Count-$window)..($events.Count-1)])}
     $tailIds=@($tail|ForEach-Object{[string]$_.EventId})
-    $referencedIds=@(Get-Qwen36RpgReferencedSourceEventIds -Projection $projection)
+    $referencedIds=@(Get-LocalAIRpgReferencedSourceEventIds -Projection $projection)
     $wanted=@{}
     foreach($id in $tailIds){$wanted[[string]$id]=$true}
     foreach($id in $referencedIds){$wanted[[string]$id]=$true}
@@ -155,9 +115,7 @@ $catalogJson
 
 function Test-Qwen36RpgDalenAgency {
     param([Parameter(Mandatory=$true)][string]$Narration)
-    $pattern='(?i)\bDalen\s+(?:says|said|asks|asked|decides|decided|chooses|chose|moves|moved|walks|walked|runs|ran|takes|took|draws|drew|fires|fired|hands|handed|opens|opened|enters|entered|leaves|left|thinks|thought|feels|felt|wants|wanted|agrees|agreed|attacks|attacked|pays|paid|accepts|accepted)\b'
-    $matches=[regex]::Matches($Narration,$pattern)
-    return [pscustomobject]@{Passed=($matches.Count -eq 0);Matches=@($matches|ForEach-Object{$_.Value})}
+    return Test-LocalAIRpgPlayerAgency -Narration $Narration
 }
 
 function Invoke-Qwen36RpgTurn {

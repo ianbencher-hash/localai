@@ -71,6 +71,31 @@ try {
     Assert-True ($afterCredit.Projection.Credits.BalanceStatus -eq 'Unknown' -and $null -eq $afterCredit.Projection.Credits.Balance) 'A confirmed debit cannot fabricate an opening or current credit balance.'
     Assert-True ($afterCredit.Projection.Credits.NetRecordedMovement -eq -14) 'Known transaction movements aggregate without inventing a balance.'
 
+    $unrelatedPlayerEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='unrelated-player-source';PlayerText='I ask whether the vendor accepts credits.';Actor='UserControlledDalen'}) -OperationId 'unrelated-player-source' -BasePath $root
+    $narrationEvidenceEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'NarrationEvidenceRecorded' -Data ([ordered]@{Narration='Dalen pays the vendor 5 credits for the docking pass.'}) -OperationId 'narration-credit-evidence' -BasePath $root
+    $mixedCreditProposal=[ordered]@{operation='RecordCreditTransaction';data=[ordered]@{Type='Debit';Amount=5;Payer='Dalen';Payee='vendor';Reason='docking pass'};source_event_ids=@([string]$unrelatedPlayerEvent.EventId,[string]$narrationEvidenceEvent.EventId);evidence_quote='Dalen pays the vendor 5 credits for the docking pass'}
+    $mixedCreditStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $mixedCreditProposal -BasePath $root
+    Assert-True ($mixedCreditStored.Status -eq 'Invalid') 'An unrelated PlayerTurnPrepared ID cannot lend player authority to model narration evidence.'
+
+    $negatedPlayerEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='negated-credit-player-source';PlayerText='I did not pay the vendor 5 credits for the docking pass.';Actor='UserControlledDalen'}) -OperationId 'negated-credit-player-source' -BasePath $root
+    $negatedCreditProposal=[ordered]@{operation='RecordCreditTransaction';data=[ordered]@{Type='Debit';Amount=5;Payer='Dalen';Payee='vendor';Reason='docking pass'};source_event_ids=@([string]$negatedPlayerEvent.EventId);evidence_quote='I did not pay the vendor 5 credits for the docking pass'}
+    $negatedCreditStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $negatedCreditProposal -BasePath $root
+    Assert-True ($negatedCreditStored.Status -eq 'Invalid') 'A negated player action cannot be converted into a positive Dalen debit.'
+
+    $uncertainPlayerEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='uncertain-credit-player-source';PlayerText='Maybe I paid the vendor 5 credits for the docking pass.';Actor='UserControlledDalen'}) -OperationId 'uncertain-credit-player-source' -BasePath $root
+    $uncertainCreditProposal=[ordered]@{operation='RecordCreditTransaction';data=[ordered]@{Type='Debit';Amount=5;Payer='Dalen';Payee='vendor';Reason='docking pass'};source_event_ids=@([string]$uncertainPlayerEvent.EventId);evidence_quote='Maybe I paid the vendor 5 credits for the docking pass'}
+    $uncertainCreditStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $uncertainCreditProposal -BasePath $root
+    Assert-True ($uncertainCreditStored.Status -eq 'Invalid') 'An uncertain player action cannot be converted into a Dalen debit.'
+
+    $wrongDirectionProposal=[ordered]@{operation='RecordCreditTransaction';data=[ordered]@{Type='Credit';Amount=5;Payer='Dalen';Payee='vendor';Reason='docking pass'};source_event_ids=@([string]$creditEvent.EventId);evidence_quote='I hand the vendor 5 credits for the docking pass'}
+    $wrongDirectionStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $wrongDirectionProposal -BasePath $root
+    Assert-True ($wrongDirectionStored.Status -eq 'Invalid') 'A Dalen-payer transaction cannot reverse the Debit/Credit direction.'
+
+    $incomingPlayerEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='incoming-credit-player-source';PlayerText='The vendor hands me 5 credits for the docking pass.';Actor='UserControlledDalen'}) -OperationId 'incoming-credit-player-source' -BasePath $root
+    $incomingCreditProposal=[ordered]@{operation='RecordCreditTransaction';data=[ordered]@{Type='Credit';Amount=5;Payer='vendor';Payee='Dalen';Reason='docking pass'};source_event_ids=@([string]$incomingPlayerEvent.EventId);evidence_quote='The vendor hands me 5 credits for the docking pass'}
+    $incomingCreditStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $incomingCreditProposal -BasePath $root
+    Assert-True ($incomingCreditStored.Status -eq 'PendingConfirmation') 'An affirmative user-authored receipt can record a credit paid to Dalen with the correct Credit direction.'
+
     $badProposal=[ordered]@{
         operation='RecordFact'
         data=[ordered]@{FactText='The moon is made of cheese.'}
@@ -111,6 +136,11 @@ try {
     $dalenPosition=[ordered]@{operation='SetCharacterPosition';data=[ordered]@{CharacterName='Dalen';Position='cantina entrance';PresenceStatus='Present'};source_event_ids=@([string]$positionNarrationEvent.EventId);evidence_quote='Mara stands beside the cantina entrance'}
     $dalenPositionInvalid=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $dalenPosition -BasePath $root
     Assert-True ($dalenPositionInvalid.Status -eq 'Invalid') 'Model narration cannot establish Dalen position without a user-authored player-turn source.'
+    $dalenPositionEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='dalen-position-user-turn';PlayerText='I stand beside the cantina entrance.';Actor='UserControlledDalen'}) -OperationId 'dalen-position-user-turn' -BasePath $root
+    $dalenPositionByPlayer=[ordered]@{operation='SetCharacterPosition';data=[ordered]@{CharacterName='Dalen';Position='cantina entrance';PresenceStatus='Present'};source_event_ids=@([string]$dalenPositionEvent.EventId);evidence_quote='I stand beside the cantina entrance'}
+    $dalenPositionStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $dalenPositionByPlayer -BasePath $root
+    Assert-True ($dalenPositionStored.Status -eq 'PendingConfirmation') 'First-person player text can establish Dalen position only when its own exact quote and action support the proposal.'
+
 
     $locationEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='dalen-location-turn';PlayerText='I arrive at the cantina on Ord Mantell.'}) -OperationId 'dalen-location-turn' -BasePath $root
     $locationProposal=[ordered]@{operation='SetCurrentLocation';data=[ordered]@{Location='cantina on Ord Mantell'};source_event_ids=@([string]$locationEvent.EventId);evidence_quote='I arrive at the cantina on Ord Mantell'}
@@ -142,6 +172,17 @@ try {
     Assert-True ($packet.PacketVersion -eq 1 -and $packet.PacketSha256 -match '^[0-9a-f]{64}$') 'Context packet has a version and reproducible SHA-256 identity.'
     Assert-True (@($packet.IncludedSourceEventIds) -contains [string]$turnEvent.EventId) 'Current player-turn source event is included in the prompt source catalogue.'
     Assert-True (@($packet.ReferencedStateSourceEventIds) -contains [string]$playerEvent.EventId -and @($packet.IncludedSourceEventIds) -contains [string]$playerEvent.EventId) 'A source event referenced by canonical inventory state remains included even after leaving the recent 24-event window.'
+    foreach($agedSourceEvent in @($timelineEvent,$positionNarrationEvent,$dalenPositionEvent,$timeEvent)){
+        Assert-True (@($packet.ReferencedStateSourceEventIds) -contains [string]$agedSourceEvent.EventId -and @($packet.IncludedSourceEventIds) -contains [string]$agedSourceEvent.EventId) ('Canonical chronology, character-position and in-world-time evidence remains in the packet after aging: '+[string]$agedSourceEvent.EventId)
+    }
+    $agedTurnRequest=New-LocalAIRpgTurnRequest -Campaign (Get-Qwen36RpgCampaign -CampaignId $id -BasePath $root) -CurrentTurnEvent $turnEvent -ContextPacket $packet -ActorId 'Dalen'
+    foreach($agedSourceEvent in @($timelineEvent,$positionNarrationEvent,$dalenPositionEvent,$timeEvent)){
+        Assert-True (@($agedTurnRequest.SourceEventIds) -contains [string]$agedSourceEvent.EventId -and @($agedTurnRequest.SourceEvents|Where-Object{$_.EventId -ceq [string]$agedSourceEvent.EventId}).Count -eq 1) ('TurnRequest catalogue retains the aged canonical source reference: '+[string]$agedSourceEvent.EventId)
+    }
+    $agedDesk=Get-LocalAIRpgCampaignDesk -CampaignId $id -BasePath $root
+    foreach($agedSourceEvent in @($timelineEvent,$positionNarrationEvent,$dalenPositionEvent,$timeEvent)){
+        Assert-True (@($agedDesk.SourceEventIds) -contains [string]$agedSourceEvent.EventId) ('Campaign Desk retains the aged canonical source reference: '+[string]$agedSourceEvent.EventId)
+    }
     Assert-True ($packet.SystemPrompt.Contains('I pick up the datapad and keep it.') -and $packet.SystemPrompt.Contains([string]$playerEvent.EventId)) 'Older canonical facts retain exact source text and source-event identity in the context catalogue.'
     Assert-True (@($packet.ExcludedSourceEventIds).Count -gt 0) 'Unreferenced older events are excluded from the context packet with an explicit omitted-ID list.'
     Assert-True ($packet.SystemPrompt.Contains('"BalanceStatus":"Known"') -or $packet.SystemPrompt.Contains('BalanceStatus')) 'Context packet includes canonical balance status rather than a guessed value.'
@@ -149,6 +190,10 @@ try {
     # Dalen agency guard rejects model-authored player actions and permits world/NPC narration.
     Assert-True ((Test-Qwen36RpgDalenAgency -Narration 'The dock officer waits for your answer.').Passed) 'Neutral NPC narration passes the agency guard.'
     Assert-True (-not (Test-Qwen36RpgDalenAgency -Narration 'Dalen walks into the cantina and orders a drink.').Passed) 'The agency guard rejects an unstated Dalen action.'
+    Assert-True (-not (Test-Qwen36RpgDalenAgency -Narration 'Dalen nods and follows the vendor.').Passed) 'The agency guard rejects ordinary unlisted third-person actions.'
+    Assert-True (-not (Test-Qwen36RpgDalenAgency -Narration 'You pay the vendor and take the docking pass.').Passed) 'The agency guard rejects second-person actions and decisions.'
+    Assert-True (-not (Test-Qwen36RpgDalenAgency -Narration 'You tell the vendor to wait.').Passed) 'The agency guard rejects second-person player dialogue.'
+    Assert-True ((Test-Qwen36RpgDalenAgency -Narration 'The vendor asks you a question and waits.').Passed) 'The agency guard does not mistake the player as an object of an NPC action.'
 
     # Full Qwen RPG turn loop with synthetic count/completion transports; no network or runtime is used.
     $turnConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 16384 -SystemPrompt 'Synthetic RPG transcript.'

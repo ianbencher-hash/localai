@@ -154,6 +154,43 @@ function Test-LocalAIRpgTextEvidence {
     if([string]::IsNullOrWhiteSpace($Value) -or [string]::IsNullOrWhiteSpace($Quote)){return $false}
     return ($Quote.IndexOf($Value,[System.StringComparison]::OrdinalIgnoreCase) -ge 0)
 }
+function Get-LocalAIRpgAuthoritativePlayerSource {
+    param([Parameter(Mandatory=$true)][array]$Events,[Parameter(Mandatory=$true)][string]$EvidenceQuote)
+    $matches=New-Object System.Collections.ArrayList
+    foreach($event in $Events){
+        if([string](Get-LocalAIRpgField -Object $event -Name 'EventType' -Default '') -cne 'PlayerTurnPrepared'){continue}
+        $playerText=[string](Get-LocalAIRpgField -Object $event.Data -Name 'PlayerText' -Default '')
+        if([string]::IsNullOrWhiteSpace($playerText) -or $playerText.IndexOf($EvidenceQuote,[System.StringComparison]::OrdinalIgnoreCase) -lt 0){continue}
+        $actor=[string](Get-LocalAIRpgField -Object $event.Data -Name 'Actor' -Default '')
+        $actorId=[string](Get-LocalAIRpgField -Object $event.Data -Name 'ActorId' -Default '')
+        if(-not [string]::IsNullOrWhiteSpace($actor) -and $actor -notin @('Dalen','UserControlledDalen','Player','User','UserControlledPlayer')){continue}
+        if(-not [string]::IsNullOrWhiteSpace($actorId) -and $actorId -notin @('Dalen','Player')){continue}
+        [void]$matches.Add($event)
+    }
+    if($matches.Count -eq 1){return $matches[0]}
+    return $null
+}
+
+function Test-LocalAIRpgPlayerActionEvidence {
+    param(
+        [Parameter(Mandatory=$true)]$Event,
+        [string]$EvidenceQuote='',
+        [string]$ActionPattern='',
+        [bool]$AllowUncertainty=$false
+    )
+    $text=[string](Get-LocalAIRpgField -Object $Event.Data -Name 'PlayerText' -Default '')
+    if([string]::IsNullOrWhiteSpace($text)){return $false}
+    if(-not [string]::IsNullOrWhiteSpace($EvidenceQuote) -and $text.IndexOf($EvidenceQuote,[System.StringComparison]::OrdinalIgnoreCase) -lt 0){return $false}
+    $validationText=if([string]::IsNullOrWhiteSpace($EvidenceQuote)){$text}else{$EvidenceQuote}
+    $negationPattern='(?i)\b(?:not|never|no|didn''t|doesn''t|don''t|isn''t|wasn''t|won''t|wouldn''t|can''t|cannot|haven''t|hasn''t|hadn''t)\b'
+    if([regex]::IsMatch($validationText,$negationPattern)){return $false}
+    if(-not $AllowUncertainty){
+        $uncertaintyPattern='(?i)\b(?:maybe|perhaps|possibly|probably|might|could|would|may|if|whether|unsure|uncertain|not\s+sure|think|suppose|seems?)\b'
+        if([regex]::IsMatch($validationText,$uncertaintyPattern)){return $false}
+    }
+    if(-not [string]::IsNullOrWhiteSpace($ActionPattern) -and -not [regex]::IsMatch($validationText,$ActionPattern)){return $false}
+    return $true
+}
 function Test-LocalAIRpgStateProposal {
     param([Parameter(Mandatory=$true)]$Proposal,[Parameter(Mandatory=$true)][array]$Events,[Parameter(Mandatory=$true)]$Projection)
     $op=[string](Get-LocalAIRpgField -Object $Proposal -Name 'Operation' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'operation' -Default ''))
@@ -176,13 +213,16 @@ function Test-LocalAIRpgStateProposal {
         foreach($event in $matched){if((Get-LocalAIRpgSourceText -Event $event).IndexOf($quote,[StringComparison]::OrdinalIgnoreCase) -ge 0){$found=$true}}
         if(-not $found){[void]$errors.Add('Evidence quote does not occur in any cited source event.')}
     }
+    $playerAuthoritySource=$null
+    if(-not [string]::IsNullOrWhiteSpace($quote)){$playerAuthoritySource=Get-LocalAIRpgAuthoritativePlayerSource -Events @($matched.ToArray()) -EvidenceQuote $quote}
     if($null -ne $data){
         switch($op){
             'SetCurrentLocation' {
                 $location=[string](Get-LocalAIRpgField $data 'Location' '')
                 if([string]::IsNullOrWhiteSpace($location)){[void]$errors.Add('Location is required.')}
                 elseif(-not (Test-LocalAIRpgTextEvidence -Value $location -Quote $quote)){[void]$errors.Add('Location must occur in the exact cited source quote.')}
-                if(@($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('Current location requires an explicit user-authored player-turn source; model narration cannot move Dalen.')}
+                if($null -eq $playerAuthoritySource){[void]$errors.Add('Current location evidence must be quoted from the exact authoritative PlayerTurnPrepared source; model narration cannot move Dalen.')}
+                elseif(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote -ActionPattern '(?i)\b(?:I|Dalen)\s+(?:am|was|arrive(?:d)?|enter(?:ed)?|leave|left|walk(?:ed)?|move(?:d)?|travel(?:ed|led)?|go|went|come|came|stay(?:ed)?|remain(?:ed)?|stand|stood)\b')){[void]$errors.Add('Current location requires an affirmative, non-negated and non-uncertain player action in that same source event.')}
             }
             'SetCurrentInWorldTime' {
                 $time=[string](Get-LocalAIRpgField $data 'TimeText' '')
@@ -209,19 +249,43 @@ function Test-LocalAIRpgStateProposal {
                 $presence=[string](Get-LocalAIRpgField $data 'PresenceStatus' 'Present')
                 if([string]::IsNullOrWhiteSpace($character) -or [string]::IsNullOrWhiteSpace($position)){[void]$errors.Add('CharacterName and Position are required.')}
                 if($presence -notin @('Present','Absent','Uncertain')){[void]$errors.Add('PresenceStatus must be Present, Absent or Uncertain.')}
-                if(-not (Test-LocalAIRpgTextEvidence -Value $character -Quote $quote) -or -not (Test-LocalAIRpgTextEvidence -Value $position -Quote $quote)){[void]$errors.Add('Character name and position must occur in the exact cited source quote.')}
-                if($character -ieq 'Dalen' -and @($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('Dalen position can only be sourced from the user-authored player turn, not model narration.')}
+                if(($character -ine 'Dalen' -and -not (Test-LocalAIRpgTextEvidence -Value $character -Quote $quote)) -or -not (Test-LocalAIRpgTextEvidence -Value $position -Quote $quote)){[void]$errors.Add('Character name (when not the player character) and position must occur in the exact cited source quote.')}
+                if($character -ieq 'Dalen'){
+                    if($null -eq $playerAuthoritySource){[void]$errors.Add('Dalen position evidence must be quoted from the exact authoritative PlayerTurnPrepared source, not model narration.')}
+                    elseif(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote -ActionPattern '(?i)\b(?:I|Dalen)\s+(?:(?:am|was)\s+(?:at|in|inside|near|beside|by)\b|(?:stand|stood|sit|sat|wait|waited|remain|remained|stay|stayed|move|moved|walk|walked|arrive|arrived|enter|entered|leave|left)\b)' -AllowUncertainty ($presence -eq 'Uncertain')){[void]$errors.Add('Dalen position must be stated by the player in the same source event; negation is never accepted and uncertainty must remain explicitly Uncertain.')}
+                }
             }
             'SetCreditsBalance' {
                 if(-not (Test-LocalAIRpgHasField -Object $data -Name 'Balance')){[void]$errors.Add('Balance field is required.')}
                 else{try{$rawBalance=Get-LocalAIRpgField $data 'Balance';$b=ConvertTo-LocalAIRpgDecimal -Value $rawBalance -FieldName 'Balance';if($b -lt 0){[void]$errors.Add('Balance cannot be negative.')};if(-not (Test-LocalAIRpgTextEvidence -Value ([string]$rawBalance) -Quote $quote)){[void]$errors.Add('Balance value must occur in the exact cited source quote.')}}catch{[void]$errors.Add($_.Exception.Message)}}
+                if($null -eq $playerAuthoritySource){[void]$errors.Add('A Dalen credit balance must be quoted from the exact authoritative PlayerTurnPrepared source.')}
+                elseif(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote)){[void]$errors.Add('A Dalen credit balance cannot be established from negated or uncertain player text.')}
             }
             'RecordCreditTransaction' {
                 if([string](Get-LocalAIRpgField $data 'Type' '') -notin @('Debit','Credit')){[void]$errors.Add('Transaction Type must be Debit or Credit.')}
                 try{$rawAmount=Get-LocalAIRpgField $data 'Amount';$a=ConvertTo-LocalAIRpgDecimal -Value $rawAmount -FieldName 'Transaction Amount';if($a -le 0){[void]$errors.Add('Transaction amount must be positive.')};if(-not (Test-LocalAIRpgTextEvidence -Value ([string]$rawAmount) -Quote $quote)){[void]$errors.Add('Transaction amount must occur in the exact cited source quote.')}}catch{[void]$errors.Add($_.Exception.Message)}
                 foreach($f in @('Payer','Payee','Reason')){if([string]::IsNullOrWhiteSpace([string](Get-LocalAIRpgField $data $f ''))){[void]$errors.Add($f+' is required.')}}
-                foreach($f in @('Payee','Reason')){$v=[string](Get-LocalAIRpgField $data $f '');if(-not [string]::IsNullOrWhiteSpace($v) -and -not (Test-LocalAIRpgTextEvidence -Value $v -Quote $quote)){[void]$errors.Add($f+' must occur in the exact cited source quote.')}}
-                if([string](Get-LocalAIRpgField $data 'Payer' '') -ieq 'Dalen' -and @($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('A Dalen-paid transaction requires an explicit user-authored player-turn source.')}
+                foreach($f in @('Payee','Reason')){
+                    $v=[string](Get-LocalAIRpgField $data $f '')
+                    if($f -eq 'Payee' -and $v -ieq 'Dalen'){continue}
+                    if(-not [string]::IsNullOrWhiteSpace($v) -and -not (Test-LocalAIRpgTextEvidence -Value $v -Quote $quote)){[void]$errors.Add($f+' must occur in the exact cited source quote.')}
+                }
+                $payer=[string](Get-LocalAIRpgField $data 'Payer' '')
+                $payee=[string](Get-LocalAIRpgField $data 'Payee' '')
+                $transactionType=[string](Get-LocalAIRpgField $data 'Type' '')
+                if($payer -ieq 'Dalen' -or $payee -ieq 'Dalen'){
+                    if($null -eq $playerAuthoritySource){[void]$errors.Add('A Dalen-controlled credit transaction must quote the exact authoritative PlayerTurnPrepared source; model narration cannot establish it.')}
+                    elseif($payer -ieq 'Dalen' -and $payee -ieq 'Dalen'){[void]$errors.Add('Dalen cannot be both payer and payee in one credit transaction.')}
+                    elseif($payer -ieq 'Dalen'){
+                        if($transactionType -cne 'Debit'){[void]$errors.Add('A Dalen-paid transfer must be recorded as a Debit.')}
+                        $outboundPattern='(?i)\b(?:I|Dalen)\s+(?:hand|hands|handed|give|gives|gave|pay|pays|paid|spend|spends|spent|transfer|transfers|transferred|buy|buys|bought|purchase|purchases|purchased|send|sends|sent)\b'
+                        if(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote -ActionPattern $outboundPattern)){[void]$errors.Add('A Dalen debit requires an affirmative outbound payment/transfer action in the same player source event.')}
+                    }else{
+                        if($transactionType -cne 'Credit'){[void]$errors.Add('A transfer paid to Dalen must be recorded as a Credit.')}
+                        $inboundPattern='(?i)\b(?:I|Dalen)\s+(?:receive|receives|received|get|gets|got|earn|earns|earned|collect|collects|collected|accept|accepts|accepted)\b|\b[A-Za-z][A-Za-z''-]*\s+(?:give|gives|gave|hand|hands|handed|pay|pays|paid)\s+(?:me|Dalen)\b'
+                        if(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote -ActionPattern $inboundPattern)){[void]$errors.Add('A Dalen credit requires an affirmative receipt action in the same player source event.')}
+                    }
+                }
                 if([string](Get-LocalAIRpgField $data 'Type' '') -eq 'Debit' -and [string]$Projection.Credits.BalanceStatus -eq 'Known'){
                     try{if((ConvertTo-LocalAIRpgDecimal -Value (Get-LocalAIRpgField $data 'Amount') -FieldName 'Transaction Amount') -gt [decimal]$Projection.Credits.Balance){[void]$errors.Add('Debit exceeds the confirmed current credit balance.')}}catch{}
                 }
@@ -232,7 +296,10 @@ function Test-LocalAIRpgStateProposal {
                 elseif(-not (Test-LocalAIRpgTextEvidence -Value $itemName -Quote $quote)){[void]$errors.Add('Inventory item name must occur in the exact cited source quote.')}
                 try{$q=[int](Get-LocalAIRpgField $data 'Quantity');if($q -lt 1 -or $q -gt 1000000){[void]$errors.Add('Quantity must be 1..1,000,000.')}}catch{[void]$errors.Add('Quantity must be an integer.')}
                 if([string](Get-LocalAIRpgField $data 'Owner' '') -notin @('Dalen','NPC','World','Unknown')){[void]$errors.Add('Owner must be Dalen, NPC, World or Unknown.')}
-                if([string](Get-LocalAIRpgField $data 'Owner' '') -ieq 'Dalen' -and @($matched|Where-Object{$_.EventType -eq 'PlayerTurnPrepared'}).Count -lt 1){[void]$errors.Add('Dalen inventory ownership requires explicit user-authored player-turn evidence.')}
+                if([string](Get-LocalAIRpgField $data 'Owner' '') -ieq 'Dalen'){
+                    if($null -eq $playerAuthoritySource){[void]$errors.Add('Dalen inventory ownership must quote the exact authoritative PlayerTurnPrepared source.')}
+                    elseif(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote -ActionPattern '(?i)\b(?:I|Dalen)\s+(?:pick(?:ed)?\s+up|take|takes|took|grab|grabs|grabbed|keep|keeps|kept|carry|carries|carried|own|owns|owned|receive|receives|received|equip|equips|equipped)\b')){[void]$errors.Add('Dalen inventory ownership requires an affirmative pickup or possession action in the same player source event.')}
+                }
             }
             'RecordNpcKnowledge' {
                 foreach($f in @('NpcName','Statement')){
@@ -381,12 +448,56 @@ function Write-LocalAIRpgCampaignEvent {
     }finally{if($held){try{$mutex.ReleaseMutex()}catch{}};$mutex.Dispose()}
 }
 
+function Write-LocalAIRpgExecutionEvent {
+    param(
+        [Parameter(Mandatory=$true)][string]$CampaignId,
+        [Parameter(Mandatory=$true)][string]$EventType,
+        [Parameter(Mandatory=$true)]$Data,
+        [Parameter(Mandatory=$true)][string]$OperationId,
+        [string]$BasePath=''
+    )
+    if([string]::IsNullOrWhiteSpace($OperationId)){throw 'Execution journal OperationId cannot be blank.'}
+    $paths=Get-LocalAIRpgCampaignPaths -CampaignId $CampaignId -BasePath $BasePath
+    if(-not(Test-Path -LiteralPath $paths.MetadataPath -PathType Leaf)){throw 'Cannot append execution journal data for a missing campaign.'}
+    $mutex=New-Object System.Threading.Mutex($false,('Local\LocalAI.Baseline.RPG.Execution.'+$CampaignId))
+    $held=$false
+    try{
+        try{$held=$mutex.WaitOne(15000)}catch [System.Threading.AbandonedMutexException]{$held=$true}
+        if(-not $held){throw 'Timed out waiting for campaign execution-journal mutex.'}
+        $payload=[ordered]@{}
+        if($Data -is [System.Collections.IDictionary]){foreach($key in $Data.Keys){$payload[[string]$key]=$Data[$key]}}
+        else{foreach($property in $Data.PSObject.Properties){$payload[[string]$property.Name]=$property.Value}}
+        $payload.OperationId=$OperationId
+        $operationHash=Get-LocalAIRpgSha256Text -Text (ConvertTo-LocalAIRpgCompactJson -Value $payload)
+        $matches=@(Read-LocalAIRpgEventLog -Path $paths.ExecutionPath|Where-Object{[string](Get-LocalAIRpgField -Object $_.Data -Name 'OperationId' -Default '') -ceq $OperationId})
+        if($matches.Count -gt 1){throw ('Execution OperationId appears more than once: '+$OperationId)}
+        if($matches.Count -eq 1){
+            $prior=$matches[0]
+            $priorData=[ordered]@{}
+            foreach($property in $prior.Data.PSObject.Properties){if($property.Name -cne 'OperationPayloadSha256'){$priorData[$property.Name]=$property.Value}}
+            if([string]$prior.EventType -cne $EventType -or (Get-LocalAIRpgSha256Text -Text (ConvertTo-LocalAIRpgCompactJson -Value $priorData)) -cne $operationHash){throw ('Execution OperationId reused with different data: '+$OperationId)}
+            return $prior
+        }
+        $payload.OperationPayloadSha256=$operationHash
+        return Write-LocalAIRpgAppendOnlyEvent -Path $paths.ExecutionPath -EventType $EventType -Data $payload
+    }finally{if($held){try{$mutex.ReleaseMutex()}catch{}};$mutex.Dispose()}
+}
+
 function Write-LocalAIRpgExecutionProvenance {
-    param([Parameter(Mandatory=$true)][string]$CampaignId,[Parameter(Mandatory=$true)]$Provenance,[string]$EventType='ExecutionProvenanceRecorded',[string]$BasePath='')
+    param(
+        [Parameter(Mandatory=$true)][string]$CampaignId,
+        [Parameter(Mandatory=$true)]$Provenance,
+        [string]$EventType='ExecutionProvenanceRecorded',
+        [string]$BasePath='',
+        [string]$OperationId='',
+        [string]$AtUtc=''
+    )
     $paths=Get-LocalAIRpgCampaignPaths -CampaignId $CampaignId -BasePath $BasePath
     if(-not(Test-Path -LiteralPath $paths.MetadataPath -PathType Leaf)){throw 'Cannot record execution provenance for a missing campaign.'}
-    $data=[ordered]@{Mode=[string](Get-LocalAIRpgField $Provenance 'Mode' '');ModelId=[string](Get-LocalAIRpgField $Provenance 'ModelId' '');RuntimeId=[string](Get-LocalAIRpgField $Provenance 'RuntimeId' '');Role=[string](Get-LocalAIRpgField $Provenance 'Role' '');Roles=@(Get-LocalAIRpgField $Provenance 'Roles' @());ContextTokens=(Get-LocalAIRpgField $Provenance 'ContextTokens' $null);ContextProfileId=[string](Get-LocalAIRpgField $Provenance 'ContextProfileId' '');TurnId=[string](Get-LocalAIRpgField $Provenance 'TurnId' '');RequestId=[string](Get-LocalAIRpgField $Provenance 'RequestId' '');Timings=(Get-LocalAIRpgField $Provenance 'Timings' $null);InputTokens=(Get-LocalAIRpgField $Provenance 'InputTokens' $null);OutputTokens=(Get-LocalAIRpgField $Provenance 'OutputTokens' $null);FinishReason=[string](Get-LocalAIRpgField $Provenance 'FinishReason' '');HttpStatus=(Get-LocalAIRpgField $Provenance 'HttpStatus' $null);ContextBudget=(Get-LocalAIRpgField $Provenance 'ContextBudget' $null);PipelineRunId=[string](Get-LocalAIRpgField $Provenance 'PipelineRunId' '');PipelineRunJsonPath=[string](Get-LocalAIRpgField $Provenance 'PipelineRunJsonPath' '');AtUtc=[DateTime]::UtcNow.ToString('o')}
-    return Write-LocalAIRpgAppendOnlyEvent -Path $paths.ExecutionPath -EventType $EventType -Data $data
+    $at=if([string]::IsNullOrWhiteSpace($AtUtc)){[DateTime]::UtcNow.ToString('o')}else{$AtUtc}
+    $data=[ordered]@{Mode=[string](Get-LocalAIRpgField $Provenance 'Mode' '');ModelId=[string](Get-LocalAIRpgField $Provenance 'ModelId' '');RuntimeId=[string](Get-LocalAIRpgField $Provenance 'RuntimeId' '');Role=[string](Get-LocalAIRpgField $Provenance 'Role' '');Roles=@(Get-LocalAIRpgField $Provenance 'Roles' @());ContextTokens=(Get-LocalAIRpgField $Provenance 'ContextTokens' $null);ContextProfileId=[string](Get-LocalAIRpgField $Provenance 'ContextProfileId' '');TurnId=[string](Get-LocalAIRpgField $Provenance 'TurnId' '');RequestId=[string](Get-LocalAIRpgField $Provenance 'RequestId' '');Timings=(Get-LocalAIRpgField $Provenance 'Timings' $null);InputTokens=(Get-LocalAIRpgField $Provenance 'InputTokens' $null);OutputTokens=(Get-LocalAIRpgField $Provenance 'OutputTokens' $null);FinishReason=[string](Get-LocalAIRpgField $Provenance 'FinishReason' '');HttpStatus=(Get-LocalAIRpgField $Provenance 'HttpStatus' $null);ContextBudget=(Get-LocalAIRpgField $Provenance 'ContextBudget' $null);PipelineRunId=[string](Get-LocalAIRpgField $Provenance 'PipelineRunId' '');PipelineRunJsonPath=[string](Get-LocalAIRpgField $Provenance 'PipelineRunJsonPath' '');AtUtc=$at}
+    if([string]::IsNullOrWhiteSpace($OperationId)){return Write-LocalAIRpgAppendOnlyEvent -Path $paths.ExecutionPath -EventType $EventType -Data $data}
+    return Write-LocalAIRpgExecutionEvent -CampaignId $CampaignId -EventType $EventType -Data $data -OperationId $OperationId -BasePath $BasePath
 }
 function Get-LocalAIRpgExecutionProvenance {
     param([Parameter(Mandatory=$true)][string]$CampaignId,[string]$BasePath='')
@@ -419,6 +530,9 @@ function Get-LocalAIRpgReferencedSourceEventIds {
         if(-not [string]::IsNullOrWhiteSpace($balanceId) -and -not $seen.ContainsKey($balanceId)){$seen[$balanceId]=$true;[void]$ids.Add($balanceId)}
     }
     Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.CurrentLocation)
+    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.CurrentInWorldTime)
+    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Chronology)
+    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.CharacterPositions)
     Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Inventory)
     Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Relationships)
     Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.UnresolvedThreads)
@@ -515,12 +629,48 @@ function Get-LocalAIRpgCampaignList {
     @($items.ToArray())
 }
 function Store-LocalAIRpgStateProposal {
-    param([string]$CampaignId,$Proposal,[string]$BasePath='')
+    param([string]$CampaignId,$Proposal,[string]$BasePath='',[string]$ProposalId='',[string]$OperationId='',[string]$CreatedAtUtc='')
     $c=Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+    $requestedOperation=[string](Get-LocalAIRpgField -Object $Proposal -Name 'Operation' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'operation' -Default ''))
+    $requestedData=Get-LocalAIRpgField -Object $Proposal -Name 'Data' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'data' -Default $null)
+    $requestedSources=@(Get-LocalAIRpgField -Object $Proposal -Name 'SourceEventIds' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'source_event_ids' -Default @()))
+    $requestedQuote=[string](Get-LocalAIRpgField -Object $Proposal -Name 'EvidenceQuote' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'evidence_quote' -Default ''))
+    if(-not [string]::IsNullOrWhiteSpace($ProposalId)){
+        if($ProposalId -notmatch '^[0-9a-fA-F]{32}
+function Confirm-LocalAIRpgStateProposal {
+    param([string]$CampaignId,[string]$ProposalId,[string]$Confirmation,[string]$BasePath='')
+    if($Confirmation -cne 'CONFIRM'){throw 'Type exactly CONFIRM to apply this proposal.'}
+    $c=Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+    $matches=@($c.Projection.PendingProposals|Where-Object{[string]$_.ProposalId -ceq $ProposalId -and [string]$_.Status -eq 'PendingConfirmation'})
+    if($matches.Count -ne 1){throw 'No valid pending proposal with that ID exists.'}
+    $p=$matches[0];$v=Test-LocalAIRpgStateProposal -Proposal ([ordered]@{Operation=$p.Operation;Data=$p.Data;SourceEventIds=$p.SourceEventIds;EvidenceQuote=$p.EvidenceQuote}) -Events $c.Events -Projection $c.Projection
+    if(-not $v.Valid){throw ('Proposal no longer passes deterministic validation: '+(@($v.Errors)-join '; '))}
+    [void](Write-LocalAIRpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalCommitted' -Data ([ordered]@{ProposalId=$ProposalId;Proposal=$p;ConfirmedAtUtc=[DateTime]::UtcNow.ToString('o');ConfirmedBy='User'}) -OperationId ('proposal-committed-'+$ProposalId) -BasePath $BasePath)
+    Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+}
+function Reject-LocalAIRpgStateProposal {
+    param([string]$CampaignId,[string]$ProposalId,[string]$Reason='Rejected by user.',[string]$BasePath='')
+    [void](Write-LocalAIRpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalRejected' -Data ([ordered]@{ProposalId=$ProposalId;Reason=$Reason;RejectedAtUtc=[DateTime]::UtcNow.ToString('o')}) -OperationId ('proposal-rejected-'+$ProposalId) -BasePath $BasePath)
+    Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+}
+){throw 'Stable RPG ProposalId is malformed.'}
+        $existingEvents=@($c.Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $ProposalId})
+        if($existingEvents.Count -gt 1){throw ('Stable ProposalId appears more than once in the campaign ledger: '+$ProposalId)}
+        if($existingEvents.Count -eq 1){
+            $existing=$existingEvents[0].Data.Proposal
+            if([string]$existing.Operation -cne $requestedOperation -or
+               (ConvertTo-LocalAIRpgCompactJson -Value $existing.Data) -cne (ConvertTo-LocalAIRpgCompactJson -Value $requestedData) -or
+               (ConvertTo-LocalAIRpgCompactJson -Value @($existing.SourceEventIds)) -cne (ConvertTo-LocalAIRpgCompactJson -Value $requestedSources) -or
+               [string]$existing.EvidenceQuote -cne $requestedQuote){throw ('Stable ProposalId was reused with different proposal content: '+$ProposalId)}
+            return [pscustomobject]$existing
+        }
+    }
     $v=Test-LocalAIRpgStateProposal -Proposal $Proposal -Events $c.Events -Projection $c.Projection
-    $id=[Guid]::NewGuid().ToString('N')
-    $record=[ordered]@{ProposalId=$id;Operation=$v.Operation;Data=$v.Data;SourceEventIds=$v.SourceEventIds;EvidenceQuote=$v.EvidenceQuote;Status=$(if($v.Valid){'PendingConfirmation'}else{'Invalid'});RequiresUserConfirmation=$true;ValidationErrors=@($v.Errors);CreatedAtUtc=[DateTime]::UtcNow.ToString('o');UpdatedAtUtc=[DateTime]::UtcNow.ToString('o');StatusReason=''}
-    [void](Write-LocalAIRpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalStored' -Data ([ordered]@{Proposal=$record}) -OperationId ('proposal-stored-'+$id) -BasePath $BasePath)
+    $id=if([string]::IsNullOrWhiteSpace($ProposalId)){[Guid]::NewGuid().ToString('N')}else{$ProposalId.ToLowerInvariant()}
+    $at=if([string]::IsNullOrWhiteSpace($CreatedAtUtc)){[DateTime]::UtcNow.ToString('o')}else{$CreatedAtUtc}
+    $record=[ordered]@{ProposalId=$id;Operation=$v.Operation;Data=$v.Data;SourceEventIds=$v.SourceEventIds;EvidenceQuote=$v.EvidenceQuote;Status=$(if($v.Valid){'PendingConfirmation'}else{'Invalid'});RequiresUserConfirmation=$true;ValidationErrors=@($v.Errors);CreatedAtUtc=$at;UpdatedAtUtc=$at;StatusReason=''}
+    $operation=if([string]::IsNullOrWhiteSpace($OperationId)){'proposal-stored-'+$id}else{$OperationId}
+    [void](Write-LocalAIRpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalStored' -Data ([ordered]@{Proposal=$record}) -OperationId $operation -BasePath $BasePath)
     [pscustomobject]$record
 }
 function Confirm-LocalAIRpgStateProposal {

@@ -182,6 +182,58 @@ try{
     Assert-CrossMode ([string]$desk.Credits.BalanceStatus -ceq 'Unknown') 'Read-only Campaign Desk preserves Unknown balance.'
     Assert-CrossMode (@($desk.SourceEventIds|Where-Object{[string]$_ -ceq [string]$qwenPlayerEvent.EventId}).Count -eq 1) 'Campaign Desk exposes source-event references.'
     Assert-CrossMode (@($journal|Where-Object{$_.EventType -eq 'StateProposalCommitted'}).Count -eq 1) 'Read-only Session Journal exposes explicit proposal commitment.'
+    # Durable completion intent must allow recovery without asking the model to replay.
+    function New-CrossModeRecoveryFixture {
+        param([string]$Name,[string]$Root)
+        $campaign=New-LocalAIRpgCampaign -CampaignName $Name -ConversationId ('recovery-'+[Guid]::NewGuid().ToString('N')) -BasePath $Root -ExecutionProvenance ([ordered]@{Mode='Synthetic';ModelId='Synthetic';RuntimeId='Synthetic';Role='RPG Recovery Test';Roles=@('RPG Recovery Test')})
+        $turnId=[Guid]::NewGuid().ToString('N')
+        $playerText='I hand the vendor 5 credits for the docking pass and ask for a printed receipt.'
+        $event=Write-LocalAIRpgCampaignEvent -CampaignId $campaign.Metadata.CampaignId -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId=$turnId;PlayerText=$playerText;Actor='UserControlledDalen';ActorId='Dalen'}) -OperationId ('recovery-player-'+$turnId) -BasePath $Root
+        $campaign=Get-LocalAIRpgCampaign -CampaignId $campaign.Metadata.CampaignId -BasePath $Root
+        $packet=[pscustomobject]@{PacketSha256=(Get-LocalAIRpgSha256Text -Text ('recovery-'+$turnId));IncludedSourceEventIds=@($campaign.Events|ForEach-Object{[string]$_.EventId})}
+        $request=New-LocalAIRpgTurnRequest -Campaign $campaign -CurrentTurnEvent $event -ContextPacket $packet -ActorId 'Dalen'
+        $transaction=New-CrossModeProposal -EventId $event.EventId -Quote 'I hand the vendor 5 credits for the docking pass'
+        $fact=[pscustomobject][ordered]@{Operation='RecordFact';Data=[pscustomobject][ordered]@{FactText='printed receipt'};SourceEventIds=@([string]$event.EventId);EvidenceQuote='ask for a printed receipt'}
+        $result=New-LocalAIRpgTurnResult -TurnId $turnId -Narration 'The vendor places the docking pass and a printed receipt on the counter.' -StateProposals @($transaction,$fact)
+        $execution=[ordered]@{Mode='Synthetic';ModelId='Synthetic';RuntimeId='Synthetic';Role='RPG Recovery Test';Roles=@('RPG Recovery Test');Timings=[ordered]@{TotalMilliseconds=1};InputTokens=20;OutputTokens=10}
+        return [pscustomobject]@{Campaign=$campaign;TurnId=$turnId;Event=$event;Request=$request;Result=$result;Execution=$execution}
+    }
+
+    $afterEventFixture=New-CrossModeRecoveryFixture -Name 'Crash after completion event' -Root $tempRoot
+    $afterEventFault={
+        param($Phase,$Index)
+        if([string]$Phase -ceq 'AfterCampaignTurnCompleted'){throw 'Synthetic interruption after CampaignTurnCompleted.'}
+    }
+    Assert-CrossModeThrows {
+        Complete-LocalAIRpgTurnResult -CampaignId $afterEventFixture.Campaign.Metadata.CampaignId -TurnRequest $afterEventFixture.Request -TurnResult $afterEventFixture.Result -RequestId 'recovery-after-event' -ExecutionProvenance $afterEventFixture.Execution -BasePath $tempRoot -FaultInjector $afterEventFault
+    } 'Fault injection stops after the campaign completion event.'
+    $afterEventPartial=Get-LocalAIRpgCampaign -CampaignId $afterEventFixture.Campaign.Metadata.CampaignId -BasePath $tempRoot
+    Assert-CrossMode (@($afterEventPartial.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted' -and [string]$_.Data.TurnId -ceq $afterEventFixture.TurnId}).Count -eq 1 -and $afterEventPartial.Projection.PendingProposals.Count -eq 0) 'The after-event interruption fixture records exactly one completion event and no proposals yet.'
+    $afterEventRecovered=Complete-LocalAIRpgTurnResult -CampaignId $afterEventFixture.Campaign.Metadata.CampaignId -TurnId $afterEventFixture.TurnId -BasePath $tempRoot
+    $afterEventFinal=Get-LocalAIRpgCampaign -CampaignId $afterEventFixture.Campaign.Metadata.CampaignId -BasePath $tempRoot
+    $afterEventExecution=@($afterEventFinal.ExecutionProvenance.Events|Where-Object{$_.EventType -eq 'ExecutionProvenanceRecorded' -and [string]$_.Data.TurnId -ceq $afterEventFixture.TurnId})
+    $afterEventProposals=@($afterEventFinal.Projection.PendingProposals|Where-Object{@($_.SourceEventIds) -contains [string]$afterEventFixture.Event.EventId})
+    Assert-CrossMode (@($afterEventFinal.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted' -and [string]$_.Data.TurnId -ceq $afterEventFixture.TurnId}).Count -eq 1) 'Retry after the completion-event interruption does not duplicate the completed turn.'
+    Assert-CrossMode ($afterEventProposals.Count -eq 2 -and $afterEventExecution.Count -eq 1) 'Retry recovers both proposals and exactly one matching execution-provenance record.'
+
+    $midProposalFixture=New-CrossModeRecoveryFixture -Name 'Crash midway through proposals' -Root $tempRoot
+    $midProposalFault={
+        param($Phase,$Index)
+        if([string]$Phase -ceq 'AfterProposalStored' -and [int]$Index -eq 0){throw 'Synthetic interruption after the first stored proposal.'}
+    }
+    Assert-CrossModeThrows {
+        Complete-LocalAIRpgTurnResult -CampaignId $midProposalFixture.Campaign.Metadata.CampaignId -TurnRequest $midProposalFixture.Request -TurnResult $midProposalFixture.Result -RequestId 'recovery-mid-proposal' -ExecutionProvenance $midProposalFixture.Execution -BasePath $tempRoot -FaultInjector $midProposalFault
+    } 'Fault injection stops midway through proposal storage.'
+    $midProposalPartial=Get-LocalAIRpgCampaign -CampaignId $midProposalFixture.Campaign.Metadata.CampaignId -BasePath $tempRoot
+    $partialProposals=@($midProposalPartial.Projection.PendingProposals|Where-Object{@($_.SourceEventIds) -contains [string]$midProposalFixture.Event.EventId})
+    Assert-CrossMode ($partialProposals.Count -eq 1) 'The midway interruption leaves exactly the first proposal stored.'
+    $firstStableProposalId=[string]$partialProposals[0].ProposalId
+    $midProposalRecovered=Complete-LocalAIRpgTurnResult -CampaignId $midProposalFixture.Campaign.Metadata.CampaignId -TurnId $midProposalFixture.TurnId -BasePath $tempRoot
+    $midProposalFinal=Get-LocalAIRpgCampaign -CampaignId $midProposalFixture.Campaign.Metadata.CampaignId -BasePath $tempRoot
+    $finalProposals=@($midProposalFinal.Projection.PendingProposals|Where-Object{@($_.SourceEventIds) -contains [string]$midProposalFixture.Event.EventId})
+    $finalExecution=@($midProposalFinal.ExecutionProvenance.Events|Where-Object{$_.EventType -eq 'ExecutionProvenanceRecorded' -and [string]$_.Data.TurnId -ceq $midProposalFixture.TurnId})
+    Assert-CrossMode ($finalProposals.Count -eq 2 -and @($finalProposals|Where-Object{$_.ProposalId -ceq $firstStableProposalId}).Count -eq 1) 'Recovery preserves the stable first ProposalId and adds exactly one second proposal.'
+    Assert-CrossMode (@($midProposalFinal.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted' -and [string]$_.Data.TurnId -ceq $midProposalFixture.TurnId}).Count -eq 1 -and $finalExecution.Count -eq 1) 'Mid-proposal recovery ends with one completed turn and one execution-provenance record.'
     Write-Host 'LOCALAI RPG CROSS-MODE TESTS PASS' -ForegroundColor Green
     Write-Host ('LOCALAI_RPG_CROSSMODE_ASSERTION_COUNT: '+$script:assertions)
 }catch{
