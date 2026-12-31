@@ -290,19 +290,21 @@ try {
     $mismatchCampaign=New-Qwen36RpgCampaign -CampaignName 'Request identity mismatch fixture' -ConversationId $mismatchConversation.Metadata.ConversationId -ContextTokens 16384 -BasePath $root
     [void](Write-Qwen36RpgCampaignEvent -CampaignId $mismatchCampaign.Metadata.CampaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{RequestId='campaign-request-old';NoReplay=$true}) -OperationId 'mismatch-unknown-event' -BasePath $root)
 
+    $matchingRequestId='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
     $matchingConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 16384
     $matchingCampaign=New-Qwen36RpgCampaign -CampaignName 'Matching request acknowledgement fixture' -ConversationId $matchingConversation.Metadata.ConversationId -ContextTokens 16384 -BasePath $root
     $matchingTurnId='77777777777747778777777777777777'
     $matchingPlayerTurn=Write-Qwen36RpgCampaignEvent -CampaignId $matchingCampaign.Metadata.CampaignId -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId=$matchingTurnId;TurnNumber=1;PlayerText='Synthetic matching request.';Actor='UserControlledDalen'}) -OperationId 'matching-player-turn' -BasePath $root
-    [void](Write-Qwen36RpgCampaignEvent -CampaignId $matchingCampaign.Metadata.CampaignId -EventType 'CampaignTurnRequestLinked' -Data ([ordered]@{RequestId='matching-request-id';ConversationId=[string]$matchingCampaign.Metadata.ConversationId;TurnId=$matchingTurnId;PlayerTurnEventId=[string]$matchingPlayerTurn.EventId}) -OperationId 'matching-request-link' -BasePath $root)
-    [void](Write-Qwen36RpgCampaignEvent -CampaignId $matchingCampaign.Metadata.CampaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{RequestId='matching-request-id';NoReplay=$true;TurnId=$matchingTurnId;PlayerTurnEventId=[string]$matchingPlayerTurn.EventId}) -OperationId 'matching-unknown-event' -BasePath $root)
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $matchingCampaign.Metadata.CampaignId -EventType 'CampaignTurnRequestLinked' -Data ([ordered]@{RequestId=$matchingRequestId;ConversationId=[string]$matchingCampaign.Metadata.ConversationId;TurnId=$matchingTurnId;PlayerTurnEventId=[string]$matchingPlayerTurn.EventId}) -OperationId 'matching-request-link' -BasePath $root)
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $matchingCampaign.Metadata.CampaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{RequestId=$matchingRequestId;NoReplay=$true;TurnId=$matchingTurnId;PlayerTurnEventId=[string]$matchingPlayerTurn.EventId}) -OperationId 'matching-unknown-event' -BasePath $root)
 
+    $recoveryRequestId='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
     $recoveryConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 16384
     $recoveryCampaign=New-Qwen36RpgCampaign -CampaignName 'Durable acknowledgement recovery fixture' -ConversationId $recoveryConversation.Metadata.ConversationId -ContextTokens 16384 -BasePath $root
     $recoveryTurnId='88888888888848888888888888888888'
     $recoveryPlayerTurn=Write-Qwen36RpgCampaignEvent -CampaignId $recoveryCampaign.Metadata.CampaignId -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId=$recoveryTurnId;TurnNumber=1;PlayerText='Synthetic recovery request.';Actor='UserControlledDalen'}) -OperationId 'recovery-player-turn' -BasePath $root
-    [void](Write-Qwen36RpgCampaignEvent -CampaignId $recoveryCampaign.Metadata.CampaignId -EventType 'CampaignTurnRequestLinked' -Data ([ordered]@{RequestId='recovery-request-id';ConversationId=[string]$recoveryCampaign.Metadata.ConversationId;TurnId=$recoveryTurnId;PlayerTurnEventId=[string]$recoveryPlayerTurn.EventId}) -OperationId 'recovery-request-link' -BasePath $root)
-    [void](Write-Qwen36RpgCampaignEvent -CampaignId $recoveryCampaign.Metadata.CampaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{RequestId='recovery-request-id';NoReplay=$true;TurnId=$recoveryTurnId;PlayerTurnEventId=[string]$recoveryPlayerTurn.EventId}) -OperationId 'recovery-unknown-event' -BasePath $root)
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $recoveryCampaign.Metadata.CampaignId -EventType 'CampaignTurnRequestLinked' -Data ([ordered]@{RequestId=$recoveryRequestId;ConversationId=[string]$recoveryCampaign.Metadata.ConversationId;TurnId=$recoveryTurnId;PlayerTurnEventId=[string]$recoveryPlayerTurn.EventId}) -OperationId 'recovery-request-link' -BasePath $root)
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $recoveryCampaign.Metadata.CampaignId -EventType 'CampaignTurnOutcomeUnknown' -Data ([ordered]@{RequestId=$recoveryRequestId;NoReplay=$true;TurnId=$recoveryTurnId;PlayerTurnEventId=[string]$recoveryPlayerTurn.EventId}) -OperationId 'recovery-unknown-event' -BasePath $root)
 
 
     # An ordinary-chat lease blocks a separate RPG campaign without being
@@ -460,10 +462,14 @@ try {
     $script:fakeRpgConversation=$null
     $script:resolveCallCount=0
     $script:consoleDisplayLines=New-Object System.Collections.ArrayList
+    $script:resolverCalls=New-Object System.Collections.ArrayList
     function Get-Qwen36Conversation {param([string]$ConversationId,[string]$BasePath='') return $script:fakeRpgConversation}
     function Resolve-Qwen36ConversationUnknownOutcome {
         param([string]$ConversationId,[string]$Confirmation,[string]$BasePath='',[string]$ExpectedRequestId='')
         $script:resolveCallCount++
+        [void]$script:resolverCalls.Add([pscustomobject]@{
+            ConversationId=$ConversationId;ExpectedRequestId=$ExpectedRequestId;Confirmation=$Confirmation
+        })
         if($Confirmation -cne 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'){throw 'Synthetic acknowledgement phrase mismatch.'}
         $requestId=[string]$script:fakeRpgConversation.Metadata.LastRequestId
         if(-not [string]::IsNullOrWhiteSpace($ExpectedRequestId) -and $requestId -cne $ExpectedRequestId){
@@ -493,7 +499,15 @@ try {
     function Read-Host {
         param([string]$Prompt)
         [void]$script:consoleReadPrompts.Add($Prompt)
-        if($script:consoleInputQueue.Count -eq 0){throw ('Unexpected prompt in OutcomeUnknown test: '+$Prompt)}
+        if($script:consoleInputQueue.Count -eq 0){
+            $acknowledgementFailures=@($script:consoleDisplayLines|Where-Object{$_ -like 'Acknowledgement failed:*'})
+            $lastAcknowledgementFailure=if($acknowledgementFailures.Count -gt 0){[string]$acknowledgementFailures[-1]}else{'<none captured>'}
+            $resolverEvidence=@($script:resolverCalls|ForEach-Object{
+                'ConversationId='+[string]$_.ConversationId+'; ExpectedRequestId='+[string]$_.ExpectedRequestId
+            }) -join ' | '
+            if([string]::IsNullOrWhiteSpace($resolverEvidence)){$resolverEvidence='<mock not invoked>'}
+            throw ('Unexpected prompt in OutcomeUnknown test: '+$Prompt+'; resolver invocation count='+[string]$script:resolveCallCount+'; calls=['+$resolverEvidence+']; caught acknowledgement diagnostic=['+$lastAcknowledgementFailure+']')
+        }
         return [string]$script:consoleInputQueue.Dequeue()
     }
     function Write-Host {
@@ -518,53 +532,65 @@ try {
     $script:consoleReadPrompts=New-Object System.Collections.ArrayList
     $script:consoleDisplayLines.Clear()
     $script:resolveCallCount=0
+    $script:resolverCalls.Clear()
     $mismatchReturn=Invoke-Qwen36RpgCampaignControls -CampaignId $mismatchCampaign.Metadata.CampaignId -BasePath $root
     $mismatchAfter=Get-Qwen36RpgCampaign -CampaignId $mismatchCampaign.Metadata.CampaignId -BasePath $root
     Assert-True ($mismatchReturn -ceq 'Back') 'Mismatched RequestId control stays paused until the user exits.'
-    Assert-True ($script:resolveCallCount -eq 0) 'Mismatched RequestId does not call the shared resolver.'
+    Assert-True ($script:resolveCallCount -eq 0 -and $script:resolverCalls.Count -eq 0) 'Mismatched RequestId does not call the shared resolver.'
     Assert-True (@($script:consoleReadPrompts|Where-Object{$_ -like 'Type exactly:*'}).Count -eq 0) 'Mismatched RequestId is rejected before acknowledgement is solicited.'
     Assert-True ($mismatchAfter.Projection.Status -ceq 'OutcomeUnknown') 'Mismatched RequestId leaves the campaign OutcomeUnknown.'
     Assert-True (@($mismatchAfter.Events|Where-Object{$_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 0) 'Mismatched RequestId does not append CampaignStatusChanged=Active.'
 
     $script:fakeRpgConversation=[pscustomobject]@{
-        Metadata=[pscustomobject]@{Status='OutcomeUnknown';LastRequestId='matching-request-id'}
+        Metadata=[pscustomobject]@{Status='OutcomeUnknown';LastRequestId=$matchingRequestId}
         Events=@(
-            [pscustomobject]@{Sequence=1;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='RequestPending';RequestId='matching-request-id'}}
-            [pscustomobject]@{Sequence=2;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='OutcomeUnknown';RequestId='matching-request-id'}}
+            [pscustomobject]@{Sequence=1;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='RequestPending';RequestId=$matchingRequestId}}
+            [pscustomobject]@{Sequence=2;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='OutcomeUnknown';RequestId=$matchingRequestId}}
         )
     }
     $script:consoleInputQueue=New-Object System.Collections.Queue
     $script:consoleInputQueue.Enqueue('4')
     $script:consoleInputQueue.Enqueue('I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT')
     $script:consoleReadPrompts=New-Object System.Collections.ArrayList
+    $script:consoleDisplayLines.Clear()
     $script:resolveCallCount=0
+    $script:resolverCalls.Clear()
     $matchingReturn=Invoke-Qwen36RpgCampaignControls -CampaignId $matchingCampaign.Metadata.CampaignId -BasePath $root
     $matchingAfter=Get-Qwen36RpgCampaign -CampaignId $matchingCampaign.Metadata.CampaignId -BasePath $root
-    $matchingAck=@($script:fakeRpgConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq 'matching-request-id'})
+    $matchingAck=@($script:fakeRpgConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $matchingRequestId})
     Assert-True ($matchingReturn -ceq 'Resume' -and $matchingAfter.Projection.Status -ceq 'Active') 'Matching RequestId acknowledgement activates campaign after conversation acknowledgement.'
-    Assert-True ($script:resolveCallCount -eq 1 -and $matchingAck.Count -eq 1) 'Matching RequestId produces one durable no-retry acknowledgement.'
-    Assert-True ([string](@($matchingAfter.Events|Where-Object{$_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active'})[-1].Data.RequestId) -ceq 'matching-request-id') 'Campaign Active event uses the same acknowledged RequestId.'
+    Assert-True (@($script:consoleDisplayLines|Where-Object{$_ -like 'Acknowledgement failed:*'}).Count -eq 0) 'Matching RequestId acknowledgement completes without a caught resolver/finalizer error.'
+    Assert-True ($script:resolveCallCount -eq 1 -and $script:resolverCalls.Count -eq 1 -and
+        [string]$script:resolverCalls[0].ExpectedRequestId -ceq $matchingRequestId -and
+        [string]$script:resolverCalls[0].ConversationId -ceq [string]$matchingCampaign.Metadata.ConversationId) 'Matching RequestId invokes the resolver exactly once with the expected request and conversation IDs.'
+    Assert-True ($matchingAck.Count -eq 1) 'Matching RequestId produces one durable no-retry acknowledgement.'
+    Assert-True ([string](@($matchingAfter.Events|Where-Object{$_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active'})[-1].Data.RequestId) -ceq $matchingRequestId) 'Campaign Active event uses the same acknowledged RequestId.'
 
     # Simulate a crash after conversation acknowledgement is durable but before campaign activation.
     $script:fakeRpgConversation=[pscustomobject]@{
-        Metadata=[pscustomobject]@{Status='Active';LastRequestId='recovery-request-id'}
+        Metadata=[pscustomobject]@{Status='Active';LastRequestId=$recoveryRequestId}
         Events=@(
-            [pscustomobject]@{Sequence=1;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='RequestPending';RequestId='recovery-request-id'}}
-            [pscustomobject]@{Sequence=2;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='OutcomeUnknown';RequestId='recovery-request-id'}}
-            [pscustomobject]@{Sequence=3;EventType='RequestOutcomeUnknownAcknowledged';Data=[pscustomobject]@{RequestId='recovery-request-id';NoRetry=$true}}
-            [pscustomobject]@{Sequence=4;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='Active';RequestId='recovery-request-id'}}
+            [pscustomobject]@{Sequence=1;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='RequestPending';RequestId=$recoveryRequestId}}
+            [pscustomobject]@{Sequence=2;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='OutcomeUnknown';RequestId=$recoveryRequestId}}
+            [pscustomobject]@{Sequence=3;EventType='RequestOutcomeUnknownAcknowledged';Data=[pscustomobject]@{RequestId=$recoveryRequestId;NoRetry=$true}}
+            [pscustomobject]@{Sequence=4;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='Active';RequestId=$recoveryRequestId}}
         )
     }
     $script:consoleInputQueue=New-Object System.Collections.Queue
     $script:consoleInputQueue.Enqueue('4')
     $script:consoleInputQueue.Enqueue('I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT')
     $script:consoleReadPrompts=New-Object System.Collections.ArrayList
+    $script:consoleDisplayLines.Clear()
     $script:resolveCallCount=0
+    $script:resolverCalls.Clear()
     $recoveryReturn=Invoke-Qwen36RpgCampaignControls -CampaignId $recoveryCampaign.Metadata.CampaignId -BasePath $root
     $recoveryAfter=Get-Qwen36RpgCampaign -CampaignId $recoveryCampaign.Metadata.CampaignId -BasePath $root
-    $recoveryAck=@($script:fakeRpgConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq 'recovery-request-id'})
+    $recoveryAck=@($script:fakeRpgConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $recoveryRequestId})
     Assert-True ($recoveryReturn -ceq 'Resume' -and $recoveryAfter.Projection.Status -ceq 'Active') 'Crash recovery activates campaign after matching durable acknowledgement.'
-    Assert-True ($script:resolveCallCount -eq 1 -and $recoveryAck.Count -eq 1) 'Crash recovery is idempotent and does not append a duplicate acknowledgement.'
+    Assert-True ($script:resolveCallCount -eq 1 -and $script:resolverCalls.Count -eq 1 -and
+        [string]$script:resolverCalls[0].ExpectedRequestId -ceq $recoveryRequestId -and
+        [string]$script:resolverCalls[0].ConversationId -ceq [string]$recoveryCampaign.Metadata.ConversationId) 'Crash recovery invokes the resolver exactly once with the expected request and conversation IDs.'
+    Assert-True ($recoveryAck.Count -eq 1) 'Crash recovery is idempotent and does not append a duplicate acknowledgement.'
 
     Remove-Item Function:\Read-Host -ErrorAction SilentlyContinue
     Remove-Item Function:\Write-Host -ErrorAction SilentlyContinue
