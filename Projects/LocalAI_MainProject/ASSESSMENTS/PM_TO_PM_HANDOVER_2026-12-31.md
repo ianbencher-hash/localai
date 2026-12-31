@@ -56,7 +56,7 @@ The current work divides into two independent active Option C streams:
 | Workstream | Current exact candidate | Current owner / gate | PM interpretation |
 |---|---|---|---|
 | Shared RPG core, dual-mode, controlled Windows CI | b84c7c7e4055907740e10ec390a98e5c1d4c1e56 | Engineering PASS; PM-controlled tag/CI-package acceptance next | Engineering passed the exact workflow-only head in Issue #40 comment #8256539472. PM tag is not yet created; no CI or package run yet. |
-| V0.1.6 abandoned-lease recovery | e5d48951ffb8b67a8d00af4ec730a4bac201354e | Implementation correction requested after Engineering CHANGES REQUESTED | KESTREL-01 mostly addressed; KESTREL-02 still blocks lease release correctness. No CI or package run for e5d. |
+| V0.1.6 abandoned-lease recovery | 440b58a0d91872632d41d8b224be094d39e80b36 | Engineering PASS; PM-controlled V0.1.6 Windows CI/package acceptance next | KESTREL-01 through KESTREL-04 source-review findings addressed at this head. Dedicated tag-triggered workflow not yet run; no Windows/test/package PASS for 440b. |
 | Earlier V0.1.6 package QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47, tag -02 | Independent QC, Issue #46 | This is a separate immutable source/package review. Do not silently retarget it to e5d. |
 | Player-Defined New Game | Design proposal in Issue #40 | Design complete; PM timeline disposition recorded | Accepted as the next post-shared-core RPG increment, deferred from the Jan 2 baseline. No implementation authority. |
 
@@ -312,11 +312,40 @@ No workflow, tag, package, manifest, installer, rollback, runtime, target, campa
 
 Implementation must return exact SHA, parent, one-commit compare, complete changed-path list, focused diff and a KESTREL-02 evidence map. Then stop for a fresh independent Engineering review of that exact new SHA. Neither Engineering's earlier PASS for 28a nor its review of e5d extends to a new correction commit.
 
-### 4.5 Remaining Option C sequence for this stream
+### 4.5 KESTREL-04 correction and Engineering PASS
 
-Implementation correction → fresh Engineering exact-head PASS → PM-controlled exact-head Windows PowerShell 5.1 CI/package run → PM exact artifact/package audit and PASS → fresh independent QC on that exact new source/package → final PM disposition.
+Implementation's KESTREL-03 structure repair at `a6cc764bd3d1cbb1184d1b2e400b7dea477b0fc9` was followed by Engineering CHANGES REQUESTED for KESTREL-04. Engineering identified that the prepared-only acquired-lease path explicitly allowed prior Active metadata with no status event, but then called the Active-status helper without its narrow prior-request-identity allowance. The exact finding is recorded at [comment #8257351869](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257351869).
 
-The Issue #46 QC of source 28a may finish independently, but its report cannot stand in for the QC review of any later KESTREL-02-corrected package. Keep the two review tracks separately pinned.
+Implementation corrected the prepared-request branch at:
+
+- Branch: `v016-kestrel-fixture-line-ending-20261231`
+- Exact candidate: `440b58a0d91872632d41d8b224be094d39e80b36`
+- Direct parent: `a6cc764bd3d1cbb1184d1b2e400b7dea477b0fc9`
+- Direct-parent compare: one commit ahead, zero behind, exactly two changed paths:
+  - `LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1` (+10/-1)
+  - `Tests/Baseline/Test-Qwen36ChatPersistence.ps1` (+25/-1)
+
+Engineering returned PASS for the exact 440b SHA in [comment #8257583528](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257583528). The review verified that prior-identity repair is enabled only after acquired-lease/request-evidence validation and only for Active metadata with no request-specific status event. Metadata and one unique Active event are read back before global rejection/lease release. The fault-injection test checks blocked recovery when the status append fails, then successful retry with one Active event. The five-path PM allowlist is preserved; no workflow/package files changed.
+
+This remains source review only. The new failure/retry test is present but has not been run. Windows PowerShell 5.1 parsing, synthetic execution, Actions CI and package build are NOT run for 440b.
+
+### 4.6 PM exact-head Windows CI/package gate — KESTREL-04
+
+PM independently re-fetched the branch head, commit metadata and direct-parent compare. No push-triggered Actions run or commit status check exists for exact SHA 440b.
+
+The correct workflow is `.github/workflows/test-rpg-demo-v016.yml`, blob `b81e2573a5ab4d46cd67d7272ba53ea3829f0a24` at candidate 440b. It checks out exact `${{ github.sha }}` and is triggered by a push tag matching `v0.1.6-pm-ci-*`. It runs:
+
+1. Windows PowerShell 5.1 parsing for the lease/chat/RPG/test/package scripts, including the two changed paths.
+2. Kestrel closed-world fixture provenance and byte/hash guard.
+3. Chat/persistence and RPG synthetic tests.
+4. Isolated V0.1.6 package tests.
+5. Hash-closed V0.1.6 package build and ZIP/receipt artifact upload.
+
+The previous immutable tags `v0.1.6-pm-ci-20261231-01` and `-02` exist. The next unused controlled tag is `v0.1.6-pm-ci-20261231-03`, which must resolve to exact reviewed SHA `440b58a0d91872632d41d8b224be094d39e80b36`. PM recorded this gate and its scope in [Issue #45 comment #8257660877](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257660877).
+
+**Next PM action:** Project Owner creates/pushes the controlled tag from GitHub Desktop on the V0.1.6 candidate commit. PM then verifies tag target, push event, run/head SHA, each step and test output, artifact identity, manifest/receipt linkage, ZIP integrity and payload/support hashes. PM records PASS or CHANGES REQUESTED against exact 440b and its produced artifact. Independent QC for 440b may be commissioned only after PM PASS.
+
+The separate Issue #46 QC remains pinned to source `28a505138fb5a8f37846adf3ee8cac156d3ede47`, tag `v0.1.6-pm-ci-20261231-02`, run `52969327754` and artifact `18332156083`. Do not redirect that assignment to 440b; QC of the new candidate is a later, separate gate.
 
 No target-side retry, inference, installation, runtime restart, conversation/campaign mutation, RAG, benchmark rerun, merge or release is authorized by these source-review assignments.
 
@@ -489,9 +518,9 @@ All source and workflow changes described above are GitHub-side work. They do no
 
 | ID | Work / owner | Exact pin | Next required action | Stop condition |
 |---|---|---|---|---|
-| A | Shared RPG core — Engineering | b84c7c7e4055907740e10ec390a98e5c1d4c1e56; parent b98f9da4ac6b881af39be66bc762961814f37e16 | Independent exact-head review; explicit PASS or CHANGES REQUESTED | Stop at Engineering result. No tag/CI before PASS. |
-| B | V0.1.6 KESTREL-02 — Implementation | e5d48951ffb8b67a8d00af4ec730a4bac201354e; parent 36daaa51ab04e08c33bd4282cede0ba2d1de0cd0 | Implement exact-once Active status-event verification/repair in five permitted paths; hand exact child SHA to Engineering | Stop for fresh Engineering review. No PM CI/package or QC yet. |
-| C | V0.1.6 earlier package — Independent QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47; tag -02; run #52969327754; artifact #18332156083 | Complete only the exact Issue #46 scope and report PASS / CONDITIONAL PASS / BLOCKED | Do not retarget to e5d or authorize install/release. |
+| A | Shared RPG core — PM | b84c7c7e4055907740e10ec390a98e5c1d4c1e56; parent b98f9da4ac6b881af39be66bc762961814f37e16 | Owner creates/pushes `rpg-shared-core-pm-ci-20261231-01` at exact b84; PM audits Windows run and BaselineDemo ZIP/receipt | No QC before exact-head PM PASS. Do not tag main or repoint protected branches. |
+| B | V0.1.6 KESTREL-04 — PM | 440b58a0d91872632d41d8b224be094d39e80b36; parent a6cc764bd3d1cbb1184d1b2e400b7dea477b0fc9 | Owner creates/pushes `v0.1.6-pm-ci-20261231-03` at exact 440b; PM audits Windows parse, synthetic tests and hash-closed V0.1.6 package/receipt | No QC of 440b before exact-head PM PASS. Keep Issue #46 pinned to 28a / -02. |
+| C | V0.1.6 earlier package — Independent QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47; tag -02; run #52969327754; artifact #18332156083 | Complete only the exact Issue #46 scope and report PASS / CONDITIONAL PASS / BLOCKED | Do not retarget to 440b or authorize install/release. |
 | D | New Game — PM roadmap / future Implementation | Design handoff 2026-12-31; PM disposition #8256435509 | No implementation now. After shared-core final disposition, PM performs fresh source preflight and issues separate bounded implementation order | Do not add to Jan 2 or current shared-core corrections. |
 | E | Qwen context/KV — PM hold | Issue #42; one verified 64K completion, 128K target unqualified | Resume only after lease recovery disposition and new admission checks | No inference/context/KV changes while held. |
 | F | Integrated Jan 2 baseline — PM | Owner direction and latest PM status | Prioritize only work that can clear the exact Option C gates in time; report actual demonstrated capabilities | Do not re-date or claim incomplete components as delivered. |
@@ -500,13 +529,13 @@ All source and workflow changes described above are GitHub-side work. They do no
 
 ## 11. Next PM responsibilities
 
-1. Track Engineering's exact review of shared-core workflow commit b84. If PASS, create/push the named controlled tag only after verifying the branch still points to the exact reviewed SHA, then audit the resulting Windows run and package.
-2. Track the KESTREL-02 Implementation return on Issue #45. Re-fetch its exact source commit and compare before commissioning fresh Engineering review.
-3. Keep QC Issue #46 open on its original immutable 28a / -02 / run / artifact scope. Record its actual verdict when returned.
-4. After shared-core source/package review, PM should decide whether the shared RPG slice is accepted for the demonstrator and whether any target-side validation is separately authorized.
-5. Only after that final disposition should PM schedule the player-defined New Game increment. Do not let the design's visible value disguise its larger cross-adapter persistence/test surface.
-6. Keep Issue #42 paused until the lease-recovery gate and fresh target-admission conditions are satisfied.
-7. Refresh this handover or create a successor when any exact candidate, review verdict, timeline decision or authority boundary changes.
+1. After the already-recorded Engineering PASS on b84, obtain the owner's controlled tag `rpg-shared-core-pm-ci-20261231-01` at that exact SHA, then complete the fresh Windows CI/BaselineDemo package artifact audit and PM disposition.
+2. After the KESTREL-04 Engineering PASS on 440b, obtain the owner's controlled tag `v0.1.6-pm-ci-20261231-03` at that exact SHA, then complete the dedicated Windows CI/V0.1.6 artifact audit and PM disposition.
+3. Keep QC Issue #46 open on its original immutable 28a / -02 / run / artifact scope. Record its actual verdict when returned. Commission a separate QC review for 440b only after PM PASS on its exact artifact.
+4. Keep the two active CI/package workstreams separate: different branch heads, tag prefixes, workflows, test suites and package artifacts. Reconcile both results into PM final project status without combining source or QC pins.
+5. After shared-core final disposition, PM should schedule and separately commission the player-defined New Game increment. Keep it outside the Jan 2 baseline.
+6. Keep Issue #42 paused until lease-recovery PM/QC disposition and fresh target-admission conditions are satisfied.
+7. Refresh this handover when either exact tag/run/artifact, verdict, timeline decision or authority boundary changes.
 
 PM owns these follow-through actions even when no department is currently implementing.
 
@@ -536,6 +565,11 @@ PM owns these follow-through actions even when no department is currently implem
 - [Implementation KESTREL-01 return #8256155893](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8256155893)
 - [Engineering KESTREL-02 CHANGES REQUESTED #8256212612](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8256212612)
 - [PM return to Implementation #8256434847](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8256434847)
+- [Implementation KESTREL-03 source repair #8257143127](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257143127)
+- [Engineering KESTREL-03 CHANGES REQUESTED #8257351869](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257351869)
+- [Implementation KESTREL-04 return #8257489634](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257489634)
+- [Engineering KESTREL-04 PASS #8257583528](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257583528)
+- [PM CI/package gate #8257660877](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257660877)
 - [Independent QC Issue #46](https://github.com/ianbencher-hash/localai/issues/46)
 
 ### Qwen profile qualification
