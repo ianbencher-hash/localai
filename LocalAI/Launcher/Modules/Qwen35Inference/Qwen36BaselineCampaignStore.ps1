@@ -453,12 +453,13 @@ function Complete-Qwen36RpgCampaignUnknownAcknowledgement {
     if([string]$conversation.Metadata.LastRequestId -cne $RequestId -or [string]$conversation.Metadata.Status -cne 'Active'){
         throw 'Conversation metadata does not identify the exact acknowledged RequestId as Active; campaign acknowledgement is not applied.'
     }
-    $acknowledged=@($conversation.Events|Where-Object{
-        $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
-        $_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and $rid -ceq $RequestId -and
-        $null -ne $_.Data.PSObject.Properties['NoRetry'] -and [bool]$_.Data.NoRetry
-    })
-    if($acknowledged.Count -ne 1){throw 'Matching conversation no-retry acknowledgement is not durable exactly once.'}
+    # This helper is a release boundary in its own right. Do not rely on callers
+    # having validated the conversation: require the shared strict Boolean and
+    # Pending -> OutcomeUnknown -> acknowledgement -> Active history.
+    $statusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $RequestId
+    if($statusHistory.ActiveEvents.Count -ne 1){
+        throw 'Campaign reactivation requires exactly one durable matching Active status event after a valid no-retry acknowledgement.'
+    }
     $links=@($campaign.Events|Where-Object{
         $_.EventType -eq 'CampaignTurnRequestLinked' -and [string]$_.Data.RequestId -ceq $RequestId -and [string]$_.Data.ConversationId -ceq $ConversationId
     })

@@ -369,6 +369,10 @@ try {
     $linkedAfterUnknown=Get-Qwen36RpgCampaign -CampaignId $linkedCampaign.Metadata.CampaignId -BasePath $root
     $linkedUnknown=@($linkedAfterUnknown.Events|Where-Object{$_.EventType -eq 'CampaignTurnOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $linkedRequestId})
     Assert-True ($linkedUnknown.Count -eq 1 -and [string]$linkedUnknown[0].Data.TurnId -ceq $linkedTurnId -and [string]$linkedUnknown[0].Data.PlayerTurnEventId -ceq [string]$linkedPlayerTurn.EventId) 'Exact campaign linkage creates one idempotent unknown event for the matching turn only.'
+    [void](Add-Qwen36ConversationEvent -ConversationId $linkedConversation.Metadata.ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{RequestId=$linkedRequestId;UserText='Synthetic linked player turn.';RequestSha256=('a'*64)}) -BasePath $root)
+    Set-Qwen36ConversationStatus -ConversationId $linkedConversation.Metadata.ConversationId -Status 'RequestPending' -Reason 'Synthetic linked request prepared.' -RequestId $linkedRequestId -BasePath $root
+    [void](Add-Qwen36ConversationEvent -ConversationId $linkedConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknown' -Data ([ordered]@{RequestId=$linkedRequestId;Reason='Synthetic linked request outcome is unknown.'}) -BasePath $root)
+    Set-Qwen36ConversationStatus -ConversationId $linkedConversation.Metadata.ConversationId -Status 'OutcomeUnknown' -Reason 'Synthetic linked request outcome is unknown.' -RequestId $linkedRequestId -BasePath $root
     [void](Add-Qwen36ConversationEvent -ConversationId $linkedConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{RequestId=$linkedRequestId;NoRetry=$true}) -BasePath $root)
     Set-Qwen36ConversationStatus -ConversationId $linkedConversation.Metadata.ConversationId -Status 'Active' -Reason 'Synthetic exact linked acknowledgement.' -RequestId $linkedRequestId -BasePath $root
     [void](Complete-Qwen36RpgCampaignUnknownAcknowledgement -ConversationId ([string]$linkedConversation.Metadata.ConversationId) -RequestId $linkedRequestId -BasePath $root)
@@ -376,6 +380,66 @@ try {
     $linkedAfterAck=Get-Qwen36RpgCampaign -CampaignId $linkedCampaign.Metadata.CampaignId -BasePath $root
     $linkedActiveEvents=@($linkedAfterAck.Events|Where-Object{$_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active' -and [string]$_.Data.RequestId -ceq $linkedRequestId})
     Assert-True ($linkedAfterAck.Projection.Status -ceq 'Active' -and $linkedActiveEvents.Count -eq 1) 'Exact linked no-retry acknowledgement reactivates its own campaign once.'
+
+    # The campaign finalizer is an independent release boundary. Malformed and
+    # misordered conversation acknowledgement histories must leave the campaign blocked.
+    $campaignInvalidAcknowledgementCases=@(
+        [pscustomobject]@{Name='string-true';NoRetryKind='StringTrue';Placement='AfterOutcomeUnknown'}
+        [pscustomobject]@{Name='string-false';NoRetryKind='StringFalse';Placement='AfterOutcomeUnknown'}
+        [pscustomobject]@{Name='boolean-false';NoRetryKind='BooleanFalse';Placement='AfterOutcomeUnknown'}
+        [pscustomobject]@{Name='missing-NoRetry';NoRetryKind='Missing';Placement='AfterOutcomeUnknown'}
+        [pscustomobject]@{Name='duplicate-acknowledgement';NoRetryKind='BooleanTrue';Placement='Duplicate'}
+        [pscustomobject]@{Name='acknowledgement-before-OutcomeUnknown';NoRetryKind='BooleanTrue';Placement='BeforeOutcomeUnknown'}
+    )
+    foreach($case in $campaignInvalidAcknowledgementCases){
+        $caseConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 16384
+        $caseCampaign=New-Qwen36RpgCampaign -CampaignName ('Invalid campaign acknowledgement '+$case.Name) -ConversationId ([string]$caseConversation.Metadata.ConversationId) -ContextTokens 16384 -BasePath $root
+        $caseRequestId=[Guid]::NewGuid().ToString('N')
+        $caseTurnId=[Guid]::NewGuid().ToString('N')
+        $casePlayerTurn=Write-Qwen36RpgCampaignEvent -CampaignId $caseCampaign.Metadata.CampaignId -EventType 'PlayerTurnPrepared' -Data ([ordered]@{
+            TurnId=$caseTurnId;TurnNumber=1;PlayerText='Synthetic invalid acknowledgement player turn.';Actor='UserControlledDalen'
+        }) -OperationId ('invalid-ack-player-turn-'+$caseRequestId) -BasePath $root
+        [void](Write-Qwen36RpgCampaignEvent -CampaignId $caseCampaign.Metadata.CampaignId -EventType 'CampaignTurnRequestLinked' -Data ([ordered]@{
+            RequestId=$caseRequestId;ConversationId=[string]$caseConversation.Metadata.ConversationId
+            TurnId=$caseTurnId;PlayerTurnEventId=[string]$casePlayerTurn.EventId
+        }) -OperationId ('invalid-ack-request-link-'+$caseRequestId) -BasePath $root)
+        $caseLease=[pscustomobject]@{LeaseId=[Guid]::NewGuid().ToString('N');DispatchId=[Guid]::NewGuid().ToString('N');OwnerPid=14280;Status='OutcomeUnknown'}
+        [void](Resolve-Qwen36RpgCampaignAbandonedLease -ConversationId ([string]$caseConversation.Metadata.ConversationId) -RequestId $caseRequestId -Lease $caseLease -BasePath $root)
+        [void](Add-Qwen36ConversationEvent -ConversationId $caseConversation.Metadata.ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{
+            RequestId=$caseRequestId;UserText='Synthetic invalid acknowledgement player turn.';RequestSha256=('b'*64)
+        }) -BasePath $root)
+        Set-Qwen36ConversationStatus -ConversationId $caseConversation.Metadata.ConversationId -Status 'RequestPending' -Reason 'Synthetic pending request.' -RequestId $caseRequestId -BasePath $root
+        $caseAckData=[ordered]@{RequestId=$caseRequestId;AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o')}
+        switch($case.NoRetryKind){
+            'BooleanTrue' {$caseAckData.NoRetry=$true}
+            'StringTrue' {$caseAckData.NoRetry='true'}
+            'StringFalse' {$caseAckData.NoRetry='false'}
+            'BooleanFalse' {$caseAckData.NoRetry=$false}
+            'Missing' {}
+        }
+        if($case.Placement -ceq 'BeforeOutcomeUnknown'){
+            [void](Add-Qwen36ConversationEvent -ConversationId $caseConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data $caseAckData -BasePath $root)
+        }
+        [void](Add-Qwen36ConversationEvent -ConversationId $caseConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknown' -Data ([ordered]@{
+            RequestId=$caseRequestId;Reason='Synthetic invalid acknowledgement outcome unknown.'
+        }) -BasePath $root)
+        Set-Qwen36ConversationStatus -ConversationId $caseConversation.Metadata.ConversationId -Status 'OutcomeUnknown' -Reason 'Synthetic invalid acknowledgement outcome unknown.' -RequestId $caseRequestId -BasePath $root
+        if($case.Placement -ceq 'AfterOutcomeUnknown'){
+            [void](Add-Qwen36ConversationEvent -ConversationId $caseConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data $caseAckData -BasePath $root)
+        }elseif($case.Placement -ceq 'Duplicate'){
+            [void](Add-Qwen36ConversationEvent -ConversationId $caseConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data $caseAckData -BasePath $root)
+            [void](Add-Qwen36ConversationEvent -ConversationId $caseConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data $caseAckData -BasePath $root)
+        }
+        Set-Qwen36ConversationStatus -ConversationId $caseConversation.Metadata.ConversationId -Status 'Active' -Reason 'Synthetic invalid acknowledgement fixture.' -RequestId $caseRequestId -BasePath $root
+        Assert-Throws {
+            Complete-Qwen36RpgCampaignUnknownAcknowledgement -ConversationId ([string]$caseConversation.Metadata.ConversationId) -RequestId $caseRequestId -BasePath $root
+        } ('Campaign finalizer rejects '+$case.Name+' evidence directly.')
+        $caseCampaignAfter=Get-Qwen36RpgCampaign -CampaignId $caseCampaign.Metadata.CampaignId -BasePath $root
+        $caseCampaignActive=@($caseCampaignAfter.Events|Where-Object{
+            $_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active' -and [string]$_.Data.RequestId -ceq $caseRequestId
+        })
+        Assert-True ($caseCampaignAfter.Projection.Status -ceq 'OutcomeUnknown' -and $caseCampaignActive.Count -eq 0) ('Malformed/misordered '+$case.Name+' evidence leaves the linked campaign OutcomeUnknown.')
+    }
 
     $unlinkedConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 16384
     $unlinkedCampaign=New-Qwen36RpgCampaign -CampaignName 'Unlinked conversation recovery fixture' -ConversationId ([string]$unlinkedConversation.Metadata.ConversationId) -ContextTokens 16384 -BasePath $root
@@ -394,11 +458,25 @@ try {
         $script:resolveCallCount++
         if($Confirmation -cne 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'){throw 'Synthetic acknowledgement phrase mismatch.'}
         $requestId=[string]$script:fakeRpgConversation.Metadata.LastRequestId
-        $existing=@($script:fakeRpgConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $requestId -and [bool]$_.Data.NoRetry})
+        $existing=@($script:fakeRpgConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $requestId})
+        $maxSequence=0
+        foreach($existingEvent in @($script:fakeRpgConversation.Events)){
+            if([int]$existingEvent.Sequence -gt $maxSequence){$maxSequence=[int]$existingEvent.Sequence}
+        }
         if($existing.Count -eq 0){
-            $script:fakeRpgConversation.Events=@($script:fakeRpgConversation.Events)+@([pscustomobject]@{EventType='RequestOutcomeUnknownAcknowledged';Data=[pscustomobject]@{RequestId=$requestId;NoRetry=$true}})
+            $maxSequence++
+            $script:fakeRpgConversation.Events=@($script:fakeRpgConversation.Events)+@([pscustomobject]@{
+                Sequence=$maxSequence;EventType='RequestOutcomeUnknownAcknowledged';Data=[pscustomobject]@{RequestId=$requestId;NoRetry=$true}
+            })
         }
         $script:fakeRpgConversation.Metadata.Status='Active'
+        $activeStatus=@($script:fakeRpgConversation.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.Status -ceq 'Active' -and [string]$_.Data.RequestId -ceq $requestId})
+        if($activeStatus.Count -eq 0){
+            $maxSequence++
+            $script:fakeRpgConversation.Events=@($script:fakeRpgConversation.Events)+@([pscustomobject]@{
+                Sequence=$maxSequence;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='Active';RequestId=$requestId}
+            })
+        }
         [void](Complete-Qwen36RpgCampaignUnknownAcknowledgement -ConversationId $ConversationId -RequestId $requestId -BasePath $BasePath)
     }
     function Read-Host {
@@ -437,7 +515,13 @@ try {
     Assert-True ($mismatchAfter.Projection.Status -ceq 'OutcomeUnknown') 'Mismatched RequestId leaves the campaign OutcomeUnknown.'
     Assert-True (@($mismatchAfter.Events|Where-Object{$_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 0) 'Mismatched RequestId does not append CampaignStatusChanged=Active.'
 
-    $script:fakeRpgConversation=[pscustomobject]@{Metadata=[pscustomobject]@{Status='OutcomeUnknown';LastRequestId='matching-request-id'};Events=@()}
+    $script:fakeRpgConversation=[pscustomobject]@{
+        Metadata=[pscustomobject]@{Status='OutcomeUnknown';LastRequestId='matching-request-id'}
+        Events=@(
+            [pscustomobject]@{Sequence=1;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='RequestPending';RequestId='matching-request-id'}}
+            [pscustomobject]@{Sequence=2;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='OutcomeUnknown';RequestId='matching-request-id'}}
+        )
+    }
     $script:consoleInputQueue=New-Object System.Collections.Queue
     $script:consoleInputQueue.Enqueue('4')
     $script:consoleInputQueue.Enqueue('I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT')
@@ -453,7 +537,12 @@ try {
     # Simulate a crash after conversation acknowledgement is durable but before campaign activation.
     $script:fakeRpgConversation=[pscustomobject]@{
         Metadata=[pscustomobject]@{Status='Active';LastRequestId='recovery-request-id'}
-        Events=@([pscustomobject]@{EventType='RequestOutcomeUnknownAcknowledged';Data=[pscustomobject]@{RequestId='recovery-request-id';NoRetry=$true}})
+        Events=@(
+            [pscustomobject]@{Sequence=1;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='RequestPending';RequestId='recovery-request-id'}}
+            [pscustomobject]@{Sequence=2;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='OutcomeUnknown';RequestId='recovery-request-id'}}
+            [pscustomobject]@{Sequence=3;EventType='RequestOutcomeUnknownAcknowledged';Data=[pscustomobject]@{RequestId='recovery-request-id';NoRetry=$true}}
+            [pscustomobject]@{Sequence=4;EventType='ConversationStatusChanged';Data=[pscustomobject]@{Status='Active';RequestId='recovery-request-id'}}
+        )
     }
     $script:consoleInputQueue=New-Object System.Collections.Queue
     $script:consoleInputQueue.Enqueue('4')

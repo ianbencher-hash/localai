@@ -460,6 +460,16 @@ function Complete-Qwen36AbandonedLease {
         if([string]$Active.Status -cne 'OutcomeUnknown' -or $conversationUnknown.Count -ne 1){
             throw 'Global no-retry acknowledgement lacks the matching unknown lease/conversation state; recovery remains blocked.'
         }
+        $globalAckData=$globalAcknowledged[0].Data
+        $globalNoRetryProperty=$null
+        if($null -ne $globalAckData){$globalNoRetryProperty=$globalAckData.PSObject.Properties['NoRetry']}
+        if($null -eq $globalNoRetryProperty -or $globalNoRetryProperty.Value -isnot [bool] -or -not [bool]$globalNoRetryProperty.Value){
+            throw 'The matching global no-retry acknowledgement must contain an actual Boolean true NoRetry value; the generation lane remains blocked.'
+        }
+        if([string]$globalAckData.LeaseId -cne [string]$Active.LeaseId -or
+           [string]$globalAckData.DispatchId -cne [string]$Active.DispatchId){
+            throw 'The matching global no-retry acknowledgement does not identify the exact active lease and dispatch; the generation lane remains blocked.'
+        }
         if($evidence.AcknowledgedEvents.Count -eq 1 -and [string]$conversation.Metadata.Status -ceq 'Active'){
             if(Get-Command Complete-Qwen36RpgCampaignUnknownAcknowledgement -ErrorAction SilentlyContinue){
                 [void](Complete-Qwen36RpgCampaignUnknownAcknowledgement -ConversationId $conversationId -RequestId $requestId -BasePath $BasePath)

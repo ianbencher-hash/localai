@@ -181,6 +181,64 @@ function New-Qwen36AcknowledgementFinalizerFixture {
     if([string]$globalResult.Status -cne 'AcknowledgementPending'){throw ('Acknowledgement fixture global intent failed: '+[string]$globalResult.Status)}
     return [pscustomobject]@{BasePath=$fixtureBasePath;ConversationId=[string]$fixtureConversation.Metadata.ConversationId;RequestId=$requestId}
 }
+function New-Qwen36AbandonedLeaseGlobalAcknowledgementFixture {
+    param(
+        [Parameter(Mandatory=$true)][string]$Name,
+        [ValidateSet('StringTrue','StringFalse','BooleanFalse','Missing')][string]$NoRetryKind
+    )
+    $fixtureBasePath=Join-Path $root ('AbandonedLeaseGlobalAck-'+[Guid]::NewGuid().ToString('N'))
+    $fixtureConversation=New-Qwen36Conversation -BasePath $fixtureBasePath -SystemPrompt ('Abandoned lease global acknowledgement regression: '+$Name)
+    $requestId=[Guid]::NewGuid().ToString('N')
+    $userText='Abandoned lease global acknowledgement regression: '+$Name
+    $payloadSha=Get-Qwen36Sha256Text -Text $userText
+    $preparedData=[ordered]@{RequestId=$requestId;UserText=$userText;RequestSha256=$payloadSha}
+    $admission=Enter-Qwen36ConversationRequestLease -ConversationId $fixtureConversation.Metadata.ConversationId -RequestId $requestId -PayloadSha256 $payloadSha -PreparedData $preparedData -BasePath $fixtureBasePath
+    if([string]$admission.Status -cne 'Admitted'){throw ('Global acknowledgement fixture admission failed: '+[string]$admission.Status)}
+    [void](Start-Qwen36InteractiveDispatch -Lease $admission.Lease -Route '/v1/chat/completions')
+    Set-Qwen36InteractiveRequestBytesCommitted -Lease $admission.Lease -ByteCount 1
+    Complete-Qwen36InteractiveLease -Lease $admission.Lease -Outcome OutcomeUnknown -Reason ('Synthetic unresolved request for '+$Name)
+    [void](Add-Qwen36ConversationEvent -ConversationId $fixtureConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknown' -Data ([ordered]@{
+        RequestId=$requestId;Reason='Synthetic dispatched request outcome is unknown.'
+    }) -BasePath $fixtureBasePath)
+    Set-Qwen36ConversationStatus -ConversationId $fixtureConversation.Metadata.ConversationId -Status 'OutcomeUnknown' -Reason 'Synthetic dispatched request outcome is unknown.' -RequestId $requestId -BasePath $fixtureBasePath
+
+    $campaign=New-Qwen36RpgCampaign -CampaignName ('Global acknowledgement fixture '+$Name) -ConversationId $fixtureConversation.Metadata.ConversationId -ContextTokens 16384 -BasePath $fixtureBasePath
+    $turnId=[Guid]::NewGuid().ToString('N')
+    $playerTurn=Write-Qwen36RpgCampaignEvent -CampaignId $campaign.Metadata.CampaignId -EventType 'PlayerTurnPrepared' -Data ([ordered]@{
+        TurnId=$turnId;TurnNumber=1;PlayerText='Synthetic player turn for global acknowledgement validation.';Actor='UserControlledDalen'
+    }) -OperationId ('global-ack-player-turn-'+$requestId) -BasePath $fixtureBasePath
+    [void](Write-Qwen36RpgCampaignEvent -CampaignId $campaign.Metadata.CampaignId -EventType 'CampaignTurnRequestLinked' -Data ([ordered]@{
+        RequestId=$requestId;ConversationId=[string]$fixtureConversation.Metadata.ConversationId
+        TurnId=$turnId;PlayerTurnEventId=[string]$playerTurn.EventId
+    }) -OperationId ('global-ack-request-link-'+$requestId) -BasePath $fixtureBasePath)
+    $active=Get-Qwen36LeaseActive -BasePath $fixtureBasePath
+    [void](Resolve-Qwen36RpgCampaignAbandonedLease -ConversationId ([string]$fixtureConversation.Metadata.ConversationId) -RequestId $requestId -Lease $active -BasePath $fixtureBasePath)
+
+    # Conversation evidence is valid and complete. Only the global acknowledgement
+    # payload varies, isolating the automatic global-release bypass.
+    [void](Add-Qwen36ConversationEvent -ConversationId $fixtureConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{
+        RequestId=$requestId;NoRetry=$true;AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o')
+    }) -BasePath $fixtureBasePath)
+    Set-Qwen36ConversationStatus -ConversationId $fixtureConversation.Metadata.ConversationId -Status 'Active' -Reason 'Synthetic valid conversation acknowledgement.' -RequestId $requestId -BasePath $fixtureBasePath
+
+    $globalAckData=[ordered]@{
+        RequestId=$requestId;ConversationId=[string]$fixtureConversation.Metadata.ConversationId
+        LeaseId=[string]$active.LeaseId;DispatchId=[string]$active.DispatchId
+        AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o')
+    }
+    switch($NoRetryKind){
+        'StringTrue' {$globalAckData.NoRetry='true'}
+        'StringFalse' {$globalAckData.NoRetry='false'}
+        'BooleanFalse' {$globalAckData.NoRetry=$false}
+        'Missing' {}
+    }
+    [void](Write-Qwen36LeaseEvent -BasePath $fixtureBasePath -EventType 'UnknownOutcomeAcknowledgedWithoutRetry' -Data $globalAckData)
+    return [pscustomobject]@{
+        BasePath=$fixtureBasePath;ConversationId=[string]$fixtureConversation.Metadata.ConversationId
+        RequestId=$requestId;CampaignId=[string]$campaign.Metadata.CampaignId
+    }
+}
+
 try{
     # A worker mode which never initializes the runtime-validation fault counter
     # must still write its ordinary diagnostic after the modules enable StrictMode.
@@ -952,6 +1010,27 @@ try{
             $activeAfterInvalidRecovery.Status -eq 'OutcomeUnknown' -and $activeAfterInvalidRecovery.RequestId -ceq $fixture.RequestId) ('Malformed '+$case.Name+' evidence does not advance conversation metadata or release the global lease.')
         $competingAdmission=Enter-Qwen36InteractiveLease -ConversationId $fixture.ConversationId -RequestId ([Guid]::NewGuid().ToString('N')) -PayloadSha256 ('f'*64) -BasePath $fixture.BasePath
         Assert-True ($competingAdmission.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $fixture.BasePath).Status -eq 'OutcomeUnknown') ('Competing admission remains blocked for '+$case.Name+'.')
+    }
+
+    # Automatic abandoned-lease recovery must validate the global acknowledgement
+    # payload before campaign finalization or release of the generation lane.
+    $invalidGlobalAcknowledgementCases=@(
+        [pscustomobject]@{Name='missing-NoRetry';NoRetryKind='Missing'}
+        [pscustomobject]@{Name='boolean-false';NoRetryKind='BooleanFalse'}
+        [pscustomobject]@{Name='string-true';NoRetryKind='StringTrue'}
+        [pscustomobject]@{Name='string-false';NoRetryKind='StringFalse'}
+    )
+    foreach($case in $invalidGlobalAcknowledgementCases){
+        $fixture=New-Qwen36AbandonedLeaseGlobalAcknowledgementFixture -Name $case.Name -NoRetryKind $case.NoRetryKind
+        $automaticRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $fixture.BasePath
+        $leaseAfter=Get-Qwen36LeaseActive -BasePath $fixture.BasePath
+        $campaignAfter=Get-Qwen36RpgCampaign -CampaignId $fixture.CampaignId -BasePath $fixture.BasePath
+        $campaignActiveEvents=@($campaignAfter.Events|Where-Object{
+            $_.EventType -eq 'CampaignStatusChanged' -and [string]$_.Data.Status -ceq 'Active' -and [string]$_.Data.RequestId -ceq $fixture.RequestId
+        })
+        Assert-True ($automaticRecovery.Status -eq 'BlockedUnresolved' -and $leaseAfter.Status -eq 'OutcomeUnknown' -and
+            [string]$leaseAfter.RequestId -ceq $fixture.RequestId) ('Automatic abandoned-lease recovery keeps the global lane blocked for malformed global acknowledgement '+$case.Name+'.')
+        Assert-True ($campaignAfter.Projection.Status -ceq 'OutcomeUnknown' -and $campaignActiveEvents.Count -eq 0) ('Malformed global acknowledgement '+$case.Name+' cannot reactivate the linked campaign.')
     }
 
     # A terminal HTTP response is preserved as failure and is never automatically retried.
