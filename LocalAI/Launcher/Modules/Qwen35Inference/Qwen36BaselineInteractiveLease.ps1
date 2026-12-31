@@ -136,16 +136,16 @@ function Get-Qwen36ConversationRequestRecoveryEvidence {
         $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
         $rid -ceq $requestId
     })
-    $requestPending=@($conversation.Events|Where-Object{
-        $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
-        $_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.Status -ceq 'RequestPending' -and $rid -ceq $requestId
-    })
-    if($requestPending.Count -gt 1){throw ('Expected at most one matching RequestPending status event; found '+$requestPending.Count+'.')}
+    $statusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $requestId
+    $requestPending=@($statusHistory.RequestPendingEvents)
+    if([string]$conversation.Metadata.Status -ceq 'RequestPending' -and $statusHistory.ActiveEvents.Count -gt 0){
+        throw 'Conversation metadata is RequestPending while the matching status journal records Active; the global lane remains blocked.'
+    }
     $metadataRequestMatches=([string]$conversation.Metadata.LastRequestId -ceq $requestId)
     if(-not $metadataRequestMatches -and -not (
         [string]$Active.Status -ceq 'Acquired' -and
         [string]$conversation.Metadata.Status -ceq 'Active' -and
-        $requestPending.Count -eq 0
+        $statusHistory.Events.Count -eq 0
     )){
         throw 'Lease RequestId does not match conversation metadata; only a proven acquired-only, pre-status interrupted admission may retain the prior metadata RequestId.'
     }
@@ -318,13 +318,38 @@ function Complete-Qwen36AbandonedLease {
                     NoAutomaticRetry=$true;RequestPreparationCompleted=$false
                 }) -BasePath $BasePath)
             }
+
+            [void](Ensure-Qwen36ConversationActiveStatusEvent -ConversationId $conversationId -RequestId $requestId -Reason 'The owner exited after global admission but before request preparation; no generation was dispatched or replayed.' -BasePath $BasePath -AllowPriorRequestIdentity)
+            $verifiedBeforePrepare=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
+            $verifiedRejectionsBeforePrepare=@($verifiedBeforePrepare.Events|Where-Object{
+                $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
+            })
+            $verifiedStatusBeforePrepare=Get-Qwen36ConversationRequestStatusHistory -Conversation $verifiedBeforePrepare -RequestId $requestId
+            if($verifiedRejectionsBeforePrepare.Count -ne 1 -or [string]$verifiedBeforePrepare.Metadata.Status -cne 'Active' -or
+               [string]$verifiedBeforePrepare.Metadata.LastRequestId -cne $requestId -or $verifiedStatusBeforePrepare.ActiveEvents.Count -ne 1){
+                throw 'Acquired-only rejection, Active metadata, and its unique matching Active status event could not be verified.'
+            }
+
             $alreadyGloballyRejectedBeforePrepare=@($requestLeaseEventsBeforePrepare|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch'})
             if($alreadyGloballyRejectedBeforePrepare.Count -gt 1){throw 'Acquired-only lease has duplicate global pre-dispatch rejection records.'}
+            if($alreadyGloballyRejectedBeforePrepare.Count -eq 1 -and
+               ([string]$alreadyGloballyRejectedBeforePrepare[0].Data.LeaseId -cne [string]$Active.LeaseId -or
+                [string]$alreadyGloballyRejectedBeforePrepare[0].Data.ConversationId -cne $conversationId)){
+                throw 'Acquired-only global rejection does not match the exact active lease identity.'
+            }
             if($alreadyGloballyRejectedBeforePrepare.Count -eq 0){
                 [void](Write-Qwen36LeaseEvent -BasePath $BasePath -EventType 'LeaseRejectedBeforeDispatch' -Data ([ordered]@{
                     LeaseId=[string]$Active.LeaseId;RequestId=$requestId;ConversationId=$conversationId
                     Reason='Owner exited after global admission but before conversation request preparation.'
                 }))
+            }
+            $verifiedGlobalRejectBeforePrepare=@(Read-Qwen36EventLog -Path $leasePathsBeforePrepare.EventsPath|Where-Object{
+                $_.EventType -eq 'LeaseRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
+            })
+            if($verifiedGlobalRejectBeforePrepare.Count -ne 1 -or
+               [string]$verifiedGlobalRejectBeforePrepare[0].Data.LeaseId -cne [string]$Active.LeaseId -or
+               [string]$verifiedGlobalRejectBeforePrepare[0].Data.ConversationId -cne $conversationId){
+                throw 'Acquired-only global rejection could not be verified exactly once before lease release.'
             }
             $Active.Status='Free';$Active.Outcome='RejectedBeforeDispatch'
             $Active.Reason='The acquired-only lease was proven not dispatched and was not replayed.'
@@ -349,13 +374,33 @@ function Complete-Qwen36AbandonedLease {
                 NoAutomaticRetry=$true
             }) -BasePath $BasePath)
         }
-        if([string]$conversation.Metadata.Status -cne 'Active' -or [string]$conversation.Metadata.LastRequestId -cne $requestId){
-            Set-Qwen36ConversationStatus -ConversationId $conversationId -Status 'Active' -Reason 'Prepared request was proven not dispatched after its lease owner exited; it was not replayed.' -RequestId $requestId -BasePath $BasePath
+        [void](Ensure-Qwen36ConversationActiveStatusEvent -ConversationId $conversationId -RequestId $requestId -Reason 'Prepared request was proven not dispatched after its lease owner exited; it was not replayed.' -BasePath $BasePath)
+        $verifiedConversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
+        $verifiedRejections=@($verifiedConversation.Events|Where-Object{
+            $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        $verifiedStatusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $verifiedConversation -RequestId $requestId
+        if($verifiedRejections.Count -ne 1 -or [string]$verifiedConversation.Metadata.Status -cne 'Active' -or
+           [string]$verifiedConversation.Metadata.LastRequestId -cne $requestId -or $verifiedStatusHistory.ActiveEvents.Count -ne 1){
+            throw 'Prepared pre-dispatch rejection, exact Active metadata, and one matching Active status event must be durable before lease release.'
         }
         $globalRejected=@($evidence.LeaseEvents|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId})
         if($globalRejected.Count -gt 1){throw 'Acquired lease has duplicate global pre-dispatch rejection records.'}
+        if($globalRejected.Count -eq 1 -and
+           ([string]$globalRejected[0].Data.LeaseId -cne [string]$Active.LeaseId -or
+            [string]$globalRejected[0].Data.ConversationId -cne $conversationId)){
+            throw 'Prepared lease global rejection does not match the exact active lease identity.'
+        }
         if($globalRejected.Count -eq 0){
             [void](Write-Qwen36LeaseEvent -BasePath $BasePath -EventType 'LeaseRejectedBeforeDispatch' -Data ([ordered]@{LeaseId=[string]$Active.LeaseId;RequestId=$requestId;ConversationId=$conversationId;Reason='Owner process exited before dispatch was entered.'}))
+        }
+        $verifiedGlobalRejects=@(Read-Qwen36EventLog -Path $paths.EventsPath|Where-Object{
+            $_.EventType -eq 'LeaseRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        if($verifiedGlobalRejects.Count -ne 1 -or
+           [string]$verifiedGlobalRejects[0].Data.LeaseId -cne [string]$Active.LeaseId -or
+           [string]$verifiedGlobalRejects[0].Data.ConversationId -cne $conversationId){
+            throw 'Prepared global pre-dispatch rejection could not be verified exactly once before lease release.'
         }
         $Active.Status='Free';$Active.Outcome='RejectedBeforeDispatch';$Active.Reason='The prepared request was proven not dispatched and was not replayed.';$Active.TerminalAtUtc=[DateTime]::UtcNow.ToString('o')
         Set-Qwen36LeaseActive -State $Active -BasePath $BasePath

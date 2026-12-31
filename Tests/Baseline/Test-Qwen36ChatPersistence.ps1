@@ -798,6 +798,7 @@ try{
     $acquiredOnlyActive=Get-Qwen36LeaseActive -BasePath $root
     Assert-True ($acquiredOnlyRecovery.Status -eq 'RecoveredBeforeRequestPrepared' -and $acquiredOnlyActive.Status -eq 'Free') 'Acquired-only crash is recovered as a proven pre-dispatch rejection and releases the lane.'
     Assert-True (@($acquiredOnlyAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $acquiredOnlyRequestId}).Count -eq 1) 'Acquired-only crash gets one durable conversation rejection.'
+    Assert-True ($acquiredOnlyAfter.Metadata.Status -eq 'Active' -and $acquiredOnlyAfter.Metadata.LastRequestId -ceq $acquiredOnlyRequestId -and @($acquiredOnlyAfter.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $acquiredOnlyRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 1) 'Acquired-only recovery binds exact Active metadata to exactly one matching Active status event.'
     Assert-True (@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $acquiredOnlyRequestId}).Count -eq 1) 'Acquired-only crash gets one matching global rejection record.'
 
     $preparedOnlyConversation=New-Qwen36Conversation -BasePath $root
@@ -811,6 +812,7 @@ try{
     $preparedOnlyActive=Get-Qwen36LeaseActive -BasePath $root
     Assert-True ($preparedOnlyRecovery.Status -eq 'RecoveredBeforeDispatch' -and $preparedOnlyActive.Status -eq 'Free') 'Prepared-only crash is safely recovered as not dispatched despite the absent RequestPending status event.'
     Assert-True (@($preparedOnlyAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $preparedOnlyRequestId}).Count -eq 1 -and $preparedOnlyAfter.Metadata.LastRequestId -ceq $preparedOnlyRequestId) 'Prepared-only crash receives one durable rejection and restores exact request metadata identity.'
+    Assert-True (@($preparedOnlyAfter.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $preparedOnlyRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 1) 'Prepared-only recovery appends exactly one Active status event after its missing RequestPending write.'
 
     # Fault injection at the corrected cleanup boundary: the worker exits after the
     # conversation rejection and Active metadata are durable, but before the global
@@ -825,7 +827,7 @@ try{
     $persistedCrashActiveBefore=Get-Qwen36LeaseActive -BasePath $root
     $persistedCrashLeaseEventsBefore=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
     Assert-True ($persistedCrashProcess.ExitCode -eq 1 -and [string]$persistedCrashDiagnostic.Error -like '*Synthetic process interruption after durable conversation rejection/status*') 'Fault injection terminates the worker exactly after conversation persistence and before lease release.'
-    Assert-True ($persistedCrashBefore.Metadata.Status -eq 'Active' -and $persistedCrashBefore.Metadata.LastRequestId -ceq $persistedCrashRequestId -and @($persistedCrashBefore.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 1) 'The interrupted worker leaves one exact durable conversation rejection and restored Active metadata.'
+    Assert-True ($persistedCrashBefore.Metadata.Status -eq 'Active' -and $persistedCrashBefore.Metadata.LastRequestId -ceq $persistedCrashRequestId -and @($persistedCrashBefore.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 1 -and @($persistedCrashBefore.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 1) 'The interrupted worker leaves one exact rejection, Active metadata, and one matching Active status event.'
     Assert-True ($persistedCrashActiveBefore.Status -eq 'Acquired' -and [string]$persistedCrashActiveBefore.RequestId -ceq $persistedCrashRequestId -and @($persistedCrashLeaseEventsBefore|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 0 -and @($persistedCrashLeaseEventsBefore|Where-Object{$_.EventType -eq 'InteractiveRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 0) 'The global lease remains Acquired and no global rejection/release or HTTP dispatch is recorded before recovery.'
     $persistedCrashRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
     $persistedCrashAfter=Get-Qwen36Conversation -ConversationId $persistedCrashConversation.Metadata.ConversationId -BasePath $root
@@ -852,6 +854,55 @@ try{
     $failedPersistAfter=Get-Qwen36Conversation -ConversationId $failedPersistConversation.Metadata.ConversationId -BasePath $root
     $failedPersistActiveAfter=Get-Qwen36LeaseActive -BasePath $root
     Assert-True ($failedPersistRecovery.Status -eq 'RecoveredBeforeDispatch' -and $failedPersistActiveAfter.Status -eq 'Free' -and $failedPersistAfter.Metadata.Status -eq 'Active') 'Abandoned-owner recovery later completes the exact pre-dispatch rejection and restores Active status after the persistence fault clears.'
+    Assert-True (@($failedPersistAfter.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $failedPersistRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 1) 'Recovery records exactly one matching Active status event after the earlier metadata-write failure.'
+
+    # KESTREL-02 precise partial write: Active metadata succeeds, then its matching
+    # ConversationStatusChanged append fails. Recovery must repair the missing event
+    # exactly once before writing the global rejection or freeing the generation lane.
+    $partialStatusConversation=New-Qwen36Conversation -BasePath $root
+    $partialStatusRequestId='99999999999949998999999999999999'
+    $partialStatusResultPath=Join-Path $root 'partial-active-status-event.worker.json'
+    $partialStatusArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',[string]$partialStatusConversation.Metadata.ConversationId,'-RequestId',$partialStatusRequestId,'-Mode','FailPreDispatchActiveStatusEventAppend','-ResultPath',$partialStatusResultPath)
+    $partialStatusProcess=Start-Process -FilePath $powerShellExe -ArgumentList $partialStatusArgs -PassThru -Wait -WindowStyle Hidden
+    $partialStatusDiagnostic=Get-Content -LiteralPath $partialStatusResultPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $partialStatusBefore=Get-Qwen36Conversation -ConversationId $partialStatusConversation.Metadata.ConversationId -BasePath $root
+    $partialStatusLeaseBefore=Get-Qwen36LeaseActive -BasePath $root
+    $partialStatusGlobalBefore=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
+    Assert-True ($partialStatusProcess.ExitCode -eq 1 -and [string]$partialStatusDiagnostic.Error -like '*Synthetic pre-dispatch Active status-event append failure after metadata persistence*') 'Fault injection proves Active metadata was written before the matching status-event append failed.'
+    Assert-True ($partialStatusBefore.Metadata.Status -eq 'Active' -and $partialStatusBefore.Metadata.LastRequestId -ceq $partialStatusRequestId) 'The precise partial-write fixture leaves Active metadata with the exact LastRequestId.'
+    Assert-True (@($partialStatusBefore.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId}).Count -eq 1 -and @($partialStatusBefore.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 0) 'Before recovery, one rejection exists but its matching Active status event is absent.'
+    Assert-True ($partialStatusLeaseBefore.Status -eq 'Acquired' -and [string]$partialStatusLeaseBefore.RequestId -ceq $partialStatusRequestId -and @($partialStatusGlobalBefore|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId}).Count -eq 0 -and @($partialStatusGlobalBefore|Where-Object{$_.EventType -eq 'InteractiveRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId}).Count -eq 0 -and @($partialStatusGlobalBefore|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId}).Count -eq 0) 'Status-event append failure leaves the global lease Acquired and records neither rejection release nor dispatch.'
+    $partialStatusRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    $partialStatusAfter=Get-Qwen36Conversation -ConversationId $partialStatusConversation.Metadata.ConversationId -BasePath $root
+    $partialStatusLeaseAfter=Get-Qwen36LeaseActive -BasePath $root
+    $partialStatusGlobalAfter=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
+    $partialStatusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $partialStatusAfter -RequestId $partialStatusRequestId
+    Assert-True ($partialStatusRecovery.Status -eq 'RecoveredBeforeDispatch' -and $partialStatusLeaseAfter.Status -eq 'Free') 'Abandoned-owner recovery repairs conversation status before releasing the global lease.'
+    Assert-True ($partialStatusAfter.Metadata.Status -eq 'Active' -and $partialStatusAfter.Metadata.LastRequestId -ceq $partialStatusRequestId -and $partialStatusHistory.ActiveEvents.Count -eq 1 -and $partialStatusHistory.RequestPendingEvents.Count -eq 1) 'Recovery appends exactly one matching Active status event after the existing RequestPending event.'
+    Assert-True (@($partialStatusAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId}).Count -eq 1 -and @($partialStatusGlobalAfter|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId -and [string]$_.Data.LeaseId -ceq [string]$partialStatusLeaseAfter.LeaseId -and [string]$_.Data.ConversationId -ceq [string]$partialStatusConversation.Metadata.ConversationId}).Count -eq 1) 'Recovery preserves one conversation rejection and one identity-matched global rejection.'
+    [void](Recover-Qwen36AbandonedInteractiveLease -BasePath $root)
+    $partialStatusAfterRepeat=Get-Qwen36Conversation -ConversationId $partialStatusConversation.Metadata.ConversationId -BasePath $root
+    Assert-True (@($partialStatusAfterRepeat.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 1) 'A repeated recovery observation does not duplicate the repaired Active status event.'
+
+    # Duplicate and out-of-order status history is contradictory evidence. It must
+    # leave the Acquired lease blocked instead of guessing which status is authoritative.
+    $duplicateStatusConversation=New-Qwen36Conversation -BasePath $root
+    $duplicateStatusRequestId='aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa'
+    $duplicateStatusWorker=Invoke-LeaseWorker -ConversationId $duplicateStatusConversation.Metadata.ConversationId -RequestId $duplicateStatusRequestId -Mode 'AbandonAfterRequestPrepared'
+    Assert-True ($duplicateStatusWorker.Status -eq 'AbandonAfterRequestPrepared') 'Duplicate-status fixture leaves a prepared request under an abandoned Acquired lease.'
+    [void](Write-Qwen36AppendOnlyEvent -Path $duplicateStatusConversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='Active';RequestId=$duplicateStatusRequestId;Reason='Synthetic contradictory status.'}))
+    [void](Write-Qwen36AppendOnlyEvent -Path $duplicateStatusConversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='Active';RequestId=$duplicateStatusRequestId;Reason='Synthetic duplicate status.'}))
+    $duplicateStatusRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    Assert-True ($duplicateStatusRecovery.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Acquired') 'Duplicate matching Active status history fails closed and keeps the global lease acquired.'
+
+    $outOfOrderStatusConversation=New-Qwen36Conversation -BasePath $root
+    $outOfOrderStatusRequestId='bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb'
+    $outOfOrderStatusWorker=Invoke-LeaseWorker -ConversationId $outOfOrderStatusConversation.Metadata.ConversationId -RequestId $outOfOrderStatusRequestId -Mode 'AbandonAfterRequestPrepared'
+    Assert-True ($outOfOrderStatusWorker.Status -eq 'AbandonAfterRequestPrepared') 'Out-of-order-status fixture leaves a prepared request under an abandoned Acquired lease.'
+    [void](Write-Qwen36AppendOnlyEvent -Path $outOfOrderStatusConversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='Active';RequestId=$outOfOrderStatusRequestId;Reason='Synthetic out-of-order status.'}))
+    [void](Write-Qwen36AppendOnlyEvent -Path $outOfOrderStatusConversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='RequestPending';RequestId=$outOfOrderStatusRequestId;Reason='Synthetic reversed pending status.'}))
+    $outOfOrderStatusRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    Assert-True ($outOfOrderStatusRecovery.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Acquired') 'Out-of-order RequestPending/Active status history fails closed and keeps the global lease acquired.'
 
     # Same-ConversationId two-process interleaving: the first client owns the
     # global mutex before RequestPending is visible, so recovery cannot reject it.

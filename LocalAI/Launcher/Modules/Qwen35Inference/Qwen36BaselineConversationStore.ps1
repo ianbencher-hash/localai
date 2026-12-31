@@ -144,6 +144,105 @@ function Set-Qwen36ConversationStatus {
     Write-Qwen36AtomicJson -Path $conversation.MetadataPath -Value $conversation.Metadata
     [void](Write-Qwen36AppendOnlyEvent -Path $conversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status=$Status;Reason=$Reason;RequestId=$RequestId}))
 }
+
+function Get-Qwen36ConversationRequestStatusHistory {
+    param([Parameter(Mandatory=$true)]$Conversation,[Parameter(Mandatory=$true)][string]$RequestId)
+    if($RequestId -notmatch '^[0-9a-fA-F]{32}
+function Confirm-Qwen36ConversationParityMismatch {
+    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$Confirmation,[string]$BasePath='')
+    $required='I ACCEPT THAT TOKEN-COUNT PARITY WAS NOT VERIFIED FOR THIS CONVERSATION'
+    if($Confirmation -cne $required){throw 'Explicit parity acknowledgement text did not match; conversation remains blocked.'}
+    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    if([string]$conversation.Metadata.Status -cne 'ParityMismatch'){throw 'Conversation is not awaiting parity acknowledgement.'}
+    [void](Write-Qwen36AppendOnlyEvent -Path $conversation.EventsPath -EventType 'ParityMismatchAcknowledged' -Data ([ordered]@{AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o')}))
+    Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Operator explicitly accepted the recorded token-count parity mismatch.' -BasePath $BasePath
+}
+function Get-Qwen36ConversationList {
+    param([string]$BasePath='')
+    $root=Join-Path (Get-Qwen36BaselineDataRoot -BasePath $BasePath) 'Conversations'
+    if(-not(Test-Path -LiteralPath $root -PathType Container)){return @()}
+    $items=New-Object System.Collections.ArrayList
+    foreach($directory in @(Get-ChildItem -LiteralPath $root -Directory|Sort-Object LastWriteTimeUtc -Descending)){
+        $metadataPath=Join-Path $directory.FullName 'conversation.json'
+        if(-not(Test-Path -LiteralPath $metadataPath -PathType Leaf)){continue}
+        try{$metadata=Get-Content -LiteralPath $metadataPath -Raw -Encoding UTF8|ConvertFrom-Json;if([int]$metadata.SchemaVersion -eq 1 -and [string]$metadata.ConversationId -eq $directory.Name){$context=4096;if($null -ne $metadata.PSObject.Properties['ContextTokens']){$context=[int]$metadata.ContextTokens};$profile=Get-Qwen36ContextProfile -ContextTokens $context;[void]$items.Add([pscustomobject]@{ConversationId=[string]$metadata.ConversationId;Status=[string]$metadata.Status;UpdatedAtUtc=[string]$metadata.UpdatedAtUtc;StatusReason=[string]$metadata.StatusReason;ContextTokens=$context;ContextProfileId=[string]$profile.Id})}}
+        catch{[void]$items.Add([pscustomobject]@{ConversationId=$directory.Name;Status='Corrupt';UpdatedAtUtc='';StatusReason=$_.Exception.Message;ContextTokens=$null;ContextProfileId='Unknown'})}
+    }
+    return @($items.ToArray())
+}
+){throw 'Conversation status-history RequestId is malformed.'}
+    $statusEvents=@($Conversation.Events|Where-Object{
+        if($_.EventType -ne 'ConversationStatusChanged'){return $false}
+        $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+        return ($rid -ceq $RequestId)
+    })
+    $pending=@($statusEvents|Where-Object{[string]$_.Data.Status -ceq 'RequestPending'})
+    $active=@($statusEvents|Where-Object{[string]$_.Data.Status -ceq 'Active'})
+    $unsupported=@($statusEvents|Where-Object{[string]$_.Data.Status -cnotin @('RequestPending','Active')})
+    if($pending.Count -gt 1){throw ('Duplicate matching RequestPending status events exist for RequestId '+$RequestId+'.')}
+    if($active.Count -gt 1){throw ('Duplicate matching Active status events exist for RequestId '+$RequestId+'.')}
+    if($unsupported.Count -gt 0){throw ('Contradictory matching conversation status history exists for RequestId '+$RequestId+'.')}
+    if($pending.Count -eq 1 -and $active.Count -eq 1 -and [int]$pending[0].Sequence -ge [int]$active[0].Sequence){
+        throw ('Contradictory matching conversation status order exists for RequestId '+$RequestId+'.')
+    }
+    return [pscustomobject]@{Events=$statusEvents;RequestPendingEvents=$pending;ActiveEvents=$active}
+}
+
+function Ensure-Qwen36ConversationActiveStatusEvent {
+    param(
+        [Parameter(Mandatory=$true)][string]$ConversationId,
+        [Parameter(Mandatory=$true)][string]$RequestId,
+        [string]$Reason='',
+        [string]$BasePath='',
+        [switch]$AllowPriorRequestIdentity
+    )
+    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $history=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $RequestId
+
+    if($AllowPriorRequestIdentity){
+        if([string]$conversation.Metadata.Status -cne 'Active'){
+            throw 'An acquired-only pre-prepare lease requires Active conversation metadata before status recovery.'
+        }
+        if($history.Events.Count -eq 0){
+            if([string]$conversation.Metadata.LastRequestId -cne $RequestId){
+                Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason $Reason -RequestId $RequestId -BasePath $BasePath
+            }else{
+                [void](Write-Qwen36AppendOnlyEvent -Path $conversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='Active';Reason=$Reason;RequestId=$RequestId}))
+            }
+        }elseif($history.RequestPendingEvents.Count -eq 0 -and $history.ActiveEvents.Count -eq 1 -and
+            [string]$conversation.Metadata.LastRequestId -ceq $RequestId){
+            # The complete Active status write already survived an earlier recovery attempt.
+        }else{
+            throw 'Acquired-only lease has contradictory request-specific status history; the global lane remains blocked.'
+        }
+    }else{
+        if([string]$conversation.Metadata.LastRequestId -cne $RequestId){
+            throw 'Conversation metadata LastRequestId does not match the exact pre-dispatch request.'
+        }
+        if([string]$conversation.Metadata.Status -ceq 'RequestPending'){
+            if($history.ActiveEvents.Count -ne 0){
+                throw 'Conversation metadata is RequestPending but its request-specific journal already records Active.'
+            }
+            Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason $Reason -RequestId $RequestId -BasePath $BasePath
+        }elseif([string]$conversation.Metadata.Status -ceq 'Active'){
+            if($history.ActiveEvents.Count -eq 0){
+                # Metadata may have been written before the append-only status event failed.
+                # Repair only the missing event; never rewrite metadata or duplicate history.
+                [void](Write-Qwen36AppendOnlyEvent -Path $conversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='Active';Reason=$Reason;RequestId=$RequestId}))
+            }
+        }else{
+            throw ('Conversation status cannot be reconciled to Active: '+[string]$conversation.Metadata.Status+'.')
+        }
+    }
+
+    $verified=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $verifiedHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $verified -RequestId $RequestId
+    if([string]$verified.Metadata.Status -cne 'Active' -or [string]$verified.Metadata.LastRequestId -cne $RequestId -or
+       $verifiedHistory.ActiveEvents.Count -ne 1){
+        throw 'Exact Active conversation metadata and one matching Active status event could not be verified.'
+    }
+    return $verified
+}
 function Confirm-Qwen36ConversationParityMismatch {
     param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$Confirmation,[string]$BasePath='')
     $required='I ACCEPT THAT TOKEN-COUNT PARITY WAS NOT VERIFIED FOR THIS CONVERSATION'

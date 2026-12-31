@@ -1446,18 +1446,15 @@ function Send-Qwen36ConversationTurn {
                             RequestId=$requestId;ConversationId=$ConversationId;UserText=$UserText;Reason=$failure;NoDispatchEntered=$true;GenerationDispatched=$false
                         }) -BasePath $BasePath)
                     }
-                    $beforeStatus=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
-                    if([string]$beforeStatus.Metadata.Status -ceq 'RequestPending' -and [string]$beforeStatus.Metadata.LastRequestId -ceq $requestId){
-                        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Request was rejected before dispatch; the rejection was durably recorded before lease release.' -RequestId $requestId -BasePath $BasePath
-                    }elseif([string]$beforeStatus.Metadata.Status -cne 'Active' -or [string]$beforeStatus.Metadata.LastRequestId -cne $requestId){
-                        throw 'Conversation metadata no longer identifies this exact pre-dispatch request; the global lease remains blocked.'
-                    }
+                    [void](Ensure-Qwen36ConversationActiveStatusEvent -ConversationId $ConversationId -RequestId $requestId -Reason 'Request was rejected before dispatch; the rejection was durably recorded before lease release.' -BasePath $BasePath)
                     $verifiedRejection=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
                     $verifiedRejections=@($verifiedRejection.Events|Where-Object{
                         $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
                     })
-                    if($verifiedRejections.Count -ne 1 -or [string]$verifiedRejection.Metadata.Status -cne 'Active' -or [string]$verifiedRejection.Metadata.LastRequestId -cne $requestId){
-                        throw 'Conversation-side pre-dispatch rejection and Active metadata could not be verified; the global lease remains blocked.'
+                    $verifiedStatusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $verifiedRejection -RequestId $requestId
+                    if($verifiedRejections.Count -ne 1 -or [string]$verifiedRejection.Metadata.Status -cne 'Active' -or
+                       [string]$verifiedRejection.Metadata.LastRequestId -cne $requestId -or $verifiedStatusHistory.ActiveEvents.Count -ne 1){
+                        throw 'Conversation rejection, exact Active metadata, and one matching Active status event could not be verified; the global lease remains blocked.'
                     }
                     $rejectionPersisted=$true
                 }catch{
@@ -1468,7 +1465,7 @@ function Send-Qwen36ConversationTurn {
                     # prove recovery after conversation persistence but before release.
                     if($null -ne $AfterPreDispatchRejectionPersistedCallback){
                         & $AfterPreDispatchRejectionPersistedCallback ([pscustomobject]@{
-                            ConversationId=$ConversationId;RequestId=$requestId;MetadataStatus='Active';RejectionCount=1;Stage='BeforeGlobalLeaseRelease'
+                            ConversationId=$ConversationId;RequestId=$requestId;MetadataStatus='Active';RejectionCount=1;ActiveStatusEventCount=1;Stage='BeforeGlobalLeaseRelease'
                         })
                     }
                     try{Complete-Qwen36InteractiveLease -Lease $lease -Outcome RejectedBeforeDispatch -Reason $failure}
