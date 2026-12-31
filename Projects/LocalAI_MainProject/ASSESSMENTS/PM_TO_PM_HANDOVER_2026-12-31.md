@@ -714,6 +714,54 @@ PM posted the exact evidence and next assignment in Issue #45 comment #826204294
 
 ---
 
+### 4.21 Candidate 4418 Engineering PASS — PM preflight PASS; manual dispatch blocked
+
+Implementation returned the bounded worker result-shape correction:
+
+- Branch: `v016-kestrel-fixture-line-ending-20261231`.
+- Exact candidate: `4418e999c0f179262555f10815556c03cbe4b8d3`.
+- Direct parent: `a861aa1cb4308d9f9badac7fc0d1e560a2a11934`.
+- Compare: one commit ahead, zero behind.
+- Exactly one changed path: `Tests/Baseline/Qwen36LeaseWorker.ps1` (+8/-2).
+- Engineering exact-SHA PASS: [Issue #45 comment #8262170794](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262170794).
+- Implementation handoff: [Issue #45 comment #8262119894](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262119894).
+
+The worker's `RecoverPending` mode reads optional `Outcome` and `Reason` through `$recovery.PSObject.Properties` and uses empty strings when absent. Required `Status` and `Recovered` reads remain direct. No production recovery, race assertion, diagnostic capture or workflow content changed. Engineering's review is static only; Windows PowerShell 5.1 parsing and synthetic tests remain unrun on this SHA.
+
+PM independently verified the branch head, commit parent, exact compare, single changed path, exact Engineering PASS comment, worker patch, unchanged workflow blob `73d0e0dcb43c61b945bb66d9b2d7c8f6aef1cdbe`, empty run lists for both `workflow_dispatch` and `push`, and empty commit statuses. PM posted [exact-head preflight and execution-route disposition #8262238167](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262238167).
+
+#### PM execution-route correction
+
+The earlier PM handover assumed that a workflow that had previously run on a tag could be dispatched to a feature branch through GitHub CLI/API even when absent from the default branch. That assumption was incorrect. Current GitHub documentation says a `workflow_dispatch` event only triggers when its workflow file exists on the default branch:
+
+- [GitHub: Manually running a workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+- [GitHub: Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
+
+PM fetched default branch `main` at `b440adaa1d585764e52daee56a3c939d8b8eb35c` and inspected its complete recursive Git tree (`truncated=false`): it contains no `.github` paths. Fetching `.github/workflows/test-rpg-demo-v016.yml` from main returns 404. Therefore workflow ID `475631629` is not registered on the default branch; do not use the previously supplied `gh workflow run 475631629 ...` command.
+
+**PM disposition:** exact-head preflight PASS; execution NOT AUTHORIZED through `workflow_dispatch`. The earlier one-time dispatch authorization tied to a861 remains withdrawn. No tag, new workflow run, package work, artifact, target operation or QC is authorized at this gate.
+
+#### Next Implementation assignment — dedicated diagnostic-only tag workflow
+
+On the same existing branch, make one normal child commit with direct parent exact `4418e999c0f179262555f10815556c03cbe4b8d3`. Add exactly one new path:
+
+`.github/workflows/test-rpg-demo-v016-diagnostic.yml`
+
+Requirements:
+
+1. Use a tag-push trigger with unique pattern `kestrel-v016-diagnostic-*`; do not use `workflow_dispatch`.
+2. Check out exact `${{ github.sha }}` and verify the checked-out HEAD equals the triggering commit.
+3. Run the existing Windows PowerShell 5.1 parser, Kestrel provenance/transcription guard, and chat plus RPG synthetic scripts.
+4. Include no package tests, package build, artifact upload, installer, target, runtime, RAG or campaign mutation steps. Use read-only repository permissions.
+5. Leave the existing `test-rpg-demo-v016.yml`, all source/test files and protected refs unchanged. The new tag glob must not match the existing `v0.1.6-pm-ci-*` trigger.
+6. Return exact child SHA, direct parent, one-commit compare, changed-path list and focused complete diff, then stop for fresh Engineering review.
+
+After Engineering PASS, PM must independently preflight the exact child. Only after that may PM authorize the Project Owner to push exactly one diagnostic tag, `kestrel-v016-diagnostic-20261231-01`, targeting that reviewed head. Do not create or push it before explicit PM authorization. This name is deliberately distinct from the numbered package-CI tags.
+
+Tag -11/run #53015132700, tag -10/run #53007994083 and all earlier tag/run evidence remain immutable. Do not move, overwrite, delete or reuse them. QC remains closed; Issue #46 remains on its original immutable assignment.
+
+---
+
 ## 5. Player-Defined New Game and Campaign Setup — Design submission and PM timeline decision
 
 ### 5.1 Design finding
@@ -882,7 +930,7 @@ All source and workflow changes described above are GitHub-side work. They do no
 | ID | Work / owner | Exact pin | Next required action | Stop condition |
 |---|---|---|---|---|
 | A | Shared RPG core — Implementation | Failed tag/run: `rpg-shared-core-pm-ci-20261231-01` / #52988323239 at b84 | One child from b84, exactly two paths (RpgCampaignCore.ps1 syntax correction + workflow tag-guard update); return exact head for Engineering | No new tag/CI until fresh Engineering PASS. Preserve failed -01 run. |
-| B | V0.1.6 KESTREL-02 diagnostic cycle setup — Implementation | Engineering diagnostic-only PASS: `fbf426ca007f85d612dc8ede6b229268fdbd6ff6`; PM conditional approval #8261246718 | One normal child commit on existing branch, direct parent exact fbf. Change only `.github/workflows/test-rpg-demo-v016.yml`: add required boolean `workflow_dispatch` input `diagnostic_only` default `true`; gate package tests/build/upload for tag pushes or manual dispatch with `diagnostic_only == false`. Preserve parser/provenance/chat/RPG test steps and normal tag-push behavior. Return exact SHA/diff for fresh Engineering review. | Do not dispatch on fbf. No tag -11. After fresh Engineering PASS, PM exact-head preflight is required before exactly one manual dispatch with `diagnostic_only=true`. Package/build/artifact, QC, target operations and any second diagnostic cycle remain unauthorized. Preserve tag -10/run #53007994083; Issue #46 remains pinned to original scope. |
+| B | V0.1.6 KESTREL recovery diagnostic runner — Implementation | Source candidate `4418e999c0f179262555f10815556c03cbe4b8d3`; Engineering PASS #8262170794; PM preflight #8262238167 | One child on existing branch, direct parent exact 4418; add only `.github/workflows/test-rpg-demo-v016-diagnostic.yml`, tag-push pattern `kestrel-v016-diagnostic-*`, parser + Kestrel guard + chat/RPG synthetic tests only, no package/artifact steps and no `workflow_dispatch`; return exact SHA/diff for Engineering | Do not dispatch via workflow ID 475631629: it is absent from default branch `main`. No diagnostic tag until Engineering PASS and fresh PM preflight. After those gates, PM may authorize exactly `kestrel-v016-diagnostic-20261231-01`. Preserve tag -11/run #53015132700 and tag -10/run #53007994083; QC/target/package work remain closed. Issue #46 remains immutable. |
 | C | V0.1.6 earlier package — Independent QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47; tag -02; run #52969327754; artifact #18332156083 | Complete only the exact Issue #46 scope and report PASS / CONDITIONAL PASS / BLOCKED | Do not retarget to 440b or authorize install/release. |
 | D | New Game — PM roadmap / future Implementation | Design handoff 2026-12-31; PM disposition #8256435509 | No implementation now. After shared-core final disposition, PM performs fresh source preflight and issues separate bounded implementation order | Do not add to Jan 2 or current shared-core corrections. |
 | E | Qwen context/KV — PM hold | Issue #42; one verified 64K completion, 128K target unqualified | Resume only after lease recovery disposition and new admission checks | No inference/context/KV changes while held. |
@@ -893,7 +941,7 @@ All source and workflow changes described above are GitHub-side work. They do no
 ## 11. Next PM responsibilities
 
 1. Track the shared-core correction from exact b84 through fresh Engineering PASS. After that, PM creates `rpg-shared-core-pm-ci-20261231-02` at the exact passed child SHA and audits the full Windows/cross-mode/BaselineDemo package run.
-2. Candidate 244 / tag -10 / run #53007994083 remains immutable failure evidence: the parser and Kestrel guard passed, but the same-ConversationId recovery assertion failed and the child diagnostic was not surfaced. Candidate fbf adds diagnostic capture and has Engineering diagnostic-only PASS #8261184690. PM conditionally approved one diagnostic-only Windows cycle at #8261246718, but the current manual workflow would also run package/build/upload if synthetic tests pass. Implementation must make one workflow-only child from exact fbf adding a required `diagnostic_only` boolean input default true and conditions that skip package tests/build/upload on that manual diagnostic path while preserving tag-push behavior. Fresh Engineering PASS on the workflow child and PM exact-head preflight are required before one manual dispatch with `diagnostic_only=true`. No tag -11 or package/artifact/QC authorization.
+2. Candidate 244 / tag -10 / run #53007994083 remains immutable failure evidence. Candidate fbf surfaced the same-ConversationId child exception. The workflow-only child a861 added diagnostic-only package guards, but Owner-pushed tag -11 triggered push run #53015132700 and exposed the worker's optional `Outcome` access failure; preserve it as immutable evidence. Candidate 4418 fixes optional `Outcome`/`Reason` reads in the test worker and has Engineering PASS #8262170794 plus PM exact-head preflight #8262238167. Manual dispatch through workflow ID 475631629 is blocked: complete default-branch `main` tree b440 contains no `.github` paths, and GitHub requires the workflow file on default branch for `workflow_dispatch`. Do not run the old CLI command or create a package-CI tag. Implementation is assigned one child from exact 4418 adding only a dedicated tag-push diagnostic workflow with unique pattern `kestrel-v016-diagnostic-*`, running parser, Kestrel guard and chat/RPG synthetic tests only; no package/build/artifact steps. Fresh Engineering PASS and PM exact-head preflight are required before PM authorizes the single tag `kestrel-v016-diagnostic-20261231-01`. No package/artifact/QC/target action; Issue #46 stays on its original pin.
 3. Preserve controlled failure evidence including tag -10 / run #53007994083, in addition to the earlier failed tag/run sequence. Do not retag a failed candidate or treat skipped package stages as passes.
 4. Keep QC Issue #46 open on its original immutable 28a / -02 / run / artifact scope. Record its actual verdict. Commission new QC for the corrected KESTREL-02 exact source and generated artifact only after a later exact-head Windows CI/package PASS and PM PASS.
 5. Keep the two CI/package workstreams separate: different source branches, tag prefixes, workflows, tests and artifacts. Reconcile both results without combining source or QC pins.
@@ -973,6 +1021,10 @@ PM owns these follow-through actions even when no department is currently implem
 - [V0.1.6 tag -10 exact-head Windows push run #53007994083](https://github.com/ianbencher-hash/localai/actions/runs/53007994083)
 - [PM CI CHANGES REQUESTED / same-ConversationId recovery test failure #8260922987](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8260922987)
 - [Implementation diagnostic instrumentation / Engineering PASS #8261184690](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8261184690)
+- [PM tag -11 run assessment and worker correction order #8262042949](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262042949)
+- [Implementation worker optional-property correction #8262119894](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262119894)
+- [Engineering PASS on exact 4418 #8262170794](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262170794)
+- [PM preflight PASS / default-branch dispatch blocker / diagnostic workflow order #8262238167](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262238167)
 - [PM conditional approval / diagnostic-only workflow gate #8261246718](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8261246718)
 - [V0.1.6 tag -08 failed Windows push run #53001030910](https://github.com/ianbencher-hash/localai/actions/runs/53001030910)
 - [PM CI CHANGES REQUESTED / primary-vs-secondary exception assertion #8259856693](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8259856693)
