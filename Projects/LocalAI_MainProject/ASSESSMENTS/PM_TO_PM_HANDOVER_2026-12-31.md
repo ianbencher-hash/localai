@@ -231,26 +231,13 @@ This is a separate Qwen interactive lease/conversation recovery defect. It is no
 
 The Project Owner reported that RustingStrata 1.8.9 was started once; an RPG request was followed by an ordinary chat request; both were refused with BlockedUnresolved; the LocalAI client was exited only after those refusals; and the RustingStrata server remained running until it was stopped with Ctrl+C.
 
-The supplied global lease state and event journal identified the original unresolved request:
+The supplied global lease state and event journal identified one original post-dispatch request with an unresolved outcome. It has a durable lease and dispatch identity, but no durable terminal response, HTTP terminal status or terminal timestamp. The journal contains three separate LeaseOutcomeUnknownAfterOwnerExit records for that same request. Repeated recovery must not append another duplicate.
 
-- LeaseId: 73dd75f8706b4ac5bfd8ace95a214e5c
-- Original RequestId: 911f413bd7ce4892acd81b21b0615324
-- Original ConversationId: b1873b4f25db4176835b06c98f5abcf8
-- DispatchId: c651178a532445f8b1271bfa6eacf8a3
-- OwnerPid / OwnerThreadId: 14280 / 16
-- Outcome: OutcomeUnknown
-- No durable response SHA, no HTTP terminal status or terminal timestamp.
+The same prior conversation also contains an earlier request with a durable HTTP 200 response, finish_reason stop and 5,703 completion tokens. That successful request is not terminal evidence for the later unresolved request.
 
-The journal contained three separate LeaseOutcomeUnknownAfterOwnerExit records for that same original request. Repeated recovery must not append another duplicate.
+The subsequent RPG and ordinary-chat requests that displayed BlockedUnresolved were separate requests rejected before dispatch. They are not the original lease owner. The unresolved lease belongs to the earlier conversation and must not be attached automatically to the later RPG campaign or its player turn.
 
-The earlier request in the same conversation, RequestId bd61971c880b42a09d92aaca6ab2a866, has a durable HTTP 200 response, finish_reason stop, 5,703 completion tokens and a response hash. It must not be treated as terminal evidence for the later unresolved request.
-
-Two later blocked requests are different identities and were rejected before dispatch:
-
-- RPG trigger: ConversationId f1d68130a5af497185820747975359c8; RequestId 8029cd90e0a64ced868d01e4e07b890a.
-- Ordinary chat trigger: ConversationId 4cdab70fb5584f0aaa863f01f648d91a; RequestId b852d068a62440de8f11c42297d6ef97.
-
-Neither trigger request is the original lease owner. The original unresolved lease is tied to ordinary chat conversation b1873..., not automatically to the later RPG campaign.
+The exact target-local RequestId, ConversationId, LeaseId, DispatchId and process identifiers remain in the owner's original runtime evidence. They are deliberately not copied into this shared repository handover. The controlling implementation and review contract is recorded in Issue #45.
 
 The owner evidence does not support a RustingStrata server exit, a 64K context failure, or resource exhaustion. The source defect is in the client-side interactive lease lifecycle and durable conversation recovery.
 
@@ -452,7 +439,7 @@ This proves one completed generation at 64K in the supplied record. It does not 
 
 The response itself was a closed-world fidelity failure: it introduced unsupported decisive facts into the scene. Treat it as a technical success and a useful raw-single-model control, not a semantic quality PASS.
 
-The later unresolved request is RequestId 911f413bd7ce4892acd81b21b0615324 in the same prior ordinary-chat conversation. It must not be confused with the earlier successful 64K request.
+The later unresolved request in that conversation is a distinct request from the earlier successful 64K generation. Keep the two events separate in any private incident correlation; no target-local request identifiers are copied into this shared handover.
 
 Source: [Issue #42, PM evidence correction #8245489166](https://github.com/ianbencher-hash/localai/issues/42#issuecomment-8245489166).
 
