@@ -56,7 +56,7 @@ The current work divides into two independent active Option C streams:
 | Workstream | Current exact candidate | Current owner / gate | PM interpretation |
 |---|---|---|---|
 | Shared RPG core, dual-mode, controlled Windows CI | b84c7c7e4055907740e10ec390a98e5c1d4c1e56; tag -01; run #52988323239 | PM CI CHANGES REQUESTED; Implementation correction requested | Exact-head Windows parser failed at RpgCampaignCore.ps1:255:385. Synthetic tests/package steps skipped; no artifact. Next candidate must correct source syntax and update the exact two-path tag guard. |
-| V0.1.6 abandoned-lease recovery | 2c75f79502b08a10663672227c1b039c75c019db; parent 91a20cdd0bcafe1ddde8762d87576a9d3f06c5c6 | Engineering PASS; PM exact-head preflight PASS; tag -06 authorized | KESTREL-07 initializes worker diagnostic state before strict-mode modules and adds a RecoverPending missing-conversation diagnostic regression. PM independently verified one commit ahead/zero behind and exactly two allowed test files. No Actions run or status exists yet; owner must create/push tag -06 at exact 2c75f79 for fresh Windows CI/package validation. |
+| V0.1.6 abandoned-lease recovery | `00eeb097b3688b985be1b428183b6b4b0616fbf6`; tag -07; run #52999055466 | PM CI CHANGES REQUESTED; Implementation correction requested | KESTREL-02 diagnostic instrumentation exposed that the Active-status append fault never fires (`TargetEventCalls=0`, `InjectedFailures=0`); the worker instead hits runtime identity revalidation failure and releases the lease. Parser and Kestrel guard passed; chat/persistence failed; RPG/package/build/artifact stages skipped. No artifact, PM PASS or QC authorization. Implementation must correct dictionary-aware status extraction in the existing two test files, return one child from exact 00eeb097 for fresh Engineering review. |
 
 | Earlier V0.1.6 package QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47, tag -02 | Independent QC, Issue #46 | This is a separate immutable source/package review. Do not silently retarget it to e5d. |
 | Player-Defined New Game | Design proposal in Issue #40 | Design complete; PM timeline disposition recorded | Accepted as the next post-shared-core RPG increment, deferred from the Jan 2 baseline. No implementation authority. |
@@ -447,6 +447,31 @@ PM recorded fresh exact-head preflight and authorization in [Issue #45 comment #
 
 **PM source preflight is complete; PM CI/package is pending.** There is no PM PASS, no generated package/artifact and no QC authorization for `2c75f79...`. Engineering's static PASS is not Windows execution evidence. Independent QC Issue #46 remains pinned to source `28a505138fb5a8f37846adf3ee8cac156d3ede47`, tag -02, run #52969327754 and artifact #18332156083. Commission new QC for KESTREL-07 only after exact-head PM PASS.
 
+
+### 4.12 PM CI result — tag -07 / run #52999055466 — CHANGES REQUESTED
+
+The Project Owner created and pushed annotated tag `v0.1.6-pm-ci-20261231-07`. PM independently verified:
+- Tag object `5fb9ba44cb7cdcd9ef9d270dfeb3eb349fae52f1` dereferences to exact commit `00eeb097b3688b985be1b428183b6b4b0616fbf6`.
+- Branch `v016-kestrel-fixture-line-ending-20261231` resolves to that same exact head.
+- Actions run [#52999055466](https://github.com/ianbencher-hash/localai/actions/runs/52999055466), run number 7, event `push`, tag branch `v0.1.6-pm-ci-20261231-07`, exact head SHA `00eeb097...`.
+- Windows PowerShell 5.1 parser: PASS.
+- Kestrel fixture provenance/transcription hash guard: PASS.
+- Chat/persistence synthetic test: FAIL at `Tests/Baseline/Test-Qwen36ChatPersistence.ps1:1038).
+- RPG synthetic test was not reached. Isolated package tests, hash-closed package build and artifact upload were skipped. The run contains no artifacts.
+
+The new worker diagnostics show the expected append fault was never injected. The worker exited 1 with `Synthetic runtime identity revalidation failure before HTTP dispatch.`, `RuntimeValidationCalls=2`, `TargetPathCalls=4`, `TargetEventCalls=0`, `InjectedFailures=0`, and `LastStatus=''`. The conversation boundary nevertheless shows metadata `Status=Active`, the exact RequestId, one RequestPending status event and one Active status event; the global lease is `Free` with one `InteractiveRejectedBeforeDispatch` event. The intended append-failure assertion therefore fails because the hook delegates the Active event rather than injecting the requested error.
+
+PM source tracing found that `Set-Qwen36ConversationStatus` passes an `[ordered]@` dictionary as the writer's `Data`; the KESTREL-02 test interceptor attempts to read Status solely through `$Data.PSObject.Properties['Status']`. The run's empty `LastStatus` is consistent with that dictionary access not resolving the key. This is the leading source-level explanation. The bounded correction is dictionary-aware Status extraction for `System.Collections.IDictionary`, with a safe PSCustomObject path, plus explicit exact-once assertions for target Active-event matches and injected failures.
+
+PM recorded **CHANGES REQUESTED** in [Issue #45 comment #8259594114](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8259594114). Implementation must return one normal child commit on the existing branch, direct parent exact `00eeb097b3688b985be1b428183b6b4b0616fbf6`, touching only:
+- `Tests/Baseline/Qwen36LeaseWorker.ps1`
+- `Tests/Baseline/Test-Qwen36ChatPersistence.ps1`
+
+The corrected Windows PowerShell 5.1 fixture must prove that the append interceptor matches and injects the unique failure exactly once after Active metadata persists; the matching Active event remains absent; the global lease remains Acquired with no global rejection/release or dispatch; and recovery appends the missing Active event exactly once before recording the identity-matched rejection and freeing the lease. Preserve all earlier recovery, no-replay and fail-closed assertions. No production, workflow, package, manifest, installer, runtime, target, campaign or RAG path is authorized.
+
+The exact child must return to Engineering for a fresh independent review. Only after Engineering PASS may PM perform another exact-head preflight and authorize the next controlled tag. Do not create/push another tag for the correction before those gates.
+
+**Current disposition:** PM CI CHANGES REQUESTED. Tag -07 and run #52999055466 remain immutable failure evidence for exact `00eeb097...`. No artifact/package exists, PM PASS is not recorded, and no QC handoff is authorized. Independent QC Issue #46 remains pinned to its original `28a / -02` source and artifact.
 ---
 
 ## 5. Player-Defined New Game and Campaign Setup — Design submission and PM timeline decision
@@ -617,7 +642,7 @@ All source and workflow changes described above are GitHub-side work. They do no
 | ID | Work / owner | Exact pin | Next required action | Stop condition |
 |---|---|---|---|---|
 | A | Shared RPG core — Implementation | Failed tag/run: `rpg-shared-core-pm-ci-20261231-01` / #52988323239 at b84 | One child from b84, exactly two paths (RpgCampaignCore.ps1 syntax correction + workflow tag-guard update); return exact head for Engineering | No new tag/CI until fresh Engineering PASS. Preserve failed -01 run. |
-| B | V0.1.6 KESTREL-07 — Project Owner / PM | Engineering-PASS SHA `2c75f79502b08a10663672227c1b039c75c019db`; parent `91a20cdd0bcafe1ddde8762d87576a9d3f06c5c6` | Owner creates/pushes `v0.1.6-pm-ci-20261231-06` at exact 2c75f79; PM then audits the Windows parser, Kestrel guard, synthetic tests, package tests/build and ZIP/receipt hashes | No QC until exact-head PM PASS. Preserve -05/run #52993691269 at 81d17a4 and Issue #46's 28a pin. |
+| B | V0.1.6 KESTREL-02 append-fault fixture — Implementation / Engineering / PM | Current failed exact head `00eeb097b3688b985be1b428183b6b4b0616fbf6`; parent `2c75f79502b08a10663672227c1b039c75c019db`; tag -07 / run #52999055466 | Implementation: one bounded child on `v016-kestrel-fixture-line-ending-20261231`, exactly the two existing test paths, correcting dictionary-aware Status extraction so the `ConversationStatusChanged / Active` interceptor fires exactly once. Return exact SHA for fresh Engineering review. After Engineering PASS, PM re-preflights and authorizes the next controlled tag. | Do not tag before fresh Engineering PASS + PM preflight. No PM PASS, artifact or QC until a complete successful exact-head run. Preserve -06 and -07 failure records; keep Issue #46 pinned to 28a / -02. |
 | C | V0.1.6 earlier package — Independent QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47; tag -02; run #52969327754; artifact #18332156083 | Complete only the exact Issue #46 scope and report PASS / CONDITIONAL PASS / BLOCKED | Do not retarget to 440b or authorize install/release. |
 | D | New Game — PM roadmap / future Implementation | Design handoff 2026-12-31; PM disposition #8256435509 | No implementation now. After shared-core final disposition, PM performs fresh source preflight and issues separate bounded implementation order | Do not add to Jan 2 or current shared-core corrections. |
 | E | Qwen context/KV — PM hold | Issue #42; one verified 64K completion, 128K target unqualified | Resume only after lease recovery disposition and new admission checks | No inference/context/KV changes while held. |
@@ -628,8 +653,8 @@ All source and workflow changes described above are GitHub-side work. They do no
 ## 11. Next PM responsibilities
 
 1. Track the shared-core correction from exact b84 through fresh Engineering PASS. After that, PM creates `rpg-shared-core-pm-ci-20261231-02` at the exact passed child SHA and audits the full Windows/cross-mode/BaselineDemo package run.
-2. Engineering has passed KESTREL-07 at exact 2c75f795. PM independently verified one-commit/two-test-file scope and the diagnostic initialization/regression source, and authorized tag `v0.1.6-pm-ci-20261231-06`. Obtain the owner's pushed tag at exact 2c75f79, then inspect the Windows parser, Kestrel guard, chat/RPG synthetic tests, package tests/build and ZIP/receipt hashes. No PM PASS or QC until the complete exact-head run passes.
-3. Preserve failed controlled runs `rpg-shared-core-pm-ci-20261231-01` / #52988323239, `v0.1.6-pm-ci-20261231-03` / #52988531461, `v0.1.6-pm-ci-20261231-04` / #52992250927, and `v0.1.6-pm-ci-20261231-05` / #52993691269 as immutable evidence. Do not retag failed commits or treat skipped package stages as passes.
+2. KESTREL-07's exact-head Windows run is complete and failed. Tag `v0.1.6-pm-ci-20261231-07` correctly targets `00eeb097b3688b985be1b428183b6b4b0616fbf6`; run #52999055466 passed parser and Kestrel provenance but failed chat/persistence because the partial Active-status append hook recorded `TargetEventCalls=0` and `InjectedFailures=0`. The child instead hit the synthetic runtime-identity revalidation error; the boundary shows the Active event was appended and the lease freed. Implementation must correct dictionary-aware Status extraction on a single child from exact 00eeb097, within the two approved test files, then obtain fresh Engineering PASS. PM must re-preflight before authorizing another tag. No package/artifact, PM PASS or QC yet.
+3. Preserve failed controlled runs `rpg-shared-core-pm-ci-20261231-01` / #52988323239, `v0.1.6-pm-ci-20261231-03` / #52988531461, `v0.1.6-pm-ci-20261231-04` / #52992250927, `v0.1.6-pm-ci-20261231-05` / #52993691269, `v0.1.6-pm-ci-20261231-06` / #52996692965, and `v0.1.6-pm-ci-20261231-07` / #52999055466 as immutable evidence. Do not retag failed commits or treat skipped package stages as passes.
 4. Keep QC Issue #46 open on its original immutable 28a / -02 / run / artifact scope. Record its actual verdict. Commission new QC for the exact KESTREL-07 source and generated artifact only after PM PASS.
 5. Keep the two CI/package workstreams separate: different source branches, tag prefixes, workflows, tests and artifacts. Reconcile both results without combining source or QC pins.
 6. After shared-core final disposition, PM should schedule and separately commission player-defined New Game. Keep it outside the Jan 2 baseline.
@@ -686,6 +711,10 @@ PM owns these follow-through actions even when no department is currently implem
 - [Implementation KESTREL-07 diagnostic-state correction #8259017797](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8259017797)
 - [Engineering KESTREL-07 PASS #8259049100](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8259049100)
 - [PM exact-head preflight / controlled tag -06 authorization #8259079031](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8259079031)
+- [PM exact-head preflight / controlled tag -07 authorization #8259466710](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8259466710)
+- [V0.1.6 tag -06 failed push run #52996692965](https://github.com/ianbencher-hash/localai/actions/runs/52996692965)
+- [V0.1.6 tag -07 failed push run #52999055466](https://github.com/ianbencher-hash/localai/actions/runs/52999055466)
+- [PM CI CHANGES REQUESTED / KESTREL-02 append-fault interceptor #8259594114](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8259594114)
 - [Independent QC Issue #46](https://github.com/ianbencher-hash/localai/issues/46)
 
 ### Qwen profile qualification
