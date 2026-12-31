@@ -10,6 +10,9 @@ $enginePath = Join-Path $WorkspaceRoot 'Launcher\Engine\PipelineEngine.ps1'
 $runtimeManagerPath = Join-Path $WorkspaceRoot 'Launcher\Modules\RuntimeManager\run.ps1'
 $powerEnginePath = Join-Path $WorkspaceRoot 'Launcher\Engine\Compute\TemporaryProcessorCeiling.ps1'
 $benchmarkUtilitiesPath = Join-Path $WorkspaceRoot 'Launcher\Engine\Benchmarks\StandaloneBenchmarkUtilities.ps1'
+$lqMatrixPath = Join-Path $WorkspaceRoot 'Config\Benchmarks\LaunchQualification\Matrix.json'
+$lqEnginePath = Join-Path $WorkspaceRoot 'Launcher\Engine\Benchmarks\LaunchQualification.ps1'
+$thermalCooldownPath = Join-Path $WorkspaceRoot 'Launcher\Engine\Benchmarks\ThermalCooldownGate.ps1'
 $registryPath = Join-Path $WorkspaceRoot 'Config\Benchmarks\Standalone\Registry.json'
 $sceneRoot = Join-Path $WorkspaceRoot 'Config\Benchmarks\Standalone\Scenes'
 $queuePath = Join-Path $WorkspaceRoot 'Launcher\State\StandaloneBenchmarkQueue.json'
@@ -21,11 +24,14 @@ foreach ($path in @($runRoot,$diagnosticRoot,(Split-Path -Parent $queuePath))) {
 if (-not (Test-Path -LiteralPath $enginePath -PathType Leaf)) { throw 'PipelineEngine.ps1 is missing.' }
 if (-not (Test-Path -LiteralPath $runtimeManagerPath -PathType Leaf)) { throw 'RuntimeManager module is missing.' }
 if (-not (Test-Path -LiteralPath $benchmarkUtilitiesPath -PathType Leaf)) { throw 'Standalone benchmark utility engine is missing.' }
+if (-not (Test-Path -LiteralPath $lqEnginePath -PathType Leaf) -or -not (Test-Path -LiteralPath $lqMatrixPath -PathType Leaf) -or -not (Test-Path -LiteralPath $thermalCooldownPath -PathType Leaf)) { throw 'Launch Qualification engine, matrix or shared Thermal Cooldown Gate is missing.' }
 if (-not (Test-Path -LiteralPath $registryPath -PathType Leaf)) { throw 'Standalone benchmark registry is missing.' }
 . $enginePath
 . $benchmarkUtilitiesPath
 . $powerEnginePath
 . $runtimeManagerPath -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $runtimeManagerPath) -LibraryMode
+. $thermalCooldownPath
+. $lqEnginePath
 
 $config = Get-LocalAIJsonFile -Path (Join-Path $WorkspaceRoot 'Config\Launcher.json')
 $apiHost = '127.0.0.1'; $apiPort = 5001; $apiKey = ''
@@ -384,16 +390,17 @@ function Test-StandaloneOutputLoop {
 function Invoke-StandaloneQueueJob {
     param([Parameter(Mandatory=$true)]$Job)
     $start = Get-Date
-    $runId = (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '_' + [Guid]::NewGuid().ToString('N').Substring(0,8)
+    $isLaunchQualification = ($null -ne $Job.PSObject.Properties['BatchId'] -and -not [string]::IsNullOrWhiteSpace([string]$Job.BatchId))
+    $runId = if ($isLaunchQualification -and $Job.PSObject.Properties.Name -contains 'PlannedRunId' -and [int]$Job.Attempts -le 1 -and -not [string]::IsNullOrWhiteSpace([string]$Job.PlannedRunId)) { [string]$Job.PlannedRunId } else { (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '_' + [Guid]::NewGuid().ToString('N').Substring(0,8) }
     $pack = $null; $binding = $null; $benchmark = $null; $preset = $null
     $run = [pscustomobject]@{
         SchemaVersion=1;RunId=$runId;Name=('Standalone_' + $Job.BenchmarkId + '_' + $Job.PresetId);PacketType='LocalAI_Standalone_Model_Benchmark_Run'
-        QueueJobId=[string]$Job.JobId;PostRunIdleSeconds=[int]$Job.PostRunIdleSeconds;PipelineId=$null;PipelinePurpose=$null;OriginalInput='';Status='Running';StartedAt=$start.ToString('o');CompletedAt=$null
+        QueueJobId=[string]$Job.JobId;BatchId=$(if($isLaunchQualification){[string]$Job.BatchId}else{$null});PlanHash=$(if($isLaunchQualification){[string]$Job.PlanHash}else{$null});ExperimentOrderIndex=$(if($isLaunchQualification){[int]$Job.OrderIndex}else{$null});ConditionId=$(if($isLaunchQualification){[string]$Job.ConditionId}else{$null});ConditionLabel=$(if($isLaunchQualification){[string]$Job.ConditionLabel}else{$null});ExperimentHypothesis=$(if($isLaunchQualification){[string]$Job.Hypothesis}else{$null});ExpectedBenefit=$(if($isLaunchQualification){[string]$Job.ExpectedBenefit}else{$null});AnticipatedFailureMode=$(if($isLaunchQualification){[string]$Job.AnticipatedFailureMode}else{$null});CandidateStatus=$(if($isLaunchQualification){[string]$Job.CandidateStatus}else{$null});CandidateRole=$(if($isLaunchQualification){[string]$Job.CandidateRole}else{$null});CandidateRationale=$(if($isLaunchQualification){[string]$Job.CandidateRationale}else{$null});RoleQualificationStatus=$(if($isLaunchQualification){[string]$Job.RoleQualificationStatus}else{$null});PostRunIdleSeconds=[int]$Job.PostRunIdleSeconds;PipelineId=$null;PipelinePurpose=$null;OriginalInput='';Status='Running';StartedAt=$start.ToString('o');CompletedAt=$null
         Model=[string]$Job.ModelId;ModelDisplayName=$null;ModelFile=$null;ModelFileLength=$null;ModelFileLastWriteTime=$null
-        ModelProfile=$null;ModelProfileId=$null;ModelProfilePath=$null;ModelProfileSHA256=$null
+        ModelProfile=$null;ModelProfileId=$null;ModelProfilePath=$null;ModelProfileSHA256=$null;LaunchProfileId=$(if($isLaunchQualification){[string]$Job.LaunchProfileId}else{$null});LaunchProfilePath=$(if($isLaunchQualification){[string]$Job.LaunchProfilePath}else{$null});LaunchProfileSHA256=$(if($isLaunchQualification){[string]$Job.LaunchProfileSha256}else{$null});BaselineEvidenceClass=$(if($isLaunchQualification){[string]$Job.BaselineEvidenceClass}else{$null});ThinkingModeRequested=$(if($isLaunchQualification){[string]$Job.ThinkingModeRequested}else{'Not recorded'});ThinkingModeControlStatus=$(if($isLaunchQualification){[string]$Job.ThinkingModeControlStatus}else{'Unverified'});LaunchSettingsEffective=$null;GenerationPresetFingerprint=$null;RawOutputFormatStatus='NotProduced';OutputNormalizationApplied=$false;OutcomeClass='CompletedInference';NormalizedOutput=$null;PromptSHA256=$null;ModelFingerprintStrength='MetadataOnly: path, byte length and last-write timestamp; model bytes are not fully hashed.';RuntimeExecutableSha256=$null;QueueWaitSeconds=$null;TotalWallSeconds=$null
         Endpoint=$baseUrl;BenchmarkId=[string]$Job.BenchmarkId;BenchmarkTitle=[string]$Job.BenchmarkId;BenchmarkScenePath=$null;BenchmarkSceneSHA256=$null
         BenchmarkRegistryPath=$registryPath;BenchmarkRegistrySHA256=(Get-FileHash -LiteralPath $registryPath -Algorithm SHA256).Hash.ToLowerInvariant()
-        PresetId=[string]$Job.PresetId;PresetName=[string]$Job.PresetId;PresetStatus='Unknown';PresetProvenance='Unknown';PlannedSamplerParameters=$null;ThinkingModeRequested='Not recorded';ThinkingModeControlStatus='Unverified';ReasoningControlPolicy=$null;ReasoningOutputObserved='NotObserved';ConfiguredContextSize=$null;RuntimeContextComparisonStatus='Captured from current launch profile; not normalized by this runner'
+        PresetId=[string]$Job.PresetId;PresetName=[string]$Job.PresetId;PresetStatus='Unknown';PresetProvenance='Unknown';PlannedSamplerParameters=$null;ReasoningControlPolicy=$null;ReasoningOutputObserved='NotObserved';ConfiguredContextSize=$null;RuntimeContextComparisonStatus='Captured from current launch profile; not normalized by this runner'
         LastCompletedStage=$null;LastAttemptedStage='standalone_model_benchmark';FinalOutputStageId='standalone_model_benchmark';FinalOutput=$null;ErrorMessage=$null
         StageSuccess=$null;SchemaSuccess='NotEvaluated';SchemaValidation=$null;SemanticScore='PendingHumanReview';PipelineSuccess='NotApplicable';TaskSuccess='NotScored';OutputIntegrityStatus='NotEvaluated'
         RuntimeBackend='KoboldCpp';RuntimePort=$apiPort;RuntimeVersion=$null;RuntimeProcessId=$null;RuntimeStatePath=$null;RuntimeProcessDetails=$null;RuntimeSettings=$null;RuntimeSettingsPath=$null;RuntimeSettingsSHA256=$null;ModelLoadDurationSeconds=$null
@@ -406,8 +413,12 @@ function Invoke-StandaloneQueueJob {
         $binding = Get-StandaloneModelBinding -Pack $pack
         $benchmark = Get-StandaloneBenchmark -BenchmarkId ([string]$Job.BenchmarkId)
         if (@($pack.Assignments | Where-Object { [string]$_ -eq [string]$Job.BenchmarkId }).Count -ne 1) { throw ('Benchmark is not assigned to this model pack: {0}/{1}' -f $Job.ModelId,$Job.BenchmarkId) }
-        $preset = Get-StandalonePreset -Pack $pack -PresetId ([string]$Job.PresetId)
+        if ($isLaunchQualification) { $preset = Get-LQPresetById -ModelId ([string]$Job.ModelId) -PresetId ([string]$Job.PresetId) }
+        else { $preset = Get-StandalonePreset -Pack $pack -PresetId ([string]$Job.PresetId) }
         $run.OriginalInput = [string]$benchmark.Scene.UserPrompt
+        $promptBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes([string]$benchmark.Scene.UserPrompt)
+        $promptHasher=[System.Security.Cryptography.SHA256]::Create()
+        try{$run.PromptSHA256=([System.BitConverter]::ToString($promptHasher.ComputeHash($promptBytes))).Replace('-','').ToLowerInvariant()}finally{$promptHasher.Dispose()}
         $run.ModelDisplayName = [string]$pack.DisplayName
         $run.ModelFile = [string]$binding.ModelFile
         $modelFileInfo = Get-Item -LiteralPath $binding.FullPath
@@ -424,7 +435,9 @@ function Invoke-StandaloneQueueJob {
 
         Write-Host ('Loading/verifying model: {0}' -f $pack.DisplayName) -ForegroundColor Cyan
         $modelLoadStart = Get-Date
-        $started = Start-OrSwitchModel -TargetModelFile ([string]$binding.ModelFile) -Quiet
+        $launchOverride = ''
+        if ($isLaunchQualification) { $launchOverride = [string]$Job.LaunchProfilePath }
+        $started = Start-OrSwitchModel -TargetModelFile ([string]$binding.ModelFile) -LaunchProfilePathOverride $launchOverride -Quiet
         if (-not $started) { throw ('Runtime Manager could not load or verify model: ' + $binding.ModelFile) }
         $context = Get-LocalAIActiveModelContext -WorkspaceRoot $WorkspaceRoot -BaseUrl $baseUrl -Port $apiPort
         if (-not [string]::Equals([string]$context.ModelFile,[string]$binding.ModelFile,[System.StringComparison]::OrdinalIgnoreCase)) { throw ('Active model verification mismatch. Expected {0}; found {1}.' -f $binding.ModelFile,$context.ModelFile) }
@@ -438,9 +451,24 @@ function Invoke-StandaloneQueueJob {
         }
         $state = Get-Content -LiteralPath $context.StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
         $run.RuntimeProcessId = [int]$state.ProcessId; $run.RuntimeStatePath = $context.StatePath
-        $launchProfilePath = Get-OrCreateKoboldLaunchProfile -ModelFile ([string]$binding.ModelFile) -FullModelPath ([string]$binding.FullPath)
+        if ($isLaunchQualification) {
+            $launchProfilePath = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot ([string]$Job.LaunchProfilePath)))
+            $launchRoot = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot 'Config\ModelProfiles\KoboldCpp')) + [System.IO.Path]::DirectorySeparatorChar
+            if (-not $launchProfilePath.StartsWith($launchRoot,[System.StringComparison]::OrdinalIgnoreCase)) { throw 'Qualification launch profile path escapes Config\ModelProfiles\KoboldCpp.' }
+            if (-not (Test-Path -LiteralPath $launchProfilePath -PathType Leaf)) { throw 'Qualification launch profile file is missing.' }
+            if ((Get-FileHash -LiteralPath $launchProfilePath -Algorithm SHA256).Hash.ToLowerInvariant() -ne [string]$Job.LaunchProfileSha256) { throw 'Qualification launch profile changed after queue creation.' }
+        } else { $launchProfilePath = Get-OrCreateKoboldLaunchProfile -ModelFile ([string]$binding.ModelFile) -FullModelPath ([string]$binding.FullPath) }
         $launchProfile = Get-LocalAIJsonFile -Path $launchProfilePath
+        if (-not [string]::Equals([string]$launchProfile.ModelFile,[string]$binding.ModelFile,[System.StringComparison]::OrdinalIgnoreCase)) { throw 'Effective launch profile GGUF identity does not match selected model.' }
         $run.RuntimeSettings = $launchProfile; $run.RuntimeSettingsPath = $launchProfilePath
+        $run.LaunchProfilePath=$launchProfilePath;$run.LaunchProfileSHA256=(Get-FileHash -LiteralPath $launchProfilePath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $threadDefault=3;$threadMaximum=3;$threadPolicyPath=Join-Path $WorkspaceRoot 'Config\Compute\ResourcePolicy.json'
+                if(Test-Path -LiteralPath $threadPolicyPath -PathType Leaf){$threadPolicy=Get-LocalAIJsonFile -Path $threadPolicyPath;if($threadPolicy.Tasks -and $threadPolicy.Tasks.KoboldCpp){if($threadPolicy.Tasks.KoboldCpp.DefaultThreads){$threadDefault=[int]$threadPolicy.Tasks.KoboldCpp.DefaultThreads};if($threadPolicy.Tasks.KoboldCpp.MaximumThreads){$threadMaximum=[int]$threadPolicy.Tasks.KoboldCpp.MaximumThreads}}}
+                $threadsRequested=$launchProfile.Threads;$threadsEffective=$threadDefault;if($null -ne $threadsRequested -and [int]$threadsRequested -gt 0){$threadsEffective=[Math]::Min([int]$threadsRequested,$threadMaximum)}
+                $run.LaunchSettingsEffective=[pscustomobject]@{Backend=[string]$launchProfile.Backend;ContextSize=[int]$launchProfile.ContextSize;GpuLayers=[int]$launchProfile.GpuLayers;ThreadsRequested=$threadsRequested;ThreadsEffective=$threadsEffective;ThreadsMaximum=$threadMaximum;Port=[int]$launchProfile.Port;Host=[string]$launchProfile.Host}
+        $presetJson=ConvertTo-Json -InputObject $preset.Parameters -Depth 12 -Compress
+        $presetBytes=(New-Object System.Text.UTF8Encoding($false)).GetBytes($presetJson);$presetHasher=[System.Security.Cryptography.SHA256]::Create()
+        try{$run.GenerationPresetFingerprint=([System.BitConverter]::ToString($presetHasher.ComputeHash($presetBytes))).Replace('-','').ToLowerInvariant()}finally{$presetHasher.Dispose()}
         if ($null -ne $launchProfile.PSObject.Properties['ContextSize']) { $run.ConfiguredContextSize=[int]$launchProfile.ContextSize }
         $run.RuntimeSettingsSHA256 = (Get-FileHash -LiteralPath $launchProfilePath -Algorithm SHA256).Hash.ToLowerInvariant()
         try {
@@ -450,6 +478,7 @@ function Invoke-StandaloneQueueJob {
             $run.RuntimeProcessDetails = [pscustomobject]@{Process=$runtimeProcess;PriorityClass=$runtimePriority}
             if ($runtimeProcess -and $runtimeProcess.ExecutablePath) {
                 try { $run.RuntimeVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo([string]$runtimeProcess.ExecutablePath).FileVersion } catch { }
+                try { $run.RuntimeExecutableSha256=(Get-FileHash -LiteralPath ([string]$runtimeProcess.ExecutablePath) -Algorithm SHA256).Hash.ToLowerInvariant() } catch { }
             }
         } catch { $run.RuntimeProcessDetails = [pscustomobject]@{InspectionError=$_.Exception.Message} }
         $run.ModelLoadDurationSeconds = [math]::Round(((Get-Date) - $modelLoadStart).TotalSeconds,2)
@@ -458,7 +487,9 @@ function Invoke-StandaloneQueueJob {
         $result = Invoke-LocalAIChatCompletion -BaseUrl $baseUrl -ModelId ([string]$context.ModelId) -SystemPrompt ([string]$benchmark.Scene.SystemPrompt) -UserPrompt ([string]$benchmark.Scene.UserPrompt) -Preset $requestPreset -ModelProfile $profileMatch.Profile -MaxTokens ([int]$benchmark.Scene.MaxTokens) -TimeoutSeconds 3600 -ApiKey $apiKey
         $generationDuration = [math]::Round(((Get-Date) - $generationStart).TotalSeconds,2)
         $loop = Test-StandaloneOutputLoop -Text ([string]$result.Text)
-        $schema = Test-StandaloneBenchmarkSchema -Benchmark $benchmark -Text ([string]$result.Text)
+        $jsonCandidate = ConvertTo-LocalAIJsonCandidate -Text ([string]$result.Text)
+        $run.RawOutputFormatStatus=[string]$jsonCandidate.RawFormatStatus;$run.OutputNormalizationApplied=[bool]$jsonCandidate.NormalizationApplied;$run.NormalizedOutput=[string]$jsonCandidate.NormalizedText
+        $schema = Test-StandaloneBenchmarkSchema -Benchmark $benchmark -Text ([string]$jsonCandidate.NormalizedText)
         $integrity = 'Complete'
         $warnings = New-Object System.Collections.ArrayList
         if ($result.WasTruncated) { $integrity = 'Truncated'; [void]$warnings.Add('Output reached its token limit.') }
@@ -468,6 +499,8 @@ function Invoke-StandaloneQueueJob {
         if ($warnings.Count -gt 0) { $run.Status = 'CompletedWithWarnings' } else { $run.Status = 'Completed' }
         $run.StageSuccess = 'Completed'; $run.SchemaSuccess = [string]$schema.Status; $run.SchemaValidation=$schema
         $run.CompletedAt = (Get-Date).ToString('o'); $run.DurationSeconds = [math]::Round(((Get-Date) - $start).TotalSeconds,2)
+        $run.QueueWaitSeconds=[math]::Max(0,[math]::Round(($start-[DateTime]::Parse([string]$Job.AddedAt)).TotalSeconds,2))
+        $run.TotalWallSeconds=[double]$run.DurationSeconds
         $run.GenerationDurationSeconds=$generationDuration
         if (-not [string]::IsNullOrWhiteSpace([string]$result.ReasoningText) -or [string]$result.Text -match '(?is)<think>') { $run.ReasoningOutputObserved='Observed' } else { $run.ReasoningOutputObserved='NotObserved' }
         $run.PromptTokens = [int]$result.PromptTokens; $run.CompletionTokens = [int]$result.CompletionTokens; $run.ContextLimitTokens=[int]$result.ContextLimitTokens; $run.SafetyMarginTokens=[int]$result.SafetyMarginTokens
@@ -477,13 +510,14 @@ function Invoke-StandaloneQueueJob {
             Id='standalone_model_benchmark';Name=[string]$benchmark.Scene.Title;Status='Completed';Preset=[string]$preset.Name;PresetStatus=[string]$preset.Status;PresetProvenance=[string]$preset.Provenance;ThinkingModeRequested=[string]$run.ThinkingModeRequested;ThinkingModeControlStatus=[string]$run.ThinkingModeControlStatus
             StartedAt=$generationStart.ToString('o');CompletedAt=$run.CompletedAt;DurationSeconds=$generationDuration;Request=$result.Request;Response=$result.Response;Reasoning=[string]$result.ReasoningText;ReasoningSource=[string]$result.ReasoningSource;Output=[string]$result.Text
             PromptTokens=[int]$result.PromptTokens;CompletionTokens=[int]$result.CompletionTokens;ContextLimitTokens=[int]$result.ContextLimitTokens;SafetyMarginTokens=[int]$result.SafetyMarginTokens;RequestedMaxTokens=[int]$result.RequestedMaxTokens;AppliedMaxTokens=[int]$result.AppliedMaxTokens
-            FinishReason=[string]$result.FinishReason;WasTruncated=[bool]$result.WasTruncated;OutputIntegrityStatus=$integrity;PossibleLoop=[bool]$loop
+            FinishReason=[string]$result.FinishReason;WasTruncated=[bool]$result.WasTruncated;OutputIntegrityStatus=$integrity;PossibleLoop=[bool]$loop;RawOutputFormatStatus=[string]$jsonCandidate.RawFormatStatus;OutputNormalizationApplied=[bool]$jsonCandidate.NormalizationApplied;NormalizedOutput=[string]$jsonCandidate.NormalizedText
             StageSuccess='Completed';SchemaSuccess=[string]$schema.Status;SchemaValidation=$schema;SemanticScore='PendingHumanReview';TaskSuccess='NotScored';Warnings=@($warnings)
         })
         if ($warnings.Count -gt 0) { Write-Host ('Output warning: {0}' -f ($warnings -join '; ')) -ForegroundColor Yellow }
     } catch {
         $errorRecord = $_
         $run.Status = 'Failed'; $run.StageSuccess = 'Failed'; $run.ErrorMessage = $errorRecord.Exception.Message; $run.CompletedAt = (Get-Date).ToString('o')
+        $run.OutcomeClass = if ([string]$run.ErrorMessage -match '(?i)runtime|process|port|ownership|model load|KoboldCpp|active API|launch profile|model verification|connection refused|unable to connect|timed? out|HTTP 5\d\d') {'RuntimeOrInfrastructureFailure'} else {'RequestOrTaskFailure'}
         $run.DurationSeconds = [math]::Round(((Get-Date) - $start).TotalSeconds,2); $run.OutputIntegrityStatus='NoOutput'
         $requestFromError = $null; $responseBodyFromError = $null
         try { if ($errorRecord.Exception.Data.Contains('Request')) { $requestFromError = $errorRecord.Exception.Data['Request'] } } catch { }
@@ -558,6 +592,34 @@ function Invoke-StandaloneJobs {
             $coolingJob = @($queueAfter.Jobs | Where-Object { [string]$_.JobId -eq [string]$liveJob.JobId }) | Select-Object -First 1
             if ($null -ne $coolingJob -and [string]$coolingJob.PostRunIdleStatus -eq 'CoolingDown') {
                 Wait-StandalonePostRunCooldown -JobId ([string]$coolingJob.JobId)
+            }
+            if ($null -ne $coolingJob -and $coolingJob.PSObject.Properties.Name -contains 'BatchId' -and -not [string]::IsNullOrWhiteSpace([string]$coolingJob.BatchId)) {
+                $longStageSeconds=[math]::Max([double]$(if($null -ne $outcome.Run.GenerationDurationSeconds){$outcome.Run.GenerationDurationSeconds}else{0}),[double]$(if($null -ne $outcome.Run.ModelLoadDurationSeconds){$outcome.Run.ModelLoadDurationSeconds}else{0}))
+                if($longStageSeconds -ge 45){
+                    $until=[DateTimeOffset]::Now.AddSeconds(60)
+                    $coolQueue=Get-StandaloneQueue
+                    foreach($coolEntry in @($coolQueue.Jobs)){if([string]$coolEntry.JobId -eq [string]$coolingJob.JobId){$coolEntry.SharedCooldownStatus='CoolingDown';$coolEntry.SharedCooldownReason='LongModelLoadOrGeneration';$coolEntry.SharedCooldownStartedAt=(Get-Date).ToString('o');$coolEntry.SharedCooldownUntil=$until.ToString('o');break}}
+                    Save-StandaloneQueue -Queue $coolQueue
+                    $cooldown=Invoke-LocalAIThermalCooldownGate -GenerationSeconds $longStageSeconds -Label ('qualification '+[string]$coolingJob.ModelId+'/'+[string]$coolingJob.ConditionId) -LongRunThresholdSeconds 45 -CooldownSeconds 60 -ResumeUntil $until.ToString('o')
+                }else{$cooldown=[pscustomobject]@{Applied=$false;Reason='NoLongStage';DurationSeconds=0;StartedAt=$null;CompletedAt=(Get-Date).ToString('o');Until=$null;TelemetryStatus='Unavailable_TimerFallback';GenerationSeconds=$longStageSeconds}}
+                $coolQueue=Get-StandaloneQueue
+                foreach($coolEntry in @($coolQueue.Jobs)){if([string]$coolEntry.JobId -eq [string]$coolingJob.JobId){$coolEntry.SharedCooldownStatus=if($cooldown.Applied){'Completed'}else{'NotRequired'};$coolEntry.SharedCooldownDurationSeconds=[double]$cooldown.DurationSeconds;$coolEntry.SharedCooldownCompletedAt=(Get-Date).ToString('o');break}}
+                Save-StandaloneQueue -Queue $coolQueue
+                if(Test-Path -LiteralPath ([string]$outcome.JsonPath) -PathType Leaf){
+                    $storedRun=Get-Content -LiteralPath ([string]$outcome.JsonPath) -Raw -Encoding UTF8|ConvertFrom-Json
+                    $storedRun|Add-Member -NotePropertyName SharedCooldown -NotePropertyValue $cooldown -Force
+                    $storedRun|Add-Member -NotePropertyName TotalWallSeconds -NotePropertyValue ([double]$storedRun.DurationSeconds+[double]$storedRun.QueueWaitSeconds+[double]$cooldown.DurationSeconds) -Force
+                    Write-LocalAIJsonAtomically -Path ([string]$outcome.JsonPath) -InputObject $storedRun -Depth 60
+                    Add-LQRunEvidenceIndex -RunRecord $storedRun -JsonPath ([string]$outcome.JsonPath)
+                }
+            }
+            if ($outcome.Run.OutcomeClass -eq 'RuntimeOrInfrastructureFailure' -and $null -ne $coolingJob -and -not [string]::IsNullOrWhiteSpace([string]$coolingJob.BatchId)) {
+                $pauseQueue=Get-StandaloneQueue
+                foreach($pauseJob in @($pauseQueue.Jobs)){if([string]$pauseJob.JobId -eq [string]$coolingJob.JobId){$pauseJob.Status='Interrupted';$pauseJob.LastError='Runtime/infrastructure failure. Correct the underlying issue before resuming the batch.';break}}
+                if($pauseQueue.LaunchQualificationBatch){$pauseQueue.LaunchQualificationBatch.Status='PAUSED_RUNTIME_FAILURE';$pauseQueue.LaunchQualificationBatch.LastPauseReason=[string]$outcome.ErrorMessage}
+                Save-StandaloneQueue -Queue $pauseQueue
+                Write-Host 'Qualification batch paused after a runtime/infrastructure failure. No later model was loaded.' -ForegroundColor Red
+                break
             }
         }
     } finally {
@@ -764,6 +826,7 @@ foreach ($job in @($startupQueue.Jobs)) {
 }
 if ($queueChanged) { Save-StandaloneQueue -Queue $startupQueue }
 Resume-StandalonePostRunCooldowns
+Resume-LQSharedCooldowns
 
 while ($true) {
     Clear-Host
@@ -772,9 +835,9 @@ while ($true) {
     Write-Host '============================================================' -ForegroundColor DarkCyan
     Write-Host 'Standalone model tests are separate from multi-stage pipeline benchmarks.' -ForegroundColor DarkGray
     Write-Host ('Queue: pending {0} | interrupted {1} | running {2} | failed {3}' -f (Get-QueueCountByStatus 'Pending'),(Get-QueueCountByStatus 'Interrupted'),(Get-QueueCountByStatus 'Running'),(Get-QueueCountByStatus 'Failed'))
-    Write-Host 'Each queued job carries its own post-run idle interval; interrupted cooldowns resume on next launch.' -ForegroundColor DarkGray
+    Write-Host 'Normal jobs use their configured idle interval. Launch Qualification uses one shared 60-second timer-only cooldown after long model-load/generation stages; interrupted cooldowns resume on next launch.' -ForegroundColor DarkGray
     if (Test-Path -LiteralPath (Get-LocalAITemporaryProcessorCeilingJournalPath -WorkspaceRoot $WorkspaceRoot) -PathType Leaf) { Write-Host 'A temporary processor-performance recovery journal exists. Restore it before starting another cap session.' -ForegroundColor Red }
-    Write-Host ''; Write-Host ' 1. Select model, benchmark and preset'; Write-Host ' 2. Review queue'; Write-Host ' 3. Run pending queue (normal power settings)'; Write-Host ' 4. Run pending queue with temporary processor-performance ceiling'; Write-Host ' 5. Resume interrupted jobs'; Write-Host ' 6. Restore/recover processor-performance settings'; Write-Host ' 7. Run OmenMon read-only hardware probe'; Write-Host ' 8. Build batch queue from selected model packs (all benchmarks and presets)'; Write-Host ' 0. Return to main launcher'; Write-Host ''
+    Write-Host ''; Write-Host ' 1. Select model, benchmark and preset'; Write-Host ' 2. Review queue'; Write-Host ' 3. Run pending queue (normal power settings)'; Write-Host ' 4. Run pending queue with temporary processor-performance ceiling'; Write-Host ' 5. Resume interrupted jobs'; Write-Host ' 6. Restore/recover processor-performance settings'; Write-Host ' 7. Run OmenMon read-only hardware probe'; Write-Host ' 8. Build batch queue from selected model packs (all benchmarks and presets)'; Write-Host ' 9. Build fixed 100-run launch qualification batch'; Write-Host '10. Run qualification preflight (100 static cells + 25 live smoke requests)'; Write-Host '11. Execute preflight-approved qualification batch'; Write-Host ' 0. Return to main launcher'; Write-Host ''
     $choice = Read-Host 'Select an option'
     try {
         switch ($choice) {
@@ -822,6 +885,9 @@ while ($true) {
             }
             '7' { Invoke-ReadOnlyOmenMonProbe; [void](Read-Host 'Press Enter to return') }
             '8' { Build-StandaloneBatchQueue; [void](Read-Host 'Press Enter to return') }
+            '9' { [void](New-LQNightBatch); [void](Read-Host 'Press Enter to return') }
+            '10' { [void](Invoke-LQPreflight); [void](Read-Host 'Press Enter to return') }
+            '11' { Invoke-LQBatch; [void](Read-Host 'Press Enter to return') }
             '0' { return }
             default { Write-Host 'Invalid selection.' -ForegroundColor Yellow; Start-Sleep -Milliseconds 700 }
         }

@@ -1,11 +1,11 @@
 {
   "Id": "standalone-model-benchmarks",
   "Name": "Standalone Model Benchmark Workbench",
-  "Description": "Run role-specific model benchmarks with configurable per-job post-run idle phases, resumable cooldown checkpoints, deterministic bulk queues, culture-invariant sampler validation and optional temporary processor-performance ceiling.",
+  "Description": "Standalone model benchmark workbench with independent launch/generation profile selection, a paired 100-run qualification matrix, live preflight gate, shared resumable timer-only cooldown and evidence indexing.",
   "EntryPoint": "run.ps1",
   "Enabled": true,
   "Order": 22,
-  "Version": "0.16.4",
+  "Version": "0.17.0",
   "RequiredPaths": [
     "Config\\Benchmarks\\Standalone\\Registry.json",
     "Launcher\\Engine\\Benchmarks\\StandaloneBenchmarkUtilities.ps1",
@@ -13,6 +13,10 @@
     "Launcher\\Engine\\PipelineEngine.ps1",
     "Launcher\\Engine\\Compute\\TemporaryProcessorCeiling.ps1",
     "Launcher\\Modules\\RuntimeManager\\run.ps1",
-    "Launcher\\Modules\\KoboldCpp\\run.ps1"
+    "Launcher\\Modules\\KoboldCpp\\run.ps1",
+    "Config\\Benchmarks\\LaunchQualification\\Matrix.json",
+    "Launcher\\Engine\\Profiles\\SingleModelSelection.ps1",
+    "Launcher\\Engine\\Benchmarks\\LaunchQualification.ps1",
+    "Launcher\\Engine\\Benchmarks\\ThermalCooldownGate.ps1"
   ]
 }

@@ -514,7 +514,7 @@ function Get-OrCreateKoboldLaunchProfile {
 }
 
 function Test-TargetModelFile {
-    param([Parameter(Mandatory=$true)][string]$ModelFile)
+    param([Parameter(Mandatory=$true)][string]$ModelFile,[string]$LaunchProfilePathOverride='')
     if ([string]::IsNullOrWhiteSpace($ModelFile) -or [System.IO.Path]::IsPathRooted($ModelFile)) { throw 'A non-empty workspace-relative ModelFile is required.' }
     $modelRootRelative = [string](Get-OptionalValue -Object $launcherConfig -Name 'ModelRoot' -Default 'Models\GGUF')
     $modelRootPath = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $modelRootRelative))
@@ -522,21 +522,31 @@ function Test-TargetModelFile {
     $rootPrefix = $modelRootPath.TrimEnd('\') + '\'
     if (-not $targetPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Target model must be inside the configured GGUF model directory.' }
     if (-not (Test-Path -LiteralPath $targetPath -PathType Leaf)) { throw ('Target GGUF not found: {0}' -f $targetPath) }
-    $launchProfilePath = Get-OrCreateKoboldLaunchProfile -ModelFile $ModelFile -FullModelPath $targetPath
+    if ([string]::IsNullOrWhiteSpace($LaunchProfilePathOverride)) {
+        $launchProfilePath = Get-OrCreateKoboldLaunchProfile -ModelFile $ModelFile -FullModelPath $targetPath
+    } else {
+        if ([System.IO.Path]::IsPathRooted($LaunchProfilePathOverride) -or $LaunchProfilePathOverride -match '(^|[\\/])\.\.([\\/]|$)') { throw 'Launch profile override must be a safe workspace-relative path.' }
+        $profileRoot = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot 'Config\ModelProfiles\KoboldCpp')) + [System.IO.Path]::DirectorySeparatorChar
+        $launchProfilePath = [System.IO.Path]::GetFullPath((Join-Path $WorkspaceRoot $LaunchProfilePathOverride))
+        if (-not $launchProfilePath.StartsWith($profileRoot,[System.StringComparison]::OrdinalIgnoreCase)) { throw 'Launch profile override must remain inside Config\ModelProfiles\KoboldCpp.' }
+        if (-not (Test-Path -LiteralPath $launchProfilePath -PathType Leaf)) { throw ('Selected launch profile not found: '+$launchProfilePath) }
+    }
     $launchProfile = Get-JsonConfig -Path $launchProfilePath -Label 'KoboldCpp model launch profile'
     if (-not [string]::Equals([string]$launchProfile.ModelFile, $ModelFile, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'KoboldCpp launch profile ModelFile does not exactly match the requested pipeline model.' }
     if ([int]$launchProfile.Port -ne $port) { throw ('Target model profile uses port {0}, but Runtime Manager is configured for port {1}. No process was changed.' -f [int]$launchProfile.Port, $port) }
     if ([string]$launchProfile.Host -notin @('127.0.0.1','localhost')) { throw 'Target model launch profile must use a loopback host.' }
-    return [pscustomobject]@{ ModelFile=$ModelFile; FullPath=$targetPath; ProfilePath=$launchProfilePath; LaunchProfile=$launchProfile }
+    return [pscustomobject]@{ ModelFile=$ModelFile; FullPath=$targetPath; ProfilePath=$launchProfilePath; ProfileRelativePath=$launchProfilePath.Substring($WorkspaceRoot.TrimEnd('\').Length+1); ProfileSha256=(Get-FileHash -LiteralPath $launchProfilePath -Algorithm SHA256).Hash.ToLowerInvariant(); LaunchProfile=$launchProfile }
 }
 
 function Start-OrSwitchModel {
-    param([string]$TargetModelFile = '', [switch]$Quiet)
+    param([string]$TargetModelFile = '', [string]$LaunchProfilePathOverride = '', [switch]$Quiet)
     $targetInfo = $null
-    if (-not [string]::IsNullOrWhiteSpace($TargetModelFile)) { $targetInfo = Test-TargetModelFile -ModelFile $TargetModelFile }
+    if (-not [string]::IsNullOrWhiteSpace($TargetModelFile)) { $targetInfo = Test-TargetModelFile -ModelFile $TargetModelFile -LaunchProfilePathOverride $LaunchProfilePathOverride }
 
     $runtime = Get-CurrentRuntime
-    $sameTarget = ($targetInfo -and $runtime.State -and [string]::Equals([string]$runtime.State.ModelFile, $TargetModelFile, [System.StringComparison]::OrdinalIgnoreCase))
+    $sameTarget = ($targetInfo -and $runtime.State -and [string]::Equals([string]$runtime.State.ModelFile, $TargetModelFile, [System.StringComparison]::OrdinalIgnoreCase) -and
+        ($runtime.State.PSObject.Properties.Name -contains 'LaunchProfilePath') -and [string]::Equals([string]$runtime.State.LaunchProfilePath,[string]$targetInfo.ProfileRelativePath,[System.StringComparison]::OrdinalIgnoreCase) -and
+        ($runtime.State.PSObject.Properties.Name -contains 'LaunchProfileSha256') -and [string]::Equals([string]$runtime.State.LaunchProfileSha256,[string]$targetInfo.ProfileSha256,[System.StringComparison]::OrdinalIgnoreCase))
     if ($sameTarget -and $runtime.ApiReady -and $runtime.SafeToManage) {
         Write-RuntimeLog ('Requested model already loaded and verified: {0}' -f $TargetModelFile)
         return $true
@@ -580,7 +590,7 @@ function Start-OrSwitchModel {
         else { Write-Host 'Opening the existing KoboldCpp model selector.' -ForegroundColor Cyan; Write-Host 'Select the GGUF to load.' -ForegroundColor DarkGray }
         Write-RuntimeLog ('Invoking KoboldCpp selector; target={0}' -f $TargetModelFile)
         if ($targetInfo) {
-            & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode -TargetModelFile $TargetModelFile
+            & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode -TargetModelFile $TargetModelFile -LaunchProfilePathOverride $targetInfo.ProfileRelativePath
         } else {
             & $koboldModule -WorkspaceRoot $WorkspaceRoot -ModuleRoot (Split-Path -Parent $koboldModule) -CoordinatorMode
         }
