@@ -147,30 +147,7 @@ function Set-Qwen36ConversationStatus {
 
 function Get-Qwen36ConversationRequestStatusHistory {
     param([Parameter(Mandatory=$true)]$Conversation,[Parameter(Mandatory=$true)][string]$RequestId)
-    if($RequestId -notmatch '^[0-9a-fA-F]{32}
-function Confirm-Qwen36ConversationParityMismatch {
-    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$Confirmation,[string]$BasePath='')
-    $required='I ACCEPT THAT TOKEN-COUNT PARITY WAS NOT VERIFIED FOR THIS CONVERSATION'
-    if($Confirmation -cne $required){throw 'Explicit parity acknowledgement text did not match; conversation remains blocked.'}
-    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
-    if([string]$conversation.Metadata.Status -cne 'ParityMismatch'){throw 'Conversation is not awaiting parity acknowledgement.'}
-    [void](Write-Qwen36AppendOnlyEvent -Path $conversation.EventsPath -EventType 'ParityMismatchAcknowledged' -Data ([ordered]@{AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o')}))
-    Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Operator explicitly accepted the recorded token-count parity mismatch.' -BasePath $BasePath
-}
-function Get-Qwen36ConversationList {
-    param([string]$BasePath='')
-    $root=Join-Path (Get-Qwen36BaselineDataRoot -BasePath $BasePath) 'Conversations'
-    if(-not(Test-Path -LiteralPath $root -PathType Container)){return @()}
-    $items=New-Object System.Collections.ArrayList
-    foreach($directory in @(Get-ChildItem -LiteralPath $root -Directory|Sort-Object LastWriteTimeUtc -Descending)){
-        $metadataPath=Join-Path $directory.FullName 'conversation.json'
-        if(-not(Test-Path -LiteralPath $metadataPath -PathType Leaf)){continue}
-        try{$metadata=Get-Content -LiteralPath $metadataPath -Raw -Encoding UTF8|ConvertFrom-Json;if([int]$metadata.SchemaVersion -eq 1 -and [string]$metadata.ConversationId -eq $directory.Name){$context=4096;if($null -ne $metadata.PSObject.Properties['ContextTokens']){$context=[int]$metadata.ContextTokens};$profile=Get-Qwen36ContextProfile -ContextTokens $context;[void]$items.Add([pscustomobject]@{ConversationId=[string]$metadata.ConversationId;Status=[string]$metadata.Status;UpdatedAtUtc=[string]$metadata.UpdatedAtUtc;StatusReason=[string]$metadata.StatusReason;ContextTokens=$context;ContextProfileId=[string]$profile.Id})}}
-        catch{[void]$items.Add([pscustomobject]@{ConversationId=$directory.Name;Status='Corrupt';UpdatedAtUtc='';StatusReason=$_.Exception.Message;ContextTokens=$null;ContextProfileId='Unknown'})}
-    }
-    return @($items.ToArray())
-}
-){throw 'Conversation status-history RequestId is malformed.'}
+    if($RequestId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Conversation status-history RequestId is malformed.'}
     $statusEvents=@($Conversation.Events|Where-Object{
         if($_.EventType -ne 'ConversationStatusChanged'){return $false}
         $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
