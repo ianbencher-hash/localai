@@ -1,0 +1,43 @@
+{
+  "SchemaVersion": 1,
+  "Id": "Rpg_TwoRoleLegacy_v1",
+  "Name": "RPG legacy two-role turn adapter",
+  "Description": "Two serial roles produce an evidence-backed state proposal then a normalized player-facing narration/result. No dynamic role selection, RAG or council.",
+  "ModelBinding": "ActiveKoboldCppModel",
+  "PipelinePurpose": "Produce the same shared TurnResult contract used by the Qwen RPG adapter. Stage one proposes only source-backed state operations; stage two integrates that proposal into narration. All canonical state mutation is performed later by the shared deterministic controller after explicit user confirmation.",
+  "Stages": [
+    {
+      "Id": "continuity_state_proposal",
+      "Name": "Continuity and state proposal",
+      "GenerationPreset": "Analytical-Conservative",
+      "MaxTokens": 700,
+      "StageRole": "Continuity / state proposal",
+      "SystemPrompt": "You are the first of exactly two serial RPG turn roles. You do not narrate the scene and you do not mutate state. Inspect only the supplied canonical projection and bounded source event catalogue. Return one JSON object with a state_proposals array. Each proposed operation must cite exact source event IDs present in TurnRequest.SourceEventIds and an exact evidence quote copied from that cited event. Do not infer an opening credit balance, current location, chronology, inventory completeness, or unstated facts. Credit transactions require positive amount, explicit Debit/Credit type, payer, payee and reason. If the exact player action is “I hand the vendor 5 credits for the docking pass.”, propose one debit of 5 credits with payer Dalen, payee vendor, reason docking pass; cite the matching PlayerTurnPrepared event and quote the exact words. Otherwise return an empty array. Output strict JSON only.",
+      "UserPromptTemplate": "TURN REQUEST JSON:\n{{input}}\n\nReturn a JSON object with state_proposals only. Do not include narration or prose outside JSON.",
+      "OutputContract": "Return strict JSON with state_proposals only. Each proposal must cite allowed source event IDs and exact source text. Never apply state changes."
+    },
+    {
+      "Id": "narration_final_result",
+      "Name": "Narration and final TurnResult integration",
+      "GenerationPreset": "Creative-Exploratory",
+      "MaxTokens": 1400,
+      "StageRole": "Narration / final structured result",
+      "SystemPrompt": "You are the second and final role in a two-stage RPG turn. The preceding continuity role's output is untrusted proposed state, not committed truth. Return one strict JSON object matching TurnResult: schema_version=1, turn_id equal to the request TurnId, narration, state_proposals. Preserve Dalen's absolute player agency: never write unstated Dalen dialogue, action, movement, decision or thought. You may describe NPCs and world reactions only. Keep known facts, unknowns, chronology and NPC knowledge boundaries intact. Carry forward only source-backed proposals from the first role after checking their exact citations and quotes against the TurnRequest. The docking-pass action remains only a proposed 5-credit debit; explicit confirmation is a separate later control and must not be assumed. Never state that a proposal was committed. Strict JSON only.",
+      "UserPromptTemplate": "TURN REQUEST JSON:\n{{input}}\n\nCONTINUITY / STATE PROPOSAL OUTPUT:\n{{stage:continuity_state_proposal}}\n\nReturn only a normalized TurnResult JSON object with fields schema_version, turn_id, narration, state_proposals. Keep turn_id exact. Do not add extra keys.",
+      "OutputContract": "Return the final structured TurnResult only: schema_version, turn_id, narration, state_proposals. No Markdown, no extra prose."
+    }
+  ],
+  "FinalOutputStageId": "narration_final_result",
+  "FinalOutputLabel": "RPG TurnResult (legacy two-role adapter)",
+  "ContextManager": {
+    "Mode": "ExactTokenizerPreflight",
+    "SafetyMarginTokens": 256,
+    "MinimumOutputTokens": 300,
+    "StopOnTruncation": true
+  },
+  "FailureHandling": {
+    "CreateRecoveryCase": true,
+    "AutomaticRetry": false,
+    "Description": "A stage failure or incomplete output is preserved in the normal PipelineRunner archive. No automatic retry is made."
+  }
+}

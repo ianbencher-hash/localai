@@ -171,9 +171,11 @@ try {
     $afterTurn1=Get-Qwen36RpgCampaign -CampaignId $turnCampaign.Metadata.CampaignId -BasePath $root
     Assert-True ($afterTurn1.Projection.TurnNumber -eq 1 -and $afterTurn1.Events.EventType -contains 'CampaignTurnCompleted') 'Accepted RPG turn is durably persisted in the campaign event ledger.'
     $completedTurnEvent=@($afterTurn1.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted'})[-1]
-    Assert-True ([int]$completedTurnEvent.Data.InputTokens -eq 256 -and [int]$completedTurnEvent.Data.OutputTokens -eq 32 -and [bool]$completedTurnEvent.Data.ActualCompletionTokensReported -and [int]$completedTurnEvent.Data.ActualCompletionTokens -eq 32) 'RPG journal records actual completion usage distinctly from cap.'
+    $executionTurn=$afterTurn1.ExecutionProvenance.LastTurn
+    Assert-True ([int]$executionTurn.InputTokens -eq 256 -and [int]$executionTurn.OutputTokens -eq 32) 'Separate execution journal records actual completion usage distinctly from cap.'
+    Assert-True (-not (Test-Qwen36RpgHasField -Object $completedTurnEvent.Data -Name 'InputTokens') -and -not (Test-Qwen36RpgHasField -Object $completedTurnEvent.Data -Name 'ModelId')) 'Canonical campaign turn event excludes backend/model/token provenance.'
     Assert-True ([int]$script:lastRpgCompletionRequest.max_tokens -ge 8192 -and [int]$script:lastRpgCompletionRequest.chat_template_kwargs.thinking_budget -le 16384) 'RPG request preserves at least the configured visible response floor and caps thinking separately.'
-    Assert-True ([int]$completedTurnEvent.Data.ContextBudget.RequiredTokens -le [int]$completedTurnEvent.Data.ContextBudget.ContextTokens -and [bool]$completedTurnEvent.Data.ContextBudget.Fits) 'RPG event ledger records a fitting context budget with reserves.'
+    Assert-True ([int]$executionTurn.ContextBudget.RequiredTokens -le [int]$executionTurn.ContextBudget.ContextTokens -and [bool]$executionTurn.ContextBudget.Fits) 'Separate execution journal records a fitting context budget with reserves.'
     $packetEvent=@($afterTurn1.Events|Where-Object{$_.EventType -eq 'RpgContextPacketPrepared'})[-1]
     Assert-True ($packetEvent.Data.SelectionPolicy -eq 'Recent24EventsPlusAllCanonicalProjectionSourceReferences' -and @($packetEvent.Data.IncludedSourceEventReasons).Count -eq @($packetEvent.Data.IncludedSourceEventIds).Count) 'RPG packet event records why each source event was included.'
     Assert-True ($script:lastRpgCompletionRequest.messages[0].content -like '*PLAYER AGENCY IS ABSOLUTE*') 'The Qwen generation receives the explicit player-agency contract.'
@@ -352,6 +354,9 @@ try {
     Remove-Item Function:\Get-Qwen36Conversation -ErrorAction SilentlyContinue
     Remove-Item Function:\Resolve-Qwen36ConversationUnknownOutcome -ErrorAction SilentlyContinue
 
+    $crossModeTestPath=Join-Path $PSScriptRoot 'Test-LocalAIRpgCrossMode.ps1'
+    & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $crossModeTestPath
+    if($LASTEXITCODE -ne 0){throw 'Shared RPG cross-mode synthetic tests failed.'}
     Write-Host 'BASELINE QWEN36 RPG CAMPAIGN TESTS PASS' -ForegroundColor Green
     Write-Host ('RPG_ASSERTION_COUNT: '+$assertions)
     exit 0

@@ -1,13 +1,13 @@
 {
   "Id": "qwen35-inference-benchmarks",
   "Name": "Qwen 35B Inference and Runtime Benchmarks",
-  "Description": "Qwen-family runtime lifecycle, selectable Qwen3.6 context profiles, durable Qwen-only RPG campaign ledger and experimental conversational workflows; RustingStrata 1.8.9 is the baseline route.",
+  "Description": "Qwen-family runtime lifecycle, selectable Qwen3.6 context profiles, shared backend-neutral RPG campaign ledger, common turn contract and Qwen/legacy generation adapters; RustingStrata 1.8.9 remains the baseline Qwen route.",
   "EntryPoint": "run.ps1",
   "Enabled": true,
   "Order": 23,
   "VersionMajor": 0,
   "VersionMinor": 2,
-  "VersionPatch": 16,
+  "VersionPatch": 17,
   "RequiredPaths": [
     "Config\\InferenceRuntimes\\Qwen35RuntimeRegistry.json",
     "Config\\Launcher.json",
@@ -20,6 +20,11 @@
     "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineInteractiveLease.ps1",
     "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineChat.ps1",
     "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineCampaignStore.ps1",
-    "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineRpg.ps1"
+    "Launcher\\Modules\\Qwen35Inference\\Qwen36BaselineRpg.ps1",
+    "Launcher\\Engine\\RpgCampaignCore.ps1",
+    "Launcher\\Engine\\RpgTurnContract.ps1",
+    "Launcher\\Modules\\PipelineRunner\\RpgTurnAdapter.ps1",
+    "Launcher\\Modules\\PipelineRunner\\run.ps1",
+    "Config\\Pipelines\\Rpg_TwoRoleLegacy_v1.json"
   ]
 }

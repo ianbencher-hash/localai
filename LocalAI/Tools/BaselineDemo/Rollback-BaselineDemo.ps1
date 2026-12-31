@@ -65,7 +65,7 @@ function Assert-BaselineDemoTransaction {
     if([string]$Transaction.Status -eq 'RollingBack' -and [string]::IsNullOrWhiteSpace([string]$Transaction.RollingBackAtUtc)){throw 'RollingBack transaction has no RollingBackAtUtc timestamp.'}
 
     $files=@($Transaction.Files)
-    if($files.Count -ne 7){throw 'Transaction must contain exactly seven file records.'}
+    if($files.Count -ne 12){throw 'Transaction must contain exactly twelve file records.'}
     $seen=@{}
     foreach($item in $files){
         foreach($name in @('RelativePath','BackupRelativePath','ExistedBefore','OriginalSha256','OriginalBytes','InstalledSha256','InstalledBytes','InstallProgress','RollbackProgress')){
@@ -223,7 +223,7 @@ if([string]$tx.Status -eq 'RolledBack'){
     return
 }
 
-# Validate every selected backup and all seven target states before the first write.
+# Validate every selected backup and all twelve target states before the first write.
 $actions=@(Get-BaselineDemoValidatedActions -Transaction $tx -TransactionDirectory $selected.Directory -Workspace $workspace)
 if([string]$tx.Status -eq 'Installed' -and @($tx.Files|Where-Object{[string]$_.InstallProgress -ne 'Installed'}).Count -ne 0){throw 'Installed transaction has incomplete per-file installation progress.'}
 if([string]$tx.Status -eq 'Prepared' -and @($tx.Files|Where-Object{[string]$_.InstallProgress -ne 'Pending'}).Count -ne 0){throw 'Prepared transaction has non-pending per-file installation progress.'}

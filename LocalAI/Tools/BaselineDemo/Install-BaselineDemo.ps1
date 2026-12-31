@@ -87,7 +87,7 @@ if([Int64]$helperInfo.Length -ne [Int64]$helperRecord[0].Bytes -or
 $expectedPaths=@($script:BaselineDemoPayloadPaths)
 $entries=@($manifest.PayloadFiles)
 $manifestPaths=@($entries|ForEach-Object{[string]$_.Path})
-if($entries.Count -ne 7 -or @($manifestPaths|Select-Object -Unique).Count -ne 7){throw 'Baseline demo package must contain exactly seven unique allowlisted module files.'}
+if($entries.Count -ne 12 -or @($manifestPaths|Select-Object -Unique).Count -ne 12){throw 'Baseline demo package must contain exactly twelve unique allowlisted payload files.'}
 foreach($expected in $expectedPaths){if($manifestPaths -cnotcontains $expected){throw ('Baseline package omitted an allowlisted file: '+$expected)}}
 $entryByPath=@{}
 foreach($entry in $entries){
@@ -228,7 +228,7 @@ try{
     $transaction.InstalledAtUtc=[DateTime]::UtcNow.ToString('o')
     Write-BaselineDemoJsonAtomic -Path $transactionPath -Value $transaction
     Remove-BaselineDemoDirectoryTreeSafe -Path $stageRoot
-    Write-Host ('Baseline Qwen RPG demo installed. Package v0.1.2. InstallId: '+$installId) -ForegroundColor Green
+    Write-Host ('Baseline Qwen RPG demo installed. Package v0.1.3. InstallId: '+$installId) -ForegroundColor Green
     Write-Host ('Transaction: '+$transactionDirectory) -ForegroundColor DarkGray
     Write-Output $installId
 }catch{

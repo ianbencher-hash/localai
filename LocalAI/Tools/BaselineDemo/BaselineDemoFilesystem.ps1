@@ -2,7 +2,7 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 $script:BaselineDemoPackageId = 'LOCALAI_BASELINE_QWEN_RPG_DEMO'
-$script:BaselineDemoPackageVersion = '0.1.2'
+$script:BaselineDemoPackageVersion = '0.1.3'
 $script:BaselineDemoTransactionSchemaVersion = 2
 $script:BaselineDemoPayloadPaths = @(
     'Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1',
@@ -11,7 +11,12 @@ $script:BaselineDemoPayloadPaths = @(
     'Launcher/Modules/Qwen35Inference/Qwen36BaselineCampaignStore.ps1',
     'Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1',
     'Launcher/Modules/Qwen35Inference/run.ps1',
-    'Launcher/Modules/Qwen35Inference/module.json'
+    'Launcher/Modules/Qwen35Inference/module.json',
+    'Launcher/Engine/RpgCampaignCore.ps1',
+    'Launcher/Engine/RpgTurnContract.ps1',
+    'Launcher/Modules/PipelineRunner/RpgTurnAdapter.ps1',
+    'Launcher/Modules/PipelineRunner/run.ps1',
+    'Config/Pipelines/Rpg_TwoRoleLegacy_v1.json'
 )
 
 function Get-BaselineDemoCanonicalPath {

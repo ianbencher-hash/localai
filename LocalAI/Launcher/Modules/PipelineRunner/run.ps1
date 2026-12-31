@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot,[switch]$CampaignOnly,[string]$RunPipelineId='',[string]$RunBenchmarkCampaignId='',[string]$RunBenchmarkConditionRole='',[string]$RunBenchmarkCampaignJobId='',[int]$RunBenchmarkReplicationIndex=1,[switch]$RunNonInteractiveBenchmark)
+param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot,[switch]$CampaignOnly,[string]$RunPipelineId='',[string]$RunRpgTurnRequestPath='',[string]$RunBenchmarkCampaignId='',[string]$RunBenchmarkConditionRole='',[string]$RunBenchmarkCampaignJobId='',[int]$RunBenchmarkReplicationIndex=1,[switch]$RunNonInteractiveBenchmark)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 # Model-picker selection sets the single-request default only; explicit pipeline-stage presets remain authoritative.
@@ -1283,6 +1283,22 @@ if(-not [string]::IsNullOrWhiteSpace($RunPipelineId)){
         FinalOutputStageId=[string]$record.FinalOutputStageId
         OutputValidationStatus=[string]$record.OutputValidationStatus
     }
+}
+if(-not [string]::IsNullOrWhiteSpace($RunRpgTurnRequestPath)){
+    $rpgCampaignCorePath=Join-Path $WorkspaceRoot 'Launcher\Engine\RpgCampaignCore.ps1'
+    $rpgTurnContractPath=Join-Path $WorkspaceRoot 'Launcher\Engine\RpgTurnContract.ps1'
+    $rpgTurnAdapterPath=Join-Path $ModuleRoot 'RpgTurnAdapter.ps1'
+    foreach($rpgSharedPath in @($rpgCampaignCorePath,$rpgTurnContractPath,$rpgTurnAdapterPath)){
+        if(-not(Test-Path -LiteralPath $rpgSharedPath -PathType Leaf)){throw ('Shared RPG adapter dependency is missing: '+$rpgSharedPath)}
+    }
+    . $rpgCampaignCorePath
+    . $rpgTurnContractPath
+    . $rpgTurnAdapterPath
+    $requestPath=[System.IO.Path]::GetFullPath($RunRpgTurnRequestPath)
+    if(-not(Test-Path -LiteralPath $requestPath -PathType Leaf)){throw ('RPG TurnRequest JSON file is missing: '+$requestPath)}
+    $turnRequest=Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop
+    $adapted=Invoke-LocalAIRpgLegacyTurnAdapter -TurnRequest $turnRequest -PipelineDefinitionPath (Join-Path $pipelineRoot 'Rpg_TwoRoleLegacy_v1.json')
+    return (ConvertTo-Json -InputObject ([ordered]@{TurnResult=$adapted.TurnResult;ExecutionProvenance=$adapted.ExecutionProvenance;PipelineRunId=$adapted.PipelineRunId;PipelineRunJsonPath=$adapted.PipelineRunJsonPath}) -Depth 40 -Compress)
 }
 if($CampaignOnly){Invoke-PipelineBenchmarkCampaign;return}
 

@@ -269,7 +269,7 @@ try {
         Assert-True (Test-Path -LiteralPath $path -PathType Leaf) ('Required package script exists: ' + $path)
     }
 
-    # Build the exact seven-file package from the checked-out source commit.
+    # Build the exact twelve-file package from the checked-out source commit.
     $zipPath = [string](& $builder -WorkspaceRoot $repoRoot -OutputDirectory $packageDirectory)
     Assert-True (Test-Path -LiteralPath $packageDirectory -PathType Container) 'Package builder produced its package directory.'
     Assert-True (Test-Path -LiteralPath $zipPath -PathType Leaf) 'Package builder produced a ZIP archive.'
@@ -284,7 +284,7 @@ try {
     $manifestPath = Join-Path $packageDirectory 'manifest.json'
     $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-True ([string]$manifest.PackageId -ceq 'LOCALAI_BASELINE_QWEN_RPG_DEMO') 'Manifest package identity is exact.'
-    Assert-True ([string]$manifest.PackageVersion -ceq '0.1.2') 'Manifest records the explicit demo package version.'
+    Assert-True ([string]$manifest.PackageVersion -ceq '0.1.3') 'Manifest records the explicit demo package version.'
     $supportFiles = @($manifest.SupportFiles)
     Assert-True ($supportFiles.Count -eq 1 -and [string]$supportFiles[0].Path -ceq 'BaselineDemoFilesystem.ps1') 'Manifest identifies exactly one shared filesystem support file.'
     Assert-True ([Int64](Get-Item -LiteralPath $guardPath).Length -eq [Int64]$supportFiles[0].Bytes) 'Shared filesystem guard byte count matches its manifest.'
@@ -295,7 +295,7 @@ try {
     if(-not [string]::IsNullOrWhiteSpace([string]$env:SOURCE_COMMIT_SHA)){
         Assert-True ([string]$manifest.SourceCommit -ceq ([string]$env:SOURCE_COMMIT_SHA).ToLowerInvariant()) 'Manifest source commit equals the exact checked-out candidate head.'
     }
-    Assert-True ([string]$manifest.SourceBranch -ceq 'baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix') 'Manifest records the controlled PackageRoot-correction branch.'
+    Assert-True ([string]$manifest.SourceBranch -ceq 'rpg-demo-shared-core-dual-mode-2026-12-31') 'Manifest records the shared RPG core and dual-mode implementation branch.'
     $entries = @($manifest.PayloadFiles)
     $expectedPaths = @(
         'Launcher/Modules/Qwen35Inference/RustingStrataLifecycle.ps1',
@@ -304,11 +304,16 @@ try {
         'Launcher/Modules/Qwen35Inference/Qwen36BaselineCampaignStore.ps1',
         'Launcher/Modules/Qwen35Inference/Qwen36BaselineRpg.ps1',
         'Launcher/Modules/Qwen35Inference/run.ps1',
-        'Launcher/Modules/Qwen35Inference/module.json'
+        'Launcher/Modules/Qwen35Inference/module.json',
+        'Launcher/Engine/RpgCampaignCore.ps1',
+        'Launcher/Engine/RpgTurnContract.ps1',
+        'Launcher/Modules/PipelineRunner/RpgTurnAdapter.ps1',
+        'Launcher/Modules/PipelineRunner/run.ps1',
+        'Config/Pipelines/Rpg_TwoRoleLegacy_v1.json'
     )
-    Assert-True ($entries.Count -eq 7) 'Package manifest contains exactly seven payload entries.'
+    Assert-True ($entries.Count -eq 12) 'Package manifest contains exactly twelve payload entries.'
     $manifestPaths = @($entries | ForEach-Object { [string]$_.Path })
-    Assert-True (@($manifestPaths | Select-Object -Unique).Count -eq 7) 'Package manifest paths are unique.'
+    Assert-True (@($manifestPaths | Select-Object -Unique).Count -eq 12) 'Package manifest paths are unique.'
     foreach ($expected in $expectedPaths) {
         Assert-True ($manifestPaths -ccontains $expected) ('Package manifest includes allowlisted path: ' + $expected)
     }
@@ -372,7 +377,7 @@ try {
     Assert-True (Test-Path -LiteralPath $restoreTxPath -PathType Leaf) 'Install transaction is durably recorded.'
     $restoreTx = Get-Content -LiteralPath $restoreTxPath -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-True ([string]$restoreTx.Status -ceq 'Installed') 'Install transaction records Installed status.'
-    Assert-True (@($restoreTx.Files).Count -eq 7) 'Install transaction records all seven payload files.'
+    Assert-True (@($restoreTx.Files).Count -eq 12) 'Install transaction records all twelve payload files.'
     foreach ($record in @($restoreTx.Files)) {
         $backup = Get-TestPayloadPath -Root (Join-Path $restoreTxDirectory 'original') -RelativePath ([string]$record.BackupRelativePath)
         Assert-True (Test-Path -LiteralPath $backup -PathType Leaf) ('Original backup exists: ' + $record.RelativePath)
@@ -605,7 +610,7 @@ try {
     Invoke-TestRollback -Workspace $workspaceTransactionDirectoryRedirect -InstallId $transactionDirectoryId
 
     # Rollback preflights both deterministic restore temp and replacement-backup
-    # leaf paths before changing any of the seven targets.
+    # leaf paths before changing any of the twelve targets.
     $workspaceRestoreTempRedirect=Join-Path $tempRoot 'WorkspaceRestoreTempRedirect'
     New-TestWorkspace -Root $workspaceRestoreTempRedirect -RequiredPaths $requiredPaths -PayloadEntries $entries -CreateOriginalPayloadFiles $true
     $restoreTempId=Invoke-TestInstall -Workspace $workspaceRestoreTempRedirect -Package $packageDirectory
