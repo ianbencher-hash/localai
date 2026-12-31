@@ -98,6 +98,17 @@ try{
     # Conversation create/reopen and two complete turns persist in ordered history.
     $conversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Synthetic test system instruction.'
     $id=[string]$conversation.Metadata.ConversationId
+    $admissionFilterRequestId='cccccccccccc4ccc8ccccccccccccccc'
+    $creationOnlyDuplicates=@(Get-Qwen36ConversationRequestAdmissionDuplicates -Events $conversation.Events -RequestId $admissionFilterRequestId)
+    Assert-True ($creationOnlyDuplicates.Count -eq 0) 'The RequestId-less ConversationCreated event is safely ignored by the request-admission duplicate scan.'
+    $syntheticPreparedDuplicate=[pscustomobject]@{EventType='RequestPrepared';Data=[pscustomobject]@{RequestId=$admissionFilterRequestId}}
+    $syntheticRejectedDuplicate=[pscustomobject]@{EventType='RequestRejectedBeforeDispatch';Data=[pscustomobject]@{RequestId=$admissionFilterRequestId}}
+    $preparedDuplicateScanEvents=@($conversation.Events)+@($syntheticPreparedDuplicate)
+    $rejectedDuplicateScanEvents=@($conversation.Events)+@($syntheticRejectedDuplicate)
+    $preparedDuplicateMatches=@(Get-Qwen36ConversationRequestAdmissionDuplicates -Events $preparedDuplicateScanEvents -RequestId $admissionFilterRequestId)
+    $rejectedDuplicateMatches=@(Get-Qwen36ConversationRequestAdmissionDuplicates -Events $rejectedDuplicateScanEvents -RequestId $admissionFilterRequestId)
+    Assert-True ($preparedDuplicateMatches.Count -eq 1 -and $preparedDuplicateMatches[0].EventType -ceq 'RequestPrepared') 'A true duplicate RequestPrepared identity is still detected by the admission scan.'
+    Assert-True ($rejectedDuplicateMatches.Count -eq 1 -and $rejectedDuplicateMatches[0].EventType -ceq 'RequestRejectedBeforeDispatch') 'A true duplicate RequestRejectedBeforeDispatch identity is still detected by the admission scan.'
     Assert-True ($conversation.Metadata.Status -eq 'Active') 'New conversation starts Active.'
     [void](Add-Qwen36ConversationEvent -ConversationId $id -EventType 'RequestPrepared' -Data ([ordered]@{RequestId='req-1';UserText='First question.'}) -BasePath $root)
     [void](Add-Qwen36ConversationEvent -ConversationId $id -EventType 'RequestResponseReceived' -Data ([ordered]@{RequestId='req-1';UserText='First question.';AssistantText='First answer.'}) -BasePath $root)

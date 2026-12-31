@@ -1051,6 +1051,19 @@ function Assert-Qwen36ConversationRequestMayDispatch {
     return [pscustomobject]@{Passed=$true;ConversationId=$ConversationId;RequestId=$RequestId;LeaseId=[string]$Lease.LeaseId;PreparedEventId=[string]$prepared[0].EventId;PendingEventId=[string]$pending[0].EventId}
 }
 
+function Get-Qwen36ConversationRequestAdmissionDuplicates {
+    param([object[]]$Events,[Parameter(Mandatory=$true)][string]$RequestId)
+    $matches=New-Object System.Collections.ArrayList
+    foreach($event in @($Events)){
+        if($null -eq $event -or [string]$event.EventType -notin @('RequestPrepared','RequestRejectedBeforeDispatch')){continue}
+        if($null -eq $event.Data){continue}
+        $requestIdProperty=$event.Data.PSObject.Properties['RequestId']
+        if($null -eq $requestIdProperty){continue}
+        if([string]$requestIdProperty.Value -ceq $RequestId){[void]$matches.Add($event)}
+    }
+    return @($matches.ToArray())
+}
+
 function Enter-Qwen36ConversationRequestLease {
     param(
         [Parameter(Mandatory=$true)][string]$ConversationId,
@@ -1071,9 +1084,7 @@ function Enter-Qwen36ConversationRequestLease {
         if([string]$conversation.Metadata.Status -cne 'Active'){
             throw ('Conversation state changed before atomic request admission: '+[string]$conversation.Metadata.Status+'.')
         }
-        $duplicate=@($conversation.Events|Where-Object{
-            [string]$_.Data.RequestId -ceq $RequestId -and $_.EventType -in @('RequestPrepared','RequestRejectedBeforeDispatch')
-        })
+        $duplicate=@(Get-Qwen36ConversationRequestAdmissionDuplicates -Events $conversation.Events -RequestId $RequestId)
         if($duplicate.Count -gt 0){throw 'RequestId already exists in this conversation; duplicate admission is prohibited.'}
         [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data $PreparedData -BasePath $BasePath)
         $preparedWritten=$true
@@ -1212,9 +1223,8 @@ function Send-Qwen36ConversationTurn {
     if($verifiedInputTokens -ne $inputTokens){throw ('Qwen prompt token count changed between target-budget preflight and effective-budget parity check ('+$inputTokens+' -> '+$verifiedInputTokens+'). No generation was dispatched.')}
     $requestId=if([string]::IsNullOrWhiteSpace($RequestIdOverride)){[Guid]::NewGuid().ToString('N')}else{$RequestIdOverride}
     if($requestId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Requested RequestId override is malformed.'}
-    $existingRequestIds=@((Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath).Events|Where-Object{
-        $_.EventType -in @('RequestPrepared','RequestRejectedBeforeDispatch') -and [string]$_.Data.RequestId -ceq $requestId
-    })
+    $existingConversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $existingRequestIds=@(Get-Qwen36ConversationRequestAdmissionDuplicates -Events $existingConversation.Events -RequestId $requestId)
     if($existingRequestIds.Count -gt 0){throw 'RequestId override already exists in this conversation; duplicate preparation is prohibited.'}
     $requestHash=Get-Qwen36Sha256Text -Text $completionRequest.RequestJson
     $preparedData=[ordered]@{
@@ -1235,9 +1245,7 @@ function Send-Qwen36ConversationTurn {
             throw ('Interactive lease '+[string]$leaseAdmission.Status+': another request for this same conversation owns or is recovering the shared lane. The current conversation journal was not modified. Blocking RequestId='+[string]$blockingLease.RequestId+'.')
         }
         $currentConversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
-        $alreadyRecorded=@($currentConversation.Events|Where-Object{
-            $_.EventType -in @('RequestPrepared','RequestRejectedBeforeDispatch') -and [string]$_.Data.RequestId -ceq $requestId
-        })
+        $alreadyRecorded=@(Get-Qwen36ConversationRequestAdmissionDuplicates -Events $currentConversation.Events -RequestId $requestId)
         # A competing request must never overwrite another request's RequestPending
         # status. Record a rejection only when this RequestId has not already been used.
         if($alreadyRecorded.Count -eq 0){
