@@ -101,9 +101,10 @@ function New-Qwen36DispatchGuardFixture {
     }
 }
 function Invoke-LeaseWorker {
-    param([string]$ConversationId,[string]$RequestId,[string]$Mode)
-    $resultPath=Join-Path $root ($RequestId+'.worker.json')
-    $argumentList=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',$ConversationId,'-RequestId',$RequestId,'-Mode',$Mode,'-ResultPath',$resultPath)
+    param([string]$ConversationId,[string]$RequestId,[string]$Mode,[string]$BasePath='')
+    if([string]::IsNullOrWhiteSpace($BasePath)){$BasePath=$root}
+    $resultPath=Join-Path $BasePath ($RequestId+'.worker.json')
+    $argumentList=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$BasePath,'-ConversationId',$ConversationId,'-RequestId',$RequestId,'-Mode',$Mode,'-ResultPath',$resultPath)
     $process=Start-Process -FilePath $powerShellExe -ArgumentList $argumentList -PassThru -Wait -WindowStyle Hidden
     if($process.ExitCode -ne 0){
         $workerDiagnostic='No worker diagnostic file was produced.'
@@ -1056,23 +1057,27 @@ try{
 
     # Duplicate and out-of-order status history is contradictory evidence. It must
     # leave the Acquired lease blocked instead of guessing which status is authoritative.
-    $duplicateStatusConversation=New-Qwen36Conversation -BasePath $root
+    $duplicateStatusBasePath=Join-Path $root 'ContradictoryHistory-DuplicateStatus'
+    New-Item -ItemType Directory -Path $duplicateStatusBasePath -Force|Out-Null
+    $duplicateStatusConversation=New-Qwen36Conversation -BasePath $duplicateStatusBasePath
     $duplicateStatusRequestId='aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa'
-    $duplicateStatusWorker=Invoke-LeaseWorker -ConversationId $duplicateStatusConversation.Metadata.ConversationId -RequestId $duplicateStatusRequestId -Mode 'AbandonAfterRequestPrepared'
+    $duplicateStatusWorker=Invoke-LeaseWorker -ConversationId $duplicateStatusConversation.Metadata.ConversationId -RequestId $duplicateStatusRequestId -Mode 'AbandonAfterRequestPrepared' -BasePath $duplicateStatusBasePath
     Assert-True ($duplicateStatusWorker.Status -eq 'AbandonAfterRequestPrepared') 'Duplicate-status fixture leaves a prepared request under an abandoned Acquired lease.'
     [void](Write-Qwen36AppendOnlyEvent -Path $duplicateStatusConversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='Active';RequestId=$duplicateStatusRequestId;Reason='Synthetic contradictory status.'}))
     [void](Write-Qwen36AppendOnlyEvent -Path $duplicateStatusConversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='Active';RequestId=$duplicateStatusRequestId;Reason='Synthetic duplicate status.'}))
-    $duplicateStatusRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
-    Assert-True ($duplicateStatusRecovery.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Acquired') 'Duplicate matching Active status history fails closed and keeps the global lease acquired.'
+    $duplicateStatusRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $duplicateStatusBasePath
+    Assert-True ($duplicateStatusRecovery.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $duplicateStatusBasePath).Status -eq 'Acquired') 'Duplicate matching Active status history fails closed and keeps its isolated global lease acquired.'
 
-    $outOfOrderStatusConversation=New-Qwen36Conversation -BasePath $root
+    $outOfOrderStatusBasePath=Join-Path $root 'ContradictoryHistory-OutOfOrderStatus'
+    New-Item -ItemType Directory -Path $outOfOrderStatusBasePath -Force|Out-Null
+    $outOfOrderStatusConversation=New-Qwen36Conversation -BasePath $outOfOrderStatusBasePath
     $outOfOrderStatusRequestId='bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb'
-    $outOfOrderStatusWorker=Invoke-LeaseWorker -ConversationId $outOfOrderStatusConversation.Metadata.ConversationId -RequestId $outOfOrderStatusRequestId -Mode 'AbandonAfterRequestPrepared'
+    $outOfOrderStatusWorker=Invoke-LeaseWorker -ConversationId $outOfOrderStatusConversation.Metadata.ConversationId -RequestId $outOfOrderStatusRequestId -Mode 'AbandonAfterRequestPrepared' -BasePath $outOfOrderStatusBasePath
     Assert-True ($outOfOrderStatusWorker.Status -eq 'AbandonAfterRequestPrepared') 'Out-of-order-status fixture leaves a prepared request under an abandoned Acquired lease.'
     [void](Write-Qwen36AppendOnlyEvent -Path $outOfOrderStatusConversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='Active';RequestId=$outOfOrderStatusRequestId;Reason='Synthetic out-of-order status.'}))
     [void](Write-Qwen36AppendOnlyEvent -Path $outOfOrderStatusConversation.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{Status='RequestPending';RequestId=$outOfOrderStatusRequestId;Reason='Synthetic reversed pending status.'}))
-    $outOfOrderStatusRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
-    Assert-True ($outOfOrderStatusRecovery.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Acquired') 'Out-of-order RequestPending/Active status history fails closed and keeps the global lease acquired.'
+    $outOfOrderStatusRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $outOfOrderStatusBasePath
+    Assert-True ($outOfOrderStatusRecovery.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $outOfOrderStatusBasePath).Status -eq 'Acquired') 'Out-of-order RequestPending/Active status history fails closed and keeps its isolated global lease acquired.'
 
     # Same-ConversationId two-process interleaving: the first client owns the
     # global mutex before RequestPending is visible, so recovery cannot reject it.
