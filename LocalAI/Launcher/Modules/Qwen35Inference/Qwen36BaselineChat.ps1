@@ -1138,7 +1138,8 @@ function Send-Qwen36ConversationTurn {
         [string]$SystemPromptOverride='',
         [object[]]$HistoryOverride=@(),
         [int]$MinimumVisibleTokens=$script:Qwen36InteractiveMinimumVisibleTokens,
-        [scriptblock]$ProgressCallback=$null
+        [scriptblock]$ProgressCallback=$null,
+        [scriptblock]$AfterPreDispatchRejectionPersistedCallback=$null
     )
     if([string]::IsNullOrWhiteSpace($UserText)){throw 'Message cannot be empty.'}
     [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath)
@@ -1429,9 +1430,68 @@ function Send-Qwen36ConversationTurn {
                 }
                 try{Complete-Qwen36InteractiveLease -Lease $lease -Outcome OutcomeUnknown -Reason $failure}catch{}
             }else{
-                try{Complete-Qwen36InteractiveLease -Lease $lease -Outcome RejectedBeforeDispatch -Reason $failure}catch{}
-                try{[void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;Reason=$failure;NoDispatchEntered=$true}) -BasePath $BasePath)}catch{}
-                try{Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Request was rejected before dispatch; it was not replayed.' -RequestId $requestId -BasePath $BasePath}catch{}
+                # Persist the conversation-side terminal rejection and restore Active
+                # metadata while this process still owns the generation mutex. The
+                # global lease is never marked Free before both writes are verified.
+                $rejectionPersisted=$false
+                $rejectionPersistenceFailure=''
+                try{
+                    $beforeRejection=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+                    $existingRejections=@($beforeRejection.Events|Where-Object{
+                        $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
+                    })
+                    if($existingRejections.Count -gt 1){throw 'Duplicate conversation pre-dispatch rejection records exist for this RequestId.'}
+                    if($existingRejections.Count -eq 0){
+                        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{
+                            RequestId=$requestId;ConversationId=$ConversationId;UserText=$UserText;Reason=$failure;NoDispatchEntered=$true;GenerationDispatched=$false
+                        }) -BasePath $BasePath)
+                    }
+                    $beforeStatus=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+                    if([string]$beforeStatus.Metadata.Status -ceq 'RequestPending' -and [string]$beforeStatus.Metadata.LastRequestId -ceq $requestId){
+                        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Request was rejected before dispatch; the rejection was durably recorded before lease release.' -RequestId $requestId -BasePath $BasePath
+                    }elseif([string]$beforeStatus.Metadata.Status -cne 'Active' -or [string]$beforeStatus.Metadata.LastRequestId -cne $requestId){
+                        throw 'Conversation metadata no longer identifies this exact pre-dispatch request; the global lease remains blocked.'
+                    }
+                    $verifiedRejection=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+                    $verifiedRejections=@($verifiedRejection.Events|Where-Object{
+                        $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
+                    })
+                    if($verifiedRejections.Count -ne 1 -or [string]$verifiedRejection.Metadata.Status -cne 'Active' -or [string]$verifiedRejection.Metadata.LastRequestId -cne $requestId){
+                        throw 'Conversation-side pre-dispatch rejection and Active metadata could not be verified; the global lease remains blocked.'
+                    }
+                    $rejectionPersisted=$true
+                }catch{
+                    $rejectionPersistenceFailure=$_.Exception.Message
+                }
+                if($rejectionPersisted){
+                    # Test-only fault injection point: a worker can terminate here to
+                    # prove recovery after conversation persistence but before release.
+                    if($null -ne $AfterPreDispatchRejectionPersistedCallback){
+                        & $AfterPreDispatchRejectionPersistedCallback ([pscustomobject]@{
+                            ConversationId=$ConversationId;RequestId=$requestId;MetadataStatus='Active';RejectionCount=1;Stage='BeforeGlobalLeaseRelease'
+                        })
+                    }
+                    try{Complete-Qwen36InteractiveLease -Lease $lease -Outcome RejectedBeforeDispatch -Reason $failure}
+                    catch{
+                        $leaseFinalizeFailure=$_.Exception.Message
+                        try{
+                            $heldMutex=$lease.Mutex
+                            $lease.Mutex=$null
+                            Close-Qwen36LeaseMutex -Mutex $heldMutex -OwnsMutex $true
+                        }catch{}
+                        $failure+=' Conversation rejection is durable, but global lease finalization reported: '+$leaseFinalizeFailure
+                    }
+                }else{
+                    # Do not write a Free global lease after any conversation-side
+                    # persistence failure. Keep the durable Acquired owner identity so
+                    # other clients block until this owner exits and recovery can retry.
+                    try{
+                        $heldMutex=$lease.Mutex
+                        $lease.Mutex=$null
+                        Close-Qwen36LeaseMutex -Mutex $heldMutex -OwnsMutex $true
+                    }catch{}
+                    $failure+=' Conversation rejection persistence failed; the global lease remains acquired and fail-closed. Persistence failure: '+$rejectionPersistenceFailure
+                }
             }
         }
         throw

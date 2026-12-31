@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory=$true)][string]$BasePath,
     [Parameter(Mandatory=$true)][string]$ConversationId,
     [Parameter(Mandatory=$true)][string]$RequestId,
-    [Parameter(Mandatory=$true)][ValidateSet('Busy','AbandonBeforeDispatch','AbandonAfterDispatch','HoldForBusy','AdmissionRaceFirst','RecoverPending','StalePendingFirst','AbandonAfterLeaseAcquire','AbandonAfterRequestPrepared')][string]$Mode,
+    [Parameter(Mandatory=$true)][ValidateSet('Busy','AbandonBeforeDispatch','AbandonAfterDispatch','HoldForBusy','AdmissionRaceFirst','RecoverPending','StalePendingFirst','AbandonAfterLeaseAcquire','AbandonAfterRequestPrepared','CrashAfterPreDispatchRejectionPersisted','FailPreDispatchRejectionStatusPersistence')][string]$Mode,
     [Parameter(Mandatory=$true)][string]$ResultPath,
     [string]$ReleasePath=''
 )
@@ -67,6 +67,44 @@ try{
         InputTokens=1
         ContextTokens=4096
         ContextProfileId='CTX4096'
+    }
+
+    if($Mode -in @('CrashAfterPreDispatchRejectionPersisted','FailPreDispatchRejectionStatusPersistence')){
+        $syntheticRuntimeValidationCalls=0
+        $runtimeValidator={
+            param([string]$StatePath)
+            $syntheticRuntimeValidationCalls++
+            if($syntheticRuntimeValidationCalls -eq 2){
+                throw 'Synthetic runtime identity revalidation failure before HTTP dispatch.'
+            }
+            return [pscustomobject]@{
+                ApiBaseUri='http://127.0.0.1:8081'
+                ApiModelId='Qwen3.6-35B-A3B-UD-Q2_K_XL'
+                ContextTokens=4096
+                Slots=1
+            }
+        }.GetNewClosure()
+        $countProvider={param($ApiBaseUri,$CountRequest) return 1}.GetNewClosure()
+        $persistedCallback=$null
+        if($Mode -eq 'CrashAfterPreDispatchRejectionPersisted'){
+            $persistedCallback={
+                param($boundary)
+                throw 'Synthetic process interruption after durable conversation rejection/status and before global lease release.'
+            }.GetNewClosure()
+        }else{
+            $conversationBeforeSend=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+            $script:failedConversationMetadataPath=[string]$conversationBeforeSend.MetadataPath
+            $script:realQwen36AtomicWriter=(Get-Command Write-Qwen36AtomicJson).ScriptBlock
+            function Write-Qwen36AtomicJson {
+                param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)]$Value)
+                if([string]::Equals($Path,$script:failedConversationMetadataPath,[StringComparison]::OrdinalIgnoreCase) -and [string]$Value.Status -ceq 'Active'){
+                    throw 'Synthetic pre-dispatch conversation metadata persistence failure.'
+                }
+                & $script:realQwen36AtomicWriter -Path $Path -Value $Value
+            }
+        }
+        [void](Send-Qwen36ConversationTurn -ConversationId $ConversationId -UserText 'Synthetic pre-dispatch fault-injection request.' -StatePath 'synthetic-runtime-state.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $BasePath -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -RequestIdOverride $RequestId -AfterPreDispatchRejectionPersistedCallback $persistedCallback)
+        throw ('Fault-injection worker unexpectedly returned from '+$Mode+'.')
     }
 
     if($Mode -eq 'StalePendingFirst'){

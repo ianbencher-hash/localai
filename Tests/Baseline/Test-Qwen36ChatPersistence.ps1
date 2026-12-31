@@ -812,6 +812,47 @@ try{
     Assert-True ($preparedOnlyRecovery.Status -eq 'RecoveredBeforeDispatch' -and $preparedOnlyActive.Status -eq 'Free') 'Prepared-only crash is safely recovered as not dispatched despite the absent RequestPending status event.'
     Assert-True (@($preparedOnlyAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $preparedOnlyRequestId}).Count -eq 1 -and $preparedOnlyAfter.Metadata.LastRequestId -ceq $preparedOnlyRequestId) 'Prepared-only crash receives one durable rejection and restores exact request metadata identity.'
 
+    # Fault injection at the corrected cleanup boundary: the worker exits after the
+    # conversation rejection and Active metadata are durable, but before the global
+    # lease is marked Free or its mutex is released.
+    $persistedCrashConversation=New-Qwen36Conversation -BasePath $root
+    $persistedCrashRequestId='77777777777747778777777777777777'
+    $persistedCrashResultPath=Join-Path $root 'persisted-rejection-boundary.worker.json'
+    $persistedCrashArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',[string]$persistedCrashConversation.Metadata.ConversationId,'-RequestId',$persistedCrashRequestId,'-Mode','CrashAfterPreDispatchRejectionPersisted','-ResultPath',$persistedCrashResultPath)
+    $persistedCrashProcess=Start-Process -FilePath $powerShellExe -ArgumentList $persistedCrashArgs -PassThru -Wait -WindowStyle Hidden
+    $persistedCrashDiagnostic=Get-Content -LiteralPath $persistedCrashResultPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $persistedCrashBefore=Get-Qwen36Conversation -ConversationId $persistedCrashConversation.Metadata.ConversationId -BasePath $root
+    $persistedCrashActiveBefore=Get-Qwen36LeaseActive -BasePath $root
+    $persistedCrashLeaseEventsBefore=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
+    Assert-True ($persistedCrashProcess.ExitCode -eq 1 -and [string]$persistedCrashDiagnostic.Error -like '*Synthetic process interruption after durable conversation rejection/status*') 'Fault injection terminates the worker exactly after conversation persistence and before lease release.'
+    Assert-True ($persistedCrashBefore.Metadata.Status -eq 'Active' -and $persistedCrashBefore.Metadata.LastRequestId -ceq $persistedCrashRequestId -and @($persistedCrashBefore.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 1) 'The interrupted worker leaves one exact durable conversation rejection and restored Active metadata.'
+    Assert-True ($persistedCrashActiveBefore.Status -eq 'Acquired' -and [string]$persistedCrashActiveBefore.RequestId -ceq $persistedCrashRequestId -and @($persistedCrashLeaseEventsBefore|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 0 -and @($persistedCrashLeaseEventsBefore|Where-Object{$_.EventType -eq 'InteractiveRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 0) 'The global lease remains Acquired and no global rejection/release or HTTP dispatch is recorded before recovery.'
+    $persistedCrashRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    $persistedCrashAfter=Get-Qwen36Conversation -ConversationId $persistedCrashConversation.Metadata.ConversationId -BasePath $root
+    $persistedCrashActiveAfter=Get-Qwen36LeaseActive -BasePath $root
+    $persistedCrashLeaseEventsAfter=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
+    Assert-True ($persistedCrashRecovery.Status -eq 'RecoveredBeforeDispatch' -and $persistedCrashActiveAfter.Status -eq 'Free') 'Recovery reconciles the interrupted persisted rejection before releasing the global generation lane.'
+    Assert-True ($persistedCrashAfter.Metadata.Status -eq 'Active' -and @($persistedCrashAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 1 -and @($persistedCrashLeaseEventsAfter|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 1) 'Recovery preserves the exact conversation rejection and records one matching global pre-dispatch rejection.'
+
+    # Metadata persistence failure must not mark the global lease Free. The durable
+    # RequestRejectedBeforeDispatch event is reconciled only after the owner exits.
+    $failedPersistConversation=New-Qwen36Conversation -BasePath $root
+    $failedPersistRequestId='88888888888848888888888888888888'
+    $failedPersistResultPath=Join-Path $root 'failed-rejection-persistence.worker.json'
+    $failedPersistArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',[string]$failedPersistConversation.Metadata.ConversationId,'-RequestId',$failedPersistRequestId,'-Mode','FailPreDispatchRejectionStatusPersistence','-ResultPath',$failedPersistResultPath)
+    $failedPersistProcess=Start-Process -FilePath $powerShellExe -ArgumentList $failedPersistArgs -PassThru -Wait -WindowStyle Hidden
+    $failedPersistDiagnostic=Get-Content -LiteralPath $failedPersistResultPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $failedPersistBefore=Get-Qwen36Conversation -ConversationId $failedPersistConversation.Metadata.ConversationId -BasePath $root
+    $failedPersistActiveBefore=Get-Qwen36LeaseActive -BasePath $root
+    $failedPersistLeaseEventsBefore=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
+    Assert-True ($failedPersistProcess.ExitCode -eq 1 -and [string]$failedPersistDiagnostic.Error -like '*Synthetic runtime identity revalidation failure*') 'Synthetic metadata-persistence failure reaches the pre-dispatch cleanup error path.'
+    Assert-True ($failedPersistBefore.Metadata.Status -eq 'RequestPending' -and @($failedPersistBefore.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $failedPersistRequestId}).Count -eq 1) 'When Active metadata persistence fails, the rejection event remains durable but the conversation stays RequestPending.'
+    Assert-True ($failedPersistActiveBefore.Status -eq 'Acquired' -and [string]$failedPersistActiveBefore.RequestId -ceq $failedPersistRequestId -and @($failedPersistLeaseEventsBefore|Where-Object{$_.EventType -eq 'InteractiveRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $failedPersistRequestId}).Count -eq 0) 'Failed conversation metadata persistence does not free or globally reject the acquired lease.'
+    $failedPersistRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    $failedPersistAfter=Get-Qwen36Conversation -ConversationId $failedPersistConversation.Metadata.ConversationId -BasePath $root
+    $failedPersistActiveAfter=Get-Qwen36LeaseActive -BasePath $root
+    Assert-True ($failedPersistRecovery.Status -eq 'RecoveredBeforeDispatch' -and $failedPersistActiveAfter.Status -eq 'Free' -and $failedPersistAfter.Metadata.Status -eq 'Active') 'Abandoned-owner recovery later completes the exact pre-dispatch rejection and restores Active status after the persistence fault clears.'
+
     # Same-ConversationId two-process interleaving: the first client owns the
     # global mutex before RequestPending is visible, so recovery cannot reject it.
     $raceConversation=New-Qwen36Conversation -BasePath $root
