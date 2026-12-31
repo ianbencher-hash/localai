@@ -1,6 +1,9 @@
 # v0.1.6 Engineering / Architecture re-review contract
 
-**Status:** post-review amendment submitted for re-review; Engineering PASS has not yet been issued.
+**Scope and acceptance:** This document is the durable V0.1.6 Engineering / Architecture review contract. It defines the provenance limitations, technical review criteria, required synthetic evidence and operational boundaries that apply to candidate review. Acceptance requires that the criteria and required evidence below are satisfied without exceeding the stated boundaries; unavailable or incomplete evidence must remain explicitly incomplete rather than being inferred. Engineering review decisions are scoped to the exact commit SHA reviewed. Package acceptance and independent QC are separate subsequent gates.
+
+This contract is not a live review-status record. For the current candidate SHA, review disposition and gate status, consult Issue #45:
+https://github.com/ianbencher-hash/localai/issues/45
 
 ## 1. Kestrel response transcription provenance
 - The complete owner-pasted response transcription from Issue #41 comment 8233377072 is embedded in the fixture and distributed as `evidence/KestrelOwnerPastedResponseTranscription.v1.txt`.

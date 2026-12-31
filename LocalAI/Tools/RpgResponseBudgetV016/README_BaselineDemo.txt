@@ -23,8 +23,8 @@ authenticity.
 
 V0.1.6 is based on the accepted V0.1.5 source commit:
 cd80101bcf431b4874c4c7ab9a7408eb96cd5fc1
-The candidate source branch is:
-rpg-demo-v0.1.5-interaction-fidelity-2026-12-30
+The V0.1.6 documentation-alignment branch is:
+rpg-demo-v0.1.6-doc-alignment-2026-12-31
 
 Installer and rollback use the isolated Tools\RpgResponseBudgetV016
 transaction, backup and staging namespace. They are supplied for a later,
@@ -33,7 +33,19 @@ does not install or roll back files, start or stop a runtime, load a model,
 change settings, mutate existing conversations or campaigns, repair target
 journals, access RAG, or run inference.
 
-Engineering review is the first gate for this exact candidate head. The
-Windows PowerShell 5.1 workflow is manual-dispatch only and must not be run
-until Engineering has returned PASS. PM CI/package audit and independent QC
-follow in the established order.
+The V0.1.6 Windows PowerShell 5.1 workflow supports both manual
+workflow_dispatch and controlled tag-push events matching:
+v0.1.6-pm-ci-*
+
+The controlled tag-push path is reserved for PM validation of an exact
+Engineering-approved candidate. Under the Option C sequence, PM may push the
+tag only after Engineering has returned PASS for that exact commit and PM has
+verified the tag target. The workflow parses and tests the source, builds the
+hash-closed V0.1.6 package, and uploads the package ZIP with its SHA-256
+receipt. A successful workflow run is CI/package evidence only: it is not a
+release, does not publish a GitHub release, and does not install or operate on
+the user's LocalAI target. PM separately audits the exact artifact and its
+manifest, payload and support hashes; independent QC follows only after PM
+accepts the package. Current candidate and gate status are maintained in
+Issue #45:
+https://github.com/ianbencher-hash/localai/issues/45
