@@ -3,51 +3,151 @@ param(
     [Parameter(Mandatory=$true)][string]$BasePath,
     [Parameter(Mandatory=$true)][string]$ConversationId,
     [Parameter(Mandatory=$true)][string]$RequestId,
-    [Parameter(Mandatory=$true)][ValidateSet('Busy','AbandonBeforeDispatch','AbandonAfterDispatch','HoldForBusy')][string]$Mode,
+    [Parameter(Mandatory=$true)][ValidateSet('Busy','AbandonBeforeDispatch','AbandonAfterDispatch','HoldForBusy','AdmissionRaceFirst','RecoverPending','StalePendingFirst','AbandonAfterLeaseAcquire','AbandonAfterRequestPrepared')][string]$Mode,
     [Parameter(Mandatory=$true)][string]$ResultPath,
     [string]$ReleasePath=''
 )
 $ErrorActionPreference='Stop'
-try{
-$here=Split-Path -Parent $MyInvocation.MyCommand.Path
-$repoRoot=[System.IO.Path]::GetFullPath((Join-Path $here '..\..'))
-$moduleRoot=Join-Path $repoRoot 'LocalAI\Launcher\Modules\Qwen35Inference'
-. (Join-Path $moduleRoot 'Qwen36BaselineConversationStore.ps1')
-. (Join-Path $moduleRoot 'Qwen36BaselineInteractiveLease.ps1')
-. (Join-Path $moduleRoot 'Qwen36BaselineChat.ps1')
-$payload=Get-Qwen36Sha256Text -Text $RequestId
-if($Mode -in @('AbandonBeforeDispatch','AbandonAfterDispatch')){
-    [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{
-        RequestId=$RequestId;UserText='Synthetic worker request; never replay.'
-        RequestSha256=$payload;InputTokens=1;ContextTokens=4096;ContextProfileId='CTX4096'
-    }) -BasePath $BasePath)
-    Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'RequestPending' -Reason 'Synthetic worker prepared the request before lease admission.' -RequestId $RequestId -BasePath $BasePath
+function Write-WorkerResult {
+    param($Value)
+    $json=ConvertTo-Json -InputObject $Value -Depth 12 -Compress
+    [System.IO.File]::WriteAllText($ResultPath,$json,(New-Object System.Text.UTF8Encoding($false)))
 }
-$result=Enter-Qwen36InteractiveLease -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $payload -BasePath $BasePath
-if($Mode -eq 'Busy'){
-    [ordered]@{Status=[string]$result.Status;Reason=[string]$result.Reason}|ConvertTo-Json -Compress|Set-Content -LiteralPath $ResultPath -Encoding UTF8
-    if($result.Status -eq 'Admitted'){Complete-Qwen36InteractiveLease -Lease $result.Lease -Outcome RejectedBeforeDispatch -Reason 'Busy-worker cleanup.'}
-    exit 0
-}
-if($result.Status -ne 'Admitted'){throw ('Worker could not acquire lease: '+$result.Status+' '+$result.Reason)}
-if($Mode -eq 'AbandonAfterDispatch'){
-    [void](Start-Qwen36InteractiveDispatch -Lease $result.Lease -Route '/v1/chat/completions')
-    Set-Qwen36InteractiveRequestBytesCommitted -Lease $result.Lease -ByteCount 12415
-}
-[ordered]@{Status=[string]$result.Status;LeaseId=[string]$result.Lease.LeaseId;OwnerPid=$PID}|ConvertTo-Json -Compress|Set-Content -LiteralPath $ResultPath -Encoding UTF8
-if($Mode -eq 'HoldForBusy'){
-    if([string]::IsNullOrWhiteSpace($ReleasePath)){throw 'HoldForBusy mode requires ReleasePath.'}
+function Wait-WorkerRelease {
+    param([string]$SignalPath,[string]$Reason)
+    if([string]::IsNullOrWhiteSpace($SignalPath)){throw ($Reason+' requires ReleasePath.')}
     $deadline=[DateTime]::UtcNow.AddSeconds(45)
-    while(-not(Test-Path -LiteralPath $ReleasePath -PathType Leaf)){
-        if([DateTime]::UtcNow -ge $deadline){throw 'Timed out waiting for the synthetic busy-lease release signal.'}
+    while(-not(Test-Path -LiteralPath $SignalPath -PathType Leaf)){
+        if([DateTime]::UtcNow -ge $deadline){throw ('Timed out waiting for '+$Reason+' release signal.')}
         Start-Sleep -Milliseconds 50
     }
-    Complete-Qwen36InteractiveLease -Lease $result.Lease -Outcome RejectedBeforeDispatch -Reason 'Synthetic end-to-end Busy transport test cleanup.'
-    exit 0
 }
-# Intentional process exit while owning the mutex: the parent test verifies abandoned-mutex recovery.
-exit 0
+try{
+    $here=Split-Path -Parent $MyInvocation.MyCommand.Path
+    $repoRoot=[System.IO.Path]::GetFullPath((Join-Path $here '..\..'))
+    $moduleRoot=Join-Path $repoRoot 'LocalAI\Launcher\Modules\Qwen35Inference'
+    . (Join-Path $moduleRoot 'Qwen36BaselineConversationStore.ps1')
+    . (Join-Path $moduleRoot 'Qwen36BaselineInteractiveLease.ps1')
+    . (Join-Path $moduleRoot 'Qwen36BaselineChat.ps1')
+    $payload=Get-Qwen36Sha256Text -Text $RequestId
 
+    if($Mode -eq 'RecoverPending'){
+        $recovery=Recover-Qwen36ConversationPendingRequest -ConversationId $ConversationId -BasePath $BasePath
+        Write-WorkerResult ([ordered]@{
+            Status=[string]$recovery.Status
+            Recovered=[bool]$recovery.Recovered
+            Outcome=[string]$recovery.Outcome
+            Reason=[string]$recovery.Reason
+        })
+        exit 0
+    }
+
+    if($Mode -eq 'Busy'){
+        $result=Enter-Qwen36InteractiveLease -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $payload -BasePath $BasePath
+        Write-WorkerResult ([ordered]@{Status=[string]$result.Status;Reason=[string]$result.Reason})
+        if($result.Status -eq 'Admitted'){
+            Complete-Qwen36InteractiveLease -Lease $result.Lease -Outcome RejectedBeforeDispatch -Reason 'Busy-worker cleanup.'
+        }
+        exit 0
+    }
+
+    if($Mode -eq 'HoldForBusy'){
+        $result=Enter-Qwen36InteractiveLease -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $payload -BasePath $BasePath
+        if($result.Status -ne 'Admitted'){throw ('Busy-holder could not acquire lease: '+$result.Status+' '+$result.Reason)}
+        Write-WorkerResult ([ordered]@{Status=[string]$result.Status;LeaseId=[string]$result.Lease.LeaseId;OwnerPid=$PID})
+        Wait-WorkerRelease -SignalPath $ReleasePath -Reason 'HoldForBusy mode'
+        Complete-Qwen36InteractiveLease -Lease $result.Lease -Outcome RejectedBeforeDispatch -Reason 'Synthetic end-to-end Busy transport test cleanup.'
+        exit 0
+    }
+
+    $preparedData=[ordered]@{
+        RequestId=$RequestId
+        UserText='Synthetic worker request; never replay.'
+        RequestSha256=$payload
+        InputTokens=1
+        ContextTokens=4096
+        ContextProfileId='CTX4096'
+    }
+
+    if($Mode -eq 'StalePendingFirst'){
+        # Deliberately model a stale pre-fix client continuation: it publishes
+        # RequestPending before it owns the global lease, then pauses while a
+        # second process performs legitimate no-dispatch recovery.
+        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data $preparedData -BasePath $BasePath)
+        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'RequestPending' -Reason 'Synthetic stale client wrote RequestPending before lease ownership.' -RequestId $RequestId -BasePath $BasePath
+        Write-WorkerResult ([ordered]@{Status='PausedBeforeLease';OwnerPid=$PID})
+        Wait-WorkerRelease -SignalPath $ReleasePath -Reason 'StalePendingFirst mode'
+        $staleLease=Enter-Qwen36InteractiveLease -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $payload -BasePath $BasePath
+        if($staleLease.Status -ne 'Admitted'){throw ('Stale client could not obtain the now-free test lease: '+$staleLease.Status+' '+$staleLease.Reason)}
+        $dispatchRefused=$false
+        $refusalReason=''
+        try{
+            [void](Assert-Qwen36ConversationRequestMayDispatch -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $payload -Lease $staleLease.Lease -BasePath $BasePath)
+        }catch{
+            $dispatchRefused=$true
+            $refusalReason=$_.Exception.Message
+        }
+        if(-not $dispatchRefused){
+            Complete-Qwen36InteractiveLease -Lease $staleLease.Lease -Outcome RejectedBeforeDispatch -Reason 'Test failure cleanup: stale request was unexpectedly dispatchable.'
+            throw 'Stale request passed the dispatch guard after durable RequestRejectedBeforeDispatch evidence.'
+        }
+        Complete-Qwen36InteractiveLease -Lease $staleLease.Lease -Outcome RejectedBeforeDispatch -Reason 'Stale request was refused after durable pre-dispatch rejection evidence.'
+        $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        $leasePaths=Get-Qwen36LeasePaths -BasePath $BasePath
+        $leaseEvents=@(Read-Qwen36EventLog -Path $leasePaths.EventsPath)
+        Write-WorkerResult ([ordered]@{
+            Status='DispatchRefusedAfterDurableRejection'
+            RequestId=$RequestId
+            RefusalReason=$refusalReason
+            RejectionCount=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $RequestId}).Count
+            DispatchCount=@($leaseEvents|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $RequestId}).Count
+        })
+        exit 0
+    }
+
+    if($Mode -in @('AbandonAfterLeaseAcquire','AbandonAfterRequestPrepared')){
+        $partialLease=Enter-Qwen36InteractiveLease -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $payload -BasePath $BasePath
+        if($partialLease.Status -ne 'Admitted'){throw ('Partial-write worker could not acquire lease: '+$partialLease.Status+' '+$partialLease.Reason)}
+        if($Mode -eq 'AbandonAfterRequestPrepared'){
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data $preparedData -BasePath $BasePath)
+        }
+        Write-WorkerResult ([ordered]@{
+            Status=[string]$Mode
+            LeaseId=[string]$partialLease.Lease.LeaseId
+            OwnerPid=$PID
+        })
+        exit 0
+    }
+
+    $afterPending=$null
+    if($Mode -eq 'AdmissionRaceFirst'){
+        $afterPending={
+            param($stage)
+            Write-WorkerResult ([ordered]@{
+                Status='PausedAfterRequestPending'
+                RequestId=$RequestId
+                LeaseId=[string]$stage.LeaseId
+                OwnerPid=$PID
+            })
+            Wait-WorkerRelease -SignalPath $ReleasePath -Reason 'AdmissionRaceFirst mode'
+        }.GetNewClosure()
+    }
+
+    $admission=Enter-Qwen36ConversationRequestLease -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $payload -PreparedData $preparedData -BasePath $BasePath -AfterRequestPendingCallback $afterPending
+    if($admission.Status -ne 'Admitted'){throw ('Worker could not enter atomic request admission: '+$admission.Status+' '+$admission.Reason)}
+    $lease=$admission.Lease
+
+    if($Mode -in @('AbandonAfterDispatch','AdmissionRaceFirst')){
+        [void](Assert-Qwen36ConversationRequestMayDispatch -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $payload -Lease $lease -BasePath $BasePath)
+        [void](Start-Qwen36InteractiveDispatch -Lease $lease -Route '/v1/chat/completions')
+        Set-Qwen36InteractiveRequestBytesCommitted -Lease $lease -ByteCount 12415
+    }
+
+    $finalStatus=if($Mode -eq 'AdmissionRaceFirst'){'DispatchedAndAbandoned'}else{[string]$admission.Status}
+    Write-WorkerResult ([ordered]@{Status=$finalStatus;LeaseId=[string]$lease.LeaseId;OwnerPid=$PID})
+    # Intentional process exit while owning the mutex: parent tests verify
+    # abandoned-mutex pre-dispatch and post-dispatch recovery.
+    exit 0
 }catch{
     $message=[string]$_.Exception.Message
     $diagnostic=[ordered]@{
@@ -58,10 +158,7 @@ exit 0
         ScriptStackTrace=[string]$_.ScriptStackTrace
         At=[DateTime]::UtcNow.ToString('o')
     }
-    try{
-        $diagnosticJson=ConvertTo-Json -InputObject $diagnostic -Depth 8 -Compress
-        [System.IO.File]::WriteAllText($ResultPath,$diagnosticJson,(New-Object System.Text.UTF8Encoding($false)))
-    }catch{}
+    try{Write-WorkerResult $diagnostic}catch{}
     Write-Error ('LEASE_WORKER_FAILURE: '+$message+' | '+[string]$_.ScriptStackTrace) -ErrorAction Continue
     exit 1
 }

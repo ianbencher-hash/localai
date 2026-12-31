@@ -788,6 +788,111 @@ try{
     Assert-True ($beforeConversationAfter.Metadata.Status -eq 'Active' -and @($beforeConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $beforeRequestId}).Count -eq 1) 'Abandoned pre-dispatch recovery reconciles its exact conversation and does not leave it RequestPending.'
     Complete-Qwen36InteractiveLease -Lease $afterBefore.Lease -Outcome RejectedBeforeDispatch -Reason 'Synthetic pre-dispatch recovery cleanup.'
 
+    # Crash at the two partial-write boundaries inside lease-first admission.
+    $acquiredOnlyConversation=New-Qwen36Conversation -BasePath $root
+    $acquiredOnlyRequestId='55555555555545558555555555555555'
+    $acquiredOnlyWorker=Invoke-LeaseWorker -ConversationId $acquiredOnlyConversation.Metadata.ConversationId -RequestId $acquiredOnlyRequestId -Mode 'AbandonAfterLeaseAcquire'
+    Assert-True ($acquiredOnlyWorker.Status -eq 'AbandonAfterLeaseAcquire') 'Worker exits after global lease acquisition but before writing RequestPrepared.'
+    $acquiredOnlyRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    $acquiredOnlyAfter=Get-Qwen36Conversation -ConversationId $acquiredOnlyConversation.Metadata.ConversationId -BasePath $root
+    $acquiredOnlyActive=Get-Qwen36LeaseActive -BasePath $root
+    Assert-True ($acquiredOnlyRecovery.Status -eq 'RecoveredBeforeRequestPrepared' -and $acquiredOnlyActive.Status -eq 'Free') 'Acquired-only crash is recovered as a proven pre-dispatch rejection and releases the lane.'
+    Assert-True (@($acquiredOnlyAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $acquiredOnlyRequestId}).Count -eq 1) 'Acquired-only crash gets one durable conversation rejection.'
+    Assert-True (@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $acquiredOnlyRequestId}).Count -eq 1) 'Acquired-only crash gets one matching global rejection record.'
+
+    $preparedOnlyConversation=New-Qwen36Conversation -BasePath $root
+    $preparedOnlyRequestId='66666666666646668666666666666666'
+    $preparedOnlyWorker=Invoke-LeaseWorker -ConversationId $preparedOnlyConversation.Metadata.ConversationId -RequestId $preparedOnlyRequestId -Mode 'AbandonAfterRequestPrepared'
+    Assert-True ($preparedOnlyWorker.Status -eq 'AbandonAfterRequestPrepared') 'Worker exits after RequestPrepared is appended but before RequestPending metadata/status is written.'
+    $preparedOnlyPending=Get-Qwen36Conversation -ConversationId $preparedOnlyConversation.Metadata.ConversationId -BasePath $root
+    Assert-True ($preparedOnlyPending.Metadata.Status -eq 'Active' -and $preparedOnlyPending.Metadata.LastRequestId -ne $preparedOnlyRequestId) 'Partial request-preparation fixture retains prior Active metadata before recovery.'
+    $preparedOnlyRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
+    $preparedOnlyAfter=Get-Qwen36Conversation -ConversationId $preparedOnlyConversation.Metadata.ConversationId -BasePath $root
+    $preparedOnlyActive=Get-Qwen36LeaseActive -BasePath $root
+    Assert-True ($preparedOnlyRecovery.Status -eq 'RecoveredBeforeDispatch' -and $preparedOnlyActive.Status -eq 'Free') 'Prepared-only crash is safely recovered as not dispatched despite the absent RequestPending status event.'
+    Assert-True (@($preparedOnlyAfter.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $preparedOnlyRequestId}).Count -eq 1 -and $preparedOnlyAfter.Metadata.LastRequestId -ceq $preparedOnlyRequestId) 'Prepared-only crash receives one durable rejection and restores exact request metadata identity.'
+
+    # Same-ConversationId two-process interleaving: the first client owns the
+    # global mutex before RequestPending is visible, so recovery cannot reject it.
+    $raceConversation=New-Qwen36Conversation -BasePath $root
+    $raceRequestId='33333333333343338333333333333333'
+    $raceReadyPath=Join-Path $root 'same-conversation-admission-first.ready.json'
+    $raceReleasePath=Join-Path $root 'same-conversation-admission-first.release'
+    $raceFirstArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',[string]$raceConversation.Metadata.ConversationId,'-RequestId',$raceRequestId,'-Mode','AdmissionRaceFirst','-ResultPath',$raceReadyPath,'-ReleasePath',$raceReleasePath)
+    $raceFirstProcess=Start-Process -FilePath $powerShellExe -ArgumentList $raceFirstArgs -PassThru -WindowStyle Hidden
+    try{
+        $raceReadyDeadline=[DateTime]::UtcNow.AddSeconds(20)
+        while(-not(Test-Path -LiteralPath $raceReadyPath -PathType Leaf) -and -not $raceFirstProcess.HasExited -and [DateTime]::UtcNow -lt $raceReadyDeadline){Start-Sleep -Milliseconds 50}
+        Assert-True (Test-Path -LiteralPath $raceReadyPath -PathType Leaf) 'First same-conversation worker reaches the deterministic pause after RequestPending while already owning the global lease.'
+        $raceReady=Get-Content -LiteralPath $raceReadyPath -Raw -Encoding UTF8|ConvertFrom-Json
+        Assert-True ($raceReady.Status -eq 'PausedAfterRequestPending') 'Race worker is paused at the formerly vulnerable RequestPending boundary.'
+        $racePending=Get-Qwen36Conversation -ConversationId $raceConversation.Metadata.ConversationId -BasePath $root
+        $raceAcquired=@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired' -and [string]$_.Data.RequestId -ceq $raceRequestId})
+        Assert-True ($racePending.Metadata.Status -eq 'RequestPending' -and $racePending.Metadata.LastRequestId -ceq $raceRequestId -and $raceAcquired.Count -eq 1) 'RequestPending is observable only after the exact first request has acquired the global lease.'
+
+        $raceRecoveryPath=Join-Path $root 'same-conversation-admission-recovery.json'
+        $raceRecoveryArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',[string]$raceConversation.Metadata.ConversationId,'-RequestId','33333333333343338333333333333334','-Mode','RecoverPending','-ResultPath',$raceRecoveryPath)
+        $raceRecoveryProcess=Start-Process -FilePath $powerShellExe -ArgumentList $raceRecoveryArgs -PassThru -Wait -WindowStyle Hidden
+        Assert-True ($raceRecoveryProcess.ExitCode -eq 0 -and (Test-Path -LiteralPath $raceRecoveryPath -PathType Leaf)) 'Second process completes its same-ConversationId recovery attempt while the first request is paused.'
+        $raceRecoveryAttempt=Get-Content -LiteralPath $raceRecoveryPath -Raw -Encoding UTF8|ConvertFrom-Json
+        $raceAfterSecond=Get-Qwen36Conversation -ConversationId $raceConversation.Metadata.ConversationId -BasePath $root
+        $raceRejectedBeforeResume=@($raceAfterSecond.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $raceRequestId})
+        Assert-True ($raceRecoveryAttempt.Status -eq 'RequestPending' -and -not [bool]$raceRecoveryAttempt.Recovered) 'Concurrent recovery sees the owned live lease and leaves the first request pending.'
+        Assert-True ($raceRejectedBeforeResume.Count -eq 0) 'Concurrent recovery cannot write RequestRejectedBeforeDispatch while the first client owns the global admission mutex.'
+
+        [System.IO.File]::WriteAllText($raceReleasePath,'release',(New-Object System.Text.UTF8Encoding($false)))
+        if(-not $raceFirstProcess.WaitForExit(15000)){throw 'First same-conversation worker did not finish after release.'}
+        Assert-True ($raceFirstProcess.ExitCode -eq 0) 'First same-conversation worker exits after entering dispatch and committing request bytes.'
+        $raceFirstResult=Get-Content -LiteralPath $raceReadyPath -Raw -Encoding UTF8|ConvertFrom-Json
+        Assert-True ($raceFirstResult.Status -eq 'DispatchedAndAbandoned') 'First request dispatched once after the competing recovery attempt.'
+
+        $raceCrashRecovery=Recover-Qwen36ConversationPendingRequest -ConversationId $raceConversation.Metadata.ConversationId -BasePath $root
+        $raceAfterCrash=Get-Qwen36Conversation -ConversationId $raceConversation.Metadata.ConversationId -BasePath $root
+        $raceUnknownCount=@($raceAfterCrash.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $raceRequestId}).Count
+        $raceRejectedCount=@($raceAfterCrash.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $raceRequestId}).Count
+        Assert-True ($raceCrashRecovery.Status -eq 'OutcomeUnknown' -and $raceAfterCrash.Metadata.Status -eq 'OutcomeUnknown' -and $raceUnknownCount -eq 1 -and $raceRejectedCount -eq 0) 'An interrupted dispatched request remains OutcomeUnknown and is never misclassified as pre-dispatch rejected.'
+        Resolve-Qwen36ConversationUnknownOutcome -ConversationId $raceConversation.Metadata.ConversationId -ExpectedRequestId $raceRequestId -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root
+        $raceAcknowledged=Get-Qwen36Conversation -ConversationId $raceConversation.Metadata.ConversationId -BasePath $root
+        $raceActive=Get-Qwen36LeaseActive -BasePath $root
+        Assert-True ($raceAcknowledged.Metadata.Status -eq 'Active' -and $raceActive.Status -eq 'Free') 'The interrupted dispatched request remains explicitly acknowledgeable after the corrected admission sequence.'
+        Assert-True (@($raceAcknowledged.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $raceRequestId -and [bool]$_.Data.NoRetry}).Count -eq 1) 'The recovered request receives one exact durable no-retry acknowledgement.'
+    }finally{
+        if(-not(Test-Path -LiteralPath $raceReleasePath -PathType Leaf)){[System.IO.File]::WriteAllText($raceReleasePath,'release',(New-Object System.Text.UTF8Encoding($false)))}
+        if(-not $raceFirstProcess.HasExited){[void]$raceFirstProcess.WaitForExit(15000)}
+    }
+
+    # A stale continuation from the former ordering must recheck durable state
+    # immediately before dispatch. If recovery has already rejected it, the
+    # exact RequestId cannot enter HTTP dispatch even if the global lease is free.
+    $staleRaceConversation=New-Qwen36Conversation -BasePath $root
+    $staleRaceRequestId='44444444444444448444444444444444'
+    $staleReadyPath=Join-Path $root 'stale-request-before-lease.ready.json'
+    $staleReleasePath=Join-Path $root 'stale-request-before-lease.release'
+    $staleFirstArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',[string]$staleRaceConversation.Metadata.ConversationId,'-RequestId',$staleRaceRequestId,'-Mode','StalePendingFirst','-ResultPath',$staleReadyPath,'-ReleasePath',$staleReleasePath)
+    $staleFirstProcess=Start-Process -FilePath $powerShellExe -ArgumentList $staleFirstArgs -PassThru -WindowStyle Hidden
+    try{
+        $staleReadyDeadline=[DateTime]::UtcNow.AddSeconds(20)
+        while(-not(Test-Path -LiteralPath $staleReadyPath -PathType Leaf) -and -not $staleFirstProcess.HasExited -and [DateTime]::UtcNow -lt $staleReadyDeadline){Start-Sleep -Milliseconds 50}
+        Assert-True (Test-Path -LiteralPath $staleReadyPath -PathType Leaf) 'Stale-continuation worker pauses after preparing RequestPending and before lease acquisition.'
+        $staleRecoveryPath=Join-Path $root 'stale-request-recovery.json'
+        $staleRecoveryArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',[string]$staleRaceConversation.Metadata.ConversationId,'-RequestId','44444444444444448444444444444445','-Mode','RecoverPending','-ResultPath',$staleRecoveryPath)
+        $staleRecoveryProcess=Start-Process -FilePath $powerShellExe -ArgumentList $staleRecoveryArgs -PassThru -Wait -WindowStyle Hidden
+        Assert-True ($staleRecoveryProcess.ExitCode -eq 0 -and (Test-Path -LiteralPath $staleRecoveryPath -PathType Leaf)) 'Second process durably recovers the stale pre-lease request.'
+        $staleRecovered=Get-Content -LiteralPath $staleRecoveryPath -Raw -Encoding UTF8|ConvertFrom-Json
+        $stalePendingAfterRecovery=Get-Qwen36Conversation -ConversationId $staleRaceConversation.Metadata.ConversationId -BasePath $root
+        Assert-True ($staleRecovered.Status -eq 'Active' -and @($stalePendingAfterRecovery.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $staleRaceRequestId}).Count -eq 1) 'Recovery writes one durable RequestRejectedBeforeDispatch before the stale client resumes.'
+        [System.IO.File]::WriteAllText($staleReleasePath,'release',(New-Object System.Text.UTF8Encoding($false)))
+        if(-not $staleFirstProcess.WaitForExit(15000)){throw 'Stale-continuation worker did not finish after release.'}
+        Assert-True ($staleFirstProcess.ExitCode -eq 0) 'Stale-continuation worker exits normally after its dispatch guard refuses the request.'
+        $staleFirstResult=Get-Content -LiteralPath $staleReadyPath -Raw -Encoding UTF8|ConvertFrom-Json
+        $staleLeaseEvents=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
+        Assert-True ($staleFirstResult.Status -eq 'DispatchRefusedAfterDurableRejection' -and $staleFirstResult.RejectionCount -eq 1 -and $staleFirstResult.DispatchCount -eq 0) 'A durable pre-dispatch rejection prevents a stale continuation from entering generation dispatch.'
+        Assert-True (@($staleLeaseEvents|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $staleRaceRequestId}).Count -eq 0 -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Free') 'The rejected stale request has no global dispatch evidence and releases its test lease.'
+    }finally{
+        if(-not(Test-Path -LiteralPath $staleReleasePath -PathType Leaf)){[System.IO.File]::WriteAllText($staleReleasePath,'release',(New-Object System.Text.UTF8Encoding($false)))}
+        if(-not $staleFirstProcess.HasExited){[void]$staleFirstProcess.WaitForExit(15000)}
+    }
+
     # Owner-supplied incident identity fixture: seven-record conversation history,
     # original chat request, original lease identity and the three duplicate global
     # outcome observations. The test directly exercises source reconciliation without
@@ -839,6 +944,10 @@ try{
     [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{
         Status='Active';Reason='Earlier request completed.';RequestId=$priorSuccessfulRequestId
     }))
+    [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'InteractiveLeaseAcquired' -Data ([ordered]@{
+        LeaseId=$incidentLeaseId;RequestId=$incidentRequestId;ConversationId=$incidentConversationId
+        PayloadSha256=$incidentPayloadSha;OwnerPid=14280;OwnerThreadId=16
+    }))
     [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'RequestPrepared' -Data ([ordered]@{
         RequestId=$incidentRequestId;UserText='0';RequestSha256=$incidentPayloadSha;InputTokens=2542
         RequestedOutputTokens=32768;EffectiveOutputTokens=32768;ThinkingBudgetTokens=16384
@@ -846,10 +955,6 @@ try{
     }))
     [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{
         Status='RequestPending';Reason='Request prepared; waiting for the experimental interactive generation lease.';RequestId=$incidentRequestId
-    }))
-    [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'InteractiveLeaseAcquired' -Data ([ordered]@{
-        LeaseId=$incidentLeaseId;RequestId=$incidentRequestId;ConversationId=$incidentConversationId
-        PayloadSha256=$incidentPayloadSha;OwnerPid=14280;OwnerThreadId=16
     }))
     [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'InteractiveDispatchStarted' -Data ([ordered]@{
         RequestId=$incidentRequestId;ConversationId=$incidentConversationId;DispatchId=$incidentDispatchId

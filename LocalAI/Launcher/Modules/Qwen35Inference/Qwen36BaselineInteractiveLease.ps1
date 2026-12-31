@@ -116,8 +116,8 @@ function Get-Qwen36ConversationRequestRecoveryEvidence {
         throw 'Lease recovery identity is malformed; the global lane remains blocked.'
     }
     $conversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
-    if([string]$conversation.Metadata.ConversationId -cne $conversationId -or [string]$conversation.Metadata.LastRequestId -cne $requestId){
-        throw 'Lease RequestId/ConversationId does not match the current conversation metadata identity; the global lane remains blocked.'
+    if([string]$conversation.Metadata.ConversationId -cne $conversationId){
+        throw 'Lease ConversationId does not match the canonical conversation metadata identity; the global lane remains blocked.'
     }
     if([string]$conversation.Metadata.Status -notin @('RequestPending','OutcomeUnknown','Active')){
         throw ('Prior conversation status cannot be reconciled safely: '+[string]$conversation.Metadata.Status+'.')
@@ -140,24 +140,40 @@ function Get-Qwen36ConversationRequestRecoveryEvidence {
         $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
         $_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.Status -ceq 'RequestPending' -and $rid -ceq $requestId
     })
-    if($requestPending.Count -ne 1){throw ('Expected exactly one matching RequestPending status event; found '+$requestPending.Count+'.')}
+    if($requestPending.Count -gt 1){throw ('Expected at most one matching RequestPending status event; found '+$requestPending.Count+'.')}
+    $metadataRequestMatches=([string]$conversation.Metadata.LastRequestId -ceq $requestId)
+    if(-not $metadataRequestMatches -and -not (
+        [string]$Active.Status -ceq 'Acquired' -and
+        [string]$conversation.Metadata.Status -ceq 'Active' -and
+        $requestPending.Count -eq 0
+    )){
+        throw 'Lease RequestId does not match conversation metadata; only a proven acquired-only, pre-status interrupted admission may retain the prior metadata RequestId.'
+    }
+    if($requestPending.Count -eq 0){
+        if([string]$Active.Status -cne 'Acquired'){throw 'The RequestPending status event is missing after dispatch; the global lane remains blocked.'}
+        if([string]$conversation.Metadata.Status -notin @('Active','RequestPending')){throw 'A partial pre-dispatch request has an unsupported conversation status.'}
+        if([string]$conversation.Metadata.Status -eq 'RequestPending' -and [string]$conversation.Metadata.LastRequestId -cne $requestId){throw 'Partial RequestPending metadata identifies a different RequestId.'}
+    }
     $acquired=@($forRequest|Where-Object {$_.EventType -eq 'InteractiveLeaseAcquired'})
     if($acquired.Count -ne 1){throw ('Expected exactly one lease-acquired record for the prior request; found '+$acquired.Count+'.')}
-    # Sequence numbers are scoped to their own append-only journal. Compare
-    # Prepared -> Pending within the conversation journal, then AtUtc across
-    # the conversation and global lease journals.
-    if([int]$prepared[0].Sequence -ge [int]$requestPending[0].Sequence){
+    # The shared generation mutex is acquired first. Only its owner may then
+    # persist RequestPrepared and RequestPending, so recovery cannot observe a
+    # pending request without a live or abandoned lease owning that admission.
+    if($requestPending.Count -eq 1 -and [int]$prepared[0].Sequence -ge [int]$requestPending[0].Sequence){
         throw 'Prepared request and RequestPending status are not in the required conversation-journal sequence.'
     }
     try{
         $preparedAt=([DateTime]::Parse([string]$prepared[0].AtUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)).ToUniversalTime()
-        $requestPendingAt=([DateTime]::Parse([string]$requestPending[0].AtUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)).ToUniversalTime()
         $acquiredAt=([DateTime]::Parse([string]$acquired[0].AtUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)).ToUniversalTime()
+        if($requestPending.Count -eq 1){
+            $requestPendingAt=([DateTime]::Parse([string]$requestPending[0].AtUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)).ToUniversalTime()
+        }
     }catch{
-        throw ('Prepared/pending/acquired chronology timestamp is missing or invalid; the global lane remains blocked. '+$_.Exception.Message)
+        throw ('Lease/request chronology timestamp is missing or invalid; the global lane remains blocked. '+$_.Exception.Message)
     }
-    if($preparedAt -ge $requestPendingAt -or $requestPendingAt -ge $acquiredAt){
-        throw 'Prepared request, RequestPending status and lease acquisition timestamps are not in the required chronology.'
+    if($acquiredAt -ge $preparedAt){throw 'Lease acquisition must precede RequestPrepared.'}
+    if($requestPending.Count -eq 1 -and $preparedAt -ge $requestPendingAt){
+        throw 'RequestPrepared must precede RequestPending after lease acquisition.'
     }
     $acquiredData=$acquired[0].Data
     if([string]$acquiredData.ConversationId -cne $conversationId -or
@@ -223,7 +239,10 @@ function Get-Qwen36ConversationRequestRecoveryEvidence {
         $_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and $rid -ceq $requestId -and
         $null -ne $_.Data.PSObject.Properties['NoRetry'] -and [bool]$_.Data.NoRetry
     })
-    if($terminal.Count -gt 1 -or $preDispatch.Count -gt 0 -or $unknown.Count -gt 1 -or $acknowledged.Count -gt 1 -or ($terminal.Count -gt 0 -and ($unknown.Count -gt 0 -or $acknowledged.Count -gt 0))){
+    $preDispatchConflict=($preDispatch.Count -gt 0 -and (
+        [string]$Active.Status -cne 'Acquired' -or $dispatch.Count -gt 0 -or $bytes.Count -gt 0
+    ))
+    if($terminal.Count -gt 1 -or $preDispatch.Count -gt 1 -or $preDispatchConflict -or $unknown.Count -gt 1 -or $acknowledged.Count -gt 1 -or ($terminal.Count -gt 0 -and ($unknown.Count -gt 0 -or $acknowledged.Count -gt 0))){
         throw 'Prior conversation contains conflicting terminal, rejection or unknown-outcome records; the global lane remains blocked.'
     }
     if($terminal.Count -gt 0 -and [string]$Active.Status -eq 'Acquired'){
@@ -247,6 +266,73 @@ function Complete-Qwen36AbandonedLease {
     $requestId=[string]$Active.RequestId
     $conversationId=[string]$Active.ConversationId
     $leaseIdentity=Get-Qwen36LeaseIdentitySummary -Active $Active
+    if([string]$Active.Status -eq 'Acquired'){
+        $conversationBeforePrepare=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $BasePath
+        $preparedBeforePrepare=@($conversationBeforePrepare.Events|Where-Object{$_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $requestId})
+        if($preparedBeforePrepare.Count -eq 0){
+            $leasePathsBeforePrepare=Get-Qwen36LeasePaths -BasePath $BasePath
+            $allLeaseEventsBeforePrepare=@(Read-Qwen36EventLog -Path $leasePathsBeforePrepare.EventsPath)
+            $requestLeaseEventsBeforePrepare=@($allLeaseEventsBeforePrepare|Where-Object{
+                $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+                $rid -ceq $requestId
+            })
+            $acquiredBeforePrepare=@($requestLeaseEventsBeforePrepare|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired'})
+            $dispatchBeforePrepare=@($requestLeaseEventsBeforePrepare|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted'})
+            $bytesBeforePrepare=@($requestLeaseEventsBeforePrepare|Where-Object{$_.EventType -eq 'InteractiveRequestBytesCommitted'})
+            $conversationTerminalBeforePrepare=@($conversationBeforePrepare.Events|Where-Object{
+                $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+                $rid -ceq $requestId -and $_.EventType -in @('RequestResponseReceived','RequestTerminalFailure','RequestOutcomeUnknown')
+            })
+            if([string]$conversationBeforePrepare.Metadata.Status -ne 'Active' -or
+               $dispatchBeforePrepare.Count -gt 0 -or $bytesBeforePrepare.Count -gt 0 -or
+               [int]$Active.RequestBytesCommitted -ne 0 -or $conversationTerminalBeforePrepare.Count -gt 0 -or
+               $acquiredBeforePrepare.Count -ne 1){
+                throw 'An acquired lease without RequestPrepared has contradictory state; the generation lane remains blocked.'
+            }
+            $acquiredDataBeforePrepare=$acquiredBeforePrepare[0].Data
+            if([string]$acquiredDataBeforePrepare.LeaseId -cne [string]$Active.LeaseId -or
+               [string]$acquiredDataBeforePrepare.ConversationId -cne $conversationId -or
+               [string]$acquiredDataBeforePrepare.PayloadSha256 -cne [string]$Active.PayloadSha256 -or
+               [int]$acquiredDataBeforePrepare.OwnerPid -ne [int]$Active.OwnerPid){
+                throw 'An acquired-only lease does not match its durable acquisition identity; the generation lane remains blocked.'
+            }
+            $acquiredThreadBeforePrepare=$acquiredDataBeforePrepare.PSObject.Properties['OwnerThreadId']
+            $activeThreadBeforePrepare=$Active.PSObject.Properties['OwnerThreadId']
+            if($null -ne $acquiredThreadBeforePrepare -and $null -ne $activeThreadBeforePrepare -and
+               [int]$acquiredThreadBeforePrepare.Value -ne [int]$activeThreadBeforePrepare.Value){
+                throw 'An acquired-only lease has a different owner thread identity; the generation lane remains blocked.'
+            }
+            $acquiredStartBeforePrepare=$acquiredDataBeforePrepare.PSObject.Properties['OwnerProcessStartTimeUtc']
+            $activeStartBeforePrepare=$Active.PSObject.Properties['OwnerProcessStartTimeUtc']
+            if($null -ne $acquiredStartBeforePrepare -and $null -ne $activeStartBeforePrepare -and
+               [string]$acquiredStartBeforePrepare.Value -cne [string]$activeStartBeforePrepare.Value){
+                throw 'An acquired-only lease has a different process-start identity; the generation lane remains blocked.'
+            }
+            $alreadyRejectedBeforePrepare=@($conversationBeforePrepare.Events|Where-Object{
+                $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
+            })
+            if($alreadyRejectedBeforePrepare.Count -gt 1){throw 'Acquired-only lease has duplicate conversation pre-dispatch rejection records.'}
+            if($alreadyRejectedBeforePrepare.Count -eq 0){
+                [void](Add-Qwen36ConversationEvent -ConversationId $conversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{
+                    RequestId=$requestId;Reason='The owner exited after global admission but before the request was prepared. No generation was dispatched.'
+                    NoAutomaticRetry=$true;RequestPreparationCompleted=$false
+                }) -BasePath $BasePath)
+            }
+            $alreadyGloballyRejectedBeforePrepare=@($requestLeaseEventsBeforePrepare|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch'})
+            if($alreadyGloballyRejectedBeforePrepare.Count -gt 1){throw 'Acquired-only lease has duplicate global pre-dispatch rejection records.'}
+            if($alreadyGloballyRejectedBeforePrepare.Count -eq 0){
+                [void](Write-Qwen36LeaseEvent -BasePath $BasePath -EventType 'LeaseRejectedBeforeDispatch' -Data ([ordered]@{
+                    LeaseId=[string]$Active.LeaseId;RequestId=$requestId;ConversationId=$conversationId
+                    Reason='Owner exited after global admission but before conversation request preparation.'
+                }))
+            }
+            $Active.Status='Free';$Active.Outcome='RejectedBeforeDispatch'
+            $Active.Reason='The acquired-only lease was proven not dispatched and was not replayed.'
+            $Active.TerminalAtUtc=[DateTime]::UtcNow.ToString('o')
+            Set-Qwen36LeaseActive -State $Active -BasePath $BasePath
+            return [pscustomobject]@{Status='RecoveredBeforeRequestPrepared';RequestId=$requestId;ConversationId=$conversationId;Lease=$leaseIdentity}
+        }
+    }
     $evidence=Get-Qwen36ConversationRequestRecoveryEvidence -Active $Active -BasePath $BasePath
     $conversation=$evidence.Conversation
     $conversationEvents=@($conversation.Events)
@@ -255,6 +341,7 @@ function Complete-Qwen36AbandonedLease {
 
     if([string]$Active.Status -eq 'Acquired'){
         $rejected=@($conversationEvents|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId})
+        if($rejected.Count -gt 1){throw 'Acquired lease has duplicate conversation pre-dispatch rejection records.'}
         if($rejected.Count -eq 0){
             [void](Add-Qwen36ConversationEvent -ConversationId $conversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{
                 RequestId=$requestId
@@ -262,10 +349,11 @@ function Complete-Qwen36AbandonedLease {
                 NoAutomaticRetry=$true
             }) -BasePath $BasePath)
         }
-        if([string]$conversation.Metadata.Status -cne 'Active'){
+        if([string]$conversation.Metadata.Status -cne 'Active' -or [string]$conversation.Metadata.LastRequestId -cne $requestId){
             Set-Qwen36ConversationStatus -ConversationId $conversationId -Status 'Active' -Reason 'Prepared request was proven not dispatched after its lease owner exited; it was not replayed.' -RequestId $requestId -BasePath $BasePath
         }
         $globalRejected=@($evidence.LeaseEvents|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId})
+        if($globalRejected.Count -gt 1){throw 'Acquired lease has duplicate global pre-dispatch rejection records.'}
         if($globalRejected.Count -eq 0){
             [void](Write-Qwen36LeaseEvent -BasePath $BasePath -EventType 'LeaseRejectedBeforeDispatch' -Data ([ordered]@{LeaseId=[string]$Active.LeaseId;RequestId=$requestId;ConversationId=$conversationId;Reason='Owner process exited before dispatch was entered.'}))
         }

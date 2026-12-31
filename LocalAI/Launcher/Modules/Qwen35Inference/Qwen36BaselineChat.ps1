@@ -988,6 +988,138 @@ function Get-Qwen36InteractiveBudgetTelemetry {
     }
 }
 
+function Assert-Qwen36ConversationRequestMayDispatch {
+    param(
+        [Parameter(Mandatory=$true)][string]$ConversationId,
+        [Parameter(Mandatory=$true)][string]$RequestId,
+        [Parameter(Mandatory=$true)][string]$PayloadSha256,
+        [Parameter(Mandatory=$true)]$Lease,
+        [string]$BasePath=''
+    )
+    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    if([string]$conversation.Metadata.Status -cne 'RequestPending' -or [string]$conversation.Metadata.LastRequestId -cne $RequestId){
+        throw 'Conversation admission state no longer identifies this exact RequestPending request; dispatch was refused.'
+    }
+    $prepared=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $RequestId})
+    if($prepared.Count -ne 1 -or [string]$prepared[0].Data.RequestSha256 -cne $PayloadSha256){
+        throw 'Dispatch requires exactly one matching RequestPrepared event with the exact payload SHA-256.'
+    }
+    $pending=@($conversation.Events|Where-Object{
+        $_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.Status -ceq 'RequestPending' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    if($pending.Count -ne 1 -or [int]$prepared[0].Sequence -ge [int]$pending[0].Sequence){
+        throw 'Dispatch requires one ordered RequestPending status event after RequestPrepared.'
+    }
+    $terminal=@($conversation.Events|Where-Object{
+        [string]$_.Data.RequestId -ceq $RequestId -and
+        $_.EventType -in @('RequestResponseReceived','RequestTerminalFailure','RequestOutcomeUnknown','RequestRejectedBeforeDispatch','RequestPreflightFailed','RequestOutcomeUnknownAcknowledged')
+    })
+    if($terminal.Count -gt 0){
+        throw ('A durable terminal or pre-dispatch rejection record already exists for this RequestId; dispatch is prohibited. EventType='+[string]$terminal[0].EventType)
+    }
+    $active=Get-Qwen36LeaseActive -BasePath $BasePath
+    if([string]$active.Status -cne 'Acquired' -or
+       [string]$active.RequestId -cne $RequestId -or
+       [string]$active.ConversationId -cne $ConversationId -or
+       [string]$active.LeaseId -cne [string]$Lease.LeaseId -or
+       [string]$active.PayloadSha256 -cne $PayloadSha256 -or
+       [int]$active.OwnerPid -ne [int]$Lease.OwnerPid -or
+       [int]$active.OwnerThreadId -ne [int]$Lease.OwnerThreadId){
+        throw 'The global acquired lease no longer matches the exact conversation/request/owner identity; dispatch was refused.'
+    }
+    $leasePaths=Get-Qwen36LeasePaths -BasePath $BasePath
+    $leaseEvents=@(Read-Qwen36EventLog -Path $leasePaths.EventsPath)
+    $acquired=@($leaseEvents|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired' -and [string]$_.Data.RequestId -ceq $RequestId})
+    if($acquired.Count -ne 1 -or
+       [string]$acquired[0].Data.LeaseId -cne [string]$Lease.LeaseId -or
+       [string]$acquired[0].Data.ConversationId -cne $ConversationId -or
+       [string]$acquired[0].Data.PayloadSha256 -cne $PayloadSha256 -or
+       [int]$acquired[0].Data.OwnerPid -ne [int]$Lease.OwnerPid){
+        throw 'The durable InteractiveLeaseAcquired record does not match this request; dispatch was refused.'
+    }
+    $acquiredThread=$acquired[0].Data.PSObject.Properties['OwnerThreadId']
+    if($null -ne $acquiredThread -and [int]$acquiredThread.Value -ne [int]$Lease.OwnerThreadId){
+        throw 'The durable InteractiveLeaseAcquired owner thread does not match this request; dispatch was refused.'
+    }
+    $acquiredStart=$acquired[0].Data.PSObject.Properties['OwnerProcessStartTimeUtc']
+    if($null -ne $acquiredStart -and
+       [string]$acquiredStart.Value -cne [string]$Lease.OwnerProcessStartTimeUtc){
+        throw 'The durable InteractiveLeaseAcquired process-start identity does not match this request; dispatch was refused.'
+    }
+    $dispatchEvents=@($leaseEvents|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $RequestId})
+    if($dispatchEvents.Count -ne 0){throw 'This RequestId already has a dispatch-start record; duplicate dispatch is prohibited.'}
+    return [pscustomobject]@{Passed=$true;ConversationId=$ConversationId;RequestId=$RequestId;LeaseId=[string]$Lease.LeaseId;PreparedEventId=[string]$prepared[0].EventId;PendingEventId=[string]$pending[0].EventId}
+}
+
+function Enter-Qwen36ConversationRequestLease {
+    param(
+        [Parameter(Mandatory=$true)][string]$ConversationId,
+        [Parameter(Mandatory=$true)][string]$RequestId,
+        [Parameter(Mandatory=$true)][string]$PayloadSha256,
+        [Parameter(Mandatory=$true)]$PreparedData,
+        [string]$BasePath='',
+        [scriptblock]$AfterRequestPendingCallback=$null
+    )
+    # The generation-lane mutex is the atomic admission/ownership boundary.
+    # RequestPending is never published until this process already owns that lane.
+    $admission=Enter-Qwen36InteractiveLease -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $PayloadSha256 -BasePath $BasePath
+    if([string]$admission.Status -ne 'Admitted'){return $admission}
+    $lease=$admission.Lease
+    $preparedWritten=$false
+    try{
+        $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        if([string]$conversation.Metadata.Status -cne 'Active'){
+            throw ('Conversation state changed before atomic request admission: '+[string]$conversation.Metadata.Status+'.')
+        }
+        $duplicate=@($conversation.Events|Where-Object{
+            [string]$_.Data.RequestId -ceq $RequestId -and $_.EventType -in @('RequestPrepared','RequestRejectedBeforeDispatch')
+        })
+        if($duplicate.Count -gt 0){throw 'RequestId already exists in this conversation; duplicate admission is prohibited.'}
+        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data $PreparedData -BasePath $BasePath)
+        $preparedWritten=$true
+        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'RequestPending' -Reason 'Request prepared under the owned experimental interactive generation lease.' -RequestId $RequestId -BasePath $BasePath
+        if($null -ne $AfterRequestPendingCallback){& $AfterRequestPendingCallback ([pscustomobject]@{ConversationId=$ConversationId;RequestId=$RequestId;LeaseId=[string]$lease.LeaseId;Stage='RequestPendingLeaseOwned'})}
+        [void](Assert-Qwen36ConversationRequestMayDispatch -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $PayloadSha256 -Lease $lease -BasePath $BasePath)
+        return [pscustomobject]@{Status='Admitted';Lease=$lease;Reason='The global generation lease was acquired before the request became RequestPending.'}
+    }catch{
+        $failure=$_.Exception.Message
+        # While still holding the global generation mutex, make the pre-dispatch
+        # rejection and conversation state durable before releasing admission.
+        # This prevents a later client from observing a released lane with an
+        # unresolved RequestPending marker for this RequestId.
+        $rejectionPersisted=(-not $preparedWritten)
+        if($preparedWritten){
+            try{
+                $afterFailure=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+                $alreadyRejected=@($afterFailure.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $RequestId})
+                if($alreadyRejected.Count -eq 0){
+                    [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{
+                        RequestId=$RequestId;UserText=[string](Get-Qwen36InteractiveProperty -Object $PreparedData -Name 'UserText' -Default '')
+                        Reason=$failure;NoDispatchEntered=$true;AtomicAdmissionFailed=$true
+                    }) -BasePath $BasePath)
+                }elseif($alreadyRejected.Count -gt 1){
+                    throw 'Duplicate durable RequestRejectedBeforeDispatch records exist for the failed atomic admission.'
+                }
+                Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Request admission failed before HTTP dispatch; it was not replayed.' -RequestId $RequestId -BasePath $BasePath
+                $rejectionPersisted=$true
+            }catch{}
+        }
+        if($rejectionPersisted){
+            try{Complete-Qwen36InteractiveLease -Lease $lease -Outcome RejectedBeforeDispatch -Reason $failure}catch{}
+        }else{
+            # Persistence failed. Close the handle without marking the lease Free;
+            # the durable Acquired owner identity keeps other clients blocked until
+            # this process exits and an abandoned-lease recovery can reconcile it.
+            try{
+                $heldMutex=$lease.Mutex
+                $lease.Mutex=$null
+                Close-Qwen36LeaseMutex -Mutex $heldMutex -OwnsMutex $true
+            }catch{}
+        }
+        throw
+    }
+}
+
 function Send-Qwen36ConversationTurn {
     param(
         [Parameter(Mandatory=$true)][string]$ConversationId,
@@ -1079,19 +1211,43 @@ function Send-Qwen36ConversationTurn {
     if($verifiedInputTokens -ne $inputTokens){throw ('Qwen prompt token count changed between target-budget preflight and effective-budget parity check ('+$inputTokens+' -> '+$verifiedInputTokens+'). No generation was dispatched.')}
     $requestId=if([string]::IsNullOrWhiteSpace($RequestIdOverride)){[Guid]::NewGuid().ToString('N')}else{$RequestIdOverride}
     if($requestId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Requested RequestId override is malformed.'}
-    $existingRequestIds=@((Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath).Events|Where-Object{$_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $requestId})
+    $existingRequestIds=@((Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath).Events|Where-Object{
+        $_.EventType -in @('RequestPrepared','RequestRejectedBeforeDispatch') -and [string]$_.Data.RequestId -ceq $requestId
+    })
     if($existingRequestIds.Count -gt 0){throw 'RequestId override already exists in this conversation; duplicate preparation is prohibited.'}
     $requestHash=Get-Qwen36Sha256Text -Text $completionRequest.RequestJson
-    [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;RequestSha256=$requestHash;InputTokens=$inputTokens;RequestedOutputTokens=$requestedMaxTokens;EffectiveOutputTokens=$budget.EffectiveOutputTokens;ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;MinimumVisibleTokens=$budget.MinimumVisibleTokens;VisibleResponseAllowanceTokens=$budget.VisibleResponseAllowanceTokens;TemplateReserveTokens=384;SafetyMarginTokens=192;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id}) -BasePath $BasePath)
-    Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'RequestPending' -Reason 'Request prepared; waiting for the experimental interactive generation lease.' -RequestId $requestId -BasePath $BasePath
-    $leaseAdmission=Enter-Qwen36InteractiveLease -ConversationId $ConversationId -RequestId $requestId -PayloadSha256 $requestHash -BasePath $BasePath
+    $preparedData=[ordered]@{
+        RequestId=$requestId;UserText=$UserText;RequestSha256=$requestHash;InputTokens=$inputTokens
+        RequestedOutputTokens=$requestedMaxTokens;EffectiveOutputTokens=$budget.EffectiveOutputTokens
+        ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;MinimumVisibleTokens=$budget.MinimumVisibleTokens
+        VisibleResponseAllowanceTokens=$budget.VisibleResponseAllowanceTokens;TemplateReserveTokens=384
+        SafetyMarginTokens=192;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id
+    }
+    $leaseAdmission=Enter-Qwen36ConversationRequestLease -ConversationId $ConversationId -RequestId $requestId -PayloadSha256 $requestHash -PreparedData $preparedData -BasePath $BasePath
     if([string]$leaseAdmission.Status -ne 'Admitted'){
         $blockingLease=$leaseAdmission.PreviousLease
-        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{
-            RequestId=$requestId;UserText=$UserText;Reason=[string]$leaseAdmission.Reason;AdmissionStatus=[string]$leaseAdmission.Status
-            GenerationDispatched=$false;BlockingLease=$blockingLease
-        }) -BasePath $BasePath)
-        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason ('No generation dispatched: '+[string]$leaseAdmission.Reason) -RequestId $requestId -BasePath $BasePath
+        if([string]$leaseAdmission.Status -ceq 'Busy'){
+            throw ('Interactive lease Busy: '+[string]$leaseAdmission.Reason+' The current conversation journal was not modified.')
+        }
+        if($null -ne $blockingLease -and [string]$blockingLease.ConversationId -ceq $ConversationId -and
+           [string]$blockingLease.RequestId -cne $requestId){
+            throw ('Interactive lease '+[string]$leaseAdmission.Status+': another request for this same conversation owns or is recovering the shared lane. The current conversation journal was not modified. Blocking RequestId='+[string]$blockingLease.RequestId+'.')
+        }
+        $currentConversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        $alreadyRecorded=@($currentConversation.Events|Where-Object{
+            $_.EventType -in @('RequestPrepared','RequestRejectedBeforeDispatch') -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        # A competing request must never overwrite another request's RequestPending
+        # status. Record a rejection only when this RequestId has not already been used.
+        if($alreadyRecorded.Count -eq 0){
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{
+                RequestId=$requestId;UserText=$UserText;Reason=[string]$leaseAdmission.Reason
+                AdmissionStatus=[string]$leaseAdmission.Status;GenerationDispatched=$false;BlockingLease=$blockingLease
+            }) -BasePath $BasePath)
+            if([string]$currentConversation.Metadata.Status -eq 'Active'){
+                Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason ('No generation dispatched: '+[string]$leaseAdmission.Reason) -RequestId $requestId -BasePath $BasePath
+            }
+        }
         $blockingText=''
         if($null -ne $blockingLease){
             $blockingText=(' Blocking prior RequestId='+[string]$blockingLease.RequestId+
@@ -1102,15 +1258,19 @@ function Send-Qwen36ConversationTurn {
                 '; Status='+[string]$blockingLease.Status+
                 '; UpdatedAtUtc='+[string]$blockingLease.UpdatedAtUtc+'.')
         }
-        throw ('Interactive lease '+[string]$leaseAdmission.Status+': '+[string]$leaseAdmission.Reason+$blockingText+' Current RequestId='+$requestId+' was rejected before generation dispatch.') 
+        throw ('Interactive lease '+[string]$leaseAdmission.Status+': '+[string]$leaseAdmission.Reason+$blockingText+' Current RequestId='+$requestId+' was rejected before generation dispatch.')
     }
     $lease=$leaseAdmission.Lease;$dispatchEntered=$false;$leaseFinalized=$false;$conversationTerminalWritten=$false
     try{
+        # Revalidate the prepared request and exact global lease identity immediately
+        # before the runtime revalidation and the single dispatch entry.
+        [void](Assert-Qwen36ConversationRequestMayDispatch -ConversationId $ConversationId -RequestId $requestId -PayloadSha256 $requestHash -Lease $lease -BasePath $BasePath)
         # Revalidate process ownership and the complete API identity contract immediately before dispatch.
         $dispatchRuntime=Get-Qwen36RuntimeIdentityForTurn -StatePath $StatePath -ExpectedApiBaseUri $ApiBaseUri -ExpectedApiModelId $ApiModelId -RuntimeValidator $RuntimeValidator
         if([string]$dispatchRuntime.ApiBaseUri -cne [string]$verifiedRuntime.ApiBaseUri -or [string]$dispatchRuntime.ApiModelId -cne [string]$verifiedRuntime.ApiModelId -or [int]$dispatchRuntime.ContextTokens -ne $contextTokens -or [string]$dispatchRuntime.ContextProfileId -cne [string]$contextProfile.Id){
             throw 'RustingStrata runtime identity or context profile changed between count preflight and generation dispatch.'
         }
+        [void](Assert-Qwen36ConversationRequestMayDispatch -ConversationId $ConversationId -RequestId $requestId -PayloadSha256 $requestHash -Lease $lease -BasePath $BasePath)
         $dispatchId=Start-Qwen36InteractiveDispatch -Lease $lease -Route '/v1/chat/completions'
         $dispatchEntered=$true
         $onBytesCommitted={
