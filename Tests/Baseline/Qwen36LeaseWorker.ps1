@@ -12,6 +12,7 @@ $ErrorActionPreference='Stop'
 # Define the script-scope variable before those modules so every worker mode
 # can write a diagnostic even when it never initializes the fault counter.
 $script:syntheticRuntimeValidationState=$null
+$script:partialStatusAppendState=$null
 function Write-WorkerResult {
     param($Value)
     $json=ConvertTo-Json -InputObject $Value -Depth 12 -Compress
@@ -112,11 +113,30 @@ try{
             $conversationBeforeSend=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
             $script:failedConversationEventsPath=[string]$conversationBeforeSend.EventsPath
             $script:realAppendOnlyWriter=(Get-Command Write-Qwen36AppendOnlyEvent).ScriptBlock
+            $script:partialStatusAppendState=[pscustomobject]@{
+                TargetPath=$script:failedConversationEventsPath
+                TotalCalls=0
+                TargetPathCalls=0
+                TargetEventCalls=0
+                InjectedFailures=0
+                LastPath=''
+                LastEventType=''
+                LastStatus=''
+            }
             function Write-Qwen36AppendOnlyEvent {
                 param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)][string]$EventType,[Parameter(Mandatory=$true)]$Data)
-                if([string]::Equals($Path,$script:failedConversationEventsPath,[StringComparison]::OrdinalIgnoreCase) -and
-                   $EventType -ceq 'ConversationStatusChanged' -and [string]$Data.Status -ceq 'Active'){
-                    throw 'Synthetic pre-dispatch Active status-event append failure after metadata persistence.'
+                $state=$script:partialStatusAppendState
+                $state.TotalCalls=[int]$state.TotalCalls+1
+                $state.LastPath=[string]$Path
+                $state.LastEventType=[string]$EventType
+                $state.LastStatus=if($null -ne $Data.PSObject.Properties['Status']){[string]$Data.Status}else{''}
+                if([string]::Equals($Path,[string]$state.TargetPath,[StringComparison]::OrdinalIgnoreCase)){
+                    $state.TargetPathCalls=[int]$state.TargetPathCalls+1
+                    if($EventType -ceq 'ConversationStatusChanged' -and $state.LastStatus -ceq 'Active'){
+                        $state.TargetEventCalls=[int]$state.TargetEventCalls+1
+                        $state.InjectedFailures=[int]$state.InjectedFailures+1
+                        throw 'Synthetic pre-dispatch Active status-event append failure after metadata persistence.'
+                    }
                 }
                 & $script:realAppendOnlyWriter -Path $Path -EventType $EventType -Data $Data
             }
@@ -216,6 +236,18 @@ try{
     }
     if($null -ne $script:syntheticRuntimeValidationState){
         $diagnostic.RuntimeValidationCalls=[int]$script:syntheticRuntimeValidationState.Calls
+    }
+    if($null -ne $script:partialStatusAppendState){
+        $diagnostic.PartialStatusAppendFaultInjection=[pscustomobject]@{
+            TargetPath=[string]$script:partialStatusAppendState.TargetPath
+            TotalCalls=[int]$script:partialStatusAppendState.TotalCalls
+            TargetPathCalls=[int]$script:partialStatusAppendState.TargetPathCalls
+            TargetEventCalls=[int]$script:partialStatusAppendState.TargetEventCalls
+            InjectedFailures=[int]$script:partialStatusAppendState.InjectedFailures
+            LastPath=[string]$script:partialStatusAppendState.LastPath
+            LastEventType=[string]$script:partialStatusAppendState.LastEventType
+            LastStatus=[string]$script:partialStatusAppendState.LastStatus
+        }
     }
     try{Write-WorkerResult $diagnostic}catch{}
     Write-Error ('LEASE_WORKER_FAILURE: '+$message+' | '+[string]$_.ScriptStackTrace) -ErrorAction Continue

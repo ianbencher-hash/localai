@@ -1002,10 +1002,39 @@ try{
     $partialStatusResultPath=Join-Path $root 'partial-active-status-event.worker.json'
     $partialStatusArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',[string]$partialStatusConversation.Metadata.ConversationId,'-RequestId',$partialStatusRequestId,'-Mode','FailPreDispatchActiveStatusEventAppend','-ResultPath',$partialStatusResultPath)
     $partialStatusProcess=Start-Process -FilePath $powerShellExe -ArgumentList $partialStatusArgs -PassThru -Wait -WindowStyle Hidden
-    $partialStatusDiagnostic=Get-Content -LiteralPath $partialStatusResultPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $partialStatusDiagnostic=$null
+    try{
+        if(-not(Test-Path -LiteralPath $partialStatusResultPath -PathType Leaf)){throw 'Partial-status worker result diagnostic file was not created.'}
+        $partialStatusDiagnostic=Get-Content -LiteralPath $partialStatusResultPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop
+    }catch{
+        $partialStatusDiagnostic=[pscustomobject]@{
+            Status='DiagnosticReadError'
+            Error=$_.Exception.Message
+            FullyQualifiedErrorId=[string]$_.FullyQualifiedErrorId
+            Category=[string]$_.CategoryInfo.Category
+            ScriptStackTrace=[string]$_.ScriptStackTrace
+        }
+    }
     $partialStatusBefore=Get-Qwen36Conversation -ConversationId $partialStatusConversation.Metadata.ConversationId -BasePath $root
     $partialStatusLeaseBefore=Get-Qwen36LeaseActive -BasePath $root
     $partialStatusGlobalBefore=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
+    $partialStatusRejectionCount=@($partialStatusBefore.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId}).Count
+    $partialStatusActiveStatusCount=@($partialStatusBefore.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count
+    $partialStatusPendingStatusCount=@($partialStatusBefore.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId -and [string]$_.Data.Status -ceq 'RequestPending'}).Count
+    $partialStatusMatchingGlobalEvents=@($partialStatusGlobalBefore|Where-Object{$null -ne $_.Data -and [string]$_.Data.RequestId -ceq $partialStatusRequestId})
+    Write-Host ('PARTIAL STATUS WORKER EXIT CODE: '+[string]$partialStatusProcess.ExitCode) -ForegroundColor Yellow
+    Write-Host ('PARTIAL STATUS WORKER DIAGNOSTIC: '+(ConvertTo-Json -InputObject $partialStatusDiagnostic -Compress -Depth 12)) -ForegroundColor Yellow
+    Write-Host ('PARTIAL STATUS CONVERSATION BOUNDARY: '+(ConvertTo-Json -InputObject ([ordered]@{
+        Status=[string]$partialStatusBefore.Metadata.Status
+        LastRequestId=[string]$partialStatusBefore.Metadata.LastRequestId
+        RequestRejectedBeforeDispatchCount=$partialStatusRejectionCount
+        RequestPendingStatusEventCount=$partialStatusPendingStatusCount
+        ActiveStatusEventCount=$partialStatusActiveStatusCount
+    }) -Compress -Depth 8)) -ForegroundColor Yellow
+    Write-Host ('PARTIAL STATUS GLOBAL LEASE BOUNDARY: '+(ConvertTo-Json -InputObject ([ordered]@{
+        Active=$partialStatusLeaseBefore
+        MatchingLeaseEvents=@($partialStatusMatchingGlobalEvents|Select-Object Sequence,EventType,Data)
+    }) -Compress -Depth 12)) -ForegroundColor Yellow
     Assert-True ($partialStatusProcess.ExitCode -eq 1 -and [string]$partialStatusDiagnostic.Error -like '*Synthetic pre-dispatch Active status-event append failure after metadata persistence*') 'Fault injection proves Active metadata was written before the matching status-event append failed.'
     Assert-True ($partialStatusBefore.Metadata.Status -eq 'Active' -and $partialStatusBefore.Metadata.LastRequestId -ceq $partialStatusRequestId) 'The precise partial-write fixture leaves Active metadata with the exact LastRequestId.'
     Assert-True (@($partialStatusBefore.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId}).Count -eq 1 -and @($partialStatusBefore.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $partialStatusRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 0) 'Before recovery, one rejection exists but its matching Active status event is absent.'
