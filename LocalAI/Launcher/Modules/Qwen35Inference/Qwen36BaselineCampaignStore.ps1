@@ -453,12 +453,18 @@ function Complete-Qwen36RpgCampaignUnknownAcknowledgement {
     if([string]$conversation.Metadata.LastRequestId -cne $RequestId -or [string]$conversation.Metadata.Status -cne 'Active'){
         throw 'Conversation metadata does not identify the exact acknowledged RequestId as Active; campaign acknowledgement is not applied.'
     }
-    # This helper is a release boundary in its own right. Do not rely on callers
-    # having validated the conversation: require the shared strict Boolean and
-    # Pending -> OutcomeUnknown -> acknowledgement -> Active history.
+    # This helper is a release boundary in its own right. The shared validator
+    # permits ordinary Active-only and Pending -> Active histories, so require
+    # the exact unknown-outcome transition before campaign reactivation.
     $statusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $RequestId
-    if($statusHistory.ActiveEvents.Count -ne 1){
-        throw 'Campaign reactivation requires exactly one durable matching Active status event after a valid no-retry acknowledgement.'
+    $pendingEvents=@($statusHistory.RequestPendingEvents)
+    $outcomeUnknownEvents=@($statusHistory.Events|Where-Object{[string]$_.Data.Status -ceq 'OutcomeUnknown'})
+    $activeEvents=@($statusHistory.ActiveEvents)
+    if($statusHistory.Events.Count -ne 3 -or $pendingEvents.Count -ne 1 -or
+       $outcomeUnknownEvents.Count -ne 1 -or $activeEvents.Count -ne 1 -or
+       [int]$pendingEvents[0].Sequence -ge [int]$outcomeUnknownEvents[0].Sequence -or
+       [int]$outcomeUnknownEvents[0].Sequence -ge [int]$activeEvents[0].Sequence){
+        throw 'Campaign reactivation requires exactly one RequestPending, one OutcomeUnknown, and one Active status event in order, with a valid no-retry acknowledgement between OutcomeUnknown and Active.'
     }
     $links=@($campaign.Events|Where-Object{
         $_.EventType -eq 'CampaignTurnRequestLinked' -and [string]$_.Data.RequestId -ceq $RequestId -and [string]$_.Data.ConversationId -ceq $ConversationId

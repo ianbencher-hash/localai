@@ -390,6 +390,8 @@ try {
         [pscustomobject]@{Name='missing-NoRetry';NoRetryKind='Missing';Placement='AfterOutcomeUnknown'}
         [pscustomobject]@{Name='duplicate-acknowledgement';NoRetryKind='BooleanTrue';Placement='Duplicate'}
         [pscustomobject]@{Name='acknowledgement-before-OutcomeUnknown';NoRetryKind='BooleanTrue';Placement='BeforeOutcomeUnknown'}
+        [pscustomobject]@{Name='missing-OutcomeUnknown-RequestPending-to-Active';HistoryKind='PendingActive';NoRetryKind='Missing';Placement='None'}
+        [pscustomobject]@{Name='missing-OutcomeUnknown-Active-only';HistoryKind='ActiveOnly';NoRetryKind='Missing';Placement='None'}
     )
     foreach($case in $campaignInvalidAcknowledgementCases){
         $caseConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 16384
@@ -408,7 +410,11 @@ try {
         [void](Add-Qwen36ConversationEvent -ConversationId $caseConversation.Metadata.ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{
             RequestId=$caseRequestId;UserText='Synthetic invalid acknowledgement player turn.';RequestSha256=('b'*64)
         }) -BasePath $root)
-        Set-Qwen36ConversationStatus -ConversationId $caseConversation.Metadata.ConversationId -Status 'RequestPending' -Reason 'Synthetic pending request.' -RequestId $caseRequestId -BasePath $root
+        $historyKind='Standard'
+        if($case.PSObject.Properties['HistoryKind']){$historyKind=[string]$case.HistoryKind}
+        if($historyKind -cne 'ActiveOnly'){
+            Set-Qwen36ConversationStatus -ConversationId $caseConversation.Metadata.ConversationId -Status 'RequestPending' -Reason 'Synthetic pending request.' -RequestId $caseRequestId -BasePath $root
+        }
         $caseAckData=[ordered]@{RequestId=$caseRequestId;AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o')}
         switch($case.NoRetryKind){
             'BooleanTrue' {$caseAckData.NoRetry=$true}
@@ -420,10 +426,12 @@ try {
         if($case.Placement -ceq 'BeforeOutcomeUnknown'){
             [void](Add-Qwen36ConversationEvent -ConversationId $caseConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data $caseAckData -BasePath $root)
         }
-        [void](Add-Qwen36ConversationEvent -ConversationId $caseConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknown' -Data ([ordered]@{
-            RequestId=$caseRequestId;Reason='Synthetic invalid acknowledgement outcome unknown.'
-        }) -BasePath $root)
-        Set-Qwen36ConversationStatus -ConversationId $caseConversation.Metadata.ConversationId -Status 'OutcomeUnknown' -Reason 'Synthetic invalid acknowledgement outcome unknown.' -RequestId $caseRequestId -BasePath $root
+        if($historyKind -ceq 'Standard'){
+            [void](Add-Qwen36ConversationEvent -ConversationId $caseConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknown' -Data ([ordered]@{
+                RequestId=$caseRequestId;Reason='Synthetic invalid acknowledgement outcome unknown.'
+            }) -BasePath $root)
+            Set-Qwen36ConversationStatus -ConversationId $caseConversation.Metadata.ConversationId -Status 'OutcomeUnknown' -Reason 'Synthetic invalid acknowledgement outcome unknown.' -RequestId $caseRequestId -BasePath $root
+        }
         if($case.Placement -ceq 'AfterOutcomeUnknown'){
             [void](Add-Qwen36ConversationEvent -ConversationId $caseConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data $caseAckData -BasePath $root)
         }elseif($case.Placement -ceq 'Duplicate'){
