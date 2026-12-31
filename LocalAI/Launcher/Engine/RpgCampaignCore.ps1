@@ -636,24 +636,8 @@ function Store-LocalAIRpgStateProposal {
     $requestedSources=@(Get-LocalAIRpgField -Object $Proposal -Name 'SourceEventIds' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'source_event_ids' -Default @()))
     $requestedQuote=[string](Get-LocalAIRpgField -Object $Proposal -Name 'EvidenceQuote' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'evidence_quote' -Default ''))
     if(-not [string]::IsNullOrWhiteSpace($ProposalId)){
-        if($ProposalId -notmatch '^[0-9a-fA-F]{32}
-function Confirm-LocalAIRpgStateProposal {
-    param([string]$CampaignId,[string]$ProposalId,[string]$Confirmation,[string]$BasePath='')
-    if($Confirmation -cne 'CONFIRM'){throw 'Type exactly CONFIRM to apply this proposal.'}
-    $c=Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-    $matches=@($c.Projection.PendingProposals|Where-Object{[string]$_.ProposalId -ceq $ProposalId -and [string]$_.Status -eq 'PendingConfirmation'})
-    if($matches.Count -ne 1){throw 'No valid pending proposal with that ID exists.'}
-    $p=$matches[0];$v=Test-LocalAIRpgStateProposal -Proposal ([ordered]@{Operation=$p.Operation;Data=$p.Data;SourceEventIds=$p.SourceEventIds;EvidenceQuote=$p.EvidenceQuote}) -Events $c.Events -Projection $c.Projection
-    if(-not $v.Valid){throw ('Proposal no longer passes deterministic validation: '+(@($v.Errors)-join '; '))}
-    [void](Write-LocalAIRpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalCommitted' -Data ([ordered]@{ProposalId=$ProposalId;Proposal=$p;ConfirmedAtUtc=[DateTime]::UtcNow.ToString('o');ConfirmedBy='User'}) -OperationId ('proposal-committed-'+$ProposalId) -BasePath $BasePath)
-    Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-}
-function Reject-LocalAIRpgStateProposal {
-    param([string]$CampaignId,[string]$ProposalId,[string]$Reason='Rejected by user.',[string]$BasePath='')
-    [void](Write-LocalAIRpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalRejected' -Data ([ordered]@{ProposalId=$ProposalId;Reason=$Reason;RejectedAtUtc=[DateTime]::UtcNow.ToString('o')}) -OperationId ('proposal-rejected-'+$ProposalId) -BasePath $BasePath)
-    Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
-}
-){throw 'Stable RPG ProposalId is malformed.'}
+        if($ProposalId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Stable RPG ProposalId is malformed.'}
+
         $existingEvents=@($c.Events|Where-Object{$_.EventType -eq 'StateProposalStored' -and [string]$_.Data.Proposal.ProposalId -ceq $ProposalId})
         if($existingEvents.Count -gt 1){throw ('Stable ProposalId appears more than once in the campaign ledger: '+$ProposalId)}
         if($existingEvents.Count -eq 1){
