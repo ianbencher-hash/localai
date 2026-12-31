@@ -79,6 +79,24 @@ New-Item -ItemType Directory -Path $root -Force|Out-Null
     [System.IO.File]::WriteAllText($missingProfilePath,(ConvertTo-Json -InputObject $missingProfileObject -Depth 30),(New-Object System.Text.UTF8Encoding($false)))
     Assert-Throws { Get-Qwen36InteractiveSemanticProfileSnapshot -RegistryPath $missingProfilePath } 'A missing required sampler field is rejected during profile snapshot validation.'
 $powerShellExe=Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+function New-Qwen36DispatchGuardFixture {
+    param([Parameter(Mandatory=$true)][string]$RequestId)
+    $fixtureConversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Dispatch guard RequestId-less creation-event regression.'
+    $fixturePayloadSha=Get-Qwen36Sha256Text -Text ('dispatch-guard-'+$RequestId)
+    $fixturePreparedData=[ordered]@{
+        RequestId=$RequestId
+        UserText='Synthetic dispatch-guard request.'
+        RequestSha256=$fixturePayloadSha
+    }
+    $fixtureAdmission=Enter-Qwen36ConversationRequestLease -ConversationId $fixtureConversation.Metadata.ConversationId -RequestId $RequestId -PayloadSha256 $fixturePayloadSha -PreparedData $fixturePreparedData -BasePath $root
+    if([string]$fixtureAdmission.Status -cne 'Admitted'){throw ('Dispatch-guard regression fixture could not acquire its lease: '+[string]$fixtureAdmission.Status+' '+[string]$fixtureAdmission.Reason)}
+    return [pscustomobject]@{
+        Conversation=$fixtureConversation
+        RequestId=$RequestId
+        PayloadSha256=$fixturePayloadSha
+        Lease=$fixtureAdmission.Lease
+    }
+}
 function Invoke-LeaseWorker {
     param([string]$ConversationId,[string]$RequestId,[string]$Mode)
     $resultPath=Join-Path $root ($RequestId+'.worker.json')
@@ -95,6 +113,34 @@ function Invoke-LeaseWorker {
     return (Get-Content -LiteralPath $resultPath -Raw -Encoding UTF8|ConvertFrom-Json)
 }
 try{
+    # The dispatch guard must safely inspect a new conversation whose initial
+    # ConversationCreated event intentionally has no RequestId property.
+    $dispatchGuardFixture=New-Qwen36DispatchGuardFixture -RequestId 'dddddddddddd4ddd8ddddddddddddddd'
+    $dispatchGuardCheck=Assert-Qwen36ConversationRequestMayDispatch -ConversationId $dispatchGuardFixture.Conversation.Metadata.ConversationId -RequestId $dispatchGuardFixture.RequestId -PayloadSha256 $dispatchGuardFixture.PayloadSha256 -Lease $dispatchGuardFixture.Lease -BasePath $root
+    Assert-True ($dispatchGuardCheck.Passed -and $dispatchGuardCheck.RequestId -ceq $dispatchGuardFixture.RequestId) 'Dispatch guard accepts a correctly prepared pending request despite the RequestId-less ConversationCreated event.'
+    $dispatchGuardLeaseEvents=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath|Where-Object{[string]$_.Data.RequestId -ceq $dispatchGuardFixture.RequestId})
+    Assert-True (@($dispatchGuardLeaseEvents|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted'}).Count -eq 0 -and @($dispatchGuardLeaseEvents|Where-Object{$_.EventType -eq 'InteractiveRequestBytesCommitted'}).Count -eq 0) 'The direct dispatch-guard regression records no dispatch or committed request bytes.'
+    Complete-Qwen36InteractiveLease -Lease $dispatchGuardFixture.Lease -Outcome RejectedBeforeDispatch -Reason 'Synthetic dispatch-guard success-path regression cleanup.'
+
+    # Matching terminal and pre-dispatch rejection records continue to block dispatch.
+    foreach($terminalFixtureCase in @(
+        [pscustomobject]@{RequestId='eeeeeeeeeeee4eee8eeeeeeeeeeeeeee';EventType='RequestTerminalFailure'},
+        [pscustomobject]@{RequestId='ffffffffffff4fff8fffffffffffffff';EventType='RequestRejectedBeforeDispatch'}
+    )){
+        $terminalFixture=New-Qwen36DispatchGuardFixture -RequestId $terminalFixtureCase.RequestId
+        [void](Add-Qwen36ConversationEvent -ConversationId $terminalFixture.Conversation.Metadata.ConversationId -EventType $terminalFixtureCase.EventType -Data ([ordered]@{
+            RequestId=$terminalFixture.RequestId
+            Reason='Synthetic matching terminal/rejection event for dispatch-guard regression.'
+            NoAutomaticRetry=$true
+        }) -BasePath $root)
+        Assert-Throws {
+            Assert-Qwen36ConversationRequestMayDispatch -ConversationId $terminalFixture.Conversation.Metadata.ConversationId -RequestId $terminalFixture.RequestId -PayloadSha256 $terminalFixture.PayloadSha256 -Lease $terminalFixture.Lease -BasePath $root
+        } ('Dispatch guard rejects a matching durable '+$terminalFixtureCase.EventType+' record.')
+        $terminalFixtureLeaseEvents=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath|Where-Object{[string]$_.Data.RequestId -ceq $terminalFixture.RequestId})
+        Assert-True (@($terminalFixtureLeaseEvents|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted'}).Count -eq 0 -and @($terminalFixtureLeaseEvents|Where-Object{$_.EventType -eq 'InteractiveRequestBytesCommitted'}).Count -eq 0) ('Matching '+$terminalFixtureCase.EventType+' keeps the synthetic lease pre-dispatch with zero request bytes.')
+        Complete-Qwen36InteractiveLease -Lease $terminalFixture.Lease -Outcome RejectedBeforeDispatch -Reason 'Synthetic terminal-event guard regression cleanup.'
+    }
+
     # Conversation create/reopen and two complete turns persist in ordered history.
     $conversation=New-Qwen36Conversation -BasePath $root -SystemPrompt 'Synthetic test system instruction.'
     $id=[string]$conversation.Metadata.ConversationId

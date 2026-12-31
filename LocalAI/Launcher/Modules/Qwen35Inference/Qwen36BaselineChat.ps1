@@ -1010,9 +1010,14 @@ function Assert-Qwen36ConversationRequestMayDispatch {
     if($pending.Count -ne 1 -or [int]$prepared[0].Sequence -ge [int]$pending[0].Sequence){
         throw 'Dispatch requires one ordered RequestPending status event after RequestPrepared.'
     }
+    $terminalEventTypes=@('RequestResponseReceived','RequestTerminalFailure','RequestOutcomeUnknown','RequestRejectedBeforeDispatch','RequestPreflightFailed','RequestOutcomeUnknownAcknowledged')
     $terminal=@($conversation.Events|Where-Object{
-        [string]$_.Data.RequestId -ceq $RequestId -and
-        $_.EventType -in @('RequestResponseReceived','RequestTerminalFailure','RequestOutcomeUnknown','RequestRejectedBeforeDispatch','RequestPreflightFailed','RequestOutcomeUnknownAcknowledged')
+        if([string]$_.EventType -notin $terminalEventTypes){$false}
+        elseif($null -eq $_.Data){$false}
+        else{
+            $requestIdProperty=$_.Data.PSObject.Properties['RequestId']
+            $null -ne $requestIdProperty -and [string]$requestIdProperty.Value -ceq $RequestId
+        }
     })
     if($terminal.Count -gt 0){
         throw ('A durable terminal or pre-dispatch rejection record already exists for this RequestId; dispatch is prohibited. EventType='+[string]$terminal[0].EventType)
