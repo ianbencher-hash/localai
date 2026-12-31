@@ -74,7 +74,7 @@ The current work divides into two independent active Option C streams:
 | Workstream | Current exact candidate | Current owner / gate | PM interpretation |
 |---|---|---|---|
 | Shared RPG core, dual-mode, controlled Windows CI | b84c7c7e4055907740e10ec390a98e5c1d4c1e56; tag -01; run #52988323239 | PM CI CHANGES REQUESTED; Implementation correction requested | Exact-head Windows parser failed at RpgCampaignCore.ps1:255:385. Synthetic tests/package steps skipped; no artifact. Next candidate must correct source syntax and update the exact two-path tag guard. |
-| V0.1.6 abandoned-lease recovery | Candidate `244c21083f26e4b418b7f39f73314038da7a5126`; Engineering PASS and PM preflight PASS; tag -10 / run #53007994083 | Annotated tag -10 correctly dereferences to 244c and branch head is unchanged. Windows parser and Kestrel provenance/transcription guard passed, but `Test-Qwen36ChatPersistence.ps1:1103` failed at the same-ConversationId recovery interleaving. RPG/package tests, build and artifact upload were skipped; no artifact. PM CHANGES REQUESTED #8260922987. Next correction is one child from 244c, followed by fresh Engineering review. Tag -10 and run #53007994083 are immutable failure evidence. No PM PASS or QC authorization. |
+| V0.1.6 abandoned-lease recovery | Candidate `fbf426ca007f85d612dc8ede6b229268fdbd6ff6`; Engineering diagnostic-only PASS #8261184690; PM conditional approval #8261246718 | Diagnostic instrumentation is accepted for one Windows cycle, but the existing `workflow_dispatch` path would also run package tests/build/upload if synthetic tests pass. PM therefore withholds dispatch until Implementation adds a safe `diagnostic_only` boolean gate to those package steps in one workflow-only child from exact fbf. Fresh Engineering PASS and PM preflight required before one manual run. No tag -11, package, artifact or QC authorization. Tag -10/run #53007994083 remain immutable failure evidence. |
 
 | Earlier V0.1.6 package QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47, tag -02 | Independent QC, Issue #46 | This is a separate immutable source/package review. Do not silently retarget it to e5d. |
 | Player-Defined New Game | Design proposal in Issue #40 | Design complete; PM timeline disposition recorded | Accepted as the next post-shared-core RPG increment, deferred from the Jan 2 baseline. No implementation authority. |
@@ -635,6 +635,50 @@ Tag -10 and run #53007994083 are immutable failure evidence. Do not move, amend,
 
 ---
 
+### 4.19 Diagnostic instrumentation candidate fbf and conditional PM authorization
+
+Implementation returned a diagnostic-only test-instrumentation commit:
+
+- Branch: `v016-kestrel-fixture-line-ending-20261231`.
+- Exact head: `fbf426ca007f85d612dc8ede6b229268fdbd6ff6`.
+- Direct parent: `244c21083f26e4b418b7f39f73314038da7a5126`.
+- Parent-to-head compare: one commit ahead, zero behind.
+- Exactly one changed path: `Tests/Baseline/Test-Qwen36ChatPersistence.ps1` (+32/-3).
+- Engineering diagnostic-only PASS: [Issue #45 comment #8261184690](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8261184690).
+
+The change preserves the existing recovery child process and arguments while adding capture and display of:
+- Start-Process launch exception;
+- child exit code;
+- worker result/diagnostic JSON and JSON-read error;
+- redirected stdout and stderr.
+
+The parent assertion still requires a launched process, exit code zero and a parsed diagnostic object. The existing concurrent-recovery safety assertions remain after this diagnostic boundary, and the first worker's release signal/wait remains in the enclosing `finally`. Engineering's PASS is static review only: Windows PowerShell 5.1 parsing and synthetic execution have not been run, and the original exception/cause remains unknown.
+
+PM independently verified the branch head, exact parent/compare, one-file diff and Engineering comment. At the time of review:
+- no push-triggered run or `workflow_dispatch` run existed for fbf;
+- no commit statuses existed for fbf;
+- tag -11 was absent;
+- tag -10 still dereferenced to exact 244c, and run #53007994083 remained a failure on exact 244c.
+
+#### PM decision — one diagnostic-only Windows CI cycle, conditionally approved
+
+PM recorded [conditional approval at Issue #45 comment #8261246718](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8261246718).
+
+The current `.github/workflows/test-rpg-demo-v016.yml` has a `workflow_dispatch` trigger, but its isolated package tests, package build and artifact upload steps are unconditional. A manual dispatch on fbf could therefore execute package and artifact work if the chat/RPG synthetic tests pass. That exceeds the requested diagnostic-only scope.
+
+**Do not dispatch on fbf.** Before one diagnostic cycle can be run, Implementation must make exactly one normal child commit on the existing branch with direct parent exact fbf. Change only `.github/workflows/test-rpg-demo-v016.yml`:
+
+1. Add a required boolean `workflow_dispatch` input `diagnostic_only`, default `true`.
+2. Gate each of the package test, package build and artifact-upload steps so they run on the existing controlled tag-push path, or on a manual dispatch only when `diagnostic_only == false`.
+3. Preserve the PowerShell parser, Kestrel provenance/transcription guard, chat and RPG synthetic test steps. Preserve controlled tag-push behavior. Do not change source/test/package files, add tag triggers, or change protected refs.
+4. Return exact child SHA, parent, one-commit compare, changed path and focused diff; stop for fresh Engineering review of that exact SHA.
+
+After Engineering PASS, PM performs a fresh exact-head preflight. Only then may the Project Owner initiate **one** `workflow_dispatch` run on that exact reviewed head with `diagnostic_only=true`. The run must check out the exact SHA and show package tests, build and upload skipped. The false input value is not authorized.
+
+No tag -11 or tag push is authorized. No package test/build/artifact, target operation, QC handoff or second diagnostic cycle is authorized. The purpose of the eventual run is to expose the same-ConversationId recovery worker outcome under Windows PowerShell 5.1; it is not a production fix, package acceptance or QC result. Tag -10/run #53007994083 remain immutable failure evidence; Issue #46 remains untouched on its original assignment.
+
+---
+
 ## 5. Player-Defined New Game and Campaign Setup — Design submission and PM timeline decision
 
 ### 5.1 Design finding
@@ -803,7 +847,7 @@ All source and workflow changes described above are GitHub-side work. They do no
 | ID | Work / owner | Exact pin | Next required action | Stop condition |
 |---|---|---|---|---|
 | A | Shared RPG core — Implementation | Failed tag/run: `rpg-shared-core-pm-ci-20261231-01` / #52988323239 at b84 | One child from b84, exactly two paths (RpgCampaignCore.ps1 syntax correction + workflow tag-guard update); return exact head for Engineering | No new tag/CI until fresh Engineering PASS. Preserve failed -01 run. |
-| B | V0.1.6 KESTREL-02 recovery/interleaving — Implementation | Failed candidate/tag -10: `244c21083f26e4b418b7f39f73314038da7a5126`; run #53007994083; PM CHANGES REQUESTED #8260922987 | One normal child commit on the existing branch, direct parent exact 244c. Reproduce the second-process same-ConversationId recovery failure under Windows PowerShell 5.1; capture child exit code/diagnostic JSON; correct the demonstrated cause and make test failure diagnostics visible; preserve no-reject/no-replay/no-second-dispatch invariants. Return exact SHA for fresh Engineering review. | Do not amend or retag -10. No PM preflight/tag -11 until fresh Engineering PASS. No PM PASS or QC; preserve run #53007994083 and all prior failures. Issue #46 stays on original 28a / -02 pin. |
+| B | V0.1.6 KESTREL-02 diagnostic cycle setup — Implementation | Engineering diagnostic-only PASS: `fbf426ca007f85d612dc8ede6b229268fdbd6ff6`; PM conditional approval #8261246718 | One normal child commit on existing branch, direct parent exact fbf. Change only `.github/workflows/test-rpg-demo-v016.yml`: add required boolean `workflow_dispatch` input `diagnostic_only` default `true`; gate package tests/build/upload for tag pushes or manual dispatch with `diagnostic_only == false`. Preserve parser/provenance/chat/RPG test steps and normal tag-push behavior. Return exact SHA/diff for fresh Engineering review. | Do not dispatch on fbf. No tag -11. After fresh Engineering PASS, PM exact-head preflight is required before exactly one manual dispatch with `diagnostic_only=true`. Package/build/artifact, QC, target operations and any second diagnostic cycle remain unauthorized. Preserve tag -10/run #53007994083; Issue #46 remains pinned to original scope. |
 | C | V0.1.6 earlier package — Independent QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47; tag -02; run #52969327754; artifact #18332156083 | Complete only the exact Issue #46 scope and report PASS / CONDITIONAL PASS / BLOCKED | Do not retarget to 440b or authorize install/release. |
 | D | New Game — PM roadmap / future Implementation | Design handoff 2026-12-31; PM disposition #8256435509 | No implementation now. After shared-core final disposition, PM performs fresh source preflight and issues separate bounded implementation order | Do not add to Jan 2 or current shared-core corrections. |
 | E | Qwen context/KV — PM hold | Issue #42; one verified 64K completion, 128K target unqualified | Resume only after lease recovery disposition and new admission checks | No inference/context/KV changes while held. |
@@ -814,7 +858,7 @@ All source and workflow changes described above are GitHub-side work. They do no
 ## 11. Next PM responsibilities
 
 1. Track the shared-core correction from exact b84 through fresh Engineering PASS. After that, PM creates `rpg-shared-core-pm-ci-20261231-02` at the exact passed child SHA and audits the full Windows/cross-mode/BaselineDemo package run.
-2. Candidate 244 / tag -10 / run #53007994083 is now immutable failure evidence. Tag dereferences to exact 244c; run is a push for exact 244c. Windows parser and Kestrel provenance/transcription guard passed, but the chat/persistence test failed at line 1103 in the same-ConversationId second-process recovery interleaving. The child exit code/diagnostic was not surfaced in the parent log, so the underlying exception remains unknown. PM CHANGES REQUESTED is recorded at #8260922987. Implementation must make one normal child from exact 244c, reproduce and diagnose the worker failure, correct only the demonstrated cause, and make diagnostics visible. Fresh Engineering PASS is required before PM preflight and any next tag (-11).
+2. Candidate 244 / tag -10 / run #53007994083 remains immutable failure evidence: the parser and Kestrel guard passed, but the same-ConversationId recovery assertion failed and the child diagnostic was not surfaced. Candidate fbf adds diagnostic capture and has Engineering diagnostic-only PASS #8261184690. PM conditionally approved one diagnostic-only Windows cycle at #8261246718, but the current manual workflow would also run package/build/upload if synthetic tests pass. Implementation must make one workflow-only child from exact fbf adding a required `diagnostic_only` boolean input default true and conditions that skip package tests/build/upload on that manual diagnostic path while preserving tag-push behavior. Fresh Engineering PASS on the workflow child and PM exact-head preflight are required before one manual dispatch with `diagnostic_only=true`. No tag -11 or package/artifact/QC authorization.
 3. Preserve controlled failure evidence including tag -10 / run #53007994083, in addition to the earlier failed tag/run sequence. Do not retag a failed candidate or treat skipped package stages as passes.
 4. Keep QC Issue #46 open on its original immutable 28a / -02 / run / artifact scope. Record its actual verdict. Commission new QC for the corrected KESTREL-02 exact source and generated artifact only after a later exact-head Windows CI/package PASS and PM PASS.
 5. Keep the two CI/package workstreams separate: different source branches, tag prefixes, workflows, tests and artifacts. Reconcile both results without combining source or QC pins.
@@ -893,6 +937,8 @@ PM owns these follow-through actions even when no department is currently implem
 - [PM exact-head preflight / controlled tag -10 authorization #8260843792](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8260843792)
 - [V0.1.6 tag -10 exact-head Windows push run #53007994083](https://github.com/ianbencher-hash/localai/actions/runs/53007994083)
 - [PM CI CHANGES REQUESTED / same-ConversationId recovery test failure #8260922987](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8260922987)
+- [Implementation diagnostic instrumentation / Engineering PASS #8261184690](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8261184690)
+- [PM conditional approval / diagnostic-only workflow gate #8261246718](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8261246718)
 - [V0.1.6 tag -08 failed Windows push run #53001030910](https://github.com/ianbencher-hash/localai/actions/runs/53001030910)
 - [PM CI CHANGES REQUESTED / primary-vs-secondary exception assertion #8259856693](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8259856693)
 - [Independent QC Issue #46](https://github.com/ianbencher-hash/localai/issues/46)
