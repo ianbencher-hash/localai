@@ -906,13 +906,43 @@ try{
     $persistedCrashResultPath=Join-Path $root 'persisted-rejection-boundary.worker.json'
     $persistedCrashArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',[string]$persistedCrashConversation.Metadata.ConversationId,'-RequestId',$persistedCrashRequestId,'-Mode','CrashAfterPreDispatchRejectionPersisted','-ResultPath',$persistedCrashResultPath)
     $persistedCrashProcess=Start-Process -FilePath $powerShellExe -ArgumentList $persistedCrashArgs -PassThru -Wait -WindowStyle Hidden
-    $persistedCrashDiagnostic=Get-Content -LiteralPath $persistedCrashResultPath -Raw -Encoding UTF8|ConvertFrom-Json
+    $persistedCrashDiagnostic=$null
+    try{
+        if(-not(Test-Path -LiteralPath $persistedCrashResultPath -PathType Leaf)){throw 'Worker result diagnostic file was not created.'}
+        $persistedCrashDiagnostic=Get-Content -LiteralPath $persistedCrashResultPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop
+    }catch{
+        $persistedCrashDiagnostic=[pscustomobject]@{
+            Status='DiagnosticReadError'
+            Error=$_.Exception.Message
+            FullyQualifiedErrorId=[string]$_.FullyQualifiedErrorId
+            Category=[string]$_.CategoryInfo.Category
+            ScriptStackTrace=[string]$_.ScriptStackTrace
+        }
+    }
     $persistedCrashBefore=Get-Qwen36Conversation -ConversationId $persistedCrashConversation.Metadata.ConversationId -BasePath $root
     $persistedCrashActiveBefore=Get-Qwen36LeaseActive -BasePath $root
     $persistedCrashLeaseEventsBefore=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)
-    Assert-True ($persistedCrashProcess.ExitCode -eq 1 -and [string]$persistedCrashDiagnostic.Error -like '*Synthetic process interruption after durable conversation rejection/status*') 'Fault injection terminates the worker exactly after conversation persistence and before lease release.'
-    Assert-True ($persistedCrashBefore.Metadata.Status -eq 'Active' -and $persistedCrashBefore.Metadata.LastRequestId -ceq $persistedCrashRequestId -and @($persistedCrashBefore.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 1 -and @($persistedCrashBefore.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count -eq 1) 'The interrupted worker leaves one exact rejection, Active metadata, and one matching Active status event.'
-    Assert-True ($persistedCrashActiveBefore.Status -eq 'Acquired' -and [string]$persistedCrashActiveBefore.RequestId -ceq $persistedCrashRequestId -and @($persistedCrashLeaseEventsBefore|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 0 -and @($persistedCrashLeaseEventsBefore|Where-Object{$_.EventType -eq 'InteractiveRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count -eq 0) 'The global lease remains Acquired and no global rejection/release or HTTP dispatch is recorded before recovery.'
+    $persistedCrashRejectionCount=@($persistedCrashBefore.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count
+    $persistedCrashActiveStatusCount=@($persistedCrashBefore.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId -and [string]$_.Data.Status -ceq 'Active'}).Count
+    $persistedCrashDispatchCount=@($persistedCrashLeaseEventsBefore|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count
+    $persistedCrashGlobalRejectionCount=@($persistedCrashLeaseEventsBefore|Where-Object{$_.EventType -eq 'InteractiveRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}).Count
+    Write-Host ('PERSISTED REJECTION WORKER EXIT CODE: '+[string]$persistedCrashProcess.ExitCode) -ForegroundColor Yellow
+    Write-Host ('PERSISTED REJECTION WORKER DIAGNOSTIC: '+(ConvertTo-Json -InputObject $persistedCrashDiagnostic -Compress -Depth 12)) -ForegroundColor Yellow
+    Write-Host ('PERSISTED REJECTION CONVERSATION BOUNDARY: '+(ConvertTo-Json -InputObject ([ordered]@{
+        Status=[string]$persistedCrashBefore.Metadata.Status
+        LastRequestId=[string]$persistedCrashBefore.Metadata.LastRequestId
+        RequestRejectedBeforeDispatchCount=$persistedCrashRejectionCount
+        MatchingActiveStatusEventCount=$persistedCrashActiveStatusCount
+    }) -Compress -Depth 8)) -ForegroundColor Yellow
+    Write-Host ('PERSISTED REJECTION GLOBAL LEASE BOUNDARY: '+(ConvertTo-Json -InputObject ([ordered]@{
+        Active=$persistedCrashActiveBefore
+        MatchingLeaseEvents=@($persistedCrashLeaseEventsBefore|Where-Object{$null -ne $_.Data -and [string]$_.Data.RequestId -ceq $persistedCrashRequestId}|Select-Object Sequence,EventType,Data)
+        InteractiveDispatchStartedCount=$persistedCrashDispatchCount
+        InteractiveRejectedBeforeDispatchCount=$persistedCrashGlobalRejectionCount
+    }) -Compress -Depth 12)) -ForegroundColor Yellow
+    Assert-True ($persistedCrashProcess.ExitCode -eq 1 -and [string]$persistedCrashDiagnostic.Error -like '*Synthetic process interruption after durable conversation rejection/status*' -and [int]$persistedCrashDiagnostic.RuntimeValidationCalls -eq 2) 'Fault injection terminates the worker exactly after conversation persistence and before lease release on the second runtime validation.'
+    Assert-True ($persistedCrashBefore.Metadata.Status -eq 'Active' -and $persistedCrashBefore.Metadata.LastRequestId -ceq $persistedCrashRequestId -and $persistedCrashRejectionCount -eq 1 -and $persistedCrashActiveStatusCount -eq 1) 'The interrupted worker leaves one exact rejection, Active metadata, and one matching Active status event.'
+    Assert-True ($persistedCrashActiveBefore.Status -eq 'Acquired' -and [string]$persistedCrashActiveBefore.RequestId -ceq $persistedCrashRequestId -and $persistedCrashDispatchCount -eq 0 -and $persistedCrashGlobalRejectionCount -eq 0) 'The global lease remains Acquired and no global rejection/release or HTTP dispatch is recorded before recovery.'
     $persistedCrashRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $root
     $persistedCrashAfter=Get-Qwen36Conversation -ConversationId $persistedCrashConversation.Metadata.ConversationId -BasePath $root
     $persistedCrashActiveAfter=Get-Qwen36LeaseActive -BasePath $root

@@ -70,11 +70,13 @@ try{
     }
 
     if($Mode -in @('CrashAfterPreDispatchRejectionPersisted','FailPreDispatchRejectionStatusPersistence','FailPreDispatchActiveStatusEventAppend')){
-        $syntheticRuntimeValidationCalls=0
+        # A captured mutable object keeps the call count shared across invocations
+        # of this GetNewClosure() scriptblock in Windows PowerShell 5.1.
+        $script:syntheticRuntimeValidationState=[pscustomobject]@{Calls=0}
         $runtimeValidator={
             param([string]$StatePath)
-            $syntheticRuntimeValidationCalls++
-            if($syntheticRuntimeValidationCalls -eq 2){
+            $syntheticRuntimeValidationState.Calls=[int]$syntheticRuntimeValidationState.Calls+1
+            if([int]$syntheticRuntimeValidationState.Calls -eq 2){
                 throw 'Synthetic runtime identity revalidation failure before HTTP dispatch.'
             }
             return [pscustomobject]@{
@@ -207,6 +209,9 @@ try{
         Category=[string]$_.CategoryInfo.Category
         ScriptStackTrace=[string]$_.ScriptStackTrace
         At=[DateTime]::UtcNow.ToString('o')
+    }
+    if($null -ne $script:syntheticRuntimeValidationState){
+        $diagnostic.RuntimeValidationCalls=[int]$script:syntheticRuntimeValidationState.Calls
     }
     try{Write-WorkerResult $diagnostic}catch{}
     Write-Error ('LEASE_WORKER_FAILURE: '+$message+' | '+[string]$_.ScriptStackTrace) -ErrorAction Continue
