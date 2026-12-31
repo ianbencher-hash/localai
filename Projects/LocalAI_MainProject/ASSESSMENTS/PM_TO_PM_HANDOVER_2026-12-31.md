@@ -56,7 +56,7 @@ The current work divides into two independent active Option C streams:
 | Workstream | Current exact candidate | Current owner / gate | PM interpretation |
 |---|---|---|---|
 | Shared RPG core, dual-mode, controlled Windows CI | b84c7c7e4055907740e10ec390a98e5c1d4c1e56; tag -01; run #52988323239 | PM CI CHANGES REQUESTED; Implementation correction requested | Exact-head Windows parser failed at RpgCampaignCore.ps1:255:385. Synthetic tests/package steps skipped; no artifact. Next candidate must correct source syntax and update the exact two-path tag guard. |
-| V0.1.6 abandoned-lease recovery | f568fa9746dae681e28f9bf28353a5157dcf3205; tag -04; run #52992250927 | PM CI CHANGES REQUESTED; Implementation fixture-isolation correction requested | Tag -04 resolves to exact f568 and the push run checked out that SHA. PowerShell 5.1 parse and Kestrel provenance/hash guard passed; chat/persistence failed at Test-Qwen36ChatPersistence.ps1:170 because the new dispatch fixtures polluted the shared test BasePath. RPG/package/build/artifact stages skipped; no artifact. Next correction isolates fixture BasePath, then fresh Engineering review. |
+| V0.1.6 abandoned-lease recovery | 81d17a4bbbc1340a4f82aceaf4e8463b44b6e454; parent f568fa9746dae681e28f9bf28353a5157dcf3205 | Engineering PASS; PM preflight PASS; controlled tag -05 authorized | KESTREL-06 isolates all three dispatch-guard fixtures under DispatchGuardFixtures, retains BasePath on the fixture/lease and preserves the original persistence assertion. PM independently verified exact one-commit/one-file scope and unchanged Windows/package workflow. Owner must create/push tag -05 at exact 81d17a4; CI/package execution remains pending. |
 
 | Earlier V0.1.6 package QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47, tag -02 | Independent QC, Issue #46 | This is a separate immutable source/package review. Do not silently retarget it to e5d. |
 | Player-Defined New Game | Design proposal in Issue #40 | Design complete; PM timeline disposition recorded | Accepted as the next post-shared-core RPG increment, deferred from the Jan 2 baseline. No implementation authority. |
@@ -388,7 +388,21 @@ PM recorded **CHANGES REQUESTED** and returned a bounded correction to Implement
 
 Implementation must make one normal child commit from exact f568 on branch `v016-kestrel-fixture-line-ending-20261231`, keeping within the existing five-path allowlist. Expected change: `Tests/Baseline/Test-Qwen36ChatPersistence.ps1` only. Give the dispatch-guard fixtures a separate BasePath from the primary `$root` and pass that fixture path consistently through conversation creation, lease admission, guard evaluation, event reads/appends and lease completion. Preserve the requestless-event success case, matching terminal/rejection refusal cases, zero-dispatch/zero-byte assertions, KESTREL-01 through KESTREL-04 recovery coverage and the original first-send/list assertions. Do not merely increase the expected conversation count or change production list behavior to accommodate fixture pollution. Return exact SHA, direct parent f568, one-commit compare, path list and focused test map, then stop for fresh independent Engineering review.
 
-**No new controlled tag is authorized yet.** Tag -04 and run #52992250927 remain immutable evidence for f568. After fresh Engineering PASS, PM will re-preflight the exact new head and authorize a new controlled tag for the next Windows CI/package run. QC of f568 or its descendants remains closed until exact-head PM PASS. Independent QC Issue #46 remains pinned to 28a / tag -02 / run #52969327754 / artifact #18332156083.
+**PM preflight outcome and next controlled CI gate — KESTREL-06**
+
+Engineering's KESTREL-06 PASS for exact `81d17a4bbbc1340a4f82aceaf4e8463b44b6e454` is recorded in [comment #8258601146](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8258601146). PM independently re-fetched the branch, commit, parent compare, exact test diff/source, lease implementation, workflow, tag and current CI/status state.
+
+- Branch: `v016-kestrel-fixture-line-ending-20261231`; branch head exact `81d17a4...`.
+- Direct parent: `f568fa9746dae681e28f9bf28353a5157dcf3205`; one commit ahead, zero behind.
+- Exactly one changed file: `Tests/Baseline/Test-Qwen36ChatPersistence.ps1` (+10/-7), inside the established five-path allowlist.
+- All three dispatch-guard fixtures use `DispatchGuardFixtures` BasePath. Creation, lease admission, guard checks, event appends/reads and cleanup consistently use the isolated store; the lease retains BasePath and completion writes via `$Lease.BasePath`.
+- The zero-dispatch/zero-committed-bytes assertions and the original primary one-conversation persistence assertion remain unchanged.
+- Dedicated workflow `.github/workflows/test-rpg-demo-v016.yml` is unchanged at blob `b81e2573a5ab4d46cd67d7272ba53ea3829f0a24`; it retains exact-SHA checkout, PS5.1 parsing, Kestrel provenance/hash validation, chat/RPG tests, package tests/build and ZIP/receipt upload.
+- No push run or commit status exists for `81d17a4...` yet.
+
+PM recorded the fresh exact-head preflight and controlled-tag authorization in [Issue #45 comment #8258626746](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8258626746). Tag `v0.1.6-pm-ci-20261231-05` was absent during preflight and is authorized at exact commit `81d17a4bbbc1340a4f82aceaf4e8463b44b6e454`. The Project Owner must create and push this annotated tag from that exact commit. Do not tag `main`, move `-04`, or treat the failed -04 run as validation for KESTREL-06. Once -05 appears, PM verifies the annotated tag target and push run/head, inspects all execution steps and test assertions, then audits manifest, receipt, ZIP integrity and payload/support hashes.
+
+**PM source preflight is complete; PM CI/package result is still pending.** No PM PASS and no QC authorization exist for 81d17a4. The -04 tag and run #52992250927 remain immutable failure evidence for exact f568. Independent QC Issue #46 stays pinned to 28a / tag -02 / run #52969327754 / artifact #18332156083.
 
 ---
 
@@ -560,7 +574,7 @@ All source and workflow changes described above are GitHub-side work. They do no
 | ID | Work / owner | Exact pin | Next required action | Stop condition |
 |---|---|---|---|---|
 | A | Shared RPG core — Implementation | Failed tag/run: `rpg-shared-core-pm-ci-20261231-01` / #52988323239 at b84 | One child from b84, exactly two paths (RpgCampaignCore.ps1 syntax correction + workflow tag-guard update); return exact head for Engineering | No new tag/CI until fresh Engineering PASS. Preserve failed -01 run. |
-| B | V0.1.6 KESTREL-05 — Implementation | Failed tag/run: `v0.1.6-pm-ci-20261231-04` / #52992250927 at f568 | One child from f568 on the same branch; isolate the three dispatch-guard fixture conversations under a separate BasePath in `Test-Qwen36ChatPersistence.ps1`; return exact head for fresh Engineering review | No new tag until Engineering PASS; no QC until exact-head PM PASS. Preserve -04 / #52992250927 and Issue #46's 28a pin. |
+| B | V0.1.6 KESTREL-06 — Project Owner / PM | Engineering-PASS SHA `81d17a4bbbc1340a4f82aceaf4e8463b44b6e454`; parent f568 | Owner creates/pushes `v0.1.6-pm-ci-20261231-05` at exact 81d17a4; PM then audits Windows parser, synthetic tests, package tests/build and ZIP/receipt hashes | No QC until exact-head PM PASS. Preserve -04 / #52992250927 at f568 and Issue #46's 28a pin. |
 | C | V0.1.6 earlier package — Independent QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47; tag -02; run #52969327754; artifact #18332156083 | Complete only the exact Issue #46 scope and report PASS / CONDITIONAL PASS / BLOCKED | Do not retarget to 440b or authorize install/release. |
 | D | New Game — PM roadmap / future Implementation | Design handoff 2026-12-31; PM disposition #8256435509 | No implementation now. After shared-core final disposition, PM performs fresh source preflight and issues separate bounded implementation order | Do not add to Jan 2 or current shared-core corrections. |
 | E | Qwen context/KV — PM hold | Issue #42; one verified 64K completion, 128K target unqualified | Resume only after lease recovery disposition and new admission checks | No inference/context/KV changes while held. |
@@ -571,9 +585,9 @@ All source and workflow changes described above are GitHub-side work. They do no
 ## 11. Next PM responsibilities
 
 1. Track the shared-core correction from exact b84 through fresh Engineering PASS. After that, PM creates `rpg-shared-core-pm-ci-20261231-02` at the exact passed child SHA and audits the full Windows/cross-mode/BaselineDemo package run.
-2. Implementation must return the fixture-isolation child from exact f568 and stop for fresh independent Engineering review. After Engineering PASS, PM performs a fresh exact-head preflight, authorizes a new controlled tag, and audits the complete Windows recovery test, package tests/build and ZIP/receipt hashes. The -04 run did not reach those later stages.
+2. Engineering has passed KESTREL-06 at exact 81d17a4, and PM has completed the exact-head preflight and authorized tag `v0.1.6-pm-ci-20261231-05`. Obtain the owner's pushed tag at exact 81d17a4, then inspect the Windows recovery tests, package tests/build, and ZIP/receipt hashes.
 3. Preserve failed controlled runs `rpg-shared-core-pm-ci-20261231-01` / #52988323239, `v0.1.6-pm-ci-20261231-03` / #52988531461, and `v0.1.6-pm-ci-20261231-04` / #52992250927 as immutable evidence. Do not retag failed commits or treat skipped package stages as passes.
-4. Keep QC Issue #46 open on its original immutable 28a / -02 / run / artifact scope. Record its actual verdict. Commission new QC for the latest exact V0.1.6 source/artifact only after PM PASS.
+4. Keep QC Issue #46 open on its original immutable 28a / -02 / run / artifact scope. Record its actual verdict. Commission new QC for 81d17a4 and its generated artifact only after PM PASS.
 5. Keep the two CI/package workstreams separate: different source branches, tag prefixes, workflows, tests and artifacts. Reconcile both results without combining source or QC pins.
 6. After shared-core final disposition, PM should schedule and separately commission player-defined New Game. Keep it outside the Jan 2 baseline.
 7. Keep Issue #42 paused until lease-recovery PM/QC disposition and fresh target-admission conditions are satisfied; refresh this handover as exact candidate, CI and authority state changes.
@@ -620,6 +634,9 @@ PM owns these follow-through actions even when no department is currently implem
 - [PM exact-head preflight / tag -04 gate #8258366746](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8258366746)
 - [PM CI CHANGES REQUESTED / fixture-isolation correction #8258463083](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8258463083)
 - [V0.1.6 tag -04 failed push run #52992250927](https://github.com/ianbencher-hash/localai/actions/runs/52992250927)
+- [Implementation KESTREL-06 fixture-isolation return #8258577290](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8258577290)
+- [Engineering KESTREL-06 PASS #8258601146](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8258601146)
+- [PM exact-head preflight / controlled tag -05 authorization #8258626746](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8258626746)
 - [Independent QC Issue #46](https://github.com/ianbencher-hash/localai/issues/46)
 
 ### Qwen profile qualification
