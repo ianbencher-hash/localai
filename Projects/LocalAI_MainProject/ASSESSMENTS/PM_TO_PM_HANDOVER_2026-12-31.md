@@ -55,8 +55,9 @@ The current work divides into two independent active Option C streams:
 
 | Workstream | Current exact candidate | Current owner / gate | PM interpretation |
 |---|---|---|---|
-| Shared RPG core, dual-mode, controlled Windows CI | b84c7c7e4055907740e10ec390a98e5c1d4c1e56 | Engineering PASS; PM-controlled tag/CI-package acceptance next | Engineering passed the exact workflow-only head in Issue #40 comment #8256539472. PM tag is not yet created; no CI or package run yet. |
-| V0.1.6 abandoned-lease recovery | 440b58a0d91872632d41d8b224be094d39e80b36 | Engineering PASS; PM-controlled V0.1.6 Windows CI/package acceptance next | KESTREL-01 through KESTREL-04 source-review findings addressed at this head. Dedicated tag-triggered workflow not yet run; no Windows/test/package PASS for 440b. |
+| Shared RPG core, dual-mode, controlled Windows CI | b84c7c7e4055907740e10ec390a98e5c1d4c1e56; tag -01; run #52988323239 | PM CI CHANGES REQUESTED; Implementation correction requested | Exact-head Windows parser failed at RpgCampaignCore.ps1:255:385. Synthetic tests/package steps skipped; no artifact. Next candidate must correct source syntax and update the exact two-path tag guard. |
+| V0.1.6 abandoned-lease recovery | 440b58a0d91872632d41d8b224be094d39e80b36; tag -03; run #52988531461 | PM CI CHANGES REQUESTED; Implementation correction requested | Windows parser and Kestrel guard passed; chat/persistence failed because a ConversationCreated event has no RequestId and the admission scan dereferenced it before filtering event type. RPG/package steps skipped; no artifact. |
+
 | Earlier V0.1.6 package QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47, tag -02 | Independent QC, Issue #46 | This is a separate immutable source/package review. Do not silently retarget it to e5d. |
 | Player-Defined New Game | Design proposal in Issue #40 | Design complete; PM timeline disposition recorded | Accepted as the next post-shared-core RPG increment, deferred from the Jan 2 baseline. No implementation authority. |
 
@@ -189,38 +190,34 @@ The implementation return reports these bounded changes:
 5. Preserves exact-head checkout/source SHA assertion, existing synthetic tests, BaselineDemo package tests/build, artifact name and ZIP/receipt output, permissions and the PR8 source-boundary guard.
 6. Makes the PM101 package-only boundary step event-aware. Existing branch/PR paths retain the original baseline and seven-path allowlist. The controlled shared-core tag compares against exact parent b98 and requires exactly one workflow-only commit, with no source/package files.
 
-GitHub compare and commit diff were independently fetched by PM and confirm the stated one-file ancestry and path count. Engineering then independently passed the exact b84 head in [comment #8256539472](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256539472). The PASS covers source/workflow review only, not execution.
+GitHub compare and commit diff confirmed b84 was one commit ahead of Engineering-PASS b98 and changed only the workflow file. Engineering independently passed exact b84 in [comment #8256539472](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256539472). This was a source/workflow review, not executed parser validation.
 
-Implementation explicitly reported NOT RUN: YAML/workflow execution validation, Windows PowerShell 5.1 parser, synthetic tests, Actions CI and package build. PM rechecked the exact b84 SHA: no push-triggered workflow run and no commit status checks exist. The planned tag `rpg-shared-core-pm-ci-20261231-01` is not present.
+PM then verified the annotated tag `rpg-shared-core-pm-ci-20261231-01` resolves to exact b84 and inspected [Actions run #52988323239](https://github.com/ianbencher-hash/localai/actions/runs/52988323239): event `push`, head branch/tag exact, head SHA exact b84. Checkout succeeded. The Windows PowerShell 5.1 parser step failed at `LocalAI/Launcher/Engine/RpgCampaignCore.ps1:255:385` with `Unexpected ","`. Source inspection found the `elseif(-not (Test-LocalAIRpgPlayerActionEvidence ... -AllowUncertainty ($presence -eq 'Uncertain')){...` condition does not close the outer `elseif(` before its script block. This is a source syntax defect in the previously Engineering-reviewed shared-core implementation.
 
-**PM execution constraint:** the connected GitHub action surface supports repository reads and branch-ref changes but exposes no create-tag/push-tag operation. This execution environment also has no local repository clone or authenticated Git CLI. PM must not substitute a branch ref or alter a protected trigger branch. The Project Owner needs to create and push the exact controlled tag from GitHub Desktop or another authenticated Git client; after that PM can perform the run and artifact audit.
+Synthetic chat/persistence, RPG and cross-mode tests, BaselineDemo package tests/build and artifact upload were skipped. Run #52988323239 produced no artifact. PM did not record PASS and QC remains closed.
 
-Sources: [Implementation return #8256446063](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256446063); [Engineering PASS #8256539472](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256539472).
+PM's bounded return to Implementation is recorded in [comment #8257851117](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8257851117). The correction must be one normal child commit from exact b84, changing only `RpgCampaignCore.ps1` and `.github/workflows/test-baseline-qwen-chat-rpg.yml`. The code change closes the missing `elseif` parenthesis without changing logic. The workflow's controlled-tag guard must compare against b98, require exactly two commits ahead / zero behind, and allow exactly those two paths (workflow + parser-fix source file). All non-tag baseline behavior, other triggers, paths, tests, package/artifact steps, permissions and protected-source checks remain unchanged. Suggested branch: `rpg-demo-shared-core-ps51-parser-fix-2026-12-31`.
 
-### 3.5 Next gate for shared-core work
+After fresh Engineering PASS on the exact child commit, PM will create `rpg-shared-core-pm-ci-20261231-02` at that SHA and repeat Windows parser, synthetic and package/artifact acceptance. The failed `-01` tag and run are immutable historical evidence. Do not retag or rerun them as though the source changed.
 
-**Current owner: PM, pending the controlled tag push. Engineering's exact-head gate is complete.**
+Sources: [Implementation return #8256446063](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256446063); [Engineering PASS #8256539472](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256539472); [PM CI return/order #8257851117](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8257851117).
 
-Engineering independently reviewed exact SHA `b84c7c7e4055907740e10ec390a98e5c1d4c1e56` and returned PASS in [Issue #40 comment #8256539472](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256539472). The review confirmed:
+### 3.5 PM disposition and next gate — shared RPG
 
-- Direct parent is the previously Engineering-PASS `b98f9da4ac6b881af39be66bc762961814f37e16`.
-- Compare is one commit ahead, zero behind, exactly one modified file: `.github/workflows/test-baseline-qwen-chat-rpg.yml` (+61 / -15).
-- The two existing branch filters and `workflow_dispatch` remain; the controlled tag trigger is added with no shared-core branch-push trigger.
-- Path filters cover the shared Engine, PipelineRunner and pipeline configuration areas; explicit PowerShell parser paths exist.
-- `Rpg_TwoRoleLegacy_v1.json` has exactly two stages in the required order and the matching final-output stage ID.
-- Tag-specific PM101 boundary compares against b98 and allows only the workflow file; existing package/CI steps and protected-source checks remain.
+**PM result: CHANGES REQUESTED. Current owner: Implementation.**
 
-Engineering's PASS is a source/workflow review only. It does not establish YAML execution, Windows parsing, synthetic test, Actions, package or artifact success.
+The failure is at the Windows PowerShell parser gate, before any synthetic tests. Exact evidence:
 
-**Immediate PM action:** create and push `rpg-shared-core-pm-ci-20261231-01` at exact SHA `b84c7c7e4055907740e10ec390a98e5c1d4c1e56`. The planned tag was checked and does not currently exist. The connected GitHub actions available to this PM execution do not expose tag creation/push, and there is no local clone/authenticated Git CLI here. Do not substitute a branch or repoint an existing branch. The Project Owner must create and push this tag using GitHub Desktop or another authenticated Git client. Once the tag ref is visible, PM will:
+- Annotated tag `rpg-shared-core-pm-ci-20261231-01` points to exact b84.
+- [Actions run #52988323239](https://github.com/ianbencher-hash/localai/actions/runs/52988323239) is a `push` event on that tag and checks out exact head `b84c7c7e4055907740e10ec390a98e5c1d4c1e56`.
+- Parser step failed on `RpgCampaignCore.ps1:255:385`; tests and package steps skipped; no artifact exists.
+- PM's source trace found an unclosed outer `elseif` condition before the block at line 255.
 
-- Verify the tag resolves to exact SHA b84 and that the workflow run is a `push` event on that tag.
-- Verify run head SHA, job and every step, Windows PowerShell 5.1 parser result, chat/persistence tests, RPG and cross-mode tests, BaselineDemo package tests/build, and artifact upload.
-- Download and inspect the ZIP and receipt; verify manifest/source linkage, payload/support file hashes, archive integrity and artifact digest.
-- Record PM PASS or CHANGES REQUESTED against the exact source and artifact.
-- Commission Independent QC only after PM PASS; QC reviews that exact package, then PM records final disposition.
+Implementation correction order: one normal child from b84, exactly two changed paths, `RpgCampaignCore.ps1` (syntax-only closure of the condition) and `.github/workflows/test-baseline-qwen-chat-rpg.yml` (controlled-tag compare guard update). Against b98, the tag-specific guard must require exactly two commits ahead / zero behind and exactly those two paths. Keep the existing branch triggers, all non-tag PM101 behavior, parser/test/package steps, artifact outputs, permissions and protected checks unchanged. Suggested branch: `rpg-demo-shared-core-ps51-parser-fix-2026-12-31`.
 
-Until that controlled tag push occurs, there is no CI/test/package PASS for b84 and QC remains closed.
+Implementation returns exact SHA, direct parent b84, one-commit compare, path list, focused diff and guard behavior, then stops for fresh Engineering review. No new tag or workflow trigger is authorized before that PASS. The failed `-01` tag/run remain immutable.
+
+After fresh Engineering PASS, PM creates `rpg-shared-core-pm-ci-20261231-02` at the exact passed SHA and repeats the full Windows/synthetic/package/artifact review. PM PASS is required before commissioning QC. The order is recorded in [Issue #40 comment #8257851117](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8257851117).
 
 ---
 
@@ -329,25 +326,26 @@ Engineering returned PASS for the exact 440b SHA in [comment #8257583528](https:
 
 This remains source review only. The new failure/retry test is present but has not been run. Windows PowerShell 5.1 parsing, synthetic execution, Actions CI and package build are NOT run for 440b.
 
-### 4.6 PM exact-head Windows CI/package gate — KESTREL-04
+### 4.6 PM disposition and next gate — KESTREL-04
 
-PM independently re-fetched the branch head, commit metadata and direct-parent compare. No push-triggered Actions run or commit status check exists for exact SHA 440b.
+**PM result: CHANGES REQUESTED. Current owner: Implementation.**
 
-The correct workflow is `.github/workflows/test-rpg-demo-v016.yml`, blob `b81e2573a5ab4d46cd67d7272ba53ea3829f0a24` at candidate 440b. It checks out exact `${{ github.sha }}` and is triggered by a push tag matching `v0.1.6-pm-ci-*`. It runs:
+The annotated tag `v0.1.6-pm-ci-20261231-03` resolves to exact SHA `440b58a0d91872632d41d8b224be094d39e80b36`. [Actions run #52988531461](https://github.com/ianbencher-hash/localai/actions/runs/52988531461) is a `push` event on that exact tag/head.
 
-1. Windows PowerShell 5.1 parsing for the lease/chat/RPG/test/package scripts, including the two changed paths.
-2. Kestrel closed-world fixture provenance and byte/hash guard.
-3. Chat/persistence and RPG synthetic tests.
-4. Isolated V0.1.6 package tests.
-5. Hash-closed V0.1.6 package build and ZIP/receipt artifact upload.
+The workflow passed:
+- Windows PowerShell 5.1 parsing of the configured source/test/package scripts, including changed files.
+- Kestrel fixture identity/provenance validation.
+- Transcription serialization validation: expected and actual 3,840 bytes; both SHA-256 values `855e0fc186fe2ee438bfb5334070ceec63184020dd08a791472397fe78c290c7`.
 
-The previous immutable tags `v0.1.6-pm-ci-20261231-01` and `-02` exist. The next unused controlled tag is `v0.1.6-pm-ci-20261231-03`, which must resolve to exact reviewed SHA `440b58a0d91872632d41d8b224be094d39e80b36`. PM recorded this gate and its scope in [Issue #45 comment #8257660877](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257660877).
+The chat/persistence synthetic test failed during the first ordinary end-to-end send. Stack trace points to `Qwen36BaselineChat.ps1:1075` in `Enter-Qwen36ConversationRequestLease`, called from `Send-Qwen36ConversationTurn` and test line 333. The error is `The property 'RequestId' cannot be found on this object.` Source inspection confirms `New-Qwen36Conversation` writes a `ConversationCreated` event whose Data has no RequestId; the duplicate-admission scan dereferences `Data.RequestId` before checking EventType. It must safely ignore that non-request-scoped creation record while preserving duplicate detection for `RequestPrepared` and `RequestRejectedBeforeDispatch` events.
 
-**Next PM action:** Project Owner creates/pushes the controlled tag from GitHub Desktop on the V0.1.6 candidate commit. PM then verifies tag target, push event, run/head SHA, each step and test output, artifact identity, manifest/receipt linkage, ZIP integrity and payload/support hashes. PM records PASS or CHANGES REQUESTED against exact 440b and its produced artifact. Independent QC for 440b may be commissioned only after PM PASS.
+The RPG synthetic test was not reached. Isolated package tests, package build and artifact upload were skipped; run #52988531461 produced no artifacts. This is not a package acceptance result, and PM has not recorded PASS.
 
-The separate Issue #46 QC remains pinned to source `28a505138fb5a8f37846adf3ee8cac156d3ede47`, tag `v0.1.6-pm-ci-20261231-02`, run `52969327754` and artifact `18332156083`. Do not redirect that assignment to 440b; QC of the new candidate is a later, separate gate.
+Implementation correction order: one normal child commit from exact 440b on the same branch, within the existing five-path allowlist only. Correct the unsafe event scan/property access in `Qwen36BaselineChat.ps1`; inspect nearby request-event scans for the same demonstrated issue; add/retain regression coverage that a RequestId-less `ConversationCreated` event is safely scanned and true request-event duplicates are still rejected. Preserve KESTREL-01 through KESTREL-04 recovery ordering, exact-once Active-event verification, fail-closed ambiguity handling and append-failure retry tests. No workflow/package/manifest/installer/rollback/runtime/target/campaign/RAG changes. Return exact child SHA, parent 440b, one-commit compare, paths, diff and test map; stop for fresh Engineering review.
 
-No target-side retry, inference, installation, runtime restart, conversation/campaign mutation, RAG, benchmark rerun, merge or release is authorized by these source-review assignments.
+After Engineering PASS, PM will create `v0.1.6-pm-ci-20261231-04` at the exact passed SHA, then rerun the dedicated workflow and audit test output, package manifest/receipt, ZIP integrity and payload/support hashes. PM PASS precedes a separate QC commission for that exact new source/artifact.
+
+Issue #46 remains separately pinned to source `28a505138fb5a8f37846adf3ee8cac156d3ede47`, tag `v0.1.6-pm-ci-20261231-02`, run `52969327754` and artifact `18332156083`. Do not redirect or overwrite the original QC assignment. PM's correction order is [Issue #45 comment #8257851920](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257851920).
 
 ---
 
@@ -518,8 +516,8 @@ All source and workflow changes described above are GitHub-side work. They do no
 
 | ID | Work / owner | Exact pin | Next required action | Stop condition |
 |---|---|---|---|---|
-| A | Shared RPG core — PM | b84c7c7e4055907740e10ec390a98e5c1d4c1e56; parent b98f9da4ac6b881af39be66bc762961814f37e16 | Owner creates/pushes `rpg-shared-core-pm-ci-20261231-01` at exact b84; PM audits Windows run and BaselineDemo ZIP/receipt | No QC before exact-head PM PASS. Do not tag main or repoint protected branches. |
-| B | V0.1.6 KESTREL-04 — PM | 440b58a0d91872632d41d8b224be094d39e80b36; parent a6cc764bd3d1cbb1184d1b2e400b7dea477b0fc9 | Owner creates/pushes `v0.1.6-pm-ci-20261231-03` at exact 440b; PM audits Windows parse, synthetic tests and hash-closed V0.1.6 package/receipt | No QC of 440b before exact-head PM PASS. Keep Issue #46 pinned to 28a / -02. |
+| A | Shared RPG core — Implementation | Failed tag/run: `rpg-shared-core-pm-ci-20261231-01` / #52988323239 at b84 | One child from b84, exactly two paths (RpgCampaignCore.ps1 syntax correction + workflow tag-guard update); return exact head for Engineering | No new tag/CI until fresh Engineering PASS. Preserve failed -01 run. |
+| B | V0.1.6 KESTREL recovery — Implementation | Failed tag/run: `v0.1.6-pm-ci-20261231-03` / #52988531461 at 440b | One child from 440b within five-path allowlist; safely scan event Data without assuming RequestId exists; return exact head for Engineering | No new tag/CI until fresh Engineering PASS. Preserve failed -03 run and separate QC pin. |
 | C | V0.1.6 earlier package — Independent QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47; tag -02; run #52969327754; artifact #18332156083 | Complete only the exact Issue #46 scope and report PASS / CONDITIONAL PASS / BLOCKED | Do not retarget to 440b or authorize install/release. |
 | D | New Game — PM roadmap / future Implementation | Design handoff 2026-12-31; PM disposition #8256435509 | No implementation now. After shared-core final disposition, PM performs fresh source preflight and issues separate bounded implementation order | Do not add to Jan 2 or current shared-core corrections. |
 | E | Qwen context/KV — PM hold | Issue #42; one verified 64K completion, 128K target unqualified | Resume only after lease recovery disposition and new admission checks | No inference/context/KV changes while held. |
@@ -529,13 +527,13 @@ All source and workflow changes described above are GitHub-side work. They do no
 
 ## 11. Next PM responsibilities
 
-1. After the already-recorded Engineering PASS on b84, obtain the owner's controlled tag `rpg-shared-core-pm-ci-20261231-01` at that exact SHA, then complete the fresh Windows CI/BaselineDemo package artifact audit and PM disposition.
-2. After the KESTREL-04 Engineering PASS on 440b, obtain the owner's controlled tag `v0.1.6-pm-ci-20261231-03` at that exact SHA, then complete the dedicated Windows CI/V0.1.6 artifact audit and PM disposition.
-3. Keep QC Issue #46 open on its original immutable 28a / -02 / run / artifact scope. Record its actual verdict when returned. Commission a separate QC review for 440b only after PM PASS on its exact artifact.
-4. Keep the two active CI/package workstreams separate: different branch heads, tag prefixes, workflows, test suites and package artifacts. Reconcile both results into PM final project status without combining source or QC pins.
-5. After shared-core final disposition, PM should schedule and separately commission the player-defined New Game increment. Keep it outside the Jan 2 baseline.
-6. Keep Issue #42 paused until lease-recovery PM/QC disposition and fresh target-admission conditions are satisfied.
-7. Refresh this handover when either exact tag/run/artifact, verdict, timeline decision or authority boundary changes.
+1. Track the shared-core correction from exact b84 through fresh Engineering PASS. After that, PM creates `rpg-shared-core-pm-ci-20261231-02` at the exact passed child SHA and audits the full Windows/cross-mode/BaselineDemo package run.
+2. Track the KESTREL admission-filter correction from exact 440b through fresh Engineering PASS. After that, PM creates `v0.1.6-pm-ci-20261231-04` at the exact passed child SHA and audits the Windows recovery tests and V0.1.6 package run.
+3. Preserve failed tag runs `rpg-shared-core-pm-ci-20261231-01` / #52988323239 and `v0.1.6-pm-ci-20261231-03` / #52988531461 as immutable evidence. Do not retag failed commits or treat the skipped package stages as passes.
+4. Keep QC Issue #46 open on its original immutable 28a / -02 / run / artifact scope. Record its actual verdict. Commission new QC for the corrected 440b descendant only after PM PASS on that exact source and artifact.
+5. Keep the two CI/package workstreams separate: different source branches, tag prefixes, workflows, tests and artifacts. Reconcile both results without combining source or QC pins.
+6. After shared-core final disposition, PM should schedule and separately commission player-defined New Game. Keep it outside the Jan 2 baseline.
+7. Keep Issue #42 paused until lease-recovery PM/QC disposition and fresh target-admission conditions are satisfied; refresh this handover as exact candidate, CI and authority state changes.
 
 PM owns these follow-through actions even when no department is currently implementing.
 
@@ -558,6 +556,7 @@ PM owns these follow-through actions even when no department is currently implem
 - [Implementation workflow-only return #8256446063](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256446063)
 - [Engineering PASS on controlled CI workflow #8256539472](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256539472)
 - [PM controlled tag/CI gate #8257675487](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8257675487)
+- [PM CI CHANGES REQUESTED / shared-core parser correction #8257851117](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8257851117)
 - [PM New Game timeline disposition #8256435509](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256435509)
 
 ### V0.1.6 abandoned-lease recovery
@@ -572,6 +571,8 @@ PM owns these follow-through actions even when no department is currently implem
 - [Implementation KESTREL-04 return #8257489634](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257489634)
 - [Engineering KESTREL-04 PASS #8257583528](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257583528)
 - [PM CI/package gate #8257660877](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257660877)
+- [PM CI CHANGES REQUESTED / RequestId admission-filter correction #8257851920](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8257851920)
+- [V0.1.6 failed CI run #52988531461](https://github.com/ianbencher-hash/localai/actions/runs/52988531461)
 - [Independent QC Issue #46](https://github.com/ianbencher-hash/localai/issues/46)
 
 ### Qwen profile qualification
