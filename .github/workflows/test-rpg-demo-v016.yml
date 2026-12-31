@@ -2,13 +2,12 @@ name: Qwen3.6 RPG demonstrator interaction fidelity v0.1.6
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v0.1.6-pm-ci-*'
+  create:
 permissions:
   contents: read
 jobs:
   windows-powershell-51:
+    if: startsWith(github.ref, 'refs/tags/v0.1.6-pm-ci-')
     runs-on: windows-latest
     env:
       SOURCE_COMMIT_SHA: ${{ github.sha }}
