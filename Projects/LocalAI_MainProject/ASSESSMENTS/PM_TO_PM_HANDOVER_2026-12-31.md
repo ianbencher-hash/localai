@@ -55,7 +55,7 @@ The current work divides into two independent active Option C streams:
 
 | Workstream | Current exact candidate | Current owner / gate | PM interpretation |
 |---|---|---|---|
-| Shared RPG core, dual-mode, controlled Windows CI | b84c7c7e4055907740e10ec390a98e5c1d4c1e56 | Engineering exact-head review requested | Implementation has completed the one-file workflow correction. No CI or package run yet. |
+| Shared RPG core, dual-mode, controlled Windows CI | b84c7c7e4055907740e10ec390a98e5c1d4c1e56 | Engineering PASS; PM-controlled tag/CI-package acceptance next | Engineering passed the exact workflow-only head in Issue #40 comment #8256539472. PM tag is not yet created; no CI or package run yet. |
 | V0.1.6 abandoned-lease recovery | e5d48951ffb8b67a8d00af4ec730a4bac201354e | Implementation correction requested after Engineering CHANGES REQUESTED | KESTREL-01 mostly addressed; KESTREL-02 still blocks lease release correctness. No CI or package run for e5d. |
 | Earlier V0.1.6 package QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47, tag -02 | Independent QC, Issue #46 | This is a separate immutable source/package review. Do not silently retarget it to e5d. |
 | Player-Defined New Game | Design proposal in Issue #40 | Design complete; PM timeline disposition recorded | Accepted as the next post-shared-core RPG increment, deferred from the Jan 2 baseline. No implementation authority. |
@@ -189,37 +189,38 @@ The implementation return reports these bounded changes:
 5. Preserves exact-head checkout/source SHA assertion, existing synthetic tests, BaselineDemo package tests/build, artifact name and ZIP/receipt output, permissions and the PR8 source-boundary guard.
 6. Makes the PM101 package-only boundary step event-aware. Existing branch/PR paths retain the original baseline and seven-path allowlist. The controlled shared-core tag compares against exact parent b98 and requires exactly one workflow-only commit, with no source/package files.
 
-GitHub compare and commit diff were independently fetched by PM and confirm the stated one-file ancestry and path count. This is not yet an Engineering decision.
+GitHub compare and commit diff were independently fetched by PM and confirm the stated one-file ancestry and path count. Engineering then independently passed the exact b84 head in [comment #8256539472](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256539472). The PASS covers source/workflow review only, not execution.
 
-Implementation explicitly reports NOT RUN: YAML/workflow execution validation, Windows PowerShell 5.1 parser, synthetic tests, Actions CI and package build. No tag has been created or pushed.
+Implementation explicitly reported NOT RUN: YAML/workflow execution validation, Windows PowerShell 5.1 parser, synthetic tests, Actions CI and package build. PM rechecked the exact b84 SHA: no push-triggered workflow run and no commit status checks exist. The planned tag `rpg-shared-core-pm-ci-20261231-01` is not present.
 
-Source: [Implementation return #8256446063](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256446063).
+**PM execution constraint:** the connected GitHub action surface supports repository reads and branch-ref changes but exposes no create-tag/push-tag operation. This execution environment also has no local repository clone or authenticated Git CLI. PM must not substitute a branch ref or alter a protected trigger branch. The Project Owner needs to create and push the exact controlled tag from GitHub Desktop or another authenticated Git client; after that PM can perform the run and artifact audit.
+
+Sources: [Implementation return #8256446063](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256446063); [Engineering PASS #8256539472](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256539472).
 
 ### 3.5 Next gate for shared-core work
 
-**Current owner: Engineering.**
+**Current owner: PM, pending the controlled tag push. Engineering's exact-head gate is complete.**
 
-Engineering must independently review the exact b84 SHA, not b98, and return explicit PASS or CHANGES REQUESTED. Review the exact workflow correction, especially:
+Engineering independently reviewed exact SHA `b84c7c7e4055907740e10ec390a98e5c1d4c1e56` and returned PASS in [Issue #40 comment #8256539472](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256539472). The review confirmed:
 
-- Valid push-tag trigger and event-specific behavior.
-- Exact source-head assertion and tag scope guard against parent b98.
-- Preservation of the old PM101/branch behavior and protected baseline immutability.
-- Parser list coverage and correct paths.
-- Two-stage JSON schema/order/final-output assertion.
-- Retention of all existing test, package, artifact and permission behavior.
-- No unexpected changes outside the workflow file.
+- Direct parent is the previously Engineering-PASS `b98f9da4ac6b881af39be66bc762961814f37e16`.
+- Compare is one commit ahead, zero behind, exactly one modified file: `.github/workflows/test-baseline-qwen-chat-rpg.yml` (+61 / -15).
+- The two existing branch filters and `workflow_dispatch` remain; the controlled tag trigger is added with no shared-core branch-push trigger.
+- Path filters cover the shared Engine, PipelineRunner and pipeline configuration areas; explicit PowerShell parser paths exist.
+- `Rpg_TwoRoleLegacy_v1.json` has exactly two stages in the required order and the matching final-output stage ID.
+- Tag-specific PM101 boundary compares against b98 and allows only the workflow file; existing package/CI steps and protected-source checks remain.
 
-Only after fresh Engineering PASS may PM create and push the controlled tag:
+Engineering's PASS is a source/workflow review only. It does not establish YAML execution, Windows parsing, synthetic test, Actions, package or artifact success.
 
-- Planned tag: rpg-shared-core-pm-ci-20261231-01
-- It must resolve to exact approved commit b84, or to whatever exact single-child replacement is subsequently reviewed and passed.
-- Trigger the workflow from that controlled tag.
-- Verify run event, tag ref, exact head SHA, all job steps, Windows PowerShell 5.1 parser result, chat/persistence tests, RPG and cross-mode tests, package tests, package builder, artifact upload and ZIP/receipt correspondence.
-- PM then performs the exact-head package/artifact audit and records explicit PASS or CHANGES REQUESTED.
-- Independent QC is commissioned only after PM PASS and must inspect that exact source/package.
-- PM final disposition follows QC.
+**Immediate PM action:** create and push `rpg-shared-core-pm-ci-20261231-01` at exact SHA `b84c7c7e4055907740e10ec390a98e5c1d4c1e56`. The planned tag was checked and does not currently exist. The connected GitHub actions available to this PM execution do not expose tag creation/push, and there is no local clone/authenticated Git CLI here. Do not substitute a branch or repoint an existing branch. The Project Owner must create and push this tag using GitHub Desktop or another authenticated Git client. Once the tag ref is visible, PM will:
 
-Do not push the tag or trigger CI before Engineering PASS. There is no CI/test/package PASS yet for b84.
+- Verify the tag resolves to exact SHA b84 and that the workflow run is a `push` event on that tag.
+- Verify run head SHA, job and every step, Windows PowerShell 5.1 parser result, chat/persistence tests, RPG and cross-mode tests, BaselineDemo package tests/build, and artifact upload.
+- Download and inspect the ZIP and receipt; verify manifest/source linkage, payload/support file hashes, archive integrity and artifact digest.
+- Record PM PASS or CHANGES REQUESTED against the exact source and artifact.
+- Commission Independent QC only after PM PASS; QC reviews that exact package, then PM records final disposition.
+
+Until that controlled tag push occurs, there is no CI/test/package PASS for b84 and QC remains closed.
 
 ---
 
