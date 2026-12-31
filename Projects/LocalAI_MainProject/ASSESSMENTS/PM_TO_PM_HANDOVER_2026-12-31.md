@@ -1227,15 +1227,26 @@ PM owns these follow-through actions even when no department is currently implem
   - `Qwen36BaselineInteractiveLease.ps1` (+21/-4)
   - `Test-Qwen36ChatPersistence.ps1` (+134/-1)
 - Engineering PASS #8265629203; static review only. Windows PowerShell 5.1 parser and synthetic persistence suite are not yet run on this candidate.
-- PM exact-head preflight PASS and one-tag authorization #8265688640. Exact tag: `v0.1.6-pm-ci-20261231-13`, target exact 9575a2c. Project Owner must create/push exactly this one annotated tag using commands in #8265688640. If it already exists locally/remotely or targets another commit, stop; no force/retarget/substitute/second tag.
+- Project Owner pushed exact tag `v0.1.6-pm-ci-20261231-13`; annotated tag object `aefd461c637b21c6bdd2fdb7bed54d384056e29d` dereferences to exact 9575a2c. Windows package run #53040352706 failed in `Test-Qwen36ChatPersistence.ps1:949`; parser and Kestrel guard passed; package tests/build/artifact skipped; no artifact. PM CI CHANGES REQUESTED and bounded test-only correction order #8265774928 is active.
 - Package workflow ID 475631629, active; tag-push path runs Windows PowerShell 5.1 parser, Kestrel fixture guard, chat/RPG synthetic suites, V0.1.6 package tests, hash-closed build and artifact upload. Do not use manual dispatch default (diagnostic_only=true) as package validation.
-- No combined status checks or push/workflow_dispatch/pull_request run existed at preflight.
+- The candidate had no combined status checks or Actions runs at preflight; the single authorized tag -13 push then created run #53040352706. Preserve the failed run and tag without rerun or retag.
 - Two source scripts are in the existing eight-file package payload allowlist. Third changed file is tests only.
 - Previous tag -12 and QC Issue #48 remain pinned to 04deebf / run #53026536103 / artifact #18354587845. Do not retarget #48. After new candidate's package CI and PM artifact audit pass, create a separate new QC issue for 9575a2c and its artifact.
 - Package builder still emits historical `SourceBranch=rpg-demo-v0.1.5-interaction-fidelity-2026-12-30`; `SourceCommit` is exact. This is carried as a required QC traceability/materiality assessment, not expanded into current three-file scope.
+- Current Implementation correction: exact parent 9575a2c, same existing branch, only `Tests/Baseline/Test-Qwen36ChatPersistence.ps1`; safely check whether optional `$case.MetadataStatus` exists under strict property checking without weakening assertions. Preserve default `OutcomeUnknown` and explicit `RequestPending` expectation. One normal child commit, then fresh Engineering PASS. No new CI/tag until PM exact-head preflight; possible next tag is -14 only if PM authorizes it.
 - No target install/rollback, OMEN operation, runtime/inference, campaign/RAG operation, benchmark, merge or release is authorized.
 
 ### Planning baseline
 
 Owner's desired planning target for future bounded implementation packs is roughly **24 working hours** for the best implementation reasonably achievable. Treat this as a planning/forecast target, not a quality ceiling or a reason to compress independent gates. Track department implementation/review time separately from owner testing and target qualification. Owner testing should remain a first-class schedule dependency and may be the largest variable. Prior short successful implementation cycles are useful evidence that narrow, well-scoped work can move faster; they do not justify assuming every recovery/qualification chain will fit the same duration.
+
+
+
+## 14. Existing information-distillation design
+
+- Owner confirms that LocalAI already has an established information-distillation ruleset. This is existing project design, not a proposal awaiting invention.
+- Future PM/Implementation design and review must consult and preserve that ruleset rather than proposing a replacement from scratch. Its purpose includes guarding against semantic collapse as information is progressively compressed; the user specifically wants useful meaning to survive at different information horizons and remain recoverable through indexing/retrieval.
+- Do not infer detailed rules or exact file paths from this handover note. Locate and inspect the current ruleset in the repository before changing or extending it. Treat any compression/retrieval change as an implementation change requiring traceability to the existing rules and tests.
+- LastKV-style active KV-cache optimization is a separate concern from the project's existing persistent information-distillation/memory design; potentially complementary, not a substitute.
+- Owner jokes about prompts compressing to punctuation and an eventual AI-sentience warning. This is humour, not a product requirement or risk assertion.
 
