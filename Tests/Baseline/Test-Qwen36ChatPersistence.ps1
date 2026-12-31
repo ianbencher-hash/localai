@@ -1035,7 +1035,8 @@ try{
         Active=$partialStatusLeaseBefore
         MatchingLeaseEvents=@($partialStatusMatchingGlobalEvents|Select-Object Sequence,EventType,Data)
     }) -Compress -Depth 12)) -ForegroundColor Yellow
-    Assert-True ($partialStatusProcess.ExitCode -eq 1 -and [string]$partialStatusDiagnostic.Error -like '*Synthetic pre-dispatch Active status-event append failure after metadata persistence*') 'Fault injection proves Active metadata was written before the matching status-event append failed.'
+    Assert-True ($partialStatusProcess.ExitCode -eq 1 -and [string]$partialStatusDiagnostic.Error -like '*Synthetic runtime identity revalidation failure before HTTP dispatch*') 'The runtime-identity validator triggers pre-dispatch cleanup; the worker preserves its primary exception when secondary Active-status event persistence fails.'
+    Assert-True ($null -ne $partialStatusDiagnostic.PSObject.Properties['RuntimeValidationCalls'] -and [int]$partialStatusDiagnostic.RuntimeValidationCalls -eq 2) 'The primary pre-dispatch fault occurs on exactly the second runtime-identity validation call.'
     Assert-True ($null -ne $partialStatusDiagnostic.PartialStatusAppendFaultInjection -and [int]$partialStatusDiagnostic.PartialStatusAppendFaultInjection.TargetEventCalls -eq 1) 'The partial-status interceptor matched exactly one target Active status event.'
     Assert-True ($null -ne $partialStatusDiagnostic.PartialStatusAppendFaultInjection -and [int]$partialStatusDiagnostic.PartialStatusAppendFaultInjection.InjectedFailures -eq 1) 'The partial-status interceptor injected exactly one append failure.'
     Assert-True ($partialStatusBefore.Metadata.Status -eq 'Active' -and $partialStatusBefore.Metadata.LastRequestId -ceq $partialStatusRequestId) 'The precise partial-write fixture leaves Active metadata with the exact LastRequestId.'
