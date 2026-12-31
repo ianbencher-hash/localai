@@ -2,6 +2,12 @@ name: Qwen3.6 RPG demonstrator interaction fidelity v0.1.6
 
 on:
   workflow_dispatch:
+    inputs:
+      diagnostic_only:
+        description: "Run diagnostic tests only; skip package tests, build and artifact upload."
+        required: true
+        type: boolean
+        default: true
   push:
     tags:
       - 'v0.1.6-pm-ci-*'
@@ -82,17 +88,20 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw ("Test failed: " + $scriptPath) }
           }
       - name: Run isolated v0.1.6 package tests
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.diagnostic_only == false) }}
         shell: powershell
         run: |
           & "$PSHOME\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".\Tests\Baseline\Test-RpgResponseBudgetV016Package.ps1"
           if ($LASTEXITCODE -ne 0) { throw "v0.1.6 package tests failed." }
       - name: Build v0.1.6 hash-closed package
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.diagnostic_only == false) }}
         shell: powershell
         run: |
           $out = Join-Path $env:RUNNER_TEMP "RPG_Response_Budget_Qwen36_Kit_v0.1.6"
           & ".\LocalAI\Tools\RpgResponseBudgetV016\Build-RpgResponseBudgetKit.ps1" -WorkspaceRoot $PWD.Path -OutputDirectory $out
           if ($LASTEXITCODE -ne 0) { throw "Package build failed." }
       - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.diagnostic_only == false) }}
         with:
           name: RPG_Response_Budget_Qwen36_Kit_v0.1.6
           path: |
