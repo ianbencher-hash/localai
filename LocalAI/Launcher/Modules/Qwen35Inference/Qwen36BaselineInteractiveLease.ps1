@@ -734,21 +734,38 @@ function Complete-Qwen36UnknownLeaseAcknowledgement {
             [string]$_.Data.ConversationId -ceq $ConversationId
         })
         if($globalAck.Count -ne 1){throw 'Exactly one matching global no-retry acknowledgement must be durable before releasing the lane.'}
+        $globalNoRetryProperty=$null
+        if($null -ne $globalAck[0].Data){$globalNoRetryProperty=$globalAck[0].Data.PSObject.Properties['NoRetry']}
+        if($null -eq $globalNoRetryProperty -or $globalNoRetryProperty.Value -isnot [bool] -or -not [bool]$globalNoRetryProperty.Value){
+            throw 'The matching global no-retry acknowledgement must contain an actual Boolean true NoRetry value; the generation lane remains blocked.'
+        }
         $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
-        if([string]$conversation.Metadata.LastRequestId -cne $RequestId -or [string]$conversation.Metadata.Status -cne 'Active'){
-            throw 'Conversation metadata does not identify the exact acknowledged request as Active; the global lane remains blocked.'
+        # The shared validator enforces a strict Boolean acknowledgement and its exact
+        # Pending -> OutcomeUnknown -> acknowledgement -> Active sequence.
+        $statusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $RequestId
+        if($statusHistory.ActiveEvents.Count -ne 1){
+            throw 'Exactly one matching durable Active status event must follow the no-retry acknowledgement before releasing the lane.'
         }
         $conversationAck=@($conversation.Events|Where-Object{
             $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
-            $rid -ceq $RequestId -and $_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and
-            $null -ne $_.Data.PSObject.Properties['NoRetry'] -and [bool]$_.Data.NoRetry
+            $rid -ceq $RequestId -and $_.EventType -eq 'RequestOutcomeUnknownAcknowledged'
         })
         if($conversationAck.Count -ne 1){throw 'Exactly one matching conversation no-retry acknowledgement must be durable before releasing the lane.'}
+        if([string]$conversation.Metadata.LastRequestId -cne $RequestId -or [string]$conversation.Metadata.Status -cne 'Active'){
+            throw 'Conversation metadata does not identify the exact acknowledged request as Active; the global lane remains blocked.'
+        }
         if(Get-Command Complete-Qwen36RpgCampaignUnknownAcknowledgement -ErrorAction SilentlyContinue){
             [void](Complete-Qwen36RpgCampaignUnknownAcknowledgement -ConversationId $ConversationId -RequestId $RequestId -BasePath $BasePath)
         }
         if([string]$active.Status -eq 'Free'){
             return [pscustomobject]@{Status='AlreadyFinalized';RequestId=$RequestId;ConversationId=$ConversationId}
+        }
+        # Revalidate after optional campaign finalization and immediately before release.
+        $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        $finalStatusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $RequestId
+        if($finalStatusHistory.ActiveEvents.Count -ne 1 -or
+           [string]$conversation.Metadata.LastRequestId -cne $RequestId -or [string]$conversation.Metadata.Status -cne 'Active'){
+            throw 'The exact ordered conversation acknowledgement and Active status must remain durable immediately before global lease release.'
         }
         $active.Status='Free'
         $active.Outcome='OutcomeUnknownAcknowledged'

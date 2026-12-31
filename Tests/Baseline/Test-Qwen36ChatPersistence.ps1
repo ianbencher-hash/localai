@@ -116,6 +116,71 @@ function Invoke-LeaseWorker {
     if(-not(Test-Path -LiteralPath $resultPath -PathType Leaf)){throw ('Lease worker produced no result ('+$Mode+').')}
     return (Get-Content -LiteralPath $resultPath -Raw -Encoding UTF8|ConvertFrom-Json)
 }
+function New-Qwen36AcknowledgementFinalizerFixture {
+    param(
+        [Parameter(Mandatory=$true)][string]$Name,
+        [ValidateSet('StringTrue','StringFalse','BooleanFalse','Missing','BooleanTrue')][string]$NoRetryKind='BooleanTrue',
+        [ValidateSet('BeforeOutcomeUnknown','AfterOutcomeUnknown','AfterActive','Duplicate','MissingOutcomeUnknownStatus')][string]$AcknowledgementPlacement='AfterOutcomeUnknown'
+    )
+    $fixtureBasePath=Join-Path $root ('AcknowledgementFinalizer-'+[Guid]::NewGuid().ToString('N'))
+    $fixtureConversation=New-Qwen36Conversation -BasePath $fixtureBasePath -SystemPrompt ('Acknowledgement finalizer regression: '+$Name)
+    $requestId=[Guid]::NewGuid().ToString('N')
+    $userText='Acknowledgement finalizer regression request: '+$Name
+    $payloadSha=Get-Qwen36Sha256Text -Text $userText
+    $preparedData=[ordered]@{RequestId=$requestId;UserText=$userText;RequestSha256=$payloadSha}
+    $admission=Enter-Qwen36ConversationRequestLease -ConversationId $fixtureConversation.Metadata.ConversationId -RequestId $requestId -PayloadSha256 $payloadSha -PreparedData $preparedData -BasePath $fixtureBasePath
+    if([string]$admission.Status -cne 'Admitted'){throw ('Acknowledgement fixture admission failed: '+[string]$admission.Status)}
+    [void](Start-Qwen36InteractiveDispatch -Lease $admission.Lease -Route '/v1/chat/completions')
+    Set-Qwen36InteractiveRequestBytesCommitted -Lease $admission.Lease -ByteCount 1
+    Complete-Qwen36InteractiveLease -Lease $admission.Lease -Outcome OutcomeUnknown -Reason ('Synthetic unresolved request for '+$Name)
+    $current=Get-Qwen36Conversation -ConversationId $fixtureConversation.Metadata.ConversationId -BasePath $fixtureBasePath
+    $appendPreparedIntent={
+        [void](Add-Qwen36ConversationEvent -ConversationId $fixtureConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -Data ([ordered]@{
+            RequestId=$requestId;PreparedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true
+            Acknowledgement='Synthetic operator acknowledged unknown outcome; do not retry.'
+        }) -BasePath $fixtureBasePath)
+    }
+    $appendAcknowledgement={
+        param([string]$Kind)
+        $data=[ordered]@{RequestId=$requestId;AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o')}
+        switch($Kind){
+            'BooleanTrue' {$data.NoRetry=$true}
+            'StringTrue' {$data.NoRetry='true'}
+            'StringFalse' {$data.NoRetry='false'}
+            'BooleanFalse' {$data.NoRetry=$false}
+            'Missing' {}
+            default {throw ('Unsupported synthetic NoRetry kind: '+$Kind)}
+        }
+        [void](Add-Qwen36ConversationEvent -ConversationId $fixtureConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data $data -BasePath $fixtureBasePath)
+    }
+    if($AcknowledgementPlacement -ceq 'BeforeOutcomeUnknown'){
+        & $appendPreparedIntent
+        & $appendAcknowledgement $NoRetryKind
+    }
+    [void](Add-Qwen36ConversationEvent -ConversationId $fixtureConversation.Metadata.ConversationId -EventType 'RequestOutcomeUnknown' -Data ([ordered]@{
+        RequestId=$requestId;Reason='Synthetic dispatched request outcome is unknown.'
+    }) -BasePath $fixtureBasePath)
+    if($AcknowledgementPlacement -cne 'MissingOutcomeUnknownStatus'){
+        Set-Qwen36ConversationStatus -ConversationId $fixtureConversation.Metadata.ConversationId -Status 'OutcomeUnknown' -Reason 'Synthetic dispatched request outcome is unknown.' -RequestId $requestId -BasePath $fixtureBasePath
+    }
+    if($AcknowledgementPlacement -cne 'BeforeOutcomeUnknown' -and $AcknowledgementPlacement -cne 'MissingOutcomeUnknownStatus'){
+        & $appendPreparedIntent
+    }
+    if($AcknowledgementPlacement -ceq 'AfterActive'){
+        [void](Write-Qwen36AppendOnlyEvent -Path $current.EventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{
+            Status='Active';Reason='Synthetic out-of-order Active status event.';RequestId=$requestId
+        }))
+        & $appendAcknowledgement $NoRetryKind
+    }elseif($AcknowledgementPlacement -ceq 'AfterOutcomeUnknown'){
+        & $appendAcknowledgement $NoRetryKind
+    }elseif($AcknowledgementPlacement -ceq 'Duplicate'){
+        & $appendAcknowledgement $NoRetryKind
+        & $appendAcknowledgement $NoRetryKind
+    }
+    $globalResult=Resolve-Qwen36UnknownLease -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $fixtureBasePath -ExpectedRequestId $requestId -ExpectedConversationId $fixtureConversation.Metadata.ConversationId
+    if([string]$globalResult.Status -cne 'AcknowledgementPending'){throw ('Acknowledgement fixture global intent failed: '+[string]$globalResult.Status)}
+    return [pscustomobject]@{BasePath=$fixtureBasePath;ConversationId=[string]$fixtureConversation.Metadata.ConversationId;RequestId=$requestId}
+}
 try{
     # A worker mode which never initializes the runtime-validation fault counter
     # must still write its ordinary diagnostic after the modules enable StrictMode.
@@ -799,11 +864,20 @@ try{
     Assert-True ($blockedDuringAckFinalization.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'OutcomeUnknown') 'A second client cannot enter after global acknowledgement but before the conversation no-retry record is durable.'
     $afterSimulatedCrash=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
     Assert-True ($afterSimulatedCrash.Metadata.Status -eq 'OutcomeUnknown' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'OutcomeUnknown') 'The global lease remains blocked until the conversation no-retry acknowledgement is durable.'
+    Assert-Throws {
+        Complete-Qwen36UnknownLeaseAcknowledgement -RequestId $unknownRequestId -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
+    } 'The final global lease release refuses a missing conversation acknowledgement at the crash-intermediate boundary.'
+    $afterRejectedMissingFinalizer=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
+    Assert-True ($afterRejectedMissingFinalizer.Metadata.Status -eq 'OutcomeUnknown' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'OutcomeUnknown') 'A missing conversation acknowledgement leaves metadata and the global generation lane blocked.'
     $ackRecovery=Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
     $afterAckRecovery=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
     $ackEvents=@($afterAckRecovery.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -eq $unknownRequestId})
+    $recoveredNoRetryProperty=$null
+    if($ackEvents.Count -eq 1 -and $null -ne $ackEvents[0].Data){$recoveredNoRetryProperty=$ackEvents[0].Data.PSObject.Properties['NoRetry']}
     $globalAckEvents=@((Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath)|Where-Object {$_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry' -and [string]$_.Data.RequestId -eq $unknownRequestId})
-    Assert-True ($ackRecovery.Status -eq 'Acknowledged' -and $afterAckRecovery.Metadata.Status -eq 'Active' -and $ackEvents.Count -eq 1 -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Free') 'Recovery completes conversation acknowledgement before releasing the global generation lane.'
+    Assert-True ($ackRecovery.Status -eq 'Acknowledged' -and $afterAckRecovery.Metadata.Status -eq 'Active' -and $ackEvents.Count -eq 1 -and
+        $null -ne $recoveredNoRetryProperty -and $recoveredNoRetryProperty.Value -is [bool] -and [bool]$recoveredNoRetryProperty.Value -and
+        (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'Free') 'Recovery writes exactly one canonical Boolean-true conversation acknowledgement before releasing the global generation lane.'
     Assert-True ($globalAckEvents.Count -eq 1) 'Unknown-outcome acknowledgement is idempotent and has one global durable acknowledgement.'
     [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root)
     Resolve-Qwen36ConversationUnknownOutcome -ConversationId $unknownSendConversation.Metadata.ConversationId -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root
@@ -819,6 +893,65 @@ try{
     [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root)
     $laterPending=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root
     Assert-True ($laterPending.Metadata.Status -eq 'RequestPending' -and $laterPending.Metadata.LastRequestId -eq 'later-pending-request') 'A completed older acknowledgement cannot overwrite the state of a later pending request.'
+
+    # A valid conversation acknowledgement without the final Active status event is a
+    # legitimate crash intermediate, but it must not release the generation lane.
+    $ackWithoutActiveEvent=New-Qwen36AcknowledgementFinalizerFixture -Name 'valid-ack-missing-Active-event' -NoRetryKind 'BooleanTrue' -AcknowledgementPlacement 'AfterOutcomeUnknown'
+    Assert-Throws {
+        Complete-Qwen36UnknownLeaseAcknowledgement -RequestId $ackWithoutActiveEvent.RequestId -ConversationId $ackWithoutActiveEvent.ConversationId -BasePath $ackWithoutActiveEvent.BasePath
+    } 'The global finalizer refuses an acknowledgement history whose Active status event is not yet durable.'
+    $beforeActiveRecovery=Get-Qwen36Conversation -ConversationId $ackWithoutActiveEvent.ConversationId -BasePath $ackWithoutActiveEvent.BasePath
+    Assert-True ($beforeActiveRecovery.Metadata.Status -eq 'OutcomeUnknown' -and (Get-Qwen36LeaseActive -BasePath $ackWithoutActiveEvent.BasePath).Status -eq 'OutcomeUnknown') 'A missing Active status event does not release the global generation lane.'
+    $activeEventRecovery=Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ackWithoutActiveEvent.ConversationId -BasePath $ackWithoutActiveEvent.BasePath
+    Assert-True ($activeEventRecovery.Status -eq 'Acknowledged' -and
+        (Get-Qwen36Conversation -ConversationId $ackWithoutActiveEvent.ConversationId -BasePath $ackWithoutActiveEvent.BasePath).Metadata.Status -eq 'Active' -and
+        (Get-Qwen36LeaseActive -BasePath $ackWithoutActiveEvent.BasePath).Status -eq 'Free') 'Recovery persists the ordered Active event before releasing the lane.'
+
+    # Simulate process death after Active metadata is written but before its journal
+    # event is appended. Recovery must repair only the missing event after validating ack history.
+    $metadataFirstFixture=New-Qwen36AcknowledgementFinalizerFixture -Name 'metadata-Active-without-event' -NoRetryKind 'BooleanTrue' -AcknowledgementPlacement 'AfterOutcomeUnknown'
+    $metadataFirstConversation=Get-Qwen36Conversation -ConversationId $metadataFirstFixture.ConversationId -BasePath $metadataFirstFixture.BasePath
+    $metadataFirstConversation.Metadata.Status='Active'
+    $metadataFirstConversation.Metadata.LastRequestId=$metadataFirstFixture.RequestId
+    Write-Qwen36AtomicJson -Path $metadataFirstConversation.MetadataPath -Value $metadataFirstConversation.Metadata
+    Assert-Throws {
+        Complete-Qwen36UnknownLeaseAcknowledgement -RequestId $metadataFirstFixture.RequestId -ConversationId $metadataFirstFixture.ConversationId -BasePath $metadataFirstFixture.BasePath
+    } 'The finalizer refuses Active metadata without the required durable Active status event.'
+    $metadataFirstRecovery=Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $metadataFirstFixture.ConversationId -BasePath $metadataFirstFixture.BasePath
+    $metadataFirstAfter=Get-Qwen36Conversation -ConversationId $metadataFirstFixture.ConversationId -BasePath $metadataFirstFixture.BasePath
+    $metadataFirstHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $metadataFirstAfter -RequestId $metadataFirstFixture.RequestId
+    Assert-True ($metadataFirstRecovery.Status -eq 'Acknowledged' -and $metadataFirstAfter.Metadata.Status -eq 'Active' -and $metadataFirstHistory.ActiveEvents.Count -eq 1 -and
+        (Get-Qwen36LeaseActive -BasePath $metadataFirstFixture.BasePath).Status -eq 'Free') 'Recovery repairs the missing Active event and releases the lane only after ordered history is durable.'
+
+    # Malformed, duplicate, and out-of-order acknowledgements must fail closed through
+    # both the conversation recovery path and the final global lease-release path.
+    $invalidAcknowledgementCases=@(
+        [pscustomobject]@{Name='string-true';NoRetryKind='StringTrue';Placement='AfterOutcomeUnknown'}
+        [pscustomobject]@{Name='string-false';NoRetryKind='StringFalse';Placement='AfterOutcomeUnknown'}
+        [pscustomobject]@{Name='boolean-false';NoRetryKind='BooleanFalse';Placement='AfterOutcomeUnknown'}
+        [pscustomobject]@{Name='missing-NoRetry';NoRetryKind='Missing';Placement='AfterOutcomeUnknown'}
+        [pscustomobject]@{Name='duplicate-acknowledgement';NoRetryKind='BooleanTrue';Placement='Duplicate'}
+        [pscustomobject]@{Name='acknowledgement-before-OutcomeUnknown';NoRetryKind='BooleanTrue';Placement='BeforeOutcomeUnknown'}
+        [pscustomobject]@{Name='acknowledgement-after-Active';NoRetryKind='BooleanTrue';Placement='AfterActive'}
+        [pscustomobject]@{Name='missing-OutcomeUnknown-status';NoRetryKind='BooleanTrue';Placement='MissingOutcomeUnknownStatus';MetadataStatus='RequestPending'}
+    )
+    foreach($case in $invalidAcknowledgementCases){
+        $fixture=New-Qwen36AcknowledgementFinalizerFixture -Name $case.Name -NoRetryKind $case.NoRetryKind -AcknowledgementPlacement $case.Placement
+        Assert-Throws {
+            Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $fixture.ConversationId -BasePath $fixture.BasePath
+        } ('Conversation acknowledgement recovery rejects '+$case.Name+'.')
+        Assert-Throws {
+            Complete-Qwen36UnknownLeaseAcknowledgement -RequestId $fixture.RequestId -ConversationId $fixture.ConversationId -BasePath $fixture.BasePath
+        } ('Global lease finalization independently rejects '+$case.Name+'.')
+        $afterInvalidRecovery=Get-Qwen36Conversation -ConversationId $fixture.ConversationId -BasePath $fixture.BasePath
+        $activeAfterInvalidRecovery=Get-Qwen36LeaseActive -BasePath $fixture.BasePath
+        $expectedMetadataStatus='OutcomeUnknown'
+        if($null -ne $case.MetadataStatus){$expectedMetadataStatus=[string]$case.MetadataStatus}
+        Assert-True ($afterInvalidRecovery.Metadata.Status -eq $expectedMetadataStatus -and
+            $activeAfterInvalidRecovery.Status -eq 'OutcomeUnknown' -and $activeAfterInvalidRecovery.RequestId -ceq $fixture.RequestId) ('Malformed '+$case.Name+' evidence does not advance conversation metadata or release the global lease.')
+        $competingAdmission=Enter-Qwen36InteractiveLease -ConversationId $fixture.ConversationId -RequestId ([Guid]::NewGuid().ToString('N')) -PayloadSha256 ('f'*64) -BasePath $fixture.BasePath
+        Assert-True ($competingAdmission.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $fixture.BasePath).Status -eq 'OutcomeUnknown') ('Competing admission remains blocked for '+$case.Name+'.')
+    }
 
     # A terminal HTTP response is preserved as failure and is never automatically retried.
     $terminalConversation=New-Qwen36Conversation -BasePath $root
