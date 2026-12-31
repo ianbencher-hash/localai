@@ -677,6 +677,41 @@ After Engineering PASS, PM performs a fresh exact-head preflight. Only then may 
 
 No tag -11 or tag push is authorized. No package test/build/artifact, target operation, QC handoff or second diagnostic cycle is authorized. The purpose of the eventual run is to expose the same-ConversationId recovery worker outcome under Windows PowerShell 5.1; it is not a production fix, package acceptance or QC result. Tag -10/run #53007994083 remain immutable failure evidence; Issue #46 remains untouched on its original assignment.
 
+
+
+### 4.20 Tag -11 push run and recovered same-ConversationId diagnostic
+
+After the workflow-only child `a861aa1cb4308d9f9badac7fc0d1e560a2a11934` received Engineering PASS (#8261686670), PM independently preflighted the exact head and posted one-time manual dispatch authorization (#8261797510). The required command was:
+
+```sh
+gh workflow run 475631629 --ref v016-kestrel-fixture-line-ending-20261231 -f diagnostic_only=true
+```
+
+The authorization explicitly prohibited creating/pushing tag -11. The Project Owner reports that the tag name was copied from -10 and its suffix changed to -11. GitHub confirms the resulting annotated tag and run:
+
+- Tag: `v0.1.6-pm-ci-20261231-11`.
+- Tag object: `e8c0aefe299d618cac52760a78bf763800540648`.
+- Dereferenced target: exact `a861aa1cb4308d9f9badac7fc0d1e560a2a11934`.
+- Actions run: [#53015132700](https://github.com/ianbencher-hash/localai/actions/runs/53015132700), run number 11, event `push`, head SHA exact a861aa1.
+- No `workflow_dispatch` run exists for a861aa1.
+
+Run #53015132700 completed failure. Windows PowerShell 5.1 parsing passed. Kestrel fixture provenance/transcription guard passed, including matching expected/actual transcription byte count 3840 and SHA-256 `855e0fc186fe2ee438bfb5334070ceec63184020dd08a791472397fe78c290c7`. Chat/persistence synthetic tests failed at the same-ConversationId recovery worker. RPG synthetic tests did not execute after the chat test failed. Package tests, package build and artifact upload were skipped; the artifact list is empty. Because the run event was `push`, the three package steps were eligible under the preserved tag-push condition and skipped only because the prior synthetic test failed. This run does not validate the manual `diagnostic_only=true` path.
+
+The newly exposed child diagnostic is:
+
+```
+SAME-CONVERSATION RECOVERY CHILD EXIT CODE: 1
+Error: The property 'Outcome' cannot be found on this object. Verify that the property exists.
+FullyQualifiedErrorId: PropertyNotFoundStrict
+ScriptStackTrace: Qwen36LeaseWorker.ps1, line 41
+```
+
+Source inspection at a861 confirms the worker's `RecoverPending` branch unconditionally reads `$recovery.Outcome`. The production recovery function has legitimate `RequestPending / Recovered=$false` returns with a `Reason` but no `Outcome`, including the live-lease/busy return expected while the first same-conversation worker is paused. With StrictMode active, the worker's unguarded optional-member access throws before writing its result JSON. Current evidence identifies a test-worker result-shape handling defect, not a proven production recovery defect.
+
+PM posted the exact evidence and next assignment in Issue #45 comment #8262042949. Tag -11 and run #53015132700 are immutable failure evidence; do not move, overwrite, delete or reuse the tag. Tag -10 and run #53007994083 remain unchanged. The one-time manual-dispatch authorization tied to a861 is withdrawn as no longer actionable; no new dispatch, rerun, tag push, package/artifact operation, target operation or QC is authorized. Issue #46 remains on its original immutable assignment.
+
+**Next Implementation assignment:** one normal child commit on `v016-kestrel-fixture-line-ending-20261231`, direct parent exact `a861aa1cb4308d9f9badac7fc0d1e560a2a11934`, changing only `Tests/Baseline/Qwen36LeaseWorker.ps1`. In `RecoverPending`, safely read optional result properties such as `Outcome` and `Reason` through `PSObject.Properties`, emitting empty strings when absent; keep `Status` and `Recovered` required. Do not change production recovery functions, parent test assertions/race safety, diagnostic capture, workflow or other paths. Return exact SHA, parent, one-commit compare, changed paths and focused diff, then stop for fresh Engineering review. No Windows rerun or other execution is authorized before fresh Engineering PASS and a new PM exact-head preflight/decision.
+
 ---
 
 ## 5. Player-Defined New Game and Campaign Setup — Design submission and PM timeline decision
