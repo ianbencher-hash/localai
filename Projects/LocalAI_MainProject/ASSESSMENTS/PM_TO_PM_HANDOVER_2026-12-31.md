@@ -1367,3 +1367,15 @@ Owner's desired planning target for future bounded implementation packs is rough
 - Player-Defined New Game remains accepted as a post-shared-core standalone increment, deferred outside the Jan 2 baseline, and not implementation-authorized (#8256435509). Jan 3–4 references in older status material are stale; the Dec 31 handover's Jan 2 baseline remains the latest recorded target, subject to the Owner's current practical sequencing.
 - Owner's temporary incremental installation direction does not itself authorize any current target install. Each package requires its own explicit Owner authorization and target preflight after package/QC disposition. Keep OMEN Gaming Hub, existing campaign data, benchmark queues, model/runtime assets and `E:\RAG` protected.
 - PM recorded this temporary delivery mode at Issue #35 comment #8267882136. This is not a broad feature authorization and does not revise the product vision.
+
+
+## 24. PM continuity chat 21 — tag -17 pushed; Windows package CI in progress
+
+- Project Owner pushed the one authorized annotated tag `v0.1.6-pm-ci-20270101-17`.
+- Tag object: `b249f97f16f59aa7d75551bf4e6322993d720fe4`; dereferenced target is exact authorized source `15c5707eba547e9629a86bffd07cba5e53d8f50c`. The correction branch head remains the same SHA.
+- Exact push workflow run: [#53054852532](https://github.com/ianbencher-hash/localai/actions/runs/53054852532), event `push`, head ref exact tag -17, head SHA exact candidate.
+- At last PM poll, the Windows PowerShell 5.1 parser and Kestrel fixture provenance/transcription guard passed. The combined chat/RPG synthetic step was still `in_progress`. Package tests, build and artifact upload had not started. Artifact list was empty at this in-progress point.
+- PM status comment #8267927439 records these verified facts and the limits. Do not call the run a pass while it is active. If it fails, preserve run and no-artifact evidence and stop for a new PM decision. No rerun, replacement tag or workflow dispatch is authorized.
+- On completion, PM must verify chat/persistence and RPG synthetic results, isolated package tests, hash-closed build and uploaded artifact, then independently audit artifact digest, package receipt/manifest/source binding and all shipped file hashes against exact source before commissioning separate QC.
+- Tag -16/run #53051821950/no artifact, tag -15/run #53049806494/no artifact, tag -14/run #53042979602/artifact #18362446324 and QC #49 original pins remain immutable.
+- The tag push authorizes only the one CI/package build and upload cycle. No target installation/rollback, OMEN/runtime/inference, campaign/RAG operation, benchmark, merge or release is authorized.
