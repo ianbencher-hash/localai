@@ -8,6 +8,10 @@ param(
     [string]$ReleasePath=''
 )
 $ErrorActionPreference='Stop'
+# The catch block executes after dot-sourced modules enable StrictMode 2.0.
+# Define the script-scope variable before those modules so every worker mode
+# can write a diagnostic even when it never initializes the fault counter.
+$script:syntheticRuntimeValidationState=$null
 function Write-WorkerResult {
     param($Value)
     $json=ConvertTo-Json -InputObject $Value -Depth 12 -Compress

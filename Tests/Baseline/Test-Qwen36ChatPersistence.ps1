@@ -116,6 +116,30 @@ function Invoke-LeaseWorker {
     return (Get-Content -LiteralPath $resultPath -Raw -Encoding UTF8|ConvertFrom-Json)
 }
 try{
+    # A worker mode which never initializes the runtime-validation fault counter
+    # must still write its ordinary diagnostic after the modules enable StrictMode.
+    $uninitializedCounterConversationId='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    $uninitializedCounterRequestId='99999999999949998999999999999999'
+    $uninitializedCounterResultPath=Join-Path $root 'uninitialized-counter.worker.json'
+    $uninitializedCounterArgs=@('-NoProfile','-ExecutionPolicy','Bypass','-File',$WorkerScript,'-BasePath',$root,'-ConversationId',$uninitializedCounterConversationId,'-RequestId',$uninitializedCounterRequestId,'-Mode','RecoverPending','-ResultPath',$uninitializedCounterResultPath)
+    $uninitializedCounterProcess=Start-Process -FilePath $powerShellExe -ArgumentList $uninitializedCounterArgs -PassThru -Wait -WindowStyle Hidden
+    $uninitializedCounterDiagnostic=$null
+    if(Test-Path -LiteralPath $uninitializedCounterResultPath -PathType Leaf){
+        $uninitializedCounterDiagnostic=Get-Content -LiteralPath $uninitializedCounterResultPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop
+    }
+    $uninitializedCounterCallsProperty=$null
+    if($null -ne $uninitializedCounterDiagnostic){
+        $uninitializedCounterCallsProperty=$uninitializedCounterDiagnostic.PSObject.Properties['RuntimeValidationCalls']
+    }
+    Write-Host ('UNINITIALIZED COUNTER WORKER EXIT CODE: '+[string]$uninitializedCounterProcess.ExitCode) -ForegroundColor Yellow
+    Write-Host ('UNINITIALIZED COUNTER WORKER DIAGNOSTIC: '+(ConvertTo-Json -InputObject $uninitializedCounterDiagnostic -Compress -Depth 12)) -ForegroundColor Yellow
+    Assert-True ($uninitializedCounterProcess.ExitCode -eq 1 -and
+        $null -ne $uninitializedCounterDiagnostic -and
+        [string]$uninitializedCounterDiagnostic.Status -ceq 'Error' -and
+        [string]$uninitializedCounterDiagnostic.Error -like ('Conversation metadata not found: '+$uninitializedCounterConversationId) -and
+        -not [string]::IsNullOrWhiteSpace([string]$uninitializedCounterDiagnostic.FullyQualifiedErrorId) -and
+        $null -eq $uninitializedCounterCallsProperty) 'A RecoverPending worker error with no fault-counter initialization still writes its diagnostic JSON under StrictMode.'
+
     # The dispatch guard must safely inspect a new conversation whose initial
     # ConversationCreated event intentionally has no RequestId property.
     $dispatchGuardFixture=New-Qwen36DispatchGuardFixture -RequestId 'dddddddddddd4ddd8ddddddddddddddd'
