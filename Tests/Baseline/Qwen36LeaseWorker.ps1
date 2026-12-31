@@ -38,11 +38,17 @@ try{
 
     if($Mode -eq 'RecoverPending'){
         $recovery=Recover-Qwen36ConversationPendingRequest -ConversationId $ConversationId -BasePath $BasePath
+        # Outcome and Reason are not present on every valid recovery result.
+        # Read them through PSObject.Properties to remain safe under StrictMode.
+        $outcomeProperty=$recovery.PSObject.Properties['Outcome']
+        $reasonProperty=$recovery.PSObject.Properties['Reason']
+        $outcome=if($null -ne $outcomeProperty){[string]$outcomeProperty.Value}else{''}
+        $reason=if($null -ne $reasonProperty){[string]$reasonProperty.Value}else{''}
         Write-WorkerResult ([ordered]@{
             Status=[string]$recovery.Status
             Recovered=[bool]$recovery.Recovered
-            Outcome=[string]$recovery.Outcome
-            Reason=[string]$recovery.Reason
+            Outcome=$outcome
+            Reason=$reason
         })
         exit 0
     }
