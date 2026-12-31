@@ -1,0 +1,564 @@
+# LocalAI PM-to-PM Handover — 2026-12-31
+
+**Document ID:** LOCALAI-PM-HANDOVER-2026-12-31  
+**Record type:** Project Manager continuity, delivery status, decision and gate handover  
+**Prepared:** 2026-12-31  
+**Repository:** [ianbencher-hash/localai](https://github.com/ianbencher-hash/localai)  
+**Source cutoff:** Last PM continuity/handoff record dated 2026-12-28, supplemented by live repository and issue-state verification through 2026-12-31  
+**Status:** PM continuity record. This document records decisions and exact next gates; it does not itself authorize target-machine operations, installation, runtime/inference, campaign mutation, merge or release.
+
+---
+
+## 0. How to use this handover
+
+This document fills the continuity gap between the 2026-12-28 PM continuity reconstruction and the current 2026-12-31 RPG demonstrator work. It records the Design and Engineering material received after that point, reconciles the parallel workstreams, and names the exact current owner and next gate for each.
+
+Use the following evidence labels throughout:
+
+- **Verified in GitHub:** exact branch, commit, file, workflow, issue or PR metadata was fetched from the repository.
+- **Department-reported:** a Design, Implementation, Engineering or QC handoff states a result; it is attributed to that department and exact record.
+- **Owner-reported:** the Project Owner supplied a target observation or historical fact. It is not independently reproduced by PM.
+- **PM decision:** a scope, timeline or gate disposition recorded by PM.
+- **Not run / unknown:** no execution result is present. Do not infer a pass from source review, a green result on another SHA, or a package built for an earlier candidate.
+
+### 0.1 Authority hierarchy
+
+1. The Project Owner's latest explicit instructions and decisions.
+2. Current GitHub refs, exact commit/source content, issue comments, PR state and workflow evidence.
+3. The latest PM decision and this handover as a navigational summary.
+4. Target-machine evidence supplied by the owner, with its actual provenance and limitations.
+5. The 2026-12-28 PM continuity reconstruction and other historical context documents.
+6. Earlier assistant proposals, which are not authorization unless adopted by the owner or incorporated into a PM order.
+
+The live issue comments are controlling for the active gates. Re-fetch current refs before any later action. This file is a dated snapshot, not a substitute for exact-head verification.
+
+### 0.2 Previous PM-to-PM record and cutoff
+
+The last identified PM continuity reconstruction is:
+
+- File: Projects/LocalAI_MainProject/ASSESSMENTS/PM_CONTINUITY_ROLE_RECONSTRUCTION_AND_HANDOFF_DISCIPLINE_2026-12-28.md
+- Branch: pm-continuity-role-reconstruction-2026-12-28
+- Commit: 565a582d521ecddd249de8b1724699ab49d4d7bd
+- PR: [#21](https://github.com/ianbencher-hash/localai/pull/21), still OPEN / DRAFT / UNMERGED at the last check.
+
+Its central operating rule remains controlling: no department order being active does not mean PM has no active work. A department stops at its handoff; PM owns synthesis, timeline disposition, exact next assignment, review sequence and explicit gate state. PM should not use the user as a relay for routine PM coordination.
+
+The old PM_STATE snapshot dated 2026-12-26 is stale for this handover. Do not use it as the current status source. Current Issues #35, #40, #45 and #46 and their exact comments carry the more recent decisions.
+
+---
+
+## 1. Executive status — 2026-12-31
+
+The immediate LocalAI demonstrator remains an integrated LocalAI representation, not a Qwen-only RPG showcase. The RPG should ideally demonstrate the multi-legacy-model route where role specialization gives a measurable benefit, while Qwen3.6/RustingStrata remains an alternate single-model route. Both modes must share one RPG domain, event/state and interaction layer; only the generation adapters and backend-specific execution settings should differ.
+
+The current work divides into two independent active Option C streams:
+
+| Workstream | Current exact candidate | Current owner / gate | PM interpretation |
+|---|---|---|---|
+| Shared RPG core, dual-mode, controlled Windows CI | b84c7c7e4055907740e10ec390a98e5c1d4c1e56 | Engineering exact-head review requested | Implementation has completed the one-file workflow correction. No CI or package run yet. |
+| V0.1.6 abandoned-lease recovery | e5d48951ffb8b67a8d00af4ec730a4bac201354e | Implementation correction requested after Engineering CHANGES REQUESTED | KESTREL-01 mostly addressed; KESTREL-02 still blocks lease release correctness. No CI or package run for e5d. |
+| Earlier V0.1.6 package QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47, tag -02 | Independent QC, Issue #46 | This is a separate immutable source/package review. Do not silently retarget it to e5d. |
+| Player-Defined New Game | Design proposal in Issue #40 | Design complete; PM timeline disposition recorded | Accepted as the next post-shared-core RPG increment, deferred from the Jan 2 baseline. No implementation authority. |
+
+Other relevant state:
+
+- V0.1.5 source/package is accepted for the exact source and artifact recorded under PM Decision 116. This is not a target installation or product-quality certification.
+- The owner reports V0.1.2 is installed on the OMEN. Do not infer that V0.1.5 or V0.1.6 is installed.
+- PR #38 remains OPEN / DRAFT / UNMERGED at the protected V0.1.2 head.
+- PR #43 remains OPEN / DRAFT / UNMERGED at its protected V0.1.4 head.
+- No target installation, runtime/inference, campaign mutation, RAG operation, benchmark execution, merge or release has been performed as part of the current PM review.
+- The Jan 2, 2027 baseline target remains the planning target. Do not quietly shift it to January 3–4.
+
+---
+
+## 2. Overall demonstrator objective and product direction
+
+The Project Owner corrected the framing on 2026-12-31:
+
+- Goal: an as-good-as-practical integrated demonstration of LocalAI's capabilities.
+- RPG is a major visible end-to-end experience, not the entire product.
+- The preferred RPG showcase is multi-legacy-model orchestration when the assigned roles provide real quality value.
+- Qwen3.6/RustingStrata must remain a usable alternate single-model execution mode.
+- Both modes use the same campaign features, persistence, ledger/projection, interaction semantics, player-agency rules and validation. Backend-specific differences belong in adapters, runtime, model/role assignment and generation settings.
+- Do not treat the current Qwen-only enabling slice as the quality ceiling or as the complete overall roadmap.
+
+Source: [Issue #35, Project Owner correction #8245208166](https://github.com/ianbencher-hash/localai/issues/35#issuecomment-8245208166).
+
+### 2.1 RPG roadmap order
+
+The owner-confirmed order remains:
+
+1. Player-led New Game and generic identity.
+2. Tracking, append-only event logging, deterministic projection, Session Journal and shared Campaign Desk.
+3. Source-linked retrieval from accepted campaign facts and old events, before RAG is required.
+4. Optional multi-model role/profile assignment and serialized runtime switching after the state foundation is reliable.
+5. Legacy RPG conversation import, with original source preservation and user-reviewed canon conversion.
+6. Versioned campaign portability / export and import.
+7. RAG and setting/lore integration substantially later.
+
+The exact sequencing may be refined by PM as bounded work completes, but RAG/lore must not be pulled forward to solve basic campaign state or continuity. No access or changes to E:\RAG are authorized by this handover.
+
+Source: [Issue #40, owner reprioritization #8213942128](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8213942128).
+
+### 2.2 Jan 2 baseline discipline
+
+Jan 2 is the current baseline target, not an invitation to make every roadmap item a release blocker. Focus the demonstrator on the already-approved shared RPG core and existing integrated paths, and only claim the features that have passed their own evidence gates.
+
+The New Game increment below is explicitly outside that baseline. It is not to be inserted into the current implementation correction or workflow-only CI change.
+
+---
+
+## 3. Shared RPG core and dual-mode integration — Issue #40
+
+### 3.1 Design architecture accepted as the implementation basis
+
+Design's read-only source audit found:
+
+- The Qwen RPG campaign store is the best starting point for durable campaign state: UTF-8 append-only event journal, hash-chain verification, idempotent append, deterministic projection replay, evidence-backed proposals and explicit user confirmation.
+- The current PipelineRunner provides serial stages, stage-specific model binding, output contracts and provenance.
+- Existing Kestrel definitions are useful role-boundary examples but are closed-scenario pipelines, not a persistent campaign engine. Do not port the full Kestrel council into the first shared implementation.
+- The actual gap was shared campaign infrastructure and a common turn/result contract, not a second ledger or duplicated RPG domain system.
+
+PM accepted the architecture basis for one bounded implementation slice:
+
+- One canonical campaign store, event ledger and deterministic projection.
+- A runtime-neutral TurnRequest / TurnResult contract.
+- Separate Qwen and legacy generation adapters.
+- Shared read-only Campaign Desk and Session Journal views.
+- Mode/model/role/timing provenance outside authoritative campaign state.
+- Evidence validation and explicit confirmation remain authoritative for consequential state.
+- No campaign state mutation before a valid, confirmed transition.
+- Keep the first legacy path a bounded two-role serial pipeline, not a full multi-agent council.
+
+The matched docking-pass test scenario preserves the accounting distinction: the historic 9-credit meal plus a proposed 5-credit docking debit gives 14 credits of recorded movement, but the current absolute balance remains Unknown. The new debit remains a proposal and does not alter the canonical projection until player confirmation.
+
+Sources:
+- [Design audit #8245952828](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8245952828)
+- [PM accepted design basis #8246099838](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8246099838)
+
+### 3.2 Shared-core implementation candidate and Engineering PASS
+
+Implementation delivered the shared-core slice on branch:
+
+- Branch: rpg-demo-shared-core-dual-mode-2026-12-31
+- Exact candidate: b98f9da4ac6b881af39be66bc762961814f37e16
+- Direct parent: 0c0242c1d3c8a04c239656d5b2cae3dfb9b15256
+- Accepted V0.1.5 base: cd80101bcf431b4874c4c7ab9a7408eb96cd5fc1
+- Cumulative compare from V0.1.5: three commits ahead, zero behind, 16 changed paths.
+
+Engineering returned PASS for b98, resolving the structural RPG-CORE-05 defect in Store-LocalAIRpgStateProposal. The exact structural verification is recorded in [Engineering PASS #8256023518](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256023518).
+
+Important evidence limit: that was a source review only. Windows PowerShell 5.1 parsing, synthetic Qwen RPG and cross-mode tests, Actions CI and package build had not run at that point. The Engineering PASS on b98 does not extend to a later commit.
+
+### 3.3 PM preflight found the controlled CI trigger gap
+
+PM's preflight identified that the existing workflow was the right Windows acceptance path but could not safely produce the required fresh run from the new branch:
+
+- Workflow: .github/workflows/test-baseline-qwen-chat-rpg.yml
+- It uses exact-head checkout and asserts SOURCE_COMMIT_SHA.
+- It parses source under Windows PowerShell 5.1.
+- It runs Qwen chat/persistence tests and RPG campaign tests; the RPG suite invokes the cross-mode test.
+- It runs BaselineDemo package tests, builds the package and uploads the ZIP plus receipt.
+- The default branch did not contain this workflow, so the manual workflow_dispatch path was unavailable.
+- Existing push branch filters did not include the shared-core branch.
+- Parser coverage omitted the three new shared-core source files.
+- Path filters omitted the new Engine, PipelineRunner and Pipelines areas.
+- The prior package-only boundary check compared against an older Qwen baseline; it needed an explicit safe route for a workflow-only shared-core correction.
+
+PM issued a one-workflow-file-only correction order. No older protected branch was to be repointed to obtain a CI trigger.
+
+Source: [PM preflight / implementation order #8256232388](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256232388).
+
+### 3.4 Implementation return — current exact shared-core candidate
+
+Implementation has now returned the controlled CI correction:
+
+- Branch: rpg-demo-shared-core-ci-trigger-2026-12-31
+- Exact commit: b84c7c7e4055907740e10ec390a98e5c1d4c1e56
+- Parent: b98f9da4ac6b881af39be66bc762961814f37e16
+- Compare: one commit ahead, zero behind.
+- Changed paths: exactly one, .github/workflows/test-baseline-qwen-chat-rpg.yml (+61 / -15).
+- Workflow blob at this commit: 9e37da05102f437877f7a5c89428a0cea4601705.
+
+The implementation return reports these bounded changes:
+
+1. Preserves workflow_dispatch and both old branch filters; adds a tag push filter for rpg-shared-core-pm-ci-* and deliberately does not add a shared-core branch push trigger.
+2. Adds path coverage for LocalAI/Launcher/Engine/**, LocalAI/Launcher/Modules/PipelineRunner/** and LocalAI/Config/Pipelines/**.
+3. Adds explicit Windows PowerShell 5.1 parsing of RpgCampaignCore.ps1, RpgTurnContract.ps1 and RpgTurnAdapter.ps1.
+4. Parses Rpg_TwoRoleLegacy_v1.json and requires exactly two ordered stages: continuity_state_proposal, then narration_final_result. It also checks FinalOutputStageId.
+5. Preserves exact-head checkout/source SHA assertion, existing synthetic tests, BaselineDemo package tests/build, artifact name and ZIP/receipt output, permissions and the PR8 source-boundary guard.
+6. Makes the PM101 package-only boundary step event-aware. Existing branch/PR paths retain the original baseline and seven-path allowlist. The controlled shared-core tag compares against exact parent b98 and requires exactly one workflow-only commit, with no source/package files.
+
+GitHub compare and commit diff were independently fetched by PM and confirm the stated one-file ancestry and path count. This is not yet an Engineering decision.
+
+Implementation explicitly reports NOT RUN: YAML/workflow execution validation, Windows PowerShell 5.1 parser, synthetic tests, Actions CI and package build. No tag has been created or pushed.
+
+Source: [Implementation return #8256446063](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256446063).
+
+### 3.5 Next gate for shared-core work
+
+**Current owner: Engineering.**
+
+Engineering must independently review the exact b84 SHA, not b98, and return explicit PASS or CHANGES REQUESTED. Review the exact workflow correction, especially:
+
+- Valid push-tag trigger and event-specific behavior.
+- Exact source-head assertion and tag scope guard against parent b98.
+- Preservation of the old PM101/branch behavior and protected baseline immutability.
+- Parser list coverage and correct paths.
+- Two-stage JSON schema/order/final-output assertion.
+- Retention of all existing test, package, artifact and permission behavior.
+- No unexpected changes outside the workflow file.
+
+Only after fresh Engineering PASS may PM create and push the controlled tag:
+
+- Planned tag: rpg-shared-core-pm-ci-20261231-01
+- It must resolve to exact approved commit b84, or to whatever exact single-child replacement is subsequently reviewed and passed.
+- Trigger the workflow from that controlled tag.
+- Verify run event, tag ref, exact head SHA, all job steps, Windows PowerShell 5.1 parser result, chat/persistence tests, RPG and cross-mode tests, package tests, package builder, artifact upload and ZIP/receipt correspondence.
+- PM then performs the exact-head package/artifact audit and records explicit PASS or CHANGES REQUESTED.
+- Independent QC is commissioned only after PM PASS and must inspect that exact source/package.
+- PM final disposition follows QC.
+
+Do not push the tag or trigger CI before Engineering PASS. There is no CI/test/package PASS yet for b84.
+
+---
+
+## 4. V0.1.6 abandoned interactive-lease recovery — Issue #45
+
+This is a separate Qwen interactive lease/conversation recovery defect. It is not a RustingStrata server-crash diagnosis, a 64K unsupported finding, or a resource exhaustion result.
+
+### 4.1 Original owner-observed incident and exact identity
+
+The Project Owner reported that RustingStrata 1.8.9 was started once; an RPG request was followed by an ordinary chat request; both were refused with BlockedUnresolved; the LocalAI client was exited only after those refusals; and the RustingStrata server remained running until it was stopped with Ctrl+C.
+
+The supplied global lease state and event journal identified the original unresolved request:
+
+- LeaseId: 73dd75f8706b4ac5bfd8ace95a214e5c
+- Original RequestId: 911f413bd7ce4892acd81b21b0615324
+- Original ConversationId: b1873b4f25db4176835b06c98f5abcf8
+- DispatchId: c651178a532445f8b1271bfa6eacf8a3
+- OwnerPid / OwnerThreadId: 14280 / 16
+- Outcome: OutcomeUnknown
+- No durable response SHA, no HTTP terminal status or terminal timestamp.
+
+The journal contained three separate LeaseOutcomeUnknownAfterOwnerExit records for that same original request. Repeated recovery must not append another duplicate.
+
+The earlier request in the same conversation, RequestId bd61971c880b42a09d92aaca6ab2a866, has a durable HTTP 200 response, finish_reason stop, 5,703 completion tokens and a response hash. It must not be treated as terminal evidence for the later unresolved request.
+
+Two later blocked requests are different identities and were rejected before dispatch:
+
+- RPG trigger: ConversationId f1d68130a5af497185820747975359c8; RequestId 8029cd90e0a64ced868d01e4e07b890a.
+- Ordinary chat trigger: ConversationId 4cdab70fb5584f0aaa863f01f648d91a; RequestId b852d068a62440de8f11c42297d6ef97.
+
+Neither trigger request is the original lease owner. The original unresolved lease is tied to ordinary chat conversation b1873..., not automatically to the later RPG campaign.
+
+The owner evidence does not support a RustingStrata server exit, a 64K context failure, or resource exhaustion. The source defect is in the client-side interactive lease lifecycle and durable conversation recovery.
+
+### 4.2 V0.1.6 accepted package and independent QC track
+
+An earlier V0.1.6 exact source/package candidate completed Engineering and PM source/package acceptance:
+
+- Accepted source SHA: 28a505138fb5a8f37846adf3ee8cac156d3ede47
+- Branch: v016-kestrel-fixture-line-ending-20261231
+- Engineering PASS: Issue #45 comment #8254555144
+- Controlled annotated tag: v0.1.6-pm-ci-20261231-02
+- Actions run: #52969327754, event push, exact tag and exact head SHA, conclusion success.
+- Artifact: #18332156083, RPG_Response_Budget_Qwen36_Kit_v0.1.6.
+- Outer artifact: 122,313 bytes; SHA-256 2f3566a4915e21bb275c2268676bb7f7de98c57c6ca195260353c9c49ed4cc7a.
+- Inner package ZIP: 119,565 bytes; SHA-256 a5fcd43dfde07e655c9de989a56f16a2a4becf0beba3d3c1b14ba4ef475886d.
+- Test results: Windows PowerShell 5.1 parse PASS; Kestrel fixture guard PASS; chat/persistence 257 assertions; RPG campaign 100 assertions; package tests 664 assertions; hash-closed build and artifact upload PASS.
+- Manifest PackageId/version: LOCALAI_RPG_RESPONSE_BUDGET_QWEN36_V016 / 0.1.6.
+- Manifest SourceCommit binds to exact 28a SHA. Eight payload and six support entries matched manifest/receipt and source hashes under the package normalization rules.
+
+PM recorded source/package PASS at [Issue #45 comment #8254889815](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8254889815). This is not target installation approval, runtime/inference qualification, merge or release.
+
+Independent QC was commissioned in [Issue #46](https://github.com/ianbencher-hash/localai/issues/46) against exactly source 28a, tag -02, run #52969327754 and artifact #18332156083. At the latest status refresh on 2026-12-31, Issue #46 remained open and had no QC return comment.
+
+**Do not alter or redirect this QC pin.** The exact accepted source/artifact is one review track; the later branch head below is another.
+
+### 4.3 Newer candidate e5d and Engineering's KESTREL-02 finding
+
+The branch subsequently advanced to a newer Implementation candidate:
+
+- Branch: v016-kestrel-fixture-line-ending-20261231
+- Current candidate reviewed: e5d48951ffb8b67a8d00af4ec730a4bac201354e
+- Direct parent: 36daaa51ab04e08c33bd4282cede0ba2d1de0cd0
+- Parent compare: one commit ahead, zero behind, exactly three changed paths:
+  - LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1
+  - Tests/Baseline/Qwen36LeaseWorker.ps1
+  - Tests/Baseline/Test-Qwen36ChatPersistence.ps1
+
+Engineering CHANGES REQUESTED is recorded at [Issue #45 comment #8256212612](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8256212612).
+
+Engineering's assessment:
+
+- KESTREL-01's primary correction appears addressed: pre-dispatch catch writes the exact RequestRejectedBeforeDispatch conversation event and restores Active metadata while the original lease mutex is still owned; it verifies the rejection record and Active metadata before completing/releasing the lease.
+- A persistence failure leaves the global lease Acquired rather than freeing it.
+- The new worker tests cover interruption after conversation rejection/metadata persistence and failure during the metadata Active write.
+- Those tests exist in source but have NOT been executed for e5d.
+
+**Blocking finding KESTREL-02:** Set-Qwen36ConversationStatus writes conversation.json first and then appends ConversationStatusChanged to events.jsonl. If the metadata atomic write succeeds but the Active status-event append fails, metadata can read Active while the append-only journal still ends at RequestPending. Abandoned-owner recovery then sees Active metadata and skips the status helper; it can release the global lease without repairing the missing Active status event.
+
+Required behavior is a recoverable and verifiable pair:
+1. Before lease release, verify exactly one matching RequestRejectedBeforeDispatch event.
+2. Verify metadata Status=Active and LastRequestId equals the exact request.
+3. Verify exactly one matching ConversationStatusChanged event with Status=Active and the same RequestId.
+4. In abandoned-owner recovery, repair one missing matching Active event before releasing the lease.
+5. Reject duplicate or contradictory status history.
+6. Inject failure after metadata persistence but before the matching Active status-event append; prove exact-once repair before release.
+7. On ambiguity or persistence failure, fail closed; the lease remains acquired/blocked.
+
+### 4.4 Current PM disposition and Implementation order
+
+PM accepted Engineering's CHANGES REQUESTED and returned this exact candidate to Implementation in [Issue #45 comment #8256434847](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8256434847).
+
+Implementation may create one normal child commit from exact e5d on the same branch. Permitted paths only:
+
+- LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1
+- LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineConversationStore.ps1
+- LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1
+- Tests/Baseline/Qwen36LeaseWorker.ps1
+- Tests/Baseline/Test-Qwen36ChatPersistence.ps1
+
+No workflow, tag, package, manifest, installer, rollback, runtime, target, campaign or RAG change. A sixth path is outside authority; Implementation must stop and ask PM before touching it. No amend or force rewrite.
+
+Implementation must return exact SHA, parent, one-commit compare, complete changed-path list, focused diff and a KESTREL-02 evidence map. Then stop for a fresh independent Engineering review of that exact new SHA. Neither Engineering's earlier PASS for 28a nor its review of e5d extends to a new correction commit.
+
+### 4.5 Remaining Option C sequence for this stream
+
+Implementation correction → fresh Engineering exact-head PASS → PM-controlled exact-head Windows PowerShell 5.1 CI/package run → PM exact artifact/package audit and PASS → fresh independent QC on that exact new source/package → final PM disposition.
+
+The Issue #46 QC of source 28a may finish independently, but its report cannot stand in for the QC review of any later KESTREL-02-corrected package. Keep the two review tracks separately pinned.
+
+No target-side retry, inference, installation, runtime restart, conversation/campaign mutation, RAG, benchmark rerun, merge or release is authorized by these source-review assignments.
+
+---
+
+## 5. Player-Defined New Game and Campaign Setup — Design submission and PM timeline decision
+
+### 5.1 Design finding
+
+Design identified remaining Dalen-specific assumptions in the current shared-core candidate at b98:
+
+- New campaign creation seeds the historic Dalen / Ord Mantell meal by default.
+- TurnRequest defaults ActorId to Dalen.
+- Qwen New Campaign menu asks only for campaign name before opening the console.
+- The legacy two-role pipeline retains Dalen-specific instructions/assumptions.
+
+These are structural defaults, not merely missing menu fields. A mode-start improvement must align campaign identity, initial state and model-facing contracts.
+
+Source locations submitted by Design:
+- RpgCampaignCore.ps1, campaign creation around lines 588–600.
+- RpgTurnContract.ps1, ActorId default around lines 4–8.
+- Qwen36BaselineRpg.ps1, New Campaign menu path.
+- Rpg_TwoRoleLegacy_v1.json.
+- RpgTurnAdapter.ps1.
+
+### 5.2 Proposed bounded New Game increment
+
+Design proposes one shared setup flow with optional fields and unrestricted text:
+
+- World: setting, genre, tone, premise, canon/alternate-continuity boundaries.
+- Player character: name, background, occupation, abilities and starting condition.
+- Starting situation: location, in-world date/time and immediate circumstances.
+- Loadout/resources: equipment, inventory, explicit starting funds/resources and units.
+- Companions: identities, relationships and individual knowledge.
+- GM instructions: small campaign-specific guidance/preferences.
+
+Free text remains first-class; no fixed universe, protagonist or character template is forced.
+
+The proposed canon boundary is explicit:
+
+1. Collect fields and allow review/edit.
+2. Display the proposed initial campaign before it becomes canon.
+3. Only player confirmation appends an initial event such as CampaignSetupConfirmed.
+4. Build the projection deterministically from that event.
+5. Unknown/blank fields remain Unknown. The model does not invent starting location, balance, inventory, abilities, companions, history or facts.
+6. Starting resources carry only explicitly supplied values and units. Do not assume every setting uses credits or that an absent balance is zero.
+
+Design also recommends one compact shared GM instruction baseline for both adapters, separate from authoritative campaign facts. Campaign-specific guidance supplements it. General response-style personalization stays outside the RPG campaign prompt. No additional model or elaborate preference engine is warranted.
+
+### 5.3 PM disposition and timeline
+
+PM recorded the decision at [Issue #40 comment #8256435509](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256435509):
+
+**Accepted as the next standalone post-shared-core RPG increment; explicitly deferred out of the Jan 2 baseline. No implementation authorization is implied.**
+
+Timeline and scope controls:
+
+- Keep the current shared-core dual-mode candidate and its workflow-only CI correction on their existing Option C path.
+- Do not fold New Game fields, defaults, prompts, schema, or setup events into the workflow correction or the active shared-core candidate.
+- After the shared-core candidate reaches final PM disposition, schedule New Game as its own increment with its own implementation branch and Option C gates.
+- The V0.1.6 lease recovery stream may continue independently; it is not merged into New Game.
+- Reuse the one shared campaign/event/projection authority and common TurnRequest/TurnResult contract. Qwen and legacy are adapters over the same canonical setup.
+- Preserve the existing Dalen campaign as a compatibility and regression fixture. Do not rewrite it.
+
+Deferred from New Game: RAG/lore, legacy transcript import, campaign portability, dynamic role selection, autonomous NPC/faction scheduling, full council expansion, launcher redesign and modifications to actual campaign data.
+
+Design may stop after its submission. A separate PM implementation order is required after the shared-core final disposition and refreshed exact-source preflight.
+
+---
+
+## 6. Accepted baseline, prior packages and protected PRs
+
+### 6.1 V0.1.5 source/package acceptance
+
+PM Decision 116 accepted V0.1.5 source/package only:
+
+- Source branch: rpg-demo-v0.1.5-interaction-fidelity-2026-12-30
+- Exact source SHA: cd80101bcf431b4874c4c7ab9a7408eb96cd5fc1
+- Artifact: #18289090115, RPG_Response_Budget_Qwen36_Kit_v0.1.5
+- Workflow: #52865409807, exact-head post-Engineering workflow_dispatch.
+- Tests: 225 chat + 84 RPG + 540 package assertions = 849 PASS.
+- Outer artifact hash: e6b26a12a0eb510f2fbc2abeddcea32b86e592727a2e9b083c9a9295b5d8d57e.
+- Inner package hash: 0289e9957e5f8f7029f92366ad59e2fab7bb481d88d3c3f35fcb4990585b9a0d.
+- Receipt hash: 6a8571e1b7fdf35bcc80bd554ff05b111ac0667cde73bf12e101b58e1c18fa69.
+
+The accepted source/package gate does not equal target installation, 128K/KV qualification, product-quality certification, merge or release.
+
+Full disposition: [Issue #35, PM Decision 116 #8238943589](https://github.com/ianbencher-hash/localai/issues/35#issuecomment-8238943589).
+
+### 6.2 Protected PRs and prior baseline records
+
+- PR #38: OPEN / DRAFT / UNMERGED, branch baseline-qwen-chat-rpg-2026-12-30-pkgroot-fix, head 09503076bada039b07859c9eec296a0dc9e77e11. This is a protected V0.1.2 branch. Do not repoint it or use it as a CI trigger workaround.
+- PR #43: OPEN / DRAFT / UNMERGED, branch baseline-rpg-response-budget-qwen-settings-2026-12-30, head aa11ec2057e3bfce8af04063533e8d49ab11c67. This is the protected V0.1.4 head. Do not modify, merge or repurpose it.
+- PR #21: the earlier PM continuity reconstruction, OPEN / DRAFT / UNMERGED. Leave it unchanged; this document is a separate newer handover.
+- Accepted V0.1.5 source and artifact remain immutable.
+- V0.1.6 -01 failure evidence and -02 accepted package evidence remain separate and must not be overwritten.
+
+Do not repoint old branch refs to trigger CI. Use only the new tag-triggered workflow path approved for the shared-core candidate after its fresh Engineering PASS.
+
+---
+
+## 7. Qwen context / KV qualification — Issue #42
+
+The complex-RPG target remains 131,072 tokens (128K); 65,536 tokens is an intermediate/fallback tier. This workstream remains subordinate to lease recovery and fresh resource admission.
+
+### 7.1 Evidence correction: 64K has completed a generation
+
+A supplied persisted conversation journal verifies one successful 65,536-token generation:
+
+- Context: 65,536 / CTX65536; one slot.
+- Input and prompt: 1,701 tokens; prompt parity passed.
+- Effective max_tokens: 32,768.
+- Thinking budget: 16,384.
+- Minimum visible response: 1,024; visible allowance: 16,384.
+- Template reserve: 384; safety margin: 192; budget fit passed.
+- HTTP 200; finish_reason stop; completion 5,703 tokens; visible content was nonempty.
+- Elapsed 215.21 seconds.
+- Response hash: e9e3073ed2bf0495c73794fe1d50a57a85855ea9862be6441fe01fb0ad913e.
+
+This proves one completed generation at 64K in the supplied record. It does not qualify the complete 64K profile or prove repeated reliability, and the event does not record the effective sampler fields or explicit preserve_thinking value.
+
+The response itself was a closed-world fidelity failure: it introduced unsupported decisive facts into the scene. Treat it as a technical success and a useful raw-single-model control, not a semantic quality PASS.
+
+The later unresolved request is RequestId 911f413bd7ce4892acd81b21b0615324 in the same prior ordinary-chat conversation. It must not be confused with the earlier successful 64K request.
+
+Source: [Issue #42, PM evidence correction #8245489166](https://github.com/ianbencher-hash/localai/issues/42#issuecomment-8245489166).
+
+### 7.2 Current qualification status
+
+- 64K: at least one durable completed generation is demonstrated; full profile qualification remains incomplete.
+- 128K: intended primary profile, not qualified.
+- No resource-exhaustion diagnosis is established by the most recent lease incident.
+- PM previously prioritized Issue #45 before resuming Issue #42. Do not resume 64K/128K target testing until the lease recovery gate and fresh admission checks are complete.
+- No context/KV changes, runtime upgrades or model downloads are authorized by this handover.
+
+---
+
+## 8. Other workstreams and scope separation
+
+- Issue #39: original empty-visible-response / context diagnosis. Its early source findings led into Issue #41 and V0.1.5 budget/streaming corrections. Do not treat its early V0.1.2 conclusions as the current source acceptance state.
+- Issue #41: RPG response-budget and Qwen settings work culminating in V0.1.5 acceptance. Keep the exact V0.1.5 accepted source/artifact immutable.
+- Issue #44: QC record for the earlier response-budget candidate. Its historical conditional pass was followed by corrections and final V0.1.5 acceptance under PM Decision 116.
+- Issue #37: post-baseline roadmap. Its older v0.1.1 target-validation status and Jan 3–4 target references are stale for the current immediate milestone. Use current issue comments and owner direction.
+- First-RC / ProcessBroker / HGC / P6-B / T36 work remains separately compartmentalized. Do not pull it into the RPG shared-core or V0.1.6 recovery work unless a distinct PM order says so.
+- The legacy Standalone Workbench, benchmark campaigns, Qwen4, RAG and unrelated projects remain distinct. An RPG demonstrator priority does not authorize changes to those workstreams.
+
+---
+
+## 9. Hard boundaries and preservation
+
+Unless a later explicit order changes them, preserve:
+
+1. Accepted V0.1.5 source/package and its exact artifact evidence.
+2. Protected PR #38 and PR #43 heads and their branch refs.
+3. PR #21's existing handover branch and DRAFT PR state.
+4. V0.1.6 -01 failure evidence, -02 tag/run/artifact and its independent QC assignment.
+5. The Dalen campaign and all other existing campaign/conversation records.
+6. Target model/runtime files, RustingStrata/KoboldCpp services, Open WebUI data and benchmark history.
+7. RAG collections and E:\RAG.
+8. The First-RC/P6-B/T36 branches, flags, PRs and review state.
+9. OMEN Gaming Hub, drivers, BIOS, fan policy, global PATH and Windows power settings.
+
+Prohibited without a separate owner/PM order: target install/rollback, runtime start/stop, model load, inference/generation, campaign/conversation repair or migration, benchmark queue/run changes, RAG access or modification, model downloads, context/KV/sampler changes, merge or release.
+
+All source and workflow changes described above are GitHub-side work. They do not establish successful target installation or local runtime behavior.
+
+---
+
+## 10. Current action register
+
+| ID | Work / owner | Exact pin | Next required action | Stop condition |
+|---|---|---|---|---|
+| A | Shared RPG core — Engineering | b84c7c7e4055907740e10ec390a98e5c1d4c1e56; parent b98f9da4ac6b881af39be66bc762961814f37e16 | Independent exact-head review; explicit PASS or CHANGES REQUESTED | Stop at Engineering result. No tag/CI before PASS. |
+| B | V0.1.6 KESTREL-02 — Implementation | e5d48951ffb8b67a8d00af4ec730a4bac201354e; parent 36daaa51ab04e08c33bd4282cede0ba2d1de0cd0 | Implement exact-once Active status-event verification/repair in five permitted paths; hand exact child SHA to Engineering | Stop for fresh Engineering review. No PM CI/package or QC yet. |
+| C | V0.1.6 earlier package — Independent QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47; tag -02; run #52969327754; artifact #18332156083 | Complete only the exact Issue #46 scope and report PASS / CONDITIONAL PASS / BLOCKED | Do not retarget to e5d or authorize install/release. |
+| D | New Game — PM roadmap / future Implementation | Design handoff 2026-12-31; PM disposition #8256435509 | No implementation now. After shared-core final disposition, PM performs fresh source preflight and issues separate bounded implementation order | Do not add to Jan 2 or current shared-core corrections. |
+| E | Qwen context/KV — PM hold | Issue #42; one verified 64K completion, 128K target unqualified | Resume only after lease recovery disposition and new admission checks | No inference/context/KV changes while held. |
+| F | Integrated Jan 2 baseline — PM | Owner direction and latest PM status | Prioritize only work that can clear the exact Option C gates in time; report actual demonstrated capabilities | Do not re-date or claim incomplete components as delivered. |
+
+---
+
+## 11. Next PM responsibilities
+
+1. Track Engineering's exact review of shared-core workflow commit b84. If PASS, create/push the named controlled tag only after verifying the branch still points to the exact reviewed SHA, then audit the resulting Windows run and package.
+2. Track the KESTREL-02 Implementation return on Issue #45. Re-fetch its exact source commit and compare before commissioning fresh Engineering review.
+3. Keep QC Issue #46 open on its original immutable 28a / -02 / run / artifact scope. Record its actual verdict when returned.
+4. After shared-core source/package review, PM should decide whether the shared RPG slice is accepted for the demonstrator and whether any target-side validation is separately authorized.
+5. Only after that final disposition should PM schedule the player-defined New Game increment. Do not let the design's visible value disguise its larger cross-adapter persistence/test surface.
+6. Keep Issue #42 paused until the lease-recovery gate and fresh target-admission conditions are satisfied.
+7. Refresh this handover or create a successor when any exact candidate, review verdict, timeline decision or authority boundary changes.
+
+PM owns these follow-through actions even when no department is currently implementing.
+
+---
+
+## 12. Source and evidence register
+
+### PM continuity and authority
+- [Previous PM continuity reconstruction, PR #21](https://github.com/ianbencher-hash/localai/pull/21)
+- [Owner overall demonstrator correction #8245208166](https://github.com/ianbencher-hash/localai/issues/35#issuecomment-8245208166)
+- [PM baseline acceptance, Decision 116 #8238943589](https://github.com/ianbencher-hash/localai/issues/35#issuecomment-8238943589)
+
+### Shared RPG core / New Game
+- [Issue #40 — RPG vNext design and implementation](https://github.com/ianbencher-hash/localai/issues/40)
+- [Owner roadmap order #8213942128](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8213942128)
+- [Design shared-core audit #8245952828](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8245952828)
+- [PM accepted shared-core architecture #8246099838](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8246099838)
+- [Engineering PASS on b98 #8256023518](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256023518)
+- [PM workflow preflight/order #8256232388](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256232388)
+- [Implementation workflow-only return #8256446063](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256446063)
+- [PM New Game timeline disposition #8256435509](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8256435509)
+
+### V0.1.6 abandoned-lease recovery
+- [Issue #45 — abandoned lease recovery](https://github.com/ianbencher-hash/localai/issues/45)
+- [Engineering PASS / transcript line-ending correction #8254555144](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8254555144)
+- [PM V0.1.6 source/package PASS #8254889815](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8254889815)
+- [Implementation KESTREL-01 return #8256155893](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8256155893)
+- [Engineering KESTREL-02 CHANGES REQUESTED #8256212612](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8256212612)
+- [PM return to Implementation #8256434847](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8256434847)
+- [Independent QC Issue #46](https://github.com/ianbencher-hash/localai/issues/46)
+
+### Qwen profile qualification
+- [Issue #42 — Qwen context/KV qualification](https://github.com/ianbencher-hash/localai/issues/42)
+- [PM verified 64K generation evidence #8245489166](https://github.com/ianbencher-hash/localai/issues/42#issuecomment-8245489166)
+- [Issue #35 PM Decision 118 — lease recovery before context qualification #8240234637](https://github.com/ianbencher-hash/localai/issues/35#issuecomment-8240234637)
+
+### Protected records
+- [PR #38 — protected V0.1.2 package correction](https://github.com/ianbencher-hash/localai/pull/38)
+- [PR #43 — protected V0.1.4 source head](https://github.com/ianbencher-hash/localai/pull/43)
+
+---
+
+**Handover complete.** The next owner is explicitly named in the action register. PM retains responsibility for the review sequence, timeline, reconciliation and final dispositions.
