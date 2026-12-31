@@ -129,7 +129,14 @@ try{
                 $state.TotalCalls=[int]$state.TotalCalls+1
                 $state.LastPath=[string]$Path
                 $state.LastEventType=[string]$EventType
-                $state.LastStatus=if($null -ne $Data.PSObject.Properties['Status']){[string]$Data.Status}else{''}
+                $statusValue=$null
+                if($Data -is [System.Collections.IDictionary]){
+                    if($Data.Contains('Status')){$statusValue=$Data['Status']}
+                }elseif($null -ne $Data){
+                    $statusProperty=$Data.PSObject.Properties['Status']
+                    if($null -ne $statusProperty){$statusValue=$statusProperty.Value}
+                }
+                $state.LastStatus=if($null -ne $statusValue){[string]$statusValue}else{''}
                 if([string]::Equals($Path,[string]$state.TargetPath,[StringComparison]::OrdinalIgnoreCase)){
                     $state.TargetPathCalls=[int]$state.TargetPathCalls+1
                     if($EventType -ceq 'ConversationStatusChanged' -and $state.LastStatus -ceq 'Active'){
