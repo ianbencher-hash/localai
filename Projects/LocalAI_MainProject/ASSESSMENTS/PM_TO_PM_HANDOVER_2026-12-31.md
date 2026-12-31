@@ -860,6 +860,30 @@ If tag -02 exists locally/remotely or points elsewhere, stop; no force, overwrit
 
 Tag -01/run #53018195803 and all prior tag/run failures remain immutable. Issue #46 remains on its original immutable 28a / tag -02 / run / artifact QC pin; QC stays closed.
 
+
+### 4.25 Diagnostic tag -02 / run #53020298652 — diagnostic validation PASS
+
+Project Owner pushed the single annotated tag authorized in PM comment #8262704197. PM independently verified:
+
+- Tag: `kestrel-v016-diagnostic-20261231-02`.
+- Annotated tag object: `8c2c2ccdad9ef371360c7ba03f5882dbac55f74f`.
+- Dereferenced target: exact `04deebf5865586a08999cb3b46e15ad7cdef84bd`.
+- Run: [#53020298652](https://github.com/ianbencher-hash/localai/actions/runs/53020298652), event `push`, workflow ID `475974055`, workflow `.github/workflows/test-rpg-demo-v016-diagnostic.yml`, head ref exact tag, head SHA exact 04deebf.
+- Job `windows-powershell-51`: completed, conclusion `success`.
+
+The runner printed exact checkout SHA `04deebf5865586a08999cb3b46e15ad7cdef84bd`. All diagnostic stages passed:
+1. Checkout/trigger SHA equality.
+2. Windows PowerShell 5.1 parser.
+3. Kestrel fixture provenance/transcription guard: expected and actual 3,840 bytes; SHA-256 `855e0fc186fe2ee438bfb5334070ceec63184020dd08a791472397fe78c290c7`.
+4. Chat/persistence synthetic suite: `BASELINE QWEN36 CHAT/PERSISTENCE TESTS PASS`, `BASELINE_ASSERTION_COUNT: 320`.
+5. RPG campaign synthetic suite: `BASELINE QWEN36 RPG CAMPAIGN TESTS PASS`, `RPG_ASSERTION_COUNT: 100`.
+
+The same-ConversationId recovery child returned exit code 0. Other worker error diagnostics in the log are expected injected fault paths covered by the test suite; the parent chat/persistence suite completed successfully. GitHub reports zero artifacts. The diagnostic workflow contains no package-test, package-build or artifact-upload stages; no installer, target, runtime/inference, RAG or campaign operation occurred.
+
+PM recorded **diagnostic-only PASS** in [Issue #45 comment #8262800742](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262800742). This verifies the corrected source against the existing isolated Windows parser, provenance guard, 320 chat/persistence assertions and 100 RPG campaign assertions. It is not package/build/artifact acceptance, installer or target acceptance, local OMEN runtime/inference validation, live campaign mutation, RAG validation, release readiness or QC.
+
+No rerun or third diagnostic tag is authorized. Diagnostic tag -01/run #53018195803 and diagnostic tag -02/run #53020298652 remain immutable evidence. The earlier numbered package-CI tags/runs, including package tag `v0.1.6-pm-ci-20261231-02` and its original QC pin, remain separate and unchanged. Issue #46 remains on its original immutable source/tag/run/artifact assignment; QC stays closed pending a separately authorized package/source acceptance gate and exact QC scope.
+
 ---
 ## 5. Player-Defined New Game and Campaign Setup — Design submission and PM timeline decision
 
@@ -1029,7 +1053,7 @@ All source and workflow changes described above are GitHub-side work. They do no
 | ID | Work / owner | Exact pin | Next required action | Stop condition |
 |---|---|---|---|---|
 | A | Shared RPG core — Implementation | Failed tag/run: `rpg-shared-core-pm-ci-20261231-01` / #52988323239 at b84 | One child from b84, exactly two paths (RpgCampaignCore.ps1 syntax correction + workflow tag-guard update); return exact head for Engineering | No new tag/CI until fresh Engineering PASS. Preserve failed -01 run. |
-| B | V0.1.6 KESTREL recovery — Project Owner / PM | Candidate `04deebf5865586a08999cb3b46e15ad7cdef84bd`; Engineering PASS #8262672854; PM exact-head PASS / one-tag authorization #8262704197 | Project Owner to push exactly one annotated tag `kestrel-v016-diagnostic-20261231-02` at exact 04deebf; PM then audits the single Windows diagnostic run and preserves all prior failures | No second tag, rerun, package/build/artifact, target/runtime/inference, campaign, RAG, release or QC without a new PM decision. Preserve tag -01/run #53018195803 and prior failures. Issue #46 remains on original pin. |
+| B | V0.1.6 KESTREL recovery — PM diagnostic validation complete | Corrected candidate `04deebf5865586a08999cb3b46e15ad7cdef84bd`; Engineering PASS #8262672854; diagnostic tag `kestrel-v016-diagnostic-20261231-02`; run #53020298652 PASS; PM diagnostic disposition #8262800742 | Preserve exact source and successful diagnostic evidence. Any next package/source acceptance gate or QC scope requires a separate PM decision and authorization. | No rerun or third diagnostic tag. No package/build/artifact, target/runtime/inference, live campaign, RAG, release or QC action without separate authorization. Preserve diagnostic tag -01/run #53018195803 and all earlier failures; Issue #46 remains on its original package source/tag/run/artifact pin. |
 | C | V0.1.6 earlier package — Independent QC | 28a505138fb5a8f37846adf3ee8cac156d3ede47; tag -02; run #52969327754; artifact #18332156083 | Complete only the exact Issue #46 scope and report PASS / CONDITIONAL PASS / BLOCKED | Do not retarget to 440b or authorize install/release. |
 | D | New Game — PM roadmap / future Implementation | Design handoff 2026-12-31; PM disposition #8256435509 | No implementation now. After shared-core final disposition, PM performs fresh source preflight and issues separate bounded implementation order | Do not add to Jan 2 or current shared-core corrections. |
 | E | Qwen context/KV — PM hold | Issue #42; one verified 64K completion, 128K target unqualified | Resume only after lease recovery disposition and new admission checks | No inference/context/KV changes while held. |
@@ -1040,7 +1064,7 @@ All source and workflow changes described above are GitHub-side work. They do no
 ## 11. Next PM responsibilities
 
 1. Track the shared-core correction from exact b84 through fresh Engineering PASS. After that, PM creates `rpg-shared-core-pm-ci-20261231-02` at the exact passed child SHA and audits the full Windows/cross-mode/BaselineDemo package run.
-2. Candidate 244 / tag -10 / run #53007994083 and tag -11 / run #53015132700 remain immutable failure evidence. Candidate 4418 fixed the test-worker optional-property defect. Candidate cb0627d added the isolated tag-only diagnostic workflow; its first run under tag `kestrel-v016-diagnostic-20261231-01` (#53018195803) passed checkout SHA, Windows PowerShell 5.1 parser, Kestrel provenance/transcription guard and the corrected worker path, then failed chat/persistence because the status-history validator rejected a legitimate `OutcomeUnknown` event. RPG synthetic did not execute; no package/build/artifact stages or artifacts. Implementation corrected the validator in exact child `04deebf5865586a08999cb3b46e15ad7cdef84bd`; Engineering PASS #8262672854. PM independently verified exact parent cb0627d, one commit/zero behind, exactly one changed source file, correct lifecycle and fail-closed checks, no Actions run/status, and old tag -01 still targets cb0627d. PM exact-head PASS and authorized exactly one new annotated tag `kestrel-v016-diagnostic-20261231-02` at exact 04deebf (#8262704197). Project Owner pushes that one tag; PM then audits the diagnostic run. No third tag, rerun, package/build/artifact, target/runtime/inference, campaign, RAG, release or QC authorization. Preserve tag -01/run #53018195803 and all prior failure evidence; Issue #46 remains on its original pin.
+2. Preserve candidate 244 / package tag -10 / run #53007994083, package tag -11 / run #53015132700, diagnostic tag `kestrel-v016-diagnostic-20261231-01` / run #53018195803 and all earlier failure evidence immutably. The corrected status-history validator is exact candidate `04deebf5865586a08999cb3b46e15ad7cdef84bd`, with Engineering PASS #8262672854 and PM exact-head PASS #8262704197. The single authorized diagnostic tag `kestrel-v016-diagnostic-20261231-02` was pushed and verified at exact 04deebf. Windows diagnostic run #53020298652 completed successfully: exact checkout SHA, Windows PowerShell 5.1 parser and Kestrel provenance/transcription guard passed; chat/persistence passed 320 assertions; RPG campaign passed 100 assertions; no artifacts or package/build/upload stages. PM recorded diagnostic-only PASS #8262800742. This is not package/build/artifact acceptance, target/runtime/inference acceptance, release or QC. No rerun or third diagnostic tag is authorized. Any next package/source acceptance gate or QC scope requires a separate PM decision and explicit authorization. Preserve Issue #46's original package source/tag/run/artifact pin; QC remains closed.
 3. Preserve controlled failure evidence including tag -10 / run #53007994083, in addition to the earlier failed tag/run sequence. Do not retag a failed candidate or treat skipped package stages as passes.
 4. Keep QC Issue #46 open on its original immutable 28a / -02 / run / artifact scope. Record its actual verdict. Commission new QC for the corrected KESTREL-02 exact source and generated artifact only after a later exact-head Windows CI/package PASS and PM PASS.
 5. Keep the two CI/package workstreams separate: different source branches, tag prefixes, workflows, tests and artifacts. Reconcile both results without combining source or QC pins.
@@ -1130,6 +1154,8 @@ PM owns these follow-through actions even when no department is currently implem
 - [PM exact-tag/run assessment and bounded status-history correction order #8262467708](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262467708)
 - [Engineering PASS on exact status-history correction #8262672854](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262672854)
 - [PM exact-head PASS and second diagnostic tag authorization #8262704197](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262704197)
+- [PM diagnostic-only PASS — tag -02 / run #53020298652 #8262800742](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8262800742)
+- [Successful diagnostic-only Windows Actions run #53020298652](https://github.com/ianbencher-hash/localai/actions/runs/53020298652)
 - [Diagnostic-only Windows Actions failure run #53018195803](https://github.com/ianbencher-hash/localai/actions/runs/53018195803)
 - [PM conditional approval / diagnostic-only workflow gate #8261246718](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8261246718)
 - [V0.1.6 tag -08 failed Windows push run #53001030910](https://github.com/ianbencher-hash/localai/actions/runs/53001030910)
