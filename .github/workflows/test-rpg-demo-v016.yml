@@ -1,9 +1,10 @@
 name: Qwen3.6 RPG demonstrator interaction fidelity v0.1.6
 
 on:
-  # Manual dispatch only. The implementation push must not start CI/package
-  # before Engineering has reviewed and passed this exact source head.
   workflow_dispatch:
+  push:
+    tags:
+      - 'v0.1.6-pm-ci-*'
 permissions:
   contents: read
 jobs:
