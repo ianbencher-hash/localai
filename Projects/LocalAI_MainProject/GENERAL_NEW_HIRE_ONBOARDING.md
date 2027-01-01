@@ -813,7 +813,7 @@ This is the latest continuity addendum. Read the live `Projects/LocalAI_MainProj
 
 ### Queue and exact state
 
-- Issue #40 remains the sole active workstream. Issue #45 remains queued second and inactive. Keep one Implementation owner and do not start #45 while #40 is at Engineering review / PM preflight gates.
+- Issue #40 remains the sole active workstream; its bounded Implementation, independent Engineering review and fresh PM exact-head preflight gates are complete. Issue #45 remains queued second and inactive. Keep one Implementation owner and do not start #45 while #40 is at its separate CI/package, artifact-audit and QC gates.
 - Branch: `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`.
 - The source/test correction at `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba` received Engineering static PASS in #8282679957. The earlier PM preflight #8282756195 found the shared-core workflow guard stale (expected 10, candidate 12) and authorized one workflow-only child requiring 13.
 - The workflow correction is delivered at exact head `d38aefbe25716c4acb172a887685671038ae4e20`, with sole parent `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`.
@@ -823,8 +823,14 @@ This is the latest continuity addendum. Read the live `Projects/LocalAI_MainProj
 
 ### Current gate and authority
 
-Independent Engineering review of exact SHA `d38aefbe25716c4acb172a887685671038ae4e20` was requested in Issue #40 comment [#8283259250](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283259250). That review must independently verify raw sole parent, full diff, one-path scope, 13/0 cumulative count, and preservation of the source ancestor, zero-behind requirement, exact nine-path allowlist, protected-payload check, accepted baseline pin, shared-core tag detection, separate PM101 package-only path, workflow triggers/dispatch authority and parser/test/package steps.
+Independent Engineering review returned PASS for exact SHA `d38aefbe25716c4acb172a887685671038ae4e20` in Issue #40 comment [#8283324448](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283324448). Fresh PM formal exact-head preflight returned PASS in [#8283473646](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283473646).
 
-After Engineering returns a fresh PASS or CHANGES REQUIRED against this exact SHA, PM must perform another fresh exact-head preflight. The previous source/test Engineering PASS does not transfer to this workflow child. No tag creation/push, CI, rerun, dispatch, package, artifact, QC, merge, release, target/runtime, campaign, RAG or benchmark operation is authorized. A later CI/package attempt requires its own separate PM authorization and owner-provided local tag-absence check.
+PM independently reconfirmed the live branch head and raw sole parent `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`; direct compare 1 ahead / 0 behind / 1 workflow-only commit; cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16` 13 ahead / 0 behind with exactly the unchanged nine-path allowlist. Reversing only the two authorized substitutions in workflow blob `dd28997565b2f0dcd9a143645007c9cd50f4f2ae` reproduces parent blob `5fe36e61752ecd24e989c757d90461a71262c13a` byte-for-byte. All seven protected Qwen payload blobs match the fixed ancestor; accepted baseline SHA remains `4fec072e6a7696074ccc14cc88c2d9d76919d95d`.
+
+For the exact candidate, the all-event Actions query returned 0 runs and combined status has no checks. Remote tag `rpg-shared-core-pm-ci-20270101-06` is absent; local tag state is unknown / unchecked. No YAML parsing, PowerShell parsing, tests or CI ran. Static review is not execution evidence.
+
+The next possible gate is a **separate PM CI/tag authorization** for this exact SHA. The formal preflight does not authorize a tag push, workflow run, rerun, dispatch or package build. Before any proposed tag push, the project owner must verify that the proposed tag is absent in the local repository as well as remotely. No artifact, QC, merge, release, target/runtime, campaign, RAG or benchmark action is authorized.
+
+Option C remains mandatory: bounded Implementation → independent exact-SHA Engineering review → fresh PM preflight → separate CI/package authorization → PM artifact audit → independent QC → separately authorized target work. Keep static review, executed Windows PowerShell 5.1 validation, CI qualification and target verification distinct.
 
 Option C remains mandatory: bounded Implementation → independent exact-SHA Engineering review → fresh PM preflight → separate CI/package authorization → PM artifact audit → independent QC → separately authorized target work. Keep static review, executed Windows PowerShell 5.1 validation, CI qualification and target verification distinct.
