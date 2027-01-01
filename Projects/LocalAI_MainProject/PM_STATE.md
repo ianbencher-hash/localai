@@ -15,7 +15,7 @@
 
 ### Current queue
 
-**Issue #40 is the sole active workstream, now awaiting independent Engineering review. Issue #45 remains second and inactive. There is one Implementation owner; do not run parallel assignments.**
+**Issue #40 remains the sole active workstream. Engineering PASS is recorded for exact SHA `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`, but PM fresh preflight is CHANGES REQUIRED because the workflow tag guard still expects 10 commits while this candidate is 12 ahead of the fixed source ancestor. A workflow-only correction child is authorized to require 13. Issue #45 remains second and inactive. There is one Implementation owner; do not run parallel assignments.**
 
 #### Issue #40 — implementation delivered; two-commit deviation accepted for review only
 
@@ -25,6 +25,12 @@
 - Cleanup child / exact final branch head: `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`, sole parent is the functional commit.
 - Implementation handoff: [#8282408586](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282408586).
 - PM disposition and Engineering handoff: [#8282544052](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282544052).
+
+- **Engineering PASS:** [#8282679957](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282679957), static source/test review only; no PowerShell host or tests executed.
+- **Fresh PM preflight:** [#8282756195](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282756195), **CHANGES REQUIRED**. Candidate `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba` is 12 commits ahead of `b98f9da4ac6b881af39be66bc762961814f37e16`, while the workflow still requires 10. The prior tag-guard predecessor `7f83d74660c5cf3e009fdbc4884d84e649da83b1` was 10 ahead. A new one-commit workflow correction will be commit 13.
+- **Current authorized correction:** same branch, exact parent `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`, exactly one permitted path `.github/workflows/test-baseline-qwen-chat-rpg.yml`. Change only `ahead_by` expectation 10 → 13 and its diagnostic “ten-commit” → “thirteen-commit”; retain `behind_by -eq 0`, source ancestor, exact nine-path allowlist, all baseline/protected-payload/package-only checks and other workflow behavior.
+- After delivery: fresh independent Engineering review of the workflow child, then another PM exact-head preflight. No CI/tag/package/artifact/QC/merge/release/target action is authorized.
+- Remote tag `rpg-shared-core-pm-ci-20270101-06` was absent at PM check; local tag state remains unknown. Tag `-05` and failed run #53142943055 remain immutable.
 
 The correction order required one normal child commit. Implementation instead delivered two normal linear commits. PM accepts this as a **bounded process deviation for Engineering review only**, not literal compliance and not functional acceptance. Commit 1 is the commissioned correction. Commit 2 changes only the already-permitted `RpgCampaignCore.ps1` path, restoring incidental variable names without altering the new resolver; the test file is unchanged from commit 1. Both commits remain intact. No amend/rebase/force-push/history rewrite is authorized or needed.
 
