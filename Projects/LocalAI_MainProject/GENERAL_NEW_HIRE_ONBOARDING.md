@@ -923,3 +923,28 @@ Formal PM correction order: [#8284337662](https://github.com/ianbencher-hash/loc
 - Expected direct compare: 1 ahead / 0 behind / 1 commit / exactly two paths. Expected cumulative compare: 14 ahead / 0 behind / exactly the original nine paths.
 - After delivery: fresh independent Engineering review then fresh PM exact-head preflight.
 - No tests, CI, tag, dispatch, rerun, retry, package, artifact or QC authorized now. Failed tag `rpg-shared-core-pm-ci-20270101-06` and run #53155286294 are immutable. Any later CI needs a separate PM order and owner local+remote absence check for a new tag. Issue #45 remains queued second and inactive.
+
+
+## 26. Issue #40 PM exact-head preflight PASS — 2027-01-01
+
+This is the current gate state and supersedes the pending-correction wording in section 25. Continue to re-fetch live refs and controlling comments before any action.
+
+### Exact source identity and review gates
+
+- Branch: `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`.
+- Exact live head: `7bdb384ea371ece83f4688229064384b3ed9afa2`; exact sole parent: `d38aefbe25716c4acb172a887685671038ae4e20`.
+- Controlling correction order: #8284337662. Implementation handoff: #8284560012.
+- Independent Engineering review: static PASS, [#8284735821](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284735821).
+- Fresh PM exact-head preflight: PASS, [#8284872432](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8284872432).
+
+### Scope and preservation proof
+
+- Direct compare from the required parent: 1 ahead / 0 behind / 1 commit and exactly the two authorized files (cross-mode test and shared Qwen/RPG workflow).
+- Cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16`: 14 ahead / 0 behind / exactly the original nine unique paths.
+- Test file is byte-for-byte reconstructed from its parent by reverting only the two one-item `@(...)` wrappers; the exact-identity assertions are unchanged.
+- Workflow file is byte-for-byte reconstructed from its parent by reverting only the guard count 13 → 14 and diagnostic wording thirteen-commit → fourteen-commit. The behind-zero condition, fixed ancestor, exact path set, protected payload fence, accepted baseline pin and other workflow boundaries remain intact.
+- All seven protected Qwen payload blobs match the approved ancestor. The accepted baseline branch remains pinned to `4fec072e6a7696074ccc14cc88c2d9d76919d95d`.
+
+### Stop conditions
+
+The candidate has zero Actions runs and no status checks. Engineering and PM reviews were static only; no PowerShell 5.1 parsing, tests or CI ran. Failed tag `rpg-shared-core-pm-ci-20270101-06` and run #53155286294 remain immutable. This PM PASS is not CI authorization. Any future CI attempt needs a separate PM authorization and a newly checked tag name with owner-confirmed local and verified remote absence. No new tag, dispatch, rerun, retry, package, artifact, QC, merge, release or target/runtime action is authorized here. Issue #45 remains queued second and inactive; keep one Implementation owner.
