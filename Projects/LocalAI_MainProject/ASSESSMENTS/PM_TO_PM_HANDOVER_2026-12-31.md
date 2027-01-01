@@ -2030,3 +2030,74 @@ One push only; no manual workflow dispatch, second tag, retry, retarget or repla
 
 No target journal access/repair/acknowledgement, install/rollback, runtime/inference, campaign mutation, RAG, benchmark, merge or release is authorized. Issue #40 remains separate. PR #47 is documentation-only, OPEN / DRAFT / UNMERGED.
 
+
+## 44. Continuity chat 25 — Owner-supplied Qwen evidence: mixed module files confirmed; 128K startup observed; RPG HTTP 400 remains unlocalized
+
+### 44.1 Evidence received and inspection boundary
+
+The Project Owner supplied `qwen.zip` for read-only assessment. Archive size: 222,434 bytes; SHA-256: `5f1dedf31c5faca67183af49230a5bc046fc79e12f644dd992ae968774899bb8`. It contains 124 entries (857,339 uncompressed bytes), including the installed Qwen module files and hash report, two RPG campaign folders, two conversation folders, and historical/current RustingStrata logs. The module collector README records a module-only collection from `C:\LocalAI\Launcher\Modules\Qwen35Inference` on 2027-01-01 at 19:01 local time. The wider archive also contains selected campaign/conversation/runtime material.
+
+No files were changed by this inspection. Prompt text is excluded from this public handover. Private campaign, conversation, RequestId, process and lease identifiers are intentionally omitted.
+
+### 44.2 Confirmed installed-module version mismatch
+
+The installed module manifest reports version **0.2.17**. Its installed files were line-ending-normalized and compared by Git blob SHA against the repository. Seven of the eight inspected module files match the Issue #40 shared-core source `c030cbc60c2db2841c6e54a58b6ba2161218524b` exactly:
+
+| Installed file | Installed Git blob | Repository match |
+|---|---|---|
+| `module.json` | `44b66f789536d2580ad66e933d6d76e6b43beb3d` | Issue #40 `c030cbc` |
+| `run.ps1` | `5a303c4f8b17579e92f3fd50eae472e34243ee62` | Issue #40 `c030cbc` |
+| `RustingStrataLifecycle.ps1` | `b9dd3f37c566d3319decb23d111fbf7e5ed530b5` | Issue #40 `c030cbc` |
+| `Qwen36BaselineConversationStore.ps1` | `2471be0dda5a9f1b9c6b6acaa4a1161d4368b98e` | Issue #40 `c030cbc` |
+| `Qwen36BaselineChat.ps1` | `444d6e2793a0c029e28a5c81f8e2210b189f5949` | Issue #40 `c030cbc` |
+| `Qwen36BaselineCampaignStore.ps1` | `c18cfc2bc947c86ff53e48cbd9fe3fcb346d81bb` | Issue #40 `c030cbc` |
+| `Qwen36BaselineRpg.ps1` | `42640a7ca2ccbe8e9c465113931ceb5f50dd5a4f` | Issue #40 `c030cbc` |
+
+The remaining file, `Qwen36BaselineInteractiveLease.ps1`, is **not** the Issue #40 blob `0aa606ce4145189c060a7d833504d3ef188e18c4`. Its installed Git blob is `fb968a3f030c87d12e50a098ada2da07e6559b50`, which matches the later Issue #45 source `0242f556feb6b8332e940bb8cbba926288708d08`.
+
+This mismatch directly explains the missing PowerShell command reported during chat recovery:
+
+- The installed Issue #40 `Qwen36BaselineConversationStore.ps1` blob `2471be0d...` does **not** define `Get-Qwen36ConversationRequestStatusHistory`.
+- The installed Issue #45 `Qwen36BaselineInteractiveLease.ps1` blob `fb968a3f...` calls `Get-Qwen36ConversationRequestStatusHistory` at eight call sites.
+- The corresponding Issue #45 ConversationStore blob `6896cb12f6ade997a6503c2806f84a45994e37b1` does define that function.
+- The installed `run.ps1` dot-sources `Qwen36BaselineConversationStore.ps1` before `Qwen36BaselineInteractiveLease.ps1`, so the function would have to be defined by the loaded store before those lease calls execute.
+
+**Diagnosis: confirmed file-level version drift inside the installed module.** The installed directory is not one coherent Qwen module source set. This is not a missing built-in PowerShell command and is not a GPU/resource failure. The archive does not establish how the files became mixed (installer behavior, preserve mode, manual copy or another cause); do not attribute the mismatch to a particular installation operation without evidence.
+
+### 44.3 Last known-good chat and the 1.8.9 count-request comparison
+
+The last explicit Owner-reported target pass located in the project record is source `0e7a6c3e71adb3b00257f99ff5cf581f9f872cde`, recorded in Issue #35 / PM Decision 84: two consecutive Qwen chat turns, save/close/reopen, and continuation after reopening. The interactive multi-turn prompt loop therefore already existed in the known-good version; the loop itself is not a new feature introduced after that pass.
+
+The later request builder does differ from that version. The known-good builder used a 768-token `max_tokens` value and `thinking: { type: "enabled" }`; later builders use a dynamically budgeted output cap and `thinking.budget_tokens`. That is a real source difference, but the prior suggestion that RustingStrata 1.8.9 necessarily rejects `thinking.budget_tokens` is **not supported**.
+
+The exact RustingStrata **v1.8.9** source was checked:
+
+- `src/serve.rs` `messages_body` parses the Anthropic Messages body, copies `max_tokens`, maps `thinking.type` to `chat_template_kwargs.enable_thinking`, and maps `thinking.budget_tokens` to `thinking_budget`.
+- `chat_request` parses `max_tokens` as an integer greater than or equal to 1. It also parses `thinking_budget` as an integer greater than or equal to 0.
+- `POST /v1/messages/count_tokens` passes the body through `messages_body`, `chat_request` and the template prompt builder before returning `input_tokens`.
+
+References: [RustingStrata v1.8.9 `messages_body`](https://github.com/RustingStudio/RustingStrata/blob/v1.8.9/src/serve.rs#L1472-L1587), [RustingStrata v1.8.9 `chat_request`](https://github.com/RustingStudio/RustingStrata/blob/v1.8.9/src/serve.rs#L777-L935), and [v1.8.9 count-token route](https://github.com/RustingStudio/RustingStrata/blob/v1.8.9/src/main.rs#L7049-L7085). These source facts mean neither the added `thinking.budget_tokens` field nor the larger positive `max_tokens` value is, by itself, a demonstrated schema incompatibility. Do not revert either setting solely on that hypothesis.
+
+### 44.4 RPG 400 and 128K runtime evidence
+
+The 131,072-token campaign archive records this sequence: campaign creation, the continuity seed, `PlayerTurnPrepared`, `RpgContextPacketPrepared`, then `CampaignTurnRejected` with the generic localized .NET message `(400) Invalid Request`. The campaign projection remains at Turn 0 / Active, and its last-event sequence/hash matches the five-record append-only event log. The context packet reports zero recent prior turns and includes the current turn plus the seed/reference events; this is not evidence of a large accumulated transcript. The execution journal contains the 131,072 context profile but no RequestId, input-token count, output-token count, finish reason or HTTP status.
+
+The campaign metadata points to a linked conversation folder that was **not present** in the archive. Consequently, its conversation journal cannot establish whether `RequestPrepared`, `RequestPreflightFailed`, or any terminal request event was written. The archive also does not include the global `InteractiveLease/active.json`, lease `events.jsonl`, or the conversation folder for the prior unknown request visible in a separate blocked-chat record.
+
+Source ordering narrows, but does not conclusively locate, the 400. In the installed Chat source, runtime identity validation occurs first; the `/v1/messages/count_tokens` call(s) occur next; durable `RequestPrepared`, lease admission and `/v1/chat/completions` dispatch occur only after those preflight operations succeed. The raw generic PowerShell `Invoke-RestMethod` error is consistent with a pre-dispatch HTTP failure, most plausibly the count-token POST, but the runtime identity GETs are also direct HTTP calls. Without the linked conversation journal and the server's HTTP response body, the exact endpoint and rejected field remain **unverified**. The count-token helper currently does not preserve the HTTP error response body, so the console message discards the most useful diagnostic.
+
+The 2027-01-01 18:45 runtime log records successful startup of the 131,072-token profile on the RX 6600M: `ctx 131072`, `kv f16`, 2,560 MB KV, 4,537 MB weights/state, 2,185 of 10,240 experts placed on GPU, and a 512-token warm-up completing before the model was reported loaded. The Project Owner reports successful load and unload. The supplied 131,072 log captures startup/load but does not itself show the later unload line. Separate 65,536 logs do show load and unload. No OOM, allocation failure or resource-pressure error appears in the supplied 128K startup log.
+
+**Disposition for the 400: unresolved preflight/API failure, not a demonstrated 128K capacity or memory failure.** Do not label it a count-token schema regression until the response body identifies the rejected input.
+
+A separate saved chat record in the archive shows another request rejected before generation because prior lease recovery failed closed with `Lease acquisition must precede RequestPrepared`. It references an older `OutcomeUnknown` lease, but the corresponding active lease/event files and prior conversation are absent. Keep this separate from the confirmed missing-function mismatch; do not conflate the two diagnostics or infer that the old request is safe to replay.
+
+### 44.5 PM disposition and next controlled work
+
+1. Preserve the uploaded archive and current target journals as read-only evidence. Do not retry chat/RPG, mutate the campaign, manually paste a helper into the installed folder, acknowledge an unidentified prior request, or change the runtime/model/KV profile as a response to these findings.
+2. Treat the installed module as a mixed-version deployment until a complete file-set manifest proves otherwise. The source correction must restore or build **one coherent set** of `module.json`, entry point, ConversationStore, InteractiveLease, Chat, CampaignStore and RPG files. Do not fix this by adding only the missing function or copying one file without reviewing the full module compatibility boundary.
+3. Keep the existing Issue #40 / Issue #45 ownership and Option C gates intact. This evidence does not authorize a second concurrent Implementation owner, source commit, CI/tag/package, target installation, runtime restart, inference, campaign repair, merge or release. PM must issue the next bounded source order after reconciling the current active-track gate and exact parent.
+4. Add stage-specific HTTP diagnostics at the source boundary: identify runtime-identity versus count-token preflight, capture HTTP status and response body (or response body hash plus safe bounded excerpt), and persist a distinct preflight-failure event with `GenerationDispatched=false`. Do not log player prompt/system-packet contents. Preserve the existing no-retry rule.
+5. After the coherent package passes exact-source Engineering, Windows PowerShell 5.1 CI/package, artifact audit and independent QC, require separate exact-package Owner authorization and target preflight. The first owner-operated validation should be a single short ordinary chat turn and save/reopen check; only then a small 128K RPG canary. Do not repeat the 128K load test merely to diagnose the source/module mismatch.
+
+No target repair, new inference request, runtime change, lease acknowledgement, campaign mutation, RAG operation, tag, CI run, package, QC, merge or release was performed or authorized by this handover update.
