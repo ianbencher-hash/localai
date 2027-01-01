@@ -16,12 +16,14 @@ function Get-Qwen36ContextProfiles {
         [pscustomobject]@{Id='CTX131072';ContextTokens=131072;Label='128K complex RPG target';Status='TargetQualificationRequired';Experimental=$true}
     )
 }
+
 function Get-Qwen36ContextProfile {
     param([Parameter(Mandatory=$true)][int]$ContextTokens)
     $matches=@(Get-Qwen36ContextProfiles|Where-Object{[int]$_.ContextTokens -eq $ContextTokens})
     if($matches.Count -ne 1){throw ('Unsupported Qwen3.6 startup context profile: '+$ContextTokens+'. Select 4096, 8192, 16384, 32768, 65536 or 131072.')}
     return $matches[0]
 }
+
 function Read-Qwen36ContextProfileSelection {
     Write-Host ''
     Write-Host 'Qwen3.6 startup context profiles' -ForegroundColor Cyan
@@ -745,13 +747,148 @@ function Invoke-Qwen36InteractiveStreamingHttpRequest {
     }
 }
 
+function Get-Qwen36VerifiedPendingUnknownOutcomeReadback {
+    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$RequestId,[string]$BasePath='')
+    $paths=Get-Qwen36LeasePaths -BasePath $BasePath
+    $mutex=[System.Threading.Mutex]::new($false,$paths.MutexName)
+    $owns=$false
+    try{
+        try{$owns=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$owns=$true}
+        if(-not $owns){throw 'Cannot verify Phase A while another participating interactive client owns the generation lane.'}
+        $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        if([string]$conversation.Metadata.Status -cne 'OutcomeUnknown' -or
+           [string]$conversation.Metadata.LastRequestId -cne $RequestId){
+            throw 'Phase A read-back does not identify the exact prior conversation as OutcomeUnknown.'
+        }
+        $unknown=@($conversation.Events|Where-Object{
+            $_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $RequestId
+        })
+        if($unknown.Count -ne 1){throw 'Phase A read-back requires exactly one matching RequestOutcomeUnknown conversation event.'}
+        $history=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $RequestId
+        $unknownStatus=@($history.Events|Where-Object{[string]$_.Data.Status -ceq 'OutcomeUnknown'})
+        if($history.RequestPendingEvents.Count -ne 1 -or $unknownStatus.Count -ne 1 -or $history.ActiveEvents.Count -ne 0 -or
+           [int]$history.RequestPendingEvents[0].Sequence -ge [int]$unknownStatus[0].Sequence){
+            throw 'Phase A read-back lacks the exact ordered Pending -> OutcomeUnknown status history.'
+        }
+        $identity=Get-Qwen36UnknownOutcomeIdentityEvidence -RequestId $RequestId -ConversationId $ConversationId -BasePath $BasePath
+        if([bool]$identity.IsHistorical -or
+           [string]$identity.Active.Status -cne 'OutcomeUnknown' -or
+           [string]$identity.Active.RequestId -cne $RequestId -or
+           [string]$identity.Active.ConversationId -cne $ConversationId){
+            throw 'Phase A read-back does not prove that the exact unknown request still owns the blocked global lane.'
+        }
+        if($null -ne $identity.GlobalAcknowledgement -or $null -ne $identity.ConversationAcknowledgement){
+            throw 'Phase A read-back found acknowledgement evidence; this request must be handled as Phase B instead.'
+        }
+        $archivePath=Join-Path $paths.ArchivePath ($RequestId+'.unknown.json')
+        [void](Assert-Qwen36UnknownLeaseArchiveIdentity -ArchivePath $archivePath -Active $identity.Active)
+        return $conversation
+    }finally{
+        if($owns){try{$mutex.ReleaseMutex()}catch{}}
+        $mutex.Dispose()
+    }
+}
+
+function Complete-Qwen36ConversationPendingRequestWithoutLease {
+    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$RequestId,[string]$UserText='',[string]$BasePath='')
+    $paths=Get-Qwen36LeasePaths -BasePath $BasePath
+    $mutex=[System.Threading.Mutex]::new($false,$paths.MutexName)
+    $owns=$false
+    try{
+        try{$owns=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$owns=$true}
+        if(-not $owns){throw 'Cannot classify the caller request while another participating client owns the generation mutex.'}
+        # Phase B may have freed the previous request, but a new client could
+        # acquire the lane before this caller request is classified. Fence this
+        # local no-dispatch transition and require active.json still be Free.
+        $active=Get-Qwen36LeaseActive -BasePath $BasePath
+        if([string]$active.Status -cne 'Free'){
+            throw ('A different request acquired the global generation lane before this caller request could be classified: '+[string]$active.Status)
+        }
+        $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        if([string]$conversation.Metadata.Status -cne 'RequestPending' -or [string]$conversation.Metadata.LastRequestId -cne $RequestId){
+            throw 'A foreign acknowledgement cannot classify a caller whose exact prepared request is no longer Pending.'
+        }
+        $prepared=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $RequestId})
+        if($prepared.Count -ne 1){throw 'The caller request requires exactly one matching RequestPrepared event.'}
+        if([string]$prepared[0].Data.RequestSha256 -notmatch '^[0-9a-fA-F]{64}$'){
+            throw 'The caller request does not have one canonical prepared-payload SHA-256; no pre-dispatch classification was made.'
+        }
+        $localTerminal=@($conversation.Events|Where-Object{
+            $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+            $rid -ceq $RequestId -and $_.EventType -in @('RequestResponseReceived','RequestTerminalFailure','RequestOutcomeUnknown','RequestPreflightFailed')
+        })
+        if($localTerminal.Count -gt 0){throw 'The caller request has local terminal or unknown evidence; it cannot be reclassified as a foreign-blocked pre-dispatch request.'}
+        $history=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $RequestId
+        if($history.RequestPendingEvents.Count -ne 1 -or [int]$prepared[0].Sequence -ge [int]$history.RequestPendingEvents[0].Sequence -or
+           $history.ActiveEvents.Count -ne 0 -or @($history.Events|Where-Object{[string]$_.Data.Status -ceq 'OutcomeUnknown'}).Count -ne 0){
+            throw 'The caller request does not have a unique ordered Pending-only status history.'
+        }
+        $leaseEvents=@(Read-Qwen36EventLog -Path $paths.EventsPath)
+        $forRequest=@($leaseEvents|Where-Object{
+            $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+            $rid -ceq $RequestId
+        })
+        $acquired=@($forRequest|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired'})
+        $dispatch=@($forRequest|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted'})
+        $bytes=@($forRequest|Where-Object{$_.EventType -eq 'InteractiveRequestBytesCommitted'})
+        $unknown=@($forRequest|Where-Object{$_.EventType -in @('InteractiveOutcomeUnknown','LeaseOutcomeUnknownAfterOwnerExit','UnknownOutcomeAcknowledgedWithoutRetry')})
+        $globalRejected=@($forRequest|Where-Object{$_.EventType -eq 'LeaseRejectedBeforeDispatch'})
+        if($acquired.Count -ne 0 -or $dispatch.Count -ne 0 -or $bytes.Count -ne 0 -or $unknown.Count -ne 0 -or $globalRejected.Count -ne 0){
+            throw 'The caller request has acquisition, dispatch, committed-byte or terminal lease evidence; foreign recovery cannot classify it as unadmitted.'
+        }
+        $conversationRejected=@($conversation.Events|Where-Object{
+            $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $RequestId
+        })
+        if($conversationRejected.Count -gt 1){throw 'The caller request has duplicate pre-dispatch rejection events.'}
+        if($conversationRejected.Count -eq 0){
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{
+                RequestId=$RequestId;UserText=$UserText
+                Reason='A different conversation held the global generation lane. This request has no acquisition, dispatch or committed request-byte evidence and was not replayed.'
+                NoAutomaticRetry=$true
+            }) -BasePath $BasePath)
+        }
+        $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        $verifiedRejectionBeforeStatus=@($conversation.Events|Where-Object{
+            $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $RequestId
+        })
+        if($verifiedRejectionBeforeStatus.Count -ne 1 -or
+           [int]$verifiedRejectionBeforeStatus[0].Sequence -le [int]$history.RequestPendingEvents[0].Sequence){
+            throw 'The exact caller pre-dispatch rejection must be unique and follow its RequestPending status before Active is written.'
+        }
+        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'The caller request was proven not admitted or dispatched while a prior global acknowledgement was finalized. It was not replayed.' -RequestId $RequestId -BasePath $BasePath
+        $verified=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        $verifiedRejected=@($verified.Events|Where-Object{
+            $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $RequestId
+        })
+        $verifiedHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $verified -RequestId $RequestId
+        if([string]$verified.Metadata.Status -cne 'Active' -or [string]$verified.Metadata.LastRequestId -cne $RequestId -or
+           $verifiedRejected.Count -ne 1 -or $verifiedHistory.ActiveEvents.Count -ne 1){
+            throw 'The caller pre-dispatch rejection and matching Active status did not survive exact read-back.'
+        }
+        return [pscustomobject]@{
+            Status='Active';Recovered=$true;Outcome='RejectedBeforeDispatch'
+            RecoveryPhase='PreDispatchRecovered';RecoveryVerified=$true;RequestId=$RequestId
+        }
+    }finally{
+        if($owns){try{$mutex.ReleaseMutex()}catch{}}
+        $mutex.Dispose()
+    }
+}
+
 function Recover-Qwen36ConversationPendingRequest {
     param([Parameter(Mandatory=$true)][string]$ConversationId,[string]$BasePath='')
     $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
-    if([string]$conversation.Metadata.Status -ne 'RequestPending'){return [pscustomobject]@{Status=[string]$conversation.Metadata.Status;Recovered=$false}}
+    if([string]$conversation.Metadata.Status -ne 'RequestPending'){
+        return [pscustomobject]@{Status=[string]$conversation.Metadata.Status;Recovered=$false;RecoveryPhase='NoPendingRequest'}
+    }
     $prepared=@($conversation.Events|Where-Object {$_.EventType -eq 'RequestPrepared'})
-    if($prepared.Count -eq 0){Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Corrupt' -Reason 'RequestPending metadata has no RequestPrepared event.' -BasePath $BasePath;throw 'Pending conversation has no prepared request record.'}
-    $pending=$prepared[$prepared.Count-1];$requestId=[string]$pending.Data.RequestId
+    if($prepared.Count -eq 0){
+        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Corrupt' -Reason 'RequestPending metadata has no RequestPrepared event.' -BasePath $BasePath
+        throw 'Pending conversation has no prepared request record.'
+    }
+    $pending=$prepared[$prepared.Count-1]
+    $requestId=[string]$pending.Data.RequestId
+    if($requestId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Pending conversation RequestPrepared has a malformed RequestId.'}
     $refreshed=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
     $terminal=@($refreshed.Events|Where-Object {
         $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
@@ -759,59 +896,134 @@ function Recover-Qwen36ConversationPendingRequest {
     })
     if($terminal.Count -gt 0){
         $last=$terminal[$terminal.Count-1]
-        if([string]$last.EventType -eq 'RequestResponseReceived' -and [string]$refreshed.Metadata.Status -eq 'RequestPending'){
-            $parityProperty=$last.Data.PSObject.Properties['PromptCountParityPassed']
-            if($null -eq $parityProperty -or -not [bool]$last.Data.PromptCountParityPassed){
-                Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'ParityMismatch' -Reason 'Recovered response lacks verified completion prompt-token parity.' -RequestId $requestId -BasePath $BasePath
-                return [pscustomobject]@{Status='ParityMismatch';Recovered=$true;Outcome='CompletedWithParityMismatch'}
-            }
-            Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Recovered a durable terminal response from the append-only conversation journal.' -RequestId $requestId -BasePath $BasePath
-            return [pscustomobject]@{Status='Active';Recovered=$true;Outcome='Completed'}
-        }
-        if([string]$last.EventType -eq 'RequestTerminalFailure' -and [string]$refreshed.Metadata.Status -eq 'RequestPending'){
-            Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Recovered a durable terminal HTTP/runtime failure; the request was not retried.' -RequestId $requestId -BasePath $BasePath
-            return [pscustomobject]@{Status='Active';Recovered=$true;Outcome='TerminalFailure'}
-        }
-        if([string]$last.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$refreshed.Metadata.Status -eq 'RequestPending'){
-            Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Recovered a request proven not dispatched; it was not replayed.' -RequestId $requestId -BasePath $BasePath
-            return [pscustomobject]@{Status='Active';Recovered=$true;Outcome='RejectedBeforeDispatch'}
-        }
         if([string]$last.EventType -eq 'RequestOutcomeUnknown' -and [string]$refreshed.Metadata.Status -eq 'RequestPending'){
-            Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'OutcomeUnknown' -Reason 'A prior dispatched request has no terminal response evidence. No retry is allowed.' -RequestId $requestId -BasePath $BasePath
-            return [pscustomobject]@{Status='OutcomeUnknown';Recovered=$true;Outcome='OutcomeUnknown'}
+            # Let global recovery validate dispatch, lease and archive identity before
+            # reporting Phase A. The local event alone is not a global recovery proof.
+        }else{
+            if([string]$last.EventType -eq 'RequestResponseReceived' -and [string]$refreshed.Metadata.Status -eq 'RequestPending'){
+                $parityProperty=$last.Data.PSObject.Properties['PromptCountParityPassed']
+                if($null -eq $parityProperty -or -not [bool]$last.Data.PromptCountParityPassed){
+                    Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'ParityMismatch' -Reason 'Recovered response lacks verified completion prompt-token parity.' -RequestId $requestId -BasePath $BasePath
+                    return [pscustomobject]@{Status='ParityMismatch';Recovered=$true;Outcome='CompletedWithParityMismatch';RecoveryPhase='TerminalRecovered'}
+                }
+                Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Recovered a durable terminal response from the append-only conversation journal.' -RequestId $requestId -BasePath $BasePath
+                return [pscustomobject]@{Status='Active';Recovered=$true;Outcome='Completed';RecoveryPhase='TerminalRecovered'}
+            }
+            if([string]$last.EventType -eq 'RequestTerminalFailure' -and [string]$refreshed.Metadata.Status -eq 'RequestPending'){
+                Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Recovered a durable terminal HTTP/runtime failure; the request was not retried.' -RequestId $requestId -BasePath $BasePath
+                return [pscustomobject]@{Status='Active';Recovered=$true;Outcome='TerminalFailure';RecoveryPhase='TerminalRecovered'}
+            }
+            if([string]$last.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$refreshed.Metadata.Status -eq 'RequestPending'){
+                Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Recovered a request proven not dispatched; it was not replayed.' -RequestId $requestId -BasePath $BasePath
+                return [pscustomobject]@{Status='Active';Recovered=$true;Outcome='RejectedBeforeDispatch';RecoveryPhase='PreDispatchRecovered'}
+            }
+            return [pscustomobject]@{Status=[string]$refreshed.Metadata.Status;Recovered=$false;RecoveryPhase='ContradictoryLocalState'}
         }
-        return [pscustomobject]@{Status=[string]$refreshed.Metadata.Status;Recovered=$false}
     }
+
     $leaseRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $BasePath
-    if([string]$leaseRecovery.Status -eq 'Busy'){return [pscustomobject]@{Status='RequestPending';Recovered=$false;Reason=[string]$leaseRecovery.Reason}}
-    $leasePaths=Get-Qwen36LeasePaths -BasePath $BasePath
-    $leaseEvents=@(Read-Qwen36EventLog -Path $leasePaths.EventsPath)
-    $forRequest=@($leaseEvents|Where-Object {
-        $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
-        $rid -ceq $requestId
-    })
-    $acquired=@($forRequest|Where-Object {$_.EventType -eq 'InteractiveLeaseAcquired'})
-    $rejected=@($forRequest|Where-Object {$_.EventType -eq 'LeaseRejectedBeforeDispatch'})
-    if($acquired.Count -eq 0 -or $rejected.Count -gt 0){
-        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{RequestId=$requestId;UserText=[string]$pending.Data.UserText;Reason='Recovered prepared request with no HTTP generation dispatch. It was not replayed.'}) -BasePath $BasePath)
-        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Prepared request was proven not dispatched and was not replayed.' -RequestId $requestId -BasePath $BasePath
-        return [pscustomobject]@{Status='Active';Recovered=$true;Outcome='RejectedBeforeDispatch'}
+    $leaseStatus=[string](Get-Qwen36InteractiveProperty -Object $leaseRecovery -Name 'Status' -Default '')
+    $leasePhase=[string](Get-Qwen36InteractiveProperty -Object $leaseRecovery -Name 'RecoveryPhase' -Default '')
+    if($leaseStatus -ceq 'Busy' -or $leasePhase -in @('Busy','BusyAfterRecovery')){
+        return [pscustomobject]@{
+            Status='RequestPending';Recovered=$false;RecoveryPhase='Busy'
+            RecoveryVerified=$false;IdentityAvailable=$false
+            Reason='Another participating interactive client currently owns the generation mutex. No prior lease identity was read or inferred.'
+        }
     }
-    $active=Get-Qwen36LeaseActive -BasePath $BasePath
-    if([string]$active.RequestId -ceq $requestId -and [string]$active.Status -eq 'OutcomeUnknown'){
-        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknown' -Data ([ordered]@{RequestId=$requestId;UserText=[string]$pending.Data.UserText;Reason=[string]$active.Reason;NoAutomaticRetry=$true}) -BasePath $BasePath)
-        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'OutcomeUnknown' -Reason ([string]$active.Reason) -RequestId $requestId -BasePath $BasePath
-        return [pscustomobject]@{Status='OutcomeUnknown';Recovered=$true;Outcome='OutcomeUnknown'}
+    if($leaseStatus -ceq 'Free' -or $leasePhase -ceq 'Free'){
+        return (Complete-Qwen36ConversationPendingRequestWithoutLease -ConversationId $ConversationId -RequestId $requestId -UserText ([string]$pending.Data.UserText) -BasePath $BasePath)
     }
-    if([string]$active.RequestId -ceq $requestId -and [string]$active.Status -in @('Acquired','DispatchStarted','RequestBytesCommitted')){
-        return [pscustomobject]@{Status='RequestPending';Recovered=$false;Reason='The lease still reports an active request. A second dispatch is blocked.'}
+    $phase=[string]$leaseRecovery.RecoveryPhase
+    $previousRequestId=[string]$leaseRecovery.PreviousRequestId
+    if([string]::IsNullOrWhiteSpace($previousRequestId)){$previousRequestId=[string]$leaseRecovery.RequestId}
+    $previousConversationId=[string]$leaseRecovery.PreviousConversationId
+    if([string]::IsNullOrWhiteSpace($previousConversationId)){$previousConversationId=[string]$leaseRecovery.ConversationId}
+    $blockedStatus=if([string]$leaseRecovery.Status -eq 'Busy'){'RequestPending'}else{'BlockedUnresolved'}
+
+    if($phase -ceq 'UnknownReconciledAwaitingNoRetry'){
+        if($previousConversationId -ceq $ConversationId -and $previousRequestId -ceq $requestId){
+            $unknownReadback=Get-Qwen36VerifiedPendingUnknownOutcomeReadback -ConversationId $ConversationId -RequestId $requestId -BasePath $BasePath
+            return [pscustomobject]@{
+                Status='OutcomeUnknown';Recovered=$true;Outcome='OutcomeUnknown'
+                RecoveryPhase=$phase;RecoveryVerified=$true;GlobalLaneBlocked=$true
+                RequestId=$requestId;PreviousRequestId=$previousRequestId;PreviousConversationId=$previousConversationId
+                PreviousLeaseId=[string]$leaseRecovery.PreviousLeaseId;PreviousDispatchId=[string]$leaseRecovery.PreviousDispatchId
+                Reason=[string]$unknownReadback.Metadata.StatusReason
+            }
+        }
+        return [pscustomobject]@{
+            Status=$blockedStatus;Recovered=$false;RecoveryPhase=$phase;RecoveryVerified=$true
+            RequestId=$requestId;PreviousRequestId=$previousRequestId;PreviousConversationId=$previousConversationId
+            PreviousLeaseId=[string]$leaseRecovery.PreviousLeaseId;PreviousDispatchId=[string]$leaseRecovery.PreviousDispatchId
+            Lease=$leaseRecovery.PreviousLease;Reason=('A different prior conversation has an unknown outcome and still owns the global lane. The caller conversation was not modified. '+[string]$leaseRecovery.Reason)
+        }
     }
-    if(@($forRequest|Where-Object {$_.EventType -eq 'InteractiveOutcomeUnknown'}).Count -gt 0 -or @($forRequest|Where-Object {$_.EventType -eq 'InteractiveDispatchStarted'}).Count -gt 0){
-        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknown' -Data ([ordered]@{RequestId=$requestId;UserText=[string]$pending.Data.UserText;Reason='A dispatch was entered but no durable terminal response is available. No retry was made.'}) -BasePath $BasePath)
-        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'OutcomeUnknown' -Reason 'A prior request outcome is unresolved. Acknowledge it explicitly; never replay it.' -RequestId $requestId -BasePath $BasePath
-        return [pscustomobject]@{Status='OutcomeUnknown';Recovered=$true;Outcome='OutcomeUnknown'}
+
+    if($phase -ceq 'GlobalNoRetryPersistedAwaitingFinalization'){
+        return [pscustomobject]@{
+            Status='BlockedUnresolved';Recovered=$false;RecoveryPhase=$phase;RecoveryVerified=$false
+            RequestId=$requestId;PreviousRequestId=$previousRequestId;PreviousConversationId=$previousConversationId
+            PreviousLeaseId=[string]$leaseRecovery.PreviousLeaseId;PreviousDispatchId=[string]$leaseRecovery.PreviousDispatchId
+            Lease=$leaseRecovery.PreviousLease;Reason=[string]$leaseRecovery.Reason
+        }
     }
-    return [pscustomobject]@{Status='RequestPending';Recovered=$false;Reason='Prepared request is awaiting lease recovery; no new generation is permitted.'}
+
+    if($phase -ceq 'AcknowledgementFinalized'){
+        $activeAfter=Get-Qwen36LeaseActive -BasePath $BasePath
+        if([string]$activeAfter.Status -ne 'Free' -or
+           [string]$activeAfter.RequestId -cne $previousRequestId -or
+           [string]$activeAfter.ConversationId -cne $previousConversationId){
+            return [pscustomobject]@{
+                Status='BlockedUnresolved';Recovered=$false;RecoveryPhase='NewerLeaseOwnsLane';RecoveryVerified=$false
+                RequestId=$requestId;PreviousRequestId=$previousRequestId;PreviousConversationId=$previousConversationId
+                PreviousLeaseId=[string]$leaseRecovery.PreviousLeaseId;PreviousDispatchId=[string]$leaseRecovery.PreviousDispatchId
+                Lease=$leaseRecovery.PreviousLease;Reason='The prior acknowledgement is finalized, but a newer lease owns the lane. The caller request was not mutated.'
+            }
+        }
+        if($previousConversationId -ceq $ConversationId -and $previousRequestId -ceq $requestId){
+            $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+            $identity=Get-Qwen36UnknownOutcomeIdentityEvidence -RequestId $previousRequestId -ConversationId $ConversationId -BasePath $BasePath -RequireGlobalAcknowledgement
+            $history=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $previousRequestId
+            if([string]$conversation.Metadata.Status -cne 'Active' -or
+               [string]$conversation.Metadata.LastRequestId -cne $previousRequestId -or
+               $null -eq $identity.GlobalAcknowledgement -or $null -eq $identity.ConversationAcknowledgement -or
+               $history.ActiveEvents.Count -ne 1){
+                throw 'Same-conversation Phase B read-back did not verify the exact acknowledged Active state.'
+            }
+            return [pscustomobject]@{
+                Status='Active';Recovered=$true;Outcome='UnknownOutcomeAcknowledgedWithoutRetry'
+                RecoveryPhase=$phase;RecoveryVerified=$true;RequestId=$requestId
+                PreviousRequestId=$previousRequestId;PreviousConversationId=$previousConversationId
+            }
+        }
+        return (Complete-Qwen36ConversationPendingRequestWithoutLease -ConversationId $ConversationId -RequestId $requestId -UserText ([string]$pending.Data.UserText) -BasePath $BasePath)
+    }
+
+    if($phase -in @('Busy','OwnerStillActive','RecoveryFailedClosed','NewerLeaseOwnsLane')){
+        return [pscustomobject]@{
+            Status=$blockedStatus;Recovered=$false;RecoveryPhase=$phase;RecoveryVerified=[bool]$leaseRecovery.RecoveryVerified
+            RequestId=$requestId;PreviousRequestId=$previousRequestId;PreviousConversationId=$previousConversationId
+            PreviousLeaseId=[string]$leaseRecovery.PreviousLeaseId;PreviousDispatchId=[string]$leaseRecovery.PreviousDispatchId
+            Lease=$leaseRecovery.PreviousLease;Reason=('Global interactive lease recovery is blocked. '+[string]$leaseRecovery.Reason)
+        }
+    }
+
+    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    if([string]$conversation.Metadata.Status -eq 'OutcomeUnknown'){
+        $unknownReadback=Get-Qwen36VerifiedPendingUnknownOutcomeReadback -ConversationId $ConversationId -RequestId $requestId -BasePath $BasePath
+        return [pscustomobject]@{Status='OutcomeUnknown';Recovered=$true;Outcome='OutcomeUnknown';RecoveryPhase='UnknownReconciledAwaitingNoRetry';RecoveryVerified=$true;RequestId=$requestId}
+    }
+    if([string]$conversation.Metadata.Status -eq 'Active'){
+        $alreadyRejected=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId})
+        if($alreadyRejected.Count -eq 1){return [pscustomobject]@{Status='Active';Recovered=$true;Outcome='RejectedBeforeDispatch';RecoveryPhase='PreDispatchRecovered';RequestId=$requestId}}
+        $statusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $requestId
+        if($statusHistory.ActiveEvents.Count -eq 1){return [pscustomobject]@{Status='Active';Recovered=$true;Outcome='TerminalRecovered';RecoveryPhase='TerminalRecovered';RequestId=$requestId}}
+    }
+    if([string]$leaseRecovery.Status -eq 'Free'){
+        return (Complete-Qwen36ConversationPendingRequestWithoutLease -ConversationId $ConversationId -RequestId $requestId -UserText ([string]$pending.Data.UserText) -BasePath $BasePath)
+    }
+    return [pscustomobject]@{Status='RequestPending';Recovered=$false;RecoveryPhase=$phase;RecoveryVerified=$false;Reason='Prepared request is awaiting exact lease recovery; no new generation is permitted.'}
 }
 
 function Get-Qwen36RuntimeIdentityForTurn {
@@ -834,53 +1046,212 @@ function Get-Qwen36RuntimeIdentityForTurn {
 }
 
 function Recover-Qwen36ConversationUnknownAcknowledgement {
-    param([Parameter(Mandatory=$true)][string]$ConversationId,[string]$BasePath='')
-    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
-    $prepared=@($conversation.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledgementPrepared'})
-    if($prepared.Count -eq 0){return [pscustomobject]@{Status='NoPendingAcknowledgement';Recovered=$false}}
-    $intent=$prepared[$prepared.Count-1]
-    $requestId=[string]$intent.Data.RequestId
-    $finalized=@($conversation.Events|Where-Object {
-        $eventRequestId=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
-        ($eventRequestId -ceq $requestId) -and $_.EventType -eq 'RequestOutcomeUnknownAcknowledged'
-    })
-    if($finalized.Count -gt 0){
-        # A previous acknowledgement must never overwrite a later request's Pending/OutcomeUnknown state.
-        if([string]$conversation.Metadata.LastRequestId -ceq $requestId -and [string]$conversation.Metadata.Status -eq 'OutcomeUnknown'){
-            Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Recovered the durable acknowledgement of an unknown outcome; the request was not replayed.' -RequestId $requestId -BasePath $BasePath
+    param([Parameter(Mandatory=$true)][string]$ConversationId,[string]$BasePath='',[string]$ExpectedRequestId='',[switch]$CallerOwnsMutex)
+    $paths=Get-Qwen36LeasePaths -BasePath $BasePath
+    $preConversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $preRequestId=[string]$ExpectedRequestId
+    if([string]::IsNullOrWhiteSpace($preRequestId)){
+        $prePrepared=@($preConversation.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledgementPrepared'})
+        if($prePrepared.Count -gt 0){
+            $preRequestId=[string]$prePrepared[$prePrepared.Count-1].Data.RequestId
+            if($preRequestId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Prepared no-retry acknowledgement has a missing or malformed RequestId; recovery remains blocked.'}
+        }else{
+            $preLeaseEvents=@(Read-Qwen36EventLog -Path $paths.EventsPath)
+            $preUnknownEvents=@($preConversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown'})
+            for($preIndex=$preUnknownEvents.Count-1;$preIndex -ge 0;$preIndex--){
+                $candidate=[string]$preUnknownEvents[$preIndex].Data.RequestId
+                $candidateAck=@($preLeaseEvents|Where-Object{
+                    [string]$_.Data.RequestId -ceq $candidate -and $_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry' -and
+                    [string]$_.Data.ConversationId -ceq $ConversationId
+                })
+                if($candidateAck.Count -eq 1){$preRequestId=$candidate;break}
+            }
         }
-        return [pscustomobject]@{Status='Acknowledged';Recovered=$true;RequestId=$requestId}
     }
-    $active=Get-Qwen36LeaseActive -BasePath $BasePath
-    if([string]$active.RequestId -cne $requestId -or [string]$active.ConversationId -cne $ConversationId){
-        throw 'The pending conversation acknowledgement does not match the durable global lease identity; generation remains blocked.'
+    # Historical and current identity are resolved only after this routine owns
+    # the shared mutex, or after the caller explicitly proves it owns that mutex.
+    $isHistoricalRequest=$false
+    $mutex=$null
+    $owns=$false
+    $borrowed=[bool]$CallerOwnsMutex
+    try{
+        if(-not $borrowed){
+            $mutex=[System.Threading.Mutex]::new($false,$paths.MutexName)
+            try{$owns=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$owns=$true}
+            if(-not $owns){throw 'Cannot recover a no-retry acknowledgement while another participating interactive client holds the generation lane.'}
+        }
+        $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        $prepared=@($conversation.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledgementPrepared'})
+            $requestId=''
+            if(-not [string]::IsNullOrWhiteSpace($ExpectedRequestId)){
+                if($ExpectedRequestId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Selected historical acknowledgement RequestId is malformed.'}
+                $matchingPrepared=@($prepared|Where-Object{[string]$_.Data.RequestId -ceq $ExpectedRequestId})
+                if($matchingPrepared.Count -gt 1){throw 'Duplicate prepared acknowledgement intents exist for the selected RequestId.'}
+                $requestId=$ExpectedRequestId
+            }elseif($prepared.Count -gt 0){
+                $intent=$prepared[$prepared.Count-1]
+                $requestId=[string]$intent.Data.RequestId
+            }else{
+                # A crash can occur after the global no-retry acknowledgement is durable
+                # but before the conversation intent/acknowledgement is finalized.
+                $leasePaths=Get-Qwen36LeasePaths -BasePath $BasePath
+                $leaseEvents=@(Read-Qwen36EventLog -Path $leasePaths.EventsPath)
+                $unknownEvents=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown'})
+                for($index=$unknownEvents.Count-1;$index -ge 0;$index--){
+                    $candidate=[string]$unknownEvents[$index].Data.RequestId
+                    if($candidate -notmatch '^[0-9a-fA-F]{32}$'){continue}
+                    $globalAck=@($leaseEvents|Where-Object{
+                        $rid=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+                        $rid -ceq $candidate -and $_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry' -and [string]$_.Data.ConversationId -ceq $ConversationId
+                    })
+                    if($globalAck.Count -gt 1){throw 'Duplicate global no-retry acknowledgement records exist for this conversation request.'}
+                    if($globalAck.Count -eq 1){$requestId=$candidate;break}
+                }
+                if([string]::IsNullOrWhiteSpace($requestId)){return [pscustomobject]@{Status='NoPendingAcknowledgement';Recovered=$false}}
+            }
+            if($requestId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Pending no-retry acknowledgement RequestId is malformed.'}
+            # Validate active or archived request identity before any acknowledgement write.
+            $identity=Get-Qwen36UnknownOutcomeIdentityEvidence -RequestId $requestId -ConversationId $ConversationId -BasePath $BasePath
+            $isHistoricalRequest=[bool]$identity.IsHistorical
+            if($isHistoricalRequest -and $null -eq $identity.GlobalAcknowledgement){
+                throw 'Historical acknowledgement recovery requires an exact already-durable global no-retry acknowledgement.'
+            }
+            if($null -ne $identity.ConversationAcknowledgement -and $null -eq $identity.GlobalAcknowledgement){
+                throw 'Conversation no-retry acknowledgement exists without its exact global acknowledgement; recovery remains blocked.'
+            }
+            # Validate the exact request journal before interpreting any acknowledgement.
+            # A missing conversation acknowledgement remains recoverable only while the
+            # durable history is the valid Pending -> OutcomeUnknown crash intermediate.
+            $requestStatusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $requestId
+            $unknownStatusEvents=@($requestStatusHistory.Events|Where-Object{[string]$_.Data.Status -ceq 'OutcomeUnknown'})
+            if($requestStatusHistory.RequestPendingEvents.Count -ne 1 -or $unknownStatusEvents.Count -ne 1){
+                throw 'No-retry acknowledgement recovery requires exactly one matching Pending -> OutcomeUnknown status history; no conversation state was advanced.'
+            }
+            $finalized=@($conversation.Events|Where-Object {
+                $eventRequestId=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+                ($eventRequestId -ceq $requestId) -and $_.EventType -eq 'RequestOutcomeUnknownAcknowledged'
+            })
+            if($finalized.Count -gt 1){throw 'Duplicate no-retry acknowledgement records exist for the same RequestId.'}
+            if($finalized.Count -eq 0){
+                $active=Get-Qwen36LeaseActive -BasePath $BasePath
+                if([bool]$identity.IsHistorical){
+                    # A historical request may proceed only with the exact existing global
+                    # acknowledgement proven against its own archive. Never write to the
+                    # newer lease or synthesize an acknowledgement for an old request.
+                    if($null -eq $identity.GlobalAcknowledgement){
+                        throw 'Historical conversation acknowledgement has no exact durable global no-retry event.'
+                    }
+                }elseif([string]$active.Status -eq 'OutcomeUnknown' -and
+                    [string]$active.RequestId -ceq $requestId -and [string]$active.ConversationId -ceq $ConversationId){
+                    if($null -eq $identity.GlobalAcknowledgement){
+                        throw 'A prepared no-retry intent is not operator authorization. The exact global no-retry acknowledgement must be durably recorded through explicit confirmation before conversation recovery can continue.'
+                    }
+                    # The stored Status intentionally remains OutcomeUnknown. The explicit
+                    # resolver records acknowledgement-pending in the separate Outcome
+                    # field; the validated exact global record authorizes this recovery step.
+                }elseif([string]$active.Status -ceq 'OutcomeUnknownAcknowledgementPending' -and
+                    [string]$active.RequestId -ceq $requestId -and [string]$active.ConversationId -ceq $ConversationId -and
+                    $null -ne $identity.GlobalAcknowledgement){
+                    # The validated global acknowledgement already exists. Continue only
+                    # the conversation/campaign half of the same request-scoped recovery.
+                }else{
+                    throw ('The exact request is not the current recoverable unknown lease: '+[string]$active.Status)
+                }
+                $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+                [void](Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $requestId)
+                $finalized=@($conversation.Events|Where-Object {
+                    $eventRequestId=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+                    ($eventRequestId -ceq $requestId) -and $_.EventType -eq 'RequestOutcomeUnknownAcknowledged'
+                })
+                if($finalized.Count -eq 0){
+                    [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{
+                        RequestId=$requestId;ConversationId=$ConversationId;LeaseId=$identity.LeaseId;DispatchId=$identity.DispatchId
+                        AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true;RecoveredFromPreparedAcknowledgement=$true
+                    }) -BasePath $BasePath)
+                }elseif($finalized.Count -ne 1){throw 'No-retry acknowledgement was concurrently duplicated; refusing to continue.'}
+            }
+
+            $identity=Get-Qwen36UnknownOutcomeIdentityEvidence -RequestId $requestId -ConversationId $ConversationId -BasePath $BasePath -RequireGlobalAcknowledgement
+            $leasePaths=Get-Qwen36LeasePaths -BasePath $BasePath
+            $leaseEvents=@(Read-Qwen36EventLog -Path $leasePaths.EventsPath)
+            $globalAcknowledgement=@($leaseEvents|Where-Object {
+                $eventRequestId=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+                ($eventRequestId -ceq $requestId) -and $_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry' -and
+                [string]$_.Data.ConversationId -ceq $ConversationId
+            })
+            if($globalAcknowledgement.Count -ne 1){throw 'Matching global no-retry acknowledgement is not durable exactly once.'}
+            $globalNoRetryProperty=$null
+            if($null -ne $globalAcknowledgement[0].Data){$globalNoRetryProperty=$globalAcknowledgement[0].Data.PSObject.Properties['NoRetry']}
+            if($null -eq $globalNoRetryProperty -or $globalNoRetryProperty.Value -isnot [bool] -or -not [bool]$globalNoRetryProperty.Value){
+                throw 'Matching global no-retry acknowledgement must contain an actual Boolean true NoRetry value.'
+            }
+            $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+            [void](Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $requestId)
+            $durableAcknowledgement=@($conversation.Events|Where-Object {
+                $eventRequestId=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
+                ($eventRequestId -ceq $requestId) -and $_.EventType -eq 'RequestOutcomeUnknownAcknowledged'
+            })
+            if($durableAcknowledgement.Count -ne 1){throw 'Matching conversation no-retry acknowledgement is not durable exactly once.'}
+            # Acknowledgement recovery may encounter an old conversation after its
+            # LastRequestId has advanced. Never overwrite newer metadata or release a
+            # lease which now belongs to another request.
+            if([string]$conversation.Metadata.LastRequestId -cne $requestId){
+                $active=Get-Qwen36LeaseActive -BasePath $BasePath
+                if([string]$active.RequestId -ceq $requestId -and [string]$active.Status -cne 'Free'){
+                    throw 'Conversation advanced beyond the acknowledged RequestId while its original global lease is still active; the lane remains blocked.'
+                }
+                $activePath=$leasePaths.ActivePath
+                $activeBefore=if(Test-Path -LiteralPath $activePath -PathType Leaf){[IO.File]::ReadAllText($activePath)}else{''}
+                if(Get-Command Complete-Qwen36RpgCampaignUnknownAcknowledgement -ErrorAction SilentlyContinue){
+                    [void](Complete-Qwen36RpgCampaignUnknownAcknowledgement -ConversationId $ConversationId -RequestId $requestId -BasePath $BasePath)
+                }
+                $activeAfter=if(Test-Path -LiteralPath $activePath -PathType Leaf){[IO.File]::ReadAllText($activePath)}else{''}
+                if($activeBefore -cne $activeAfter){throw 'Superseded historical recovery unexpectedly changed active.json; the newer request must remain untouched.'}
+                return [pscustomobject]@{Status='AcknowledgedSuperseded';Recovered=($finalized.Count -eq 0);RequestId=$requestId}
+            }
+            $activeReason='The prior request remains unknown and was explicitly acknowledged without retry.'
+            if([string]$conversation.Metadata.Status -in @('RequestPending','OutcomeUnknown')){
+                # The exact Pending -> OutcomeUnknown journal and durable global
+                # acknowledgement were verified above. Repair stale metadata without
+                # fabricating another OutcomeUnknown event, then append Active.
+                Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason $activeReason -RequestId $requestId -BasePath $BasePath
+            }elseif([string]$conversation.Metadata.Status -eq 'Active'){
+                # Recover metadata-first partial writes without duplicating a durable event.
+                [void](Ensure-Qwen36ConversationActiveStatusEvent -ConversationId $ConversationId -RequestId $requestId -Reason $activeReason -BasePath $BasePath)
+            }else{
+                throw ('Acknowledged conversation has an unexpected current status: '+[string]$conversation.Metadata.Status)
+            }
+            # Metadata and its append-only Active status event are separate writes.
+            # Re-read both before the generation lane can be released.
+            $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+            $verifiedStatusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $conversation -RequestId $requestId
+            if($verifiedStatusHistory.ActiveEvents.Count -ne 1){
+                throw 'The matching durable Active status event is missing or duplicated after no-retry acknowledgement; the global lane remains blocked.'
+            }
+            $active=Get-Qwen36LeaseActive -BasePath $BasePath
+            if([string]$active.RequestId -cne $requestId -or [string]$active.ConversationId -cne $ConversationId){
+                $activePath=$leasePaths.ActivePath
+                $activeBefore=if(Test-Path -LiteralPath $activePath -PathType Leaf){[IO.File]::ReadAllText($activePath)}else{''}
+                if(Get-Command Complete-Qwen36RpgCampaignUnknownAcknowledgement -ErrorAction SilentlyContinue){
+                    [void](Complete-Qwen36RpgCampaignUnknownAcknowledgement -ConversationId $ConversationId -RequestId $requestId -BasePath $BasePath)
+                }
+                $activeAfter=if(Test-Path -LiteralPath $activePath -PathType Leaf){[IO.File]::ReadAllText($activePath)}else{''}
+                if($activeBefore -cne $activeAfter){throw 'Historical campaign finalization unexpectedly changed the newer active.json lease.'}
+                return [pscustomobject]@{Status='AcknowledgedSuperseded';Recovered=($finalized.Count -eq 0);RequestId=$requestId}
+            }
+            if($owns -or $borrowed){
+                [void](Complete-Qwen36UnknownLeaseAcknowledgement -RequestId $requestId -ConversationId $ConversationId -BasePath $BasePath -CallerOwnsMutex)
+            }else{
+                [void](Complete-Qwen36UnknownLeaseAcknowledgement -RequestId $requestId -ConversationId $ConversationId -BasePath $BasePath)
+            }
+            return [pscustomobject]@{Status='Acknowledged';Recovered=($finalized.Count -eq 0);RequestId=$requestId}
+
+    }finally{
+        if($owns){try{$mutex.ReleaseMutex()}catch{}}
+        if($null -ne $mutex){$mutex.Dispose()}
     }
-    if([string]$active.Status -eq 'OutcomeUnknown'){
-        Resolve-Qwen36UnknownLease -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $BasePath -ExpectedRequestId $requestId -ExpectedConversationId $ConversationId
-    }elseif([string]$active.Status -eq 'Free'){
-        $leasePaths=Get-Qwen36LeasePaths -BasePath $BasePath
-        $leaseEvents=@(Read-Qwen36EventLog -Path $leasePaths.EventsPath)
-        $globalAcknowledgement=@($leaseEvents|Where-Object {
-            $eventRequestId=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
-            ($eventRequestId -ceq $requestId) -and $_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry'
-        })
-        if($globalAcknowledgement.Count -eq 0){throw 'Global lease is free but lacks the matching durable no-retry acknowledgement; generation remains blocked.'}
-    }else{
-        throw ('The lease is not in a recoverable acknowledgement state: '+[string]$active.Status)
-    }
-    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
-    $finalized=@($conversation.Events|Where-Object {
-        $eventRequestId=if($null -ne $_.Data.PSObject.Properties['RequestId']){[string]$_.Data.RequestId}else{''}
-        ($eventRequestId -ceq $requestId) -and $_.EventType -eq 'RequestOutcomeUnknownAcknowledged'
-    })
-    if($finalized.Count -eq 0){
-        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{RequestId=$requestId;AcknowledgedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true;RecoveredFromPreparedAcknowledgement=$true}) -BasePath $BasePath)
-    }
-    if([string]$conversation.Metadata.LastRequestId -ceq $requestId){
-        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'The prior request remains unknown and was not replayed; its explicit no-retry acknowledgement is durable.' -RequestId $requestId -BasePath $BasePath
-    }
-    return [pscustomobject]@{Status='Acknowledged';Recovered=$true;RequestId=$requestId}
 }
+
 
 function Get-Qwen36InteractiveBudgetTelemetry {
     param(
@@ -906,6 +1277,154 @@ function Get-Qwen36InteractiveBudgetTelemetry {
     }
 }
 
+function Assert-Qwen36ConversationRequestMayDispatch {
+    param(
+        [Parameter(Mandatory=$true)][string]$ConversationId,
+        [Parameter(Mandatory=$true)][string]$RequestId,
+        [Parameter(Mandatory=$true)][string]$PayloadSha256,
+        [Parameter(Mandatory=$true)]$Lease,
+        [string]$BasePath=''
+    )
+    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    if([string]$conversation.Metadata.Status -cne 'RequestPending' -or [string]$conversation.Metadata.LastRequestId -cne $RequestId){
+        throw 'Conversation admission state no longer identifies this exact RequestPending request; dispatch was refused.'
+    }
+    $prepared=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $RequestId})
+    if($prepared.Count -ne 1 -or [string]$prepared[0].Data.RequestSha256 -cne $PayloadSha256){
+        throw 'Dispatch requires exactly one matching RequestPrepared event with the exact payload SHA-256.'
+    }
+    $pending=@($conversation.Events|Where-Object{
+        $_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.Status -ceq 'RequestPending' -and [string]$_.Data.RequestId -ceq $RequestId
+    })
+    if($pending.Count -ne 1 -or [int]$prepared[0].Sequence -ge [int]$pending[0].Sequence){
+        throw 'Dispatch requires one ordered RequestPending status event after RequestPrepared.'
+    }
+    $terminalEventTypes=@('RequestResponseReceived','RequestTerminalFailure','RequestOutcomeUnknown','RequestRejectedBeforeDispatch','RequestPreflightFailed','RequestOutcomeUnknownAcknowledged')
+    $terminal=@($conversation.Events|Where-Object{
+        if([string]$_.EventType -notin $terminalEventTypes){$false}
+        elseif($null -eq $_.Data){$false}
+        else{
+            $requestIdProperty=$_.Data.PSObject.Properties['RequestId']
+            $null -ne $requestIdProperty -and [string]$requestIdProperty.Value -ceq $RequestId
+        }
+    })
+    if($terminal.Count -gt 0){
+        throw ('A durable terminal or pre-dispatch rejection record already exists for this RequestId; dispatch is prohibited. EventType='+[string]$terminal[0].EventType)
+    }
+    $active=Get-Qwen36LeaseActive -BasePath $BasePath
+    if([string]$active.Status -cne 'Acquired' -or
+       [string]$active.RequestId -cne $RequestId -or
+       [string]$active.ConversationId -cne $ConversationId -or
+       [string]$active.LeaseId -cne [string]$Lease.LeaseId -or
+       [string]$active.PayloadSha256 -cne $PayloadSha256 -or
+       [int]$active.OwnerPid -ne [int]$Lease.OwnerPid -or
+       [int]$active.OwnerThreadId -ne [int]$Lease.OwnerThreadId){
+        throw 'The global acquired lease no longer matches the exact conversation/request/owner identity; dispatch was refused.'
+    }
+    $leasePaths=Get-Qwen36LeasePaths -BasePath $BasePath
+    $leaseEvents=@(Read-Qwen36EventLog -Path $leasePaths.EventsPath)
+    $acquired=@($leaseEvents|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired' -and [string]$_.Data.RequestId -ceq $RequestId})
+    if($acquired.Count -ne 1 -or
+       [string]$acquired[0].Data.LeaseId -cne [string]$Lease.LeaseId -or
+       [string]$acquired[0].Data.ConversationId -cne $ConversationId -or
+       [string]$acquired[0].Data.PayloadSha256 -cne $PayloadSha256 -or
+       [int]$acquired[0].Data.OwnerPid -ne [int]$Lease.OwnerPid){
+        throw 'The durable InteractiveLeaseAcquired record does not match this request; dispatch was refused.'
+    }
+    $acquiredThread=$acquired[0].Data.PSObject.Properties['OwnerThreadId']
+    if($null -ne $acquiredThread -and [int]$acquiredThread.Value -ne [int]$Lease.OwnerThreadId){
+        throw 'The durable InteractiveLeaseAcquired owner thread does not match this request; dispatch was refused.'
+    }
+    $acquiredStart=$acquired[0].Data.PSObject.Properties['OwnerProcessStartTimeUtc']
+    if($null -ne $acquiredStart -and
+       [string]$acquiredStart.Value -cne [string]$Lease.OwnerProcessStartTimeUtc){
+        throw 'The durable InteractiveLeaseAcquired process-start identity does not match this request; dispatch was refused.'
+    }
+    $dispatchEvents=@($leaseEvents|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $RequestId})
+    if($dispatchEvents.Count -ne 0){throw 'This RequestId already has a dispatch-start record; duplicate dispatch is prohibited.'}
+    return [pscustomobject]@{Passed=$true;ConversationId=$ConversationId;RequestId=$RequestId;LeaseId=[string]$Lease.LeaseId;PreparedEventId=[string]$prepared[0].EventId;PendingEventId=[string]$pending[0].EventId}
+}
+
+function Get-Qwen36ConversationRequestAdmissionDuplicates {
+    param([object[]]$Events,[Parameter(Mandatory=$true)][string]$RequestId)
+    $matches=New-Object System.Collections.ArrayList
+    foreach($event in @($Events)){
+        if($null -eq $event -or [string]$event.EventType -notin @('RequestPrepared','RequestRejectedBeforeDispatch')){continue}
+        if($null -eq $event.Data){continue}
+        $requestIdProperty=$event.Data.PSObject.Properties['RequestId']
+        if($null -eq $requestIdProperty){continue}
+        if([string]$requestIdProperty.Value -ceq $RequestId){[void]$matches.Add($event)}
+    }
+    return @($matches.ToArray())
+}
+
+function Enter-Qwen36ConversationRequestLease {
+    param(
+        [Parameter(Mandatory=$true)][string]$ConversationId,
+        [Parameter(Mandatory=$true)][string]$RequestId,
+        [Parameter(Mandatory=$true)][string]$PayloadSha256,
+        [Parameter(Mandatory=$true)]$PreparedData,
+        [string]$BasePath='',
+        [scriptblock]$AfterRequestPendingCallback=$null
+    )
+    # The generation-lane mutex is the atomic admission/ownership boundary.
+    # RequestPending is never published until this process already owns that lane.
+    $admission=Enter-Qwen36InteractiveLease -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $PayloadSha256 -BasePath $BasePath
+    if([string]$admission.Status -ne 'Admitted'){return $admission}
+    $lease=$admission.Lease
+    $preparedWritten=$false
+    try{
+        $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        if([string]$conversation.Metadata.Status -cne 'Active'){
+            throw ('Conversation state changed before atomic request admission: '+[string]$conversation.Metadata.Status+'.')
+        }
+        $duplicate=@(Get-Qwen36ConversationRequestAdmissionDuplicates -Events $conversation.Events -RequestId $RequestId)
+        if($duplicate.Count -gt 0){throw 'RequestId already exists in this conversation; duplicate admission is prohibited.'}
+        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data $PreparedData -BasePath $BasePath)
+        $preparedWritten=$true
+        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'RequestPending' -Reason 'Request prepared under the owned experimental interactive generation lease.' -RequestId $RequestId -BasePath $BasePath
+        if($null -ne $AfterRequestPendingCallback){& $AfterRequestPendingCallback ([pscustomobject]@{ConversationId=$ConversationId;RequestId=$RequestId;LeaseId=[string]$lease.LeaseId;Stage='RequestPendingLeaseOwned'})}
+        [void](Assert-Qwen36ConversationRequestMayDispatch -ConversationId $ConversationId -RequestId $RequestId -PayloadSha256 $PayloadSha256 -Lease $lease -BasePath $BasePath)
+        return [pscustomobject]@{Status='Admitted';Lease=$lease;Reason='The global generation lease was acquired before the request became RequestPending.'}
+    }catch{
+        $failure=$_.Exception.Message
+        # While still holding the global generation mutex, make the pre-dispatch
+        # rejection and conversation state durable before releasing admission.
+        # This prevents a later client from observing a released lane with an
+        # unresolved RequestPending marker for this RequestId.
+        $rejectionPersisted=(-not $preparedWritten)
+        if($preparedWritten){
+            try{
+                $afterFailure=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+                $alreadyRejected=@($afterFailure.Events|Where-Object{$_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $RequestId})
+                if($alreadyRejected.Count -eq 0){
+                    [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{
+                        RequestId=$RequestId;UserText=[string](Get-Qwen36InteractiveProperty -Object $PreparedData -Name 'UserText' -Default '')
+                        Reason=$failure;NoDispatchEntered=$true;AtomicAdmissionFailed=$true
+                    }) -BasePath $BasePath)
+                }elseif($alreadyRejected.Count -gt 1){
+                    throw 'Duplicate durable RequestRejectedBeforeDispatch records exist for the failed atomic admission.'
+                }
+                Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Request admission failed before HTTP dispatch; it was not replayed.' -RequestId $RequestId -BasePath $BasePath
+                $rejectionPersisted=$true
+            }catch{}
+        }
+        if($rejectionPersisted){
+            try{Complete-Qwen36InteractiveLease -Lease $lease -Outcome RejectedBeforeDispatch -Reason $failure}catch{}
+        }else{
+            # Persistence failed. Close the handle without marking the lease Free;
+            # the durable Acquired owner identity keeps other clients blocked until
+            # this process exits and an abandoned-lease recovery can reconcile it.
+            try{
+                $heldMutex=$lease.Mutex
+                $lease.Mutex=$null
+                Close-Qwen36LeaseMutex -Mutex $heldMutex -OwnsMutex $true
+            }catch{}
+        }
+        throw
+    }
+}
+
 function Send-Qwen36ConversationTurn {
     param(
         [Parameter(Mandatory=$true)][string]$ConversationId,
@@ -919,11 +1438,13 @@ function Send-Qwen36ConversationTurn {
         [scriptblock]$CompletionTransport=$null,
         [scriptblock]$CompletionRequestBuilder=$null,
         [string]$RegistryPath='',
+        [string]$RequestIdOverride='',
         [switch]$UseContextOverride,
         [string]$SystemPromptOverride='',
         [object[]]$HistoryOverride=@(),
         [int]$MinimumVisibleTokens=$script:Qwen36InteractiveMinimumVisibleTokens,
-        [scriptblock]$ProgressCallback=$null
+        [scriptblock]$ProgressCallback=$null,
+        [scriptblock]$AfterPreDispatchRejectionPersistedCallback=$null
     )
     if([string]::IsNullOrWhiteSpace($UserText)){throw 'Message cannot be empty.'}
     [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath)
@@ -994,23 +1515,65 @@ function Send-Qwen36ConversationTurn {
     if($null -ne $CountTokenProvider){$verifiedInputTokens=[int](& $CountTokenProvider -ApiBaseUri $ApiBaseUri -CountRequest $countRequest)}
     else{$verifiedInputTokens=Get-Qwen36InputTokenCount -ApiBaseUri $ApiBaseUri -CountRequest $countRequest}
     if($verifiedInputTokens -ne $inputTokens){throw ('Qwen prompt token count changed between target-budget preflight and effective-budget parity check ('+$inputTokens+' -> '+$verifiedInputTokens+'). No generation was dispatched.')}
-    $requestId=[Guid]::NewGuid().ToString('N')
+    $requestId=if([string]::IsNullOrWhiteSpace($RequestIdOverride)){[Guid]::NewGuid().ToString('N')}else{$RequestIdOverride}
+    if($requestId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Requested RequestId override is malformed.'}
+    $existingConversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $existingRequestIds=@(Get-Qwen36ConversationRequestAdmissionDuplicates -Events $existingConversation.Events -RequestId $requestId)
+    if($existingRequestIds.Count -gt 0){throw 'RequestId override already exists in this conversation; duplicate preparation is prohibited.'}
     $requestHash=Get-Qwen36Sha256Text -Text $completionRequest.RequestJson
-    [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;RequestSha256=$requestHash;InputTokens=$inputTokens;RequestedOutputTokens=$requestedMaxTokens;EffectiveOutputTokens=$budget.EffectiveOutputTokens;ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;MinimumVisibleTokens=$budget.MinimumVisibleTokens;VisibleResponseAllowanceTokens=$budget.VisibleResponseAllowanceTokens;TemplateReserveTokens=384;SafetyMarginTokens=192;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id}) -BasePath $BasePath)
-    Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'RequestPending' -Reason 'Request prepared; waiting for the experimental interactive generation lease.' -RequestId $requestId -BasePath $BasePath
-    $leaseAdmission=Enter-Qwen36InteractiveLease -ConversationId $ConversationId -RequestId $requestId -PayloadSha256 $requestHash -BasePath $BasePath
+    $preparedData=[ordered]@{
+        RequestId=$requestId;UserText=$UserText;RequestSha256=$requestHash;InputTokens=$inputTokens
+        RequestedOutputTokens=$requestedMaxTokens;EffectiveOutputTokens=$budget.EffectiveOutputTokens
+        ThinkingBudgetTokens=$budget.ThinkingBudgetTokens;MinimumVisibleTokens=$budget.MinimumVisibleTokens
+        VisibleResponseAllowanceTokens=$budget.VisibleResponseAllowanceTokens;TemplateReserveTokens=384
+        SafetyMarginTokens=192;ContextTokens=$contextTokens;ContextProfileId=$contextProfile.Id
+    }
+    $leaseAdmission=Enter-Qwen36ConversationRequestLease -ConversationId $ConversationId -RequestId $requestId -PayloadSha256 $requestHash -PreparedData $preparedData -BasePath $BasePath
     if([string]$leaseAdmission.Status -ne 'Admitted'){
-        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;Reason=[string]$leaseAdmission.Reason;AdmissionStatus=[string]$leaseAdmission.Status}) -BasePath $BasePath)
-        Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason ('No generation dispatched: '+[string]$leaseAdmission.Reason) -RequestId $requestId -BasePath $BasePath
-        throw ('Interactive lease '+[string]$leaseAdmission.Status+': '+[string]$leaseAdmission.Reason)
+        $blockingLease=$leaseAdmission.PreviousLease
+        if([string]$leaseAdmission.Status -ceq 'Busy'){
+            throw ('Interactive lease Busy: '+[string]$leaseAdmission.Reason+' The current conversation journal was not modified.')
+        }
+        if($null -ne $blockingLease -and [string]$blockingLease.ConversationId -ceq $ConversationId -and
+           [string]$blockingLease.RequestId -cne $requestId){
+            throw ('Interactive lease '+[string]$leaseAdmission.Status+': another request for this same conversation owns or is recovering the shared lane. The current conversation journal was not modified. Blocking RequestId='+[string]$blockingLease.RequestId+'.')
+        }
+        $currentConversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        $alreadyRecorded=@(Get-Qwen36ConversationRequestAdmissionDuplicates -Events $currentConversation.Events -RequestId $requestId)
+        # A competing request must never overwrite another request's RequestPending
+        # status. Record a rejection only when this RequestId has not already been used.
+        if($alreadyRecorded.Count -eq 0){
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{
+                RequestId=$requestId;UserText=$UserText;Reason=[string]$leaseAdmission.Reason
+                AdmissionStatus=[string]$leaseAdmission.Status;GenerationDispatched=$false;BlockingLease=$blockingLease
+            }) -BasePath $BasePath)
+            if([string]$currentConversation.Metadata.Status -eq 'Active'){
+                Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason ('No generation dispatched: '+[string]$leaseAdmission.Reason) -RequestId $requestId -BasePath $BasePath
+            }
+        }
+        $blockingText=''
+        if($null -ne $blockingLease){
+            $blockingText=(' Blocking prior RequestId='+[string]$blockingLease.RequestId+
+                '; ConversationId='+[string]$blockingLease.ConversationId+
+                '; OwnerPid='+[string]$blockingLease.OwnerPid+
+                '; LeaseId='+[string]$blockingLease.LeaseId+
+                '; DispatchId='+[string]$blockingLease.DispatchId+
+                '; Status='+[string]$blockingLease.Status+
+                '; UpdatedAtUtc='+[string]$blockingLease.UpdatedAtUtc+'.')
+        }
+        throw ('Interactive lease '+[string]$leaseAdmission.Status+': '+[string]$leaseAdmission.Reason+$blockingText+' Current RequestId='+$requestId+' was rejected before generation dispatch.')
     }
     $lease=$leaseAdmission.Lease;$dispatchEntered=$false;$leaseFinalized=$false;$conversationTerminalWritten=$false
     try{
+        # Revalidate the prepared request and exact global lease identity immediately
+        # before the runtime revalidation and the single dispatch entry.
+        [void](Assert-Qwen36ConversationRequestMayDispatch -ConversationId $ConversationId -RequestId $requestId -PayloadSha256 $requestHash -Lease $lease -BasePath $BasePath)
         # Revalidate process ownership and the complete API identity contract immediately before dispatch.
         $dispatchRuntime=Get-Qwen36RuntimeIdentityForTurn -StatePath $StatePath -ExpectedApiBaseUri $ApiBaseUri -ExpectedApiModelId $ApiModelId -RuntimeValidator $RuntimeValidator
         if([string]$dispatchRuntime.ApiBaseUri -cne [string]$verifiedRuntime.ApiBaseUri -or [string]$dispatchRuntime.ApiModelId -cne [string]$verifiedRuntime.ApiModelId -or [int]$dispatchRuntime.ContextTokens -ne $contextTokens -or [string]$dispatchRuntime.ContextProfileId -cne [string]$contextProfile.Id){
             throw 'RustingStrata runtime identity or context profile changed between count preflight and generation dispatch.'
         }
+        [void](Assert-Qwen36ConversationRequestMayDispatch -ConversationId $ConversationId -RequestId $requestId -PayloadSha256 $requestHash -Lease $lease -BasePath $BasePath)
         $dispatchId=Start-Qwen36InteractiveDispatch -Lease $lease -Route '/v1/chat/completions'
         $dispatchEntered=$true
         $onBytesCommitted={
@@ -1169,9 +1732,65 @@ function Send-Qwen36ConversationTurn {
                 }
                 try{Complete-Qwen36InteractiveLease -Lease $lease -Outcome OutcomeUnknown -Reason $failure}catch{}
             }else{
-                try{Complete-Qwen36InteractiveLease -Lease $lease -Outcome RejectedBeforeDispatch -Reason $failure}catch{}
-                try{[void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{RequestId=$requestId;UserText=$UserText;Reason=$failure;NoDispatchEntered=$true}) -BasePath $BasePath)}catch{}
-                try{Set-Qwen36ConversationStatus -ConversationId $ConversationId -Status 'Active' -Reason 'Request was rejected before dispatch; it was not replayed.' -RequestId $requestId -BasePath $BasePath}catch{}
+                # Persist the conversation-side terminal rejection and restore Active
+                # metadata while this process still owns the generation mutex. The
+                # global lease is never marked Free before both writes are verified.
+                $rejectionPersisted=$false
+                $rejectionPersistenceFailure=''
+                try{
+                    $beforeRejection=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+                    $existingRejections=@($beforeRejection.Events|Where-Object{
+                        $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
+                    })
+                    if($existingRejections.Count -gt 1){throw 'Duplicate conversation pre-dispatch rejection records exist for this RequestId.'}
+                    if($existingRejections.Count -eq 0){
+                        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestRejectedBeforeDispatch' -Data ([ordered]@{
+                            RequestId=$requestId;ConversationId=$ConversationId;UserText=$UserText;Reason=$failure;NoDispatchEntered=$true;GenerationDispatched=$false
+                        }) -BasePath $BasePath)
+                    }
+                    [void](Ensure-Qwen36ConversationActiveStatusEvent -ConversationId $ConversationId -RequestId $requestId -Reason 'Request was rejected before dispatch; the rejection was durably recorded before lease release.' -BasePath $BasePath)
+                    $verifiedRejection=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+                    $verifiedRejections=@($verifiedRejection.Events|Where-Object{
+                        $_.EventType -eq 'RequestRejectedBeforeDispatch' -and [string]$_.Data.RequestId -ceq $requestId
+                    })
+                    $verifiedStatusHistory=Get-Qwen36ConversationRequestStatusHistory -Conversation $verifiedRejection -RequestId $requestId
+                    if($verifiedRejections.Count -ne 1 -or [string]$verifiedRejection.Metadata.Status -cne 'Active' -or
+                       [string]$verifiedRejection.Metadata.LastRequestId -cne $requestId -or $verifiedStatusHistory.ActiveEvents.Count -ne 1){
+                        throw 'Conversation rejection, exact Active metadata, and one matching Active status event could not be verified; the global lease remains blocked.'
+                    }
+                    $rejectionPersisted=$true
+                }catch{
+                    $rejectionPersistenceFailure=$_.Exception.Message
+                }
+                if($rejectionPersisted){
+                    # Test-only fault injection point: a worker can terminate here to
+                    # prove recovery after conversation persistence but before release.
+                    if($null -ne $AfterPreDispatchRejectionPersistedCallback){
+                        & $AfterPreDispatchRejectionPersistedCallback ([pscustomobject]@{
+                            ConversationId=$ConversationId;RequestId=$requestId;MetadataStatus='Active';RejectionCount=1;ActiveStatusEventCount=1;Stage='BeforeGlobalLeaseRelease'
+                        })
+                    }
+                    try{Complete-Qwen36InteractiveLease -Lease $lease -Outcome RejectedBeforeDispatch -Reason $failure}
+                    catch{
+                        $leaseFinalizeFailure=$_.Exception.Message
+                        try{
+                            $heldMutex=$lease.Mutex
+                            $lease.Mutex=$null
+                            Close-Qwen36LeaseMutex -Mutex $heldMutex -OwnsMutex $true
+                        }catch{}
+                        $failure+=' Conversation rejection is durable, but global lease finalization reported: '+$leaseFinalizeFailure
+                    }
+                }else{
+                    # Do not write a Free global lease after any conversation-side
+                    # persistence failure. Keep the durable Acquired owner identity so
+                    # other clients block until this owner exits and recovery can retry.
+                    try{
+                        $heldMutex=$lease.Mutex
+                        $lease.Mutex=$null
+                        Close-Qwen36LeaseMutex -Mutex $heldMutex -OwnsMutex $true
+                    }catch{}
+                    $failure+=' Conversation rejection persistence failed; the global lease remains acquired and fail-closed. Persistence failure: '+$rejectionPersistenceFailure
+                }
             }
         }
         throw
@@ -1179,27 +1798,207 @@ function Send-Qwen36ConversationTurn {
 }
 
 function Resolve-Qwen36ConversationUnknownOutcome {
-    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$Confirmation,[string]$BasePath='')
+    param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$Confirmation,[string]$BasePath='',[string]$ExpectedRequestId='')
+    $paths=Get-Qwen36LeasePaths -BasePath $BasePath
     $required='I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
     if($Confirmation -cne $required){throw 'Exact unknown-outcome acknowledgement text did not match; the conversation remains blocked.'}
-    $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
-    $active=Get-Qwen36LeaseActive -BasePath $BasePath
-    $requestId=[string]$conversation.Metadata.LastRequestId
-    if([string]$conversation.Metadata.Status -eq 'Active'){
-        $already=@($conversation.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $requestId})
-        if($already.Count -gt 0){return}
+    $preConversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+    $preRequestId=if(-not [string]::IsNullOrWhiteSpace($ExpectedRequestId)){$ExpectedRequestId}else{[string]$preConversation.Metadata.LastRequestId}
+    if($preRequestId -match '^[0-9a-fA-F]{32}$'){
+        $preIdentity=Get-Qwen36UnknownOutcomeIdentityEvidence -RequestId $preRequestId -ConversationId $ConversationId -BasePath $BasePath
+        if([bool]$preIdentity.IsHistorical){
+            if($null -eq $preIdentity.GlobalAcknowledgement){
+                throw 'An older request cannot be recovered against a newer active lease without its exact durable global no-retry acknowledgement.'
+            }
+            [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath -ExpectedRequestId $preRequestId)
+            return
+        }
     }
-    if([string]$conversation.Metadata.Status -cne 'OutcomeUnknown' -and [string]$active.Status -ne 'Free'){
-        throw 'This conversation is not awaiting acknowledgement of an unknown outcome.'
+    $mutex=[System.Threading.Mutex]::new($false,$paths.MutexName)
+    $owns=$false
+    try{
+        try{$owns=$mutex.WaitOne(0)}catch [System.Threading.AbandonedMutexException]{$owns=$true}
+        if(-not $owns){throw 'Cannot begin a no-retry acknowledgement while another participating interactive client holds the generation lane.'}
+        $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+        $requestId=if(-not [string]::IsNullOrWhiteSpace($ExpectedRequestId)){$ExpectedRequestId}else{[string]$conversation.Metadata.LastRequestId}
+        if($requestId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Conversation does not have a valid RequestId for no-retry acknowledgement.'}
+
+        # Shared validation resolves historical requests by their own archive.
+        # Historical requests are never acknowledged anew: the exact global no-retry
+        # record must already identify their archived LeaseId/DispatchId.
+        $identity=Get-Qwen36UnknownOutcomeIdentityEvidence -RequestId $requestId -ConversationId $ConversationId -BasePath $BasePath
+        if([bool]$identity.IsHistorical){
+            if($null -eq $identity.GlobalAcknowledgement){
+                throw 'An older request cannot be newly acknowledged after another lease owns active.json; its exact archived global acknowledgement is required.'
+            }
+            [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath -ExpectedRequestId $requestId)
+            return
+        }
+
+        if([string]$conversation.Metadata.Status -eq 'Active'){
+            if($null -eq $identity.ConversationAcknowledgement -or $null -eq $identity.GlobalAcknowledgement){
+                throw 'Active conversation metadata is not proof of a completed no-retry acknowledgement; matching conversation and global records are required.'
+            }
+            [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath -ExpectedRequestId $requestId -CallerOwnsMutex)
+            return
+        }
+        if([string]$conversation.Metadata.Status -cne 'OutcomeUnknown'){
+            throw ('This conversation is not awaiting acknowledgement of an unknown outcome. Current status='+[string]$conversation.Metadata.Status)
+        }
+        $active=Get-Qwen36LeaseActive -BasePath $BasePath
+        if([string]$active.Status -notin @('OutcomeUnknown','OutcomeUnknownAcknowledgementPending') -or
+           [string]$active.RequestId -cne $requestId -or [string]$active.ConversationId -cne $ConversationId){
+            throw 'The active global lease does not match the exact unknown RequestId/ConversationId; the lane remains blocked.'
+        }
+        if($null -ne $identity.ConversationAcknowledgement -and $null -eq $identity.GlobalAcknowledgement){
+            throw 'Conversation no-retry acknowledgement exists without the exact global acknowledgement.'
+        }
+        if(Get-Command Resolve-Qwen36RpgCampaignAbandonedLease -ErrorAction SilentlyContinue){
+            [void](Resolve-Qwen36RpgCampaignAbandonedLease -ConversationId $ConversationId -RequestId $requestId -Lease (Get-Qwen36LeaseIdentitySummary -Active $active) -LeaseEvents $identity.LeaseEvents -BasePath $BasePath)
+        }
+        $prepared=@($conversation.Events|Where-Object{
+            $_.EventType -eq 'RequestOutcomeUnknownAcknowledgementPrepared' -and [string]$_.Data.RequestId -ceq $requestId
+        })
+        if($prepared.Count -gt 1){throw 'Duplicate request-scoped acknowledgement intents exist; the generation lane remains blocked.'}
+        if($prepared.Count -eq 0){
+            [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -Data ([ordered]@{
+                RequestId=$requestId;ConversationId=$ConversationId;LeaseId=$identity.LeaseId;DispatchId=$identity.DispatchId
+                PreparedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true
+                Acknowledgement='User explicitly acknowledged that the request outcome is unknown and it must not be replayed.'
+            }) -BasePath $BasePath)
+        }
+        if($null -eq $identity.GlobalAcknowledgement){
+            [void](Resolve-Qwen36UnknownLease -Confirmation $Confirmation -BasePath $BasePath -ExpectedRequestId $requestId -ExpectedConversationId $ConversationId -CallerOwnsMutex)
+        }
+        [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath -ExpectedRequestId $requestId -CallerOwnsMutex)
+    }finally{
+        if($owns){try{$mutex.ReleaseMutex()}catch{}}
+        $mutex.Dispose()
     }
-    if([string]$active.RequestId -cne $requestId -or [string]$active.ConversationId -cne $ConversationId){
-        throw 'The global unresolved lease does not match this conversation request.'
+}
+
+function Get-Qwen36UnresolvedLeaseDisplay {
+    param([string]$BasePath='')
+    $recovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $BasePath
+    $status=[string](Get-Qwen36InteractiveProperty -Object $recovery -Name 'Status' -Default '')
+    $phase=[string](Get-Qwen36InteractiveProperty -Object $recovery -Name 'RecoveryPhase' -Default '')
+    $reason=[string](Get-Qwen36InteractiveProperty -Object $recovery -Name 'Reason' -Default '')
+
+    if($status -ceq 'Busy' -or $phase -in @('Busy','BusyAfterRecovery')){
+        return [pscustomobject]@{
+            Status='Busy';RecoveryStatus='Busy';RecoveryPhase='Busy'
+            RecoveryVerified=$false;IdentityAvailable=$false
+            RecoveryReason='Another participating interactive client holds the generation mutex. This observer has no lease identity.'
+        }
     }
-    $prepared=@($conversation.Events|Where-Object {$_.EventType -eq 'RequestOutcomeUnknownAcknowledgementPrepared' -and [string]$_.Data.RequestId -ceq $requestId})
-    if($prepared.Count -eq 0){
-        [void](Add-Qwen36ConversationEvent -ConversationId $ConversationId -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -Data ([ordered]@{RequestId=$requestId;PreparedAtUtc=[DateTime]::UtcNow.ToString('o');NoRetry=$true;Acknowledgement='User explicitly acknowledged that the request outcome is unknown and it must not be replayed.'}) -BasePath $BasePath)
+
+    $items=@(Get-Qwen36ConversationList -BasePath $BasePath)
+    $acknowledgementFailure=''
+    foreach($item in @($items|Where-Object{$_.Status -in @('OutcomeUnknown','Active')})){
+        try{
+            [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId ([string]$item.ConversationId) -BasePath $BasePath)
+        }catch{
+            $knownConversationId=[string](Get-Qwen36InteractiveProperty -Object $recovery -Name 'PreviousConversationId' -Default '')
+            if(-not [string]::IsNullOrWhiteSpace($knownConversationId) -and
+               [string]$item.ConversationId -ceq $knownConversationId){
+                $acknowledgementFailure=$_.Exception.Message
+            }
+        }
     }
-    [void](Recover-Qwen36ConversationUnknownAcknowledgement -ConversationId $ConversationId -BasePath $BasePath)
+
+    # Free is a lock-consistent result. Never read active.json again after releasing
+    # the mutex; a later snapshot could belong to a new participant.
+    if($status -ceq 'Free' -or $phase -ceq 'Free'){
+        if([string]::IsNullOrWhiteSpace($acknowledgementFailure)){return $null}
+        return [pscustomobject]@{
+            Status='BlockedUnresolved';RecoveryStatus='BlockedUnresolved'
+            RecoveryPhase='RecoveryFailedClosed';RecoveryVerified=$false
+            IdentityAvailable=$false;RecoveryReason=$acknowledgementFailure
+        }
+    }
+
+    if(-not [string]::IsNullOrWhiteSpace($acknowledgementFailure)){$reason=$acknowledgementFailure}
+    $lease=Get-Qwen36InteractiveProperty -Object $recovery -Name 'PreviousLease' -Default $null
+    if($null -eq $lease){
+        return [pscustomobject]@{
+            Status='BlockedUnresolved';RecoveryStatus=$status
+            RecoveryPhase=$phase;RecoveryVerified=$false
+            IdentityAvailable=$false
+            RecoveryReason=if(-not [string]::IsNullOrWhiteSpace($reason)){$reason}else{'Recovery did not return a lock-consistent lease identity snapshot.'}
+        }
+    }
+    $summary=Get-Qwen36LeaseIdentitySummary -Active $lease
+    $summary|Add-Member -NotePropertyName RecoveryStatus -NotePropertyValue $status -Force
+    $summary|Add-Member -NotePropertyName RecoveryReason -NotePropertyValue $reason -Force
+    $verified=Get-Qwen36InteractiveProperty -Object $recovery -Name 'RecoveryVerified' -Default $false
+    $summary|Add-Member -NotePropertyName RecoveryVerified -NotePropertyValue ([bool]$verified) -Force
+    $summary|Add-Member -NotePropertyName RecoveryPhase -NotePropertyValue $phase -Force
+    $summary|Add-Member -NotePropertyName PreviousRequestId -NotePropertyValue ([string](Get-Qwen36InteractiveProperty -Object $recovery -Name 'PreviousRequestId' -Default '')) -Force
+    $summary|Add-Member -NotePropertyName PreviousConversationId -NotePropertyValue ([string](Get-Qwen36InteractiveProperty -Object $recovery -Name 'PreviousConversationId' -Default '')) -Force
+    $summary|Add-Member -NotePropertyName IdentityAvailable -NotePropertyValue $true -Force
+    return $summary
+}
+
+function Invoke-Qwen36InteractiveLeaseAcknowledgement {
+    param([string]$BasePath='')
+    $lease=Get-Qwen36UnresolvedLeaseDisplay -BasePath $BasePath
+    if($null -eq $lease){
+        Write-Host 'No unresolved or blocked global lease is present.' -ForegroundColor Yellow
+        return $false
+    }
+    $identityAvailable=($null -ne $lease.PSObject.Properties['IdentityAvailable'] -and [bool]$lease.IdentityAvailable)
+    if(-not $identityAvailable){
+        Write-Host ('The generation lane is blocked or busy. Recovery phase: '+[string]$lease.RecoveryPhase+'.') -ForegroundColor Yellow
+        Write-Host ([string]$lease.RecoveryReason) -ForegroundColor Red
+        Write-Host 'No RequestId, ConversationId or acknowledgement prompt is available for this result.' -ForegroundColor Yellow
+        return $false
+    }
+    if([string]$lease.RecoveryPhase -ceq 'GlobalNoRetryPersistedAwaitingFinalization'){
+        Write-Host 'The no-retry acknowledgement is already durable. No second acknowledgement will be requested.' -ForegroundColor Yellow
+        Write-Host ([string]$lease.RecoveryReason) -ForegroundColor Red
+        return $false
+    }
+    if([string]$lease.Status -cne 'OutcomeUnknown' -or
+       [string]$lease.RecoveryPhase -cne 'UnknownReconciledAwaitingNoRetry' -or
+       -not [bool]$lease.RecoveryVerified){
+        Write-Host ('Acknowledgement is unavailable. Recovery phase: '+[string]$lease.RecoveryPhase+'. '+[string]$lease.RecoveryReason) -ForegroundColor Red
+        return $false
+    }
+    Write-Host ''
+    Write-Host 'PRIOR GENERATION LEASE — NO REPLAY IS PERMITTED' -ForegroundColor Yellow
+    Write-Host ('RequestId: '+$lease.RequestId)
+    Write-Host ('ConversationId: '+$lease.ConversationId)
+    Write-Host ('OwnerPid: '+$lease.OwnerPid+' | LeaseId: '+$lease.LeaseId)
+    Write-Host ('DispatchId: '+$lease.DispatchId+' | Status: '+$lease.Status)
+    $selected=Read-Host 'Type the exact prior RequestId to select it for no-retry acknowledgement'
+    if($selected -cne [string]$lease.RequestId){
+        Write-Host 'RequestId did not match. The global generation lane remains blocked.' -ForegroundColor Red
+        return $false
+    }
+    $latest=Get-Qwen36UnresolvedLeaseDisplay -BasePath $BasePath
+    if($null -eq $latest){
+        Write-Host 'The prior request was finalized while it was selected. No second acknowledgement was required.' -ForegroundColor Yellow
+        return $true
+    }
+    $latestIdentityAvailable=($null -ne $latest.PSObject.Properties['IdentityAvailable'] -and [bool]$latest.IdentityAvailable)
+    if(-not $latestIdentityAvailable -or
+       [string]$latest.RecoveryPhase -cne 'UnknownReconciledAwaitingNoRetry' -or
+       [string]$latest.Status -cne 'OutcomeUnknown' -or
+       -not [bool]$latest.RecoveryVerified -or
+       [string]$latest.RequestId -cne [string]$lease.RequestId -or
+       [string]$latest.ConversationId -cne [string]$lease.ConversationId){
+        Write-Host 'The identity-bound blocker changed or became identity-unavailable. No acknowledgement phrase was requested.' -ForegroundColor Yellow
+        return $false
+    }
+    $phrase=Read-Host 'Type exactly: I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
+    try{
+        Resolve-Qwen36ConversationUnknownOutcome -ConversationId ([string]$latest.ConversationId) -ExpectedRequestId ([string]$latest.RequestId) -Confirmation $phrase -BasePath $BasePath
+        Write-Host 'The exact prior request was acknowledged without retry.' -ForegroundColor Yellow
+        return $true
+    }catch{
+        Write-Host ('Acknowledgement failed; generation remains blocked where not durably acknowledged: '+$_.Exception.Message) -ForegroundColor Red
+        return $false
+    }
 }
 
 function Start-Qwen36ConversationConsole {
@@ -1234,9 +2033,7 @@ function Start-Qwen36ConversationConsole {
                 try{Invoke-Qwen36ConversationConsole -ConversationId $id -StatePath $StatePath -ApiBaseUri $runtime.ApiBaseUri -ApiModelId $runtime.ApiModelId -BasePath $root}catch{Write-Host $_.Exception.Message -ForegroundColor Red;[void](Read-Host 'Press Enter')}
             }
             '3' {
-                $id=Read-Host 'Conversation ID'
-                $phrase=Read-Host 'Type exactly: I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT'
-                try{Resolve-Qwen36ConversationUnknownOutcome -ConversationId $id -Confirmation $phrase -BasePath $root;Write-Host 'Unknown outcome acknowledged; the request was not replayed.' -ForegroundColor Yellow}catch{Write-Host $_.Exception.Message -ForegroundColor Red}
+                [void](Invoke-Qwen36InteractiveLeaseAcknowledgement -BasePath $root)
                 [void](Read-Host 'Press Enter')
             }
             '4' {
@@ -1255,12 +2052,14 @@ function Test-Qwen36ChatReturnCommand {
     param([AllowNull()][string]$InputText)
     return ($InputText -ceq '/back' -or $InputText -ceq '0')
 }
+
 function Get-Qwen36ChatCompletionUsageLabel {
     param([AllowNull()]$OutputTokens)
     $value=[string]$OutputTokens
     if($value -notmatch '^\d+$'){return 'actual completion tokens not reported'}
     return ('actual completion tokens '+$value)
 }
+
 function Invoke-Qwen36ConversationConsole {
     param([Parameter(Mandatory=$true)][string]$ConversationId,[Parameter(Mandatory=$true)][string]$StatePath,[Parameter(Mandatory=$true)][string]$ApiBaseUri,[Parameter(Mandatory=$true)][string]$ApiModelId,[string]$BasePath='')
     $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
@@ -1295,8 +2094,20 @@ function Invoke-Qwen36ConversationConsole {
             Write-Host ('[input '+$result.InputTokens+' | completion cap effective/requested '+$result.Budget.EffectiveOutputTokens+'/'+$result.Budget.RequestedOutputTokens+' | '+(Get-Qwen36ChatCompletionUsageLabel -OutputTokens $result.OutputTokens)+' | thinking budget '+$result.Budget.ThinkingBudgetTokens+' | visible-response allowance '+$result.Budget.VisibleResponseAllowanceTokens+' | template reserve 384 | safety margin 192 | context '+$result.ContextTokens+' ('+$result.ContextProfileId+')]') -ForegroundColor DarkGray
         }catch{
             Write-Host ('Chat request stopped: '+$_.Exception.Message) -ForegroundColor Red
-            if([string]((Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath).Metadata.Status) -in @('OutcomeUnknown','ParityMismatch')){
+            $failedConversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
+            if([string]$failedConversation.Metadata.Status -in @('OutcomeUnknown','ParityMismatch')){
                 Write-Host 'This conversation is paused. Use the corresponding explicit acknowledgement from the chat menu before continuing.' -ForegroundColor Yellow
+                return
+            }
+            $blockingLease=Get-Qwen36UnresolvedLeaseDisplay -BasePath $BasePath
+            if($null -ne $blockingLease){
+                $identityAvailable=($null -ne $blockingLease.PSObject.Properties['IdentityAvailable'] -and [bool]$blockingLease.IdentityAvailable)
+                if($identityAvailable){
+                    Write-Host ('Generation is blocked by prior RequestId '+$blockingLease.RequestId+' in conversation '+$blockingLease.ConversationId+'. Use /back, then chat menu option 3 to inspect its verified recovery phase.') -ForegroundColor Yellow
+                }else{
+                    Write-Host ('Generation is blocked or busy. Recovery phase: '+[string]$blockingLease.RecoveryPhase+'. '+[string]$blockingLease.RecoveryReason) -ForegroundColor Yellow
+                    Write-Host 'No RequestId or ConversationId is available; no acknowledgement prompt will be shown.'
+                }
                 return
             }
         }

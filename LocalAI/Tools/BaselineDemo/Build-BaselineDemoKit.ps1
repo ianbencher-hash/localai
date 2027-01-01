@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$WorkspaceRoot=$PWD.Path,
-    [string]$OutputDirectory=(Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.3')
+    [string]$OutputDirectory=(Join-Path $env:RUNNER_TEMP 'Baseline_Qwen_RPG_Demo_Kit_v0.1.4')
 )
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
@@ -48,12 +48,17 @@ $payloadRoot=Join-Path $output 'payload'
 foreach($relative in $expectedPaths){
     $source=Get-BaselineDemoContainedPath -Root (Join-Path $workspace 'LocalAI') -RelativePath $relative -Label 'Builder source'
     if(-not [System.IO.File]::Exists($source)){throw ('Required package source is missing: '+$source)}
+    $gitPath='LocalAI/'+$relative
+    $sourceCommitBlob=(git -C $workspace rev-parse ($sourceCommit+':'+$gitPath)).Trim().ToLowerInvariant()
+    if($LASTEXITCODE -ne 0 -or $sourceCommitBlob -notmatch '^[0-9a-f]{40}$'){throw ('Could not resolve source-commit Git blob: '+$gitPath)}
+    $worktreeBlob=Get-BaselineDemoGitBlobSha1 -Path $source
+    if($worktreeBlob -cne $sourceCommitBlob){throw ('Worktree component differs from the exact source-commit Git blob: '+$gitPath)}
     $destination=Get-BaselineDemoContainedPath -Root $payloadRoot -RelativePath $relative -Label 'Builder output payload' -AllowMissingTail
     [void](Ensure-BaselineDemoDirectory -Path (Split-Path -Parent $destination))
     Copy-BaselineDemoFileSafe -Source $source -Destination $destination
     $info=Get-Item -LiteralPath $destination -Force
     $hash=Get-BaselineDemoHash -Path $destination
-    [void]$payloadEntries.Add([pscustomobject]@{Path=$relative;Bytes=[Int64]$info.Length;Sha256=$hash})
+    [void]$payloadEntries.Add([pscustomobject]@{Path=$relative;Bytes=[Int64]$info.Length;Sha256=$hash;GitBlobSha=$worktreeBlob})
 }
 $helperSource=Get-BaselineDemoContainedPath -Root (Join-Path $workspace 'LocalAI') -RelativePath 'Tools/BaselineDemo/BaselineDemoFilesystem.ps1' -Label 'Shared guard source'
 $helperDestination=Get-BaselineDemoContainedPath -Root $output -RelativePath 'BaselineDemoFilesystem.ps1' -Label 'Package shared guard' -AllowMissingTail
@@ -61,18 +66,18 @@ Copy-BaselineDemoFileSafe -Source $helperSource -Destination $helperDestination
 $helperInfo=Get-Item -LiteralPath $helperDestination -Force
 $helperHash=Get-BaselineDemoHash -Path $helperDestination
 
-$packageVersion='0.1.3'
+$packageVersion='0.1.4'
 $manifest=[pscustomobject]@{
     PackageId='LOCALAI_BASELINE_QWEN_RPG_DEMO'
     PackageVersion=$packageVersion
-    SchemaVersion=1
-    SourceBranch='rpg-demo-shared-core-dual-mode-2026-12-31'
+    SchemaVersion=2
+    SourceBranch='qwen-module-integrated-compat-2027-01-01'
     SourceCommit=$sourceCommit
     AcceptedQwenSourceCommit='0e7a6c3e71adb3b00257f99ff5cf581f9f872cde'
     ContextProfiles=@(4096,8192,16384,32768,65536)
     PayloadFiles=@($payloadEntries.ToArray())
     SupportFiles=@([pscustomobject]@{Path='BaselineDemoFilesystem.ps1';Bytes=[Int64]$helperInfo.Length;Sha256=$helperHash})
-    Note='SHA-256 values prove byte consistency, not publisher authenticity. Transaction metadata is constrained to the exact twelve-file allowlist. A same-user actor able to rewrite both transaction metadata and backups can recompute unkeyed hashes.'
+    Note='SHA-256 values prove byte consistency, not publisher authenticity. Transaction metadata is constrained to the exact thirteen-file allowlist. A same-user actor able to rewrite both transaction metadata and backups can recompute unkeyed hashes.'
 }
 $manifestPath=Get-BaselineDemoContainedPath -Root $output -RelativePath 'manifest.json' -Label 'Builder manifest' -AllowMissingTail
 Write-BaselineDemoJsonAtomic -Path $manifestPath -Value $manifest
