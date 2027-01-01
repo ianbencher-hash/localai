@@ -107,7 +107,7 @@ function Invoke-LeaseWorker {
     $resultPath=Join-Path $BasePath ($RequestId+'.worker.json')
     $workerToRun=$WorkerScript
     $extraArguments=@()
-    if($Mode -in @('AbandonAfterLeaseAcquire','AbandonAfterRequestPrepared')){
+    if($Mode -eq 'AbandonAfterLeaseAcquire'){
         $workerToRun=Join-Path $BasePath ('IntegratedLeaseWorker-'+$Mode+'.ps1')
         $workerBody=@'
 param([string]$BasePath,[string]$ConversationId,[string]$RequestId,[string]$Mode,[string]$ResultPath,[string]$RepoRoot)
