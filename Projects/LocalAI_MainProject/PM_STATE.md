@@ -493,3 +493,41 @@ This supersedes the diagnosis-only stop in section 28 for **implementation only*
 - No tests, parsing, CI, dispatch, retry/rerun, new tag, package, artifact, QC, merge, release, target/runtime, campaign, RAG or benchmark action is authorized. A future CI attempt needs its own PM authorization and freshly checked local/remote tag absence.
 - Issue #40 remains sole active workstream; Issue #45 remains queued second and inactive. One Implementation owner only.
 - No fixed calendar deadline is recorded. Future implementation orders retain the rolling ~40 aggregate team-working-hour outlook.
+
+
+## 30. Issue #40 PM exact-head preflight PASS — 2027-01-01
+
+This is the current formal source gate and supersedes section 29's pending Engineering/PM review wording. Formal PM disposition: [Issue #40 comment #8286182931](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8286182931). Controlling correction order: [#8285931922](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8285931922). Implementation delivery: #8286029412. Independent Engineering static PASS: [#8286104120](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8286104120).
+
+### Exact candidate and compare scope
+
+- Branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01` currently points to `c030cbc60c2db2841c6e54a58b6ba2161218524b`; raw commit metadata confirms the sole parent is `7bdb384ea371ece83f4688229064384b3ed9afa2`.
+- Direct compare from the required parent: 1 ahead / 0 behind / 1 commit, exactly `.github/workflows/test-baseline-qwen-chat-rpg.yml` and `Tests/Baseline/Test-LocalAIRpgCrossMode.ps1`.
+- Cumulative compare from fixed Engineering-PASS ancestor `b98f9da4ac6b881af39be66bc762961814f37e16`: 15 ahead / 0 behind / 15 commits, exactly the original nine unique paths, no additions or omissions.
+
+### Session Journal test and workflow review
+
+- The cross-mode test now compares the complete journal and campaign ledger for matching cardinality and order, per-row Sequence/EventId/AtUtc/EventType/SourceText/Data, and exact EventType order.
+- It verifies each committed ProposalId occurs once and the actual set contains no missing, duplicate or extra IDs. Qwen and Legacy capture and verify their own independently generated IDs.
+- Both modes cover zero, one and four commits (2, 6 and 13 event rows). Byte snapshots compare Metadata, Events, Projection and Execution around each Session Journal read. Later cross-mode retry/recovery assertions remain present.
+- Static source inspection confirms the campaign projection, execution provenance and Session Journal getters read/reconstruct without writing campaign files; the Session Journal returns the complete ordered event ledger. No production source, adapter, replay or UI file changed.
+- The workflow changes only the shared-tag count 14 → 15 and diagnostic fourteen-commit → fifteen-commit. Reversing those substitutions reproduces the parent workflow byte-for-byte. Behind-zero, fixed ancestor, exact nine-path fence, payload fence, baseline pin, tag-prefix detection, PM101 package-only path and all other workflow configuration/steps remain unchanged.
+
+### Preservation and immutable evidence
+
+All seven protected Qwen payload blobs match the fixed approved ancestor:
+- `RustingStrataLifecycle.ps1`: `b9dd3f37c566d3319decb23d111fbf7e5ed530b5`
+- `Qwen36BaselineConversationStore.ps1`: `2471be0dda5a9f1b9c6b6acaa4a1161d4368b98e`
+- `Qwen36BaselineChat.ps1`: `444d6e2793a0c029e28a5c81f8e2210b189f5949`
+- `Qwen36BaselineCampaignStore.ps1`: `c18cfc2bc947c86ff53e48cbd9fe3fcb346d81bb`
+- `Qwen36BaselineRpg.ps1`: `42640a7ca2ccbe8e9c465113931ceb5f50dd5a4f`
+- `Qwen35Inference/run.ps1`: `5a303c4f8b17579e92f3fd50eae472e34243ee62`
+- `Qwen35Inference/module.json`: `44b66f789536d2580ad66e933d6d76e6b43beb3d`
+
+Accepted baseline branch `baseline-qwen-chat-rpg-2026-12-29` remains pinned at `4fec072e6a7696074ccc14cc88c2d9d76919d95d`. Failed tag -06 remains annotated object `91ec25b755442984a2e10efd4d63b707e6a5af8c`, targeting `d38aefbe25716c4acb172a887685671038ae4e20`; failed tag -07 remains annotated object `ec98e892a3835d40783b86daec401143e1707489`, targeting `7bdb384ea371ece83f4688229064384b3ed9afa2`. Runs #53155286294 and #53165949643 remain failed attempt 1 and each has zero artifacts. Exact candidate push and pull-request Actions queries return zero runs; combined status has no checks.
+
+### Disposition and stop conditions
+
+**PM FORMAL EXACT-HEAD PREFLIGHT PASS** for source identity, authorized scope, Session Journal test coverage, workflow guard calibration and preservation at exact SHA `c030cbc60c2db2841c6e54a58b6ba2161218524b`.
+
+This is static review only. No PowerShell parsing, tests, workflow execution or CI were performed. No tag, dispatch, retry/rerun, package, artifact, QC, merge, release or target/runtime action is authorized. Any future CI requires a separate PM authorization and a fresh tag-name check, including owner-confirmed local and verified remote absence. Failed tags/runs remain immutable. Issue #40 remains the sole active workstream; Issue #45 remains queued second and inactive. Retain one Implementation owner. The rolling ~40 aggregate team-working-hour outlook remains planning context, not a fixed deadline.
