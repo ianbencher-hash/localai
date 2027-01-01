@@ -1661,3 +1661,73 @@ Do not remove or relax the timestamp/order check merely to make the new request 
 - PR #47 remains OPEN / DRAFT / UNMERGED. This is a documentation continuation only. No merge/release authority is granted.
 
 **Successor PM immediate priorities:** (1) wait for the Issue #40 one-child system-first batch return and run the exact Option C gates; (2) keep Issue #45's Implementation diagnosis-only investigation separate and review its full route map before deciding any correction; (3) do not ask the Owner to retry or repair the blocked target lease. Re-read the exact issue comments and refs above before authorizing any next operation.
+
+## 37. PM continuity chat 23 — Engineering CHANGES REQUESTED on shared-core child; second coherent correction batch
+
+### 37.1 Exact review disposition
+
+Engineering reviewed exact cumulative candidate `8c0027db265f42e3b133bd0b82fc7da2928f70cd` and returned **CHANGES REQUESTED** in Issue #40 comment [#8273030199](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8273030199).
+
+PM independently verified:
+- Live branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01` still points to 8c0027d.
+- Sole direct parent is exact a7c44 `a7c44cb1e8724b7d77de6b008faa3baa32ff136d`.
+- Parent compare a7c44...8c: 1 ahead / 0 behind, exactly five direct paths.
+- Cumulative compare b98f9da...8c: 4 ahead / 0 behind, exact authorized nine cumulative paths.
+- No push or pull-request Actions run exists for 8c0027d and combined commit statuses are empty.
+
+No approval is inherited from Engineering's earlier PASS on a7c44. Candidate 8c0027d and its ancestry remain immutable.
+
+### 37.2 Engineering blocking findings accepted
+
+**Finding 1 — structurally incomplete TurnRequest validator**
+
+Exact file `LocalAI/Launcher/Engine/RpgTurnContract.ps1`, blob `a0e2bd38cb1e1356b3c48945f294ea8b18f9aa92`:
+- `Test-LocalAIRpgTurnRequestAgainstCampaign` starts at line 29.
+- The ContextPacketSha256 condition is truncated at line 49.
+- The following source-event checks are cut into the function body without setup of their required IDs/source collections.
+- The displaced validation tail exists at lines 244–284 after the preceding completion function has already closed.
+- Parent a7c44's earlier contract blob `3c53db65c616597835d1cdd6b21fb392719bd786` contains the prior contiguous validator; preserve the new collection-shape checks while restoring correct structure.
+
+This is a source structure/parse blocker. No Windows PowerShell parser was executed against 8c by Engineering. The required fix is full validator/function-boundary reconstruction and complete-file boundary audit, not a quote/brace patch.
+
+**Finding 2 — stable ProposalId retry incompatibility**
+
+Exact file `LocalAI/Launcher/Engine/RpgCampaignCore.ps1`:
+- a7c44 normalized missing proposal SourceEventIds into an empty collection and persisted an Invalid proposal with `SourceEventIds=@()` and legacy validation error `At least one source event ID is required.`.
+- 8c adds distinct source-shape errors and requires an existing stable ProposalId record to contain the current message `SourceEventIds field is missing.`.
+- A pre-correction persisted invalid record cannot contain that newer error string. Same-ID retry with otherwise identical content therefore throws rather than returning the durable record.
+- Current same-version retry tests do not reproduce that prior persisted representation.
+
+Preserve the stable retry contract narrowly: exact legacy stored record identity and effective empty source list may be recognized as the known old representation. Return the original Invalid record unchanged, do not append a duplicate event, and never promote it to PendingConfirmation or canonical state. Explicit null/scalar and genuinely changed content must continue to fail closed.
+
+### 37.3 PM follow-up correction order
+
+PM accepted the two findings and issued one coherent follow-up batch in Issue #40 comment [#8273069063](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8273069063).
+
+**Starting branch/head:** `rpg-demo-shared-core-ps51-batch-fix-2027-01-01` / exact `8c0027db265f42e3b133bd0b82fc7da2928f70cd`.
+
+Implementation is authorized to make exactly one normal single-parent child commit directly on 8c0027d. No amend, reset, force push or ancestor rewrite.
+
+Permitted direct-child paths (exact four):
+1. `.github/workflows/test-baseline-qwen-chat-rpg.yml`
+2. `LocalAI/Launcher/Engine/RpgCampaignCore.ps1`
+3. `LocalAI/Launcher/Engine/RpgTurnContract.ps1`
+4. `Tests/Baseline/Test-LocalAIRpgCrossMode.ps1`
+
+The child must fix both findings as one coherent batch. It must map TurnRequest creation/validation, Qwen and Legacy adapter calls, TurnResult/proposal validation, completion-plan persistence/replay, StateProposalStored writing/rebuild, stable ProposalId retries and interrupted recovery. Regression coverage must prove complete TurnRequest validation, all collection/evidence/agency guards, and the exact prior a7c44 invalid-record retry shape; no duplicate StateProposalStored event; retained Invalid status/errors; and fail-closed changed content, explicit null, scalar and duplicate-ID controls.
+
+The workflow guard must move from exactly 4 to exactly 5 commits ahead / 0 behind from b98f9da, while preserving the exact same nine cumulative paths. No tenth path or guard weakening. If any additional file is genuinely required, Implementation must stop and request a revised PM order before editing.
+
+### 37.4 Next gate and prohibitions
+
+Implementation returns exact child SHA, parent, direct/cumulative comparisons, exact changed paths, validator boundary/call-site inventory, prior persisted fixture shape, test-to-route matrix, and evidence labelled honestly as executed versus authored.
+
+Then fresh independent Engineering review of the exact new child SHA. Only after Engineering PASS may PM perform a fresh exact-head preflight and consider one separately authorized controlled Windows CI/package action. Option C is unchanged:
+
+**PM commission → Implementation bounded correction → independent Engineering exact-SHA PASS/CHANGES REQUESTED → PM exact-head preflight → one PM-authorized Windows CI/package gate → PM artifact audit → independent QC → PM final disposition.**
+
+No CI, workflow dispatch, tag, rerun, package/artifact, QC, installation, runtime/inference, campaign, RAG, benchmark, merge or release is authorized by #8273069063. The failed shared-core tag -02 and run #53082786071 remain immutable with no artifact. The prior -01 failure remains immutable. PR #47 remains OPEN / DRAFT / UNMERGED.
+
+### 37.5 Other concurrent workstream remains separate
+
+Issue #45's V0.1.6 target validation is still blocked at the pre-existing OutcomeUnknown lease recovery diagnostic. Its Implementation assignment remains diagnosis-only and separate. Do not mix its source, target journals, branch, files or corrections into Issue #40. The V0.1.6 accepted source/package pin remains accepted as package only; target qualification is not passed. No owner retry or target repair is authorized.
