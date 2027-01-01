@@ -11,11 +11,11 @@
 
 ## 0. Active PM-to-PM handover — 2027-01-01, continuity chat 26
 
-**Live documentation update:** Issue #40 implementation handoff received; PM disposition recorded. Re-fetch all live refs before acting. This section supersedes the older #40 Stage 1 wording immediately below where they conflict.
+**Live documentation update:** Issue #40 workflow-only correction delivered and PM delivery verification completed; independent Engineering review requested in comment [#8283259250](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283259250). Re-fetch all live refs before acting. This section supersedes the older #40 Stage 1 wording immediately below where they conflict.
 
 ### Current queue
 
-**Issue #40 remains the sole active workstream. Engineering PASS is recorded for exact SHA `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`, but PM fresh preflight is CHANGES REQUIRED because the workflow tag guard still expects 10 commits while this candidate is 12 ahead of the fixed source ancestor. A workflow-only correction child is authorized to require 13. Issue #45 remains second and inactive. There is one Implementation owner; do not run parallel assignments.**
+**Issue #40 remains the sole active workstream. Source/test Engineering PASS is recorded for `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`. The workflow-only correction is now delivered at `d38aefbe25716c4acb172a887685671038ae4e20`; PM delivery checks confirm its exact scope and 13-commit cumulative boundary. Independent Engineering review is pending. Issue #45 remains second and inactive. There is one Implementation owner; do not run parallel assignments.**
 
 #### Issue #40 — implementation delivered; two-commit deviation accepted for review only
 
@@ -29,8 +29,9 @@
 - **Engineering PASS:** [#8282679957](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282679957), static source/test review only; no PowerShell host or tests executed.
 - **Fresh PM preflight:** [#8282756195](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282756195), **CHANGES REQUIRED**. Candidate `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba` is 12 commits ahead of `b98f9da4ac6b881af39be66bc762961814f37e16`, while the workflow still requires 10. The prior tag-guard predecessor `7f83d74660c5cf3e009fdbc4884d84e649da83b1` was 10 ahead. A new one-commit workflow correction will be commit 13.
 - **Current authorized correction:** same branch, exact parent `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`, exactly one permitted path `.github/workflows/test-baseline-qwen-chat-rpg.yml`. Change only `ahead_by` expectation 10 → 13 and its diagnostic “ten-commit” → “thirteen-commit”; retain `behind_by -eq 0`, source ancestor, exact nine-path allowlist, all baseline/protected-payload/package-only checks and other workflow behavior.
-- After delivery: fresh independent Engineering review of the workflow child, then another PM exact-head preflight. No CI/tag/package/artifact/QC/merge/release/target action is authorized.
-- Remote tag `rpg-shared-core-pm-ci-20270101-06` was absent at PM check; local tag state remains unknown. Tag `-05` and failed run #53142943055 remain immutable.
+- **Workflow correction delivered / PM verification:** exact branch head `d38aefbe25716c4acb172a887685671038ae4e20`, sole parent `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`; exact one-file direct compare (1 ahead / 0 behind; workflow only; +2/-2); cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16` is 13 ahead / 0 behind across exactly the same nine-path allowlist. The full commit diff contains only the authorized `ahead_by` 10 → 13 and diagnostic ten-commit → thirteen-commit substitutions.
+- Seven protected Qwen payload blobs remain byte-identical to the approved ancestor; accepted baseline branch remains pinned to `4fec072e6a7696074ccc14cc88c2d9d76919d95d`. Exact-SHA Actions query returned zero runs and combined status has no checks. Remote tag `rpg-shared-core-pm-ci-20270101-06` is absent; local tag state remains unknown. Tag `-05` and failed run #53142943055 remain immutable.
+- **Engineering handoff:** [#8283259250](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283259250). Await independent review of exact SHA `d38aefbe25716c4acb172a887685671038ae4e20`; after the Engineering disposition, perform a fresh PM exact-head preflight. No CI/tag/package/artifact/QC/merge/release/target action is authorized.
 
 The correction order required one normal child commit. Implementation instead delivered two normal linear commits. PM accepts this as a **bounded process deviation for Engineering review only**, not literal compliance and not functional acceptance. Commit 1 is the commissioned correction. Commit 2 changes only the already-permitted `RpgCampaignCore.ps1` path, restoring incidental variable names without altering the new resolver; the test file is unchanged from commit 1. Both commits remain intact. No amend/rebase/force-push/history rewrite is authorized or needed.
 
@@ -44,7 +45,7 @@ PM's static source review found the intended invariant is applied at proposal va
 
 **Validation boundary:** Implementation reports no `powershell.exe` or `pwsh` in its environment. Windows PowerShell 5.1 parsing and tests were not executed. Static checks are not runtime/test evidence.
 
-**Next gate:** independent Engineering review of exact final SHA `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`, reviewing both commits and the cleanup diff. No CI/tag/package/artifact/QC/merge/release/target/runtime action is authorized. Failed tag `rpg-shared-core-pm-ci-20270101-05` and run #53142943055 remain immutable.
+**Next gate:** independent Engineering review of exact workflow child SHA `d38aefbe25716c4acb172a887685671038ae4e20`, then fresh PM exact-head preflight. The earlier source/test review remains static-only and does not establish Windows PowerShell test execution. No CI/tag/package/artifact/QC/merge/release/target/runtime action is authorized. Failed tag `rpg-shared-core-pm-ci-20270101-05` and run #53142943055 remain immutable.
 
 #### Issue #45 — diagnosis accepted; queued second, not authorized
 
@@ -73,6 +74,8 @@ Read this current section first, then verify live main, issue branch heads, tags
 - #8281784273 CI audit for tag -05 failure.
 - #8281931795 implementation diagnosis distinguishing fixture shape from production projection contract.
 - #8282153844 bounded source/test correction order.
+- #8282756195 workflow-count blocker and exact workflow-only correction order.
+- #8283259250 verified workflow-child handoff to independent Engineering review.
 - #8282408586 implementation handoff with the two-commit deviation.
 - #8282544052 PM disposition and exact Engineering handoff.
 
