@@ -531,3 +531,35 @@ Accepted baseline branch `baseline-qwen-chat-rpg-2026-12-29` remains pinned at `
 **PM FORMAL EXACT-HEAD PREFLIGHT PASS** for source identity, authorized scope, Session Journal test coverage, workflow guard calibration and preservation at exact SHA `c030cbc60c2db2841c6e54a58b6ba2161218524b`.
 
 This is static review only. No PowerShell parsing, tests, workflow execution or CI were performed. No tag, dispatch, retry/rerun, package, artifact, QC, merge, release or target/runtime action is authorized. Any future CI requires a separate PM authorization and a fresh tag-name check, including owner-confirmed local and verified remote absence. Failed tags/runs remain immutable. Issue #40 remains the sole active workstream; Issue #45 remains queued second and inactive. Retain one Implementation owner. The rolling ~40 aggregate team-working-hour outlook remains planning context, not a fixed deadline.
+
+
+## 31. Issue #40 separate controlled CI/package authorization — 2027-01-01
+
+This is the current execution authorization and supersedes the static-only stop in section 30 for exactly the operation below. Formal authorization: [Issue #40 comment #8286250668](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8286250668).
+
+### Exact source and fresh execution-gate verification
+
+- Exact source: `c030cbc60c2db2841c6e54a58b6ba2161218524b`, branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`, sole parent `7bdb384ea371ece83f4688229064384b3ed9afa2`.
+- Implementation delivery #8286029412, independent Engineering static PASS #8286104120 and fresh PM exact-head preflight PASS #8286182931 are complete.
+- Fresh branch read-back matches the candidate. Direct compare is 1 ahead / 0 behind / 1 commit with exactly the workflow and cross-mode test paths. Cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16` is 15 ahead / 0 behind with the original nine paths.
+- Accepted baseline branch remains pinned at `4fec072e6a7696074ccc14cc88c2d9d76919d95d`.
+- Candidate has zero Actions runs and no combined status checks.
+- Remote ref lookup for proposed tag -08 returned 404 / absent at authorization time. Local clone remains owner-only and must be checked immediately before tag creation.
+- Existing workflow push tag pattern is `rpg-shared-core-pm-ci-*`; workflow_dispatch is expressly outside this authorization.
+
+### Exact one-tag / one-run authorization
+
+Conditional on owner confirming local absence, authorize one annotated tag only:
+
+- Tag: `rpg-shared-core-pm-ci-20270101-08`
+- Exact target: `c030cbc60c2db2841c6e54a58b6ba2161218524b`
+
+If the tag exists locally or local absence is unknown, stop; no alternate name. If the remote ref appears before push, stop. After local absence is confirmed, the owner may create and push exactly this annotated tag. Its single push-triggered run of `.github/workflows/test-baseline-qwen-chat-rpg.yml` is authorized for the existing workflow steps only: exact checkout; Windows PowerShell 5.1 parser/source/module/pipeline validation; synthetic Qwen chat/persistence and RPG campaign/cross-mode tests (including all Session Journal and later recovery/retry assertions); disposable installer install/rollback tests; baseline package build; ZIP and external SHA-256 receipt upload; existing in-workflow source-boundary checks.
+
+### Stop conditions and next gates
+
+- If the run fails: preserve tag/run/logs/partial artifacts as immutable evidence and stop for PM audit plus a new diagnosis/correction order. No rerun, retry, dispatch, alternate tag or second run.
+- If it passes: stop at artifact availability. PM must audit the exact ZIP and SHA-256 receipt; independent QC remains a separate gate.
+- No workflow_dispatch, branch/source change, second tag/run, QC, merge, release, target installation/runtime, campaign, RAG or benchmark operation is authorized.
+- Failed tags -06/-07 and runs #53155286294/#53165949643 remain immutable.
+- Issue #40 remains sole active workstream; Issue #45 remains queued second and inactive. Retain one Implementation owner. The rolling ~40 aggregate team-working-hour outlook is planning context, not a fixed deadline.
