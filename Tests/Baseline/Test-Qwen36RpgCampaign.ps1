@@ -10,6 +10,54 @@ $moduleRoot=Join-Path $PSScriptRoot '..\..\LocalAI\Launcher\Modules\Qwen35Infere
 . (Join-Path $moduleRoot 'Qwen36BaselineChat.ps1')
 . (Join-Path $moduleRoot 'Qwen36BaselineCampaignStore.ps1')
 . (Join-Path $moduleRoot 'Qwen36BaselineRpg.ps1')
+function Get-Qwen36RpgTurnConstructionSnapshot {
+    param([Parameter(Mandatory=$true)]$Campaign,[string]$TurnId='',[string]$BasePath='')
+    $executionEvents=@()
+    if($null -ne $Campaign.ExecutionProvenance){$executionEvents=@($Campaign.ExecutionProvenance.Events)}
+    $paths=Get-Qwen36RpgCampaignPaths -CampaignId ([string]$Campaign.Metadata.CampaignId) -BasePath $BasePath
+    $fileSnapshots=[ordered]@{}
+    foreach($entry in @(
+        [pscustomobject]@{Name='MetadataFile';Path=$paths.MetadataPath},
+        [pscustomobject]@{Name='EventsFile';Path=$paths.EventsPath},
+        [pscustomobject]@{Name='ProjectionFile';Path=$paths.ProjectionPath},
+        [pscustomobject]@{Name='ExecutionFile';Path=$paths.ExecutionPath}
+    )){
+        if(Test-Path -LiteralPath $entry.Path -PathType Leaf){
+            $fileSnapshots[$entry.Name]=[Convert]::ToBase64String([IO.File]::ReadAllBytes($entry.Path))
+        }else{
+            $fileSnapshots[$entry.Name]='<missing>'
+        }
+    }
+    return [pscustomobject]@{
+        MetadataJson=(ConvertTo-Qwen36CompactJson -Value $Campaign.Metadata)
+        EventsJson=(ConvertTo-Qwen36CompactJson -Value @($Campaign.Events))
+        ProjectionJson=(ConvertTo-Qwen36CompactJson -Value $Campaign.Projection)
+        ExecutionEventsJson=(ConvertTo-Qwen36CompactJson -Value $executionEvents)
+        MetadataFile=$fileSnapshots.MetadataFile
+        EventsFile=$fileSnapshots.EventsFile
+        ProjectionFile=$fileSnapshots.ProjectionFile
+        ExecutionFile=$fileSnapshots.ExecutionFile
+        EventCount=@($Campaign.Events).Count
+        ExecutionEventCount=@($executionEvents).Count
+        CompletedCount=@($Campaign.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted'}).Count
+        StoredProposalCount=@($Campaign.Events|Where-Object{$_.EventType -eq 'StateProposalStored'}).Count
+        CompletionIntentCount=@($executionEvents|Where-Object{$_.EventType -eq 'TurnCompletionIntentRecorded'}).Count
+        PlayerPreparedCount=@($Campaign.Events|Where-Object{$_.EventType -eq 'PlayerTurnPrepared' -and [string]$_.Data.TurnId -ceq $TurnId}).Count
+        PacketPreparedCount=@($Campaign.Events|Where-Object{$_.EventType -eq 'RpgContextPacketPrepared' -and [string]$_.Data.TurnId -ceq $TurnId}).Count
+    }
+}
+function Test-Qwen36RpgTurnConstructionSnapshot {
+    param([Parameter(Mandatory=$true)]$Before,[Parameter(Mandatory=$true)]$After)
+    foreach($name in @('MetadataJson','EventsJson','ProjectionJson','ExecutionEventsJson','MetadataFile','EventsFile','ProjectionFile','ExecutionFile','EventCount','ExecutionEventCount','CompletedCount','StoredProposalCount','CompletionIntentCount','PlayerPreparedCount','PacketPreparedCount')){
+        $beforeProperty=$Before.PSObject.Properties[$name]
+        $afterProperty=$After.PSObject.Properties[$name]
+        $beforeValue=if($null -eq $beforeProperty){''}else{[string]$beforeProperty.Value}
+        $afterValue=if($null -eq $afterProperty){''}else{[string]$afterProperty.Value}
+        if($beforeValue -cne $afterValue){return $false}
+    }
+    return $true
+}
+
 $root=Join-Path $env:TEMP ('LocalAI-Baseline-RPG-'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root -Force|Out-Null
 try {
@@ -245,6 +293,67 @@ try {
         $body=ConvertTo-Json -InputObject $payload -Depth 12 -Compress
         return [pscustomobject]@{HttpStatus=200;Body=$body;Sha256=(Get-Qwen36Sha256Text -Text $body);Headers=@{};Streamed=$true;StreamComplete=$true;StreamCompletenessReason='Complete';StreamDoneReceived=$true}
     }
+    # Inject malformed source IDs only at the real production constructor
+    # handoff. PlayerTurnPrepared and RpgContextPacketPrepared are already durable
+    # at this point; they form the snapshot baseline, not a constructor side effect.
+    $script:qwenOriginalTurnRequestConstructor=(Get-Command -Name 'New-LocalAIRpgTurnRequest' -CommandType Function).ScriptBlock
+    if($null -eq $script:qwenOriginalTurnRequestConstructor){throw 'The shared New-LocalAIRpgTurnRequest constructor is unavailable for the Qwen caller test.'}
+    $script:qwenBadPacketKind=''
+    $script:qwenConstructorBoundarySnapshot=$null
+    Set-Item -Path Function:\New-LocalAIRpgTurnRequest -Value {
+        param($Campaign,$CurrentTurnEvent,$ContextPacket,[string]$ActorId='Dalen')
+        $script:qwenConstructorBoundarySnapshot=Get-Qwen36RpgTurnConstructionSnapshot -Campaign $Campaign -TurnId ([string]$CurrentTurnEvent.Data.TurnId) -BasePath $script:root
+        $script:qwenConstructorBoundaryTurnId=[string]$CurrentTurnEvent.Data.TurnId
+        $badIds=@($ContextPacket.IncludedSourceEventIds)
+        if($script:qwenBadPacketKind -ceq 'duplicate'){
+            $badIds+=@([string]$CurrentTurnEvent.EventId)
+        }elseif($script:qwenBadPacketKind -ceq 'foreign'){
+            $badIds+=@([Guid]::NewGuid().ToString('N'))
+        }else{
+            throw ('Unexpected Qwen source packet test mode: '+[string]$script:qwenBadPacketKind)
+        }
+        $badPacket=[pscustomobject]@{
+            PacketSha256=[string]$ContextPacket.PacketSha256
+            IncludedSourceEventIds=$badIds
+        }
+        return (& $script:qwenOriginalTurnRequestConstructor -Campaign $Campaign -CurrentTurnEvent $CurrentTurnEvent -ContextPacket $badPacket -ActorId $ActorId)
+    }
+    try{
+        foreach($badPacketKind in @('duplicate','foreign')){
+            $script:qwenBadPacketKind=$badPacketKind
+            $script:qwenConstructorBoundarySnapshot=$null
+            $blockedConversation=New-Qwen36Conversation -BasePath $root -ContextTokens 16384 -SystemPrompt ('Qwen '+$badPacketKind+' packet rejection fixture.')
+            $blockedCampaign=New-Qwen36RpgCampaign -CampaignName ('Qwen '+$badPacketKind+' packet rejection') -ConversationId $blockedConversation.Metadata.ConversationId -ContextTokens 16384 -BasePath $root
+            $script:qwenBlockedCompletionCalls=0
+            $blockedCompletionTransport={
+                param($Uri,$RequestJson,$OnBytesCommitted)
+                $script:qwenBlockedCompletionCalls++
+                throw 'Qwen completion sentinel must not be reached after source packet rejection.'
+            }
+            $blockedError=''
+            try{
+                [void](Invoke-Qwen36RpgTurn -CampaignId $blockedCampaign.Metadata.CampaignId -PlayerText ('I ask about the '+$badPacketKind+' source packet.') -StatePath 'synthetic-runtime.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $blockedCompletionTransport)
+            }catch{$blockedError=$_.Exception.Message}
+            Assert-True ($blockedError.Contains($(if($badPacketKind -ceq 'duplicate'){'duplicate event ID'}else{'foreign or unknown canonical event ID'}))) ('Qwen '+$badPacketKind+' packet is rejected by the shared constructor at the production handoff.')
+            Assert-True ($null -ne $script:qwenConstructorBoundarySnapshot) ('Qwen '+$badPacketKind+' caller reached the constructor after its caller-prepared records were persisted.')
+            Assert-True ([int]$script:qwenConstructorBoundarySnapshot.PlayerPreparedCount -eq 1 -and
+                [int]$script:qwenConstructorBoundarySnapshot.PacketPreparedCount -eq 1) ('Qwen '+$badPacketKind+' snapshot baseline contains exactly the caller-prepared PlayerTurnPrepared and RpgContextPacketPrepared events.')
+            Assert-True ($script:qwenBlockedCompletionCalls -eq 0) ('Qwen '+$badPacketKind+' packet never reaches the completion-generation transport.')
+            $blockedAfter=Get-Qwen36RpgCampaign -CampaignId $blockedCampaign.Metadata.CampaignId -BasePath $root
+            $blockedAfterSnapshot=Get-Qwen36RpgTurnConstructionSnapshot -Campaign $blockedAfter -TurnId $script:qwenConstructorBoundaryTurnId -BasePath $root
+            Assert-True (Test-Qwen36RpgTurnConstructionSnapshot -Before $script:qwenConstructorBoundarySnapshot -After $blockedAfterSnapshot) ('Qwen '+$badPacketKind+' constructor rejection adds no campaign, projection, execution/provenance or completion-plan writes beyond PlayerTurnPrepared/RpgContextPacketPrepared.')
+            Assert-True (@($blockedAfter.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted'}).Count -eq 0 -and
+                @($blockedAfter.Events|Where-Object{$_.EventType -eq 'StateProposalStored'}).Count -eq 0 -and
+                [int]$blockedAfter.Projection.TurnNumber -eq [int]$blockedCampaign.Projection.TurnNumber) ('Qwen '+$badPacketKind+' rejection accepts no turn, stores no proposal and leaves canonical state unchanged.')
+        }
+    }finally{
+        Set-Item -Path Function:\New-LocalAIRpgTurnRequest -Value $script:qwenOriginalTurnRequestConstructor
+        Remove-Variable -Scope Script -Name qwenBadPacketKind -ErrorAction SilentlyContinue
+        Remove-Variable -Scope Script -Name qwenConstructorBoundarySnapshot -ErrorAction SilentlyContinue
+        Remove-Variable -Scope Script -Name qwenConstructorBoundaryTurnId -ErrorAction SilentlyContinue
+        Remove-Variable -Scope Script -Name qwenOriginalTurnRequestConstructor -ErrorAction SilentlyContinue
+    }
+
     $turn1=Invoke-Qwen36RpgTurn -CampaignId $turnCampaign.Metadata.CampaignId -PlayerText 'I ask the dock officer whether the cargo is cleared.' -StatePath 'synthetic-runtime.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $completionTransport
     Assert-True ($turn1.TurnNumber -eq 1 -and $turn1.Narration -like 'The dock officer*') 'One player input produces one accepted Qwen RPG turn and returns only validated narration.'
     $afterTurn1=Get-Qwen36RpgCampaign -CampaignId $turnCampaign.Metadata.CampaignId -BasePath $root

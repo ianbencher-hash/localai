@@ -25,6 +25,33 @@ function Assert-CrossModeThrows {
     try{& $Action}catch{$threw=$true}
     if(-not $threw){throw ('ASSERTION FAILED: '+$Message)}
 }
+function Get-CrossModeCampaignJournalSnapshot {
+    param([Parameter(Mandatory=$true)][string]$CampaignId,[Parameter(Mandatory=$true)][string]$BasePath)
+    $paths=Get-LocalAIRpgCampaignPaths -CampaignId $CampaignId -BasePath $BasePath
+    $snapshot=[ordered]@{}
+    foreach($entry in @(
+        [pscustomobject]@{Name='Metadata';Path=$paths.MetadataPath},
+        [pscustomobject]@{Name='Events';Path=$paths.EventsPath},
+        [pscustomobject]@{Name='Projection';Path=$paths.ProjectionPath},
+        [pscustomobject]@{Name='Execution';Path=$paths.ExecutionPath}
+    )){
+        if(Test-Path -LiteralPath $entry.Path -PathType Leaf){
+            $snapshot[$entry.Name]=[Convert]::ToBase64String([IO.File]::ReadAllBytes($entry.Path))
+        }else{
+            $snapshot[$entry.Name]='<missing>'
+        }
+    }
+    return [pscustomobject]$snapshot
+}
+function Test-CrossModeCampaignJournalSnapshot {
+    param([Parameter(Mandatory=$true)]$Before,[Parameter(Mandatory=$true)]$After)
+    foreach($name in @('Metadata','Events','Projection','Execution')){
+        if([string](Get-LocalAIRpgField -Object $Before -Name $name -Default '') -cne
+           [string](Get-LocalAIRpgField -Object $After -Name $name -Default '')){return $false}
+    }
+    return $true
+}
+
 function Copy-CrossModeMap {
     param($InputObject,[string]$OmitField='')
     $copy=[ordered]@{}
@@ -94,6 +121,54 @@ try{
     $qwenPacket=[pscustomobject]@{PacketSha256=(Get-LocalAIRpgSha256Text -Text ('qwen-'+$turnId));IncludedSourceEventIds=@($qwenCampaign.Events|ForEach-Object{[string]$_.EventId})}
     $legacyPacket=[pscustomobject]@{PacketSha256=(Get-LocalAIRpgSha256Text -Text ('legacy-'+$turnId));IncludedSourceEventIds=@($legacyCampaign.Events|ForEach-Object{[string]$_.EventId})}
     $qwenTurnRequest=New-LocalAIRpgTurnRequest -Campaign $qwenCampaign -CurrentTurnEvent $qwenPlayerEvent -ContextPacket $qwenPacket -ActorId 'Dalen'
+    # Producer-boundary compatibility: malformed packet IDs must fail before
+    # the Legacy adapter can invoke either an injected StageInvoker or the real
+    # Invoke-PipelineDefinition path. Snapshot all four campaign/provenance files
+    # at the constructor boundary and compare them byte-for-byte after rejection.
+    $script:invalidSourcePipelineDefinitionCalls=0
+    function Invoke-PipelineDefinition {
+        param([string]$PipelineId,[string]$InputTextOverride,[switch]$NonInteractiveBenchmarkRun)
+        $script:invalidSourcePipelineDefinitionCalls++
+        throw 'Invoke-PipelineDefinition must not be entered for a rejected source packet.'
+    }
+    foreach($badPacketKind in @('duplicate','foreign')){
+        $legacyBoundaryCampaign=Get-LocalAIRpgCampaign -CampaignId $legacyCampaign.Metadata.CampaignId -BasePath $tempRoot
+        $legacyBoundaryPacket=Copy-CrossModeObject -InputObject $legacyPacket
+        $legacyBoundaryIds=@($legacyPacket.IncludedSourceEventIds)
+        if($badPacketKind -ceq 'duplicate'){
+            $legacyBoundaryIds+=@([string]$legacyPlayerEvent.EventId)
+        }else{
+            $legacyBoundaryIds+=@([Guid]::NewGuid().ToString('N'))
+        }
+        $legacyBoundaryPacket.IncludedSourceEventIds=$legacyBoundaryIds
+        $legacyBoundaryBefore=Get-CrossModeCampaignJournalSnapshot -CampaignId $legacyCampaign.Metadata.CampaignId -BasePath $tempRoot
+        $script:invalidSourceStageCalls=New-Object System.Collections.ArrayList
+        $invalidSourceStageInvoker={
+            param($Stage,$TurnRequest,$PreviousOutput)
+            [void]$script:invalidSourceStageCalls.Add([string]$Stage.Id)
+            return '{}'
+        }
+        $legacyBoundaryError=''
+        try{
+            $badLegacyTurnRequest=New-LocalAIRpgTurnRequest -Campaign $legacyBoundaryCampaign -CurrentTurnEvent $legacyPlayerEvent -ContextPacket $legacyBoundaryPacket -ActorId 'Dalen'
+            [void](Invoke-LocalAIRpgLegacyCampaignTurn -TurnRequest $badLegacyTurnRequest -PipelineDefinitionPath $pipelinePath -BasePath $tempRoot -StageInvoker $invalidSourceStageInvoker)
+        }catch{$legacyBoundaryError=$_.Exception.Message}
+        $expectedProducerError=if($badPacketKind -ceq 'duplicate'){'duplicate event ID'}else{'foreign or unknown canonical event ID'}
+        Assert-CrossMode ($legacyBoundaryError.Contains($expectedProducerError)) ('Legacy '+$badPacketKind+' packet IDs are rejected by New-LocalAIRpgTurnRequest before the campaign adapter.')
+
+        $legacyPipelineBoundaryError=''
+        try{
+            $badLegacyPipelineRequest=New-LocalAIRpgTurnRequest -Campaign $legacyBoundaryCampaign -CurrentTurnEvent $legacyPlayerEvent -ContextPacket $legacyBoundaryPacket -ActorId 'Dalen'
+            [void](Invoke-LocalAIRpgLegacyCampaignTurn -TurnRequest $badLegacyPipelineRequest -PipelineDefinitionPath $pipelinePath -BasePath $tempRoot)
+        }catch{$legacyPipelineBoundaryError=$_.Exception.Message}
+        Assert-CrossMode ($legacyPipelineBoundaryError.Contains($expectedProducerError)) ('Legacy '+$badPacketKind+' packet IDs are rejected before the no-StageInvoker pipeline route.')
+        Assert-CrossMode (@($script:invalidSourceStageCalls).Count -eq 0) ('Legacy '+$badPacketKind+' packet IDs never enter StageInvoker.')
+        Assert-CrossMode ($script:invalidSourcePipelineDefinitionCalls -eq 0) ('Legacy '+$badPacketKind+' packet IDs never enter Invoke-PipelineDefinition on the normal pipeline route.')
+        $legacyBoundaryAfter=Get-CrossModeCampaignJournalSnapshot -CampaignId $legacyCampaign.Metadata.CampaignId -BasePath $tempRoot
+        Assert-CrossMode (Test-CrossModeCampaignJournalSnapshot -Before $legacyBoundaryBefore -After $legacyBoundaryAfter) ('Legacy '+$badPacketKind+' producer rejection leaves campaign metadata, event ledger, projection and execution/provenance journal byte-for-byte unchanged.')
+    }
+    Remove-Item Function:\Invoke-PipelineDefinition -ErrorAction SilentlyContinue
+
     $legacyTurnRequest=New-LocalAIRpgTurnRequest -Campaign $legacyCampaign -CurrentTurnEvent $legacyPlayerEvent -ContextPacket $legacyPacket -ActorId 'Dalen'
     $qwenProposal=New-CrossModeProposal -EventId $qwenPlayerEvent.EventId -Quote $playerAction
     $script:legacyProposal=New-CrossModeProposal -EventId $legacyPlayerEvent.EventId -Quote $playerAction
@@ -152,6 +227,18 @@ try{
     Assert-CrossMode ([bool]$oneSourceValidation.Valid -and $oneSourceRequest.SourceEventIds.Count -eq 1 -and $oneSourceRequest.SourceEvents.Count -eq 1) 'One-item SourceEventIds and SourceEvents catalogues validate.'
     $manySourceValidation=Test-LocalAIRpgTurnRequestAgainstCampaign -TurnRequest $qwenTurnRequest -Campaign $qwenCampaign
     Assert-CrossMode ([bool]$manySourceValidation.Valid -and $qwenTurnRequest.SourceEventIds.Count -gt 1 -and $qwenTurnRequest.SourceEvents.Count -gt 1) 'Multiple-item SourceEventIds and SourceEvents catalogues validate.'
+    $reversedPacket=Copy-CrossModeObject -InputObject $qwenPacket
+    $reversedPacketIds=@($qwenPacket.IncludedSourceEventIds)
+    [Array]::Reverse($reversedPacketIds)
+    $reversedPacket.IncludedSourceEventIds=$reversedPacketIds
+    $reversedPacketRequest=New-LocalAIRpgTurnRequest -Campaign $qwenCampaign -CurrentTurnEvent $qwenPlayerEvent -ContextPacket $reversedPacket -ActorId 'Dalen'
+    $expectedCanonicalSourceOrder=@($qwenCampaign.Events|Where-Object{
+        $eventId=[string]$_.EventId
+        @($reversedPacketIds|Where-Object{[string]::Equals([string]$_,$eventId,[System.StringComparison]::Ordinal)}).Count -gt 0
+    }|ForEach-Object{[string]$_.EventId})
+    Assert-CrossMode (($reversedPacketRequest.SourceEventIds -join '|') -ceq ($expectedCanonicalSourceOrder -join '|') -and
+        ($reversedPacketRequest.SourceEventIds -join '|') -cne ($reversedPacketIds -join '|')) 'Request construction preserves canonical campaign-event ordering even when the packet ID list is reversed.'
+
     $zeroSourceRequest=Copy-CrossModeObject -InputObject $qwenTurnRequest
     $zeroSourceRequest.SourceEventIds=@()
     $zeroSourceRequest.SourceEvents=@()
@@ -177,6 +264,50 @@ try{
         }
         Assert-CrossModeThrows { New-LocalAIRpgTurnRequest -Campaign $qwenCampaign -CurrentTurnEvent $qwenPlayerEvent -ContextPacket $badPacket -ActorId 'Dalen' } ('TurnRequest producer rejects '+$packetKind+' IncludedSourceEventIds.')
     }
+    # Original packet item validation covers null/blank/non-string/malformed
+    # values and ambiguous canonical IDs, all before any catalogue is constructed.
+    foreach($malformedCase in @(
+        [pscustomobject]@{Name='null';Value=$null;Expected='null or non-string'},
+        [pscustomobject]@{Name='blank';Value=' ';Expected='blank event ID'},
+        [pscustomobject]@{Name='non-string';Value=42;Expected='null or non-string'},
+        [pscustomobject]@{Name='malformed';Value='not-a-canonical-event-id';Expected='malformed event ID'}
+    )){
+        $badPacket=Copy-CrossModeObject -InputObject $qwenPacket
+        $badIds=New-Object System.Collections.ArrayList
+        foreach($existingId in @($qwenPacket.IncludedSourceEventIds)){[void]$badIds.Add($existingId)}
+        [void]$badIds.Add($malformedCase.Value)
+        $badPacket.IncludedSourceEventIds=$badIds
+        $before=Get-CrossModeCampaignJournalSnapshot -CampaignId $qwenCampaign.Metadata.CampaignId -BasePath $tempRoot
+        $producerError=''
+        try{[void](New-LocalAIRpgTurnRequest -Campaign $qwenCampaign -CurrentTurnEvent $qwenPlayerEvent -ContextPacket $badPacket -ActorId 'Dalen')}
+        catch{$producerError=$_.Exception.Message}
+        Assert-CrossMode ($producerError.Contains([string]$malformedCase.Expected)) ('TurnRequest producer rejects '+$malformedCase.Name+' original source ID values without coercion.')
+        $after=Get-CrossModeCampaignJournalSnapshot -CampaignId $qwenCampaign.Metadata.CampaignId -BasePath $tempRoot
+        Assert-CrossMode (Test-CrossModeCampaignJournalSnapshot -Before $before -After $after) ('Rejected '+$malformedCase.Name+' source ID leaves campaign and provenance journals unchanged.')
+    }
+    $ambiguousEvents=@($qwenCampaign.Events)+@($qwenCampaign.Events[0])
+    $ambiguousCampaign=[pscustomobject]@{Metadata=$qwenCampaign.Metadata;Events=$ambiguousEvents;Projection=$qwenCampaign.Projection}
+    $ambiguousError=''
+    try{[void](New-LocalAIRpgTurnRequest -Campaign $ambiguousCampaign -CurrentTurnEvent $qwenPlayerEvent -ContextPacket $qwenPacket -ActorId 'Dalen')}
+    catch{$ambiguousError=$_.Exception.Message}
+    Assert-CrossMode ($ambiguousError.Contains('resolves ambiguously to multiple canonical events')) 'TurnRequest producer rejects a packet EventId that resolves to multiple canonical records.'
+
+    $currentOmittedPacket=Copy-CrossModeObject -InputObject $qwenPacket
+    $currentOmittedPacket.IncludedSourceEventIds=@($qwenPacket.IncludedSourceEventIds|Where-Object{[string]$_ -cne [string]$qwenPlayerEvent.EventId})
+    $currentOmittedError=''
+    try{[void](New-LocalAIRpgTurnRequest -Campaign $qwenCampaign -CurrentTurnEvent $qwenPlayerEvent -ContextPacket $currentOmittedPacket -ActorId 'Dalen')}
+    catch{$currentOmittedError=$_.Exception.Message}
+    Assert-CrossMode ($currentOmittedError -like '*must include the exact current PlayerTurnPrepared EventId exactly once*') 'TurnRequest producer requires the exact current PlayerTurnPrepared source ID.'
+
+    $mismatchedCurrentEvent=Copy-CrossModeObject -InputObject $qwenPlayerEvent
+    $mismatchedCurrentData=Copy-CrossModeObject -InputObject $qwenPlayerEvent.Data
+    $mismatchedCurrentData.PlayerText='A different current player action.'
+    $mismatchedCurrentEvent.Data=$mismatchedCurrentData
+    $mismatchedCurrentError=''
+    try{[void](New-LocalAIRpgTurnRequest -Campaign $qwenCampaign -CurrentTurnEvent $mismatchedCurrentEvent -ContextPacket $qwenPacket -ActorId 'Dalen')}
+    catch{$mismatchedCurrentError=$_.Exception.Message}
+    Assert-CrossMode ($mismatchedCurrentError.Contains('does not match the exact canonical PlayerTurnPrepared event')) 'TurnRequest producer binds CurrentTurnEvent PlayerAction to its canonical event.'
+
 
     # TurnResult production, validation and JSON parsing preserve zero, one and multiple proposals.
     $factProposal=[pscustomobject][ordered]@{Operation='RecordFact';Data=[pscustomobject][ordered]@{FactText='docking pass'};SourceEventIds=@([string]$qwenPlayerEvent.EventId);EvidenceQuote=$playerAction}
