@@ -260,6 +260,47 @@ function Get-Qwen36ConversationRequestRecoveryEvidence {
     }
 }
 
+function Get-Qwen36RequestScopedAcknowledgementRecords {
+    param(
+        [Parameter(Mandatory=$true)][object[]]$Events,
+        [Parameter(Mandatory=$true)][string]$EventType,
+        [Parameter(Mandatory=$true)][string]$RequestId,
+        [Parameter(Mandatory=$true)][string]$ConversationId,
+        [Parameter(Mandatory=$true)][string]$LeaseId,
+        [Parameter(Mandatory=$true)][string]$DispatchId
+    )
+    $records=@($Events|Where-Object{[string]$_.EventType -ceq $EventType})
+    foreach($record in $records){
+        $data=$record.Data
+        $requestProperty=$null;$leaseProperty=$null;$dispatchProperty=$null
+        if($null -ne $data){
+            $requestProperty=$data.PSObject.Properties['RequestId']
+            $leaseProperty=$data.PSObject.Properties['LeaseId']
+            $dispatchProperty=$data.PSObject.Properties['DispatchId']
+        }
+        if($null -eq $requestProperty -or [string]::IsNullOrWhiteSpace([string]$requestProperty.Value)){
+            throw ($EventType+' acknowledgement record is missing its RequestId; recovery remains blocked.')
+        }
+        $recordRequestId=[string]$requestProperty.Value
+        $recordLeaseId=if($null -ne $leaseProperty){[string]$leaseProperty.Value}else{''}
+        $recordDispatchId=if($null -ne $dispatchProperty){[string]$dispatchProperty.Value}else{''}
+        $conversationProperty=$data.PSObject.Properties['ConversationId']
+        # Conversation-local records are scoped by their containing conversation
+        # journal when the older schema omitted an explicit ConversationId field.
+        $recordConversationId=if($null -ne $conversationProperty){[string]$conversationProperty.Value}else{$ConversationId}
+        $associated=($recordRequestId -ceq $RequestId -or $recordLeaseId -ceq $LeaseId -or $recordDispatchId -ceq $DispatchId)
+        # Once any member associates a record with the target request, all four
+        # identity members must agree. In particular, a foreign RequestId cannot
+        # be silently filtered away when LeaseId OR DispatchId is reused.
+        if($associated -and
+           ($recordRequestId -cne $RequestId -or $recordConversationId -cne $ConversationId -or
+            $recordLeaseId -cne $LeaseId -or $recordDispatchId -cne $DispatchId)){
+            throw ($EventType+' acknowledgement is associated with the target RequestId/LeaseId/DispatchId but contradicts the complete request identity tuple; recovery remains blocked.')
+        }
+    }
+    return @($records|Where-Object{[string]$_.Data.RequestId -ceq $RequestId})
+}
+
 function Get-Qwen36UnknownOutcomeIdentityEvidence {
     param(
         [Parameter(Mandatory=$true)][string]$RequestId,
@@ -335,14 +376,7 @@ function Get-Qwen36UnknownOutcomeIdentityEvidence {
     if([int]$conversationUnknown[0].Sequence -ge [int]$unknownStatus[0].Sequence){
         throw 'The conversation RequestOutcomeUnknown event must precede the OutcomeUnknown status transition.'
     }
-    $allPreparedAcknowledgements=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledgementPrepared'})
-    foreach($preparedAckEvent in $allPreparedAcknowledgements){
-        if($null -eq $preparedAckEvent.Data -or $null -eq $preparedAckEvent.Data.PSObject.Properties['RequestId'] -or
-           [string]::IsNullOrWhiteSpace([string]$preparedAckEvent.Data.RequestId)){
-            throw 'A prepared no-retry acknowledgement event is missing its RequestId; acknowledgement history is ambiguous.'
-        }
-    }
-    $preparedAcknowledgements=@($allPreparedAcknowledgements|Where-Object{[string]$_.Data.RequestId -ceq $RequestId})
+    $preparedAcknowledgements=@(Get-Qwen36RequestScopedAcknowledgementRecords -Events $conversation.Events -EventType 'RequestOutcomeUnknownAcknowledgementPrepared' -RequestId $RequestId -ConversationId $ConversationId -LeaseId $leaseId -DispatchId $dispatchId)
     if($preparedAcknowledgements.Count -gt 1){
         throw 'Duplicate prepared no-retry acknowledgement events exist for this RequestId.'
     }
@@ -415,14 +449,7 @@ function Get-Qwen36UnknownOutcomeIdentityEvidence {
 
     # Duplicate detection is RequestId-scoped, intentionally before ConversationId
     # filtering: a duplicate under a wrong ConversationId is still a duplicate.
-    $allGlobalAcknowledgements=@($leaseEvents|Where-Object{$_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry'})
-    foreach($ackEvent in $allGlobalAcknowledgements){
-        if($null -eq $ackEvent.Data -or $null -eq $ackEvent.Data.PSObject.Properties['RequestId'] -or
-           [string]::IsNullOrWhiteSpace([string]$ackEvent.Data.RequestId)){
-            throw 'A global UnknownOutcomeAcknowledgedWithoutRetry event is missing its RequestId; acknowledgement history is ambiguous.'
-        }
-    }
-    $globalAcknowledgements=@($allGlobalAcknowledgements|Where-Object{[string]$_.Data.RequestId -ceq $RequestId})
+    $globalAcknowledgements=@(Get-Qwen36RequestScopedAcknowledgementRecords -Events $leaseEvents -EventType 'UnknownOutcomeAcknowledgedWithoutRetry' -RequestId $RequestId -ConversationId $ConversationId -LeaseId $leaseId -DispatchId $dispatchId)
     if($globalAcknowledgements.Count -gt 1){
         throw 'Duplicate global UnknownOutcomeAcknowledgedWithoutRetry events exist for this RequestId, regardless of ConversationId.'
     }
@@ -440,14 +467,7 @@ function Get-Qwen36UnknownOutcomeIdentityEvidence {
         throw 'A historical request can only recover from its already-durable exact global no-retry acknowledgement.'
     }
 
-    $allConversationAcknowledgements=@($conversation.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged'})
-    foreach($ackEvent in $allConversationAcknowledgements){
-        if($null -eq $ackEvent.Data -or $null -eq $ackEvent.Data.PSObject.Properties['RequestId'] -or
-           [string]::IsNullOrWhiteSpace([string]$ackEvent.Data.RequestId)){
-            throw 'A conversation RequestOutcomeUnknownAcknowledged event is missing its RequestId; acknowledgement history is ambiguous.'
-        }
-    }
-    $conversationAcknowledgements=@($allConversationAcknowledgements|Where-Object{[string]$_.Data.RequestId -ceq $RequestId})
+    $conversationAcknowledgements=@(Get-Qwen36RequestScopedAcknowledgementRecords -Events $conversation.Events -EventType 'RequestOutcomeUnknownAcknowledged' -RequestId $RequestId -ConversationId $ConversationId -LeaseId $leaseId -DispatchId $dispatchId)
     if($conversationAcknowledgements.Count -gt 1){throw 'Duplicate conversation no-retry acknowledgement records exist for this RequestId.'}
     if($conversationAcknowledgements.Count -eq 1){
         $conversationAckData=$conversationAcknowledgements[0].Data
