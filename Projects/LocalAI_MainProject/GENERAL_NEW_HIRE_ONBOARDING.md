@@ -872,3 +872,28 @@ The single authorized tag and push-triggered workflow have started. This superse
 - Installer tests, package build, artifact upload and final source-boundary steps have not yet started/completed.
 
 No second tag, branch push, workflow_dispatch, rerun, retry, source edit, QC, merge, release or target operation is authorized. When the one run completes, preserve the run/logs/artifact evidence and stop for PM artifact/receipt audit. Independent QC remains a separate later gate.
+## 24. Issue #40 failed controlled CI run and diagnosis-only gate — 2027-01-01
+
+This addendum supersedes the in-progress note in section 23. No implementation correction is authorized yet.
+
+### Exact run and immutable evidence
+
+- Annotated tag `rpg-shared-core-pm-ci-20270101-06`, tag object `91ec25b755442984a2e10efd4d63b707e6a5af8c`, dereferences to `d38aefbe25716c4acb172a887685671038ae4e20`.
+- The one authorized push-triggered workflow run [#53155286294](https://github.com/ianbencher-hash/localai/actions/runs/53155286294), attempt 1, concluded **failure**. Job `windows-powershell-51`, ID `164603420843`.
+- Windows PowerShell 5.1 parser/source/module/pipeline validation: PASS.
+- `Test-Qwen36ChatPersistence.ps1`: PASS, 225 reported assertions.
+- `Test-Qwen36RpgCampaign.ps1` failed when shared `Test-LocalAIRpgCrossMode.ps1` reported the first failing assertion at line 695: `Projection source reader preserves a one-item record SourceEventIds list.`
+- Test invocation site: `Test-Qwen36RpgCampaign.ps1:566`.
+- Installer tests, package build, artifact upload, PM101 boundary and PR8-parent boundary were skipped. The run has zero artifacts; no package or SHA-256 receipt exists.
+
+### Initial diagnosis trace (not final disposition)
+
+`Get-LocalAIRpgReferencedSourceEventIds` collects unique IDs in an ArrayList and emits the collection through the PowerShell pipeline. A one-item output assigned without an array wrapper can become a scalar string; indexing `[0]` then selects a character. Existing production callsites found so far normalize the result with `@( ... )` in Qwen context-packet construction and Campaign Desk. The test's direct assignments to `$oneFactReferences` (lines 694–695) and `$oneBalanceReferences` (lines 700–701) omit this normalization. The second one-item assertion was not reached. This is a strong hypothesis that the first failure is test-side PowerShell shape handling, not yet an approved root-cause finding.
+
+### Active gate
+
+PM CI audit and diagnosis-only order: [#8283797374](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8283797374).
+
+Implementation must map the complete producer → writer → event replay → projection → source-reader → consumer/caller route; all supported record collections; zero/one/multiple cardinality behavior; deduplication/order; malformed/missing/null/scalar shapes; Qwen and Legacy paths; Campaign Desk, Qwen context packet, TurnRequest/source catalogue and all test callers. Include all assertions after line 695 that were skipped, and distinguish test-consumer misuse from any public return-contract or production defect.
+
+**Diagnosis only. No source/test/workflow edits, commits, new tags, workflow dispatch, rerun, retry, package/artifact, QC, merge, release or target operation is authorized.** Preserve tag/run/logs as immutable failed evidence. Issue #45 stays queued second and inactive.
