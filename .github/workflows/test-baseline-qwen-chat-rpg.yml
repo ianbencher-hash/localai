@@ -190,6 +190,7 @@ jobs:
             $sharedCoreBatchPaths = @(
               ".github/workflows/test-baseline-qwen-chat-rpg.yml",
               "LocalAI/Launcher/Engine/RpgCampaignCore.ps1",
+              "LocalAI/Launcher/Engine/RpgTurnContract.ps1",
               "LocalAI/Launcher/Modules/PipelineRunner/RpgTurnAdapter.ps1",
               "LocalAI/Launcher/Modules/PipelineRunner/run.ps1",
               "Tests/Baseline/Test-LocalAIRpgCrossMode.ps1",
@@ -212,14 +213,14 @@ jobs:
           }
           $compare = Invoke-RestMethod -Method Get -Headers $headers -Uri ("https://api.github.com/repos/{0}/compare/{1}...{2}" -f $ownerRepo, $expectedParent, $env:SOURCE_HEAD_SHA)
           if ([string]$compare.status -cne "ahead") { throw ("Expected candidate ahead of its approved source baseline; compare status: " + [string]$compare.status) }
-          if ($isSharedCoreTagPush -and ([int]$compare.ahead_by -ne 3 -or [int]$compare.behind_by -ne 0)) {
-            throw "The controlled shared RPG tag must identify the exact three-commit implementation/source/workflow chain directly on the Engineering-PASS source."
+          if ($isSharedCoreTagPush -and ([int]$compare.ahead_by -ne 4 -or [int]$compare.behind_by -ne 0)) {
+            throw "The controlled shared RPG tag must identify the exact four-commit implementation/source/workflow chain directly on the Engineering-PASS source."
           }
           $boundaryDescription = if ($isSharedCoreTagPush) { "shared RPG source/workflow/package-identity batch" } else { "PM101 package-only candidate" }
           $changed = @($compare.files | ForEach-Object { [string]$_.filename })
           if ($changed.Count -eq 0) { throw ("GitHub compare returned no changed paths for the " + $boundaryDescription + ".") }
           if ($isSharedCoreTagPush -and ($changed.Count -ne $sharedCoreBatchPaths.Count -or @($changed | Where-Object { $sharedCoreBatchPaths -cnotcontains $_ }).Count -gt 0 -or @($sharedCoreBatchPaths | Where-Object { $changed -cnotcontains $_ }).Count -gt 0)) {
-            throw "The controlled shared RPG tag must contain exactly the approved eight-path implementation/workflow/package-identity batch."
+            throw "The controlled shared RPG tag must contain exactly the approved nine-path implementation/workflow/package-identity batch."
           }
           foreach ($changedPath in $changed) {
             if ($allowed -cnotcontains $changedPath) { throw ($boundaryDescription + " scope violation: " + $changedPath) }

@@ -11,7 +11,7 @@ function Get-LocalAIRpgDataRoot {
     return [System.IO.Path]::GetFullPath($BasePath)
 }
 function ConvertTo-LocalAIRpgCompactJson {
-    param([Parameter(Mandatory=$true)]$Value)
+    param([Parameter(Mandatory=$true)][AllowEmptyCollection()]$Value)
     return ConvertTo-Json -InputObject $Value -Depth 40 -Compress
 }
 function Get-LocalAIRpgSha256Bytes {
@@ -99,6 +99,40 @@ function Get-LocalAIRpgField {
     $p=$Object.PSObject.Properties[$Name]
     if($null -ne $p){return $p.Value}
     return $Default
+}
+function Get-LocalAIRpgFieldState {
+    param($Object,[Parameter(Mandatory=$true)][string]$Name)
+    $exists=$false
+    $value=$null
+    if($null -ne $Object){
+        if($Object -is [System.Collections.IDictionary]){
+            if($Object.Contains($Name)){$exists=$true;$value=$Object[$Name]}
+        }else{
+            $property=$Object.PSObject.Properties[$Name]
+            if($null -ne $property){$exists=$true;$value=$property.Value}
+        }
+    }
+    return [pscustomobject]@{Exists=$exists;Value=$value}
+}
+function Test-LocalAIRpgCollectionValue {
+    param($Value)
+    if($null -eq $Value -or $Value -is [string] -or $Value -is [System.Collections.IDictionary]){return $false}
+    return [bool]($Value -is [System.Collections.IList])
+}
+function Get-LocalAIRpgCollectionField {
+    param($Object,[Parameter(Mandatory=$true)][string]$Name,[switch]$AllowEmpty)
+    $field=Get-LocalAIRpgFieldState -Object $Object -Name $Name
+    if(-not $field.Exists){throw ('Collection field is missing: '+$Name)}
+    if($null -eq $field.Value){throw ('Collection field is explicitly null: '+$Name)}
+    if(-not (Test-LocalAIRpgCollectionValue -Value $field.Value)){throw ('Collection field must be an array or IList: '+$Name)}
+    if(-not $AllowEmpty -and $field.Value.Count -lt 1){throw ('Collection field must contain at least one item: '+$Name)}
+    return $field
+}
+function Get-LocalAIRpgProposalSourceEventIdsField {
+    param($Proposal)
+    $field=Get-LocalAIRpgFieldState -Object $Proposal -Name 'SourceEventIds'
+    if(-not $field.Exists){$field=Get-LocalAIRpgFieldState -Object $Proposal -Name 'source_event_ids'}
+    return $field
 }
 function Test-LocalAIRpgHasField {
     param($Object,[string]$Name)
@@ -195,13 +229,20 @@ function Test-LocalAIRpgStateProposal {
     param([Parameter(Mandatory=$true)]$Proposal,[Parameter(Mandatory=$true)][array]$Events,[Parameter(Mandatory=$true)]$Projection)
     $op=[string](Get-LocalAIRpgField -Object $Proposal -Name 'Operation' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'operation' -Default ''))
     $data=Get-LocalAIRpgField -Object $Proposal -Name 'Data' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'data' -Default $null)
-    $ids=@(Get-LocalAIRpgField -Object $Proposal -Name 'SourceEventIds' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'source_event_ids' -Default @()))
+    $sourceIdsField=Get-LocalAIRpgProposalSourceEventIdsField -Proposal $Proposal
+    $ids=@()
     $quote=[string](Get-LocalAIRpgField -Object $Proposal -Name 'EvidenceQuote' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'evidence_quote' -Default ''))
     $errors=New-Object System.Collections.ArrayList
+    if(-not $sourceIdsField.Exists){[void]$errors.Add('SourceEventIds field is missing.')}
+    elseif($null -eq $sourceIdsField.Value){[void]$errors.Add('SourceEventIds field is explicitly null.')}
+    elseif(-not (Test-LocalAIRpgCollectionValue -Value $sourceIdsField.Value)){[void]$errors.Add('SourceEventIds must be an array or IList; scalar values are not accepted.')}
+    else{
+        $ids=@($sourceIdsField.Value)
+        if($ids.Count -lt 1){[void]$errors.Add('At least one source event ID is required.')}
+    }
     $allowed=@('SetCurrentLocation','SetCurrentInWorldTime','RecordChronologyEvent','SetCharacterPosition','SetCreditsBalance','RecordCreditTransaction','AddInventoryItem','RecordNpcKnowledge','SetRelationship','AddUnresolvedThread','ResolveUnresolvedThread','RecordFact')
     if($allowed -notcontains $op){[void]$errors.Add('Unsupported operation: '+$op)}
     if($null -eq $data){[void]$errors.Add('Proposal data is missing.')}
-    if($ids.Count -lt 1){[void]$errors.Add('At least one source event ID is required.')}
     $matched=New-Object System.Collections.ArrayList
     foreach($id in $ids){
         $hit=@($Events|Where-Object {[string]$_.EventId -ceq [string]$id})
@@ -324,7 +365,12 @@ function Test-LocalAIRpgStateProposal {
             }
             'ResolveUnresolvedThread' {
                 $tid=[string](Get-LocalAIRpgField $data 'ThreadId' '')
-                if([string]::IsNullOrWhiteSpace($tid) -or @($Projection.UnresolvedThreads|Where-Object{[string]$_.ThreadId -ceq $tid -and [string]$_.Status -eq 'Open'}).Count -ne 1){[void]$errors.Add('An existing open ThreadId is required.')}
+                $threadsField=$null
+                try{$threadsField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'UnresolvedThreads' -AllowEmpty}
+                catch{[void]$errors.Add($_.Exception.Message)}
+                $matchingOpenThreads=@()
+                if($null -ne $threadsField){$matchingOpenThreads=@($threadsField.Value|Where-Object{[string]$_.ThreadId -ceq $tid -and [string]$_.Status -eq 'Open'})}
+                if([string]::IsNullOrWhiteSpace($tid) -or $matchingOpenThreads.Count -ne 1){[void]$errors.Add('An existing open ThreadId is required.')}
             }
             'RecordFact' {
                 $factText=[string](Get-LocalAIRpgField $data 'FactText' '')
@@ -340,37 +386,82 @@ function Add-LocalAIRpgProjectionCommittedChange {
     $proposal=$Event.Data.Proposal
     $d=$proposal.Data
     $op=[string]$proposal.Operation
-    $sources=@($proposal.SourceEventIds)
+    $sourceIdsField=Get-LocalAIRpgCollectionField -Object $proposal -Name 'SourceEventIds'
+    $sources=@($sourceIdsField.Value)
     $proposalId=[string]$proposal.ProposalId
     $at=[string]$Event.AtUtc
+    $pendingField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'PendingProposals' -AllowEmpty
+    $pendingItems=@($pendingField.Value)
     switch($op){
         'SetCurrentLocation' {$Projection.CurrentLocation=[ordered]@{Status='UserConfirmed';Value=[string]$d.Location;SourceEventIds=$sources;UpdatedAtUtc=$at}}
         'SetCurrentInWorldTime' {$Projection.CurrentInWorldTime=[ordered]@{Status=[string]$d.TimeStatus;Value=[string]$d.TimeText;SourceEventIds=$sources;UpdatedAtUtc=$at}}
-        'RecordChronologyEvent' {$Projection.ChronologyStatus='PartiallyKnown';$Projection.Chronology=@($Projection.Chronology)+@([ordered]@{ChronologyId=$proposalId;Description=[string]$d.Description;InWorldTimeText=[string]$d.InWorldTimeText;TimeStatus=[string](Get-LocalAIRpgField $d 'TimeStatus' 'Unknown');RelationToPrevious=[string](Get-LocalAIRpgField $d 'RelationToPrevious' 'Unknown');SourceEventIds=$sources;Status='UserConfirmed';RecordedAtUtc=$at})}
-        'SetCharacterPosition' {$Projection.CharacterPositionStatus='PartiallyKnown';$Projection.CharacterPositions=@($Projection.CharacterPositions)+@([ordered]@{PositionId=$proposalId;CharacterName=[string]$d.CharacterName;Position=[string]$d.Position;PresenceStatus=[string](Get-LocalAIRpgField $d 'PresenceStatus' 'Present');SourceEventIds=$sources;Status='UserConfirmed';RecordedAtUtc=$at})}
+        'RecordChronologyEvent' {
+            $itemsField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'Chronology' -AllowEmpty
+            $items=@($itemsField.Value)
+            $Projection.ChronologyStatus='PartiallyKnown'
+            $Projection.Chronology=@($items)+@([ordered]@{ChronologyId=$proposalId;Description=[string]$d.Description;InWorldTimeText=[string]$d.InWorldTimeText;TimeStatus=[string](Get-LocalAIRpgField $d 'TimeStatus' 'Unknown');RelationToPrevious=[string](Get-LocalAIRpgField $d 'RelationToPrevious' 'Unknown');SourceEventIds=$sources;Status='UserConfirmed';RecordedAtUtc=$at})
+        }
+        'SetCharacterPosition' {
+            $itemsField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'CharacterPositions' -AllowEmpty
+            $items=@($itemsField.Value)
+            $Projection.CharacterPositionStatus='PartiallyKnown'
+            $Projection.CharacterPositions=@($items)+@([ordered]@{PositionId=$proposalId;CharacterName=[string]$d.CharacterName;Position=[string]$d.Position;PresenceStatus=[string](Get-LocalAIRpgField $d 'PresenceStatus' 'Present');SourceEventIds=$sources;Status='UserConfirmed';RecordedAtUtc=$at})
+        }
         'SetCreditsBalance' {$Projection.Credits.BalanceStatus='Known';$Projection.Credits.Balance=(ConvertTo-LocalAIRpgDecimal -Value $d.Balance -FieldName 'Balance');$Projection.Credits.BalanceSourceEventIds=$sources;$Projection.Credits.BalanceUpdatedAtUtc=$at}
         'RecordCreditTransaction' {
-            $amount=ConvertTo-LocalAIRpgDecimal -Value $d.Amount -FieldName 'Transaction Amount';$signed=if([string]$d.Type -eq 'Debit'){- $amount}else{$amount}
+            $itemsField=Get-LocalAIRpgCollectionField -Object $Projection.Credits -Name 'Transactions' -AllowEmpty
+            $items=@($itemsField.Value)
+            $amount=ConvertTo-LocalAIRpgDecimal -Value $d.Amount -FieldName 'Transaction Amount'
+            $signed=if([string]$d.Type -eq 'Debit'){- $amount}else{$amount}
             $Projection.Credits.NetRecordedMovement=[decimal]$Projection.Credits.NetRecordedMovement+$signed
             if([string]$Projection.Credits.BalanceStatus -eq 'Known'){$Projection.Credits.Balance=[decimal]$Projection.Credits.Balance+$signed}
-            $Projection.Credits.Transactions=@($Projection.Credits.Transactions)+@([ordered]@{TransactionId=$proposalId;Type=[string]$d.Type;Amount=$amount;Currency='credits';Payer=[string]$d.Payer;Payee=[string]$d.Payee;Reason=[string]$d.Reason;SourceEventIds=$sources;RecordedAtUtc=$at;BalanceAfterStatus=[string]$Projection.Credits.BalanceStatus;BalanceAfter=$Projection.Credits.Balance})
+            $Projection.Credits.Transactions=@($items)+@([ordered]@{TransactionId=$proposalId;Type=[string]$d.Type;Amount=$amount;Currency='credits';Payer=[string]$d.Payer;Payee=[string]$d.Payee;Reason=[string]$d.Reason;SourceEventIds=$sources;RecordedAtUtc=$at;BalanceAfterStatus=[string]$Projection.Credits.BalanceStatus;BalanceAfter=$Projection.Credits.Balance})
         }
-        'AddInventoryItem' {$Projection.InventoryStatus='PartiallyKnown';$Projection.Inventory=@($Projection.Inventory)+@([ordered]@{ItemId=$proposalId;Name=[string]$d.Name;Quantity=[int]$d.Quantity;Owner=[string]$d.Owner;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
+        'AddInventoryItem' {
+            $itemsField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'Inventory' -AllowEmpty
+            $items=@($itemsField.Value)
+            $Projection.InventoryStatus='PartiallyKnown'
+            $Projection.Inventory=@($items)+@([ordered]@{ItemId=$proposalId;Name=[string]$d.Name;Quantity=[int]$d.Quantity;Owner=[string]$d.Owner;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})
+        }
         'RecordNpcKnowledge' {
-            $npc=[string]$d.NpcName;$current=@(Get-LocalAIRpgField $Projection.NpcKnowledge $npc @())
-            $Projection.NpcKnowledge[$npc]=@($current)+@([ordered]@{KnowledgeId=$proposalId;Statement=[string]$d.Statement;KnowledgeKind=[string]$d.KnowledgeKind;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})
+            $knowledgeField=Get-LocalAIRpgFieldState -Object $Projection -Name 'NpcKnowledge'
+            if(-not $knowledgeField.Exists -or $null -eq $knowledgeField.Value -or $knowledgeField.Value -isnot [System.Collections.IDictionary]){throw 'Projection NpcKnowledge must be a present, non-null dictionary.'}
+            $npc=[string]$d.NpcName
+            $currentField=Get-LocalAIRpgFieldState -Object $knowledgeField.Value -Name $npc
+            if(-not $currentField.Exists){$current=@()}
+            elseif($null -eq $currentField.Value){throw ('NPC knowledge collection is explicitly null: '+$npc)}
+            elseif(-not (Test-LocalAIRpgCollectionValue -Value $currentField.Value)){throw ('NPC knowledge value must be an array or IList: '+$npc)}
+            else{$current=@($currentField.Value)}
+            $knowledgeField.Value[$npc]=@($current)+@([ordered]@{KnowledgeId=$proposalId;Statement=[string]$d.Statement;KnowledgeKind=[string]$d.KnowledgeKind;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})
         }
-        'SetRelationship' {$Projection.RelationshipStatus='PartiallyKnown';$Projection.Relationships=@($Projection.Relationships)+@([ordered]@{RelationshipId=$proposalId;NpcName=[string]$d.NpcName;Statement=[string]$d.Statement;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
-        'AddUnresolvedThread' {$Projection.UnresolvedThreads=@($Projection.UnresolvedThreads)+@([ordered]@{ThreadId=$proposalId;Description=[string]$d.Description;Status='Open';SourceEventIds=$sources;CreatedAtUtc=$at})}
-        'ResolveUnresolvedThread' {foreach($thread in @($Projection.UnresolvedThreads)){if([string]$thread.ThreadId -ceq [string]$d.ThreadId){$thread.Status='Resolved';$thread.ResolvedAtUtc=$at;$thread.ResolutionSourceEventIds=$sources}}}
-        'RecordFact' {$Projection.Facts=@($Projection.Facts)+@([ordered]@{FactId=$proposalId;FactText=[string]$d.FactText;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})}
+        'SetRelationship' {
+            $itemsField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'Relationships' -AllowEmpty
+            $items=@($itemsField.Value)
+            $Projection.RelationshipStatus='PartiallyKnown'
+            $Projection.Relationships=@($items)+@([ordered]@{RelationshipId=$proposalId;NpcName=[string]$d.NpcName;Statement=[string]$d.Statement;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})
+        }
+        'AddUnresolvedThread' {
+            $itemsField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'UnresolvedThreads' -AllowEmpty
+            $items=@($itemsField.Value)
+            $Projection.UnresolvedThreads=@($items)+@([ordered]@{ThreadId=$proposalId;Description=[string]$d.Description;Status='Open';SourceEventIds=$sources;CreatedAtUtc=$at})
+        }
+        'ResolveUnresolvedThread' {
+            $itemsField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'UnresolvedThreads' -AllowEmpty
+            $items=@($itemsField.Value)
+            $matches=@($items|Where-Object{[string]$_.ThreadId -ceq [string]$d.ThreadId -and [string]$_.Status -ceq 'Open'})
+            if($matches.Count -ne 1){throw ('ResolveUnresolvedThread must target exactly one open thread: '+[string]$d.ThreadId)}
+            foreach($thread in $items){if([string]$thread.ThreadId -ceq [string]$d.ThreadId){$thread.Status='Resolved';$thread.ResolvedAtUtc=$at;$thread.ResolutionSourceEventIds=$sources}}
+            $Projection.UnresolvedThreads=$items
+        }
+        'RecordFact' {
+            $itemsField=Get-LocalAIRpgCollectionField -Object $Projection -Name 'Facts' -AllowEmpty
+            $items=@($itemsField.Value)
+            $Projection.Facts=@($items)+@([ordered]@{FactId=$proposalId;FactText=[string]$d.FactText;Status='UserConfirmed';SourceEventIds=$sources;RecordedAtUtc=$at})
+        }
         default {throw ('Unsupported committed state change: '+$op)}
     }
-    foreach($collectionName in @('PendingProposals')){
-        $items=@($Projection[$collectionName])
-        for($i=0;$i -lt $items.Count;$i++){if([string]$items[$i].ProposalId -ceq $proposalId){$items[$i].Status='Committed';$items[$i].UpdatedAtUtc=$at}}
-        $Projection[$collectionName]=$items
-    }
+    for($i=0;$i -lt $pendingItems.Count;$i++){if([string]$pendingItems[$i].ProposalId -ceq $proposalId){$pendingItems[$i].Status='Committed';$pendingItems[$i].UpdatedAtUtc=$at}}
+    $Projection.PendingProposals=$pendingItems
 }
 function Get-LocalAIRpgCampaignProjection {
     param([string]$CampaignId,[string]$MetadataPath,[string]$EventsPath)
@@ -385,11 +476,15 @@ function Get-LocalAIRpgCampaignProjection {
         $d=$e.Data
         switch([string]$e.EventType){
             'ContinuityFactRecorded' {
-                $p.Facts=@($p.Facts)+@([ordered]@{FactId=[string]$d.FactId;FactText=[string]$d.FactText;Status='Established';SourceEventIds=@([string]$e.EventId);InWorldTimeStatus='Unknown'})
+                $factsField=Get-LocalAIRpgCollectionField -Object $p -Name 'Facts' -AllowEmpty
+                $transactionsField=Get-LocalAIRpgCollectionField -Object $p.Credits -Name 'Transactions' -AllowEmpty
+                $knowledgeField=Get-LocalAIRpgFieldState -Object $p -Name 'NpcKnowledge'
+                if(-not $knowledgeField.Exists -or $null -eq $knowledgeField.Value -or $knowledgeField.Value -isnot [System.Collections.IDictionary]){throw 'Projection NpcKnowledge must be a present, non-null dictionary during continuity replay.'}
+                $p.Facts=@($factsField.Value)+@([ordered]@{FactId=[string]$d.FactId;FactText=[string]$d.FactText;Status='Established';SourceEventIds=@([string]$e.EventId);InWorldTimeStatus='Unknown'})
                 $amount=[decimal]$d.Amount
                 $p.Credits.NetRecordedMovement=[decimal]$p.Credits.NetRecordedMovement-$amount
-                $p.Credits.Transactions=@($p.Credits.Transactions)+@([ordered]@{TransactionId=[string]$d.FactId;Type='Debit';Amount=$amount;Currency='credits';Payer='Dalen';Payee='UnknownMealProvider';Reason='Meal with Mara and Sella';SourceEventIds=@([string]$e.EventId);RecordedAtUtc=[string]$e.AtUtc;BalanceAfterStatus='Unknown';BalanceAfter=$null})
-                foreach($npc in @('Mara','Sella')){$p.NpcKnowledge[$npc]=@([ordered]@{KnowledgeId=('seed-meal-attendance-'+$npc.ToLowerInvariant());Statement='Participated in the Ord Mantell meal with Dalen.';KnowledgeKind='DirectParticipant';Status='Established';SourceEventIds=@([string]$e.EventId)})}
+                $p.Credits.Transactions=@($transactionsField.Value)+@([ordered]@{TransactionId=[string]$d.FactId;Type='Debit';Amount=$amount;Currency='credits';Payer='Dalen';Payee='UnknownMealProvider';Reason='Meal with Mara and Sella';SourceEventIds=@([string]$e.EventId);RecordedAtUtc=[string]$e.AtUtc;BalanceAfterStatus='Unknown';BalanceAfter=$null})
+                foreach($npc in @('Mara','Sella')){$knowledgeField.Value[$npc]=@([ordered]@{KnowledgeId=('seed-meal-attendance-'+$npc.ToLowerInvariant());Statement='Participated in the Ord Mantell meal with Dalen.';KnowledgeKind='DirectParticipant';Status='Established';SourceEventIds=@([string]$e.EventId)})}
             }
             'CampaignStatusChanged' {$p.Status=[string]$d.Status}
             'CampaignTurnCompleted' {
@@ -403,23 +498,34 @@ function Get-LocalAIRpgCampaignProjection {
                     SourceEventIds=@([string]$d.PlayerTurnEventId)
                     AtUtc=[string]$e.AtUtc
                 }
-                $p.TurnNumber=[Math]::Max([int]$p.TurnNumber,[int]$turn.TurnNumber);$p.RecentTurns=@($p.RecentTurns)+@($turn)
+                $recentField=Get-LocalAIRpgCollectionField -Object $p -Name 'RecentTurns' -AllowEmpty
+                $recentTurns=@($recentField.Value)+@($turn)
+                $p.TurnNumber=[Math]::Max([int]$p.TurnNumber,[int]$turn.TurnNumber);$p.RecentTurns=$recentTurns
                 if($p.RecentTurns.Count -gt 8){$p.RecentTurns=@($p.RecentTurns[($p.RecentTurns.Count-8)..($p.RecentTurns.Count-1)])}
                 $p.Status='Active'
             }
             'CampaignTurnRejected' {$p.UpdatedAtUtc=[string]$e.AtUtc}
             'CampaignTurnOutcomeUnknown' {$p.Status='OutcomeUnknown'}
-            'StateProposalStored' {$p.PendingProposals=@($p.PendingProposals)+@($d.Proposal)}
+            'StateProposalStored' {
+                $pendingField=Get-LocalAIRpgCollectionField -Object $p -Name 'PendingProposals' -AllowEmpty
+                [void](Get-LocalAIRpgCollectionField -Object $d.Proposal -Name 'SourceEventIds' -AllowEmpty)
+                [void](Get-LocalAIRpgCollectionField -Object $d.Proposal -Name 'ValidationErrors' -AllowEmpty)
+                $p.PendingProposals=@($pendingField.Value)+@($d.Proposal)
+            }
             'StateProposalCommitted' {Add-LocalAIRpgProjectionCommittedChange -Projection $p -Event $e}
             'StateProposalRejected' {
                 $proposalId=[string]$d.ProposalId
-                $matches=@($p.PendingProposals|Where-Object{[string]$_.ProposalId -ceq $proposalId -and [string]$_.Status -ceq 'PendingConfirmation'})
+                $pendingField=Get-LocalAIRpgCollectionField -Object $p -Name 'PendingProposals' -AllowEmpty
+                $pendingItems=@($pendingField.Value)
+                $matches=@($pendingItems|Where-Object{[string]$_.ProposalId -ceq $proposalId -and [string]$_.Status -ceq 'PendingConfirmation'})
                 if($matches.Count -ne 1){throw ('StateProposalRejected must target exactly one pending proposal: '+$proposalId)}
-                for($i=0;$i -lt $p.PendingProposals.Count;$i++){if([string]$p.PendingProposals[$i].ProposalId -ceq $proposalId){$p.PendingProposals[$i].Status='Rejected';$p.PendingProposals[$i].StatusReason=[string]$d.Reason;$p.PendingProposals[$i].UpdatedAtUtc=[string]$e.AtUtc}}
+                for($i=0;$i -lt $pendingItems.Count;$i++){if([string]$pendingItems[$i].ProposalId -ceq $proposalId){$pendingItems[$i].Status='Rejected';$pendingItems[$i].StatusReason=[string]$d.Reason;$pendingItems[$i].UpdatedAtUtc=[string]$e.AtUtc}}
+                $p.PendingProposals=$pendingItems
             }
         }
         $p.LastEventSequence=[int]$e.Sequence;$p.LastEventSha256=[string]$e.EventSha256;$p.UpdatedAtUtc=[string]$e.AtUtc
     }
+    [void](Get-LocalAIRpgReferencedSourceEventIds -Projection $p)
     [pscustomobject]@{Metadata=$metadata;Projection=$p;Events=$events}
 }
 function Write-LocalAIRpgCampaignEvent {
@@ -499,7 +605,14 @@ function Write-LocalAIRpgExecutionProvenance {
     $paths=Get-LocalAIRpgCampaignPaths -CampaignId $CampaignId -BasePath $BasePath
     if(-not(Test-Path -LiteralPath $paths.MetadataPath -PathType Leaf)){throw 'Cannot record execution provenance for a missing campaign.'}
     $at=if([string]::IsNullOrWhiteSpace($AtUtc)){[DateTime]::UtcNow.ToString('o')}else{$AtUtc}
-    $data=[ordered]@{Mode=[string](Get-LocalAIRpgField $Provenance 'Mode' '');ModelId=[string](Get-LocalAIRpgField $Provenance 'ModelId' '');RuntimeId=[string](Get-LocalAIRpgField $Provenance 'RuntimeId' '');Role=[string](Get-LocalAIRpgField $Provenance 'Role' '');Roles=@(Get-LocalAIRpgField $Provenance 'Roles' @());ContextTokens=(Get-LocalAIRpgField $Provenance 'ContextTokens' $null);ContextProfileId=[string](Get-LocalAIRpgField $Provenance 'ContextProfileId' '');TurnId=[string](Get-LocalAIRpgField $Provenance 'TurnId' '');RequestId=[string](Get-LocalAIRpgField $Provenance 'RequestId' '');Timings=(Get-LocalAIRpgField $Provenance 'Timings' $null);InputTokens=(Get-LocalAIRpgField $Provenance 'InputTokens' $null);OutputTokens=(Get-LocalAIRpgField $Provenance 'OutputTokens' $null);FinishReason=[string](Get-LocalAIRpgField $Provenance 'FinishReason' '');HttpStatus=(Get-LocalAIRpgField $Provenance 'HttpStatus' $null);ContextBudget=(Get-LocalAIRpgField $Provenance 'ContextBudget' $null);PipelineRunId=[string](Get-LocalAIRpgField $Provenance 'PipelineRunId' '');PipelineRunJsonPath=[string](Get-LocalAIRpgField $Provenance 'PipelineRunJsonPath' '');AtUtc=$at}
+    $rolesField=Get-LocalAIRpgFieldState -Object $Provenance -Name 'Roles'
+    $roles=@()
+    if($rolesField.Exists){
+        if($null -eq $rolesField.Value){throw 'Execution provenance Roles is explicitly null; omit the optional field or provide an array.'}
+        if(-not (Test-LocalAIRpgCollectionValue -Value $rolesField.Value)){throw 'Execution provenance Roles must be an array or IList.'}
+        $roles=@($rolesField.Value)
+    }
+    $data=[ordered]@{Mode=[string](Get-LocalAIRpgField $Provenance 'Mode' '');ModelId=[string](Get-LocalAIRpgField $Provenance 'ModelId' '');RuntimeId=[string](Get-LocalAIRpgField $Provenance 'RuntimeId' '');Role=[string](Get-LocalAIRpgField $Provenance 'Role' '');Roles=$roles;ContextTokens=(Get-LocalAIRpgField $Provenance 'ContextTokens' $null);ContextProfileId=[string](Get-LocalAIRpgField $Provenance 'ContextProfileId' '');TurnId=[string](Get-LocalAIRpgField $Provenance 'TurnId' '');RequestId=[string](Get-LocalAIRpgField $Provenance 'RequestId' '');Timings=(Get-LocalAIRpgField $Provenance 'Timings' $null);InputTokens=(Get-LocalAIRpgField $Provenance 'InputTokens' $null);OutputTokens=(Get-LocalAIRpgField $Provenance 'OutputTokens' $null);FinishReason=[string](Get-LocalAIRpgField $Provenance 'FinishReason' '');HttpStatus=(Get-LocalAIRpgField $Provenance 'HttpStatus' $null);ContextBudget=(Get-LocalAIRpgField $Provenance 'ContextBudget' $null);PipelineRunId=[string](Get-LocalAIRpgField $Provenance 'PipelineRunId' '');PipelineRunJsonPath=[string](Get-LocalAIRpgField $Provenance 'PipelineRunJsonPath' '');AtUtc=$at}
     if([string]::IsNullOrWhiteSpace($OperationId)){return Write-LocalAIRpgAppendOnlyEvent -Path $paths.ExecutionPath -EventType $EventType -Data $data}
     return Write-LocalAIRpgExecutionEvent -CampaignId $CampaignId -EventType $EventType -Data $data -OperationId $OperationId -BasePath $BasePath
 }
@@ -516,9 +629,10 @@ function Get-LocalAIRpgExecutionProvenance {
     return [pscustomobject]$combined
 }
 function Add-LocalAIRpgReferencedIds {
-    param([System.Collections.ArrayList]$Target,[hashtable]$Seen,$Records)
-    foreach($record in @($Records)){
-        foreach($sourceId in @(Get-LocalAIRpgField -Object $record -Name 'SourceEventIds' -Default @())){
+    param([System.Collections.ArrayList]$Target,[hashtable]$Seen,[AllowEmptyCollection()][object[]]$Records)
+    foreach($record in $Records){
+        $sourceIdsField=Get-LocalAIRpgCollectionField -Object $record -Name 'SourceEventIds' -AllowEmpty
+        foreach($sourceId in $sourceIdsField.Value){
             $id=[string]$sourceId
             if(-not [string]::IsNullOrWhiteSpace($id) -and -not $Seen.ContainsKey($id)){$Seen[$id]=$true;[void]$Target.Add($id)}
         }
@@ -527,25 +641,36 @@ function Add-LocalAIRpgReferencedIds {
 function Get-LocalAIRpgReferencedSourceEventIds {
     param([Parameter(Mandatory=$true)]$Projection)
     $ids=New-Object System.Collections.ArrayList;$seen=@{}
-    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Facts)
-    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Credits.Transactions)
-    foreach($balanceSourceId in @($Projection.Credits.BalanceSourceEventIds)){
+    foreach($collectionName in @('Facts','Chronology','CharacterPositions','Inventory','Relationships','UnresolvedThreads','RecentTurns','PendingProposals')){
+        $recordsField=Get-LocalAIRpgCollectionField -Object $Projection -Name $collectionName -AllowEmpty
+        Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($recordsField.Value)
+    }
+    $transactionsField=Get-LocalAIRpgCollectionField -Object $Projection.Credits -Name 'Transactions' -AllowEmpty
+    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($transactionsField.Value)
+    $balanceIdsField=Get-LocalAIRpgCollectionField -Object $Projection.Credits -Name 'BalanceSourceEventIds' -AllowEmpty
+    foreach($balanceSourceId in $balanceIdsField.Value){
         $balanceId=[string]$balanceSourceId
         if(-not [string]::IsNullOrWhiteSpace($balanceId) -and -not $seen.ContainsKey($balanceId)){$seen[$balanceId]=$true;[void]$ids.Add($balanceId)}
     }
+    if($null -eq $Projection.CurrentLocation){throw 'Projection CurrentLocation object is missing or null.'}
+    if($null -eq $Projection.CurrentInWorldTime){throw 'Projection CurrentInWorldTime object is missing or null.'}
     Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.CurrentLocation)
     Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.CurrentInWorldTime)
-    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Chronology)
-    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.CharacterPositions)
-    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Inventory)
-    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.Relationships)
-    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.UnresolvedThreads)
-    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.RecentTurns)
-    Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.PendingProposals)
-    if($Projection.NpcKnowledge -is [System.Collections.IDictionary]){
-        foreach($npcName in $Projection.NpcKnowledge.Keys){Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($Projection.NpcKnowledge[$npcName])}
+    $knowledgeField=Get-LocalAIRpgFieldState -Object $Projection -Name 'NpcKnowledge'
+    if(-not $knowledgeField.Exists){throw 'Projection NpcKnowledge map is missing.'}
+    if($null -eq $knowledgeField.Value){throw 'Projection NpcKnowledge map is explicitly null.'}
+    if($knowledgeField.Value -is [System.Collections.IDictionary]){
+        foreach($npcName in $knowledgeField.Value.Keys){
+            $bucket=Get-LocalAIRpgCollectionField -Object $knowledgeField.Value -Name ([string]$npcName) -AllowEmpty
+            Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($bucket.Value)
+        }
+    }elseif($knowledgeField.Value -is [System.Management.Automation.PSCustomObject]){
+        foreach($property in $knowledgeField.Value.PSObject.Properties){
+            $bucket=Get-LocalAIRpgCollectionField -Object $knowledgeField.Value -Name ([string]$property.Name) -AllowEmpty
+            Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($bucket.Value)
+        }
     }else{
-        foreach($property in $Projection.NpcKnowledge.PSObject.Properties){Add-LocalAIRpgReferencedIds -Target $ids -Seen $seen -Records @($property.Value)}
+        throw 'Projection NpcKnowledge must be a dictionary or object map.'
     }
     @($ids.ToArray())
 }
@@ -637,7 +762,13 @@ function Store-LocalAIRpgStateProposal {
     $c=Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
     $requestedOperation=[string](Get-LocalAIRpgField -Object $Proposal -Name 'Operation' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'operation' -Default ''))
     $requestedData=Get-LocalAIRpgField -Object $Proposal -Name 'Data' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'data' -Default $null)
-    $requestedSources=@(Get-LocalAIRpgField -Object $Proposal -Name 'SourceEventIds' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'source_event_ids' -Default @()))
+    $requestedSourceField=Get-LocalAIRpgProposalSourceEventIdsField -Proposal $Proposal
+    $requestedSources=@()
+    $requestedSourceShapeError=''
+    if(-not $requestedSourceField.Exists){$requestedSourceShapeError='SourceEventIds field is missing.'}
+    elseif($null -eq $requestedSourceField.Value){$requestedSourceShapeError='SourceEventIds field is explicitly null.'}
+    elseif(-not (Test-LocalAIRpgCollectionValue -Value $requestedSourceField.Value)){$requestedSourceShapeError='SourceEventIds must be an array or IList; scalar values are not accepted.'}
+    else{$requestedSources=@($requestedSourceField.Value);if($requestedSources.Count -lt 1){$requestedSourceShapeError='At least one source event ID is required.'}}
     $requestedQuote=[string](Get-LocalAIRpgField -Object $Proposal -Name 'EvidenceQuote' -Default (Get-LocalAIRpgField -Object $Proposal -Name 'evidence_quote' -Default ''))
     if(-not [string]::IsNullOrWhiteSpace($ProposalId)){
         if($ProposalId -notmatch '^[0-9a-fA-F]{32}$'){throw 'Stable RPG ProposalId is malformed.'}
@@ -646,9 +777,13 @@ function Store-LocalAIRpgStateProposal {
         if($existingEvents.Count -gt 1){throw ('Stable ProposalId appears more than once in the campaign ledger: '+$ProposalId)}
         if($existingEvents.Count -eq 1){
             $existing=$existingEvents[0].Data.Proposal
-            if([string]$existing.Operation -cne $requestedOperation -or
+            $existingSourceIds=Get-LocalAIRpgCollectionField -Object $existing -Name 'SourceEventIds' -AllowEmpty
+            $existingErrors=Get-LocalAIRpgCollectionField -Object $existing -Name 'ValidationErrors' -AllowEmpty
+            $sourceShapeMatches=([string]::IsNullOrEmpty($requestedSourceShapeError) -or @($existingErrors.Value) -ccontains $requestedSourceShapeError)
+            if(-not $sourceShapeMatches -or
+               [string]$existing.Operation -cne $requestedOperation -or
                (ConvertTo-LocalAIRpgCompactJson -Value $existing.Data) -cne (ConvertTo-LocalAIRpgCompactJson -Value $requestedData) -or
-               (ConvertTo-LocalAIRpgCompactJson -Value @($existing.SourceEventIds)) -cne (ConvertTo-LocalAIRpgCompactJson -Value $requestedSources) -or
+               (ConvertTo-LocalAIRpgCompactJson -Value @($existingSourceIds.Value)) -cne (ConvertTo-LocalAIRpgCompactJson -Value $requestedSources) -or
                [string]$existing.EvidenceQuote -cne $requestedQuote){throw ('Stable ProposalId was reused with different proposal content: '+$ProposalId)}
             return [pscustomobject]$existing
         }

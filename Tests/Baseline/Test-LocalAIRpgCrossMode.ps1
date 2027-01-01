@@ -25,6 +25,20 @@ function Assert-CrossModeThrows {
     try{& $Action}catch{$threw=$true}
     if(-not $threw){throw ('ASSERTION FAILED: '+$Message)}
 }
+function Copy-CrossModeMap {
+    param($InputObject,[string]$OmitField='')
+    $copy=[ordered]@{}
+    if($InputObject -is [System.Collections.IDictionary]){
+        foreach($key in $InputObject.Keys){if([string]$key -cne $OmitField){$copy[[string]$key]=$InputObject[$key]}}
+    }else{
+        foreach($property in $InputObject.PSObject.Properties){if([string]$property.Name -cne $OmitField){$copy[[string]$property.Name]=$property.Value}}
+    }
+    return $copy
+}
+function Copy-CrossModeObject {
+    param($InputObject,[string]$OmitField='')
+    return [pscustomobject](Copy-CrossModeMap -InputObject $InputObject -OmitField $OmitField)
+}
 function New-CrossModeProposal {
     param([string]$EventId,[string]$Quote)
     return [pscustomobject][ordered]@{
@@ -83,6 +97,373 @@ try{
     $legacyTurnRequest=New-LocalAIRpgTurnRequest -Campaign $legacyCampaign -CurrentTurnEvent $legacyPlayerEvent -ContextPacket $legacyPacket -ActorId 'Dalen'
     $qwenProposal=New-CrossModeProposal -EventId $qwenPlayerEvent.EventId -Quote $playerAction
     $script:legacyProposal=New-CrossModeProposal -EventId $legacyPlayerEvent.EventId -Quote $playerAction
+
+    # Collection-shape contract at the shared engine boundary.
+    $emptyShape=Get-LocalAIRpgCollectionField -Object ([ordered]@{Items=@()}) -Name 'Items' -AllowEmpty
+    $oneShape=Get-LocalAIRpgCollectionField -Object ([ordered]@{Items=@('one')}) -Name 'Items' -AllowEmpty
+    $manyShape=Get-LocalAIRpgCollectionField -Object ([ordered]@{Items=@('one','two')}) -Name 'Items' -AllowEmpty
+    Assert-CrossMode ($emptyShape.Value -is [System.Collections.IList] -and $emptyShape.Value.Count -eq 0) 'Explicit empty collection shape is preserved.'
+    Assert-CrossMode ($oneShape.Value -is [System.Collections.IList] -and $oneShape.Value.Count -eq 1 -and $oneShape.Value[0] -ceq 'one') 'One-item collection shape is preserved without scalar unrolling.'
+    Assert-CrossMode ($manyShape.Value -is [System.Collections.IList] -and $manyShape.Value.Count -eq 2) 'Multiple-item collection shape is preserved.'
+    Assert-CrossModeThrows { Get-LocalAIRpgCollectionField -Object ([ordered]@{}) -Name 'Items' -AllowEmpty } 'Missing collections are not defaulted to empty.'
+    Assert-CrossModeThrows { Get-LocalAIRpgCollectionField -Object ([ordered]@{Items=$null}) -Name 'Items' -AllowEmpty } 'Explicit null collections are distinct from missing collections.'
+    Assert-CrossModeThrows { Get-LocalAIRpgCollectionField -Object ([ordered]@{Items='one'}) -Name 'Items' -AllowEmpty } 'Scalar strings are not promoted to one-item collections.'
+    Assert-CrossModeThrows { Get-LocalAIRpgCollectionField -Object ([ordered]@{Items=@()}) -Name 'Items' } 'Required non-empty collections reject explicit empty arrays.'
+
+    # The TurnRequest producer and validator carry recent-turn windows of zero, one and multiple records.
+    $recentCases=@(
+        [pscustomobject]@{Label='zero';Items=@()},
+        [pscustomobject]@{Label='one';Items=@([pscustomobject]@{TurnId='recent-1';Narration='First recent turn'})},
+        [pscustomobject]@{Label='multiple';Items=@([pscustomobject]@{TurnId='recent-1';Narration='First recent turn'},[pscustomobject]@{TurnId='recent-2';Narration='Second recent turn'})}
+    )
+    foreach($recentCase in $recentCases){
+        $shapeProjection=Copy-CrossModeMap -InputObject $qwenCampaign.Projection
+        $shapeProjection['RecentTurns']=$recentCase.Items
+        $shapeCampaign=[pscustomobject]@{Metadata=$qwenCampaign.Metadata;Events=$qwenCampaign.Events;Projection=$shapeProjection}
+        $shapeRequest=New-LocalAIRpgTurnRequest -Campaign $shapeCampaign -CurrentTurnEvent $qwenPlayerEvent -ContextPacket $qwenPacket -ActorId 'Dalen'
+        $shapeValidation=Test-LocalAIRpgTurnRequestAgainstCampaign -TurnRequest $shapeRequest -Campaign $shapeCampaign
+        Assert-CrossMode ($shapeRequest.RecentAcceptedTurns -is [System.Collections.IList] -and @($shapeRequest.RecentAcceptedTurns).Count -eq $recentCase.Items.Count) ('TurnRequest producer preserves '+$recentCase.Label+' recent-turn arrays.')
+        Assert-CrossMode ([bool]$shapeValidation.Valid) ('TurnRequest validator accepts matching '+$recentCase.Label+' recent-turn arrays.')
+    }
+    foreach($badProjectionKind in @('missing','null','scalar')){
+        $badProjection=Copy-CrossModeMap -InputObject $qwenCampaign.Projection
+        if($badProjectionKind -ceq 'missing'){$badProjection.Remove('RecentTurns')}elseif($badProjectionKind -ceq 'null'){$badProjection['RecentTurns']=$null}else{$badProjection['RecentTurns']='one'}
+        $badCampaign=[pscustomobject]@{Metadata=$qwenCampaign.Metadata;Events=$qwenCampaign.Events;Projection=$badProjection}
+        Assert-CrossModeThrows { New-LocalAIRpgTurnRequest -Campaign $badCampaign -CurrentTurnEvent $qwenPlayerEvent -ContextPacket $qwenPacket -ActorId 'Dalen' } ('TurnRequest producer rejects '+$badProjectionKind+' canonical RecentTurns.')
+    }
+    $oneItemPacket=[pscustomobject]@{PacketSha256=(Get-LocalAIRpgSha256Text -Text 'one-source-context-packet');IncludedSourceEventIds=@([string]$qwenPlayerEvent.EventId)}
+    $oneItemPacketRequest=New-LocalAIRpgTurnRequest -Campaign $qwenCampaign -CurrentTurnEvent $qwenPlayerEvent -ContextPacket $oneItemPacket -ActorId 'Dalen'
+    $oneItemPacketValidation=Test-LocalAIRpgTurnRequestAgainstCampaign -TurnRequest $oneItemPacketRequest -Campaign $qwenCampaign
+    Assert-CrossMode ([bool]$oneItemPacketValidation.Valid -and $oneItemPacketRequest.SourceEventIds.Count -eq 1 -and $oneItemPacketRequest.SourceEvents.Count -eq 1) 'One-item IncludedSourceEventIds produces one-item canonical source catalogues.'
+    foreach($badKind in @('missing','null','scalar')){
+        if($badKind -ceq 'missing'){$badRequest=Copy-CrossModeObject -InputObject $qwenTurnRequest -OmitField 'RecentAcceptedTurns'}
+        else{$badRequest=Copy-CrossModeObject -InputObject $qwenTurnRequest;if($badKind -ceq 'null'){$badRequest.RecentAcceptedTurns=$null}else{$badRequest.RecentAcceptedTurns='one'}}
+        $badValidation=Test-LocalAIRpgTurnRequestAgainstCampaign -TurnRequest $badRequest -Campaign $qwenCampaign
+        $expected=if($badKind -ceq 'missing'){'Collection field is missing: RecentAcceptedTurns'}elseif($badKind -ceq 'null'){'Collection field is explicitly null: RecentAcceptedTurns'}else{'Collection field must be an array or IList: RecentAcceptedTurns'}
+        Assert-CrossMode (-not [bool]$badValidation.Valid -and @($badValidation.Errors|Where-Object{$_ -like ('*'+$expected+'*')}).Count -eq 1) ('RecentAcceptedTurns '+$badKind+' shape is rejected distinctly.')
+    }
+
+    # Required source catalogues reject zero/missing/null/scalar, while one/many entries validate.
+    $oneSourceRequest=Copy-CrossModeObject -InputObject $qwenTurnRequest
+    $oneSourceRecord=@($qwenTurnRequest.SourceEvents|Where-Object{$_.EventId -ceq [string]$qwenPlayerEvent.EventId})[0]
+    $oneSourceRequest.SourceEventIds=@([string]$qwenPlayerEvent.EventId)
+    $oneSourceRequest.SourceEvents=@($oneSourceRecord)
+    $oneSourceValidation=Test-LocalAIRpgTurnRequestAgainstCampaign -TurnRequest $oneSourceRequest -Campaign $qwenCampaign
+    Assert-CrossMode ([bool]$oneSourceValidation.Valid -and $oneSourceRequest.SourceEventIds.Count -eq 1 -and $oneSourceRequest.SourceEvents.Count -eq 1) 'One-item SourceEventIds and SourceEvents catalogues validate.'
+    $manySourceValidation=Test-LocalAIRpgTurnRequestAgainstCampaign -TurnRequest $qwenTurnRequest -Campaign $qwenCampaign
+    Assert-CrossMode ([bool]$manySourceValidation.Valid -and $qwenTurnRequest.SourceEventIds.Count -gt 1 -and $qwenTurnRequest.SourceEvents.Count -gt 1) 'Multiple-item SourceEventIds and SourceEvents catalogues validate.'
+    $zeroSourceRequest=Copy-CrossModeObject -InputObject $qwenTurnRequest
+    $zeroSourceRequest.SourceEventIds=@()
+    $zeroSourceRequest.SourceEvents=@()
+    $zeroSourceValidation=Test-LocalAIRpgTurnRequestAgainstCampaign -TurnRequest $zeroSourceRequest -Campaign $qwenCampaign
+    Assert-CrossMode (-not [bool]$zeroSourceValidation.Valid -and @($zeroSourceValidation.Errors|Where-Object{$_ -like '*Collection field must contain at least one item: SourceEventIds*'}).Count -eq 1 -and @($zeroSourceValidation.Errors|Where-Object{$_ -like '*Collection field must contain at least one item: SourceEvents*'}).Count -eq 1) 'Zero-item source catalogues are rejected at the shared contract.'
+    foreach($fieldName in @('SourceEventIds','SourceEvents')){
+        foreach($badKind in @('missing','null','scalar')){
+            if($badKind -ceq 'missing'){$badRequest=Copy-CrossModeObject -InputObject $qwenTurnRequest -OmitField $fieldName}
+            else{
+                $badRequest=Copy-CrossModeObject -InputObject $qwenTurnRequest
+                if($badKind -ceq 'null'){$badRequest.$fieldName=$null}else{$badRequest.$fieldName='one'}
+            }
+            $badValidation=Test-LocalAIRpgTurnRequestAgainstCampaign -TurnRequest $badRequest -Campaign $qwenCampaign
+            $expected=if($badKind -ceq 'missing'){'Collection field is missing: '+$fieldName}elseif($badKind -ceq 'null'){'Collection field is explicitly null: '+$fieldName}else{'Collection field must be an array or IList: '+$fieldName}
+            Assert-CrossMode (-not [bool]$badValidation.Valid -and @($badValidation.Errors|Where-Object{$_ -like ('*'+$expected+'*')}).Count -eq 1) ('TurnRequest '+$fieldName+' '+$badKind+' shape is rejected.')
+        }
+    }
+    foreach($packetKind in @('missing','null','scalar','zero')){
+        if($packetKind -ceq 'missing'){$badPacket=Copy-CrossModeObject -InputObject $qwenPacket -OmitField 'IncludedSourceEventIds'}
+        else{
+            $badPacket=Copy-CrossModeObject -InputObject $qwenPacket
+            if($packetKind -ceq 'null'){$badPacket.IncludedSourceEventIds=$null}elseif($packetKind -ceq 'scalar'){$badPacket.IncludedSourceEventIds='one'}else{$badPacket.IncludedSourceEventIds=@()}
+        }
+        Assert-CrossModeThrows { New-LocalAIRpgTurnRequest -Campaign $qwenCampaign -CurrentTurnEvent $qwenPlayerEvent -ContextPacket $badPacket -ActorId 'Dalen' } ('TurnRequest producer rejects '+$packetKind+' IncludedSourceEventIds.')
+    }
+
+    # TurnResult production, validation and JSON parsing preserve zero, one and multiple proposals.
+    $factProposal=[pscustomobject][ordered]@{Operation='RecordFact';Data=[pscustomobject][ordered]@{FactText='docking pass'};SourceEventIds=@([string]$qwenPlayerEvent.EventId);EvidenceQuote=$playerAction}
+    $resultCases=@(
+        [pscustomobject]@{Label='zero';Result=(New-LocalAIRpgTurnResult -TurnId $turnId -Narration 'The vendor waits for Dalen to respond.' -StateProposals @());Count=0},
+        [pscustomobject]@{Label='one';Result=(New-LocalAIRpgTurnResult -TurnId $turnId -Narration 'The vendor waits for Dalen to respond.' -StateProposals @($qwenProposal));Count=1},
+        [pscustomobject]@{Label='multiple';Result=(New-LocalAIRpgTurnResult -TurnId $turnId -Narration 'The vendor waits for Dalen to respond.' -StateProposals @($qwenProposal,$factProposal));Count=2}
+    )
+    foreach($resultCase in $resultCases){
+        $resultValidation=Test-LocalAIRpgTurnResult -TurnRequest $qwenTurnRequest -TurnResult $resultCase.Result -Campaign $qwenCampaign
+        Assert-CrossMode ($resultCase.Result.StateProposals -is [System.Collections.IList] -and $resultCase.Result.StateProposals.Count -eq $resultCase.Count -and [bool]$resultValidation.Valid) ('TurnResult '+$resultCase.Label+' StateProposals array validates with preserved shape.')
+        $json=ConvertTo-Json -InputObject ([ordered]@{schema_version=1;turn_id=$turnId;narration='The vendor waits for Dalen to respond.';state_proposals=@($resultCase.Result.StateProposals)}) -Depth 20 -Compress
+        $parsed=ConvertFrom-LocalAIRpgTurnResponse -TurnRequest $qwenTurnRequest -ResponseText $json
+        Assert-CrossMode ($parsed.StateProposals -is [System.Collections.IList] -and $parsed.StateProposals.Count -eq $resultCase.Count) ('JSON parser preserves a '+$resultCase.Label+'-item StateProposals array.')
+    }
+    foreach($badKind in @('missing','null','scalar')){
+        if($badKind -ceq 'missing'){$badResult=Copy-CrossModeObject -InputObject $resultCases[0].Result -OmitField 'StateProposals'}
+        else{$badResult=Copy-CrossModeObject -InputObject $resultCases[0].Result;if($badKind -ceq 'null'){$badResult.StateProposals=$null}else{$badResult.StateProposals='one'}}
+        $badValidation=Test-LocalAIRpgTurnResult -TurnRequest $qwenTurnRequest -TurnResult $badResult -Campaign $qwenCampaign
+        $expected=if($badKind -ceq 'missing'){'Collection field is missing: StateProposals'}elseif($badKind -ceq 'null'){'Collection field is explicitly null: StateProposals'}else{'Collection field must be an array or IList: StateProposals'}
+        Assert-CrossMode (-not [bool]$badValidation.Valid -and @($badValidation.Errors|Where-Object{$_ -like ('*'+$expected+'*')}).Count -eq 1) ('TurnResult StateProposals '+$badKind+' shape is rejected.')
+    }
+    Assert-CrossModeThrows { New-LocalAIRpgTurnResult -TurnId $turnId -Narration 'The vendor waits.' -StateProposals $null } 'TurnResult producer rejects explicit null.'
+    Assert-CrossModeThrows { New-LocalAIRpgTurnResult -TurnId $turnId -Narration 'The vendor waits.' -StateProposals 'one' } 'TurnResult producer rejects scalar input.'
+    foreach($badJson in @(
+        '{"narration":"The vendor waits."}',
+        '{"narration":"The vendor waits.","state_proposals":null}',
+        '{"narration":"The vendor waits.","state_proposals":"one"}'
+    )){
+        Assert-CrossModeThrows { ConvertFrom-LocalAIRpgTurnResponse -TurnRequest $qwenTurnRequest -ResponseText $badJson } 'JSON response parser rejects missing/null/scalar state_proposals.'
+    }
+
+    # Proposal evidence source IDs allow one/multiple, reject empty/missing/null/scalar, and retain the snake-case alias.
+    $proposalShapeCampaign=New-LocalAIRpgCampaign -CampaignName 'Proposal collection-shape fixture' -ConversationId ('proposal-shape-'+[Guid]::NewGuid().ToString('N')) -BasePath $tempRoot
+    $shapeText='I hand the vendor 5 credits for the docking pass.'
+    $shapePlayerEvent=Write-LocalAIRpgCampaignEvent -CampaignId $proposalShapeCampaign.Metadata.CampaignId -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='proposal-shape-player';PlayerText=$shapeText;Actor='UserControlledDalen';ActorId='Dalen'}) -OperationId 'proposal-shape-player' -BasePath $tempRoot
+    $shapeNarrationEvent=Write-LocalAIRpgCampaignEvent -CampaignId $proposalShapeCampaign.Metadata.CampaignId -EventType 'NarrationEvidenceRecorded' -Data ([ordered]@{Narration=$shapeText}) -OperationId 'proposal-shape-narration' -BasePath $tempRoot
+    $proposalShapeCampaign=Get-LocalAIRpgCampaign -CampaignId $proposalShapeCampaign.Metadata.CampaignId -BasePath $tempRoot
+    $proposalBase=[ordered]@{Operation='RecordCreditTransaction';Data=[ordered]@{Type='Debit';Amount=5;Payer='Dalen';Payee='vendor';Reason='docking pass'};EvidenceQuote=$shapeText}
+    $proposalOne=Copy-CrossModeMap -InputObject $proposalBase
+    $proposalOne['SourceEventIds']=@([string]$shapePlayerEvent.EventId)
+    $proposalOneValidation=Test-LocalAIRpgStateProposal -Proposal $proposalOne -Events @($proposalShapeCampaign.Events) -Projection $proposalShapeCampaign.Projection
+    Assert-CrossMode ([bool]$proposalOneValidation.Valid -and $proposalOneValidation.SourceEventIds.Count -eq 1) 'One-item proposal SourceEventIds validate.'
+    $proposalMany=Copy-CrossModeMap -InputObject $proposalBase
+    $proposalMany['SourceEventIds']=@([string]$shapePlayerEvent.EventId,[string]$shapeNarrationEvent.EventId)
+    $proposalManyValidation=Test-LocalAIRpgStateProposal -Proposal $proposalMany -Events @($proposalShapeCampaign.Events) -Projection $proposalShapeCampaign.Projection
+    Assert-CrossMode ([bool]$proposalManyValidation.Valid -and $proposalManyValidation.SourceEventIds.Count -eq 2) 'Multiple-item proposal SourceEventIds validate.'
+    $proposalSnake=Copy-CrossModeMap -InputObject $proposalBase
+    $proposalSnake['source_event_ids']=@([string]$shapePlayerEvent.EventId)
+    $snakeValidation=Test-LocalAIRpgStateProposal -Proposal $proposalSnake -Events @($proposalShapeCampaign.Events) -Projection $proposalShapeCampaign.Projection
+    Assert-CrossMode ([bool]$snakeValidation.Valid) 'The legacy snake-case source_event_ids alias remains supported.'
+    foreach($badKind in @('missing','null','scalar','zero')){
+        $badProposal=Copy-CrossModeMap -InputObject $proposalBase
+        if($badKind -ceq 'null'){$badProposal['SourceEventIds']=$null}elseif($badKind -ceq 'scalar'){$badProposal['SourceEventIds']='one'}elseif($badKind -ceq 'zero'){$badProposal['SourceEventIds']=@()}
+        $badValidation=Test-LocalAIRpgStateProposal -Proposal $badProposal -Events @($proposalShapeCampaign.Events) -Projection $proposalShapeCampaign.Projection
+        $expected=if($badKind -ceq 'missing'){'SourceEventIds field is missing.'}elseif($badKind -ceq 'null'){'SourceEventIds field is explicitly null.'}elseif($badKind -ceq 'scalar'){'SourceEventIds must be an array or IList; scalar values are not accepted.'}else{'At least one source event ID is required.'}
+        Assert-CrossMode (-not [bool]$badValidation.Valid -and @($badValidation.Errors|Where-Object{$_ -ceq $expected}).Count -eq 1) ('Proposal SourceEventIds '+$badKind+' shape is rejected.')
+    }
+
+    # Stable ProposalId retries keep the raw shape distinction without duplicating invalid events.
+    $stableProposalId='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+    $stableMissing=Copy-CrossModeMap -InputObject $proposalBase
+    $storedMissing=Store-LocalAIRpgStateProposal -CampaignId $proposalShapeCampaign.Metadata.CampaignId -Proposal $stableMissing -ProposalId $stableProposalId -BasePath $tempRoot
+    $storedCount=(Get-LocalAIRpgCampaign -CampaignId $proposalShapeCampaign.Metadata.CampaignId -BasePath $tempRoot).Events.Count
+    $retriedMissing=Store-LocalAIRpgStateProposal -CampaignId $proposalShapeCampaign.Metadata.CampaignId -Proposal $stableMissing -ProposalId $stableProposalId -BasePath $tempRoot
+    $retriedCount=(Get-LocalAIRpgCampaign -CampaignId $proposalShapeCampaign.Metadata.CampaignId -BasePath $tempRoot).Events.Count
+    Assert-CrossMode ($storedMissing.Status -ceq 'Invalid' -and $retriedMissing.ProposalId -ceq $stableProposalId -and $retriedCount -eq $storedCount) 'Same-shape invalid stable proposal retry returns the stored record without a duplicate event.'
+    $stableNull=Copy-CrossModeMap -InputObject $proposalBase
+    $stableNull['SourceEventIds']=$null
+    Assert-CrossModeThrows { Store-LocalAIRpgStateProposal -CampaignId $proposalShapeCampaign.Metadata.CampaignId -Proposal $stableNull -ProposalId $stableProposalId -BasePath $tempRoot } 'Stable ProposalId rejects a missing-to-null SourceEventIds shape change.'
+    $stableScalar=Copy-CrossModeMap -InputObject $proposalBase
+    $stableScalar['SourceEventIds']='one'
+    Assert-CrossModeThrows { Store-LocalAIRpgStateProposal -CampaignId $proposalShapeCampaign.Metadata.CampaignId -Proposal $stableScalar -ProposalId $stableProposalId -BasePath $tempRoot } 'Stable ProposalId rejects a missing-to-scalar SourceEventIds shape change.'
+
+    # NPC knowledge collections: missing/empty/one/multiple and malformed null/scalar buckets.
+    $npcProjection=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+    function Add-CrossModeNpcKnowledge {
+        param($Projection,[string]$NpcName)
+        $proposal=[pscustomobject]@{ProposalId=[Guid]::NewGuid().ToString('N');Operation='RecordNpcKnowledge';Data=[pscustomobject]@{NpcName=$NpcName;Statement='A source-backed statement';KnowledgeKind='HeardFrom'};SourceEventIds=@('source-one')}
+        $event=[pscustomobject]@{AtUtc='2027-01-01T00:00:00Z';Data=[pscustomobject]@{Proposal=$proposal}}
+        Add-LocalAIRpgProjectionCommittedChange -Projection $Projection -Event $event
+    }
+    function Invoke-CrossModeProjectionCommit {
+        param($Projection,[string]$Operation)
+        $data=switch($Operation){
+            'RecordChronologyEvent' {[pscustomobject]@{Description='A chronology note';InWorldTimeText='';TimeStatus='Unknown';RelationToPrevious='Unknown'}}
+            'SetCharacterPosition' {[pscustomobject]@{CharacterName='Mara';Position='near the cargo ramp';PresenceStatus='Present'}}
+            'RecordCreditTransaction' {[pscustomobject]@{Type='Debit';Amount=5;Payer='Dalen';Payee='vendor';Reason='docking pass'}}
+            'AddInventoryItem' {[pscustomobject]@{Name='inspection token';Quantity=1;Owner='Dalen'}}
+            'SetRelationship' {[pscustomobject]@{NpcName='Mara';Statement='A known associate'}}
+            'AddUnresolvedThread' {[pscustomobject]@{Description='Inspect the sealed cargo'}}
+            'RecordFact' {[pscustomobject]@{FactText='The docking pass was paid'}}
+            'SetCurrentLocation' {[pscustomobject]@{Location='the cargo ramp'}}
+            default {throw ('Unsupported projection test operation: '+$Operation)}
+        }
+        $proposal=[pscustomobject]@{ProposalId=[Guid]::NewGuid().ToString('N');Operation=$Operation;Data=$data;SourceEventIds=@('source-one')}
+        $event=[pscustomobject]@{AtUtc='2027-01-01T00:00:00Z';Data=[pscustomobject]@{Proposal=$proposal}}
+        Add-LocalAIRpgProjectionCommittedChange -Projection $Projection -Event $event
+    }
+    function Set-CrossModeProjectionCollection {
+        param($Projection,[string]$FieldName,$Value,[switch]$Remove)
+        if($FieldName.StartsWith('Credits.')){
+            $nestedName=$FieldName.Substring(8)
+            if($Remove){$Projection.Credits.Remove($nestedName)}else{$Projection.Credits[$nestedName]=$Value}
+        }else{
+            if($Remove){$Projection.Remove($FieldName)}else{$Projection[$FieldName]=$Value}
+        }
+    }
+    Add-CrossModeNpcKnowledge -Projection $npcProjection -NpcName 'MissingBucket'
+    Assert-CrossMode ($npcProjection.NpcKnowledge['MissingBucket'].Count -eq 1) 'An absent NPC bucket starts at zero and accepts the first committed item.'
+    $npcProjection.NpcKnowledge['EmptyBucket']=@()
+    Add-CrossModeNpcKnowledge -Projection $npcProjection -NpcName 'EmptyBucket'
+    Assert-CrossMode ($npcProjection.NpcKnowledge['EmptyBucket'].Count -eq 1) 'An explicit empty NPC array accepts its first committed item.'
+    $npcProjection.NpcKnowledge['OneBucket']=@([pscustomobject]@{SourceEventIds=@();Statement='Existing one'})
+    Add-CrossModeNpcKnowledge -Projection $npcProjection -NpcName 'OneBucket'
+    Assert-CrossMode ($npcProjection.NpcKnowledge['OneBucket'].Count -eq 2) 'A one-item NPC bucket retains its existing entry when appending.'
+    $npcProjection.NpcKnowledge['ManyBucket']=@([pscustomobject]@{SourceEventIds=@();Statement='Existing one'},[pscustomobject]@{SourceEventIds=@();Statement='Existing two'})
+    Add-CrossModeNpcKnowledge -Projection $npcProjection -NpcName 'ManyBucket'
+    Assert-CrossMode ($npcProjection.NpcKnowledge['ManyBucket'].Count -eq 3) 'A multiple-item NPC bucket retains all existing entries when appending.'
+    $npcProjection.NpcKnowledge['NullBucket']=$null
+    Assert-CrossModeThrows { Add-CrossModeNpcKnowledge -Projection $npcProjection -NpcName 'NullBucket' } 'An explicit null NPC collection is not treated as empty.'
+    $npcProjection.NpcKnowledge['ScalarBucket']='one'
+    Assert-CrossModeThrows { Add-CrossModeNpcKnowledge -Projection $npcProjection -NpcName 'ScalarBucket' } 'A scalar NPC value is not promoted to an array.'
+
+    # Every committed-change append/read path preserves empty, one and multiple collections.
+    $projectionCollectionCases=@(
+        [pscustomobject]@{Field='Chronology';Operation='RecordChronologyEvent';Appends=$true},
+        [pscustomobject]@{Field='CharacterPositions';Operation='SetCharacterPosition';Appends=$true},
+        [pscustomobject]@{Field='Credits.Transactions';Operation='RecordCreditTransaction';Appends=$true},
+        [pscustomobject]@{Field='Inventory';Operation='AddInventoryItem';Appends=$true},
+        [pscustomobject]@{Field='Relationships';Operation='SetRelationship';Appends=$true},
+        [pscustomobject]@{Field='UnresolvedThreads';Operation='AddUnresolvedThread';Appends=$true},
+        [pscustomobject]@{Field='Facts';Operation='RecordFact';Appends=$true},
+        [pscustomobject]@{Field='PendingProposals';Operation='SetCurrentLocation';Appends=$false}
+    )
+    foreach($collectionCase in $projectionCollectionCases){
+        foreach($sizeCase in @(
+            [pscustomobject]@{Label='zero';Items=@()},
+            [pscustomobject]@{Label='one';Items=@([pscustomobject]@{ProposalId='existing-1';ThreadId='existing-1';Item='existing one'})},
+            [pscustomobject]@{Label='multiple';Items=@([pscustomobject]@{ProposalId='existing-1';ThreadId='existing-1';Item='existing one'},[pscustomobject]@{ProposalId='existing-2';ThreadId='existing-2';Item='existing two'})}
+        )){
+            $projectionFixture=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+            Set-CrossModeProjectionCollection -Projection $projectionFixture -FieldName $collectionCase.Field -Value $sizeCase.Items
+            Invoke-CrossModeProjectionCommit -Projection $projectionFixture -Operation $collectionCase.Operation
+            if($collectionCase.Field.StartsWith('Credits.')){$afterCollection=$projectionFixture.Credits[$collectionCase.Field.Substring(8)]}else{$afterCollection=$projectionFixture[$collectionCase.Field]}
+            $expectedCount=$sizeCase.Items.Count
+            if($collectionCase.Appends){$expectedCount++}
+            Assert-CrossMode ($afterCollection -is [System.Collections.IList] -and $afterCollection.Count -eq $expectedCount) ('Committed projection '+$collectionCase.Operation+' preserves '+$sizeCase.Label+' collection input.')
+        }
+        foreach($badKind in @('missing','null','scalar')){
+            $projectionFixture=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+            if($badKind -ceq 'missing'){Set-CrossModeProjectionCollection -Projection $projectionFixture -FieldName $collectionCase.Field -Value $null -Remove}
+            elseif($badKind -ceq 'null'){Set-CrossModeProjectionCollection -Projection $projectionFixture -FieldName $collectionCase.Field -Value $null}
+            else{Set-CrossModeProjectionCollection -Projection $projectionFixture -FieldName $collectionCase.Field -Value 'one'}
+            Assert-CrossModeThrows { Invoke-CrossModeProjectionCommit -Projection $projectionFixture -Operation $collectionCase.Operation } ('Committed projection '+$collectionCase.Operation+' rejects '+$badKind+' '+$collectionCase.Field+' collection shape.')
+        }
+    }
+    foreach($resolveCount in @(0,1,2)){
+        $projectionFixture=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+        $threads=@()
+        if($resolveCount -ge 1){$threads+=@([pscustomobject]@{ThreadId='thread-one';Status='Open';SourceEventIds=@('source-one')})}
+        if($resolveCount -ge 2){$threads+=@([pscustomobject]@{ThreadId='thread-two';Status='Open';SourceEventIds=@('source-two')})}
+        $projectionFixture.UnresolvedThreads=$threads
+        if($resolveCount -eq 0){
+            $resolveProposal=[pscustomobject]@{ProposalId='resolve-zero';Operation='ResolveUnresolvedThread';Data=[pscustomobject]@{ThreadId='thread-one'};SourceEventIds=@('source-one')}
+            $resolveEvent=[pscustomobject]@{AtUtc='2027-01-01T00:00:00Z';Data=[pscustomobject]@{Proposal=$resolveProposal}}
+            Assert-CrossModeThrows { Add-LocalAIRpgProjectionCommittedChange -Projection $projectionFixture -Event $resolveEvent } 'ResolveUnresolvedThread with zero entries rejects an unknown target.'
+        }else{
+            $resolveProposal=[pscustomobject]@{ProposalId='resolve-'+$resolveCount;Operation='ResolveUnresolvedThread';Data=[pscustomobject]@{ThreadId='thread-one'};SourceEventIds=@('source-one')}
+            $resolveEvent=[pscustomobject]@{AtUtc='2027-01-01T00:00:00Z';Data=[pscustomobject]@{Proposal=$resolveProposal}}
+            Add-LocalAIRpgProjectionCommittedChange -Projection $projectionFixture -Event $resolveEvent
+            Assert-CrossMode ($projectionFixture.UnresolvedThreads -is [System.Collections.IList] -and $projectionFixture.UnresolvedThreads.Count -eq $resolveCount -and $projectionFixture.UnresolvedThreads[0].Status -ceq 'Resolved') ('ResolveUnresolvedThread preserves a '+$resolveCount+'-item collection and updates the exact target.')
+        }
+    }
+    foreach($resolveKind in @('missing','null','scalar')){
+        $projectionFixture=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+        if($resolveKind -ceq 'missing'){$projectionFixture.Remove('UnresolvedThreads')}elseif($resolveKind -ceq 'null'){$projectionFixture.UnresolvedThreads=$null}else{$projectionFixture.UnresolvedThreads='one'}
+        $resolveProposal=[pscustomobject]@{ProposalId='resolve-one';Operation='ResolveUnresolvedThread';Data=[pscustomobject]@{ThreadId='thread-one'};SourceEventIds=@('source-one')}
+        $resolveEvent=[pscustomobject]@{AtUtc='2027-01-01T00:00:00Z';Data=[pscustomobject]@{Proposal=$resolveProposal}}
+        Assert-CrossModeThrows { Add-LocalAIRpgProjectionCommittedChange -Projection $projectionFixture -Event $resolveEvent } ('ResolveUnresolvedThread rejects '+$resolveKind+' UnresolvedThreads collection shape.')
+    }
+    foreach($pendingKind in @('missing','null','scalar')){
+        $projectionFixture=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+        if($pendingKind -ceq 'missing'){$projectionFixture.Remove('PendingProposals')}elseif($pendingKind -ceq 'null'){$projectionFixture.PendingProposals=$null}else{$projectionFixture.PendingProposals='one'}
+        $pendingProposal=[pscustomobject]@{ProposalId='pending-shape';Operation='SetCurrentLocation';Data=[pscustomobject]@{Location='cargo ramp'};SourceEventIds=@('source-one')}
+        $pendingEvent=[pscustomobject]@{AtUtc='2027-01-01T00:00:00Z';Data=[pscustomobject]@{Proposal=$pendingProposal}}
+        Assert-CrossModeThrows { Add-LocalAIRpgProjectionCommittedChange -Projection $projectionFixture -Event $pendingEvent } ('Committed projection rejects '+$pendingKind+' PendingProposals shape.')
+    }
+
+    # Canonical projection source readers validate top-level, nested and per-record reference collections.
+    $emptyProjection=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+    Assert-CrossMode (@(Get-LocalAIRpgReferencedSourceEventIds -Projection $emptyProjection).Count -eq 0) 'An empty structurally complete projection yields zero source references.'
+    $emptyProjection.Facts=@([pscustomobject]@{SourceEventIds=@()},[pscustomobject]@{SourceEventIds=@('fact-one','fact-two')})
+    $factReferences=Get-LocalAIRpgReferencedSourceEventIds -Projection $emptyProjection
+    Assert-CrossMode (@($factReferences|Where-Object{$_ -ceq 'fact-one'}).Count -eq 1 -and @($factReferences|Where-Object{$_ -ceq 'fact-two'}).Count -eq 1) 'Projection source reader retains multiple IDs and tolerates explicit empty record source lists.'
+    $oneReferenceProjection=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+    $oneReferenceProjection.Facts=@([pscustomobject]@{SourceEventIds=@('fact-single')})
+    $oneFactReferences=Get-LocalAIRpgReferencedSourceEventIds -Projection $oneReferenceProjection
+    Assert-CrossMode (@($oneFactReferences).Count -eq 1 -and $oneFactReferences[0] -ceq 'fact-single') 'Projection source reader preserves a one-item record SourceEventIds list.'
+    $balanceReferenceProjection=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+    $balanceReferenceProjection.Credits.BalanceSourceEventIds=@()
+    Assert-CrossMode (@(Get-LocalAIRpgReferencedSourceEventIds -Projection $balanceReferenceProjection).Count -eq 0) 'An empty Credits.BalanceSourceEventIds list contributes zero references.'
+    $balanceReferenceProjection.Credits.BalanceSourceEventIds=@('balance-one')
+    $oneBalanceReferences=Get-LocalAIRpgReferencedSourceEventIds -Projection $balanceReferenceProjection
+    Assert-CrossMode (@($oneBalanceReferences).Count -eq 1 -and $oneBalanceReferences[0] -ceq 'balance-one') 'One Credits.BalanceSourceEventIds item is retained.'
+    $balanceReferenceProjection.Credits.BalanceSourceEventIds=@('balance-one','balance-two')
+    $manyBalanceReferences=Get-LocalAIRpgReferencedSourceEventIds -Projection $balanceReferenceProjection
+    Assert-CrossMode (@($manyBalanceReferences).Count -eq 2 -and @($manyBalanceReferences|Where-Object{$_ -ceq 'balance-two'}).Count -eq 1) 'Multiple Credits.BalanceSourceEventIds items are retained.'
+    $locationReferenceProjection=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+    $locationReferenceProjection.CurrentLocation.SourceEventIds=@('location-one')
+    $locationReferenceProjection.CurrentInWorldTime.SourceEventIds=@('time-one','time-two')
+    $locationTimeReferences=Get-LocalAIRpgReferencedSourceEventIds -Projection $locationReferenceProjection
+    Assert-CrossMode (@($locationTimeReferences).Count -eq 3 -and @($locationTimeReferences|Where-Object{$_ -ceq 'location-one'}).Count -eq 1 -and @($locationTimeReferences|Where-Object{$_ -ceq 'time-two'}).Count -eq 1) 'CurrentLocation and CurrentInWorldTime zero/one/multiple source lists are traversed without collapse.'
+    foreach($badKind in @('missing','null','scalar')){
+        $record=if($badKind -ceq 'missing'){[pscustomobject]@{}}elseif($badKind -ceq 'null'){[pscustomobject]@{SourceEventIds=$null}}else{[pscustomobject]@{SourceEventIds='one'}}
+        $target=New-Object System.Collections.ArrayList
+        Assert-CrossModeThrows { Add-LocalAIRpgReferencedIds -Target $target -Seen @{} -Records @($record) } ('Record SourceEventIds '+$badKind+' shape is rejected.')
+    }
+    foreach($fieldName in @('Facts','Chronology','CharacterPositions','Inventory','Relationships','UnresolvedThreads','RecentTurns','PendingProposals','Credits.Transactions','Credits.BalanceSourceEventIds','NpcKnowledge')){
+        foreach($badKind in @('missing','null','scalar')){
+            $badProjection=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+            if($fieldName -ceq 'Credits.Transactions'){
+                if($badKind -ceq 'missing'){$badProjection.Credits.Remove('Transactions')}elseif($badKind -ceq 'null'){$badProjection.Credits.Transactions=$null}else{$badProjection.Credits.Transactions='one'}
+            }elseif($fieldName -ceq 'Credits.BalanceSourceEventIds'){
+                if($badKind -ceq 'missing'){$badProjection.Credits.Remove('BalanceSourceEventIds')}elseif($badKind -ceq 'null'){$badProjection.Credits.BalanceSourceEventIds=$null}else{$badProjection.Credits.BalanceSourceEventIds='one'}
+            }else{
+                if($badKind -ceq 'missing'){$badProjection.Remove($fieldName)}elseif($badKind -ceq 'null'){$badProjection[$fieldName]=$null}else{$badProjection[$fieldName]='one'}
+            }
+            Assert-CrossModeThrows { Get-LocalAIRpgReferencedSourceEventIds -Projection $badProjection } ('Projection '+$fieldName+' '+$badKind+' shape is rejected.')
+        }
+    }
+    foreach($recordField in @('CurrentLocation','CurrentInWorldTime')){
+        foreach($badKind in @('missing','null','scalar')){
+            $badProjection=New-LocalAIRpgProjection -CampaignId ([Guid]::NewGuid().ToString('N'))
+            if($badKind -ceq 'missing'){$badProjection[$recordField].Remove('SourceEventIds')}elseif($badKind -ceq 'null'){$badProjection[$recordField]['SourceEventIds']=$null}else{$badProjection[$recordField]['SourceEventIds']='one'}
+            Assert-CrossModeThrows { Get-LocalAIRpgReferencedSourceEventIds -Projection $badProjection } ('Projection '+$recordField+' SourceEventIds '+$badKind+' shape is rejected.')
+        }
+    }
+    foreach($replayShapeField in @('SourceEventIds','ValidationErrors')){
+        foreach($badKind in @('missing','null','scalar')){
+            $replayCampaign=New-LocalAIRpgCampaign -CampaignName 'Malformed proposal replay fixture' -ConversationId ('replay-shape-'+[Guid]::NewGuid().ToString('N')) -BasePath $tempRoot
+            $storedProposal=[ordered]@{ProposalId='replay-shape';Operation='RecordFact';Data=[ordered]@{FactText='A replay fixture fact'};SourceEventIds=@();EvidenceQuote='';ValidationErrors=@();Status='Invalid'}
+            if($badKind -ceq 'missing'){$storedProposal.Remove($replayShapeField)}
+            elseif($badKind -ceq 'null'){$storedProposal[$replayShapeField]=$null}
+            else{$storedProposal[$replayShapeField]='one'}
+            Assert-CrossModeThrows { Write-LocalAIRpgCampaignEvent -CampaignId $replayCampaign.Metadata.CampaignId -EventType 'StateProposalStored' -Data ([ordered]@{Proposal=$storedProposal}) -OperationId ('replay-shape-'+$replayShapeField+'-'+$badKind) -BasePath $tempRoot | Out-Null } ('Projection rebuild rejects '+$badKind+' persisted proposal '+$replayShapeField+' collection shape.')
+            $replayPaths=Get-LocalAIRpgCampaignPaths -CampaignId $replayCampaign.Metadata.CampaignId -BasePath $tempRoot
+            $rawReplayEvents=@(Read-LocalAIRpgEventLog -Path $replayPaths.EventsPath)
+            Assert-CrossMode ($rawReplayEvents[-1].EventType -ceq 'StateProposalStored') ('Malformed '+$replayShapeField+' fixture was persisted before projection rejection.')
+            Assert-CrossModeThrows { Get-LocalAIRpgCampaign -CampaignId $replayCampaign.Metadata.CampaignId -BasePath $tempRoot } ('Subsequent ledger read continues to reject '+$badKind+' persisted proposal '+$replayShapeField+' collection shape.')
+        }
+    }
+    foreach($replayCount in @(0,1,2)){
+        $replayCampaign=New-LocalAIRpgCampaign -CampaignName 'Pending proposal replay fixture' -ConversationId ('replay-count-'+$replayCount+'-'+[Guid]::NewGuid().ToString('N')) -BasePath $tempRoot
+        for($i=0;$i -lt $replayCount;$i++){
+            $validationErrors=@()
+            if($i -eq 0){$validationErrors=@('Synthetic pending validation fixture')}
+            if($i -eq 1){$validationErrors=@('Synthetic validation fixture one','Synthetic validation fixture two')}
+            $storedProposal=[ordered]@{ProposalId=('replay-'+$i);Operation='RecordFact';Data=[ordered]@{FactText=('Replay fact '+$i)};SourceEventIds=@();EvidenceQuote='';ValidationErrors=$validationErrors;Status='Invalid'}
+            Write-LocalAIRpgCampaignEvent -CampaignId $replayCampaign.Metadata.CampaignId -EventType 'StateProposalStored' -Data ([ordered]@{Proposal=$storedProposal}) -OperationId ('replay-count-'+$replayCount+'-'+$i) -BasePath $tempRoot | Out-Null
+        }
+        $replayed=Get-LocalAIRpgCampaign -CampaignId $replayCampaign.Metadata.CampaignId -BasePath $tempRoot
+        Assert-CrossMode (@($replayed.Projection.PendingProposals).Count -eq $replayCount) ('Ledger rebuild preserves '+$replayCount+' PendingProposals.')
+        foreach($replayedProposal in $replayed.Projection.PendingProposals){Assert-CrossMode ($replayedProposal.ValidationErrors -is [System.Collections.IList]) 'Ledger rebuild preserves ValidationErrors as an array property.'}
+        if($replayCount -eq 2){Assert-CrossMode ($replayed.Projection.PendingProposals[1].ValidationErrors.Count -eq 2) 'Ledger rebuild preserves a multiple-item ValidationErrors array.'}
+    }
+
+    # Execution provenance Roles is optional but, when present, must retain an actual list.
+    $rolesCampaign=New-LocalAIRpgCampaign -CampaignName 'Execution Roles shape fixture' -ConversationId ('roles-shape-'+[Guid]::NewGuid().ToString('N')) -BasePath $tempRoot
+    Write-LocalAIRpgExecutionProvenance -CampaignId $rolesCampaign.Metadata.CampaignId -Provenance ([ordered]@{Mode='Synthetic';Role='Optional'}) -OperationId 'roles-omitted' -BasePath $tempRoot | Out-Null
+    $rolesAfterOmitted=(Get-LocalAIRpgExecutionProvenance -CampaignId $rolesCampaign.Metadata.CampaignId -BasePath $tempRoot).LastTurn
+    Assert-CrossMode ($rolesAfterOmitted.Roles -is [System.Collections.IList] -and $rolesAfterOmitted.Roles.Count -eq 0) 'Omitted optional Roles becomes an explicit empty array.'
+    foreach($roleCase in @(
+        [pscustomobject]@{Label='zero';Roles=@()},
+        [pscustomobject]@{Label='one';Roles=@('RPG Narrator')},
+        [pscustomobject]@{Label='multiple';Roles=@('Continuity','Narration')}
+    )){
+        Write-LocalAIRpgExecutionProvenance -CampaignId $rolesCampaign.Metadata.CampaignId -Provenance ([ordered]@{Mode='Synthetic';Role='Roles fixture';Roles=$roleCase.Roles}) -OperationId ('roles-'+$roleCase.Label) -BasePath $tempRoot | Out-Null
+        $lastRoles=(Get-LocalAIRpgExecutionProvenance -CampaignId $rolesCampaign.Metadata.CampaignId -BasePath $tempRoot).LastTurn.Roles
+        Assert-CrossMode ($lastRoles -is [System.Collections.IList] -and $lastRoles.Count -eq $roleCase.Roles.Count) ('Roles preserves '+$roleCase.Label+' list.')
+    }
+    $rolesEventCount=(Get-LocalAIRpgExecutionProvenance -CampaignId $rolesCampaign.Metadata.CampaignId -BasePath $tempRoot).Events.Count
+    Assert-CrossModeThrows { Write-LocalAIRpgExecutionProvenance -CampaignId $rolesCampaign.Metadata.CampaignId -Provenance ([ordered]@{Mode='Synthetic';Roles=$null}) -OperationId 'roles-null' -BasePath $tempRoot } 'Explicit null Roles rejects.'
+    Assert-CrossModeThrows { Write-LocalAIRpgExecutionProvenance -CampaignId $rolesCampaign.Metadata.CampaignId -Provenance ([ordered]@{Mode='Synthetic';Roles='Narration'}) -OperationId 'roles-scalar' -BasePath $tempRoot } 'Scalar Roles rejects.'
+    Assert-CrossMode ((Get-LocalAIRpgExecutionProvenance -CampaignId $rolesCampaign.Metadata.CampaignId -BasePath $tempRoot).Events.Count -eq $rolesEventCount) 'Rejected Roles shapes append no provenance event.'
+
+
 
     $script:legacyStageCalls=New-Object System.Collections.ArrayList
     $stageInvoker={
@@ -143,6 +524,22 @@ try{
     Assert-CrossModeThrows { Invoke-LocalAIRpgLegacyCampaignTurn -TurnRequest $invalidLegacyRequest -PipelineDefinitionPath $pipelinePath -BasePath $tempRoot -StageInvoker $invalidLegacyInvoker } 'The legacy public adapter rejects invalid source/payer evidence before canonical completion.'
     $invalidLegacyAfter=Get-LocalAIRpgCampaign -CampaignId $invalidLegacyCampaign.Metadata.CampaignId -BasePath $tempRoot
     Assert-CrossMode (@($invalidLegacyAfter.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted'}).Count -eq 0 -and @($invalidLegacyAfter.Events|Where-Object{$_.EventType -eq 'StateProposalStored'}).Count -eq 0 -and @($invalidLegacyAfter.ExecutionProvenance.Events|Where-Object{$_.EventType -eq 'TurnCompletionIntentRecorded'}).Count -eq 0) 'Invalid legacy TurnResult leaves the campaign domain ledger and execution completion journal unchanged.'
+
+    $invalidLegacyCollectionStageCalls=New-Object System.Collections.ArrayList
+    $invalidLegacyCollectionInvoker={
+        param($Stage,$TurnRequest,$PreviousOutput)
+        [void]$script:invalidLegacyCollectionStageCalls.Add([string]$Stage.Id)
+        return '{}'
+    }
+    $legacyBeforeCollectionChecks=Get-LocalAIRpgCampaign -CampaignId $invalidLegacyCampaign.Metadata.CampaignId -BasePath $tempRoot
+    foreach($badKind in @('missing','null','scalar')){
+        if($badKind -ceq 'missing'){$badCollectionRequest=Copy-CrossModeObject -InputObject $invalidLegacyRequest -OmitField 'RecentAcceptedTurns'}
+        else{$badCollectionRequest=Copy-CrossModeObject -InputObject $invalidLegacyRequest;if($badKind -ceq 'null'){$badCollectionRequest.RecentAcceptedTurns=$null}else{$badCollectionRequest.RecentAcceptedTurns='one'}}
+        Assert-CrossModeThrows { Invoke-LocalAIRpgLegacyCampaignTurn -TurnRequest $badCollectionRequest -PipelineDefinitionPath $pipelinePath -BasePath $tempRoot -StageInvoker $invalidLegacyCollectionInvoker } ('Legacy public adapter rejects '+$badKind+' RecentAcceptedTurns before role execution.')
+        Assert-CrossMode (@($script:invalidLegacyCollectionStageCalls).Count -eq 0) ('Legacy adapter does not invoke a stage for '+$badKind+' RecentAcceptedTurns.')
+        $legacyAfterCollectionCheck=Get-LocalAIRpgCampaign -CampaignId $invalidLegacyCampaign.Metadata.CampaignId -BasePath $tempRoot
+        Assert-CrossMode ($legacyAfterCollectionCheck.Events.Count -eq $legacyBeforeCollectionChecks.Events.Count -and $legacyAfterCollectionCheck.ExecutionProvenance.Events.Count -eq $legacyBeforeCollectionChecks.ExecutionProvenance.Events.Count) ('Legacy '+$badKind+' RecentAcceptedTurns rejection has no campaign or provenance side effects.')
+    }
 
     Assert-CrossModeThrows { Invoke-LocalAIRpgQwenTurnAdapter -TurnRequest $qwenTurnRequest -ResponseText '{"narration":' } 'Truncated JSON is rejected by the shared adapter contract.'
     $tamperedTurnRequest=ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $qwenTurnRequest -Depth 40 -Compress)

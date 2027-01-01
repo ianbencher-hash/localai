@@ -265,13 +265,21 @@ try {
     Assert-True (@($script:lastRpgCompletionRequest.messages).Count -eq 4 -and $script:lastRpgCompletionRequest.messages[1].content -eq 'I ask the dock officer whether the cargo is cleared.') 'Second turn includes only the bounded recent accepted RPG turn and the new player input.'
     Assert-True ($script:lastRpgCompletionRequest.messages[2].content -like '{"narration"*') 'Recent assistant history is the exact previous accepted JSON response.'
 
+    # A third accepted turn proves the bounded recent-turn collection is retained at multiple items.
+    $turn3=Invoke-Qwen36RpgTurn -CampaignId $turnCampaign.Metadata.CampaignId -PlayerText 'I ask whether the cargo can be inspected.' -StatePath 'synthetic-runtime.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $completionTransport
+    Assert-True ($turn3.TurnNumber -eq 3) 'A third player input advances the campaign exactly one turn.'
+    Assert-True (@($script:lastRpgCompletionRequest.messages).Count -eq 6) 'Third turn preserves two complete recent accepted turns without collapsing their collection shape.'
+    Assert-True ($script:lastRpgCompletionRequest.messages[1].content -eq 'I ask the dock officer whether the cargo is cleared.' -and $script:lastRpgCompletionRequest.messages[3].content -eq 'I ask who owns the sealed cargo.' -and $script:lastRpgCompletionRequest.messages[4].content -like '{"narration"*') 'Third turn history retains both earlier user/assistant pairs in order.'
+    $afterTurn3=Get-Qwen36RpgCampaign -CampaignId $turnCampaign.Metadata.CampaignId -BasePath $root
+    Assert-True ($afterTurn3.Projection.TurnNumber -eq 3 -and @($afterTurn3.Projection.RecentTurns).Count -eq 3) 'Canonical recent-turn projection preserves zero, one and multiple accepted turn records.'
+
     # Invalid structured output is recorded as rejected; it is never automatically retried or applied.
     $script:fakeRpgResponse='not-json'
     Assert-Throws {
         Invoke-Qwen36RpgTurn -CampaignId $turnCampaign.Metadata.CampaignId -PlayerText 'I ask for an update.' -StatePath 'synthetic-runtime.json' -ApiBaseUri 'http://127.0.0.1:8081' -ApiModelId 'Qwen3.6-35B-A3B-UD-Q2_K_XL' -BasePath $root -RuntimeValidator $runtimeValidator -CountTokenProvider $countProvider -CompletionTransport $completionTransport
     } 'Malformed model output is rejected without automatic retry.'
     $afterInvalid=Get-Qwen36RpgCampaign -CampaignId $turnCampaign.Metadata.CampaignId -BasePath $root
-    Assert-True ($afterInvalid.Projection.TurnNumber -eq 2 -and @($afterInvalid.Events|Where-Object{$_.EventType -eq 'CampaignTurnRejected'}).Count -eq 1) 'Rejected output does not advance or mutate canonical campaign state.'
+    Assert-True ($afterInvalid.Projection.TurnNumber -eq 3 -and @($afterInvalid.Events|Where-Object{$_.EventType -eq 'CampaignTurnRejected'}).Count -eq 1) 'Rejected output does not advance or mutate canonical campaign state.'
 
     # An ambiguous post-dispatch loss remains OutcomeUnknown and blocks replay.
     $script:unknownCompletion={
