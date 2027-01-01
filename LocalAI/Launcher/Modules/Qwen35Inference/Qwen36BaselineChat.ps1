@@ -784,6 +784,17 @@ function Recover-Qwen36ConversationPendingRequest {
     }
     $leaseRecovery=Recover-Qwen36AbandonedInteractiveLease -BasePath $BasePath
     if([string]$leaseRecovery.Status -eq 'Busy'){return [pscustomobject]@{Status='RequestPending';Recovered=$false;Reason=[string]$leaseRecovery.Reason}}
+    if([string]$leaseRecovery.Status -in @('Blocked','BlockedUnresolved')){
+        return [pscustomobject]@{
+            Status=[string]$leaseRecovery.Status
+            Recovered=$false
+            Reason=('Global interactive lease recovery is blocked; this conversation was not modified. '+[string]$leaseRecovery.Reason)
+            Lease=$leaseRecovery.Lease
+            PreviousRequestId=[string]$leaseRecovery.RequestId
+            PreviousConversationId=[string]$leaseRecovery.ConversationId
+            RecoveryVerified=[bool]$leaseRecovery.RecoveryVerified
+        }
+    }
     $conversation=Get-Qwen36Conversation -ConversationId $ConversationId -BasePath $BasePath
     if([string]$conversation.Metadata.Status -eq 'OutcomeUnknown'){
         return [pscustomobject]@{Status='OutcomeUnknown';Recovered=$true;Outcome='OutcomeUnknown';RequestId=$requestId;Reason=[string]$conversation.Metadata.StatusReason}

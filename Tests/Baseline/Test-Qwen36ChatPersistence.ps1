@@ -173,6 +173,228 @@ function Set-Qwen36TestLeaseJournalMutation {
     [IO.File]::WriteAllLines($paths.EventsPath,$lines.ToArray(),(New-Object System.Text.UTF8Encoding($false)))
 }
 
+function New-Qwen36AdmissionProtocolRecoveryFixture {
+    param(
+        [Parameter(Mandatory=$true)][string]$Name,
+        [ValidateSet('LegacyPreparedPendingLease','LeaseFirstMarkerless','LeaseFirstMarked')][string]$Protocol,
+        [int]$OwnerPid=2000000000
+    )
+    $basePath=Join-Path $root ('AdmissionProtocol-'+$Name)
+    $conversation=New-Qwen36Conversation -BasePath $basePath -SystemPrompt ('Synthetic admission protocol recovery fixture '+$Name+'.')
+    $conversationId=[string]$conversation.Metadata.ConversationId
+    $requestId=[Guid]::NewGuid().ToString('N')
+    $leaseId=[Guid]::NewGuid().ToString('N')
+    $dispatchId=[Guid]::NewGuid().ToString('N')
+    $payloadSha=Get-Qwen36Sha256Text -Text ('admission-protocol-fixture-'+$Name+'-'+$requestId)
+    $preparedData=[ordered]@{
+        RequestId=$requestId;UserText=('Synthetic no-replay recovery request '+$Name+'.');RequestSha256=$payloadSha
+        InputTokens=23;RequestedOutputTokens=512;EffectiveOutputTokens=512;ThinkingBudgetTokens=128
+        ContextTokens=16384;ContextProfileId='CTX16384'
+    }
+
+    if($Protocol -ceq 'LegacyPreparedPendingLease'){
+        [void](Add-Qwen36ConversationEvent -ConversationId $conversationId -EventType 'RequestPrepared' -Data $preparedData -BasePath $basePath)
+        Start-Sleep -Milliseconds 3
+        Set-Qwen36ConversationStatus -ConversationId $conversationId -Status 'RequestPending' -Reason 'Legacy prepared/pending-before-lease fixture.' -RequestId $requestId -BasePath $basePath
+        Start-Sleep -Milliseconds 3
+    }
+
+    $startTime='2026-01-01T00:00:00.0000000Z'
+    if($OwnerPid -eq $PID){$startTime=[System.Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().ToString('o')}
+    $state=[ordered]@{
+        SchemaVersion=1;Status='Acquired';LeaseId=$leaseId;RequestId=$requestId;ConversationId=$conversationId
+        PayloadSha256=$payloadSha;OwnerPid=$OwnerPid;OwnerThreadId=17
+        AcquiredAtUtc=([DateTime]::UtcNow.AddSeconds(-1).ToString('o'));UpdatedAtUtc=[DateTime]::UtcNow.ToString('o')
+        DispatchId='';RequestBytesCommitted=0;Outcome='InProgress';ResponseSha256='';HttpStatus=0;Reason='';TerminalAtUtc=''
+    }
+    if($Protocol -ne 'LegacyPreparedPendingLease'){
+        $state.OwnerProcessStartTimeUtc=$startTime
+        if($Protocol -ceq 'LeaseFirstMarked'){$state.AdmissionProtocol='Qwen36LeaseFirstV1'}
+    }
+    $active=[pscustomobject]$state
+    Set-Qwen36LeaseActive -State $active -BasePath $basePath
+
+    $acquiredData=[ordered]@{
+        LeaseId=$leaseId;RequestId=$requestId;ConversationId=$conversationId;PayloadSha256=$payloadSha;OwnerPid=$OwnerPid
+    }
+    if($Protocol -ne 'LegacyPreparedPendingLease'){
+        $acquiredData.OwnerThreadId=17
+        $acquiredData.OwnerProcessStartTimeUtc=[string]$active.OwnerProcessStartTimeUtc
+        if($Protocol -ceq 'LeaseFirstMarked'){$acquiredData.AdmissionProtocol='Qwen36LeaseFirstV1'}
+    }
+    [void](Write-Qwen36LeaseEvent -BasePath $basePath -EventType 'InteractiveLeaseAcquired' -Data $acquiredData)
+
+    if($Protocol -ne 'LegacyPreparedPendingLease'){
+        Start-Sleep -Milliseconds 3
+        [void](Add-Qwen36ConversationEvent -ConversationId $conversationId -EventType 'RequestPrepared' -Data $preparedData -BasePath $basePath)
+        Start-Sleep -Milliseconds 3
+        Set-Qwen36ConversationStatus -ConversationId $conversationId -Status 'RequestPending' -Reason 'Lease-first prepared/pending fixture.' -RequestId $requestId -BasePath $basePath
+    }
+
+    Start-Sleep -Milliseconds 3
+    $active.Status='DispatchStarted';$active.DispatchId=$dispatchId
+    Set-Qwen36LeaseActive -State $active -BasePath $basePath
+    [void](Write-Qwen36LeaseEvent -BasePath $basePath -EventType 'InteractiveDispatchStarted' -Data ([ordered]@{
+        RequestId=$requestId;ConversationId=$conversationId;DispatchId=$dispatchId;Route='/v1/chat/completions';PayloadSha256=$payloadSha
+    }))
+    Start-Sleep -Milliseconds 3
+    $active.Status='RequestBytesCommitted';$active.RequestBytesCommitted=1234
+    Set-Qwen36LeaseActive -State $active -BasePath $basePath
+    [void](Write-Qwen36LeaseEvent -BasePath $basePath -EventType 'InteractiveRequestBytesCommitted' -Data ([ordered]@{
+        RequestId=$requestId;DispatchId=$dispatchId;ByteCount=1234
+    }))
+
+    # Reopen all persisted inputs before recovery. Both append-only logs retain
+    # independently valid sequence/hash chains.
+    $reopenedConversation=Get-Qwen36Conversation -ConversationId $conversationId -BasePath $basePath
+    $reopenedActive=Get-Qwen36LeaseActive -BasePath $basePath
+    $reopenedLeaseEvents=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $basePath).EventsPath)
+    if(@($reopenedConversation.Events|Where-Object{$_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $requestId}).Count -ne 1 -or
+       @($reopenedConversation.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $requestId -and [string]$_.Data.Status -ceq 'RequestPending'}).Count -ne 1 -or
+       @($reopenedLeaseEvents|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired' -and [string]$_.Data.RequestId -ceq $requestId}).Count -ne 1){
+        throw 'Persisted admission protocol fixture did not reopen with its exact Prepared/Pending/acquired records.'
+    }
+    return [pscustomobject]@{
+        Name=$Name;Protocol=$Protocol;BasePath=$basePath;ConversationId=$conversationId;RequestId=$requestId
+        LeaseId=$leaseId;DispatchId=$dispatchId;PayloadSha256=$payloadSha
+        ConversationEventsPath=(Join-Path (Get-Qwen36ConversationDirectory -ConversationId $conversationId -BasePath $basePath) 'events.jsonl')
+        LeaseEventsPath=(Get-Qwen36LeasePaths -BasePath $basePath).EventsPath
+        ActivePath=(Get-Qwen36LeasePaths -BasePath $basePath).ActivePath
+        Conversation=$reopenedConversation;Active=$reopenedActive;LeaseEvents=$reopenedLeaseEvents
+    }
+}
+
+function Set-Qwen36TestJournalEventMutation {
+    param(
+        [Parameter(Mandatory=$true)][string]$Path,
+        [Parameter(Mandatory=$true)][string]$RequestId,
+        [Parameter(Mandatory=$true)][string]$EventType,
+        [Parameter(Mandatory=$true)][ValidateSet('SetField','RemoveField','Duplicate','RemoveEvent','SetTimestamp')][string]$Mutation,
+        [string]$Field='',
+        $Value=$null,
+        [string]$Status=''
+    )
+    $events=@(Read-Qwen36EventLog -Path $Path)
+    $rewritten=New-Object System.Collections.Generic.List[object]
+    $matched=$false
+    foreach($event in $events){
+        $eventRequestId=''
+        if($null -ne $event.Data -and $null -ne $event.Data.PSObject.Properties['RequestId']){$eventRequestId=[string]$event.Data.RequestId}
+        $target=([string]$event.EventType -ceq $EventType -and $eventRequestId -ceq $RequestId)
+        if($target -and -not [string]::IsNullOrWhiteSpace($Status)){$target=([string]$event.Data.Status -ceq $Status)}
+        if(-not $target){
+            [void]$rewritten.Add([pscustomobject]@{EventType=[string]$event.EventType;Data=$event.Data;AtUtc=[string]$event.AtUtc;EventId=[string]$event.EventId})
+            continue
+        }
+        $matched=$true
+        if($Mutation -ceq 'RemoveEvent'){continue}
+        $data=$event.Data
+        if($Mutation -in @('SetField','RemoveField')){
+            $copy=[ordered]@{}
+            foreach($property in $event.Data.PSObject.Properties){$copy[$property.Name]=$property.Value}
+            if($Mutation -ceq 'SetField'){$copy[$Field]=$Value}
+            else{[void]$copy.Remove($Field)}
+            $data=$copy
+        }
+        $atUtc=[string]$event.AtUtc
+        if($Mutation -ceq 'SetTimestamp'){$atUtc=[string]$Value}
+        [void]$rewritten.Add([pscustomobject]@{EventType=[string]$event.EventType;Data=$data;AtUtc=$atUtc;EventId=[string]$event.EventId})
+        if($Mutation -ceq 'Duplicate'){
+            [void]$rewritten.Add([pscustomobject]@{EventType=[string]$event.EventType;Data=$data;AtUtc=$atUtc;EventId=[Guid]::NewGuid().ToString('N')})
+        }
+    }
+    if(-not $matched){throw ('Test journal mutation did not find '+$EventType+' for RequestId '+$RequestId+'.')}
+    $lines=New-Object System.Collections.Generic.List[string]
+    $sequence=0;$previousHash=''
+    foreach($item in $rewritten){
+        $sequence++
+        $base=[ordered]@{
+            SchemaVersion=1;Sequence=$sequence;EventId=$item.EventId;AtUtc=$item.AtUtc
+            EventType=$item.EventType;Data=$item.Data;PreviousEventSha256=$previousHash
+        }
+        $hash=Get-Qwen36Sha256Text -Text (ConvertTo-Qwen36CompactJson -Value $base)
+        $record=[ordered]@{}
+        foreach($key in $base.Keys){$record[$key]=$base[$key]}
+        $record.EventSha256=$hash
+        [void]$lines.Add((ConvertTo-Qwen36CompactJson -Value $record))
+        $previousHash=$hash
+    }
+    [IO.File]::WriteAllLines($Path,$lines.ToArray(),(New-Object System.Text.UTF8Encoding($false)))
+}
+
+function Move-Qwen36TestJournalEventBefore {
+    param(
+        [Parameter(Mandatory=$true)][string]$Path,
+        [Parameter(Mandatory=$true)][string]$RequestId,
+        [Parameter(Mandatory=$true)][string]$EventType,
+        [Parameter(Mandatory=$true)][string]$BeforeEventType
+    )
+    $events=@(Read-Qwen36EventLog -Path $Path)
+    $target=@($events|Where-Object{$_.EventType -ceq $EventType -and [string]$_.Data.RequestId -ceq $RequestId})
+    $before=@($events|Where-Object{$_.EventType -ceq $BeforeEventType -and [string]$_.Data.RequestId -ceq $RequestId})
+    if($target.Count -ne 1 -or $before.Count -ne 1){throw 'Journal event reorder requires exactly one target and one anchor event.'}
+    $reordered=New-Object System.Collections.Generic.List[object]
+    $inserted=$false
+    foreach($event in $events){
+        if([string]$event.EventType -ceq $EventType -and [string]$event.Data.RequestId -ceq $RequestId){continue}
+        if(-not $inserted -and [string]$event.EventType -ceq $BeforeEventType -and [string]$event.Data.RequestId -ceq $RequestId){
+            [void]$reordered.Add([pscustomobject]@{EventType=[string]$target[0].EventType;Data=$target[0].Data;AtUtc=[string]$target[0].AtUtc;EventId=[string]$target[0].EventId})
+            $inserted=$true
+        }
+        [void]$reordered.Add([pscustomobject]@{EventType=[string]$event.EventType;Data=$event.Data;AtUtc=[string]$event.AtUtc;EventId=[string]$event.EventId})
+    }
+    if(-not $inserted){throw 'Journal event reorder anchor was not found after target selection.'}
+    $lines=New-Object System.Collections.Generic.List[string]
+    $sequence=0;$previousHash=''
+    foreach($item in $reordered){
+        $sequence++
+        $base=[ordered]@{
+            SchemaVersion=1;Sequence=$sequence;EventId=$item.EventId;AtUtc=$item.AtUtc
+            EventType=$item.EventType;Data=$item.Data;PreviousEventSha256=$previousHash
+        }
+        $hash=Get-Qwen36Sha256Text -Text (ConvertTo-Qwen36CompactJson -Value $base)
+        $record=[ordered]@{}
+        foreach($key in $base.Keys){$record[$key]=$base[$key]}
+        $record.EventSha256=$hash
+        [void]$lines.Add((ConvertTo-Qwen36CompactJson -Value $record))
+        $previousHash=$hash
+    }
+    [IO.File]::WriteAllLines($Path,$lines.ToArray(),(New-Object System.Text.UTF8Encoding($false)))
+}
+
+
+function Set-Qwen36TestActiveField {
+    param([Parameter(Mandatory=$true)][string]$BasePath,[Parameter(Mandatory=$true)][string]$Field,$Value=$null,[switch]$Remove)
+    $path=(Get-Qwen36LeasePaths -BasePath $BasePath).ActivePath
+    $active=Get-Qwen36LeaseActive -BasePath $BasePath
+    $property=$active.PSObject.Properties[$Field]
+    if($Remove){
+        if($null -ne $property){[void]$active.PSObject.Properties.Remove($Field)}
+    }elseif($null -ne $property){
+        $property.Value=$Value
+    }else{
+        $active|Add-Member -MemberType NoteProperty -Name $Field -Value $Value
+    }
+    Write-Qwen36AtomicJson -Path $path -Value $active
+}
+
+function Assert-Qwen36AdmissionRecoveryRejected {
+    param([Parameter(Mandatory=$true)]$Fixture,[Parameter(Mandatory=$true)][string]$Label)
+    $activeBefore=[IO.File]::ReadAllText($Fixture.ActivePath)
+    $leaseBefore=[IO.File]::ReadAllText($Fixture.LeaseEventsPath)
+    $metadataPath=Join-Path (Get-Qwen36ConversationDirectory -ConversationId $Fixture.ConversationId -BasePath $Fixture.BasePath) 'conversation.json'
+    $metadataBefore=[IO.File]::ReadAllText($metadataPath)
+    $conversationBefore=[IO.File]::ReadAllText($Fixture.ConversationEventsPath)
+    Assert-Throws {
+        [void](Get-Qwen36ConversationRequestRecoveryEvidence -Active (Get-Qwen36LeaseActive -BasePath $Fixture.BasePath) -BasePath $Fixture.BasePath)
+    } ('Shared recovery validator rejects '+$Label+'.')
+    Assert-True ($activeBefore -ceq [IO.File]::ReadAllText($Fixture.ActivePath) -and
+        $leaseBefore -ceq [IO.File]::ReadAllText($Fixture.LeaseEventsPath) -and
+        $metadataBefore -ceq [IO.File]::ReadAllText($metadataPath) -and
+        $conversationBefore -ceq [IO.File]::ReadAllText($Fixture.ConversationEventsPath)) ('Rejected '+$Label+' leaves active.json and both journal/metadata sets byte-for-byte unchanged.')
+}
+
+
 function New-Qwen36AcknowledgementFinalizerFixture {
     param(
         [Parameter(Mandatory=$true)][string]$Name,
@@ -1657,6 +1879,246 @@ try{
     # original chat request, original lease identity and the three duplicate global
     # outcome observations. The test directly exercises source reconciliation without
     # requiring the old PID to exist on the GitHub runner.
+    # Explicit admission protocol compatibility: the pinned v0.1.2/v0.1.5
+    # five-field prepared/pending-before-lease shape, markerless accepted v0.1.6,
+    # and the new marker-bearing lease-first protocol.
+    foreach($protocolCase in @(
+        [pscustomobject]@{Name='legacy-prepared-pending-before-lease';Protocol='LegacyPreparedPendingLease'},
+        [pscustomobject]@{Name='accepted-v016-markerless-lease-first';Protocol='LeaseFirstMarkerless'},
+        [pscustomobject]@{Name='new-marker-bearing-lease-first';Protocol='LeaseFirstMarked'}
+    )){
+        $fixture=New-Qwen36AdmissionProtocolRecoveryFixture -Name $protocolCase.Name -Protocol $protocolCase.Protocol
+        $acquired=@($fixture.LeaseEvents|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired' -and [string]$_.Data.RequestId -ceq $fixture.RequestId})[0]
+        $prepared=@($fixture.Conversation.Events|Where-Object{$_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $fixture.RequestId})[0]
+        $pending=@($fixture.Conversation.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $fixture.RequestId -and [string]$_.Data.Status -ceq 'RequestPending'})[0]
+        $eventFields=@($acquired.Data.PSObject.Properties|ForEach-Object{[string]$_.Name}|Sort-Object -CaseSensitive)
+        if($protocolCase.Protocol -ceq 'LegacyPreparedPendingLease'){
+            Assert-True (($eventFields -join '|') -ceq 'ConversationId|LeaseId|OwnerPid|PayloadSha256|RequestId' -and
+                [int]$prepared.Sequence -lt [int]$pending.Sequence -and
+                [DateTime]::Parse([string]$prepared.AtUtc) -lt [DateTime]::Parse([string]$pending.AtUtc) -and
+                [DateTime]::Parse([string]$pending.AtUtc) -lt [DateTime]::Parse([string]$acquired.AtUtc)) 'Legacy fixture has the exact five-field old event shape and strict Prepared < Pending < acquisition chronology.'
+        }elseif($protocolCase.Protocol -ceq 'LeaseFirstMarkerless'){
+            Assert-True (($eventFields -join '|') -ceq 'ConversationId|LeaseId|OwnerPid|OwnerProcessStartTimeUtc|OwnerThreadId|PayloadSha256|RequestId' -and
+                $null -eq $fixture.Active.PSObject.Properties['AdmissionProtocol'] -and
+                [DateTime]::Parse([string]$acquired.AtUtc) -lt [DateTime]::Parse([string]$prepared.AtUtc) -and
+                [DateTime]::Parse([string]$prepared.AtUtc) -lt [DateTime]::Parse([string]$pending.AtUtc)) 'Markerless accepted v0.1.6 fixture has its complete current identity shape and lease-first chronology.'
+        }else{
+            Assert-True (($eventFields -join '|') -ceq 'AdmissionProtocol|ConversationId|LeaseId|OwnerPid|OwnerProcessStartTimeUtc|OwnerThreadId|PayloadSha256|RequestId' -and
+                [string]$fixture.Active.AdmissionProtocol -ceq 'Qwen36LeaseFirstV1' -and
+                [string]$acquired.Data.AdmissionProtocol -ceq 'Qwen36LeaseFirstV1') 'New lease-first fixture persists the discriminator in active.json and acquisition data.'
+        }
+        $dispatchCountBefore=@($fixture.LeaseEvents|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $fixture.RequestId}).Count
+        $bytesCountBefore=@($fixture.LeaseEvents|Where-Object{$_.EventType -eq 'InteractiveRequestBytesCommitted' -and [string]$_.Data.RequestId -ceq $fixture.RequestId}).Count
+        $recovery=Complete-Qwen36AbandonedLease -Active (Get-Qwen36LeaseActive -BasePath $fixture.BasePath) -BasePath $fixture.BasePath
+        $after=Get-Qwen36Conversation -ConversationId $fixture.ConversationId -BasePath $fixture.BasePath
+        $leaseAfter=@(Read-Qwen36EventLog -Path $fixture.LeaseEventsPath)
+        Assert-True ($recovery.Status -ceq 'BlockedUnresolved' -and $after.Metadata.Status -ceq 'OutcomeUnknown' -and
+            @($after.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknown' -and [string]$_.Data.RequestId -ceq $fixture.RequestId}).Count -eq 1) ('Valid '+$protocolCase.Protocol+' record is reconciled by exact request identity.')
+        Assert-True (@($leaseAfter|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $fixture.RequestId}).Count -eq $dispatchCountBefore -and
+            @($leaseAfter|Where-Object{$_.EventType -eq 'InteractiveRequestBytesCommitted' -and [string]$_.Data.RequestId -ceq $fixture.RequestId}).Count -eq $bytesCountBefore -and
+            @($after.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged' -and [string]$_.Data.RequestId -ceq $fixture.RequestId}).Count -eq 0 -and
+            @($leaseAfter|Where-Object{$_.EventType -eq 'UnknownOutcomeAcknowledgedWithoutRetry' -and [string]$_.Data.RequestId -ceq $fixture.RequestId}).Count -eq 0) ('Valid '+$protocolCase.Protocol+' recovery does not redispatch or fabricate acknowledgement.')
+    }
+
+    $writerBase=Join-Path $root 'AdmissionProtocol-actual-writer-marker'
+    $writerConversation=New-Qwen36Conversation -BasePath $writerBase -SystemPrompt 'Actual admission writer marker assertion.'
+    $writerRequestId=[Guid]::NewGuid().ToString('N')
+    $writerPayload=Get-Qwen36Sha256Text -Text 'actual-writer-admission-protocol-marker'
+    $writerAdmission=Enter-Qwen36InteractiveLease -ConversationId $writerConversation.Metadata.ConversationId -RequestId $writerRequestId -PayloadSha256 $writerPayload -BasePath $writerBase
+    $writerActive=Get-Qwen36LeaseActive -BasePath $writerBase
+    $writerAcquired=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $writerBase).EventsPath|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired' -and [string]$_.Data.RequestId -ceq $writerRequestId})
+    Assert-True ($writerAdmission.Status -ceq 'Admitted' -and [string]$writerActive.AdmissionProtocol -ceq 'Qwen36LeaseFirstV1' -and
+        $writerAcquired.Count -eq 1 -and [string]$writerAcquired[0].Data.AdmissionProtocol -ceq 'Qwen36LeaseFirstV1') 'Production lease writer persists the explicit protocol discriminator in active.json and the acquisition event.'
+    Complete-Qwen36InteractiveLease -Lease $writerAdmission.Lease -Outcome RejectedBeforeDispatch -Reason 'Admission protocol marker writer test cleanup.'
+
+    $legacyTie=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'legacy-tied-prepared-pending' -Protocol 'LegacyPreparedPendingLease'
+    $tiePrepared=@($legacyTie.Conversation.Events|Where-Object{$_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $legacyTie.RequestId})[0]
+    Set-Qwen36TestJournalEventMutation -Path $legacyTie.ConversationEventsPath -RequestId $legacyTie.RequestId -EventType 'ConversationStatusChanged' -Mutation 'SetTimestamp' -Value ([string]$tiePrepared.AtUtc) -Status 'RequestPending'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $legacyTie -Label 'a tied legacy Prepared/Pending timestamp'
+
+    $legacyRegression=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'legacy-acquisition-before-pending' -Protocol 'LegacyPreparedPendingLease'
+    $regressionPending=@($legacyRegression.Conversation.Events|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $legacyRegression.RequestId -and [string]$_.Data.Status -ceq 'RequestPending'})[0]
+    $pendingTime=[DateTime]::Parse([string]$regressionPending.AtUtc).ToUniversalTime()
+    Set-Qwen36TestJournalEventMutation -Path $legacyRegression.LeaseEventsPath -RequestId $legacyRegression.RequestId -EventType 'InteractiveLeaseAcquired' -Mutation 'SetTimestamp' -Value ($pendingTime.AddSeconds(-1).ToString('o'))
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $legacyRegression -Label 'a legacy acquisition timestamp preceding RequestPending'
+
+    $legacyInvalidTime=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'legacy-invalid-acquisition-time' -Protocol 'LegacyPreparedPendingLease'
+    Set-Qwen36TestJournalEventMutation -Path $legacyInvalidTime.LeaseEventsPath -RequestId $legacyInvalidTime.RequestId -EventType 'InteractiveLeaseAcquired' -Mutation 'SetTimestamp' -Value 'invalid-time'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $legacyInvalidTime -Label 'an invalid legacy acquisition timestamp'
+
+    $legacyMissingPending=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'legacy-missing-pending' -Protocol 'LegacyPreparedPendingLease'
+    Set-Qwen36TestJournalEventMutation -Path $legacyMissingPending.ConversationEventsPath -RequestId $legacyMissingPending.RequestId -EventType 'ConversationStatusChanged' -Mutation 'RemoveEvent' -Status 'RequestPending'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $legacyMissingPending -Label 'a legacy record with no RequestPending event'
+
+    $legacyDuplicatePending=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'legacy-duplicate-pending' -Protocol 'LegacyPreparedPendingLease'
+    Set-Qwen36TestJournalEventMutation -Path $legacyDuplicatePending.ConversationEventsPath -RequestId $legacyDuplicatePending.RequestId -EventType 'ConversationStatusChanged' -Mutation 'Duplicate' -Status 'RequestPending'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $legacyDuplicatePending -Label 'duplicate legacy RequestPending events'
+
+    $unknownMarker=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'unknown-admission-marker' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestActiveField -BasePath $unknownMarker.BasePath -Field 'AdmissionProtocol' -Value 'Qwen36LeaseFirstV99'
+    Set-Qwen36TestJournalEventMutation -Path $unknownMarker.LeaseEventsPath -RequestId $unknownMarker.RequestId -EventType 'InteractiveLeaseAcquired' -Mutation 'SetField' -Field 'AdmissionProtocol' -Value 'Qwen36LeaseFirstV99'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $unknownMarker -Label 'an unknown protocol marker'
+
+    $activeOnlyMarker=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'active-only-admission-marker' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestJournalEventMutation -Path $activeOnlyMarker.LeaseEventsPath -RequestId $activeOnlyMarker.RequestId -EventType 'InteractiveLeaseAcquired' -Mutation 'RemoveField' -Field 'AdmissionProtocol'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $activeOnlyMarker -Label 'a marker present only in active.json'
+
+    $eventOnlyMarker=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'event-only-admission-marker' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestActiveField -BasePath $eventOnlyMarker.BasePath -Field 'AdmissionProtocol' -Remove
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $eventOnlyMarker -Label 'a marker present only in the acquisition event'
+
+    $legacyMixed=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'legacy-mixed-current-field' -Protocol 'LegacyPreparedPendingLease'
+    Set-Qwen36TestJournalEventMutation -Path $legacyMixed.LeaseEventsPath -RequestId $legacyMixed.RequestId -EventType 'InteractiveLeaseAcquired' -Mutation 'SetField' -Field 'OwnerThreadId' -Value 17
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $legacyMixed -Label 'a legacy event with an extra current-only field'
+
+    $legacyMissingOwner=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'legacy-missing-owner-pid' -Protocol 'LegacyPreparedPendingLease'
+    Set-Qwen36TestJournalEventMutation -Path $legacyMissingOwner.LeaseEventsPath -RequestId $legacyMissingOwner.RequestId -EventType 'InteractiveLeaseAcquired' -Mutation 'RemoveField' -Field 'OwnerPid'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $legacyMissingOwner -Label 'a legacy acquisition missing OwnerPid'
+
+    $markedMissingThread=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'marked-current-missing-thread' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestJournalEventMutation -Path $markedMissingThread.LeaseEventsPath -RequestId $markedMissingThread.RequestId -EventType 'InteractiveLeaseAcquired' -Mutation 'RemoveField' -Field 'OwnerThreadId'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $markedMissingThread -Label 'a marker-bearing current record missing owner-thread identity'
+
+    $currentMissingStart=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'current-missing-process-start' -Protocol 'LeaseFirstMarkerless'
+    Set-Qwen36TestJournalEventMutation -Path $currentMissingStart.LeaseEventsPath -RequestId $currentMissingStart.RequestId -EventType 'InteractiveLeaseAcquired' -Mutation 'RemoveField' -Field 'OwnerProcessStartTimeUtc'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $currentMissingStart -Label 'a current lease-first record missing process-start identity'
+
+    foreach($identityCase in @(
+        [pscustomobject]@{Field='RequestId';Value='ffffffffffffffffffffffffffffffff'},
+        [pscustomobject]@{Field='ConversationId';Value='eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'},
+        [pscustomobject]@{Field='LeaseId';Value='dddddddddddd4ddd8ddddddddddddddd'},
+        [pscustomobject]@{Field='PayloadSha256';Value=('a'*64)},
+        [pscustomobject]@{Field='OwnerPid';Value=1234567}
+    )){
+        $fixture=New-Qwen36AdmissionProtocolRecoveryFixture -Name ('acquisition-mismatch-'+$identityCase.Field) -Protocol 'LeaseFirstMarked'
+        Set-Qwen36TestJournalEventMutation -Path $fixture.LeaseEventsPath -RequestId $fixture.RequestId -EventType 'InteractiveLeaseAcquired' -Mutation 'SetField' -Field $identityCase.Field -Value $identityCase.Value
+        Assert-Qwen36AdmissionRecoveryRejected -Fixture $fixture -Label ('acquisition '+$identityCase.Field+' mismatch')
+    }
+    foreach($identityCase in @(
+        [pscustomobject]@{Field='RequestId';Value='ffffffffffffffffffffffffffffffff'},
+        [pscustomobject]@{Field='ConversationId';Value='eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'},
+        [pscustomobject]@{Field='LeaseId';Value='dddddddddddd4ddd8ddddddddddddddd'},
+        [pscustomobject]@{Field='PayloadSha256';Value=('a'*64)},
+        [pscustomobject]@{Field='OwnerPid';Value=1234567},
+        [pscustomobject]@{Field='OwnerThreadId';Value=99},
+        [pscustomobject]@{Field='OwnerProcessStartTimeUtc';Value='2026-01-02T00:00:00.0000000Z'}
+    )){
+        $fixture=New-Qwen36AdmissionProtocolRecoveryFixture -Name ('active-mismatch-'+$identityCase.Field) -Protocol 'LeaseFirstMarked'
+        Set-Qwen36TestActiveField -BasePath $fixture.BasePath -Field $identityCase.Field -Value $identityCase.Value
+        Assert-Qwen36AdmissionRecoveryRejected -Fixture $fixture -Label ('active.json '+$identityCase.Field+' mismatch')
+    }
+
+    $duplicateAcquire=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'duplicate-acquisition' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestJournalEventMutation -Path $duplicateAcquire.LeaseEventsPath -RequestId $duplicateAcquire.RequestId -EventType 'InteractiveLeaseAcquired' -Mutation 'Duplicate'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $duplicateAcquire -Label 'a duplicate acquisition event'
+
+    $wrongDispatch=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'wrong-dispatch-id' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestJournalEventMutation -Path $wrongDispatch.LeaseEventsPath -RequestId $wrongDispatch.RequestId -EventType 'InteractiveDispatchStarted' -Mutation 'SetField' -Field 'DispatchId' -Value 'bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $wrongDispatch -Label 'a dispatch record with the wrong DispatchId'
+
+    $duplicateDispatch=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'duplicate-dispatch' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestJournalEventMutation -Path $duplicateDispatch.LeaseEventsPath -RequestId $duplicateDispatch.RequestId -EventType 'InteractiveDispatchStarted' -Mutation 'Duplicate'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $duplicateDispatch -Label 'duplicate dispatch records'
+
+    $wrongBytes=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'wrong-byte-count' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestJournalEventMutation -Path $wrongBytes.LeaseEventsPath -RequestId $wrongBytes.RequestId -EventType 'InteractiveRequestBytesCommitted' -Mutation 'SetField' -Field 'ByteCount' -Value 1233
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $wrongBytes -Label 'a mismatched committed-byte count'
+
+    $duplicateBytes=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'duplicate-bytes' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestJournalEventMutation -Path $duplicateBytes.LeaseEventsPath -RequestId $duplicateBytes.RequestId -EventType 'InteractiveRequestBytesCommitted' -Mutation 'Duplicate'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $duplicateBytes -Label 'duplicate committed-byte events'
+
+    $missingBytes=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'missing-bytes' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestJournalEventMutation -Path $missingBytes.LeaseEventsPath -RequestId $missingBytes.RequestId -EventType 'InteractiveRequestBytesCommitted' -Mutation 'RemoveEvent'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $missingBytes -Label 'positive active bytes without a matching committed-byte event'
+
+    $bytesTie=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'dispatch-bytes-time-tie' -Protocol 'LeaseFirstMarked'
+    $dispatchEvent=@(Read-Qwen36EventLog -Path $bytesTie.LeaseEventsPath|Where-Object{$_.EventType -eq 'InteractiveDispatchStarted' -and [string]$_.Data.RequestId -ceq $bytesTie.RequestId})[0]
+    Set-Qwen36TestJournalEventMutation -Path $bytesTie.LeaseEventsPath -RequestId $bytesTie.RequestId -EventType 'InteractiveRequestBytesCommitted' -Mutation 'SetTimestamp' -Value ([string]$dispatchEvent.AtUtc)
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $bytesTie -Label 'a tied dispatch/committed-byte timestamp'
+
+    $dispatchSequence=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'dispatch-before-acquisition-sequence' -Protocol 'LeaseFirstMarked'
+    Move-Qwen36TestJournalEventBefore -Path $dispatchSequence.LeaseEventsPath -RequestId $dispatchSequence.RequestId -EventType 'InteractiveDispatchStarted' -BeforeEventType 'InteractiveLeaseAcquired'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $dispatchSequence -Label 'dispatch sequence preceding acquisition despite later timestamp'
+
+    $bytesSequence=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'bytes-before-dispatch-sequence' -Protocol 'LeaseFirstMarked'
+    Move-Qwen36TestJournalEventBefore -Path $bytesSequence.LeaseEventsPath -RequestId $bytesSequence.RequestId -EventType 'InteractiveRequestBytesCommitted' -BeforeEventType 'InteractiveDispatchStarted'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $bytesSequence -Label 'committed-byte sequence preceding dispatch despite later timestamp'
+
+    $terminalConflict=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'terminal-unknown-conflict' -Protocol 'LeaseFirstMarked'
+    [void](Add-Qwen36ConversationEvent -ConversationId $terminalConflict.ConversationId -EventType 'RequestOutcomeUnknown' -Data ([ordered]@{RequestId=$terminalConflict.RequestId;Reason='Synthetic unknown.'}) -BasePath $terminalConflict.BasePath)
+    [void](Add-Qwen36ConversationEvent -ConversationId $terminalConflict.ConversationId -EventType 'RequestResponseReceived' -Data ([ordered]@{RequestId=$terminalConflict.RequestId;AssistantText='Contradictory durable terminal response.'}) -BasePath $terminalConflict.BasePath)
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $terminalConflict -Label 'contradictory terminal and unknown-outcome events'
+
+    $ackWithoutUnknown=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'ack-without-unknown' -Protocol 'LeaseFirstMarked'
+    [void](Add-Qwen36ConversationEvent -ConversationId $ackWithoutUnknown.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{RequestId=$ackWithoutUnknown.RequestId;NoRetry=$true}) -BasePath $ackWithoutUnknown.BasePath)
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $ackWithoutUnknown -Label 'an acknowledgement without a matching unknown-outcome event'
+
+    $dispatchPayload=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'dispatch-payload-mismatch' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestJournalEventMutation -Path $dispatchPayload.LeaseEventsPath -RequestId $dispatchPayload.RequestId -EventType 'InteractiveDispatchStarted' -Mutation 'SetField' -Field 'PayloadSha256' -Value ('d'*64)
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $dispatchPayload -Label 'a dispatch record with the wrong payload digest'
+
+    $dispatchRoute=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'dispatch-route-mismatch' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestJournalEventMutation -Path $dispatchRoute.LeaseEventsPath -RequestId $dispatchRoute.RequestId -EventType 'InteractiveDispatchStarted' -Mutation 'SetField' -Field 'Route' -Value '/v1/other'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $dispatchRoute -Label 'a dispatch record with a non-chat route'
+
+    $bytesDispatch=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'committed-bytes-dispatch-mismatch' -Protocol 'LeaseFirstMarked'
+    Set-Qwen36TestJournalEventMutation -Path $bytesDispatch.LeaseEventsPath -RequestId $bytesDispatch.RequestId -EventType 'InteractiveRequestBytesCommitted' -Mutation 'SetField' -Field 'DispatchId' -Value 'bbbbbbbbbbbb4bbb8bbbbbbbbbbbbbbb'
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $bytesDispatch -Label 'committed bytes associated with a different DispatchId'
+
+    $dispatchTie=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'acquisition-dispatch-time-tie' -Protocol 'LeaseFirstMarked'
+    $dispatchTieAcquired=@(Read-Qwen36EventLog -Path $dispatchTie.LeaseEventsPath|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired' -and [string]$_.Data.RequestId -ceq $dispatchTie.RequestId})[0]
+    Set-Qwen36TestJournalEventMutation -Path $dispatchTie.LeaseEventsPath -RequestId $dispatchTie.RequestId -EventType 'InteractiveDispatchStarted' -Mutation 'SetTimestamp' -Value ([string]$dispatchTieAcquired.AtUtc)
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $dispatchTie -Label 'a tied acquisition/dispatch timestamp'
+
+    $ackFalse=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'false-no-retry-acknowledgement' -Protocol 'LeaseFirstMarked'
+    [void](Add-Qwen36ConversationEvent -ConversationId $ackFalse.ConversationId -EventType 'RequestOutcomeUnknown' -Data ([ordered]@{RequestId=$ackFalse.RequestId;Reason='Synthetic unknown before malformed acknowledgement.'}) -BasePath $ackFalse.BasePath)
+    [void](Add-Qwen36ConversationEvent -ConversationId $ackFalse.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{RequestId=$ackFalse.RequestId;NoRetry=$false}) -BasePath $ackFalse.BasePath)
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $ackFalse -Label 'a conversation acknowledgement without Boolean true NoRetry'
+
+    $terminalAckConflict=New-Qwen36AdmissionProtocolRecoveryFixture -Name 'terminal-ack-conflict' -Protocol 'LeaseFirstMarked'
+    [void](Add-Qwen36ConversationEvent -ConversationId $terminalAckConflict.ConversationId -EventType 'RequestOutcomeUnknown' -Data ([ordered]@{RequestId=$terminalAckConflict.RequestId;Reason='Synthetic unknown.'}) -BasePath $terminalAckConflict.BasePath)
+    [void](Add-Qwen36ConversationEvent -ConversationId $terminalAckConflict.ConversationId -EventType 'RequestOutcomeUnknownAcknowledged' -Data ([ordered]@{RequestId=$terminalAckConflict.RequestId;NoRetry=$true}) -BasePath $terminalAckConflict.BasePath)
+    [void](Add-Qwen36ConversationEvent -ConversationId $terminalAckConflict.ConversationId -EventType 'RequestTerminalFailure' -Data ([ordered]@{RequestId=$terminalAckConflict.RequestId;Reason='Contradictory terminal failure.'}) -BasePath $terminalAckConflict.BasePath)
+    Assert-Qwen36AdmissionRecoveryRejected -Fixture $terminalAckConflict -Label 'a terminal result contradicting unknown and acknowledged outcome evidence'
+
+    foreach($blockedCase in @(
+        [pscustomobject]@{Name='blocked-unresolved';OwnerPid=2000000000;Corrupt=$true;Expected='BlockedUnresolved'},
+        [pscustomobject]@{Name='blocked-live-owner';OwnerPid=$PID;Corrupt=$false;Expected='Blocked'}
+    )){
+        $blocked=New-Qwen36AdmissionProtocolRecoveryFixture -Name ('pending-caller-'+$blockedCase.Name) -Protocol 'LeaseFirstMarked' -OwnerPid ([int]$blockedCase.OwnerPid)
+        if($blockedCase.Corrupt){
+            Set-Qwen36TestJournalEventMutation -Path $blocked.LeaseEventsPath -RequestId $blocked.RequestId -EventType 'InteractiveLeaseAcquired' -Mutation 'SetField' -Field 'PayloadSha256' -Value ('c'*64)
+        }
+        $other=New-Qwen36Conversation -BasePath $blocked.BasePath -SystemPrompt 'Unrelated pending request must remain byte-for-byte unchanged.'
+        $otherRequest=[Guid]::NewGuid().ToString('N')
+        $otherHash=Get-Qwen36Sha256Text -Text ('unrelated-pending-'+$otherRequest)
+        [void](Add-Qwen36ConversationEvent -ConversationId $other.Metadata.ConversationId -EventType 'RequestPrepared' -Data ([ordered]@{
+            RequestId=$otherRequest;UserText='Unrelated request.';RequestSha256=$otherHash
+        }) -BasePath $blocked.BasePath)
+        Set-Qwen36ConversationStatus -ConversationId $other.Metadata.ConversationId -Status 'RequestPending' -Reason 'Synthetic pending request blocked by global lease.' -RequestId $otherRequest -BasePath $blocked.BasePath
+        $otherDirectory=Get-Qwen36ConversationDirectory -ConversationId $other.Metadata.ConversationId -BasePath $blocked.BasePath
+        $otherMetadataPath=Join-Path $otherDirectory 'conversation.json'
+        $otherEventsPath=Join-Path $otherDirectory 'events.jsonl'
+        $priorMetadataPath=Join-Path (Get-Qwen36ConversationDirectory -ConversationId $blocked.ConversationId -BasePath $blocked.BasePath) 'conversation.json'
+        $snapshots=@(
+            [IO.File]::ReadAllText($otherMetadataPath),
+            [IO.File]::ReadAllText($otherEventsPath),
+            [IO.File]::ReadAllText($priorMetadataPath),
+            [IO.File]::ReadAllText($blocked.ConversationEventsPath),
+            [IO.File]::ReadAllText($blocked.ActivePath),
+            [IO.File]::ReadAllText($blocked.LeaseEventsPath)
+        )
+        $result=Recover-Qwen36ConversationPendingRequest -ConversationId $other.Metadata.ConversationId -BasePath $blocked.BasePath
+        Assert-True ([string]$result.Status -ceq $blockedCase.Expected) ('Pending recovery caller propagates '+$blockedCase.Expected+' immediately.')
+        Assert-True ($snapshots[0] -ceq [IO.File]::ReadAllText($otherMetadataPath) -and
+            $snapshots[1] -ceq [IO.File]::ReadAllText($otherEventsPath) -and
+            $snapshots[2] -ceq [IO.File]::ReadAllText($priorMetadataPath) -and
+            $snapshots[3] -ceq [IO.File]::ReadAllText($blocked.ConversationEventsPath)) ('Pending recovery '+$blockedCase.Name+' makes no local conversation event or metadata changes.')
+        Assert-True ($snapshots[4] -ceq [IO.File]::ReadAllText($blocked.ActivePath) -and
+            $snapshots[5] -ceq [IO.File]::ReadAllText($blocked.LeaseEventsPath)) ('Pending recovery '+$blockedCase.Name+' does not mutate, acknowledge or release the global lease.')
+    }
+
     $incidentConversationId='b1873b4f25db4176835b06c98f5abcf8'
     $incidentRequestId='911f413bd7ce4892acd81b21b0615324'
     $incidentLeaseId='73dd75f8706b4ac5bfd8ace95a214e5c'
@@ -1704,10 +2166,6 @@ try{
     [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{
         Status='Active';Reason='Earlier request completed.';RequestId=$priorSuccessfulRequestId
     }))
-    [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'InteractiveLeaseAcquired' -Data ([ordered]@{
-        LeaseId=$incidentLeaseId;RequestId=$incidentRequestId;ConversationId=$incidentConversationId
-        PayloadSha256=$incidentPayloadSha;OwnerPid=14280;OwnerThreadId=16
-    }))
     [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'RequestPrepared' -Data ([ordered]@{
         RequestId=$incidentRequestId;UserText='0';RequestSha256=$incidentPayloadSha;InputTokens=2542
         RequestedOutputTokens=32768;EffectiveOutputTokens=32768;ThinkingBudgetTokens=16384
@@ -1716,6 +2174,11 @@ try{
     [void](Write-Qwen36AppendOnlyEvent -Path $incidentEventsPath -EventType 'ConversationStatusChanged' -Data ([ordered]@{
         Status='RequestPending';Reason='Request prepared; waiting for the experimental interactive generation lease.';RequestId=$incidentRequestId
     }))
+    $incidentLeaseAcquiredAtUtc=[DateTime]::UtcNow.ToString('o')
+    [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'InteractiveLeaseAcquired' -Data ([ordered]@{
+        LeaseId=$incidentLeaseId;RequestId=$incidentRequestId;ConversationId=$incidentConversationId
+        PayloadSha256=$incidentPayloadSha;OwnerPid=14280
+    }))
     [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'InteractiveDispatchStarted' -Data ([ordered]@{
         RequestId=$incidentRequestId;ConversationId=$incidentConversationId;DispatchId=$incidentDispatchId
         Route='/v1/chat/completions';PayloadSha256=$incidentPayloadSha
@@ -1723,6 +2186,15 @@ try{
     [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'InteractiveRequestBytesCommitted' -Data ([ordered]@{
         RequestId=$incidentRequestId;DispatchId=$incidentDispatchId;ByteCount=12415
     }))
+    $incidentAcquired=@(Read-Qwen36EventLog -Path (Get-Qwen36LeasePaths -BasePath $root).EventsPath|Where-Object{$_.EventType -eq 'InteractiveLeaseAcquired' -and [string]$_.Data.RequestId -ceq $incidentRequestId})[0]
+    $incidentPrepared=@(Read-Qwen36EventLog -Path $incidentEventsPath|Where-Object{$_.EventType -eq 'RequestPrepared' -and [string]$_.Data.RequestId -ceq $incidentRequestId})[0]
+    $incidentPending=@(Read-Qwen36EventLog -Path $incidentEventsPath|Where-Object{$_.EventType -eq 'ConversationStatusChanged' -and [string]$_.Data.RequestId -ceq $incidentRequestId -and [string]$_.Data.Status -ceq 'RequestPending'})[0]
+    $incidentAcquiredFields=@($incidentAcquired.Data.PSObject.Properties|ForEach-Object{[string]$_.Name}|Sort-Object -CaseSensitive)
+    Assert-True (($incidentAcquiredFields -join '|') -ceq 'ConversationId|LeaseId|OwnerPid|PayloadSha256|RequestId' -and
+        [int]$incidentPrepared.Sequence -lt [int]$incidentPending.Sequence -and
+        [DateTime]::Parse([string]$incidentPrepared.AtUtc) -lt [DateTime]::Parse([string]$incidentPending.AtUtc) -and
+        [DateTime]::Parse([string]$incidentPending.AtUtc) -lt [DateTime]::Parse([string]$incidentLeaseAcquiredAtUtc) -and
+        [DateTime]::Parse([string]$incidentLeaseAcquiredAtUtc) -le [DateTime]::Parse([string]$incidentAcquired.AtUtc)) 'The pinned incident reproduction now uses the exact legacy five-field acquisition schema and Prepared/Pending-before-lease chronology.'
     $incidentUnknownReason='The lease owner exited after entering HTTP dispatch without durable terminal response evidence.'
     foreach($duplicateNumber in 1..3){
         [void](Write-Qwen36LeaseEvent -BasePath $root -EventType 'LeaseOutcomeUnknownAfterOwnerExit' -Data ([ordered]@{
@@ -1732,7 +2204,7 @@ try{
     $incidentActive=[pscustomobject]@{
         SchemaVersion=1;Status='OutcomeUnknown';LeaseId=$incidentLeaseId;RequestId=$incidentRequestId
         ConversationId=$incidentConversationId;PayloadSha256=$incidentPayloadSha;OwnerPid=14280;OwnerThreadId=16
-        AcquiredAtUtc='2026-12-30T18:36:54.0464637Z';UpdatedAtUtc='2026-12-31T00:51:52.6276868Z'
+        AcquiredAtUtc=$incidentLeaseAcquiredAtUtc;UpdatedAtUtc='2026-12-31T00:51:52.6276868Z'
         DispatchId=$incidentDispatchId;RequestBytesCommitted=12415;Outcome='OutcomeUnknown'
         ResponseSha256='';HttpStatus=0;Reason=$incidentUnknownReason;TerminalAtUtc=''
     }
