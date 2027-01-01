@@ -756,3 +756,53 @@ For the full reconstruction, use the linked history map in `PM_STATE.md`. Partic
 Option C remains mandatory: bounded Implementation → independent exact-SHA Engineering review → fresh PM preflight → separate CI/package authorization → PM artifact audit → independent QC → separately authorized target work. Static inspection, Windows PowerShell 5.1 parsing/tests, CI/package qualification and target validation must never be conflated. Preserve failed run/tag evidence and do not initiate target/runtime, campaign, RAG or benchmark actions without the applicable explicit order.
 
 **End of document.**
+
+---
+
+## 20. PM continuity addendum — 2027-01-01 (Issues #40 and #45)
+
+This addendum records the current narrow RPG correction queue. It does not replace the project-wide mission, architecture, hardware, model, RAG, benchmark, RPG or safety requirements above. It is a handover aid, not an authorization. The live `PM_STATE.md` and latest controlling GitHub comments remain authoritative.
+
+### Queue ownership and Option C
+
+There is one Implementation owner, not parallel issue-specific owners. Issue #40 is active first; Issue #45 is queued second. Do not interleave the assignments.
+
+### Issue #40 current exact state
+
+- Branch: `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`.
+- Required order parent: `7f83d74660c5cf3e009fdbc4884d84e649da83b1`.
+- Functional commit: `f3a022414a587ade2bb22d9e03bf6384bd1b8d0e`.
+- Final head: `df2b1ebe10d62e8674ebc9ff50e58b25bca94fba`.
+- Implementation handoff: [Issue #40 comment #8282408586](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282408586).
+- PM disposition / Engineering handoff: [Issue #40 comment #8282544052](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8282544052).
+
+The correction order required one child commit, but delivery contains two normal linear commits. PM accepted the bounded deviation for Engineering review only: the first is the functional correction; the second restores incidental variable names in the same authorized source file. No path or cumulative scope expansion occurred. Do not rewrite history. Direct compare from order parent is 2 ahead / 0 behind across exactly two authorized paths. Cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16` is 12 ahead / 0 behind with the exact original nine-path allowlist.
+
+The correction enforces canonical ordered-dictionary unresolved-thread records, exactly one total ThreadId match and Open status, shared validation/replay identity rules, exact-target mutation, and mutex-held ledger revalidation before append. Tests author direct, duplicate/non-Open, no-mutation/no-append, malformed replay, unrelated-record preservation, and persisted Qwen/Legacy lifecycle/cache reconstruction coverage.
+
+Windows PowerShell 5.1 parsing and tests were not executed by Implementation. The next gate is independent Engineering review of the exact final SHA, followed by fresh PM exact-head preflight. No CI/tag/package/artifact/QC/merge/release/target action is authorized.
+
+### Issue #45 queued state
+
+- Exact reviewed source from the failed prior attempt: `5b6ce0e86ed4d48c29e554a76628de29e0568cff`.
+- Failed immutable tag: `v0.1.6-pm-ci-20270101-22`; failed run #53142839517.
+- Accepted diagnosis: [Issue #45 comment #8282039088](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8282039088).
+- PM acceptance and sequencing: [Issue #45 comment #8282158082](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8282158082).
+
+The confirmed defect is in consumers of sparse Busy/Free recovery result shapes. Busy must not read active lease identity without the mutex or invent identity. Free has no prior lease identity and must retain the existing mutex-reacquiring stale-request classifier. Display and acknowledgement UI must branch safely before dereferencing optional identity fields. Preserve the eight-field lease identity fence and Phase A/Phase B/no-retry/archive/campaign-finalization invariants.
+
+Reserved future correction paths, not yet authorized:
+1. `LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1`
+2. `Tests/Baseline/Test-Qwen36ChatPersistence.ps1`
+3. `Tests/Baseline/Test-Qwen36RpgCampaign.ps1`
+
+Do not start #45 until #40 has passed Engineering review and fresh PM exact-head preflight. A diagnosis or reserved scope is not implementation authority.
+
+### History map for continuity chats
+
+For #40, reconstruct in this order: #8280790206 (initial correction order); #8281089681 (workflow count guard correction); #8281367241 (workflow implementation); #8281439417 (Engineering PASS); #8281582627 (PM preflight); #8281784273 (failed CI audit); #8281931795 (diagnosis); #8282153844 (source correction order); #8282408586 (implementation handoff); #8282544052 (PM disposition and Engineering handoff).
+
+For #45, read #8281777096 (failed CI audit and diagnosis commission), #8282039088 (complete result/caller diagnosis), and #8282158082 (PM acceptance and sequential queue decision).
+
+For the full historical operating mandate, the non-main branch `pm/new-hire-onboarding-2026-12-28` is the original onboarding source. The older `LOCALAI_SHARED_CHAT_CONTEXT.md` provides machine/model/RAG/thermal and prior-work background but is not a live source of authorization. Always reconcile it with current PM State and user decisions.
+
