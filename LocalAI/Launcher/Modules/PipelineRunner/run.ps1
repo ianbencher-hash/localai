@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot,[switch]$CampaignOnly,[string]$RunPipelineId='',[string]$RunRpgTurnRequestPath='',[string]$RunBenchmarkCampaignId='',[string]$RunBenchmarkConditionRole='',[string]$RunBenchmarkCampaignJobId='',[int]$RunBenchmarkReplicationIndex=1,[switch]$RunNonInteractiveBenchmark)
+param([Parameter(Mandatory=$true)][string]$WorkspaceRoot,[Parameter(Mandatory=$true)][string]$ModuleRoot,[switch]$CampaignOnly,[string]$RunPipelineId='',[string]$RunRpgTurnRequestPath='',[string]$RunRpgBasePath='',[string]$RunBenchmarkCampaignId='',[string]$RunBenchmarkConditionRole='',[string]$RunBenchmarkCampaignJobId='',[int]$RunBenchmarkReplicationIndex=1,[switch]$RunNonInteractiveBenchmark)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 # Model-picker selection sets the single-request default only; explicit pipeline-stage presets remain authoritative.
@@ -1297,8 +1297,12 @@ if(-not [string]::IsNullOrWhiteSpace($RunRpgTurnRequestPath)){
     $requestPath=[System.IO.Path]::GetFullPath($RunRpgTurnRequestPath)
     if(-not(Test-Path -LiteralPath $requestPath -PathType Leaf)){throw ('RPG TurnRequest JSON file is missing: '+$requestPath)}
     $turnRequest=Get-Content -LiteralPath $requestPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop
-    $adapted=Invoke-LocalAIRpgLegacyTurnAdapter -TurnRequest $turnRequest -PipelineDefinitionPath (Join-Path $pipelineRoot 'Rpg_TwoRoleLegacy_v1.json')
-    return (ConvertTo-Json -InputObject ([ordered]@{TurnResult=$adapted.TurnResult;ExecutionProvenance=$adapted.ExecutionProvenance;PipelineRunId=$adapted.PipelineRunId;PipelineRunJsonPath=$adapted.PipelineRunJsonPath}) -Depth 40 -Compress)
+    $adapted=Invoke-LocalAIRpgLegacyCampaignTurn -TurnRequest $turnRequest -PipelineDefinitionPath (Join-Path $pipelineRoot 'Rpg_TwoRoleLegacy_v1.json') -BasePath $RunRpgBasePath
+    $completedSummary=$null
+    if($null -ne $adapted.Completed){
+        $completedSummary=[ordered]@{TurnId=[string]$adapted.Completed.TurnId;TurnNumber=[int]$adapted.Completed.TurnNumber;RequestId=[string]$adapted.Completed.RequestId;Narration=[string]$adapted.Completed.Narration;Proposals=@($adapted.Completed.Proposals)}
+    }
+    return (ConvertTo-Json -InputObject ([ordered]@{TurnResult=$adapted.TurnResult;Completed=$completedSummary;RecoveryStatus=$adapted.RecoveryStatus;ExecutionProvenance=$adapted.ExecutionProvenance;PipelineRunId=$adapted.PipelineRunId;PipelineRunJsonPath=$adapted.PipelineRunJsonPath}) -Depth 40 -Compress)
 }
 if($CampaignOnly){Invoke-PipelineBenchmarkCampaign;return}
 

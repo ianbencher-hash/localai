@@ -28,6 +28,7 @@ function Invoke-LocalAIRpgLegacyTurnAdapter {
     $finalOutput=''
     $pipelineRunId=''
     $pipelineRunJsonPath=''
+    $run=$null
     if($null -ne $StageInvoker){
         $previousOutput=''
         foreach($stage in @($definition.Stages)){
@@ -52,8 +53,78 @@ function Invoke-LocalAIRpgLegacyTurnAdapter {
     $roles=@($definition.Stages|ForEach-Object{[string]$_.StageRole})
     return [pscustomobject]@{
         TurnResult=$turnResult
+        AssistantJson=$finalOutput
         ExecutionProvenance=[pscustomobject]@{Mode='Legacy';ModelId='';RuntimeId='KoboldCpp';Role='TwoRoleLegacy';Roles=$roles;PipelineRunId=$pipelineRunId;PipelineRunJsonPath=$pipelineRunJsonPath}
         PipelineRunId=$pipelineRunId
         PipelineRunJsonPath=$pipelineRunJsonPath
+    }
+}
+function Invoke-LocalAIRpgLegacyCampaignTurn {
+    param(
+        [Parameter(Mandatory=$true)]$TurnRequest,
+        [Parameter(Mandatory=$true)][string]$PipelineDefinitionPath,
+        [string]$BasePath='',
+        [scriptblock]$StageInvoker=$null,
+        [scriptblock]$FaultInjector=$null
+    )
+    $campaignId=[string](Get-LocalAIRpgField -Object $TurnRequest -Name 'CampaignId' -Default '')
+    $turnId=[string](Get-LocalAIRpgField -Object $TurnRequest -Name 'TurnId' -Default '')
+    if([string]::IsNullOrWhiteSpace($campaignId) -or [string]::IsNullOrWhiteSpace($turnId)){throw 'Legacy campaign turn requires an exact CampaignId and TurnId.'}
+    $paths=Get-LocalAIRpgCampaignPaths -CampaignId $campaignId -BasePath $BasePath
+    $executionEvents=@()
+    if(Test-Path -LiteralPath $paths.ExecutionPath -PathType Leaf){$executionEvents=@(Read-LocalAIRpgEventLog -Path $paths.ExecutionPath)}
+    $intentEvents=@($executionEvents|Where-Object{$_.EventType -eq 'TurnCompletionIntentRecorded'})
+    $finalizedIds=@($executionEvents|Where-Object{$_.EventType -eq 'TurnCompletionFinalized'}|ForEach-Object{[string]$_.Data.TurnId})
+    $otherPending=@($intentEvents|Where-Object{[string]$_.Data.TurnId -cne $turnId -and $finalizedIds -notcontains [string]$_.Data.TurnId})
+    if($otherPending.Count -gt 0){throw ('An earlier turn has an incomplete durable completion plan and must be recovered first: '+[string]$otherPending[0].Data.TurnId+'. No model generation was started.')}
+    $matchingIntents=@($intentEvents|Where-Object{[string]$_.Data.TurnId -ceq $turnId})
+    if($matchingIntents.Count -gt 1){throw ('More than one durable completion intent exists for TurnId '+$turnId)}
+    if($matchingIntents.Count -eq 1){
+        $recovered=Complete-LocalAIRpgTurnResult -CampaignId $campaignId -TurnId $turnId -BasePath $BasePath
+        $campaign=Get-LocalAIRpgCampaign -CampaignId $campaignId -BasePath $BasePath
+        $wasFinalized=($finalizedIds -contains $turnId)
+        return [pscustomobject]@{
+            TurnResult=$null
+            AssistantJson=''
+            ExecutionProvenance=$campaign.ExecutionProvenance.LastTurn
+            Completed=$recovered
+            PipelineRunId=[string](Get-LocalAIRpgField -Object $campaign.ExecutionProvenance.LastTurn -Name 'PipelineRunId' -Default '')
+            PipelineRunJsonPath=[string](Get-LocalAIRpgField -Object $campaign.ExecutionProvenance.LastTurn -Name 'PipelineRunJsonPath' -Default '')
+            RecoveryStatus=$(if($wasFinalized){'AlreadyCompleted'}else{'Recovered'})
+        }
+    }
+    $campaign=Get-LocalAIRpgCampaign -CampaignId $campaignId -BasePath $BasePath
+    $alreadyCompleted=@($campaign.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted' -and [string]$_.Data.TurnId -ceq $turnId})
+    if($alreadyCompleted.Count -gt 0){throw ('CampaignTurnCompleted exists without its durable recovery intent; refusing to replay legacy generation for '+$turnId)}
+    $requestValidation=Test-LocalAIRpgTurnRequestAgainstCampaign -TurnRequest $TurnRequest -Campaign $campaign
+    if(-not $requestValidation.Valid){throw ('Legacy TurnRequest failed shared validation: '+(@($requestValidation.Errors)-join '; '))}
+    $adapted=Invoke-LocalAIRpgLegacyTurnAdapter -TurnRequest $TurnRequest -PipelineDefinitionPath $PipelineDefinitionPath -StageInvoker $StageInvoker
+    $campaign=Get-LocalAIRpgCampaign -CampaignId $campaignId -BasePath $BasePath
+    $resultValidation=Test-LocalAIRpgTurnResult -TurnRequest $TurnRequest -TurnResult $adapted.TurnResult -Campaign $campaign
+    if(-not $resultValidation.Valid){throw ('Legacy TurnResult failed shared validation: '+(@($resultValidation.Errors)-join '; '))}
+    $playerEvents=@($campaign.Events|Where-Object{$_.EventType -eq 'PlayerTurnPrepared' -and [string]$_.Data.TurnId -ceq $turnId})
+    if($playerEvents.Count -ne 1){throw 'Legacy TurnRequest must resolve to exactly one canonical PlayerTurnPrepared event.'}
+    $requestId=[string](Get-LocalAIRpgField -Object $playerEvents[0].Data -Name 'RequestId' -Default '')
+    if([string]::IsNullOrWhiteSpace($requestId)){$requestId=[string]$adapted.PipelineRunId}
+    if([string]::IsNullOrWhiteSpace($requestId)){$requestId='legacy-turn-'+$turnId}
+    $completionArgs=[ordered]@{
+        CampaignId=$campaignId
+        TurnRequest=$TurnRequest
+        TurnResult=$adapted.TurnResult
+        AssistantJson=[string]$adapted.AssistantJson
+        RequestId=$requestId
+        ExecutionProvenance=$adapted.ExecutionProvenance
+        BasePath=$BasePath
+    }
+    if($null -ne $FaultInjector){$completionArgs.FaultInjector=$FaultInjector}
+    $completed=Complete-LocalAIRpgTurnResult @completionArgs
+    return [pscustomobject]@{
+        TurnResult=$adapted.TurnResult
+        AssistantJson=[string]$adapted.AssistantJson
+        ExecutionProvenance=$adapted.ExecutionProvenance
+        Completed=$completed
+        PipelineRunId=[string]$adapted.PipelineRunId
+        PipelineRunJsonPath=[string]$adapted.PipelineRunJsonPath
+        RecoveryStatus='Completed'
     }
 }

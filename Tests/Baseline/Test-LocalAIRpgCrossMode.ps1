@@ -102,7 +102,7 @@ try{
         }
         throw ('Unexpected legacy stage: '+[string]$Stage.Id)
     }
-    $legacy=Invoke-LocalAIRpgLegacyTurnAdapter -TurnRequest $legacyTurnRequest -PipelineDefinitionPath $pipelinePath -StageInvoker $stageInvoker
+    $legacy=Invoke-LocalAIRpgLegacyCampaignTurn -TurnRequest $legacyTurnRequest -PipelineDefinitionPath $pipelinePath -BasePath $tempRoot -StageInvoker $stageInvoker
     Assert-CrossMode (@($script:legacyStageCalls).Count -eq 2) 'Legacy adapter invokes exactly two serial roles.'
     Assert-CrossMode ([string]$script:legacyStageCalls[0] -ceq 'continuity_state_proposal' -and [string]$script:legacyStageCalls[1] -ceq 'narration_final_result') 'Legacy roles execute in the required order.'
 
@@ -124,6 +124,25 @@ try{
     Assert-CrossMode ([string]$legacy.TurnResult.StateProposals[0].Data.Payer -ceq [string]$qwen.StateProposals[0].Data.Payer -and [string]$legacy.TurnResult.StateProposals[0].Data.Payee -ceq [string]$qwen.StateProposals[0].Data.Payee -and [string]$legacy.TurnResult.StateProposals[0].Data.Reason -ceq [string]$qwen.StateProposals[0].Data.Reason) 'Both adapters propose the same payer, payee and reason.'
     Assert-CrossMode ([string]$legacy.TurnResult.StateProposals[0].EvidenceQuote -ceq [string]$qwen.StateProposals[0].EvidenceQuote) 'Both adapters use the same exact evidence quote.'
     Assert-CrossMode ([string]$legacy.TurnResult.StateProposals[0].SourceEventIds[0] -ceq [string]$legacyPlayerEvent.EventId -and [string]$qwen.StateProposals[0].SourceEventIds[0] -ceq [string]$qwenPlayerEvent.EventId) 'Each adapter cites its own exact PlayerTurnPrepared event.'
+    Assert-CrossMode ($legacy.RecoveryStatus -ceq 'Completed' -and @($legacy.Completed.Proposals).Count -eq 1) 'Legacy public campaign-turn adapter completes the validated turn and persists one pending proposal through the shared lifecycle.'
+
+    $invalidLegacyCampaign=New-LocalAIRpgCampaign -CampaignName 'Invalid legacy proposal remains uncommitted' -ConversationId ('invalid-legacy-'+[Guid]::NewGuid().ToString('N')) -BasePath $tempRoot -ExecutionProvenance ([ordered]@{Mode='Legacy';RuntimeId='KoboldCpp';Role='TwoRoleLegacy';Roles=@('Continuity / state proposal','Narration / final structured result')})
+    $invalidLegacyTurnId=[Guid]::NewGuid().ToString('N')
+    $invalidLegacyText='I hand the vendor 5 credits for the docking pass.'
+    $invalidLegacyEvent=Write-LocalAIRpgCampaignEvent -CampaignId $invalidLegacyCampaign.Metadata.CampaignId -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId=$invalidLegacyTurnId;PlayerText=$invalidLegacyText;Actor='UserControlledDalen';ActorId='Dalen'}) -OperationId ('invalid-legacy-player-'+$invalidLegacyTurnId) -BasePath $tempRoot
+    $invalidLegacyCampaign=Get-LocalAIRpgCampaign -CampaignId $invalidLegacyCampaign.Metadata.CampaignId -BasePath $tempRoot
+    $invalidLegacyPacket=[pscustomobject]@{PacketSha256=(Get-LocalAIRpgSha256Text -Text ('invalid-legacy-'+$invalidLegacyTurnId));IncludedSourceEventIds=@($invalidLegacyCampaign.Events|ForEach-Object{[string]$_.EventId})}
+    $invalidLegacyRequest=New-LocalAIRpgTurnRequest -Campaign $invalidLegacyCampaign -CurrentTurnEvent $invalidLegacyEvent -ContextPacket $invalidLegacyPacket -ActorId 'Dalen'
+    $invalidLegacyProposal=New-CrossModeProposal -EventId $invalidLegacyEvent.EventId -Quote $invalidLegacyText
+    $invalidLegacyProposal.Data.Payer='Mara'
+    $invalidLegacyInvoker={
+        param($Stage,$TurnRequest,$PreviousOutput)
+        if([string]$Stage.Id -ceq 'continuity_state_proposal'){return 'synthetic continuity output'}
+        return ConvertTo-Json -InputObject ([ordered]@{schema_version=1;turn_id=[string]$TurnRequest.TurnId;narration='The vendor waits for the next instruction.';state_proposals=@($invalidLegacyProposal)}) -Depth 16 -Compress
+    }
+    Assert-CrossModeThrows { Invoke-LocalAIRpgLegacyCampaignTurn -TurnRequest $invalidLegacyRequest -PipelineDefinitionPath $pipelinePath -BasePath $tempRoot -StageInvoker $invalidLegacyInvoker } 'The legacy public adapter rejects invalid source/payer evidence before canonical completion.'
+    $invalidLegacyAfter=Get-LocalAIRpgCampaign -CampaignId $invalidLegacyCampaign.Metadata.CampaignId -BasePath $tempRoot
+    Assert-CrossMode (@($invalidLegacyAfter.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted'}).Count -eq 0 -and @($invalidLegacyAfter.Events|Where-Object{$_.EventType -eq 'StateProposalStored'}).Count -eq 0 -and @($invalidLegacyAfter.ExecutionProvenance.Events|Where-Object{$_.EventType -eq 'TurnCompletionIntentRecorded'}).Count -eq 0) 'Invalid legacy TurnResult leaves the campaign domain ledger and execution completion journal unchanged.'
 
     Assert-CrossModeThrows { Invoke-LocalAIRpgQwenTurnAdapter -TurnRequest $qwenTurnRequest -ResponseText '{"narration":' } 'Truncated JSON is rejected by the shared adapter contract.'
     $tamperedTurnRequest=ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $qwenTurnRequest -Depth 40 -Compress)
@@ -150,7 +169,7 @@ try{
 
     $qwenExecution=[ordered]@{Mode='Qwen';ModelId='Synthetic-Qwen';RuntimeId='Synthetic';Role='RPG Narrator';Roles=@('RPG Narrator');Timings=[ordered]@{TotalMilliseconds=1};InputTokens=120;OutputTokens=60;ContextTokens=16384;ContextProfileId='CTX16384'}
     $qwenCompleted=Complete-LocalAIRpgTurnResult -CampaignId $qwenCampaign.Metadata.CampaignId -TurnRequest $qwenTurnRequest -TurnResult $qwen -AssistantJson $qwenJson -RequestId ('synthetic-'+$turnId) -ExecutionProvenance $qwenExecution -BasePath $tempRoot
-    $legacyCompleted=Complete-LocalAIRpgTurnResult -CampaignId $legacyCampaign.Metadata.CampaignId -TurnRequest $legacyTurnRequest -TurnResult $legacy.TurnResult -AssistantJson '' -RequestId ('synthetic-'+$turnId) -ExecutionProvenance $legacy.ExecutionProvenance -BasePath $tempRoot
+    $legacyCompleted=$legacy.Completed
     $pendingQwen=Get-LocalAIRpgCampaign -CampaignId $qwenCampaign.Metadata.CampaignId -BasePath $tempRoot
     $pendingLegacy=Get-LocalAIRpgCampaign -CampaignId $legacyCampaign.Metadata.CampaignId -BasePath $tempRoot
     foreach($pending in @($pendingQwen,$pendingLegacy)){
@@ -204,36 +223,52 @@ try{
         param($Phase,$Index)
         if([string]$Phase -ceq 'AfterCampaignTurnCompleted'){throw 'Synthetic interruption after CampaignTurnCompleted.'}
     }
+    $script:afterEventStageCalls=New-Object System.Collections.ArrayList
+    $afterEventStageInvoker={
+        param($Stage,$TurnRequest,$PreviousOutput)
+        [void]$script:afterEventStageCalls.Add([string]$Stage.Id)
+        if([string]$Stage.Id -ceq 'continuity_state_proposal'){return 'synthetic continuity output'}
+        return ConvertTo-Json -InputObject ([ordered]@{schema_version=1;turn_id=[string]$TurnRequest.TurnId;narration=[string]$afterEventFixture.Result.Narration;state_proposals=@($afterEventFixture.Result.StateProposals)}) -Depth 16 -Compress
+    }
     Assert-CrossModeThrows {
-        Complete-LocalAIRpgTurnResult -CampaignId $afterEventFixture.Campaign.Metadata.CampaignId -TurnRequest $afterEventFixture.Request -TurnResult $afterEventFixture.Result -RequestId 'recovery-after-event' -ExecutionProvenance $afterEventFixture.Execution -BasePath $tempRoot -FaultInjector $afterEventFault
-    } 'Fault injection stops after the campaign completion event.'
+        Invoke-LocalAIRpgLegacyCampaignTurn -TurnRequest $afterEventFixture.Request -PipelineDefinitionPath $pipelinePath -BasePath $tempRoot -StageInvoker $afterEventStageInvoker -FaultInjector $afterEventFault
+    } 'Fault injection stops after CampaignTurnCompleted through the legacy campaign-turn path.'
     $afterEventPartial=Get-LocalAIRpgCampaign -CampaignId $afterEventFixture.Campaign.Metadata.CampaignId -BasePath $tempRoot
     Assert-CrossMode (@($afterEventPartial.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted' -and [string]$_.Data.TurnId -ceq $afterEventFixture.TurnId}).Count -eq 1 -and $afterEventPartial.Projection.PendingProposals.Count -eq 0) 'The after-event interruption fixture records exactly one completion event and no proposals yet.'
-    $afterEventRecovered=Complete-LocalAIRpgTurnResult -CampaignId $afterEventFixture.Campaign.Metadata.CampaignId -TurnId $afterEventFixture.TurnId -BasePath $tempRoot
+    $afterEventRecovered=Invoke-LocalAIRpgLegacyCampaignTurn -TurnRequest $afterEventFixture.Request -PipelineDefinitionPath $pipelinePath -BasePath $tempRoot -StageInvoker $afterEventStageInvoker
     $afterEventFinal=Get-LocalAIRpgCampaign -CampaignId $afterEventFixture.Campaign.Metadata.CampaignId -BasePath $tempRoot
     $afterEventExecution=@($afterEventFinal.ExecutionProvenance.Events|Where-Object{$_.EventType -eq 'ExecutionProvenanceRecorded' -and [string]$_.Data.TurnId -ceq $afterEventFixture.TurnId})
     $afterEventProposals=@($afterEventFinal.Projection.PendingProposals|Where-Object{@($_.SourceEventIds) -contains [string]$afterEventFixture.Event.EventId})
     Assert-CrossMode (@($afterEventFinal.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted' -and [string]$_.Data.TurnId -ceq $afterEventFixture.TurnId}).Count -eq 1) 'Retry after the completion-event interruption does not duplicate the completed turn.'
     Assert-CrossMode ($afterEventProposals.Count -eq 2 -and $afterEventExecution.Count -eq 1) 'Retry recovers both proposals and exactly one matching execution-provenance record.'
+    Assert-CrossMode ($script:afterEventStageCalls.Count -eq 2 -and $afterEventRecovered.RecoveryStatus -ceq 'Recovered') 'Recovery after CampaignTurnCompleted skips both legacy model stages; no model replay occurs.'
 
     $midProposalFixture=New-CrossModeRecoveryFixture -Name 'Crash midway through proposals' -Root $tempRoot
     $midProposalFault={
         param($Phase,$Index)
         if([string]$Phase -ceq 'AfterProposalStored' -and [int]$Index -eq 0){throw 'Synthetic interruption after the first stored proposal.'}
     }
+    $script:midProposalStageCalls=New-Object System.Collections.ArrayList
+    $midProposalStageInvoker={
+        param($Stage,$TurnRequest,$PreviousOutput)
+        [void]$script:midProposalStageCalls.Add([string]$Stage.Id)
+        if([string]$Stage.Id -ceq 'continuity_state_proposal'){return 'synthetic continuity output'}
+        return ConvertTo-Json -InputObject ([ordered]@{schema_version=1;turn_id=[string]$TurnRequest.TurnId;narration=[string]$midProposalFixture.Result.Narration;state_proposals=@($midProposalFixture.Result.StateProposals)}) -Depth 16 -Compress
+    }
     Assert-CrossModeThrows {
-        Complete-LocalAIRpgTurnResult -CampaignId $midProposalFixture.Campaign.Metadata.CampaignId -TurnRequest $midProposalFixture.Request -TurnResult $midProposalFixture.Result -RequestId 'recovery-mid-proposal' -ExecutionProvenance $midProposalFixture.Execution -BasePath $tempRoot -FaultInjector $midProposalFault
-    } 'Fault injection stops midway through proposal storage.'
+        Invoke-LocalAIRpgLegacyCampaignTurn -TurnRequest $midProposalFixture.Request -PipelineDefinitionPath $pipelinePath -BasePath $tempRoot -StageInvoker $midProposalStageInvoker -FaultInjector $midProposalFault
+    } 'Fault injection stops midway through proposal storage through the legacy campaign-turn path.'
     $midProposalPartial=Get-LocalAIRpgCampaign -CampaignId $midProposalFixture.Campaign.Metadata.CampaignId -BasePath $tempRoot
     $partialProposals=@($midProposalPartial.Projection.PendingProposals|Where-Object{@($_.SourceEventIds) -contains [string]$midProposalFixture.Event.EventId})
     Assert-CrossMode ($partialProposals.Count -eq 1) 'The midway interruption leaves exactly the first proposal stored.'
     $firstStableProposalId=[string]$partialProposals[0].ProposalId
-    $midProposalRecovered=Complete-LocalAIRpgTurnResult -CampaignId $midProposalFixture.Campaign.Metadata.CampaignId -TurnId $midProposalFixture.TurnId -BasePath $tempRoot
+    $midProposalRecovered=Invoke-LocalAIRpgLegacyCampaignTurn -TurnRequest $midProposalFixture.Request -PipelineDefinitionPath $pipelinePath -BasePath $tempRoot -StageInvoker $midProposalStageInvoker
     $midProposalFinal=Get-LocalAIRpgCampaign -CampaignId $midProposalFixture.Campaign.Metadata.CampaignId -BasePath $tempRoot
     $finalProposals=@($midProposalFinal.Projection.PendingProposals|Where-Object{@($_.SourceEventIds) -contains [string]$midProposalFixture.Event.EventId})
     $finalExecution=@($midProposalFinal.ExecutionProvenance.Events|Where-Object{$_.EventType -eq 'ExecutionProvenanceRecorded' -and [string]$_.Data.TurnId -ceq $midProposalFixture.TurnId})
     Assert-CrossMode ($finalProposals.Count -eq 2 -and @($finalProposals|Where-Object{$_.ProposalId -ceq $firstStableProposalId}).Count -eq 1) 'Recovery preserves the stable first ProposalId and adds exactly one second proposal.'
     Assert-CrossMode (@($midProposalFinal.Events|Where-Object{$_.EventType -eq 'CampaignTurnCompleted' -and [string]$_.Data.TurnId -ceq $midProposalFixture.TurnId}).Count -eq 1 -and $finalExecution.Count -eq 1) 'Mid-proposal recovery ends with one completed turn and one execution-provenance record.'
+    Assert-CrossMode ($script:midProposalStageCalls.Count -eq 2 -and $midProposalRecovered.RecoveryStatus -ceq 'Recovered') 'Recovery after partial proposal persistence resumes from deterministic IDs without invoking either legacy model stage again.'
     Write-Host 'LOCALAI RPG CROSS-MODE TESTS PASS' -ForegroundColor Green
     Write-Host ('LOCALAI_RPG_CROSSMODE_ASSERTION_COUNT: '+$script:assertions)
 }catch{

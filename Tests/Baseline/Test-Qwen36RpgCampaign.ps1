@@ -55,6 +55,10 @@ try {
     Assert-True (@($beforeConfirm.Projection.Inventory).Count -eq 0) 'A pending proposal does not mutate canonical inventory.'
     $afterConfirm=Confirm-Qwen36RpgStateProposal -CampaignId $id -ProposalId $stored.ProposalId -Confirmation 'CONFIRM' -BasePath $root
     Assert-True (@($afterConfirm.Projection.Inventory).Count -eq 1 -and $afterConfirm.Projection.Inventory[0].Name -eq 'datapad') 'Explicit confirmation commits the validated inventory operation.'
+    $committedRejectHashes=@($afterConfirm.Events|ForEach-Object{[string]$_.EventSha256})
+    Assert-Throws { Reject-Qwen36RpgStateProposal -CampaignId $id -ProposalId $stored.ProposalId -BasePath $root } 'A committed proposal cannot be changed to Rejected.'
+    $afterCommittedReject=Get-Qwen36RpgCampaign -CampaignId $id -BasePath $root
+    Assert-True (@($afterCommittedReject.Events|ForEach-Object{[string]$_.EventSha256}) -join ',' -ceq ($committedRejectHashes -join ',')) 'Rejecting a committed proposal appends no event and preserves every existing event hash.'
     Assert-Throws { Confirm-Qwen36RpgStateProposal -CampaignId $id -ProposalId $stored.ProposalId -Confirmation 'CONFIRM' -BasePath $root } 'A committed proposal cannot be applied twice.'
 
     # Credit accounting keeps the balance Unknown while recording a confirmed debit.
@@ -95,6 +99,36 @@ try {
     $incomingCreditProposal=[ordered]@{operation='RecordCreditTransaction';data=[ordered]@{Type='Credit';Amount=5;Payer='vendor';Payee='Dalen';Reason='docking pass'};source_event_ids=@([string]$incomingPlayerEvent.EventId);evidence_quote='The vendor hands me 5 credits for the docking pass'}
     $incomingCreditStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $incomingCreditProposal -BasePath $root
     Assert-True ($incomingCreditStored.Status -eq 'PendingConfirmation') 'An affirmative user-authored receipt can record a credit paid to Dalen with the correct Credit direction.'
+
+    $wrongPayerProposal=[ordered]@{operation='RecordCreditTransaction';data=[ordered]@{Type='Credit';Amount=5;Payer='Mara';Payee='Dalen';Reason='docking pass'};source_event_ids=@([string]$incomingPlayerEvent.EventId);evidence_quote='The vendor hands me 5 credits for the docking pass'}
+    $wrongPayerStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $wrongPayerProposal -BasePath $root
+    Assert-True ($wrongPayerStored.Status -eq 'Invalid') 'A non-Dalen payer must be identified in the exact evidence quote; payer attribution cannot be reassigned to Mara.'
+
+    $npcTransferEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='npc-transfer-source';PlayerText='I watch Mara pay Sella 5 credits for the docking pass.';Actor='UserControlledDalen'}) -OperationId 'npc-transfer-source' -BasePath $root
+    $npcTransferProposal=[ordered]@{operation='RecordCreditTransaction';data=[ordered]@{Type='Debit';Amount=5;Payer='Mara';Payee='Sella';Reason='docking pass'};source_event_ids=@([string]$npcTransferEvent.EventId);evidence_quote='Mara pay Sella 5 credits for the docking pass'}
+    $npcTransferStored=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $npcTransferProposal -BasePath $root
+    Assert-True ($npcTransferStored.Status -eq 'Invalid') 'NPC-to-NPC payments are not recorded in Dalen personal credit movement.'
+
+    $rejectionEvent=Write-Qwen36RpgCampaignEvent -CampaignId $id -EventType 'PlayerTurnPrepared' -Data ([ordered]@{TurnId='proposal-rejection-source';PlayerText='I ask the vendor to print a receipt.';Actor='UserControlledDalen'}) -OperationId 'proposal-rejection-source' -BasePath $root
+    $rejectionProposal=[ordered]@{operation='RecordFact';data=[ordered]@{FactText='print a receipt'};source_event_ids=@([string]$rejectionEvent.EventId);evidence_quote='I ask the vendor to print a receipt'}
+    $pendingForRejection=Store-Qwen36RpgStateProposal -CampaignId $id -Proposal $rejectionProposal -BasePath $root
+    Assert-True ($pendingForRejection.Status -eq 'PendingConfirmation') 'A valid proposal is held for explicit confirmation or rejection.'
+    $beforeRejection=Get-Qwen36RpgCampaign -CampaignId $id -BasePath $root
+    $beforeRejectionHashes=@($beforeRejection.Events|ForEach-Object{[string]$_.EventSha256})
+    $rejectedCampaign=Reject-Qwen36RpgStateProposal -CampaignId $id -ProposalId $pendingForRejection.ProposalId -Reason 'Synthetic player rejection.' -BasePath $root
+    $afterRejection=Get-Qwen36RpgCampaign -CampaignId $id -BasePath $root
+    $prefixHashesPreserved=$true
+    for($hashIndex=0;$hashIndex -lt $beforeRejectionHashes.Count;$hashIndex++){if([string]$afterRejection.Events[$hashIndex].EventSha256 -cne [string]$beforeRejectionHashes[$hashIndex]){$prefixHashesPreserved=$false}}
+    $rejectedRecord=@($afterRejection.Projection.PendingProposals|Where-Object{[string]$_.ProposalId -ceq [string]$pendingForRejection.ProposalId})
+    Assert-True ($prefixHashesPreserved -and $afterRejection.Events.Count -eq ($beforeRejection.Events.Count+1)) 'Rejection appends one auditable event while preserving every prior event hash.'
+    Assert-True ($rejectedRecord.Count -eq 1 -and [string]$rejectedRecord[0].Status -ceq 'Rejected' -and $afterRejection.Projection.Credits.NetRecordedMovement -eq $beforeRejection.Projection.Credits.NetRecordedMovement) 'Rejecting a pending proposal changes only its proposal status, not canonical campaign facts or credit state.'
+    $rejectionEventCount=$afterRejection.Events.Count
+    [void](Reject-Qwen36RpgStateProposal -CampaignId $id -ProposalId $pendingForRejection.ProposalId -Reason 'Repeated rejection.' -BasePath $root)
+    Assert-True ((Get-Qwen36RpgCampaign -CampaignId $id -BasePath $root).Events.Count -eq $rejectionEventCount) 'Repeating a rejection is idempotent and does not append another ledger event.'
+    $beforeInvalidRejectCount=(Get-Qwen36RpgCampaign -CampaignId $id -BasePath $root).Events.Count
+    Assert-Throws { Reject-Qwen36RpgStateProposal -CampaignId $id -ProposalId $wrongPayerStored.ProposalId -BasePath $root } 'An Invalid proposal cannot enter the Rejected transition.'
+    Assert-Throws { Reject-Qwen36RpgStateProposal -CampaignId $id -ProposalId '00000000000000000000000000000000' -BasePath $root } 'An unknown ProposalId cannot append a rejection event.'
+    Assert-True ((Get-Qwen36RpgCampaign -CampaignId $id -BasePath $root).Events.Count -eq $beforeInvalidRejectCount) 'Invalid and unknown rejection attempts preserve the ledger byte-for-byte.'
 
     $badProposal=[ordered]@{
         operation='RecordFact'

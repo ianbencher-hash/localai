@@ -252,7 +252,7 @@ function Test-LocalAIRpgStateProposal {
                 if(($character -ine 'Dalen' -and -not (Test-LocalAIRpgTextEvidence -Value $character -Quote $quote)) -or -not (Test-LocalAIRpgTextEvidence -Value $position -Quote $quote)){[void]$errors.Add('Character name (when not the player character) and position must occur in the exact cited source quote.')}
                 if($character -ieq 'Dalen'){
                     if($null -eq $playerAuthoritySource){[void]$errors.Add('Dalen position evidence must be quoted from the exact authoritative PlayerTurnPrepared source, not model narration.')}
-                    elseif(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote -ActionPattern '(?i)\b(?:I|Dalen)\s+(?:(?:am|was)\s+(?:at|in|inside|near|beside|by)\b|(?:stand|stood|sit|sat|wait|waited|remain|remained|stay|stayed|move|moved|walk|walked|arrive|arrived|enter|entered|leave|left)\b)' -AllowUncertainty ($presence -eq 'Uncertain')){[void]$errors.Add('Dalen position must be stated by the player in the same source event; negation is never accepted and uncertainty must remain explicitly Uncertain.')}
+                    elseif(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote -ActionPattern '(?i)\b(?:I|Dalen)\s+(?:(?:am|was)\s+(?:at|in|inside|near|beside|by)\b|(?:stand|stood|sit|sat|wait|waited|remain|remained|stay|stayed|move|moved|walk|walked|arrive|arrived|enter|entered|leave|left)\b)' -AllowUncertainty ($presence -eq 'Uncertain'))){[void]$errors.Add('Dalen position must be stated by the player in the same source event; negation is never accepted and uncertainty must remain explicitly Uncertain.')}
                 }
             }
             'SetCreditsBalance' {
@@ -265,26 +265,28 @@ function Test-LocalAIRpgStateProposal {
                 if([string](Get-LocalAIRpgField $data 'Type' '') -notin @('Debit','Credit')){[void]$errors.Add('Transaction Type must be Debit or Credit.')}
                 try{$rawAmount=Get-LocalAIRpgField $data 'Amount';$a=ConvertTo-LocalAIRpgDecimal -Value $rawAmount -FieldName 'Transaction Amount';if($a -le 0){[void]$errors.Add('Transaction amount must be positive.')};if(-not (Test-LocalAIRpgTextEvidence -Value ([string]$rawAmount) -Quote $quote)){[void]$errors.Add('Transaction amount must occur in the exact cited source quote.')}}catch{[void]$errors.Add($_.Exception.Message)}
                 foreach($f in @('Payer','Payee','Reason')){if([string]::IsNullOrWhiteSpace([string](Get-LocalAIRpgField $data $f ''))){[void]$errors.Add($f+' is required.')}}
-                foreach($f in @('Payee','Reason')){
+                foreach($f in @('Payer','Payee','Reason')){
                     $v=[string](Get-LocalAIRpgField $data $f '')
-                    if($f -eq 'Payee' -and $v -ieq 'Dalen'){continue}
+                    if($f -in @('Payer','Payee') -and $v -ieq 'Dalen'){continue}
                     if(-not [string]::IsNullOrWhiteSpace($v) -and -not (Test-LocalAIRpgTextEvidence -Value $v -Quote $quote)){[void]$errors.Add($f+' must occur in the exact cited source quote.')}
                 }
                 $payer=[string](Get-LocalAIRpgField $data 'Payer' '')
                 $payee=[string](Get-LocalAIRpgField $data 'Payee' '')
                 $transactionType=[string](Get-LocalAIRpgField $data 'Type' '')
-                if($payer -ieq 'Dalen' -or $payee -ieq 'Dalen'){
-                    if($null -eq $playerAuthoritySource){[void]$errors.Add('A Dalen-controlled credit transaction must quote the exact authoritative PlayerTurnPrepared source; model narration cannot establish it.')}
-                    elseif($payer -ieq 'Dalen' -and $payee -ieq 'Dalen'){[void]$errors.Add('Dalen cannot be both payer and payee in one credit transaction.')}
-                    elseif($payer -ieq 'Dalen'){
-                        if($transactionType -cne 'Debit'){[void]$errors.Add('A Dalen-paid transfer must be recorded as a Debit.')}
-                        $outboundPattern='(?i)\b(?:I|Dalen)\s+(?:hand|hands|handed|give|gives|gave|pay|pays|paid|spend|spends|spent|transfer|transfers|transferred|buy|buys|bought|purchase|purchases|purchased|send|sends|sent)\b'
-                        if(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote -ActionPattern $outboundPattern)){[void]$errors.Add('A Dalen debit requires an affirmative outbound payment/transfer action in the same player source event.')}
-                    }else{
-                        if($transactionType -cne 'Credit'){[void]$errors.Add('A transfer paid to Dalen must be recorded as a Credit.')}
-                        $inboundPattern='(?i)\b(?:I|Dalen)\s+(?:receive|receives|received|get|gets|got|earn|earns|earned|collect|collects|collected|accept|accepts|accepted)\b|\b[A-Za-z][A-Za-z''-]*\s+(?:give|gives|gave|hand|hands|handed|pay|pays|paid)\s+(?:me|Dalen)\b'
-                        if(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote -ActionPattern $inboundPattern)){[void]$errors.Add('A Dalen credit requires an affirmative receipt action in the same player source event.')}
-                    }
+                if($payer -ieq 'Dalen' -and $payee -ieq 'Dalen'){
+                    [void]$errors.Add('Dalen cannot be both payer and payee in one credit transaction.')
+                }elseif($payer -ine 'Dalen' -and $payee -ine 'Dalen'){
+                    [void]$errors.Add('A campaign credit transaction must involve Dalen as exactly one of payer or payee; NPC-to-NPC transfers are outside this ledger.')
+                }elseif($null -eq $playerAuthoritySource){
+                    [void]$errors.Add('A Dalen-controlled credit transaction must quote the exact authoritative PlayerTurnPrepared source; model narration cannot establish it.')
+                }elseif($payer -ieq 'Dalen'){
+                    if($transactionType -cne 'Debit'){[void]$errors.Add('A Dalen-paid transfer must be recorded as a Debit.')}
+                    $outboundPattern='(?i)\b(?:I|Dalen)\s+(?:hand|hands|handed|give|gives|gave|pay|pays|paid|spend|spends|spent|transfer|transfers|transferred|buy|buys|bought|purchase|purchases|purchased|send|sends|sent)\b'
+                    if(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote -ActionPattern $outboundPattern)){[void]$errors.Add('A Dalen debit requires an affirmative outbound payment/transfer action in the same player source event.')}
+                }else{
+                    if($transactionType -cne 'Credit'){[void]$errors.Add('A transfer paid to Dalen must be recorded as a Credit.')}
+                    $inboundPattern='(?i)\b(?:I|Dalen)\s+(?:receive|receives|received|get|gets|got|earn|earns|earned|collect|collects|collected|accept|accepts|accepted)\b|\b[A-Za-z][A-Za-z''-]*\s+(?:give|gives|gave|hand|hands|handed|pay|pays|paid)\s+(?:me|Dalen)\b'
+                    if(-not (Test-LocalAIRpgPlayerActionEvidence -Event $playerAuthoritySource -EvidenceQuote $quote -ActionPattern $inboundPattern)){[void]$errors.Add('A Dalen credit requires an affirmative receipt action in the same player source event.')}
                 }
                 if([string](Get-LocalAIRpgField $data 'Type' '') -eq 'Debit' -and [string]$Projection.Credits.BalanceStatus -eq 'Known'){
                     try{if((ConvertTo-LocalAIRpgDecimal -Value (Get-LocalAIRpgField $data 'Amount') -FieldName 'Transaction Amount') -gt [decimal]$Projection.Credits.Balance){[void]$errors.Add('Debit exceeds the confirmed current credit balance.')}}catch{}
@@ -411,7 +413,9 @@ function Get-LocalAIRpgCampaignProjection {
             'StateProposalCommitted' {Add-LocalAIRpgProjectionCommittedChange -Projection $p -Event $e}
             'StateProposalRejected' {
                 $proposalId=[string]$d.ProposalId
-                for($i=0;$i -lt $p.PendingProposals.Count;$i++){if([string]$p.PendingProposals[$i].ProposalId -ceq $proposalId){$p.PendingProposals[$i].Status='Rejected';$p.PendingProposals[$i].StatusReason=[string]$d.Reason}}
+                $matches=@($p.PendingProposals|Where-Object{[string]$_.ProposalId -ceq $proposalId -and [string]$_.Status -ceq 'PendingConfirmation'})
+                if($matches.Count -ne 1){throw ('StateProposalRejected must target exactly one pending proposal: '+$proposalId)}
+                for($i=0;$i -lt $p.PendingProposals.Count;$i++){if([string]$p.PendingProposals[$i].ProposalId -ceq $proposalId){$p.PendingProposals[$i].Status='Rejected';$p.PendingProposals[$i].StatusReason=[string]$d.Reason;$p.PendingProposals[$i].UpdatedAtUtc=[string]$e.AtUtc}}
             }
         }
         $p.LastEventSequence=[int]$e.Sequence;$p.LastEventSha256=[string]$e.EventSha256;$p.UpdatedAtUtc=[string]$e.AtUtc
@@ -670,6 +674,14 @@ function Confirm-LocalAIRpgStateProposal {
 }
 function Reject-LocalAIRpgStateProposal {
     param([string]$CampaignId,[string]$ProposalId,[string]$Reason='Rejected by user.',[string]$BasePath='')
+    $campaign=Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
+    $pending=@($campaign.Projection.PendingProposals|Where-Object{[string]$_.ProposalId -ceq $ProposalId -and [string]$_.Status -ceq 'PendingConfirmation'})
+    if($pending.Count -ne 1){
+        $alreadyRejected=@($campaign.Projection.PendingProposals|Where-Object{[string]$_.ProposalId -ceq $ProposalId -and [string]$_.Status -ceq 'Rejected'})
+        $rejectionEvents=@($campaign.Events|Where-Object{$_.EventType -eq 'StateProposalRejected' -and [string]$_.Data.ProposalId -ceq $ProposalId})
+        if($pending.Count -eq 0 -and $alreadyRejected.Count -eq 1 -and $rejectionEvents.Count -eq 1){return $campaign}
+        throw 'No valid pending proposal with that ID exists; committed, invalid, rejected or unknown proposals cannot be rejected.'
+    }
     [void](Write-LocalAIRpgCampaignEvent -CampaignId $CampaignId -EventType 'StateProposalRejected' -Data ([ordered]@{ProposalId=$ProposalId;Reason=$Reason;RejectedAtUtc=[DateTime]::UtcNow.ToString('o')}) -OperationId ('proposal-rejected-'+$ProposalId) -BasePath $BasePath)
     Get-LocalAIRpgCampaign -CampaignId $CampaignId -BasePath $BasePath
 }
