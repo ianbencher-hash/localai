@@ -1,8 +1,9 @@
 # LocalAI — General New-Hire Onboarding and Operating Mandate
 
 **Document ID:** LOCALAI-ONBOARDING-001  
-**Version:** 1.0  
+**Version:** 1.1  
 **Prepared:** 2026-12-28  
+**Revision:** 1.1 (2027-01-01; additive engineering-method supplement; existing project-state snapshot remains dated 2026-12-28)  
 **Audience:** Every new department, PM, Design, Engineering, QC, Order Manager, Executioner, Benchmark Reviewer, and continuity chat working on the LocalAI project.  
 **Repository:** [ianbencher-hash/localai](https://github.com/ianbencher-hash/localai)  
 **Companion control record:** [`Projects/LocalAI_MainProject/PM_STATE.md`](PM_STATE.md)
@@ -682,6 +683,32 @@ Rules:
 - Do not treat a signed metadata file as proof of the underlying evidence. Resolve immutable evidence files and re-hash their bytes.
 - No WFP/firewall/ACL/CNG/TPM/service/signing-principal provisioning or other target security change without a separate exact order.
 - No automatic background work or promise of future completion; complete the authorized work in the present scope and report honestly.
+
+
+### 16.1 System-first defect analysis, correction and test coverage
+
+**Required method: understand the whole affected path before editing the local symptom.** Do not begin by changing the first failing line and repeatedly rerunning a narrow test until it passes. A locally green test can still leave the same contract broken through another entry point, recovery route or downstream consumer.
+
+Before making a correction:
+
+1. **State the invariant or contract.** Describe the behavior that must always hold, the authoritative source of truth, the identity fields and ordering rules involved, and the observable consequence when the contract is violated.
+2. **Map the complete lifecycle.** Identify every producer, writer, reader, validator, caller, entry point and downstream consumer of the affected data or state. Trace normal, explicit, automatic, historical, retry, recovery, cancellation, failure and cleanup routes where applicable. Include the transitions and side effects that can follow validation, such as persistence, metadata advancement, finalization, resource release or ownership transfer.
+3. **Find the shared boundary.** Determine where the invariant can be enforced once for all relevant paths. Search call sites and alternate routes; do not assume the most obvious function is the only consumer. When several routes independently validate the same contract, assess whether they should call one shared validator. Keep genuine route-specific differences explicit and documented.
+4. **Separate root cause from symptom.** Determine whether the failure is in production logic, a caller/fixture contract, test harness, persistence evidence or workflow. Preserve the first useful exception, log and state snapshot. Do not hide a diagnostic and then make speculative edits around the line where the failure surfaced.
+5. **Bound the correction after the analysis.** A system-wide trace does not authorize a system-wide rewrite. Change the smallest coherent set of shared production boundaries and tests that closes the identified invariant across all affected paths. Do not touch unrelated modules.
+
+**Test coverage must follow the path map, not the number of assertions.**
+
+- Build a route matrix from the lifecycle map. Exercise every affected entry point and distinct execution mode, including active versus historical state where relevant.
+- Include positive controls that prove valid exact-match behavior and negative cases for each materially different invalid condition, including missing, mismatched, duplicate, contradictory, stale or out-of-order evidence as applicable.
+- Invoke the real public/call-site path in regression tests, not only the shared helper in isolation. A helper test does not prove every caller uses it correctly.
+- Assert both the immediate result and the protected state invariants: what must remain unresolved, unchanged, unreleased or unmodified after rejection. Include preservation of newer/current state when processing older or historical work.
+- Retain regression tests for previously closed bypasses and neighboring paths. Do not replace them with a happy-path test or count repeated variations of one route as coverage of another.
+- Use the smallest test set that distinguishes the real failure modes. More repetitions of the same narrow fixture do not substitute for cross-path coverage; assertion count is not a proxy for system coverage.
+
+Every implementation handoff should state the invariant, authoritative evidence, routes/call sites traced, shared enforcement boundary, route-specific exceptions, test-to-route mapping, state-preservation assertions and any explicitly untested path. Engineering and PM reviews should challenge the completeness of that map before approving a line-level fix or accepting its tests.
+
+This rule is a diagnostic and review discipline, not permission to expand scope, alter protected state or skip the project's separate source, CI, package, QC and Owner-authorization gates.
 
 ---
 
