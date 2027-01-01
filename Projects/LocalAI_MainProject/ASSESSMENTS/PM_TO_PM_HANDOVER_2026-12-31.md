@@ -1617,7 +1617,7 @@ Accepted immutable pins:
 The Owner's first bounded test was stopped at the first ordinary chat attempt. Transcript supplied in continuity chat 23:
 
 - New conversation created: `dc965a1a14a94d248bdbd82c9bf87c3f`, Context 65,536, Status Active at creation.
-- Current request: `d7160c37471143eeb6b7c2b62c6b08`. It was rejected before generation dispatch; the prompt was not sent to inference.
+- Current request ID as pasted in the Owner transcript: `d7160c37471143eeb6b7c2b62c6b08` (30 hexadecimal characters, not a complete canonical 32-character RequestId). Treat this as a truncated/unverified transcription, not an exact key; the target journal is needed to recover the full identifier. The Owner reports that this current request was rejected before generation dispatch and its prompt was not sent to inference.
 - Blocking prior request: `911f413bd7ce4892acd81b21b0615324`.
 - Prior ConversationId: `b1873b4f25db4176835b06c98f5abcf8`.
 - Prior OwnerPid: `14280`.
