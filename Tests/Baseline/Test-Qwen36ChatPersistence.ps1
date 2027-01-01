@@ -1167,6 +1167,8 @@ try{
         @($preparedOnlyConversationAfter.Events|Where-Object{$_.EventType -eq 'RequestOutcomeUnknownAcknowledged'}).Count -eq 0 -and
         $preparedOnlyConversationAfter.Metadata.Status -ceq 'OutcomeUnknown') 'Prepared-only recovery leaves lease bytes, global acknowledgement history and conversation state unchanged.'
     Resolve-Qwen36UnknownLease -Confirmation 'I ACKNOWLEDGE THE PRIOR REQUEST OUTCOME IS UNKNOWN AND WILL NOT RETRY IT' -BasePath $root -ExpectedRequestId $unknownRequestId -ExpectedConversationId $unknownSendConversation.Metadata.ConversationId
+    $ackPendingLease=Get-Qwen36LeaseActive -BasePath $root
+    Assert-True ($ackPendingLease.Status -ceq 'OutcomeUnknown' -and $ackPendingLease.Outcome -ceq 'OutcomeUnknownAcknowledgementPending') 'Global acknowledgement keeps Status=OutcomeUnknown while recording acknowledgement-pending in the separate Outcome field.'
     $blockedDuringAckFinalization=Enter-Qwen36InteractiveLease -ConversationId ([Guid]::NewGuid().ToString('N')) -RequestId '44444444444444448444444444444444' -PayloadSha256 ('e'*64) -BasePath $root
     Assert-True ($blockedDuringAckFinalization.Status -eq 'BlockedUnresolved' -and (Get-Qwen36LeaseActive -BasePath $root).Status -eq 'OutcomeUnknown') 'A second client cannot enter after global acknowledgement but before the conversation no-retry record is durable.'
     $afterSimulatedCrash=Get-Qwen36Conversation -ConversationId $unknownSendConversation.Metadata.ConversationId -BasePath $root

@@ -938,7 +938,12 @@ function Recover-Qwen36ConversationUnknownAcknowledgement {
                     }
                 }elseif([string]$active.Status -eq 'OutcomeUnknown' -and
                     [string]$active.RequestId -ceq $requestId -and [string]$active.ConversationId -ceq $ConversationId){
-                    throw 'A prepared no-retry intent is not operator authorization. The exact global no-retry acknowledgement must be durably recorded through explicit confirmation before conversation recovery can continue.'
+                    if($null -eq $identity.GlobalAcknowledgement){
+                        throw 'A prepared no-retry intent is not operator authorization. The exact global no-retry acknowledgement must be durably recorded through explicit confirmation before conversation recovery can continue.'
+                    }
+                    # The stored Status intentionally remains OutcomeUnknown. The explicit
+                    # resolver records acknowledgement-pending in the separate Outcome
+                    # field; the validated exact global record authorizes this recovery step.
                 }elseif([string]$active.Status -ceq 'OutcomeUnknownAcknowledgementPending' -and
                     [string]$active.RequestId -ceq $requestId -and [string]$active.ConversationId -ceq $ConversationId -and
                     $null -ne $identity.GlobalAcknowledgement){
