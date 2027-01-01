@@ -834,3 +834,28 @@ The next possible gate is a **separate PM CI/tag authorization** for this exact 
 Option C remains mandatory: bounded Implementation → independent exact-SHA Engineering review → fresh PM preflight → separate CI/package authorization → PM artifact audit → independent QC → separately authorized target work. Keep static review, executed Windows PowerShell 5.1 validation, CI qualification and target verification distinct.
 
 Option C remains mandatory: bounded Implementation → independent exact-SHA Engineering review → fresh PM preflight → separate CI/package authorization → PM artifact audit → independent QC → separately authorized target work. Keep static review, executed Windows PowerShell 5.1 validation, CI qualification and target verification distinct.
+
+## 22. Issue #40 controlled CI/tag authorization — 2027-01-01
+
+This is the latest authorization update. The live PM State and Issue #40 comments are controlling; this addendum is a continuity record, not broader authority.
+
+### Preconditions and exact identity
+
+- Issue #40 exact candidate: `d38aefbe25716c4acb172a887685671038ae4e20`.
+- Implementation → independent Engineering PASS → fresh PM exact-head preflight PASS completed. Controlling PM preflight: #8283473646. Independent workflow Engineering PASS: #8283324448.
+- Owner reports local tags suffixes -01 through -05 exist only; proposed -06 is absent locally. PM independently rechecked that remote tag `rpg-shared-core-pm-ci-20270101-06` is absent, branch head still equals the exact candidate, the candidate has zero Actions runs, and baseline branch remains at `4fec072e6a7696074ccc14cc88c2d9d76919d95d`.
+- Separate PM CI/tag authorization is #8283715664.
+
+### Exact authorized operation
+
+One annotated tag only:
+`rpg-shared-core-pm-ci-20270101-06`
+
+Required tag target:
+`d38aefbe25716c4acb172a887685671038ae4e20`
+
+The project owner may create this annotated tag and push only this tag to origin. Its single push-triggered run of `.github/workflows/test-baseline-qwen-chat-rpg.yml` is authorized to execute the workflow's existing Windows PowerShell 5.1 parser/source/module/pipeline checks, synthetic conversation/persistence/RPG tests, installer tests, baseline demo package build and ZIP/SHA-256 receipt artifact upload.
+
+No branch push, alternate tag, workflow_dispatch, rerun, retry, source/test/workflow modification, QC, merge, release, target/runtime, campaign, RAG or benchmark work is authorized. If the one run fails, preserve tag/run/logs as immutable evidence and stop for a new diagnosis/correction order. If it succeeds, stop after artifact availability for PM artifact/receipt audit; independent QC is another gate.
+
+Do not widen this permission. Issue #45 remains queued second and inactive.
