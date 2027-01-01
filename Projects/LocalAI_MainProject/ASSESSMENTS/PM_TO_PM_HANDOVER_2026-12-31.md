@@ -1982,3 +1982,51 @@ PM authorized exactly one annotated tag, after Owner independently checks local 
 PM's remote matching-ref check found only prior immutable tag -02; exact tag -03 was absent. One tag push only; do not also manually dispatch the workflow. This authorizes one exact Windows Actions CI/package attempt. PM must audit the exact tag target, push event, workflow, checkout SHA, all steps, Windows parser/tests, package build and artifact/receipt. Failed tags/runs/artifacts remain immutable; no retry, retarget or replacement tag is authorized. Independent QC may be commissioned only after PM artifact audit PASS.
 
 No target installation/rollback, target journal access/repair, runtime/inference, campaign mutation, RAG, benchmark, merge or release is authorized. Issue #45 remains separate and unchanged.
+
+
+## 43. Continuity chat 24 — Issue #40 tag -03 failed; Issue #45 PM preflight PASS and tag -20 authorized
+
+### 43.1 Issue #40 — exact tag/run verification and failure disposition
+
+The Owner pushed the PM-authorized tag `rpg-shared-core-pm-ci-20270101-03` at exact candidate `d689c311ff872f48034e67fc6054832e65cfb850`.
+
+PM verified the annotated tag object `cd2253d25831b14afb1ba664f8bfcf18a34491d6` dereferences to exact d689c31. Its one push triggered Windows Actions run [#53094912792](https://github.com/ianbencher-hash/localai/actions/runs/53094912792), workflow `.github/workflows/test-baseline-qwen-chat-rpg.yml`, push event, attempt 1, exact checkout d689c31.
+
+Run result: **FAILURE**.
+- Windows PowerShell 5.1 parser step passed.
+- Qwen chat/persistence passed **225 assertions**.
+- RPG synthetic suite failed at `Tests/Baseline/Test-Qwen36RpgCampaign.ps1:443`: `ASSERTION FAILED: Menu controls route review and projection rebuild.`
+- The assertion combines `$script:consoleReviewCalls -eq 1` and `$script:consoleRebuildCalls -eq 1`.
+- The log shows the controls menu, a visible `Projection rebuilt from append-only events.` message, then the assertion failure.
+- Package tests, package build and artifact upload were skipped. **No artifact exists.**
+
+The failing assertion and production `Invoke-Qwen36RpgCampaignControls` handler are inherited unchanged from the prior c3f043f source/test. The new packet-ID producer regressions are not the reported failing assertion. The earlier failed tag -02/run #53082786071 stopped earlier in the RPG suite, so the current log does not establish that this menu assertion previously passed on Windows. It also does not by itself prove a production menu defect.
+
+PM recorded a bounded **diagnosis-only** commission in Issue #40 comment [#8274061673](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8274061673). Implementation must trace `Invoke-Qwen36RpgCampaignConsole` → `Invoke-Qwen36RpgCampaignControls` → choice 2/3 handlers; production review and projection functions; the test stubs/counters; PowerShell 5.1 function/session/script-scope command resolution; input queue and loop transitions; and the protected state effects. It must determine whether the counter mismatch is test mock/scope interception, stale test contract, wrong production route or a genuine production dispatch defect. Return the invariant, definitions/call sites, route map, competing hypotheses, evidence and smallest coherent correction boundary proposed for PM. No source/test/workflow edits, local or CI rerun, new commit/tag, package, QC, target/runtime/campaign/RAG/benchmark/merge/release operation is authorized. PM will review the report and issue a separate correction order only if warranted.
+
+Tag -03, annotated tag object, run #53094912792, failure logs and no-artifact state are immutable. No retry, retarget or replacement tag.
+
+### 43.2 Issue #45 — fresh Engineering PASS and PM formal preflight
+
+Engineering independently reviewed exact `9ce7c3a1f5569dc71f95ff720f7eff7b095729da` and returned **PASS** in Issue #45 comment [#8273842301](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8273842301).
+
+PM then performed a fresh formal exact-head preflight and recorded **PASS** in Issue #45 comment [#8274058991](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8274058991).
+
+Exact source:
+- Branch `v016-lease-legacy-admission-compat-2027-01-01` points to 9ce7c3a.
+- Sole parent: `8c28e4c4208ba11b03d84cd133394af98e450687`.
+- Direct compare: 1 ahead / 0 behind / 1 commit; exactly one direct path, `Tests/Baseline/Test-Qwen36ChatPersistence.ps1` (+21 / -6).
+- Cumulative compare from accepted source `0242f556feb6b8332e940bb8cbba926288708d08`: 2 ahead / 0 behind / 2 commits; exactly the original three authorized cumulative paths (InteractiveLease, BaselineChat, Test-Qwen36ChatPersistence).
+- Production module blobs are unchanged from 8c28e4c: InteractiveLease `3960228d72ea2bcfbe68473e4dcb769f84100956`; BaselineChat `4a8b50bb732d02245b77fc7e6b788897aff41a8f`.
+- Legacy fixture now asserts the full `Prepared < Pending < Active.AcquiredAtUtc <= AcquisitionEvent.AtUtc` chronology. Markerless and marked lease-first cases retain their original active timestamp generation and assert `Active.AcquiredAtUtc <= AcquisitionEvent.AtUtc < Prepared < Pending`. Existing shared validator calls, negative cases and no-mutation coverage remain.
+- Candidate statuses and push/PR workflow runs were empty at preflight. No Windows parser/test execution yet.
+- The workflow `.github/workflows/test-rpg-demo-v016.yml` is triggered by `v0.1.6-pm-ci-*` tags and its tag-push path runs Windows PowerShell 5.1 parsing, Kestrel fixture provenance guard, chat/persistence and RPG tests, package tests, package build and artifact upload.
+
+PM's fresh remote matching-ref check found tags -17, -18 and -19; exact -20 was absent remotely. The Owner must independently check local tag absence before pushing. PM authorized exactly one annotated tag:
+
+`v0.1.6-pm-ci-20270101-20` → exact source `9ce7c3a1f5569dc71f95ff720f7eff7b095729da`.
+
+One push only; no manual workflow dispatch, second tag, retry, retarget or replacement. PM must audit exact tag target, push event, workflow, checkout, all steps, parser/tests, package build, artifact and receipts. QC only after PM artifact audit PASS. Failed tag/run/artifact evidence remains immutable.
+
+No target journal access/repair/acknowledgement, install/rollback, runtime/inference, campaign mutation, RAG, benchmark, merge or release is authorized. Issue #40 remains separate. PR #47 is documentation-only, OPEN / DRAFT / UNMERGED.
+
