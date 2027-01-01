@@ -1731,3 +1731,45 @@ No CI, workflow dispatch, tag, rerun, package/artifact, QC, installation, runtim
 ### 37.5 Other concurrent workstream remains separate
 
 Issue #45's V0.1.6 target validation is still blocked at the pre-existing OutcomeUnknown lease recovery diagnostic. Its Implementation assignment remains diagnosis-only and separate. Do not mix its source, target journals, branch, files or corrections into Issue #40. The V0.1.6 accepted source/package pin remains accepted as package only; target qualification is not passed. No owner retry or target repair is authorized.
+
+
+## 38. Continuity chat 24 — Issue #45 diagnosis accepted; legacy admission correction commissioned
+
+### 38.1 Diagnosis disposition
+
+Implementation returned the diagnosis-only report in Issue #45 comment [#8273071463](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8273071463). PM reviewed the exact report and the accepted v0.1.6 source and **accepted the diagnosis as sufficient to commission a bounded source correction**.
+
+The central finding is a supported backward-compatibility gap, not proof of a uniquely identified historical package:
+- Pinned v0.1.2 and v0.1.5 chat producers both persist `RequestPrepared` and `RequestPending` before entering the global interactive lease.
+- The accepted v0.1.6 producer acquires the global lease before writing those conversation records.
+- The v0.1.6 shared recovery validator enforces only the latter order.
+- The accepted v0.1.6 incident fixture writes acquisition before Prepared/Pending and therefore does not reproduce the historical writer order.
+- Persisted records do not identify the exact package/source that created them. The historical active/acquisition shape is a legacy fingerprint, not authoritative v0.1.2-versus-v0.1.5 provenance.
+- The pending-conversation caller `Recover-Qwen36ConversationPendingRequest` handles `Busy` but can continue into local journal/status writes after global abandoned-lease recovery returns `BlockedUnresolved`. A failed shared proof must stop the caller before further local mutations.
+
+Owner-supplied historical excerpts are not a fresh target journal dump. The truncated current-request ID remains unusable as an exact key. Later identity, dispatch, byte, terminal and acknowledgement evidence on the latest target state is not established by the diagnostic error alone. Target validation remains BLOCKED; no retry, target repair or acknowledgement is authorized.
+
+### 38.2 Exact correction commission
+
+PM posted the bounded correction order at [Issue #45 comment #8273284043](https://github.com/ianbencher-hash/localai/issues/45#issuecomment-8273284043).
+
+**Branch:** `v016-lease-legacy-admission-compat-2027-01-01`  
+**Starting SHA:** `0242f556feb6b8332e940bb8cbba926288708d08` (accepted v0.1.6 source/package commit).  
+PM created the isolated branch at that exact SHA and verified it was identical at creation.
+
+One normal single-parent child commit is authorized, with exactly these three direct-child paths:
+1. `LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineInteractiveLease.ps1`
+2. `LocalAI/Launcher/Modules/Qwen35Inference/Qwen36BaselineChat.ps1`
+3. `Tests/Baseline/Test-Qwen36ChatPersistence.ps1`
+
+The correction must preserve existing identity, payload, dispatch, byte, terminal, unknown-outcome and no-retry invariants; narrowly distinguish legacy pre-lease admission records from accepted v0.1.6 records; add an explicit admission-protocol discriminator for new writes; and fail closed on partial, mixed, unknown or contradictory formats. It must not claim exact historical package provenance. The pending-recovery caller must propagate `BlockedUnresolved` before any further local event/metadata writes. The test suite must include faithful on-disk legacy-order and current-format fixtures, strict chronology/identity negatives, no-mutation preservation checks for blocked recovery, and existing acknowledgement/newer-lease/RPG-link controls.
+
+No fourth path, workflow change, extra commit or unrelated redesign is authorized. If another path is genuinely required, Implementation must stop and request a revised PM order.
+
+### 38.3 Next gate and boundaries
+
+Implementation must return the exact child SHA/parent, direct compare (1 ahead/0 behind; exactly the three paths), full producer/reader/caller boundary, exact legacy/current shape discriminator, regression-to-route matrix, and executed-versus-authored parser/test evidence. Isolated local tests may use disposable temporary data only; no real target files or journals may be read or changed.
+
+The next mandatory gate is a **fresh independent Engineering review of the exact committed child SHA**. Only after Engineering PASS may PM run a new exact-head preflight and consider one separately authorized CI/package action. No CI, tag, rerun, package/artifact, QC, install/rollback, target journal access/repair/acknowledgement, runtime/inference, campaign, RAG, benchmark, merge or release is authorized now.
+
+Issue #40 remains a separate shared RPG-core correction branch and gate. Do not mix its files, source pins, or review evidence with Issue #45. PR #47 remains OPEN / DRAFT / UNMERGED and documentation-only.
