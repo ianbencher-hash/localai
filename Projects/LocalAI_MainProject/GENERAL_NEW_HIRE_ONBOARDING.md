@@ -996,3 +996,16 @@ The test now checks the complete ordered campaign ledger against the Session Jou
 Failed tags -06/-07 and runs #53155286294/#53165949643 remain immutable failed evidence; both runs have zero artifacts. The exact candidate has zero push/PR workflow runs and no commit status checks.
 
 **Stop condition:** this is a static PM PASS only. No PowerShell parsing, tests, CI, new tag, dispatch, retry/rerun, package/artifact, QC, merge, release or target/runtime action is authorized. A future CI attempt needs its own PM authorization and fresh owner-local plus remote tag-absence checks. Issue #45 remains queued second and inactive; keep one Implementation owner. The wider rolling outlook remains approximately 40 aggregate team-working hours, not a calendar deadline.
+
+
+## 25. Current Option C gate — Issue #40 single-run CI/package authorization (2027-01-01)
+
+Canonical authorization: [Issue #40 comment #8286250668](https://github.com/ianbencher-hash/localai/issues/40#issuecomment-8286250668), recorded in `Projects/LocalAI_MainProject/PM_STATE.md` section 31. This supersedes section 24's no-execution stop for the exact conditional operation below.
+
+Exact approved candidate is `c030cbc60c2db2841c6e54a58b6ba2161218524b` on branch `rpg-demo-shared-core-ps51-batch-fix-2027-01-01`, sole parent `7bdb384ea371ece83f4688229064384b3ed9afa2`. Implementation delivery #8286029412, independent Engineering static PASS #8286104120 and fresh PM exact-head preflight PASS #8286182931 are complete. Current direct compare is 1/0/1 with exactly the workflow and cross-mode test files; cumulative compare from `b98f9da4ac6b881af39be66bc762961814f37e16` is 15/0 with the original nine paths. Baseline pin remains `4fec072e6a7696074ccc14cc88c2d9d76919d95d`; candidate has no Actions runs or status checks.
+
+PM remotely checked that tag `rpg-shared-core-pm-ci-20270101-08` is absent. **Conditional authorization:** owner must first confirm that exact tag is absent from the local repository immediately before creating it. Then create and push exactly one annotated tag targeting `c030cbc60c2db2841c6e54a58b6ba2161218524b`. If local absence is unknown, tag exists locally, or the remote ref appears before push, stop. Do not choose an alternate name.
+
+The one push-triggered workflow run is authorized for its current workflow steps only: exact checkout; Windows PowerShell 5.1 parser/source/module/pipeline checks; Qwen chat/persistence and RPG campaign/cross-mode tests including all new Session Journal and later regression assertions; disposable installer install/rollback tests; baseline demo kit package build; ZIP and external SHA-256 receipt artifact upload; existing source-boundary checks. The workflow is triggered by the matching rpg-shared-core-pm-ci-* tag push. workflow_dispatch is not authorized.
+
+On failure, preserve the tag/run/logs/partial artifacts and stop for PM audit/new diagnosis order; no rerun, retry, alternate tag or second run. On success, stop at artifact availability for PM ZIP/receipt audit; independent QC is separate. No merge, release, target installation/runtime, campaign, RAG or benchmark authority transfers. Failed tags -06/-07 and runs #53155286294/#53165949643 remain immutable. Issue #45 remains queued second and inactive; keep one Implementation owner.
